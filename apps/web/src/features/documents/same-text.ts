@@ -1,7 +1,8 @@
 /**
  * When two texts say the same (#568, #629): the one answer for the editor, which must lose nothing, and for both comparisons
  * (`text-difference.ts`, `differing-blocks.ts`), which mark what a reader sees. A page draws spaces in a row and the end of
- * a line in the file as one space, and marks have no order. Pure, on the trees of `markdown-tree.ts`.
+ * a line in the file as one space, and marks have no order. Pure, on the trees of `markdown-tree.ts`, of which it takes only
+ * the types: the page does not load the parser.
  */
 import type { Block, Inline, ListItem } from "./markdown-tree";
 
@@ -34,10 +35,12 @@ export function runsOf(nodes: readonly Inline[], marks: Marks = PLAIN): Run[] {
         return runsOf(node.children, { ...marks, emphasis: true });
       case "link": {
         const { href, title } = node;
+        // Only the space is left of a label that was deleted in the editor: a link of it would show its address.
+        if (node.children.length > 0 && !hasContent(node.children))
+          return runsOf(node.children, marks);
         // Without a label the address is the label, as on the page.
-        const children: readonly Inline[] = hasContent(node.children)
-          ? node.children
-          : [{ kind: "text", text: href }];
+        const children: readonly Inline[] =
+          node.children.length === 0 ? [{ kind: "text", text: href }] : node.children;
         return runsOf(children, {
           ...marks,
           link: { href, ...(title === undefined ? {} : { title }) },
@@ -302,12 +305,24 @@ export function wordsOf(line: readonly Inline[]): readonly Word[] {
 
 export const isBlank = ({ piece }: Run) => piece.kind === "text" && piece.text.trim() === "";
 
+const ADDRESSES = new Map<string, number>();
+
+/** A number for each address: every word of a long label has it in its key. */
+function addressOf(href: string): number {
+  const known = ADDRESSES.get(href) ?? ADDRESSES.size;
+  ADDRESSES.set(href, known);
+  return known;
+}
+
 function wordKey(run: Run): string {
-  const { piece, strong, emphasis, link } = run;
-  if (isBlank(run)) return link === undefined ? " " : JSON.stringify([" ", link.href]);
+  const { piece, strong, emphasis } = run;
+  const link = run.link && addressOf(run.link.href);
+  if (isBlank(run)) return link === undefined ? " " : JSON.stringify([" ", link]);
+  // Neither a break nor a picture looks different in bold.
+  if (piece.kind === "break") return JSON.stringify(["break", link]);
+  if (piece.kind === "picture") return JSON.stringify(["picture", piece.hash, piece.alt, link]);
   if (piece.kind === "text" && !strong && !emphasis && link === undefined) return piece.text;
-  const { title: _, ...seen } = { title: undefined, ...piece };
-  return JSON.stringify([seen, strong, emphasis, link?.href]);
+  return JSON.stringify([piece, strong, emphasis, link]);
 }
 
 // Two parts with the same key read the same. A key is made of the keys of its parts, each worked out once: a comparison

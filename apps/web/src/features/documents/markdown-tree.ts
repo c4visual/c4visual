@@ -3,6 +3,7 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTaskListItemFromMarkdown } from "mdast-util-gfm-task-list-item";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTaskListItem } from "micromark-extension-gfm-task-list-item";
+import { hasContent } from "./same-text";
 
 // A document's text as a tree of what a page may show (ADR-0049 §5): a closed subset of Markdown, read by the
 // same parser the Word reader's output is tested with. Whatever is not in the subset stays the text it is
@@ -148,14 +149,15 @@ export function parseMarkdown(text: string): Block[] {
         case "link": {
           const href = safeHref(node.url);
           // An address in a link's label: one text cannot lead to two places.
-          return href === undefined || inLink || depth >= MAX_DEPTH
-            ? plain(node)
-            : {
-                kind: "link",
-                href,
-                ...(node.title ? { title: node.title } : {}),
-                children: inlines(node.children, depth + 1, true),
-              };
+          if (href === undefined || inLink || depth >= MAX_DEPTH) return plain(node);
+          const label = inlines(node.children, depth + 1, true);
+          return {
+            kind: "link",
+            href,
+            ...(node.title ? { title: node.title } : {}),
+            // A label of nothing but spaces is none: the page shows the address, and the editor must not lose it.
+            children: hasContent(label) ? label : [],
+          };
         }
         case "image": {
           const hash = PICTURE.exec(node.url)?.[1];

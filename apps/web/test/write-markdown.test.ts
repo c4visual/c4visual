@@ -4,7 +4,7 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
+import { type Block, parseMarkdown } from "../src/features/documents/markdown-tree";
 import { saysTheSame } from "../src/features/documents/same-text";
 import { settledText, writeMarkdown } from "../src/features/documents/write-markdown";
 import { randomMarkdown } from "./random-markdown";
@@ -99,6 +99,19 @@ test("random texts of everything there is", () => {
 
 test("a link whose label shows nothing keeps its address, as the page shows it", () => {
   expect(written("[` `](https://a.example/b)\n")).toBe("<https://a.example/b>\n");
+});
+
+test("a space that is left of a link when its label is deleted in the editor is no link", () => {
+  const left: Block = {
+    kind: "paragraph",
+    children: [
+      { kind: "text", text: "Siehe" },
+      { kind: "link", href: "https://a.example/b", children: [{ kind: "text", text: " " }] },
+      { kind: "text", text: "an" },
+    ],
+  };
+  expect(writeMarkdown([left])).toBe("Siehe an\n");
+  expect(writeMarkdown(treeOf(docOf([left])))).toBe("Siehe an\n");
 });
 
 test("a picture's description that goes on in the next line is one line", () => {

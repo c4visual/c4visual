@@ -194,11 +194,12 @@ function pairUp<T, D>(
       }
       if (found === undefined) result.push(old);
       else {
-        result.push(...added.slice(next, at - 1), { state: "rewritten", ...found });
+        for (const fresh of added.slice(next, at - 1)) result.push(fresh);
+        result.push({ state: "rewritten", ...found });
         next = at;
       }
     }
-    result.push(...added.slice(next));
+    for (const fresh of added.slice(next)) result.push(fresh);
     run = [];
   };
   for (const part of aligned) {
@@ -384,10 +385,15 @@ function differenceOfLine(
     aligned.flatMap(({ state: is, part }) =>
       is === state && part.piece.kind === "picture" ? [part.piece] : [],
     );
-  const removed = pictureOf("removed");
   const added = pictureOf("added");
-  const count = Math.min(removed.length, added.length);
-  const paired = new Set<unknown>([...removed.slice(0, count), ...added.slice(0, count)]);
+  // The same picture on both sides was moved or got a link: it is gone in one place and new in the other.
+  const pictures = pictureOf("removed").flatMap((before, index): PicturePair[] => {
+    const after = added[index];
+    return after === undefined || (before.hash === after.hash && before.alt === after.alt)
+      ? []
+      : [{ before, after }];
+  });
+  const paired = new Set<unknown>(pictures.flatMap(({ before, after }) => [before, after]));
   const runs: { state: PartState; words: Word[] }[] = [];
   const push = (state: PartState, words: readonly Word[]) => {
     const last = runs.at(-1);
@@ -434,10 +440,7 @@ function differenceOfLine(
   flush();
   return {
     pieces: runs.map(({ state, words }) => ({ state, nodes: joined(words) })),
-    pictures: removed.slice(0, count).map((picture, index) => ({
-      before: picture,
-      after: added[index] as Picture,
-    })),
+    pictures,
   };
 }
 

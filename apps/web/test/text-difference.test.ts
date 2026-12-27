@@ -177,6 +177,22 @@ describe("what is told", () => {
     expect(saysSomethingElse(parts)).toBe(false);
   });
 
+  test("a picture that got a link, or stands elsewhere, is gone and new, not described anew", () => {
+    const linked = `[![Maske](picture:${A})](https://a.example)`;
+    expect(told(difference(`![Maske](picture:${A})`, linked))).toEqual([
+      "removed <a>",
+      "added <a>",
+    ]);
+    expect(
+      told(
+        difference(
+          `Die Maske ![Maske](picture:${A}) öffnen`,
+          `![Maske](picture:${A}) Die Maske öffnen`,
+        ),
+      ),
+    ).toEqual(["line [+<a> ]Die Maske [-<a> ]öffnen"]);
+  });
+
   test("the description of a picture alone", () => {
     const [part] = difference(`![Maske](picture:${A})`, `![Knopf](picture:${A})`);
     if (part?.state !== "rewritten" || part.kind !== "line") throw new Error("no line");
@@ -192,6 +208,8 @@ const SAME: [string, string, string][] = [
   ["marks in another order", "***x***", "**_x_**"],
   ["a space that does not break", "100\u00a0% prüfen", "100 % prüfen"],
   ["a description with other line ends", `![a\nb](picture:${A})`, `![a b](picture:${A})`],
+  ["a break in bold", "**a\\\nb**", "**a**\\\n**b**"],
+  ["a picture in bold", `**![a](picture:${A})**`, `![a](picture:${A})`],
   ["the title of a link", '[x](https://a.example "alt")', "[x](https://a.example)"],
   ["a short row", "| A | B |\n|---|---|\n| 1 |", "| A | B |\n|---|---|\n| 1 | |"],
   ["the side of a column", "| A |\n|---|\n| 1 |", "| A |\n|--:|\n| 1 |"],
@@ -412,4 +430,22 @@ test("texts that have nothing in common: each attempt to pair two parts counts, 
     expect(little.left).toBeGreaterThanOrEqual(0);
     expect(little.left).toBeLessThan(attempt);
   }
+});
+
+test("a long label with a long address, and more empty entries than a call takes", () => {
+  const link = `[${"wort ".repeat(5000)}x](https://a.example/${"b".repeat(50_000)})`;
+  const [old, now] = [parseMarkdown(`${link} alt`), parseMarkdown(`${link} neu`)];
+  // With the address in the key of every word the keys alone would be 500 MB.
+  expect(differingBlocks(old, now)?.after.size).toBe(1);
+  const entries = (count: number, text: string): Block => ({
+    kind: "list",
+    ordered: false,
+    start: 1,
+    tight: true,
+    items: [
+      { blocks: parseMarkdown(text) },
+      ...Array.from({ length: count }, () => ({ blocks: [] })),
+    ],
+  });
+  expect(textDifference([entries(0, "a")], [entries(200_000, "a")])).toHaveLength(1);
 });
