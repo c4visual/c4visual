@@ -128,7 +128,8 @@
   update 2026-12-02): an append, a refresh and a follow record their intent before the branch
   moves, as a close records its `close_intent`: `recordWriteIntent` (kind, `parent` = the head it
   starts from, `commit` = the head it moves to, `actor`, and in `data` the origin, token id,
-  transport, the review-state reset, an append's operations, a refresh's target head and
+  transport, the review-state reset, an append's operations and `request` (what the caller asked for, stored in the
+  `committed` event and left out of the API's timeline), a refresh's target head and
   `resolved`, a follow's base). An append and a refresh write it in `beforeRefUpdate` (the
   `GitWorkspace.commit`/`commitMerge` hook, passed through `ModelService.commitFiles` and
   `commitMerge`: the commit object exists, the branch has not moved, a throw leaves it), a follow
