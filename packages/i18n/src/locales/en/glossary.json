@@ -153,6 +153,9 @@
       "description": "Customer, supplier, carrier and other external parties",
       "term": "Actor"
     },
+    "affectedDocuments": {
+      "term": "Affected documents"
+    },
     "aiReview": {
       "description": "Strengths, weaknesses and ideas on a value stream's process design, written by the AI",
       "term": "AI review"
@@ -305,6 +308,9 @@
       "description": "Stages of a value stream × departments with their processes; management and support processes in bands",
       "term": "Process map"
     },
+    "readerReport": {
+      "term": "Report (of a reader)"
+    },
     "reviewStatus": {
       "description": "How far a process's modelling has got: draft, in review, approved or needs rework",
       "term": "Review status"
@@ -337,6 +343,9 @@
       "description": "Activity linked to a system and data",
       "term": "Process step"
     },
+    "stepChangedSinceApproval": {
+      "term": "Step changed since the approval"
+    },
     "supportProcess": {
       "description": "Process category for the process map",
       "term": "Support process"
@@ -361,6 +370,9 @@
       "description": "A document that says how a step or a process is tested",
       "term": "Test case"
     },
+    "toDo": {
+      "term": "To do"
+    },
     "transactionData": {
       "description": "Business records (orders, deliveries, invoices)",
       "term": "Transaction data"
@@ -376,6 +388,9 @@
     "valueStream": {
       "description": "End-to-end flow of the company in ordered stages, such as Order-to-Cash",
       "term": "Value stream"
+    },
+    "waitingForApproval": {
+      "term": "Waiting for approval"
     },
     "workInstruction": {
       "description": "A document that says how a step or a process is done",
