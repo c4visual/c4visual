@@ -1,19 +1,23 @@
-// The helpers of the upgrade test (scripts/upgrade-from.mjs): the previous release from
-// CHANGELOG.md and the registry, that release's files, and the comparison across two versions. The upgrade itself
-// needs Docker: CI job `docker` runs it.
+// The helpers of the upgrade test (scripts/upgrade-from.mjs): the releases an install may come from, by
+// CHANGELOG.md and the registry, a release's files, and the comparison across two versions. The upgrade
+// itself needs Docker: CI job `docker` runs it.
 
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { OLDEST_RELEASE } from "../apps/server/src/db/oldest-release.ts";
 import {
   holds,
   isPublished,
+  olderThan,
   previousReleases,
   RELEASE_REPOSITORY,
   releaseFiles,
   releaseImage,
-  resolveUpgradeVersion,
-  upgradeVersion,
+  resolveUpgradeVersions,
+  supportedReleases,
+  upgradeVersions,
   withImage,
 } from "./upgrade-from.mjs";
 
@@ -58,21 +62,23 @@ test("previous is the newest published release: a root version still being relea
     "CHANGELOG.md": changelog(entries, "0.5.0", "0.4.5", "0.4.4"),
   };
   const resolve = (out, value = "previous") =>
-    resolveUpgradeVersion(value, {
+    resolveUpgradeVersions(value, {
       read: (file) => files[file],
       published: async (version) => out.includes(version),
     });
-  expect(await resolve(["0.5.0", "0.4.5", "0.4.4"])).toBe("0.5.0");
-  expect(await resolve(["0.4.5", "0.4.4"])).toBe("0.4.5");
+  expect(await resolve(["0.5.0", "0.4.5", "0.4.4"])).toEqual(["0.5.0"]);
+  expect(await resolve(["0.4.5", "0.4.4"])).toEqual(["0.4.5"]);
+  expect(await resolve(["0.5.0", "0.4.5", "0.4.4"], "supported")).toEqual(["0.5.0", "0.4.5"]);
+  expect(await resolve(["0.4.5", "0.4.4"], "supported")).toEqual(["0.4.5"]);
   await expect(resolve([])).rejects.toThrow(/No release before 0\.5\.0 is published/);
-  // A version named by hand is taken as it is.
-  expect(await resolve([], "0.4.4")).toBe("0.4.4");
+  // Versions named by hand are taken as they are.
+  expect(await resolve([], ["0.4.4", "0.5.0"])).toEqual(["0.4.4", "0.5.0"]);
   // An unclear answer of the registry stops the test instead of taking an older release.
   const unclear = async () => {
     throw new Error("unknown");
   };
   await expect(
-    resolveUpgradeVersion("previous", { read: (file) => files[file], published: unclear }),
+    resolveUpgradeVersions("previous", { read: (file) => files[file], published: unclear }),
   ).rejects.toThrow("unknown");
 });
 
@@ -107,16 +113,77 @@ test("a release is published when the registry has its image, and only MANIFEST_
   }
 });
 
-test("--upgrade-from takes a version or previous", () => {
-  expect(upgradeVersion("0.4.5")).toBe("0.4.5");
-  expect(upgradeVersion("0.5.0-rc.1")).toBe("0.5.0-rc.1");
-  expect(upgradeVersion("previous")).toBe("previous");
-  // This checkout's own changelog names one.
-  const { version } = JSON.parse(read("package.json"));
-  expect(previousReleases(version, read("CHANGELOG.md"))[0]).toMatch(/^\d+\.\d+\.\d+$/);
-  for (const bad of [undefined, "", "v0.4.5", "latest", "--port", "0.4.5 --upload-pack=x"]) {
-    expect(() => upgradeVersion(bad), String(bad)).toThrow(/--upgrade-from needs/);
+test("supported: the newest published release and the last of each earlier minor, down to the oldest", () => {
+  expect(supportedReleases(["0.6.0", "0.5.1", "0.5.0", "0.4.5", "0.4.0", "0.3.5"])).toEqual([
+    "0.6.0",
+    "0.5.1",
+    "0.4.5",
+  ]);
+  // The newest stands for its own minor, also when a later patch of an older one follows it in the file.
+  expect(supportedReleases(["0.6.0", "0.5.1", "0.4.5", "0.5.2"])).toEqual([
+    "0.6.0",
+    "0.5.2",
+    "0.4.5",
+  ]);
+  expect(supportedReleases(["1.0.0", "0.10.2", "0.10.1", "0.9.9"])).toEqual([
+    "1.0.0",
+    "0.10.2",
+    "0.9.9",
+  ]);
+  expect(olderThan("0.4.10", "0.4.9")).toBe(false);
+  expect(olderThan("0.4.9", "0.4.10")).toBe(true);
+  expect(olderThan("0.4.0", "0.4.0")).toBe(false);
+});
+
+test("--upgrade-from takes supported, previous or supported versions", () => {
+  expect(upgradeVersions("0.4.5")).toEqual(["0.4.5"]);
+  expect(upgradeVersions("0.4.5,0.5.0-rc.1")).toEqual(["0.4.5", "0.5.0-rc.1"]);
+  expect(upgradeVersions("previous")).toBe("previous");
+  expect(upgradeVersions("supported")).toBe("supported");
+  for (const bad of [
+    undefined,
+    "",
+    "v0.4.5",
+    "latest",
+    "--port",
+    "0.4.5,",
+    "0.4.5 --upload-pack=x",
+  ]) {
+    expect(() => upgradeVersions(bad), String(bad)).toThrow(/--upgrade-from needs/);
   }
+  expect(() => upgradeVersions("0.5.0,0.3.5")).toThrow("0.3.5 is before 0.4.0");
+});
+
+test("this checkout's changelog: the oldest supported release is a release, and its minor is tested", () => {
+  const { version } = JSON.parse(read("package.json"));
+  const releases = previousReleases(version, read("CHANGELOG.md"));
+  expect(releases).toContain(OLDEST_RELEASE.version);
+  const minor = `${OLDEST_RELEASE.version.split(".").slice(0, 2).join(".")}.`;
+  expect(supportedReleases(releases).at(-1)?.startsWith(minor)).toBe(true);
+});
+
+test("no supported release leaves a database the server refuses as too old", () => {
+  const git = (...args) => spawnSync("git", args, { encoding: "utf8", cwd: path.resolve(".") });
+  const { version } = JSON.parse(read("package.json"));
+  const releases = previousReleases(version, read("CHANGELOG.md")).filter(
+    (release) => !olderThan(release, OLDEST_RELEASE.version),
+  );
+  // Without the tags (a shallow clone, a fork) there is nothing to compare with; CI's job verify on the
+  // public repository has them.
+  if (git("rev-parse", "--verify", "--quiet", `v${OLDEST_RELEASE.version}`).status !== 0) {
+    expect({ ...process.env }.C4V_RELEASE_HISTORY || "optional").toBe("optional");
+    return;
+  }
+  const lastOf = (release) => {
+    const file = "apps/server/drizzle/meta/_journal.json";
+    const shown = git("show", `v${release}:${file}`);
+    // A release that is being published has no tag yet; it is this checkout.
+    const journal = shown.status === 0 ? shown.stdout : release === version ? read(file) : "";
+    return JSON.parse(journal).entries.at(-1);
+  };
+  const { tag, when } = OLDEST_RELEASE.migration;
+  expect(lastOf(OLDEST_RELEASE.version)).toMatchObject({ tag, when });
+  expect(releases.filter((release) => lastOf(release).when < when)).toEqual([]);
 });
 
 test("the release's image and files are the published ones: compose.yaml's image, the tag's files", async () => {

@@ -1245,6 +1245,12 @@ Zeilen dazu, ob das Datenbankschema migriert, ob sich das PostgreSQL-Image ände
 Konfiguration sich ändert und welche Handgriffe nötig sind (`unchanged` und `none` stehen
 ausdrücklich da). Lesen Sie sie auch für jedes Release, das Sie überspringen.
 
+**Sie dürfen Releases überspringen.** Eine Aktualisierung in einem Schritt ist ab Version 0.4.0
+unterstützt, und jedes Release wird mit den Daten des letzten Release jeder Nebenversion seither
+getestet. Auf der Datenbank einer älteren Version startet der Server nicht, ändert nichts an ihr und
+schreibt das ins Log (`The database is from a C4visual before 0.4.0`): Erstellen Sie eine Sicherung, starten Sie einmal
+0.4.0 und danach die neue Version.
+
 1. Lesen Sie die Release Notes und **erstellen Sie eine Sicherung**
    ([Sichern und wiederherstellen](backup.md#eine-sicherung-erstellen)). Datenbankmigrationen
    gehen nur vorwärts; ein Zurückgehen heißt, diese Sicherung wiederherzustellen. Eine ältere

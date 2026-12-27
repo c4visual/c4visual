@@ -183,10 +183,11 @@ ended since the runner started. `/dev/shm` (Docker's 64 MB) is not it: Playwrigh
 with `--disable-dev-shm-usage`. The public-demo run prints the browser's own output
 (`DEBUG=pw:browser`), where Chromium says why a renderer ended.
 
-**The upgrade from the previous release.** After the smoke test, the job `docker` does what every
-install does with a release (`node scripts/docker-smoke.mjs --upgrade-from previous --no-build`):
+**The upgrade from each supported release.** After the smoke test, the job `docker` does what every
+install does with a release, also one that skips some
+(`node scripts/docker-smoke.mjs --upgrade-from supported --no-build`), once per starting release:
 
-- It starts the published image of the previous release from that tag's own `compose.yaml` (with its
+- It starts the published image of that release from its tag's own `compose.yaml` (with its
   PostgreSQL digest) and fills it through its API, with the smoke test's own seeding: the tag's
   example workspace, a local account, an API token and a pushed commit, an open proposal with a
   comment, a declined one, a submitted and a paused interview. Two things need SQL: a stored value
@@ -194,29 +195,39 @@ install does with a release (`node scripts/docker-smoke.mjs --upgrade-from previ
   trigger stops the submission after its proposal commit, as a server that stops at that moment
   would). It describes a process as the assistant does, through the route for a process
   description, so its stored draft holds the description, the generated diagram and the summary.
+  Then the rest of the app data (`seedAppData` in
+  [`scripts/upgrade-data.mjs`](../../scripts/upgrade-data.mjs)): group mappings, own settings, colour
+  profiles, process comments, an MCP client's connection, a queue of mails that nobody sends. **Every
+  table has to hold a row**, before the upgrade and after it, or is named with its reason in
+  `UNSEEDED_TABLES`. What the release cannot store yet is named in the log and tried after the upgrade.
 - Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
-  `C4V_IMAGE` changed in the env file. Main, the session, the account's sign-in, git with the old
+  `C4V_IMAGE` changed in the env file. The test waits for the work of the first start (the records of
+  who stands behind the texts, the search index); then every stored row and every ref has to be as
+  before, new tables start empty, and nobody is mailed about an old proposal. Main, the session, the account's sign-in, git with the old
   token, the proposals, comments, interviews and the report have to be there, the workspace compiles
   without a new error, the interrupted submission is finished with the commit the old version
-  wrote, and both old proposals merge.
+  wrote, and both old proposals merge. What the upgrade notes promise is asserted too: coming from
+  before 0.6.1, no `C4V-DOC-006` appears until a department has a work instruction. An error line in
+  the new version's log fails the test.
 - Stored rows may gain columns, never lose or change one. A migration that does so on purpose
   changes the check in `scripts/docker-smoke.mjs` in the same pull request.
-- **The previous release** comes from `CHANGELOG.md` (`previousReleases` in
-  [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the root version while
+- **The starting releases** come from `CHANGELOG.md` (`supportedReleases` and `previousReleases` in
+  [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the newest release and the last one of
+  each earlier minor, down to the oldest supported release
+  ([release.md](release.md#which-releases-upgrade-directly)). The newest is the root version while
   `## Unreleased` has entries; otherwise, as on the commit that is tagged, the newest stable
   release below it. A version whose image the registry does not have yet (a change merged between
   the release commit and its publication) is passed over for the one before it; any other answer of
-  the registry fails the step. `--upgrade-from 0.4.4` tests another one, from
-  0.4.0 on (the first with value stream reports). The step
-  downloads the image from ghcr.io and the tag's files from the public repository, and removes the
-  images it downloaded.
+  the registry fails the step. `--upgrade-from previous` tests the newest only, `--upgrade-from
+  0.4.4,0.5.0` the ones named. The step downloads the images from ghcr.io and the tags' files from the
+  public repository, and removes the images it downloaded.
 - **When:** on every run that is not a pull request, so on `main` and on the `v*` tag a release is
   published from, and on a pull request that changes the migrations or the schema, the code
-  that reads stored interviews, reports, proposals, sessions, tokens and git refs, the schemas of
+  that reads stored interviews, reports, proposals, comments, mails, sessions, tokens and git refs, the schemas of
   `packages/api-contract` it checks them with, the replay of edit operations, the
   Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in
   `ci.yml` (`UPGRADE_FILES` in `scripts/ci-scope.mjs`, printed as `upgrade=true`). It takes about a
-  minute on an image that is already built.
+  minute per starting release on an image that is already built.
 
 Locally: `pnpm docker-smoke --upgrade-from previous` with a `--project`, `--image` and `--port` of
 your own; it builds the image unless `--no-build` is given and runs as the compose project

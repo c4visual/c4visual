@@ -77,6 +77,9 @@ existing files.
 - „Zu prüfen“ in Mein Bereich groups the findings by what they are about (#573).
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
+- **You may skip releases, from 0.4.0 on.** This release is tested with the data of 0.6.0, 0.5.1 and 0.4.5, and the install
+  guide names 0.4.0 as the oldest version for an upgrade in one step. On the database of an older one the server does not
+  start, changes nothing and names the version to start first ([Upgrade](docs/operate/install.md#upgrade)) (#619).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
 - The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
 

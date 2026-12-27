@@ -35,6 +35,11 @@ pnpm --filter @c4visual/server build            # dist/: the four bundles and dr
     refuses every install whose applied `created_at` this build's journal no longer holds. Two story branches that each generate a migration: the one
     that merges second deletes its own and generates it again on `main`
     ([workflow.md](../../../docs/process/workflow.md), shared files).
+  - **Oldest release**: after the downgrade guard, `refuseTooOldDatabase(db)` refuses a database whose
+    last migration is older than that of the oldest release an install may upgrade from in one step
+    (`OLDEST_RELEASE` in `src/db/oldest-release.ts`; [release.md](../../../docs/process/release.md#which-releases-upgrade-directly)).
+    A database without an applied migration passes: drizzle makes its table before the one
+    transaction, so a first start that ended in between leaves an empty one.
   - **Downgrade guard**: `migrateDatabase` first runs `refuseNewerDatabase(db)`: when
     `drizzle.__drizzle_migrations` exists, every row's `created_at` must be a `when` of this
     build's journal (`readMigrationFiles`), else it throws a plain `Error` ("The database was

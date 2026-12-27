@@ -247,8 +247,8 @@ jobs:
   # The deployment (ADR-0001): builds the image from the Dockerfile (the runner's Docker daemon
   # keeps the layer cache), starts compose.yaml and checks health, the web app, login, upload, MCP,
   # the container, a git clone, push and fetch with an API token, and backup/restore. Then the
-  # upgrade: the last released image is filled, and the new image starts on its volumes. Needs git
-  # but no pnpm on the runner.
+  # upgrades: a released image is filled, and the new image starts on its volumes, from each release
+  # that is supported and tested. Needs git but no pnpm on the runner.
   docker:
     name: Docker image and compose smoke test
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -272,14 +272,15 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: node scripts/docker-smoke.mjs --keep-image
 
-      # What every install does with a release: the previous release's published image (its version
-      # from CHANGELOG.md) is filled through its own API, then the image built above starts on the
-      # same volumes and everything has to be there. About a minute. On `main` and `v*` tags, and
-      # on a pull request that changes the migrations, the schema, what reads stored data, the
-      # deployment or this job (scripts/ci-scope.mjs, `upgrade`).
-      - name: Upgrade an install of the previous release
+      # What every install does with a release, also one that skips some: the published image of the
+      # newest release and of the last one of each earlier minor since the oldest supported
+      # (CHANGELOG.md; apps/server/src/db/oldest-release.ts) is filled through its own API, then the
+      # image built above starts on the same volumes and everything has to be there. About a minute
+      # each. On `main` and `v*` tags, and on a pull request that changes the migrations, the schema,
+      # what reads stored data, the deployment or this job (scripts/ci-scope.mjs, `upgrade`).
+      - name: Upgrade an install of each supported release
         if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.upgrade != 'false'
-        run: node scripts/docker-smoke.mjs --upgrade-from previous --no-build
+        run: node scripts/docker-smoke.mjs --upgrade-from supported --no-build
 
       # The dbt export of the demo company parses in a real dbt project beside the project's own
       # YAML, deprecations as errors: the CI-only image of ci-images/dbt (ADR-0016,

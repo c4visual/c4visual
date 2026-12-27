@@ -12,6 +12,7 @@ import {
   DEMO_FOLDERS,
   demoChecksums,
   exampleFiles,
+  FIRST_START_MS,
   POSTGRES_READY,
   parseArgs,
   parseBlobIds,
@@ -58,9 +59,9 @@ test("--upgrade-from <version> tests an upgrade, beside the stack's options", ()
   expect(parseArgs(["--port", "3151", "--upgrade-from", "0.4.5", "--no-build"])).toMatchObject({
     port: 3151,
     build: false,
-    upgradeFrom: "0.4.5",
+    upgradeFrom: ["0.4.5"],
   });
-  expect(parseArgs(["--upgrade-from", "previous"]).upgradeFrom).toBe("previous");
+  expect(parseArgs(["--upgrade-from", "supported"]).upgradeFrom).toBe("supported");
   expect(() => parseArgs(["--upgrade-from"])).toThrow(/--upgrade-from needs/);
   expect(() => parseArgs(["--upgrade-from", "--no-build"])).toThrow(/--upgrade-from needs/);
 });
@@ -68,17 +69,21 @@ test("--upgrade-from <version> tests an upgrade, beside the stack's options", ()
 test("the upgrade starts this checkout's stack on the old release's project, after its fill", () => {
   const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
   const upgrade = source.slice(
-    source.indexOf("async function upgradeSmoke("),
+    source.indexOf("async function upgradeFrom("),
     source.indexOf("async function main("),
   );
   const order = [
     "await next.down();",
     "stack = old;",
-    "const before = await fillRelease();",
+    "const before = await fillRelease(common.publicUrl);",
     'await old.compose(["stop", "c4visual"]);',
+    "before.tables = await readTables(fixtureSql);",
     "withImage(readFileSync(old.envFile",
     "stack = next;",
+    // Compared before the first sign-in changes anything, and the log read last.
+    "await checkFirstStart(before, Date.now());",
     "await checkUpgraded(before);",
+    "errorLines(await stack.logs(",
     "await stack.remove()",
   ].map((text) => upgrade.lastIndexOf(text));
   expect(order.every((at) => at > 0)).toBe(true);
@@ -86,6 +91,15 @@ test("the upgrade starts this checkout's stack on the old release's project, aft
   // One project for both stacks, so the volumes are the same; never emptied in between.
   expect(upgrade.match(/\.\.\.common,/g)).toHaveLength(2);
   expect(upgrade.match(/\.down\(\)/g)).toHaveLength(1);
+});
+
+test("the first start's work is waited for longer than the search index waits", () => {
+  const search = readFileSync(
+    new URL("../apps/server/src/documents/search.ts", import.meta.url),
+    "utf8",
+  );
+  const delay = /^export const SEARCH_START_DELAY_MS = ([\d_]+);$/m.exec(search)?.[1];
+  expect(FIRST_START_MS).toBeGreaterThan(Number(delay?.replaceAll("_", "")));
 });
 
 test("refuses unknown arguments, bad ports, project names and image tags", () => {

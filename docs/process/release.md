@@ -100,12 +100,11 @@ partial result, suppress the finding or increase a budget to make it pass.
    [manual checks](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md) before the tag too when
    the extension or the language server changed, since a Marketplace version cannot be replaced. The
    Docker job's step
-   **Upgrade an install of the previous release** runs there too: it fills the last published image
-   and starts this commit's image on its volumes
-   ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)). Check in its log that it names the
-   release most installs run (`Fetching release x.y.z`); for a release that installs may skip over,
-   also run `pnpm docker-smoke --upgrade-from <older version>` (0.4.0 or later) on a machine with Docker. Compare
-   what it showed with the changelog's upgrade notes. Run the existing **Images** workflow
+   **Upgrade an install of each supported release** runs there too: it fills the newest published image
+   and the last one of each earlier minor and starts this commit's image on their volumes
+   ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)). Its log names them (`Upgrading from …`);
+   what a release's upgrade notes promise for a starting release is asserted there
+   (`checkUpgraded` in `scripts/docker-smoke.mjs`). Run the existing **Images** workflow
    on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
    the image started on a native arm64 runner through the compose smoke test. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
@@ -174,6 +173,19 @@ partial result, suppress the finding or increase a budget to make it pass.
    on the release commit is green and the site's Changelog page shows the new version.
    Verify the signed checksums and image identity as below. Update the reference deployment and the
    support table of [SECURITY.md](../../SECURITY.md). Then announce the tested release.
+
+## Which releases upgrade directly
+
+An install may skip releases: the new version applies all pending migrations in order at its start, and
+what it does once after an upgrade can be repeated and comes from git. So there are no stops on the way,
+only an **oldest supported release**, today 0.4.0: `OLDEST_RELEASE` in
+[`apps/server/src/db/oldest-release.ts`](../../apps/server/src/db/oldest-release.ts), with its last
+migration. The upgrade is tested from the newest release and from the last release of each minor since
+then. The server refuses an older database at its start, names the release to start first and changes
+nothing; the install guide names it too.
+
+Raising it is a decision of the owner and a breaking change for whoever is behind: it needs a note under
+`Manual steps`. It is the way to add a required stop when a migration one day needs one.
 
 ## Release notes
 

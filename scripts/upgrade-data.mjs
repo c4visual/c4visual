@@ -1,0 +1,239 @@
+// What the upgrade test (`node scripts/docker-smoke.mjs --upgrade-from …`) checks in the database and in
+// the log, whatever release it comes from: every table has a row, every stored row is still there, the
+// first start logged no error. And the seeds only the upgrade needs. Nothing here knows the stack: the
+// caller passes `request`, `sql` and `check`. Tests: scripts/upgrade-data.test.mjs.
+
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { holds } from "./upgrade-from.mjs";
+
+/**
+ * The tables the test leaves empty, each with its reason. Every other table of the database has to hold a
+ * row before the upgrade and after it: new stored data gets a seed (`fillRelease` in docker-smoke.mjs or
+ * `seedAppData` below), or a line here when losing it costs nobody anything.
+ */
+export const UNSEEDED_TABLES = {
+  proposal_push_intents: "lives during one git push; what it leaves is a proposal",
+  proposal_write_intents: "lives during one write to a proposal",
+  direct_commit_intents: "lives during one commit",
+  mail_scanned_events: "read marks of one mail round, behind mail_cursor",
+  document_change_origins: "derived from git, may be truncated at any time",
+  proposal_document_checks: "derived from git, may be truncated at any time",
+};
+
+/**
+ * The tables a new version may fill by itself at its first start. Every other table that the starting
+ * release does not have is empty after the upgrade.
+ */
+export const FILLED_AT_START = [
+  "document_approvals",
+  "document_facts",
+  "document_texts",
+  "document_change_origins",
+  "proposal_document_checks",
+  "proposal_mail_duties",
+  "work_summary_mails",
+];
+
+/** The tables whose rows are a cache: another version makes them anew. */
+export const CACHES = ["compiled_models", "document_texts", ...Object.keys(UNSEEDED_TABLES)];
+
+/** The columns that say when something was used last, or how often its delivery was tried. */
+const USE_COLUMNS = {
+  users: ["last_login_at"],
+  sessions: ["last_seen_at", "expires_at"],
+  api_tokens: ["last_used_at"],
+  interview_invitation_mails: ["attempts", "next_attempt_at"],
+  value_stream_report_mails: ["attempts", "next_attempt_at"],
+  value_stream_report_schedules: ["last_checked_at", "last_outcome", "last_reason"],
+  mail_cursor: ["last_event_id"],
+};
+
+/** Every row of every table of the app, as JSON: `{ table: [row, …] }`. */
+export async function readTables(sql) {
+  const names = (
+    await sql(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1;",
+    )
+  ).split(/\r?\n/);
+  const rows = names.map(
+    (name) =>
+      `SELECT jsonb_build_object('table','${name}','rows',coalesce(jsonb_agg(to_jsonb(t)),'[]')) FROM "${name}" t`,
+  );
+  const lines = (await sql(`${rows.join("\nUNION ALL\n")};`)).split(/\r?\n/);
+  return Object.fromEntries(
+    lines.map((line) => JSON.parse(line)).map(({ table, rows }) => [table, rows]),
+  );
+}
+
+/** The tables without a row that have no line in {@link UNSEEDED_TABLES}. */
+export const unseededTables = (tables) =>
+  Object.keys(tables).filter((name) => tables[name].length === 0 && !(name in UNSEEDED_TABLES));
+
+const without = (row, columns) =>
+  Object.fromEntries(Object.entries(row).filter(([name]) => !columns.includes(name)));
+
+/**
+ * The rows of `before` that `after` does not hold with every value (`holds`: a newer version may add
+ * columns), as `{ table, row }`. `mayGo(table, row)` names the rows that may change or go.
+ */
+export function lostRows(before, after, mayGo = () => false) {
+  const lost = [];
+  for (const [table, rows] of Object.entries(before)) {
+    if (CACHES.includes(table)) continue;
+    const left = [...(after[table] ?? [])];
+    for (const row of rows) {
+      if (mayGo(table, row)) continue;
+      const kept = without(row, USE_COLUMNS[table] ?? []);
+      const at = left.findIndex((candidate) => holds(candidate, kept));
+      if (at === -1) lost.push({ table, row });
+      else left.splice(at, 1);
+    }
+  }
+  return lost;
+}
+
+/** The lines of a server log (pino, behind compose's prefix) at level error or above. */
+export const errorLines = (log) =>
+  log.split(/\r?\n/).filter((line) => /"level":[56]0\b/.test(line));
+
+/** A client of the MCP endpoint that signed in through the browser (ADR-0034), and refreshed once. */
+async function connectMcpClient({ request, form, check }, cookie, publicUrl) {
+  const redirect = "http://127.0.0.1:4999/callback";
+  const client = await request("POST", "/oauth/register", {
+    body: { client_name: "Smoke upgrade", redirect_uris: [redirect] },
+  });
+  const verifier = randomBytes(32).toString("base64url");
+  const resource = `${publicUrl}/mcp`;
+  const allowed = await request("POST", "/api/v1/oauth/authorization", {
+    cookie,
+    body: {
+      response_type: "code",
+      client_id: client.json.client_id,
+      redirect_uri: redirect,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+      scope: "read",
+      resource,
+      decision: "allow",
+    },
+  });
+  check(
+    client.status === 201 && allowed.status === 200,
+    "an MCP client registers, and the admin allows it to read",
+  );
+  const first = await form("/oauth/token", {
+    grant_type: "authorization_code",
+    code: new URL(allowed.json.redirectTo).searchParams.get("code"),
+    redirect_uri: redirect,
+    client_id: client.json.client_id,
+    code_verifier: verifier,
+    resource,
+  });
+  const connection = { clientId: client.json.client_id, resource, token: first.refresh_token };
+  return { ...connection, token: await refreshMcpClient({ form, check }, connection) };
+}
+
+/** Renews the connection as an MCP client does by itself; answers its next refresh token. */
+export async function refreshMcpClient({ form, check }, { clientId, resource, token }, label = "") {
+  const next = await form("/oauth/token", {
+    grant_type: "refresh_token",
+    refresh_token: token,
+    client_id: clientId,
+    resource,
+  });
+  check(
+    typeof next.access_token === "string" && next.refresh_token !== token,
+    `${label}the MCP client renews its connection without a new sign-in`,
+  );
+  return next.refresh_token;
+}
+
+/**
+ * The app data no other seed of the smoke test leaves: through the API, but for the drafts and mails of a
+ * value stream report, which need the AI provider and a week. Returns what `checkAppData` asks for.
+ */
+export async function seedAppData(
+  api,
+  { cookie, userId, commit, report, recipient, proposal, publicUrl },
+) {
+  const { request, sql, check } = api;
+  const text = (value) => `'${String(value).replaceAll("'", "''")}'`;
+  const send = async (method, url, body, what) => {
+    const answer = await request(method, url, { cookie, body });
+    check(answer.status >= 200 && answer.status < 300, `${what} (${answer.status})`);
+    return answer.json;
+  };
+  const opened = await request("GET", `/api/v1/proposals/${proposal}`, { cookie });
+  check(opened.status === 200, `#${proposal} is opened, so it counts as read`);
+  await send(
+    "POST",
+    "/api/v1/admin/role-mappings",
+    { group: "smoke-logistik", role: "keyuser", department: "logistik" },
+    "a group of the company login is mapped to a KeyUser role",
+  );
+  const profile = await send(
+    "POST",
+    "/api/v1/admin/colour-profiles",
+    { name: "Smoke Farben", colours: { hosting: { saas: "violet" } } },
+    "a colour profile is saved",
+  );
+  const preferences = { theme: "dark", locale: "en", mailActivity: false };
+  await send("PUT", "/api/v1/me/preferences", preferences, "the admin's own settings are saved");
+  const process = "process:ware_annehmen";
+  const comment = await send(
+    "POST",
+    "/api/v1/process-comments",
+    { process, body: "Smoke test: stimmt der Ablauf?" },
+    "a process gets a comment",
+  );
+  await send(
+    "POST",
+    `/api/v1/process-comments/${comment.id}/replies`,
+    { body: "Smoke test: ja" },
+    "and the comment a reply",
+  );
+  await send(
+    "PUT",
+    "/api/v1/admin/ai/briefing",
+    { baseVersion: null, briefing: "Smoke test: Projektinfo", departmentNotes: [] },
+    "the project briefing of the interviews is saved",
+  );
+  await send(
+    "PUT",
+    "/api/v1/admin/value-stream-report-schedules",
+    { valueStream: report.valueStream, weekday: 3 },
+    "a value stream report is scheduled weekly",
+  );
+  const draft = { explanation: "Fictional.", operations: [], refusal: null, preview: null };
+  await sql(`INSERT INTO value_stream_report_drafts(id,report_id,idea,value_stream,base_commit,locale,
+      prompt_version,model,status,draft,plan_hash,author_id,created_at,input_tokens,output_tokens)
+    VALUES (${text(randomUUID())},${text(report.id)},0,${text(report.valueStream)},${text(commit)},'de',
+      'smoke','smoke','ready',${text(JSON.stringify({ ...draft, impact: [] }))}::json,'smoke',
+      ${text(userId)},now(),12,3);
+    INSERT INTO value_stream_report_mails(kind,user_id,value_stream,value_stream_name,report_id,score,created_at)
+    VALUES ('report-available',${text(recipient)},${text(report.valueStream)},'Smoke',${text(report.id)},5.5,now());`);
+  const mcp = await connectMcpClient(api, cookie, publicUrl);
+  return { profile: profile.id, preferences, process, comment: comment.id, mcp };
+}
+
+/** What {@link seedAppData} left is served by the new version, not only stored. */
+export async function checkAppData(api, cookie, seeded) {
+  const { request, check } = api;
+  const read = async (url) => (await request("GET", url, { cookie })).json;
+  const { mappings } = await read("/api/v1/admin/role-mappings");
+  const { profiles } = await read("/api/v1/colour-profiles");
+  check(
+    mappings.some(({ group }) => group === "smoke-logistik") &&
+      profiles.some(({ id }) => id === seeded.profile) &&
+      holds(await read("/api/v1/me/preferences"), seeded.preferences),
+    "upgrade: the group mapping, the colour profile and a person's own settings are in use",
+  );
+  const { comments } = await read(
+    `/api/v1/process-comments?process=${encodeURIComponent(seeded.process)}`,
+  );
+  check(
+    comments.length === 1 && comments[0].id === seeded.comment && comments[0].replies.length === 1,
+    "upgrade: the comment on a process and its reply are shown",
+  );
+  await refreshMcpClient(api, seeded.mcp, "upgrade: ");
+}

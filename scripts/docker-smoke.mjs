@@ -1,7 +1,7 @@
 // Smoke test of the Docker deployment (compose.yaml, Dockerfile), run by CI and locally:
 //
 //   pnpm docker-smoke [--port <n>] [--project <name>] [--image <tag>] [--no-build] [--keep]
-//                     [--keep-image] [--upgrade-from <version|previous>]
+//                     [--keep-image] [--upgrade-from <supported|previous|version,…>]
 //
 // Builds the image (default tag c4visual:smoke), starts the stack as a compose project (default
 // `c4visual-smoke`) with a throwaway configuration (random secrets, the local admin with a hash
@@ -25,13 +25,15 @@
 // Last, passed or failed, the image the run built is removed unless --keep or
 // --keep-image.
 //
-// With --upgrade-from it tests an upgrade instead (project `<project>-upgrade`): the released image
-// of that version, started from its tag's compose.yaml, is filled through its own API with the same
-// seeding (the tag's example, a local account, an API token, proposals with a comment, interviews)
-// plus an interview whose submission stopped halfway and a stored value stream report. Then this
-// checkout's image and compose.yaml start on the same volumes, and everything has to be there and
-// usable. `previous` is the newest published release before this checkout, from CHANGELOG.md
-// (scripts/upgrade-from.mjs). No provider call in either mode.
+// With --upgrade-from it tests an upgrade instead (project `<project>-upgrade`), from one release after
+// the other: the released image, started from its tag's compose.yaml, is filled through its own API with
+// the same seeding (the tag's example, a local account, an API token, proposals with a comment,
+// interviews) plus an interview whose submission stopped halfway, a stored value stream report and the
+// rest of the app data (scripts/upgrade-data.mjs). Then this checkout's image and compose.yaml start on
+// the same volumes: every stored row and ref has to be unchanged once the work of the first start is
+// done, everything usable, and the log without an error. `previous` is the newest published release
+// before this checkout, `supported` that one and the last of each earlier minor down to the oldest
+// supported release, both from CHANGELOG.md (scripts/upgrade-from.mjs). No provider call in either mode.
 // Needs Docker with Compose v2, git and Node 24+; no shell, so it runs on Windows too.
 
 import { createHash, randomUUID } from "node:crypto";
@@ -51,11 +53,21 @@ import { isDeepStrictEqual } from "node:util";
 import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
 import {
+  checkAppData,
+  errorLines,
+  FILLED_AT_START,
+  lostRows,
+  readTables,
+  seedAppData,
+  unseededTables,
+} from "./upgrade-data.mjs";
+import {
   holds,
+  olderThan,
   releaseFiles,
   releaseImage,
-  resolveUpgradeVersion,
-  upgradeVersion,
+  resolveUpgradeVersions,
+  upgradeVersions,
   withImage,
 } from "./upgrade-from.mjs";
 
@@ -76,7 +88,7 @@ export function parseArgs(argv) {
   const at = argv.indexOf("--upgrade-from");
   if (at === -1) return parseStackArgs(argv, DEFAULTS);
   const options = parseStackArgs([...argv.slice(0, at), ...argv.slice(at + 2)], DEFAULTS);
-  return { ...options, upgradeFrom: upgradeVersion(argv[at + 1]) };
+  return { ...options, upgradeFrom: upgradeVersions(argv[at + 1]) };
 }
 
 /** The stack under test, created by main(). */
@@ -115,6 +127,15 @@ async function request(method, url, { cookie, body, headers = {} } = {}) {
     json = undefined;
   }
   return { status: response.status, headers: response.headers, text, json };
+}
+
+/** An OAuth endpoint's answer to a form, as an MCP client sends it. */
+async function form(url, fields) {
+  const answer = await fetch(`${base}${url}`, {
+    method: "POST",
+    body: new URLSearchParams(fields),
+  });
+  return answer.json();
 }
 
 async function login() {
@@ -755,6 +776,13 @@ async function createInterviewData(cookie, userId, { withProcess = false } = {})
     const submitted = await role("org:vertrieb", "smoke_interview");
     const paused = await role("org:einkauf", "smoke_interview_paused");
     const process = withProcess ? await draft(PENDING_INTERVIEW) : undefined;
+    if (withProcess) {
+      const waiting = await request("POST", "/api/v1/interview-invitations/pending", {
+        cookie,
+        body: { email: "smoke.neu@example.com", department: "org:einkauf" },
+      });
+      check(waiting.status === 201, "an invitation waits for a person's first sign-in");
+    }
     const pause = await request("POST", `/api/v1/interviews/${paused.id}/pause`, {
       cookie,
       body: { writer: paused.writer },
@@ -1220,7 +1248,13 @@ async function createLocalAccount(cookie) {
   const username = "smoke.upgrade";
   const created = await request("POST", "/api/v1/admin/local-accounts", {
     cookie,
-    body: { username, displayName: "Smoke Upgrade", role: "expert" },
+    // With an address: with mail switched on, this Expert is told about the admin's proposals.
+    body: {
+      username,
+      displayName: "Smoke Upgrade",
+      email: "smoke.upgrade@example.com",
+      role: "expert",
+    },
   });
   check(created.status === 201, "the admin creates a local account");
   const password = randomUUID();
@@ -1228,7 +1262,7 @@ async function createLocalAccount(cookie) {
     body: { username, password: created.json.password, newPassword: password },
   });
   check(first.status === 200, "the account's first sign-in replaces its one-time password");
-  return { username, password };
+  return { username, password, id: created.json.account.id };
 }
 
 /**
@@ -1350,8 +1384,16 @@ const WORD_FILE = new URL("../packages/import/test/fixtures/word.docx", import.m
  * deletes it when the import is discarded.
  */
 async function readWordFile(cookie, label) {
+  const id = await startWordImport(cookie, label);
+  await discardWordImport(cookie, id, label);
+}
+
+/** Reads the Word file and leaves its import open; `null` from a release before 0.6.0, without the route. */
+async function startWordImport(cookie, label) {
   const url = "/api/v1/word-imports";
-  const { id } = (await request("POST", url, { cookie })).json;
+  const started = await request("POST", url, { cookie });
+  if (started.status === 404) return null;
+  const { id } = started.json;
   const file = await request("POST", `${url}/${id}/files`, {
     cookie,
     body: { name: "word.docx", data: readFileSync(WORD_FILE).toString("base64") },
@@ -1361,6 +1403,17 @@ async function readWordFile(cookie, label) {
       file.json.markdown.startsWith("# Bestellung im ERP anlegen") &&
       file.json.pictures.length === 1,
     `${label}: a Word file is read into its text and its picture`,
+  );
+  return id;
+}
+
+/** The import {@link startWordImport} left is there for its author, until it is discarded. */
+async function discardWordImport(cookie, id, label) {
+  const url = "/api/v1/word-imports";
+  const kept = await request("GET", `${url}/${id}`, { cookie });
+  check(
+    kept.status === 200 && JSON.stringify(kept.json).includes("Bestellung im ERP anlegen"),
+    `${label}: the text that was read waits for its author`,
   );
   const discarded = await request("DELETE", `${url}/${id}`, { cookie });
   const gone = await request("GET", `${url}/${id}`, { cookie });
@@ -1409,6 +1462,11 @@ async function confirmDocument(cookie) {
     body: { expectedParent: commit, changes: { upsert }, origin: "editor" },
   });
   check(made.status === 201 && saved.status === 201, "documents: a scenario changes a step");
+  return confirmChangedStep(cookie);
+}
+
+/** The second half of {@link confirmDocument}: the scenario is there, from an older release perhaps. */
+async function confirmChangedStep(cookie) {
   const { standing } = (await request("GET", `${CONFIRMED}/documents/${DOCUMENT}`, { cookie }))
     .json;
   if (standing === undefined) return null;
@@ -1463,8 +1521,60 @@ async function openReports(cookie) {
   return (await request("GET", "/api/v1/refs/main/reader-reports/open", { cookie })).json.open;
 }
 
+/** What scripts/upgrade-data.mjs works with. */
+const api = { request, form, check, sql: fixtureSql };
+
+/**
+ * Two files that give an example without documents two work instructions: the one the later examples have
+ * ({@link DOCUMENT}), and one of Vertrieb, whose process Order-to-Cash is on a stage and has none.
+ */
+const FIRST_INSTRUCTIONS = [
+  {
+    path: "departments/logistik/smoke-anleitungen.c4v",
+    content: `department logistik {
+  document lieferung_annehmen "Lieferung annehmen" {
+    kind work_instruction
+    file "anleitungen/lieferung-annehmen.md"
+    describes ware_annehmen step "annehmen"
+  }
+}
+`,
+  },
+  {
+    path: "departments/logistik/anleitungen/lieferung-annehmen.md",
+    content: "1. Lieferschein scannen.\n2. Das Etikett für den Lagerplatz wird gedruckt.\n",
+  },
+];
+const SALES_INSTRUCTION = [
+  {
+    path: "departments/vertrieb/smoke-anleitungen.c4v",
+    content: `department vertrieb {
+  document smoke_ablage "Ablage" {
+    kind work_instruction
+    file "anleitungen/smoke-ablage.md"
+  }
+}
+`,
+  },
+  { path: "departments/vertrieb/anleitungen/smoke-ablage.md", content: "Belege ablegen.\n" },
+];
+
+/** Commits `upsert` to main as an Expert's save in the editor; answers the new head. */
+async function commitToMain(cookie, expectedParent, upsert) {
+  const saved = await request("POST", "/api/v1/refs/main/commits", {
+    cookie,
+    body: { expectedParent, changes: { upsert }, origin: "editor" },
+  });
+  check(saved.status === 201, `upgrade: ${upsert[0].path} is saved on main (${saved.status})`);
+  return saved.json.commit;
+}
+
+/** The missing work instructions main warns about. */
+const missingInstructions = async (cookie) =>
+  (await mainDiagnostics(cookie)).filter((row) => row === "warning C4V-DOC-006").length;
+
 /** Fills the running release through its own API; returns what the upgrade must keep. */
-async function fillRelease() {
+async function fillRelease(publicUrl) {
   const cookie = await login();
   const uploaded = await uploadExample(cookie);
   const userId = await checkKeylessAi(cookie);
@@ -1479,6 +1589,25 @@ async function fillRelease() {
   const document = await documentApproval(cookie);
   const confirmation = document === null ? null : await confirmDocument(cookie);
   const reports = await reportAsReader(cookie, pushed, document);
+  const wordImport = await startWordImport(cookie, "import");
+  const appData = await seedAppData(api, {
+    cookie,
+    userId,
+    commit: pushed,
+    report,
+    recipient: account.id,
+    proposal: proposals.open.number,
+    publicUrl,
+  });
+  for (const [what, seeded] of Object.entries({
+    "pictures of documents": picture,
+    "documents and their approvals": document,
+    "confirmations of documents": confirmation,
+    "reports of readers": reports,
+    "Word imports": wordImport,
+  })) {
+    if (seeded === null) console.log(`--   this release has no ${what}: tried after the upgrade`);
+  }
   return {
     cookie,
     account,
@@ -1487,13 +1616,89 @@ async function fillRelease() {
     errors,
     proposals,
     interview,
-    report,
+    // Read again: it lists the draft that was made from its first idea.
+    report: await readReport(cookie, report),
     pending,
     picture,
     document,
     confirmation,
     reports,
+    wordImport,
+    appData,
   };
+}
+
+/**
+ * How long the one-time work of a first start is waited for at least: the search index starts 10 seconds
+ * after the server (`SEARCH_START_DELAY_MS`), the records of who stands behind the texts at once.
+ */
+export const FIRST_START_MS = 12_000;
+
+/** The tables once the first start's background work is over: a second later they are the same. */
+async function settledTables(startedAt) {
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  await pause(startedAt + FIRST_START_MS - Date.now());
+  let tables = await readTables(fixtureSql);
+  for (let tries = 0; tries < 60; tries++) {
+    await pause(1000);
+    const later = await readTables(fixtureSql);
+    const indexed = new Set(later.document_texts.map(({ content }) => content));
+    if (
+      isDeepStrictEqual(tables, later) &&
+      later.document_approvals.every(({ content }) => indexed.has(content))
+    ) {
+      return later;
+    }
+    tables = later;
+  }
+  throw new Error("check failed: the work of the first start ends within a minute");
+}
+
+/** Every branch, tag and archived proposal of the stack's repository with its commit. */
+async function allRefs() {
+  const refs = await exec("c4visual", ["git", "-C", "/data/repo", "for-each-ref"]);
+  return refs.toString("utf8").trim().split("\n");
+}
+
+/** What the first start on the old volumes made of them, before anybody signs in. */
+async function checkFirstStart(before, startedAt) {
+  const { pending } = before;
+  const tables = await settledTables(startedAt);
+  const lost = lostRows(
+    before.tables,
+    tables,
+    (table, row) =>
+      // The interrupted submission, which the first start finishes (`recoveredSubmission`).
+      [row.id, row.interview_id].includes(pending.id) ||
+      row.number === pending.number ||
+      // The local admin has no address: the first mail round drops the mail about an invitation.
+      (table === "interview_invitation_mails" && row.pending_id === null),
+  );
+  for (const { table, row } of lost.slice(0, 5)) {
+    console.error(`${table}: ${JSON.stringify(row).slice(0, 400)}`);
+  }
+  const rows = Object.values(before.tables).reduce((sum, { length }) => sum + length, 0);
+  check(
+    lost.length === 0,
+    `upgrade: all ${rows} stored rows are unchanged, but for the submission it finished`,
+  );
+  const refs = new Set(await allRefs());
+  check(
+    before.refs.every((ref) => refs.has(ref)),
+    `upgrade: all ${before.refs.length} refs are at the same commit`,
+  );
+  const added = Object.keys(tables).filter((table) => !(table in before.tables));
+  const filled = added.filter((table) => tables[table].length > 0);
+  console.log(`--   tables the old release did not have: ${added.join(", ") || "none"}`);
+  check(
+    filled.every((table) => FILLED_AT_START.includes(table)),
+    `upgrade: they start empty, but for what the server records itself (${filled.join(", ")})`,
+  );
+  const old = new Set(before.tables.mail_outbox.map(({ id }) => id));
+  check(
+    tables.mail_outbox.every((mail) => old.has(mail.id) || mail.proposal === pending.number),
+    "upgrade: nobody gets a mail about a proposal that was open before",
+  );
 }
 
 /** Everything {@link fillRelease} left is there and usable on the new version. */
@@ -1506,7 +1711,8 @@ async function checkUpgraded(before) {
     "upgrade: main is at the same commit, and the session from before the upgrade is valid",
   );
   await login();
-  const account = await request("POST", "/api/v1/auth/login", { body: before.account });
+  const { username, password } = before.account;
+  const account = await request("POST", "/api/v1/auth/login", { body: { username, password } });
   check(account.status === 200, "upgrade: the local account signs in with its password");
   check(
     (await before.git(stack.work, ["ls-remote", `${base}/git/c4visual.git`, "refs/heads/main"])) ===
@@ -1540,6 +1746,7 @@ async function checkUpgraded(before) {
 
   // Stored before the upgrade, or, from a release without pictures, now on the migrated database.
   await checkPicture(cookie, before.picture ?? (await storePicture(cookie)), "upgrade");
+  await checkAppData(api, cookie, before.appData);
   if (before.document !== null) {
     check(
       isDeepStrictEqual(await documentApproval(cookie), before.document),
@@ -1555,7 +1762,8 @@ async function checkUpgraded(before) {
       "upgrade: a text says whether its step changed since its approval",
     );
   }
-  await readWordFile(cookie, "upgrade");
+  if (before.wordImport !== null) await discardWordImport(cookie, before.wordImport, "upgrade");
+  await startWordImport(cookie, "upgrade");
   const reports = before.reports ?? (await reportAsReader(cookie, before.main, before.document));
   check(
     reports.length === 1 && isDeepStrictEqual(await openReports(cookie), reports),
@@ -1574,33 +1782,102 @@ async function checkUpgraded(before) {
     check(merged.status === 200, `upgrade: #${number} from before the upgrade merges`);
     head = merged.json.commit;
   }
+  await checkInstructions(before, head);
+
+  // What only the new version stores is seeded as well by now.
+  const help = { text: "Schichtleitung fragen", link: null };
+  const helped = await request("PUT", "/api/v1/admin/reader-report-help", { cookie, body: help });
+  check(helped.status === 200, "upgrade: an admin says where readers find help");
+  const unseeded = unseededTables(await readTables(fixtureSql));
+  check(
+    unseeded.length === 0,
+    `upgrade: every table of this version is in use, or named in UNSEEDED_TABLES${unseeded.map((table) => ` (${table})`).join("")}`,
+  );
 }
 
 /**
- * The upgrade of docs/operate/install.md: the release `options.upgradeFrom` from its own
- * compose.yaml, filled, then this checkout's compose.yaml and image on the same volumes, with the
- * same env file but for C4V_IMAGE.
+ * The warnings about missing work instructions as the notes of 0.6.1 promise them: none by the upgrade,
+ * and those of a department once it has an instruction. An example without documents gets its first ones
+ * here, approved, found and confirmed like the later examples' own.
+ */
+async function checkInstructions(before, main) {
+  const { cookie } = before;
+  // From 0.6.1 on the example itself asks for all of them (`workInstructionWarnings`).
+  if (!olderThan(before.version, "0.6.1")) return;
+  const label = "upgrade, first documents";
+  check((await missingInstructions(cookie)) === 0, "upgrade: no warning C4V-DOC-006 appears");
+  let head = main;
+  if (before.document === null) {
+    head = await commitToMain(cookie, head, FIRST_INSTRUCTIONS);
+    check((await missingInstructions(cookie)) === 0, `${label}: nor in another department`);
+    const { approval, basis } = await documentApproval(cookie);
+    check(approval.person !== null && basis.length > 0, `${label}: the text has its approval`);
+    await findsDocument(cookie, label);
+  }
+  await commitToMain(cookie, head, SALES_INSTRUCTION);
+  check(
+    (await missingInstructions(cookie)) === 1,
+    "upgrade: a department with its first work instruction is told what is missing",
+  );
+  if (before.confirmation === null) {
+    const confirm = before.document === null ? confirmDocument : confirmChangedStep;
+    check((await confirm(cookie))?.changes.length === 0, "upgrade: a text can be confirmed");
+  }
+}
+
+/**
+ * The upgrade of docs/operate/install.md, once per release of `options.upgradeFrom`, one after the other
+ * on the same port: the image is built once, and a failed one does not hide the next.
  */
 async function upgradeSmoke(options) {
+  const pulled = [];
+  const failed = [];
+  let versions = [];
+  try {
+    versions = await resolveUpgradeVersions(options.upgradeFrom);
+    if (options.keep && versions.length > 1) throw new Error("--keep needs one starting release");
+    console.log(`Upgrading from ${versions.join(", ")}`);
+    if (options.build) {
+      const built = createStack({ ...options, version: "smoke" });
+      console.log(`Building ${built.image} ...`);
+      await built.build({ echo: true, detailLines: 5 }).finally(built.dispose);
+    }
+    for (const from of versions) {
+      const start = Date.now();
+      if (!(await upgradeFrom(from, options, pulled))) failed.push(from);
+      console.log(`${from}: ${Math.round((Date.now() - start) / 1000)} s\n`);
+    }
+  } catch (error) {
+    failed.push(options.upgradeFrom);
+    console.error(`\n${error instanceof Error ? error.message : error}`);
+  }
+  await removeImage(pulled);
+  if (options.build && !options.keepImage && !options.keep) await removeImage(options.image);
+  if (failed.length > 0) console.error(`Upgrade test failed from ${failed.join(", ")}.`);
+  return failed.length > 0 ? 1 : 0;
+}
+
+/**
+ * The upgrade from release `from`: its own compose.yaml and image, filled, then this checkout's
+ * compose.yaml and image on the same volumes, with the same env file but for C4V_IMAGE. Mail is switched
+ * on with a server that nobody answers at, so the queue is a real one and nothing leaves. The images it
+ * downloads join `pulled`. Answers whether everything is there.
+ */
+async function upgradeFrom(from, options, pulled) {
   const project = `${options.project}-upgrade`;
   const common = {
     project,
     port: options.port,
     publicUrl: `http://localhost:${options.port}`,
+    env: { C4V_SMTP_URL: "smtp://127.0.0.1:9", C4V_MAIL_FROM: "c4visual@example.com" },
   };
   const next = createStack({ ...common, image: options.image, version: "smoke" });
   stack = next;
   base = next.baseUrl;
   let old;
-  const pulled = [];
   let failed = false;
   try {
-    if (options.build) {
-      console.log(`Building ${next.image} ...`);
-      await next.build({ echo: true, detailLines: 5 });
-    }
     await next.down();
-    const from = await resolveUpgradeVersion(options.upgradeFrom);
     console.log(`Fetching release ${from} ...`);
     const release = await releaseFiles(from, path.join(next.work, "release"));
     example = release.example;
@@ -1615,6 +1892,7 @@ async function upgradeSmoke(options) {
     // The images this run downloads go again at its end; one that was there stays.
     const images = (await old.compose(["config", "--images"])).stdout.toString("utf8").trim();
     for (const image of images.split(/\r?\n/)) {
+      if (pulled.includes(image)) continue;
       await run("docker", ["image", "inspect", image]).catch(() => pulled.push(image));
     }
     await old.compose(["pull", "--quiet"], { detailLines: 5 });
@@ -1622,7 +1900,9 @@ async function upgradeSmoke(options) {
     console.log(`Starting release ${from} as ${project} on ${old.publicUrl} ...`);
     const released = await waitHealthy();
     check(released.version === from, `release ${released.version} is running`);
-    const before = await fillRelease();
+    const before = await fillRelease(common.publicUrl);
+    before.version = from;
+    before.refs = await allRefs();
 
     await old.compose(["stop", "c4visual"]);
     // The crash of submitHalfway is over. Its lease (one minute) would have run out during a real
@@ -1630,6 +1910,12 @@ async function upgradeSmoke(options) {
     await fixtureSql(`DROP FUNCTION smoke_stop_submission() CASCADE;
       UPDATE interview_submission_attempts SET execution_expires_at=now()-interval '1 minute'
       WHERE state='pending';`);
+    before.tables = await readTables(fixtureSql);
+    const unseeded = unseededTables(before.tables);
+    check(
+      unseeded.length === 0,
+      `every table of ${from} has a row, or is named in UNSEEDED_TABLES${unseeded.map((table) => ` (${table})`).join("")}`,
+    );
     writeFileSync(next.envFile, withImage(readFileSync(old.envFile, "utf8"), next.image));
     stack = next;
     console.log(`Upgrading ${project} to ${next.image} ...`);
@@ -1638,7 +1924,11 @@ async function upgradeSmoke(options) {
       upgraded.commit !== released.commit,
       `the new version runs on the volumes of ${released.version} (${upgraded.version})`,
     );
+    await checkFirstStart(before, Date.now());
     await checkUpgraded(before);
+    const errors = errorLines(await stack.logs({ tail: "all", services: ["c4visual"] }));
+    for (const line of errors.slice(0, 5)) console.error(line.slice(0, 1000));
+    check(errors.length === 0, "upgrade: the log of the new version holds no error");
     console.log(`Upgrade test from ${from} passed.`);
   } catch (error) {
     failed = true;
@@ -1652,14 +1942,12 @@ async function upgradeSmoke(options) {
     );
     console.log(`(hash-password.mjs) into C4V_ADMIN_PASSWORD_HASH of ${stack.envFile}.`);
     console.log(`Remove it:\n  ${stack.downCommand}`);
-    return failed ? 1 : 0;
+    return !failed;
   }
   await stack.remove().catch((error) => console.error(error.message));
-  await removeImage(pulled);
-  if (options.build && !options.keepImage) await removeImage(options.image);
   old?.dispose();
   next.dispose();
-  return failed ? 1 : 0;
+  return !failed;
 }
 
 async function main(options) {

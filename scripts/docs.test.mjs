@@ -42,6 +42,7 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { OLDEST_RELEASE } from "../apps/server/src/db/oldest-release.ts";
 
 const url = (file) => new URL(`../${file}`, import.meta.url);
 const read = (file) => readFileSync(url(file), "utf8");
@@ -1370,6 +1371,24 @@ describe("the operator guides agree with the code (#430)", () => {
       // The mail guide names the step that stops a leaver's mails by its number.
       expect(read(`${folder}/email-notifications.md`).replace(/\s+/g, " ")).toContain(mailStep);
     }
+  });
+
+  test("the install guide and the release runbook name the oldest release that upgrades directly", () => {
+    const { version } = OLDEST_RELEASE;
+    for (const [page, sentence] of [
+      ["docs/operate/install.md", `is supported from version ${version} or later`],
+      ["docs/de/operate/install.md", `ist ab Version ${version} unterstützt`],
+      ["docs/process/release.md", `**oldest supported release**, today ${version}:`],
+    ]) {
+      expect(read(page).replace(/\s+/g, " "), page).toContain(sentence);
+    }
+    // The line an admin finds in the log.
+    for (const page of ["docs/operate/install.md", "docs/de/operate/install.md"]) {
+      expect(read(page), page).toContain(`\`The database is from a C4visual before ${version}\``);
+    }
+    expect(read("apps/server/src/db/migrate.ts")).toContain(
+      "`The database is from a C4visual before ${oldest.version},",
+    );
   });
 
   test("the audit log's list names every type of its filter", () => {
