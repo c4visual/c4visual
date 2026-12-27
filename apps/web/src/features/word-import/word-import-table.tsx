@@ -58,6 +58,8 @@ export interface WordImportTableProps {
   readonly currentRef: string;
   readonly compiled: Compiled;
   readonly rows: readonly ImportRow[];
+  /** What each file is called on the page (`shownNames`). */
+  readonly names: ReadonlyMap<string, string>;
   readonly choices: ImportChoices;
   readonly marked: ReadonlySet<string>;
   readonly onMark: (keys: ReadonlySet<string>) => void;
@@ -142,7 +144,8 @@ function Row(
   const { t } = useTranslation();
   const pt = usePlainT();
   const { row, choices, busy, onChange } = props;
-  const { value, fileName: file } = row;
+  const { value } = row;
+  const file = props.names.get(row.key) ?? row.fileName;
   const failed = row.state === "failed";
   const replacement = props.replacements.get(row.key);
   // Of a document that is only replaced nothing but the text changes.
@@ -227,6 +230,7 @@ function Row(
           )}
           <button
             type="button"
+            data-remove=""
             aria-label={t("wordImport.page.removeOf", { file })}
             disabled={busy}
             className={TEXT_BUTTON}
@@ -251,7 +255,8 @@ function Place(
   const { t } = useTranslation();
   const content = useContentLocale();
   const { choices, compiled, fixed, set } = props;
-  const { value, fileName: file } = props.row;
+  const { value } = props.row;
+  const file = props.names.get(props.row.key) ?? props.row.fileName;
   if (value.kind === "system_guide") {
     return (
       <select
@@ -351,11 +356,16 @@ function Existing(
         </Link>
       </span>
       <select
-        aria-label={t("wordImport.page.existsLabel", { file: row.fileName })}
+        aria-label={t("wordImport.page.existsLabel", {
+          file: props.names.get(row.key) ?? row.fileName,
+        })}
         value={replace ? "replace" : "new"}
         disabled={props.busy}
         onChange={(event) => {
-          const answer = event.currentTarget.value === "replace" ? "replace" : "new";
+          const answer = {
+            document: document.key,
+            replace: event.currentTarget.value === "replace",
+          };
           props.onChange(row.key, (before) => ({ ...before, answer }));
         }}
         className={fieldClass(undefined, SELECT)}
@@ -463,7 +473,8 @@ export function BulkBar(props: {
   const change: BulkValue = {
     kind: kind === "" ? undefined : kind,
     place: guide || place === "" ? undefined : placeFrom(place),
-    system: guide ? ((system === "*" ? "" : system) as LandscapeKey | "") : undefined,
+    // Only what is chosen: a guide keeps the system it has.
+    system: system === "" ? undefined : ((system === "*" ? "" : system) as LandscapeKey | ""),
   };
   const field = (name: string, label: string, control: ReactNode) => (
     <div className="flex min-w-[180px] flex-1 flex-col gap-1.5">

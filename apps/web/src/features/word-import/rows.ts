@@ -9,6 +9,7 @@ import type {
 } from "@c4visual/api-contract";
 import {
   type CompanyModel,
+  type DocumentKey,
   type DocumentKind,
   describedTarget,
   elementsOfKind,
@@ -44,13 +45,18 @@ export interface ImportRow {
   /** Why it was not read, or why its proposal was not made. */
   readonly problem?: WordImportProblem;
   readonly value: RowValue;
-  /** The person's answer where a document of the same name is there already; none: what `replacements` suggests. */
-  readonly answer?: "replace" | "new";
+  /**
+   * The person's answer about a document of the same name that is there already; none, or one about another document:
+   * what `replacements` suggests.
+   */
+  readonly answer?: { readonly document: DocumentKey; readonly replace: boolean };
 }
 
 /** The name of the document a file becomes: the file's own without its ending. */
 export function documentName(fileName: string): string {
+  // A Mac writes „ä“ as two characters.
   const name = fileName
+    .normalize("NFC")
     .replace(/\.docx?$/i, "")
     .replaceAll("_", " ")
     .replaceAll(/\s+/g, " ")
@@ -107,6 +113,20 @@ export function bulkValue(value: RowValue, { kind, place, system }: BulkValue): 
           place,
         );
   return kind === undefined ? placed : changedValue(placed, { kind });
+}
+
+/** How the page names each file: one of several with the same name has its number behind it. */
+export function shownNames(rows: readonly ImportRow[]): ReadonlyMap<string, string> {
+  const names = rows.map(({ fileName }) => fileName);
+  const seen = new Map<string, number>();
+  return new Map(
+    rows.map(({ key, fileName }) => {
+      const number = (seen.get(fileName) ?? 0) + 1;
+      seen.set(fileName, number);
+      const alone = names.indexOf(fileName) === names.lastIndexOf(fileName);
+      return [key, alone ? fileName : `${fileName} (${number})`];
+    }),
+  );
 }
 
 /** Whether something a proposal needs is missing in the row. */
@@ -192,7 +212,8 @@ export function replacements(
       processes(document).some((key) => key === process);
     const document = same.find(fits) ?? same[0];
     if (document === undefined) continue;
-    const replace = row.answer === undefined ? fits(document) : row.answer === "replace";
+    const { answer } = row;
+    const replace = answer?.document === document.key ? answer.replace : fits(document);
     if (replace) used.add(document.key);
     found.set(row.key, { document, replace });
   }
@@ -200,7 +221,8 @@ export function replacements(
 }
 
 function sameName(a: string, b: string): boolean {
-  const plain = (name: string) => name.trim().replaceAll(/\s+/g, " ").toLowerCase();
+  const plain = (name: string) =>
+    name.normalize("NFC").trim().replaceAll(/\s+/g, " ").toLowerCase();
   return plain(a) === plain(b);
 }
 

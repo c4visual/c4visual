@@ -6392,8 +6392,10 @@
       "dialogTitle_other": "{{count}} Vorschläge in {{target}} übernehmen?",
       "done_one": "{{count}} Vorschlag übernommen.",
       "done_other": "{{count}} Vorschläge übernommen.",
+      "failed": "Das hat nicht geklappt. Die übrigen Vorschläge sind noch markiert.",
+      "forbidden": "Dafür fehlen Ihnen die Rechte.",
       "mark": "Vorschlag #{{number}} markieren",
-      "network": "Die Verbindung zum Server ist abgebrochen. Die übrigen Vorschläge sind noch markiert.",
+      "network": "Die Verbindung zum Server ist abgebrochen. Was schon übernommen ist, zeigt die Liste; die übrigen Vorschläge sind noch markiert.",
       "none": "Markieren Sie Vorschläge, um sie zusammen zu übernehmen.",
       "origin": "Word-Import",
       "pending": "{{done}} von {{count}} Vorschlägen bearbeitet",
@@ -8468,6 +8470,7 @@
       "keep": "Weiter bearbeiten",
       "kindOf": "Art von {{file}}",
       "leave": "Verlassen",
+      "leaveSaving": "Was gerade gesendet wird, wird noch zum Vorschlag. Die übrigen Dateien werden verworfen.",
       "leaveText": "Die Dateien in der Tabelle sind noch nicht vorgeschlagen. Beim Verlassen werden sie verworfen.",
       "leaveTitle": "Import verlassen?",
       "limits": "Bis zu {{files}} Word-Dateien (.docx) auf einmal.",
@@ -8502,6 +8505,9 @@
       "saving": "{{done}} von {{count}} Dokumenten vorgeschlagen",
       "sent_one": "{{count}} Vorschlag gesendet",
       "sent_other": "{{count}} Vorschläge gesendet",
+      "sessionLeave": "Verwerfen und anmelden",
+      "sessionText": "Ihre Sitzung ist beendet. Melden Sie sich in einem anderen Tab erneut an und machen Sie dann hier weiter. Wenn Sie sich auf dieser Seite anmelden, gehen die Dateien in der Tabelle verloren.",
+      "sessionTitle": "Sitzung beendet",
       "stepOf": "Schritt von {{file}}",
       "subtitle": "Aus Word-Dateien werden Dokumente mit Text und Bildern. Zuerst sind es Vorschläge, die ein Experte prüft.",
       "systemOf": "System von {{file}}",
@@ -8509,7 +8515,7 @@
       "target": "Die Dokumente kommen in",
       "targetFixed": "Solange Dateien in der Tabelle stehen, bleibt es bei diesem Stand.",
       "title": "Word-Dateien einbringen",
-      "tooMany": "Ein Import nimmt höchstens {{max}} Dateien auf. {{names}} wurden nicht übernommen.",
+      "tooMany": "Ein Import nimmt höchstens {{max}} Dateien auf. Nicht aufgenommen: {{names}}.",
       "unchanged_one": "Eine Datei war unverändert und brauchte keinen Vorschlag.",
       "unchanged_other": "{{count}} Dateien waren unverändert und brauchten keinen Vorschlag.",
       "waiting": "Wartet",
@@ -8522,6 +8528,7 @@
       "systems": "Dokumente zu den Systemen"
     },
     "save": {
+      "again": "Der Import war abgelaufen. Die Dateien werden noch einmal gelesen, Ihre Angaben bleiben. Senden Sie danach erneut.",
       "errors": "Der Vorschlag brächte neue Fehler in das Modell. Ein Experte kann im Editor nachsehen.",
       "failed": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
       "forbidden": "Dafür fehlen Ihnen die Rechte. Key-User bringen Dokumente für ihre eigenen Abteilungen ein, Systemanleitungen nur Experten.",
@@ -8530,6 +8537,7 @@
       "picturesFull": "Der Speicher für Bilder ist voll. Wenden Sie sich an die Administration.",
       "refChanged": "Dieser Stand wurde ersetzt. Laden Sie die Seite neu.",
       "refGone": "Diesen Stand gibt es nicht mehr.",
+      "sessionEnded": "Ihre Sitzung ist beendet. Melden Sie sich in einem anderen Tab erneut an und machen Sie dann hier weiter. Die Tabelle bleibt stehen.",
       "tooLarge": "Die Texte für diesen Prozess, diese Abteilung oder dieses System sind zusammen zu groß. Bringen Sie sie in mehreren Schritten ein."
     }
   }

@@ -56,7 +56,10 @@ export function KeptProposalNote(props: {
  * back here the page finds the new session (`useHeldSession`) and the note goes. The read-only
  * note's look (ProcessEdit designs).
  */
-export function SessionEndedNote() {
+export function SessionEndedNote(props: {
+  /** Of another page that keeps its work; default: the process editor's. */
+  readonly text?: string;
+}) {
   const { t } = useTranslation();
   return (
     <Note
@@ -69,7 +72,7 @@ export function SessionEndedNote() {
       }
     >
       <b className="text-text">{t("processEdit.sessionEnded.label")}</b>{" "}
-      {t("processEdit.sessionEnded.note")}
+      {props.text ?? t("processEdit.sessionEnded.note")}
     </Note>
   );
 }

@@ -18,9 +18,21 @@ type Refused = Pick<ApiError, "code" | "details">;
 
 const MIB = 1024 * 1024;
 
-/** The import is gone, and with it everything the server had read. */
+/** The import is gone, and with it everything the server had read; or it lacks a file. */
 export function isImportGone(error: unknown): boolean {
   return error instanceof ApiRequestError && error.code === "word_import_not_found";
+}
+
+export function isSessionEnded(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "unauthenticated";
+}
+
+/** Without an answer, or with a broken one, nobody knows what the server did. */
+export function isAnswerLost(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    (error.status === 0 || error.status >= 500 || error.code === "invalid_response")
+  );
 }
 
 /** `addWordImportFile` was refused. */
@@ -90,6 +102,8 @@ function general({ code, details }: Refused | ApiRequestError): WordImportProble
       return { key: "wordImport.errors.word_import_not_found" };
     case "network_error":
       return { key: "wordImport.save.network" };
+    case "unauthenticated":
+      return { key: "wordImport.save.sessionEnded" };
     default:
       return { key: "wordImport.save.failed" };
   }

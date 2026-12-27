@@ -103,7 +103,7 @@ Wer viele Word-Dateien einbringt, macht viele Vorschläge auf einmal. Sie bekomm
 die Liste nur mit diesem Import. **Vorschläge ansehen** auf der Seite des Imports tut dasselbe.
 
 1. Öffnen Sie ein oder zwei Vorschläge und sehen Sie sich Texte und Bilder an.
-2. Wechseln Sie in den **Experten**-Modus und markieren Sie die Vorschläge in der Liste, oder alle mit dem Kästchen im
+2. Wählen Sie oben den Modus **Expert** und markieren Sie die Vorschläge in der Liste, oder alle mit dem Kästchen im
    Kopf der Tabelle.
 3. **8 Vorschläge übernehmen** fragt einmal nach und nennt das Ziel.
 

@@ -6392,8 +6392,10 @@
       "dialogTitle_other": "Accept {{count}} proposals into {{target}}?",
       "done_one": "{{count}} proposal accepted.",
       "done_other": "{{count}} proposals accepted.",
+      "failed": "That did not work. The other proposals are still marked.",
+      "forbidden": "You do not have the rights for this.",
       "mark": "Mark proposal #{{number}}",
-      "network": "The connection to the server broke. The other proposals are still marked.",
+      "network": "The connection to the server broke. The list shows what has been accepted; the other proposals are still marked.",
       "none": "Mark proposals to accept them together.",
       "origin": "Word import",
       "pending": "{{done}} of {{count}} proposals handled",
@@ -8468,6 +8470,7 @@
       "keep": "Keep editing",
       "kindOf": "Kind of {{file}}",
       "leave": "Leave",
+      "leaveSaving": "What is being sent right now still becomes a proposal. The other files are discarded.",
       "leaveText": "The files in the table are not proposed yet. They are discarded when you leave.",
       "leaveTitle": "Leave the import?",
       "limits": "Up to {{files}} Word files (.docx) at once.",
@@ -8502,6 +8505,9 @@
       "saving": "{{done}} of {{count}} documents proposed",
       "sent_one": "{{count}} proposal sent",
       "sent_other": "{{count}} proposals sent",
+      "sessionLeave": "Discard and sign in",
+      "sessionText": "Your session has ended. Sign in again in another tab, then go on here. If you sign in on this page, the files in the table are lost.",
+      "sessionTitle": "Session ended",
       "stepOf": "Step of {{file}}",
       "subtitle": "Word files become documents with their text and pictures. First they are proposals that an expert reviews.",
       "systemOf": "System of {{file}}",
@@ -8509,7 +8515,7 @@
       "target": "The documents go to",
       "targetFixed": "While there are files in the table, the version stays the same.",
       "title": "Bring in Word files",
-      "tooMany": "One import takes at most {{max}} files. {{names}} were left out.",
+      "tooMany": "One import takes at most {{max}} files. Left out: {{names}}.",
       "unchanged_one": "One file was unchanged and needed no proposal.",
       "unchanged_other": "{{count}} files were unchanged and needed no proposal.",
       "waiting": "Waiting",
@@ -8522,6 +8528,7 @@
       "systems": "Documents about the systems"
     },
     "save": {
+      "again": "The import had expired. The files are read again and what you entered stays. Send them again afterwards.",
       "errors": "The proposal would bring new errors into the model. An expert can look into it in the editor.",
       "failed": "That did not work. Please try again.",
       "forbidden": "You do not have the rights for this. Key users bring in documents for their own departments; guides to systems are for experts.",
@@ -8530,6 +8537,7 @@
       "picturesFull": "The store for pictures is full. Please contact your administrator.",
       "refChanged": "This version was replaced. Reload the page.",
       "refGone": "This version no longer exists.",
+      "sessionEnded": "Your session has ended. Sign in again in another tab, then go on here. The table stays.",
       "tooLarge": "The texts for this process, department or system are too large together. Bring them in in several steps."
     }
   }

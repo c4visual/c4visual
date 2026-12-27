@@ -26,7 +26,7 @@ const LIST = [
 ];
 
 function app(
-  answer: (request: MergeImportProposalsRequest, call: number) => Response,
+  answer: (request: MergeImportProposalsRequest, call: number) => Response | Promise<Response>,
   role: "expert" | "keyuser" = "expert",
   url = `/r/main/review?import=${IMPORT}`,
 ) {
@@ -123,7 +123,7 @@ describe("the proposals of one Word import", () => {
     const { user } = await app((_, call) =>
       call === 1
         ? json(200, { merged: merged([21]), refused: [], waiting: [22] })
-        : json(503, { code: "service_unavailable", message: "x" }),
+        : Promise.reject(new TypeError("connection lost")),
     );
     await screen.findByRole("link", { name: "Dokumente 21" });
     for (const number of [21, 22])
@@ -137,6 +137,20 @@ describe("the proposals of one Word import", () => {
     const box = (number: number) =>
       screen.getByRole<HTMLInputElement>("checkbox", { name: `Vorschlag #${number} markieren` });
     expect([21, 22, 23].map((number) => box(number).checked)).toEqual([false, true, false]);
+    // The keyboard goes on from the result.
+    expect(document.activeElement?.textContent).toContain("1 Vorschlag übernommen.");
+  });
+
+  test("a refusal of the whole request is no broken connection", async () => {
+    const { user } = await app(() => json(403, { code: "forbidden", message: "x" }));
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #21 markieren" }));
+    await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Übernehmen" }),
+    );
+    await shown(() => screen.queryByText("Dafür fehlen Ihnen die Rechte."));
+    expect(screen.queryByText(/übernommen\./)).toBeNull();
   });
 
   test("the list without the filter offers no marks", async () => {

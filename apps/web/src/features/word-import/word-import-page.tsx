@@ -2,12 +2,19 @@
  * „Word-Dateien einbringen“ (`/r/$ref/instructions/import`, #564): up to 50 Word files become documents in one go. The
  * table says what each becomes and what of it is lost; saving makes change proposals, for an Expert as well.
  */
-import { hasRole, ROUTES, routeUrl, WORD_IMPORT_LIMITS, WritableRef } from "@c4visual/api-contract";
+import {
+  hasRole,
+  ROUTES,
+  routeUrl,
+  type Session,
+  WORD_IMPORT_LIMITS,
+  WritableRef,
+} from "@c4visual/api-contract";
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { FileUpIcon } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { LeaveDialog } from "../../components/leave-dialog";
@@ -17,20 +24,26 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useRefs, useSession } from "../../lib/api";
+import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
+import { showsEditEntries } from "../../preferences/audience";
+import { useAudience } from "../../preferences/audience-provider";
 import { DocumentMarkdown } from "../documents/document-markdown";
-import { useDepartmentAccess } from "../documents/link-document-dialog";
 import { fieldClass, LABEL } from "../edit/fields";
+import { type HeldSession, useHeldSession } from "../process-edit/held-session";
+import { SessionEndedNote } from "../process-edit/page-notes";
 import { type Compiled, useCompiled } from "../views/compiled";
 import { Panel, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { proposedDocumentsQuery } from "./queries";
 import {
+  type DepartmentOption,
   departmentChoices,
   type ImportRow,
   isIncomplete,
   openProposalsOf,
   replacements,
   savedRow,
+  shownNames,
   systemChoices,
 } from "./rows";
 import { type SentImport, useWordImport } from "./use-word-import";
@@ -39,24 +52,30 @@ import { BulkBar, kindsOf, LostList, ProblemText, WordImportTable } from "./word
 /** What the file picker offers; the server decides what it can read. */
 const ACCEPT = ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-/** The departments the user may bring documents in for here; empty: the page and its button are not for them. */
-export function useImportDepartments(currentRef: string, compiled: Compiled | undefined) {
+/**
+ * The departments the user may bring documents in for here, by role and scope; empty: the page is not for them. The
+ * page follows the role, whatever mode shows it: changing the mode must not take a filled table away.
+ */
+function useImportDepartments(
+  currentRef: string,
+  compiled: Compiled | undefined,
+  session: Session | undefined,
+) {
   const { locale } = useLocale();
-  const access = useDepartmentAccess(currentRef);
-  const session = useSession().data;
   const writable = WritableRef.safeParse(currentRef).success;
-  const expert = session?.role != null && hasRole(session.role, "expert");
-  const departments = useMemo(
-    () =>
-      compiled === undefined || !writable
-        ? []
-        : departmentChoices(
-            compiled.model,
-            (department) => access(department) !== undefined,
-            locale,
-          ),
-    [compiled, writable, access, locale],
-  );
+  const role = session?.role ?? undefined;
+  const expert = role !== undefined && hasRole(role, "expert");
+  const scope = session?.departments;
+  const departments = useMemo(() => {
+    if (compiled === undefined || !writable || role === undefined || !hasRole(role, "keyuser")) {
+      return [];
+    }
+    return departmentChoices(
+      compiled.model,
+      (department) => expert || scope?.includes(department) === true,
+      locale,
+    );
+  }, [compiled, writable, role, expert, scope, locale]);
   return { departments, expert, writable };
 }
 
@@ -66,8 +85,10 @@ export function WordImportButton(props: {
   readonly compiled: Compiled;
 }) {
   const { t } = useTranslation();
-  const { departments } = useImportDepartments(props.currentRef, props.compiled);
-  if (departments.length === 0) return null;
+  const { audience } = useAudience();
+  const session = useSession().data;
+  const { departments } = useImportDepartments(props.currentRef, props.compiled, session);
+  if (departments.length === 0 || !showsEditEntries(audience)) return null;
   return (
     <Button asChild>
       <Link to="/r/$ref/instructions/import" params={{ ref: props.currentRef }}>
@@ -81,7 +102,14 @@ export function WordImportButton(props: {
 export function WordImportPage({ currentRef }: { readonly currentRef: string }) {
   const { t } = useTranslation();
   const compiled = useCompiled(currentRef);
-  const { departments, writable } = useImportDepartments(currentRef, compiled.data);
+  // Files in the table: then a session that ends does not take them away (`useHeldSession`).
+  const working = useRef(false);
+  const held = useHeldSession(working);
+  const { departments, expert, writable } = useImportDepartments(
+    currentRef,
+    compiled.data,
+    held.session,
+  );
   return (
     <>
       <PageHeader
@@ -103,22 +131,52 @@ export function WordImportPage({ currentRef }: { readonly currentRef: string }) 
             </PanelMessage>
           </Panel>
         ) : (
-          <WordImport currentRef={currentRef} compiled={compiled.data} />
+          <WordImport
+            currentRef={currentRef}
+            compiled={compiled.data}
+            departments={departments}
+            expert={expert}
+            held={held}
+            working={working}
+          />
         ))}
     </>
   );
 }
 
-function WordImport(props: { readonly currentRef: string; readonly compiled: Compiled }) {
+function WordImport(props: {
+  readonly currentRef: string;
+  readonly compiled: Compiled;
+  readonly departments: readonly DepartmentOption[];
+  readonly expert: boolean;
+  readonly held: HeldSession;
+  readonly working: { current: boolean };
+}) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { currentRef, compiled } = props;
-  const { departments, expert } = useImportDepartments(currentRef, compiled);
+  const { currentRef, compiled, departments, expert, held } = props;
   const work = useWordImport();
   const { rows, saving } = work;
+  props.working.current = rows.length > 0;
+  const names = useMemo(() => shownNames(rows), [rows]);
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const [previewed, setPreviewed] = useState<ImportRow>();
   const picker = useRef<HTMLInputElement>(null);
+  const chooser = useRef<HTMLButtonElement>(null);
+  const table = useRef<HTMLDivElement>(null);
+  // The row whose button gets the focus of one that is gone; `null`: none is left.
+  const focusNext = useRef<string | null>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: after the rows were drawn anew
+  useEffect(() => {
+    const next = focusNext.current;
+    if (next === undefined) return;
+    focusNext.current = undefined;
+    const button =
+      next === null
+        ? null
+        : table.current?.querySelector<HTMLElement>(`[data-file="${next}"] [data-remove]`);
+    (button ?? chooser.current)?.focus();
+  }, [rows]);
   const choices = useMemo(
     () => ({
       departments,
@@ -148,10 +206,30 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
   const markedRows = rows.filter(({ key }) => marked.has(key));
 
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => rows.length > 0 && current.pathname !== next.pathname,
+    shouldBlockFn: ({ current, next }) =>
+      rows.length > 0 && !signedOut.current && current.pathname !== next.pathname,
     enableBeforeUnload: () => rows.length > 0,
     withResolver: true,
   });
+
+  // Signing out asks as leaving does; then nothing more is asked.
+  const signedOut = useRef(false);
+  const [signingOut, setSigningOut] = useState<(leave: boolean) => void>();
+  const hasRows = rows.length > 0;
+  const { discard } = work;
+  const guard = useMemo(
+    (): SignOutGuard | undefined =>
+      hasRows
+        ? {
+            confirm: () => new Promise<boolean>((resolve) => setSigningOut(() => resolve)),
+            release: () => {
+              signedOut.current = true;
+            },
+          }
+        : undefined,
+    [hasRows],
+  );
+  useSignOutGuard(guard);
 
   const [only] = departments;
   const choose = (files: FileList | null) => {
@@ -161,13 +239,37 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
     if (list.length > 0) work.add(list, departments.length === 1 && only ? only.key : "");
   };
   const remove = (keys: ReadonlySet<string>) => {
+    const last = rows.findLastIndex(({ key }) => keys.has(key));
+    const next =
+      rows.slice(last + 1).find(({ key }) => !keys.has(key)) ??
+      rows.findLast(({ key }) => !keys.has(key));
+    focusNext.current = next?.key ?? null;
     work.remove(keys);
     setMarked(new Set([...marked].filter((key) => !keys.has(key))));
   };
   const save = () => {
     const files = ready.flatMap((row) => savedRow(row, replaced.get(row.key)) ?? []);
     setMarked(new Set());
-    void work.save({ target: currentRef, base: compiled.commit, locale, files });
+    const request = { target: currentRef, base: compiled.commit, locale, files };
+    // After the session ended: the person may be signed in again by now, in another tab.
+    void (held.lost ? held.check() : Promise.resolve()).then(() => work.save(request));
+  };
+  const leaving = blocker.status === "blocked" || signingOut !== undefined;
+  const ended = held.ended && signingOut === undefined;
+  const leave = () => {
+    if (!ended) discard();
+    if (signingOut === undefined) {
+      if (held.lost) held.release();
+      blocker.proceed?.();
+      return;
+    }
+    signingOut(true);
+    setSigningOut(undefined);
+  };
+  const stay = () => {
+    if (signingOut === undefined) return blocker.reset?.();
+    signingOut(false);
+    setSigningOut(undefined);
   };
 
   return (
@@ -190,6 +292,7 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
             onChange={(event) => choose(event.currentTarget.files)}
           />
           <Button
+            ref={chooser}
             variant={rows.length === 0 ? "primary" : "secondary"}
             disabled={busy}
             onClick={() => picker.current?.click()}
@@ -214,6 +317,9 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
           </DialogNote>
         )}
       </Panel>
+      {held.ended && rows.length > 0 && (
+        <SessionEndedNote text={t("wordImport.save.sessionEnded")} />
+      )}
       {rows.length > 0 && (
         <Panel>
           {markedRows.length > 0 && (
@@ -228,20 +334,23 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
               onRemove={() => remove(marked)}
             />
           )}
-          <WordImportTable
-            currentRef={currentRef}
-            compiled={compiled}
-            rows={rows}
-            choices={choices}
-            marked={marked}
-            onMark={setMarked}
-            replacements={replaced}
-            openProposals={inProposals}
-            busy={busy}
-            onChange={work.change}
-            onPreview={setPreviewed}
-            onRemove={remove}
-          />
+          <div ref={table}>
+            <WordImportTable
+              currentRef={currentRef}
+              compiled={compiled}
+              rows={rows}
+              names={names}
+              choices={choices}
+              marked={marked}
+              onMark={setMarked}
+              replacements={replaced}
+              openProposals={inProposals}
+              busy={busy}
+              onChange={work.change}
+              onPreview={setPreviewed}
+              onRemove={remove}
+            />
+          </div>
           <div className="flex flex-col gap-3 border-border border-t px-[18px] py-4">
             <DialogNote>{t("wordImport.page.privacy")}</DialogNote>
             {work.problem !== undefined && (
@@ -277,16 +386,19 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
         />
       )}
       <LeaveDialog
-        open={blocker.status === "blocked"}
-        title={t("wordImport.page.leaveTitle")}
-        description={t("wordImport.page.leaveText")}
-        leaveLabel={t("wordImport.page.leave")}
+        open={leaving}
+        title={t(ended ? "wordImport.page.sessionTitle" : "wordImport.page.leaveTitle")}
+        description={t(
+          ended
+            ? "wordImport.page.sessionText"
+            : busy
+              ? "wordImport.page.leaveSaving"
+              : "wordImport.page.leaveText",
+        )}
+        leaveLabel={t(ended ? "wordImport.page.sessionLeave" : "wordImport.page.leave")}
         keepLabel={t("wordImport.page.keep")}
-        onLeave={() => {
-          work.discard();
-          blocker.proceed?.();
-        }}
-        onKeep={() => blocker.reset?.()}
+        onLeave={leave}
+        onKeep={stay}
       />
     </div>
   );
@@ -342,12 +454,12 @@ function Sent(props: {
     >
       <div className="flex flex-[1_1_320px] flex-col gap-1 text-[13px] leading-[19px]">
         <p className="font-semibold text-base">
-          {t("wordImport.page.sent", { count: sent.proposals.length })}
+          {t("wordImport.page.sent", { count: sent.proposals })}
         </p>
         {sent.unchanged > 0 && <p>{t("wordImport.page.unchanged", { count: sent.unchanged })}</p>}
         {rest > 0 && <p>{t("wordImport.page.rest", { count: rest })}</p>}
       </div>
-      {sent.proposals.length > 0 && (
+      {sent.proposals > 0 && (
         <Button asChild variant={rest === 0 ? "primary" : "secondary"}>
           <Link to="/r/$ref/review" params={{ ref: props.currentRef }} search={{ import: sent.id }}>
             {t("wordImport.page.open")}

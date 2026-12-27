@@ -16,6 +16,7 @@ import {
   type RowValue,
   replacements,
   savedRow,
+  shownNames,
   systemChoices,
 } from "../src/features/word-import/rows";
 import { ApiRequestError } from "../src/lib/api";
@@ -70,6 +71,8 @@ describe("what a row holds", () => {
   test("the file's name becomes the document's", () => {
     expect(documentName("Ware_scannen  neu.DOCX")).toBe("Ware scannen neu");
     expect(documentName(".docx")).toBe(".docx");
+    // From a Mac: „ü“ as two characters.
+    expect(documentName("Gera\u0308t_pru\u0308fen.docx")).toBe("Gerät prüfen");
     expect(documentName(`${"x".repeat(250)}.docx`)).toHaveLength(200);
   });
 
@@ -96,6 +99,11 @@ describe("what a row holds", () => {
     expect(guide).toMatchObject({ kind: "system_guide", system: "element:erp", department: "" });
     expect(bulkValue(guide, { place })).toMatchObject({ kind: "work_instruction", ...place });
     expect(bulkValue(guide, { kind: "test_case" })).toMatchObject({ department: "", system: "" });
+  });
+
+  test("files of the same name are told apart", () => {
+    const rows = ["A.docx", "B.docx", "A.docx"].map((name, index) => newRow(`${index}`, name, ""));
+    expect([...shownNames(rows).values()]).toEqual(["A.docx (1)", "B.docx", "A.docx (2)"]);
   });
 
   test("a name and a department are needed; a guide has none", () => {
@@ -139,11 +147,15 @@ describe("a document of the same name", () => {
     expect(found(row("a", { name, process: "process:packen" }))).toEqual([
       ["a", "document:lager.scan", false],
     ]);
-    expect(found(row("a", { name, process: "process:packen" }, { answer: "replace" }))).toEqual([
+    const answer = (replace: boolean) =>
+      ({ answer: { document: "document:lager.scan", replace } }) as const;
+    expect(found(row("a", { name, process: "process:packen" }, answer(true)))).toEqual([
       ["a", "document:lager.scan", true],
     ]);
-    expect(found(row("a", { name }, { answer: "new" }))).toEqual([
-      ["a", "document:lager.scan", false],
+    expect(found(row("a", { name }, answer(false)))).toEqual([["a", "document:lager.scan", false]]);
+    // An answer about one document says nothing about another.
+    expect(found(row("a", { name: "Hofordnung" }, answer(false)))).toEqual([
+      ["a", "document:lager.hof", true],
     ]);
     expect(found(row("a", { name, department: "org:buero" }))).toEqual([]);
     expect(found(row("a", { name: "Neustart", kind: "system_guide", department: "" }))).toEqual([

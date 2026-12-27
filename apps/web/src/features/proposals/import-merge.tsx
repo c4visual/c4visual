@@ -13,11 +13,11 @@ import {
 } from "@c4visual/api-contract";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { PROPOSALS_QUERY_KEY } from "./queries";
 
@@ -39,8 +39,8 @@ interface Refused {
 export interface ImportMergeOutcome {
   readonly merged: number;
   readonly refused: readonly Refused[];
-  /** The connection broke before all were handled. */
-  readonly broken: boolean;
+  /** Why not all were handled: the request itself failed. */
+  readonly broken?: "network" | "forbidden" | "failed" | undefined;
 }
 
 export function useImportMerge(
@@ -84,7 +84,7 @@ export function useImportMerge(
     const targets = new Map(items.map(({ number, target }) => [number, target]));
     let left = items.map(({ number, head }) => ({ number, expectedHead: head }));
     let merged = 0;
-    let broken = false;
+    let broken: ImportMergeOutcome["broken"];
     const refused: Refused[] = [];
     setOutcome(undefined);
     setPending({ done: 0, count: items.length });
@@ -102,8 +102,9 @@ export function useImportMerge(
         left = left.filter(({ number }) => waiting.has(number));
         setPending({ done: items.length - left.length, count: items.length });
       }
-    } catch {
-      broken = true;
+    } catch (error) {
+      const code = error instanceof ApiRequestError ? error.code : undefined;
+      broken = code === "network_error" ? "network" : code === "forbidden" ? "forbidden" : "failed";
     }
     setChosen(new Set(left.map(({ number }) => number)));
     setOutcome({ of: wordImport, outcome: { merged, refused, broken } });
@@ -261,12 +262,20 @@ export function ImportMergeResult(props: {
 }) {
   const { t } = useTranslation();
   const { result } = props;
+  const place = useRef<HTMLDivElement>(null);
+  // The button that was pressed is gone: whoever works with the keyboard goes on from the result.
+  useEffect(() => {
+    if (result !== undefined) place.current?.focus();
+  }, [result]);
   return (
-    <div role="status">
+    <div ref={place} role="status" tabIndex={-1} className="outline-none">
       {result !== undefined && (
         <div className="flex flex-col gap-2 border-border border-b px-4 py-3 text-[13px] leading-[19px]">
-          <p className="font-semibold">{t("proposals.import.done", { count: result.merged })}</p>
-          {result.broken && <p>{t("proposals.import.network")}</p>}
+          {/* Without an answer the number is not known. */}
+          {(result.broken === undefined || result.merged > 0) && (
+            <p className="font-semibold">{t("proposals.import.done", { count: result.merged })}</p>
+          )}
+          {result.broken !== undefined && <p>{t(`proposals.import.${result.broken}`)}</p>}
           {result.refused.length > 0 && (
             <>
               <p>{t("proposals.import.refused")}</p>

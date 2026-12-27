@@ -17,6 +17,7 @@ import {
   renderApp,
   session,
 } from "./helpers";
+import { proposal, page as proposalPage } from "./proposal-fixtures";
 import { holds, shown } from "./settle";
 
 const FILES: ReadonlyMap<string, string> = new Map([
@@ -56,6 +57,10 @@ function server(
     read?: (name: string) => Response | undefined;
     answer?: (request: SaveWordImportRequest, call: number) => SaveWordImportResponse | Response;
     documents?: object[];
+    /** What the import holds when it is read again: the files' ids, or `null` when it is gone. */
+    left?: () => string[] | null;
+    /** How many proposals the list says the import has. */
+    proposed?: number;
   } = {},
 ) {
   const saves: SaveWordImportRequest[] = [];
@@ -70,7 +75,7 @@ function server(
       return json(201, {
         id: IMPORT,
         createdAt: "2026-12-27T08:00:00.000Z",
-        expiresAt: "2026-12-28T07:00:00.000Z",
+        expiresAt: "2999-12-28T07:00:00.000Z",
         files: [],
       });
     }
@@ -100,6 +105,23 @@ function server(
         waiting: [],
       };
       return answer instanceof Response ? answer : json(200, answer);
+    }
+    if (method === "GET" && url === path) {
+      const left = options.left?.() ?? null;
+      return left === null
+        ? apiErrorResponse(404, "word_import_not_found")
+        : json(200, {
+            id: IMPORT,
+            createdAt: "2026-12-27T08:00:00.000Z",
+            expiresAt: "2999-12-28T07:00:00.000Z",
+            files: left.map((id) => ({ id, name: "x.docx", bytes: 1, pictures: [], lost: [] })),
+          });
+    }
+    if (method === "GET" && url.startsWith("/api/v1/proposals?")) {
+      return json(
+        200,
+        proposalPage(Array.from({ length: options.proposed ?? 0 }, (_, n) => proposal(50 + n))),
+      );
     }
     if (method === "DELETE" && url.startsWith(path)) {
       removed.push(url.slice(path.length));
@@ -344,5 +366,149 @@ describe("bringing in Word files", () => {
     await page(mock, "keyuser", "/r/main/instructions");
     await screen.findByRole("heading", { level: 1, name: "Anleitungen" });
     expect(button()).toBeNull();
+  });
+
+  describe("what was entered is not lost", () => {
+    const missing = () => apiErrorResponse(404, "word_import_not_found");
+
+    test("when the mode changes; an admin's start mode opens the page as well", async () => {
+      const mock = server();
+      const { user, choose } = await page(mock, "expert");
+      await choose("A.docx");
+      await user.selectOptions(rowOf("A.docx").getByLabelText(/^Abteilung/), "Zoll");
+      await user.click(screen.getByRole("button", { name: "Management" }));
+      expect(rowOf("A.docx").getByLabelText<HTMLSelectElement>(/^Abteilung/).value).toBe(
+        "org:zoll",
+      );
+    });
+
+    test("when an answer is lost: what the server had proposed leaves the table, the rest goes on", async () => {
+      const mock = server({
+        answer: ({ files }, call) => {
+          if (call === 1) throw new TypeError("connection lost");
+          return {
+            proposals: [{ number: 51, title: "B", files: files.map(({ file }) => file) }],
+            unchanged: [],
+            refused: [],
+            waiting: [],
+          };
+        },
+        left: () => [idOf(2)],
+        proposed: 2,
+      });
+      const { user, choose } = await page(mock);
+      await choose("A.docx", "B.docx");
+      await holds(() => !saveButton().disabled);
+      await user.click(saveButton());
+      await shown(() => screen.queryByText("2 Vorschläge gesendet"));
+      expect(mock.saves.map(({ files }) => files.map(({ file }) => file))).toEqual([
+        [idOf(1), idOf(2)],
+        [idOf(2)],
+      ]);
+      expect(document.querySelectorAll("[data-file]")).toHaveLength(0);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    test("when the import's time was over: its files are read again and keep what was entered", async () => {
+      let gone = true;
+      const mock = server({
+        answer: ({ files }) =>
+          gone
+            ? missing()
+            : {
+                proposals: [{ number: 51, title: "A", files: files.map(({ file }) => file) }],
+                unchanged: [],
+                refused: [],
+                waiting: [],
+              },
+      });
+      const { user, choose } = await page(mock);
+      await choose("A.docx");
+      const process = () => rowOf("A.docx").getByLabelText<HTMLSelectElement>(/^Prozess/);
+      await user.selectOptions(process(), "Ware packen");
+      await user.click(saveButton());
+      await shown(() => screen.queryByText(/Der Import war abgelaufen/));
+      await holds(() => mock.reads.length === 2 && !saveButton().disabled);
+      expect(mock.opened()).toBe(2);
+      expect(process().value).toBe("process:packen");
+      gone = false;
+      await user.click(saveButton());
+      await shown(() => screen.queryByText("1 Vorschlag gesendet"));
+      expect(mock.saves[1]?.files).toMatchObject([{ file: idOf(2), process: "process:packen" }]);
+    });
+
+    test("when the session ends: the table stays and says what to do", async () => {
+      const mock = server({ answer: () => apiErrorResponse(401, "unauthenticated") });
+      const { user, choose, router } = await page(mock);
+      await choose("A.docx");
+      await holds(() => !saveButton().disabled);
+      await user.click(saveButton());
+      await shown(() => screen.queryByText(/Ihre Sitzung ist beendet/));
+      expect(rowOf("A.docx")).toBeDefined();
+      expect(currentPath(router)).toBe("/r/main/instructions/import");
+    });
+
+    test("when somebody signs out: the page asks first", async () => {
+      const mock = server();
+      const { user, choose, router } = await page(mock);
+      await choose("A.docx");
+      const signOut = async () => {
+        // The menu stays open after the person chose to stay.
+        if (screen.queryByRole("menuitem", { name: "Abmelden" }) === null) {
+          screen.getByRole("button", { name: / – Angemeldet als / }).focus();
+          await user.keyboard("{Enter}");
+        }
+        await user.click(await screen.findByRole("menuitem", { name: "Abmelden" }));
+        return within(await screen.findByRole("dialog", { name: "Import verlassen?" }));
+      };
+      await user.click((await signOut()).getByRole("button", { name: "Weiter bearbeiten" }));
+      expect(rowOf("A.docx")).toBeDefined();
+      expect(mock.removed).toEqual([]);
+      await user.click((await signOut()).getByRole("button", { name: "Verlassen" }));
+      await holds(() => currentPath(router) === "/login");
+      expect(mock.removed).toEqual([""]);
+    });
+  });
+
+  test("the bar leaves a guide's system as it is unless one is chosen", async () => {
+    const mock = server();
+    const { user, choose } = await page(mock, "expert");
+    await choose("A.docx");
+    const row = () => rowOf("A.docx");
+    await user.selectOptions(row().getByLabelText(/^Art/), "Systemanleitung");
+    await user.selectOptions(row().getByLabelText(/^System/), "ERP");
+    await user.click(screen.getByRole("checkbox", { name: "A.docx markieren" }));
+    const bar = within(screen.getByRole("region", { name: "Für 1 markierte Datei" }));
+    await user.selectOptions(bar.getByLabelText("Art"), "Systemanleitung");
+    await user.click(bar.getByRole("button", { name: "Übernehmen" }));
+    expect(row().getByLabelText<HTMLSelectElement>(/^System/).value).toBe("element:erp");
+  });
+
+  test("an empty file says so, two of one name are told apart, and the focus stays in the table", async () => {
+    const mock = server();
+    const { user, choose } = await page(mock);
+    const input = await shown(() => document.querySelector<HTMLInputElement>("[data-word-files]"));
+    fireEvent.change(input, { target: { files: [new File([], "Leer.docx")] } });
+    await shown(() => screen.queryByText(/beschädigt/));
+    expect(mock.reads).toEqual([]);
+    await choose("Drucker.docx", "Drucker.docx");
+    const remove = (name: string) => screen.getByRole("button", { name: `${name} entfernen` });
+    remove("Leer.docx").focus();
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(remove("Drucker.docx (1)"));
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(remove("Drucker.docx"));
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dateien wählen" }));
+  });
+
+  test("the fifty-first file is left out by name", async () => {
+    const mock = server();
+    await page(mock);
+    const input = await shown(() => document.querySelector<HTMLInputElement>("[data-word-files]"));
+    const files = Array.from({ length: 51 }, (_, index) => new File([], `d${index + 1}.docx`));
+    fireEvent.change(input, { target: { files } });
+    await shown(() => screen.queryByText(/Nicht aufgenommen: d51\.docx\./));
+    expect(document.querySelectorAll("[data-file]")).toHaveLength(50);
   });
 });
