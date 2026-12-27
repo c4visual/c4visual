@@ -11,6 +11,7 @@ import {
   LanguagesIcon,
   LockKeyholeIcon,
   MailIcon,
+  MessageCircleWarningIcon,
   MonitorIcon,
   MoonIcon,
   PanelLeftCloseIcon,
@@ -344,6 +345,17 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
               <FileWarningIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
               <b>{t("admin.tabs.workInstructions")}</b>
               <CommandItemHint>{t("admin.workInstructions.title")}</CommandItemHint>
+            </CommandItem>
+            <CommandItem
+              value="admin:reader-reports"
+              keywords={[t("admin.tabs.readerReports"), t("admin.readerReports.title")]}
+              onSelect={run(() => {
+                void navigate({ to: "/admin/reader-reports" });
+              })}
+            >
+              <MessageCircleWarningIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              <b>{t("admin.tabs.readerReports")}</b>
+              <CommandItemHint>{t("admin.readerReports.title")}</CommandItemHint>
             </CommandItem>
           </CommandGroup>
         )}

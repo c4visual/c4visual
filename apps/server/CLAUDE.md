@@ -124,16 +124,16 @@ src/write/           the write path: gate, renamed keys, trailers, audit port, c
                      imports, maintained-by, scenarios
 src/proposals/       ProposalService (its parts: core, recovery, interview-submission), store,
                      comments, review, refresh
-src/comments/        process comments (ADR-0044): service, fingerprint
-src/pictures/        documents' pictures (ADR-0049): cleaning, store, archive
-src/documents/       documents' versions, approvals and facts (ADR-0049 §7), search
+src/comments/        process comments (ADR-0044)
+src/reader-reports/  reports of readers (ADR-0052)
+src/pictures/        documents' pictures (ADR-0049)
+src/documents/       documents' approvals and facts, search
 src/word-imports/    Word files being brought in (ADR-0049)
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
 src/mcp/             McpContext of a request
-src/ai/              interview assistant: settings, budgets, invitations, sessions, drafts, agent,
-                     submit, recovery, eval; the value stream reports and their idea drafts (ADR-0045)
+src/ai/              interview assistant and its eval; the value stream reports and their idea drafts (ADR-0045)
 src/audit/           audit_events store and prune
 src/mirror/          push mirror service
 src/mail/            email notifications
@@ -142,7 +142,7 @@ src/demo/            demo company layer and loader, public demo content
 src/web/             SPA serving, security headers, curated help
 src/db/              schema, client (pool, timeouts), migrate (+ downgrade guard), wait, errors
 src/cli/             hash-password
-src/quickstart/      the quick start's logins (C4V_QUICKSTART_LOGINS), created on a demo load
+src/quickstart/      the quick start's logins
 git-hooks/           pre-receive, post-receive sh wrappers (LF, mode 755)
 drizzle/             generated migrations (commit them)
 vite.config.ts       the bundles (pnpm build → dist/)
@@ -171,6 +171,7 @@ Read the note before changing what its line names.
 - [Word files being brought in](notes/word-imports.md): `word-imports/`.
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
+- [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/` or an `anonymous` route.
 - [Pictures of documents](notes/pictures.md): `pictures/`.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
 - [Search in documents](notes/document-search.md): `documents/search*`.
@@ -206,8 +207,8 @@ Read the note before changing what its line names.
 - [Pasted notes](notes/pasted-note-integration.md) in interview turns.
 - [Interview review disclosure](notes/interview-review-disclosure.md): `ai/interview-review.ts`.
 - [Participant findings](notes/consent-bound-participant-findings.md): the draft's `preview.findings`.
-- [Interview list display names](notes/interview-list-display-names.md): interview titles or list rows.
+- [Interview list names](notes/interview-list-display-names.md).
 - [Interview scorer](notes/private-offline-interview-scorer.md): `ai/eval/interview-score.ts`.
-- [Interview workflow scoring](notes/offline-interview-workflow-scoring.md): `ai/eval/interview-workflow.ts`.
+- [Workflow scoring](notes/offline-interview-workflow-scoring.md): `ai/eval/interview-workflow.ts`.
 - [Opt-in persona evaluation](notes/opt-in-persona-evaluation.md): `ai/eval/persona-*` or `pnpm eval-interview`.
-- [Interview quality evidence](notes/interview-quality-evidence.md).
+- [Interview quality](notes/interview-quality-evidence.md).

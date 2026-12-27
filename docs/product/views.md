@@ -1245,6 +1245,27 @@ reads the instruction of a step beside the diagram and comments on the step with
 - **In scenarios and proposals** the rail holds the instructions alone, with that version's texts and approvals. Where
   there is neither a document nor the text that one is missing, there is no rail.
 
+## Reports of readers
+
+*This is wrong, or something is missing: whom do I tell?* Every reader says so where they stand, without a name (#572,
+[ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)).
+
+- **„Stimmt nicht oder fehlt?“** is a button in the header of a document's page and of a system's, module's or interface's, and
+  a link at the foot of „Anleitungen“ beside the diagram, for the chosen step, also one without a document. On `main`, scenarios and open
+  proposals, never on a snapshot or in a public demo.
+- **The dialog** says before sending that this is no support request, that nobody answers and that the name is not stored, shows „Wo gibt es
+  Hilfe?“ when an admin entered it, and names everything that is sent. Two kinds, one text. Beside the diagram the person chooses between
+  the step and its documents; a step's only document is preselected. The commit shows in Expert mode only.
+- **Everyone sees** „2 Hinweise offen, zuletzt am …“ above the text, never what they say; it is not printed.
+- **Those who answer** (the department's Key-Users, Experts, admins) see the cards in a panel „Hinweise (n)“ below the document, above a system's
+  details and at the foot of „Anleitungen“; closed ones behind a button. „Erledigt“, „Verwerfen“, „Weitergeben …“, „Endgültig löschen …“, and
+  the way to the correction: „Dokument korrigieren“, „Dokument schreiben“ (with „Bekannter Fehler“ marked), „Prozess bearbeiten“, or
+  the declaration in the editor.
+- **After the correction** the app asks whether the report is settled: after a save that is in at once, on the page of the merged proposal and on the card. It
+  never closes one by itself.
+- **Reports without a place**, whose document is gone, stand at the end of „Anleitungen“.
+- **Administration · „Hinweise“** holds the help of the dialog.
+
 **„Vorhandenes Dokument verknüpfen“** (#562): a short form with name, kind, process or step and the address in the other
 system, for whoever may change the process's department (a Key-User proposes, an Expert saves), in Key-User and Expert
 mode. It opens from the warning C4V-DOC-006 in Mein Bereich, from the rail beside a process, and from „Anleitungen“ (its

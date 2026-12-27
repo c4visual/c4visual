@@ -307,6 +307,24 @@ If the text or the step changed while you were reading, C4visual does not take t
 A new version of a system's software changes no step, so it marks nothing: that you have to know yourself. If your
 department has no key user, an Expert confirms, and the text stays **Taken over**.
 
+## Work through the reports of readers
+
+Readers say with **Wrong or missing?** where an instruction is wrong or lacking, without their name. Reports about your department's documents,
+processes and steps come to you. They stand at their place: below the document, or beside the diagram at the foot of **Instructions**. If a
+document no longer exists, its reports stand at the end of the page **Instructions**.
+
+1. Read the report. It says on which day and in which version it was written, but not by whom, and you cannot ask back.
+2. **Correct the document**, **Write a document** or **Edit process** leads straight to the change. While you write a
+   document, the report stays in view.
+3. **Done** settles it, **Dismiss** says that nothing needs to change. Once a text you wrote from a report is merged, C4visual asks whether
+   the report is settled. It never closes one by itself. After a change of the process, choose **Done** yourself.
+
+Behind the three dots, **Pass on …** sends a report to another department or to the Experts. **Delete for good …** removes it at once, for example
+because a name stands in it. A closed report is deleted after 90 days.
+
+When a scenario goes live or a proposal is merged, its open reports move along. Reports about systems, modules and interfaces go to the
+Experts, and so do those of a department without a key user.
+
 ## Bring in Word files
 
 Do your instructions lie on a drive as Word files? C4visual makes documents of up to 50 at once, with their

@@ -7,6 +7,7 @@
  * hängt an diesem System?“ below the element card and its rail. The element's view and, on a
  * system's page in Expert mode, „In Datenquellen zeigen“ are the header's buttons.
  */
+import type { DocumentTarget } from "@c4visual/model";
 import { Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +17,10 @@ import { CatalogTreePanel } from "../catalog/catalog-tree-panel";
 import { SystemDataSourcesButton } from "../catalog/system-tables";
 import { SystemStepDocuments } from "../documents/system-step-documents";
 import { WriteDocumentButton } from "../documents/write-document-button";
+import { OpenReportsLine } from "../reader-reports/open-reports";
+import { ReportButton } from "../reader-reports/report-button";
+import { ReportsPanel } from "../reader-reports/report-cards";
+import type { ReportPlace } from "../reader-reports/reports-data";
 import { useCompiled } from "../views/compiled";
 import { enumLabel, findElement, usePlainT } from "../views/text";
 import { PanelMessage } from "../views/ui/panel";
@@ -59,6 +64,10 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
       />
     );
   }
+  // Whom to tell about a system, a module or an interface: here. Other elements get the button with a page that needs it.
+  const reportable =
+    element?.kind === "system" || element?.kind === "module" || element?.kind === "interface";
+  const here = (place: ReportPlace) => place.element === element?.key;
   return (
     <>
       <PageHeader
@@ -82,13 +91,11 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
         actions={
           element === undefined || compiled.data === undefined ? undefined : (
             <>
-              {(element.kind === "system" ||
-                element.kind === "module" ||
-                element.kind === "interface") && (
+              {reportable && (
                 <WriteDocumentButton
                   currentRef={props.currentRef}
                   compiled={compiled.data}
-                  about={element.key}
+                  about={element.key as DocumentTarget["target"]}
                 />
               )}
               <ElementHeaderActions
@@ -104,6 +111,13 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
                   ) : undefined
                 }
               />
+              {reportable && (
+                <ReportButton
+                  currentRef={props.currentRef}
+                  commit={compiled.data.commit}
+                  places={[{ element: element.key, label: element.name }]}
+                />
+              )}
             </>
           )
         }
@@ -132,6 +146,8 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
             </div>
           ) : (
             <>
+              {reportable && <OpenReportsLine currentRef={props.currentRef} matches={here} />}
+              {reportable && <ReportsPanel currentRef={props.currentRef} matches={here} />}
               <ElementDetails
                 elementKey={element.key}
                 stepSequences={compiled.data.stepSequences}

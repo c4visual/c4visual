@@ -240,6 +240,14 @@ choices are in the `model` of `main`, the warnings in its diagnostics.
 `WorkspaceSettingChangeSchema` (`edit-summaries.ts`) lists the change with a plain pattern for `department`, not
 `OrgKeySchema`: MCP publishes it as JSON Schema, which has no custom types.
 
+## Reports of readers (ADR-0052)
+
+`src/reader-reports.ts`: `openReaderReports` (every place of a version at once, count and latest day, with the dialog's help) and
+`createReaderReport` (204, answers nothing) are `viewer`; `listReaderReports`, `setReaderReportState`, `passReaderReport`,
+`answerReaderReport` and `deleteReaderReport` are `keyuser`, and a report the caller may not read is `not_found`; `readerReportHelp` and
+`setReaderReportHelp` are `admin`. All of them from a login session only (`tokenScope: none`), so the public demo's visitor is refused by rule.
+**No answer names a person or a time**, and no address names a place. `ReportableRef`: `main`, scenarios and proposals.
+
 ## Process comments (ADR-0044)
 
 `src/process-comments.ts`: `listProcessComments` and `processCommentCounts` (`read`),

@@ -8,6 +8,7 @@ import {
   elementComments,
   pictures,
   proposals,
+  readerReports,
   valueStreamReportDrafts,
   valueStreamReports,
 } from "../db/schema.ts";
@@ -280,6 +281,7 @@ export async function requireNoForeignAppData(
     found.push("comments");
   if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
     found.push("AI value stream reports");
+  if (await holds(readerReports)) found.push("reports of readers");
   const own = demoPictures.map(({ hash }) => hash);
   if (await holds(pictures, own.length === 0 ? undefined : notInArray(pictures.hash, own)))
     found.push("pictures of documents");

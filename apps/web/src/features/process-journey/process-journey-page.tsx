@@ -79,6 +79,8 @@ import {
   ProcessChangeLines,
   useProcessChanges,
 } from "../proposals/process-changes-panel";
+import { useMayReport } from "../reader-reports/reports-data";
+import { StepReports } from "../reader-reports/step-reports";
 import {
   ChangeOverlayProblem,
   ShowChangesButton,
@@ -585,7 +587,9 @@ function Journey(props: {
   const [chosenId, setChosenId] = useState(props.step);
   const chosenStep = chosenId === undefined ? undefined : stepById(journey, chosenId)?.number;
   // A task that is only drawn has no details below, but it may have a document (ADR-0049 §2).
-  const drawnTask = chosenId === undefined ? undefined : drawnStep(journey, documents, chosenId);
+  const drawnTasks = compiled.stepSequences[props.process.key]?.tasks;
+  const drawnTask =
+    chosenId === undefined ? undefined : drawnStep(journey, documents, drawnTasks, chosenId);
   // Counts the choices, for the instructions: the same step chosen again starts them over.
   const [choice, setChoice] = useState(0);
   // The step whose form is open, and the last submit's status line (step id, what it wrote).
@@ -698,7 +702,7 @@ function Journey(props: {
     const found = stepById(journey, id);
     if (found !== undefined) {
       showStep(found.number, show);
-    } else if (drawnStep(journey, documents, id) !== undefined) {
+    } else if (drawnStep(journey, documents, drawnTasks, id) !== undefined) {
       oneForm.claim(STEP_CHOICE, () => {
         chooseId(id);
         setChoice((count) => count + 1);
@@ -723,6 +727,7 @@ function Journey(props: {
       ? undefined
       : { id: step.id, name: step.name ?? step.id });
   const instructionStep: InstructionStep = { chosen, choice, choose: selectTask };
+  const reporting = useMayReport(currentRef);
   // The rail opened or collapsed changes the Flow panel's width: the diagram is fitted to it, as
   // „Alles einpassen“, two frames on, once the view has taken its new size (#450).
   const refitFlow = () => {
@@ -860,11 +865,11 @@ function Journey(props: {
   return (
     <OneFormProvider value={oneForm}>
       {/* „Kommentare“ and „Anleitungen“ as a rail beside the Flow panel, below it in a narrow window
-          (#450, #561). Without comments (another ref) only where there is something to read. */}
+          (#450, #561). Without comments (another ref) only where there is something to read or to report (#572). */}
       <RailRow
         flow={flow}
         rail={
-          comments.shown || documents.count > 0 || documents.missing ? (
+          comments.shown || documents.count > 0 || documents.missing || reporting ? (
             <ProcessRail
               {...(comments.shown
                 ? {
@@ -880,7 +885,7 @@ function Journey(props: {
                           stepName={(id) => {
                             const found = stepById(journey, id);
                             return found === undefined
-                              ? drawnStep(journey, documents, id)?.name
+                              ? drawnStep(journey, documents, drawnTasks, id)?.name
                               : (found.name ?? found.id);
                           }}
                           onSelectStep={(id) => selectTask(id)}
@@ -899,23 +904,32 @@ function Journey(props: {
                     visible={visible}
                     className="min-h-0 flex-1"
                     action={
-                      <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-[18px] py-3 empty:hidden">
-                        <WriteDocumentButton
+                      <>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-[18px] py-3 empty:hidden">
+                          <WriteDocumentButton
+                            currentRef={currentRef}
+                            compiled={props.compiled}
+                            process={props.process.key}
+                            step={instructionStep.chosen?.id}
+                            inline
+                          />
+                          <LinkDocumentButton
+                            key={instructionStep.chosen?.id ?? ""}
+                            currentRef={currentRef}
+                            compiled={props.compiled}
+                            process={props.process.key}
+                            step={instructionStep.chosen?.id}
+                            inline
+                          />
+                        </div>
+                        <StepReports
                           currentRef={currentRef}
                           compiled={props.compiled}
-                          process={props.process.key}
-                          step={instructionStep.chosen?.id}
-                          inline
+                          process={props.process}
+                          documents={documents}
+                          step={instructionStep.chosen}
                         />
-                        <LinkDocumentButton
-                          key={instructionStep.chosen?.id ?? ""}
-                          currentRef={currentRef}
-                          compiled={props.compiled}
-                          process={props.process.key}
-                          step={instructionStep.chosen?.id}
-                          inline
-                        />
-                      </div>
+                      </>
                     }
                   />
                 ),
@@ -1011,15 +1025,22 @@ function Journey(props: {
 
 const NO_STEPS: readonly number[] = [];
 
-/** A task with a document that the drawing has and the journey does not: no `step` declares it. */
+/**
+ * A task that the drawing has and the journey does not, since no `step` declares it: a step all the same (ADR-0049 §2), to read its document or
+ * to say that it lacks one (ADR-0052). `tasks`: their drawn names.
+ */
 function drawnStep(
   journey: ViewJourney,
   documents: ProcessDocuments,
+  tasks: Readonly<Record<string, string>> | undefined,
   id: string,
 ): { readonly id: string; readonly name: string } | undefined {
   if (stepById(journey, id) !== undefined) return undefined;
   const found = documents.groups.find(({ step }) => step?.id === id)?.step;
-  return found?.shown === true ? { id, name: found.name } : undefined;
+  if (found?.shown === true) return { id, name: found.name };
+  return tasks !== undefined && Object.hasOwn(tasks, id)
+    ? { id, name: tasks[id] || id }
+    : undefined;
 }
 
 /** „Systemnamen anzeigen“: the Flow pane's toggle, also in the presentation bar. */

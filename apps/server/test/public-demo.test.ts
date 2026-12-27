@@ -32,6 +32,7 @@ import {
   elementComments,
   pictures,
   proposals,
+  readerReports,
   roleAssignments,
   sessions,
   users,
@@ -49,7 +50,7 @@ import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { companyTexts, companyUpload, DEMO_DIR, companyFiles as example } from "./demo-company.ts";
 import { refsMovedOutside, type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
-import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
+import { ADMIN, login, sessionFor, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 // The seeded repositories never went through a load, so no text of a document has its approval record, and
@@ -358,6 +359,45 @@ describe("start-up", () => {
     expect((error as Error).message).toContain(
       "the database holds comments, which the demo company does not have",
     );
+  });
+
+  test("neither shows nor takes reports of readers, and refuses a database that holds some (#572)", async () => {
+    const { shared } = demo();
+    const start = () =>
+      startServer({
+        config: { publicDemo: { ...VISITORS_ONLY, adminLogin: true }, repoPath: shared.repoPath },
+        deps: { workspace: shared.workspace },
+      });
+    const open = await start();
+    const { cookie } = await sessionFor(open, [{ role: "admin" }]);
+    const commit = (await shared.workspace.resolve("main")) as string;
+    const url = "/api/v1/refs/main/reader-reports";
+    const seen = await open.app.inject({ url: `${url}/open`, headers: { cookie } });
+    expect(seen.json()).toEqual({ accepts: false, help: { text: null, link: null }, open: [] });
+    const row = {
+      kind: "wrong" as const,
+      text: "Stimmt nicht",
+      commit,
+    };
+    const sent = await open.app.inject({
+      method: "POST",
+      url,
+      headers: { cookie },
+      payload: { ...row, element: "org:einkauf" },
+    });
+    expect([sent.statusCode, sent.json().code]).toEqual([403, "forbidden"]);
+    expect(await open.db.select().from(readerReports)).toEqual([]);
+
+    const server = await start();
+    await server.db.insert(readerReports).values({
+      ...row,
+      id: "00000000-0000-4000-8000-000000000001",
+      elementKey: "org:einkauf",
+      readRef: "main",
+      ref: "main",
+      day: "2027-03-03",
+    });
+    await expect(server.app.ready()).rejects.toThrow("the database holds reports of readers");
   });
 
   test("refuses a database that holds another install's pictures (#557)", async () => {

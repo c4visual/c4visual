@@ -31,6 +31,8 @@ import {
   PROPOSAL_REVIEW_STATES,
   PROPOSAL_STATUSES,
   type ProfileColours,
+  READER_REPORT_KINDS,
+  READER_REPORT_STATES,
   THEME_PREFERENCES,
   UI_LOCALES,
   VALUE_STREAM_REPORT_RUN_OUTCOMES,
@@ -56,6 +58,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   json,
@@ -721,6 +724,54 @@ export const elementCommentReplies = pgTable(
     deletedBy: uuid("deleted_by").references(() => users.id),
   },
   (table) => [index("element_comment_replies_comment_idx").on(table.comment, table.id)],
+);
+
+/**
+ * Reports of readers (ADR-0052): something is wrong or missing at an element or a step. **No column names a person or a
+ * time**: not who reported, closed or passed one on, only the day. The id is random. `element_key`, `step`, `read_ref`
+ * and `commit` are what was read and never change; `ref` is the version the report belongs to now, `department` (an org key) who answers
+ * for it (`null`: the Experts). Written by `reader-reports/service.ts` only.
+ */
+export const readerReports = pgTable(
+  "reader_reports",
+  {
+    id: uuid("id").primaryKey(),
+    kind: text("kind", { enum: READER_REPORT_KINDS }).notNull(),
+    state: text("state", { enum: READER_REPORT_STATES }).notNull().default("open"),
+    text: text("text").notNull(),
+    elementKey: text("element_key").notNull(),
+    step: text("step"),
+    readRef: text("read_ref").notNull(),
+    commit: text("commit").notNull(),
+    ref: text("ref").notNull(),
+    department: text("department"),
+    day: date("day", { mode: "string" }).notNull(),
+    /** The day it was set to done or dismissed: it is deleted `READER_REPORT_LIMITS.keptDays` later. */
+    closedOn: date("closed_on", { mode: "string" }),
+    /** The proposal, or the commit of an Expert, made from it. */
+    proposal: bigint("proposal", { mode: "number" }),
+    answerCommit: text("answer_commit"),
+  },
+  (table) => [
+    index("reader_reports_ref_idx").on(table.ref, table.state),
+    check("reader_reports_kind_check", sql`${table.kind} in (${sqlList(READER_REPORT_KINDS)})`),
+    check("reader_reports_state_check", sql`${table.state} in (${sqlList(READER_REPORT_STATES)})`),
+    check(
+      "reader_reports_closed_check",
+      sql`(${table.state} = 'open') = (${table.closedOn} is null)`,
+    ),
+  ],
+);
+
+/** „Wo gibt es Hilfe?“ (ADR-0052): one row at most, set by an admin and shown to everyone who reports. */
+export const readerReportHelp = pgTable(
+  "reader_report_help",
+  {
+    id: integer("id").primaryKey().default(1),
+    text: text("text"),
+    link: text("link"),
+  },
+  (table) => [check("reader_report_help_one_row", sql`${table.id} = 1`)],
 );
 
 /** PostgreSQL's `bytea`; the drivers give a `Buffer` or, in tests, a `Uint8Array`. */

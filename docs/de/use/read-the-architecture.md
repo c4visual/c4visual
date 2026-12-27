@@ -264,6 +264,27 @@ den Prozess bei diesem Schritt. Auch die Präsentation und das exportierte Bild 
 Marken; das Bild des Systemwegs zeigt nur Systeme. Wann ein Schritt einen eigenen Prozess verdient,
 steht in [Verknüpfte Prozesse](../model/linked-processes.md).
 
+### Sagen, dass etwas nicht stimmt oder fehlt
+
+Sie haben einen Fehler in einer Anleitung gefunden, oder ein Schritt hat keine? Sagen Sie es dort, wo Sie gerade sind. Mehr Rechte als zum
+Lesen brauchen Sie nicht.
+
+1. Wählen Sie **Stimmt nicht oder fehlt?**: auf der Seite eines Dokuments, neben dem Diagramm eines Prozesses unten in
+   **Anleitungen** (für den angeklickten Schritt, auch wenn er keine Anleitung hat) oder auf der Seite eines Systems, Moduls oder einer Schnittstelle.
+2. Wählen Sie **Etwas stimmt nicht** oder **Etwas fehlt** und schreiben Sie ein, zwei Sätze. Bitte keine Namen und keine
+   Kundendaten. Vor dem Senden sagt der Dialog alles, was mitgeht.
+3. **Senden**. Wer für die Stelle zuständig ist, sieht Ihren Hinweis sofort.
+
+**Das ist keine Support-Anfrage. Sie bekommen keine Antwort.** Brauchen Sie jetzt Hilfe, sehen Sie im Dialog nach: Vielleicht hat Ihr
+Unternehmen dort eingetragen, wo es sie gibt.
+
+**Ihr Name wird nicht gespeichert.** Auch die Uhrzeit nicht, nur der Tag. Trotzdem kann jemand erraten, dass der Hinweis von Ihnen ist: an Ihren
+Worten oder weil nur wenige diese Seite lesen. Schreiben Sie also nur, was Sie auch laut sagen würden.
+
+Ab dann sehen alle an dieser Stelle, wie viele Hinweise offen sind, etwa *2 Hinweise offen, zuletzt am 03.03.2027*, aber nicht, was darin
+steht. So weiß der Nächste, dass er aufpassen muss. Die Zeile verschwindet, sobald die Hinweise erledigt sind. Ein Snapshot nimmt keine
+Hinweise an, weil sich darin nichts mehr berichtigen lässt.
+
 ### Anmerkungen in der Prüfung festhalten
 
 Wenn Sie einen Prozess mit seinen Key-Usern durchgehen, halten Sie fest, was auffällt, direkt auf
@@ -387,8 +408,9 @@ Schritt mit einer Anleitung trägt im Ablauf und in der Liste der Schritte ein k
    Liste zurück.
 3. Lesen Sie den Text und wer ihn freigegeben hat, und *klicken Sie auf ein Bild*, um es zu vergrößern. **Öffnen**
    führt zur Seite des Dokuments; dort drucken Sie es.
-4. Stimmt etwas nicht? Wechseln Sie zu **Kommentare**: Ihre Anmerkung gilt dem Schritt, dessen Anleitung Sie gerade
-   gelesen haben. Was Sie dort schon getippt hatten, ist noch da.
+4. Stimmt etwas nicht? Sagen Sie es [ohne Ihren Namen](#sagen-dass-etwas-nicht-stimmt-oder-fehlt), oder wechseln Sie für eine
+   Anmerkung mit Namen zu **Kommentare**: Sie gilt dem Schritt, dessen Anleitung Sie gerade gelesen haben. Was Sie dort
+   schon getippt hatten, ist noch da.
 
 Beschreibt [ein eigener Prozess](#wenn-ein-schritt-einen-eigenen-prozess-hat) einen Schritt, stehen dessen Anleitungen
 auch beim Schritt. Ein Prozess eines Wertstroms ohne Arbeitsanweisung sagt **Für diesen Prozess gibt es noch keine

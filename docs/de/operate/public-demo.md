@@ -23,7 +23,7 @@ der kürzere Weg.
   Besuchers.
 - **Die Suche**, auch in den Texten der Anleitungen. Wonach ein Besucher sucht, wird weder gespeichert noch protokolliert.
 - **Nichts, womit sich schreiben ließe.** Kein Hochladen, kein Speichern im Editor, kein Vorschlag,
-  kein Kommentar, kein API-Token, kein MCP, kein git, kein Interview, keine Administration. Der
+  kein Kommentar, kein Hinweis ohne Namen („Stimmt nicht oder fehlt?“), kein API-Token, kein MCP, kein git, kein Interview, keine Administration. Der
   Server lehnt jedes davon für einen Besucher ab, was auch immer die Seite anbietet.
 - **Kein Konto.** Jeder Besucher ist derselbe Betrachter, angezeigt als „Gast“. Der Server speichert
   nichts über einen Besucher: Eine Sitzung ist ein zufälliges Token, eine Stunde gültig; die App
@@ -38,7 +38,7 @@ Mit `C4V_PUBLIC_DEMO=true` startet der Server nicht, und sagt warum, wenn:
 |---|---|
 | Ein Repository, das nicht das Beispielunternehmen ist: ein anderer Branch, Tag oder eine andere Ref, eine geänderte oder hinzugefügte Datei, ein Commit über den der Demo hinaus oder eine Historie, die von ihr abweicht | Nichts außer der Demo darf öffentlich sein. Das Repository wird mit dem Beispielunternehmen der laufenden Version verglichen, Ref für Ref, Commit für Commit und Datei für Datei |
 | Ein leeres Repository, ohne `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Niemand könnte das Beispielunternehmen laden |
-| Eine Datenbank, die Änderungsvorschläge, Kommentare zu Prozessen, KI-Berichte zu Wertströmen oder andere Bilder von Dokumenten als die des Beispielunternehmens enthält | Das Beispielunternehmen hat nichts davon, sie gehören also zu einer anderen Installation, und Besucher könnten sie lesen. [Beginnen Sie neu](#upgrades), mit beiden Volumes leer: Mit einer leeren Datenbank allein hätten die Dokumente keine Bilder |
+| Eine Datenbank, die Änderungsvorschläge, Kommentare zu Prozessen, Hinweise von Lesern, KI-Berichte zu Wertströmen oder andere Bilder von Dokumenten als die des Beispielunternehmens enthält | Das Beispielunternehmen hat nichts davon, sie gehören also zu einer anderen Installation, und Besucher könnten sie lesen. [Beginnen Sie neu](#upgrades), mit beiden Volumes leer: Mit einer leeren Datenbank allein hätten die Dokumente keine Bilder |
 | Irgendeine `C4V_OIDC_*`-Variable | In einer öffentlichen Demo meldet sich niemand über einen Identity Provider an |
 | Irgendeine `C4V_MIRROR_*`-Variable | Eine Demo wird nicht auf einen git-Host gespiegelt |
 | `ANTHROPIC_API_KEY` oder `ANTHROPIC_API_KEY_FILE` | Die Interview-KI kostet pro Aufruf Geld |

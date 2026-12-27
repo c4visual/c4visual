@@ -308,8 +308,8 @@ instruction**.
    several, *click the one* you need. **All instructions** brings back the whole list.
 3. Read the text and who approved it, and *click a picture* to enlarge it. **Open** leads to the document's page, where
    you print it.
-4. Is something wrong? Change to **Comments**: your remark is noted on the step whose instruction you just read.
-   What you had already typed there is still there.
+4. Is something wrong? Say so [without your name](#say-that-something-is-wrong-or-missing), or change to **Comments** for a
+   remark with it, noted on the step whose instruction you just read. What you had already typed there is still there.
 
 When a step is described in a [process of its own](#when-a-step-has-a-process-of-its-own), the instructions of that
 process stand with the step too. A process of a value stream without a work instruction says **There is no work
@@ -332,6 +332,26 @@ The address of the page names the step you clicked: copy the link, and it opens 
 step. The presentation and the exported picture of the flow show the marks as well; the picture of
 the system path shows systems only. When a step deserves a process of its own is in
 [Linked processes](../model/linked-processes.md).
+
+### Say that something is wrong or missing
+
+You found a mistake in an instruction, or a step has none? Say so where you stand. You need no other rights than to read.
+
+1. Choose **Wrong or missing?**: on the page of a document, beside a process's diagram at the foot of **Instructions** (for the step you
+   clicked, also one without an instruction), or on the page of a system, a module or an interface.
+2. Choose **Something is wrong** or **Something is missing** and write a sentence or two. Leave out names and customer
+   data. Before you send it, the dialog says everything that goes with it.
+3. **Send**. Those who answer for the place see your report at once.
+
+**This is no support request. You will get no reply.** If you need help now, look in the dialog: your company may have entered where to
+get it.
+
+**Your name is not stored.** Neither is the time, only the day. Somebody may still guess that it was you: from your words, or because few people
+read this page. So write only what you would also say aloud.
+
+From then on everyone sees at this place how many reports are open, such as *2 reports open, the latest from 3 Mar 2027*, but
+not what they say. So the next person knows to be careful. The line goes once the reports are settled. A snapshot takes no
+reports, because nothing in it can be corrected.
 
 ### Note remarks during a review
 
