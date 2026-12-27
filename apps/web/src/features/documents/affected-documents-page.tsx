@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
+import { useNarrowNavigation } from "../../components/shell/use-narrow-navigation";
 import { Button } from "../../components/ui/button";
 import { useContentLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
@@ -62,6 +63,10 @@ const WIDTHS: Readonly<Record<(typeof AFFECTED_COLUMNS)[number], number>> = {
   department: 10,
   kind: 12,
 };
+
+/** On a narrow screen the state and the reason stand below the document's name, so they are read without scrolling sideways. */
+const NARROW_WIDTHS = { document: 44, place: 17, step: 15, department: 12, kind: 12 } as const;
+const NARROW_COLUMNS = AFFECTED_COLUMNS.filter((column) => column in NARROW_WIDTHS);
 
 /** Reasons shown of one document until somebody asks for the rest. */
 const REASONS_SHOWN = 4;
@@ -246,6 +251,9 @@ function Documents(props: {
   const { rows, shown, search, onSearch, currentRef, collator } = props;
   const { model } = props.compiled;
   const [compared, setCompared] = useState<AffectedRow>();
+  const narrow = useNarrowNavigation();
+  const columns = narrow ? NARROW_COLUMNS : AFFECTED_COLUMNS;
+  const widths: Partial<typeof WIDTHS> = narrow ? NARROW_WIDTHS : WIDTHS;
   const departments = useMemo(() => {
     const keys = new Set(rows.flatMap(({ department }) => department ?? []));
     if (search.department !== undefined) keys.add(search.department);
@@ -302,20 +310,23 @@ function Documents(props: {
         <div className="relative overflow-x-auto overflow-y-hidden">
           <table
             aria-label={title}
-            className="w-full min-w-[1120px] table-fixed border-collapse text-[13px]"
+            className={cn(
+              "w-full table-fixed border-collapse text-[13px]",
+              narrow ? "min-w-[780px]" : "min-w-[1120px]",
+            )}
           >
             <colgroup>
-              {AFFECTED_COLUMNS.map((column) => (
-                <col key={column} style={{ width: `${WIDTHS[column]}%` }} />
+              {columns.map((column) => (
+                <col key={column} style={{ width: `${widths[column]}%` }} />
               ))}
             </colgroup>
             <thead>
               <tr className="border-border border-b">
-                {AFFECTED_COLUMNS.map((column, index) => (
+                {columns.map((column, index) => (
                   <th
                     key={column}
                     scope="col"
-                    className={cn(HEAD, paddingOf(index, AFFECTED_COLUMNS.length))}
+                    className={cn(HEAD, paddingOf(index, columns.length))}
                   >
                     {t(`documents.affected.column.${column}`)}
                   </th>
@@ -327,6 +338,7 @@ function Documents(props: {
                 <DocumentRow
                   key={row.key}
                   row={row}
+                  narrow={narrow}
                   from={props.from}
                   compiled={props.compiled}
                   currentRef={currentRef}
@@ -357,6 +369,7 @@ function Documents(props: {
 
 function DocumentRow(props: {
   readonly row: AffectedRow;
+  readonly narrow: boolean;
   readonly from: string;
   readonly compiled: Compiled;
   readonly currentRef: string;
@@ -370,6 +383,37 @@ function DocumentRow(props: {
   const { model } = props.compiled;
   const { document } = row;
   const proposal = document?.proposal ?? null;
+  const state =
+    row.state === undefined ? (
+      <span className="text-text-muted">–</span>
+    ) : (
+      <span className="flex flex-col items-start gap-1" title={stateHelp(pt, row.state)}>
+        <Chip tone={TONES[row.state]}>{stateText(pt, row)}</Chip>
+        {proposal !== null && (
+          <Link
+            to="/r/$ref/review/proposals/$number"
+            params={{ ref: currentRef, number: String(proposal) }}
+          >
+            {t("documents.standing.proposal", { number: proposal })}
+          </Link>
+        )}
+      </span>
+    );
+  const reasons = (
+    <>
+      <Reasons reasons={row.reasons} />
+      {props.onCompare !== undefined && (
+        <button
+          type="button"
+          aria-label={t("documents.affected.compareTextsOf", { name: row.name })}
+          onClick={props.onCompare}
+          className="mt-1 cursor-pointer border-0 bg-transparent p-0 text-accent underline hover:text-accent-hover"
+        >
+          {t("documents.affected.compareTexts")}
+        </button>
+      )}
+    </>
+  );
   return (
     <tr
       data-affected={row.key}
@@ -389,7 +433,7 @@ function DocumentRow(props: {
             }}
             search={{ scenario: undefined }}
             lang={content}
-            className="font-semibold text-text no-underline hover:underline"
+            className="font-semibold"
           >
             {row.name}
           </Link>
@@ -397,37 +441,19 @@ function DocumentRow(props: {
         {audience === "expert" && document !== undefined && (
           <span className="block font-mono text-text-muted text-xs">{document.document}</span>
         )}
-      </td>
-      <td className={cn(CELL, MIDDLE)}>
-        {row.state === undefined ? (
-          <span className="text-text-muted">–</span>
-        ) : (
-          <span className="flex flex-col items-start gap-1" title={stateHelp(pt, row.state)}>
-            <Chip tone={TONES[row.state]}>{stateText(pt, row)}</Chip>
-            {proposal !== null && (
-              <Link
-                to="/r/$ref/review/proposals/$number"
-                params={{ ref: currentRef, number: String(proposal) }}
-              >
-                {t("documents.standing.proposal", { number: proposal })}
-              </Link>
-            )}
-          </span>
+        {props.narrow && (
+          <div className="mt-1.5 flex flex-col items-start gap-1.5">
+            {row.state !== undefined && state}
+            <div>{reasons}</div>
+          </div>
         )}
       </td>
-      <td className={cn(CELL, MIDDLE)}>
-        <Reasons reasons={row.reasons} />
-        {props.onCompare !== undefined && (
-          <button
-            type="button"
-            aria-label={t("documents.affected.compareTextsOf", { name: row.name })}
-            onClick={props.onCompare}
-            className="mt-1 cursor-pointer border-0 bg-transparent p-0 text-accent underline hover:text-accent-hover"
-          >
-            {t("documents.affected.compareTexts")}
-          </button>
-        )}
-      </td>
+      {!props.narrow && (
+        <>
+          <td className={cn(CELL, MIDDLE)}>{state}</td>
+          <td className={cn(CELL, MIDDLE)}>{reasons}</td>
+        </>
+      )}
       <td className={cn(CELL, MIDDLE)}>
         {row.process === undefined ? (
           <span lang={content}>{row.places.join(", ")}</span>
@@ -568,7 +594,7 @@ function Processes(props: {
                     to="/r/$ref/process/$id"
                     params={{ ref: props.currentRef, id: dslPath(process.process) }}
                     lang={content}
-                    className="font-semibold text-text no-underline hover:underline"
+                    className="font-semibold"
                   >
                     {process.name}
                   </Link>

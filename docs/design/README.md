@@ -3034,7 +3034,7 @@ The token roles are in [Editor](#editor).
 - **The state** is a chip: `warning` for „Fehlt“, „Nicht überarbeitet“ and „Schritt seither geändert“, `accent` for „Wartet auf
   Freigabe“ with the link to the proposal below it, `ok` for „Fertig“, neutral for „Übernommen“ and „Liegt woanders“.
 - **Reasons** stand one below the other; of many the first four, the rest on „n weitere Änderungen“.
-- On a phone the table scrolls in its panel; the document and its state come first, so they are visible.
+- Below 780px the state and the reasons stand under the document's name; the other columns scroll in the panel.
 
 ## External actors in the catalog tree
 

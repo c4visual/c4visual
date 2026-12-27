@@ -4,7 +4,8 @@ import type { AffectedDocumentsResponse } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
+import { NARROW_NAVIGATION_QUERY } from "../src/components/shell/use-narrow-navigation";
 import {
   affectedComparison,
   affectedCsvRows,
@@ -257,6 +258,27 @@ describe("the page", () => {
       "ProzessAbteilungÄnderungTestfälleStatus",
       "EinlagernLagerNeukein Testfallohne Status",
       "Purchase-to-PayEinkaufGeändert1 Testfall, noch nicht fertigAbgestimmt",
+    ]);
+  });
+
+  test("on a narrow screen the state and the reason stand below the name", async () => {
+    const wide = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({
+      matches: query === NARROW_NAVIGATION_QUERY,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof matchMedia;
+    onTestFinished(() => {
+      globalThis.matchMedia = wide;
+    });
+    await open(PAGE);
+    await loaded();
+    expect(rows()[1]).toEqual([
+      "StörungenSystem seither geändertERP wurde geändert.",
+      "ERP",
+      "",
+      "",
+      "Systemanleitung",
     ]);
   });
 
