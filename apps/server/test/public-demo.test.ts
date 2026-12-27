@@ -28,6 +28,7 @@ import {
 } from "../src/auth/public-demo.ts";
 import type { PublicDemoConfig } from "../src/config.ts";
 import {
+  documentApprovals,
   elementComments,
   pictures,
   proposals,
@@ -52,11 +53,11 @@ import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.t
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 // The seeded repositories never went through a load, so no text of a document has its approval record, and
-// every start would compile the whole company to write them. That is test/document-approvals.test.ts's matter.
-beforeAll(() => {
-  const sweep = vi.spyOn(DocumentApprovals.prototype, "sweepAtStart").mockResolvedValue();
-  return () => sweep.mockRestore();
-});
+// every start would compile the whole company to write them. That is test/document-approvals.test.ts's matter;
+// the demo that was really loaded starts with the sweep below.
+const { sweepAtStart } = DocumentApprovals.prototype;
+const skippedSweep = vi.spyOn(DocumentApprovals.prototype, "sweepAtStart").mockResolvedValue();
+afterAll(() => skippedSweep.mockRestore());
 
 // The compiler runs on this thread, warmed with the demo company: the visitor's model reads compile it.
 const startServer = useTestServer({ warm: true, compiles: example, compileInProcess: true });
@@ -909,13 +910,22 @@ describe("what the visitor may call", () => {
     });
     expect(read.statusCode).toBe(200);
     // Then the admin's door is closed: the next start takes the pictures the load stored as its own.
+    // Its sweep finds nothing to add: the load recorded who stands behind each text.
+    const records = () => server.db.select({ id: documentApprovals.id }).from(documentApprovals);
+    const recorded = await records();
+    expect(recorded.length).toBeGreaterThanOrEqual(companyTexts.size);
     await server.app.close();
+    skippedSweep.mockImplementationOnce(function (this: DocumentApprovals) {
+      return sweepAtStart.call(this);
+    });
     const later = await startServer({
       database: server,
       config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath },
       deps: { workspace },
     });
     await later.app.ready();
+    await later.app.documentApprovals.sweep([], 0);
+    expect(await records()).toEqual(recorded);
     const visitor = await visit(later.app);
     for (const { hash } of await readDemoPictures(DEMO_DIR)) {
       const picture = await later.app.inject({
@@ -1096,6 +1106,7 @@ describe("what the app is told", () => {
       oidc: null,
       publicDemo: true,
     });
+    expect(methods.json()).not.toHaveProperty("publicDemoLinks");
     const branding = await server.app.inject({ method: "GET", url: API.branding.path });
     expect(branding.json()).toEqual({ name: null, logoUrl: null, accent: null });
   });
@@ -1121,14 +1132,12 @@ describe("what the app is told", () => {
       imprint: "https://example.com/impressum",
       privacy: "/datenschutz",
     });
+  });
 
+  test("one legal page set is carried alone", async () => {
     const onlyImprint = await demoServer({ ...VISITORS_ONLY, imprintUrl: "/impressum" });
     const fewer = await onlyImprint.app.inject({ method: "GET", url: API.authMethods.path });
     expect(fewer.json().publicDemoLinks).toEqual({ imprint: "/impressum" });
-
-    const none = await demoServer(VISITORS_ONLY);
-    const without = await none.app.inject({ method: "GET", url: API.authMethods.path });
-    expect(without.json()).not.toHaveProperty("publicDemoLinks");
   });
 
   test("the app shell asks search engines to leave the demo out, unless noindex is off", async () => {
