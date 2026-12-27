@@ -28,8 +28,8 @@ nothing lost; Tiptap 161 KiB, lost 3 and inserts a `<style>`; Lexical 182 KiB, l
 **Saving** (`save-dialog.tsx`). A new document and a changed declaration are operations with the text as `extraChanges`,
 previewed and sent as every form's. The preview is made on the newest version, which the page may not know yet: the text
 there must be the one the work started from, and the new one goes into the file which that version names. The text
-alone is no operation: `save-text.ts` sends a change set onto the version whose text is still that one, again when only
-something else moved. In both ways another person's change of the text ends in the note „Der Text wurde inzwischen
+alone is no operation (ADR-0022, update on texts): `save-text.ts` sends a change set onto the version whose text is still
+that one, again when only something else moved. Its origin is `form` as well, and `refreshAfterSubmit` serves both ways. In both ways another person's change of the text ends in the note „Der Text wurde inzwischen
 geändert“, never in an overwrite; a text that is there already counts as saved (a lost answer); the server refuses what slips in between (ADR-0022, `planHash` and `ref_changed`).
 
 **The form keeps its seed** (`document-change.ts`): it compares with what it was filled from, never with a newer model.

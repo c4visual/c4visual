@@ -361,6 +361,34 @@ describe("the description form", () => {
     expect(panel.querySelector("[data-preview]")).toBeNull();
   });
 
+  test("a message added after a lost answer goes out with the proposal", async () => {
+    const proposals: Record<string, unknown>[] = [];
+    const { panel, user } = await renderPanel({
+      routes: (request) => {
+        if (request.method !== "POST") return undefined;
+        if (request.url === PREVIEW_URL) return json(200, descriptionPreview());
+        if (request.url !== "/api/v1/proposals") return undefined;
+        proposals.push(request.body as Record<string, unknown>);
+        return proposals.length === 1
+          ? json(502, { code: "internal_error", message: "lost response" })
+          : json(201, proposal(15, { origin: "form" }));
+      },
+    });
+    await describeAussendienst(user, panel);
+    await previewSettled();
+    const send = () => within(panel).getByRole("button", { name: "Vorschlag senden" });
+    await user.click(send());
+    await within(panel).findByRole("button", { name: "Erneut versuchen" });
+    const message = within(panel).getByRole("textbox", { name: "Nachricht an die IT (optional)" });
+    await pasteInto(user, message, "Bitte prüfen");
+    // It would send the proposal without the message.
+    expect(within(panel).queryByRole("button", { name: "Erneut versuchen" })).toBeNull();
+    await user.click(send());
+    await within(panel).findByText("Vorschlag gesendet");
+    expect(proposals[1]).toMatchObject({ note: "Bitte prüfen" });
+    expect(proposals[1]?.requestId).not.toBe(proposals[0]?.requestId);
+  });
+
   test("'Abbrechen' closes the form; opened again it starts afresh; an emptied title blocks the send", async () => {
     const { panel, user } = await renderPanel({
       routes: (request) =>

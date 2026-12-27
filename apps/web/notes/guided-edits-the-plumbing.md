@@ -465,8 +465,10 @@ adds the ID (made from the name, editable) and the files in Plex Mono. The texts
   "Zum Vorschlag hinzufügen" and the Expert's commit on a proposal ref) and
   `test/edit-i18n.test.tsx`.
 
-Each new operation proposal submission gets a UUID `requestId`. **Erneut versuchen** sends the
-original request with the same ID, even if a preview has since refreshed.
+Each operation proposal carries a UUID `requestId` made for its whole body (`useRequestIds`): the same body sent again
+after a lost answer has the same one and finds the proposal it made, a changed title, note or operation gets a new one,
+and success forgets it. **Erneut versuchen** sends the original request, even if a preview has since refreshed.
+`refreshAfterSubmit` is the one list of queries read anew after a submit, also for a document's text.
 
 **A dialog that sends one operation** is `OperationDialog` (`features/proposals/operation-dialog.tsx`):
 the preview, the gate, the change in words, the findings, the proposal's title, the problem note and

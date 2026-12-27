@@ -23,8 +23,9 @@ tool's answer against the route's, both modes; the contract in
   model/app-commits.ts, not `git`, whose trailers are the client's, ADR-0021/ADR-0024, and
   not `ref`), `planned` when its writes are a guided-form or review-queue save straight onto
   `main` or a scenario (origin `form`
-  or `review` on a `main`/`scenario/*` ref, which only `commitEdits` writes; `import`,
-  which only `commitImport` writes and which renames nothing) or when a
+  or `review` on a `main`/`scenario/*` ref, which `commitEdits` writes, and `commitChanges` with `form` for texts of
+  documents alone, which rename nothing: the contract refuses renamed keys, moves and other files with it, and must go
+  on doing so; `import`, which only `commitImport` writes and which renames nothing) or when a
   proposal's operation batch was planned into it (`plannedCommitsAmong`, proposals/store.ts). On
   a proposal ref `form`/`review` alone proves nothing (a client may name them for a change set
   from files); an `editor`, `bpmn` or `upload` save stays on the client-named rule.

@@ -287,6 +287,11 @@ export function EditPanel(props: EditPanelProps) {
     setSending(kind);
     submit.submit(request);
   };
+  /** Another title or note is another proposal: „Erneut versuchen“ would send the one before. */
+  const edited = (change: () => void) => {
+    submit.reset();
+    change();
+  };
   const retry = () => {
     if (submitProblem === undefined) preview.retry();
     else if (sending === "propose") submit.retryProposal();
@@ -390,9 +395,9 @@ export function EditPanel(props: EditPanelProps) {
                   <ProposalFields
                     id={id}
                     title={shownTitle}
-                    onTitle={setTitle}
+                    onTitle={(next) => edited(() => setTitle(next))}
                     note={note}
-                    onNote={setNote}
+                    onNote={(next) => edited(() => setNote(next))}
                     disabled={submit.submitting}
                   />
                 ) : undefined
