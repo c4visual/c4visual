@@ -102,6 +102,7 @@ const PROPERTY_FIELDS = [
   "USERINITIALS",
   "USERADDRESS",
   "FILENAME",
+  "TEMPLATE",
 ];
 /** Properties that name a person or a path, as content controls and the fields `DOCPROPERTY` and `INFO` do. */
 const PERSON_PROPERTY =
@@ -157,7 +158,8 @@ interface OpenParagraph {
 interface OpenTable {
   readonly rows: (readonly Block[])[][];
   row: (readonly Block[])[] | undefined;
-  rowDeleted: boolean;
+  /** Why the row is left out. */
+  rowLeftOut: "deleted" | "hidden" | undefined;
   span: number;
   /** The cell goes on from the one above. */
   continued: boolean;
@@ -214,11 +216,15 @@ export function linkAddress(address: string): string | undefined {
   return written.length <= MAX_LINK ? written : undefined;
 }
 
-/** A picture's alternative text; older versions of Word wrote the path of the picture's file there. */
+/**
+ * A picture's alternative text; older versions of Word wrote the path of the picture's file there. A sentence
+ * that only looks like one ("A: Maske", "Export als .png") stays.
+ */
 function alternativeText(text: string | undefined): string {
   const clean = (text ?? "").replace(CONTROL, "").replace(/\s+/g, " ").trim();
-  if (/^(?:[a-z]:|\\\\|\/)|^[a-z][\w+.-]*:\/\//i.test(clean)) return "";
-  if (/\.(?:png|jpe?g|gif|bmp|emf|wmf|tiff?|webp|svg|heic)$/i.test(clean)) return "";
+  if (/^(?:[a-z]:[\\/]|\\\\|\/\S+\/)|^[a-z][\w+.-]*:\/\//i.test(clean)) return "";
+  const isFile = /\.(?:png|jpe?g|gif|bmp|emf|wmf|tiff?|webp|svg|heic)$/i.test(clean);
+  if (isFile && (!clean.includes(" ") || clean.includes("\\"))) return "";
   return [...clean].slice(0, MAX_ALTERNATIVE_TEXT).join("").trim();
 }
 
@@ -274,16 +280,18 @@ class BodyReader {
   private paragraph: OpenParagraph | undefined;
   /** The start of a paragraph whose own end was deleted. */
   private carried: Inline[] = [];
-  private inParagraphProperties = false;
-  private inRowProperties = false;
-  private run: CharacterFormat | undefined;
-  private inRunProperties = false;
+  /** The properties being read (`w:pPr`, `w:rPr`, `w:trPr`), and how many elements are open in them. */
+  private properties: { readonly of: "paragraph" | "run" | "row"; depth: number } | undefined;
+  /** The runs being read: a reading aid above characters holds runs in a run. */
+  private readonly runs: CharacterFormat[] = [];
   private capture: "text" | "instruction" | undefined;
   private readonly fields: Field[] = [];
   private readonly links: (string | undefined)[] = [];
   private readonly alternatives: { chosen: boolean; readonly skipped: boolean }[] = [];
   /** The content controls being read, and whether the content of each is left out. */
   private readonly controls: boolean[] = [];
+  /** How many of them are left out: asked for every text, however deep it stands. */
+  private controlsLeftOut = 0;
   private inBoxText = false;
   private boxRunHidden = false;
   private drawing: OpenDrawing | undefined;
@@ -310,15 +318,16 @@ class BodyReader {
     else if (BEFORE_CHANGE.has(name)) {
       this.lost.add("tracked_change");
       this.skip();
-    } else if (this.inParagraphProperties) this.openInParagraphProperties(name, attrs);
-    else if (this.inRunProperties && this.run !== undefined)
-      readCharacterFormat(name, attrs, this.run);
-    else if (this.inRowProperties) {
-      if (name === "w:del") this.deleteRow();
-      else if (name === "w:ins") this.lost.add("tracked_change");
-      else if (name === "w:hidden") this.hideRow(onOff(attrs()));
-      else if (name === "w:gridBefore") this.padRow(wordAttribute(attrs(), "val"));
+    } else if (this.properties !== undefined) {
+      this.properties.depth++;
+      if (this.properties.of === "paragraph") this.openInParagraphProperties(name, attrs);
+      else if (this.properties.of === "row") this.openInRowProperties(name, attrs);
+      else if (this.run !== undefined) readCharacterFormat(name, attrs, this.run);
     } else this.openInText(name, attrs);
+  }
+
+  private get run(): CharacterFormat | undefined {
+    return this.runs.at(-1);
   }
 
   close(name: string): void {
@@ -335,25 +344,22 @@ class BodyReader {
         this.lost.add("shape");
       return;
     }
+    if (name === "mc:Choice" || name === "mc:Fallback") return;
     if (this.drawing !== undefined) {
       this.closeInDrawing(this.drawing, name);
+      return;
+    }
+    if (this.properties !== undefined) {
+      // What was opened as a property ends as one: a stray cell in there must not end the cell around it.
+      if (this.properties.depth-- === 0) this.properties = undefined;
       return;
     }
     switch (name) {
       case "w:p":
         this.endParagraph();
         return;
-      case "w:pPr":
-        this.inParagraphProperties = false;
-        return;
-      case "w:rPr":
-        if (!this.inParagraphProperties) this.inRunProperties = false;
-        return;
-      case "w:trPr":
-        this.inRowProperties = false;
-        return;
       case "w:r":
-        this.run = undefined;
+        this.runs.pop();
         return;
       case "w:t":
       case "w:instrText":
@@ -367,7 +373,7 @@ class BodyReader {
         while (this.fields.length > 0 && this.endField()?.simple !== true);
         return;
       case "w:sdtContent":
-        this.controls.pop();
+        if (this.controls.pop() === true) this.controlsLeftOut--;
         return;
       case "w:tc":
         this.endCell();
@@ -433,13 +439,13 @@ class BodyReader {
         this.paragraph = { format: {}, inlines: [], joined: false };
         return;
       case "w:pPr":
-        this.inParagraphProperties = this.paragraph !== undefined;
+        if (this.paragraph !== undefined) this.properties = { of: "paragraph", depth: 0 };
         return;
       case "w:r":
-        this.run = {};
+        this.runs.push({});
         return;
       case "w:rPr":
-        this.inRunProperties = this.run !== undefined;
+        if (this.run !== undefined) this.properties = { of: "run", depth: 0 };
         return;
       case "w:t":
         if (this.run !== undefined) this.capture = "text";
@@ -541,6 +547,8 @@ class BodyReader {
         this.skip();
         return;
       case "w:sdt":
+        // One without a content must not speak for the next.
+        this.control = undefined;
         return;
       case "w:sdtPr":
         this.contentControl();
@@ -560,12 +568,13 @@ class BodyReader {
       case "w:tr": {
         const table = this.tables.at(-1);
         if (table === undefined) throw damagedWord("A row stands outside a table");
+        if (table.row !== undefined) throw damagedWord("A row stands in a row");
         table.row = [];
-        table.rowDeleted = false;
+        table.rowLeftOut = undefined;
         return;
       }
       case "w:trPr":
-        this.inRowProperties = this.tables.at(-1)?.row !== undefined;
+        if (this.tables.at(-1)?.row !== undefined) this.properties = { of: "row", depth: 0 };
         return;
       case "w:tc": {
         const table = this.tables.at(-1);
@@ -611,10 +620,27 @@ class BodyReader {
     } else readParagraphFormat(name, attrs, paragraph.format);
   }
 
+  private openInRowProperties(name: string, attrs: () => Readonly<Record<string, string>>): void {
+    const table = this.tables.at(-1);
+    if (table?.row === undefined) return;
+    if (name === "w:del") {
+      table.rowLeftOut = "deleted";
+      this.lost.add("tracked_change");
+    } else if (name === "w:ins") this.lost.add("tracked_change");
+    else if (name === "w:hidden" && onOff(attrs())) {
+      table.rowLeftOut ??= "hidden";
+      this.lost.add("hidden_text");
+    } else if (name === "w:gridBefore")
+      addCells(
+        table.row,
+        Math.min(MAX_COLUMNS, smallNumber(wordAttribute(attrs(), "val"), 1e9) ?? 0),
+      );
+  }
+
   /** Whether the place being read belongs to a field whose result is left out, or to its instruction. */
   private leftOut(): boolean {
     return (
-      this.controls.includes(true) || this.fields.some(({ result, leftOut }) => leftOut || !result)
+      this.controlsLeftOut > 0 || this.fields.some(({ result, leftOut }) => leftOut || !result)
     );
   }
 
@@ -630,7 +656,7 @@ class BodyReader {
   }
 
   private isHidden(run: CharacterFormat): boolean {
-    return run.hidden ?? this.styled(run).hidden ?? false;
+    return this.toggled(run, "hidden");
   }
 
   /** What the run's character style says, else the paragraph's. */
@@ -639,8 +665,8 @@ class BodyReader {
     return { ...this.context.styles.paragraph(this.paragraph?.style).characters, ...own };
   }
 
-  /** Bold and italic of a paragraph style and a character style cancel each other out, as in Word. */
-  private toggled(run: CharacterFormat, key: "bold" | "italic"): boolean {
+  /** Bold, italic and hidden of a paragraph style and a character style cancel each other out, as in Word. */
+  private toggled(run: CharacterFormat, key: "bold" | "italic" | "hidden"): boolean {
     const direct = run[key];
     if (direct !== undefined) return direct;
     const { styles } = this.context;
@@ -707,7 +733,6 @@ class BodyReader {
   private endParagraph(): void {
     const { paragraph } = this;
     this.paragraph = undefined;
-    this.run = undefined;
     if (paragraph === undefined) return;
     if (paragraph.joined) {
       // One by one: a paragraph may hold more of them than a call takes arguments.
@@ -719,9 +744,10 @@ class BodyReader {
     const style = this.context.styles.paragraph(paragraph.style);
     const outline = paragraph.format.outline ?? style.outline ?? 9;
     const list = paragraph.format.list ?? style.list;
-    // An empty paragraph counts in its list, too: Word shows its number.
+    // An empty paragraph counts in its list, too: Word shows its number. So does one in a hidden row, but not
+    // one in a deleted row.
     const number =
-      list === undefined || list === "0"
+      list === undefined || list === "0" || this.inDeletedRow()
         ? undefined
         : this.context.lists.next(
             list,
@@ -749,6 +775,10 @@ class BodyReader {
       quote: style.quote,
       ...(number === undefined || !numbered ? {} : { list: number }),
     } satisfies Paragraph);
+  }
+
+  private inDeletedRow(): boolean {
+    return this.tables.some(({ rowLeftOut }) => rowLeftOut === "deleted");
   }
 
   private addBlock(block: Block): void {
@@ -881,6 +911,7 @@ class BodyReader {
     }
     // Read all the same: the control may stand around a cell, whose place in the row stays.
     this.controls.push(left !== undefined);
+    if (left !== undefined) this.controlsLeftOut++;
   }
 
   // ------------------------------------------------------------------------- pictures and shapes
@@ -1098,48 +1129,27 @@ class BodyReader {
     this.tables.push({
       rows: [],
       row: undefined,
-      rowDeleted: false,
+      rowLeftOut: undefined,
       span: 1,
       continued: false,
       uneven: false,
     });
   }
 
-  private deleteRow(): void {
-    const table = this.tables.at(-1);
-    if (table === undefined) return;
-    table.rowDeleted = true;
-    this.lost.add("tracked_change");
-  }
-
-  private hideRow(hidden: boolean): void {
-    const table = this.tables.at(-1);
-    if (table === undefined || !hidden) return;
-    table.rowDeleted = true;
-    this.lost.add("hidden_text");
-  }
-
-  private padRow(columns: string | undefined): void {
-    const count = Math.min(MAX_COLUMNS, smallNumber(columns, 1e9) ?? 0);
-    const row = this.tables.at(-1)?.row;
-    for (let column = 0; column < count; column++) row?.push([]);
-  }
-
   private endCell(): void {
     this.flushCarried();
     const table = this.tables.at(-1);
-    const blocks = this.targets.pop() ?? [];
-    if (table?.row === undefined) return;
-    table.row.push(blocks);
+    const blocks = this.targets.pop();
+    if (table?.row === undefined || blocks === undefined)
+      throw damagedWord("A cell ends outside a row");
+    addCells(table.row, table.span, blocks);
     if (table.span > 1 || table.continued) table.uneven = true;
-    for (let column = 1; column < table.span; column++) table.row.push([]);
   }
 
   private endRow(): void {
     const table = this.tables.at(-1);
     if (table?.row === undefined) return;
-    if (table.row.length > MAX_CELLS_PER_ROW) throw damagedWord("A row has too many cells");
-    if (!table.rowDeleted && table.row.length > 0) table.rows.push(table.row);
+    if (table.rowLeftOut === undefined && table.row.length > 0) table.rows.push(table.row);
     table.row = undefined;
   }
 
@@ -1164,6 +1174,13 @@ class BodyReader {
     if (table.uneven || this.tables.length > 0) this.lost.add("table_layout");
     this.addBlock({ kind: "table", rows: table.rows });
   }
+}
+
+/** Adds a cell as wide as `count` columns to a row: its content, then empty ones. */
+function addCells(row: (readonly Block[])[], count: number, blocks: readonly Block[] = []): void {
+  // Before they are added: a few bytes claim the widest cell there is.
+  if (row.length + count > MAX_CELLS_PER_ROW) throw damagedWord("A row has too many cells");
+  for (let column = 0; column < count; column++) row.push(column === 0 ? blocks : []);
 }
 
 /** Whether a side of a picture is cut off: thousandths of a percent, a fraction or a length. */

@@ -56,6 +56,18 @@ describe("content controls", () => {
       { property_field: 1 },
     ]);
   });
+
+  test("one without a content does not speak for the next", () => {
+    const empty = "<w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr></w:sdt>";
+    const next = `<w:sdt><w:sdtContent>${p("Text")}</w:sdtContent></w:sdt>`;
+    expect(both({ body: empty + next })).toEqual(["Text\n", {}]);
+  });
+
+  test("in one that is left out, and the text behind them", () => {
+    const inner = control("", p("innen")) + control("<w:showingPlcHdr/>", p("Klicken"));
+    const body = control("<w:showingPlcHdr/>", inner + p("Klicken")) + p("danach");
+    expect(both({ body })).toEqual(["danach\n", {}]);
+  });
 });
 
 describe("numbers", () => {
@@ -187,10 +199,11 @@ describe("fields", () => {
         field(" INFO  LastSavedBy ", NAME),
         field(" LASTSAVEDBY ", NAME),
         field(" FILENAME \\p ", "C:\\Users\\ebeispiel\\x.docx"),
+        field(" TEMPLATE \\p ", "C:\\Users\\ebeispiel\\Vorlagen\\x.dotx"),
         field(' DOCPROPERTY "Version" ', "1.4"),
       ].join(""),
     );
-    expect(both({ body })).toEqual(["Von 1.4\n", { property_field: 5 }]);
+    expect(both({ body })).toEqual(["Von 1.4\n", { property_field: 6 }]);
   });
 
   test("a paragraph of very many pieces that a tracked change joins with the next one", () => {
@@ -245,6 +258,12 @@ describe("pictures", () => {
 });
 
 describe("text", () => {
+  test("behind characters with a reading aid, in the same run", () => {
+    const ruby = `<w:ruby><w:rt>${r("とう")}</w:rt><w:rubyBase>${r("東", "<w:b/>")}</w:rubyBase></w:ruby>`;
+    const body = p(`<w:r><w:rPr><w:i/></w:rPr>${ruby}<w:t>京</w:t></w:r>`);
+    expect(markdownOf(body).replace(/\*/g, "")).toBe("東京\n");
+  });
+
   test("words stay apart at a page break and at a tab to the margin", () => {
     const body = p(
       `${r("Ende")}<w:r><w:br w:type="page"/></w:r>${r("Anfang")}<w:r><w:ptab/></w:r>${r("rechts")}`,

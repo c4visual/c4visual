@@ -264,6 +264,77 @@ describe("lists", () => {
       p("C", `${styled("Schritt")}${inList(0)}`);
     expect(markdownOf(body, { styles, numbering: lists })).toBe("1. A\n2. B\n\nC\n");
   });
+
+  // The numbers of these cases are the ones Word for Microsoft 365 shows for the same files.
+  describe("numbers as Word counts them", () => {
+    const steps = list(1, [
+      ["decimal", "%1."],
+      ["decimal", "%2."],
+    ]);
+    const using = (num: number, override: string) =>
+      `<w:num w:numId="${num}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0">${override}</w:lvlOverride></w:num>`;
+
+    test("a list that takes its levels from a list style", () => {
+      const linked =
+        '<w:abstractNum w:abstractNumId="2"><w:numStyleLink w:val="Schritte"/></w:abstractNum>';
+      const defining = steps[0].replace(
+        /<w:abstractNum [^>]*>/,
+        '$&<w:styleLink w:val="Schritte"/>',
+      );
+      const num = '<w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num>';
+      const body = p("A", inList(2)) + p("a", inList(2, 1)) + p("B", inList(2));
+      expect(markdownOf(body, { numbering: linked + defining + num })).toBe(
+        "1. A\n   1. a\n2. B\n",
+      );
+      // Without that style Word shows no numbers either.
+      expect(markdownOf(body, { numbering: linked + steps[0] + num })).toBe("A\n\na\n\nB\n");
+    });
+
+    test("a list that starts at another number", () => {
+      const five = steps[0].replace('<w:start w:val="1"/>', '<w:start w:val="5"/>') + steps[1];
+      expect(markdownOf(p("A", inList(1)) + p("B", inList(1)), { numbering: five })).toBe(
+        "5. A\n6. B\n",
+      );
+    });
+
+    test("a list that starts anew at another number, and the first one after it", () => {
+      const body = p("A", inList(1)) + p("B", inList(2)) + p("C", inList(2)) + p("D", inList(1));
+      const starting = using(2, '<w:startOverride w:val="3"/>');
+      expect(markdownOf(body, { numbering: steps.join("") + starting })).toBe(
+        "1. A\n3) B\n4) C\n5) D\n",
+      );
+    });
+
+    test("a list that writes one level its own way counts on", () => {
+      const level = (format: string, text: string) =>
+        `<w:lvl w:ilvl="0"><w:start w:val="7"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/></w:lvl>`;
+      const body = p("A", inList(1)) + p("B", inList(2)) + p("b", inList(2, 1)) + p("C", inList(1));
+      const read = (own: string) => ({ body, numbering: steps.join("") + using(2, own) });
+      expect(markdownOf(body, read(level("decimal", "%1)")))).toBe("1. A\n2. B\n   1. b\n3. C\n");
+      expect(lostOf(read(level("decimal", "%1)")))).toEqual({});
+      expect(lostOf(read(level("upperRoman", "%1.")))).toEqual({ numbering: 1 });
+      expect(markdownOf(body, read(level("bullet", "x")))).toContain("- B\n");
+    });
+
+    test("a list whose first step stands on a lower level", () => {
+      const body =
+        p("a", inList(1, 1)) + p("b", inList(1, 1)) + p("A", inList(1)) + p("c", inList(1, 1));
+      expect(markdownOf(body, { numbering: steps.join("") })).toBe("1. a\n2. b\n2) A\n   1. c\n");
+    });
+
+    test("a step in a deleted row does not count, one in a hidden row does", () => {
+      const rows = (property: string) =>
+        tbl(
+          tr(tc(p("A", inList(1))), tc(p("x"))),
+          `<w:tr><w:trPr>${property}</w:trPr>${tc(p("weg", inList(1)))}${tc(p("y"))}</w:tr>`,
+          tr(tc(p("B", inList(1))), tc(p("z"))),
+        );
+      const table = (property: string) => markdownOf(rows(property), { numbering: steps.join("") });
+      expect(table("<w:del/>")).toBe("| 1. A | x |\n| --- | --- |\n| 2. B | z |\n");
+      expect(table("<w:del/><w:hidden/>")).toBe(table("<w:del/>"));
+      expect(table("<w:hidden/>")).toBe("| 1. A | x |\n| --- | --- |\n| 3. B | z |\n");
+    });
+  });
 });
 
 describe("tables", () => {
@@ -316,6 +387,22 @@ describe("pictures", () => {
     expect(text.markdown).toBe(
       `![Maske \\[1\\]](${picture?.address})![](${picture?.address})![](${picture?.address})\n`,
     );
+  });
+
+  test.each([
+    ["A: Startmaske", "A: Startmaske"],
+    ["Export als .png", "Export als .png"],
+    ["Auswahl der Datei bild.png", "Auswahl der Datei bild.png"],
+    ["/n vor der Transaktion", "/n vor der Transaktion"],
+    ["C:\\Users\\Erika Beispiel\\Maske", ""],
+    ["D:/Bilder/maske.png", ""],
+    ["\\\\server\\Erika Beispiel\\maske", ""],
+    ["Eigene Bilder\\Erika Beispiel.jpg", ""],
+    ["/home/erika/maske", ""],
+    ["file:///C:/maske", ""],
+  ])("the alternative text %j", (alt, expected) => {
+    const { markdown } = read({ body: p(drawing("a", { alt })), links, parts });
+    expect(/^!\[(.*)]\(/.exec(markdown)?.[1]).toBe(expected);
   });
 
   test("what cannot be shown is counted", () => {
@@ -395,6 +482,89 @@ describe("what is left out", () => {
     );
     expect(lost(text)).toEqual({ tracked_change: 5 });
     expect(JSON.stringify(text)).not.toContain(NAME);
+  });
+
+  test("a paragraph whose end was deleted stays where nothing follows it", () => {
+    const joined = "<w:rPr><w:del/></w:rPr>";
+    const cell = tbl(tr(tc(p("oben") + p("in der Zelle", joined)), tc(p("daneben"))));
+    expect(markdownOf(cell + p("danach"))).toBe(
+      "| oben in der Zelle | daneben |\n| --- | --- |\n\ndanach\n",
+    );
+    expect(markdownOf(p("davor", joined) + tbl(tr(tc(p("a")), tc(p("b")))) + p("danach"))).toBe(
+      "davor\n\n| a | b |\n| --- | --- |\n\ndanach\n",
+    );
+    expect(markdownOf(p("oben") + p("Ein ", joined) + p("Ende", joined))).toBe(
+      "oben\n\nEin Ende\n",
+    );
+    expect(lostOf({ body: p("oben") + p("Ende", joined) })).toEqual({ tracked_change: 1 });
+  });
+
+  test("a sentence that was moved stands in its new place only", () => {
+    const moved = r("Der Satz. ");
+    const body =
+      p(`${r("Vorher. ")}<w:moveFrom>${moved}</w:moveFrom>${r("Weiter.")}`) +
+      p(moved, "<w:rPr><w:moveFrom/></w:rPr>").replace(moved, `<w:moveFrom>${moved}</w:moveFrom>`) +
+      p(`<w:moveTo>${moved}</w:moveTo>${r("Schluss.")}`);
+    expect(read({ body }).markdown).toBe("Vorher. Weiter.\n\nDer Satz. Schluss.\n");
+    expect(lost(read({ body }))).toEqual({ tracked_change: 4 });
+  });
+
+  describe("a table of contents", () => {
+    const entries = (format = "") => p("Inhaltsverzeichnis", format) + p("1 Zweck 2", format);
+
+    test("in Word's content control", () => {
+      const control = (gallery: string) =>
+        `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="${gallery}"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>${entries()}</w:sdtContent></w:sdt>`;
+      const body = control("Table of Contents") + p("Text");
+      expect(markdownOf(body)).toBe("Text\n");
+      expect(lostOf({ body })).toEqual({ table_of_contents: 1 });
+      expect(markdownOf(control("Cover Pages"))).toBe("Inhaltsverzeichnis\n\n1 Zweck 2\n");
+    });
+
+    test("by the styles of its lines, which have an English name in every language", () => {
+      const styles = [
+        ["Inhaltsverzeichnisberschrift", "TOC Heading"],
+        ["Verzeichnis1", "toc 1"],
+        ["Abbildungsverzeichnis", "table of figures"],
+        ["Eigenes", "toc eigenes"],
+      ]
+        .map(
+          ([id, name]) =>
+            `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/></w:style>`,
+        )
+        .join("");
+      const body =
+        p("Inhaltsverzeichnis", styled("Inhaltsverzeichnisberschrift")) +
+        p("1 Zweck 2", styled("Verzeichnis1")) +
+        p("Bild 1", styled("Abbildungsverzeichnis")) +
+        p("Text", styled("Eigenes"));
+      expect(markdownOf(body, { styles })).toBe("Text\n");
+      expect(lostOf({ body, styles })).toEqual({ table_of_contents: 1 });
+    });
+  });
+
+  test("text that a style hides; two styles that hide cancel each other out, as in Word", () => {
+    const style = (type: string, id: string, vanish: string) =>
+      `<w:style w:type="${type}" w:styleId="${id}"><w:name w:val="${id}"/><w:rPr>${vanish}</w:rPr></w:style>`;
+    const styles =
+      style("paragraph", "Notiz", "<w:vanish/>") +
+      style("character", "Intern", "<w:vanish/>") +
+      style("character", "Offen", '<w:vanish w:val="0"/>');
+    const run = (text: string, id: string) => r(text, `<w:rStyle w:val="${id}"/>`);
+    const both = (body: string) => [markdownOf(body, { styles }), lostOf({ body, styles })];
+    expect(both(p("sichtbar") + p("geheim", styled("Notiz")))).toEqual([
+      "sichtbar\n",
+      { hidden_text: 1 },
+    ]);
+    expect(both(p(r("sichtbar") + run("geheim", "Intern")))).toEqual([
+      "sichtbar\n",
+      { hidden_text: 1 },
+    ]);
+    const inHidden = run("beide", "Intern") + run("geheim", "Offen");
+    expect(both(p(inHidden + r(" direkt", '<w:vanish w:val="0"/>'), styled("Notiz")))).toEqual([
+      "beide direkt\n",
+      { hidden_text: 1 },
+    ]);
   });
 
   test("properties, headers, footers and comments", () => {
