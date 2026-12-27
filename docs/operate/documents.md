@@ -20,10 +20,10 @@ Every document shows and prints **the name of the person** who approved its text
 Everybody who can sign in and read the model sees it, and it stays when the person has left the company. It says who
 stands behind a text, and it cannot be switched off.
 
-In this version most texts of a department read **Taken over by … on …**, with the name of an Expert, also those the
-department brought in: only Experts and admins accept changes. **Approved by … on …** stands there when the person
-who accepted the text is also a key user of that department. The department's own approval follows in a later
-version.
+**Approved by … on …** stands there when a key user of the department accepted the text. Key users accept a proposal that
+changes nothing but documents of their own department, also one they wrote themselves; C4visual then keeps both names.
+**Taken over by … on …** carries the name of an Expert: the text is in, but the department has not said that it is
+right. Most texts from before version 0.6.1 read like this, because only Experts and admins accepted changes then.
 
 Have a word with the works council *before* the first import, and name the purpose: a reader must know who stands
 behind an instruction. C4visual keeps no list of who read a document

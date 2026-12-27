@@ -21,6 +21,11 @@ document of the catalog. A merge repaired after a crash (`RefUpdateEvent.recover
 `changed` says whether the version before had it with other facts (`sameFacts`: elements by key, so a new
 display name of a system is no change).
 
+**The writer** (`writersOf`, ADR-0051): who wrote the text last before it was let in, beside who let it in. The author of the commit
+that changed the file, followed through the merges that only brought it (a proposal's, a refresh's, a scenario's). One `git log`
+when a single commit changed all new texts, else one each, at most `MAX_WRITER_LOOKUPS`, since the write waits. `null` for a text that was
+there before, for older records and for those made from the commit alone.
+
 **Keys are stored as they were** and never rewritten, since a scenario may still have the old key. Rows are found
 by the content id, then checked: the version must contain their commit, and the key, taken through the renames
 between that commit and the version, must be the document's (`RefHistory.laterKeys`). So a document that later takes

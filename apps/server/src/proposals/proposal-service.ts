@@ -690,8 +690,8 @@ export class ProposalService {
   }
 
   /** Stops the work in the background and waits for what is under way. */
-  stop(): Promise<void> {
-    return this.approvals.stop();
+  async stop(): Promise<void> {
+    await Promise.all([this.approvals.stop(), this.conflictCheck.stop()]);
   }
 
   /**

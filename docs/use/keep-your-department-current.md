@@ -34,9 +34,10 @@ In **Diagnostics**, choose **Record data flow** on a manual handover to open you
 
 ## How a change becomes a proposal
 
-Every change you make goes to IT as a change proposal. Today's state stays as it is until an
-Expert merges your proposal. The one exception is a process's review status, which you save
-directly ([Mark how far a process is agreed](#mark-how-far-a-process-is-agreed)).
+Every change you make becomes a change proposal. Today's state stays as it is until an
+Expert merges your proposal. There are two exceptions. A process's review status you save
+directly ([Mark how far a process is agreed](#mark-how-far-a-process-is-agreed)). And a proposal that changes nothing but
+documents of your department may be approved by a key user of the department instead of an Expert.
 
 1. While you fill in a form, the **Preview** below it keeps up. Under **Changes** it names what
    changes, and under **Findings** which findings are **new**, which one **remains** and which are

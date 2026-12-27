@@ -21,6 +21,7 @@ const LAGER = "departments/lager/lager.c4v";
 const SECOND = "departments/lager/versand/versand.c4v";
 const SCAN = "departments/lager/anleitungen/scan.md";
 const LOOSE = "departments/lager/lose.md";
+const EMPTY = "departments/lager/leer/leer.c4v";
 const DRAWING = "departments/lager/annehmen.bpmn";
 const ZOLL = "departments/zoll/zoll.c4v";
 const GUIDES = "catalog/anleitungen.c4v";
@@ -72,6 +73,7 @@ const BASE: Readonly<Record<string, string>> = {
   "catalog/stoerung.md": "Neu starten.\n",
   [LAGER]: lager,
   [SECOND]: versand,
+  [EMPTY]: "department lager { }\n",
   [SCAN]: "# Scannen\n",
   [LOOSE]: "Kein Dokument nennt diese Datei.\n",
   [DRAWING]: drawing(0),
@@ -118,6 +120,12 @@ const DOCUMENTS: Readonly<Record<string, Change>> = {
         "  document scan",
         '  document a "A" { kind test_case url "https://a.example" } document b "B" { kind test_case url "https://b.example" }\n\n  document scan',
       ),
+    },
+  },
+  "the first document of a department written on one line": {
+    files: {
+      [EMPTY]: `department lager {\n${NEW.replace("anleitungen/", "../anleitungen/")}}\n`,
+      [PACKEN]: "x\n",
     },
   },
   "another name": { files: { [LAGER]: edit(lager, '"Ware scannen"', '"Ware erfassen"') } },
@@ -169,6 +177,12 @@ const DOCUMENTS: Readonly<Record<string, Change>> = {
   },
 };
 
+/** Zoll's document in a file of the Lager: an error the target has, which no gate refuses again. */
+const MISPLACED = `${versand}department zoll {
+  document fremd "Fremd" { kind test_case url "https://x.example" }
+}
+`;
+
 /** Changes that need an Expert, with the reason. */
 const OTHERS: Readonly<Record<string, readonly [reason: string, change: Change]>> = {
   "a changed process in the same file": [
@@ -192,6 +206,17 @@ const OTHERS: Readonly<Record<string, readonly [reason: string, change: Change]>
   "a comment behind a document": [
     "content",
     { files: { [LAGER]: edit(lager, 'scannen"\n  }', 'scannen"\n  } // alt') } },
+  ],
+  "a comment that goes with its document": [
+    "content",
+    {
+      files: { [LAGER]: edit(lager, BLOCK, "").replace("  // Nur im Winter\n", "") },
+      delete: [SCAN],
+    },
+  ],
+  "a space between the braces of an empty block": [
+    "content",
+    { files: { [EMPTY]: "department lager {}\n" } },
   ],
   "a blank line somewhere else": [
     "content",
@@ -220,6 +245,11 @@ const OTHERS: Readonly<Record<string, readonly [reason: string, change: Change]>
         [SECOND]: `${versand}department zoll {\n  document fremd "Fremd" { kind test_case url "https://x.example" }\n}\n`,
       },
     },
+  ],
+  "a comment inside another department's document in the folder": [
+    "content",
+    // On a target that holds the misplaced block already (see the seed).
+    { files: { [SECOND]: edit(MISPLACED, "kind", "/* alt */ kind") } },
   ],
   "a moved .c4v file": [
     "file",
@@ -295,6 +325,12 @@ const seeded = useSeededRepository(
     { ref: null, parent: null, files: { "x.txt": "fremd\n" } },
     ...changes.map((change): SeedCommit => ({ ref: null, parent: 0, ...change })),
     { ref: null, parent: 1, files: { "departments/lager/geteilt.md": "neu\n" } },
+    { ref: null, parent: 0, files: { [SECOND]: MISPLACED } },
+    {
+      ref: null,
+      parent: 4 + changes.length + 1,
+      files: { [SECOND]: edit(MISPLACED, "kind", "/* alt */ kind") },
+    },
   ],
   { answerRepeats: true },
 );
@@ -362,10 +398,13 @@ describe("a proposal with anything else", () => {
     const start = FIRST + Object.keys(DOCUMENTS).length;
     const found: Record<string, unknown> = {};
     for (const [index, name] of Object.keys(OTHERS).entries()) {
-      const isShared = name === "a text the catalog names too";
-      const decision = isShared
-        ? await decide(commits.at(-1), commits[1])
-        : await decide(commits[start + index]);
+      const [head, target] =
+        name === "a text the catalog names too"
+          ? [commits.at(-3), commits[1]]
+          : name === "a comment inside another department's document in the folder"
+            ? commits.slice(-2).reverse()
+            : [commits[start + index], commits[0]];
+      const decision = await decide(head, target);
       found[name] = "expertsOnly" in decision ? decision.expertsOnly : decision;
     }
     expect(found).toEqual(

@@ -1071,7 +1071,11 @@ describe("withdraw and decline", () => {
     const byKeyuser = await problemOf(
       service.decline({ principal: author, transport: "rest", number: 2, reason: "Nein" }),
     );
-    expect([byKeyuser.code, byKeyuser.details]).toEqual(["forbidden", { reason: "role" }]);
+    // ADR-0051: it changes more than documents.
+    expect([byKeyuser.code, byKeyuser.details]).toEqual([
+      "forbidden",
+      { reason: "role", expertsOnly: "content" },
+    ]);
 
     const withdrawn = await service.withdraw({ principal: author, transport: "rest", number: 1 });
     expect([withdrawn.status, withdrawn.head]).toEqual(["withdrawn", first.head]);

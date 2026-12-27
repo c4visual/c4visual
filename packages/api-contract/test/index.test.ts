@@ -241,6 +241,7 @@ test("the package exports exactly the documented runtime API", () => {
     "ElementResponse",
     "EndSessionUrl",
     "EndUserSessionsResponse",
+    "ExpertsOnlyReason",
     "FIELD_SHEET_COLUMNS",
     "FILE_CHANGES",
     "FILE_CHANGES_LIMITS",

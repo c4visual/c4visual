@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { ExpertsOnlyReason, type ProposalApproval } from "@c4visual/api-contract";
 import type { OrgKey } from "@c4visual/model";
 import type { GitWorkspace } from "@c4visual/workspace";
@@ -47,6 +48,8 @@ export class ApprovalAnswers {
   /** What is being worked out now. */
   private current: string | undefined;
   private running: Promise<void> | undefined;
+  /** Runs work outside the request that asked: its compiles are nobody's (`CompileCallers`). */
+  private readonly outside = AsyncLocalStorage.snapshot();
   private stopped = false;
 
   constructor(deps: ApprovalAnswersDeps) {
@@ -121,7 +124,7 @@ export class ApprovalAnswers {
   }
 
   private start(): void {
-    this.running ??= this.work().finally(() => {
+    this.running ??= this.outside(() => this.work()).finally(() => {
       this.running = undefined;
       // Asked while the last one ended.
       if (this.waiting.size > 0 && !this.stopped) this.start();

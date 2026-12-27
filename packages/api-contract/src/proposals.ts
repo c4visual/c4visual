@@ -447,8 +447,8 @@ export const ProposalListItem = ProposalSummary.extend({
   /**
    * Open only: merging it into the target head would conflict (`git merge-tree`, `.bpmn` files
    * whole, as the review). `false` without a git call while it is not `stale`; the outcome is
-   * cached by both heads. Left out for a closed proposal and while the check cannot run (the
-   * target branch or the head commit gone).
+   * cached by both heads. Left out for a closed proposal, while the check cannot run (the
+   * target branch or the head commit gone) and while it takes longer than the list waits (the next one has it).
    */
   conflict: z.boolean().optional(),
   /**

@@ -49,9 +49,9 @@ pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file 
   by `write/maintained-by.ts` from the server's own plan or the proposal replay, never from a
   request, the field operations' departments read on the planned-on model; uploads, editor, MCP,
   modeler saves and pushes stay path-limited ([notes/edits.md](notes/edits.md)).
-- **The review status exception** (ADR-0046): `ChangeRequest.reviewStatus` is set only by
-  `write/review-status.ts` for its own plan of one `setProcessReviewStatus`, never from a request
-  ([notes/edits.md](notes/edits.md)).
+- **Two more exceptions**, never from a request: `reviewStatus` (ADR-0046) only by
+  `write/review-status.ts`, `documentsOf` (ADR-0051) only by `ProposalService`
+  from `proposals/document-approval.ts` ([proposals](notes/proposals.md)).
 - **`grantAware` routes:** the handler must call `authorizeChange` for the concrete action and
   target.
 - **Write gate** ("no new errors", `write/gate.ts`): inherited errors never block, introduced ones

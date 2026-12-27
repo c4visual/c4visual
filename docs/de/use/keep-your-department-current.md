@@ -36,9 +36,10 @@ Unter **Diagnosen** öffnet **Datenfluss erfassen** bei einem Medienbruch das Fo
 
 ## Wie eine Änderung zum Vorschlag wird
 
-Jede Änderung geht als Änderungsvorschlag an die IT. Der heutige Stand bleibt, wie er ist, bis ein
-Experte Ihren Vorschlag übernimmt. Die eine Ausnahme ist der Status eines Prozesses, den Sie direkt
-speichern ([Festhalten, wie weit ein Prozess abgestimmt ist](#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
+Jede Änderung wird zu einem Änderungsvorschlag. Der heutige Stand bleibt, wie er ist, bis ein
+Experte Ihren Vorschlag übernimmt. Es gibt zwei Ausnahmen. Den Status eines Prozesses speichern Sie direkt
+([Festhalten, wie weit ein Prozess abgestimmt ist](#festhalten-wie-weit-ein-prozess-abgestimmt-ist)). Und einen Vorschlag, der
+nichts als Dokumente Ihrer Abteilung ändert, darf statt eines Experten ein Key-User der Abteilung freigeben.
 
 1. Während Sie ein Formular ausfüllen, rechnet die **Vorschau** darunter mit. Unter **Änderungen**
    nennt sie, was sich ändert, und unter **Befunde**, welche Befunde **neu** sind, welcher **bleibt**

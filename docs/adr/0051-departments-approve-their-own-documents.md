@@ -42,7 +42,8 @@ client says or which operations are stored. All of these must hold:
    in `catalog/` needs an Expert.
 4. **The comparison of the two models names only documents of that department.**
 5. **Every changed `.c4v` file is the same on both sides once its `document` blocks are taken out**, comments included. A
-   block goes with its indentation, its line break and at most one blank line beside it. So a comment or a blank line changed
+   block goes with its indentation, its line break and at most one blank line beside it; the braces of a department that had nothing between them may open for the
+   first one. A block of another department in the same file stays in the comparison. So a comment or a blank line changed
    elsewhere needs an Expert. A file with a syntax error on either side does too, because nobody can say for sure where
    its blocks end. The texts are compared as C4visual reads them: line endings and a byte order mark do not count.
 6. **Every added, changed or deleted text is named by a document of that department**, before or after, and by no other
@@ -105,8 +106,10 @@ mapped group nobody has signed in from gives a department no KeyUser. A disabled
 - A text a KeyUser merges reads „Freigegeben von …“ with no further code: ADR-0049 records whoever merges.
 - The upgrade gives KeyUsers a right they did not have. The release notes say so. There is no switch: a company that wants
   Experts to approve texts gives nobody the KeyUser role for that department, or keeps its texts in the catalog.
-- A comment next to a document in the `.c4v` file sends a proposal to an Expert. That is rare, and the reason is
-  named.
+- A comment next to a document in the `.c4v` file sends a proposal to an Expert, also when removing the document in a form takes its
+  comment along. That is rare, and the reason is named.
+- Merging waits a moment longer while the writer of each new text is looked up, for Experts too: one look into the history as a
+  rule, never more than 20.
 - One migration: the kept answers, and who wrote the text in the record of an approval.
 - **A pushed proposal can carry the history of a scenario** while its files differ from `main` in documents only. Merging it
   marks that history as merged. Only Experts and admins push (ADR-0024), so the KeyUser accepts nothing an Expert has not

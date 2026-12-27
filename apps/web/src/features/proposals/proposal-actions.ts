@@ -9,6 +9,7 @@ import {
   type Audience,
   CompileErrorsDetails,
   type EditProposalRequest,
+  hasRole,
   InvalidChangesDetails,
   MergeConflictDetails,
   type MergeProposalRequest,
@@ -57,6 +58,14 @@ export interface ProposalActionSet {
   readonly editTexts: boolean;
 }
 
+/**
+ * Whether the role reviews every proposal: Experts and admins. The routes let a KeyUser in as well, whose right depends on the
+ * proposal (`approval`, ADR-0051); the page offers it with #570.
+ */
+function reviews(role: ActionViewer["role"]): boolean {
+  return role != null && hasRole(role, "expert");
+}
+
 const NONE: ProposalActionSet = {
   merge: false,
   decline: false,
@@ -66,8 +75,8 @@ const NONE: ProposalActionSet = {
 };
 
 /**
- * The actions of an open proposal for the viewer, from the roles of the routes (`mergeProposal`,
- * `declineProposal`, `withdrawProposal`, `editProposal`) and the author. Closed proposals take
+ * The actions of an open proposal for the viewer, from the role ({@link reviews}, `withdrawProposal`,
+ * `editProposal`) and the author. Closed proposals take
  * none. Management mode carries no actions; Key-User mode keeps only the author's "Zurückziehen"
  * and "Titel bearbeiten"; Expert mode shows the reviewer's actions to Experts and admins, an Expert author keeping them too (an author never
  * asks themself a Rückfrage: the server refuses it). An interview proposal (`origin: interview`)
@@ -84,8 +93,8 @@ export function proposalActions(
   if (proposal.status !== "open" || !showsEditEntries(viewer.audience)) return NONE;
   const author = viewer.userId !== undefined && proposal.createdBy.id === viewer.userId;
   const expertMode = viewer.audience === "expert";
-  const merge = expertMode && roleAllows(ROUTES.mergeProposal.role, viewer.role);
-  const decline = expertMode && roleAllows(ROUTES.declineProposal.role, viewer.role);
+  const merge = expertMode && reviews(viewer.role);
+  const decline = merge;
   return {
     merge,
     decline,
@@ -102,7 +111,7 @@ export function proposalActions(
 /**
  * Whether the review page says "Zum Übernehmen oder Ablehnen wechseln Sie oben in den Modus
  * Expert." (one neutral line and no button, as the empty landscape's upload hint):
- * an open proposal, a viewer whose role merges (`mergeProposal`: Experts and admins), and a mode
+ * an open proposal, a viewer whose role reviews (Experts and admins), and a mode
  * that shows them neither "Übernehmen" nor "Ablehnen" (Management, an admin's start mode, and
  * Key-User). The actions stay Expert mode's (docs/design/README.md "Prüfung", Audience modes).
  */
@@ -110,11 +119,7 @@ export function showsSwitchModeHint(
   proposal: Pick<ProposalSummary, "status">,
   viewer: Pick<ActionViewer, "role" | "audience">,
 ): boolean {
-  return (
-    proposal.status === "open" &&
-    viewer.audience !== "expert" &&
-    roleAllows(ROUTES.mergeProposal.role, viewer.role)
-  );
+  return proposal.status === "open" && viewer.audience !== "expert" && reviews(viewer.role);
 }
 
 /**

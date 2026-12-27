@@ -37,6 +37,28 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: migrates forward (backup first)
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Changed
+
+- **A department approves its own documents, so KeyUsers gain a right with this upgrade.** A KeyUser may now merge a
+  proposal, decline it or ask back when it changes nothing but work instructions and test cases of their own department, on `main`
+  and in a scenario, whoever wrote it. The text then reads „Freigegeben von …“ instead of „Übernommen von …“. Everything else
+  stays with Experts and admins: a proposal that also changes a process, a drawing, a comment in the file, the catalog or another
+  department, one made from a scenario, and one with a conflict. The server decides this from the files the merge would change.
+  Only a login session counts, never an API token, MCP or a git push. Experts and admins keep every right they
+  have. Whoever should not approve texts must not hold the KeyUser role for that department
+  ([Security overview](docs/operate/security.md), [ADR-0051](docs/adr/0051-departments-approve-their-own-documents.md)) (#569).
+- The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
+  before the upgrade have no writer (#569).
+- The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
+- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
+
 ## [0.6.0] - 2026-12-27
 
 ### Upgrade notes

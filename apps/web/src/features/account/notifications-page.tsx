@@ -1,4 +1,4 @@
-import { ROUTES, roleAllows } from "@c4visual/api-contract";
+import { hasRole } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -35,7 +35,7 @@ export function NotificationsPage() {
   const headingId = useId();
   const name = session?.user.displayName ?? session?.user.id ?? "";
   // The reviewers are the roles that review proposals: Experts and admins (ADR-0023).
-  const reviewer = roleAllows(ROUTES.mergeProposal.role, session?.role);
+  const reviewer = session?.role != null && hasRole(session.role, "expert");
   const roleless = session !== undefined && session.role === null;
 
   const change = (key: MailSwitch, on: boolean) => {

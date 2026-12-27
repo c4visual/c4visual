@@ -87,8 +87,8 @@ const SETTLE_MS = 30_000;
  */
 const MAX_COMMITS = 10_000;
 
-/** Commits looked up for the writers of one update, one `git log` each: a large upload names nobody after them. */
-const MAX_WRITER_LOOKUPS = 100;
+/** Commits looked up for the writers of one update, one `git log` each: the write waits for them. */
+const MAX_WRITER_LOOKUPS = 20;
 
 /** Histories kept in memory, one for each head. */
 const HISTORIES = 8;
@@ -209,7 +209,6 @@ export class DocumentApprovals {
 
     const person = await this.personOf(event);
     const at = this.now();
-    const writers = this.writersOf(event, head, history);
     const { newApprovals, newFacts } = await history.settle(() => {
       const newApprovals: (typeof documentApprovals.$inferInsert)[] = [];
       const newFacts: (typeof documentFactRows.$inferInsert)[] = [];
@@ -263,9 +262,11 @@ export class DocumentApprovals {
       }
       return { newApprovals, newFacts };
     });
-    const files = new Map(documents.map(({ key, file }) => [key as string, file]));
+    const files = new Map(documents.map(({ key, file }) => [key as string, file ?? ""]));
+    const fileOf = ({ document }: { document: string }) => files.get(document) ?? "";
+    const writers = await this.writersOf(event, head, history, newApprovals.map(fileOf));
     for (const approval of newApprovals) {
-      const writer = await writers(files.get(approval.document));
+      const writer = writers.get(fileOf(approval));
       approval.writerId = writer?.id ?? null;
       approval.writerName = writer?.name ?? null;
     }
@@ -286,41 +287,60 @@ export class DocumentApprovals {
   }
 
   /**
-   * Who wrote a text last before this update let it in (ADR-0051): the author of the commit that changed its file, never of a merge
-   * that only brought it along. `undefined` for a text that was there before the update and past
-   * {@link MAX_WRITER_LOOKUPS} lookups. Never fails: an approval without its writer is still one.
+   * Who wrote each of `files` last before this update let it in (ADR-0051): the author of the commit that changed it, never of a
+   * merge that only brought it along. One `git log` when a single commit changed them all, as it is for a save, an import and
+   * most proposals; else one for each, up to {@link MAX_WRITER_LOOKUPS}. Absent: a text that was there before, or not
+   * looked up. Never fails: an approval without its writer is still one.
    */
-  private writersOf(
+  private async writersOf(
     event: RefUpdateEvent,
     head: string,
     history: RefHistory,
-  ): (file: string | undefined) => Promise<Writer | undefined> {
+    files: readonly string[],
+  ): Promise<ReadonlyMap<string, Writer>> {
+    const writers = new Map<string, Writer>();
+    const named = new Set(event.paths);
+    const changed = [...new Set(files)].filter((file) => named.has(file));
+    if (changed.length === 0) return writers;
     const models = this.models();
+    const start = (event.proposal === undefined ? undefined : history.parentsOf(head)[1]) ?? head;
     let left = MAX_WRITER_LOOKUPS;
-    const find = async (file: string) => {
-      let tip = (event.proposal === undefined ? undefined : history.parentsOf(head)[1]) ?? head;
-      for (; left > 0; left -= 1) {
-        const [commit] = await models.commitsChanging(tip, [file], null, 1);
-        if (commit === undefined) return undefined;
-        if (event.old !== null && history.reaches(event.old, commit.commit)) return undefined;
+    /** The one commit that changed `paths`, through the merges that brought it; `undefined` for none or several. */
+    const only = async (
+      paths: readonly string[],
+      most: number,
+    ): Promise<PathCommit | undefined> => {
+      let tip = start;
+      while (left > 0) {
+        left -= 1;
+        const found = await models.commitsChanging(tip, paths, null, most);
+        const { old } = event;
+        const [commit, other] = found.filter(
+          (one) => old === null || !history.reaches(old, one.commit),
+        );
+        if (commit === undefined || other !== undefined) return undefined;
         const [, brought] = history.parentsOf(commit.commit);
-        if (brought === undefined) {
-          const person = (await this.peopleOf([commit])).get(commit.author.email.toLowerCase());
-          return person ?? { id: null, name: commit.author.name || null };
-        }
+        if (brought === undefined) return commit;
         tip = brought;
       }
       return undefined;
     };
-    return async (file) => {
-      if (file === undefined) return undefined;
-      try {
-        return await find(file);
-      } catch (error) {
-        this.log.error({ err: error, commit: head }, "document approvals: writer not found");
-        return undefined;
+    try {
+      const commits = new Map<string, PathCommit>();
+      const all = await only(changed, 2);
+      for (const file of changed) {
+        const commit = all ?? (await only([file], 1));
+        if (commit !== undefined) commits.set(file, commit);
       }
-    };
+      const people = await this.peopleOf([...commits.values()]);
+      for (const [file, { author }] of commits) {
+        const person = people.get(author.email.toLowerCase());
+        writers.set(file, person ?? { id: null, name: author.name || null });
+      }
+    } catch (error) {
+      this.log.error({ err: error, commit: head }, "document approvals: writers not found");
+    }
+    return writers;
   }
 
   /** Who acts, and for which documents their word is the department's own (ADR-0049 §7). */

@@ -210,7 +210,8 @@
   `.bpmn` whole; at most `CONFLICT_CHECKS_IN_FLIGHT` = 4 at once; outcomes cached in memory by
   both heads, `CONFLICT_CHECK_CACHE_MAX` = 1000, least recently used first out; a
   `WorkspaceError` leaves it out uncached), so a polling list runs no git process for heads that
-  did not move.
+  did not move. A list waits `CONFLICT_CHECK_WAIT_MS` for them (#569): after a merge every open proposal has a new pair, so the
+  rest runs on, those rows go without `conflict`, and the next list has it.
 - **`withdraw`** (the creator, with a role and the `propose` scope; never an interview proposal,
   `forbidden` `role` for everyone) and **`decline`** (reason
   1-4000; the rights of a merge: `authorizeChange` `merge`, expert or admin, REST, `commit`
@@ -432,8 +433,8 @@
   `createProposal` (201) and `commitToProposal` (keyuser, `propose`, body limit twice the
   change-set limit plus 1 MiB, as uploads; `source: "operations"` goes to `appendOperations`),
   `withdrawProposal` and `editProposal` (keyuser, `propose`) and
-  `declineProposal` and `mergeProposal` (expert, `commit`: an Expert `[read, propose]` token gets
-  403 `details.scope`), `refreshProposal` (keyuser, `propose`, the body limit of append; with
+  `declineProposal` and `mergeProposal` (keyuser, `commit`: an Expert `[read, propose]` token gets
+  403 `details.scope`; the service asks more of a KeyUser, ADR-0051), `refreshProposal` (keyuser, `propose`, the body limit of append; with
   `resolutions` the handler calls `requireTokenScope(request, "commit")` first), `previewRefresh`
   (keyuser, `read`, the same body limit) and `proposalConflicts` (viewer, `read`, `grantAware`). Handlers only translate: the principal (`principalOf`), the route's
   transport (`transportOf`), the author `authorOf` the caller (also the merge's author), the
@@ -497,8 +498,8 @@
   summary. No timeline event (so no unread marker) and no change of the review state; git stays
   as it is, the merge's default subject is the title at the merge. Pinned in
   `test/proposal-edit.test.ts`.
-- **Rückfrage** (`requestsChanges`): Experts and admins only, never on their own proposal
-  (`forbidden` `role`); it sets `review_state = changes_requested`. The creator's next comment
+- **Rückfrage** (`requestsChanges`): Experts and admins, and a KeyUser who may merge the proposal (ADR-0051), never on their own
+  proposal (`forbidden` `role`); it sets `review_state = changes_requested`. The creator's next comment
   or commit (`append`) resets it; a reviewer's comment or commit does not. Deleting a Rückfrage
   ends it unless another live one is newer than the creator's last `commented`, `committed`
   or `refreshed` event and than the last `review_restarted` event, whoever force-pushed
@@ -719,3 +720,23 @@ the call failed as merged. With `wordImport` the merge takes only a proposal tha
 `documentsOnlyAmong` (`store.ts`) needs a record for every commit, planned from document operations, with no extra file but
 texts, and `onlyDocuments` (`review.ts`) looks at the change itself. What nothing is recorded about is refused: nobody
 opened that proposal's review. A new kind of timeline event that changes the branch is refused until it is added there.
+
+## A department approves its own documents
+
+[ADR-0051](../../../docs/adr/0051-departments-approve-their-own-documents.md), #569.
+
+- **The decision** (`document-approval.ts`): `documentApprovalOf` compares the target's head with the merge result and answers the one department
+  whose documents, and nothing else, change, or an `ExpertsOnlyReason`. First the files (`changedTreeEntries`: every file git lists,
+  with modes), which settles most proposals without a compile; then the model `diff`, the `.c4v` texts without the department's own
+  `document` blocks (`withoutBlocks`, by `provenance.range`; a syntax error leaves them unknown), and who names each `.md`. Whatever it
+  does not recognise needs an Expert: a new kind of file or model difference is refused until it is added here.
+- **Writes decide anew.** `merge` asks it about the very merge it commits; `decline` and a Rückfrage (`requireApprover`) about the heads as they are,
+  under the proposal's key. `mergesByRole` lets an Expert past without it, so nothing changes for them. `authorizeApproval` then asks
+  `authorizeChange` with `documentsOf` and the changed paths.
+- **Clients read the kept answer** (`approval-answers.ts`, table `proposal_document_checks`, one row per proposal for its pair of heads, the
+  rule's and the compiler's version). `kept` is one query and never waits; a missing pair is worked out one at a time in the background, outside
+  the request (`AsyncLocalStorage.snapshot`, or its compiles would count for the reader who asked). A failed one rests
+  `FAILED_CHECK_RETRY_MS`. Raise `RULE_VERSION` when the rule changes. Tests wait with `approvalsSettled()`.
+- **`auth/department-keyusers.ts`** says whether a department has a KeyUser who is still here (ADR-0051 §4): use it wherever Experts step in.
+- `awaitingReview` still counts every open proposal for Experts, until #573 tells the department instead.
+- Tests: `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).

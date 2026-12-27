@@ -115,6 +115,7 @@ function otherChange(
 ): ExpertsOnlyReason | undefined {
   const own = (document: ModelDocument) => document.department === `org:${department}`;
   if (!changesOnly(from.result.model, to.result.model, own)) return "content";
+  // A block of another department in the same file stays in the text, so a change there counts.
   const before = elementsOfKind(from.result.model, "document");
   const after = elementsOfKind(to.result.model, "document");
   for (const { path } of entries) {
@@ -122,7 +123,12 @@ function otherChange(
     const old = readable(from, path);
     const now = readable(to, path);
     if (old === undefined || now === undefined) return "content";
-    if (!sameWithoutBlocks(withoutBlocks(old, before, path), withoutBlocks(now, after, path))) {
+    if (
+      !sameWithoutBlocks(
+        withoutBlocks(old, before.filter(own), path),
+        withoutBlocks(now, after.filter(own), path),
+      )
+    ) {
       return "content";
     }
   }
@@ -178,7 +184,12 @@ interface Gap {
   readonly blank: readonly string[];
   /** The blocks that stood here: each may have taken one blank line with it. */
   readonly blocks: number;
+  /** Between the braces of an empty block written on one line (`{}`), which its first document opens: what stands there. */
+  readonly inline?: string;
 }
+
+/** A line that ends with an empty block: `department lager "Lager" {}`. */
+const EMPTY_BLOCK = /^([ \t]*)(.*\{)([ \t]*)\}$/;
 
 /** Takes the blocks of `documents` out of `text`, each with its indentation and, when nothing else is on its lines, their break. */
 export function withoutBlocks(
@@ -241,10 +252,16 @@ function remainderOf(
     if (line.trim() === "") blank.push(line);
     else {
       gaps.push({ blank, blocks: blocksUpTo(start) });
-      lines.push(line);
       blank = [];
       // One that shared the line had no blank line of its own.
-      blocksUpTo(start + line.length);
+      const blocks = blocksUpTo(start + line.length);
+      const [, indent, open, inline] = EMPTY_BLOCK.exec(line) ?? [];
+      if (open === undefined) lines.push(line);
+      else {
+        // As the first document of the block leaves it: each brace on a line of its own.
+        lines.push(`${indent}${open}`, `${indent}}`);
+        gaps.push({ blank: [], blocks, inline: inline ?? "" });
+      }
     }
     start += line.length + 1;
   }
@@ -263,7 +280,11 @@ export function sameWithoutBlocks(a: Remainder, b: Remainder): boolean {
 
 function sameGap(a: Gap, b: Gap): boolean {
   if (a.blocks + b.blocks === 0) {
-    return a.blank.length === b.blank.length && a.blank.every((line, i) => line === b.blank[i]);
+    return (
+      a.inline === b.inline &&
+      a.blank.length === b.blank.length &&
+      a.blank.every((line, i) => line === b.blank[i])
+    );
   }
   return a.blank.length - a.blocks <= b.blank.length && b.blank.length - b.blocks <= a.blank.length;
 }

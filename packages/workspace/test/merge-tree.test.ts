@@ -214,6 +214,24 @@ describe("mergeTree", () => {
     );
   });
 
+  test("what a merge would change on the target, every file with its modes, before it is written", async () => {
+    const merge = await workspace.mergeTree(target, clean);
+    const entries = await workspace.changedTreeEntries(target, merge.tree);
+    expect(entries.map(({ path, status }) => `${status} ${path}`)).toEqual([
+      "M README.md",
+      "M catalog/systems.c4v",
+      "M departments/einkauf/einkauf.c4v",
+      "A docs/bild.svg",
+    ]);
+    expect(entries.at(-1)).toMatchObject({ to: { mode: "100644" } });
+    expect(
+      await workspace.changedTreeEntries(target, (await workspace.readCommit(target))?.tree ?? ""),
+    ).toEqual([]);
+    expect((await errorOf(workspace.changedTreeEntries(target, "main"))).code).toBe(
+      "invalid-commit-id",
+    );
+  });
+
   test("the same two commits always give the same tree id", async () => {
     const first = await workspace.mergeTree("main", "proposal/clean");
     const again = await workspace.mergeTree(target, "refs/heads/proposal/clean");

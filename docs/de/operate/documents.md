@@ -20,10 +20,11 @@ Jedes Dokument zeigt und druckt **den Namen der Person**, die seinen Text freige
 Alle, die sich anmelden und das Modell lesen dürfen, sehen ihn, und er bleibt, wenn die Person das Unternehmen verlassen
 hat. Er sagt, wer hinter einem Text steht, und lässt sich nicht abschalten.
 
-In dieser Version steht bei den meisten Texten einer Abteilung **Übernommen von … am …** mit dem Namen eines
-Experten, auch wenn die Abteilung sie eingebracht hat: Nur Experten und Admins nehmen Änderungen an. **Freigegeben
-von … am …** steht dort, wenn die Person, die den Text angenommen hat, auch Key-User dieser Abteilung ist. Die
-eigene Freigabe der Abteilung folgt in einer späteren Version.
+**Freigegeben von … am …** steht dort, wenn ein Key-User der Abteilung den Text angenommen hat. Key-User nehmen einen
+Vorschlag an, der nichts als Dokumente ihrer eigenen Abteilung ändert, auch einen, den sie selbst geschrieben haben;
+C4visual hält dann beide Namen fest. **Übernommen von … am …** trägt den Namen eines Experten: Der Text gilt, aber die
+Abteilung hat noch nicht gesagt, dass er stimmt. So steht es bei den meisten Texten aus der Zeit vor Version 0.6.1, weil
+damals nur Experten und Admins Änderungen annahmen.
 
 Sprechen Sie *vor* dem ersten Import mit dem Betriebsrat und nennen Sie den Zweck: Wer eine Anweisung liest, muss wissen,
 wer dahintersteht. C4visual führt keine Liste, wer ein Dokument gelesen hat

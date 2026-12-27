@@ -31,6 +31,11 @@ describe("refusal reasons (ADR-0021)", () => {
         message: "dropped",
       }),
     ).toEqual({ reason: "department", paths: ["departments/x/a.c4v"] });
+    // ADR-0051: why no department approves the proposal.
+    expect(ForbiddenDetails.parse({ reason: "role", expertsOnly: "content" })).toEqual({
+      reason: "role",
+      expertsOnly: "content",
+    });
     // Unknown reasons and scopes break the contract.
     expect(ForbiddenDetails.safeParse({ reason: "something-new" }).success).toBe(false);
     expect(ForbiddenDetails.safeParse({ scope: "none" }).success).toBe(false);
