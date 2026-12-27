@@ -276,8 +276,8 @@ jobs:
 
   # The moving image tag `latest`, for platforms that find an update by watching one tag. After the
   # release and in a job of its own: a failure here leaves the release complete, and the job can be
-  # re-run alone. It only ever names the release GitHub shows as the latest one, so re-running an
-  # older release's job cannot move it back.
+  # re-run alone. It only ever moves to a higher version, and to the release GitHub shows as the latest
+  # one, so re-running an older release's job cannot move it back.
   latest:
     name: Move the image tag latest to this release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -325,8 +325,13 @@ jobs:
             echo "::error::GitHub's latest release is $newest, not $GITHUB_REF_NAME: the image tag latest was not moved."
             exit 1
           fi
+          # Never to a lower version: an install that follows the tag would refuse its own database.
+          images=$(docker buildx imagetools inspect --format '{{json .Image}}' "$name:latest")
+          step=$(node scripts/release.mjs latest "$version" <<< "$images")
           # One index as the only source is copied unchanged, so latest has the signed digest.
-          docker buildx imagetools create --tag "$name:latest" "$name@$digest"
+          if [[ "$step" == move ]]; then
+            docker buildx imagetools create --tag "$name:latest" "$name@$digest"
+          fi
           remote=$(docker buildx imagetools inspect --raw "$name:latest" | sha256sum | cut -d' ' -f1)
           test "sha256:$remote" = "$digest"
 

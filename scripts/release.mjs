@@ -242,6 +242,34 @@ export function assertTagCommit(sha, object, readTag) {
     throw new Error("The remote release tag no longer names the reviewed commit");
 }
 
+/**
+ * What the image tag `latest` does for a release: `move` to a version above the one it names, `stay` when
+ * it names this one already (a re-run). `images` is what `docker buildx imagetools inspect --format
+ * '{{json .Image}}'` prints of `latest`: a configuration per platform, with the version in its labels. A
+ * lower version is refused: an install that follows the tag would get a build older than its database.
+ */
+export function latestStep(version, images) {
+  const named = [
+    ...new Set(
+      Object.values(images ?? {}).map(
+        (image) => image?.config?.Labels?.["org.opencontainers.image.version"],
+      ),
+    ),
+  ];
+  const numbers = (text) =>
+    /^(\d+)\.(\d+)\.(\d+)$/
+      .exec(text ?? "")
+      ?.slice(1)
+      .map(Number);
+  const [next, current] = [numbers(version), numbers(named[0])];
+  if (named.length !== 1 || !next || !current)
+    throw new Error("The version that the image tag latest names is unknown; it was not moved");
+  const at = next.findIndex((part, index) => part !== current[index]);
+  if (at === -1) return "stay";
+  if (next[at] > current[at]) return "move";
+  throw new Error(`The image tag latest names ${named[0]}, above ${version}; it was not moved`);
+}
+
 /** Hash every published input, including notes; the checksum manifest cannot hash itself. */
 export function checksums(dir) {
   const lines = readdirSync(dir)
@@ -327,6 +355,8 @@ async function main(args) {
     });
     await requireNoRegistryVersion(repo, metadata.imageTag, actor, token);
     console.log("Publication targets are absent; no release or image replacement is permitted.");
+  } else if (command === "latest") {
+    console.log(latestStep(args[1], JSON.parse(readFileSync(0, "utf8"))));
   } else if (command === "assets") {
     const { version } = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
     const vsix = `c4visual-vscode-${version}.vsix`;
@@ -344,7 +374,7 @@ async function main(args) {
     writeFileSync(join(assets, "SHA256SUMS"), checksums(assets));
   } else
     throw new Error(
-      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> (tag only), or assets",
+      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> (tag only), latest <version> (the tag's image configurations on stdin), or assets",
     );
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

@@ -117,6 +117,11 @@ partial result, suppress the finding or increase a budget to make it pass.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
    both architecture inventories, labels and image attestations. Keep the actual logs/artifacts.
    The release preflight checks version/notes and the exact CI/Images run jobs before any write.
+   **What must be checked by hand comes before the tag:** the rehearsal's artifacts, the changelog's
+   upgrade notes and the extension's manual checks. From the tag on nothing waits for a person: the
+   release starts its own image and `.vsix`, publishes, and moves `latest` minutes later, so installs that
+   follow `latest` have the version before step 6. Steps 6 and 7 confirm what is out; what they
+   find is repaired by the next patch release.
 5. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
    it. This starts the release workflow only: the gate is the CI run on `main` of the same commit, and
    the tag starts no second one. The release builds/validates its actual OCI
@@ -231,7 +236,8 @@ copies the signed digest to it and compares the result.
 - **Which versions:** only `major.minor.patch`. For a release candidate or a version with build
   metadata, the job says in a notice that the tag stays.
 - **Never backwards:** the job fails without writing unless GitHub's latest release is the one it runs
-  for, so re-running an older release's job moves nothing.
+  for and its version is above the one `latest` names (the image's version label). Where `latest`
+  names it already, a re-run only compares the digest.
 - **If it fails,** the release is complete without it: fix the cause and re-run **only the failed
   job**. Never re-run the publisher for it.
 - **A withdrawn release:** `latest` keeps naming it until the next patch release moves it on.

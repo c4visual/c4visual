@@ -12,6 +12,7 @@ import {
   checksums,
   DATABASE_SCHEMA_VALUES,
   demoCompanyChangedSinceLastTag,
+  latestStep,
   NOTE_HEADINGS,
   REQUIRED_CI,
   REQUIRED_IMAGES,
@@ -579,12 +580,42 @@ test("the image tag latest moves after the release, only to a stable one that Gi
     String.raw`"$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$`,
     'gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name',
     '"$newest" != "$GITHUB_REF_NAME"',
+    'node scripts/release.mjs latest "$version" <<< "$images"',
+    'if [[ "$step" == move ]]; then',
     'docker buildx imagetools create --tag "$name:latest" "$name@$digest"',
     'test "sha256:$remote" = "$digest"',
   ].map((text) => latest.indexOf(text));
   expect(order).not.toContain(-1);
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(latest.match(/imagetools create/g)).toHaveLength(1);
+});
+
+test("latest moves only to a higher version, by its numbers, and stays when it is there already", () => {
+  const named = (...versions) =>
+    Object.fromEntries(
+      versions.map((version, index) => [
+        `linux/${index}`,
+        { config: { Labels: { "org.opencontainers.image.version": version } } },
+      ]),
+    );
+  expect(latestStep("0.6.1", named("0.6.0", "0.6.0"))).toBe("move");
+  expect(latestStep("0.10.0", named("0.9.9"))).toBe("move");
+  expect(latestStep("1.0.0", named("0.99.99"))).toBe("move");
+  expect(latestStep("0.6.1", named("0.6.1", "0.6.1"))).toBe("stay");
+  // A newer GitHub release was deleted, or a patch of an older minor came later.
+  expect(() => latestStep("0.6.1", named("0.7.0"))).toThrow(/names 0\.7\.0, above 0\.6\.1/);
+  expect(() => latestStep("0.9.9", named("0.10.0"))).toThrow(/above/);
+  // What it names is unclear: nothing moves.
+  for (const images of [
+    {},
+    null,
+    named("0.6.0", "0.5.0"),
+    named(undefined),
+    { "linux/amd64": {} },
+  ]) {
+    expect(() => latestStep("0.6.1", images)).toThrow(/unknown/);
+  }
+  expect(() => latestStep("0.6.1-rc.1", named("0.6.0"))).toThrow(/unknown/);
 });
 
 test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {
