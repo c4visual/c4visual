@@ -254,8 +254,8 @@ You write a work instruction or a test case right in C4visual, as in a word proc
    the warning in **My area**. The process and the step are then filled in.
 2. Enter a name under **Name** and choose the **Kind**. **Belongs to** holds the process and the step. **Add another
    place** takes a second one.
-3. Start with headings, **Work instruction**, **Test case** or **Known error**, or just start writing. A dash or “1.” at
-   the start of a line begins a list.
+3. Start with headings, **Work instruction**, **Test case** or **Known error**, or just start writing. A dash or a
+   number with a full stop at the start of a line begins a list.
 4. Paste a screenshot with Ctrl+V, drag a file into the text or choose **Insert picture**. Say in a few words what the
    picture shows. Take pictures without names and customer data.
 5. **Save …**, then **Send proposal**. Text, pictures and details go for review together.

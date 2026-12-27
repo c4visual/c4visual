@@ -278,7 +278,7 @@ Zwischenablage.
 2. Geben Sie dem Dokument unter **Name** einen Namen und wählen Sie die **Art**. Unter **Gehört zu** stehen der Prozess und der Schritt.
    **Weitere Zuordnung** nimmt einen zweiten dazu.
 3. Fangen Sie mit Überschriften an, **Arbeitsanweisung**, **Testfall** oder **Bekannter Fehler**, oder schreiben Sie einfach
-   los. Ein Strich oder „1.“ am Anfang einer Zeile beginnt eine Liste.
+   los. Ein Strich oder eine Zahl mit Punkt am Anfang einer Zeile beginnt eine Liste.
 4. Fügen Sie ein Bildschirmfoto mit Strg+V ein, ziehen Sie eine Datei in den Text oder wählen Sie **Bild einfügen**.
    Beschreiben Sie in wenigen Worten, was das Bild zeigt. Nehmen Sie Bilder ohne Namen und Kundendaten.
 5. **Speichern …**, dann **Vorschlag senden**. Text, Bilder und Angaben gehen zusammen zur Prüfung.
