@@ -31,6 +31,7 @@ import { type EditProblem, type EditProblemContext, editProblem, replansPreview 
 import { checkOperations, type EditFieldIssue } from "./operations";
 import {
   appendOperationsRequest,
+  approvedOutcome,
   commitEditsRequest,
   type EditSubmitted,
   operationsProposalRequest,
@@ -206,9 +207,12 @@ export type EditSubmitRequest =
       /** Files that come with the operations (the new process's template). */
       readonly extraChanges?: FileChanges;
     }
-  /** "Vorschlag senden", "Als Vorschlag speichern": `createProposal` from operations. */
+  /**
+   * "Vorschlag senden", "Als Vorschlag speichern": `createProposal` from operations; `approve`: `createAndMergeProposal`
+   * from the same.
+   */
   | {
-      readonly kind: "propose";
+      readonly kind: "propose" | "approve";
       readonly requestId?: string;
       readonly operations: readonly EditOperation[];
       readonly preview: EditPreview;
@@ -247,9 +251,11 @@ async function send(
     });
     return { kind: "commit", commit };
   }
-  const proposal = await callApi(ROUTES.createProposal, {
-    body: operationsProposalRequest({ ...request, target: WritableRef.parse(ref) }),
-  });
+  const body = operationsProposalRequest({ ...request, target: WritableRef.parse(ref) });
+  if (request.kind === "approve") {
+    return approvedOutcome(await callApi(ROUTES.createAndMergeProposal, { body }));
+  }
+  const proposal = await callApi(ROUTES.createProposal, { body });
   return { kind: "proposal", proposal };
 }
 
@@ -279,7 +285,8 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
       void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
-      if (submitted.kind !== "proposal") {
+      // After a refused merge nobody may know whether the ref moved.
+      if (submitted.kind !== "proposal" || submitted.refused !== undefined) {
         void queryClient.invalidateQueries({ queryKey: refQueryKey(ref) });
         // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
         if (ref === "main")
@@ -309,11 +316,14 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
   return {
     submit: (request) =>
       mutation.mutate(
-        request.kind === "propose" ? { ...request, requestId: crypto.randomUUID() } : request,
+        request.kind === "propose" || request.kind === "approve"
+          ? { ...request, requestId: crypto.randomUUID() }
+          : request,
       ),
     retryProposal: () => {
-      if (!mutation.isPending && mutation.variables?.kind === "propose")
-        mutation.mutate(mutation.variables);
+      const last = mutation.variables;
+      if (!mutation.isPending && (last?.kind === "propose" || last?.kind === "approve"))
+        mutation.mutate(last);
     },
     submitting: mutation.isPending,
     submitted: mutation.data,

@@ -33,6 +33,13 @@ import {
   interviewDescription,
   useOperationLaneNames,
 } from "./description-text";
+import {
+  type ApprovalViewer,
+  approverLine,
+  changesOnlyDocuments,
+  isTextField,
+  withoutDocuments,
+} from "./document-review";
 import { addedFieldChange, FieldRow, ScaleRow, WorkspaceSettingsChanges } from "./field-row";
 import { InterviewReviewPanel } from "./interview-review-panel";
 import { showsSwitchModeHint } from "./proposal-actions";
@@ -82,6 +89,12 @@ export interface ProposalReviewSlots {
   /** "Änderungen im Ablauf" (ProcessReview design), above Änderungen am Modell. */
   readonly processChanges?: (
     context: ProposalReviewContext & { readonly review: ProposalReview },
+  ) => ReactNode;
+  /** The documents the proposal changes, as text to read, above Änderungen am Modell (which then leaves them out). */
+  readonly documentChanges?: (
+    context: ProposalReviewContext & { readonly review: ProposalReview },
+    names: DiagnosticLabels,
+    elementActions: ProposalReviewSlots["elementActions"],
   ) => ReactNode;
   /** The right end of an element's diff row: its comment button. */
   readonly elementActions?: (context: ProposalReviewContext, key: ElementKey) => ReactNode;
@@ -171,7 +184,8 @@ function ReviewLayout(props: {
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
-  const role = useSession().data?.role;
+  const session = useSession().data;
+  const viewer = { role: session?.role, departments: session?.departments ?? [], audience };
   const { context, slots } = props;
   const { proposal, review } = context;
   const expert = audience === "expert";
@@ -199,10 +213,12 @@ function ReviewLayout(props: {
     const ready = { ...context, review };
     main = (
       <>
+        {slots.documentChanges?.(ready, names, slots.elementActions)}
         {slots.processChanges?.(ready)}
         <ModelChanges
           context={context}
           review={review}
+          elsewhere={slots.documentChanges !== undefined}
           names={names}
           elementActions={slots.elementActions}
         />
@@ -217,7 +233,8 @@ function ReviewLayout(props: {
       <ReviewHeader context={context} names={names} actions={slots.actions?.(context)} />
       <div className="mt-4 flex flex-col gap-4">
         <ClosedNote proposal={proposal} action={slots.closedActions?.(context)} />
-        {showsSwitchModeHint(proposal, { role, audience }) && (
+        <ApproverNote proposal={proposal} review={review} viewer={viewer} names={names} />
+        {showsSwitchModeHint(proposal, viewer) && (
           // Why an Expert or admin sees no "Übernehmen" here (the upload hint's look).
           <p
             data-notice="switch-mode"
@@ -260,6 +277,31 @@ function ReviewLayout(props: {
         </div>
       </div>
     </>
+  );
+}
+
+/** Who approves a proposal about documents, for everyone who does not see „Freigeben“ (ADR-0051). */
+function ApproverNote(props: {
+  readonly proposal: ProposalDetail;
+  readonly review: ProposalReview | undefined;
+  readonly viewer: ApprovalViewer;
+  readonly names: DiagnosticLabels;
+}) {
+  const { t } = useTranslation();
+  const line = approverLine(props.proposal, props.review, props.viewer);
+  if (line === undefined) return null;
+  return (
+    <p
+      role="status"
+      data-notice="approver"
+      className="rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
+    >
+      {line.key === "department"
+        ? t("proposals.documents.approver.department", {
+            department: props.names.element(line.department),
+          })
+        : t(`proposals.documents.approver.${line.key}`)}
+    </p>
   );
 }
 
@@ -520,13 +562,15 @@ const CHANGE_LABELS = {
 function ModelChanges(props: {
   readonly context: ProposalReviewContext;
   readonly review: ProposalReview;
+  /** The documents stand in a panel of their own. */
+  readonly elsewhere: boolean;
   readonly names: DiagnosticLabels;
   readonly elementActions: ProposalReviewSlots["elementActions"];
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const { review } = props;
-  const { diff } = review;
+  const diff = props.elsewhere ? withoutDocuments(review.diff) : review.diff;
   const expert = audience === "expert";
   const blocks: Block[] = [
     ...diff.added.map((entry) => ({ change: "added" as const, entry })),
@@ -549,6 +593,8 @@ function ModelChanges(props: {
     .map(({ change, count }) =>
       t("proposals.review.changes.count", { label: t(CHANGE_LABELS[change]), count }),
     );
+  // Nothing but documents: the panel above has said it all.
+  if (props.elsewhere && changesOnlyDocuments(review.diff)) return null;
   return (
     <ReviewPanel
       title={
@@ -652,11 +698,13 @@ function Compared(props: { readonly review: ProposalReview; readonly target: str
   );
 }
 
-function ElementBlock(props: {
+export function ElementBlock(props: {
   readonly block: Block;
   readonly review: ProposalReview;
   readonly names: DiagnosticLabels;
   readonly action: ReactNode;
+  /** Under the field lines: a document's text. */
+  readonly children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const plain = usePlainT();
@@ -665,14 +713,20 @@ function ElementBlock(props: {
   const { block } = props;
   const { entry } = block;
   const kind = enumLabel(plain, "elementKind", entry.kind);
+  // A document's text is shown itself, not the file it is in or its content id.
+  const isShown = (field: { readonly path: readonly unknown[] }) =>
+    props.children === undefined || !isTextField(field);
   const added =
     block.change === "added"
       ? props.review.addedElements?.items.find((item) => item.key === entry.key)
       : undefined;
   // The physical details of schemas, tables and columns show in Expert mode only.
-  const addedFields = added === undefined ? [] : shownFields(added.fields, entry.kind, expert);
+  const addedFields =
+    added === undefined ? [] : shownFields(added.fields, entry.kind, expert).filter(isShown);
   const changedFields =
-    block.change === "changed" ? shownFields(block.entry.fields, entry.kind, expert) : [];
+    block.change === "changed"
+      ? shownFields(block.entry.fields, entry.kind, expert).filter(isShown)
+      : [];
   return (
     <div
       className="border-border border-t px-4 py-3 first:border-t-0"
@@ -729,6 +783,7 @@ function ElementBlock(props: {
           ))}
         </div>
       )}
+      {props.children}
     </div>
   );
 }

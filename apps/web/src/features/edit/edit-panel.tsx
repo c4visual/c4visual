@@ -30,6 +30,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticMessage, type PreviewNames } from "../diagnostics/render";
+import { useApprovingDepartment } from "../proposals/approving-department";
 import { changeKeys, ElementChangeList } from "../proposals/element-changes";
 import { usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, SEVERITY_TEXT } from "../views/ui/panel";
@@ -813,14 +814,15 @@ export function SentOutcome(props: {
     if (dialog || document.activeElement === document.body) status.current?.focus();
   }, [dialog]);
   const shown = submittedText(submitted, t);
+  const proposal = submitted.kind === "proposal" ? submitted.proposal : undefined;
+  const department = useApprovingDepartment(proposal, props.currentRef);
+  const values = { number: proposal?.number, title: proposal?.title, ref: props.currentRef };
   const description =
-    submitted.kind === "proposal"
-      ? t("edit.sent.proposalDescription", {
-          number: submitted.proposal.number,
-          title: submitted.proposal.title,
-          ref: props.currentRef,
-        })
-      : shown.description;
+    proposal === undefined
+      ? shown.description
+      : department === undefined
+        ? t("edit.sent.proposalDescription", values)
+        : t("proposals.documents.sent", { ...values, department });
   return (
     <>
       <div

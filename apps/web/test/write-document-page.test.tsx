@@ -1,7 +1,11 @@
 // The writing page (#568) in the app, with a server that plans with the engine: who gets there and from where, what each
 // role sends, the draft of this browser, and another person's change of the same text. Typing in the visual editor is
 // the E2E's (`e2e/writes/write-document.spec.ts`); here the text is written in the Markdown view.
-import type { EditPreview, PreviewEditsRequest } from "@c4visual/api-contract";
+import type {
+  CreateAndMergeProposalResponse,
+  EditPreview,
+  PreviewEditsRequest,
+} from "@c4visual/api-contract";
 import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -63,7 +67,8 @@ afterAll(() => {
 });
 
 /** The server: `texts` can change under the page, as when another person saves. */
-function server(texts: Record<string, string>) {
+function server(texts: Record<string, string>, answer?: CreateAndMergeProposalResponse) {
+  const closed = proposal(41, { origin: "form", status: "merged" });
   const sent: { readonly url: string; readonly body: Record<string, unknown> }[] = [];
   const routes = async (request: ApiRequest): Promise<Response | undefined> => {
     const text = /^\/api\/v1\/refs\/[^/]+\/documents\/([^/]+)$/.exec(request.url);
@@ -108,6 +113,8 @@ function server(texts: Record<string, string>) {
     }
     sent.push({ url: request.url, body: request.body as Record<string, unknown> });
     if (request.url === "/api/v1/proposals") return json(201, proposal(41, { origin: "form" }));
+    if (request.url === "/api/v1/proposals/create-and-merge")
+      return json(201, answer ?? { merged: true, proposal: closed, commit: "3".repeat(40) });
     if (request.url.endsWith("/edits"))
       return json(200, { ref: "main", commit: "3".repeat(40), parent: COMMIT });
     if (request.url.endsWith("/commits"))
@@ -184,7 +191,7 @@ describe("a new document", () => {
     const dialog = await openSave(user);
     // Said before anything is stored for good.
     expect(dialog.getByText(/Namen und Kundendaten/)).toBeDefined();
-    await user.click(dialog.getByRole("button", { name: "Vorschlag senden" }));
+    await user.click(dialog.getByRole("button", { name: "Als Vorschlag speichern" }));
     await dialog.findByText("Vorschlag gesendet");
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toMatchObject({
@@ -298,7 +305,7 @@ describe("a document that is there", () => {
     await user.click(screen.getByRole("button", { name: "Angaben ändern" }));
     await pasteInto(user, screen.getByRole("textbox", { name: "Name" }), " am Tor");
     const dialog = await openSave(user);
-    await user.click(await dialog.findByRole("button", { name: "Vorschlag senden" }));
+    await user.click(await dialog.findByRole("button", { name: "Als Vorschlag speichern" }));
     await dialog.findByText("Vorschlag gesendet");
     expect(sent[0]?.body).toMatchObject({
       base: COMMIT,
@@ -375,5 +382,83 @@ describe("a document that is there", () => {
     );
     expect(names).toContain("Insert table");
     expect(names.join(" ")).not.toMatch(/[äöüß]|Zuordnung|einfügen|Speichern/);
+  });
+});
+
+describe("saving and approving in one step (ADR-0051)", () => {
+  const SAVE = "Speichern und freigeben";
+  const saveText = async (
+    more: Parameters<typeof open>[2],
+    answer?: CreateAndMergeProposalResponse,
+  ) => {
+    const made = server({ [SCAN]: "# Alt\n" }, answer);
+    const { user, router } = await open(EDIT, made.routes, more);
+    await write(user, "# Neu\n");
+    return { ...made, user, router, dialog: await openSave(user) };
+  };
+
+  test("a Key-User of the department, beside „Als Vorschlag speichern“", async () => {
+    const { sent, user, router, dialog } = await saveText({});
+    expect(
+      dialog.getByText(/Als Key-User von Lager können Sie den Text gleich freigeben/),
+    ).toBeDefined();
+    expect(dialog.getByRole("button", { name: "Als Vorschlag speichern" })).toBeDefined();
+    await user.click(dialog.getByRole("button", { name: SAVE }));
+    await dialog.findByText("Freigegeben");
+    expect(
+      dialog.getByText(/Vorschlag #41 hält fest, dass Text und Freigabe von Ihnen sind/),
+    ).toBeDefined();
+    expect(sent).toMatchObject([
+      {
+        url: "/api/v1/proposals/create-and-merge",
+        body: {
+          target: "main",
+          baseCommit: COMMIT,
+          origin: "form",
+          changes: { upsert: [{ path: SCAN, content: "# Neu\n" }], delete: [] },
+        },
+      },
+    ]);
+    await user.click(dialog.getByRole("button", { name: "Schließen" }));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/r/main/e/documents/document%3Alager.scan"),
+    );
+  });
+
+  test.each([
+    [{ code: "ref_changed" }, "Gesendet, noch nicht freigegeben", /main hat sich gerade geändert/],
+    [
+      { code: "forbidden", details: { reason: "role", expertsOnly: "content" } },
+      "Gesendet, noch nicht freigegeben",
+      /mehr als die Dokumente Ihrer Abteilung/,
+    ],
+    [{ code: "compile_errors" }, "Gesendet, noch nicht freigegeben", /neue Fehler/],
+    // Nobody knows whether it is in, so nothing claims that it is not.
+    [{ code: "internal_error" }, "Vorschlag gesendet", /Ob der Text schon gilt/],
+    [{ code: "proposal_not_open" }, "Vorschlag gesendet", /ist schon geschlossen/],
+  ] as const)(
+    "a merge refused with %o stays a proposal, and the dialog says why",
+    async (refused, chip, why) => {
+      const { dialog, user } = await saveText(
+        {},
+        {
+          merged: false,
+          proposal: proposal(41, { origin: "form" }),
+          refused: { message: "", ...refused },
+        },
+      );
+      await user.click(dialog.getByRole("button", { name: SAVE }));
+      await dialog.findByText(chip);
+      expect(dialog.getByText(why)).toBeDefined();
+      expect(dialog.getByRole("link", { name: "Vorschlag öffnen" }).getAttribute("href")).toContain(
+        "/41",
+      );
+    },
+  );
+
+  test("not for an Expert, who saves directly", async () => {
+    const { dialog } = await saveText({ role: "expert", departments: ["org:lager"] });
+    expect(dialog.queryByRole("button", { name: SAVE })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Speichern" })).toBeDefined();
   });
 });

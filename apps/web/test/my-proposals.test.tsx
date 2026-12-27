@@ -408,13 +408,13 @@ describe("'Meine Vorschläge' on Mein Bereich", () => {
     );
   });
 
-  test("a Rückfrage the list names nobody for (deleted) says 'Rückfrage der IT'", async () => {
+  test("a Rückfrage the list names nobody for (deleted) says 'Rückfrage'", async () => {
     const { changesRequest: _deleted, ...nobody } = CHANGES_REQUESTED;
     await renderMyArea({ proposals: proposalRoutes(() => page([nobody])) });
 
     await waitFor(() =>
       expect(rows(panel())[0]?.textContent).toBe(
-        "Messeleads.xlsx im AußendienstRückfrage der IT · vor 5 Min.Rückfrage",
+        "Messeleads.xlsx im AußendienstRückfrage · vor 5 Min.Rückfrage",
       ),
     );
   });

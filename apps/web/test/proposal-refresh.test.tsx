@@ -1557,7 +1557,7 @@ describe("a clean refresh", () => {
       .getByText("main hat sich geändert.")
       .closest('[role="status"]') as HTMLElement;
     expect(note.textContent).toBe(
-      "main hat sich geändert. Ihr Vorschlag ändert andere Stellen als main. Aktualisieren Sie ihn, damit die IT ihn auf dem neuen Stand prüft.Aktualisieren",
+      "main hat sich geändert. Ihr Vorschlag ändert andere Stellen als main. Aktualisieren Sie ihn, damit er auf dem neuen Stand geprüft wird.Aktualisieren",
     );
     await user.click(within(note).getByRole("button", { name: "Aktualisieren" }));
 
@@ -1906,7 +1906,7 @@ describe("English", () => {
 
     const author = await open(SABINE_KEYUSER, refreshServer({ review: staleClean() }), "en");
     expect(screen.getByText("main has changed.").closest('[role="status"]')?.textContent).toBe(
-      "main has changed. Your proposal changes other places than main. Update it so that IT checks it against the new state.Update",
+      "main has changed. Your proposal changes other places than main. Update it so that it is checked against the new state.Update",
     );
     author.unmount();
 

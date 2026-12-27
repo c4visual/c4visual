@@ -10,6 +10,7 @@ import { diagnosticLabels } from "../diagnostics/render";
 import { useCompiled } from "../views/compiled";
 import { offersCounterChange } from "./counter-change";
 import { CounterChangeDialog } from "./counter-change-dialog";
+import { mergeWord, takenOverFrom } from "./document-review";
 import {
   DeclineDialog,
   EditTextsDialog,
@@ -124,7 +125,8 @@ function NoticeErrors(props: {
  * Rückfrage markieren" checked; only inside `ProposalConversationProvider`) and the primary "Übernehmen", disabled with its 12px reason
  * while the review says it cannot merge. "Übernehmen" opens the confirmation (`MergeDialog`,
  * One dialog, and none while the button is disabled), which sends both heads the page
- * showed when the button was pressed; a refusal that reloads the proposal (every 409) shows its
+ * showed when the button was pressed. A KeyUser who may approve the proposal gets these three in Key-User mode too, and where the
+ * merge approves the texts the primary reads "Freigeben" (`mergeWord`, ADR-0051); a refusal that reloads the proposal (every 409) shows its
  * note under the header, any other stays in the dialog. A merged proposal offers Experts and
  * admins in Expert mode "Gegenänderung vorschlagen" (`CounterChangeDialog`), which opens
  * the new proposal's review page once it is created.
@@ -144,11 +146,16 @@ export function ProposalActions(props: { readonly context: ProposalReviewContext
   const [merging, setMerging] = useState<MergeProposalRequest | undefined>(undefined);
   const conversation = useProposalConversation();
   const { proposal, review } = props.context;
-  const actions = proposalActions(proposal, {
+  const viewer = {
     role: session?.role,
     userId: session?.user.id,
     audience,
-  });
+    departments: session?.departments ?? [],
+  };
+  const actions = proposalActions(proposal, viewer);
+  const word = mergeWord(proposal, review, viewer);
+  const model = useCompiled(proposal.head).data?.model;
+  const names = diagnosticLabels(model, "keyuser", review);
 
   const reason =
     review === undefined
@@ -198,7 +205,11 @@ export function ProposalActions(props: { readonly context: ProposalReviewContext
             aria-haspopup="dialog"
             onClick={openMerge}
           >
-            {t("proposals.actions.merge.button")}
+            {t(
+              word === "approve"
+                ? "proposals.documents.approve.button"
+                : "proposals.actions.merge.button",
+            )}
           </Button>
           {reason !== undefined && (
             <span id={reasonId} className="text-text-muted text-xs">
@@ -210,6 +221,8 @@ export function ProposalActions(props: { readonly context: ProposalReviewContext
       <MergeDialog
         proposal={proposal}
         request={merging}
+        word={word}
+        takenOver={takenOverFrom(review, viewer).map((key) => names.element(key))}
         open={dialog === "merge"}
         onClose={closeDialog}
         onReloadProblem={setNotice}

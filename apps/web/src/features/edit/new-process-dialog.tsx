@@ -279,7 +279,7 @@ function NewProcessBody(
     const extra = mode === "draw" && state.extraChanges ? { extraChanges: state.extraChanges } : {};
     const { operations: sending, preview: previewed } = state;
     const request: EditSubmitRequest =
-      kind === "propose"
+      kind === "propose" || kind === "approve"
         ? {
             kind,
             operations: sending,

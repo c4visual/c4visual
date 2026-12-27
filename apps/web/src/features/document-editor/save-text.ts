@@ -8,7 +8,7 @@ import type { DocumentKey } from "@c4visual/model";
 import type { QueryClient } from "@tanstack/react-query";
 import { ApiRequestError, callApi, refQueryKey, refsQuery } from "../../lib/api";
 import { documentTextQuery } from "../documents/queries";
-import type { EditSubmitKind, EditSubmitted } from "../edit/submit";
+import { approvedOutcome, type EditSubmitKind, type EditSubmitted } from "../edit/submit";
 import { proposalNumberAt } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { compiledQuery } from "../views/compiled";
@@ -34,9 +34,11 @@ export interface TextChange {
 /** The commit whose text is still `base`, and the file that holds it there. */
 async function placeOf(
   queryClient: QueryClient,
-  { ref, document, base }: TextChange,
-): Promise<{ readonly commit: string; readonly path: string }> {
+  { ref, document, base, text, kind }: TextChange,
+): Promise<{ readonly commit: string; readonly path: string } | { readonly saved: string }> {
   const now = await queryClient.fetchQuery({ ...documentTextQuery(ref, document), staleTime: 0 });
+  // It is there already: an earlier try got through and only its answer was lost.
+  if (now.text === text && text !== base && kind !== "propose") return { saved: now.commit };
   if (now.text !== base) throw new TextChangedError();
   let compiled = await queryClient.fetchQuery(compiledQuery(ref));
   if (compiled.commit !== now.commit)
@@ -52,17 +54,18 @@ async function send(
   place: { readonly commit: string; readonly path: string },
 ): Promise<EditSubmitted> {
   const changes = { upsert: [{ path: place.path, content: text }], delete: [] };
-  if (kind === "propose") {
-    const proposal = await callApi(ROUTES.createProposal, {
-      body: {
-        title,
-        target: WritableRef.parse(ref),
-        baseCommit: place.commit,
-        changes,
-        origin: "form",
-      },
-    });
-    return { kind: "proposal", proposal };
+  if (kind === "propose" || kind === "approve") {
+    const body = {
+      title,
+      target: WritableRef.parse(ref),
+      baseCommit: place.commit,
+      changes,
+      origin: "form" as const,
+    };
+    if (kind === "approve") {
+      return approvedOutcome(await callApi(ROUTES.createAndMergeProposal, { body }));
+    }
+    return { kind: "proposal", proposal: await callApi(ROUTES.createProposal, { body }) };
   }
   if (WritableRef.safeParse(ref).success) {
     const { commit } = await callApi(ROUTES.commitChanges, {
@@ -91,11 +94,17 @@ export async function saveText(
 ): Promise<EditSubmitted> {
   for (let attempt = 1; ; attempt++) {
     const place = await placeOf(queryClient, change);
+    if ("saved" in place) {
+      void queryClient.invalidateQueries({ queryKey: refQueryKey(change.ref) });
+      const { saved: commit } = place;
+      const ref = EditableRef.parse(change.ref);
+      return { kind: "commit", commit: { ref, commit, parent: commit } };
+    }
     try {
       const submitted = await send(queryClient, change, place);
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
-      if (submitted.kind !== "proposal")
+      if (submitted.kind !== "proposal" || submitted.refused !== undefined)
         void queryClient.invalidateQueries({ queryKey: refQueryKey(change.ref) });
       return submitted;
     } catch (error) {

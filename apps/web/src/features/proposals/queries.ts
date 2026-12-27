@@ -1,6 +1,7 @@
 import {
   PROPOSALS_PAGE_MAX,
   type ProposalActivity,
+  type ProposalApproval,
   type ProposalListItem,
   type ProposalNumber,
   type ProposalSummary,
@@ -25,6 +26,22 @@ import { type ListFilters, type ListViewer, listQuery } from "./proposal-list-se
  * proposal changes.
  */
 export const PROPOSALS_QUERY_KEY = ["proposals"] as const;
+
+/** First wait for an answer the server works out in the background, then a little longer each time. */
+const CHECK_AGAIN_MS = 1500;
+const CHECK_AGAIN_MAX_MS = 60_000;
+
+/**
+ * The `refetchInterval` of a query whose proposals the server still checks for who approves them (`approval.by` `checking`,
+ * ADR-0051): soon, then less and less often, and no more once every answer is there.
+ */
+export function whileChecking(
+  proposals: readonly { readonly approval?: ProposalApproval | undefined }[] | undefined,
+  answers: number,
+): number | false {
+  if (proposals?.some(({ approval }) => approval?.by === "checking") !== true) return false;
+  return Math.min(CHECK_AGAIN_MS * 2 ** Math.max(0, answers - 1), CHECK_AGAIN_MAX_MS);
+}
 
 /**
  * The proposal list (`GET /api/v1/proposals`) for the filters and the viewer, page by page, most
@@ -132,6 +149,8 @@ export function proposalQuery(number: ProposalNumber) {
       return detail;
     },
     staleTime: 30_000,
+    refetchInterval: ({ state }) =>
+      whileChecking(state.data === undefined ? undefined : [state.data], state.dataUpdateCount),
   });
 }
 

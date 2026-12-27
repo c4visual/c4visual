@@ -645,7 +645,7 @@ describe("adding to the author's own proposal", () => {
     const status = await within(panel).findByRole("status");
     expect(within(status).getByText("Zum Vorschlag hinzugefügt")).toBeTruthy();
     expect(status.textContent).toContain(
-      "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach prüft die IT weiter.",
+      "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach geht die Prüfung weiter.",
     );
     expect(commits).toEqual([
       { source: "operations", expectedHead: BASE_COMMIT, operations: [AUSSENDIENST] },

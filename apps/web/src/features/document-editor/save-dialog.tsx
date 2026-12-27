@@ -4,7 +4,7 @@
  * preview; everything else is previewed as in the other forms (`features/edit`).
  */
 import type { FileChanges } from "@c4visual/api-contract";
-import type { DocumentKey, EditOperation } from "@c4visual/model";
+import type { DocumentKey, EditOperation, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,6 +31,7 @@ import {
   sendsProposal,
 } from "../proposals/review-submit";
 import type { Compiled } from "../views/compiled";
+import { nameOf } from "../views/text";
 import { saveText, TextChangedError } from "./save-text";
 
 /** What is saved. */
@@ -42,6 +43,8 @@ export interface DocumentChange {
   /** The text to write, `base` the one it takes the place of. */
   readonly text: { readonly path: string; readonly content: string } | undefined;
   readonly base: string | null;
+  /** What it does to the text, in words; „Text von … ändern“ unless given. */
+  readonly summary?: string;
 }
 
 export function SaveDocumentDialog(props: {
@@ -49,6 +52,8 @@ export function SaveDocumentDialog(props: {
   readonly compiled: Compiled;
   readonly change: DocumentChange;
   readonly modes: EditSubmitModes;
+  /** The department the person approves this document for (ADR-0051): „Speichern und freigeben“ is offered. */
+  readonly approves?: OrgKey | undefined;
   readonly role: EditContext["role"];
   /** Asked before anything is sent: the person may have signed in again in another tab. */
   readonly ready: () => Promise<unknown>;
@@ -61,7 +66,9 @@ export function SaveDocumentDialog(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const queryClient = useQueryClient();
-  const { currentRef, compiled, change, modes, onChanged, onSaved } = props;
+  const { currentRef, compiled, change, approves, onChanged, onSaved } = props;
+  const modes: EditSubmitModes =
+    approves === undefined ? props.modes : { primary: "approve", alternative: "propose" };
   const { operations, text, base, document } = change;
   const alone = operations.length === 0;
   const context: EditContext = useMemo(
@@ -121,7 +128,7 @@ export function SaveDocumentDialog(props: {
   };
   const shown =
     preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
-  const ofText = t("documents.write.save.ofText", { name: change.name });
+  const ofText = change.summary ?? t("documents.write.save.ofText", { name: change.name });
   const summaries = [
     ...(shown === undefined ? [] : shownSummaries(shown, MAX_PANEL_SUMMARIES, textOptions).shown),
     ...(document !== undefined && text !== undefined ? [ofText] : []),
@@ -159,13 +166,17 @@ export function SaveDocumentDialog(props: {
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("documents.write.save.title")}</DialogTitle>
           <DialogDescription className="mt-1 text-text-2">
-            {t(
-              modes.primary === "propose"
-                ? "documents.write.save.helpPropose"
-                : modes.primary === "append"
-                  ? "documents.write.save.helpAppend"
-                  : "documents.write.save.helpCommit",
-            )}
+            {approves !== undefined
+              ? t("documents.write.save.helpApprove", {
+                  department: nameOf(compiled.model, approves),
+                })
+              : t(
+                  modes.primary === "propose"
+                    ? "documents.write.save.helpPropose"
+                    : modes.primary === "append"
+                      ? "documents.write.save.helpAppend"
+                      : "documents.write.save.helpCommit",
+                )}
           </DialogDescription>
         </div>
         {submitted !== undefined ? (

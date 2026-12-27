@@ -7,9 +7,11 @@
  * The server decides (invariant 8); these only choose the buttons.
  */
 import {
+  type ApiError,
   type CommitEditsRequest,
   type CommitEditsResponse,
   type CommitOperationsToProposalRequest,
+  type CreateAndMergeProposalResponse,
   type CreateOperationsProposalRequest,
   type EditPreview,
   type FileChanges,
@@ -28,9 +30,10 @@ import { proposalTitle } from "../editor/save";
 
 /**
  * `propose`: an operation proposal; `commit`: `commitEdits` onto the ref; `append`: the
- * operations as one more commit of the proposal at the ref (`commitToProposal`).
+ * operations as one more commit of the proposal at the ref (`commitToProposal`); `approve`: a proposal and its merge in
+ * one request, for a KeyUser's own documents (`createAndMergeProposal`, ADR-0051; only `document-editor` offers it).
  */
-export type EditSubmitKind = "propose" | "commit" | "append";
+export type EditSubmitKind = "propose" | "commit" | "append" | "approve";
 
 /** The buttons of a form's footer. */
 export interface EditSubmitModes {
@@ -71,6 +74,7 @@ export const SUBMIT_LABELS = {
   proposeAsExpert: { idle: "edit.submit.proposeAsExpert", running: "edit.submit.proposing" },
   commit: { idle: "edit.submit.commit", running: "edit.submit.committing" },
   append: { idle: "edit.submit.append", running: "edit.submit.appending" },
+  approve: { idle: "edit.submit.approve", running: "edit.submit.approving" },
 } as const satisfies Record<
   string,
   { readonly idle: ResourceKey<"ui">; readonly running: ResourceKey<"ui"> }
@@ -160,9 +164,28 @@ export function appendOperationsRequest(input: {
   };
 }
 
+/** What `createAndMergeProposal` did, as a submit's outcome. */
+export function approvedOutcome(answer: CreateAndMergeProposalResponse): EditSubmitted {
+  const { proposal } = answer;
+  if (!answer.merged) return { kind: "proposal", proposal, refused: answer.refused };
+  const { commit } = answer;
+  return { kind: "approved", proposal, commit: { ref: proposal.target, commit, parent: commit } };
+}
+
 /** What a submit wrote: a new proposal, a commit on the ref, or one more commit of the proposal. */
 export type EditSubmitted =
-  | { readonly kind: "proposal"; readonly proposal: ProposalSummary }
+  | {
+      readonly kind: "proposal";
+      readonly proposal: ProposalSummary;
+      /** „Speichern und freigeben“ made the proposal, but did not get it in: why. */
+      readonly refused?: ApiError;
+    }
+  /** „Speichern und freigeben“: the proposal is in, by the merge commit `commit`. */
+  | {
+      readonly kind: "approved";
+      readonly proposal: ProposalSummary;
+      readonly commit: CommitEditsResponse;
+    }
   | { readonly kind: "commit"; readonly commit: CommitEditsResponse }
   | { readonly kind: "appended"; readonly proposal: ProposalSummary };
 
@@ -176,6 +199,16 @@ export function submittedText(
   t: TFunction,
 ): { readonly chip: string; readonly description?: string } {
   if (submitted.kind === "proposal") return { chip: t("edit.sent.proposal") };
+  if (submitted.kind === "approved") {
+    const { proposal } = submitted;
+    return {
+      chip: t("documents.write.save.approved"),
+      description: t("documents.write.save.approvedText", {
+        ref: proposal.target,
+        number: proposal.number,
+      }),
+    };
+  }
   if (submitted.kind === "appended") {
     return {
       chip: t("edit.sent.appended"),

@@ -52,6 +52,32 @@ function approvalLine(
     : t("documents.approval.takenOver", { person, date }) + git;
 }
 
+/** The line and who wrote the text, for a text somebody let in; `null` for every other one. */
+export function useWriterNote(answer: Pick<DocumentTextResponse, "approval"> | undefined) {
+  const t = usePlainT();
+  const { locale } = useLocale();
+  const approval = answer?.approval ?? null;
+  return approval === null ? null : writerNote(t, approval, locale);
+}
+
+/** „Freigegeben von … am …. Geschrieben von ….“ */
+export function writerNote(t: Translate, approval: DocumentApproval, locale: string): string {
+  return `${approvalLine(t, approval, false, locale)}. ${writerLine(t, approval)}`.trimEnd();
+}
+
+/** Who wrote the text, or that it was the person who let it in; `""` where nothing is recorded (ADR-0051). */
+function writerLine(
+  t: Translate,
+  { state, writer, sameAsWriter }: Pick<DocumentApproval, "state" | "writer" | "sameAsWriter">,
+): string {
+  if (sameAsWriter === true) {
+    return t(
+      state === "approved" ? "documents.approval.approvedOwn" : "documents.approval.takenOverOwn",
+    );
+  }
+  return writer === undefined ? "" : t("documents.approval.writtenBy", { writer });
+}
+
 /** The line above a text, and what „Übernommen“ means. `catalog`: a document of IT's catalog. */
 export function ApprovalNote(props: {
   readonly line: string;
