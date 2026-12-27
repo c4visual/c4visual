@@ -42,6 +42,9 @@ export type KeptAnswer =
 /** What stands for a pair that could not be worked out, until the next try. */
 const FAILED: KeptAnswer = { expertsOnly: "content", failed: true };
 
+/** The proposal has no branch to judge. */
+class BranchGone extends Error {}
+
 /** The newest answer there is, and whether it is for the present heads. */
 export interface LatestAnswer {
   readonly answer: KeptAnswer | undefined;
@@ -236,7 +239,8 @@ export class ApprovalAnswers {
         const { number } = next.row;
         const until = this.deps.now().getTime() + FAILED_CHECK_RETRY_MS;
         this.failed.set(number, { pair: this.current, until });
-        this.deps.log.warn({ err: error, number }, "proposal approval not checked");
+        if (!(error instanceof BranchGone))
+          this.deps.log.warn({ err: error, number }, "proposal approval not checked");
       } finally {
         this.current = undefined;
       }
@@ -277,6 +281,8 @@ export class ApprovalAnswers {
       `refs/heads/${row.ref}`,
       `refs/heads/${row.targetRef}`,
     ]);
+    // A partial restore, or closed at this moment: this pair never gets an answer, and nobody waits for one.
+    if (branch === null) throw new BranchGone();
     if (branch !== head || target !== targetHead) return;
     const decision = await documentApprovalAt({ workspace, models }, row, { head, targetHead });
     const values = {
