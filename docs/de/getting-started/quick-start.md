@@ -122,6 +122,9 @@ aber nichts vor.
   auf der Landschaft **Änderungen zeigen** ein: was das Szenario hinzufügt, ändert und entfernt.
 - *Ein Prozess.* **Prozesse**, dann Order-to-Cash: das BPMN-Diagramm mit den Systemen und Daten jedes
   Schritts, über sechs Abteilungen.
+- *Eine Anleitung.* **Anleitungen**, dann Bestellung anlegen: der Text mit seinem Bild, wer ihn übernommen hat und zu welchem
+  Schritt er gehört. **Drucken** setzt einen QR-Code dazu; auf dem Server Ihres Unternehmens öffnet er die Fassung,
+  die an dem Tag gilt.
 - *Suche.* <kbd>Strg K</kbd> (<kbd>⌘ K</kbd> auf dem Mac) findet jedes System, jeden Prozess und jedes
   Stammdaten-Objekt.
 

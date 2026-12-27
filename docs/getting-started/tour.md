@@ -42,6 +42,8 @@ app gives the model, the snapshot and the scenario without them.
 - Its two value streams, the Maschinenauftrag (new business, eight stages from Anfrage to Faktura)
   and the Aftermarket-Auftrag (spare parts, exchange drives and service, six stages), with every
   core process on a stage, the hand-offs between the departments and one hand-off hint in each.
+- Its 32 documents: work instructions, two test cases and a guide to the ERP's error messages. Nine have their text and pictures here,
+  such as Bestellung anlegen (creating a purchase order); the others are links into a document control system.
 - The snapshot `snapshot/ist-2026-q3`: the state at the end of Q3 2026, before the warehouse system
   handed shipping orders to the carrier portal.
 - The scenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): the assembly plant's own small
@@ -110,17 +112,25 @@ Sign in as `management`.
    in a review session, everyone notes remarks under **Comments** beside the flow. A step can also be
    described in a process of its own: open Wareneingang buchen und einlagern and click Ware prüfen
    lassen; **Linked process** leads to the inspection that Quality describes.
-5. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
+5. **Instructions** lists the work instructions by process. *Read one beside its process*: under **Processes** open
+   Procure-to-Pay, the purchasing process, and click the step Bestellung anlegen. Choose **Expand comments and instructions**, then
+   the tab **Instructions**: the step has an instruction and a test case. Click Bestellung anlegen: the text opens beside the flow,
+   and above it stands who took it over. *Find a word inside the texts*: back on
+   **Instructions**, type EK-2140, an error number of the ERP, into the field on top; the passages show under the names. *Print*:
+   open Bestellung anlegen and choose **Print**. The QR code on the sheet opens the version that is valid that day
+   ([Read and print an instruction](../use/read-the-architecture.md#read-and-print-an-instruction)). In the read-only demo the button is
+   called **Expand instructions**, and the sheet has no QR code.
+6. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
    who maintains it. Click an object for its map; under it, **Fields** lists the fields, such as the
    Kundenstamm's Kundengruppe with its code list. In **Key user** or **Expert** mode the tabs
    **Transaction data** and **Data model** sit beside **Data ownership**.
-6. **KPIs** lists the company's KPIs with their department, unit, target and reports; only Service's
+7. **KPIs** lists the company's KPIs with their department, unit, target and reports; only Service's
    Kundenzufriedenheit has **no data**. Open Nettoumsatz: its other names, its definition, target and
    owner, and **Where does the number come from?**: the field Nettowert of the invoice lines, the ERP,
    the invoicing steps that record it and the Monatsbericht Geschäftsführung that shows it. The tab
    **Reports** lists the three reports; Einkauf's Lieferantenbericht is **local**, built in Excel.
-7. **Capabilities**: quality inspection and maintenance have no system, each a **Gap (no system)**.
-8. **Diagnostics** lists every finding of `main`, with **Errors**, **Warnings** and **Info** as
+8. **Capabilities**: quality inspection and maintenance have no system, each a **Gap (no system)**.
+9. **Diagnostics** lists every finding of `main`, with **Errors**, **Warnings** and **Info** as
    filters.
 
 ## Today, the plan and a snapshot

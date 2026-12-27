@@ -45,6 +45,8 @@ das Beispielunternehmen in der App lädt, bekommt Modell, Snapshot und Szenario 
   zur Faktura) und der Aftermarket-Auftrag (Ersatzteile, Austauschantriebe und Service, sechs
   Abschnitte), mit jedem Kernprozess in einem Abschnitt, den Übergaben zwischen den Abteilungen und
   je einem Übergabehinweis.
+- Seine 32 Dokumente: Arbeitsanweisungen, zwei Testfälle und eine Anleitung zu den Fehlermeldungen des ERP. Neun haben ihren Text und
+  ihre Bilder hier, etwa Bestellung anlegen; die anderen sind Links in eine Dokumentenlenkung.
 - Der Snapshot `snapshot/ist-2026-q3`: der Stand zum Ende von Q3 2026, bevor das Lagersystem
   Versandaufträge an das Speditionsportal übergab.
 - Das Szenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): Das kleine eigene ERP des
@@ -113,19 +115,27 @@ Melden Sie sich als `management` an.
    kann auch in einem eigenen Prozess beschrieben sein: Öffnen Sie Wareneingang buchen und einlagern
    und klicken Sie auf Ware prüfen lassen; **Verknüpfter Prozess** führt zur Prüfung, die das
    Qualitätsmanagement beschreibt.
-5. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
+5. **Anleitungen** listet die Arbeitsanweisungen nach Prozess. *Lesen Sie eine neben ihrem Prozess*: Öffnen Sie unter **Prozesse**
+   Procure-to-Pay, den Prozess des Einkaufs, und klicken Sie auf den Schritt Bestellung anlegen. Wählen Sie **Kommentare und Anleitungen
+   aufklappen**, dann den Reiter **Anleitungen**: Zu dem Schritt gibt es eine Anweisung und einen Testfall. Klicken Sie auf Bestellung
+   anlegen: Der Text öffnet sich neben dem Ablauf, darüber steht, wer ihn übernommen hat. *Finden Sie ein
+   Wort in den Texten*: Gehen Sie zurück zu **Anleitungen** und geben Sie oben in das Feld EK-2140 ein, eine Fehlernummer des ERP; unter den Namen
+   erscheinen die Textstellen. *Drucken*: Öffnen Sie Bestellung anlegen und wählen Sie **Drucken**. Der QR-Code auf dem Blatt öffnet die
+   Fassung, die an dem Tag gilt ([Eine Anweisung lesen und drucken](../use/read-the-architecture.md#eine-anweisung-lesen-und-drucken)). In der
+   schreibgeschützten Demo heißt die Schaltfläche **Anleitungen aufklappen**, und das Blatt hat keinen QR-Code.
+6. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
    sie pflegt. Ein Klick auf ein Objekt öffnet seine Karte; darunter listet **Felder** die Felder,
    etwa die Kundengruppe des Kundenstamms mit ihrer Codeliste. In den Modi **Key-User** oder
    **Expert** stehen die Reiter **Bewegungsdaten** und **Datenmodell** neben **Datenhoheit**.
-6. **Kennzahlen** listet die Kennzahlen des Unternehmens mit Abteilung, Einheit, Ziel und Berichten;
+7. **Kennzahlen** listet die Kennzahlen des Unternehmens mit Abteilung, Einheit, Ziel und Berichten;
    nur die Kundenzufriedenheit des Service ist **ohne Daten**. Öffnen Sie Nettoumsatz: seine anderen
    Namen, seine Definition, sein Ziel und Eigentümer, und **Woher kommt die Zahl?**: das Feld
    Nettowert der Rechnungspositionen, das ERP, die Fakturierungsschritte, die es erfassen, und der
    Monatsbericht Geschäftsführung, der es zeigt. Der Reiter **Berichte** listet die drei Berichte; der
    Lieferantenbericht des Einkaufs ist **lokal**, in Excel gebaut.
-7. **Fähigkeiten**: Qualitätsprüfung und Instandhaltung haben kein System, jede eine **Lücke (kein
+8. **Fähigkeiten**: Qualitätsprüfung und Instandhaltung haben kein System, jede eine **Lücke (kein
    System)**.
-8. **Diagnosen** listet jeden Befund von `main`, mit **Fehler**, **Warnungen** und **Hinweise** als
+9. **Diagnosen** listet jeden Befund von `main`, mit **Fehler**, **Warnungen** und **Hinweise** als
    Filter.
 
 ## Heute, der Plan und ein Snapshot

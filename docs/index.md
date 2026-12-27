@@ -37,6 +37,7 @@ title: C4visual documentation
     <p>Keep your department's processes, tools and master data current. Every change goes to IT as a proposal, except a process's review status and your department's own documents.</p>
     <ul>
       <li><a href="use/keep-your-department-current">Keep your department current</a></li>
+      <li><a href="use/work-instructions">Bring your work instructions in</a></li>
       <li><a href="use/interview">The department interview</a></li>
       <li><a href="getting-started/tour">A tour with the demo company</a></li>
     </ul>
