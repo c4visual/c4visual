@@ -1,7 +1,12 @@
+import {
+  type InstructionWarnings,
+  instructionWarningsOf,
+  ownInstructionWarnings,
+} from "./analysis/work-instructions";
 import type { RenamedKeys } from "./diagnostics-delta";
 import { compareElementKeys, compareStrings, type ElementKey, type OrgKey } from "./keys";
 import { fiscalYearStartOf } from "./measure-data";
-import type { CompanyModel, ElementKind, ModelElement } from "./model";
+import { type CompanyModel, type ElementKind, elementsOfKind, type ModelElement } from "./model";
 import { currencyOf } from "./portfolio";
 import { isProvenance } from "./source";
 
@@ -104,7 +109,20 @@ export interface PropertyScaleChange {
 /** An effective workspace setting that differs between the models. */
 export type WorkspaceSettingChange =
   | { readonly setting: "currency"; readonly before: string; readonly after: string }
-  | { readonly setting: "fiscalYearStart"; readonly before: number; readonly after: number };
+  | { readonly setting: "fiscalYearStart"; readonly before: number; readonly after: number }
+  | InstructionWarningsChange;
+
+/**
+ * Who is told about missing work instructions differs (ADR-0050): for the company, or for one department
+ * of `after` with its display name, where `null` is "as the company".
+ */
+export interface InstructionWarningsChange {
+  readonly setting: "workInstructionWarnings";
+  readonly department?: OrgKey;
+  readonly name?: string;
+  readonly before: InstructionWarnings | null;
+  readonly after: InstructionWarnings | null;
+}
 
 /** The semantic diff of two models, by element key: each list sorted with `compareElementKeys`. */
 export interface ModelDiff {
@@ -383,6 +401,26 @@ export function diff(
       before: beforeFiscal,
       after: afterFiscal,
     });
+  }
+  const beforeCompany = instructionWarningsOf(before);
+  const afterCompany = instructionWarningsOf(after);
+  if (beforeCompany !== afterCompany)
+    workspaceSettings.push({
+      setting: "workInstructionWarnings",
+      before: beforeCompany,
+      after: afterCompany,
+    });
+  for (const { key, name } of elementsOfKind(after, "department")) {
+    const own = ownInstructionWarnings(before, key) ?? null;
+    const next = ownInstructionWarnings(after, key) ?? null;
+    if (own !== next)
+      workspaceSettings.push({
+        setting: "workInstructionWarnings",
+        department: key,
+        name,
+        before: own,
+        after: next,
+      });
   }
   return {
     added,
