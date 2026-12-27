@@ -35,7 +35,7 @@
   in the content types), `CHANGELOG.md` (see below), `LICENSE.txt` (the repository's LICENSE), `THIRD-PARTY-NOTICES.txt` and the files in `dist/` (all of `dist/webview/`). Deterministic: sorted
   entries and a fixed time stamp.
 - **No `node_modules` in the `.vsix`:** everything the extension runs is bundled; `packVsix`
-  refuses such a path. The `.vsix` stays below `VSIX_BUDGET_BYTES` (2.5 MiB, raised from 2.25 MiB when the declaration templates pushed the language server past it, before that from 2 MiB; about 1.8 MB with the preview:
+  refuses such a path. The `.vsix` stays below `VSIX_BUDGET_BYTES` (2.75 MiB, raised from 2.5 MiB when the texts of the web app, bundled in the server and in the webview, passed it with #568, from 2.25 MiB when the declaration templates pushed the language server past it, before that from 2 MiB; about 1.8 MB with the preview:
   ELK in the server, React and React Flow in the webview, IBM Plex): a story that bundles more
   raises it in the same change and says why. The host uses `editorPreviewTitles` of
   `@c4visual/i18n/editor-preview-titles` for its panel title, rather than `getResources`:
