@@ -148,6 +148,8 @@ Testfälle und Systemanleitungen das trifft und welche schon fertig sind. Die Li
 - auf der Seite eines offenen Vorschlags,
 - in **Mein Bereich**, solange ein Szenario offen ist. Dann ist Ihre Abteilung schon ausgewählt.
 
+![Die Seite Betroffene Dokumente zum Szenario des Beispielunternehmens: Arbeitsanweisung und Testfall zu Bestellung anlegen sind nicht überarbeitet, weil der Schritt in einem neuen ERP läuft](../../img/affected-documents-de.png "Was das Szenario des Beispielunternehmens betrifft.")
+
 Jede Zeile nennt das Dokument, den Grund und den Stand. Was noch zu tun ist, steht oben:
 
 | Stand | Bedeutung |

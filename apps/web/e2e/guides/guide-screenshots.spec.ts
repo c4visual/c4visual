@@ -18,7 +18,7 @@ import {
   GUIDE_NOW,
   GUIDE_REPORT_ID,
 } from "../support/guide-fixtures";
-import { fixCommittedAt, NODE, showMode, signInLocalAdmin } from "../support/guides";
+import { COMMITTED_AT, fixCommittedAt, NODE, showMode, signInLocalAdmin } from "../support/guides";
 import { expect, test } from "../support/test";
 import { t, tEn } from "../support/texts";
 
@@ -101,6 +101,24 @@ for (const locale of LOCALES) {
         found.getByRole("link", { name: "Bestellung anlegen", exact: true }),
       ).toBeVisible();
       await shoot(page, "instructions-search", locale);
+    });
+
+    test(`viewing: the documents a scenario affects (${locale})`, async ({ page }) => {
+      // The page names the day of the branch point, which is the day the demo was loaded.
+      await page.route(
+        (url) => url.pathname === "/api/v1/compare/documents",
+        async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            json: { ...(await response.json()), fromCommittedAt: COMMITTED_AT },
+          });
+        },
+      );
+      await page.goto(`/r/${encodeURIComponent(SCENARIO)}/instructions/changes`);
+      const row = page.locator('tr[data-affected="document:einkauf.bestellung_anlegen"]');
+      await expect(row).toHaveAttribute("data-state", "not-revised");
+      await shoot(page, "affected-documents", locale);
     });
 
     test(`viewing: the process journey of Order-to-Cash (${locale})`, async ({ page }) => {
