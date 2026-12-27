@@ -1,276 +1,43 @@
 // Whether a text is still approved for its step as it is now (#571), over REST on real git repositories: the mark, what
-// clears it, who may say „Gilt weiterhin“, and since when a step is another one.
-import {
-  ConfirmDocumentResponse,
-  DocumentChangeOriginsResponse,
-  DocumentStatesResponse,
-  DocumentTextResponse,
-} from "@c4visual/api-contract";
+// clears it, and who may say „Gilt weiterhin“. Rare histories: document-standing-cases.test.ts.
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
   auditEvents,
   documentApprovals,
-  documentChangeOrigins,
   documentConfirmations,
   documentFactRows,
-  users,
 } from "../src/db/schema.ts";
-import { MAX_ORIGIN_VERSIONS } from "../src/documents/change-origins.ts";
-import { useSeededRepository, writeCommits } from "./git-seed.ts";
-import { sessionFor, useTestServer } from "./helpers.ts";
-import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
+import {
+  BASE,
+  call,
+  commit,
+  confirm,
+  DOCUMENT,
+  EINKAUF,
+  einkauf,
+  GUIDE,
+  goLive,
+  mark,
+  ORDER,
+  post,
+  propose,
+  RELEASE,
+  refUrl,
+  SCENARIO,
+  SYSTEMS,
+  scenario,
+  states,
+  systems,
+  TEXT,
+  textAt,
+  useStanding,
+} from "./document-standing-fixtures.ts";
+import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
 
-const startServer = useTestServer({ warm: true, compiles: true });
-
-const EINKAUF = "departments/einkauf/einkauf.c4v";
-const SYSTEMS = "catalog/systems.c4v";
-const DOCUMENT = "document:einkauf.bestellen";
-const GUIDE = "document:stoerungen";
-const TEXT = "departments/einkauf/bestellen.md";
-const ORDER = 'describes p2p step "bestellen"';
-const RELEASE = 'describes p2p step "freigeben"';
-
-/** The department: its two steps, and what its document describes. `null`: the step is gone. */
-const einkauf = (
-  options: {
-    order?: string | null;
-    release?: string | null;
-    describes?: string;
-    comment?: string;
-  } = {},
-) => {
-  const { order = "system erp", release = "system erp" } = options;
-  return `${options.comment ?? ""}department einkauf "Einkauf" {
-  role einkaeufer "Einkäufer/in"
-  process p2p "Purchase-to-Pay" {
-${order === null ? "" : `    step bestellen "Bestellen" { role einkaeufer  ${order} }\n`}${
-  release === null ? "" : `    step freigeben "Freigeben" { ${release} }\n`
-}    step ablegen "Ablegen" { manual }
-  }
-  document bestellen "Bestellen" {
-    kind work_instruction
-    file "bestellen.md"
-    ${options.describes ?? ORDER}
-  }
-  document woanders "Woanders" {
-    kind work_instruction
-    url "https://dokumente.example/1"
-    describes p2p step "bestellen"
-  }
-}
-`;
-};
-const systems = (erp = 'erp "ERP"', more = "") =>
-  `system ${erp} {\n  category erp\n${more}}\nsystem neu "Neues ERP" {\n  category erp\n}\n`;
-const BASE: Readonly<Record<string, string>> = {
-  "c4visual.json": WORKSPACE_CONFIG,
-  "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n',
-  [SYSTEMS]: systems(),
-  "catalog/documents.c4v":
-    'document stoerungen "Störungen" {\n  kind system_guide\n  file "stoerungen.md"\n  describes erp\n}\n',
-  "catalog/stoerungen.md": "Neu starten.\n",
-  [EINKAUF]: einkauf(),
-  [TEXT]: "Alt.\n",
-};
-const seeded = useSeededRepository([{ ref: "main", parent: null, files: BASE }]);
-
-async function start(options: { keyUser?: boolean } = {}) {
-  const { copy } = seeded();
-  const { repoPath, workspace } = await copy({});
-  const server = await startServer({
-    config: { repoPath },
-    deps: { workspace, documentApprovals: { settleMs: 0 } },
-  });
-  await server.app.ready();
-  await server.app.documentApprovals.sweep();
-  const person = async (name: string, grants: Parameters<typeof sessionFor>[1]) => {
-    const session = await sessionFor(server, grants);
-    await server.db.update(users).set({ displayName: name }).where(eq(users.id, session.userId));
-    return session;
-  };
-  const s = {
-    server,
-    app: server.app,
-    db: server.db,
-    workspace,
-    repoPath,
-    person,
-    expert: await person("Eva Expertin", [{ role: "expert" }]),
-  };
-  return {
-    ...s,
-    /** The KeyUser of Einkauf; the Expert in a department without one. */
-    kai:
-      options.keyUser === false
-        ? s.expert
-        : await person("Kai Keyuser", [{ role: "keyuser", department: "einkauf" }]),
-  };
-}
-type Started = Awaited<ReturnType<typeof start>>;
-type Person = { readonly cookie: string };
-
-async function call(
-  { app }: Pick<Started, "app">,
-  headers: Record<string, string>,
-  method: "GET" | "POST",
-  url: string,
-  payload?: object,
-) {
-  const answer = await app.inject({
-    method,
-    url,
-    headers,
-    ...(payload === undefined ? {} : { payload }),
-  });
-  return { status: answer.statusCode, body: answer.json() };
-}
-const refUrl = (ref: string) => `/api/v1/refs/${encodeURIComponent(ref)}`;
-
-async function commit(
-  s: Started,
-  ref: string,
-  files: Record<string, string>,
-  more: { delete?: string[]; renamedKeys?: object } = {},
-): Promise<string> {
-  const { delete: deleted, ...rest } = more;
-  const saved = await call(s, { cookie: s.expert.cookie }, "POST", `${refUrl(ref)}/commits`, {
-    expectedParent: await s.workspace.resolve(ref),
-    changes: {
-      upsert: Object.entries(files).map(([path, content]) => ({ path, content })),
-      ...(deleted === undefined ? {} : { delete: deleted }),
-    },
-    origin: "editor",
-    ...rest,
-  });
-  expect(saved.status, JSON.stringify(saved.body)).toBe(201);
-  return saved.body.commit;
-}
-
-async function propose(s: Started, files: Record<string, string>, target = "main") {
-  const made = await call(s, { cookie: s.expert.cookie }, "POST", "/api/v1/proposals", {
-    title: "Änderung",
-    target,
-    baseCommit: await s.workspace.resolve(target),
-    changes: { upsert: Object.entries(files).map(([path, content]) => ({ path, content })) },
-    origin: "editor",
-  });
-  expect(made.status, JSON.stringify(made.body)).toBe(201);
-  const { number, head } = made.body as { number: number; head: string };
-  const merge = async () => {
-    const merged = await call(
-      s,
-      { cookie: s.expert.cookie },
-      "POST",
-      `/api/v1/proposals/${number}/merge`,
-      { expectedHead: head, expectedTargetHead: await s.workspace.resolve(target) },
-    );
-    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
-    return merged.body.commit as string;
-  };
-  return { number, ref: `proposal/${number}`, merge };
-}
-
-const SCENARIO = "scenario/neues-erp";
-async function scenario(s: Started) {
-  const made = await call(s, { cookie: s.expert.cookie }, "POST", "/api/v1/scenarios", {
-    name: "neues-erp",
-    from: "main",
-  });
-  expect(made.status, JSON.stringify(made.body)).toBe(201);
-}
-/** The scenario merged into `main` through its proposal. */
-async function goLive(s: Started) {
-  const made = await call(
-    s,
-    { cookie: s.expert.cookie },
-    "POST",
-    "/api/v1/scenarios/neues-erp/proposals",
-    { title: "Go-live", expectedHead: await s.workspace.resolve(SCENARIO) },
-  );
-  expect(made.status, JSON.stringify(made.body)).toBe(201);
-  const merged = await call(
-    s,
-    { cookie: s.expert.cookie },
-    "POST",
-    `/api/v1/proposals/${made.body.number}/merge`,
-    { expectedHead: made.body.head, expectedTargetHead: await s.workspace.resolve("main") },
-  );
-  expect(merged.status, JSON.stringify(merged.body)).toBe(200);
-}
-
-async function textAt(s: Started, ref = "main", who: Person = s.kai, key = DOCUMENT) {
-  const { status, body } = await call(
-    s,
-    { cookie: who.cookie },
-    "GET",
-    `${refUrl(ref)}/documents/${key}`,
-  );
-  expect(status, JSON.stringify(body)).toBe(200);
-  return DocumentTextResponse.parse(body);
-}
-/** The changes as short texts: `Bestellen: system ERP -> Neues ERP`. */
-async function mark(s: Started, ref = "main", key = DOCUMENT): Promise<string[]> {
-  const { standing } = await textAt(s, ref, s.expert, key);
-  const list = (names: readonly { name?: string | undefined }[]) =>
-    names.map(({ name }) => name ?? "yes").join(", ") || "none";
-  return standing.changes.flatMap(({ parts }) =>
-    parts.flatMap(({ name, state, facts }) =>
-      state === "changed"
-        ? facts.map((one) => `${name}: ${one.fact} ${list(one.before)} -> ${list(one.after)}`)
-        : [`${name}: ${state}`],
-    ),
-  );
-}
-/** Every text's state at `ref`: `approved`, `taken-over*` with the mark. */
-async function states(s: Started, ref = "main"): Promise<Record<string, string>> {
-  const { status, body } = await call(
-    s,
-    { cookie: s.expert.cookie },
-    "GET",
-    `${refUrl(ref)}/documents/states`,
-  );
-  expect(status, JSON.stringify(body)).toBe(200);
-  return Object.fromEntries(
-    DocumentStatesResponse.parse(body).documents.map(({ document, state, changed }) => [
-      document,
-      `${state}${changed ? "*" : ""}`,
-    ]),
-  );
-}
-const post = (
-  s: Started,
-  headers: Record<string, string>,
-  confirm: string,
-  ref = "main",
-  key = DOCUMENT,
-) => call(s, headers, "POST", `${refUrl(ref)}/documents/${key}/confirmation`, { confirm });
-/** „Gilt weiterhin“ by `who`, as their page offers it. */
-async function confirm(s: Started, who: Person = s.kai, ref = "main", key = DOCUMENT) {
-  const { standing } = await textAt(s, ref, who, key);
-  expect(standing.confirm).not.toBeNull();
-  const { status, body } = await post(
-    s,
-    { cookie: who.cookie },
-    standing.confirm as string,
-    ref,
-    key,
-  );
-  expect(status, JSON.stringify(body)).toBe(200);
-  return ConfirmDocumentResponse.parse(body);
-}
-async function originsAt(s: Started, ref = "main") {
-  const { status, body } = await call(
-    s,
-    { cookie: s.expert.cookie },
-    "GET",
-    `${refUrl(ref)}/documents/${DOCUMENT}/changes`,
-  );
-  expect(status, JSON.stringify(body)).toBe(200);
-  return DocumentChangeOriginsResponse.parse(body).origins;
-}
+const start = useStanding();
 
 describe("the mark", () => {
   test("a step with another system marks its text, in plain words; going back clears it", async () => {
@@ -570,60 +337,6 @@ describe("versions beside each other", () => {
     await confirm(s);
     expect(await states(s, ref)).toMatchObject({ [DOCUMENT]: "approved" });
     expect(await mark(s, ref)).toEqual([]);
-  });
-});
-
-describe("since when", () => {
-  test("names the proposal or the commit that brought each change, and keeps it", async () => {
-    const s = await start();
-    expect(await originsAt(s)).toEqual([]);
-    await commit(s, "main", { "catalog/stoerungen.md": "1.\n" });
-    const { number, merge } = await propose(s, { [EINKAUF]: einkauf({ order: "system neu" }) });
-    const merged = await merge();
-    await commit(s, "main", { "catalog/stoerungen.md": "2.\n" });
-    const saved = await commit(s, "main", {
-      [EINKAUF]: einkauf({ order: "system neu  reads bestellung" }),
-      "catalog/data.c4v": 'transactionData bestellung "Bestellung" {\n}\n',
-    });
-    await commit(s, "main", { "catalog/stoerungen.md": "3.\n" });
-    const expected = [
-      { fact: "system", origin: { commit: merged, proposal: number } },
-      { fact: "reads", origin: { commit: saved, proposal: null } },
-    ];
-    expect(await originsAt(s)).toMatchObject(expected);
-    // Kept, also for the versions that follow: nothing is compiled for it any more.
-    await commit(s, "main", { "catalog/stoerungen.md": "4.\n" });
-    const old = vi.spyOn(s.app.models, "compileOld");
-    expect(await originsAt(s)).toMatchObject(expected);
-    expect(old).not.toHaveBeenCalled();
-    // Derived: emptied, it is found again.
-    await s.db.delete(documentChangeOrigins);
-    expect(await originsAt(s)).toMatchObject(expected);
-    expect(old).toHaveBeenCalled();
-  });
-
-  test("the mark compiles no older version; the search stays within its bound in a long history", async () => {
-    const s = await start();
-    const parent = (await s.workspace.resolve("main")) as string;
-    const many = Array.from({ length: 300 }, (_, index) => ({
-      ref: "main",
-      parent: index === 0 ? parent : index - 1,
-      files: {
-        "catalog/stoerungen.md": `${index}\n`,
-        ...(index === 100 ? { [EINKAUF]: einkauf({ order: "system neu" }) } : {}),
-      },
-    }));
-    const commits = await writeCommits(s.repoPath, many);
-    const compiled = vi.spyOn(s.app.models, "compiledCommit");
-    const read = vi.spyOn(s.app.models, "readCompiled");
-    const old = vi.spyOn(s.app.models, "compileOld");
-    expect(await states(s)).toMatchObject({ [DOCUMENT]: "taken-over*" });
-    for (const spy of [compiled, read]) {
-      expect(new Set(spy.mock.calls.map(([commit]) => commit)).size).toBeLessThanOrEqual(1);
-    }
-    expect(old).not.toHaveBeenCalled();
-    expect(await originsAt(s)).toMatchObject([{ origin: { commit: commits[100] } }]);
-    expect(old.mock.calls.length).toBeLessThanOrEqual(MAX_ORIGIN_VERSIONS);
   });
 });
 

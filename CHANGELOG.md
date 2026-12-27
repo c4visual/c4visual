@@ -72,6 +72,15 @@ existing files.
 
 ### Added
 
+- **An instruction says by itself that its step has changed.** When a step gets another system, another role, other data or
+  goes away after its text was approved, the text reads „Schritt seit der Freigabe geändert“ and names what was before,
+  what is now, since when and with which proposal. It stands on the document's page and its printed sheet, in „Anleitungen“
+  with a filter, beside the diagram and in the search results. It is no finding and blocks nothing. A KeyUser of the department
+  corrects the text or chooses „Gilt weiterhin“; Experts and admins do so for guides to systems and for a department without
+  a KeyUser. The same click approves a text that an Expert only took over. **After the upgrade** texts can be marked at once:
+  C4visual keeps what a text was approved for since 0.6.0, and compares it from this release on. A new software version
+  of a system marks nothing
+  ([Confirm that an instruction still holds](docs/use/keep-your-department-current.md#confirm-that-an-instruction-still-holds), #571).
 - **Write instructions in C4visual.** „Dokument schreiben“ and „Bearbeiten“ open an editor that works like a simple word
   processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers propose their text, Experts
   save it or propose it. Three beginnings with headings help to start, unsaved text stays in the browser as a draft, and

@@ -74,15 +74,13 @@ test("the marks of 500 documents within one second", { timeout: 30_000 }, async 
     fromCommit: false,
     facts: documentFacts(model, stepSequences, document),
   }));
-  await server.db
-    .insert(documentApprovals)
-    .values(
-      texts.map(({ facts: _, ...text }) => ({
-        ...text,
-        state: "approved" as const,
-        at: new Date(0),
-      })),
-    );
+  await server.db.insert(documentApprovals).values(
+    texts.map(({ facts: _, ...text }) => ({
+      ...text,
+      state: "approved" as const,
+      at: new Date(0),
+    })),
+  );
   await server.db.insert(documentFactRows).values(
     texts.flatMap(({ facts, ...text }) =>
       facts.map(({ target, step, parts }) => ({

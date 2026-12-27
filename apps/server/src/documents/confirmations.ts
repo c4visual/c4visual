@@ -102,9 +102,11 @@ export class DocumentConfirmations {
       approval: approval as NonNullable<typeof approval>,
       confirmation,
     });
-    // Somebody was quicker: the text holds already.
-    if (!isOpen(text, says)) return answer(text);
-    if (confirm !== sealOf(compiled, document, text)) {
+    const seal = sealOf(compiled, document, text);
+    const open = isOpen(text, says);
+    // Not open for the same text and step: somebody was quicker, or it is a second click.
+    if (!open && textSealed(confirm) === textSealed(seal)) return answer(text);
+    if (!open || confirm !== seal) {
       throw new ApiProblem("conflict", "The text or its step changed since the page was loaded", {
         reason: "changed",
       });
@@ -177,7 +179,10 @@ function isOpen({ approval, standing }: TextApproval, says: DocumentApprovalStat
   return standing.changes.length > 0 || (approval.state === "taken-over" && says === "approved");
 }
 
-/** Stands for a text, the facts it is confirmed for and the changes shown with it; elements by their keys. */
+/**
+ * Stands for a text with the facts it is confirmed for, and for what was shown as gone; elements by their keys, so a key
+ * renamed while the page is open refuses the click, which one more look settles.
+ */
 function sealOf(
   { model, stepSequences }: Compiled,
   document: ModelDocument,
@@ -196,7 +201,10 @@ function sealOf(
       .filter(({ state }) => state === "gone")
       .map((part) => [target, step ?? null, part.step ?? null]),
   );
-  return createHash("sha256")
-    .update(JSON.stringify([document.content, facts, gone]))
-    .digest("base64url");
+  const hash = (value: unknown) =>
+    createHash("sha256").update(JSON.stringify(value)).digest("base64url");
+  return `${hash([document.content, facts])}.${hash(gone)}`;
 }
+
+/** The part of a seal that stands for the text and the facts. */
+const textSealed = (seal: string) => seal.split(".")[0];

@@ -63,5 +63,25 @@ what the app renamed it to since (`keysSince`). A key of a scenario means the sc
 counterpart through the version both left from (`across`): while a scenario is open one key can stand for two
 documents. An archived scenario opens nothing, but its renames still lead to `main`.
 
+**How a text stands** (`standing.ts`, #571) is one pure function, `standingOf`, for the page (`approvalAt`) and for all texts of a
+version (`statesAt`). It takes the stored records, the compiled version and the names (`VersionNames`: a `RefHistory`, or
+`namesInProposal` for a proposal as it will be once merged). Of all words that count, approvals and confirmations, the
+first in the order of their weight whose facts match the present ones wins; without one the weightiest, and
+`documentChanges` (`@c4visual/model`) tells the difference. A line is compared with the facts of its attachment when that came
+after the word. Lines the document has no longer count only while nothing recorded that it gave them up (`detached` rows in
+`document_facts`, written by `recordUpdate`) and only for a step that is gone.
+
+**`statesAt` reads no older version**, so it never settles names (`settle`): the names of a rename beside a merge stay
+ambiguous there, and any of them counts as the same. The states are kept in memory by head, target and `revision`, which
+every stored record raises: whoever stores one calls `recordsChanged`.
+
+**`DocumentConfirmations`** (`confirmations.ts`) is the one writer of `document_confirmations`. No `authorizeChange`: no file changes, as
+with process comments. `confirm` in the answer of `documentText` is a hash of the text, the present facts by key and
+the steps shown as gone; the click sends it back, so a change nobody saw is refused.
+
+**Since when** (`change-origins.ts`): halving the ref's line between the word and the head finds the commit that first had what is there
+now, with at most `MAX_ORIGIN_VERSIONS` versions compiled through `ModelService.compileOld`, which keeps nothing. For a
+change that went away and came back it finds one of the commits that brought it. Kept in `document_change_origins`, which may be emptied.
+
 **In a proposal** a text word for word as in the branch it is for has the approval from there; one the proposal did not
 touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`).

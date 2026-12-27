@@ -199,7 +199,10 @@ export function documentChanges(
     }
     const target = names.find((name) => Object.hasOwn(model.elements, name));
     if (target === undefined) {
-      const parts = before.parts.map(gonePart);
+      // A whole process that had no steps is named by its id.
+      const itself = { facts: [], step: before.target.slice(before.target.indexOf(":") + 1) };
+      const whole = before.step === undefined && before.parts.length === 0;
+      const parts = (whole ? [itself] : before.parts).map(gonePart);
       return parts.length === 0 ? [] : [{ target: before.target, ...step, gone: true, parts }];
     }
     const element = model.elements[target];

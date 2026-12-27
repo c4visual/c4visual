@@ -272,6 +272,22 @@ C4visual shows both versions, and you decide which one counts.
 Steps on the left, the expected result on the right. When it is missing, the editor says so. You can save all the same.
 :::
 
+## Confirm that an instruction still holds
+
+When a step gets another system, another role or other data, its instructions say so by themselves: **Step changed since the
+approval**. Nothing is blocked, and the text stays in force. But somebody of your department should look at it.
+
+1. Under **Instructions** choose your **Department** and then **Step changed**. The list shows the texts to check.
+2. Open one. The box above the text says what changed: **System: before … now …**, since when, and with which proposal.
+3. *The text is still right?* Choose **Still valid**. Your name then stands above the text, and the box is gone.
+   *It is not?* Choose **Edit** and correct it. The new text is approved for the step as it is now.
+
+The same button stands under a text that an Expert took over. With it you approve the text for your department, also when no step changed.
+
+If the text or the step changed while you were reading, C4visual does not take the click and shows you the new state.
+A new version of a system's software changes no step, so it marks nothing: that you have to know yourself. If your
+department has no key user, an Expert confirms, and the text stays **Taken over**.
+
 ## Bring in Word files
 
 Do your instructions lie on a drive as Word files? C4visual makes documents of up to 50 at once, with their

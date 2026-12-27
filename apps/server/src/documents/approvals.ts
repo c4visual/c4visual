@@ -12,7 +12,6 @@ import {
   type ElementKey,
   elementsOfKind,
   type ModelDocument,
-  type StepSequences,
   sameFacts,
 } from "@c4visual/model";
 import type { PathCommit } from "@c4visual/workspace";
@@ -48,6 +47,7 @@ import {
   type Compiled,
   type FactRow,
   factsOf,
+  formerLines,
   NO_RECORDS,
   type Standing,
   standingOf,
@@ -97,6 +97,12 @@ const NOBODY: TextApproval = {
 };
 
 type DocumentStates = DocumentStatesResponse["documents"];
+
+/**
+ * Texts of a version without a record that are looked up in git for the list of its states: each costs a walk, and the sweep makes the
+ * records soon. The rest reads „Übernommen“ without a mark until then.
+ */
+const UNRECORDED_MAX = 20;
 
 /** The states of versions kept in memory: „Anleitungen“, a process's page and the palette ask for the same one. */
 const STATES = 16;
@@ -178,6 +184,9 @@ export class DocumentApprovals {
   async refUpdated(event: RefUpdateEvent): Promise<void> {
     const { ref, new: head } = event;
     if (head === null) return;
+    // Somebody may have looked at the head before the app had noted its own commit with the renames in it.
+    this.histories.delete(head);
+    this.recordsChanged();
     try {
       if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
       // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
@@ -223,10 +232,10 @@ export class DocumentApprovals {
       },
     };
     const contents = [...new Set(documents.map(({ content }) => content))];
-    const [approvals, facts] = await Promise.all([
-      this.approvalsOf(contents),
-      this.factsOf(contents),
-    ]);
+    const byContent = await this.recordsOf(contents);
+    const all = [...byContent.values()];
+    const approvals = all.flatMap((records) => records.approvals);
+    const facts = all.flatMap((records) => records.facts);
     // What a sweep read from this very commit counts only when another branch had the commit before:
     // else the sweep was quicker than this record of the write itself.
     const swept = [...approvals, ...facts].some((row) => row.commit === head && row.fromCommit);
@@ -258,25 +267,22 @@ export class DocumentApprovals {
           ? bestApproval(history, approvals, document.key, document.content, 0)
           : undefined;
         const along = facts.filter((row) => brought(row, document));
-        if (same) {
-          for (const line of known.describes) {
-            const target = names.now(line.target);
-            const given = document.describes.every(
-              (one) => one.step !== line.step || !names.later(line.target).has(one.target),
-            );
-            if (given && isThere(after, document, target, line.step)) {
-              newFacts.push({
-                document: document.key,
-                content: document.content,
-                commit: head,
-                target,
-                step: line.step ?? "",
-                added: false,
-                detached: true,
-                parts: [],
-                fromCommit: false,
-              });
-            }
+        const records = byContent.get(document.content) ?? NO_RECORDS;
+        if (added) {
+          // Lines it gave up while their step is still there, here or on a side of a merge.
+          for (const { target, step } of formerLines(history, after, document, records)) {
+            if (!isThere(after, document, target, step === "" ? undefined : step)) continue;
+            newFacts.push({
+              document: document.key,
+              content: document.content,
+              commit: head,
+              target,
+              step,
+              added: false,
+              detached: true,
+              parts: [],
+              fromCommit: false,
+            });
           }
         }
         if (!added) {
@@ -296,7 +302,23 @@ export class DocumentApprovals {
           const named = (line: { readonly target: string; readonly step?: string }) =>
             names.later(line.target).has(target.target) && line.step === target.step;
           if (added) {
-            if (same && known.describes.some(named)) continue;
+            if (same && known.describes.some(named)) {
+              // Another side of the merge gave the line up and this one kept it: its facts go on.
+              const kept = keptAgainst(history, old, records.facts, document, target);
+              if (kept !== undefined) {
+                newFacts.push({
+                  document: document.key,
+                  content: document.content,
+                  commit: head,
+                  target: target.target,
+                  step: target.step ?? "",
+                  added: true,
+                  parts: kept.parts,
+                  fromCommit: false,
+                });
+              }
+              continue;
+            }
             // Only facts that are shown with the approval that counts make these needless.
             if (counting && factsOf(history, [], along, target, counting)) continue;
           }
@@ -508,8 +530,8 @@ export class DocumentApprovals {
   }
 
   /**
-   * How every text of the version `head` stands (#571), from the stored records and this version alone, and kept until a
-   * record is stored or, for a proposal, its target moves. A text without a record reads „Übernommen“: the
+   * How every text of the version `head` stands (#571), as {@link approvalAt} tells it for one, from the stored records and
+   * this version alone, and kept until a record is stored or, for a proposal, its target moves. A text without a record reads „Übernommen“: the
    * sweep gives it one.
    */
   async statesAt(ref: string, head: string): Promise<DocumentStates> {
@@ -518,7 +540,7 @@ export class DocumentApprovals {
     const key = `${this.revision} ${head} ${target ?? ""}`;
     let states = this.states.get(key);
     if (states === undefined) {
-      states = this.readStates(head, target);
+      states = this.readStates(ref, head, target);
       this.states.set(key, states);
       const mine = states;
       states.catch(() => {
@@ -528,34 +550,58 @@ export class DocumentApprovals {
     return states;
   }
 
-  private async readStates(head: string, target: string | null): Promise<DocumentStates> {
+  private async readStates(
+    ref: string,
+    head: string,
+    target: string | null,
+  ): Promise<DocumentStates> {
     const models = this.models();
     const compiled = await models.compiledCommit(head);
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
-    const [here, records] = await Promise.all([
+    const [here, stored] = await Promise.all([
       this.historyOf(head),
       this.recordsOf([...new Set(documents.map(({ content }) => content))]),
     ]);
+    const records = new Map(stored);
     const sides = target === null ? undefined : await this.sidesOf(here, target);
-    return documents.map((document) => {
-      const known = sides === undefined ? { names: here } : sides.known(document);
-      if (known === null) return { document: document.key, state: "proposed", changed: false };
-      const mine = records.get(document.content) ?? NO_RECORDS;
-      const standing = standingOf(known.names, compiled, document, mine);
-      return {
-        document: document.key,
-        state: standing?.approval.state ?? "taken-over",
-        changed: (standing?.changes.length ?? 0) > 0,
-      };
-    });
+    const work = () =>
+      documents.map((document) => {
+        const known = sides === undefined ? { names: here } : sides.known(document);
+        if (known === null) return { document, known, standing: undefined };
+        const mine = records.get(document.content) ?? NO_RECORDS;
+        return { document, known, standing: standingOf(known.names, compiled, document, mine) };
+      });
+    // As the page does: a rename beside a merge may need the version both sides left from.
+    if (sides !== undefined) await sides.there?.settle(work);
+    const first = await here.settle(work);
+    // Texts nothing is recorded for, in an old or an adopted version: as the page tells them, for a few.
+    const lacking = first.filter(({ known, standing }) => known !== null && standing === undefined);
+    if (target === null && lacking.length > 0 && (await this.isShared(ref, head))) {
+      for (const { document } of lacking.slice(0, UNRECORDED_MAX)) {
+        const { content } = document;
+        records.set(content, await this.recordsWith(ref, here, document));
+      }
+    }
+    const found = lacking.length === 0 ? first : await here.settle(work);
+    // A text without a record has been let in by nobody when only a proposal holds this commit.
+    const unknown = found.some(({ known, standing }) => known !== null && standing === undefined);
+    const shared = !unknown || (await this.isShared(ref, head));
+    return found.map(({ document, known, standing }) => ({
+      document: document.key,
+      state:
+        known === null
+          ? "proposed"
+          : (standing?.approval.state ?? (shared ? "taken-over" : "proposed")),
+      changed: (standing?.changes.length ?? 0) > 0,
+    }));
   }
 
   /** What {@link beforeProposal} finds, for every document of a proposal at once. */
   private async sidesOf(here: RefHistory, target: string) {
     const models = this.models();
     const base = await models.mergeBase(target, here.head);
-    if (base === null) return { known: () => null };
+    if (base === null) return { there: undefined, known: () => null };
     const [there, own, then, now] = await Promise.all([
       this.historyOf(target),
       models.compiledCommit(here.head),
@@ -564,6 +610,7 @@ export class DocumentApprovals {
     ]);
     const names = namesInProposal(here, there, base);
     return {
+      there,
       known: (document: TextDocument): { names: VersionNames } | null => {
         const sides = counterparts(document.key, {
           here,
@@ -577,6 +624,13 @@ export class DocumentApprovals {
         return sides.then?.content === document.content ? { names: here } : null;
       },
     };
+  }
+
+  /** Where the version `head` of a proposal left the branch it is for; `null` for every other ref. */
+  async baseOf(ref: string, head: string): Promise<string | null> {
+    const target = await this.targetOf(ref);
+    const other = target === null ? null : await this.models().resolve(target);
+    return other === null ? null : this.models().mergeBase(other, head);
   }
 
   /** The branch a proposal is for; `null` for every other ref. */
@@ -1261,6 +1315,24 @@ function isThere(
     describes: [line],
   });
   return facts !== undefined && facts.parts.length > 0;
+}
+
+/**
+ * The facts of a line the document has still, when what a merge brought into the version says that it was given up; the version `old`
+ * did not say so. `undefined` for every other line.
+ */
+function keptAgainst(
+  history: RefHistory,
+  old: string | null,
+  rows: readonly FactRow[],
+  document: TextDocument,
+  target: DocumentTargetFacts,
+): FactRow | undefined {
+  if (old === null || !rows.some(({ detached }) => detached)) return undefined;
+  const mine = rows.filter(countsAt(history, document.key, document.content, 0));
+  if (factsOf(history, [], mine, target, { commit: old }) !== undefined) return undefined;
+  const before = mine.filter((row) => history.reaches(old, row.commit));
+  return factsOf(history, [], before, target, { commit: old });
 }
 
 /** Two branches that left each other in `base`: each with its model. */

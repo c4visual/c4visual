@@ -98,12 +98,13 @@ export function byWeight(a: ApprovalRow, b: ApprovalRow): number {
  * `undefined` when nothing is recorded that counts.
  */
 export function standingOf(
-  version: VersionNames,
+  names: VersionNames,
   compiled: Compiled,
   document: TextDocument,
   records: TextRecords,
 ): Standing | undefined {
   const { content } = document;
+  const version = asPresent(names, compiled.model);
   const mine = (row: { document: string; content: string; commit: string }) =>
     row.content === content &&
     version.contains(row.commit) &&
@@ -117,8 +118,9 @@ export function standingOf(
   const present = documentFacts(compiled.model, compiled.stepSequences, document);
   let first: Standing | undefined;
   for (const word of words) {
-    const lines = linesOf(version, present, facts, word);
-    const changes = changesOf(version, compiled, document, lines.all);
+    const changesIn = (row: FactRow) => changesOf(version, compiled, document, row);
+    const lines = linesOf(version, present, facts, word, changesIn);
+    const changes = lines.all.flatMap(changesIn);
     const standing = {
       ...named(words, word),
       counting: word.row,
@@ -130,6 +132,57 @@ export function standingOf(
     first ??= standing;
   }
   return first;
+}
+
+/**
+ * The names of a version with only one for each element where several are possible: the likeliest that the version has. So an
+ * element renamed beside a merge is not taken for a new one that got its old name.
+ */
+export function asPresent(names: VersionNames, model: CompanyModel): VersionNames {
+  return {
+    contains: (commit) => names.contains(commit),
+    reaches: (commit, other) => names.reaches(commit, other),
+    laterKeys: (key, commit) => {
+      const later = names.laterKeys(key, commit);
+      if (later.size < 2) return later;
+      const there = [...later].find((name) => Object.hasOwn(model.elements, name));
+      return there === undefined ? later : new Set([there]);
+    },
+  };
+}
+
+/**
+ * The lines somebody's word for a text was given for, or that it got later, and that the document has no longer although nothing
+ * says that it gave them up: under the name they have in the version, once each.
+ */
+export function formerLines(
+  names: VersionNames,
+  compiled: Compiled,
+  document: TextDocument,
+  records: TextRecords,
+): { readonly target: string; readonly step: string }[] {
+  const version = asPresent(names, compiled.model);
+  const mine = (row: { document: string; content: string; commit: string }) =>
+    row.content === document.content &&
+    version.contains(row.commit) &&
+    version.laterKeys(row.document, row.commit).has(document.key);
+  const facts = records.facts.filter(mine);
+  const present = documentFacts(compiled.model, compiled.stepSequences, document);
+  const rows = [
+    ...facts,
+    ...records.confirmations.filter(mine).flatMap((row) => wordOf(row).confirmed ?? []),
+  ].filter(
+    (row) =>
+      !row.detached &&
+      !present.some((target) => isLine(version, row, target)) &&
+      !isDetached(version, facts, row),
+  );
+  const lines = new Map<string, { target: string; step: string }>();
+  for (const { target, step, commit } of rows) {
+    const now = [...version.laterKeys(target, commit)][0] ?? target;
+    lines.set(JSON.stringify([now, step]), { target: now, step });
+  }
+  return [...lines.values()];
 }
 
 /** Of a text's words in the order of their weight, the one that counts when nobody asks what it was given for. */
@@ -188,9 +241,10 @@ function linesOf(
   present: readonly DocumentTargetFacts[],
   facts: readonly FactRow[],
   { row: word, confirmed }: Word,
+  changesIn: (row: FactRow) => readonly unknown[],
 ): { present: StandingLine[]; all: FactRow[] } {
   const found = present.flatMap((target): StandingLine[] => {
-    const row = factsOf(version, confirmed ?? [], facts, target, word);
+    const row = factsOf(version, confirmed ?? [], facts, target, word, changesIn);
     return row === undefined ? [] : [{ row, target: target.target }];
   });
   const isPresent = (row: FactRow) => present.some((target) => isLine(version, row, target));
@@ -213,7 +267,11 @@ function linesOf(
 }
 
 /** Whether the document gave the line up after `row` was stored, while its step was still there. */
-function isDetached(version: VersionNames, facts: readonly FactRow[], row: FactRow): boolean {
+export function isDetached(
+  version: VersionNames,
+  facts: readonly FactRow[],
+  row: FactRow,
+): boolean {
   return facts.some(
     (other) =>
       other.detached &&
@@ -239,7 +297,8 @@ function isLine(
 
 /**
  * The facts that belong to a word for one `describes` line: the latest that attached the text to it after the word, else
- * those of the word itself, else the latest of the same text. `facts` are those of this document's text.
+ * those of the word itself, else the latest of the same text. Of two that stand beside each other, attached on two branches, one
+ * without `changes` goes first. `facts` are those of this document's text.
  */
 export function factsOf(
   version: VersionNames,
@@ -247,6 +306,7 @@ export function factsOf(
   facts: readonly FactRow[],
   target: Pick<DocumentTargetFacts, "target" | "step">,
   word: Pick<ApprovalRow, "commit">,
+  changes: (row: FactRow) => readonly unknown[] = () => [],
 ): FactRow | undefined {
   const rank = (row: FactRow) => {
     if (own.includes(row)) return 1.5;
@@ -256,9 +316,12 @@ export function factsOf(
   const later = (a: FactRow, b: FactRow) =>
     rank(a) - rank(b) ||
     Number(version.reaches(a.commit, b.commit)) - Number(version.reaches(b.commit, a.commit)) ||
+    Number(changes(a).length === 0) - Number(changes(b).length === 0) ||
     a.id - b.id;
   return [...facts, ...own]
-    .filter((row) => !row.detached && isLine(version, row, target))
+    .filter(
+      (row) => !row.detached && isLine(version, row, target) && !isDetached(version, facts, row),
+    )
     .reduce<FactRow | undefined>(
       (best, row) => (best === undefined || later(row, best) > 0 ? row : best),
       undefined,
@@ -269,17 +332,15 @@ function changesOf(
   version: VersionNames,
   { model, stepSequences }: Compiled,
   document: TextDocument,
-  rows: readonly FactRow[],
+  row: FactRow,
 ): StandingChange[] {
-  return rows.flatMap((row) =>
-    documentChanges(
-      model,
-      stepSequences,
-      document,
-      [basisOf(row)],
-      (key) => version.laterKeys(key, row.commit) as ReadonlySet<ElementKey>,
-    ).map((change) => ({ ...change, row })),
-  );
+  return documentChanges(
+    model,
+    stepSequences,
+    document,
+    [basisOf(row)],
+    (key) => version.laterKeys(key, row.commit) as ReadonlySet<ElementKey>,
+  ).map((change) => ({ ...change, row }));
 }
 
 /** The facts of a row as the model compares them. */

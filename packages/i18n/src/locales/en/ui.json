@@ -2012,7 +2012,7 @@
       "goneStep": "This step is gone",
       "newStep": "This step is new",
       "no": "no",
-      "noKeyUser": "This department has no KeyUser. Experts confirm the text instead, and it stays “Taken over”.",
+      "noKeyUser": "This department has no key user. Experts confirm the text instead, and it stays “Taken over”.",
       "nothing": "nothing",
       "nothingToCompare": "The document belongs to no step, process or system, so there is nothing C4visual can compare the text with.",
       "outdated": "The text or the step changed while this page was open. You now see the new state. Please check it again.",

@@ -24,6 +24,8 @@ stands behind a text, and it cannot be switched off.
 changes nothing but documents of their own department, also one they wrote themselves; C4visual then keeps both names.
 **Taken over by … on …** carries the name of an Expert: the text is in, but the department has not said that it is
 right. Most texts from before version 0.6.1 read like this, because only Experts and admins accepted changes then.
+**Last confirmed by … on …** names who said last that a text still holds after its step had changed
+([Confirm that an instruction still holds](../use/keep-your-department-current.md#confirm-that-an-instruction-still-holds)).
 
 Have a word with the works council *before* the first import, and name the purpose: a reader must know who stands
 behind an instruction. C4visual keeps no list of who read a document

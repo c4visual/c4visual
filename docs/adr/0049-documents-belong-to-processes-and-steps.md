@@ -19,6 +19,8 @@
 - **Amended:** 2026-12-27 by [ADR-0050](0050-missing-instruction-warning-follows-the-department.md):
   C4V-DOC-006 appears only where the department has a work instruction of its own, or where the settings ask
   for it (section 8; see [Update 2026-12-27](#update-2026-12-27-who-gets-c4v-doc-006))
+- **Updated:** 2026-12-27, a text is approved for a state of its step
+  ([below](#update-2026-12-27-approved-for-this-state-of-the-step))
 
 ## Context
 
@@ -300,6 +302,28 @@ also where no document exists yet. ADR-0050 reverses this.
 - **Why:** a warning about something a department does not do teaches people to skip warnings.
 - Which process lacks an instruction, the severity, the message and the other C4V-DOC findings stay. The page
   of such a process still says that it has no work instruction.
+
+## Update 2026-12-27 (approved for this state of the step)
+
+Update 2026-12-27 (release 0.6.1, #571): the facts stored since 0.6.0 are compared, so a text says by itself that its
+step has changed. This extends section 7 and corrects one of its rules.
+
+- **The mark** „Schritt seit der Freigabe geändert“ (or „… der Übernahme …“, „System …“ for the catalog) stands on a text
+  whose facts are different now. It is derived from the stored facts, the open version and the recorded renames, is no
+  finding and blocks nothing. A step that is gone is a change. One the document merely gave up is none, so giving a line up while
+  its step is still there is recorded too.
+- **„Gilt weiterhin“** is a confirmation: person, time, text, the present facts and the head commit of the version it was
+  given on. Confirmations are app data like approvals and stand beside them; no approval is rewritten. It counts as the
+  department's word from its KeyUser and as IT's from an Expert for the catalog. For a department without a KeyUser
+  (ADR-0051 §4) an Expert's confirmation reads „Übernommen“.
+- **Which one counts:** of the approvals and confirmations whose commit a version contains, one that was given for the
+  present facts goes first. Only among those, or when none fits, does „Freigegeben“ go before „Übernommen“, then the latest. Before,
+  that order applied to all of them, so a text approved for the old step hid the word given for the new one.
+- **Why not a new version instead of a click:** the text did not change, and git would hold a commit that says nothing.
+- **Why not in git:** it is a person's word like the approval, with the same cost: a restore from the repository alone loses it, and marks
+  can come back.
+- A new release may learn new kinds of facts. A stored record that does not know a kind must not be compared for it,
+  or every text would be marked after the upgrade.
 
 ## Consequences
 

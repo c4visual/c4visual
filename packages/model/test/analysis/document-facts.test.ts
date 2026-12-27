@@ -404,6 +404,8 @@ describe("documentChanges: what is different since a text was approved", () => {
     const system = { document: {}, describes: [{ target: "element:erp" }], now: [] } as const;
     expect(changes(company(), none, system)).toEqual(["element:erp gone", "ERP: gone"]);
     expect(changes(company(), company(), system)).toEqual([]);
+    const empty = { describes: [{ target: "process:mahnen" }], now: [] } as const;
+    expect(changes(company(), none, empty)).toEqual(["process:mahnen gone", "mahnen: gone"]);
   });
 
   test("a line without a basis is not compared, and one that relates to nothing never was", () => {

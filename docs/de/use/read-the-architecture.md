@@ -344,6 +344,13 @@ zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rolle
   Abteilung selbst hat ihn noch nicht freigegeben. So steht es bei den meisten Texten aus der Zeit vor Version 0.6.1,
   weil damals nur Experten und Admins Änderungen annahmen.
 - **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
+- **Schritt seit der Freigabe geändert** oder, bei einer Systemanleitung, **System seit der Freigabe geändert**: Der Text
+  ist derselbe, aber sein Schritt hat inzwischen ein anderes System, eine andere Rolle oder andere Daten. Die Zeilen darunter
+  sagen, was vorher war, was jetzt gilt und seit wann. Lesen Sie den Text mit Vorsicht, bis die Abteilung ihn geprüft hat.
+  **Zuletzt bestätigt von … am …** sagt, dass das geschehen ist.
+
+Die Texte, deren Schritt sich geändert hat, finden Sie unter **Anleitungen**: Wählen Sie **Schritt geändert** neben Abteilung
+und Rolle.
 
 Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es
 mit einem [Kommentar](#anmerkungen-in-der-prüfung-festhalten) zu seinem Schritt.

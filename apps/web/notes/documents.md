@@ -35,6 +35,11 @@ line on the approval for every place.
 `DocumentMarkdown` (or `useMarkdownTree` with `MarkdownView`; `dense` for a narrow column) is the renderer for every
 other place that shows a document. The interview's `AssistantMarkdown` stays apart: it shows no links on purpose.
 
+**Whether a text still holds** (`document-standing.tsx`, #571): `StandingNote` below the approval line (`page`: with „seit …“ and the
+click), `StandingMark` in every list, `useStandingSheet` for the print. Lists read all marks of a version from one query
+(`useDocumentStates`) and never wait for it. The click sends back what the page was given and refreshes the texts and states of every ref,
+since an open proposal reads the same word.
+
 **„Anleitungen“** (`/r/$ref/instructions`, #560). `instructions-data.ts` groups the documents (pure, also for „Unsere
 Anleitungen“ of Mein Bereich through `departmentDocuments`), `instructions-search.ts` holds the address and what the
 browser remembers (`c4v.instructions`): an address that names a department or a role wins, else the remembered choice is
