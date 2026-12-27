@@ -58,7 +58,8 @@ test.describe("as a Key-User", () => {
     await expect(send).toBeEnabled();
     await info.attach("link-document", { body: await page.screenshot(), contentType: "image/png" });
     await send.click();
-    await expect(dialog.getByRole("button", { name: t("edit.submit.propose") })).toHaveCount(0);
+    // The button changes its text while the server works: only this says that it is done.
+    await expect(dialog.getByText(t("edit.sent.proposal"), { exact: true })).toBeVisible();
   });
 });
 
@@ -102,7 +103,7 @@ test.describe("as an Expert", () => {
     await question.getByRole("radio", { name: t("documents.last.keep") }).check();
     await expect(save).toBeEnabled();
     await save.click();
-    await expect(save).toHaveCount(0);
+    await expect(dialog.getByText(t("edit.sent.committed"), { exact: true })).toBeVisible();
     await page.goto(`/r/${REF}/instructions`);
     await expect(
       page.getByRole("region", { name: t("documents.list.noProcess") }).getByText(NAME),
