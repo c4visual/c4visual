@@ -27,7 +27,7 @@ Abteilung entscheiden ([Wer einen Text freigegeben hat](../operate/documents.md#
    **Nr.**, **Vorschlag**, **Von**, **Abteilungen**, **Herkunft**, **Ziel**, **Aktualisiert** und
    **Kommentare**; ● markiert, was Sie noch nicht gelesen haben. *Offen · 5* und *Geschlossen · 8*
    zählen die Vorschläge unter den übrigen Filtern.
-3. Grenzen Sie die Liste mit **Status**, **Abteilung**, **Herkunft**, **Ziel** und **Auswahl**
+3. Grenzen Sie die Liste mit **Status**, **Abteilung**, **Inhalt**, **Herkunft**, **Ziel** und **Auswahl**
    (**Alle**, **Meine**) ein; **Filter zurücksetzen** hebt die Filter auf.
 
 Die Status-Chips:
@@ -48,6 +48,7 @@ Der Kopf nennt Nummer, Titel, Ziel (*nach main*) und Autor des Vorschlags, mit *
 | Bereich | Zeigt |
 |---|---|
 | **Beschreibung** | Die Worte des Autors. Titel, Beschreibungen und Kommentare sind Unternehmensdaten und werden nie übersetzt. |
+| **Geänderte Dokumente** | Der Text jedes neuen oder geänderten Dokuments zum Lesen: Neues unterstrichen, Entferntes durchgestrichen, ein geändertes Bild neben dem alten. Ein geänderter Name, eine andere Art, Adresse oder Zuordnung steht darüber. **Ganzer Text** zeigt auch, was gleich bleibt. |
 | **Änderungen am Modell** | Jedes Element unter **Neu**, **Geändert** oder **Entfernt**, eine Zeile je geändertem Feld (alt → neu, hinzugefügte und entfernte Einträge). Eine umbenannte Kennung erscheint als **Umbenannt**, eine Änderung; die Verweise, die nur der neuen Kennung folgen, stehen nicht in der Liste. Eine geänderte Reihenfolge der Werte einer Eigenschaft folgt als eigener Block. |
 | **Änderungen im Ablauf** | Bei einem geänderten BPMN-Diagramm die vorgeschlagene Zeichnung (nur lesbar) und ihre hinzugefügten, verschobenen, umbenannten und neu verknüpften Schritte. Ein Schritt, der neu mit dem Prozess verknüpft ist, der ihn beschreibt, nennt diesen Prozess; der Prozess-Editor zeichnet ihn auch als Aufrufaktivität, deshalb ändert sich sein Typ mit ([Verknüpfte Prozesse](../model/linked-processes.md)). |
 | **Dateien** | Die geänderten Dateien, jede **neu**, **geändert** oder **gelöscht**. **Änderungen anzeigen** öffnet einen nur lesbaren Textvergleich, mit Kommentaren und Formatierung, zwischen zwei festen Commits; **Im Editor öffnen** öffnet die Datei. |
@@ -85,6 +86,11 @@ beantwortet, sagt er es. **Übernehmen** in diesem Dialog schreibt einen Merge-C
 die eigenen Commits des Vorschlags behalten ihre Autoren im Verlauf. Der Status wird **übernommen**,
 die Ansichten zeigen die Änderung sofort, und das Protokoll hält sie fest. Eine zweite Freigabe ist
 nicht nötig: Der übernehmende Experte ist die Prüfung.
+
+Ändert der Vorschlag den Text eines Dokuments einer Abteilung, sagt es der Dialog: Über dem Text steht danach **Übernommen von
+…**, bis die Abteilung ihn bestätigt. Soll lieber die Abteilung entscheiden, lassen Sie den Vorschlag offen; die Zeile unter dem
+Titel nennt sie. Ist Ihre Übernahme die Freigabe, bei einer Systemanleitung oder weil Sie auch Key-User der Abteilung
+sind, heißt der Knopf **Freigeben**.
 
 **Übernehmen** ist gesperrt, solange etwas im Weg steht, und der Grund steht daneben:
 

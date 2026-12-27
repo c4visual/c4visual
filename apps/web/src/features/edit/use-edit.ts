@@ -22,7 +22,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { callApi, refQueryKey, refsQuery } from "../../lib/api";
 import { useSettled } from "../../lib/use-settled";
 import { proposalNumberAt } from "../editor/save";
@@ -31,6 +31,7 @@ import { type EditProblem, type EditProblemContext, editProblem, replansPreview 
 import { checkOperations, type EditFieldIssue } from "./operations";
 import {
   appendOperationsRequest,
+  approvedOutcome,
   commitEditsRequest,
   type EditSubmitted,
   operationsProposalRequest,
@@ -206,9 +207,12 @@ export type EditSubmitRequest =
       /** Files that come with the operations (the new process's template). */
       readonly extraChanges?: FileChanges;
     }
-  /** "Vorschlag senden", "Als Vorschlag speichern": `createProposal` from operations. */
+  /**
+   * "Vorschlag senden", "Als Vorschlag speichern": `createProposal` from operations; `approve`: `createAndMergeProposal`
+   * from the same.
+   */
   | {
-      readonly kind: "propose";
+      readonly kind: "propose" | "approve";
       readonly requestId?: string;
       readonly operations: readonly EditOperation[];
       readonly preview: EditPreview;
@@ -219,6 +223,8 @@ export type EditSubmitRequest =
       /** Files that come with the operations (the new process's template). */
       readonly extraChanges?: FileChanges;
     };
+
+type ProposeRequest = Extract<EditSubmitRequest, { readonly title: string }>;
 
 /** The proposal open at `ref`, by the ref list (`proposalNumberAt`). */
 async function proposalAt(queryClient: QueryClient, ref: string) {
@@ -247,9 +253,11 @@ async function send(
     });
     return { kind: "commit", commit };
   }
-  const proposal = await callApi(ROUTES.createProposal, {
-    body: operationsProposalRequest({ ...request, target: WritableRef.parse(ref) }),
-  });
+  const body = operationsProposalRequest({ ...request, target: WritableRef.parse(ref) });
+  if (request.kind === "approve") {
+    return approvedOutcome(await callApi(ROUTES.createAndMergeProposal, { body }));
+  }
+  const proposal = await callApi(ROUTES.createProposal, { body });
   return { kind: "proposal", proposal };
 }
 
@@ -272,14 +280,18 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
 } {
   const queryClient = useQueryClient();
   const { ref, context } = input;
+  // The same change sent again, after an answer that was lost, is the same request: it finds the proposal it made.
+  const asked = useRef<{ readonly change: string; readonly id: string }>(undefined);
   const mutation = useMutation({
     mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request),
     // The sent state shows at once; the refreshes run behind it.
     onSuccess: (submitted) => {
+      asked.current = undefined;
       void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
-      if (submitted.kind !== "proposal") {
+      // After a refused merge nobody may know whether the ref moved.
+      if (submitted.kind !== "proposal" || submitted.refused !== undefined) {
         void queryClient.invalidateQueries({ queryKey: refQueryKey(ref) });
         // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
         if (ref === "main")
@@ -306,14 +318,22 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
           }),
     [mutation.error, mutation.variables, context, ref],
   );
+  const requestIdOf = ({ operations, preview, title, extraChanges }: ProposeRequest) => {
+    const change = JSON.stringify([operations, preview.baseCommit, title, extraChanges]);
+    if (asked.current?.change !== change) asked.current = { change, id: crypto.randomUUID() };
+    return asked.current.id;
+  };
   return {
     submit: (request) =>
       mutation.mutate(
-        request.kind === "propose" ? { ...request, requestId: crypto.randomUUID() } : request,
+        request.kind === "propose" || request.kind === "approve"
+          ? { ...request, requestId: requestIdOf(request) }
+          : request,
       ),
     retryProposal: () => {
-      if (!mutation.isPending && mutation.variables?.kind === "propose")
-        mutation.mutate(mutation.variables);
+      const last = mutation.variables;
+      if (!mutation.isPending && (last?.kind === "propose" || last?.kind === "approve"))
+        mutation.mutate(last);
     },
     submitting: mutation.isPending,
     submitted: mutation.data,

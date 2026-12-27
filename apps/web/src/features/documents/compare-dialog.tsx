@@ -67,7 +67,7 @@ export function CompareDialog(props: {
 }
 
 /** One of two texts that stand beside each other. */
-interface Side {
+export interface Side {
   readonly title: string;
   readonly text: string;
   readonly pictures: readonly DocumentPicture[];

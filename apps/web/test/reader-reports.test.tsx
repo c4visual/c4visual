@@ -160,6 +160,13 @@ function server(
         basis: [],
       });
     }
+    if (url === "/api/v1/proposals/create-and-merge") {
+      return json(201, {
+        merged: true,
+        proposal: proposal(41, { origin: "form", status: "merged" }),
+        commit: "3".repeat(40),
+      });
+    }
     if (url.endsWith("/edits/preview")) {
       const { operations, extraChanges } = body as never as {
         operations: Parameters<typeof applyOperations>[1];
@@ -643,6 +650,31 @@ test("an Expert writes a document about a system from a report, and the app offe
     url: `/api/v1/reader-reports/${about.id}/state`,
     body: { state: "done" },
   });
+});
+
+test("a Key-User corrects and approves in one step: the app offers to close the report as well", async () => {
+  const s = server({ reports: [report()] });
+  const { user, router } = await open(DOCUMENT, s, KEYUSER);
+  await user.click(await screen.findByRole("link", { name: "Dokument korrigieren" }));
+  await user.click(await screen.findByRole("button", { name: "Markdown" }));
+  const field = await screen.findByRole("textbox", { name: "Markdown" });
+  await pasteInto(user, field, "Neu\n");
+  const [save] = screen.getAllByRole<HTMLButtonElement>("button", { name: "Speichern …" });
+  await waitFor(() => expect(save?.disabled).toBe(false));
+  await user.click(save as HTMLElement);
+  const dialog = within(await screen.findByRole("dialog", { name: "Dokument speichern" }));
+  await user.click(await dialog.findByRole("button", { name: "Speichern und freigeben" }));
+  await dialog.findByText("Freigegeben");
+  await waitFor(() =>
+    expect(s.asked.findLast(({ url }) => url.endsWith("/answer"))?.body).toEqual({ proposal: 41 }),
+  );
+  await user.click(dialog.getByRole("button", { name: "Schließen" }));
+  const closing = within(
+    await screen.findByRole("dialog", { name: "Ist der Hinweis damit erledigt?" }),
+  );
+  await user.click(closing.getByRole("button", { name: "Offen lassen" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(DOCUMENT));
+  expect(s.asked.some(({ url }) => url.endsWith("/state"))).toBe(false);
 });
 
 describe("the help of the dialog in Administration", () => {

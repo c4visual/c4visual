@@ -336,7 +336,7 @@ describe("the description form", () => {
     expect(within(status).getByText("Vorschlag gesendet")).toBeTruthy();
     expect.soft(document.activeElement).toBe(status);
     expect(status.textContent).toContain(
-      "#15 „Beschreibung von Außendienst ändern“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von main.",
+      "#15 „Beschreibung von Außendienst ändern“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von main.",
     );
     expect(proposals).toEqual([
       {
@@ -645,7 +645,7 @@ describe("adding to the author's own proposal", () => {
     const status = await within(panel).findByRole("status");
     expect(within(status).getByText("Zum Vorschlag hinzugefügt")).toBeTruthy();
     expect(status.textContent).toContain(
-      "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach prüft die IT weiter.",
+      "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach geht die Prüfung weiter.",
     );
     expect(commits).toEqual([
       { source: "operations", expectedHead: BASE_COMMIT, operations: [AUSSENDIENST] },

@@ -1557,7 +1557,7 @@ describe("a clean refresh", () => {
       .getByText("main hat sich geändert.")
       .closest('[role="status"]') as HTMLElement;
     expect(note.textContent).toBe(
-      "main hat sich geändert. Ihr Vorschlag ändert andere Stellen als main. Aktualisieren Sie ihn, damit die IT ihn auf dem neuen Stand prüft.Aktualisieren",
+      "main hat sich geändert. Ihr Vorschlag ändert andere Stellen als main. Aktualisieren Sie ihn, damit er auf dem neuen Stand geprüft wird.Aktualisieren",
     );
     await user.click(within(note).getByRole("button", { name: "Aktualisieren" }));
 
@@ -1845,7 +1845,7 @@ describe("the plain notice for Key-User and Management", () => {
   test("a conflict: the notice, no merge panel and no button", async () => {
     const author = await open(SABINE_KEYUSER, refreshServer({ review: conflicted() }));
     const text =
-      "Dieser Vorschlag muss aktualisiert werden. main hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn, bevor sie ihn übernimmt; Sie müssen nichts tun.";
+      "Dieser Vorschlag muss aktualisiert werden. main hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn; Sie müssen nichts tun.";
     let notice = screen.getByText("Dieser Vorschlag muss aktualisiert werden.").closest("p");
     expect(notice?.textContent).toBe(text);
     expect(screen.queryByRole("region", { name: "Übernahme" })).toBeNull();
@@ -1906,13 +1906,13 @@ describe("English", () => {
 
     const author = await open(SABINE_KEYUSER, refreshServer({ review: staleClean() }), "en");
     expect(screen.getByText("main has changed.").closest('[role="status"]')?.textContent).toBe(
-      "main has changed. Your proposal changes other places than main. Update it so that IT checks it against the new state.Update",
+      "main has changed. Your proposal changes other places than main. Update it so that it is checked against the new state.Update",
     );
     author.unmount();
 
     await open(VIEWER, refreshServer({ review: conflicted() }), "en");
     expect(screen.getByText("This proposal needs an update.").closest("p")?.textContent).toBe(
-      "This proposal needs an update. main has changed in the meantime, also where the proposal changes it. IT updates it before merging; you need to do nothing.",
+      "This proposal needs an update. main has changed in the meantime, also where the proposal changes it. IT updates it; you need to do nothing.",
     );
   });
 

@@ -18,7 +18,7 @@ those who answer for them.
 - `step-reports.tsx`: at the foot of „Anleitungen“ beside the diagram. A step's only text is preselected, else the step. A drawn task
   without a `step` can be chosen there even without a document (`drawnStep`, `process-journey-page.tsx`).
 - `report-answer.tsx`: `?report=` on the writing page shows the report and marks „Bekannter Fehler“; after the save the
-  server remembers the proposal or commit (`useWrittenFrom`). A commit asks at once whether the report is settled, a merged proposal on
+  server remembers the proposal or commit (`useWrittenFrom`). A save that is in at once (a commit, „Speichern und freigeben“) asks whether the report is settled, a merged proposal on
   its page (`AnsweredReports`) and on the card.
 - Administration · Hinweise (`features/admin/reader-reports-page.tsx`): „Wo gibt es Hilfe?“.
 

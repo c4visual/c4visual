@@ -175,6 +175,8 @@ describe("fileListsTooLarge", () => {
     }
     for (const [route, body] of [
       [ROUTES.createProposal, { changes: many }],
+      [ROUTES.createAndMergeProposal, { changes: many }],
+      [ROUTES.createAndMergeProposal, { source: "operations", extraChanges: many }],
       [ROUTES.createProposal, { source: "changes", changes: many }],
       [ROUTES.createProposal, { source: "operations", extraChanges: many }],
       [ROUTES.commitToProposal, { changes: many }],

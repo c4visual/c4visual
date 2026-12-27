@@ -530,7 +530,7 @@ describe("the Gespräch of a proposal", () => {
     });
     expect(notice.getAttribute("role")).toBe("status");
     expect(notice.textContent).toBe(
-      "Rückfrage von Dirk Mertens (IT). Antworten Sie im Gespräch oder ändern Sie den Vorschlag; danach prüft die IT weiter.Vorschlag ändernAntworten",
+      "Rückfrage von Dirk Mertens. Antworten Sie im Gespräch oder ändern Sie den Vorschlag; danach geht die Prüfung weiter.Vorschlag ändernAntworten",
     );
     // Key-User mode: Mein Bereich of the proposal's department on its branch, with "Änderung
     // vorschlagen" open; its forms add to the proposal (edit-panel.test.tsx).
@@ -765,7 +765,7 @@ describe("the Gespräch of a proposal", () => {
     expect(within(await entry("c1")).getByRole("button", { name: "Edit" })).toBeTruthy();
     await waitFor(() =>
       expect(document.querySelector('[data-notice="changes-requested"]')?.textContent).toBe(
-        "Changes requested by Dirk Mertens (IT). Reply in the conversation or change the proposal; IT then continues the review.Change proposalReply",
+        "Changes requested by Dirk Mertens. Reply in the conversation or change the proposal; the review then continues.Change proposalReply",
       ),
     );
     expect(

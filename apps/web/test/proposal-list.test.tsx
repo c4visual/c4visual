@@ -388,7 +388,7 @@ describe("proposal list", () => {
         "Rückfrage von Dirk Mertens · 3. Nov. 2025",
         `${ADD_INTERFACE_TEXT} und 3 weitere Änderungen`,
         // Its Rückfrage was deleted: nobody to name.
-        "Rückfrage der IT · 3. Nov. 2025",
+        "Rückfrage · 3. Nov. 2025",
         "übernommen · Stand main",
         "abgelehnt: „Die Preise kommen schon aus dem ERP.“",
         "zurückgezogen von Jonas Fischer",

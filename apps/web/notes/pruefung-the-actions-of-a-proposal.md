@@ -14,6 +14,8 @@ designs; ADR-0023 "Permissions"). Texts: `proposals.actions.*` of `ui.json`.
   bearbeiten" (`editTexts`) comes first: for that author, and for Experts and admins where
   the reviewer's actions show (the server's `isAuthorOrReviewer`), so an interview proposal's
   author has none. Admins start in Management mode, so they switch to Expert mode to review.
+  A KeyUser who may approve a proposal about documents gets the reviewer's three in Key-User mode too, and the primary then reads
+  "Freigeben" ([Reviewing documents](reviewing-documents.md)).
   The page says so (`showsSwitchModeHint`: an open proposal, a role that merges, any mode
   but Expert): one bordered neutral line under the header, no button, "Zum Übernehmen oder
   Ablehnen wechseln Sie oben in den Modus Expert." (`proposals.review.switchMode`,

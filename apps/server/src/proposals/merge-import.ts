@@ -1,6 +1,7 @@
 import type {
   MergeImportProposalsRequest,
   MergeImportProposalsResponse,
+  ProposalDetail,
 } from "@c4visual/api-contract";
 import type { Signature } from "@c4visual/workspace";
 import type { FastifyBaseLogger } from "fastify";
@@ -61,12 +62,25 @@ async function mergeOne(
         // Merged already: a repeated request, or someone was faster.
         if (error.code !== "proposal_not_open") throw error;
       }
-      // An error after the target moved: the proposal is merged, and reading it finishes its close.
-      const detail = await proposals.read(number, { principal, transport });
-      const merged = detail.events.findLast((event) => event.type === "merged");
-      const ours = detail.status === "merged" && detail.import === input.import;
-      if (!ours || merged === undefined) throw error;
+      const merged = await mergedAlready(proposals, number, { principal, transport });
+      if (merged?.proposal.import !== input.import) throw error;
       return merged.commit;
     }
   }
+}
+
+/**
+ * After a merge that failed or was refused as closed: the proposal and its merge commit when it is merged all the same. An
+ * error may come after the target moved, and reading the proposal finishes its close.
+ */
+export async function mergedAlready(
+  proposals: ProposalService,
+  number: number,
+  acting: Acting,
+): Promise<{ readonly proposal: ProposalDetail; readonly commit: string } | undefined> {
+  const proposal = await proposals.read(number, acting);
+  const merged = proposal.events.findLast((event) => event.type === "merged");
+  return proposal.status === "merged" && merged !== undefined
+    ? { proposal, commit: merged.commit }
+    : undefined;
 }

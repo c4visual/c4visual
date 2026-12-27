@@ -170,9 +170,9 @@ Read the note before changing what its line names.
 - [Architektur › Datenquellen](notes/datenquellen.md): the Datenquellen tab, a table's page, the table list download, a system page's „Tabellen“ or `views/ui/breaks.tsx`.
 - [„Was hängt an diesem System?“](notes/system-dependents.md): a system page's dependents, its Überblick link or tile.
 - [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
-- [Documents](notes/documents.md): `features/documents`, showing Markdown, printing, `/d/$key` or `/admin/work-instructions`.
-- [Writing documents](notes/writing-documents.md): `features/document-editor`.
-- [Reports of readers](notes/reader-reports.md): `features/reader-reports`; no request beside a sent one.
+- [Documents](notes/documents.md): `features/documents`, Markdown, printing, `/d/$key` or `/admin/work-instructions`.
+- [Writing](notes/writing-documents.md), [reviewing them](notes/reviewing-documents.md).
+- [Reports of readers](notes/reader-reports.md): `features/reader-reports`.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
 - [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.

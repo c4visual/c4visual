@@ -75,6 +75,7 @@ describe("proposal list search", () => {
     expect(isFiltered({ department: "org:vertrieb" }, "management")).toBe(true);
     expect(isFiltered({ origin: "upload" }, "expert")).toBe(true);
     expect(isFiltered({ target: "main" }, "expert")).toBe(true);
+    expect(isFiltered({ contents: "documents" }, "keyuser")).toBe(true);
     expect(listFilters({ status: "closed", target: "main" }, "keyuser")).toEqual({
       status: "closed",
       scope: "mine",
@@ -96,6 +97,10 @@ describe("list query", () => {
       target: ["main"],
       sort: "updated",
       limit: 50,
+    });
+    expect(listQuery(listFilters({ contents: "documents" }, "expert"), SABINE)).toMatchObject({
+      contents: "documents",
+      status: ["open"],
     });
     expect(listQuery(listFilters({}, "management"), SABINE)).toEqual({
       sort: "updated",

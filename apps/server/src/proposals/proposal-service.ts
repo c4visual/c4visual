@@ -1640,6 +1640,7 @@ export class ProposalService {
       orDepartments: query.orDepartment?.map((key) => key.slice("org:".length)),
       reviewState: query.reviewState,
       wordImport: query.import,
+      aboutDocuments: query.contents === "documents",
       originRefs,
       ...(reader?.proposalAccess
         ? {
@@ -1720,6 +1721,7 @@ export class ProposalService {
           ? { closeReason: row.closeReason }
           : {}),
         ...(facts.documentsOnly.has(row.number) ? { documentsOnly: true as const } : {}),
+        ...(record.aboutDocuments ? { contents: "documents" as const } : {}),
         ...(approval === undefined ? {} : { approval }),
       };
     });

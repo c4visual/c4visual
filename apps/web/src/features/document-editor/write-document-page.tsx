@@ -35,7 +35,7 @@ import { useDrafts } from "../../lib/drafts-context";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
-import { useDocumentAccess } from "../documents/document-access";
+import { approvesDocuments, useDocumentAccess } from "../documents/document-access";
 import { type Block, picturesIn } from "../documents/markdown-tree";
 import { settleInWorker } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";
@@ -456,7 +456,9 @@ function Writer(
       else if (submitted.kind === "proposal" || sent.current === undefined) void toList();
       else void toDocument(sent.current);
     };
-    const isIn = submitted.kind === "commit" && refKind(submitted.commit.ref) !== "proposal";
+    const isIn =
+      submitted.kind === "approved" ||
+      (submitted.kind === "commit" && refKind(submitted.commit.ref) !== "proposal");
     if (origin.report?.state === "open" && isIn) setClosing({ goOn });
     else goOn();
   };
@@ -681,6 +683,7 @@ function Writer(
           compiled={compiled}
           change={change}
           modes={modes}
+          approves={approvesDocuments(value.place, modes, held.session?.departments)}
           role={held.session?.role ?? null}
           ready={() => (held.lost ? held.check() : Promise.resolve())}
           onChanged={onChanged}

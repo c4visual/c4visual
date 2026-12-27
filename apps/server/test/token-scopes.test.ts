@@ -211,6 +211,7 @@ describe("route token scopes (ADR-0024)", () => {
       "checkAiConnection",
       "confirmInterview",
       "correctInterviewDraft",
+      "createAndMergeProposal",
       "createApiToken",
       "createColourProfile",
       "createInterviewInvitation",

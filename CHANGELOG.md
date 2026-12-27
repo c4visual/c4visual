@@ -80,8 +80,15 @@ existing files.
   can enter where to get help under Administration → „Reports“
   ([Say that something is wrong or missing](docs/use/read-the-architecture.md#say-that-something-is-wrong-or-missing),
   [Security overview](docs/operate/security.md), [ADR-0052](docs/adr/0052-readers-report-mistakes-without-a-name.md)) (#572).
+- **Review and approve a document.** A proposal shows a changed instruction as text to read, with new and removed passages
+  marked and a changed picture beside the old one. A KeyUser of the department approves it there, asks back or declines, and
+  finishes an own correction in one step with „Speichern und freigeben“. Everyone else sees which department can approve.
+  When an Expert takes over a department's text, the dialog says that it then reads „Übernommen von …“. „Prüfung“ marks
+  proposals about documents only and filters by them. The page of a document lists its versions with who wrote and who
+  approved each; two can be compared, and an earlier one proposed again
+  ([Approve an instruction](docs/use/keep-your-department-current.md#approve-an-instruction), #570).
 - **Write instructions in C4visual.** „Dokument schreiben“ and „Bearbeiten“ open an editor that works like a simple word
-  processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers propose their text, Experts
+  processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers approve or propose their text, Experts
   save it or propose it. Three beginnings with headings help to start, unsaved text stays in the browser as a draft, and
   a text somebody else changed meanwhile is never overwritten unasked. The first save of a text written elsewhere brings its
   Markdown into the one form C4visual writes; what readers see stays the same

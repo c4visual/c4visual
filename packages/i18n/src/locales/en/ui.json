@@ -1866,12 +1866,15 @@
   "documents": {
     "approval": {
       "approved": "Approved by {{person}} on {{date}}",
+      "approvedOwn": "The text and its approval are by the same person.",
       "approvedUnnamed": "Approved on {{date}}",
       "git": "(through git)",
       "none": "Not approved yet",
       "proposed": "Proposal, not approved yet",
       "takenOver": "Taken over by {{person}} on {{date}}",
-      "takenOverUnnamed": "Taken over on {{date}}"
+      "takenOverOwn": "The text was written and taken over by the same person.",
+      "takenOverUnnamed": "Taken over on {{date}}",
+      "writtenBy": "Written by {{writer}}."
     },
     "compare": {
       "close": "Close",
@@ -1882,6 +1885,28 @@
       "open": "Compare with main",
       "scenario": "Scenario {{name}}",
       "title": "Comparison with main"
+    },
+    "difference": {
+      "added": "New:",
+      "changes": "Changed passages",
+      "description": "Description of the picture: “{{before}}” before, “{{after}}” now",
+      "legendAdded": "new",
+      "legendRemoved": "removed",
+      "picture": {
+        "added": "New picture",
+        "after": "New",
+        "before": "Before",
+        "removed": "Removed picture"
+      },
+      "removed": "Removed:",
+      "same": "The text does not change.",
+      "sideBySide": "These texts cannot be compared word by word. Both are shown in full, side by side.",
+      "skippedRows_one": "… {{count}} row unchanged",
+      "skippedRows_other": "… {{count}} rows unchanged",
+      "skipped_one": "… {{count}} part unchanged",
+      "skipped_other": "… {{count}} parts unchanged",
+      "view": "View",
+      "whole": "Whole text"
     },
     "gone": {
       "description": "Today's version no longer contains it, so the printout is no longer valid. Ask the department for the current instruction.",
@@ -1998,6 +2023,27 @@
       "open": "Open",
       "table": "Table"
     },
+    "versions": {
+      "compare": "Compare",
+      "compareWith": "Compare the version of {{date}} with the current one",
+      "current": "current",
+      "dialog": {
+        "again": "Propose the older version again",
+        "close": "Close",
+        "failed": "One of the two versions could not be loaded.",
+        "help": "New passages are underlined, removed ones are struck through.",
+        "newer": "Newer version",
+        "older": "Older version",
+        "option": "{{date}}, {{person}}",
+        "title": "Compare versions"
+      },
+      "failed": "The versions could not be loaded.",
+      "incomplete": "There are older versions that are missing here.",
+      "more": "Show all {{count}} versions",
+      "ofText": "Text of “{{name}}”: the version of {{date}} again",
+      "title": "Versions",
+      "unknown": "It is not known who brought this version in."
+    },
     "write": {
       "action": "Write a document",
       "cancel": "Cancel",
@@ -2103,12 +2149,29 @@
         "title": "Delete document"
       },
       "save": {
+        "approved": "Approved",
+        "approvedText": "The change now applies in {{ref}}. Proposal #{{number}} records that you wrote and approved it.",
         "helpAppend": "The text and the details become one more version of this proposal.",
+        "helpApprove": "As a key user of {{department}} you can approve the text right away, or show it to somebody else as a proposal.",
         "helpCommit": "The text and the details are saved together.",
         "helpPropose": "The text and the details go together as a proposal for review.",
+        "notApproved": "Sent, not approved yet",
+        "notApprovedText": "Your text is saved as proposal #{{number}}, and {{ref}} is unchanged.",
         "ofText": "Change the text of “{{name}}”",
         "privacy": "Check the text and the pictures for names and customer data. A saved text stays in the version history for good and cannot be deleted for good.",
-        "title": "Save document"
+        "refused": {
+          "changed": "Somebody has changed the proposal in the meantime. Look at it and approve it there.",
+          "closed": "Proposal #{{number}} is closed already. Its page shows what became of it.",
+          "conflict": "It conflicts with {{ref}}. IT has to update it first.",
+          "errors": "It would bring new errors into the model. The proposal's page names them.",
+          "experts": "It changes more than the documents of your department. So IT approves it.",
+          "failed": "Approving did not work. Open the proposal and try again there.",
+          "moved": "{{ref}} has just changed. Look at the proposal against the new state and approve it there.",
+          "rights": "Your rights have changed. Somebody else has to approve it.",
+          "unknown": "Something went wrong while approving. The page of proposal #{{number}} shows whether the text applies already."
+        },
+        "title": "Save document",
+        "titleHint": "This is how the change is listed in the review and in the version history. At most {{max}} characters."
       },
       "saveButton": "Save …",
       "sessionEnded": "Your text stays here. Sign in again in a new tab, then save here.",
@@ -2500,16 +2563,18 @@
     },
     "sent": {
       "appended": "Added to proposal",
-      "appendedDescription": "The change is now another commit of #{{number}} “{{title}}”. IT then continues the review.",
+      "appendedDescription": "The change is now another commit of #{{number}} “{{title}}”. The review then continues.",
       "committed": "Saved",
       "committedDescription": "{{ref}} is now at {{commit}}.",
       "proposal": "Proposal sent",
-      "proposalDescription": "#{{number}} “{{title}}” is waiting for IT to review it. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
+      "proposalDescription": "#{{number}} “{{title}}” waits for review. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
     },
     "submit": {
       "answerDocuments": "Decide about the documents first",
       "append": "Add to proposal",
       "appending": "Adding …",
+      "approve": "Save and approve",
+      "approving": "Approving …",
       "commit": "Save",
       "committing": "Saving …",
       "fillFields": "Fill in all fields first",
@@ -6536,6 +6601,7 @@
         "caseTwin": "Windows and macOS treat {{path}} and {{twin}} as the same file or folder name. Rename one of them before merging or saving.",
         "compileErrors_one": "<b>New errors on {{target}}.</b> The merge would now bring {{count}} new error; the page now shows the current check.",
         "compileErrors_other": "<b>New errors on {{target}}.</b> The merge would now bring {{count}} new errors; the page now shows the current check.",
+        "expertsOnly": "<b>Only IT can accept or decline this proposal.</b> It now changes more than the documents of one department.",
         "failed": "<b>That did not work.</b> Please try again.",
         "forbidden": "<b>You lack the rights for this.</b> The server refused the action.",
         "forbiddenPath": "<b>A path of the change lies outside the workspace.</b>",
@@ -6616,6 +6682,45 @@
       "titleEmpty": "Please enter a title.",
       "titleLabel": "Title"
     },
+    "documents": {
+      "after": "New version",
+      "approve": {
+        "button": "Approve",
+        "changesRequested": "<b>A request for changes is not answered yet.</b> Approving closes the proposal all the same.",
+        "changesRequestedBy": "<b>{{name}}'s request for changes is not answered yet.</b> Approving closes the proposal all the same.",
+        "description": "The change then applies in {{target}}. A new text carries your name as its approval. Going back takes a new proposal.",
+        "own": "You created this proposal yourself. The document then says so when the text and its approval are by the same person.",
+        "title": "Approve proposal #{{number}}?"
+      },
+      "approver": {
+        "catalog": "IT takes this proposal over, since it changes the catalog.",
+        "checking": "Who can approve this proposal is being checked.",
+        "content": "IT takes this proposal over, since it also changes something other than documents.",
+        "department": "{{department}} can approve this proposal.",
+        "departments": "IT takes this proposal over, since it changes documents of several departments.",
+        "file": "IT takes this proposal over, since it also changes files other than those of the documents.",
+        "scenario": "IT takes this proposal over, since it brings in a scenario.",
+        "switchMode": "To approve or decline, switch to Key user mode at the top.",
+        "text": "IT takes this proposal over, since one of the texts belongs to no document or cannot be read."
+      },
+      "before": "Previous version",
+      "chip": "documents only",
+      "failed": "The text could not be loaded.",
+      "filter": {
+        "all": "Any content",
+        "label": "Content",
+        "only": "Documents only"
+      },
+      "noText": "There is no text for this document here: it is in another system, or it cannot be read.",
+      "open": "Open the whole document",
+      "openNamed": "Open the whole document: {{name}}",
+      "removedText": "This text goes away:",
+      "sent": "#{{number}} “{{title}}” waits for {{department}} to approve it. You find it under “My proposals”. {{ref}} stays unchanged until then.",
+      "show": "Show text",
+      "takenOver_one": "New texts of {{departments}} then read “Taken over by {{person}}” until the department confirms them.",
+      "takenOver_other": "New texts of {{departments}} then read “Taken over by {{person}}” until the departments confirm them.",
+      "title": "Changed documents"
+    },
     "import": {
       "all": "Mark all that can be accepted together",
       "cancel": "Cancel",
@@ -6678,7 +6783,7 @@
       "unavailable": "These interview details are no longer accessible."
     },
     "line": {
-      "changesRequested": "Changes requested by IT",
+      "changesRequested": "Changes requested",
       "changesRequestedBy": "Changes requested by {{name}}",
       "declined": "declined: “{{reason}}”",
       "declinedRedacted": "declined, the reason is redacted",
@@ -6901,6 +7006,7 @@
       "all": "All in review",
       "empty": "You have not sent any proposals yet.",
       "status": {
+        "department": "Waits for approval by {{department}}",
         "open": "In review by IT"
       },
       "title": "My proposals"
@@ -7061,7 +7167,7 @@
         "wholeDocument": "<b><mono>{{path}}</mono> is the text of a document.</b> It is not merged: choose a version.",
         "wholeFile": "<b><mono>{{path}}</mono> is a diagram.</b> It is not merged as text: choose a version."
       },
-      "staleNotice": "<b>{{target}} has changed.</b> Your proposal changes other places than {{target}}. Update it so that IT checks it against the new state."
+      "staleNotice": "<b>{{target}} has changed.</b> Your proposal changes other places than {{target}}. Update it so that it is checked against the new state."
     },
     "review": {
       "changes": {
@@ -7122,7 +7228,7 @@
         "rename": "renamed and changed"
       },
       "conflictChip": "Conflict",
-      "conflictNotice": "<b>This proposal needs an update.</b> {{target}} has changed in the meantime, also where the proposal changes it. IT updates it before merging; you need to do nothing.",
+      "conflictNotice": "<b>This proposal needs an update.</b> {{target}} has changed in the meantime, also where the proposal changes it. IT updates it; you need to do nothing.",
       "conversation": {
         "anchor": "on {{name}}",
         "anchorLabel": "Refers to",
@@ -7156,9 +7262,9 @@
         "loadError": "The conversation could not be loaded.",
         "loading": "Loading the conversation …",
         "notice": {
-          "by": "<b>Changes requested by {{name}} (IT).</b> Reply in the conversation or change the proposal; IT then continues the review.",
+          "by": "<b>Changes requested by {{name}}.</b> Reply in the conversation or change the proposal; the review then continues.",
           "change": "Change proposal",
-          "it": "<b>Changes requested by IT.</b> Reply in the conversation or change the proposal; IT then continues the review.",
+          "it": "<b>Changes were requested to your proposal.</b> Reply in the conversation or change the proposal; the review then continues.",
           "reply": "Reply",
           "replyOnly": {
             "by": "<b>Changes requested by {{name}} (IT).</b> The interview is read-only. You can reply on this one open proposal; an Expert amends its files.",
@@ -7573,7 +7679,7 @@
       "commit": "Import",
       "committing": "Importing …",
       "description": "The files are checked against {{ref}}. Nothing is imported until you confirm.",
-      "descriptionKeyUser": "The files are checked against {{ref}}. As a key user you send them as a proposal; IT reviews and merges it.",
+      "descriptionKeyUser": "The files are checked against {{ref}}. As a key user you send them as a proposal, which is then reviewed.",
       "descriptionProposal": "The files are checked against {{ref}} and become another commit of the proposal once you confirm.",
       "done": {
         "description": "{{ref}} is now at {{commit}}.",
@@ -7678,7 +7784,7 @@
         "appendedDescription": "The files are now another commit of #{{number}} “{{title}}”.",
         "appendedTitle": "Added to proposal",
         "description": "#{{number}} “{{title}}” waits for review.",
-        "descriptionKeyUser": "#{{number}} “{{title}}” waits for review by IT. You find it under “My proposals”.",
+        "descriptionKeyUser": "#{{number}} “{{title}}” waits for review. You find it under “My proposals”.",
         "open": "Open proposal",
         "title": "Proposal sent"
       },

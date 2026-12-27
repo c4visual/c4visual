@@ -96,7 +96,6 @@ export function MarkdownView({
   readonly dense?: boolean;
 }) {
   const { t } = useTranslation();
-  const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
   if (tree === undefined) {
     return (
       <p role="status" className="text-text-muted text-sm">
@@ -112,6 +111,38 @@ export function MarkdownView({
       </div>
     );
   }
+  return (
+    <TextFrame pictures={pictures} dense={dense}>
+      {marked === undefined ? (
+        <Blocks blocks={tree} heading={headingLevel} />
+      ) : (
+        tree.map((block, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+          <Marked key={index} on={marked.has(String(index))}>
+            <BlockView
+              block={block}
+              heading={headingLevel}
+              marked={(part) => marked.has(`${index}.${part}`)}
+            />
+          </Marked>
+        ))
+      )}
+    </TextFrame>
+  );
+}
+
+/** What the parts of a text stand in: its type, its pictures, and the one that is enlarged. */
+export function TextFrame({
+  pictures,
+  dense = false,
+  children,
+}: {
+  readonly pictures: readonly DocumentPicture[];
+  readonly dense?: boolean;
+  readonly children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
   const shown: Shown = {
     dense,
     pictures: new Map(pictures.map((picture) => [picture.hash, picture])),
@@ -120,20 +151,7 @@ export function MarkdownView({
   return (
     <ShownContext value={shown}>
       <div className={cn(TEXT_LOOK, dense && "space-y-2.5 text-sm leading-6")} data-document-text>
-        {marked === undefined ? (
-          <Blocks blocks={tree} heading={headingLevel} />
-        ) : (
-          tree.map((block, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-            <Marked key={index} on={marked.has(String(index))}>
-              <BlockView
-                block={block}
-                heading={headingLevel}
-                marked={(part) => marked.has(`${index}.${part}`)}
-              />
-            </Marked>
-          ))
-        )}
+        {children}
       </div>
       <Dialog open={large !== undefined} onOpenChange={(open) => !open && setLarge(undefined)}>
         {large !== undefined && (
@@ -190,7 +208,7 @@ function MarkedNote() {
 /** Whether an entry or a row of a block stands out, by its number, and a table's head. */
 type IsMarked = (part: number | "head") => boolean;
 
-function Blocks({
+export function Blocks({
   blocks,
   heading,
 }: {
@@ -409,7 +427,7 @@ function TableView({
   );
 }
 
-function Inlines({
+export function Inlines({
   nodes,
   inLink = false,
 }: {

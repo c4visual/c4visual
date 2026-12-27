@@ -738,6 +738,13 @@ opened that proposal's review. A new kind of timeline event that changes the bra
   rule's and the compiler's version). `kept` is one query and never waits; a missing pair is worked out one at a time in the background, outside
   the request (`AsyncLocalStorage.snapshot`, or its compiles would count for the reader who asked). A failed one rests
   `FAILED_CHECK_RETRY_MS`. Raise `RULE_VERSION` when the rule changes. Tests wait with `approvalsSettled()`.
+- **Save and approve** (#570, `create-and-merge.ts`, route `createAndMergeProposal`): the create of `createProposal`, then `ProposalService.merge`
+  at the commit this request made and onto the version the person saw (`baseCommit`, `base`). After the create nothing is thrown: a
+  client that saw an error would send the text again. An error that is no refusal answers `internal_error`, since the target may have moved; `mergedAlready`
+  (`merge-import.ts`) asks the proposal first. A repeated request (`requestId`) never merges a commit somebody added since.
+- **`contents: "documents"`** of a list entry, and its filter (`aboutDocumentsOnly` in `store.ts`): one SQL expression over the kept answer, the stored
+  change summary (up to 50 lines when all are documents) and the stored operations. For showing only. It is made of scalar
+  subqueries on purpose: as `exists`, PostgreSQL read every stored summary for each list.
 - **`auth/department-keyusers.ts`** says whether a department has a KeyUser who is still here (ADR-0051 §4): use it wherever Experts step in.
 - `awaitingReview` still counts every open proposal for Experts, until #573 tells the department instead.
 - Tests: `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).

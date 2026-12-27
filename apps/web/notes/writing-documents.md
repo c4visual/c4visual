@@ -29,7 +29,7 @@ nothing lost; Tiptap 161 KiB, lost 3 and inserts a `<style>`; Lexical 182 KiB, l
 previewed and sent as every form's; the text the preview's version holds must be the one the work started from. The text
 alone is no operation: `save-text.ts` sends a change set onto the version whose text is still that one, again when only
 something else moved. In both ways another person's change of the text ends in the note „Der Text wurde inzwischen
-geändert“, never in an overwrite; the server refuses what slips in between (ADR-0022, `planHash` and `ref_changed`).
+geändert“, never in an overwrite; a text that is there already counts as saved (a lost answer); the server refuses what slips in between (ADR-0022, `planHash` and `ref_changed`).
 
 **The form keeps its seed** (`document-change.ts`): it compares with what it was filled from, never with a newer model.
 The id and the file of a new document are chosen when „Speichern …“ is pressed and stay: after the commit they count as

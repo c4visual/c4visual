@@ -20,6 +20,19 @@ export interface DocumentAccess {
 }
 
 /**
+ * The department whose documents the person may approve in one step (ADR-0051): a KeyUser of it on `main` or a scenario. An
+ * Expert saves directly, which reads „Freigegeben“ too when they are a KeyUser of it.
+ */
+export function approvesDocuments(
+  place: OrgKey | "catalog" | "",
+  modes: EditSubmitModes,
+  departments: readonly OrgKey[] | undefined,
+): OrgKey | undefined {
+  if (modes.primary !== "propose" || place === "" || place === "catalog") return undefined;
+  return departments?.includes(place) === true ? place : undefined;
+}
+
+/**
  * `held`: a page that keeps its work passes the session it holds and follows the role in every mode; else the entries
  * show in the modes that edit.
  */

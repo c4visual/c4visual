@@ -132,6 +132,8 @@ export const DocumentVersion = z.object({
   author: z.string().nullable(),
   /** The content id of the text (git's blob id of it as it is stored). */
   content: z.string(),
+  /** The document's key in that version, which a rename may have changed since. Left out by a server before 0.6.1. */
+  document: DocumentKeySchema.optional(),
   approval: DocumentApproval.nullable(),
 });
 
