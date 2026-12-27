@@ -84,11 +84,11 @@ E-Mail merkt davon nichts.
 
 | Neu oder anders | Wer sie bekommt | Die erste kommt |
 |---|---|---|
-| **Ein Dokument wartet auf Freigabe.** Jemand hat eine Änderung vorgeschlagen, die nur Dokumente einer Abteilung betrifft | Die Key-User dieser Abteilung. Bisher bekamen sie keine E-Mail zu Vorschlägen anderer. Experten und Administratoren bekommen diese nicht mehr | Beim ersten solchen Vorschlag nach dem Upgrade, etwa zehn Minuten nach dem Senden |
+| **Ein Dokument wartet auf Freigabe.** Jemand hat eine Änderung vorgeschlagen, die nur Dokumente einer Abteilung betrifft | Die Key-User dieser Abteilung. Bisher bekamen sie keine E-Mail zu Vorschlägen anderer. Experten und Administratoren bekommen diese nur noch, wenn die Abteilung keinen Key-User hat | Beim ersten solchen Vorschlag nach dem Upgrade, etwa zehn Minuten nach dem Senden |
 | **Ein solcher Vorschlag braucht doch einen Experten**: Er steht im Konflikt, oder jemand hat mehr als Dokumente darin geändert | Experten und Administratoren, einmal je Grund | Wenn das zum ersten Mal geschieht |
-| **Die wöchentliche Zusammenfassung**: wie viel unter „Zu erledigen“ neu ist | Key-User, Experten und Administratoren, jeweils nur, wenn für sie etwas neu ist | Frühestens am **zweiten** Montag nach dem Upgrade, ab 05:00 UTC (in Deutschland im Winter 6 Uhr, im Sommer 7 Uhr). Der erste Montag merkt sich nur, was wartet |
+| **Die wöchentliche Zusammenfassung**: wie viel unter „Zu erledigen“ wartet | Key-User, Experten und Administratoren, jeweils nur, wenn für sie seit dem letzten Montag etwas dazugekommen ist | Frühestens am **zweiten** Montag nach dem Upgrade, ab 05:00 UTC (in Deutschland im Winter 6 Uhr, im Sommer 7 Uhr). Der erste Montag merkt sich nur, was wartet |
 
-**Das Upgrade selbst verschickt keine E-Mail** zu dem, was an diesem Tag schon offen ist. Alles davon steht unter „Zu erledigen“. Eine E-Mail, die
+**Das Upgrade selbst verschickt keine E-Mail** zu dem, was an diesem Tag schon offen ist. Sie finden es unter „Zu erledigen“ und in „Prüfung“. Eine E-Mail, die
 gerade auf den Versand wartet, geht noch hinaus, an die Person, die jetzt entscheidet.
 
 *Vor dem Upgrade:* Sagen Sie Ihren Key-Usern, dass diese E-Mails kommen und wofür. Ergänzen Sie Ihr Verzeichnis der
@@ -100,7 +100,7 @@ Verarbeitungstätigkeiten, und informieren Sie den Betriebsrat, falls es einen g
   Freigaben und für die wöchentliche Zusammenfassung. Er ist an, bis die Person ihn ausschaltet.
 - *Ein Administrator für alle:* nur sämtliche E-Mails zusammen, [wie unten beschrieben](#abschalten). Einen Schalter für eine einzelne Art gibt es nicht, und
   den Schalter einer anderen Person kann ein Administrator nicht stellen.
-- *Wer keine Texte freigeben soll*, darf die Rolle Key-User für die Abteilung nicht haben. Dann kommt auch keine dieser E-Mails.
+- *Wer keine Texte freigeben soll*, darf die Rolle Key-User für die Abteilung nicht haben. Dann kommen auch deren E-Mails nicht.
 
 ## Bevor Sie sie einschalten
 
