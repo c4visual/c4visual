@@ -4,6 +4,7 @@ import { notInArray, type SQL, sql } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
 import type { Database } from "../db/client.ts";
 import {
+  documentConfirmations,
   elementCommentReplies,
   elementComments,
   pictures,
@@ -282,6 +283,7 @@ export async function requireNoForeignAppData(
   if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
     found.push("AI value stream reports");
   if (await holds(readerReports)) found.push("reports of readers");
+  if (await holds(documentConfirmations)) found.push("confirmations of documents");
   const own = demoPictures.map(({ hash }) => hash);
   if (await holds(pictures, own.length === 0 ? undefined : notInArray(pictures.hash, own)))
     found.push("pictures of documents");

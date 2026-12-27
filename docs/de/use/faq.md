@@ -38,7 +38,8 @@ Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
 ## Veröffentlicht das Senden eines Vorschlags die Änderung?
 
 Nein. Das Senden legt einen Vorschlag an oder aktualisiert ihn; ein Experte prüft und führt ihn in
-das gemeinsame Modell zusammen. Eine Rückfrage beantworten Sie im Gespräch des Vorschlags. Die
+das gemeinsame Modell zusammen. Ändert er nichts als Dokumente einer Abteilung, darf ihn auch ein Key-User der Abteilung
+freigeben. Eine Rückfrage beantworten Sie im Gespräch des Vorschlags. Die
 Antwort nach einem Interview öffnet weder das gesendete Interview erneut noch gibt sie Dateirechte
 zurück. Siehe [Vorschläge verfolgen](keep-your-department-current.md#ihre-vorschläge-verfolgen) und
 [nach dem Interview](interview.md#nach-dem-senden).

@@ -20,6 +20,19 @@ export class TextChangedError extends Error {
 
 const ATTEMPTS = 3;
 
+/** Where a text goes: the commit whose text is still the base, and the file that holds it there. */
+interface TextPlace {
+  readonly commit: string;
+  readonly path: string;
+}
+
+/** The proposal asked for last. Sent again after a lost answer it goes onto the same commit, and is the same request. */
+export interface AskedProposal {
+  readonly title: string;
+  readonly text: string;
+  readonly place: TextPlace;
+}
+
 export interface TextChange {
   readonly ref: string;
   readonly document: DocumentKey;
@@ -29,13 +42,16 @@ export interface TextChange {
   readonly kind: EditSubmitKind;
   /** The title of a proposal and the message of the commit. */
   readonly title: string;
+  /** The id of the request that proposes it onto `commit`: the same again for the same change. */
+  readonly requestId: (commit: string) => string;
+  /** Kept by the caller between two tries. */
+  readonly asked: { current: AskedProposal | undefined };
 }
 
-/** The commit whose text is still `base`, and the file that holds it there. */
 async function placeOf(
   queryClient: QueryClient,
   { ref, document, base, text, kind }: TextChange,
-): Promise<{ readonly commit: string; readonly path: string } | { readonly saved: string }> {
+): Promise<TextPlace | { readonly saved: string }> {
   const now = await queryClient.fetchQuery({ ...documentTextQuery(ref, document), staleTime: 0 });
   // It is there already: an earlier try got through and only its answer was lost.
   if (now.text === text && text !== base && kind !== "propose") return { saved: now.commit };
@@ -50,12 +66,13 @@ async function placeOf(
 
 async function send(
   queryClient: QueryClient,
-  { ref, text, kind, title }: TextChange,
-  place: { readonly commit: string; readonly path: string },
+  { ref, text, kind, title, requestId }: TextChange,
+  place: TextPlace,
 ): Promise<EditSubmitted> {
   const changes = { upsert: [{ path: place.path, content: text }], delete: [] };
   if (kind === "propose" || kind === "approve") {
     const body = {
+      requestId: requestId(place.commit),
       title,
       target: WritableRef.parse(ref),
       baseCommit: place.commit,
@@ -92,14 +109,21 @@ export async function saveText(
   queryClient: QueryClient,
   change: TextChange,
 ): Promise<EditSubmitted> {
+  const { asked, kind, title, text } = change;
+  const proposes = kind === "propose" || kind === "approve";
   for (let attempt = 1; ; attempt++) {
-    const place = await placeOf(queryClient, change);
+    const before = asked.current;
+    const place =
+      proposes && before?.title === title && before.text === text
+        ? before.place
+        : await placeOf(queryClient, change);
     if ("saved" in place) {
       void queryClient.invalidateQueries({ queryKey: refQueryKey(change.ref) });
       const { saved: commit } = place;
       const ref = EditableRef.parse(change.ref);
       return { kind: "commit", commit: { ref, commit, parent: commit } };
     }
+    if (proposes) asked.current = { title, text, place };
     try {
       const submitted = await send(queryClient, change, place);
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
@@ -111,6 +135,8 @@ export async function saveText(
       const moved =
         error instanceof ApiRequestError &&
         (error.code === "ref_changed" || error.code === "proposal_changed");
+      // The server knows no such request and the version has moved: the next try starts on the new one.
+      if (moved) asked.current = undefined;
       if (!moved || attempt === ATTEMPTS) throw error;
     }
   }

@@ -393,9 +393,11 @@ describe("create, commit, withdraw and decline", () => {
       description: "Warum: …",
       target: "scenario/erp-2027",
       message: "Add CRM usage",
+      requestId: "10000000-0000-4000-8000-000000000001",
     };
     expect(CreateProposalRequest.parse(full)).toMatchObject({
       title: "CRM",
+      requestId: full.requestId,
       message: full.message,
     });
     for (const origin of CLIENT_ORIGINS) {
@@ -418,6 +420,7 @@ describe("create, commit, withdraw and decline", () => {
       { ...create, baseCommit: null },
       { ...create, changes: { upsert: [{ path: "x.c4v" }] } },
       { ...create, message: "" },
+      { ...create, requestId: "again" },
       { title: create.title, target: "main", baseCommit: BASE, origin: "form" },
     ]) {
       expect(CreateProposalRequest.safeParse(invalid).success, JSON.stringify(invalid)).toBe(false);

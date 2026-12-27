@@ -11,13 +11,17 @@ import {
   einkauf,
   GUIDE,
   goLive,
+  mergeAsItIs,
   propose,
+  proposeScenario,
   SCENARIO,
   type Started,
   SYSTEMS,
   scenario,
+  states,
   systems,
   TEXT,
+  textAt,
   useStanding,
 } from "./document-standing-fixtures.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
@@ -136,6 +140,140 @@ describe("open proposals", () => {
       [ELSEWHERE, "elsewhere", null],
       [GUIDE, "not-revised", null],
     ]);
+  });
+});
+
+describe("the proposal that brings a scenario to main", () => {
+  const as = (s: Started, who: { cookie: string }, url: string, body: object) =>
+    call(s, { cookie: who.cookie }, "POST", url, body);
+  /** „Speichern und freigeben“ by the KeyUser in the scenario. */
+  const approve = async (s: Started, files: Record<string, string>) => {
+    const { status, body } = await as(s, s.kai, "/api/v1/proposals/create-and-merge", {
+      title: "Anleitung",
+      target: SCENARIO,
+      baseCommit: await s.workspace.resolve(SCENARIO),
+      changes: { upsert: Object.entries(files).map(([path, content]) => ({ path, content })) },
+      origin: "form",
+    });
+    expect([status, body.merged], JSON.stringify(body)).toEqual([201, true]);
+  };
+  /** A commit of an Expert on the proposal itself. */
+  const append = async (s: Started, number: number, files: Record<string, string>) => {
+    const { status, body } = await as(s, s.expert, `/api/v1/proposals/${number}/commits`, {
+      expectedHead: await s.workspace.resolve(`proposal/${number}`),
+      changes: { upsert: Object.entries(files).map(([path, content]) => ({ path, content })) },
+      origin: "editor",
+    });
+    expect(status, JSON.stringify(body)).toBe(200);
+  };
+  const guideText = "catalog/stoerungen.md";
+
+  test("a text approved, confirmed or taken over in the scenario says so there, as on main afterwards", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, { ...NEW_SYSTEM, [guideText]: "Neu starten, warten.\n" });
+    await approve(s, { [TEXT]: "Im neuen ERP.\n" });
+    const { ref, number } = await proposeScenario(s);
+    const expected = { [DOCUMENT]: "ready: text, facts", [GUIDE]: "ready: text" };
+    expect(await list(s)).toMatchObject(expected);
+    expect(await list(s, "main", ref)).toMatchObject(expected);
+    expect(await states(s, ref)).toEqual(await states(s, SCENARIO));
+    const { approval } = await textAt(s, SCENARIO);
+    expect(approval).toMatchObject({ state: "approved", person: "Kai Keyuser" });
+    expect((await textAt(s, ref)).approval).toEqual(approval);
+    const versions = await call(
+      s,
+      { cookie: s.kai.cookie },
+      "GET",
+      `/api/v1/refs/${encodeURIComponent(ref)}/documents/${DOCUMENT}/versions`,
+    );
+    expect(versions.body.versions[0].approval).toEqual(approval);
+    await mergeAsItIs(s, number);
+    expect((await textAt(s)).approval).toEqual(approval);
+  });
+
+  test("an Expert's text there: „Übernommen“, and ready once it is confirmed in the same version", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, { ...NEW_SYSTEM, [TEXT]: "Im neuen ERP.\n" });
+    const { ref } = await proposeScenario(s);
+    expect(await list(s, "main", ref)).toMatchObject({ [DOCUMENT]: "taken-over: text, facts" });
+    expect(await states(s, ref)).toMatchObject({ [DOCUMENT]: "taken-over" });
+    await confirm(s, s.kai, SCENARIO);
+    expect(await list(s, "main", ref)).toMatchObject({ [DOCUMENT]: "ready: text, facts" });
+    expect((await textAt(s, ref)).approval).toMatchObject({ person: "Kai Keyuser" });
+  });
+
+  test("what is changed in the proposal itself waits, also a text the scenario gets later", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, { ...NEW_SYSTEM, [guideText]: "Neu starten, warten.\n" });
+    await approve(s, { [TEXT]: "Im neuen ERP.\n" });
+    const { ref, number } = await proposeScenario(s);
+    await append(s, number, { [TEXT]: "Im Vorschlag.\n" });
+    const waits = { [DOCUMENT]: "waiting: text, facts", [GUIDE]: "ready: text" };
+    expect(await list(s, "main", ref)).toMatchObject(waits);
+    expect(await states(s, ref)).toEqual({ [DOCUMENT]: "proposed", [GUIDE]: "approved" });
+    expect((await textAt(s, ref)).approval).toBeNull();
+    // Approved in the scenario after the proposal was made: that version is not in the proposal.
+    await approve(s, { [TEXT]: "Im Vorschlag.\n" });
+    expect(await list(s, "main", ref)).toMatchObject(waits);
+    expect(await states(s, ref)).toMatchObject({ [DOCUMENT]: "proposed" });
+    // The scenario's own text again.
+    await append(s, number, { [TEXT]: "Im neuen ERP.\n" });
+    expect(await list(s, "main", ref)).toMatchObject({ [DOCUMENT]: "ready: text, facts" });
+  });
+
+  test("a change merged into the scenario afterwards counts once the proposal follows", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, { ...NEW_SYSTEM, [TEXT]: "Im neuen ERP.\n" });
+    const { ref, head } = await proposeScenario(s);
+    await approve(s, { [TEXT]: "Im neuen ERP, geprüft.\n" });
+    expect(await list(s, "main", ref)).toMatchObject({ [DOCUMENT]: "taken-over: text, facts" });
+    const followed = await as(s, s.expert, "/api/v1/scenarios/neues-erp/proposal/follow", {
+      expectedHead: await s.workspace.resolve(SCENARIO),
+      expectedProposalHead: head,
+    });
+    expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+    expect(await list(s, "main", ref)).toMatchObject({ [DOCUMENT]: "ready: text, facts" });
+    expect(await states(s, ref)).toMatchObject({ [DOCUMENT]: "approved" });
+  });
+
+  test("main changed the text or the document's name meanwhile: after the update both keep what was let in", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, { [guideText]: "Neu starten, warten.\n" });
+    await approve(s, { [TEXT]: "Im neuen ERP.\n" });
+    const { ref, number } = await proposeScenario(s);
+    const renamed = "Störungen beheben";
+    const catalog = "catalog/documents.c4v";
+    const declared = (await s.workspace.readFile("main", catalog)) as string;
+    await commit(s, "main", {
+      [TEXT]: "Korrigiert.\n",
+      [catalog]: declared.replace('"Störungen"', `"${renamed}"`),
+    });
+    expect(await list(s, "main", ref)).toMatchObject({
+      [DOCUMENT]: "ready: text, base-text",
+      [GUIDE]: "ready: text",
+    });
+    const updated = await as(s, s.expert, `/api/v1/proposals/${number}/refresh`, {
+      expectedHead: await s.workspace.resolve(ref),
+      expectedTargetHead: await s.workspace.resolve("main"),
+      resolutions: [{ path: TEXT, take: "proposal" }],
+    });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(200);
+    // The scenario's text with the name main gave the document: somebody let in each of the two.
+    expect((await textAt(s, ref, s.expert, GUIDE)).approval?.state).toBe("approved");
+    expect(await list(s, "main", ref)).toEqual({
+      [DOCUMENT]: "ready: text",
+      [GUIDE]: "ready: text",
+    });
+    await append(s, number, { [TEXT]: "Beides.\n" });
+    expect(await list(s, "main", ref)).toEqual({
+      [DOCUMENT]: "waiting: text",
+      [GUIDE]: "ready: text",
+    });
   });
 });
 

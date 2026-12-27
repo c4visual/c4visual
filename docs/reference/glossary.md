@@ -174,7 +174,7 @@ States and review terms of [ADR-0023](../adr/0023-change-proposal-workflow.md).
 | Übernommen | merged | Status `merged`: merged into its target (`main` or a scenario) |
 | Abgelehnt | declined | Status `declined`: an Expert declined it, with a reason |
 | Zurückgezogen | withdrawn | Status `withdrawn`: the author withdrew it |
-| Rückfrage | changes requested | Review state `changes_requested`: an Expert asks the author to answer or change something |
+| Rückfrage | changes requested | Review state `changes_requested`: an Expert, or a KeyUser who may approve the proposal, asks the author to answer or change something |
 | Gegenänderung | counter-change | A new proposal that takes back a merged proposal's merge on the target's current head; the original stays merged ([ADR-0023](../adr/0023-change-proposal-workflow.md) update 2026-11-15) |
 
 ## BPMN diagrams

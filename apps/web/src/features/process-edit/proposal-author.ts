@@ -40,6 +40,8 @@ export interface ProposalAuthor {
   readonly interview: boolean;
   /** True while the answer is still loading: the page waits before it decides. */
   readonly pending: boolean;
+  /** The question got no answer: nobody knows whether the proposal is still the user's own and open. */
+  readonly failed?: boolean;
 }
 
 /** The author of the open proposal at `ref` for `processEditAccess` (see the module comment). */
@@ -54,7 +56,12 @@ export function useProposalAuthor(session: Session | undefined, ref: string): Pr
   const interviews = useQuery({ ...openInterviewProposalsQuery(), enabled: asks });
   if (!asks) return { author: undefined, interview: false, pending: false };
   if (own.data === undefined || (interviews.data === undefined && !interviews.isError)) {
-    return { author: undefined, interview: false, pending: !own.isError };
+    return {
+      author: undefined,
+      interview: false,
+      pending: !own.isError,
+      failed: own.isError,
+    };
   }
   const userId = session?.user.id;
   const mine = own.data.proposals.find((proposal) => proposal.ref === ref);

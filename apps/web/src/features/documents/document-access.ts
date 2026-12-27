@@ -17,6 +17,8 @@ export interface DocumentAccess {
   readonly access: (place: OrgKey | "catalog") => EditSubmitModes | undefined;
   /** Whose proposal this is, is still being asked. */
   readonly pending: boolean;
+  /** That question got no answer. */
+  readonly failed: boolean;
 }
 
 /**
@@ -44,7 +46,7 @@ export function useDocumentAccess(
   const mode = useAudience().audience;
   const session = held === undefined ? current : held.session;
   const audience: Audience = held === undefined ? mode : "expert";
-  const { author, interview, pending } = useProposalAuthor(session, currentRef);
+  const { author, interview, pending, failed = false } = useProposalAuthor(session, currentRef);
   const access = useCallback(
     (place: OrgKey | "catalog") => {
       if (interview) return undefined;
@@ -64,5 +66,5 @@ export function useDocumentAccess(
     },
     [interview, author, session, currentRef, audience],
   );
-  return { access, pending };
+  return { access, pending, failed };
 }

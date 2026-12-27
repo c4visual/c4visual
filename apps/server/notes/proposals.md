@@ -741,7 +741,8 @@ opened that proposal's review. A new kind of timeline event that changes the bra
 - **Save and approve** (#570, `create-and-merge.ts`, route `createAndMergeProposal`): the create of `createProposal`, then `ProposalService.merge`
   at the commit this request made and onto the version the person saw (`baseCommit`, `base`). After the create nothing is thrown: a
   client that saw an error would send the text again. An error that is no refusal answers `internal_error`, since the target may have moved; `mergedAlready`
-  (`merge-import.ts`) asks the proposal first. A repeated request (`requestId`) never merges a commit somebody added since.
+  (`merge-import.ts`) asks the proposal first. A repeated request (`requestId`, of operations or of a
+  change set) finds its proposal and never merges a commit somebody added since.
 - **`contents: "documents"`** of a list entry, and its filter (`aboutDocumentsOnly` in `store.ts`): one SQL expression over the kept answer, the stored
   change summary (up to 50 lines when all are documents) and the stored operations. For showing only. It is made of scalar
   subqueries on purpose: as `exists`, PostgreSQL read every stored summary for each list.

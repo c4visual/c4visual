@@ -378,7 +378,8 @@ wird. MCP-Clients lesen dieselbe Liste mit `list_process_comments`
 | Commits hinzufügen, ohne Konflikt aktualisieren | | Eigene Vorschläge (nicht aus einem Interview), eigene Abteilung | ✓ |
 | Zurückziehen | | Eigene Vorschläge (nicht aus einem Interview) | Eigene Vorschläge (nicht aus einem Interview) |
 | Titel und Beschreibung bearbeiten | | Eigene Vorschläge (nicht aus einem Interview) | ✓ |
-| Rückfrage, ablehnen, übernehmen, Konflikte lösen | | | ✓ |
+| Rückfrage, ablehnen, übernehmen | | Nur Dokumente der eigenen Abteilung | ✓ |
+| Konflikte lösen | | | ✓ |
 | Lokale Elemente übernehmen und zuordnen | | | ✓ |
 | Zum Interview einladen | | | ✓ |
 | Kommentare anderer löschen | | | Admin |

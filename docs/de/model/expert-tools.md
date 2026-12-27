@@ -1048,8 +1048,9 @@ kann sie für Sie ausführen.
 
 KI-Assistenten und andere MCP-Clients lesen die Unternehmensarchitektur und schlagen Änderungen über
 den MCP-Server von C4visual vor. Sie sehen, was Ihre Rolle sieht, und sie ändern nie `main` oder
-ein Szenario direkt: Eine Änderung, die sie machen, ist ein Vorschlag, den ein Experte prüft und
-übernimmt.
+ein Szenario direkt: Eine Änderung, die sie machen, ist ein Vorschlag, und darüber entscheidet ein Mensch, nie der
+Client. Das ist ein Experte, oder in der App ein Key-User der Abteilung, wenn der Vorschlag nichts als Dokumente dieser
+Abteilung ändert ([Wer wohin schreibt](../operate/security.md#anmeldung-und-berechtigungen)).
 
 ### Welche KI ein MCP-Client verwendet
 

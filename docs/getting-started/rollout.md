@@ -116,7 +116,7 @@ Each kind of content has one owner, and each builds on the one before. Start fro
 |---|---|---|---|
 | 1 | *Catalog*: systems, interfaces, master data, value streams | IT, as Experts | The install runs |
 | 2 | *Processes*: steps, roles, the systems they use | The department's key users; an Expert reviews | The department and its systems are in the catalog |
-| 3 | *Work instructions and test cases* | The department whose process it is; an Expert accepts them | The process stands on its value stream with its steps |
+| 3 | *Work instructions and test cases* | The department whose process it is: its key users approve them, or an Expert accepts them | The process stands on its value stream with its steps |
 | 4 | *Guides to systems*: known errors, settings | IT, as Experts | The system is in the catalog |
 | 5 | *Pictures in documents* | Whoever writes the text; an admin watches the room and deletes one for good | Together with the text |
 

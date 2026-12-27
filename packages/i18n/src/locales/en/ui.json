@@ -2235,11 +2235,19 @@
       "draft": {
         "discard": "Discard draft",
         "replaced": "This document is open in another tab too, and the draft there is newer. As soon as you go on writing here, your text becomes the draft again.",
-        "restored": "You continue where you stopped on {{time}}."
+        "restored": "You continue where you stopped on {{time}}.",
+        "toCopy": "Your draft of {{time}} is still in this browser. Copy what you need of it."
       },
       "edit": "Edit",
       "editTitle": "Edit {{name}}",
       "editorHelp": "In lists and tables the Tab key moves the cursor. Press Escape and then Tab to leave the text.",
+      "ended": {
+        "copy": "Your text stays here. Copy what you need of it.",
+        "label": "You can no longer save here.",
+        "proposal": "The proposal has been closed in the meantime.",
+        "rights": "You may no longer write here.",
+        "version": "The version {{ref}} no longer exists."
+      },
       "gone": {
         "label": "This document no longer exists.",
         "text": "It was deleted or renamed in {{ref}} in the meantime. Your text stays here. Copy what you need of it."
@@ -2249,7 +2257,8 @@
         "kept": "Your text is not saved yet. It stays in this browser as a draft and is back when you open the page again.",
         "lost": "Your text is not saved yet. It is lost when you leave.",
         "signOut": "Your text is not saved yet. Signing out deletes the drafts in this browser.",
-        "title": "Leave this page?"
+        "title": "Leave this page?",
+        "toCopy": "Your text is not saved and can no longer be saved here. It stays in this browser as a draft. Open this address again to copy it."
       },
       "link": {
         "address": "Address",
@@ -2290,6 +2299,7 @@
       },
       "reason": {
         "changed": "First decide which text counts",
+        "ended": "No longer possible here",
         "gone": "No longer in {{ref}}",
         "name": "The name is missing",
         "place": "The department is missing",
@@ -2310,9 +2320,11 @@
         "helpApprove": "As a key user of {{department}} you can approve the text right away, or show it to somebody else as a proposal.",
         "helpCommit": "The text and the details are saved together.",
         "helpPropose": "The text and the details go together as a proposal for review.",
+        "nobody": "Your session has ended. Nothing was sent, and the text stays here. Sign in again in a new tab, then save here.",
         "notApproved": "Sent, not approved yet",
         "notApprovedText": "Your text is saved as proposal #{{number}}, and {{ref}} is unchanged.",
         "ofText": "Change the text of “{{name}}”",
+        "otherPerson": "In this browser, another person is signed in now. Nothing was sent, and the text stays here. Sign in again in a new tab, then save here.",
         "privacy": "Check the text and the pictures for names and customer data. A saved text stays in the version history for good and cannot be deleted for good.",
         "refused": {
           "changed": "Somebody has changed the proposal in the meantime. Look at it and approve it there.",
@@ -9090,7 +9102,7 @@
       "replaceHelp": "The kind and the place of the existing document stay.",
       "rest_one": "One file was not proposed. The table says why.",
       "rest_other": "{{count}} files were not proposed. The table says why.",
-      "saveHelp": "Each process, each department and each system gets one proposal. Experts review and accept it.",
+      "saveHelp": "Each process, each department and each system gets one proposal. A department's documents are approved by one of its key users or accepted by an expert, guides to systems are approved by an expert.",
       "save_one": "Propose {{count}} document",
       "save_other": "Propose {{count}} documents",
       "saving": "{{done}} of {{count}} documents proposed",
@@ -9100,7 +9112,7 @@
       "sessionText": "Your session has ended. Sign in again in another tab, then go on here. If you sign in on this page, the files in the table are lost.",
       "sessionTitle": "Session ended",
       "stepOf": "Step of {{file}}",
-      "subtitle": "Word files become documents with their text and pictures. First they are proposals that an expert reviews.",
+      "subtitle": "Word files become documents with their text and pictures. First they are proposals that the department or an expert decides on.",
       "systemOf": "System of {{file}}",
       "table": "Files of this import",
       "target": "The documents go to",

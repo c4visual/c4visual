@@ -11,8 +11,18 @@ import { diff, documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Drafts, guardDrafts, memoryDraftAdapter } from "../src/lib/drafts";
-import { type ApiRequest, json, pasteInto, REFS, refInfo, renderApp, session } from "./helpers";
-import { proposal } from "./proposal-fixtures";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  json,
+  type MockWorkspace,
+  pasteInto,
+  REFS,
+  refInfo,
+  renderApp,
+  session,
+} from "./helpers";
+import { page, proposal } from "./proposal-fixtures";
 import { previewSettled } from "./settle";
 
 const COMMIT = "2".repeat(40);
@@ -139,6 +149,7 @@ const open = (
     readonly departments?: readonly `org:${string}`[];
     readonly drafts?: Drafts;
     readonly locale?: "de" | "en";
+    readonly workspace?: MockWorkspace;
   } = {},
 ) => {
   const { role = "keyuser", departments = role === "keyuser" ? ["org:lager"] : [], ...rest } = more;
@@ -469,4 +480,267 @@ describe("saving and approving in one step (ADR-0051)", () => {
     expect(dialog.queryByRole("button", { name: SAVE })).toBeNull();
     expect(dialog.getByRole("button", { name: "Speichern" })).toBeDefined();
   });
+});
+
+describe("when nothing can be saved there any more", () => {
+  const OWN = EDIT.replace("main", "proposal%2F12");
+  /** The Key-User's own proposal: open, closed with its branch still there, or gone with it. */
+  function proposalServer() {
+    const { routes } = server({ [SCAN]: "Alt\n" });
+    const at = { state: "open" as "open" | "closed" | "gone" | "unknown" };
+    const mine = proposal(12, { createdBy: session().user });
+    return {
+      at,
+      routes: async (request: ApiRequest) => {
+        if (request.url.startsWith("/api/v1/proposals?") && at.state === "unknown")
+          return apiErrorResponse(400, "bad_request");
+        if (request.url.startsWith("/api/v1/proposals?"))
+          return json(200, page(at.state === "open" ? [mine] : []));
+        if (at.state === "gone" && request.url.startsWith("/api/v1/refs/proposal%2F12/"))
+          return apiErrorResponse(404, "ref_not_found");
+        return routes(request);
+      },
+    };
+  }
+
+  test("the own proposal is closed while writing: the text stays, and is there to copy later", async () => {
+    const adapter = memoryDraftAdapter();
+    const drafts = guardDrafts(() => adapter);
+    const { at, routes } = proposalServer();
+    const first = await open(OWN, routes, { drafts });
+    await write(first.user, "Eine Stunde Arbeit\n");
+    await waitFor(() => expect(adapter.size()).toBe(1));
+    at.state = "closed";
+    // What the badge's poll does once a colleague closed it.
+    await act(() => first.queryClient.invalidateQueries({ queryKey: ["proposals", "mine"] }));
+    expect(await screen.findByText(/Der Vorschlag ist inzwischen geschlossen\./)).toBeDefined();
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Markdown" });
+    expect(field.value).toBe("Eine Stunde Arbeit\n");
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Dokument löschen" })).toBeNull();
+    await first.user.click(screen.getAllByRole("button", { name: "Schließen" })[0] as HTMLElement);
+    const leave = within(await screen.findByRole("dialog", { name: "Seite verlassen?" }));
+    expect(leave.getByText(/lässt sich hier nicht mehr speichern/)).toBeDefined();
+    first.unmount();
+
+    for (const state of ["closed", "gone"] as const) {
+      at.state = state;
+      const { user, unmount } = await open(OWN, routes, { drafts });
+      const kept = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+        name: "Text des Dokuments",
+      });
+      expect(kept.value).toBe("Eine Stunde Arbeit\n");
+      expect(kept.readOnly).toBe(true);
+      expect(screen.getByText(/Der Vorschlag ist inzwischen geschlossen\./)).toBeDefined();
+      if (state === "gone") {
+        await user.click(screen.getByRole("button", { name: "Entwurf verwerfen" }));
+        expect(await screen.findByText(/Die Version proposal\/12 gibt es nicht/)).toBeDefined();
+        await waitFor(() => expect(adapter.size()).toBe(0));
+      }
+      unmount();
+    }
+  });
+
+  test("when nobody knows whose proposal it is, the draft is not offered to be thrown away", async () => {
+    const adapter = memoryDraftAdapter();
+    const drafts = guardDrafts(() => adapter);
+    const { at, routes } = proposalServer();
+    const first = await open(OWN, routes, { drafts });
+    await write(first.user, "Eine Stunde Arbeit\n");
+    await waitFor(() => expect(adapter.size()).toBe(1));
+    first.unmount();
+    at.state = "unknown";
+    await open(OWN, routes, { drafts });
+    expect(await screen.findByText(/Sie können hier keine Dokumente schreiben/)).toBeDefined();
+    expect(screen.queryByText(/inzwischen geschlossen/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Entwurf verwerfen" })).toBeNull();
+    expect(adapter.size()).toBe(1);
+  });
+
+  /** `main` after an Expert renamed the document's id, or deleted it. */
+  async function later(change: (lager: string) => string): Promise<MockWorkspace> {
+    const path = "departments/lager/lager.c4v";
+    const files = new Map([...FILES, [path, change(FILES.get(path) as string)]]);
+    const documents = new Map([
+      [SCAN, "x\n"],
+      [GUIDE, "x\n"],
+    ]);
+    return {
+      result: await compile(
+        files,
+        [...documents].map(([file, text]) => documentFileOf(file, text)),
+      ),
+      files,
+      commit: "4".repeat(40),
+      documents,
+    };
+  }
+  const renamed = () => later((lager) => lager.replace("document scan ", "document scannen "));
+  const NEW_KEY = "document:lager.scannen";
+  /** A draft of the document under its first key, and a server that knows where the document is now. */
+  async function leftBehind(now: string | null) {
+    const adapter = memoryDraftAdapter();
+    const drafts = guardDrafts(() => adapter);
+    const { routes } = server({ [SCAN]: "Alt\n" });
+    const first = await open(EDIT, routes, { drafts });
+    await write(first.user, "Angefangen\n");
+    await waitFor(() => expect(adapter.size()).toBe(1));
+    first.unmount();
+    return {
+      adapter,
+      drafts,
+      routes: async (request: ApiRequest) =>
+        request.url === "/api/v1/documents/document%3Alager.scan"
+          ? json(200, {
+              main: now === null ? null : { ref: "main", document: now, content: null },
+              scenario: null,
+            })
+          : request.url.endsWith("/documents/document%3Alager.scannen")
+            ? routes({ ...request, url: request.url.replace("scannen", "scan") })
+            : routes(request),
+    };
+  }
+
+  test.each([
+    ["the old address", EDIT],
+    ["the new one", EDIT.replace("lager.scan", "lager.scannen")],
+  ])("a draft follows its renamed document: %s", async (_name, url) => {
+    const { adapter, drafts, routes } = await leftBehind(NEW_KEY);
+    const workspace = await renamed();
+    const { user, router } = await open(url, routes, { drafts, workspace });
+    expect(await screen.findByText("Entwurf wiederhergestellt.")).toBeDefined();
+    expect(decodeURIComponent(router.state.location.pathname)).toBe(
+      `/r/main/e/documents/${NEW_KEY}/edit`,
+    );
+    const text = await screen.findByRole("textbox", { name: "Text des Dokuments" });
+    expect(text.textContent).toBe("Angefangen");
+    expect(adapter.size()).toBe(1);
+    const dialog = await openSave(user);
+    await user.click(dialog.getByRole("button", { name: "Als Vorschlag speichern" }));
+    await dialog.findByText("Vorschlag gesendet");
+    await waitFor(() => expect(adapter.size()).toBe(0));
+  });
+
+  test("a draft under the new name is not overwritten: the old one is there to copy", async () => {
+    const { adapter, drafts, routes } = await leftBehind(NEW_KEY);
+    const [old] = await adapter.list("u-dirk");
+    if (old === undefined) throw new Error("no draft");
+    const slot = old.ref.replace("lager.scan", "lager.scannen");
+    await drafts.replace("u-dirk", slot, { ...old, ref: slot });
+    await open(EDIT, routes, { drafts, workspace: await renamed() });
+    const kept = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "Text des Dokuments",
+    });
+    expect(kept.value).toBe("Angefangen\n");
+    expect(adapter.size()).toBe(2);
+  });
+
+  test("a draft of a deleted document is there to copy", async () => {
+    const { drafts, routes } = await leftBehind(null);
+    const workspace = await later((lager) =>
+      lager.replace(/ {2}document scan [\s\S]*?\n {2}\}\n/, ""),
+    );
+    await open(EDIT, routes, { drafts, workspace });
+    const kept = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "Text des Dokuments",
+    });
+    expect(kept.value).toBe("Angefangen\n");
+    expect(screen.getByText("Dieses Dokument gibt es nicht mehr.")).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Ware scannen bearbeiten");
+  });
+});
+
+describe("who saves", () => {
+  const OTHER = session({
+    user: { id: "u-kim", displayName: "Kim" },
+    role: "keyuser",
+    departments: ["org:lager"],
+  });
+  const WRITER = session({ role: "keyuser", departments: ["org:lager"] });
+
+  test.each([
+    ["the text alone", false, "Speichern und freigeben", false],
+    ["a new name too", true, "Speichern und freigeben", true],
+    ["the text as a proposal", false, "Als Vorschlag speichern", true],
+    ["a new name too as a proposal", true, "Als Vorschlag speichern", false],
+  ])("nothing goes out for somebody else or nobody: %s", async (_name, renames, button, hears) => {
+    const adapter = memoryDraftAdapter();
+    const { sent, routes } = server({ [SCAN]: "Alt\n" });
+    const { user, startSession, endSession, queryClient } = await open(EDIT, routes, {
+      drafts: guardDrafts(() => adapter),
+    });
+    await write(user, "Neu\n");
+    if (renames) {
+      await user.click(screen.getByRole("button", { name: "Angaben ändern" }));
+      await pasteInto(user, screen.getByRole("textbox", { name: "Name" }), " am Tor");
+    }
+    const dialog = await openSave(user);
+    // In another tab of this browser: this page hears of it only when it asks for the session.
+    startSession(OTHER);
+    if (hears) await act(() => queryClient.refetchQueries({ queryKey: ["session"] }));
+    await user.click(await dialog.findByRole("button", { name: button }));
+    expect((await dialog.findByRole("alert")).textContent).toMatch(/eine andere Person angemeldet/);
+    endSession();
+    await user.click(dialog.getByRole("button", { name: button }));
+    await waitFor(() =>
+      expect(dialog.getByRole("alert").textContent).toMatch(/^Ihre Sitzung ist beendet/),
+    );
+    expect(sent).toEqual([]);
+    await waitFor(() => expect(adapter.size()).toBe(1));
+    // The writer again: the same dialog goes on.
+    startSession(WRITER);
+    await user.click(dialog.getByRole("button", { name: button }));
+    await dialog.findByText(button.startsWith("Als") ? "Vorschlag gesendet" : "Freigegeben");
+    expect(sent).toHaveLength(1);
+  });
+
+  test("sent again after a lost answer, a changed text is the same request", async () => {
+    const { sent, routes } = server({ [SCAN]: "Alt\n" });
+    let lost = 2;
+    const { user } = await open(EDIT, async (request) => {
+      const answer = await routes(request);
+      if (request.url.startsWith("/api/v1/proposals") && request.method === "POST" && lost-- > 0)
+        throw new TypeError("Failed to fetch");
+      return answer;
+    });
+    await write(user, "Neu\n");
+    const dialog = await openSave(user);
+    await user.click(dialog.getByRole("button", { name: "Als Vorschlag speichern" }));
+    await user.click(await dialog.findByRole("button", { name: "Erneut versuchen" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    // Another title is another proposal.
+    await dialog.findByRole("button", { name: "Erneut versuchen" });
+    await pasteInto(user, dialog.getByRole("textbox"), "!");
+    await user.click(dialog.getByRole("button", { name: "Als Vorschlag speichern" }));
+    await dialog.findByText("Vorschlag gesendet");
+    const [first, second, third] = sent.map(({ body }) => body.requestId);
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  test.each(["Als Vorschlag speichern", "Speichern und freigeben"])(
+    "it stays the same request when the version moved meanwhile: %s",
+    async (button) => {
+      const { sent, routes } = server({ [SCAN]: "Alt\n" });
+      let lost = true;
+      const { user } = await open(EDIT, async (request) => {
+        const answer = await routes(request);
+        if (request.method === "POST" && request.url.startsWith("/api/v1/proposals") && lost) {
+          lost = false;
+          throw new TypeError("Failed to fetch");
+        }
+        // Somebody commits something else to `main` before the second try.
+        if (!lost && answer !== undefined && request.url.includes("/documents/"))
+          return json(200, { ...(await answer.json()), commit: "4".repeat(40) });
+        return answer;
+      });
+      await write(user, "Neu\n");
+      const dialog = await openSave(user);
+      await user.click(await dialog.findByRole("button", { name: button }));
+      await user.click(await dialog.findByRole("button", { name: "Erneut versuchen" }));
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[1]).toEqual(sent[0]);
+    },
+  );
 });

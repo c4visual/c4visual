@@ -56,7 +56,8 @@ the checks.
   to load the demo. The database is checked beside the repository: the server also refuses to
   start when PostgreSQL holds any change proposal, comment on a process or its reply (ADR-0044)
   or AI value stream report or draft (ADR-0045) (`requireNoForeignAppData`, #420), and since 0.6.0 any
-  picture of a document (ADR-0049, #557) that is not one of the image's demo layer, told by its hash (#565). A
+  picture of a document (ADR-0049, #557) that is not one of the image's demo layer, told by its hash (#565), and since 0.6.1 any
+  report of a reader (ADR-0052, #572) and any confirmation of a document (ADR-0049, #571), which names a person. A
   visitor reads them and their authors from there (ADR-0023), the demo's load creates no other, a public
   demo has no AI key, and a database of an earlier install under a fresh repository would
   otherwise show them.
