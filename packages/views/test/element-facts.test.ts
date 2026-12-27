@@ -5,13 +5,13 @@ import type { ModelDocument } from "@c4visual/model";
 import { elementDetails, elementFacts, previewTarget } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
 import { department, iface, model as modelOf, process, system } from "./builders";
-import { exampleDiagnostics, exampleModel } from "./example";
+import { exampleDiagnostics, exampleModel, exampleStepSequences } from "./example";
 
 const model = exampleModel();
 
 describe("element facts", () => {
   test("a system's details: category, owner, level (technical), parts", () => {
-    const facts = elementFacts(model, exampleDiagnostics(), "element:erp");
+    const facts = elementFacts(model, exampleDiagnostics(), "element:erp", {});
     const names = facts?.details.map((fact) => fact.name);
     expect(names).toEqual(expect.arrayContaining(["owner", "level", "parts"]));
     expect(facts?.details.find((fact) => fact.name === "level")?.technical).toBe(true);
@@ -20,14 +20,14 @@ describe("element facts", () => {
   test("the details alone are the facts' details, without the usage analyses", () => {
     for (const key of ["element:erp", "element:erp.pps", "interface:crm_erp_kunde"]) {
       expect(elementDetails(model, key)).toEqual(
-        elementFacts(model, exampleDiagnostics(), key)?.details,
+        elementFacts(model, exampleDiagnostics(), key, {})?.details,
       );
     }
   });
 
   test("a zone names its assets and its conduits: the interfaces across its boundary", () => {
     const values = (zone: string, name: string, list: "details" | "usage") =>
-      elementFacts(model, exampleDiagnostics(), zone)
+      elementFacts(model, exampleDiagnostics(), zone, {})
         ?.[list].find((fact) => fact.name === name)
         ?.values.map((value) => (value.kind === "element" ? value.key : value));
     expect(values("element:ot_werk_b", "assets", "details")).toEqual([
@@ -56,13 +56,13 @@ describe("element facts", () => {
     const elements = Object.fromEntries(
       Object.entries(model.elements).filter(([, element]) => element?.kind !== "asset"),
     );
-    const facts = elementFacts({ ...model, elements }, [], "element:ot_werk_b");
+    const facts = elementFacts({ ...model, elements }, [], "element:ot_werk_b", {});
     expect(facts?.details.map((fact) => fact.name)).not.toContain("assets");
     expect(facts?.usage).toEqual([]);
   });
 
   test("an unknown key has no facts", () => {
-    expect(elementFacts(model, [], "element:nope")).toBeUndefined();
+    expect(elementFacts(model, [], "element:nope", {})).toBeUndefined();
     expect(elementDetails(model, "element:nope")).toBeUndefined();
     expect(elementDetails(model, "toString")).toBeUndefined();
   });
@@ -84,13 +84,15 @@ test("connected interfaces are sorted, include both directions and a self-loop o
     { kind: "element", key: "interface:self" },
   ];
   const connected = (elements: typeof data.elements) =>
-    elementFacts({ ...data, elements }, [], "element:a")?.usage.find(
+    elementFacts({ ...data, elements }, [], "element:a", {})?.usage.find(
       (fact) => fact.name === "interfaces",
     )?.values;
   expect(connected(data.elements)).toEqual(expected);
   expect(connected(Object.fromEntries(Object.entries(data.elements).reverse()))).toEqual(expected);
   expect(
-    elementFacts(data, [], "element:isolated")?.usage.find((fact) => fact.name === "interfaces"),
+    elementFacts(data, [], "element:isolated", {})?.usage.find(
+      (fact) => fact.name === "interfaces",
+    ),
   ).toBeUndefined();
 });
 
@@ -99,7 +101,7 @@ test("connected interfaces are sorted, include both directions and a self-loop o
 describe("KPIs, reports and fields", () => {
   /** `name: value, value` per fact; elements by key, enums as `set.value`. */
   function listed(key: string, part: "details" | "usage" = "details"): string[] {
-    return (elementFacts(model, exampleDiagnostics(), key)?.[part] ?? []).map(
+    return (elementFacts(model, exampleDiagnostics(), key, {})?.[part] ?? []).map(
       (fact) =>
         `${fact.name}: ${fact.values
           .map((value) =>
@@ -181,7 +183,7 @@ describe("KPIs, reports and fields", () => {
 
 /** `name: value, value` per fact; elements by key, enums as `set.value`, technical marked. */
 function factLines(key: string, part: "details" | "usage" = "details"): string[] {
-  return (elementFacts(model, exampleDiagnostics(), key)?.[part] ?? []).map(
+  return (elementFacts(model, exampleDiagnostics(), key, {})?.[part] ?? []).map(
     (fact) =>
       `${fact.name}${fact.technical === true ? " (technical)" : ""}: ${fact.values
         .map((value) =>
@@ -330,7 +332,7 @@ describe("documents (spec 1.6)", () => {
 
   test("a process, a system and an interface name their documents", () => {
     const documents = (key: string) =>
-      elementFacts(company, [], key)?.usage.find((fact) => fact.name === "documents")?.values;
+      elementFacts(company, [], key, {})?.usage.find((fact) => fact.name === "documents")?.values;
     expect(documents("process:p2p")).toEqual([
       { kind: "element", key: "document:einkauf.bestellen" },
     ]);
@@ -338,6 +340,18 @@ describe("documents (spec 1.6)", () => {
       expect(documents(key)).toEqual([{ kind: "element", key: "document:hilfe" }]);
     }
     expect(documents("process:versand")).toBeUndefined();
+  });
+
+  test("a role names those of the steps it performs, also by its lane", () => {
+    const o2c = document("vertrieb.o2c", {
+      department: "org:vertrieb",
+      describes: [{ target: "process:o2c" }],
+    });
+    const drawn = { ...model, elements: { ...model.elements, [o2c.key]: o2c } };
+    const facts = elementFacts(drawn, [], "role:logistik.versand", exampleStepSequences());
+    expect(facts?.usage.find((fact) => fact.name === "documents")?.values).toEqual([
+      { kind: "element", key: "document:vertrieb.o2c" },
+    ]);
   });
 
   test("the preview: what it describes first, else its department, else the company", () => {

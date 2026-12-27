@@ -202,6 +202,7 @@ export function DataModelDiagram(props: {
                       <ElementPanel
                         elementKey={selectedKey}
                         model={compiled.data.model}
+                        stepSequences={compiled.data.stepSequences}
                         diagnostics={compiled.data.diagnostics}
                         currentRef={currentRef}
                         onClose={() => setSelected(undefined)}

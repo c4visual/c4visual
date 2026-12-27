@@ -33,7 +33,7 @@ const workspace = model(
 
 describe("element facts", () => {
   test("portfolio: the well-known properties in table order; details keep every property", () => {
-    const facts = elementFacts(workspace, [], "element:erp");
+    const facts = elementFacts(workspace, [], "element:erp", {});
     expect(facts?.portfolio).toEqual([
       { key: "lifecycle", type: "value", raw: "active", value: "active" },
       { key: "criticality", type: "value", raw: "hoch", value: "high" },
@@ -47,7 +47,7 @@ describe("element facts", () => {
   });
 
   test("freeDetails: the details without the properties the portfolio shows", () => {
-    const facts = elementFacts(workspace, [], "element:erp");
+    const facts = elementFacts(workspace, [], "element:erp", {});
     if (facts === undefined) throw new Error("no facts");
     const free = freeDetails(facts);
     expect(free.flatMap((item) => (item.name === "property" ? [item.property] : []))).toEqual([
@@ -61,14 +61,14 @@ describe("element facts", () => {
   });
 
   test("an element without well-known properties has an empty portfolio", () => {
-    expect(elementFacts(workspace, [], "element:wiki")?.portfolio).toEqual([]);
-    expect(elementFacts(workspace, [], "org:it")?.portfolio).toEqual([]);
+    expect(elementFacts(workspace, [], "element:wiki", {})?.portfolio).toEqual([]);
+    expect(elementFacts(workspace, [], "org:it", {})?.portfolio).toEqual([]);
   });
 
   test("a declared scale keeps the company's words", () => {
     const scaled = withScales(workspace, { criticality: ["niedrig", "mittel", "hoch"] });
     expect(
-      elementFacts(scaled, [], "element:erp")?.portfolio.find(
+      elementFacts(scaled, [], "element:erp", {})?.portfolio.find(
         (field) => field.key === "criticality",
       ),
     ).toEqual({ key: "criticality", type: "value", raw: "hoch" });

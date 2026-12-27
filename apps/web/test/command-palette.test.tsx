@@ -36,6 +36,7 @@ describe("command palette", () => {
       "Unternehmenslandschaft",
       "Mein Bereich",
       "Prozess-Journey",
+      "Anleitungen",
       "Datenhoheitsmatrix",
       "Kennzahlen",
       "Berichte",

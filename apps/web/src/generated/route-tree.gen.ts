@@ -43,6 +43,7 @@ import { Route as RRefIndexRouteImport } from "./../routes/r.$ref.index";
 import { Route as RRefCapabilitiesRouteImport } from "./../routes/r.$ref.capabilities";
 import { Route as RRefDiagnosticsRouteImport } from "./../routes/r.$ref.diagnostics";
 import { Route as RRefEditorRouteImport } from "./../routes/r.$ref.editor";
+import { Route as RRefInstructionsRouteImport } from "./../routes/r.$ref.instructions";
 import { Route as RRefLandscapeRouteImport } from "./../routes/r.$ref.landscape";
 import { Route as RRefMyAreaRouteImport } from "./../routes/r.$ref.my-area";
 import { Route as RRefEIndexRouteImport } from "./../routes/r.$ref.e.index";
@@ -240,6 +241,11 @@ const RRefEditorRoute = RRefEditorRouteImport.update({
   path: "/editor",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefInstructionsRoute = RRefInstructionsRouteImport.update({
+  id: "/instructions",
+  path: "/instructions",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefLandscapeRoute = RRefLandscapeRouteImport.update({
   id: "/landscape",
   path: "/landscape",
@@ -407,6 +413,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/capabilities": typeof RRefCapabilitiesRoute;
   "/r/$ref/diagnostics": typeof RRefDiagnosticsRoute;
   "/r/$ref/editor": typeof RRefEditorRoute;
+  "/r/$ref/instructions": typeof RRefInstructionsRoute;
   "/r/$ref/landscape": typeof RRefLandscapeRoute;
   "/r/$ref/my-area": typeof RRefMyAreaRoute;
   "/interviews/$id/": typeof InterviewsIdIndexRoute;
@@ -464,6 +471,7 @@ export interface FileRoutesByTo {
   "/r/$ref/capabilities": typeof RRefCapabilitiesRoute;
   "/r/$ref/diagnostics": typeof RRefDiagnosticsRoute;
   "/r/$ref/editor": typeof RRefEditorRoute;
+  "/r/$ref/instructions": typeof RRefInstructionsRoute;
   "/r/$ref/landscape": typeof RRefLandscapeRoute;
   "/r/$ref/my-area": typeof RRefMyAreaRoute;
   "/interviews/$id": typeof InterviewsIdIndexRoute;
@@ -527,6 +535,7 @@ export interface FileRoutesById {
   "/r/$ref/capabilities": typeof RRefCapabilitiesRoute;
   "/r/$ref/diagnostics": typeof RRefDiagnosticsRoute;
   "/r/$ref/editor": typeof RRefEditorRoute;
+  "/r/$ref/instructions": typeof RRefInstructionsRoute;
   "/r/$ref/landscape": typeof RRefLandscapeRoute;
   "/r/$ref/my-area": typeof RRefMyAreaRoute;
   "/interviews/$id/": typeof InterviewsIdIndexRoute;
@@ -591,6 +600,7 @@ export interface FileRouteTypes {
     | "/r/$ref/capabilities"
     | "/r/$ref/diagnostics"
     | "/r/$ref/editor"
+    | "/r/$ref/instructions"
     | "/r/$ref/landscape"
     | "/r/$ref/my-area"
     | "/interviews/$id/"
@@ -648,6 +658,7 @@ export interface FileRouteTypes {
     | "/r/$ref/capabilities"
     | "/r/$ref/diagnostics"
     | "/r/$ref/editor"
+    | "/r/$ref/instructions"
     | "/r/$ref/landscape"
     | "/r/$ref/my-area"
     | "/interviews/$id"
@@ -710,6 +721,7 @@ export interface FileRouteTypes {
     | "/r/$ref/capabilities"
     | "/r/$ref/diagnostics"
     | "/r/$ref/editor"
+    | "/r/$ref/instructions"
     | "/r/$ref/landscape"
     | "/r/$ref/my-area"
     | "/interviews/$id/"
@@ -991,6 +1003,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefEditorRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/instructions": {
+      id: "/r/$ref/instructions";
+      path: "/instructions";
+      fullPath: "/r/$ref/instructions";
+      preLoaderRoute: typeof RRefInstructionsRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/landscape": {
       id: "/r/$ref/landscape";
       path: "/landscape";
@@ -1261,6 +1280,7 @@ interface RRefRouteChildren {
   RRefCapabilitiesRoute: typeof RRefCapabilitiesRoute;
   RRefDiagnosticsRoute: typeof RRefDiagnosticsRoute;
   RRefEditorRoute: typeof RRefEditorRoute;
+  RRefInstructionsRoute: typeof RRefInstructionsRoute;
   RRefLandscapeRoute: typeof RRefLandscapeRoute;
   RRefMyAreaRoute: typeof RRefMyAreaRoute;
   RRefIndexRoute: typeof RRefIndexRoute;
@@ -1294,6 +1314,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefCapabilitiesRoute: RRefCapabilitiesRoute,
   RRefDiagnosticsRoute: RRefDiagnosticsRoute,
   RRefEditorRoute: RRefEditorRoute,
+  RRefInstructionsRoute: RRefInstructionsRoute,
   RRefLandscapeRoute: RRefLandscapeRoute,
   RRefMyAreaRoute: RRefMyAreaRoute,
   RRefIndexRoute: RRefIndexRoute,

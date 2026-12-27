@@ -1,5 +1,6 @@
 import type { Audience } from "@c4visual/api-contract";
 import {
+  BookOpenIcon,
   ClipboardCheckIcon,
   CodeIcon,
   DatabaseIcon,
@@ -50,6 +51,16 @@ export const VIEWS = [
     title: "shell.pages.processJourney",
     hint: "shell.palette.viewHints.processes",
     icon: WorkflowIcon,
+  },
+  {
+    // The documents people work with (#560); a document's own page belongs here as well.
+    id: "instructions",
+    to: "/r/$ref/instructions",
+    section: "/r/$ref/instructions",
+    label: "nav.instructions",
+    title: "documents.list.title",
+    hint: "shell.palette.viewHints.instructions",
+    icon: BookOpenIcon,
   },
   {
     id: "masterData",
@@ -296,6 +307,16 @@ export type NavEntry = (typeof NAV_ENTRIES)[number];
 /** The entries shown in an audience mode: an entry with an `audience` only in that mode. */
 export function navEntriesFor(audience: Audience): NavEntry[] {
   return NAV_ENTRIES.filter((entry) => !("audience" in entry) || entry.audience === audience);
+}
+
+/** The page of a document: below Architektur by its address, below „Anleitungen“ for its readers. */
+export const DOCUMENT_SECTION = "/r/$ref/e/documents/";
+
+/** Whether a sidebar entry is the one of the page shown, by the matched routes. */
+export function isActiveEntry(entry: NavEntry, routeIds: readonly string[]): boolean {
+  return routeIds.some((id) =>
+    id.startsWith(DOCUMENT_SECTION) ? entry.id === "instructions" : id.startsWith(entry.section),
+  );
 }
 
 /** The process editor's route id (ProcessEdit designs); "Prozesse" stays the active entry. */

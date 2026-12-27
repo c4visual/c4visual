@@ -10,7 +10,7 @@ starts where you change something.
 Choose **My area** on the left. The page shows your department:
 
 - at the top its roles, people and sites;
-- on the left **My processes**, **Who uses what**, **Our data** and **KPIs and reports**;
+- on the left **My processes**, **Our instructions**, **Who uses what**, **Our data** and **KPIs and reports**;
 - on the right **To review** and **My proposals**.
 
 A form you open appears at the top of the right-hand column, beside your department's data;

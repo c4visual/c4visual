@@ -261,7 +261,7 @@ function exampleFactKeys(): EmittedKey[] {
   const model = exampleModel();
   const found: EmittedKey[] = [];
   for (const element of exampleElements()) {
-    const facts = elementFacts(model, exampleDiagnostics(), element.key);
+    const facts = elementFacts(model, exampleDiagnostics(), element.key, {});
     for (const fact of [...(facts?.details ?? []), ...(facts?.usage ?? [])]) {
       if (fact.name !== "property") {
         found.push({ key: `explore.element.fact.${fact.name}`, plural: false });

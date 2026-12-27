@@ -1837,6 +1837,25 @@
       "descriptionScenario": "Neither today's version nor the scenario {{name}} contains it, so the printout is no longer valid. Ask the department for the current instruction.",
       "title": "This document no longer exists"
     },
+    "list": {
+      "allRoles": "All roles",
+      "archived": "archived",
+      "count_one": "{{count}} document",
+      "count_other": "{{count}} documents",
+      "instructions": "Work instructions",
+      "noMatch": "No document fits your choice. Change the search, the department or the role.",
+      "noProcess": "Without a process",
+      "none": "There are no documents here yet.",
+      "role": "Role",
+      "search": "Search for an instruction, a process or a step",
+      "show": "Show",
+      "steps_one": "Step: {{names}}",
+      "steps_other": "Steps: {{names}}",
+      "subtitle": "How it is done: work instructions, test cases and guides to systems",
+      "systems": "About systems",
+      "tests": "Test cases",
+      "title": "Instructions"
+    },
     "page": {
       "about": "Details",
       "allSystems": "The systems as a whole",
@@ -4148,8 +4167,15 @@
       },
       "findings": {
         "empty": "Nothing to review.",
+        "openDocument": "Open document",
+        "openProcess": "Open process",
         "recordDataFlow": "Record data flow",
         "title": "To review"
+      },
+      "instructions": {
+        "all": "All instructions of the department",
+        "empty": "Your department has no instructions yet.",
+        "title": "Our instructions"
       },
       "kpis": {
         "catalogue": "Go to the KPIs",
@@ -5895,6 +5921,7 @@
   "nav": {
     "architecture": "Architecture",
     "capabilities": "Capabilities",
+    "instructions": "Instructions",
     "kpis": "KPIs",
     "landscape": "Landscape",
     "masterData": "Master data",
@@ -7661,6 +7688,7 @@
         "capabilities": "Capability coverage by systems",
         "dataModel": "Diagram of the transaction data, their master data and roles",
         "dataSources": "Tables of the source systems and the DWH",
+        "instructions": "Work instructions, test cases and guides to systems",
         "interfaces": "Table of all interfaces",
         "kpis": "KPIs with definition, target and reports",
         "landscape": "Systems, departments and interfaces",

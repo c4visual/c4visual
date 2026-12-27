@@ -1837,6 +1837,25 @@
       "descriptionScenario": "Weder der heutige Stand noch das Szenario {{name}} enthält es. Der Ausdruck gilt also nicht mehr. Fragen Sie die Abteilung nach der aktuellen Anweisung.",
       "title": "Dieses Dokument gibt es nicht mehr"
     },
+    "list": {
+      "allRoles": "Alle Rollen",
+      "archived": "archiviert",
+      "count_one": "{{count}} Dokument",
+      "count_other": "{{count}} Dokumente",
+      "instructions": "Arbeitsanweisungen",
+      "noMatch": "Kein Dokument passt zu Ihrer Auswahl. Ändern Sie die Suche, die Abteilung oder die Rolle.",
+      "noProcess": "Ohne Prozess",
+      "none": "Hier gibt es noch keine Dokumente.",
+      "role": "Rolle",
+      "search": "Anleitung, Prozess oder Schritt suchen",
+      "show": "Anzeigen",
+      "steps_one": "Schritt: {{names}}",
+      "steps_other": "Schritte: {{names}}",
+      "subtitle": "So wird es gemacht: Arbeitsanweisungen, Testfälle und Anleitungen zu Systemen",
+      "systems": "Zu Systemen",
+      "tests": "Testfälle",
+      "title": "Anleitungen"
+    },
     "page": {
       "about": "Angaben",
       "allSystems": "Die Systeme insgesamt",
@@ -4148,8 +4167,15 @@
       },
       "findings": {
         "empty": "Nichts zu prüfen.",
+        "openDocument": "Dokument öffnen",
+        "openProcess": "Prozess öffnen",
         "recordDataFlow": "Datenfluss erfassen",
         "title": "Zu prüfen"
+      },
+      "instructions": {
+        "all": "Alle Anleitungen der Abteilung",
+        "empty": "Ihre Abteilung hat noch keine Anleitungen.",
+        "title": "Unsere Anleitungen"
       },
       "kpis": {
         "catalogue": "Zu den Kennzahlen",
@@ -5895,6 +5921,7 @@
   "nav": {
     "architecture": "Architektur",
     "capabilities": "Fähigkeiten",
+    "instructions": "Anleitungen",
     "kpis": "Kennzahlen",
     "landscape": "Landschaft",
     "masterData": "Stammdaten",
@@ -7661,6 +7688,7 @@
         "capabilities": "Abdeckung der Fähigkeiten durch Systeme",
         "dataModel": "Diagramm der Bewegungsdaten, ihrer Stammdaten und Rollen",
         "dataSources": "Tabellen der Quellsysteme und des DWH",
+        "instructions": "Arbeitsanweisungen, Testfälle und Systemanleitungen",
         "interfaces": "Tabelle aller Schnittstellen",
         "kpis": "Kennzahlen mit Definition, Ziel und Berichten",
         "landscape": "Systeme, Abteilungen und Schnittstellen",

@@ -1147,6 +1147,26 @@ Who may do what is the server's: every reading role writes and replies (not the 
 visitor), Experts, admins and the department's KeyUsers set the state, the author deletes before a
 reply, admins always.
 
+## Instructions
+
+*Where is the instruction for this?* „Anleitungen“ after „Prozesse“ in the sidebar, in every mode, on
+`/r/<ref>/instructions` (#560): for somebody who does not know C4visual, two clicks from the first page.
+
+- **The list:** the documents by process, each with the steps it describes, processes by name, archived ones behind and
+  marked, the documents of no process last („Ohne Prozess“). A document of two processes stands with both.
+- **Finding:** the field on top searches the names of documents, processes and steps, ignoring case and accents. The
+  selects take a department with the ones below it, and a role: the documents of the steps that role performs, by its
+  own `role` or by the lane, those of a whole process included. Both offer only what has a document.
+- **„Arbeitsanweisungen“, „Testfälle“, „Zu Systemen“** with their numbers. The guides to systems have no department and
+  no role; those of no system read „Die Systeme insgesamt“.
+- **The address** holds department, role, list and search (`?department=org:lager&role=role:lager.lagerist`), so an
+  intranet can link to it. Department and role are remembered in this browser; an address that names one wins.
+- **Mein Bereich**, „Unsere Anleitungen“: the department's own instructions and test cases by process, and a link to this
+  page for the department. Under „Zu prüfen“ a finding about a document leads to it, and that a process of a value
+  stream has no instruction (C4V-DOC-006) leads to the process.
+- **Element pages:** „Dokumente“ on a role's page lists those of the steps it performs, on a system's page also those of
+  its modules, on a module's page also those of its system. A step's system in the process journey links to that page.
+
 ## Instructions beside the diagram
 
 *How is this step done, and is that still right?* Whoever goes through a process, alone or in a review session,

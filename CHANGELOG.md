@@ -53,6 +53,11 @@ existing files.
   comment typed so far now also stays when its field is closed for a moment
   ([Read an instruction beside the diagram](docs/use/read-the-architecture.md#read-an-instruction-beside-the-diagram))
   (#561).
+- **„Anleitungen“ in the navigation.** Every work instruction, test case and system guide by process, found by a word, by
+  department or by role, two clicks from the first page. The address holds the choice, so an intranet can link to the
+  instructions of one department. Mein Bereich lists the department's own under „Unsere Anleitungen“ and leads from a
+  process without an instruction to that process; the pages of roles, systems and interfaces list theirs
+  ([Read and print an instruction](docs/use/read-the-architecture.md#read-and-print-an-instruction)) (#560).
 - **A page for every document.** A work instruction, a test case or a system guide opens as a page with its text,
   its pictures and who stands behind it, on a phone and a tablet too. It prints on A4 with title, version, approval
   and a **QR code that opens the version valid today**, also after a rename and after signing in. In a scenario the

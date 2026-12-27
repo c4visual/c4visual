@@ -34,3 +34,10 @@ line on the approval for every place.
 
 `DocumentMarkdown` (or `useMarkdownTree` with `MarkdownView`; `dense` for a narrow column) is the renderer for every
 other place that shows a document. The interview's `AssistantMarkdown` stays apart: it shows no links on purpose.
+
+**„Anleitungen“** (`/r/$ref/instructions`, #560). `instructions-data.ts` groups the documents (pure, also for „Unsere
+Anleitungen“ of Mein Bereich through `departmentDocuments`), `instructions-search.ts` holds the address and what the
+browser remembers (`c4v.instructions`): an address that names a department or a role wins, else the remembered choice is
+written into it. `isActiveEntry` (`components/shell/navigation.ts`) marks this entry on a document's page too, though
+its address lies below Architektur. The documents on element pages come from `elementFacts` (`packages/views`),
+which needs the step sequences for a role that performs a step by its lane.

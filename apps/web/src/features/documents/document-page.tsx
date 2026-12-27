@@ -63,7 +63,7 @@ export function DocumentPage(props: {
   if (compiled.data === undefined || document === undefined) {
     return (
       <>
-        <PageHeader eyebrow={t("nav.architecture")} title={name} />
+        <PageHeader eyebrow={t("nav.instructions")} title={name} />
         <StateMessage
           loading={compiled.isPending}
           error={compiled.error}
@@ -86,7 +86,7 @@ export function DocumentPage(props: {
       compiled={compiled.data}
       header={(buttons) => (
         <PageHeader
-          eyebrow={`${t("nav.architecture")} · ${
+          eyebrow={`${t("nav.instructions")} · ${
             document.documentKind === undefined
               ? enumLabel(pt, "elementKind", "document")
               : enumLabel(pt, "documentKind", document.documentKind)

@@ -2893,6 +2893,19 @@ The token roles are in [Editor](#editor).
 - **„Genutzt von“:** a section card like „Vorher / Nachher“, right below it, its entries as that
   section's plain cards, three in a row.
 
+## Instructions
+
+*Built with #560 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **Sidebar:** „Anleitungen“ with lucide `book-open` after „Prozesse“; it stays the active entry on a document's page.
+- **Filter row:** the search field first, 44px high and up to 420px wide, since it is what a new colleague uses; then
+  the two selects and the `Segmented` lists with their numbers. Below it the number of documents in `text-muted`.
+- **Groups:** cards in columns of 340px like the processes' cards: the process as the h2, its department in
+  `text-muted`, each document a 14px 600 accent link with its steps in `text-muted` under it, „extern“ and „archiviert“
+  as neutral chips.
+- **Mein Bereich:** „Unsere Anleitungen“ under „Meine Prozesse“, the processes as the small list labels of „Kennzahlen
+  und Berichte“.
+
 ## Instructions beside the diagram
 
 *Built with #561 without a drawn design; the owner signs it off on that story's screenshots.*
