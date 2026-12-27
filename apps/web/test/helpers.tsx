@@ -19,6 +19,7 @@ import { createI18n } from "../src/i18n";
 import type { Drafts } from "../src/lib/drafts";
 import { createQueryClient } from "../src/lib/query-client";
 import { createAppRouter } from "../src/router";
+import { documentsOf } from "./workspace-documents";
 
 // --- API -----------------------------------------------------------------------------------------
 
@@ -161,9 +162,10 @@ export interface MockWorkspace {
   readonly commit: string;
   /**
    * The texts of documents (`.md`) by path, `null` for one that is not UTF-8: listed with their content
-   * ids, a text answered by the file route only, as the server does. Absent: no list.
+   * ids, a text answered by the file route only, as the server does. Default: what belongs to `files`
+   * (`workspace-documents.ts`), else an empty list. `"before-0.6"`: a server that sends no list.
    */
-  readonly documents?: ReadonlyMap<string, string | null>;
+  readonly documents?: ReadonlyMap<string, string | null> | "before-0.6";
 }
 
 const REF_ROUTE =
@@ -198,7 +200,9 @@ function workspaceAnswer(
     }
     return apiErrorResponse(workspace === "ref_not_found" ? 404 : 500, workspace);
   }
-  const { result, files, commit, documents } = workspace;
+  const { result, files, commit } = workspace;
+  const given = workspace.documents ?? documentsOf(files);
+  const documents = given === "before-0.6" ? undefined : given;
   if (route === "workspace") {
     // Sorted by path in UTF-16 code units, as the server (`comparePaths`).
     const sorted = [...files]

@@ -4,8 +4,10 @@
  */
 import type { BpmnCoverage } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
+import { documentFileOf, documentList } from "@c4visual/model";
 import type { Compiled } from "../src/features/views/compiled";
 import { deriveAndLayout } from "../src/features/views/worker/derive";
+import { nameDocuments } from "./workspace-documents";
 
 const PREFIX = "../../../examples/muster-fertigung/";
 
@@ -18,18 +20,33 @@ const raw = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** The example's workspace files by POSIX path (`catalog/systems.c4v`), sorted. */
-export const EXAMPLE_FILES: ReadonlyMap<string, string> = new Map(
-  Object.entries(raw)
-    .map(([path, content]) => [path.slice(PREFIX.length), content] as const)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+const texts = import.meta.glob<string>(
+  ["../../../examples/muster-fertigung/{catalog,departments}/**/*.md"],
+  { query: "?raw", import: "default", eager: true },
 );
+
+const byPath = (files: Record<string, string>): ReadonlyMap<string, string> =>
+  new Map(
+    Object.entries(files)
+      .map(([path, content]) => [path.slice(PREFIX.length), content] as const)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+
+/** The example's workspace files by POSIX path (`catalog/systems.c4v`), sorted. */
+export const EXAMPLE_FILES = byPath(raw);
+
+/** The texts of the example's documents by path: the mocked server lists them with its files. */
+export const EXAMPLE_DOCUMENTS = byPath(texts);
+nameDocuments(EXAMPLE_FILES, EXAMPLE_DOCUMENTS);
 
 export const EXAMPLE_COMMIT = "1111111111111111111111111111111111111111";
 
 // Compiled while the first test file that needs it loads, once per test worker (test files share
 // their worker, see vitest.config.ts), so no test spends its timeout on it.
-const compiled: CompileResult = await compile(EXAMPLE_FILES);
+const compiled: CompileResult = await compile(
+  EXAMPLE_FILES,
+  documentList([...EXAMPLE_DOCUMENTS].map(([path, text]) => documentFileOf(path, text))),
+);
 
 // The first layout in a worker loads ELK and runs it cold, several times slower than the next
 // ones; on a busy CI runner that landed inside the first view test's find* waits. One
