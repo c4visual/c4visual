@@ -128,7 +128,7 @@ import {
   storedCommentId,
   updateComment,
 } from "./comments.ts";
-import { ConflictCheck } from "./conflict-check.ts";
+import { type ConflictAnswer, ConflictCheck } from "./conflict-check.ts";
 import {
   archiveRefOf,
   authorize,
@@ -222,6 +222,8 @@ export { type ReconcileReport, STUCK_CLOSE_LIST_BACKOFF_MS } from "./recovery.ts
 export interface ProposalServiceOptions extends ProposalPorts {
   /** Limits of a change set; default `FILE_CHANGES_LIMITS` (the app passes `C4V_UPLOAD_*`). */
   readonly limits?: FileChangesLimits;
+  /** How long a list waits for its merge checks; default `CONFLICT_CHECK_WAIT_MS`, `Infinity` for all of them (tests). */
+  readonly conflictWaitMs?: number;
 }
 
 /**
@@ -697,7 +699,7 @@ export class ProposalService {
   private readonly log: ProposalLog;
   private readonly lock: KeyedLock;
   /** The list's "Konflikt" outcomes, cached by both heads. */
-  private readonly conflictCheck = new ConflictCheck();
+  private readonly conflictCheck: ConflictCheck;
   /** The reviews, cached by both heads, the status and the app's commits. */
   private readonly reviews = new ReviewCache();
   /** Who approves each open proposal, as clients are told (ADR-0051). */
@@ -713,6 +715,7 @@ export class ProposalService {
     this.recordAudit = this.core.recordAudit;
     this.log = this.core.log;
     this.lock = this.core.lock;
+    this.conflictCheck = new ConflictCheck({ waitMs: options.conflictWaitMs });
     this.approvals = new ApprovalAnswers(this.core);
     this.recovery = new ProposalRecovery(this.core);
     this.interviews = new InterviewSubmissions(this.core, (input, interview) =>
@@ -1799,7 +1802,11 @@ export class ProposalService {
         ...summary,
         unread: record.unread,
         ...(changeSummary === undefined ? {} : { changeSummary }),
-        ...(conflict === undefined ? {} : { conflict }),
+        ...(conflict === "pending"
+          ? { conflictPending: true as const }
+          : conflict === undefined
+            ? {}
+            : { conflict }),
         ...(changesRequest === undefined ? {} : { changesRequest }),
         ...(closedBy === undefined ? {} : { closedBy }),
         ...(row.status === "declined" && row.closeReason !== null
@@ -1834,15 +1841,16 @@ export class ProposalService {
   /**
    * `ProposalListItem.conflict` of each summary: `undefined` for a closed proposal and
    * without a target branch; `false` without a git call while it is not `stale` (the target head
-   * is its base, so the merge is the head); else the cached merge check ({@link ConflictCheck}).
+   * is its base, so the merge is the head); else the cached merge check ({@link ConflictCheck}), `pending` while it
+   * takes longer than the list waits (`conflictPending`).
    */
   private async listConflicts(
     workspace: GitWorkspace | undefined,
     summaries: readonly ProposalSummary[],
     branches: ReadonlyMap<string, string>,
-  ): Promise<(boolean | undefined)[]> {
+  ): Promise<ConflictAnswer[]> {
     const questions: { index: number; targetHead: string; head: string }[] = [];
-    const outcomes = summaries.map((summary, index): boolean | undefined => {
+    const outcomes = summaries.map((summary, index): ConflictAnswer => {
       const targetHead = branches.get(summary.target);
       if (summary.status !== "open" || targetHead === undefined) return undefined;
       if (!summary.stale) return false;

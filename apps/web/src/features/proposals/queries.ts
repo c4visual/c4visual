@@ -39,7 +39,25 @@ export function whileChecking(
   proposals: readonly { readonly approval?: ProposalApproval | undefined }[] | undefined,
   answers: number,
 ): number | false {
-  if (proposals?.some(({ approval }) => approval?.by === "checking") !== true) return false;
+  return askAgain(
+    proposals?.some(({ approval }) => approval?.by === "checking"),
+    answers,
+  );
+}
+
+/** The same for the list in "Prüfung", which shows who approves nowhere: until every row's "Konflikt" is known. */
+export function whileConflictPending(
+  proposals: readonly Pick<ProposalListItem, "conflictPending">[] | undefined,
+  answers: number,
+): number | false {
+  return askAgain(
+    proposals?.some(({ conflictPending }) => conflictPending === true),
+    answers,
+  );
+}
+
+function askAgain(waiting: boolean | undefined, answers: number): number | false {
+  if (waiting !== true) return false;
   return Math.min(CHECK_AGAIN_MS * 2 ** Math.max(0, answers - 1), CHECK_AGAIN_MAX_MS);
 }
 

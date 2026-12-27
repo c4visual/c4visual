@@ -78,7 +78,7 @@ existing files.
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
-- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
+- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow a moment later, by itself (#569, #630).
 
 ### Added
 

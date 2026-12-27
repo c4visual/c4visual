@@ -5,7 +5,7 @@
 // however many newer proposals there are.
 import type { ProposalComment, ProposalListItem, Session } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   myProposalRows,
   myStatusChip,
@@ -15,6 +15,9 @@ import { saveAudience } from "../src/preferences/audience";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, currentPath, json, renderApp, session } from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
+import { shown } from "./settle";
+
+afterEach(() => void vi.useRealTimers());
 
 const SABINE = { id: "u-sabine", displayName: "Sabine Krüger" };
 const DIRK = { id: "u-dirk", displayName: "Dirk Mertens" };
@@ -330,6 +333,7 @@ describe("'Meine Vorschläge' on Mein Bereich", () => {
   });
 
   test("a row asks again by itself while the server works out who approves it", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     let answers = 0;
     await renderMyArea({
       proposals: proposalRoutes(() =>
@@ -347,11 +351,9 @@ describe("'Meine Vorschläge' on Mein Bereich", () => {
     const region = await findPanel();
     // Nobody's check is promised meanwhile.
     await within(region).findByText("in Prüfung");
-    await waitFor(
-      () => within(region).getByText("wartet auf Freigabe durch Vertrieb"),
-      // The first wait is 1.5 seconds (`whileChecking`).
-      { timeout: 4000 },
-    );
+    // The first wait of `whileChecking`.
+    vi.advanceTimersByTime(1500);
+    await shown(() => within(region).queryByText("wartet auf Freigabe durch Vertrieb"));
   });
 
   test("'Alle in Prüfung' opens the own proposals in every mode", async () => {
