@@ -34,7 +34,8 @@ company's refs to its git host, must never carry it.
   creates every demo ref in one create-only `git update-ref --stdin` transaction: all of them or
   none. The commits carry the trailer `C4visual-Origin: upload`, as the same commits carry on an
   empty install; each created ref is audited as a ref creation with the origin `ref` (old
-  `null`, no paths), since it writes no company content. A second load is refused (409
+  `null`, no paths), since it writes no company content. Before that it stores the pictures of the
+  demo's documents (update below). A second load is refused (409
   `conflict`, `demo-present`). No route moves or deletes a demo ref; it stays in the repository,
   as the empty-install demo stays in the history (invariant 1).
 - **Not on an empty repository.** A repository without any ref is refused (409 `conflict`,
@@ -83,6 +84,21 @@ company's refs to its git host, must never carry it.
 - `refKind` callers that switch over every kind must handle `demo`; the type checker names them.
   Callers that test for kinds positively (`kind === "main" || kind === "scenario"`) need no
   change, which is why the read-only rule holds without a check per write route.
+
+## Update 2026-12-27: the pictures of the demo's documents (#565)
+
+Since 0.6.0 the demo company has documents with pictures, and git holds no pictures
+([ADR-0049](0049-documents-belong-to-processes-and-steps.md) §6). So the load also puts the demo's pictures, about
+half a megabyte, into the install's own picture store, as the calling admin, before it writes the first commit. This is
+the one thing the demo writes outside `refs/demo/*`:
+
+- They count against `C4V_DOCUMENT_PICTURES_MAX_MB`. A store without room refuses the load
+  (`picture_store_full`) and nothing is written.
+- They count as used while a demo ref names them, so tidying up keeps them. An admin may delete one for good; the
+  load does not bring such a picture back.
+- When a later step of the load fails, they stay as unused pictures until an admin tidies up.
+
+A demo loaded by an earlier version has no documents and stays as it is.
 
 ## Alternatives considered
 

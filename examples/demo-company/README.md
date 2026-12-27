@@ -29,6 +29,7 @@ company of this size has.
 | Stammdaten | 15 master data objects (one local), 40 transaction data; fields on Kunde, Material and Lieferant and on 12 Order-to-Cash and Procure-to-Pay records (4 headers with their lines, 2 periodic snapshots) |
 | Kennzahlen | 19 KPIs (14 of Controlling, Vertrieb's „Umsatz“, 3 of Einkauf, 1 of Service), 18 of them linked to data, 15 traced to a source column; 3 reports, the „Monatsbericht Geschäftsführung“ with 12 KPIs |
 | Value streams | 2 (spec 1.3): the Maschinenauftrag (8 stages from Anfrage to Faktura, the new business) and the Aftermarket-Auftrag (6 stages from Meldung to Faktura: spare parts, exchange drives, service); all 29 core processes on a stage, shipping and invoicing on both, follow-ups along both chains across departments and sub-departments, the end-to-end overviews `o2c` and `p2p` distinguish their component processes from follow-ups, two deliberate hand-off hints |
+| Documents | 32 (spec 1.6): 6 work instructions, 2 test cases and the guide to the ERP's error messages with their texts and 8 drawn pictures, 23 procedures kept in the company's document control (`url`) |
 | Linked processes | 4 steps that call the process describing them in full (`calls`, spec 1.5): three across departments, one inside Arbeitsvorbereitung; `wareneingang` has two callers |
 | Capabilities | 37 leaf capabilities under 7 areas, two gaps |
 | Datenquellen | 3 physical schemas (spec 1.2): the ERP's document and master data tables (14), the CRM's accounts and the DWH of the hosted BI service (7 fact tables, 6 dimensions), 28 tables in all |
@@ -48,7 +49,10 @@ company of this size has.
 | `catalog/ot.c4v` | IT | OT zones of the Stammwerk, the Montagewerk and its test benches, assets and shop-floor interfaces |
 | `catalog/schemas/*.c4v` | IT | The physical schemas (spec 1.2): `erp.c4v` (`erp_dbo` on `erp.db`, the ERP's tables), `crm.c4v` (`crm_dbo` on the CRM, no dialect), `bi.c4v` (`bi_mart` on `bi.dwh`, the hosted service's DWH with its facts and dimensions) |
 | `departments/<id>/<id>.c4v` | the department | Roles with head counts, `uses`, local elements, processes |
+| `catalog/dokumente.c4v`, `catalog/anleitungen/*.md` | IT | The system guide for the ERP (spec 1.6): messages, cause, what helps |
 | `departments/<id>/kennzahlen.c4v` | the department | KPIs and reports (spec 1.1) of Controlling, Vertrieb, Einkauf and Service, in a contribution block |
+| `departments/<id>/dokumente.c4v` | the department | Its documents (spec 1.6): what each is and which process or step it describes |
+| `departments/<id>/anleitungen/*.md`, `testfaelle/*.md` | the department | The texts of work instructions and test cases; their pictures lie in [the demo layer](../demo-company-layer/README.md#the-pictures) |
 | `departments/<id>/processes/*.bpmn` | the department | The BPMN 2.0 files of the department's processes (lanes per role, gateways, message and timer starts) |
 
 Processes span departments and sites: a lane or step names another department's role
@@ -71,13 +75,34 @@ Four steps are described in full by a process of their own, which they name with
 
 The calling steps keep their own links, and the called processes stay as their departments wrote them.
 
+## Documents
+
+The texts follow one case: Einkauf orders and approves a purchase order (`p2p`), the goods arrive, and the
+ERP says no now and then. The steps of `p2p` stay as they are; later releases continue this case.
+
+| Document | Kind | Describes |
+|---|---|---|
+| `einkauf.bestellung_anlegen` „Bestellung anlegen“ | Work instruction | `p2p`, step `bestellen` |
+| `einkauf.bestellung_freigeben` „Bestellung freigeben“ | Work instruction | `p2p`, step `freigabe` |
+| `einkauf.bestellung_testen` „Testfall: Bestellung anlegen“ | Test case | `p2p`, step `bestellen` |
+| `logistik.lieferung_annehmen` „Lieferung annehmen“ | Work instruction | `wareneingang`, step `annehmen` |
+| `logistik.teillieferung_testen` „Testfall: Wareneingang mit Teillieferung“ | Test case | `wareneingang`, steps `annehmen` and `buchen` |
+| `arbeitsvorbereitung.neuteil_anlegen` „Neuteil anlegen“ | Work instruction with the required fields per department | `artikel_anlegen` |
+| `auftragsabwicklung.kundenauftrag_anlegen` „Kundenauftrag anlegen“ | Work instruction | `auftrag_anlegen`, step `Task_Anlegen` |
+| `qualitaet.endpruefung_am_pruefstand` „Endprüfung am Prüfstand“ | Work instruction | `endpruefung`, step `Task_Pruefen` |
+| `erp_fehlermeldungen` „ERP: bekannte Fehlermeldungen“ | System guide | `erp` |
+
+The message `EK-2140` keeps a purchase order from being saved; the guide, the instruction and the test case
+name it. All message numbers are invented. The other processes on the value streams link a procedure of the
+company's document control (`https://dokumente.muster.example/…`, no real address).
+
 ## Expected diagnostics
 
 `packages/engine/test/demo-layer.test.ts` asserts **exactly** this list on the demo's `main`:
-0 errors, 60 warnings, 25 infos. Each finding is intentional. No finding blocks: the demo loads
-through the write path's "no new errors" gate. No department has written work instructions yet, so each
-of the twenty-nine processes on a stage of a value stream gets C4V-DOC-006 (spec 1.6). One date-relative finding is intentional too: the
-hosted BI service's contract ends on 2027-09-30 with twelve months' notice, so from 2026-09-30
+0 errors, 33 warnings, 25 infos. Each finding is intentional. No finding blocks: the demo loads
+through the write path's "no new errors" gate. Twenty-seven of the twenty-nine processes on a stage of a
+value stream have a work instruction; the two without one get C4V-DOC-006 (spec 1.6), one of them in
+Vertrieb, whose KeyUser can link one. One date-relative finding is intentional too: the hosted BI service's contract ends on 2027-09-30 with twelve months' notice, so from 2026-09-30
 until it ends `c4visual validate` and Architektur › Überblick show its contract-end hint
 (C4V-VAL-009), computed for the day, never in a compile (ADR-0009). The other systems' dates
 trigger no date-relative finding (C4V-VAL-008, C4V-VAL-009) before 2029-12-30 (the marketing
@@ -98,35 +123,8 @@ automation's notice period).
 | warning | C4V-LOC-002 | `data:service.antriebsliste` (looks like `antrieb`) | The same list under another name |
 | warning | C4V-OT-001 | `interface:kmg_qms_direkt` (`kmg_01`, level 1 → `qms`, level 4) | The gear measuring machine writes into the QM system on the office network |
 | warning | C4V-OT-001 | `interface:pruefstand_erp_direkt` (`sps_pruefstand`, level 1 → `erp_montage`, level 4) | The test bench's PLC writes its results straight into the assembly plant's ERP database |
-| warning | C4V-DOC-006 | `process:aenderungswesen` | Konstruktionsänderung durchführen (Entwicklung und Konstruktion, stage Konstruktion) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:anfrage_klaeren` | Kundenanfrage erfassen und klären (Vertrieb, stage Anfrage) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:angebot_freigeben` | Angebot freigeben und versenden (Angebotswesen und Kalkulation, stage Angebot) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:angebot_kalkulieren` | Angebot konfigurieren und kalkulieren (Angebotswesen und Kalkulation, stage Angebot) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:auftrag_anlegen` | Kundenauftrag anlegen und bestätigen (Auftragszentrum, stage Auftrag) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:auftragsklaerung` | Auftragsklärung und Terminierung (Auftragszentrum, stage Auftrag) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:auftragsversand` | Getriebemotoren verpacken, verzollen und versenden (Versand und Export, stage Versand) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:austauschauftrag` | Austauschantriebe für die installierte Basis anbieten (Auftragszentrum, stage Angebot) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:beschaffung_komponenten` | Zukaufkomponenten beschaffen (Lager, Elektronik, Guss) (Einkauf, stage Beschaffung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:bestellvorschlaege` | Bestellvorschläge der Disposition bearbeiten (Einkauf, stage Beschaffung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:endpruefung` | Endprüfung am Prüfstand (Qualitätsmanagement, stage Fertigung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:ersatzteilauftrag` | Ersatzteilauftrag abwickeln (Service und Ersatzteile, stage Auftrag) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:faktura` | Ausgangsrechnung stellen (Auftragszentrum, stage Faktura) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:fernwartung` | Störung per Fernservice beheben (Service und Ersatzteile, stage Einsatz) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:fertigung_planen` | Fertigungsaufträge planen und freigeben (Arbeitsvorbereitung, stage Fertigung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:lead_gewinnen` | Leads aus Kampagnen und Messen gewinnen (Marketing, stage Anfrage) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:lead_qualifizieren` | Lead qualifizieren und Besuch planen (Vertrieb Außendienst, stage Anfrage) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:mahnwesen` | Zahlungseingang überwachen und mahnen (Finanzen, stage Faktura) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:materialbereitstellung` | Material für die Fertigung kommissionieren (Lager und Logistik, stage Fertigung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:montage` | Getriebemotoren montieren und prüfen (Montage und Endprüfung, stage Fertigung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:o2c` | Order-to-Cash (Vertrieb, stage Auftrag) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:p2p` | Procure-to-Pay (Einkauf, stage Beschaffung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:reklamation` | Kundenreklamation bearbeiten (8D) (Qualitätsmanagement, stage Meldung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:serviceeinsatz` | Serviceeinsatz planen (Service und Ersatzteile, stage Einsatz) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:teile_fertigen` | Verzahnte Teile fertigen und zurückmelden (Verzahnung und Teilefertigung, stage Fertigung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:variantenkonstruktion` | Neue Variante konstruieren und in den Baukasten aufnehmen (Entwicklung und Konstruktion, stage Konstruktion) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:verkaufschance` | Verkaufschance bearbeiten (Vertrieb Außendienst, stage Anfrage) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:wareneingang` | Wareneingang buchen und einlagern (Lager und Logistik, stage Beschaffung) has no work instruction yet |
-| warning | C4V-DOC-006 | `process:wartung` | Wartung von Industriegetrieben beim Kunden durchführen (Service und Ersatzteile, stage Einsatz) has no work instruction yet |
+| warning | C4V-DOC-006 | `process:anfrage_klaeren` | Kundenanfrage erfassen und klären (Vertrieb, stage Anfrage) has no work instruction |
+| warning | C4V-DOC-006 | `process:fernwartung` | Störung per Fernservice beheben (Service und Ersatzteile, stage Einsatz) has no work instruction |
 | warning | C4V-LOC-001 | `element:marketing.messekontakte` | Shadow IT: trade-fair contacts in Excel |
 | warning | C4V-LOC-001 | `interface:marketing.messe_import` | Its manual CSV import |
 | warning | C4V-LOC-001 | `element:vertrieb.auftragsuebergabe` | Shadow IT: the order hand-over list |
@@ -338,5 +336,5 @@ pnpm --filter @c4visual/cli build
 node apps/cli/dist/c4visual.mjs validate examples/demo-company --lang en --today 2026-12-01
 ```
 
-It prints the 85 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
-due from 2026-09-30) and `0 errors, 60 warnings, 26 infos`.
+It prints the 58 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
+due from 2026-09-30) and `0 errors, 33 warnings, 26 infos`.

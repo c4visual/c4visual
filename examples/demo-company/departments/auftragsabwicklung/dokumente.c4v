@@ -1,0 +1,27 @@
+// The department's documents (spec 1.6): texts kept here, and links to procedures in the company's
+// document control.
+department auftragsabwicklung {
+  document kundenauftrag_anlegen "Kundenauftrag anlegen" {
+    kind work_instruction
+    file "anleitungen/kundenauftrag-anlegen.md"
+    describes auftrag_anlegen step "Task_Anlegen"
+  }
+
+  document va_auftragsklaerung "Auftragsklärung: Ablauf und Teilnehmer" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/04-02"
+    describes auftragsklaerung
+  }
+
+  document va_faktura "Ausgangsrechnungen stellen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/04-05"
+    describes faktura
+  }
+
+  document va_austauschauftrag "Austauschantriebe anbieten" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/04-07"
+    describes austauschauftrag
+  }
+}

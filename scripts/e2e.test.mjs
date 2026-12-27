@@ -120,6 +120,10 @@ test("the CI job runs the suite and keeps the report on failure", () => {
   expect(job).toContain(
     "run: node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo --image c4visual:e2e --port 4348 -- --project guides",
   );
+  // The case that changes the demo company, on a stack apart from the compared pictures.
+  expect(job).toContain(
+    "run: node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo-case --image c4visual:e2e --port 4356 -- --project demo-case",
+  );
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   expect(pkg.scripts.e2e).toBe("node scripts/e2e.mjs");
 });
@@ -177,7 +181,15 @@ test("--demo defines the demo project for a stack of its own, apart from the int
   const config = readFileSync(new URL("../apps/web/playwright.config.ts", import.meta.url), "utf8");
   expect(config).toContain('process.env.C4V_E2E_DEMO === "1"');
   const ignored = config.match(/testIgnore:\s*\[([^\]]+)\]/)?.[1];
-  for (const dir of ["browser-smoke", "writes", "interview", "demo", "guides", "public-demo"])
+  for (const dir of [
+    "browser-smoke",
+    "writes",
+    "interview",
+    "demo",
+    "demo-case",
+    "guides",
+    "public-demo",
+  ])
     expect(ignored).toContain(`"${dir}/**"`);
   // The guides' screenshots of the demo company, after `demo`, into docs/img/.
   expect(config).toContain('dependencies: ["demo"]');

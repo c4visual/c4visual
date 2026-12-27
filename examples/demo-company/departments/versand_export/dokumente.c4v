@@ -1,0 +1,8 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department versand_export {
+  document va_auftragsversand "Getriebemotoren verpacken und verzollen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/09-05"
+    describes auftragsversand
+  }
+}

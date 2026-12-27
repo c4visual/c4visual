@@ -87,6 +87,12 @@ for (const locale of LOCALES) {
       await shoot(page, "landscape", locale);
     });
 
+    test(`viewing: the instructions of the company (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/instructions");
+      await expect(page.getByRole("link", { name: "Neuteil anlegen", exact: true })).toBeVisible();
+      await shoot(page, "instructions", locale);
+    });
+
     test(`viewing: the process journey of Order-to-Cash (${locale})`, async ({ page }) => {
       await page.goto("/r/main/process/o2c");
       await expect(page.getByRole("heading", { level: 1, name: "Order-to-Cash" })).toBeVisible();

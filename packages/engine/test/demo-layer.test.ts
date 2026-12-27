@@ -37,6 +37,7 @@ import {
   readDemoCompany,
   readManifest,
 } from "./demo-layer";
+import { documentsOf } from "./helpers";
 
 // The demo company and its layer, tested like the golden test: `main` (the
 // demo company, examples/demo-company) compiles with exactly the diagnostics its README lists,
@@ -44,8 +45,8 @@ import {
 // compile per ref, so the test stays fast although the company is large.
 const manifest = readManifest();
 const company = readDemoCompany();
-// What a commit step writes: the company's workspace files (c4visual.json, *.c4v, *.bpmn). Its
-// README.md stays out, because the upload path and `FileChanges` accept workspace files only.
+// What a commit step writes: the company's workspace files (c4visual.json, *.c4v, *.bpmn) and the
+// texts of its documents. Its README.md stays out: in the root it is no workspace file.
 const workspace: FileSet = new Map(
   [...company].filter(([path]) => classifyFile(path).kind !== "ignored"),
 );
@@ -54,7 +55,10 @@ const refs = replay(manifest, workspace);
 const PREDECESSOR = "snapshot/ist-2026-q3";
 const SCENARIO = "scenario/soll-2027";
 const [predecessor, main, scenario] = await Promise.all(
-  [PREDECESSOR, "main", SCENARIO].map((ref) => compile(refs.get(ref) as FileSet)),
+  [PREDECESSOR, "main", SCENARIO].map((ref) => {
+    const files = refs.get(ref) as FileSet;
+    return compile(files, documentsOf(files));
+  }),
 );
 if (predecessor === undefined || main === undefined || scenario === undefined) {
   throw new Error("Expected three compiles");
@@ -188,7 +192,7 @@ describe("examples/demo-company: the demo's main", () => {
     const expected = companyExpected();
     expect(identities(main)).toEqual(tableRows(expected));
     expect(main.stats.diagnostics).toEqual(writtenCounts(expected));
-    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 60, info: 25 });
+    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 33, info: 25 });
   });
 
   test("end-to-end processes lead beyond their final step on both demo streams", () => {
@@ -249,6 +253,24 @@ describe("examples/demo-company: the demo's main", () => {
       measure: 19,
       report: 3,
     });
+  });
+
+  test("its documents: the README's table, the links to document control, and two processes without", () => {
+    const section = (company.get("README.md") ?? "").split("\n## Documents\n")[1] ?? "";
+    const written = [...(section.split("\n## ")[0] ?? "").matchAll(/^\| `([^`]+)` „/gm)].map(
+      ([, id]) => `document:${id}`,
+    );
+    const documents = elementsOf(main, "document");
+    const withText = documents.filter((document) => document.file !== undefined);
+    expect(withText.map(({ key }) => key)).toEqual(written.sort());
+    const kinds = withText.map((document) => document.documentKind).sort();
+    expect(kinds.filter((kind) => kind === "work_instruction")).toHaveLength(6);
+    expect(kinds.filter((kind) => kind === "test_case")).toHaveLength(2);
+    expect(kinds.filter((kind) => kind === "system_guide")).toHaveLength(1);
+    expect(documents.length - withText.length).toBe(23);
+    expect(
+      main.diagnostics.filter((d) => d.code.startsWith("C4V-DOC")).map((d) => d.target),
+    ).toEqual(["process:fernwartung", "process:anfrage_klaeren"]);
   });
 
   test("the review statuses the README's process map line and its size table name (#430)", () => {
@@ -975,13 +997,15 @@ describe("examples/demo-company-layer: manifest", () => {
     }
   });
 
-  test("the layer holds only the README, the manifest, its patches and import samples", () => {
+  test("the layer holds only the README, the manifest, its patches, pictures and import samples", () => {
     const patches = manifest.steps.flatMap((step) =>
       step.kind === "commit" && step.patch !== undefined ? [step.patch] : [],
     );
     const unexpected = demoFiles().filter(
       (path) =>
-        !["README.md", "demo.json", ...patches].includes(path) && !path.startsWith("import/"),
+        !["README.md", "demo.json", ...patches].includes(path) &&
+        !path.startsWith("import/") &&
+        !path.startsWith("pictures/"),
     );
     expect(unexpected).toEqual([]);
   });
@@ -1028,7 +1052,7 @@ describe("examples/demo-company-layer: what the refs show", () => {
         .sort(),
     );
     expect(scenario.stats.diagnostics).toEqual(writtenCounts(section));
-    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 56, info: 25 });
+    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 29, info: 25 });
   });
 
   test("the scenario: the assembly plant on the central ERP, the test bench through its software", () => {

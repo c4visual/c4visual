@@ -396,6 +396,7 @@ test("the guides' picture comparison runs last, and a failed one keeps its pictu
     "Build the image, start compose.yaml, run the suite, tear down",
     "Prove the real interview lifecycle with the isolated local SDK provider",
     "Open the public read-only demo as an anonymous visitor",
+    "Bring a Word file into the demo company and read it there",
     capture,
   ]);
   expect(names.slice(names.indexOf(capture))).toEqual([
@@ -437,7 +438,7 @@ test("docker and e2e build the image through the root scripts", () => {
   const reuse = [...e2e.matchAll(/^ {8}run: node scripts\/e2e\.mjs (.+)$/gm)].map(
     ([, args]) => args,
   );
-  expect(reuse).toHaveLength(3);
+  expect(reuse).toHaveLength(4);
   for (const args of reuse) {
     expect(args).toContain("--no-build --project c4visual-e2e-");
     expect(args).toContain(" --image c4visual:e2e ");

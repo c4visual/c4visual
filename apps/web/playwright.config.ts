@@ -60,6 +60,15 @@ export default defineConfig({
             workers: 1,
             snapshotPathTemplate: "{testDir}/../../../docs/img/{arg}{ext}",
           },
+          // A case that changes the demo company's `main`, on another stack of its own (`pnpm e2e
+          // --demo -- --project demo-case`): the guides' screenshots show `main` as it was loaded.
+          { name: "demo-users", testMatch: /oidc\.setup\.ts$/ },
+          {
+            name: "demo-case",
+            testMatch: "demo-case/**/*.spec.ts",
+            dependencies: ["demo-users"],
+            workers: 1,
+          },
         ]
       : []),
     // The public read-only demo (ADR-0037) on a stack of its own (`pnpm e2e --public-demo`):
@@ -90,6 +99,7 @@ export default defineConfig({
         "writes/**",
         "interview/**",
         "demo/**",
+        "demo-case/**",
         "guides/**",
         "public-demo/**",
       ],

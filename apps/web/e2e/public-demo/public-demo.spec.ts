@@ -5,6 +5,7 @@
 // Playwright project `public-demo` of playwright.config.ts, on a compose stack of its own without
 // the mock IdP (`pnpm e2e --public-demo -- --project public-demo`, CI job e2e).
 import type { RefInfo, Session } from "@c4visual/api-contract";
+import { expectDemoPicture } from "../support/documents";
 import { adminCredentials, BASE_URL } from "../support/env";
 import { expect, guardPage, test } from "../support/test";
 import { t, tEn } from "../support/texts";
@@ -80,6 +81,15 @@ test("an anonymous visitor reads the demo company and can change nothing", async
     const refs = await page.request.get("/api/v1/refs");
     const names = ((await refs.json()) as { refs: RefInfo[] }).refs.map((ref) => ref.name);
     expect(names.sort()).toEqual(["main", "scenario/soll-2027", "snapshot/ist-2026-q3"]);
+  });
+
+  await test.step("an instruction shows its picture", async () => {
+    await expectDemoPicture(page);
+    await testInfo.attach("public-demo-instruction", {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    });
+    await page.goto("/r/main/landscape");
   });
 
   await test.step("the view mode and the language switch, in this browser only", async () => {

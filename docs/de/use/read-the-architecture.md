@@ -323,6 +323,13 @@ zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rolle
 - **Übernommen von … am …**: Die IT hat den Text eingebracht. Die Abteilung hat ihn noch nicht freigegeben.
 - **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
 
+Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es
+mit einem [Kommentar](#anmerkungen-in-der-prüfung-festhalten) zu seinem Schritt.
+
+Eine gute Anweisung passt auf ein bis zwei Seiten und beschreibt eine Aufgabe. Müssen Sie lange nach Ihrem Schritt
+suchen, sagen Sie es den Autoren auf demselben Weg: [Eine Anweisung schreiben, die hilft](write-instructions.md) ist eine
+Seite für sie.
+
 **Drucken** macht daraus ein Blatt für den Arbeitsplatz: Titel, Stand, dieselbe Zeile zur Freigabe und ein QR-Code.
 *Scannen Sie den Code*, um die Fassung zu öffnen, die heute gilt; sind Sie nicht angemeldet, fragt C4visual danach
 und öffnet dann das Dokument. So sehen Sie, ob das Blatt an der Wand noch das aktuelle ist. Gibt es das Dokument

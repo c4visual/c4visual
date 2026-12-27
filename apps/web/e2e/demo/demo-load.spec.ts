@@ -6,6 +6,7 @@
 // `main` instead, and once a ref exists the load is refused.
 import type { CompareResponse, RefInfo } from "@c4visual/api-contract";
 import type { Diagnostic } from "@c4visual/model";
+import { expectDemoPicture } from "../support/documents";
 import { adminCredentials } from "../support/env";
 import { demoCompanyCounts } from "../support/example";
 import { expect, test } from "../support/test";
@@ -65,6 +66,11 @@ test("the local admin loads the demo company into the empty install", async ({ p
     expect({ error: count("error"), warning: count("warning"), info: count("info") }).toEqual(
       demoCompanyCounts(),
     );
+  });
+
+  await test.step("an instruction shows its picture", async () => {
+    await expectDemoPicture(page);
+    await page.goto("/r/main/landscape");
   });
 
   await test.step("Vergleichen on the snapshot: main against snapshot/ist-2026-q3", async () => {

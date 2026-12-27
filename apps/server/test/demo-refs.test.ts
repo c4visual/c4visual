@@ -1,25 +1,28 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DiagnosticsResponse, RefsResponse } from "@c4visual/api-contract";
-import { FolderWorkspace, type GitWorkspace } from "@c4visual/workspace";
+import type { GitWorkspace } from "@c4visual/workspace";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
+import { pictures } from "../src/db/schema.ts";
+import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import { demoRefName } from "../src/demo/load-demo-refs.ts";
 import type { RefUpdateEvent } from "../src/write/audit.ts";
+import {
+  companyTexts,
+  DEMO_DIR,
+  COMPANY_DIR as EXAMPLE_DIR,
+  companyFiles as example,
+} from "./demo-company.ts";
 import { type SeededRepository, useSeededRepository } from "./git-seed.ts";
 import { login, sessionFor, type TestServerOptions, userWith, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 // The demo beside real data (ADR-0035): `POST /api/v1/admin/demo-refs` writes the demo
 // company as read-only refs below `refs/demo/`, next to the company's own refs, on real git.
-
-const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
-const EXAMPLE_DIR = join(DEMO_DIR, "../demo-company");
-const example = await new FolderWorkspace(EXAMPLE_DIR).readFiles();
 
 // The compiler runs on this thread and is warmed with the demo company: the test compiles
 // demo/main.
@@ -79,6 +82,17 @@ describe("demoRefName", () => {
 });
 
 describe("POST /api/v1/admin/demo-refs beside real data", () => {
+  test("a picture store without room refuses: no demo ref, no picture", async () => {
+    const { app, server, repository } = await serverOn(company, {
+      config: { pictures: { maxBytes: 1024 * 1024, maxTotalBytes: 100 * 1024 } },
+    });
+    const response = await loadDemoRefs(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: "picture_store_full" });
+    expect(await repository.listDemoRefs()).toEqual([]);
+    expect(await server.db.select({ hash: pictures.hash }).from(pictures)).toEqual([]);
+  });
+
   test("writes the demo as read-only refs, audited, and leaves the company's refs alone", {
     timeout: EXAMPLE_UPLOAD_TIMEOUT,
   }, async () => {
@@ -88,6 +102,22 @@ describe("POST /api/v1/admin/demo-refs beside real data", () => {
     });
     const cookie = await login(app);
     const branchesBefore = await repository.listBranches();
+    const demoPictures = await readDemoPictures(DEMO_DIR);
+    const removed = demoPictures[0] as (typeof demoPictures)[number];
+    const now = new Date();
+    await server.db.insert(pictures).values({
+      hash: removed.hash,
+      purpose: "document",
+      type: removed.type,
+      width: removed.width,
+      height: removed.height,
+      bytes: removed.content.length,
+      content: null,
+      createdAt: now,
+      uploadedAt: now,
+      removedAt: now,
+      refused: true,
+    });
     // The branch refs/heads/demo/main is no demo ref: `demo/main` names refs/demo/main only.
     expect((await refsOf(app, cookie)).refs.map((ref) => ref.name)).toEqual(["main"]);
 
@@ -110,6 +140,26 @@ describe("POST /api/v1/admin/demo-refs beside real data", () => {
       return ref.commit;
     }) as [string, string, string];
     expect(await repository.readFiles(main)).toEqual(example);
+    const texts = new Map<string, string | null>();
+    for await (const { path, text } of repository.documentTexts(main)) texts.set(path, text);
+    expect(texts).toEqual(companyTexts);
+    // One of its pictures an admin had removed for good stays removed; the others count as used.
+    const stored = await server.db
+      .select({ hash: pictures.hash, content: pictures.content })
+      .from(pictures);
+    expect(stored.map(({ hash }) => hash).sort()).toEqual(
+      demoPictures.map(({ hash }) => hash).sort(),
+    );
+    expect(stored.filter(({ content }) => content === null)).toEqual([
+      { hash: removed.hash, content: null },
+    ]);
+    const uses = await server.app.inject({
+      method: "GET",
+      url: "/api/v1/admin/pictures?list=all",
+      headers: { cookie },
+    });
+    expect(uses.json().pictures).toHaveLength(demoPictures.length - 1);
+    for (const picture of uses.json().pictures) expect(picture.useCount).toBeGreaterThan(0);
     const mainHead = await repository.readCommit(main);
     expect(mainHead?.parents).toEqual([ist]);
     expect(mainHead?.author.name).toBe("admin");

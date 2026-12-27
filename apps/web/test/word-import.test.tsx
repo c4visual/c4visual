@@ -316,6 +316,19 @@ describe("bringing in Word files", () => {
     expect(screen.queryByText("A.docx")).toBeNull();
   });
 
+  test("links the Word template and the writing guide in the reader's language", async () => {
+    await page(server());
+    await shown(() => screen.queryByText("Eine neue Anweisung schreiben:"));
+    expect(screen.getByRole("link", { name: "Word-Vorlage (.docx)" }).getAttribute("href")).toBe(
+      "/help/files/vorlage-arbeitsanweisung.docx",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Eine Anweisung schreiben, die hilft" })
+        .getAttribute("href"),
+    ).toBe("/help/de/use/write-instructions");
+  });
+
   test("the version is chosen before the files; leaving with files asks and deletes them", async () => {
     const mock = server();
     const { user, choose, router } = await page(mock);

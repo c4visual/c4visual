@@ -281,7 +281,7 @@ Proxy. Die Installation führt das veröffentlichte, signierte Image
      Stand-Umschalters. Es lädt dieselbe Demo schreibgeschützt als `demo/main`,
      `demo/ist-2026-q3` und `demo/soll-2027`, aufgeführt unter „Demo“: Ihre eigenen Refs bleiben,
      wie sie sind, niemand kann die Demo bearbeiten, pushen oder klonen, und der Push-Spiegel
-     sendet sie nie an Ihren Git-Host. Sie wird einmal geladen und bleibt im Repository
+     sendet sie nie an Ihren Git-Host. Ihre Bilder brauchen etwa ein halbes Megabyte Ihres Bildspeichers. Sie wird einmal geladen und bleibt im Repository
      ([ADR-0035](../../adr/0035-read-only-demo-refs.md)).
 
    **Neu beginnen** (eine Testinstallation oder nach der Demo): Das löscht das

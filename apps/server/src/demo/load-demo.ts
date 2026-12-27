@@ -5,12 +5,14 @@ import type { FileSet, GitWorkspace, Signature } from "@c4visual/workspace";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ErrorLog, ModelService } from "../model/model-service.ts";
+import type { PictureService } from "../pictures/service.ts";
 import { authorizeSnapshot } from "../routes/snapshots.ts";
 import { extractUpload, type InvalidUploadReason } from "../upload/extract.ts";
 import { commitUpload, stageUpload, type UploadDependencies } from "../upload/uploads.ts";
 import { requireGate, writeGate } from "../write/gate.ts";
 import { createScenario, type ScenarioDependencies } from "../write/scenarios.ts";
 import { type DemoCommit, type DemoSnapshot, type DemoStep, readDemoLayer } from "./demo-layer.ts";
+import { readDemoPictures, storeDemoPictures } from "./demo-pictures.ts";
 
 // "Beispielunternehmen laden": the demo company onto an empty
 // repository, without a checkout. Every step goes through the write path of its channel
@@ -27,6 +29,8 @@ export interface DemoDependencies {
   readonly scenarios: ScenarioDependencies;
   /** The snapshot service (`ModelService.createSnapshot`), `resolve` and the ref list. */
   readonly models: ModelService;
+  /** The picture store: the demo's documents name its pictures. */
+  readonly pictures: Pick<PictureService, "addCleaned">;
   /** The company repository: whether it has any ref. */
   readonly workspace: () => Promise<GitWorkspace>;
   /**
@@ -61,14 +65,16 @@ function refuse(reason: DemoRefusalReason, message: string): never {
  * 1. A configured push mirror refuses: 409 `conflict`, `mirror-configured`.
  * 2. Any ref in the repository (a branch, a tag, an archive ref) refuses: 409 `conflict`,
  *    `not-empty`. So a load runs once per install; starting over means new volumes.
- * 3. The demo layer is read and its patches applied in memory (`readDemoLayer`), so a broken
- *    layer writes nothing (500, logged).
+ * 3. The demo layer is read and its patches applied in memory (`readDemoLayer`), and its pictures
+ *    (`readDemoPictures`), so a broken layer writes nothing (500, logged).
  * 4. Every step is played in memory first ({@link checkDemoSteps}): the chain of refs (a
  *    broken layer: 500), and each commit step's upload limits, write gate and changes, with the
  *    codes its write path would answer (`payload_too_large`, `invalid_upload`,
  *    `compile_errors`). So a refusal caused by the layer or the configuration (a low
  *    `C4V_UPLOAD_MAX_MB`) comes before anything is written.
- * 5. The manifest's steps in order, each as the caller: a commit is staged and committed through
+ * 5. The pictures go into the store (`storeDemoPictures`): a full one refuses, still before the first
+ *    commit.
+ * 6. The manifest's steps in order, each as the caller: a commit is staged and committed through
  *    the upload path (`stageUpload`, `commitUpload`: `authorizeChange`, the write gate, CAS on
  *    the head just staged, origin `upload`, audited), a snapshot through `authorizeSnapshot` and
  *    `ModelService.createSnapshot`, a scenario through `createScenario` (both origin `ref`,
@@ -85,7 +91,8 @@ function refuse(reason: DemoRefusalReason, message: string): never {
  *
  * @throws ApiProblem `conflict` (only the refusals before the first write, `DemoRefusedDetails`);
  *   before the first write, too: `compile_errors`, `invalid_upload` and `payload_too_large` (the
- *   upload path's gate and limits, checked for every step); and what a step throws: `forbidden`,
+ *   upload path's gate and limits, checked for every step) and `picture_store_full`; and what a step
+ *   throws: `forbidden`,
  *   `ref_changed` (another write moved or created a ref meanwhile), `ref_not_found` (a step's
  *   source ref vanished meanwhile)
  */
@@ -101,7 +108,9 @@ export async function loadDemo(
     refuse("not-empty", "The repository is not empty; the demo loads into an empty one only");
   }
   const steps = await readDemoLayer(deps.demoDir);
+  const pictures = await readDemoPictures(deps.demoDir);
   await checkDemoSteps(deps, steps);
+  await storeDemoPictures(deps.pictures, input.principal, pictures, log);
   // `main` does not exist yet: the first commit creates it.
   const heads: LoadedHeads = new Map([["main", null]]);
   for (const step of steps) {

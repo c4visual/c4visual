@@ -193,6 +193,17 @@ describe("fields", () => {
     expect(both({ body })).toEqual(["Von 1.4\n", { property_field: 5 }]);
   });
 
+  test("a paragraph of very many pieces that a tracked change joins with the next one", () => {
+    const deleted = '<w:rPr><w:del w:id="1" w:author="x" w:date="2026-01-01T00:00:00Z"/></w:rPr>';
+    const pieces = "<w:r><w:rPr><w:b/></w:rPr><w:t>a</w:t></w:r><w:r><w:t>b</w:t></w:r>".repeat(
+      70_000,
+    );
+    const text = markdownOf(
+      `<w:p><w:pPr>${deleted}</w:pPr>${pieces}</w:p><w:p><w:r><w:t>Ende</w:t></w:r></w:p>`,
+    );
+    expect(text.endsWith("bEnde\n")).toBe(true);
+  });
+
   test("the end of a link in a text that was deleted", () => {
     const body =
       p(

@@ -6,7 +6,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   ROUTES as API,
   ApiError,
@@ -15,10 +14,10 @@ import {
   roleAllows,
   Session,
 } from "@c4visual/api-contract";
-import { FolderWorkspace, processGitRunner } from "@c4visual/workspace";
+import { processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import {
   PUBLIC_DEMO_PROVIDER,
   RateLimit,
@@ -29,6 +28,7 @@ import {
 } from "../src/auth/public-demo.ts";
 import type { PublicDemoConfig } from "../src/config.ts";
 import {
+  documentApprovals,
   elementComments,
   pictures,
   proposals,
@@ -37,20 +37,27 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
+import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import {
   demoRefsOf,
   PublicDemoRefusal,
   publicDemoContent,
 } from "../src/demo/public-demo-content.ts";
+import { DocumentApprovals } from "../src/documents/approvals.ts";
 import { ROUTES as SERVER_ROUTES } from "../src/routes/descriptors.ts";
 import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
+import { companyTexts, companyUpload, DEMO_DIR, companyFiles as example } from "./demo-company.ts";
 import { refsMovedOutside, type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
-const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
-const example = await new FolderWorkspace(join(DEMO_DIR, "../demo-company")).readFiles();
+// The seeded repositories never went through a load, so no text of a document has its approval record, and
+// every start would compile the whole company to write them. That is test/document-approvals.test.ts's matter;
+// the demo that was really loaded starts with the sweep below.
+const { sweepAtStart } = DocumentApprovals.prototype;
+const skippedSweep = vi.spyOn(DocumentApprovals.prototype, "sweepAtStart").mockResolvedValue();
+afterAll(() => skippedSweep.mockRestore());
 
 // The compiler runs on this thread, warmed with the demo company: the visitor's model reads compile it.
 const startServer = useTestServer({ warm: true, compiles: example, compileInProcess: true });
@@ -142,7 +149,7 @@ describe("the content rule", () => {
       ["refs/heads/scenario/soll-2027", 3],
       ["refs/tags/snapshot/ist-2026-q3", 1],
     ]);
-    expect(refs[0]?.files).toEqual(example);
+    expect(refs[0]?.files).toEqual(companyUpload);
   });
 
   test("an empty repository is empty, the loaded demo is the demo", async () => {
@@ -183,6 +190,13 @@ describe("the content rule", () => {
     ).toBe("refs/heads/main differs from the demo company of this version");
     expect(
       await reasonAfter([{ ref: "main", parent: mainHead(), files: { [file]: "// changed\n" } }]),
+    ).toBe("refs/heads/main differs from the demo company of this version");
+    // So does a document's text, which no compile reads.
+    const [text] = companyTexts.keys();
+    expect(
+      await reasonAfter([
+        { ref: "main", parent: mainHead(), files: { [text as string]: "changed\n" } },
+      ]),
     ).toBe("refs/heads/main differs from the demo company of this version");
     // The same files again after a commit that held something else: the history still holds it.
     expect(
@@ -305,7 +319,8 @@ describe("start-up", () => {
     expect(error).toBeInstanceOf(PublicDemoRefusal);
     expect((error as Error).message).toBe(
       "C4V_PUBLIC_DEMO=true: the database holds change proposals, which the demo company does " +
-        "not have; start the public demo on an empty database. A public demo starts only on a " +
+        "not have; start the public demo over, with an empty repository and an empty database, and " +
+        "load it again. A public demo starts only on a " +
         "repository that holds the demo company (Beispielunternehmen laden) and nothing else; " +
         "see docs/operate/public-demo.md",
     );
@@ -369,6 +384,34 @@ describe("start-up", () => {
     );
     expect(error).toBeInstanceOf(PublicDemoRefusal);
     expect((error as Error).message).toContain("the database holds pictures of documents");
+  });
+
+  test("starts with the demo's own pictures, which a visitor sees", async () => {
+    const { shared } = demo();
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    const now = new Date();
+    const own = await readDemoPictures(DEMO_DIR);
+    await server.db.insert(pictures).values(
+      own.map(({ content, ...picture }) => ({
+        ...picture,
+        purpose: "document" as const,
+        bytes: content.length,
+        content,
+        createdAt: now,
+        uploadedAt: now,
+      })),
+    );
+    await server.app.ready();
+    const { cookie } = await visit(server.app);
+    const picture = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/pictures/${own[0]?.hash}`,
+      headers: { cookie },
+    });
+    expect(picture.statusCode).toBe(200);
   });
 
   test("starts on the demo, with one visitor who is a viewer and nothing more", async () => {
@@ -868,6 +911,32 @@ describe("what the visitor may call", () => {
       headers: { cookie },
     });
     expect(read.statusCode).toBe(200);
+    // Then the admin's door is closed: the next start takes the pictures the load stored as its own.
+    // Its sweep finds nothing to add: the load recorded who stands behind each text.
+    const records = () => server.db.select({ id: documentApprovals.id }).from(documentApprovals);
+    const recorded = await records();
+    expect(recorded.length).toBeGreaterThanOrEqual(companyTexts.size);
+    await server.app.close();
+    skippedSweep.mockImplementationOnce(function (this: DocumentApprovals) {
+      return sweepAtStart.call(this);
+    });
+    const later = await startServer({
+      database: server,
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath },
+      deps: { workspace },
+    });
+    await later.app.ready();
+    await later.app.documentApprovals.sweep([], 0);
+    expect(await records()).toEqual(recorded);
+    const visitor = await visit(later.app);
+    for (const { hash } of await readDemoPictures(DEMO_DIR)) {
+      const picture = await later.app.inject({
+        method: "GET",
+        url: `/api/v1/pictures/${hash}`,
+        headers: { cookie: visitor.cookie },
+      });
+      expect(picture.statusCode).toBe(200);
+    }
   });
 
   test("the public routes are the ones the contract names; the visitor needs none of them to write", () => {
@@ -1039,6 +1108,7 @@ describe("what the app is told", () => {
       oidc: null,
       publicDemo: true,
     });
+    expect(methods.json()).not.toHaveProperty("publicDemoLinks");
     const branding = await server.app.inject({ method: "GET", url: API.branding.path });
     expect(branding.json()).toEqual({ name: null, logoUrl: null, accent: null });
   });
@@ -1064,14 +1134,12 @@ describe("what the app is told", () => {
       imprint: "https://example.com/impressum",
       privacy: "/datenschutz",
     });
+  });
 
+  test("one legal page set is carried alone", async () => {
     const onlyImprint = await demoServer({ ...VISITORS_ONLY, imprintUrl: "/impressum" });
     const fewer = await onlyImprint.app.inject({ method: "GET", url: API.authMethods.path });
     expect(fewer.json().publicDemoLinks).toEqual({ imprint: "/impressum" });
-
-    const none = await demoServer(VISITORS_ONLY);
-    const without = await none.app.inject({ method: "GET", url: API.authMethods.path });
-    expect(without.json()).not.toHaveProperty("publicDemoLinks");
   });
 
   test("the app shell asks search engines to leave the demo out, unless noindex is off", async () => {

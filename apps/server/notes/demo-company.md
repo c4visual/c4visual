@@ -15,13 +15,18 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
 - **The layer:** `readDemoLayer(dir)` parses `demo.json` (`DemoManifest`, zod: `commit` with a
   `WritableRef`, optional `patch` and the message; `snapshot` with a `RefSlug`, a
   `SnapshotSource` and an optional note; `scenario` with a `RefSlug` and a `ScenarioSource`),
-  reads the example the manifest names (`FolderWorkspace`: workspace files only, so its README
-  stays out) and applies each commit step's patch in memory (`applyPatch`: hunks found by their
+  reads the example the manifest names (`FolderWorkspace`: the workspace files and the texts of its
+  documents, so its README stays out) and applies each commit step's patch in memory (`applyPatch`: hunks found by their
   lines, exactly once; only changes of existing files). A broken layer throws before the first
   write (500, logged). `packages/engine/test/demo-layer.ts` holds the same patch reader for the
   layer's own test (the engine test cannot import the server); `test/demo-patch-reader.test.ts`
   cross-checks the two on the layer's patches and broken variants of them (hunks, files
   and error messages), so change both readers together.
+- **The pictures** the documents name are files beside the layer (`pictures/*.png`, since git holds none).
+  `demo/demo-pictures.ts` cleans them like an upload and stores them after the check and before the first commit
+  (`PictureService.addCleaned`, all or none), for `loadDemoRefs` too: a full store refuses with
+  `picture_store_full` while nothing is written, and one an admin removed for good stays removed. A layer
+  without the folder has none. Pinned in `test/demo-pictures.test.ts`, `test/demo.test.ts` and `test/demo-refs.test.ts`.
 - **Every step checked before the first write** (`checkDemoSteps`): the steps are played
   in memory on the empty repository the load found. The chain (a commit onto a ref that exists
   by then, `main` may be empty; a snapshot's or scenario's source with a commit by then; no
@@ -108,7 +113,7 @@ layer as read-only refs below `refs/demo/`, beside the company's refs, which it 
   admin, its files on top of its demo ref's parent (files the step lacks deleted), the message
   with `C4visual-Origin: upload` as on an empty install; snapshot and scenario steps name the
   commit their source holds. Then one create-only `createDemoRefs` transaction: all refs or none
-  (a failed load leaves unreachable objects only). No gate: the layer is the one `loadDemo` gates
+  (a failed load leaves unreachable objects and, unused, the pictures it stored first). No gate: the layer is the one `loadDemo` gates
   and `packages/engine/test/demo-layer.ts` compiles. Each created ref is one `ref-update` audit
   event, origin `ref`, old `null`, no paths.
 - **Read-only everywhere:** `ModelService.listRefs` lists them (kind `demo`, after the snapshots)

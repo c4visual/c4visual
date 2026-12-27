@@ -3,7 +3,14 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/examples/**", "$TURBO_ROOT$/docs/model/import.md"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/**",
+        "$TURBO_ROOT$/docs/model/import.md",
+        "$TURBO_ROOT$/docs/public/files/**",
+        "$TURBO_ROOT$/docs/use/write-instructions.md",
+        "$TURBO_ROOT$/docs/de/use/write-instructions.md"
+      ]
     }
   }
 }

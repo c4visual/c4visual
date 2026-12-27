@@ -3621,7 +3621,8 @@
         "failed": "The demo company could not be loaded completely. What was loaded until then stays in the history; the server log has the details.",
         "forbidden": "Only admins can load the demo company.",
         "mirrorConfigured": "The demo company cannot be loaded while a mirror is set up: it would copy it to the company's git host.",
-        "notEmpty": "The demo company loads only into an empty install. This repository holds data already."
+        "notEmpty": "The demo company loads only into an empty install. This repository holds data already.",
+        "picturesFull": "The store for pictures of documents is full, so nothing was loaded. Make room under Administration → Pictures and try again."
       },
       "loading": "Loading …",
       "note": "For test installs. The data stays in the history for good; starting over needs new volumes.",
@@ -8481,6 +8482,7 @@
       "exists": "The department already has a document of this name.",
       "existsCatalog": "The catalog already has a document of this name.",
       "existsLabel": "What {{file}} becomes",
+      "guide": "Write an instruction that helps",
       "inProposal": "Still in an open proposal:",
       "keep": "Keep editing",
       "kindOf": "Kind of {{file}}",
@@ -8529,12 +8531,14 @@
       "table": "Files of this import",
       "target": "The documents go to",
       "targetFixed": "While there are files in the table, the version stays the same.",
+      "template": "Word template (.docx)",
       "title": "Bring in Word files",
       "tooMany": "One import takes at most {{max}} files. Left out: {{names}}.",
       "unchanged_one": "One file was unchanged and needed no proposal.",
       "unchanged_other": "{{count}} files were unchanged and needed no proposal.",
       "waiting": "Waiting",
-      "wholeProcess": "Whole process"
+      "wholeProcess": "Whole process",
+      "writing": "Write a new instruction:"
     },
     "proposal": {
       "department": "Documents of the department “{{name}}”",

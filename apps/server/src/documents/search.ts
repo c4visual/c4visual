@@ -34,6 +34,8 @@ import {
 // some installs' database user lacks, and PostgreSQL's text search tears codes apart (notes/document-search.md).
 // What was searched is never stored and never logged.
 
+/** So long after a start the first index is made: the start itself has enough to do. */
+export const SEARCH_START_DELAY_MS = 10_000;
 /** How often the index is brought up to date without a search. */
 export const SEARCH_SWEEP_INTERVAL_MS = 60 * 60_000;
 /** A text no ref holds any more is kept this long: an open page may still search its commit. */
@@ -438,6 +440,7 @@ export class DocumentSearch {
     const sweep = schedule({
       job: () => this.sweep(),
       intervalMs,
+      startDelayMs: SEARCH_START_DELAY_MS,
       onError: (error) => this.log.error({ err: error }, "document search: sweep failed"),
     });
     return {

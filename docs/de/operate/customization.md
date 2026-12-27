@@ -258,7 +258,8 @@ es noch kein Modell gibt. Drei Wege, es zu füllen:
   leeres wird abgewiesen: Verwenden Sie dort „Beispielunternehmen laden“), und wird einmal geladen.
   Es berührt Ihre Refs nie: `demo/main`, `demo/ist-2026-q3` und `demo/soll-2027` sind
   schreibgeschützt, werden nie geklont und nie gespiegelt, sodass eine eingerichtete Spiegelung es
-  nicht abweist ([ADR-0035](../../adr/0035-read-only-demo-refs.md)).
+  nicht abweist. Nur seine Bilder kommen in Ihren Bildspeicher, etwa ein halbes Megabyte
+  ([ADR-0035](../../adr/0035-read-only-demo-refs.md)).
 - **`c4visual init`** überschreibt nie eine Datei. Wie Sie die Kommandozeile bekommen und die erste
   Abteilung schreiben: [das Tutorial](../model/tutorial.md); die Möglichkeiten im Vergleich:
   [Einen Arbeitsbereich beginnen](../model/concepts.md#einen-arbeitsbereich-beginnen).

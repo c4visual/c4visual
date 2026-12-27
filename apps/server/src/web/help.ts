@@ -3,11 +3,13 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 
 /**
  * The documentation site as the image ships it (apps/docs, built with `C4V_DOCS_BASE=/help/` into
- * `<webDir>/help`): its pages, VitePress's hashed assets and the few files at its root. Names come
+ * `<webDir>/help`): its pages, VitePress's hashed assets, the downloads and the few files at its root. Names come
  * from the build's manifest, never from a request or the installation workspace.
  */
 const PAGE = /^(?:[a-z0-9][a-z0-9-]*\/)*[a-z0-9][a-z0-9-]*\.html$/;
 const ASSET = /^assets\/(?:chunks\/)?[A-Za-z0-9_@][A-Za-z0-9_.@-]*\.(?:js|css|woff2|png|svg)$/;
+/** The files a page offers to download (docs/public/files): the Word templates. */
+const DOWNLOAD = /^files\/[a-z0-9][a-z0-9-]*\.docx$/;
 const ROOT_FILES = new Set(["favicon.svg", "hashmap.json", "vp-icons.css"]);
 /** A CSP hash source of an inline script (`'sha256-…'`, base64 of 32 bytes). */
 const SCRIPT_HASH = /^'sha256-[A-Za-z0-9+/]{43}='$/;
@@ -25,7 +27,7 @@ export interface HelpFiles {
 const NO_HELP: HelpFiles = { files: new Set(), scriptHashes: [] };
 
 export function publicFile(name: string): boolean {
-  return ROOT_FILES.has(name) || PAGE.test(name) || ASSET.test(name);
+  return ROOT_FILES.has(name) || PAGE.test(name) || ASSET.test(name) || DOWNLOAD.test(name);
 }
 
 function manifestOf(value: unknown): HelpFiles | null {

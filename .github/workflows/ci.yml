@@ -454,6 +454,12 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo --image c4visual:e2e --port 4352 -- --project public-demo
 
+      # One case on the demo company from start to end: a Word file becomes an instruction. It changes
+      # `main`, so it has a stack apart from the one whose pictures are compared below.
+      - name: Bring a Word file into the demo company and read it there
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo-case --image c4visual:e2e --port 4356 -- --project demo-case
+
       # "Beispielunternehmen laden" needs a repository without refs: a fresh stack of its
       # own, from the image the suite built. Then the user guides' screenshots of the demo company,
       # compared with docs/img/ (project `guides`).

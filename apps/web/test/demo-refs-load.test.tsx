@@ -82,6 +82,9 @@ describe("the rules", () => {
     expect(demoRefsProblem(new ApiRequestError("conflict", 409, "x"))).toBe(
       "explore.demo.beside.errors.failed",
     );
+    expect(demoRefsProblem(new ApiRequestError("picture_store_full", 409, "x"))).toBe(
+      "explore.demo.errors.picturesFull",
+    );
     expect(demoRefsProblem(new Error("boom"))).toBe("explore.demo.beside.errors.failed");
   });
 

@@ -108,6 +108,23 @@ answered ([Read the maturity score](../use/process-map.md#read-the-maturity-scor
 assistant is on, an Expert can ask for a second opinion with **Create AI review** and invite the
 people who run a weak process to **Interview about this process**.
 
+## Who looks after what
+
+Each kind of content has one owner, and each builds on the one before. Start from the top:
+
+| Order | Content | Who looks after it | Start when |
+|---|---|---|---|
+| 1 | *Catalog*: systems, interfaces, master data, value streams | IT, as Experts | The install runs |
+| 2 | *Processes*: steps, roles, the systems they use | The department's key users; an Expert reviews | The department and its systems are in the catalog |
+| 3 | *Work instructions and test cases* | The department whose process it is; an Expert accepts them | The process stands on its value stream with its steps |
+| 4 | *Guides to systems*: known errors, settings | IT, as Experts | The system is in the catalog |
+| 5 | *Pictures in documents* | Whoever writes the text; an admin watches the room and deletes one for good | Together with the text |
+
+Do not wait until a row is complete: one department goes through all of them while the next one starts with its
+processes. How to bring many Word files in, also for a new ERP, is in
+[Bring your work instructions in](../use/work-instructions.md). Before the first one, IT reads
+[Documents and their pictures](../operate/documents.md): every document shows who approved it.
+
 ## Give the interviews a project briefing
 
 When the interviews are part of getting to know a company, for example a new owner's first 100

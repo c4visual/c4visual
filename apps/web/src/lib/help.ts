@@ -46,6 +46,17 @@ export function briefingOrgGuide(locale: Locale): HelpGuide {
   );
 }
 
+/** What helps to write for the Word import: the one-page guide and the template, in the reader's language. */
+export function wordWritingHelp(locale: Locale): {
+  readonly guide: string;
+  readonly template: string;
+} {
+  return {
+    guide: docsUrl(locale === "de" ? "de/use/write-instructions" : "use/write-instructions"),
+    template: `/help/${locale === "de" ? "files/vorlage-arbeitsanweisung.docx" : "files/work-instruction-template.docx"}`,
+  };
+}
+
 /** Current presentation audience, with the scoped interview entry for a roleless identity. */
 export function audienceGuide(context: HelpContext): HelpGuide {
   const { locale, role, audience } = context;

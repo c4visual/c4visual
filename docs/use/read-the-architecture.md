@@ -250,6 +250,12 @@ Above the text stands who stands behind it:
 - **Taken over by … on …**: IT brought the text in. The department has not approved it yet.
 - **Proposal, not approved yet**: you are looking at a change somebody proposed.
 
+Both of the first two are in force: work by them. If a text that was only taken over looks wrong to you, say so with a
+[comment](#note-remarks-during-a-review) on its step.
+
+A good instruction fits on one or two pages and describes one task. If you have to scroll for long to find your step,
+tell its authors the same way: [Write an instruction that helps](write-instructions.md) is one page for them.
+
 **Print** makes a sheet for the workplace: title, version, the same line on the approval, and a QR code. *Scan the
 code* to open the version that is valid today; if you are not signed in, C4visual asks you to and then
 opens the document. So you can tell whether the sheet on the wall is still the current one. When the document no

@@ -1,15 +1,23 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DiagnosticsResponse, RefsResponse } from "@c4visual/api-contract";
-import { FolderWorkspace, type GitWorkspace } from "@c4visual/workspace";
+import type { GitWorkspace } from "@c4visual/workspace";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, onTestFinished, test } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { MIRROR_OFF } from "../src/config.ts";
+import { pictures } from "../src/db/schema.ts";
 import { DemoManifest, parsePatch, readDemoLayer } from "../src/demo/demo-layer.ts";
+import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import type { RefUpdateEvent } from "../src/write/audit.ts";
+import {
+  companyTexts,
+  companyUpload,
+  DEMO_DIR,
+  COMPANY_DIR as EXAMPLE_DIR,
+  companyFiles as example,
+} from "./demo-company.ts";
 import { type SeededRepository, useSeededRepository } from "./git-seed.ts";
 import { login, sessionFor, type TestServerOptions, userWith, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
@@ -20,12 +28,9 @@ import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 // findings), `main`'s without the findings the demo layer's README lists as resolved for the
 // scenario, the ERP's copies at the own DWH's tables.
 
-const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
-const EXAMPLE_DIR = join(DEMO_DIR, "../demo-company");
 const manifest = DemoManifest.parse(
   JSON.parse(await readFile(join(DEMO_DIR, "demo.json"), "utf8")),
 );
-const example = await new FolderWorkspace(EXAMPLE_DIR).readFiles();
 
 const SNAPSHOT = "snapshot/ist-2026-q3";
 const SCENARIO = "scenario/soll-2027";
@@ -243,6 +248,24 @@ describe("POST /api/v1/admin/demo on an empty repository", () => {
     const patched = async (patch: string) =>
       [...parsePatch(await readFile(join(DEMO_DIR, patch), "utf8")).keys()].sort();
     expect(await repository.readFiles(main.commit)).toEqual(example);
+    for (const { commit } of loaded.refs) {
+      const texts = new Map<string, string | null>();
+      for await (const { path, text } of repository.documentTexts(commit)) texts.set(path, text);
+      expect(texts).toEqual(companyTexts);
+    }
+    // The pictures those texts name are there for every reader.
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    const demoPictures = await readDemoPictures(DEMO_DIR);
+    expect(demoPictures.length).toBeGreaterThan(0);
+    for (const { hash, content } of demoPictures) {
+      const picture = await app.inject({
+        method: "GET",
+        url: `/api/v1/pictures/${hash}`,
+        headers: { cookie: viewer.cookie },
+      });
+      expect(picture.statusCode).toBe(200);
+      expect(Buffer.compare(picture.rawPayload, content)).toBe(0);
+    }
     expect((await changed(main.commit, snapshot.commit)).sort()).toEqual(
       await patched("predecessor.patch"),
     );
@@ -377,6 +400,22 @@ describe("POST /api/v1/admin/demo is refused", () => {
     });
     expect(await repository.hasRefs()).toBe(false);
     expect(events).toEqual([]);
+  });
+
+  test("by a picture store without room: 409 picture_store_full, nothing written", {
+    timeout: EXAMPLE_UPLOAD_TIMEOUT,
+  }, async () => {
+    const { app, server, repository } = await serverOn(empty, {
+      config: { pictures: { maxBytes: 1024 * 1024, maxTotalBytes: 100 * 1024 } },
+    });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "picture_store_full",
+      details: { maxTotalBytes: 100 * 1024 },
+    });
+    expect(await repository.hasRefs()).toBe(false);
+    expect(await server.db.select({ hash: pictures.hash }).from(pictures)).toEqual([]);
   });
 
   test("by an upload limit only its last commit exceeds: 413 before the first commit, nothing written", {
@@ -645,11 +684,11 @@ describe("readDemoLayer", () => {
     ) {
       throw new Error("expected three commit steps");
     }
-    expect(company.files).toEqual(example);
+    expect(company.files).toEqual(companyUpload);
     expect([...company.files.keys()]).not.toContain("README.md");
     expect(predecessor.files.get("c4visual.json")).toBe(example.get("c4visual.json"));
-    expect(predecessor.files).not.toEqual(example);
-    expect(scenario.files).not.toEqual(example);
+    expect(predecessor.files).not.toEqual(companyUpload);
+    expect(scenario.files).not.toEqual(companyUpload);
   });
 
   test("refuses a manifest outside the format", async () => {

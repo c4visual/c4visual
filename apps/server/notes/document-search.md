@@ -23,7 +23,7 @@ where the right is there; nothing else would change.
 
 **The index makes itself.** `document_texts` has one row for each content id, shared by every version that holds the
 text. A search looks which texts of its version are missing and makes them first (`fill`), so a merge, commit,
-push or restore needs no hook and no restart. The sweep, at startup and hourly, makes those of every ref in advance and
+push or restore needs no hook and no restart. The sweep, ten seconds after a start (which never waits for it) and hourly, makes those of every ref in advance and
 deletes a row a day after the last ref that held it (`last_used_at`). It works through 2 MB at a time, so a first start with
 large texts stays small in memory. A text that cannot be prepared gets an empty row and a log line with its content
 id; the others are found. The table may be truncated at any time. `SEARCH_FORMAT` is

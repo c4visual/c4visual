@@ -1,0 +1,92 @@
+# Dokumente und ihre Bilder
+
+<p class="lead">Für Admins: was vor den ersten Arbeitsanweisungen zu klären ist, wo ihre Texte und Bilder liegen und wie man sie an einem gemeinsamen Terminal liest.</p>
+
+Arbeitsanweisungen, Testfälle und Systemanleitungen sind Texte in Git und Bilder in der Datenbank. Wie die Teams sie
+einbringen, steht in [Arbeitsanweisungen einbringen](../use/work-instructions.md).
+
+## Vor dem ersten Import
+
+| Klären | Mit wem | Warum |
+|---|---|---|
+| Namen unter den Texten | Betriebsrat, Datenschutz | Siehe [unten](#wer-einen-text-freigegeben-hat-sehen-alle) |
+| Welche Dokumente in der Dokumentenlenkung bleiben | Qualitätsmanagement | Siehe [unten](#was-in-der-dokumentenlenkung-bleibt) |
+| Platz für die Bilder | IT-Betrieb | Die Datenbank und jeder ihrer Dumps wachsen mit |
+| Wer sich um welche Dokumente kümmert | Fachbereiche, IT | [Wer sich worum kümmert](../getting-started/rollout.md#wer-sich-worum-kümmert) |
+
+### Wer einen Text freigegeben hat, sehen alle
+
+Jedes Dokument zeigt und druckt **den Namen der Person**, die seinen Text freigegeben oder übernommen hat, mit dem Datum.
+Alle, die sich anmelden und das Modell lesen dürfen, sehen ihn, und er bleibt, wenn die Person das Unternehmen verlassen
+hat. Er sagt, wer hinter einem Text steht, und lässt sich nicht abschalten.
+
+Sprechen Sie *vor* dem ersten Import mit dem Betriebsrat und nennen Sie den Zweck: Wer eine Anweisung liest, muss wissen,
+ob die Abteilung dahintersteht. C4visual führt keine Liste, wer ein Dokument gelesen hat
+([Sicherheitsübersicht](security.md#was-wo-gespeichert-ist)).
+
+### Was in der Dokumentenlenkung bleibt
+
+C4visual hat Versionen und Freigaben, ist aber **kein System zur Dokumentenlenkung**: keine Dokumentnummern, keine
+Ablaufdaten, keine Lesebestätigungen, keine Schulungsnachweise, keine elektronischen Unterschriften. Verlangt eine Norm,
+ein Kunde oder eine Behörde das, bleibt das Dokument in dem System, das Sie dafür haben, und C4visual verlinkt es.
+
+## Namen in Texten und Bildern
+
+| | Ein Text | Ein Bild |
+|---|---|---|
+| Wo er oder es liegt | In Git, mit jeder Version | In der Datenbank, einmal je Inhalt |
+| Endgültig löschen | Nicht möglich: Git behält seine Geschichte, und ebenso Klone und Spiegelung | **Administration → Bilder**, „Endgültig löschen“; dasselbe Bild wird danach abgelehnt |
+| Alte Sicherungen | Enthalten ihn | Enthalten es, bis sie ersetzt sind |
+
+- Schreiben Sie *Rollen statt Namen* in die Texte: die Einkaufsleitung, nicht eine Person. Der Import erinnert vor dem
+  Senden daran.
+- Machen Sie Bildschirmfotos im *Testsystem* oder mit erfundenen Daten. C4visual entfernt Ort, Gerät und Autor aus einer
+  Bilddatei, aber nicht, was das Bild zeigt.
+- Word-Dateien, die gerade eingebracht werden, bleiben höchstens 24 Stunden, nur für diese Person.
+
+Was zu tun ist, wenn jemand die Löschung seiner Daten verlangt, steht unter
+[Personenbezogene Daten](running.md#personenbezogene-daten).
+
+## Bilder und ihre Grenzen
+
+Das größte einzelne Bild (10 MB) und alle zusammen (2000 MB) sind zwei Einstellungen:
+[Bilder von Dokumenten](customization.md#bilder-von-dokumenten). **Administration → Bilder** zeigt, wie voll der Speicher
+ist, und entfernt Bilder, die seit 30 Tagen kein Dokument nutzt. Ein übliches Bildschirmfoto braucht 50 bis 300 KB, in
+2000 MB passen also mehrere tausend.
+
+Ist der Speicher voll, werden neue Bilder abgelehnt, und alles andere geht weiter.
+
+## Das Archiv der Dokumente, neben der Sicherung
+
+Ein Experte lädt alle Dokumente eines Stands mit ihren Bildern herunter: Architektur, „Katalog exportieren“, „Dokumente
+mit Bildern (.zip)“. Darin liegen Textdateien (`.md`) mit den Bildern daneben, die sich ohne C4visual öffnen lassen.
+
+- *Gut dafür:* bei einem Ausfall lesen, einem Prüfer einen Stand übergeben, den Stand eines Go-live aufheben.
+- *Kein Ersatz für die Sicherung:* Es enthält keine Geschichte, keine Freigaben und keine Prozesse und lässt sich nicht
+  wieder einbringen. Die [Sicherung](backup.md) braucht beide Hälften, das Repository und die Datenbank: Ohne die Datenbank
+  kommen die Texte ohne ihre Bilder zurück und ohne die Angabe, wer sie freigegeben hat.
+
+Damit die Anweisungen bei einem Ausfall zur Hand sind, laden Sie das Archiv einmal im Monat herunter und legen es dorthin,
+wo die Schichtleitungen es erreichen.
+
+## Ein Lesekonto für ein gemeinsames Terminal
+
+An einem Terminal im Lager oder in der Fertigung meldet sich niemand für einen Blick auf eine Anweisung an. Geben Sie dem
+Terminal ein eigenes Konto:
+
+1. Legen Sie es mit der Rolle *Betrachter* an und mit keiner weiteren, eines je Terminal, zum Beispiel `terminal-lager`.
+   Bei [lokalen Konten](sign-in.md#ohne-firmen-login) mit „Konto anlegen“, bei einem Firmen-Login als gewöhnliches Konto
+   in der Gruppe für Betrachter.
+2. Melden Sie sich einmal am Terminal an, öffnen Sie „Anleitungen“, wählen Sie die Abteilung und machen Sie diese Seite zur
+   Startseite des Browsers. Der Browser merkt sich die Auswahl.
+3. Eine Anmeldung hält 12 Stunden. Für ein Terminal darf es länger sein: [Sitzungen](customization.md#sitzungen). Die
+   Einstellung gilt für alle, wägen Sie sie also gegen gemeinsam genutzte Bürorechner ab.
+
+::: warning Was ein Betrachter kann
+Ein Betrachter ändert nichts am Modell, liest es aber *ganz* und darf Kommentare zu Prozessen schreiben, die dann den
+Namen des Terminals tragen. Beschränken Sie den Browser auf die Adresse von C4visual (Kioskmodus), und nutzen Sie das Konto
+nirgendwo sonst.
+:::
+
+Ein Ausdruck braucht kein Terminal: Sein QR-Code öffnet die heute gültige Version auf jedem Telefon, das C4visual
+erreicht und dessen Besitzer sich anmeldet.
