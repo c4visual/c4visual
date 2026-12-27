@@ -94,7 +94,10 @@ test("a Key-User writes an instruction with a pasted picture and proposes it", a
 
   await save(page).click();
   await expect(saving(page).getByText(t("documents.write.save.privacy"))).toBeVisible();
-  const send = saving(page).getByRole("button", { name: t("edit.submit.propose"), exact: true });
+  const send = saving(page).getByRole("button", {
+    name: t("edit.submit.proposeAsExpert"),
+    exact: true,
+  });
   await expect(send).toBeEnabled();
   await send.click();
   await expect(saving(page).getByText(t("edit.sent.proposal"), { exact: true })).toBeVisible();

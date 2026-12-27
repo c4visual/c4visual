@@ -29,11 +29,11 @@ export const PROPOSALS_QUERY_KEY = ["proposals"] as const;
 
 /** First wait for an answer the server works out in the background, then a little longer each time. */
 const CHECK_AGAIN_MS = 1500;
-const CHECK_AGAIN_MAX_MS = 60_000;
+const CHECK_AGAIN_MAX_MS = 10_000;
 
 /**
  * The `refetchInterval` of a query whose proposals the server still checks for who approves them (`approval.by` `checking`,
- * ADR-0051): soon, then less and less often, and no more once every answer is there.
+ * ADR-0051): soon, then less often, and no more once every answer is there.
  */
 export function whileChecking(
   proposals: readonly { readonly approval?: ProposalApproval | undefined }[] | undefined,
@@ -132,6 +132,8 @@ export function myProposalsQuery(userId: string) {
       };
     },
     staleTime: 30_000,
+    // Its chips say who decides, so they wait for the answer.
+    refetchInterval: ({ state }) => whileChecking(state.data?.proposals, state.dataUpdateCount),
   });
 }
 

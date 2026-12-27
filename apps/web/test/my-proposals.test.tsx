@@ -329,6 +329,31 @@ describe("'Meine Vorschläge' on Mein Bereich", () => {
     );
   });
 
+  test("a row asks again by itself while the server works out who approves it", async () => {
+    let answers = 0;
+    await renderMyArea({
+      proposals: proposalRoutes(() =>
+        page([
+          proposal(8, {
+            createdBy: SABINE,
+            approval:
+              ++answers <= 2
+                ? { by: "checking", allowed: false }
+                : { by: "department", department: "org:vertrieb", allowed: true },
+          }),
+        ]),
+      ),
+    });
+    const region = await findPanel();
+    // Nobody's check is promised meanwhile.
+    await within(region).findByText("in Prüfung");
+    await waitFor(
+      () => within(region).getByText("wartet auf Freigabe durch Vertrieb"),
+      // The first wait is 1.5 seconds (`whileChecking`).
+      { timeout: 4000 },
+    );
+  });
+
   test("'Alle in Prüfung' opens the own proposals in every mode", async () => {
     const { user, router } = await renderMyArea({
       session: session({ user: DIRK, role: "expert" }),

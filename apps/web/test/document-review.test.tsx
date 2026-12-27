@@ -242,7 +242,7 @@ describe("the rules", () => {
   test("an answer that is still worked out is asked for again, less and less often", () => {
     const checking = [{ approval: { by: "checking", allowed: false } as const }];
     expect([1, 2, 3, 20].map((answers) => whileChecking(checking, answers))).toEqual([
-      1500, 3000, 6000, 60_000,
+      1500, 3000, 6000, 10_000,
     ]);
     expect(whileChecking([{ approval: byDepartment }, {}], 1)).toBe(false);
     expect(whileChecking(undefined, 0)).toBe(false);
