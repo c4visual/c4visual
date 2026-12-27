@@ -175,7 +175,7 @@ test("the Vertrieb keyuser adds a local tool with the form; the proposal is in M
     // rail, beside the content grid, and the grid's cards keep their places and sizes.
     await expect(panel).toHaveCount(0);
     const cards = page.locator("[data-content-column] > section");
-    await expect(cards).toHaveCount(4);
+    await expect(cards).toHaveCount(5);
     const boxes = () =>
       cards.evaluateAll((sections) =>
         sections.map((section) => {
