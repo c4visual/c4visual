@@ -368,6 +368,10 @@ change there is deliberate and updates this section.
   `MAX_DOCUMENT_BYTES` (1 MiB). `documentList(files)` is what a compile takes: sorted, each path once,
   names the server refuses marked `name` anew on every call. `textBytes(text)` is a text's UTF-8 length,
   `caseSpellings(paths)` judges many paths for case twins in one pass.
+- **A new document** (`new-document.ts`): `newDocumentPlace(document, taken, locale)` gives its id, key and file. The
+  folder follows the workspace's `defaultLocale` (German without one), never the person's language; the writing page
+  and the Word import both call it. `takenByDocuments(models, paths, proposed)` collects what is not free;
+  `documentKey(department, id)` builds the key. It only decides where new documents go.
 - **Paths** (`paths.ts`): `isSafeRelativePath(path)` = a normalized relative POSIX path that stays
   inside: at most `MAX_PATH_LENGTH` (512) characters, no leading `/`, no `\`, no `:` (drive
   letters), no control characters, no empty, `.` or `..` segment (also the zip-slip check).

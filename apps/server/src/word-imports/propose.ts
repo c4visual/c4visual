@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   InvalidChangesDetails,
   ProposalBehindDetails,
+  ProposedDocument,
   SaveWordImportRequest,
   SaveWordImportResponse,
   WordImportFileText,
@@ -13,16 +14,15 @@ import {
   type CompanyModel,
   contentIdOf,
   type DocumentKey,
-  type DocumentKind,
   documentFolder,
   type EditOperation,
-  elementsOfKind,
-  isPortablePathSegment,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
   type ModelDocument,
-  type OrgKey,
-  suggestId,
+  type NewDocument,
+  newDocumentPlace,
+  type TakenByDocuments,
+  takenByDocuments,
 } from "@c4visual/model";
 import { type GitWorkspace, type Signature, toStoredText } from "@c4visual/workspace";
 import { and, eq, inArray } from "drizzle-orm";
@@ -32,7 +32,7 @@ import { proposalEvents, proposalOperations, proposals } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { workspacePaths } from "../model/documents.ts";
 import type { CompiledFiles } from "../model/model-service.ts";
-import { documentKey, type OpenDocument, openDocuments } from "../proposals/proposed-documents.ts";
+import { openDocuments } from "../proposals/proposed-documents.ts";
 import {
   appendOperations,
   authorizePlan,
@@ -139,7 +139,7 @@ async function proposeGroup(
   const paths = folders.map((folder) => `${folder}x.md`).sort();
   authorizePlan(principal, { action: "propose", target }, { paths }, transport, []);
   for (const path of paths) requireWritable(path);
-  const folderLocale = (await deps.workspaceLocale()) ?? "de";
+  const folderLocale = await deps.workspaceLocale();
   const title = titleOf(group.about, model, locale);
 
   /** What the files change on the target, or on the open proposal, as the documents are there. */
@@ -460,7 +460,8 @@ function plannedDocument(
     const own = ownText(model, document);
     const path =
       own ??
-      names.choose(document.name, {
+      names.choose({
+        name: document.name,
         department: document.department,
         kind: document.documentKind ?? "work_instruction",
         key: document.key,
@@ -473,7 +474,7 @@ function plannedDocument(
     };
   }
   const { department, name, kind, process, step, system } = row;
-  const { id, path } = names.choose(name, { department, kind });
+  const { id, path } = names.choose({ name, department, kind });
   const describes: AddDocument["describes"] =
     process !== undefined
       ? [{ target: process, ...(step === undefined ? {} : { step }) }]
@@ -494,75 +495,32 @@ function plannedDocument(
   };
 }
 
-/** The folder of a kind of document below its department's folder or `catalog/`, as the example workspace has it. */
-const FOLDERS: Readonly<Record<Locale, Readonly<Record<DocumentKind, string>>>> = {
-  de: { work_instruction: "anleitungen", test_case: "testfaelle", system_guide: "anleitungen" },
-  en: { work_instruction: "instructions", test_case: "test-cases", system_guide: "guides" },
-};
-
 /**
  * Ids and file names that are free on the target, in the proposal the files join and in every open proposal for the
- * target. An id and its file get the same number, so that one is found by the other.
+ * target (`newDocumentPlace`).
  */
 class FreeNames {
-  private readonly keys: Set<string>;
-  private readonly paths: readonly string[];
-  private readonly files: Set<string>;
-  private readonly locale: Locale;
+  private readonly taken: TakenByDocuments;
+  private readonly locale: Locale | undefined;
 
-  constructor(on: readonly CompiledFiles[], open: readonly OpenDocument[], locale: Locale) {
-    const documents = on.flatMap(({ result }) => elementsOfKind(result.model, "document"));
-    this.paths = on.flatMap(workspacePaths);
+  constructor(
+    on: readonly CompiledFiles[],
+    open: readonly ProposedDocument[],
+    locale: Locale | undefined,
+  ) {
+    this.taken = takenByDocuments(
+      on.map(({ result }) => result.model),
+      on.flatMap(workspacePaths),
+      open,
+    );
     this.locale = locale;
-    this.keys = new Set([
-      ...documents.map(({ key }) => key),
-      ...open.map(({ document }) => document),
-    ]);
-    this.files = new Set(
-      [
-        ...this.paths,
-        // Also a text a document names and the workspace lacks: it would become the text of both.
-        ...documents.flatMap(({ file }) => file ?? []),
-        ...open.flatMap(({ file }) => file ?? []),
-      ].map((path) => path.toLowerCase()),
-    );
   }
 
-  choose(
-    name: string,
-    document: {
-      readonly department?: OrgKey | undefined;
-      readonly kind: DocumentKind;
-      /** Of a document that is already there and gets a file. */
-      readonly key?: DocumentKey;
-    },
-  ): { id: string; path: string } {
-    const { department, kind } = document;
-    const isTaken = (key: DocumentKey) => key !== document.key && this.keys.has(key);
-    const folder = this.spelled(
-      `${documentFolder(department === undefined ? {} : { department })}${FOLDERS[this.locale][kind]}/`,
-    );
-    const fileOf = (id: string) => `${id.toLowerCase().replaceAll("_", "-")}.md`;
-    const id = suggestId(
-      name,
-      (candidate) =>
-        isTaken(documentKey(department, candidate)) ||
-        this.files.has(`${folder}${fileOf(candidate)}`.toLowerCase()) ||
-        // Only the name: a folder that cannot be written to would refuse every one (`requireWritable`).
-        !isPortablePathSegment(fileOf(candidate)),
-      "document",
-    );
-    const path = `${folder}${fileOf(id)}`;
-    this.keys.add(documentKey(department, id));
-    this.files.add(path.toLowerCase());
-    return { id, path };
-  }
-
-  /** The folder as the workspace writes it already: Windows has no second one in other letter case. */
-  private spelled(folder: string): string {
-    const lower = folder.toLowerCase();
-    const known = this.paths.find((path) => path.toLowerCase().startsWith(lower));
-    return known === undefined ? folder : known.slice(0, folder.length);
+  choose(document: NewDocument): { id: string; path: string } {
+    const { id, key, file } = newDocumentPlace(document, this.taken, this.locale);
+    this.taken.keys.add(key);
+    this.taken.files.add(file.toLowerCase());
+    return { id, path: file };
   }
 }
 

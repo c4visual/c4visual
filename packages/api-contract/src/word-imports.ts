@@ -192,6 +192,8 @@ export const ProposedDocument = z.object({
   document: DocumentKeySchema,
   /** The name it gets; left out for a document that is already there. */
   name: z.string().optional(),
+  /** The file its text gets there: no other new document may take it. Left out when it gets none. */
+  file: z.string().optional(),
 });
 
 export type ProposedDocument = z.infer<typeof ProposedDocument>;

@@ -23,7 +23,7 @@ address and gets no mail.
 | Somebody else has to decide on an open proposal now, because a commit was added or its target moved | those who decide now, once for each proposal |
 | A proposal its department could approve conflicts with its target | every Expert and admin, once for each proposal |
 | Something new came under „To do“ in the last week | the key users of the department; for documents about systems and departments without a key user the Experts and admins. **One summary on Monday**, with numbers only |
-| An Expert marked a comment as Rückfrage („Changes requested“) | the proposal's author |
+| Somebody who may decide on the proposal marked a comment as Rückfrage („Changes requested“): an Expert, an admin or, for documents of their department, a key user | the proposal's author |
 | Someone else commented | the author |
 | The author replied | everyone who asked a Rückfrage on that proposal |
 | The proposal was accepted or declined | the author |
@@ -80,6 +80,34 @@ address and gets no mail.
 
 The in-app notifications (the numbers at „Review“ and „My area“, „To do“, the unread markers, „My proposals“) work with or
 without mail.
+
+## What changes with release 0.6.1
+
+Does your install send mails already? Then more people get some from 0.6.1 on, above all your **key users**. An install without mail sends none of these; the other changes of 0.6.1 come there too.
+
+| New or different | Who gets it | The first one comes |
+|---|---|---|
+| **A document waits for approval.** Somebody proposed a change of nothing but documents of one department | The key users of that department. Until now they got no mail about proposals of other people. Experts and admins get this one only when the department has no key user besides the author | With the first such proposal after the upgrade, some ten minutes after it was sent. Whoever wrote it gets none |
+| **Such a proposal needs an Expert after all**: it is in conflict, or somebody added more than documents | Experts and admins, once for each reason | When it happens for the first time |
+| **The weekly summary**: how much waits under „To do“ („Zu erledigen“) | Key users, Experts and admins, each only when something was added for them since the last Monday | On the **second** Monday after the upgrade at the earliest, from 05:00 UTC (in Germany 6 a.m. in winter, 7 a.m. in summer). The first Monday only takes note |
+
+**The upgrade itself sends no mail** about what is already open that day. You find it under „To do“ and in „Review“ („Prüfung“). A mail that was already waiting to
+be sent still goes out, to whoever decides now.
+
+**Check that your key users can be reached.** When none of a department's key users has an email address, or all of them turned the
+mails off, nobody gets a mail about such a proposal. Up to 0.6.0 every Expert and admin got one. It then waits under „To do“ and in the list at
+„Review“ until somebody looks there.
+
+*Before you upgrade:* make sure that the key users have an email address. Tell your key users that these mails will come, and what for. Update your record of processing activities, and tell the works council if you have one
+([what else to tell it](documents.md#who-approved-a-text-is-visible-to-everyone)).
+
+**Who turns them off, and where:**
+
+- *Each person for themselves:* account menu (the initials, top right) → „Notifications“ („Benachrichtigungen“) → „Review requests“
+  („Prüfanfragen“). This one switch covers both the approvals and the weekly summary. It is on until the person turns it off.
+- *An admin for everybody:* only all mails together, [as below](#turn-it-off). There is no switch for one kind of mail, and an admin cannot set
+  the switch of another person.
+- *Whoever should not approve texts* must not have the role key user for the department. Then they get none of its mails either.
 
 ## Before you turn it on
 
