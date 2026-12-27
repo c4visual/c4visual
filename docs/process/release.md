@@ -123,8 +123,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    follow `latest` have the version before step 6. Steps 6 and 7 confirm what is out; what they
    find is repaired by the next patch release.
 5. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
-   it. This starts the release workflow only: the gate is the CI run on `main` of the same commit, and
-   the tag starts no second one. The release builds/validates its actual OCI
+   it. This starts the release workflow only: the gate is the finished CI run of the same
+   commit, on `main` or started by hand, and the tag starts no other. The release builds/validates its actual OCI
    and assets again and starts both, the image and the `.vsix`; then the isolated publishing job rechecks the gates and hashes before it
    obtains registry credentials or requests a signature. A pre-existing GitHub release is refused
    before publication. The final publisher's existing `contents: write` token also lists releases,

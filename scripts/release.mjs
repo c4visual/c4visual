@@ -144,7 +144,7 @@ export function untaggedVersion(cwd = ROOT) {
 /**
  * The CI jobs a release needs green on its exact commit. The Kubernetes job (deploy/kubernetes,
  * ADR-0001) runs its smoke test on every run that is not a pull request (scripts/ci-scope.mjs),
- * so on `main` and a `v*` tag its success is a real run, never a skipped step. The same holds for
+ * so on `main` its success is a real run, never a skipped step. The same holds for
  * the VS Code extension's smoke test: the release publishes the .vsix on the Marketplace, where a
  * version is never replaced (ADR-0047).
  */

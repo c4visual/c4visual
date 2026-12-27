@@ -194,7 +194,7 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
   }
 });
 
-test("the release takes the green run of main on the tagged commit, and waits for no other", () => {
+test("the release takes a finished green run on the tagged commit, and waits for no other", () => {
   const run = { head_sha: sha, event: "push", status: "completed", conclusion: "success" };
   const main = { ...run, id: 1, head_branch: "main" };
   // As with 0.6.0: a run that the tag started was still going when both preflights passed.

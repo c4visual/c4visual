@@ -91,5 +91,5 @@ repository only. The job `windows` now also runs the command line's tests.
 ## Update 2026-12-27: a release tag starts no CI run
 
 A `v*` tag no longer starts CI. The release requires a finished green run on exactly the tagged commit
-(`preflight` in `scripts/release.mjs`), and that is the run on `main` from before the tag. The run a tag
-started was never waited for: it cost a second full run and could only turn red after the publication.
+(`preflight` in `scripts/release.mjs`), which is the run on `main` from before the tag, or one started by
+hand on that commit. The run a tag started was never waited for: it cost a second full run and could only turn red after the publication.

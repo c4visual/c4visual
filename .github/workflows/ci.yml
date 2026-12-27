@@ -2,8 +2,9 @@ name: CI
 
 # One run per commit: pull requests (story branches, Dependabot) and `main` after a merge. A
 # push to a branch without a PR starts nothing; "Run workflow" (workflow_dispatch) runs CI on any
-# branch by hand. A `v*` tag starts none: the release needs the green run on `main` of the same
-# commit (scripts/release.mjs, `preflight`), and a second one would gate nothing. A draft pull request runs
+# branch by hand. A `v*` tag starts none: the release needs a finished green run on its commit
+# (scripts/release.mjs, `preflight`), which is that of `main` or one started by hand, and a second one
+# would gate nothing. A draft pull request runs
 # nothing: every job is skipped until the PR is marked ready for review (ready_for_review), so a
 # story's work in progress and its review round cost no runner time (2026-11-15).
 on:
