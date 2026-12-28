@@ -1,4 +1,16 @@
 {
+  "C4V-CAP-001": {
+    "fix": [
+      "There is a system or module for it: enter the capability there. It is not enough that a process names it.",
+      "The system is entered for the parent capability only: enter this one in the system as well.",
+      "The department uses a tool of its own for it: record it as a local system, and enter the capability there. A warning appears for it until IT has reviewed it.",
+      "There really is no system: the finding stays and shows the gap.",
+      "The company does not need the capability, or it is there already under another name: remove the entry, also from the processes that name it."
+    ],
+    "matters": "Either this work is done without a system, or an entry is missing. In both cases the capability map shows a gap here, and decisions are based on it.",
+    "means": "No system and no module is entered as supporting this capability. Only capabilities with no others below them are checked.",
+    "name": "Capability without a supporting system"
+  },
   "C4V-DOC-001": {
     "fix": [
       "The file does not exist: check the name, upper and lower case too, or add the file.",
@@ -7,9 +19,355 @@
       "Both are named: remove one of them.",
       "Nobody needs the document any more: delete the entry."
     ],
-    "matters": "Somebody who needs the instructions may not find them. A change with a new error is not saved.",
+    "matters": "Somebody who needs the instructions may not find them.",
     "means": "The document is recorded, but C4visual does not know where its text is. The message gives the reason.",
     "name": "Document without a valid text"
+  },
+  "C4V-DOC-002": {
+    "fix": [
+      "The text is needed: add a document in the same department that names the file with `file`. If the file is in the catalog, the document belongs there too.",
+      "A document still names another, older file: change the file name there.",
+      "The text is out of date or a duplicate: delete the file.",
+      "The text is not meant to appear in C4visual at all: keep the file outside the folders `departments` and `catalog`."
+    ],
+    "matters": "Nobody finds this text in the app, even if it holds important instructions.",
+    "means": "A folder of a department or of the catalog has a text file that ends in `.md`. No document names it.",
+    "name": "Text file without a document"
+  },
+  "C4V-DOC-003": {
+    "fix": [
+      "Another process has replaced it: assign the document to that one instead of the archived one, and check whether the text is still right.",
+      "The document also belongs to processes that still run: remove only its link to the archived one.",
+      "Nobody needs the document any more: delete it.",
+      "The process does still run: restore it."
+    ],
+    "matters": "Somebody could work by instructions that no longer apply. And the new process may lack them.",
+    "means": "The document describes a process, or a step of a process, that is archived. So the department no longer runs it.",
+    "name": "Document for an archived process"
+  },
+  "C4V-DOC-004": {
+    "fix": [
+      "The step was deleted or drawn again: assign the document to the step that replaces it.",
+      "The text is about the whole process: assign it to the process.",
+      "The document still applies to other steps: remove only its link to this one.",
+      "An event, a gateway or an expanded sub-process in the diagram is meant: record it as a step first, because only tasks count by themselves.",
+      "The step no longer exists and nobody needs the text: delete the document."
+    ],
+    "matters": "Whoever reads the process does not find the instructions at the step they are meant for.",
+    "means": "The document describes a step that the process does not have. It is neither among the recorded steps nor a task in the diagram.",
+    "name": "Document for an unknown step"
+  },
+  "C4V-DOC-005": {
+    "fix": [
+      "The file is not saved as UTF-8: open it in a text editor and save it with the encoding UTF-8. A renamed Word document is no text file.",
+      "The file is too large: split the text into several documents.",
+      "The name is not allowed: rename the file, and change the name at the document as well. Two names must not differ in upper and lower case only.",
+      "Nobody needs the text: delete the file, and also the document that names it."
+    ],
+    "matters": "If the file of a document cannot be read, its text is missing for the people who work by it. A name that is not allowed can cause problems on other computers.",
+    "means": "C4visual cannot read a text file that ends in `.md`, or its name is not allowed. The message gives the reason. All other files are read as usual.",
+    "name": "Text file not readable"
+  },
+  "C4V-DOC-006": {
+    "fix": [
+      "There is none yet: write one for the whole process or for one of its steps.",
+      "It is kept in another system: add a document with a link to it.",
+      "It is in C4visual already: assign it to this process, and check its kind. A test case does not count.",
+      "Another process describes a step and has an instruction: link the step to that process.",
+      "The department needs no work instructions: an admin can turn the warning off for it."
+    ],
+    "matters": "Whoever fills in for somebody or is new does not find in C4visual how the work is done.",
+    "means": "This process is on a value stream, but there is no work instruction for it or for any of its steps. Normally C4visual warns only once the department has a work instruction of its own. An admin can change that.",
+    "name": "Process without a work instruction"
+  },
+  "C4V-FILE-001": {
+    "fix": [
+      "The ID in the block is misspelled: change it so that it matches the folder name exactly.",
+      "The file is in the wrong folder: move it to the folder of its department.",
+      "The folder has the wrong name: move all files of the department to a folder with its ID. An admin then checks that the department's rights belong to this ID.",
+      "The block was left over when a file was copied: delete it."
+    ],
+    "matters": "C4visual decides by the folder which department maintains something and may change it. Here the content belongs to one department but lies with another.",
+    "means": "Every department has a folder of its own, named exactly like its ID. In this file there is a department with another ID than the folder.",
+    "name": "Department in the wrong folder"
+  },
+  "C4V-FILE-002": {
+    "fix": [
+      "The entry holds for the whole company: move it to a file in the folder `catalog`. This is also the place for a value scale.",
+      "Only this department uses the system, the interface or the data: put the entry into the block of the department, and write `local` before it. A warning appears for it until IT has reviewed it.",
+      "It is a document of the department: put it into the block of the department.",
+      "A department is in the catalog: move it to its own folder under `departments`.",
+      "The same thing is recorded in the right place already: delete the entry here."
+    ],
+    "matters": "The place says who is responsible for an entry. In the wrong place, a department maintains something that holds for everybody, or IT maintains something that belongs to a department.",
+    "means": "The entry is not allowed in this file. Shared entries such as systems and master data are in the catalog. What belongs to a department is in its folder, and there in its `department` block.",
+    "name": "Entry in the wrong place"
+  },
+  "C4V-FILE-003": {
+    "fix": [
+      "Several blocks have a name: keep it in the main block only. Also move the description, sites, parent department, tags, link and properties there.",
+      "No block has a name: write it in quotation marks after the ID, in the block that describes the department.",
+      "The file with the main block was deleted or moved: bring it back, or add the block again.",
+      "The block is a copy that nobody needs: delete it."
+    ],
+    "matters": "It is not clear which block describes the department. What a reported block says about the department itself does not count, for example which systems it uses.",
+    "means": "A department may be split across several files. But exactly one of its blocks must carry the display name. Here several blocks carry it, or none does.",
+    "name": "Department named more than once or never"
+  },
+  "C4V-FILE-004": {
+    "fix": [
+      "Move the statement to the block that carries the display name.",
+      "If it is there already, check which one is right, and delete it here.",
+      "If it is out of date, delete it."
+    ],
+    "matters": "C4visual does not use the statement at this place. Whoever changes it there sees no effect in any view.",
+    "means": "This department is split into several blocks. A block without a display name holds a statement that may only be in the main block with the name: parent department, sites, description, tags, link or properties. Roles, processes, used systems and local elements are allowed there.",
+    "name": "Statement outside the main block"
+  },
+  "C4V-FILE-005": {
+    "fix": [
+      "The file is missing: add it at the top level, beside the folders `catalog` and `departments`, with the content `{ \"dslVersion\": \"0\" }`.",
+      "The setting is missing or wrong: write `\"dslVersion\": \"0\"`.",
+      "The file is damaged: look for a missing or extra comma, quotation mark or bracket.",
+      "The files come from a newer C4visual: have the installation updated instead of changing the version."
+    ],
+    "matters": "C4visual then reads not a single file. All views stay empty, and other errors are not reported.",
+    "means": "The file `c4visual.json` says in which version of the language the files are written. It is missing, cannot be read, names no version, or names one that this C4visual does not know.",
+    "name": "Language version missing or unknown"
+  },
+  "C4V-FILE-006": {
+    "fix": [
+      "A `.c4v` file for everybody belongs in the folder `catalog`, one of a department in its folder under `departments`, not directly in `departments`.",
+      "A `.bpmn` file always belongs in the folder of a department, never in the catalog. Then check that its process still names it with the right path.",
+      "The folder is misspelled: rename it. Upper and lower case count.",
+      "Nobody needs the file: delete it."
+    ],
+    "matters": "Everything in the file is missing from the views. References to it lead nowhere.",
+    "means": "This file is in a place where C4visual reads no files of this kind. It is passed over.",
+    "name": "File outside the folders"
+  },
+  "C4V-ID-001": {
+    "fix": [
+      "It is the same thing twice: move missing details to one of the two entries, and delete the other.",
+      "They are different things: give one of them another ID, and change the references that mean it. Change the ID directly in the text, because renaming in the editor changes both.",
+      "A file was copied: delete the copy, or change the IDs in it."
+    ],
+    "matters": "The second entry is missing from the views. References that mean it point to the first one, and nobody notices.",
+    "means": "Two entries have the same ID, that is the same short name in the files. C4visual takes only the first. The message says which file holds it.",
+    "name": "ID used twice"
+  },
+  "C4V-ID-002": {
+    "fix": [
+      "Rename the ID in the editor. All references change with it. The message often suggests a suitable form.",
+      "For a department, the ID is also the name of its folder. Change both by hand, and all references too. An admin must then assign the department's rights again.",
+      "Change the ID of a process step directly in the text, also where a document names the step.",
+      "If the ID should stay as it is, the finding stays too."
+    ],
+    "matters": "When IDs are written in different ways, people mistype references more easily, because upper and lower case count.",
+    "means": "An ID should have only lowercase letters, digits and single underscores between them, and start with a letter, for example `customer_order`. This one is written differently. It works all the same.",
+    "name": "ID in a different style"
+  },
+  "C4V-ID-003": {
+    "fix": [
+      "Give the entry in the catalog another ID. This is usually easier: when you rename it in the editor, the references change with it.",
+      "If the department should be the one to change, change its ID, the name of its folder and all references by hand. An admin must then assign the department's rights again.",
+      "If the department was recorded as a system or an actor too by mistake, delete that entry."
+    ],
+    "matters": "A reference with a dot can then mean two things: a part of the system or something of the department. C4visual could take the wrong one.",
+    "means": "The ID of this department is also the ID of a system, an actor, a zone, an asset, or of master data or transaction data in the catalog. This is about the ID, not the display name.",
+    "name": "Department has the ID of another entry"
+  },
+  "C4V-IF-001": {
+    "fix": [
+      "Enter the master data or transaction data that is transferred.",
+      "If the data is not recorded yet, add it first.",
+      "If you do not know, ask the department that owns the interface, or IT.",
+      "If the interface no longer exists, delete the entry."
+    ],
+    "matters": "Nobody can see what is affected when the interface fails. C4visual can also report a manual handover although the connection exists.",
+    "means": "The interface connects two sides, but nobody has entered which data it transfers.",
+    "name": "Interface without data"
+  },
+  "C4V-IF-002": {
+    "fix": [
+      "Check with IT whether the transfer can be automated. Then enter the new protocol.",
+      "If it has long been automatic, correct the protocol. If somebody only starts it by hand, that belongs to the trigger.",
+      "If automating it is not worth it, the finding stays. The entry is right all the same.",
+      "If nobody transfers this data any more, delete the entry."
+    ],
+    "matters": "This takes time on every occasion and causes mistakes. When the person is away, the data is not transferred.",
+    "means": "This interface is recorded as manual: somebody exports and imports the data, or types it in again.",
+    "name": "Transfer by hand"
+  },
+  "C4V-IF-003": {
+    "fix": [
+      "One of the two sides is entered wrongly: correct it.",
+      "The data goes from one module of the system to another: enter the two modules.",
+      "Two separate installations of the same system exchange data: record them as two systems.",
+      "No data is transferred: delete the interface."
+    ],
+    "matters": "The real other side is missing. Whoever changes it or switches it off cannot see that this transfer depends on it.",
+    "means": "The source and the target of this interface are the same element. But an interface connects two different ones.",
+    "name": "Interface to itself"
+  },
+  "C4V-KPI-001": {
+    "fix": [
+      "Describe in one or two sentences what is counted and what is not.",
+      "If the definition is not agreed yet, settle it with the departments that work with the number. Until then the warning rightly stays.",
+      "If nobody uses the KPI any more, remove it."
+    ],
+    "matters": "Everyone then understands something different by it, for example revenue with or without credit notes. In meetings there are two numbers, and both are “right”.",
+    "means": "Nobody has described what this KPI measures.",
+    "name": "KPI without a definition"
+  },
+  "C4V-KPI-002": {
+    "fix": [
+      "Name with `from` the field or the data it is computed from.",
+      "If it is computed from other KPIs, enter the formula with `formula`.",
+      "If the data is not described yet, record that first. Until then the finding can stay."
+    ],
+    "matters": "C4visual has no answer to the question where the number comes from. When a system changes, nobody sees that the KPI may be affected.",
+    "means": "This KPI does not say from which data, or from which other KPIs, it is computed. That is allowed: you may record a KPI before its data is described.",
+    "name": "KPI not linked to data yet"
+  },
+  "C4V-KPI-003": {
+    "fix": [
+      "Name the field with the value in `from`, for example the net amount instead of the whole invoice.",
+      "If you want to count, use `count` for the number of records or `distinct` for the number of different values.",
+      "If the field does hold numbers, correct its type: `number`, `amount` or `quantity`."
+    ],
+    "matters": "This number cannot be computed. Whoever builds the report has to guess what is meant.",
+    "means": "The KPI takes a sum, an average, a smallest or a largest value. But what it names for this is no number, amount or quantity, or it is whole records instead of a field.",
+    "name": "Calculation without a numeric field"
+  },
+  "C4V-KPI-004": {
+    "fix": [
+      "Start the path at the data of the KPI, and follow the references from there with `->`, for example from the invoice to the customer and to its customer group.",
+      "If `from` names the wrong data, correct it there.",
+      "If the data are lines of a header and that is not recorded, add `partOf` to them.",
+      "If the statement is not needed, remove it."
+    ],
+    "matters": "Nobody can tell which record of the KPI belongs to which value. An analysis by it would be a guess.",
+    "means": "The KPI names a field for its time, breakdown, filter or unit. But the path to it does not start at the data the KPI is computed from, nor at the header of that data, such as the invoice of an invoice line.",
+    "name": "Field outside the KPI's data"
+  },
+  "C4V-KPI-005": {
+    "fix": [
+      "Go through the circle in the message, and correct the formula that names the wrong KPI. The error then goes away for the others in this circle too, unless they are also in another one.",
+      "If one of the KPIs is really computed directly from data, remove its formula and name the data with `from`.",
+      "If the same name stands for something else, such as last year's value, record a KPI of its own for it."
+    ],
+    "matters": "No KPI in this circle can be computed, because each one waits for another.",
+    "means": "The formula of this KPI leads back to the KPI itself, directly or through the formulas of other KPIs. The message shows the circle.",
+    "name": "Circular reference in formulas"
+  },
+  "C4V-KPI-006": {
+    "fix": [
+      "If the last state should count, as it usually does for stocks, add `overTime last`.",
+      "If the first state or the average should count, use `overTime first` or `overTime average`.",
+      "If the data is no snapshot at all but single transactions such as invoices, remove `snapshot periodic` from the data."
+    ],
+    "matters": "If a report adds up three month-end stocks, it shows about three times the real stock for the quarter.",
+    "means": "The KPI is based on periodic snapshots, that is on a state such as the stock at the end of the month. It does not say which value counts for a quarter or a year.",
+    "name": "Snapshot values without a rule over time"
+  },
+  "C4V-KPI-007": {
+    "fix": [
+      "Name the date with `time`.",
+      "If the date stands at the header, for example on the invoice and not on the line, name the field of the header. C4visual does not take it by itself.",
+      "If the date field exists but does not have the right type, give it the type `date` or `datetime`.",
+      "If the data has no such date at all, record it there as a field of the type `date`, and name it at the KPI with `time`."
+    ],
+    "matters": "Revenue by invoice date and revenue by delivery date give different numbers for the same month.",
+    "means": "The KPI names no date by which it is reported. Otherwise C4visual takes the only date field of its data, but here there is none or more than one.",
+    "name": "Unclear which date counts"
+  },
+  "C4V-KPI-008": {
+    "fix": [
+      "If both mean the same, agree on one definition. Keep one KPI, change the reports and formulas to it, and then remove the other. Reports can show the KPI of any department.",
+      "If they mean different things, give them names that show the difference, such as “Service revenue”.",
+      "If only one of the aliases is in the way, remove it from one of the two."
+    ],
+    "matters": "Two reports show “Revenue” and give different numbers. Nobody can see from the name that different things are meant.",
+    "means": "Two departments each have a KPI of the same name. The aliases of a KPI count too, and capitals, spaces and punctuation make no difference.",
+    "name": "Same KPI name in two departments"
+  },
+  "C4V-KPI-009": {
+    "fix": [
+      "Break the KPI down by the unit: add `by` with the path to the field of the unit.",
+      "If there is a field with the converted value, for example in the company's own currency, compute the KPI from it.",
+      "If all records have the same unit, replace what `unit` names at the field with the value by the fixed unit, for example `unit \"EUR\"`.",
+      "If a filter leaves only one unit, the finding stays all the same. Add `by` then too."
+    ],
+    "matters": "Euros and dollars, or pieces and metres, end up in one sum. That number means nothing, but it looks right.",
+    "means": "The KPI takes a sum or an average over values whose unit can differ from record to record, such as the currency of an invoice. But it is not broken down by that unit.",
+    "name": "Different units added up"
+  },
+  "C4V-KPI-010": {
+    "fix": [
+      "If the tool is needed, an Expert promotes it to the catalog. If it is there already, they map it.",
+      "If the report should move, build it in a system of the catalog, and then change the system here.",
+      "If the report names the wrong system, correct it.",
+      "If the report no longer exists, remove it."
+    ],
+    "matters": "Such reports often depend on a single person. If that person is away or the file is lost, the numbers are missing.",
+    "means": "This report is built in a tool of the department's own, often an Excel file. The tool is not in IT's catalog.",
+    "name": "Report outside the IT catalog"
+  },
+  "C4V-KPI-011": {
+    "fix": [
+      "If the system gets the master data through an interface, record it, or add this data to it.",
+      "If the system uses it, enter the system as a consumer, at the attribute group the message names. An entry only at the master data as a whole is not enough when it has attribute groups. Then also record the interface through which it gets the data.",
+      "If the transaction data is created in another system, correct its origin.",
+      "If the field references the wrong master data, correct the reference."
+    ],
+    "matters": "Either a data flow is missing from the model, or somebody types the numbers in. Then invoices and customers do not reliably match, and analyses by customer go wrong.",
+    "means": "A system creates transaction data, such as invoices, and they hold the number of a master data record, such as the customer. According to the model, this system neither leads these numbers nor uses them nor gets them through an interface.",
+    "name": "Creating system lacks the master data"
+  },
+  "C4V-KPI-012": {
+    "fix": [
+      "Record the interface that delivers the data to the tool. If there is one already, add the data to it.",
+      "If somebody downloads the data by hand, for example to Excel, record that as a manual interface.",
+      "If the data is in a data warehouse in that system, record the table with `loadsFrom`, and name exactly the data from the message in `holds`.",
+      "If the report names the wrong tool or the wrong KPI, correct the report.",
+      "If the KPI names the wrong data, correct the KPI."
+    ],
+    "matters": "Nobody knows how old the numbers in the report are. If IT changes the system that delivers, the report can fail without warning.",
+    "means": "The report shows KPIs, but the model does not say how their data gets into the tool of the report. The tool does not create the data itself, no interface brings it there, and no data warehouse table in that system holds it.",
+    "name": "Data path to the report not recorded"
+  },
+  "C4V-KPI-013": {
+    "fix": [
+      "Check the spelling, upper and lower case too. The message names the values there are.",
+      "Name the code from the code list, not its label.",
+      "If the value really exists in the system, add it to the code list of the field.",
+      "If it no longer exists, remove it from the filter. If it is the only one, remove the whole filter."
+    ],
+    "matters": "The filter has no effect for this value. What should be left out is counted, or what should count is missing.",
+    "means": "The KPI filters its data by a value the field does not have. It is not in the code list of the field. For a yes/no field without a code list, only `true` and `false` count.",
+    "name": "Filter value that does not exist"
+  },
+  "C4V-KPI-014": {
+    "fix": [
+      "If the KPI is computed from other KPIs, remove `from`. Its data then comes from those KPIs.",
+      "If it is computed directly from data, remove the formula.",
+      "If you need both numbers, record two KPIs with different names."
+    ],
+    "matters": "The two ways can give different numbers. Nobody can say which one is the KPI.",
+    "means": "This KPI has two ways of being computed: a formula over other KPIs, and data of its own with `from`. Only one of them can apply.",
+    "name": "KPI with both a formula and its own data"
+  },
+  "C4V-KPI-015": {
+    "fix": [
+      "Filter by a field with codes or yes/no values, for example by the document type.",
+      "If the field does hold fixed codes, give it the type `code`, and ideally a code list.",
+      "If it is about a period, you need no filter: `time` names the date the KPI is reported by.",
+      "If it is about sites or legal entities, break the KPI down by them with `by` instead of filtering."
+    ],
+    "matters": "On an amount or a date such a filter hardly ever matches, on free text only with exactly the same spelling. The KPI can then easily show a wrong number.",
+    "means": "The KPI filters by a field that holds neither codes nor yes/no values but, for example, an amount, a date or free text. A filter only compares with single values that must be exactly the same.",
+    "name": "Filter on an unsuitable field"
   },
   "C4V-LOC-001": {
     "fix": [
@@ -22,6 +380,17 @@
     "means": "A department has recorded a tool, an interface or data that is not in IT's catalog. This is also called shadow IT. It is no reproach: IT has just not reviewed the entry yet.",
     "name": "Local element, not reviewed yet"
   },
+  "C4V-LOC-002": {
+    "fix": [
+      "Both are the same: an Expert maps the department's entry to the entry in the catalog.",
+      "They are two different things: give the department's entry a clearly different name. Adding a word is often not enough. If the finding stays, the ID is still too similar. An Expert can change it.",
+      "It is something of its own and is needed: an Expert promotes it to the catalog. That ends this finding too.",
+      "The department no longer uses it: remove its entry, also from the steps that still name it."
+    ],
+    "matters": "If the same thing is in the model twice, neither entry shows who really uses it.",
+    "means": "A department has recorded something that has the same or almost the same name as an entry in IT's catalog, or a similar ID. The two may be the same thing. C4visual compares only names and IDs.",
+    "name": "Local element similar to the catalog"
+  },
   "C4V-MD-001": {
     "fix": [
       "Enter the system in which the data is maintained and from which the others get it.",
@@ -29,9 +398,20 @@
       "If another system leads for some of the details, split the master data into attribute groups.",
       "If the data is created anew with every transaction, like an order, record it as transaction data."
     ],
-    "matters": "When two systems say different things, nobody can tell which one is right. A change with a new error is not saved.",
+    "matters": "When two systems say different things, nobody can tell which one is right.",
     "means": "For this master data, or one of its attribute groups, nobody has said in which system it is maintained as the authority. Every attribute group needs exactly one leading system.",
     "name": "Master data without a leading system"
+  },
+  "C4V-MD-002": {
+    "fix": [
+      "Decide with the departments which system counts, and remove the others as leading systems.",
+      "One of the systems only receives the data: enter it as a consumer instead.",
+      "Each system leads for a different part of the details: split the master data into attribute groups, each with its leading system. The leading system and the fields are then only in the attribute groups.",
+      "A system and its module are entered: keep only one of the two."
+    ],
+    "matters": "When the systems say different things, the model does not tell which one is right.",
+    "means": "This master data, or one of its attribute groups, has more than one leading system. There may be only one. A system and one of its modules count as two as well.",
+    "name": "More than one leading system"
   },
   "C4V-MD-003": {
     "fix": [
@@ -44,16 +424,135 @@
     "means": "This master data names a system that uses it. But no interface brings it there.",
     "name": "Master data without an interface"
   },
+  "C4V-MD-004": {
+    "fix": [
+      "The tool really leads the data: an Expert reviews it and promotes it to the catalog.",
+      "It is in the catalog already under another name: an Expert maps it to that entry.",
+      "The data is really maintained in another system: enter that one as the leading system.",
+      "The data would be better kept in a system run by IT: plan the move, and change the leading system afterwards."
+    ],
+    "matters": "Others rely on this data. Perhaps nobody backs it up, and perhaps only one person knows the tool.",
+    "means": "The leading system of this master data, or of one of its attribute groups, is a tool that a department recorded itself. IT has not reviewed it yet.",
+    "name": "Leading system not reviewed yet"
+  },
+  "C4V-MD-005": {
+    "fix": [
+      "Write the statement into each attribute group it applies to, and remove it from the master data as a whole. Consumers may stay there.",
+      "The attribute groups already say everything: remove only the statement outside them.",
+      "The same system leads for all details and the split is not needed: move everything from the attribute groups to the master data as a whole, then remove the groups. Steps and interfaces that name a group must then name the master data."
+    ],
+    "matters": "It is unclear which attribute group the statement is meant for. The overview of the master data counts only what the attribute groups say.",
+    "means": "This master data is split into attribute groups. Even so, a leading system (`leading`) or a maintaining department (`maintainedBy`) is also stated for the master data as a whole. Both then belong in the attribute groups.",
+    "name": "Responsibility outside the attribute groups"
+  },
+  "C4V-MD-006": {
+    "fix": [
+      "Move the field into the attribute group it belongs to.",
+      "It fits into none: add another attribute group with its leading system.",
+      "The same system leads for all fields and the split is not needed: move everything from the attribute groups to the master data as a whole, then remove the groups. Steps and interfaces that name a group must then name the master data.",
+      "The field is not needed: remove it."
+    ],
+    "matters": "The leading system is stated at the attribute group. So for this field nobody knows which system holds the valid value.",
+    "means": "This master data is split into attribute groups, but one field is in none of them.",
+    "name": "Field outside the attribute groups"
+  },
+  "C4V-MD-007": {
+    "fix": [
+      "Header and line name each other: remove `partOf` at the header. Only the line names its header.",
+      "The data names itself as its header: name the right header, or remove the `partOf` statement.",
+      "Several kinds of data form the loop: the message shows it. Find the link that is wrong and correct it."
+    ],
+    "matters": "A line takes over the key of its header. In a loop it stays open what a single record is, and KPIs build on that.",
+    "means": "Transaction data can belong to a header, as an invoice line belongs to its invoice. Here this goes round in a loop: the data belongs to itself, directly or through other data.",
+    "name": "Loop between header and line"
+  },
+  "C4V-MD-008": {
+    "fix": [
+      "The right field is there already: mark it as a key field. It can also be several that identify a record together.",
+      "It is still missing: add it and mark it.",
+      "The data is the lines of a header: it needs a key field of its own, for example the line number. The key of the header is not enough.",
+      "The fields are not needed here: remove them. Without fields there is no such finding."
+    ],
+    "matters": "It stays open what exactly one record is. Whoever builds reports on it easily counts things twice.",
+    "means": "Fields are recorded for this transaction data, but none is marked as a key field. A key field identifies a record, as the invoice number identifies an invoice.",
+    "name": "Transaction data without a key field"
+  },
+  "C4V-MD-009": {
+    "fix": [
+      "The field is recorded but not marked: mark it as a key field.",
+      "The key field has a different name: make the names the same, or enter the name of the key as another name of the field.",
+      "The field is missing: add it as a key field.",
+      "The stated key is wrong: correct or remove it."
+    ],
+    "matters": "Whoever brings data from two systems together must know which field identifies a record. Here the model says two different things, or only half of it.",
+    "means": "This master data says what its key is called, for example “customer number”. But none of the recorded fields is a key field of that name.",
+    "name": "Key without a matching key field"
+  },
+  "C4V-MD-010": {
+    "fix": [
+      "Both mean the same: remove the entry from the list of attributes. The field stays.",
+      "They mean different things: give one of the two a more exact name.",
+      "The field was added by mistake: remove the field and keep the entry."
+    ],
+    "matters": "The same thing is in two places. If only one of them is changed later, nobody knows which one is right.",
+    "means": "An entry in the simple list of attributes has the same name as a field of the same master data. The field already describes it. Upper and lower case, spaces and punctuation do not count.",
+    "name": "Attribute also recorded as a field"
+  },
+  "C4V-ORG-001": {
+    "fix": [
+      "Find the highest department in the circle, and remove its parent department or enter the right one.",
+      "If two departments were entered the wrong way round, correct both.",
+      "If a department is placed under itself, remove that statement.",
+      "One change in the right place is enough: the error then goes away for all departments of the circle."
+    ],
+    "matters": "Nobody can tell which department is at the top. The organization cannot be shown correctly like this.",
+    "means": "A department belongs to another one, and that one belongs to the first again, over one or more steps. Or a department is placed under itself. The message shows the circle.",
+    "name": "Departments assigned in a circle"
+  },
+  "C4V-ORG-002": {
+    "fix": [
+      "It is missing: enter it in the catalog with `company`, an ID and a name.",
+      "It should be there already: check whether its file was deleted or moved, or has an error.",
+      "They are several legal entities of one group: keep one company, enter the others in it as `legalEntity`, and move their sites there too.",
+      "One entry comes from an example or a copy: delete it."
+    ],
+    "matters": "Legal entities and sites are part of the company's entry. Without it they are missing too, and with several it is not clear whose architecture this is.",
+    "means": "C4visual describes exactly one company. None is entered, or more than one.",
+    "name": "Not exactly one company"
+  },
   "C4V-OT-001": {
     "fix": [
       "Route the connection through a level 3 system.",
       "If there is such a system in between already, enter it on the interface and check its level. Without an entry, only MES and WMS count as level 3.",
       "If the asset or the system has the wrong level, correct it.",
-      "If the direct connection is intended, the warning stays. It blocks nothing."
+      "If the direct connection is intended, the warning stays."
     ],
     "matters": "The shop floor network should be separate from the office network. Over a direct connection, a fault or an attack gets from one side to the other more easily.",
     "means": "An interface connects something on the shop floor, such as a machine, a controller or a terminal, directly to a business system such as the ERP. There is no level 3 system in between, for example an MES.",
     "name": "Shop floor bypasses the zone boundary"
+  },
+  "C4V-PR-001": {
+    "fix": [
+      "Check the name, upper and lower case too, and the path. It starts at the folder of the file that holds the process.",
+      "The file is in the wrong place: it must end in `.bpmn` and lie in the folder of a department.",
+      "The file was not delivered or was deleted: add it, or draw the diagram again.",
+      "The process needs no diagram: remove the line with `bpmn`. Every step then needs a name."
+    ],
+    "matters": "The diagram is missing. C4visual assumes that the steps run in the order in which they are entered, and can miss manual handovers or report wrong ones.",
+    "means": "The process names a file with its diagram, but C4visual does not find it.",
+    "name": "Process diagram not found"
+  },
+  "C4V-PR-002": {
+    "fix": [
+      "The element was drawn again or the diagram was replaced: link the details to the new element.",
+      "The process has the wrong diagram: assign the right one.",
+      "The element is no longer part of the flow: remove its details.",
+      "It is missing from the diagram: draw it, and link the details to it.",
+      "The ID belongs to something else, such as an arrow: a step needs a task, an event, a gateway or a sub-process. A lane needs a lane or a pool."
+    ],
+    "matters": "The details, such as system and data, belong to nothing that is drawn. Whoever reads the diagram does not find them there.",
+    "means": "Details are recorded for a step or a lane of this process, but the diagram has no matching element with this ID. A lane is the band in the diagram that shows who does something.",
+    "name": "Step or lane not in the diagram"
   },
   "C4V-PR-003": {
     "fix": [
@@ -76,6 +575,79 @@
     "means": "The diagram of this process has tasks for which nobody has recorded yet in which system they are done and which data they need.",
     "name": "Tasks in the diagram not linked yet"
   },
+  "C4V-PR-005": {
+    "fix": [
+      "The system really uses this master data: have it entered there as a consumer. An interface alone is not enough. If it is missing, C4visual reports that next.",
+      "It is transaction data: if it is created in this system, enter the system as its origin. If it comes from another one, record the interface that brings it here.",
+      "A step before creates the data: add that there, with its system, and check the flow. A step without a system does not count.",
+      "The step names the wrong system or the wrong data: correct the step."
+    ],
+    "matters": "Somebody may be working with a copy that IT does not know about and that can be out of date.",
+    "means": "A step reads data in a system. But the model does not say how the data gets there: the system does not lead it, is not known to receive it, and no step before has created it in a system.",
+    "name": "Data not expected in this system"
+  },
+  "C4V-PR-006": {
+    "fix": [
+      "Give the step a short name that says what is done, for example “Create the purchase order”.",
+      "There is a diagram of this process: assign it to the process, and link every step to its element in the diagram. Then the names come from there.",
+      "The step is not needed: remove it."
+    ],
+    "matters": "Whoever reads the process does not learn what happens in this step.",
+    "means": "This process has no diagram, and one of its steps has no name. Only with a diagram can the names come from there.",
+    "name": "Process step without a name"
+  },
+  "C4V-PR-007": {
+    "fix": [
+      "The file is empty, cut off or damaged: save it again in the drawing program, or take an earlier version.",
+      "It is not BPMN 2.0: choose this format for the export in the drawing program.",
+      "It has something that C4visual cannot read, for example an element ID with umlauts: change this place in the drawing program. If a step names the changed ID, adjust the step.",
+      "None of this helps: draw the diagram again in C4visual.",
+      "The process needs no diagram: remove it from the process, and delete the file. Every step then needs a name."
+    ],
+    "matters": "The diagram is missing. C4visual assumes that the steps run in the order in which they are entered, and can miss manual handovers or report wrong ones.",
+    "means": "The file with the diagram of this process is there, but C4visual cannot read it. The message gives the reason.",
+    "name": "Process diagram not readable"
+  },
+  "C4V-PR-008": {
+    "fix": [
+      "It is the diagram of a recorded process: assign it to that process. If the process names another file, check which one is right.",
+      "The process is not recorded yet: add it with this diagram.",
+      "The diagram was replaced or is no longer needed: delete the file."
+    ],
+    "matters": "Nobody sees the flow that was drawn, and its gaps go unnoticed.",
+    "means": "The folder of a department has a file with a process diagram, but no process names it. So C4visual does not read it.",
+    "name": "Diagram without a process"
+  },
+  "C4V-PR-009": {
+    "fix": [
+      "The entry is there twice by mistake: move what only the second one says into the first, and remove the second.",
+      "They are two different steps or lanes: give one of them an ID of its own. If the process has a diagram, take the ID from there."
+    ],
+    "matters": "Comments, links and findings use the ID to find a step. If it is there twice, they may end up at the wrong one.",
+    "means": "Two steps or two lanes of this process have the same ID. Every step and every lane needs its own within the process.",
+    "name": "ID used more than once in a process"
+  },
+  "C4V-PR-010": {
+    "fix": [
+      "A step names the wrong process: link it to the right one, or remove the link.",
+      "The other process does not run inside the step but starts afterwards: remove the link, and enter it as a follow-up process.",
+      "Several departments are involved: the message shows the loop. Settle together which process really describes the step. Removing one link is usually enough. If the finding stays, there is another loop or a second step with the same link."
+    ],
+    "matters": "Whoever wants to read how the step works is sent round in circles and finds the answer nowhere.",
+    "means": "A step can point to another process that describes it in detail. Here these links lead back round in a loop: the process describes a step of itself, directly or through other processes.",
+    "name": "Process inside itself"
+  },
+  "C4V-PR-011": {
+    "fix": [
+      "Another process has replaced it: link the step to that one.",
+      "The step is now done differently: remove the link, and describe the step itself with its system and data.",
+      "The step no longer exists: remove it.",
+      "The other process does still run: restore it."
+    ],
+    "matters": "The step no longer has a valid description. Whoever works by it follows an old procedure.",
+    "means": "A step points to another process that describes it in detail. That other process is archived, so it is no longer run. If several steps point to it, the finding is only at the first one.",
+    "name": "Step with an archived process"
+  },
   "C4V-REF-001": {
     "fix": [
       "Check the spelling. The message often suggests the right name.",
@@ -83,9 +655,81 @@
       "If it is not recorded yet, add it first. IT adds shared systems and data to the catalog.",
       "If it was renamed or deleted, change or remove the reference."
     ],
-    "matters": "C4visual does not know what is meant. Other checks leave the reference out, so problems at this place stay hidden. A change with a new error is not saved.",
+    "matters": "C4visual does not know what is meant. Other checks leave the reference out, so problems at this place stay hidden.",
     "means": "An entry names something, such as a system, data or a department. There is nothing of that name here.",
     "name": "Reference to something that does not exist"
+  },
+  "C4V-REF-002": {
+    "fix": [
+      "You mean something else with a similar name: enter that. The message often suggests it.",
+      "The name is right, but the statement is the wrong one: put it where this kind is allowed.",
+      "It is too detailed or too broad: for example, name the data that a field belongs to instead of the field.",
+      "What you mean is not recorded yet: add it, and refer to it.",
+      "A document in the catalog names something local to a department: promote that to the catalog first.",
+      "The reference is not needed: remove it."
+    ],
+    "matters": "C4visual cannot use the reference. Other checks leave it out, so problems at this place stay hidden.",
+    "means": "An entry names something that exists but does not fit at this place, for example a role where a system must be. The message says what is allowed here.",
+    "name": "Reference to the wrong kind"
+  },
+  "C4V-REF-003": {
+    "fix": [
+      "You mean a part of the system itself: name that one. If it has the same ID as the other system's part, the message suggests it.",
+      "The system's own part is not recorded yet: add it in the block of this system.",
+      "The two systems really exchange data: delete the arrow, and record an interface with this data.",
+      "The connection does not exist: delete the arrow."
+    ],
+    "matters": "Two systems are connected by an interface. Only there is it recorded which data is transferred, and only then can C4visual find missing connections and manual handovers.",
+    "means": "In the block of a system, arrows (`->`) show how its own parts are connected. This arrow starts or ends at a part of another system.",
+    "name": "Arrow leads into another system"
+  },
+  "C4V-SRC-001": {
+    "fix": [
+      "If the system gets the data through an interface, record it, or add this data to it.",
+      "If the system uses master data, enter it as a consumer of the attribute group the message names, and record the interface through which it gets the data. For transaction data such as orders, only the interface or the right origin helps.",
+      "If the system really leads this master data itself, correct the leading system.",
+      "If the table stores something else, correct `holds` or the `maps` of its columns.",
+      "If the table belongs to a data warehouse, add with `loadsFrom` which tables it loads from."
+    ],
+    "matters": "It may be a copy that nobody keeps in step with the leading system. Whoever works with it may use an old address or an old price.",
+    "means": "A table stores data its system has nothing to do with according to the model. The system neither leads nor creates the data, is not entered as a consumer and gets it through no interface.",
+    "name": "Stored data of unclear origin"
+  },
+  "C4V-SRC-002": {
+    "fix": [
+      "If the table holds this data too, add it to `holds`. If there is no `holds` at all, enter it.",
+      "If the data of the table are lines of a header and that is not recorded, add `partOf` to the data.",
+      "If the value comes through a reference, write the whole way from the content of the table, for example `rechnung.kunde -> branche` instead of `kunde.branche` in an invoice table.",
+      "If the column stores another field, correct `maps`.",
+      "If the table holds only sites, legal entities or calendar days, remove `maps`. No column maps a field there."
+    ],
+    "matters": "Nobody can tell which row of the table the value belongs to. That makes the way of a number back to its source uncertain.",
+    "means": "The column is said to store a field that belongs to other data than what its table holds according to the model. Allowed are the data of the table itself and, for lines, that of their header.",
+    "name": "Column does not fit the table's content"
+  },
+  "C4V-SRC-003": {
+    "fix": [
+      "Load the data from the table of the system that leads or creates it, and change `loadsFrom`.",
+      "If the model names the wrong leading system or the wrong origin, correct it at the data.",
+      "If the table it loads from is itself a staging table of the data warehouse, add `loadsFrom` to that table.",
+      "If you load from a copy on purpose, record the interface that fills it. Then only the info stays.",
+      "If one of the two tables does not hold this data at all, correct what it holds."
+    ],
+    "matters": "The reports may then show a different state from the leading system. What is missing from the copy is missing from the numbers too.",
+    "means": "A table in the data warehouse loads data from a system that neither leads nor creates it. If that system gets the data through an interface, it is a copy, and the finding is only an info.",
+    "name": "Not loaded from the leading system"
+  },
+  "C4V-SRC-004": {
+    "fix": [
+      "If the table has a column with the key, record it and assign it to the key field with `maps`. If the key consists of several fields, each one needs its column.",
+      "If the column is recorded already but has `references`, it does not count here. If it holds the number itself, remove `references`.",
+      "If the dimension table does not load from this table, remove it from `loadsFrom`.",
+      "If the wrong field is marked as the key of the master data, correct it there.",
+      "If the table only delivers labels, such as the names of the customer groups, the warning stays although everything is right."
+    ],
+    "matters": "Without the key the rows cannot be brought together. The same customer can arrive twice or be missing.",
+    "means": "A dimension table, that is a table with master data in the data warehouse, is filled from several tables. For one of them no column with the key of this master data is recorded, such as the customer number.",
+    "name": "Load source without the shared key"
   },
   "C4V-SRC-005": {
     "fix": [
@@ -98,14 +742,461 @@
     "means": "A table, mostly in the data warehouse, takes data from the table of another system. The model knows no interface between the two systems that carries this data.",
     "name": "Table loads without an interface"
   },
+  "C4V-SRC-006": {
+    "fix": [
+      "Look in the circle for the load that does not exist or is entered the wrong way round, and correct `loadsFrom` there. A table names what it loads from, not where it loads to.",
+      "If the tables really load from each other, only a change in the data warehouse helps: put the shared data in a table of its own that both load from and that itself loads from neither."
+    ],
+    "matters": "No table in this circle can be filled first. Where their numbers come from cannot be traced to a source.",
+    "means": "One table loads from another, and that one loads from the first again, directly or through more tables. The message shows the circle. It is allowed that a table builds on its own previous state, that is, loads from itself.",
+    "name": "Tables load in a circle"
+  },
+  "C4V-SRC-007": {
+    "fix": [
+      "If the table has the column, record it and assign it to the key field with `maps`. For lines, the key of the header is needed too.",
+      "If the table is summed up on purpose, the finding can stay.",
+      "If the table holds other data than stated, correct `holds`.",
+      "If a field of the data is wrongly marked as a key, correct it there."
+    ],
+    "matters": "What has been summed up cannot be taken apart again. You cannot break KPIs from this table down to the single record.",
+    "means": "A fact table, that is a table with transaction data in the data warehouse, does not have a column for every key field of this data. So according to the model one row stands for several records, for example for all lines of an invoice.",
+    "name": "Fact table coarser than its data"
+  },
+  "C4V-SRC-008": {
+    "fix": [
+      "If the same table or column is recorded twice, bring the details together and remove one entry. Adjust references to it.",
+      "If a name was copied wrongly, take it over exactly as the database shows it.",
+      "If the table is in another schema, move it there.",
+      "If a PostgreSQL database really tells the names apart only by upper and lower case, add `dialect postgres` to the schema."
+    ],
+    "matters": "A database does not normally allow this, so one entry is wrong. Whoever looks for the table or the column does not know which entry is right.",
+    "means": "In one schema, that is a named area of the database, two tables have the same name, or two columns of one table have the same name. Upper and lower case make no difference, except on PostgreSQL.",
+    "name": "Duplicate table or column name"
+  },
+  "C4V-SRC-009": {
+    "fix": [
+      "Record the column and assign it to the field with `maps`.",
+      "If the model has the column already, its `maps` is missing or names another field. A column with `references` does not count: C4visual reads it as a key, not as a value. If it holds the value itself, such as the customer number, remove `references`.",
+      "If the field is in another system, correct the leading system or the origin of the data.",
+      "If the KPI uses the wrong field, correct the KPI."
+    ],
+    "matters": "The number cannot be traced all the way to its source. Whoever changes the table does not see that a KPI depends on it.",
+    "means": "A KPI uses a field, for example for its value, its date or a filter. The system that leads or creates this data already has a table for it in the model, but no column for this field.",
+    "name": "KPI field without a source column"
+  },
+  "C4V-SRC-010": {
+    "fix": [
+      "If the table has the column, record it, and name with `maps` the reference it stands for.",
+      "If the column holds a key the data warehouse assigns itself, also add `references` to the key column of the other table.",
+      "If nobody needs this analysis, the finding can stay.",
+      "If the reference in the transaction data is wrong, correct it there."
+    ],
+    "matters": "You cannot break the KPIs from this table down by it, for example not the revenue by customer.",
+    "means": "Transaction data references something you can analyse it by, such as the customer, the material or the site. This is called a dimension. But its fact table in the data warehouse has no column for it.",
+    "name": "Dimension cannot be joined"
+  },
+  "C4V-SRC-011": {
+    "fix": [
+      "If the table has the column, record it and assign it to the date field with `maps`.",
+      "If the table only has a key to the calendar table, that is a column with `references`, this is not enough. Add a column with the date beside it.",
+      "If another date counts for the KPI and the table holds it already, name that one at the KPI with `time`.",
+      "If the table holds other data than stated, correct `holds`."
+    ],
+    "matters": "Without a date, the KPI cannot be shown per month or year from this table. If the table only has a key to the calendar table, it works only through that table, and the KPI is missing from the dbt export.",
+    "means": "A KPI is reported by a certain date, such as the invoice date. The fact table, that is the table with its transaction data in the data warehouse, has no column with the date itself.",
+    "name": "Fact table without the KPI's date"
+  },
+  "C4V-SRC-012": {
+    "fix": [
+      "Record the column with the business key, and assign it to the key field of the master data with `maps`.",
+      "If no field of the master data is marked as the key, add `key` there. Without it the finding stays.",
+      "If the table holds sites or legal entities, it needs exactly one column with their code: with `key`, but without `maps` and without `surrogate`.",
+      "If the data warehouse does not assign the number itself, remove `surrogate`."
+    ],
+    "matters": "The rows cannot be matched to any record in the source system. Nobody can check whether a customer is missing or there twice.",
+    "means": "A dimension table, that is a table with master data, sites or legal entities in the data warehouse, has a surrogate key: a number the data warehouse assigns itself. A column with the key from the business is missing, such as the customer number.",
+    "name": "Dimension without a business key"
+  },
+  "C4V-SRC-013": {
+    "fix": [
+      "If one of the columns stores something else, correct its `maps`.",
+      "If the field is in the table in two roles, such as the industry of the customer and that of the supplier, write the whole way through the reference for both.",
+      "If one column is a key to another table, add `references` to it. It may then stand beside the column with the value.",
+      "If both really hold the same, keep `maps` only on the valid column."
+    ],
+    "matters": "Nobody can tell which column holds the valid value. Two reports can take different columns and show different numbers.",
+    "means": "Two columns of a table are assigned to the same field. C4visual reports the later one.",
+    "name": "Two columns for the same field"
+  },
+  "C4V-SRC-014": {
+    "fix": [
+      "Move all tables to the first entry, and remove the second one. Adjust references to the tables you moved.",
+      "If they are two different databases, name them with `database`.",
+      "If one of the entries belongs to another system, or the schema has another name there, correct it."
+    ],
+    "matters": "The tables are spread over two places. Whoever looks in one takes a table for missing that stands in the other.",
+    "means": "Two entries describe the same schema, that is the same area of a database: system, database and name are the same. If neither names a database, that counts as the same too.",
+    "name": "Schema described twice"
+  },
+  "C4V-SRC-015": {
+    "fix": [
+      "Replace the path in `maps` with the one from the message.",
+      "If the short form does not mean the field the column stores, the old path was wrong already. Name the right field then."
+    ],
+    "matters": "The result does not change, because C4visual reads both the same. But whoever reads or searches the files easily takes two spellings for two different fields.",
+    "means": "A column names the right field with `maps`, but written in a roundabout way. The message gives the short form with the same meaning.",
+    "name": "Field path not in its short form"
+  },
+  "C4V-SRC-016": {
+    "fix": [
+      "If one of the named columns stores something else, correct its `maps`.",
+      "If only one of the source tables is the actual table for this data, name the data with `holds` only there.",
+      "If the table does not load from one of the sources at all, remove that source from `loadsFrom`.",
+      "If the data names the wrong leading system or the wrong origin, correct it. If the table of that system is missing from `loadsFrom` although data is loaded from it, add it.",
+      "If the data warehouse really brings the values together from several sources, the warning stays."
+    ],
+    "matters": "There is no single answer to the question where the number comes from. If the sources differ, nobody knows which one is in the report.",
+    "means": "The value of a column in the data warehouse can come from several columns, which the message names. C4visual prefers the leading or the creating system, and then the table that holds this data according to `holds`. That does not decide it here.",
+    "name": "Origin of a column is ambiguous"
+  },
+  "C4V-SRC-017": {
+    "fix": [
+      "`dbt`, `kind date` or `history`: often the table lacks `loadsFrom` or `holds`, so C4visual does not know it as a table of the data warehouse or as a dimension table. Add it. For a calendar table that loads nothing itself, `loadsFrom` is usually missing on the other tables of the data warehouse.",
+      "`surrogate` together with `maps`: if the data warehouse assigns the key itself, remove `maps`. If it comes from the source system, remove `surrogate`.",
+      "`landing`: the statement belongs to the schema of the source system. Remove it from a schema whose tables load from others.",
+      "If the statement is not needed, remove it."
+    ],
+    "matters": "Whoever reads the statement relies on something that is not true. Often it shows that another statement is missing.",
+    "means": "A table, a column or a schema has a statement that has no effect there. C4visual derives the role of a table from what it holds and what it loads from. The message names the statement and the role.",
+    "name": "Statement without a meaning here"
+  },
+  "C4V-SRC-018": {
+    "fix": [
+      "Take the name over exactly as it is in the dbt project. It starts with a letter or an underscore and contains only letters without accents, digits and underscores.",
+      "If two tables have it, correct it on the wrong one.",
+      "If the table is not built with dbt at all, remove the statement."
+    ],
+    "matters": "The file C4visual writes for dbt assigns the details by this name. If it is wrong, they are missing there or end up at the wrong table.",
+    "means": "dbt is a tool that builds the tables of a data warehouse. The name this table has there is not allowed like this, or another table of the same system has it already.",
+    "name": "Invalid or duplicate dbt name"
+  },
+  "C4V-SRC-019": {
+    "fix": [
+      "Name the key column of the target table in `references`, not another column.",
+      "If the column is the key there but not marked as one, add `key`.",
+      "If the target table is in another system, `references` is allowed only if that table loads from this one, directly or through others. If it does, add `loadsFrom` there. Otherwise remove `references`.",
+      "If the column points to its own table, its `maps` must name a field that references the same master data, such as the parent customer."
+    ],
+    "matters": "Whoever joins the tables through it may get wrong or duplicate rows. Totals in the report can then be wrong.",
+    "means": "A foreign key is a column that points to a row of another table. This one points to a column that is not marked as a key, or to a table that cannot be its target.",
+    "name": "Foreign key with a wrong target"
+  },
+  "C4V-SRC-020": {
+    "fix": [
+      "Add `dialect` to the schema, for example `dialect tsql` for Microsoft SQL Server or `dialect postgres` for PostgreSQL.",
+      "Or record the database as a container of the system with its technology, for example “Microsoft SQL Server”, and name this container instead of the system at the schema.",
+      "If C4visual does not know the dialect of your database, or nobody needs SQL, the finding can stay."
+    ],
+    "matters": "AI assistants and the AI context pack then only get from C4visual which columns belong together, but no ready SQL. Whoever needs a query has to write it themselves.",
+    "means": "Databases speak SQL, the query language for tables, in different dialects. C4visual does not know which one applies to this schema.",
+    "name": "Schema without an SQL dialect"
+  },
   "C4V-SYN-001": {
     "fix": [
       "Start with the first error of the file. The later ones often go with it.",
       "Read in the message what is expected here, and look at the line before as well.",
       "If the statement is spelled correctly, it belongs in another block."
     ],
-    "matters": "What stands there may be missing from the views, and more errors often follow from it. A change with a new error is not saved.",
+    "matters": "What stands there may be missing from the views, and more errors often follow from it.",
     "means": "C4visual cannot read the file at this place. Either something is missing, such as a bracket or a quotation mark, or a statement stands where it does not belong.",
     "name": "Text incomplete or in the wrong place"
+  },
+  "C4V-SYN-002": {
+    "fix": [
+      "Decide which of the two is right, and delete the other.",
+      "If you need both descriptions, combine them into one.",
+      "If a process step really uses two systems, split it into two steps, also in the diagram if there is one.",
+      "If the statement belongs to another element, move it to the block of that element."
+    ],
+    "matters": "Whoever reads or changes the second statement believes that it counts. But the views show the first one.",
+    "means": "This statement may be in a block only once, for example `owner` or `description`. Here it is again. The first one counts, this one does not.",
+    "name": "Statement twice in the same block"
+  },
+  "C4V-SYN-003": {
+    "fix": [
+      "Umlauts in an ID: write `ae`, `oe`, `ue` and `ss`. The message usually suggests the ID.",
+      "A hyphen in an ID: use an underscore, for example `it_operations`.",
+      "It is a text, such as a name: put it in straight quotation marks.",
+      "Copied from a word processor: replace typographic quotation marks with straight ones (`\"`).",
+      "A semicolon at the end of a line, or a character that nobody needs: delete it."
+    ],
+    "matters": "The entry at this place can be missing from the views, and references to it then lead nowhere.",
+    "means": "Outside quotation marks there is a character that the language does not know there, such as an umlaut, a hyphen in an ID or a semicolon. In texts in quotation marks, all these characters are allowed.",
+    "name": "Character not allowed"
+  },
+  "C4V-SYN-004": {
+    "fix": [
+      "You are adding something: choose another ID. The message suggests one. The display name in quotation marks may stay.",
+      "It is a reference: write the ID of the element you mean.",
+      "It is the name of a property in `properties`: put it in quotation marks, for example `\"owner\"`.",
+      "Something is missing before the word: add the ID, and start a new line with the word."
+    ],
+    "matters": "C4visual cannot read the entry. It can be missing from the views, and more errors often follow from it.",
+    "means": "There must be an ID here. But the word at this place has a fixed meaning in the language, like `system` or `owner`, so it cannot be an ID.",
+    "name": "Reserved word used as an ID"
+  },
+  "C4V-SYN-005": {
+    "fix": [
+      "The capability tree is too deep: use fewer levels. Three to five are usually enough.",
+      "Closing brackets are missing further up, so that every new block is inside the one before: add them.",
+      "A program created the file: check whether so many levels are intended."
+    ],
+    "matters": "Everything after it in the file is missing from the views, even if it is written correctly.",
+    "means": "In this file, more than 32 blocks in curly brackets are nested in each other. C4visual reads the file only up to this place.",
+    "name": "Too many levels nested"
+  },
+  "C4V-SYN-006": {
+    "fix": [
+      "Look at what was changed last, and undo it, for example a very long text that was pasted in.",
+      "Split the file into several smaller ones. This also helps you find the place that causes it.",
+      "If a program created the file or the file is damaged, create it again, or bring back an earlier version.",
+      "Nobody needs the file: delete it."
+    ],
+    "matters": "Everything in this file is missing from the views, and references to it from other files lead nowhere.",
+    "means": "While reading this file, C4visual reached a technical limit. This does not happen with ordinary files. The whole file counts as empty.",
+    "name": "File cannot be read"
+  },
+  "C4V-SYN-007": {
+    "fix": [
+      "Remove brackets that change nothing. Multiplication and division come before addition and subtraction without them too.",
+      "If closing brackets are missing, add them.",
+      "If the calculation really is nested like this, record parts of it as KPIs of their own, and use them in the formula."
+    ],
+    "matters": "The formula is incomplete, and everything after it in the file is missing from the views.",
+    "means": "In the formula of a KPI, more than 32 round brackets are nested in each other. C4visual reads the file only up to this bracket.",
+    "name": "Too many brackets in a formula"
+  },
+  "C4V-SYS-001": {
+    "fix": [
+      "Enter the department that is responsible for the system. Often this is IT or the department that uses it most.",
+      "If the department is not recorded yet, add it first.",
+      "If the system belongs to another company, such as the portal of a customer or carrier, mark it as external. Then no department is needed. A cloud system that you rent is not external: it needs a department.",
+      "If the system no longer exists, remove the entry and everything that still names it, such as interfaces."
+    ],
+    "matters": "When there is a fault, a change or a question about the contract, it is not clear who decides.",
+    "means": "No department is entered as responsible for this system. Details such as “Business owner” or “IT owner” in the properties do not replace it.",
+    "name": "System without a responsible department"
+  },
+  "C4V-SYS-002": {
+    "fix": [
+      "A department or role uses it: enter the system there.",
+      "It is needed in a process: enter it on the steps.",
+      "It only works in the background, for example between two other systems: the finding stays, and the entry is right.",
+      "Nobody uses it any more: ask IT whether it can be switched off, and then remove the entry and everything that still names it, such as interfaces."
+    ],
+    "matters": "The company may be paying for a system that nobody needs. Or it is needed, and nobody asks the people affected when it is replaced.",
+    "means": "No department, no role, no external actor and no process step names this system or one of its parts. Interfaces, reports, and data for which it is the leading system do not count as use here.",
+    "name": "System without recorded use"
+  },
+  "C4V-VAL-001": {
+    "fix": [
+      "The value is misspelled: take one from the message, written exactly like that.",
+      "It is a document in the wrong place: a system guide belongs in the catalog, a work instruction or a test case in the block of the department. Move the document.",
+      "It is about a level: only the numbers from 0 to 4 are allowed.",
+      "Something runs at fixed times: write `schedule` and after it the time in quotation marks, for example `schedule \"daily at 6 am\"`.",
+      "No value fits: leave the statement out, and write it in the description. Only the kind of a document is required."
+    ],
+    "matters": "C4visual then works without the statement or with a default value. With a wrong level, for example, a risky connection to the shop floor can stay hidden.",
+    "means": "This statement has a fixed list of values, and this one is not on it. The message names the allowed ones. C4visual leaves the statement out.",
+    "name": "Value not allowed"
+  },
+  "C4V-VAL-002": {
+    "fix": [
+      "It is a typing mistake: take the category that the message suggests.",
+      "It is a category of your own: leave it as it is. The finding stays as long as the name is so similar to a known category.",
+      "The category says nothing useful: remove it."
+    ],
+    "matters": "With a typing mistake, a system gets the wrong icon and perhaps the wrong level. A shop floor system then stands among the office systems, for example. If the mistake is in the target of a value stream, no system matches it.",
+    "means": "C4visual does not know this system category, but it is very similar to a known one. It is probably a typing mistake. Categories of your own are allowed.",
+    "name": "System category may be misspelled"
+  },
+  "C4V-VAL-003": {
+    "fix": [
+      "The value is spelled differently from the scale: take the spelling from the message. Upper and lower case and spaces count.",
+      "Another value of the scale says it as well: use that one.",
+      "The value should be on the scale: IT adds it there in the right position.",
+      "The property does not fit here: remove it."
+    ],
+    "matters": "Views that are coloured by this property cannot rank the value. Something important does not stand out there.",
+    "means": "Your company has declared a value scale for this property in the catalog, from the lowest to the highest value. The value here is not on it. It is kept but has no place in the order.",
+    "name": "Value not on the value scale"
+  },
+  "C4V-VAL-004": {
+    "fix": [
+      "Add to the first scale what it lacks, and then delete the second one, the one reported here.",
+      "If this one should count, delete the other.",
+      "If this scale is meant for another property, correct the name of the property."
+    ],
+    "matters": "Whoever changes this second scale changes nothing. Values that are only here count as unknown.",
+    "means": "There is more than one value scale for the same property in the catalog. Only the first one counts. The message says which file holds it.",
+    "name": "Value scale declared twice"
+  },
+  "C4V-VAL-005": {
+    "fix": [
+      "Date: write year, month and day, for example `2027-12-31`. The day must exist in the calendar.",
+      "Whole number, such as months or users: write digits only, without a unit.",
+      "Amount: write it without a currency and without a thousands separator, with decimals after a point, for example `1250.50`.",
+      "The value is not known: remove the property instead of entering “unknown”."
+    ],
+    "matters": "C4visual only shows the value as text and cannot calculate with it. A finding about a contract that ends soon or support that has ended is then missing.",
+    "means": "This property expects a date or a number in a fixed form, for example the contract end or the cost per year. The value here has another form.",
+    "name": "Date or number in the wrong form"
+  },
+  "C4V-VAL-006": {
+    "fix": [
+      "Take a value from the message, written exactly like that. The views show it in the language of the reader.",
+      "Your company wants to use values of its own: IT declares a value scale for them in the catalog. After that, only the values of the scale count. But C4visual does not know what they mean: for the lifecycle, only `end_of_life` counts as end of life.",
+      "The detail is not known or does not fit here: remove the property."
+    ],
+    "matters": "C4visual does not understand the value. For example, it then does not recognize that a system has reached its end of life.",
+    "means": "For this property, such as lifecycle or criticality, C4visual knows certain values. This is not one of them. It is kept as text.",
+    "name": "Unknown value of a property"
+  },
+  "C4V-VAL-007": {
+    "fix": [
+      "Another system has replaced it already: enter the new one on the steps.",
+      "There is no replacement yet: plan one with the departments affected. The finding stays until the steps have been changed.",
+      "The system is only phasing out or is still in operation: correct the lifecycle.",
+      "The process no longer exists: delete it. An archived process still counts here."
+    ],
+    "matters": "When the system is switched off, these steps can no longer be done the way they are now.",
+    "means": "This system is entered as end of life. All the same, it or one of its parts is still named on at least one process step.",
+    "name": "System at end of life still in processes"
+  },
+  "C4V-VAL-008": {
+    "fix": [
+      "The support was extended, or the system was brought to a new version: enter the new date.",
+      "The support really has ended: plan an update, an extension or a replacement with IT. Until then, the finding stays.",
+      "The steps use another system by now: correct them. Steps of archived processes count as well.",
+      "The date is wrong: correct it or remove it."
+    ],
+    "matters": "Without support there are usually no more corrections or security updates. If the system fails, the vendor may not help.",
+    "means": "The date until which the vendor supports this system has passed. At least one process step still uses the system or one of its parts.",
+    "name": "Vendor support has ended"
+  },
+  "C4V-VAL-009": {
+    "fix": [
+      "Find out at once with purchasing and the responsible department whether the contract continues or ends.",
+      "It was extended: enter the new contract end.",
+      "It continues without a fixed end: remove the contract end.",
+      "Notice has been given: nothing needs to change here. The finding goes away by itself after the contract end.",
+      "The contract end or the notice period is wrong: correct it."
+    ],
+    "matters": "The last day to give notice in time is today or has already passed. The contract may be extended although nobody wants that, or it ends without a replacement.",
+    "means": "The contract for this system or asset has an end date. The time left until then is no longer than the notice period entered.",
+    "name": "Notice period of a contract reached"
+  },
+  "C4V-VS-001": {
+    "fix": [
+      "They are two different stages: give each a name of its own that says what happens there.",
+      "The stage is there twice by mistake: assign its processes to the other one, and remove it."
+    ],
+    "matters": "Nobody can tell the two apart on the process map. Processes easily end up on the wrong stage.",
+    "means": "Two stages of this value stream have the same name. Upper and lower case, spaces and punctuation make no difference to C4visual.",
+    "name": "Stages of the same name"
+  },
+  "C4V-VS-002": {
+    "fix": [
+      "Decide where the process belongs, and remove the other stage.",
+      "It spans both stages: leave it where it begins, and remove the other stage from the process.",
+      "It is really two procedures: split it into two processes, and enter the second as a follow-up of the first."
+    ],
+    "matters": "The process map shows the process in one place only, and that may be the wrong one.",
+    "means": "This process is assigned to two stages of the same value stream. C4visual counts only the one that is entered first. A process may be on several different value streams, though.",
+    "name": "Process on two stages"
+  },
+  "C4V-VS-003": {
+    "fix": [
+      "Another process was meant: name that one.",
+      "The process starts over or repeats steps: draw that as a loop in its diagram, and remove the entry.",
+      "The entry is a mistake: remove it."
+    ],
+    "matters": "Perhaps another process was meant. Then the statement about that one is missing, and the process map is not right at this point.",
+    "means": "The process names itself, either as a follow-up or among the processes that are not a follow-up. A process cannot hand over to itself, so C4visual ignores the entry.",
+    "name": "Process as its own follow-up"
+  },
+  "C4V-VS-004": {
+    "fix": [
+      "The other process starts afterwards: enter it as a follow-up.",
+      "The other process runs before this one: enter this one as a follow-up there.",
+      "Another process runs in between: enter the follow-ups one after the other.",
+      "One of the two runs inside a step of the other: link that step to it.",
+      "There is no hand-off: say that the other one is not a follow-up. Then the finding does not come back.",
+      "A step names the wrong data: correct the step."
+    ],
+    "matters": "As long as this is open, the process map shows the hand-off as a guess at most. Whoever changes the process does not know for sure who is affected.",
+    "means": "This process writes transaction data that another process reads, on the same or a later stage of the value stream. It is not recorded yet whether it hands over to that process.",
+    "name": "Possible hand-off still open"
+  },
+  "C4V-VS-005": {
+    "fix": [
+      "The right process is recorded already: assign it to this stage. If it is on another stage of this value stream already, only the one entered first counts.",
+      "The process is still missing: find out which department works here, and record it.",
+      "Your company does not have this stage: remove it from the value stream, and also from processes that still name it, such as archived ones."
+    ],
+    "matters": "The process map has an empty column there. Either a process is still missing there, or the stage does not exist at all.",
+    "means": "No process is on this stage of the value stream. Archived processes do not count.",
+    "name": "Stage without a process"
+  },
+  "C4V-VS-006": {
+    "fix": [
+      "It belongs to a value stream: assign it to the right stage.",
+      "It only supports or steers: give it the category support process or management process.",
+      "It runs inside a step of another process that is on a stage: link that step to it.",
+      "It is no longer run: archive it."
+    ],
+    "matters": "The process map shows it apart from the rest. Nobody sees where it contributes to what the customer gets.",
+    "means": "This process counts as a core process, but it is on no stage of a value stream. A process without a category counts as a core process too.",
+    "name": "Core process on no value stream"
+  },
+  "C4V-VS-007": {
+    "fix": [
+      "The other process starts after this one: remove the entry that it is not a follow-up.",
+      "It does not start afterwards: remove it from the follow-ups."
+    ],
+    "matters": "The two entries contradict each other. The process map may show a hand-off that does not exist.",
+    "means": "The same process is entered here as a follow-up and also as “not a follow-up”. C4visual treats it as a follow-up.",
+    "name": "Follow-up both named and declined"
+  },
+  "C4V-VS-008": {
+    "fix": [
+      "Add the stages in the order of the flow, for example quotation, order, shipping.",
+      "The value stream is a duplicate or is not needed: remove it."
+    ],
+    "matters": "No process can be on this value stream, and the process map stays empty for it.",
+    "means": "No stages are recorded for this value stream. But processes are always assigned to a stage.",
+    "name": "Value stream without stages"
+  },
+  "C4V-VS-009": {
+    "fix": [
+      "Another process has replaced it: enter that one as a follow-up, and remove the archived one.",
+      "Nothing comes afterwards any more: remove the entry.",
+      "The archived process does still run: restore it."
+    ],
+    "matters": "The hand-off ends here. Nobody sees who carries on with the work now.",
+    "means": "This process names a follow-up that is archived, so it is no longer run. C4visual does not count it as a follow-up.",
+    "name": "Archived process as follow-up"
+  },
+  "C4V-VS-010": {
+    "fix": [
+      "The step really runs there: plan the move to a system of the target. The finding stays until the step runs there.",
+      "The step names the wrong system: correct it.",
+      "The process is on the wrong stage: assign it to the right one.",
+      "The category of the system is missing or wrong: correct it at the system. The target can also name whole categories.",
+      "The target no longer holds: have it adjusted, for the value stream or only for this stage."
+    ],
+    "matters": "Here the daily work differs from what the company wants to achieve. It can be a spreadsheet, for example, that is kept beside the systems.",
+    "means": "For this value stream or this stage it is laid down in which systems people should work, or in which they should not. That is the target. This step runs in a system that does not fit it.",
+    "name": "Step outside the target"
   }
 }

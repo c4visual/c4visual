@@ -1,4 +1,8 @@
-import { type KnowledgeContainerResponse, ROUTES } from "@c4visual/api-contract";
+import {
+  type KnowledgeContainerResponse,
+  type KnowledgeIndexResponse,
+  ROUTES,
+} from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
 
@@ -27,5 +31,24 @@ export function useStartKnowledgeSelfTest() {
   return useMutation({
     mutationFn: () => callApi(ROUTES.startKnowledgeSelfTest),
     onSuccess: (data) => client.setQueryData(knowledgeContainerQuery.queryKey, data),
+  });
+}
+
+/** The index of the search in the knowledge base (`knowledgeIndex`, #665); it needs no container. */
+export const knowledgeIndexQuery = queryOptions({
+  queryKey: ["admin", "knowledge-index"],
+  queryFn: ({ signal }) => callApi(ROUTES.knowledgeIndex, { signal }),
+  refetchInterval: (query) => knowledgeIndexPollInterval(query.state.data),
+});
+
+/** Only while it is being made: then its number grows. */
+export const knowledgeIndexPollInterval = (index: KnowledgeIndexResponse | undefined) =>
+  index?.complete === false && KNOWLEDGE_IDLE_POLL_MS;
+
+export function useRebuildKnowledgeIndex() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => callApi(ROUTES.rebuildKnowledgeIndex),
+    onSuccess: (data) => client.setQueryData(knowledgeIndexQuery.queryKey, data),
   });
 }

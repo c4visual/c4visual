@@ -10,6 +10,7 @@ export {
 export { dataModelColorValues, NO_PROCESS_GROUP } from "./data-model/derive-data-model";
 export { deriveView } from "./derive-view";
 export {
+  documentsAbout,
   type ElementFacts,
   elementDetails,
   elementFacts,

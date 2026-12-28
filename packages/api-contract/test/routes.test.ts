@@ -109,6 +109,7 @@ describe("route table", () => {
       setKnowledgeAi: "none",
       knowledgeTree: "read",
       knowledgePage: "read",
+      searchKnowledge: "read",
       searchDictionary: "read",
       dictionaryTable: "read",
       dictionaryDifferences: "none",
@@ -229,6 +230,8 @@ describe("route table", () => {
       // Session only: the push mirror's status and "Jetzt spiegeln" (ADR-0031).
       knowledgeContainer: "none",
       startKnowledgeSelfTest: "none",
+      knowledgeIndex: "none",
+      rebuildKnowledgeIndex: "none",
       mirrorStatus: "none",
       syncMirror: "none",
       // Session only: the notifications' status, the test mail and one's own address (ADR-0036).

@@ -592,6 +592,8 @@ list in as a [knowledge source](knowledge-sources.md#the-list-of-tables-and-colu
 - **The model is compared with the list** by the names of database, schema, table and column, as the dialect of the schema reads them. What differs is the data
   type or the key; both values are given. Two names that the database's own manual calls the same type, such as `int` and `integer`, are no difference, another
   length is one. A table that is not in the list need not be missing in the database.
+- **Reading it:** in Expert mode the name of the source on the system's page leads to its tables. Search for a name, a part of one or a word of a description. Beside each column stands the field the model stores in it. Experts
+  and admins open „Differences to the model“ below the search.
 
 #### Filter queries
 

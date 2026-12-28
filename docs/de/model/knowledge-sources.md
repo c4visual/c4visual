@@ -75,7 +75,21 @@ einzelnen Bild bestehen. Oft liegen Bilder auf einem anderen Host: „Website an
 
 Verbietet es die Website, führt hier kein Weg daran vorbei. Dann hilft eine Zip-Datei mit den Seiten, wenn Ihr Unternehmen sie haben darf.
 
-<!-- #668: updates (#663): reading a wiki again on a schedule, what is taken over by itself and what waits -->
+### Ein Wiki wieder lesen
+
+Ist ein Wiki in Verwendung, steht an der Quelle **Jetzt aktualisieren**, bei einem MediaWiki auch **Alles neu lesen**. Das zweite braucht es, wenn sich eine Vorlage geändert hat: Dann ändert sich keine Nummer am Artikel, und die Aktualisierung bemerkt es nicht.
+**Automatisch aktualisieren** steht auf **Nie**, bis ein Experte **Wöchentlich** oder **Monatlich** wählt. Vor jeder Aktualisierung zählt, welche Hosts dann erlaubt sind und was die `robots.txt` der Website dann sagt.
+
+Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Experten,
+
+- wenn sie nicht zu Ende gekommen ist,
+- wenn sie weniger als halb so viele Seiten hat wie bisher,
+- wenn die Website eine andere Lizenz nennt oder keine mehr; dann wird auch die Frage nach der Grundlage der Kopie noch einmal gestellt,
+- wenn dort, wo früher eine Seite endgültig entfernt wurde, jetzt ein anderer Text steht,
+- wenn inzwischen angegeben ist, dass es das Original nicht mehr gibt.
+
+Ist eine Aktualisierung fällig und der Wissens-Container aus, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
+die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder eine Aktualisierung gelingt.
 
 ## Die Liste der Tabellen und Spalten
 
@@ -97,7 +111,19 @@ Die Seite eines Herstellers beschreibt den Standard. Schreiben Sie ein [eigenes 
 
 Korrigieren Sie nie eine Seite von außen: C4visual lässt es nicht zu, denn die nächste Ausgabe brächte den Fehler zurück. Wo beide etwas anderes sagen, steht Ihr Dokument zuerst.
 
-<!-- #668: „Wissen“ (#666) and the search (#665): where people find all this, how the search orders it, what it finds and what not -->
+## Wo alle das finden
+
+Auf der Seite eines Systems oder Moduls steht alles, was es dazu gibt, unter **Wissen**. Die Reihenfolge ist die, in der Sie sich darauf verlassen können: zuerst die Dokumente Ihres Unternehmens über das System, dann die Anleitungen und Testfälle der Schritte, die darin laufen,
+zuletzt die Wissensquellen, die andere geschrieben haben. Ein System zeigt auch die Quellen seiner Module, ein Modul die seines Systems.
+
+Aus der Arbeit heraus kommen Sie von einem Prozess dorthin: Wählen Sie einen Schritt und öffnen Sie **Anleitungen**. Darunter führt **Wissen zu …** zum System des Schritts und sagt, wie viele Dokumente und Quellen es gibt.
+
+Die Tabellen und Spalten eines Datenlexikons sind im Modus **Expert** zu sehen. Suchen Sie nach einem Namen, ab drei Zeichen auch nach einem Teil davon oder nach einem Wort aus einer Beschreibung. Neben jeder Spalte steht das Feld, das Ihr Modell ihr zuordnet. Steht ein Name nicht in der Liste,
+heißt das nicht, dass er in der Datenbank fehlt: Die Liste muss nicht vollständig sein. Experten und Admins öffnen dort auch **Abweichungen zum Modell**.
+
+Stimmt auf einer Seite etwas nicht, wählen Sie **Stimmt nicht oder fehlt?**. Der Hinweis geht zum System, Titel und Adresse der Seite stehen schon darin.
+
+<!-- #668: the search (#665): how it orders what it finds, and what it does not find -->
 
 ## Ordnung halten
 

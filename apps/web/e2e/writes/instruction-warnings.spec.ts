@@ -70,7 +70,7 @@ test("an admin switches a department's warning off; the process page still says 
     await test.step("the warning is gone, the text on the process page is not", async () => {
       await page.goto(FINDINGS);
       await expect(
-        page.getByText(t("review.diagnostics.emptyFiltered"), { exact: true }),
+        page.getByText(t("review.diagnostics.emptyCode"), { exact: true }),
       ).toBeVisible();
       await expect(findings).toHaveCount(0);
       await page.goto("/r/main/process/o2c");

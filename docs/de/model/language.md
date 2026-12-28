@@ -439,5 +439,5 @@ gespeichert, auf welchem Weg sie auch hereinkommt.
   Kommandozeile.
 - [Konzepte](concepts.md): wem welche Dateien gehören, lokale Elemente, Szenarien und die
   Datenschicht.
-- [Diagnosen](../../reference/diagnostics.md): jeder Befund und was er bedeutet.
+- [Diagnosen](../reference/diagnostics.md): jeder Befund und was er bedeutet.
 - [Sprachspezifikation](../../reference/language-specification.md): jede Anweisung und Regel.

@@ -16,9 +16,8 @@ import { useAudience } from "../../preferences/audience-provider";
 import { CatalogTreePanel } from "../catalog/catalog-tree-panel";
 import { SystemDataSourcesButton } from "../catalog/system-tables";
 import { AiDraftLink } from "../documents/ai-draft-links";
-import { SystemStepDocuments } from "../documents/system-step-documents";
 import { WriteDocumentButton } from "../documents/write-document-button";
-import { KnowledgeSourcesPanel } from "../knowledge/knowledge-sources-panel";
+import { KnowledgeSection } from "../knowledge/knowledge-section";
 import { OpenReportsLine } from "../reader-reports/open-reports";
 import { ReportButton } from "../reader-reports/report-button";
 import { ReportsPanel } from "../reader-reports/report-cards";
@@ -165,18 +164,11 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
                 currentRef={props.currentRef}
               />
               {(element.kind === "system" || element.kind === "module") && (
-                <SystemStepDocuments
-                  compiled={compiled.data}
-                  system={element.key}
-                  currentRef={props.currentRef}
-                />
-              )}
-              {(element.kind === "system" || element.kind === "module") && (
-                <KnowledgeSourcesPanel
+                <KnowledgeSection
                   key={element.key}
                   currentRef={props.currentRef}
-                  model={compiled.data.model}
-                  element={element.key}
+                  compiled={compiled.data}
+                  element={element}
                 />
               )}
               {element.kind === "system" && (

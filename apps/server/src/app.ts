@@ -182,6 +182,8 @@ import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.t
 import { registerWaitingRoutes } from "./routes/waiting.ts";
 import { registerWordImportRoutes } from "./routes/word-imports.ts";
 import { schedule } from "./schedule.ts";
+import { KnowledgeSearch } from "./search/knowledge-search.ts";
+import { PassageIndex } from "./search/passage-index.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
 import { WaitingService } from "./waiting/service.ts";
@@ -232,6 +234,10 @@ declare module "fastify" {
     readonly waiting: WaitingService;
     /** Finds words in documents (documents/search.ts, #566). */
     readonly documentSearch: DocumentSearch;
+    /** The passages the search of the knowledge base looks through (search/passage-index.ts, #665). */
+    readonly passageIndex: PassageIndex;
+    /** Finds passages, tables and documents for people and AI clients (search/knowledge-search.ts). */
+    readonly knowledgeSearch: KnowledgeSearch;
     /** The jobs of the knowledge container (ADR-0053 §3). */
     readonly knowledgeJobs: KnowledgeJobs;
     /** Files on their way into the container (ADR-0053 §8). */
@@ -845,6 +851,20 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     knowledgeTidy.stop();
     await Promise.all([knowledgeUpkeep.stop(), pictureRecount.stop(), pageChecker.close()]);
   });
+  // The search of the knowledge base (#665): its index makes itself, beside the start and never before it.
+  const passageIndex = new PassageIndex({ db, models: () => models, log: app.log });
+  const passageSweep = passageIndex.schedule();
+  app.decorate("passageIndex", passageIndex);
+  const knowledgeSearch = new KnowledgeSearch({
+    db,
+    models: () => models,
+    index: passageIndex,
+    statesOnMain: (commit) => approvals.statesAt("main", commit),
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.documentSearchWaitMs === undefined ? {} : { waitMs: deps.documentSearchWaitMs }),
+  });
+  app.decorate("knowledgeSearch", knowledgeSearch);
+  app.addHook("onClose", () => passageSweep.stop());
   // „Zu erledigen“ (#573): reads what the services above keep.
   const texts = new VersionTexts({
     approvals,
@@ -1399,6 +1419,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     container: isKnowledgeConnected,
     entrance,
     stopFilling: (state) => knowledgeJobs.stop(state),
+    index: passageIndex,
+    search: knowledgeSearch,
     sites: knowledgeSites,
     updates: siteUpdates,
     sources: knowledgeSourceService,
@@ -1700,6 +1722,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     approvalSweep.start();
     // Later by itself: a start waits for no index, and a search before it makes what it needs.
     searchSweep.start();
+    passageSweep.start();
     // Comments a rename left behind when the process stopped before it moved them (#425).
     await processComments.followMissedRenames().catch((error: unknown) => {
       app.log.error({ err: error }, "process comment renames not followed");

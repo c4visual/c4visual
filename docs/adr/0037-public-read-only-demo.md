@@ -37,8 +37,8 @@ the checks.
 - **Narrowed further, in the same hook.** A visitor session carries the scope `read` alone (every
   other session carries all scopes), and the hook admits it only to routes of one rule
   (`visitorMayCall`): `GET` routes over REST with the token scope `read`, and its own identity.
-  The rule is positive, so a new route is refused unless it is such a read; the search in documents is the one
-  `POST` it names (update of 2026-12-27). Refused by it: every write (`POST`, `PUT`, `PATCH`, `DELETE`, also the previews), every session-only route (API
+  The rule is positive, so a new route is refused unless it is such a read; the searches in documents and in the
+  knowledge base are the two `POST` routes it names (updates of 2026-12-27 and 2026-12-28). Refused by it: every write (`POST`, `PUT`, `PATCH`, `DELETE`, also the previews), every session-only route (API
   tokens, preferences, interviews, the MCP consent, every admin page), the MCP endpoint and git.
   What stays is the reads of the views: refs, model, diagnostics, elements, files, the workspace,
   the comparison and the proposal reads. `apps/server/test/public-demo.test.ts` walks every
@@ -145,6 +145,13 @@ calls `GET` routes only** (`visitorMayCall`, by method and path). It changes not
   demo and is derived from git.
 - It counts toward the visitor's requests per minute, and one search runs at a time.
 - Another `POST` that only reads needs an update of its own here; the test that walks every route fails until then.
+
+## Update 2026-12-28 — and in the knowledge base
+
+`searchKnowledge` (#665, [ADR-0053](0053-knowledge-base-about-the-systems.md) §10) is the second `POST` a visitor may call, for the same reason
+and under the same conditions: it only reads what the visitor may read anyway, keeps and logs nothing of what was asked for, counts
+toward the visitor's requests, and runs one at a time, with a queue for each address. The first update called its route the one named
+exception; there are two now.
 
 ## Alternatives considered
 

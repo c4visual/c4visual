@@ -682,6 +682,7 @@ describe("the visitor session", () => {
     const { app } = await demoServer();
     const { cookie } = await visit(app);
     const inTurn = vi.spyOn(app.documentSearch, "inTurn");
+    const knowledge = vi.spyOn(app.knowledgeSearch, "search");
     for (const remoteAddress of ["203.0.113.7", "2001:db8:1:2::1", "2001:db8:1:2::2"]) {
       const answer = await app.inject({
         method: "POST",
@@ -691,7 +692,14 @@ describe("the visitor session", () => {
         remoteAddress,
       });
       expect(answer.statusCode, answer.body).toBe(200);
+      const { method, path: url } = API.searchKnowledge;
+      const payload = { queries: ["Bestellung"] };
+      const found = await app.inject({ method, url, headers: { cookie }, payload, remoteAddress });
+      expect(found.statusCode, found.body).toBe(200);
     }
+    expect(knowledge.mock.calls.map(([, , queue]) => queue)).toEqual(
+      inTurn.mock.calls.map(([queue]) => queue),
+    );
     expect(inTurn.mock.calls.map(([queue]) => queue)).toEqual([
       "visitor:203.0.113.7",
       "visitor:2001:db8:1:2::/64",
@@ -829,8 +837,10 @@ const VISITOR_READS = [
   "proposalReview",
   "refs",
   "scenarioProposal",
-  // ADR-0037, update of 2026-12-27: the one `POST`, since searched words stand in no address.
+  // ADR-0037, update of 2026-12-27: a `POST`, since searched words stand in no address.
   "searchDocuments",
+  // ADR-0037, update of 2026-12-28: the search of the knowledge base, for the same reason.
+  "searchKnowledge",
   "session",
   // ADR-0045: the visitor reads a value stream's AI review reports; the demo makes none.
   "valueStreamReport",
@@ -853,7 +863,8 @@ describe("what the visitor may call", () => {
     // nothing on the MCP or git transport.
     for (const route of EVERY_ROUTE) {
       if (!visitorMayCall({ ...route, url: route.path })) continue;
-      expect(route.method, route.name).toBe(route.name === "searchDocuments" ? "POST" : "GET");
+      const isSearch = ["searchDocuments", "searchKnowledge"].includes(route.name);
+      expect(route.method, route.name).toBe(isSearch ? "POST" : "GET");
       expect(route.transport, route.name).toBeUndefined();
       if (route.name !== "identitySession") expect(route.tokenScope, route.name).toBe("read");
     }

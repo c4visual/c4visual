@@ -162,8 +162,10 @@ same colours.
 
 **All details** opens the system's page. Below its details, **What depends on this system?**
 lists what still hangs on it; [See what depends on a system](kpis.md#see-what-depends-on-a-system)
-explains it. The details also list the guides to the system. Between the two, **Instructions for the steps in this
-system** lists the work instructions and test cases of every step that runs in it.
+explains it. Between the two, **Knowledge** has everything there is to read about the system: the guides to it, under **Instructions
+for the steps in this system** the work instructions and test cases of every step that runs in it, and the knowledge sources, which
+others wrote and nobody in your company has approved. In a process, choose a step and open **Instructions**: the link **Knowledge about …** below
+them leads here.
 
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
 list. IT reviews them. The **Legend** explains the colours and lines; click **Legend** to hide
@@ -514,8 +516,12 @@ compare scenarios and snapshots is in [Scenarios: Ist and Soll](scenarios.md).
 IT, manual interfaces, master data with no or several leading systems, machines that systems reach
 past the operations level.
 
-- Each row names the **Severity**, the **Message** and the **Element**. An **Error** must be fixed
+- Each row names the **Severity**, the **Finding** and the **Element**. An **Error** must be fixed
   by IT, a **Warning** deserves a look, an **Info** is for your information.
+- In **Key user** and **Expert** mode the name of each finding stands above its message. Click it for an
+  explanation: **What it means**, **Why it matters** and **How to fix it**. There you can also show only the
+  findings of this kind, and **Open in the help** leads to the entry in [Diagnostics](../reference/diagnostics.md).
+  <kbd>Esc</kbd> closes the explanation. Everywhere else a finding stands, its name opens it in the same way.
 - **All**, **Errors**, **Warnings** and **Info** filter by severity; under **Department** you pick
   one department instead of **All departments**. In **Key user** mode the list opens on your own
   department.
@@ -540,6 +546,7 @@ Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, 
 | **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
 | **Help** | The guide for your view mode, opened in a new tab |
 | **Account** | Your API tokens; admins also find the **Administration** pages here |
+| **Findings** | Every kind of finding, by its code (`MD-003`) or a word of its name, with how many this version has. Opens the list with the explanation |
 | **In instructions** | Last: documents that hold your words in their text, with the passage. They appear a moment after the rest |
 
 Each element says what it is and, where useful, its department or endpoints, such as

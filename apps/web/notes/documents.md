@@ -67,7 +67,7 @@ history entry's state (`instructionsQuery`), and the palette hands them over the
 **„Betroffene Dokumente“** (#574, `/r/$ref/instructions/changes`). `affected-documents.ts` is the pure part: the address, what is
 compared (`affectedComparison`: `comparisonOf`, for a proposal its target in `fork` mode), the rows, the numbers, the export.
 The server says why and how far (`affectedDocumentsQuery`, never stale-kept, since an approval moves no ref). The facts' wording is `changeLines` of
-`document-standing.tsx`, the picker the comparison panel's `ComparePicker`. `system-step-documents.tsx` is the card on the page of a system.
+`document-standing.tsx`, the picker the comparison panel's `ComparePicker`. `system-step-documents.tsx` is a part of „Wissen“ on the page of a system ([knowledge-sources.md](knowledge-sources.md)).
 
 **A document that loses its place** (#562). `last-documents.tsx` is the one question „behalten oder löschen“, without a
 preselected answer. `OperationDialog` shows it for any operation the server refuses with `documents_unanswered`: the
