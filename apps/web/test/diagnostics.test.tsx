@@ -468,7 +468,7 @@ describe("diagnostics list", () => {
 describe("the explanation of a finding", () => {
   const EXPLANATION = "Medienbruch: Daten von Hand übergeben";
   const nameButton = () => screen.findByRole("button", { name: `${EXPLANATION} Erklärung` });
-  const explanation = () => screen.queryByRole("complementary", { name: EXPLANATION });
+  const explanation = () => screen.queryByRole("region", { name: EXPLANATION });
 
   /** A window as narrow as a phone, or a wide one. */
   function windowIs(narrow: boolean) {
@@ -516,7 +516,7 @@ describe("the explanation of a finding", () => {
   test("it shows only its findings, and links to its entry in the help", async () => {
     const { user, router } = await openList({ session: EXPERT });
     await user.click(await nameButton());
-    const aside = await screen.findByRole("complementary", { name: EXPLANATION });
+    const aside = await screen.findByRole("region", { name: EXPLANATION });
     expect(
       within(aside).getByRole("link", { name: "In der Hilfe öffnen" }).getAttribute("href"),
     ).toBe("/help/de/reference/diagnostics#c4v-pr-003");
@@ -524,8 +524,9 @@ describe("the explanation of a finding", () => {
     await user.click(within(aside).getByRole("button", { name: "Nur diese Befunde zeigen (1)" }));
     await waitFor(() => expect(codes()).toEqual(["C4V-PR-003"]));
     expect(router.state.location.search).toEqual({ code: "C4V-PR-003", explain: "C4V-PR-003" });
-    // The list shows only them now: the button has nothing left to do.
+    // The list shows only them now: the button has nothing left to do, and the focus stays in the explanation.
     expect(screen.queryByRole("button", { name: /^Nur diese Befunde/ })).toBeNull();
+    expect(document.activeElement?.textContent).toBe(EXPLANATION);
 
     await user.click(within(aside).getByRole("button", { name: "Erklärung schließen" }));
     await waitFor(() => expect(explanation()).toBeNull());
@@ -535,7 +536,7 @@ describe("the explanation of a finding", () => {
     windowIs(true);
     const { user } = await openList({ session: EXPERT });
     await user.click(await nameButton());
-    const aside = await screen.findByRole("complementary", { name: EXPLANATION });
+    const aside = await screen.findByRole("region", { name: EXPLANATION });
     expect(aside.closest("tr")?.previousElementSibling?.getAttribute("data-code")).toBe(
       "C4V-PR-003",
     );
@@ -547,7 +548,7 @@ describe("the explanation of a finding", () => {
       session: session({ role: "keyuser", departments: ["org:vertrieb"] }),
     });
     await user.click(await nameButton());
-    const aside = await screen.findByRole("complementary", { name: EXPLANATION });
+    const aside = await screen.findByRole("region", { name: EXPLANATION });
     expect(aside.textContent).toContain("So beheben Sie es");
     expect(aside.textContent).not.toMatch(/C4V-/);
     expect(screen.getByRole("table").textContent).not.toMatch(/C4V-/);
@@ -562,12 +563,22 @@ describe("the explanation of a finding", () => {
       session: EXPERT,
     });
     expect(await screen.findByText("Diese Version hat keinen solchen Befund.")).toBeTruthy();
-    const aside = await screen.findByRole("complementary", { name: "Dokument ohne gültigen Text" });
+    const aside = await screen.findByRole("region", { name: "Dokument ohne gültigen Text" });
     expect(aside.textContent).toContain("Fehler");
     // Words of the file language, not the backticks around them.
     expect([...aside.querySelectorAll("code")].map((code) => code.textContent)).toContain("url");
     expect(aside.textContent).not.toContain("`");
   });
+});
+
+test("an address that asks for a code there is none of explains nothing", async () => {
+  await openList({ url: "/r/main/diagnostics?explain=C4V-ZZ-999", session: EXPERT });
+  await screen.findByRole("button", { name: /^Medienbruch: Daten von Hand übergeben/ });
+  expect(document.querySelector("[data-explanation]")).toBeNull();
+  // The list keeps the whole width.
+  expect(screen.getByRole("region", { name: "Befunde" }).parentElement?.className).not.toContain(
+    "372px",
+  );
 });
 
 describe("navigation", () => {

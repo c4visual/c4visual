@@ -9,9 +9,9 @@ export type DiagnosticHelpTexts = typeof diagnosticHelp & {
 
 /**
  * The explanations of the codes, loaded with their first use: a chunk of its own, so the app does not start
- * with them. `undefined` until they are there.
+ * with them.
  */
-export function useDiagnosticHelp(): DiagnosticHelpTexts | undefined {
+export function useDiagnosticHelpQuery() {
   return useQuery({
     queryKey: ["diagnostic-help"],
     queryFn: async (): Promise<DiagnosticHelpTexts> => {
@@ -20,27 +20,39 @@ export function useDiagnosticHelp(): DiagnosticHelpTexts | undefined {
     },
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
-  }).data;
+  });
+}
+
+/** The explanations, `undefined` until they are there: the lists then show their messages alone. */
+export function useDiagnosticHelp(): DiagnosticHelpTexts | undefined {
+  return useDiagnosticHelpQuery().data;
 }
 
 const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 /**
  * The codes a search finds, by code: by the number or a part of it, however it is separated (`C4V-MD-003`,
- * `MD-003`, `md 003`, `md`), else by the words of the name in German or English, each word somewhere in it.
- * One character finds nothing: it would list nearly every code.
+ * `MD-003`, `md 003`, `md`), or by its words, each somewhere in the number or in the name in one language, so
+ * the two together find it as well. One character finds nothing: it would list nearly every code.
  */
 export function findCodes(help: DiagnosticHelpTexts, search: string): DiagnosticCode[] {
   const number = letters(search);
   if (number.length < 2) return [];
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  return (Object.keys(help.de) as DiagnosticCode[])
+  const words = search
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => letters(word) !== "");
+  return (Object.keys(help.severity) as DiagnosticCode[])
     .filter((code) => {
-      if (letters(code).includes(number)) return true;
-      return [help.de[code]?.name, help.en[code]?.name].some((name) => {
-        const text = name?.toLowerCase();
-        return text !== undefined && words.every((word) => text.includes(word));
-      });
+      const digits = letters(code);
+      return (
+        digits.includes(number) ||
+        [help.de[code].name, help.en[code].name].some((name) =>
+          words.every(
+            (word) => digits.includes(letters(word)) || name.toLowerCase().includes(word),
+          ),
+        )
+      );
     })
     .sort();
 }

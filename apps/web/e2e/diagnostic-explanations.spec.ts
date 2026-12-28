@@ -19,7 +19,7 @@ test("a code is found by the search, explained, and leads to its element", async
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(new RegExp(`diagnostics\\?code=${CODE}&explain=${CODE}`));
-  const explanation = page.getByRole("complementary", { name });
+  const explanation = page.getByRole("region", { name });
   await expect(explanation).toContainText(fix[0] ?? "");
   const row = page.locator(`tr[data-code="${CODE}"]`);
   await expect(row).toHaveCount(1);
@@ -37,7 +37,7 @@ test("on a phone the explanation stands below its row and fits the screen", asyn
   await page.goto(`/r/main/diagnostics?code=${CODE}`);
   const row = page.locator(`tr[data-code="${CODE}"]`);
   await row.getByRole("button", { name: new RegExp(name) }).click();
-  const explanation = page.getByRole("complementary", { name });
+  const explanation = page.getByRole("region", { name });
   await expect(explanation).toBeVisible();
   const [above, box] = [await row.boundingBox(), await explanation.boundingBox()];
   expect(box?.y).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0));

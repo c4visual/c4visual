@@ -884,7 +884,9 @@ function FindingCards(props: {
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const explanations = useExplanations<HTMLUListElement>();
+  const explanations = useExplanations<HTMLUListElement>(
+    props.rows.map(({ diagnostic }) => diagnostic),
+  );
   return (
     <ul ref={explanations.region} className="flex flex-col gap-2.5 px-4 pt-3 pb-4">
       {props.rows.map((row, index) => {

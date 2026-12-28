@@ -24,7 +24,7 @@ import {
   UserSearchIcon,
   UsersIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DiagnosticAliasItems,
@@ -63,24 +63,44 @@ import {
 import { useNavigationCollapse } from "./navigation-collapse";
 
 /**
- * Highlights the first entry when none is: cmdk keeps the entry of the last search highlighted while a pasted
- * text brings others into the list, so Enter did nothing.
+ * Keeps the first entry highlighted after each change of the search, until somebody moves the highlight with a key
+ * or the mouse. cmdk does so while one types; after a pasted text it keeps the entry of the search before, or
+ * one it matched loosely further down, and Enter opened nothing or the wrong page.
  */
-function FirstEntryHighlighted(props: { readonly onHighlight: (value: string) => void }) {
+function FirstEntryHighlighted() {
   const mark = useRef<HTMLSpanElement>(null);
-  const { onHighlight } = props;
+  const moved = useRef(false);
+  const own = useRef(false);
   const search = useCommandState((state) => state.search);
   const count = useCommandState((state) => state.filtered.count);
   const value = useCommandState((state) => state.value);
+  useEffect(() => {
+    const palette = mark.current?.closest("[cmdk-root]");
+    // Before cmdk's own handlers; a key that types changes the search next, which starts anew.
+    const move = () => {
+      if (!own.current) moved.current = true;
+    };
+    palette?.addEventListener("keydown", move, true);
+    palette?.addEventListener("pointermove", move, true);
+    return () => {
+      palette?.removeEventListener("keydown", move, true);
+      palette?.removeEventListener("pointermove", move, true);
+    };
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each search
+  useEffect(() => {
+    moved.current = false;
+  }, [search]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each of them may change the list
   useEffect(() => {
-    const entries = mark.current?.closest("[cmdk-root]")?.querySelectorAll("[cmdk-item]");
-    const [first] = entries ?? [];
-    if (first === undefined) return;
-    if ([...(entries ?? [])].some((entry) => entry.getAttribute("aria-selected") === "true"))
-      return;
-    onHighlight(first.getAttribute("data-value") ?? "");
-  }, [search, count, value, onHighlight]);
+    const palette = mark.current?.closest("[cmdk-root]");
+    const first = palette?.querySelector("[cmdk-item]");
+    if (moved.current || first == null || first.getAttribute("data-value") === value) return;
+    // cmdk's own way to its first entry: Home.
+    own.current = true;
+    palette?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    own.current = false;
+  }, [search, count, value]);
   return <span ref={mark} hidden />;
 }
 
@@ -107,10 +127,6 @@ const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as c
 export function CommandPalette({ currentRef }: { readonly currentRef: string }) {
   const { t } = useTranslation();
   const { open, setOpen, openFile } = useCommandPalette();
-  const [highlighted, setHighlighted] = useState("");
-  useEffect(() => {
-    if (!open) setHighlighted("");
-  }, [open]);
   const navigate = useNavigate();
   const { audience, setAudience } = useAudience();
   const { preference, setPreference } = useTheme();
@@ -135,17 +151,13 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
       description={t("shell.palette.description")}
       closeLabel={t("shell.palette.close", { key: t("shell.palette.closeHint") })}
       closeHint={t("shell.palette.closeHint")}
-      commandProps={{
-        filter: paletteFilter,
-        value: highlighted,
-        onValueChange: setHighlighted,
-      }}
+      commandProps={{ filter: paletteFilter }}
     >
       <CommandInput
         aria-label={t("shell.palette.search")}
         placeholder={t("shell.palette.placeholder")}
       />
-      <FirstEntryHighlighted onHighlight={setHighlighted} />
+      <FirstEntryHighlighted />
       <CommandList label={t("shell.palette.results")}>
         <ElementCommandGroup currentRef={currentRef} part="names" run={run} />
         {openFile !== undefined && (

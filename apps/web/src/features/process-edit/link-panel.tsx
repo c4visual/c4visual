@@ -149,6 +149,8 @@ export function TaskLinks(props: {
         }
       />
       <Findings
+        // Another task: no explanation stays open.
+        key={id}
         compiled={compiled}
         process={process}
         id={id}
@@ -247,7 +249,7 @@ function Findings(props: {
       props.calls,
     ),
   ];
-  const explanations = useExplanations<HTMLDivElement>();
+  const explanations = useExplanations<HTMLDivElement>(findings);
   return (
     <div ref={explanations.region} className="flex flex-col gap-1.5">
       <span className={FIELD_LABEL}>{t("processEdit.link.findings")}</span>

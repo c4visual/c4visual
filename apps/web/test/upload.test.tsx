@@ -219,13 +219,15 @@ describe("upload dialog", () => {
       "departments/vertrieb/vertrieb.c4v:11",
     );
     expect(within(dialog).getByText("1 Fehler").getAttribute("data-tone")).toBe("error");
-    // The name of a finding opens its explanation below the row; Esc closes that and leaves the dialog.
+    // The name of a finding opens its explanation below the row; Esc closes that and leaves the dialog, also after
+    // a click on its text.
     await user.click(
       within(dialog).getByRole("button", { name: /^Medienbruch: Daten von Hand übergeben/ }),
     );
-    expect(within(dialog).getByRole("complementary").textContent).toContain("So beheben Sie es");
+    await user.click(within(dialog).getByText("So beheben Sie es"));
     await user.keyboard("{Escape}");
-    expect(within(dialog).queryByRole("complementary")).toBeNull();
+    expect(within(dialog).queryByText("So beheben Sie es")).toBeNull();
+    expect(document.contains(dialog)).toBe(true);
     const commit = within(dialog).getByRole("button", { name: "Übernehmen" });
     expect(commit.hasAttribute("disabled")).toBe(true);
     expect(apiCalls(fetchMock).some((call) => call.endsWith("/commit"))).toBe(false);

@@ -8796,6 +8796,7 @@
         "blocks": "A new error blocks: the change that brings it is not saved.",
         "blocksNothing": "Blocks nothing: changes are saved all the same.",
         "close": "Close the explanation",
+        "failed": "The explanations could not be loaded. Reload the page.",
         "fix": "How to fix it",
         "help": "Open in the help",
         "label": "Explanation",

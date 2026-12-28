@@ -151,7 +151,9 @@ function FindingsTable(props: {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const expert = props.labels.after.technical;
-  const explanations = useExplanations<HTMLDivElement>();
+  const explanations = useExplanations<HTMLDivElement>(
+    props.rows.slice(0, MAX_ROWS).map(({ diagnostic }) => diagnostic),
+  );
   return (
     <>
       <div

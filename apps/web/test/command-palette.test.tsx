@@ -181,6 +181,17 @@ describe("command palette", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(currentPath(router)).toMatch(/^\/r\/main\/e\//));
 
+    // Also when cmdk matches an entry further down that was in the list before ("Prozesse × Systeme").
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("ERP");
+    const highlighted = () => palette().querySelector("[cmdk-item][aria-selected=true]");
+    await waitFor(() => expect(highlighted()?.querySelector("b")?.textContent).toBe("ERP"));
+    expect(highlighted()).toBe(palette().querySelector("[cmdk-item]"));
+    // The arrow keys move on from there.
+    await user.keyboard("{ArrowDown}");
+    expect(highlighted()).toBe(palette().querySelectorAll("[cmdk-item]")[1]);
+    await user.keyboard("{Escape}");
+
     // The next search starts with its own first entry again.
     await user.keyboard("{Control>}k{/Control}");
     expect(within(palette()).getAllByRole("option")[0]?.getAttribute("aria-selected")).toBe("true");
@@ -320,7 +331,14 @@ describe("the diagnostic codes in the palette", () => {
     await user.keyboard("{Control>}k{/Control}");
     expect(codes(palette())).toEqual([]);
     const row = ["Stammdaten ohne Schnittstelle", "C4V-MD-003", "1 Befund"];
-    for (const query of ["C4V-MD-003", "md-003", "stammdaten schnittstelle", "without interface"]) {
+    const both = "C4V-MD-003 Stammdaten ohne Schnittstelle";
+    for (const query of [
+      both,
+      "C4V-MD-003",
+      "md-003",
+      "stammdaten schnittstelle",
+      "without interface",
+    ]) {
       await user.clear(within(palette()).getByRole("combobox"));
       await user.paste(query);
       await waitFor(() => expect(codes(palette()), query).toContainEqual(row));
@@ -345,7 +363,7 @@ describe("the diagnostic codes in the palette", () => {
     await waitFor(() => expect(currentPath(router)).toBe("/r/main/diagnostics"));
     expect(router.state.location.search).toEqual({ code: "C4V-MD-003", explain: "C4V-MD-003" });
     expect(
-      await screen.findByRole("complementary", { name: "Stammdaten ohne Schnittstelle" }),
+      await screen.findByRole("region", { name: "Stammdaten ohne Schnittstelle" }),
     ).toBeTruthy();
   });
 

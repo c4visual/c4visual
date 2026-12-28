@@ -86,7 +86,9 @@ export function DeltaTable(props: {
   const expert = props.labels.after.technical;
   const source = expert && props.source === true;
   const { stateText } = props;
-  const explanations = useExplanations<HTMLDivElement>();
+  const explanations = useExplanations<HTMLDivElement>(
+    props.rows.map(({ diagnostic }) => diagnostic),
+  );
   const columns = 3 + (expert ? 1 : 0) + (source ? 1 : 0);
   return (
     <div

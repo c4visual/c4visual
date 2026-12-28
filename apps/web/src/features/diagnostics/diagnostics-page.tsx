@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
+import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, useSession } from "../../lib/api";
+import { diagnosticCodeGuide } from "../../lib/help";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { ImportButton } from "../import/import-provider";
@@ -17,6 +19,7 @@ import { useProposalAuthor } from "../process-edit/proposal-author";
 import { UploadButton, useUpload } from "../upload/upload-provider";
 import { useCompiled } from "../views/compiled";
 import { Explanation, FindingName, useCloseWithEscape } from "./diagnostic-explanation";
+import { useDiagnosticHelpQuery } from "./diagnostic-help";
 import { DiagnosticsTable } from "./diagnostics-table";
 import { diagnosticsQuery } from "./queries";
 import {
@@ -77,12 +80,14 @@ export function DiagnosticsPage(props: {
 }) {
   const { t, i18n } = useTranslation();
   const { audience } = useAudience();
+  const { locale } = useLocale();
   const { available: uploadAvailable, hiddenByMode: uploadHiddenByMode } = useUpload();
   const headingId = useId();
   const explanationId = useId();
   const filters = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const focusName = useRef(false);
   // The row whose name was clicked: a code may have many findings.
   const [openRow, setOpenRow] = useState<number>();
   const below = useExplanationBelow();
@@ -162,17 +167,27 @@ export function DiagnosticsPage(props: {
     });
   };
 
-  const explained = search.explain as DiagnosticCode | undefined;
+  // An address can name a code there is none of, and the texts may not be there: nothing is explained then.
+  const help = useDiagnosticHelpQuery();
+  const asked = search.explain as DiagnosticCode | undefined;
+  const explained =
+    asked !== undefined && help.data?.severity[asked] !== undefined ? asked : undefined;
   const explainedRow =
     openRow !== undefined && shown[openRow]?.code === explained
       ? openRow
-      : shown.findIndex((item) => item.code === explained);
+      : explained === undefined
+        ? -1
+        : shown.findIndex((item) => item.code === explained);
   const close = () => {
     update({ explain: undefined });
-    // Back to the name that opened it; one that came with the address goes to the first name of its code.
-    const name = opener.current?.isConnected
-      ? opener.current
-      : page.current?.querySelector<HTMLElement>(`tr[data-code="${explained}"] button`);
+    setOpenRow(undefined);
+    // Back to the name that opened it, if its row still shows this code after a filter; one that came with the
+    // address goes to the first name of its code.
+    const back = opener.current;
+    const name =
+      back?.isConnected && back.closest("tr")?.dataset.code === explained
+        ? back
+        : page.current?.querySelector<HTMLElement>(`tr[data-code="${explained}"] button`);
     (name ?? page.current?.querySelector<HTMLElement>("h2"))?.focus();
     opener.current = null;
   };
@@ -185,14 +200,20 @@ export function DiagnosticsPage(props: {
         code={explained}
         severity={(shown[explainedRow] ?? ofCode[0])?.severity}
         onClose={close}
-        focus={openRow !== undefined}
+        focus={focusName}
+        // All of the version, whatever the list is filtered by.
+        count={compiled.data?.diagnostics.filter((item) => item.code === explained).length}
         className={below ? undefined : "sticky top-3 max-h-[calc(100dvh-88px)] overflow-y-auto"}
         footer={
           ofCode.length > 0 &&
           search.code !== explained && (
             <Button
               variant="secondary"
-              onClick={() => update({ code: explained, severity: undefined })}
+              onClick={() => {
+                // The button goes: the focus stays in the explanation.
+                focusName.current = true;
+                update({ code: explained, severity: undefined });
+              }}
             >
               {t("review.diagnostics.explanation.only", { number: ofCode.length })}
             </Button>
@@ -252,6 +273,7 @@ export function DiagnosticsPage(props: {
                         close();
                         return;
                       }
+                      focusName.current = true;
                       setOpenRow(row);
                       update({ explain: diagnostic.code });
                     }}
@@ -327,6 +349,18 @@ export function DiagnosticsPage(props: {
               />
             )}
           </div>
+          {asked !== undefined && help.isError && (
+            <p role="alert" className="border-border border-b px-4 py-3 text-sm text-text-3">
+              {t("review.diagnostics.explanation.failed")}{" "}
+              <a
+                href={diagnosticCodeGuide(asked, locale)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("review.diagnostics.explanation.help")}
+              </a>
+            </p>
+          )}
           {body}
         </section>
         {(!below || explainedRow < 0) && explanation}

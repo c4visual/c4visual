@@ -1499,7 +1499,7 @@ function FindingsPanel(props: {
     { readonly process: ProcessKey; readonly button: HTMLButtonElement } | undefined
   >();
   const title = useRef<HTMLSpanElement>(null);
-  const explanations = useExplanations<HTMLDivElement>();
+  const explanations = useExplanations<HTMLDivElement>(props.findings, { level: 4 });
   return (
     <AreaPanel
       label={t("explore.myArea.findings.title")}

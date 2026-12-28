@@ -85,8 +85,15 @@ export function Explanation(props: {
   readonly severity?: Severity | undefined;
   readonly onClose: () => void;
   readonly footer?: ReactNode;
-  /** Puts the focus on the name when it opens: after a click, not for an address that opens with it. */
-  readonly focus?: boolean;
+  /** How many findings of the code the version has, where that is known. */
+  readonly count?: number | undefined;
+  /**
+   * Set by a click: the name takes the focus once and clears it. Never by a render alone, so an explanation that
+   * moves with its row, or comes with the address, takes no focus from what somebody is typing into.
+   */
+  readonly focus?: RefObject<boolean>;
+  /** The level of its heading, below that of the list it stands in. */
+  readonly level?: 2 | 3 | 4;
   readonly className?: string;
 }) {
   const { t } = useTranslation();
@@ -98,17 +105,26 @@ export function Explanation(props: {
   const help = texts?.[locale][props.code];
   const { code, focus } = props;
   useEffect(() => {
-    if (focus === true && code !== undefined) heading.current?.focus();
-  }, [focus, code]);
+    if (focus?.current !== true) return;
+    focus.current = false;
+    heading.current?.focus();
+  });
   if (texts === undefined || help === undefined) return null;
   const severity = props.severity ?? texts.severity[code];
   const guide = diagnosticCodeGuide(code, locale);
+  const Heading = `h${props.level ?? 2}` as const;
+  const Part = `h${(props.level ?? 2) + 1}` as "h3" | "h4" | "h5";
   return (
-    <aside
+    <section
       id={props.id}
+      // A click on its text keeps the focus here, and with it Esc for the explanation and not for a dialog around it.
+      tabIndex={-1}
       aria-labelledby={headingId}
       data-explanation={code}
-      className={cn("rounded-xl border border-border bg-surface text-[13.5px]", props.className)}
+      className={cn(
+        "rounded-xl border border-border bg-surface text-[13.5px] outline-none",
+        props.className,
+      )}
     >
       <div className="flex items-start justify-between gap-3 border-border border-b px-[18px] pt-4 pb-3.5">
         <div className="min-w-0">
@@ -117,15 +133,21 @@ export function Explanation(props: {
             <span className={cn("font-semibold", SEVERITY_TEXT[severity])}>
               {t(`diagnostics.severity.${severity}`)}
             </span>
+            {props.count !== undefined && (
+              <span className="text-text-3">
+                {" "}
+                · {t("review.diagnostics.findings", { count: props.count })}
+              </span>
+            )}
           </p>
-          <h2
+          <Heading
             ref={heading}
             id={headingId}
             tabIndex={-1}
             className="mt-0.5 mb-0 font-semibold text-[17px] leading-snug outline-none"
           >
             {help.name}
-          </h2>
+          </Heading>
           <p className="mt-1 mb-0 text-text-3 text-xs">
             {t(
               severity === "error"
@@ -145,25 +167,25 @@ export function Explanation(props: {
       </div>
       <div className="flex flex-col gap-3.5 px-[18px] py-3.5 text-text-2">
         <div>
-          <h3 className="m-0 font-semibold text-[13px] text-text">
+          <Part className="m-0 font-semibold text-[13px] text-text">
             {t("review.diagnostics.explanation.means")}
-          </h3>
+          </Part>
           <p className="m-0">
             <Text>{help.means}</Text>
           </p>
         </div>
         <div>
-          <h3 className="m-0 font-semibold text-[13px] text-text">
+          <Part className="m-0 font-semibold text-[13px] text-text">
             {t("review.diagnostics.explanation.matters")}
-          </h3>
+          </Part>
           <p className="m-0">
             <Text>{help.matters}</Text>
           </p>
         </div>
         <div>
-          <h3 className="m-0 font-semibold text-[13px] text-text">
+          <Part className="m-0 font-semibold text-[13px] text-text">
             {t("review.diagnostics.explanation.fix")}
-          </h3>
+          </Part>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-[18px]">
             {help.fix.map((line) => (
               <li key={line}>
@@ -184,7 +206,7 @@ export function Explanation(props: {
           {t("review.diagnostics.explanation.help")}
         </a>
       </div>
-    </aside>
+    </section>
   );
 }
 
@@ -220,29 +242,46 @@ export function useCloseWithEscape(
   }, [open, region, anywhere]);
 }
 
+/** What an open explanation belongs to: the finding, wherever its row is by now. */
+type Explained = { readonly row: number } & Pick<Diagnostic, "code" | "target">;
+
+/** The row of `open` in the list as it is now: its own one, else the first with the same code and element. */
+function rowOf(findings: readonly Diagnostic[], open: Explained): number {
+  const same = (finding: Diagnostic | undefined) =>
+    finding?.code === open.code && finding.target === open.target;
+  return same(findings[open.row]) ? open.row : findings.findIndex(same);
+}
+
 /**
  * The explanations of a list that opens them below the row itself: the findings of the editor, a comparison,
- * the panel of an edit. At most one is open. `region` goes on the element around the list.
+ * the panel of an edit. At most one is open. It moves with its finding when the list changes, and is closed for
+ * good once the finding has gone. `region` goes on the element around the list.
  */
-export function useExplanations<T extends HTMLElement>() {
+export function useExplanations<T extends HTMLElement>(
+  findings: readonly Diagnostic[],
+  options: { readonly level?: 3 | 4 } = {},
+) {
+  const { audience } = useAudience();
   const id = useId();
   const region = useRef<T>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState<{ readonly row: number; readonly code: string }>();
+  const focus = useRef(false);
+  const [open, setOpen] = useState<Explained>();
+  const row = open === undefined || audience === "management" ? -1 : rowOf(findings, open);
+  if (open !== undefined && row !== open.row) setOpen(row < 0 ? undefined : { ...open, row });
   const close = () => {
     setOpen(undefined);
     opener.current?.focus();
   };
-  useCloseWithEscape(open !== undefined, region, close);
+  useCloseWithEscape(row >= 0, region, close);
   return {
     region,
     /** The name button of a row, and its explanation while it is open. */
     of(
-      row: number,
-      { code, severity }: Pick<Diagnostic, "code" | "severity">,
+      index: number,
+      { code, severity, target }: Diagnostic,
     ): { name: ReactNode; explanation: ReactNode } {
-      // A list that changes keeps an explanation only where the same code still stands.
-      const expanded = open?.row === row && open.code === code;
+      const expanded = index === row;
       return {
         name: (
           <FindingName
@@ -251,8 +290,12 @@ export function useExplanations<T extends HTMLElement>() {
             controls={id}
             onToggle={(button) => {
               opener.current = button;
-              if (expanded) close();
-              else setOpen({ row, code });
+              if (expanded) {
+                close();
+                return;
+              }
+              focus.current = true;
+              setOpen({ row: index, code, ...(target === undefined ? {} : { target }) });
             }}
           />
         ),
@@ -262,7 +305,8 @@ export function useExplanations<T extends HTMLElement>() {
             code={code as DiagnosticCode}
             severity={severity}
             onClose={close}
-            focus
+            focus={focus}
+            level={options.level ?? 3}
           />
         ) : undefined,
       };

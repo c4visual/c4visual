@@ -8796,6 +8796,7 @@
         "blocks": "Ein neuer Fehler hält auf: Die Änderung, die ihn mitbringt, wird nicht gespeichert.",
         "blocksNothing": "Hält nichts auf: Änderungen werden trotzdem gespeichert.",
         "close": "Erklärung schließen",
+        "failed": "Die Erklärungen konnten nicht geladen werden. Laden Sie die Seite neu.",
         "fix": "So beheben Sie es",
         "help": "In der Hilfe öffnen",
         "label": "Erklärung",

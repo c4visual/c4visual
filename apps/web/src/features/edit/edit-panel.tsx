@@ -542,7 +542,10 @@ function PreviewBlock(props: {
   const { text, state } = props;
   const { preview } = state;
   const labels = plannedLabels(props.options, preview);
-  const explanations = useExplanations<HTMLDivElement>();
+  const explanations = useExplanations<HTMLDivElement>(
+    text.findings.map(({ diagnostic }) => diagnostic),
+    { level: 4 },
+  );
   return (
     <div
       ref={explanations.region}

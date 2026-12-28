@@ -101,7 +101,7 @@ export function FindingList(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const labels = diagnosticLabels(props.model, audience);
-  const explanations = useExplanations<HTMLUListElement>();
+  const explanations = useExplanations<HTMLUListElement>(props.diagnostics);
   if (props.diagnostics.length === 0) {
     return <p className="m-0 text-text-3">{t("explore.element.noFindings")}</p>;
   }

@@ -1250,7 +1250,6 @@ function StepDetails(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const labels = diagnosticLabels(props.compiled.model, audience);
-  const explanations = useExplanations<HTMLDivElement>();
   const label = (key: string) => refLabel(journey.refs, key, technical);
   const list = (keys: readonly string[]) => (keys.length === 0 ? "–" : keys.map(label).join(", "));
   const findings: Diagnostic[] = shownStepFindings(
@@ -1322,35 +1321,51 @@ function StepDetails(props: {
         )}
         {props.comments}
       </div>
-      <div ref={explanations.region} className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
-        {findings.map((diagnostic, index) => {
-          const { name, explanation } = explanations.of(index, diagnostic);
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
-            <Fragment key={index}>
-              <div
-                data-code={diagnostic.code}
-                className={cn(
-                  "rounded-lg border p-3 text-[13px] leading-[19px]",
-                  FINDING_CARD[diagnostic.severity],
-                )}
-              >
-                <b className={SEVERITY_TEXT[diagnostic.severity]}>
-                  {findingChipLabel(t, diagnostic)}
-                </b>
-                {technical && (
-                  <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
-                )}
-                <br />
-                {name}
-                {diagnosticMessage(locale, diagnostic, labels)}
-              </div>
-              {explanation}
-            </Fragment>
-          );
-        })}
-      </div>
+      {/* Another step: no explanation stays open. */}
+      <StepFindings key={step.id} findings={findings} labels={labels} technical={technical} t={t} />
     </section>
+  );
+}
+
+/** The findings of a step as cards, each with its explanation. */
+function StepFindings(props: {
+  readonly findings: readonly Diagnostic[];
+  readonly labels: ReturnType<typeof diagnosticLabels>;
+  readonly technical: boolean;
+  readonly t: Translate;
+}) {
+  const { findings, labels, technical, t } = props;
+  const { locale } = useLocale();
+  const explanations = useExplanations<HTMLDivElement>(findings);
+  return (
+    <div ref={explanations.region} className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
+      {findings.map((diagnostic, index) => {
+        const { name, explanation } = explanations.of(index, diagnostic);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
+          <Fragment key={index}>
+            <div
+              data-code={diagnostic.code}
+              className={cn(
+                "rounded-lg border p-3 text-[13px] leading-[19px]",
+                FINDING_CARD[diagnostic.severity],
+              )}
+            >
+              <b className={SEVERITY_TEXT[diagnostic.severity]}>
+                {findingChipLabel(t, diagnostic)}
+              </b>
+              {technical && (
+                <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
+              )}
+              <br />
+              {name}
+              {diagnosticMessage(locale, diagnostic, labels)}
+            </div>
+            {explanation}
+          </Fragment>
+        );
+      })}
+    </div>
   );
 }
 
