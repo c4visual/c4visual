@@ -161,12 +161,8 @@ content.
 
 Documentation about a system that others wrote is kept in the database, apart from the company's own documents.
 
-**To fill a source from a wiki on the internet** you need the [knowledge container](knowledge-container.md#read-a-wiki-on-the-internet) and a host that an admin has allowed. On the page of the system an Expert
-names a source of the kind „Wiki“ and answers its two questions. Then „Read pages from the internet“ („Seiten aus dem Internet lesen“) asks for the address and looks at
-the site first: how many pages its map names, how long that takes, which licence it names, and whether it allows reading at all. Only then can reading start. What is read is that page and
-everything in its folder, without addresses that have a question mark. Of a MediaWiki it is all articles, wherever you begin: when the wiki lets programs ask its interface, you choose its areas (name spaces) and translations before the start; otherwise
-its articles are read page by page, without talk pages and translations, and a link that goes over a redirect of the wiki stays as plain text. It goes on in the background; the card of the source shows how many pages are left, with „Stop reading“ („Lesen anhalten“) and
-„Go on reading“ („Weiterlesen“). The result is a prepared state, which only Experts and admins see until one of them uses it.
+What to bring in, what to clear before copying and how to do it: [Knowledge about your systems](../model/knowledge-sources.md). New content needs the
+[knowledge container](knowledge-container.md).
 
 Seven limits hold for the sources. For the first four each default is also the highest value.
 

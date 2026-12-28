@@ -82,6 +82,8 @@ printf '%s\n' "$PAIR"
   cannot be brought in again.
 - **The dump holds the knowledge sources too,** pages, pictures and the lists of tables and columns, up to the
   [limits set for them](customization.md#knowledge-sources). What an Expert deletes stays in the dumps made before.
+  A restore brings them back without the knowledge container; a restore of the repository alone does not, and nobody can make them again from it. As
+  a rough guide: a list of 1,000,000 columns takes about 120 MB in the database.
 - **A dump taken while somebody brings in Word files holds those files** as they are, with authors and comments.
   The app deletes them within 24 hours, a restored one when it starts; the dump keeps them until you rotate it
   out ([Backups in the security overview](security.md#backup-and-restore)). The same holds for the files somebody uploaded for an

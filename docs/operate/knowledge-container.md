@@ -1,20 +1,45 @@
 # The knowledge container
 
-<p class="lead">An optional second container that reads files and wiki pages for the knowledge about your systems: switch it on, size it, keep it out of the company network, and upgrade it together with the server.</p>
-
-Documentation about a system (a vendor's wiki, a PDF manual) is the most dangerous input C4visual gets, and reading it needs memory. So a container
-of its own does that work. It holds no key to anything else: no database password, no repository, no AI key, no volume and no open port. It asks
-the server for work and hands back pages, which the server checks like any other foreign input
-([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)).
-
-**You do not need it to run C4visual.** It is off after the install. Without it no second image is pulled and no second container runs, and an
-upgrade needs nothing from you. Knowledge that is already there stays readable and is found by its words; only new content waits.
+<p class="lead">An optional second container that reads files and wiki pages for the knowledge about your systems: whether you need it, how to switch it on, and how to keep it out of the company network.</p>
 
 Labels in `„…“` are quoted as the English interface shows them, with the German one beside it.
 
+## Do you need it?
+
+**Not to run C4visual.** It is off after the install. Without it no second image is pulled, no second container runs, and an upgrade needs nothing from you.
+
+| You want to | You need it |
+|---|---|
+| Bring in a vendor's wiki, manuals or a [list of tables](../model/knowledge-sources.md) | Yes |
+| Read, look up and delete what was brought in before | No |
+| Show the [demo company](demo.md) | No |
+
+**Why a container of its own:** documentation from outside is the most dangerous input C4visual gets, and reading it needs memory. So this container holds no key to anything else: no database password, no
+repository, no AI key, no volume and no open port. It asks the server for work and hands back pages, which the server checks like any other foreign input ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)).
+
+**What it costs:**
+
+| | |
+|---|---|
+| Memory | 1 GB for reading files and pages, 2 GB with the search by meaning, on top of what the server and the database have |
+| Processors | Up to 2, only while it works |
+| Disk | None for itself but its image. What it brings in lies in the database, so the database and each backup grow ([Knowledge sources](customization.md#knowledge-sources)) |
+| Work | One value to generate, a rule at the reverse proxy, a firewall rule. Later both containers are upgraded together |
+
+<!-- #668: search (#665): what the search by meaning brings, its switch, the default of 2 GB -->
+
+**Which way is yours:**
+
+| C4visual runs | Go to |
+|---|---|
+| With Docker Compose on a Linux server | [Switch it on](#switch-it-on) |
+| On Kubernetes | [Kubernetes](#kubernetes) |
+| With Docker Desktop on Windows or macOS | [Docker Desktop](#docker-desktop) |
+| As single containers, for example on Unraid | [Two single containers, without Compose](#two-single-containers-without-compose) |
+
 ## Switch it on
 
-You need C4visual 0.6.3 or newer and about 1 GB of free memory ([Sizing](#sizing)).
+With Docker Compose on a Linux server. You need C4visual 0.6.3 or newer and the memory for it ([Sizing](#sizing)).
 
 1. **Create its credential**, at least 32 characters, and put it into `.env` with the switch:
 
@@ -63,28 +88,81 @@ services:
 
 with `C4V_KNOWLEDGE_TOKEN_FILE=/run/secrets/knowledge-token` in `.env`. The image's user `node` (uid 1000) has to be able to read it.
 
-## Change the credential
+## Kubernetes
 
-Put a new value into `.env` (or into the file) and start both again:
+The [reference manifests](install.md#kubernetes) hold it as an optional kustomize component. In your overlay:
 
-```sh
-docker compose up -d --force-recreate c4visual knowledge
+```yaml
+resources:
+  - https://github.com/c4visual/c4visual//deploy/kubernetes/base?ref=v<version>
+components:
+  - https://github.com/c4visual/c4visual//deploy/kubernetes/components/knowledge?ref=v<version>
+images:
+  - name: ghcr.io/c4visual/c4visual
+    digest: sha256:<digest>       # the release's IMAGE-DIGEST
+  - name: ghcr.io/c4visual/c4visual-knowledge
+    digest: sha256:<digest>       # the release's KNOWLEDGE-IMAGE-DIGEST
 ```
 
-The old value stops working at once. A job that was running goes on from its last stored part; one that reads an uploaded file asks for the file
-again, because C4visual does not keep it.
-
-## Switch it off
-
-Remove `COMPOSE_PROFILES=knowledge` from `.env`, **then** stop its container, because Compose leaves a container of a profile that is off as it is:
+Add the key `C4V_KNOWLEDGE_TOKEN` to the Secret `c4visual-secrets`, apply the overlay and start the server again, because it reads the Secret only when it starts:
 
 ```sh
-docker compose --profile knowledge rm --stop --force knowledge
-docker compose up -d
+kubectl apply -k .
+kubectl --namespace c4visual rollout restart deployment/c4visual
+kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
 ```
 
-Leave the credential in `.env` when it is only for a while: the page then says that the container is not reachable. Without the credential it says that
-it is not set up. What was brought in stays in both cases. The empty Docker networks `c4visual_knowledge` and `c4visual_knowledge-out` remain and do nothing.
+When the container had just asked the old server, it can take up to a minute until the page shows it as connected.
+
+It is a Deployment `c4visual-knowledge` with one pod and no Service. The pod meets the Pod Security Standard `restricted`, has no service account token and
+gets that one key of the Secret, and the proxy when you set one. Number of processes: the pod's own limit cannot be set here; it is `podPidsLimit` of the nodes' kubelet.
+
+**To read a wiki on the internet**, set `C4V_KNOWLEDGE_HOSTS` (and `C4V_KNOWLEDGE_CONTACT`) in the ConfigMap `c4visual-config`, which both read. `C4V_KNOWLEDGE_PROXY` is a key of the Secret,
+because it may hold a password. [What it does](#read-a-wiki-on-the-internet).
+
+**Its NetworkPolicy** lets nothing in, and out only the cluster's DNS, the server and port 443 on public addresses (so also the cluster's API where that has a public address; the pod has no token for it). It works only where the network plugin of the cluster enforces
+policies: check that with a connection that must fail, for example to PostgreSQL:
+
+```sh
+kubectl --namespace c4visual exec deployment/c4visual-knowledge -- node -e 'require("node:net").connect(5432, "c4visual-postgres").on("connect", () => { console.log("NOT enforced"); process.exit(); }).on("error", (e) => console.log("closed", e.code)).setTimeout(4000, () => { console.log("closed"); process.exit(); })'
+```
+
+Policies add up, so what else it may reach goes into a policy of your own beside this one. For a proxy at `10.1.2.3`, port 3128:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c4visual-knowledge-proxy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: c4visual
+      app.kubernetes.io/component: knowledge
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.1.2.3/32
+      ports:
+        - port: 3128
+          protocol: TCP
+```
+
+A cluster whose DNS does not run as pods with the label `k8s-app: kube-dns` (a DNS cache on each node, OpenShift) needs such a policy for port 53, too. The public addresses of your own company
+are not known to the policy: close them at your firewall.
+
+**Tested:** CI's job `kubernetes` switches the component on in its kind cluster and checks that the container runs under `restricted`, reaches the server and port 443
+outside, and reaches neither PostgreSQL nor the cluster's API nor port 80.
+
+## Docker Desktop
+
+On Windows and macOS the steps of [Switch it on](#switch-it-on) are the same but for the fourth: **the firewall rule is made for a Linux host and does not fit there.** Docker Desktop runs the containers in a
+virtual machine of its own, and what they send [leaves as traffic of your computer](https://docs.docker.com/desktop/features/networking/), from the process `com.docker.backend`. So what protects your network is your company's own firewall for this
+computer: what this program may not reach, the container does not reach either.
+
+That suits trying it out, not running it for a whole company, as for [Docker Desktop in general](install.md#platforms). Bring in only files you trust there. We have not tried these steps on Docker Desktop yet.
 
 ## Sizing
 
@@ -101,7 +179,7 @@ it is not set up. What was brought in stays in both cases. The empty Docker netw
 ## Read a wiki on the internet
 
 Off after the install: without a host in `.env` the container makes no connection to the internet. With one, Experts can fill a knowledge source of the kind
-wiki from its pages ([Knowledge sources](customization.md#knowledge-sources)).
+wiki from its pages ([how they do it](../model/knowledge-sources.md#read-a-wiki-on-the-internet)).
 
 1. **Clear the rights first.** That everybody can read a page does not mean that the company may keep a copy. Read the site's terms or ask its operator. C4visual
    gives no legal advice.
@@ -129,74 +207,6 @@ contact address. The site's operator sees your address on the internet and what 
 
 **What stops it, and nobody can override:** a ban in the site's `robots.txt`; a reservation of rights that machines can read (`tdmrep.json`, the header or meta tag `tdm-reservation`, and
 marks that forbid use by an AI or a copy); and a check whether a person is reading. Then, and for a wiki behind a login or in your own network, a zip file with the pages is the way.
-
-## Your own compose file or networks
-
-An upgrade does not need the new parts of `compose.yaml`. If you keep a compose file of your own, everything works as before without them. To use the container, copy
-from the release's `compose.yaml`: the service `knowledge`; the networks `knowledge` (with `internal: true`) and `knowledge-out`; and, for the service `c4visual`, the variables
-`C4V_KNOWLEDGE_TOKEN`, `C4V_KNOWLEDGE_TOKEN_FILE` and `C4V_KNOWLEDGE_HOSTS` and the lines `networks: [default, knowledge]`.
-
-If a `compose.override.yaml` names networks for `c4visual`, Compose adds the server's own two, `default` and `knowledge`, to yours. The server still reaches everything it reached. But where it
-is in more than one ordinary network, Docker chooses the one its published port comes in through. So check `remoteAddress` in the log after the upgrade and, with
-`C4V_TRUST_PROXY` set, name the gateway that really shows there, or make your other network `internal` when nothing needs to get out through it.
-
-Whatever you change: `C4V_TRUST_PROXY` names your reverse proxy only, never a wide range that holds one of the container's networks. Otherwise the container could invent client
-addresses.
-
-## Hosts without internet
-
-The container needs no internet for uploaded files. Bring the images to the host as you do with the others:
-
-```sh
-docker pull ghcr.io/c4visual/c4visual:<version>
-docker pull ghcr.io/c4visual/c4visual-knowledge:<version>
-docker pull postgres:17@sha256:<digest of compose.yaml>
-docker tag postgres:17@sha256:<digest of compose.yaml> postgres:17-c4visual
-docker save --output c4visual-<version>.tar ghcr.io/c4visual/c4visual:<version> \
-  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17-c4visual
-# on the host without internet:
-docker load --input c4visual-<version>.tar
-```
-
-A digest does not always survive the way through a file, so PostgreSQL gets a tag of its own. Name it in `compose.override.yaml` of that host:
-
-```yaml
-services:
-  postgres:
-    image: postgres:17-c4visual
-```
-
-A registry of your own works, too: name its images with `C4V_IMAGE` and `C4V_KNOWLEDGE_IMAGE` in `.env`.
-
-## Upgrade both together
-
-Both images carry the same version, and the server gives a container of another version no work: the page in the administration names both versions.
-`docker compose pull` and `docker compose up -d` of the [upgrade](install.md#upgrade) take both.
-
-When `.env` names the server's image (`C4V_IMAGE`), for example with a digest, name this one as well and change both lines at every upgrade:
-
-```ini
-C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<IMAGE-DIGEST of the release>
-C4V_KNOWLEDGE_IMAGE=ghcr.io/c4visual/c4visual-knowledge:<version>@sha256:<KNOWLEDGE-IMAGE-DIGEST of the release>
-```
-
-It is signed like the server's image; [Verify the image](install.md#verify-the-image) works with its name in place of the server's. Its npm packages and their
-licences are in `/app` of the image and among the release's files (`c4visual-knowledge-image-…`).
-
-## Build both from source
-
-As in [Build the image from source](install.md#build-the-image-from-source), with one more file. In `.env`:
-
-```ini
-C4V_IMAGE=c4visual:local
-C4V_KNOWLEDGE_IMAGE=c4visual-knowledge:local
-```
-
-```sh
-docker compose -f compose.yaml -f compose.build.yaml -f compose.build.knowledge.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
-```
-
-Always build both from the same checkout: a different commit counts as a different version.
 
 ## The firewall rule
 
@@ -348,9 +358,100 @@ company network. Not tried: rootless Docker, Docker Desktop, `firewalld`, and Do
 
 The self-test of step 5 above has to end well afterwards, too.
 
+## Change the credential
+
+Put a new value into `.env` (or into the file) and start both again:
+
+```sh
+docker compose up -d --force-recreate c4visual knowledge
+```
+
+The old value stops working at once. A job that was running goes on from its last stored part; one that reads an uploaded file asks for the file
+again, because C4visual does not keep it.
+
+## Switch it off
+
+Remove `COMPOSE_PROFILES=knowledge` from `.env`, **then** stop its container, because Compose leaves a container of a profile that is off as it is:
+
+```sh
+docker compose --profile knowledge rm --stop --force knowledge
+docker compose up -d
+```
+
+Leave the credential in `.env` when it is only for a while: the page then says that the container is not reachable. Without the credential it says that
+it is not set up. What was brought in stays in both cases. The empty Docker networks `c4visual_knowledge` and `c4visual_knowledge-out` remain and do nothing.
+
+## Upgrade both together
+
+Both images carry the same version, and the server gives a container of another version no work: the page in the administration names both versions.
+`docker compose pull` and `docker compose up -d` of the [upgrade](install.md#upgrade) take both.
+
+When `.env` names the server's image (`C4V_IMAGE`), for example with a digest, name this one as well and change both lines at every upgrade:
+
+```ini
+C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<IMAGE-DIGEST of the release>
+C4V_KNOWLEDGE_IMAGE=ghcr.io/c4visual/c4visual-knowledge:<version>@sha256:<KNOWLEDGE-IMAGE-DIGEST of the release>
+```
+
+It is signed like the server's image; [Verify the image](install.md#verify-the-image) works with its name in place of the server's. Its npm packages and their
+licences are in `/app` of the image and among the release's files (`c4visual-knowledge-image-…`).
+
+## Your own compose file or networks
+
+An upgrade does not need the new parts of `compose.yaml`. If you keep a compose file of your own, everything works as before without them. To use the container, copy
+from the release's `compose.yaml`: the service `knowledge`; the networks `knowledge` (with `internal: true`) and `knowledge-out`; and, for the service `c4visual`, the variables
+`C4V_KNOWLEDGE_TOKEN`, `C4V_KNOWLEDGE_TOKEN_FILE` and `C4V_KNOWLEDGE_HOSTS` and the lines `networks: [default, knowledge]`.
+
+If a `compose.override.yaml` names networks for `c4visual`, Compose adds the server's own two, `default` and `knowledge`, to yours. The server still reaches everything it reached. But where it
+is in more than one ordinary network, Docker chooses the one its published port comes in through. So check `remoteAddress` in the log after the upgrade and, with
+`C4V_TRUST_PROXY` set, name the gateway that really shows there, or make your other network `internal` when nothing needs to get out through it.
+
+Whatever you change: `C4V_TRUST_PROXY` names your reverse proxy only, never a wide range that holds one of the container's networks. Otherwise the container could invent client
+addresses.
+
+## Hosts without internet
+
+The container needs no internet for uploaded files. Bring the images to the host as you do with the others:
+
+```sh
+docker pull ghcr.io/c4visual/c4visual:<version>
+docker pull ghcr.io/c4visual/c4visual-knowledge:<version>
+docker pull postgres:17@sha256:<digest of compose.yaml>
+docker tag postgres:17@sha256:<digest of compose.yaml> postgres:17-c4visual
+docker save --output c4visual-<version>.tar ghcr.io/c4visual/c4visual:<version> \
+  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17-c4visual
+# on the host without internet:
+docker load --input c4visual-<version>.tar
+```
+
+A digest does not always survive the way through a file, so PostgreSQL gets a tag of its own. Name it in `compose.override.yaml` of that host:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17-c4visual
+```
+
+A registry of your own works, too: name its images with `C4V_IMAGE` and `C4V_KNOWLEDGE_IMAGE` in `.env`.
+
+## Build both from source
+
+As in [Build the image from source](install.md#build-the-image-from-source), with one more file. In `.env`:
+
+```ini
+C4V_IMAGE=c4visual:local
+C4V_KNOWLEDGE_IMAGE=c4visual-knowledge:local
+```
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml -f compose.build.knowledge.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+```
+
+Always build both from the same checkout: a different commit counts as a different version.
+
 ## Two single containers, without Compose
 
-For container platforms such as Unraid that start single containers. This container needs two plain variables: the server's address and the credential. The server needs
+For platforms that start single containers instead of a compose file, Unraid for example. This container needs two plain variables: the server's address and the credential. The server needs
 the credential as well.
 
 | Variable | On which container | Value |
@@ -383,74 +484,6 @@ fit: let the script run at the platform's own start, before its containers. We h
 
 **Update both together,** also where a tool offers the updates one by one. In between, the page in the administration shows „Different versions“ („Verschiedene Versionen“) with
 both numbers. That is normal and nothing is lost: the jobs wait until both are the same, then they go on.
-
-## Kubernetes
-
-The [reference manifests](install.md#kubernetes) hold it as an optional kustomize component. In your overlay:
-
-```yaml
-resources:
-  - https://github.com/c4visual/c4visual//deploy/kubernetes/base?ref=v<version>
-components:
-  - https://github.com/c4visual/c4visual//deploy/kubernetes/components/knowledge?ref=v<version>
-images:
-  - name: ghcr.io/c4visual/c4visual
-    digest: sha256:<digest>       # the release's IMAGE-DIGEST
-  - name: ghcr.io/c4visual/c4visual-knowledge
-    digest: sha256:<digest>       # the release's KNOWLEDGE-IMAGE-DIGEST
-```
-
-Add the key `C4V_KNOWLEDGE_TOKEN` to the Secret `c4visual-secrets`, apply the overlay and start the server again, because it reads the Secret only when it starts:
-
-```sh
-kubectl apply -k .
-kubectl --namespace c4visual rollout restart deployment/c4visual
-kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
-```
-
-When the container had just asked the old server, it can take up to a minute until the page shows it as connected.
-
-It is a Deployment `c4visual-knowledge` with one pod and no Service. The pod meets the Pod Security Standard `restricted`, has no service account token and
-gets that one key of the Secret, and the proxy when you set one. Number of processes: the pod's own limit cannot be set here; it is `podPidsLimit` of the nodes' kubelet.
-
-**To read a wiki on the internet**, set `C4V_KNOWLEDGE_HOSTS` (and `C4V_KNOWLEDGE_CONTACT`) in the ConfigMap `c4visual-config`, which both read. `C4V_KNOWLEDGE_PROXY` is a key of the Secret,
-because it may hold a password. [What it does](#read-a-wiki-on-the-internet).
-
-**Its NetworkPolicy** lets nothing in, and out only the cluster's DNS, the server and port 443 on public addresses (so also the cluster's API where that has a public address; the pod has no token for it). It works only where the network plugin of the cluster enforces
-policies: check that with a connection that must fail, for example to PostgreSQL:
-
-```sh
-kubectl --namespace c4visual exec deployment/c4visual-knowledge -- node -e 'require("node:net").connect(5432, "c4visual-postgres").on("connect", () => { console.log("NOT enforced"); process.exit(); }).on("error", (e) => console.log("closed", e.code)).setTimeout(4000, () => { console.log("closed"); process.exit(); })'
-```
-
-Policies add up, so what else it may reach goes into a policy of your own beside this one. For a proxy at `10.1.2.3`, port 3128:
-
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: c4visual-knowledge-proxy
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: c4visual
-      app.kubernetes.io/component: knowledge
-  policyTypes:
-    - Egress
-  egress:
-    - to:
-        - ipBlock:
-            cidr: 10.1.2.3/32
-      ports:
-        - port: 3128
-          protocol: TCP
-```
-
-A cluster whose DNS does not run as pods with the label `k8s-app: kube-dns` (a DNS cache on each node, OpenShift) needs such a policy for port 53, too. The public addresses of your own company
-are not known to the policy: close them at your firewall.
-
-**Tested:** CI's job `kubernetes` switches the component on in its kind cluster and checks that the container runs under `restricted`, reaches the server and port 443
-outside, and reaches neither PostgreSQL nor the cluster's API nor port 80.
 
 ## When it does not work
 

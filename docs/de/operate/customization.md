@@ -174,13 +174,8 @@ einmal.
 Dokumentation über ein System, die andere geschrieben haben, liegt in der Datenbank, getrennt von den eigenen Dokumenten des
 Unternehmens.
 
-**Um eine Quelle aus einem Wiki im Internet zu füllen**, brauchen Sie den [Wissens-Container](knowledge-container.md#ein-wiki-im-internet-lesen) und einen Host, den ein Admin erlaubt hat. Auf der Seite des Systems legt ein Experte eine
-Quelle der Art „Wiki“ an und beantwortet ihre beiden Fragen. Dann fragt „Seiten aus dem Internet lesen“ nach der Adresse und sieht die Website zuerst an: wie viele Seiten ihre Übersicht nennt, wie lange das
-dauert, welche Lizenz sie nennt und ob sie das Lesen überhaupt erlaubt. Erst dann lässt es sich starten. Gelesen werden diese Seite und alles, was in ihrem Ordner liegt, ohne Adressen mit einem Fragezeichen.
-Bei einem MediaWiki sind es alle Artikel, wo immer Sie beginnen: Lässt das Wiki Programme seine Schnittstelle fragen, wählen Sie vor dem Start seine Bereiche (Namensräume) und Übersetzungen; sonst werden seine Artikel Seite für Seite gelesen, ohne Diskussionen und
-Übersetzungen, und ein Link, der über eine Weiterleitung des Wikis geht, bleibt einfacher Text.
-Es geht im Hintergrund weiter; die Karte der Quelle zeigt, wie viele Seiten noch auf der Liste stehen, mit „Lesen anhalten“ und „Weiterlesen“. Das Ergebnis ist ein vorbereiteter Stand, den nur Experten und Admins
-sehen, bis jemand von ihnen ihn verwendet.
+Was sich einzubringen lohnt, was Sie vor dem Kopieren klären und wie es geht: [Wissen über Ihre Systeme](../model/knowledge-sources.md). Neue Inhalte brauchen den
+[Wissens-Container](knowledge-container.md).
 
 Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
 

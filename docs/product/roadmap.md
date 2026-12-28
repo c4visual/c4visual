@@ -39,6 +39,9 @@ next. It is a direction, not a promise of dates.
   changed since then; the department corrects it or confirms it. Readers report what is wrong or missing, without their name. For a
   scenario or a proposal C4visual lists the instructions, test cases and guides it touches and which are ready. What waits for a
   department, or for the Experts, stands in one list, and a weekly mail says when something is new.
+- **Knowledge about the systems.** What others wrote about a system, a vendor's wiki or manuals, and the list of its tables and columns stand
+  beside the company's own documents, marked as not approved, with their source, version and licence; an optional second container reads them. AI clients
+  read them over MCP only when an Expert allows it ([guide](../model/knowledge-sources.md)).
 - **Interview assistant.** An optional AI assistant interviews a department, or the people who
   run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
   places on the value streams as one proposal; it is off until an admin turns it on, and its
