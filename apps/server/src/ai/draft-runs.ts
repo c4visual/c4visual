@@ -85,7 +85,7 @@ export class DraftRuns {
     { readonly abort: AbortController; done: Promise<void> }
   >();
   /** Set running by {@link begin}, their call about to be made by {@link run}. */
-  private readonly starting = new Set<string>();
+  private readonly starting = new Map<string, AbortController>();
 
   constructor(deps: DraftRunsDeps) {
     this.deps = deps;
@@ -108,8 +108,11 @@ export class DraftRuns {
     set: Partial<Pick<DraftRow, "note" | "base" | "subject">>,
     check?: (tx: Database) => Promise<void>,
   ): Promise<DraftRow> {
+    const abort = new AbortController();
     const begun = this.deps.db.transaction(async (tx) => {
       await tx.execute(DRAFTS_LOCK);
+      // The former call may still be storing its end, which would be taken for this one's.
+      if (this.isMade(row.id)) throw draftRunning();
       await this.interruptLost(tx);
       const others = await tx
         .select({ id: documentDrafts.id, createdBy: documentDrafts.createdBy })
@@ -130,11 +133,11 @@ export class DraftRuns {
       if (started === undefined) throw draftRunning();
       await check?.(tx);
       // Before anybody else can read the row as running.
-      this.starting.add(row.id);
+      this.starting.set(row.id, abort);
       return started;
     });
     return begun.catch((error: unknown) => {
-      this.starting.delete(row.id);
+      if (this.starting.get(row.id) === abort) this.starting.delete(row.id);
       throw error;
     });
   }
@@ -173,7 +176,7 @@ export class DraftRuns {
 
   /** Makes the call for a draft that {@link begin} set running; returns at once. */
   run<T extends DraftRow["result"]>(id: string, call: DraftCall<T>): void {
-    const abort = new AbortController();
+    const abort = this.starting.get(id) ?? new AbortController();
     const done = this.work(id, call, abort.signal).finally(() => this.calls.delete(id));
     this.calls.set(id, { abort, done });
     this.starting.delete(id);
@@ -181,7 +184,7 @@ export class DraftRuns {
 
   /** Ends the call of a draft that is gone. What it used until now counts, the rest goes back to the limits. */
   stop(id: string): void {
-    this.calls.get(id)?.abort.abort();
+    (this.calls.get(id)?.abort ?? this.starting.get(id))?.abort();
   }
 
   /** Ends every call when an admin switches the drafts off: counted like a discarded one, the draft reads as `disabled`. */

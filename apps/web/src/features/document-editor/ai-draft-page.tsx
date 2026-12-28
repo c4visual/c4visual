@@ -459,11 +459,12 @@ function DraftForm(props: {
   const [without, setWithout] = useState<ReadonlySet<string>>(
     () => new Set(draft === undefined ? [] : hashesLeftOut(draft)),
   );
-  // The version whose text and process were confirmed: another one is confirmed anew.
+  // The version whose text and process were confirmed, with the files: another one, or other files, are confirmed anew.
   const { commit } = compiled;
-  const [confirmedAt, setConfirmedAt] = useState<string>();
-  const confirmed = confirmedAt === commit;
-  const setConfirmed = (yes: boolean) => setConfirmedAt(yes ? commit : undefined);
+  const shown = JSON.stringify([commit, draft?.files.map(({ id }) => id) ?? []]);
+  const [confirmedFor, setConfirmedFor] = useState<string>();
+  const confirmed = confirmedFor === shown;
+  const setConfirmed = (yes: boolean) => setConfirmedFor(yes ? shown : undefined);
   const [reading, setReading] = useState<string>();
   const [problems, setProblems] = useState<readonly string[]>([]);
   const picker = useRef<HTMLInputElement>(null);

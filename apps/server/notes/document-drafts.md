@@ -13,9 +13,10 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
   draft per person, three per install), `run` directly after it counts, calls and parses, `stop` ends the call of a draft that is gone. The provider tells the output only at the
   end, so `endedUsage` counts the whole input and more output than a model writes in that time; the rest of the reservation goes back.
 - **Switched off** (the main or the drafts' switch, `ai-settings.ts`): `switchedOff` ends every running call, counted like a discarded one, and the drafts read as `disabled`. Reading and
-  discarding the own drafts works without the switch.
+  discarding the own drafts works without the switch; the page of the test cases does not show them then (`basis` needs the switch).
 - **No row stays `running` without a call.** The end of a call is stored again a few times (`RETRIES_MS`). What reads as running without a call in this process (`isMade`) is
-  interrupted by `begin`, by whoever reads it (`endLost`) and by the prune, always under `DRAFTS_LOCK`. So `run` has to follow `begin` at once.
+  interrupted by `begin`, by whoever reads it (`endLost`) and by the prune, always under `DRAFTS_LOCK`. So `run` has to follow `begin` at once, and
+  `begin` refuses a draft whose former call is still storing its end.
 - **Rights** are `authorizeChange` with `propose` on a path in the document's folder, at the opening, again at the start, and for each text that is marked.
 - **Files** (`draft-files.ts`) are told by their content. A ZIP or an old Office file goes to the Word reader of the imports (`ImportReader.readWord`) and is
   kept as text and pictures only. A PDF is kept and sent as it is: here only a marker for encryption in its trailer and a missing end are found. Everything else

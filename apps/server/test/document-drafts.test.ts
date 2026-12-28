@@ -758,6 +758,31 @@ describe("a draft that does not come", () => {
     expect((await made(server, cookie, lost)).state).toBe("ready");
   });
 
+  test("a call that is still storing its end is not taken for a new one, and one discarded as it starts sends nothing", async () => {
+    let arrived = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    const { server, provider, cookie } = await world({ generation: () => arrived() });
+    const id = await opened(server, cookie, REVISION);
+    expect((await start(server, cookie, id)).statusCode).toBe(200);
+    await waiting;
+    // Stored, but the call does not know it yet.
+    await server.db.update(documentDrafts).set({ state: "failed" });
+    expect((await start(server, cookie, id)).json().code).toBe("conflict");
+    server.app.draftRuns.stop(id);
+    await server.app.draftRuns.settled();
+    const before = provider.requests.length;
+    const [row] = await server.db.select().from(documentDrafts);
+    if (row === undefined) throw new Error("no draft");
+    const { draftRuns } = server.app;
+    await draftRuns.begin(row, {});
+    draftRuns.stop(id);
+    draftRuns.run(id, { sendsFiles: false, request: async () => ({}), parse: () => undefined });
+    await draftRuns.settled();
+    expect(provider.requests).toHaveLength(before);
+  });
+
   test("the end of a call is stored again when the database did not take it", async () => {
     const { server, provider, cookie } = await world();
     const id = await opened(server, cookie, REVISION);

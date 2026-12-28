@@ -350,6 +350,20 @@ describe("asking for a draft", () => {
     expect(fake.sent.at(-1)?.body).toMatchObject({ files: [FILE, ID] });
   });
 
+  test("another file that is loaded meanwhile takes the tick back", async () => {
+    const pdf = { ...WORD, id: ID, name: "schulung.pdf", type: "pdf" as const, pictures: [] };
+    const fake = server({ draft: draftOf({ files: [WORD] }) });
+    const { user, queryClient } = await open(`${NEW}&draft=${ID}`, fake.routes);
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: CONFIRM });
+    await user.click(box);
+    expect(box.checked).toBe(true);
+    fake.set({ files: [WORD, pdf] });
+    // As the browser does when the network is back.
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("schulung.pdf")).toBeTruthy();
+    expect(box.checked).toBe(false);
+  });
+
   test("a file that is too large is not even sent, a refused one says why", async () => {
     const { sent, routes } = server({
       answer: ({ url }) =>
