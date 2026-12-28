@@ -748,8 +748,13 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   // The pictures of documents (ADR-0049 §6).
   const pictures = new PictureService({
     db,
-    limits: config.pictures,
-    uses: [documentPictureUses(models)],
+    maxBytes: config.pictures.maxBytes,
+    shelves: {
+      document: {
+        maxTotalBytes: config.pictures.maxTotalBytes,
+        uses: documentPictureUses(models),
+      },
+    },
     recordAudit,
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),

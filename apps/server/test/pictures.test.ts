@@ -1,15 +1,16 @@
 // The picture store of documents (ADR-0049 §6): upload, delivery, removal, unused pictures and the
 // archive of a version's documents.
 import { execFileSync } from "node:child_process";
-import { ROUTES } from "@c4visual/api-contract";
+import { type PictureListKind, ROUTES } from "@c4visual/api-contract";
 import { inflateZipEntry, readZipDirectory } from "@c4visual/import";
 import { GitWorkspace } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
 import Fastify from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
+import type { Principal } from "../src/auth/permissions.ts";
 import { auditEvents, pictures } from "../src/db/schema.ts";
-import { PictureService } from "../src/pictures/service.ts";
+import { type PicturePurpose, PictureService } from "../src/pictures/service.ts";
 import { registerPictureRoutes } from "../src/routes/pictures.ts";
 import * as files from "./fixtures/pictures.ts";
 import { login, sessionFor, type TestServer, useTestServer } from "./helpers.ts";
@@ -539,5 +540,127 @@ describe("the archive of a version's documents", () => {
       "/api/v1/refs/scenario%2Fx/documents/archive",
     );
     expect(missing.json()).toMatchObject({ code: "ref_not_found" });
+  });
+});
+
+describe("two purposes", () => {
+  // The next purpose brings its own migration; until then the table knows only `document`.
+  const OTHER = "other" as PicturePurpose;
+  const ROOM = 1024 * 1024;
+
+  async function twoShelves() {
+    const server = await startServer();
+    await server.db.execute(
+      sql`alter table pictures drop constraint if exists pictures_purpose_check`,
+    );
+    const { userId } = await keyuser(server);
+    const uses = { document: new Map<string, string[]>(), other: new Map<string, string[]>() };
+    const shelves = {
+      document: { maxTotalBytes: ROOM, uses: async () => uses.document },
+      other: { maxTotalBytes: ROOM, uses: async () => uses.other },
+    };
+    let now = new Date();
+    const store = new PictureService({
+      db: server.db,
+      maxBytes: ROOM,
+      shelves,
+      recordAudit: async () => {},
+      log: { info: () => {}, error: () => {} },
+      now: () => now,
+    });
+    const person = { userId } as Principal;
+    return {
+      store,
+      shelves,
+      uses,
+      later: (days: number) => {
+        now = new Date(now.getTime() + days * DAY);
+      },
+      add: (data: string, purpose?: PicturePurpose) =>
+        store.add(person, Buffer.from(data, "base64"), purpose),
+      listed: async (list: PictureListKind, purpose?: PicturePurpose) => {
+        const { pictures: rows, store: part } = await store.list({ list }, purpose);
+        return { hashes: rows.map(({ hash }) => hash), part };
+      },
+      remove: (mode: "for-good" | "unused", hashes: string[], purpose?: PicturePurpose) =>
+        store.remove(person, "rest", { mode, hashes }, purpose),
+      allow: (hash: string, purpose?: PicturePurpose) => store.allow(person, "rest", hash, purpose),
+    };
+  }
+
+  test("each has its own total and list", async () => {
+    const { shelves, add, listed } = await twoShelves();
+    const own = await add(files.png);
+    const foreign = await add(files.webp, OTHER);
+    shelves.document.maxTotalBytes = own.bytes;
+    // Full for the documents, and there is room for the other one.
+    await expect(add(files.jpeg)).rejects.toMatchObject({
+      code: "picture_store_full",
+      details: { maxTotalBytes: own.bytes },
+    });
+    const { hash: second } = await add(files.jpeg, OTHER);
+    expect(await listed("all")).toEqual({
+      hashes: [own.hash],
+      part: {
+        count: 1,
+        bytes: own.bytes,
+        maxTotalBytes: own.bytes,
+        maxPictureBytes: ROOM,
+        unused: { count: 0, bytes: 0 },
+      },
+    });
+    const other = await listed("all", OTHER);
+    expect(other.hashes.sort()).toEqual([foreign.hash, second].sort());
+    expect(other.part).toMatchObject({ count: 2, maxTotalBytes: ROOM });
+  });
+
+  test("removing and allowing stay on their own shelf", async () => {
+    const { later, add, listed, remove, allow } = await twoShelves();
+    const { hash: own } = await add(files.png);
+    const { hash: foreign } = await add(files.webp, OTHER);
+    later(30);
+    expect((await listed("unused")).hashes).toEqual([own]);
+    expect(await remove("for-good", [foreign])).toEqual({ removed: [], kept: [foreign] });
+    expect(await remove("unused", [own, foreign])).toEqual({ removed: [own], kept: [foreign] });
+    expect(await remove("for-good", [own, foreign], OTHER)).toEqual({
+      removed: [foreign],
+      kept: [own],
+    });
+    expect((await listed("removed")).hashes).toEqual([own]);
+    expect((await listed("removed", OTHER)).hashes).toEqual([foreign]);
+    // Removed for good is refused for both, and allowed again from its own list.
+    await expect(add(files.webp)).rejects.toMatchObject({ code: "picture_refused" });
+    await expect(allow(foreign)).rejects.toMatchObject({ code: "picture_not_found" });
+    await allow(foreign, OTHER);
+    expect((await add(files.webp, OTHER)).hash).toBe(foreign);
+  });
+
+  test("a picture that any text shows is in use", async () => {
+    const { uses, later, add, listed, remove } = await twoShelves();
+    const { hash: own } = await add(files.png);
+    const { hash: foreign } = await add(files.webp, OTHER);
+    uses.other.set(own, ["page"]);
+    uses.document.set(foreign, ["catalog/a.md"]);
+    later(30);
+    expect((await listed("unused")).hashes).toEqual([]);
+    expect((await listed("unused", OTHER)).hashes).toEqual([]);
+    expect(await remove("unused", [own])).toEqual({ removed: [], kept: [own] });
+    expect(await remove("unused", [foreign], OTHER)).toEqual({ removed: [], kept: [foreign] });
+  });
+
+  test("the documents take over what is stored for something else, under their own limit", async () => {
+    const { store, shelves, add, listed } = await twoShelves();
+    const { hash, bytes } = await add(files.png, OTHER);
+    shelves.document.maxTotalBytes = bytes - 1;
+    await expect(add(files.png)).rejects.toMatchObject({ code: "picture_store_full" });
+    expect((await listed("all", OTHER)).hashes).toEqual([hash]);
+    // Room for exactly this one: what the other shelf holds does not count.
+    shelves.document.maxTotalBytes = bytes;
+    await add(files.png);
+    expect((await listed("all", OTHER)).part).toMatchObject({ count: 0, bytes: 0 });
+    // It stays theirs when it comes in for something else again.
+    await add(files.png, OTHER);
+    expect(await listed("all")).toMatchObject({ hashes: [hash], part: { count: 1, bytes } });
+    expect(await store.read(hash)).toMatchObject({ state: "stored" });
   });
 });

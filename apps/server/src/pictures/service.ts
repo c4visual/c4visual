@@ -17,7 +17,6 @@ import {
 } from "@c4visual/api-contract";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
-import type { PicturesConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import { type PICTURE_PURPOSES, pictures, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
@@ -37,16 +36,23 @@ interface PictureLog {
 }
 
 /**
- * Whose texts name pictures: every path by the hash of the picture it names, in every current
- * version. A picture that none of them names is unused.
+ * Whose texts name pictures: every path by the hash of the picture it names, in every current version. Texts that
+ * are kept in the database are read through `db`: tidying up asks inside its transaction, under the store's lock.
  */
-export type PictureUses = () => Promise<ReadonlyMap<string, readonly string[]>>;
+export type PictureUses = (db: Database) => Promise<ReadonlyMap<string, readonly string[]>>;
+
+/** One kind of text that shows pictures. */
+export interface PictureShelf {
+  /** Bytes its pictures may take together. */
+  readonly maxTotalBytes: number;
+  readonly uses: PictureUses;
+}
 
 export interface PictureServiceDeps {
   readonly db: Database;
-  readonly limits: PicturesConfig;
-  /** One per kind of text that names pictures; a new kind adds its own. */
-  readonly uses: readonly PictureUses[];
+  /** Bytes of one uploaded file, whatever it is for. */
+  readonly maxBytes: number;
+  readonly shelves: Readonly<Record<PicturePurpose, PictureShelf>>;
   readonly recordAudit: RecordAudit;
   readonly log: PictureLog;
   readonly now?: () => Date;
@@ -91,16 +97,16 @@ export function documentPictureUses(models: Pick<ModelService, "pictureUses">): 
 
 export class PictureService {
   private readonly db: Database;
-  private readonly limits: PicturesConfig;
-  private readonly sources: readonly PictureUses[];
+  private readonly maxBytes: number;
+  private readonly shelves: Readonly<Record<PicturePurpose, PictureShelf>>;
   private readonly recordAudit: RecordAudit;
   private readonly log: PictureLog;
   private readonly now: () => Date;
 
   constructor(deps: PictureServiceDeps) {
     this.db = deps.db;
-    this.limits = deps.limits;
-    this.sources = deps.uses;
+    this.maxBytes = deps.maxBytes;
+    this.shelves = deps.shelves;
     this.recordAudit = deps.recordAudit;
     this.log = deps.log;
     this.now = deps.now ?? (() => new Date());
@@ -115,8 +121,8 @@ export class PictureService {
     file: Uint8Array,
     purpose: PicturePurpose = "document",
   ): Promise<UploadedPicture> {
-    if (file.length > this.limits.maxBytes) {
-      const details: PictureTooLargeDetails = { maxBytes: this.limits.maxBytes };
+    if (file.length > this.maxBytes) {
+      const details: PictureTooLargeDetails = { maxBytes: this.maxBytes };
       throw new ApiProblem("payload_too_large", "The picture is too large", details);
     }
     const { type, width, height, bytes: content } = cleaned(file);
@@ -163,7 +169,11 @@ export class PictureService {
     return new Set(rows.map(({ hash }) => hash));
   }
 
-  /** Stores one picture under the store's lock; `false` for one an admin removed for good. */
+  /**
+   * Stores one picture under the store's lock; `false` for one an admin removed for good. A content has one row
+   * and so one purpose. The documents come first: they take over what is stored for something else, as if it were
+   * new, and nothing takes a stored picture from them.
+   */
   private async store(
     tx: Database,
     principal: Pick<Principal, "userId">,
@@ -172,17 +182,23 @@ export class PictureService {
   ): Promise<boolean> {
     const now = this.now();
     const [known] = await tx
-      .select({ removedAt: pictures.removedAt, refused: pictures.refused })
+      .select({
+        purpose: pictures.purpose,
+        removedAt: pictures.removedAt,
+        refused: pictures.refused,
+      })
       .from(pictures)
       .where(eq(pictures.hash, hash));
     if (known?.refused) return false;
-    if (known !== undefined && known.removedAt === null) {
+    const stays = known?.purpose === purpose || purpose !== "document";
+    if (known !== undefined && known.removedAt === null && stays) {
       await tx.update(pictures).set({ uploadedAt: now }).where(eq(pictures.hash, hash));
       return true;
     }
     const total = await totalOf(tx, purpose);
-    if (total.bytes + content.length > this.limits.maxTotalBytes) {
-      const details: PictureStoreFullDetails = { maxTotalBytes: this.limits.maxTotalBytes };
+    const { maxTotalBytes } = this.shelves[purpose];
+    if (total.bytes + content.length > maxTotalBytes) {
+      const details: PictureStoreFullDetails = { maxTotalBytes };
       throw new ApiProblem("picture_store_full", "The picture store is full", details);
     }
     const values = {
@@ -245,8 +261,11 @@ export class PictureService {
     return found;
   }
 
-  /** One page of a list for an admin, newest first, and how full the store is. */
-  async list(query: PicturesQuery): Promise<PicturesResponse> {
+  /** One page of a list of the pictures of `purpose` for an admin, newest first, and how full its part is. */
+  async list(
+    query: PicturesQuery,
+    purpose: PicturePurpose = "document",
+  ): Promise<PicturesResponse> {
     const [rows, uses, total] = await Promise.all([
       this.db
         .select({
@@ -262,12 +281,13 @@ export class PictureService {
         })
         .from(pictures)
         .leftJoin(users, eq(users.id, pictures.createdBy))
+        .where(eq(pictures.purpose, purpose))
         .orderBy(
           desc(query.list === "removed" ? pictures.removedAt : pictures.uploadedAt),
           pictures.hash,
         ),
-      this.uses(),
-      totalOf(this.db, "document"),
+      this.uses(this.db),
+      totalOf(this.db, purpose),
     ]);
     const stored = rows.filter(({ removedAt }) => removedAt === null);
     const unused = stored.filter((row) => this.isUnused(row, uses));
@@ -297,21 +317,22 @@ export class PictureService {
       store: {
         count: total.count,
         bytes: total.bytes,
-        maxTotalBytes: this.limits.maxTotalBytes,
-        maxPictureBytes: this.limits.maxBytes,
+        maxTotalBytes: this.shelves[purpose].maxTotalBytes,
+        maxPictureBytes: this.maxBytes,
         unused: { count: unused.length, bytes: unused.reduce((sum, row) => sum + row.bytes, 0) },
       },
     };
   }
 
   /**
-   * Removes the content of pictures: for good, or those that are unused at this moment. Each removal is one
-   * audit event in the same transaction.
+   * Removes the content of pictures of `purpose`: for good, or those that are unused at this moment; one of
+   * another purpose is kept. Each removal is one audit event in the same transaction.
    */
   async remove(
     principal: Principal,
     transport: Transport,
     request: RemovePicturesRequest,
+    purpose: PicturePurpose = "document",
   ): Promise<RemovePicturesResponse> {
     const hashes = [...new Set(request.hashes)];
     const forGood = request.mode === "for-good";
@@ -326,8 +347,8 @@ export class PictureService {
           refused: pictures.refused,
         })
         .from(pictures)
-        .where(inArray(pictures.hash, hashes));
-      const uses = forGood ? undefined : await this.uses();
+        .where(and(inArray(pictures.hash, hashes), eq(pictures.purpose, purpose)));
+      const uses = forGood ? undefined : await this.uses(tx);
       const gone = rows
         .filter((row) =>
           uses === undefined
@@ -359,14 +380,25 @@ export class PictureService {
     };
   }
 
-  /** Allows a content removed for good again: it can be uploaded, but is not brought back. */
-  async allow(principal: Principal, transport: Transport, hash: string): Promise<void> {
+  /** Allows a content of `purpose` removed for good again: it can be uploaded, but is not brought back. */
+  async allow(
+    principal: Principal,
+    transport: Transport,
+    hash: string,
+    purpose: PicturePurpose = "document",
+  ): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.execute(STORE_LOCK);
       const [row] = await tx
         .select({ refused: pictures.refused })
         .from(pictures)
-        .where(and(eq(pictures.hash, hash), isNotNull(pictures.removedAt)));
+        .where(
+          and(
+            eq(pictures.hash, hash),
+            eq(pictures.purpose, purpose),
+            isNotNull(pictures.removedAt),
+          ),
+        );
       if (row === undefined) throw new ApiProblem("picture_not_found", "No removed picture");
       if (!row.refused) return;
       await tx.update(pictures).set({ refused: false }).where(eq(pictures.hash, hash));
@@ -384,9 +416,12 @@ export class PictureService {
     );
   }
 
-  /** The files that name each picture, of every kind of text. */
-  private async uses(): Promise<ReadonlyMap<string, readonly string[]>> {
-    const all = await Promise.all(this.sources.map((source) => source()));
+  /**
+   * The files that name each picture, of every kind of text: a picture is stored once, so one that any text
+   * shows is in use, whatever its purpose.
+   */
+  private async uses(db: Database): Promise<ReadonlyMap<string, readonly string[]>> {
+    const all = await Promise.all(Object.values(this.shelves).map((shelf) => shelf.uses(db)));
     const [only] = all;
     if (all.length === 1 && only !== undefined) return only;
     const merged = new Map<string, string[]>();
