@@ -581,7 +581,7 @@ reads without renaming a column (capitals do not matter):
 
 The sheet above maps the few tables the model describes. So that every field can be looked up, an Expert brings the whole
 list in as a [knowledge source](../operate/customization.md#knowledge-sources) of the system: on its page „Wissensquelle anlegen“ with the kind
-„Database schema“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
+„Data dictionary“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
 
 - **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx`, `.xls` and `.ods` with at most 300,000 columns. The headers are those of the sheet above;
   only the table and the column are needed. Database, schema, data type, key and description are kept too, everything else is ignored and named.

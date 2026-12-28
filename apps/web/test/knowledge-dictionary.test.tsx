@@ -158,7 +158,7 @@ test("a system takes one dictionary, with its own basis; a module takes none", a
   };
   const system = await open([]);
   await system.user.click(screen.getByRole("button", { name: "Wissensquelle anlegen" }));
-  expect(await kinds()).toEqual(["Dateien", "Wiki", "Datenbankschema"]);
+  expect(await kinds()).toEqual(["Dateien", "Wiki", "Datenlexikon"]);
   await system.user.selectOptions(screen.getByLabelText("Art"), "dictionary");
   expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Tabellen und Spalten");
   const bases = within(screen.getByLabelText("Grundlage der Kopie")).getAllByRole("option");

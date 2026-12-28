@@ -6768,7 +6768,7 @@
     "hint": "Nicht in C4visual freigegeben",
     "incomplete": "Unvollständig: Das Lesen kam nicht bis zum Ende.",
     "kind": {
-      "dictionary": "Datenbankschema",
+      "dictionary": "Datenlexikon",
       "files": "Dateien",
       "wiki": "Wiki"
     },

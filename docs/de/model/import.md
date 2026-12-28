@@ -619,7 +619,7 @@ spielt keine Rolle):
 
 Das Blatt oben ordnet die wenigen Tabellen zu, die das Modell beschreibt. Damit sich jedes Feld nachschlagen lässt, bringt ein Experte
 die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) des Systems ein: auf dessen Seite „Wissensquelle anlegen“ mit der Art
-„Datenbankschema“, dann „Liste einlesen“. Dafür braucht es den [Wissens-Container](../operate/knowledge-container.md).
+„Datenlexikon“, dann „Liste einlesen“. Dafür braucht es den [Wissens-Container](../operate/knowledge-container.md).
 
 - **Die Datei:** `.csv`, auch gepackt als `.csv.gz`, oder `.xlsx`, `.xls` und `.ods` mit höchstens 300.000 Spalten. Die Überschriften sind die des Blatts
   oben; nötig sind nur Tabelle und Spalte. Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch übernommen, alles andere wird ignoriert und genannt.

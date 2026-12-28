@@ -6768,7 +6768,7 @@
     "hint": "Not approved in C4visual",
     "incomplete": "Incomplete: reading did not come to its end.",
     "kind": {
-      "dictionary": "Database schema",
+      "dictionary": "Data dictionary",
       "files": "Files",
       "wiki": "Wiki"
     },
