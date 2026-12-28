@@ -31,6 +31,20 @@ Editor bietet dieselben Überschriften, und was auf dieser Seite steht, gilt dor
 Ein Testfall hat andere Überschriften: *Ausgangslage*, *Testdaten* und *Schritte*, mit einer Tabelle aus zwei Spalten, dem
 Schritt und seinem erwarteten Ergebnis.
 
+## Regeln schreiben, bei denen niemand raten muss
+
+Enthält der Text eine Regel, etwa wer eine Bestellung unterschreibt oder wie dringend eine Störung ist? Dann muss jemand Neues zur selben Antwort kommen wie
+Sie. Dasselbe gilt für den KI-Client, den manche fragen, wie ein Schritt geht: Auch er liest Ihren Text ([MCP-Clients](../model/expert-tools.md#die-dokumente-eines-schritts)).
+
+- *Schreiben Sie Grenzen als Zahlen.* Ab 5.000 EUR unterschreibt die Einkaufsleitung. Nicht: größere Bestellungen.
+- *Sagen Sie, welche Zeile gilt,* wenn Regeln in einer Tabelle stehen: Von oben nach unten lesen, die erste Zeile, die passt, gilt.
+- *Sagen Sie, was ein Wort bedeutet und wie gerundet wird.* Reichweite ist Bestand geteilt durch Verbrauch je Arbeitstag, abgerundet.
+- *Nennen Sie die Ausnahmen* und die Tage, an denen sie gelten.
+- *Sagen Sie, was zu tun ist, wenn eine Angabe fehlt* oder weit vom Üblichen abweicht. Fehlt der Preis: nachfragen und keine Summe ausrechnen. Ohne diesen
+  Satz nimmt ein Mensch oder ein KI-Client etwas an.
+
+Probieren Sie den Text mit zwei oder drei Fällen aus, deren Antwort Sie kennen. Ein KI-Client bereitet nur vor: Entscheiden muss ein Mensch.
+
 ## Bilder machen, die stimmen
 
 - Ein Bild der Maske am Anfang der Schritte reicht oft. Nummerieren Sie die Stellen darauf in Ihrem Zeichenprogramm, *bevor* Sie es

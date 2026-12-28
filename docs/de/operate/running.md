@@ -341,6 +341,8 @@ Nach den Arten des Filters „Art“:
   „Verbindung prüfen“ mit seiner Antwort, eine Änderung des Projektbriefings, jede KI-Bewertung
   eines Wertstroms (durch eine Person oder den Wochenplan) und jede Änderung des Bewertungsplans
   eines Wertstroms ([KI-Assistent](ai-assistant.md)).
+  Außerdem jeder Entwurf eines Dokuments oder von Testfällen, den jemand von der KI angefordert hat (die Person, das Dokument oder der
+  Prozess mit Schritt und der Stand; nie der Name einer Datei, der Hinweis oder ein Text).
 - **„Spiegelung“:** jedes „Jetzt spiegeln“ ([Push-Spiegelung](git-and-mirror.md#push-spiegelung)).
 - **„E-Mail“:** jede Benachrichtigungs-Mail, die für eine Person in die Warteschlange gestellt
   wurde (ihre Art, der Vorschlag und der Empfänger, nie die Adresse oder der Text), und jede
@@ -393,7 +395,14 @@ Vereinbaren Sie ihren Zweck (Nachvollziehbarkeit von Architekturänderungen und
 Zugriffseinstellungen, keine Leistungskontrolle), wer es liest (nur Admins), die Aufbewahrung
 (`C4V_AUDIT_RETENTION_DAYS`) und wie die Beschäftigten informiert werden. Die DSGVO gilt ebenfalls
 (Zweck, Aufbewahrung, Information der betroffenen Personen); nehmen Sie das Protokoll in das
-Verzeichnis von Verarbeitungstätigkeiten auf. Dieser Hinweis ist keine Rechtsberatung; fragen Sie
+Verzeichnis von Verarbeitungstätigkeiten auf.
+
+Die KI-Funktionen sind ein zweiter Punkt für den Betriebsrat: [KI in C4visual](ai-assistant.md#ki-in-c4visual) nennt jede mit dem, was gesendet und was
+aufbewahrt wird und wer sie nutzen darf. Einen Punkt sollten Sie nennen: Das Gespräch eines gesendeten Interviews wird nach
+seiner Frist gelöscht, aber nicht alles. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Die Namen unter den Anweisungen und die Hinweise der Leser sind ein dritter
+([Vor dem ersten Import](documents.md#vor-dem-ersten-import)).
+
+Dieser Hinweis ist keine Rechtsberatung; fragen Sie
 Ihre Datenschutzbeauftragte oder Ihren Datenschutzbeauftragten.
 
 ## Personenbezogene Daten

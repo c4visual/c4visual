@@ -1229,8 +1229,8 @@ Zu jedem Dokument gehört sein Stand in der gelesenen Version:
 | `unknown` | Hier nicht bekannt: Ein lokaler Ordner oder Klon kennt weder Freigaben noch Hinweise |
 
 `changed` sagt, dass etwas, das das Dokument beschreibt, nicht mehr so ist wie bei der Freigabe des Textes, und `get_document` sagt, was:
-zum Beispiel das System des Schritts vorher und jetzt. Die Werkzeuge verlangen vom Client, Ihnen zu sagen, wenn ein Text nicht freigegeben ist, wenn
-sich sein Schritt geändert hat und wenn Hinweise von Lesern offen sind. Ob er es tut, liegt am Client: Fragen Sie ihn danach.
+zum Beispiel das System des Schritts vorher und jetzt. Die Werkzeuge verlangen vom Client, Ihnen zuerst, noch vor jedem Rat, zu sagen, wenn ein Text nicht
+freigegeben ist, wenn sich sein Schritt geändert hat und wenn Hinweise von Lesern offen sind. Ob er es tut, liegt am Client: Fragen Sie ihn danach.
 
 Einen Fehler melden kann der Client nicht. Er nennt Ihnen die Adresse der Seite des Dokuments oder des Prozesses, und Sie melden ihn dort
 ([Sagen, dass etwas nicht stimmt oder fehlt](../use/read-the-architecture.md#sagen-dass-etwas-nicht-stimmt-oder-fehlt)). Die Seite eines Snapshots oder eines
@@ -1238,6 +1238,12 @@ einzelnen Commits nimmt keine Hinweise an: Öffnen Sie dort `main`. Diese Antwor
 bestätigt hat, und enthalten weder den Text eines Hinweises noch ein Bild oder eine hochgeladene Word-Datei: Ein Bild steht im Text als seine
 Beschreibung. Nur `get_proposal` nennt Personen, wie bei jedem Vorschlag: wer eine Änderung an einem Dokument vorgeschlagen und wer sie
 übernommen hat.
+
+### Eigene Daten des Unternehmens neben C4visual
+
+C4visual weiß, wie ein Schritt geht, aber nicht, welche Bestellungen oder Störungen heute offen sind. Dafür kann Ihre IT einen eigenen MCP-Server mit demselben
+Client verbinden, am besten einen, der nur liest: Der Client liest dann die Regel hier und die Zahlen dort. C4visual bekommt die Zahlen nicht. Der KI-Anbieter des
+Clients bekommt, was der Client aus beiden liest ([Welche KI ein MCP-Client nutzt](#welche-ki-ein-mcp-client-verwendet)).
 
 ### Kennzahlen und das Datenmodell
 

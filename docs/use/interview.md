@@ -169,6 +169,7 @@ process they describe and puts each instruction at its step. Your admin must hav
 5. The assistant first says which process the texts describe. Say whether that is right. After this first answer it
    drafts the process and asks only about what the texts leave open or say differently: the order, who does a step, in
    which system, with which data, and the exceptions. A test case only fills gaps: its expected results are no steps.
+   *Check the order of the steps with care:* separate instructions rarely say which one comes first, so the assistant may guess it.
 
 Under **Instructions**, beside the draft and in the summary, you see where each one goes. To change it, say so in the
 conversation, for example *The checklist belongs to the whole process* or *Leave the old instruction out*. When a step
@@ -322,8 +323,8 @@ prevents the answer.
 The AI changes nothing itself: it only proposes what you review and send. An Expert in IT accepts
 or declines the proposal. Your installation stores the conversation and the draft. Until you send,
 only you see them in the app; once you have sent the proposal, the Experts and admins see the
-conversation with it, and you see it while the proposal is open. They are deleted after the periods
-shown under **Data notice and retention**.
+conversation with it, and you see it while the proposal is open. The
+conversation is deleted after the periods shown under **Data notice and retention**. The summary of the changes and the open points stay with the proposal without a time limit.
 :::
 
 ## Start an interview as a key user

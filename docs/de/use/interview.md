@@ -180,7 +180,8 @@ eingeschaltet haben.
 5. Der Assistent sagt zuerst, welchen Ablauf die Texte beschreiben. Sagen Sie, ob das stimmt. Nach dieser ersten Antwort
    entwirft er den Prozess und fragt nur nach dem, was die Texte offen lassen oder verschieden sagen: die Reihenfolge,
    wer einen Schritt ausführt, in welchem System, mit welchen Daten, und die Ausnahmen. Ein Testfall füllt nur Lücken:
-   Seine erwarteten Ergebnisse sind keine Schritte.
+   Seine erwarteten Ergebnisse sind keine Schritte. *Prüfen Sie die Reihenfolge der Schritte genau:* Einzelne Anleitungen sagen selten, welche zuerst kommt,
+   der Assistent rät sie also womöglich.
 
 Unter **Anleitungen** sehen Sie neben dem Entwurf und in der Zusammenfassung, wohin jede gehört. Stimmt etwas nicht, sagen
 Sie es im Gespräch, etwa *Die Checkliste gehört zum ganzen Prozess* oder *Lass die alte Anweisung weg*. Fällt ein Schritt
@@ -340,8 +341,8 @@ der Text zuerst zum Zählen an Anthropic gehen, auch wenn danach ein Nutzungslim
 Die KI ändert selbst nichts: Sie schlägt nur vor, was Sie prüfen und senden. Den Vorschlag
 übernimmt ein Experte der IT oder lehnt ihn ab. Gespräch und Entwurf speichert Ihre Installation.
 Bis Sie senden, sehen nur Sie sie in der App; nach dem Senden sehen die Experten und Administratoren
-das Gespräch mit dem Vorschlag, und Sie selbst sehen es, solange der Vorschlag offen ist. Gelöscht
-werden sie nach den Fristen unter **Datenhinweis und Aufbewahrung**.
+das Gespräch mit dem Vorschlag, und Sie selbst sehen es, solange der Vorschlag offen ist. Das
+Gespräch wird nach den Fristen unter **Datenhinweis und Aufbewahrung** gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.
 :::
 
 ## Als Key-User ein Interview starten

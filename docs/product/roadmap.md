@@ -42,7 +42,10 @@ next. It is a direction, not a promise of dates.
 - **Interview assistant.** An optional AI assistant interviews a department, or the people who
   run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
   places on the value streams as one proposal; it is off until an admin turns it on, and its
-  output is always a proposal.
+  output is always a proposal. It can also start from existing instructions and draft their process.
+- **AI drafts of instructions and test cases.** From files or for a changed step, the AI drafts or revises a text, or proposes test cases;
+  a person corrects and saves it. Each use has a switch of its own or hangs on the main one, all listed in
+  [one table](../operate/ai-assistant.md#ai-in-c4visual).
 - **Scenarios and snapshots.** Experts plan target states in scenarios, compare them with `main`,
   refresh them and propose them back; snapshots freeze a state read-only.
 - **KPIs, reports and data.** KPIs and reports in the owning department, fields and record

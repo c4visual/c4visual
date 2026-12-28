@@ -2,29 +2,39 @@
 
 <p class="lead">Decide whether to switch on the interview assistant, the value stream review and drafts of documents, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
 
-The interview assistant lets a department describe its work in a chat instead of writing
-architecture files. An AI model (Anthropic's Claude) asks questions and drafts the department's
-roles, tools and processes; the person checks the draft and sends it. It arrives as one change
-proposal for that department, which an Expert reviews and merges or declines like any other
-([reviewing interview proposals](../use/review-and-decide.md#review-interview-proposals)). The AI never
-changes the architecture by itself.
+## AI in C4visual
 
-The same switch and key also allow the **value stream review**: an Expert or admin asks the AI
-for a report on one value stream of the process map, with its strengths, weaknesses and ideas
-([below](#value-stream-review)). The report is a text for people to read; it changes nothing and
-does not set the value stream's maturity score, which C4visual computes by fixed rules.
+This table is the one list of what the AI of C4visual does, so data protection and the works council can agree on it once. All of it is
+**off** after the install. A use with a switch of its own also stays off after an upgrade, even where the assistant is on. A use on the main
+switch alone is on as soon as that switch is.
 
-**Drafts of documents** have a switch of their own below the main one: a KeyUser or Expert uploads files and gets a draft of a work
-instruction, a test case or a guide, or a revision of the one that is there, or has test cases proposed for a process ([below](#drafts-of-documents)). It opens in the
-editor; the person corrects and saves it, and the AI saves nothing.
+| Use | What is sent to Anthropic | What C4visual keeps, and how long | Who may use it | Switch |
+|---|---|---|---|---|
+| [Interview](#what-is-sent-to-anthropic): a department describes its work in a chat; the result is one change proposal | The conversation with pasted notes; the department's own model; names from the catalog and of other departments; the project briefing and the focus | The conversation and the working draft until 90 days after the proposal is merged or declined. The summary of the changes and the open points stay with the proposal without a time limit. Of an interview that was not sent, everything until 30 days after its end. Who was interviewed and when, who invited them, the focus and the token counts: without a time limit | Key users for their own department, and whoever an Expert or admin invites | The main switch alone |
+| [Value stream review](#value-stream-review): a report on one value stream, and a draft proposal from one of its ideas | The model of that value stream with its findings and its score, also the free texts in it: descriptions and the owner named at a process; for a draft proposal also the idea | The report, which everyone who can read the value stream may read, the drafts from its ideas and who asked for them: without a time limit | Experts and admins; also the weekly schedule an admin sets | The main switch alone |
+| [Draft or revise a document](#drafts-of-documents): a work instruction, a test case or a guide to a system | The uploaded files and the note; for a revision the present text and what has changed since its approval; the process, system or interface it is about | Files, note and draft until the text is saved or the draft discarded, 24 hours at most. What the person has changed stays in their own browser until they save, discard or sign out. For a saved text the mark „Drafted with AI“, without a name: without a time limit | Key users for their own department, Experts and admins; guides to systems only Experts and admins | „Draft documents with AI“ |
+| [Draft test cases](#test-cases-from-a-process) for a process | The process; the texts of its instructions, of the guides to its systems and of the test cases it has | The proposals, and the mark, as in the row above | Key users for their own department, Experts and admins | „Draft documents with AI“ |
+| [Draft a process from instructions](#draft-processes-from-instructions), in an interview | What an interview sends, and the complete texts of the chosen instructions and test cases | As for an interview; the texts are part of it | As for an interview | „Draft processes from instructions“ |
+| *Planned for 0.7.0, not in this release:* questions to the model in a chat | – | – | – | – |
 
-The assistant is **off** after the install, and drafts of documents are off too, also after an upgrade of an install that uses the assistant.
-
-The switches and the key cover these uses only: an MCP client that people connect to
-C4visual (Claude Code, Claude Desktop, VS Code) runs on their own AI provider, neither this switch
-nor this key allows or stops it, and what it reads within its person's rights may go to that
-provider ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
-[What leaves with people](security.md#trust-boundaries)).
+- **Switches.** Every use needs the main switch „Enable AI assistant“ and a provider key. A switch of its own works only while the main
+  switch is on.
+- **Nothing applies by itself.** The AI changes no model and saves no text of a document. A person checks a draft, then sends or saves it. A
+  value stream review is the exception: its report changes nothing, but its readers see it at once, without a person's check.
+- **Periods.** The days in the table are the defaults; you can change them, but not the 24 hours ([What is kept](#what-is-kept-and-for-how-long)).
+  An invitation by email address keeps the address until the first sign-in, 14 days at most by default. Of the project briefing the newest 50
+  versions are kept. Backups of the database hold all of it until the backups themselves are deleted.
+- **At Anthropic.** The table says what C4visual keeps. Anthropic keeps requests for a time of its own: with the default model
+  [30 days](#what-the-default-model-asks-for).
+- **In the audit log** stands who invited whom, who had a review made (a scheduled one without a person) and who asked for a draft of a
+  document or for test cases, never a text. A draft proposal from an idea is not in the log; who asked for it stands with the draft. The log
+  keeps events for 365 days unless you set another period ([Retention](running.md#retention)).
+- **A person's own AI client** (Claude Code, Claude Desktop, VS Code) connected over MCP is no use of this switch and this key. It runs on
+  that person's AI provider, and what it reads within the person's rights may go there
+  ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
+  [What leaves with people](security.md#trust-boundaries)).
+- **Records of other systems** are read by none of these uses. Reading them live, for example one order in the ERP, is planned for later and
+  needs an agreement of its own.
 
 ## Before you switch it on
 
@@ -36,9 +46,10 @@ an external provider. Decide it together with the people who answer for that in 
   long the provider itself keeps it. C4visual's settings control only what C4visual keeps; they
   say nothing about the provider's retention and do not by themselves make the use compliant.
 - **Works council.** Where there is one (Betriebsrat, employee representatives), involve it before
-  the first interview. In Germany a works council usually has a say on technical systems that
-  record what employees say or do. Give it the facts from this page: what is sent, who can read a
-  conversation and when it is deleted. This page is not legal advice.
+  you switch anything on. In Germany a works council usually has a say on technical systems that
+  record what employees say or do. Give it [the table above](#ai-in-c4visual), which names every use, and the facts
+  from this page: who can read a conversation and when it is deleted. Name one point yourself: after the
+  conversation of a sent interview is deleted, something stays. The summary of the changes and the open points stay with the proposal without a time limit. This page is not legal advice.
 - **The people interviewed.** Tell them what the interview is for and who reviews the result. The
   app shows them a data notice and the retention periods before their first answer; nothing is
   sent before they accept it.
@@ -46,6 +57,15 @@ an external provider. Decide it together with the people who answer for that in 
 Agree on what must not be typed into an interview: passwords and other credentials, personal or
 sensitive information about colleagues or customers, and anything else your company has not
 approved for this use. The assistant cannot tell what is confidential.
+
+**You already have an agreement on interviews?** This is what changes with 0.6.2:
+
+- *New, and off until you switch it on:* drafts of documents and of test cases, and drafts of a process from instructions. Each needs your
+  agreement before you tick its switch.
+- *The data notice* names the texts of chosen instructions as well. Whoever has an interview running accepts it once more before the next answer.
+- *Nothing is kept longer than before.* The summary of the changes and the open points stay with the proposal without a time limit.
+  It has always been so. Until 0.6.1 this guide said that they are deleted, and the data notice did not name them;
+  that was wrong. Check whether your agreement repeats it.
 
 **Who can read a conversation**
 
@@ -174,7 +194,7 @@ Not sent with a review: data records of any kind, the architecture files themsel
 that are not on the value stream (but the names of those its processes hand over to or link a
 step to, of the involved departments' core processes on no value stream with the maturity score,
 and the keys of processes that a finding's text names, for example every process on a loop of
-linked processes), interview conversations, the project briefing, documents
+linked processes), interview conversations, the project briefing, the comments on processes, documents
 and the findings about them, the reports of readers, the API key and user accounts.
 The same value stream on the same version of `main` gives the same request, word for word.
 
@@ -276,11 +296,11 @@ the assistant off pauses every schedule; the setting stays.
 Turn it on under **Administration · AI assistant** with „Draft documents with AI“ („Dokumente mit KI entwerfen“). It works only while the main switch is on
 and a key is configured. While it is off, no page offers a draft and writing documents works as before.
 
-Whoever may write a document may ask for a draft of it, on `main` and in a scenario: KeyUsers for their own department, Experts and admins everywhere,
-guides to systems only Experts and admins. Only from a login session, never with an API token or over MCP.
+Drafts are made on `main` and in a scenario, only from a login session, never with an API token or over MCP.
 
-**What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note
-hold no personal or customer data they may not pass on. Then one request (and the token count before it, with the same content) carries:
+**What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note,
+and for a revision the present text, hold no personal or customer data they may not pass on. When the version, the files or the pictures have changed since,
+nothing is sent and the page asks again. Then one request (and the token count before it, with the same content) carries:
 
 - the uploaded files with their names: the text of a Word file with the pictures the person left ticked, a PDF file always whole, with every picture in it, and ticked pictures (PNG, JPEG,
   WebP), without place, device and other details. A picture that is not ticked stays here, with its description;
@@ -305,9 +325,9 @@ The review page and the versions of a document show „Drafted with AI“ („Mi
 draft is discarded, and after 24 hours at the latest. What the person has changed in a draft stays in their browser until they save, discard or sign out. A backup taken meanwhile holds them until it is rotated out. The audit log records who asked for a
 draft for which document or place, never a file's name, the note or a text.
 
-**Limits.** Up to five files per draft; PDF files and pictures together up to 20 MB; a Word file up to your upload limit; up to 50 pictures are sent. One person
-makes one draft at a time, the whole install three. „Per draft · tokens“ (300,000) and „Monthly limit of drafts · tokens“ (10,000,000) are yours to change; the
-install's monthly limit stays above them. Estimated from the provider's figures, not measured: a PDF page counts about 2,000 to 4,500 tokens, so about 50 dense pages or 120 slides fit into one draft. A draft that is
+**Limits.** Up to five files per draft; PDF files and pictures together up to 20 MB; a Word file up to your upload limit; up to 50 pictures are sent. One
+person makes one draft at a time, the whole install three. The token limits stand under [What it costs](#what-it-costs): about
+50 dense PDF pages or 120 slides fit into one draft ([measured and estimated](#how-many-tokens-a-draft-uses)). A draft that is
 discarded while it is being made counts what it read and at most what it can have written; the rest goes back to the limits.
 
 ### Test cases from a process
@@ -322,7 +342,9 @@ without AI, which steps no test case describes. The person confirms what goes ou
 - C4visual's fixed instructions.
 
 The page names every document whose text goes out, and every one whose text does not: kept in another system, unreadable, or too long. All texts together may have 120,000 characters; one that does
-not fit is left out whole. Instructions go first, then the guides, then the test cases. No file and no note is sent.
+not fit is left out whole. Instructions go first, then the guides, then the test cases.
+
+Not sent: files, a note, pictures, other documents, comments, reports of readers, findings, user accounts and who approved what.
 
 **What comes back** is a list of at most 12 test cases. An expected result is taken over only when it names a text that was sent; every other one stands in the test case as an open
 point. The page names the documents the results come from.
@@ -396,13 +418,15 @@ tokens, not in money: it does not know your price.
 | Limit | Default | Setting on the admin page |
 |---|---|---|
 | Per interview | 18,000,000 tokens | „Per-interview limit · tokens“ |
-| Per calendar month (UTC), all interviews together | 200,000,000 tokens | „Monthly limit · tokens“ |
+| Per calendar month (UTC), all uses together | 200,000,000 tokens | „Monthly limit · tokens“ |
 | Per reply, including the model's thinking | 16,000 tokens | not on the page: `maxOutputTokens` (see [Set it up](#set-it-up)) |
 | Per value stream review | 200,000 tokens | „Per value stream review · tokens“ |
 | Per calendar month (UTC), all value stream reviews together | 5,000,000 tokens | „Monthly limit of value stream reviews · tokens“ |
+| Per draft of a document or of test cases | 300,000 tokens | „Per draft · tokens“ |
+| Per calendar month (UTC), all these drafts together | 10,000,000 tokens | „Monthly limit of drafts · tokens“ |
 
-The monthly limit holds for interviews and value stream reviews together; the reviews' own monthly
-limit keeps them from using up what the interviews need.
+The monthly limit holds for every use together, interviews from instructions included. Reviews and drafts each have a monthly limit of
+their own as well, so they cannot use up what the interviews need.
 
 The defaults apply to a new install and to one whose settings were never saved. Saved settings
 keep their values: change them on the admin page.
@@ -431,12 +455,18 @@ shows the scale: the first call sends about 81 KB, and each later answer adds ab
 model's own thinking comes on top in a real interview). The per-interview default leaves about
 twice the 40-answer estimate, the monthly one about 15 such interviews.
 
-**An interview about instructions** sends the chosen texts again with every call. Ten texts at the limit of
-100,000 bytes are about 35,000 tokens (an estimate from their size, not a measurement), so about 70,000 more
-for each answer and about 2.8 million more for 40 answers: together about 11 million, which fits the
-per-interview default. At the list prices below that is about USD 1 more when the person answers within five
-minutes each time, and up to about USD 7 more when each answer comes after a longer pause. Fewer or shorter
-texts cost proportionally less.
+**An interview about instructions** sends the chosen texts again with every call. Ten German texts near the limit of
+100,000 bytes counted about 52,000 tokens, and an answer took about 2.5 calls. So a full set adds about 130,000 tokens for each answer. For 40 answers
+that is, by calculation, about 5.2 million more: together about 13 million, which fits the per-interview default. At the list prices below it is about
+USD 1.30 more when the person answers within five minutes each time, and up to about USD 11 more when each answer comes after a longer pause.
+Fewer or shorter texts cost less:
+
+| Interview, the opening and five answers | Tokens (measured) | Cost (list price) |
+|---|---|---|
+| Ten instructions, near the limit | 1.48 million | about USD 0.96 |
+| Three short instructions, 2 KB together | 0.69 million | about USD 0.54 |
+
+Measured on 2026-12-28 with `claude-opus-5-6` at effort medium: one run each, with made-up instructions of the demo company. These are no averages.
 
 **Cache reads count at full weight.** The provider stores the repeated start of a conversation for
 a few minutes and bills a repeated read of it at a fraction of the input price; most of an
@@ -526,11 +556,42 @@ but the assistant's quality was measured for the default only: read
 [Switching to another or a newly released model](#switching-to-another-or-a-newly-released-model)
 before you change it.
 
+### How many tokens a draft uses
+
+A draft, a revision and a set of test cases are one call each. Every start is a new call, also a second try.
+
+| Draft | Tokens (measured) | Cost (list price) |
+|---|---|---|
+| An instruction from a short Word file with one screenshot | 3,181 sent, 1,560 received | about USD 0.04 |
+| An instruction from a PDF file of 8 slides with few words | 14,932 sent, 1,460 received | about USD 0.09 |
+| A guide to a system from two screenshots and a note | 3,089 sent, 2,031 received | about USD 0.05 |
+| A test case from a short Word file | 2,033 sent, 1,397 received | about USD 0.04 |
+| A revision of an instruction, without a file | 2,679 sent, 1,546 received | about USD 0.04 |
+
+Measured on 2026-12-28 with `claude-opus-5-6` at effort medium: one run each, with small made-up files of the demo company. These are no averages; your files
+and texts may be longer.
+
+*PDF files cost the most.* A slide with few words counted about 1,600 tokens. A page full of text was not measured: estimated from the provider's figures, it counts
+up to about 4,500. So about 50 dense pages or 120 slides fit into one draft. By calculation, a draft that uses the whole limit of 300,000 tokens costs about USD 1.40.
+
+*A set of test cases for a process* costs more, because the answer is longer:
+
+| Process | Tokens (measured) | Cost (list price) |
+|---|---|---|
+| The dearest of five: 12 test cases, the most allowed | 6,566 sent, 8,852 received | about USD 0.20 |
+| The cheapest of five: 9 test cases | 5,629 sent, 4,898 received | about USD 0.12 |
+
+Measured once on 2026-12-28 with `claude-opus-5-6` at effort medium, on five processes of the demo company with short texts. By calculation, a process whose texts reach
+the limit of 120,000 characters sends about 55,000 tokens and costs about USD 0.40. In this run 157 of 222 expected results came back as open questions,
+because no text said them: the more the instructions say, the fewer are left.
+
+The default limits leave room for all of this. „Usage“ on the admin page shows what the month's drafts used: look there after the first ones.
+
 ## What is kept, and for how long
 
 Conversations, drafts and their state are kept in C4visual's PostgreSQL database; the
-architecture itself stays in git. Every period below is configurable from 1 to 3,650 days; no
-conversation or draft is kept forever. What deletion keeps (below) has no deletion period.
+architecture itself stays in git. Every period below is configurable from 1 to 3,650 days, and every
+conversation and working draft is deleted at its end. What stays after that (below) has no period: the summary of the changes and the open points stay with the proposal without a time limit.
 
 | What | Default | Setting |
 |---|---|---|
@@ -539,14 +600,16 @@ conversation or draft is kept forever. What deletion keeps (below) has no deleti
 | A paused interview without activity | ends after 30 days („Not continued“) | read only (`retention.pausedInactivityDays`) |
 | Any started interview, paused or not | ends at the latest 90 days after its start („Expired“) | read only (`retention.activeAbsoluteExpiryDays` while running, `retention.pausedAbsoluteExpiryDays` while paused) |
 | The content of a cancelled, expired or not continued interview | deleted 30 days after it ended | read only (`retention.cancelledCleanupDays`, `retention.expiredCleanupDays`, `retention.abandonedCleanupDays` for not continued) |
-| The conversation of a sent interview | deleted 90 days after its proposal is merged or declined | „Conversation after proposal closure · days“ |
+| The conversation and the working draft of a sent interview | deleted 90 days after its proposal is merged or declined | „Conversation after proposal closure · days“ |
 
 Reading an interview or leaving it open in a tab does not extend these periods; only the person's
 own activity (an answer, pausing, resuming) does. The periods also run while the server is down:
 it checks them on every access and cleans up at startup and once a day.
 
-Deletion removes the conversation, the draft, its summaries and open points. It keeps the fact
-that the interview existed (who, which department, when), its proposal with the proposal's
+Of an interview that was not sent, deletion removes the conversation, the draft, its summary and its open points. Of a sent one it removes the
+conversation and the working draft. The summary of the changes and the open points stay with the proposal without a time limit.
+In both cases C4visual keeps the fact
+that the interview existed (who, which department, when), a proposal with its
 comments and audit entries, and the token counts. What an Expert merged is part of the
 architecture in git and stays, with its history.
 
@@ -640,8 +703,8 @@ What the check shows: the provider accepts the key, knows the model, and accepts
 for a token count. What it cannot show, because nothing is generated: how well the model
 interviews ([next section](#switching-to-another-or-a-newly-released-model)); a setting the
 provider rejects only when the model generates; and free capacity, since the provider limits
-generation separately from counting. Such a cause shows in the first interview answer instead,
-under „Last provider failure of an interview“ (below).
+generation separately from counting. Such a cause shows with the first answer the AI writes instead,
+under „Last provider failure“ (below).
 
 The answer appears under the button:
 
@@ -662,10 +725,10 @@ One check reaches the provider per 10 seconds for the whole install, whoever pre
 not retried, so you see a rate limit or an overload as it is. The key never reaches the browser,
 and the provider's own error text is neither shown nor logged.
 
-**When an interview fails.** „Usage“ on the same page shows „Last provider failure of an
-interview“ with one of the answers above and its time, once a reply stopped because of the
-provider (after the retries described under [What it costs](#what-it-costs)). It is kept in the
-server's memory only: it is gone after a restart. The person interviewed never sees it. Press „Check connection“ to see whether the cause is
+**When an AI use fails.** „Usage“ on the same page shows „Last provider failure“ with one of the answers above and its time, once an
+interview reply (after the retries described under [What it costs](#what-it-costs)), a value stream review or a draft stopped because of the
+provider. It does not say which of them it was. It is kept in the
+server's memory only: it is gone after a restart. The people who use the AI never see it. Press „Check connection“ to see whether the cause is
 still there.
 
 ## Switching to another or a newly released model
@@ -734,12 +797,13 @@ A model you chose yourself brings no such notice.
 
 ## Switch it off
 
-Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies stop and
-no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
+Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies and running
+drafts of texts stop, and no new AI call starts; what they used counts. The drafts of interviews are kept, people can still read their own interviews, and proposals
 already sent keep their review and comments. When you switch it on again, a stopped reply does not
 resume by itself; the person sends their answer again. No new value stream review can be started, and the
 weekly schedules pause; the reports already made stay readable. To stop only the interviews about
-instructions, clear „Draft processes from instructions“ instead.
+instructions, clear „Draft processes from instructions“ instead; to stop only drafts of documents and test cases, „Draft documents with AI“. A draft of a document that
+is there already stays with its person, who can still see and discard it until it is deleted after 24 hours at the latest.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.

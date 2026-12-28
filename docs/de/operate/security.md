@@ -80,7 +80,7 @@ flowchart LR
 | Volume `repo` | Das Git-Repository des Unternehmens: der einzige Ort, der Architekturinhalte enthält | [ADR-0004](../../adr/0004-app-managed-git-repository.md) |
 | Identitätsanbieter | Ihr OIDC-Anbieter (Entra ID, Keycloak, AD FS oder ein anderer) | [Anmeldung und Rollen](sign-in.md) |
 | Git-Host | Eine optionale Kopie des Repositorys in Ihrem GitHub, GitLab oder Azure DevOps | [Push-Mirror](git-and-mirror.md#push-spiegelung) |
-| KI-Anbieter | Die API von Anthropic, für den optionalen Interview-Assistenten, die Wertstrom-Bewertung und Entwürfe von Dokumenten | [KI-Assistent](ai-assistant.md) |
+| KI-Anbieter | Die API von Anthropic, für die optionalen KI-Funktionen | [KI in C4visual](ai-assistant.md#ki-in-c4visual) |
 | Mailserver | Ihr SMTP-Server, für die optionalen Mails: Benachrichtigungen zu Änderungsvorschlägen, eine wöchentliche Zusammenfassung dessen, was wartet, Interview-Einladungen und geplante Wertstrom-Bewertungen | [E-Mail-Benachrichtigungen](email-notifications.md) |
 
 Die Kommandozeile (`c4visual`) und die VS-Code-Erweiterung sind nicht im Bild: Beide arbeiten mit
@@ -160,7 +160,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 | PostgreSQL: API-Tokens und MCP-Verbindungen | Ein Hash jedes Tokens, sein Name, seine Scopes, sein Ablauf und seine letzte Verwendung; die registrierten MCP-Clients | 90 Tage nach Ablauf gelöscht, oder sofort beim Widerruf ([Lebensdauer](running.md#lebensdauer)) |
 | PostgreSQL: Vorschläge | Titel, Beschreibung, Verlauf, Kommentare, Lesemarkierungen, die gespeicherten Bearbeitungsoperationen und Zusammenfassungen. Der Inhalt selbst liegt in Git | Dauerhaft; ein Admin kann Texte schwärzen und Kommentare löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) |
 | PostgreSQL: Audit-Log | Wer was wann über welchen Kanal geändert hat. Keine IP-Adressen, keine Dateiinhalte | Standardmäßig 365 Tage ([Audit-Log](#audit-log)) |
-| PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Hinweisen zur Organisation und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
+| PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person und den Schlüsseln der Dokumente, von denen sie ausgehen; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, die Zusammenfassung der Änderungen, die offenen Punkte, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Hinweisen zur Organisation und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Das Gespräch und der Arbeitsentwurf werden immer nach einer festgelegten Frist gelöscht: bei einem gesendeten Interview standardmäßig 90 Tage, nachdem der Vorschlag übernommen oder abgelehnt ist, bei einem nicht gesendeten 30 Tage nach seinem Ende. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Wertstrom-Bewertungen | Jeder KI-Bewertungsbericht eines Wertstroms: der bewertete Stand von `main`, Sprache, Modell, der regelbasierte Reifegrad, der Text des Berichts mit den Elementschlüsseln, die er nennt, wer ihn gestartet hat (eine Person oder der Wochenplan), wann, und seine Token-Zahlen; jeder Vorschlagsentwurf aus einer seiner Ideen: die entworfenen Änderungen, die Erläuterung der KI, die Auswirkung, warum er abgelehnt wurde, wer ihn angefordert hat, wann, seine Token-Zahlen und der Vorschlag, der daraus entstand; je geplantem Wertstrom sein Wochentag und seine letzte Prüfung | Bis zur Löschung aus der Datenbank; ein Zeitplan, bis ein Admin ihn ausschaltet ([Was aufbewahrt wird](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags, die Art des Ereignisses und wer an der Reihe ist; je offenem Vorschlag, wem Bescheid gesagt wurde; je Person der Montag der letzten wöchentlichen Zusammenfassung mit kurzen Prüfsummen dessen, was wartete; je wartender Interview-Einladung per E-Mail: welche Einladung und der Name der Abteilung; je Mail zu einer geplanten Wertstrom-Bewertung: die Benutzer-ID der Person, Schlüssel und Name des Wertstroms, die Bewertung mit ihrem Reifegrad und dem davor oder die Budgetgrenze, die sie übersprungen hat. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht (einer zu einer geplanten Bewertung nach acht Tagen); ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
 | PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden (mit seinen Antworten); der Text wird sofort geleert, die Zeile bleibt ohne ihn. Höchstens 500 Kommentare je Prozess und 100 Antworten je Kommentar. Kein automatisches Ablaufen |
@@ -343,13 +343,15 @@ Mit den Standardwerten aus `.env.example` verbindet sich der Server mit PostgreS
 
 ## Was die KI-Funktion sendet
 
-Der Interview-Assistent, die Wertstrom-Bewertung und Entwürfe von Dokumenten sind die KI-Funktionen. Sie sind aus, bis ein
-Admin sie aktiviert und ein Anbieterschlüssel konfiguriert ist, und von einem Interview wird nichts gesendet, bevor eine Person
+Welche KI-Funktionen es gibt, was jede sendet und aufbewahrt, wer sie nutzen darf und an welchem Schalter sie hängt, steht in einer Tabelle:
+[KI in C4visual](ai-assistant.md#ki-in-c4visual). Dieser Abschnitt sagt, wann etwas die Installation verlässt, was nie hinausgeht und was die KI tun kann.
+
+Alles ist aus, bis ein Admin es aktiviert und ein Anbieterschlüssel konfiguriert ist, und von einem Interview wird nichts gesendet, bevor eine Person
 den Datenhinweis akzeptiert und „Interview beginnen“ gewählt hat: Dann eröffnet der Assistent das
 Gespräch (noch ohne Antworten), und danach geht jede Antwort hinaus, wenn die Person sie ausdrücklich
-sendet. Vier weitere Anlässe senden Anfragen: ein Entwurf eines Dokuments oder von Testfällen, den eine Person erstellen lässt, nachdem sie bestätigt hat, was hinausgeht (unten); eine Wertstrom-Bewertung, die ein Experte oder Admin
-startet oder der Wochenplan eines Admins startet (unten); ein Entwurf, den ein Experte oder Admin mit
-„Als Vorschlag entwerfen“ aus einer Idee einer Bewertung macht (unten); und „Verbindung prüfen“
+sendet. Vier weitere Anlässe senden Anfragen: ein Entwurf eines Dokuments oder von Testfällen, den eine Person erstellen lässt, nachdem sie bestätigt hat, was hinausgeht; eine Wertstrom-Bewertung, die ein Experte oder Admin
+startet oder der Wochenplan eines Admins startet (der Wochenplan nur, wenn sich `main` seit der letzten Bewertung des Wertstroms geändert hat); ein Entwurf, den ein Experte oder Admin mit
+„Als Vorschlag entwerfen“ aus einer Idee einer Bewertung macht; und „Verbindung prüfen“
 durch einen Admin auf der Administrationsseite des Assistenten
 ([Nach dem Hinzufügen eines Schlüssels oder einem Modellwechsel](ai-assistant.md#nach-einem-neuen-schlüssel-oder-modellwechsel)):
 Sie bittet den Anbieter, die Tokens eines festen Satzes für das gewählte Modell zu zählen, enthält
@@ -357,78 +359,15 @@ nichts aus Ihrem Unternehmen und erzeugt keine Antwort. Sie braucht einen Schlü
 aktivierten Assistenten, sodass sich ein Schlüssel prüfen lässt, bevor der Assistent eingeschaltet
 wird.
 
-**Entwürfe von Dokumenten** haben einen eigenen Schalter, der zunächst aus ist. Lässt eine Person einen erstellen und hat sie bestätigt, was hinausgeht, enthält er die
-Dateien, die sie hochgeladen hat, ihren Hinweis, den überarbeiteten Text und den Prozess, das System oder die Schnittstelle, um die es geht, mit dem, was sich daran seit der
-Freigabe geändert hat ([Entwürfe von Dokumenten](ai-assistant.md#entwürfe-von-dokumenten)). Am selben Schalter hängen Testfälle, die für einen Prozess entworfen werden: Diese Anfrage
-enthält den Prozess und die Texte seiner Arbeitsanweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat, jeder vorher mit Namen genannt ([Testfälle aus einem Prozess](ai-assistant.md#testfälle-aus-einem-prozess)).
-
-Die vollständige Darstellung mit Kosten und Aufbewahrung steht unter
-[KI-Assistent](ai-assistant.md#was-an-anthropic-gesendet-wird); kurz gefasst enthält jede
-Anfrage eines Interviews:
-
-- die bisherigen Antworten und eingefügten Notizen der Person (das ganze Gespräch, nur Klartext, keine
-  Datei-Uploads);
-- einen Auszug der eigenen Architektur der Abteilung, aus dem aktuellen `main`;
-- eine kurze Zusammenfassung des gemeinsamen Katalogs: Schlüssel, Arten und Namen seiner Elemente (von
-  seinen Feldern nur die der Daten der Abteilung);
-- die Rollennamen anderer Abteilungen;
-- die Kennzahlnamen anderer Abteilungen und deren andere Namen (Aliase);
-- die Namen anderer Abteilungen;
-- die Wertströme mit ihren Abschnitten;
-- die Prozessnamen anderer Abteilungen mit den Abschnitten, in denen sie stehen;
-- bei einem Interview zu einem Prozess dieser Prozess vollständig (seine Schritte mit ihren
-  Systemen und Daten, seine Übergaben und Befunde);
-- bei einem Interview zu Anleitungen die vollständigen Texte der dafür ausgewählten Dokumente (bis zu zehn, zusammen
-  100.000 Bytes, Bilder nur mit ihrer Beschreibung). Es hat einen eigenen Schalter, der nach der Installation und nach
-  einem Upgrade aus ist ([Prozesse aus Anleitungen entwerfen](ai-assistant.md#prozesse-aus-anleitungen-entwerfen));
-- das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
-  Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
-  wenn ein Admin oder die einladende Person sie gesetzt hat;
-- was der Assistent beim Antworten nachgeschlagen hat: Text aus den eigenen Dateien der Abteilung und
-  die oben genannten Schlüssel und Namen;
-- die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
-
-**Nie gesendet:** die Dateien anderer Abteilungen, der API-Schlüssel (er authentifiziert die Anfrage
+**Nie gesendet** bei einem Interview: die Dateien anderer Abteilungen, der API-Schlüssel (er authentifiziert die Anfrage
 und steht in keinem Inhalt), Benutzerkonten, die Kommentare zu Prozessen
 ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)), die Bilder der Dokumente und wer sie freigegeben hat, die Texte von Dokumenten, die niemand für das Interview ausgewählt hat, die Hinweise der Leser und alles außerhalb der
-Abteilung und der Katalogzusammenfassung. Eine Token-Zählung vor jedem Aufruf ist selbst eine Anfrage mit demselben
-Inhalt.
+Abteilung und der Katalogzusammenfassung. Eine Token-Zählung vor jedem Aufruf jeder Funktion ist selbst eine Anfrage mit demselben
+Inhalt. Was die anderen Funktionen weglassen, steht bei jeder von ihnen: [Wertstrom-Bewertung](ai-assistant.md#wertstrom-bewertung),
+[Entwürfe von Dokumenten](ai-assistant.md#entwürfe-von-dokumenten), [Testfälle](ai-assistant.md#testfälle-aus-einem-prozess). Keine liest Datensätze
+eines anderen Systems.
 
-**Eine Wertstrom-Bewertung** („KI-Bewertung erstellen“ im Reifegrad-Panel eines Wertstroms) geht
-nur hinaus, wenn ein Experte oder Admin die Schaltfläche drückt, aus einer Anmeldesitzung, oder
-wenn der Wochenplan läuft, den ein Admin für diesen Wertstrom gesetzt hat (ab 0:00 Uhr UTC des
-Wochentags, nur bei aktiviertem Assistenten, nur wenn sich `main` seit der letzten Bewertung des
-Wertstroms geändert hat, im Budget der Bewertungen); API-Tokens und MCP-Clients können keine
-starten. Ihre Anfrage enthält den Modellkontext dieses
-Wertstroms und sonst nichts: seine Beschreibungen und Zielbilder (die erwarteten und vermiedenen
-Systeme und Kategorien, die Leitlinien-Texte) und die seiner Abschnitte, seine Abschnitte, die
-Kernprozesse darauf mit ihren Beschreibungen, Schritten, Lanes, Systemen,
-gelesenen und geschriebenen Daten, dem verknüpften Prozess, der einen Schritt beschreibt (sein
-Schlüssel und Name), Nachfolgern, Übergabehinweisen und den anderen Wertströmen,
-auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
-die Namen der Abteilungen; die Befunde der Prüfung dazu als Text (der Text eines
-Befunds kann die Schlüssel weiterer Prozesse enthalten, zum Beispiel aller Prozesse in einer Schleife
-verknüpfter Prozesse); den regelbasierten Reifegrad mit
-seiner Aufschlüsselung (mit den Namen der Kernprozesse beteiligter Abteilungen auf keinem
-Wertstrom); und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
-Datensätze, keine Dateien, kein Gespräch, kein Briefing, keine Prozesskommentare, kein
-Benutzerkonto. Die Antwort wird auf
-dem Server geprüft (jedes Element, das sie nennt, muss eines sein, das die Anfrage enthielt) und als
-reiner Text gezeigt; das Modell setzt nie den Reifegrad. Der Bericht wird in der Datenbank
-aufbewahrt und von jedem gelesen, der den Wertstrom lesen darf; MCP-Clients lesen ihn mit
-`get_value_stream_report`
-([Wertstrom-Bewertung](ai-assistant.md#wertstrom-bewertung),
-[ADR-0045](../../adr/0045-value-stream-ai-review-report.md)). „Als Vorschlag entwerfen“ an einer ihrer Ideen
-sendet eine weitere Anfrage derselben Art, aus der Anmeldesitzung eines Experten oder Admins: den
-Kontext des Wertstroms und die Idee, sonst nichts. Die Antwort darf nur eine feste Menge von
-Änderungen enthalten (Abschnitte, Nachfolger, abgelehnte Übergaben, Schritt- und
-Lane-Verknüpfungen; die eines Schritts nur entfernt, wo ein BPMN-Diagramm die Aufgabe behält); alles
-andere lehnt den Entwurf ab, der dann wie die Änderung eines Formulars
-geplant und geprüft und nirgends geschrieben wird. Erst „Vorschlag erstellen“ durch einen Experten
-macht daraus einen gewöhnlichen Änderungsvorschlag der Herkunft „KI-Entwurf“ zur Prüfung
-([Von der Idee zum Vorschlagsentwurf](ai-assistant.md#von-der-idee-zum-vorschlagsentwurf)).
-
-**Was die KI tun kann**, ist auf dem Server begrenzt, nicht durch den Prompt: Sie schlägt nur in den
+**Was die KI tun kann**, ist auf dem Server begrenzt, nicht durch den Prompt: In einem Interview schlägt sie nur in den
 eigenen Dateien der Abteilung nach, entwirft nur in die Dateien dieser einen Abteilung (und, wie es
 ein Key-User der Abteilung darf, in deren Pflege von Stammdatengruppen und in die Felder ihrer eigenen
 Daten im Katalog, [ADR-0026](../../adr/0026-keyuser-maintained-by.md) und
@@ -438,8 +377,11 @@ Shell-Werkzeug, und ihr Ergebnis ist ein Entwurf, den die Person bestätigt und 
 ([ADR-0017](../../adr/0017-interview-assistant.md),
 [ADR-0013](../../adr/0013-mcp-server-and-ai-assistance.md)). Eine Wertstrom-Bewertung hat gar keine
 Werkzeuge und ändert nichts; ein Entwurf aus ihrer Idee hat ebenfalls keine Werkzeuge und wird
-erst zum Vorschlag, wenn ein Experte ihn erstellt. Token-Grenzen je Interview, je Bewertung und je Monat begrenzen die
-Nutzung.
+erst zum Vorschlag, wenn ein Experte ihn erstellt. Die Antwort einer Bewertung wird geprüft: Jedes Element, das sie nennt, muss in der Anfrage gestanden haben. Ein Entwurf aus einer Idee darf nur
+eine feste Menge von Änderungen enthalten und wird wie die Änderung eines Formulars geplant und geprüft
+([ADR-0045](../../adr/0045-value-stream-ai-review-report.md)). Ein Entwurf eines Dokuments oder von Testfällen hat keine Werkzeuge: Was auch immer in
+einer hochgeladenen Datei steht, es kann nichts ändern und keine Adresse öffnen, und erst wenn die Person speichert, wird ein Text daraus. Token-Grenzen je
+Interview, je Bewertung, je Entwurf und je Monat begrenzen die Nutzung.
 
 **Das KI-Kontextpaket** ist keine KI-Funktion des Servers: Es sendet nichts an einen KI-Anbieter.
 Es ist das Geschäftsdatenmodell des Unternehmens als ein Text (Markdown oder JSON) für einen
@@ -580,7 +522,8 @@ aktiviert, gelöscht, Passwort geändert; nie ein Passwort), Interview-Einladung
 KI-Einstellungen und des Projektbriefings der Interviews (Aktion und Version, nie sein Text), jedes
 „Verbindung prüfen“ beim KI-Anbieter mit seiner Antwort, jede Wertstrom-Bewertung, die die KI
 erstellt hat (der Bericht, sein Wertstrom und Stand, nie sein Text; eine geplante ohne Person),
-jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag), Schwärzungen, jedes „Jetzt spiegeln“ des
+jeder Entwurf eines Dokuments oder von Testfällen, den jemand von der KI angefordert hat (das Dokument oder der Prozess mit Schritt
+und der Stand, nie der Name einer Datei, der Hinweis oder ein Text), jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag), Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
 Name, nie seine Farben), jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
@@ -745,7 +688,8 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
   Überwachung der [Zustandsprüfung](running.md#zustand).
 - [ ] Aufbewahrung und Zweck des Audit-Logs mit dem Betriebsrat abgestimmt
   ([Betriebsrat](running.md#betriebsrat)).
-- [ ] Vor dem KI-Assistenten: Datenschutz und Betriebsrat sowie ein Ausgabenlimit beim Anbieter
+- [ ] Vor dem KI-Assistenten und vor jeder weiteren KI-Funktion: Datenschutz und Betriebsrat, mit
+  [der Tabelle aller Funktionen](ai-assistant.md#ki-in-c4visual), sowie ein Ausgabenlimit beim Anbieter
   ([Bevor Sie ihn einschalten](ai-assistant.md#bevor-sie-ihn-einschalten)).
 - [ ] Vor dem Mirror: das externe Repository auf Personen beschränkt, die die ganze Landkarte sehen
   dürfen ([Bevor Sie ihn einschalten](git-and-mirror.md#bevor-sie-sie-einschalten)).

@@ -6,7 +6,7 @@ import {
 
 /**
  * What this server process knows about the AI provider beyond the settings: the last
- * failure of an interview's provider call (class and time) for Administration · KI-Assistent, and
+ * failure of a provider call of any AI use (class and time) for Administration · KI-Assistent, and
  * when "Verbindung prüfen" last reached the provider. In memory only, as the push mirror's status
  * (ADR-0031): gone after a restart, one per process, never a key, a provider text or anything of
  * a participant.

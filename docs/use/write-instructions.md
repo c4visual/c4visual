@@ -31,6 +31,20 @@ editor offers the same headings, and the advice on this page holds there too.
 A test case has other headings: *Starting state*, *Test data* and *Steps*, with a table of two columns, the step and its
 expected result.
 
+## Write rules nobody has to guess
+
+Does the text hold a rule, such as who signs an order or how urgent a ticket is? Then a new colleague must come to the same answer as you. So must
+the AI client some people ask how a step is done: it reads your text too ([MCP clients](../model/expert-tools.md#the-documents-of-a-step)).
+
+- *Write limits as numbers.* From 5,000 EUR the head of purchasing signs. Not: larger orders.
+- *Say which line wins* in a table of rules: Read from top to bottom, the first line that fits counts.
+- *Say what a word means and how it is rounded.* Coverage is stock divided by use per working day, rounded down.
+- *Name the exceptions,* and the days they hold.
+- *Say what to do when a detail is missing* or far off the usual. No price: ask back, and do not work out a total. Without this sentence, a
+  person or an AI client assumes something.
+
+Try the text with two or three cases whose answer you know. An AI client only prepares: a person decides.
+
 ## Take pictures that stay true
 
 - One picture of the screen, at the start of the steps, is often enough. Number the places on it in your drawing program *before*

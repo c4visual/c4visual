@@ -100,6 +100,12 @@ export const PARTS: readonly Part[] = [
         german: true,
       },
       {
+        path: "use/ai-drafts",
+        en: "Have the AI draft texts",
+        de: "Texte von der KI entwerfen lassen",
+        german: true,
+      },
+      {
         path: "use/interview",
         en: "The department interview",
         de: "Das Abteilungsinterview",

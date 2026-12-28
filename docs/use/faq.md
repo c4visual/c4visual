@@ -63,7 +63,7 @@ is settled. If you need help now, the dialog may say where to get it
 ## Do we need AI to model the company?
 
 No. Forms, the process editor, spreadsheet imports and architecture files work without the
-assistant. Interviews require it to be enabled. Read the data notice before starting; it explains
+assistant, and so do instructions and test cases. Interviews and [drafts of texts](ai-drafts.md) require it to be enabled. Read the data notice before starting; it explains
 what is sent and the configured retention. IT handles the
 [assistant setup](../operate/ai-assistant.md), not the department contact.
 

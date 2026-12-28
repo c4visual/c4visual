@@ -43,6 +43,7 @@ const READER_PAGES = [
   "use/keep-your-department-current",
   "use/work-instructions",
   "use/write-instructions",
+  "use/ai-drafts",
   "use/interview",
   "use/review-and-decide",
   "use/scenarios",

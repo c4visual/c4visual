@@ -254,6 +254,11 @@ test("explicit interview mode reserves only its adjacent mock port and preserves
   expect(parseArgs(["--", "--interview-mock"])).not.toHaveProperty("interviewMock");
   expect(() => parseArgs(["--interview-mock", "--interview-mock"])).toThrow(/once/);
   expect(() => parseArgs(["--interview-mock", "--port", "65535"])).toThrow(/below/);
+  // The demo company's stacks have the stand-in AI too, on the port above their own (#581).
+  expect(() => parseArgs(["--demo", "--port", "65535"])).toThrow(/below/);
+  const runner = readFileSync(new URL("./e2e.mjs", import.meta.url), "utf8");
+  expect(runner).toContain("const standInAi = options.interviewMock || options.demo;");
+  expect(runner).toContain("C4V_E2E_MOCK_ORIGIN: standInAi ?");
   const config = interviewMockSettings(4344);
   expect(config.ANTHROPIC_API_KEY).toBe(INTERVIEW_TEST_KEY);
   expect(config.MOCK_ANTHROPIC_PORT).toBe("4345");

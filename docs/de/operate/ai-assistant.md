@@ -2,32 +2,42 @@
 
 <p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten, die Wertstrom-Bewertung und Entwürfe von Dokumenten einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
 
-Mit dem Interview-Assistenten beschreibt eine Abteilung ihre Arbeit in einem Chat, statt
-Architekturdateien zu schreiben. Ein KI-Modell (Claude von Anthropic) stellt Fragen und entwirft
-die Rollen, Werkzeuge und Abläufe der Abteilung; die Person prüft den Entwurf und sendet ihn. Er
-kommt als ein Änderungsvorschlag für diese Abteilung an, den ein Experte wie jeden anderen prüft
-und übernimmt oder ablehnt
-([Interview-Vorschläge prüfen](../use/review-and-decide.md#interview-vorschläge-bearbeiten)). Die KI
-ändert die Architektur nie von sich aus.
+## KI in C4visual
 
-Derselbe Schalter und Schlüssel erlauben auch die **Wertstrom-Bewertung**: Ein Experte oder Admin
-bittet die KI um einen Bericht über einen Wertstrom der Prozesslandkarte, mit Stärken, Schwächen
-und Ideen ([unten](#wertstrom-bewertung)). Der Bericht ist ein Text zum Lesen; er ändert nichts
-und setzt nicht den Reifegrad des Wertstroms, den C4visual nach festen Regeln berechnet.
+Diese Tabelle ist die eine Liste dessen, was die KI von C4visual tut. Datenschutz und Betriebsrat können sich also einmal darüber
+einigen. Nach der Installation ist alles **ausgeschaltet**. Eine Funktion mit eigenem Schalter bleibt es auch nach einem Upgrade, selbst wo der
+Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald er an ist.
 
-**Entwürfe von Dokumenten** haben einen eigenen Schalter unter dem Hauptschalter: Ein Key-User oder Experte lädt Dateien hoch und bekommt den
-Entwurf einer Arbeitsanweisung, eines Testfalls oder einer Systemanleitung, oder eine Überarbeitung des Textes, den es schon gibt, oder lässt sich für einen Prozess Testfälle vorschlagen
-([unten](#entwürfe-von-dokumenten)). Der Entwurf öffnet sich im Editor; die Person korrigiert und speichert ihn, die KI speichert nichts.
+| Funktion | Was an Anthropic gesendet wird | Was C4visual aufbewahrt, und wie lange | Wer sie nutzen darf | Schalter |
+|---|---|---|---|---|
+| [Interview](#was-an-anthropic-gesendet-wird): Eine Abteilung beschreibt ihre Arbeit im Chat; heraus kommt ein Änderungsvorschlag | Das Gespräch mit eingefügten Notizen; das eigene Modell der Abteilung; Namen aus dem Katalog und von anderen Abteilungen; Projektbriefing und Schwerpunkt | Das Gespräch und der Arbeitsentwurf bis 90 Tage, nachdem der Vorschlag übernommen oder abgelehnt ist. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Von einem Interview, das nicht gesendet wurde, alles bis 30 Tage nach seinem Ende. Wer wann interviewt wurde, wer eingeladen hat, der Schwerpunkt und die Token-Zahlen: ohne Frist | Key-User für die eigene Abteilung, und wen ein Experte oder Admin einlädt | Nur der Hauptschalter |
+| [Wertstrom-Bewertung](#wertstrom-bewertung): ein Bericht über einen Wertstrom und ein Vorschlagsentwurf aus einer seiner Ideen | Das Modell dieses Wertstroms mit seinen Befunden und seinem Reifegrad, auch die freien Texte darin: Beschreibungen und der Verantwortliche, der bei einem Prozess eingetragen ist; für einen Vorschlagsentwurf auch die Idee | Der Bericht, den alle lesen dürfen, die den Wertstrom lesen dürfen, die Entwürfe aus seinen Ideen und wer sie angefordert hat: ohne Frist | Experten und Admins; auch der Wochenplan, den ein Admin setzt | Nur der Hauptschalter |
+| [Ein Dokument entwerfen oder überarbeiten](#entwürfe-von-dokumenten): Arbeitsanweisung, Testfall oder Systemanleitung | Die hochgeladenen Dateien und der Hinweis; bei einer Überarbeitung der jetzige Text und was sich seit seiner Freigabe geändert hat; der Prozess, das System oder die Schnittstelle, um die es geht | Dateien, Hinweis und Entwurf, bis der Text gespeichert oder der Entwurf verworfen ist, höchstens 24 Stunden. Was die Person geändert hat, bleibt in ihrem eigenen Browser, bis sie speichert, verwirft oder sich abmeldet. Zu einem gespeicherten Text die Kennzeichnung „Mit KI entworfen“, ohne Namen: ohne Frist | Key-User für die eigene Abteilung, Experten und Admins; Systemanleitungen nur Experten und Admins | „Dokumente mit KI entwerfen“ |
+| [Testfälle entwerfen](#testfälle-aus-einem-prozess) für einen Prozess | Der Prozess; die Texte seiner Anweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat | Die Vorschläge und die Kennzeichnung, wie in der Zeile darüber | Key-User für die eigene Abteilung, Experten und Admins | „Dokumente mit KI entwerfen“ |
+| [Einen Prozess aus Anleitungen entwerfen](#prozesse-aus-anleitungen-entwerfen), in einem Interview | Was ein Interview sendet, und die vollständigen Texte der ausgewählten Arbeitsanweisungen und Testfälle | Wie bei einem Interview; die Texte gehören dazu | Wie bei einem Interview | „Prozesse aus Anleitungen entwerfen“ |
+| *Geplant für 0.7.0, nicht in dieser Version:* Fragen an das Modell in einem Chat | – | – | – | – |
 
-Nach der Installation ist der Assistent **ausgeschaltet**, und Entwürfe von Dokumenten sind es auch, ebenso nach dem Upgrade einer Installation, die den
-Assistenten schon nutzt.
-
-Die Schalter und der Schlüssel gelten nur für diese Funktionen: Ein MCP-Client, den
-Menschen mit C4visual verbinden (Claude Code, Claude Desktop, VS Code), läuft über deren eigenen
-KI-Anbieter. Weder dieser Schalter noch dieser Schlüssel erlaubt oder stoppt ihn, und was er im
-Rahmen der Rechte seiner Person liest, kann an diesen Anbieter gehen
-([Welche KI ein MCP-Client nutzt](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet),
-[Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)).
+- **Schalter.** Jede Funktion braucht den Hauptschalter „KI-Assistent aktivieren“ und einen Anbieterschlüssel. Ein eigener Schalter wirkt nur,
+  solange der Hauptschalter an ist.
+- **Nichts gilt von selbst.** Die KI ändert kein Modell und speichert keinen Text eines Dokuments. Einen Entwurf prüft ein Mensch und sendet
+  oder speichert ihn dann. Die Wertstrom-Bewertung ist die Ausnahme: Ihr Bericht ändert nichts, aber seine Leser sehen ihn sofort, ohne dass
+  ihn vorher jemand prüft.
+- **Fristen.** Die Tage in der Tabelle sind die Standardwerte; Sie können sie ändern, die 24 Stunden nicht
+  ([Was aufbewahrt wird](#was-aufbewahrt-wird-und-wie-lange)). Eine Einladung per E-Mail-Adresse bewahrt die Adresse bis zur ersten Anmeldung
+  auf, standardmäßig höchstens 14 Tage. Vom Projektbriefing bleiben die neuesten 50 Versionen. Sicherungen der Datenbank enthalten all das, bis
+  die Sicherungen selbst gelöscht werden.
+- **Bei Anthropic.** Die Tabelle sagt, was C4visual aufbewahrt. Anthropic bewahrt Anfragen eine Zeit lang selbst auf: beim Standardmodell
+  [30 Tage](#was-das-standardmodell-voraussetzt).
+- **Im Auditprotokoll** steht, wer wen eingeladen hat, wer eine Bewertung erstellen ließ (eine geplante ohne Person) und wer einen Entwurf
+  eines Dokuments oder Testfälle angefordert hat, nie ein Text. Ein Vorschlagsentwurf aus einer Idee steht nicht im Protokoll; wer ihn
+  angefordert hat, steht beim Entwurf. Das Protokoll bewahrt Ereignisse 365 Tage auf, wenn Sie keine andere Frist setzen
+  ([Aufbewahrung](running.md#aufbewahrung)).
+- **Der eigene KI-Client einer Person** (Claude Code, Claude Desktop, VS Code), über MCP verbunden, nutzt weder diesen Schalter noch diesen
+  Schlüssel. Er läuft über den KI-Anbieter dieser Person, und was er im Rahmen ihrer Rechte liest, kann dorthin gehen
+  ([Welche KI ein MCP-Client nutzt](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet),
+  [Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)).
+- **Datensätze anderer Systeme** liest keine dieser Funktionen. Sie live zu lesen, zum Beispiel eine Bestellung im ERP, ist für später
+  geplant und braucht eine eigene Vereinbarung.
 
 ## Bevor Sie ihn einschalten
 
@@ -40,11 +50,12 @@ dafür in Ihrem Unternehmen verantwortlich sind:
   Daten verarbeitet werden und wie lange der Anbieter selbst sie aufbewahrt. Die Einstellungen von
   C4visual steuern nur, was C4visual aufbewahrt; über die Aufbewahrung beim Anbieter sagen sie
   nichts, und sie machen die Nutzung nicht von sich aus rechtskonform.
-- **Betriebsrat.** Wo es einen gibt (Betriebsrat, Arbeitnehmervertretung), beziehen Sie ihn vor
-  dem ersten Interview ein. In Deutschland hat ein Betriebsrat bei technischen Systemen, die
+- **Betriebsrat.** Wo es einen gibt (Betriebsrat, Arbeitnehmervertretung), beziehen Sie ihn ein,
+  bevor Sie etwas einschalten. In Deutschland hat ein Betriebsrat bei technischen Systemen, die
   aufzeichnen, was Beschäftigte sagen oder tun, in der Regel ein Mitbestimmungsrecht. Geben Sie ihm
-  die Fakten von dieser Seite: was gesendet wird, wer ein Gespräch lesen kann und wann es gelöscht
-  wird. Diese Seite ist keine Rechtsberatung.
+  [die Tabelle oben](#ki-in-c4visual), die jede Funktion nennt, und die Fakten von dieser Seite: wer ein Gespräch lesen
+  kann und wann es gelöscht wird. Einen Punkt nennen Sie von sich aus: Ist das
+  Gespräch eines gesendeten Interviews gelöscht, bleibt etwas zurück. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Diese Seite ist keine Rechtsberatung.
 - **Die befragten Menschen.** Sagen Sie ihnen, wozu das Interview dient und wer das Ergebnis prüft.
   Die App zeigt ihnen vor ihrer ersten Antwort einen Datenhinweis und die Aufbewahrungsfristen;
   nichts wird gesendet, bevor sie ihn annehmen.
@@ -53,6 +64,15 @@ Vereinbaren Sie, was nicht in ein Interview eingetippt werden darf: Passwörter 
 Zugangsdaten, persönliche oder sensible Informationen über Kollegen oder Kunden und alles andere,
 was Ihr Unternehmen für diese Nutzung nicht freigegeben hat. Der Assistent kann nicht erkennen,
 was vertraulich ist.
+
+**Sie haben schon eine Vereinbarung über Interviews?** Das ändert sich mit 0.6.2:
+
+- *Neu, und aus, bis Sie es einschalten:* Entwürfe von Dokumenten und von Testfällen und der Entwurf eines Prozesses aus Anleitungen. Jedes davon
+  braucht Ihre Vereinbarung, bevor Sie den Schalter setzen.
+- *Der Datenhinweis* nennt auch die Texte ausgewählter Anleitungen. Wer gerade ein Interview führt, bestätigt ihn vor der nächsten Antwort noch einmal.
+- *Nichts wird länger aufbewahrt als bisher.* Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Das
+  war schon immer so. Bis 0.6.1 stand in dieser Anleitung, dass sie gelöscht
+  werden, und der Datenhinweis nannte sie nicht; das war falsch. Prüfen Sie, ob Ihre Vereinbarung das übernommen hat.
 
 **Wer ein Gespräch lesen kann**
 
@@ -197,7 +217,7 @@ die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse �
 denen sie einen Schritt verknüpfen, mit dem Reifegrad die der Kernprozesse beteiligter
 Abteilungen auf keinem Wertstrom, und die Schlüssel der Prozesse, die der Text eines Befunds nennt,
 zum Beispiel alle Prozesse in einem Kreis verknüpfter Prozesse), Interview-Gespräche, das
-Projektbriefing, Dokumente und die Befunde dazu, die Hinweise der Leser, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
+Projektbriefing, die Kommentare zu Prozessen, Dokumente und die Befunde dazu, die Hinweise der Leser, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 
 Ein Prozess kann auf mehreren Wertströmen stehen, und seine Nachfolger und Schritte sind auf
@@ -309,11 +329,11 @@ Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
 Sie schalten sie unter **Administration · KI-Assistent** mit „Dokumente mit KI entwerfen“ ein. Der Schalter wirkt nur, solange der Hauptschalter an und ein
 Schlüssel eingerichtet ist. Ist er aus, bietet keine Seite einen Entwurf an, und Dokumente schreiben geht wie bisher.
 
-Wer ein Dokument schreiben darf, darf es auch entwerfen lassen, auf `main` und in einem Szenario: Key-User für die eigene Abteilung, Experten und Admins überall,
-Systemanleitungen nur Experten und Admins. Nur aus einer Anmeldesitzung, nie mit einem API-Token oder über MCP.
+Entwürfe entstehen auf `main` und in einem Szenario, nur aus einer Anmeldesitzung, nie mit einem API-Token oder über MCP.
 
 **Was gesendet wird.** Eine Datei hochzuladen sendet nichts an Anthropic. Die Seite nennt, was hinausgeht, und die Person bestätigt jedes Mal, dass die Dateien und
-der Hinweis keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
+der Hinweis, bei einer Überarbeitung auch der jetzige Text, keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Haben sich der Stand, die
+Dateien oder die Bilder seitdem geändert, wird nichts gesendet, und die Seite fragt noch einmal. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
 
 - die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei immer ganz, mit allen Bildern darin,
   und angehakte Bilder (PNG, JPEG, WebP), ohne Ort, Gerät und andere Angaben. Ein Bild ohne Haken bleibt hier, samt seiner Beschreibung;
@@ -340,9 +360,8 @@ gespeichert oder der Entwurf verworfen wird, spätestens nach 24 Stunden. Was di
 wer für welches Dokument oder welche Stelle einen Entwurf angefordert hat, nie den Namen einer Datei, den Hinweis oder einen Text.
 
 **Grenzen.** Bis zu fünf Dateien je Entwurf; PDF-Dateien und Bilder zusammen bis 20 MB; eine Word-Datei bis zu Ihrer Upload-Grenze; bis zu 50 Bilder werden gesendet. Eine
-Person lässt einen Entwurf zur Zeit erstellen, die ganze Installation drei. „Grenze je Entwurf · Tokens“ (300.000) und „Monatsgrenze Entwürfe · Tokens“ (10.000.000)
-können Sie ändern; die Monatsgrenze der Installation steht darüber. Aus den Angaben des Anbieters geschätzt, nicht gemessen: Eine PDF-Seite zählt etwa 2.000 bis 4.500 Tokens, also passen etwa 50 dichte Seiten oder 120 Folien in
-einen Entwurf. Wird ein Entwurf verworfen, während er entsteht, zählt, was er gelesen hat, und höchstens, was er geschrieben haben kann; der Rest geht an die Grenzen zurück.
+Person lässt einen Entwurf zur Zeit erstellen, die ganze Installation drei. Die Token-Grenzen stehen unter [Was es kostet](#was-es-kostet): In einen
+Entwurf passen etwa 50 dichte PDF-Seiten oder 120 Folien ([gemessen und geschätzt](#wie-viele-tokens-ein-entwurf-verbraucht)). Wird ein Entwurf verworfen, während er entsteht, zählt, was er gelesen hat, und höchstens, was er geschrieben haben kann; der Rest geht an die Grenzen zurück.
 
 ### Testfälle aus einem Prozess
 
@@ -356,7 +375,9 @@ ohne KI, welche Schritte kein Testfall beschreibt. Die Person bestätigt, was hi
 - die festen Anweisungen von C4visual.
 
 Die Seite nennt jedes Dokument, dessen Text hinausgeht, und jedes, dessen Text nicht hinausgeht: weil es in einem anderen System liegt, nicht lesbar oder zu lang ist. Alle Texte zusammen dürfen 120.000 Zeichen haben;
-einer, der nicht hineinpasst, bleibt ganz weg. Zuerst kommen die Arbeitsanweisungen, dann die Anleitungen zu Systemen, dann die Testfälle. Dateien und Hinweise werden nicht gesendet.
+einer, der nicht hineinpasst, bleibt ganz weg. Zuerst kommen die Arbeitsanweisungen, dann die Anleitungen zu Systemen, dann die Testfälle.
+
+Nicht gesendet werden Dateien, ein Hinweis an die KI, Bilder, andere Dokumente, Kommentare, Hinweise der Leser, Befunde, Benutzerkonten und wer was freigegeben hat.
 
 **Was zurückkommt**, ist eine Liste von höchstens 12 Testfällen. Ein erwartetes Ergebnis wird nur übernommen, wenn es einen Text nennt, der gesendet wurde; jedes andere steht im Testfall als offener
 Punkt. Die Seite nennt die Dokumente, aus denen die Ergebnisse kommen.
@@ -434,13 +455,15 @@ die Nutzung in Tokens, nicht in Geld: Es kennt Ihren Preis nicht.
 | Grenze | Standard | Einstellung auf der Admin-Seite |
 |---|---|---|
 | Je Interview | 18.000.000 Tokens | „Grenze je Interview · Tokens“ |
-| Je Kalendermonat (UTC), alle Interviews zusammen | 200.000.000 Tokens | „Monatsgrenze · Tokens“ |
+| Je Kalendermonat (UTC), alle Funktionen zusammen | 200.000.000 Tokens | „Monatsgrenze · Tokens“ |
 | Je Antwort, einschließlich des Nachdenkens des Modells | 16.000 Tokens | nicht auf der Seite: `maxOutputTokens` (siehe [Einrichten](#einrichten)) |
 | Je Wertstrom-Bewertung | 200.000 Tokens | „Grenze je Wertstrom-Bewertung · Tokens“ |
 | Je Kalendermonat (UTC), alle Wertstrom-Bewertungen zusammen | 5.000.000 Tokens | „Monatsgrenze Wertstrom-Bewertungen · Tokens“ |
+| Je Entwurf eines Dokuments oder von Testfällen | 300.000 Tokens | „Grenze je Entwurf · Tokens“ |
+| Je Kalendermonat (UTC), alle diese Entwürfe zusammen | 10.000.000 Tokens | „Monatsgrenze Entwürfe · Tokens“ |
 
-Die Monatsgrenze gilt für Interviews und Wertstrom-Bewertungen zusammen; die eigene Monatsgrenze
-der Bewertungen hält sie davon ab, aufzubrauchen, was die Interviews brauchen.
+Die Monatsgrenze gilt für alle Funktionen zusammen, auch für Interviews zu Anleitungen. Bewertungen und Entwürfe haben zusätzlich je eine eigene
+Monatsgrenze, damit sie nicht aufbrauchen, was die Interviews brauchen.
 
 Die Standardwerte gelten für eine neue Installation und für eine, deren Einstellungen nie
 gespeichert wurden. Gespeicherte Einstellungen behalten ihre Werte: Ändern Sie sie auf der
@@ -472,12 +495,19 @@ etwa 81 KB, und jede spätere Antwort fügt etwa 3 KB hinzu (in einem echten Int
 eigene Nachdenken des Modells dazu). Der Standard je Interview lässt etwa das Doppelte der
 Schätzung für 40 Antworten zu, der Monatsstandard etwa 15 solche Interviews.
 
-**Ein Interview zu Anleitungen** sendet die ausgewählten Texte mit jedem Aufruf erneut. Zehn Texte an der
-Grenze von 100.000 Bytes sind etwa 35.000 Tokens (aus ihrer Größe geschätzt, nicht gemessen), also etwa 70.000 mehr
-je Antwort und etwa 2,8 Millionen mehr bei 40 Antworten: zusammen etwa 11 Millionen, was in den Standard je
-Interview passt. Zu den Listenpreisen unten sind das etwa USD 1 mehr, wenn die Person jedes Mal innerhalb von
-fünf Minuten antwortet, und bis zu etwa USD 7 mehr, wenn jede Antwort nach einer längeren Pause kommt. Weniger
-oder kürzere Texte kosten entsprechend weniger.
+**Ein Interview zu Anleitungen** sendet die ausgewählten Texte mit jedem Aufruf erneut. Zehn deutsche Texte nahe der
+Grenze von 100.000 Bytes zählten etwa 52.000 Tokens, und eine Antwort brauchte etwa 2,5 Aufrufe. Ein voller Satz bringt also etwa 130.000 Tokens mehr je
+Antwort. Bei 40 Antworten sind das rechnerisch etwa 5,2 Millionen mehr: zusammen etwa 13 Millionen, was in den Standard je Interview passt. Zu den
+Listenpreisen unten sind es etwa USD 1,30 mehr, wenn die Person jedes Mal innerhalb von fünf Minuten antwortet, und bis zu etwa USD 11 mehr, wenn jede
+Antwort nach einer längeren Pause kommt. Weniger oder kürzere Texte kosten weniger:
+
+| Interview, der Beginn und fünf Antworten | Tokens (gemessen) | Kosten (Listenpreis) |
+|---|---|---|
+| Zehn Anleitungen, nahe der Grenze | 1,48 Millionen | etwa 0,96 USD |
+| Drei kurze Anleitungen, zusammen 2 KB | 0,69 Millionen | etwa 0,54 USD |
+
+Gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel: je ein Lauf, mit erfundenen Anleitungen des Beispielunternehmens. Das sind keine
+Durchschnittswerte.
 
 **Cache-Lesezugriffe zählen voll.** Der Anbieter speichert den wiederholten Anfang eines Gesprächs
 für einige Minuten und berechnet einen erneuten Lesezugriff darauf mit einem Bruchteil des
@@ -579,12 +609,44 @@ Lesen Sie
 [Wechsel zu einem anderen oder neu erschienenen Modell](#wechsel-zu-einem-anderen-oder-neu-erschienenen-modell),
 bevor Sie es ändern.
 
+### Wie viele Tokens ein Entwurf verbraucht
+
+Ein Entwurf, eine Überarbeitung und ein Satz Testfälle sind je ein Aufruf. Jeder Start ist ein neuer Aufruf, auch ein zweiter Versuch.
+
+| Entwurf | Tokens (gemessen) | Kosten (Listenpreis) |
+|---|---|---|
+| Eine Arbeitsanweisung aus einer kurzen Word-Datei mit einem Bildschirmfoto | 3.181 gesendet, 1.560 empfangen | etwa 0,04 USD |
+| Eine Arbeitsanweisung aus einer PDF-Datei mit 8 Folien und wenig Text | 14.932 gesendet, 1.460 empfangen | etwa 0,09 USD |
+| Eine Systemanleitung aus zwei Bildschirmfotos und einem Hinweis | 3.089 gesendet, 2.031 empfangen | etwa 0,05 USD |
+| Ein Testfall aus einer kurzen Word-Datei | 2.033 gesendet, 1.397 empfangen | etwa 0,04 USD |
+| Die Überarbeitung einer Arbeitsanweisung, ohne Datei | 2.679 gesendet, 1.546 empfangen | etwa 0,04 USD |
+
+Gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel: je ein Lauf, mit kleinen erfundenen Dateien des Beispielunternehmens. Das sind keine Durchschnittswerte;
+Ihre Dateien und Texte sind vielleicht länger.
+
+*Am meisten kosten PDF-Dateien.* Eine Folie mit wenig Text zählte etwa 1.600 Tokens. Eine Seite voller Text wurde nicht gemessen: Aus den Angaben des Anbieters geschätzt, zählt
+sie bis zu etwa 4.500. In einen Entwurf passen also etwa 50 dichte Seiten oder 120 Folien. Ein Entwurf, der die ganze Grenze von 300.000 Tokens ausnutzt, kostet
+rechnerisch etwa 1,40 USD.
+
+*Ein Satz Testfälle für einen Prozess* kostet mehr, weil die Antwort länger ist:
+
+| Prozess | Tokens (gemessen) | Kosten (Listenpreis) |
+|---|---|---|
+| Der teuerste von fünf: 12 Testfälle, mehr sind nicht erlaubt | 6.566 gesendet, 8.852 empfangen | etwa 0,20 USD |
+| Der günstigste von fünf: 9 Testfälle | 5.629 gesendet, 4.898 empfangen | etwa 0,12 USD |
+
+Einmal gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel, an fünf Prozessen des Beispielunternehmens mit kurzen Texten. Ein Prozess, dessen Texte die Grenze
+von 120.000 Zeichen erreichen, sendet rechnerisch etwa 55.000 Tokens und kostet etwa 0,40 USD. In diesem Lauf kamen 157 von 222 erwarteten Ergebnissen als
+offene Fragen zurück, weil kein Text sie nennt: Je mehr in den Anweisungen steht, desto weniger bleiben offen.
+
+Die Standardgrenzen lassen für all das Platz. „Nutzung“ auf der Admin-Seite zeigt, was die Entwürfe des Monats verbraucht haben: Sehen Sie nach den ersten
+dort nach.
+
 ## Was aufbewahrt wird und wie lange
 
 Gespräche, Entwürfe und ihr Zustand werden in der PostgreSQL-Datenbank von C4visual gespeichert;
 die Architektur selbst bleibt in git. Jede Frist unten lässt sich zwischen 1 und 3.650 Tagen
-einstellen; kein Gespräch und kein Entwurf wird für immer aufbewahrt. Was beim Löschen erhalten
-bleibt (unten), hat keine Löschfrist.
+einstellen, und an ihrem Ende wird jedes Gespräch und jeder Arbeitsentwurf gelöscht. Was danach bleibt (unten), hat keine Frist: Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.
 
 | Was | Standard | Einstellung |
 |---|---|---|
@@ -593,16 +655,17 @@ bleibt (unten), hat keine Löschfrist.
 | Ein pausiertes Interview ohne Aktivität | endet nach 30 Tagen („Nicht fortgesetzt“) | nur lesbar (`retention.pausedInactivityDays`) |
 | Jedes begonnene Interview, pausiert oder nicht | endet spätestens 90 Tage nach seinem Beginn („Abgelaufen“) | nur lesbar (`retention.activeAbsoluteExpiryDays` während es läuft, `retention.pausedAbsoluteExpiryDays` während es pausiert) |
 | Der Inhalt eines abgebrochenen, abgelaufenen oder nicht fortgesetzten Interviews | gelöscht 30 Tage nach seinem Ende | nur lesbar (`retention.cancelledCleanupDays`, `retention.expiredCleanupDays`, `retention.abandonedCleanupDays` für nicht fortgesetzte) |
-| Das Gespräch eines gesendeten Interviews | gelöscht 90 Tage nachdem sein Vorschlag übernommen oder abgelehnt wurde | „Gespräch nach Abschluss des Vorschlags · Tage“ |
+| Das Gespräch und der Arbeitsentwurf eines gesendeten Interviews | gelöscht 90 Tage nachdem sein Vorschlag übernommen oder abgelehnt wurde | „Gespräch nach Abschluss des Vorschlags · Tage“ |
 
 Ein Interview zu lesen oder in einem Tab offen zu lassen verlängert diese Fristen nicht; nur die
 eigene Aktivität der Person (eine Antwort, Pausieren, Fortsetzen) tut das. Die Fristen laufen auch,
 während der Server ausgeschaltet ist: Er prüft sie bei jedem Zugriff und räumt beim Start und
 einmal täglich auf.
 
-Das Löschen entfernt das Gespräch, den Entwurf, seine Zusammenfassungen und offenen Punkte. Es
-behält die Tatsache, dass das Interview stattfand (wer, welche Abteilung, wann), seinen Vorschlag
-mit dessen Kommentaren und Protokolleinträgen und die Token-Zähler. Was ein Experte übernommen hat,
+Von einem Interview, das nicht gesendet wurde, entfernt das Löschen das Gespräch, den Entwurf, seine Zusammenfassung und seine offenen
+Punkte. Von einem gesendeten entfernt es das Gespräch und den Arbeitsentwurf. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.
+In beiden Fällen behält C4visual die Tatsache, dass das Interview stattfand (wer, welche Abteilung, wann), einen Vorschlag mit seinen
+Kommentaren und Protokolleinträgen und die Token-Zähler. Was ein Experte übernommen hat,
 ist Teil der Architektur in git und bleibt, mit seinem Verlauf.
 
 Wertstrom-Bewertungen werden in der Datenbank aufbewahrt, mit dem Stand von `main`, den sie
@@ -706,7 +769,7 @@ Einstellungen für eine Token-Zählung. Was sie nicht zeigen kann, weil nichts e
 das Modell interviewt ([nächster Abschnitt](#wechsel-zu-einem-anderen-oder-neu-erschienenen-modell)); eine
 Einstellung, die der Anbieter erst beim Erzeugen ablehnt; und freie Kapazität, da der Anbieter das
 Erzeugen getrennt vom Zählen begrenzt. Eine solche Ursache zeigt sich stattdessen bei der ersten
-Antwort im Interview, unter „Letzter Fehler eines Interviews beim Anbieter:“ (unten).
+Antwort, die die KI schreibt, unter „Letzter Fehler beim Anbieter:“ (unten).
 
 Die Antwort erscheint unter der Schaltfläche:
 
@@ -728,11 +791,10 @@ Schaltfläche drückt. Eine Prüfung wird nicht wiederholt, sodass Sie ein Anfra
 Überlastung so sehen, wie sie ist. Der Schlüssel erreicht nie den Browser, und der eigene
 Fehlertext des Anbieters wird weder angezeigt noch protokolliert.
 
-**Wenn ein Interview fehlschlägt.** „Nutzung“ auf derselben Seite zeigt „Letzter Fehler eines
-Interviews beim Anbieter:“ mit einer der Antworten oben und ihrer Uhrzeit, sobald eine Erwiderung
-wegen des Anbieters gestoppt hat (nach den Wiederholungen, die unter
-[Was es kostet](#was-es-kostet) beschrieben sind). Diese Angabe liegt nur im Arbeitsspeicher des
-Servers: Nach einem Neustart ist sie weg. Die befragte Person sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
+**Wenn eine KI-Funktion fehlschlägt.** „Nutzung“ auf derselben Seite zeigt „Letzter Fehler beim Anbieter:“ mit einer der Antworten oben und ihrer
+Uhrzeit, sobald eine Erwiderung im Interview (nach den Wiederholungen, die unter [Was es kostet](#was-es-kostet) beschrieben sind), eine
+Wertstrom-Bewertung oder ein Entwurf wegen des Anbieters gestoppt hat. Welche davon es war, steht dort nicht. Diese Angabe liegt nur im Arbeitsspeicher des
+Servers: Nach einem Neustart ist sie weg. Wer die KI nutzt, sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
 Ursache noch besteht.
 
 ## Wechsel zu einem anderen oder neu erschienenen Modell
@@ -807,13 +869,14 @@ wenn Anthropic es annimmt. Ein Modell, das Sie selbst gewählt haben, löst kein
 ## Ausschalten
 
 Entfernen Sie den Haken bei „KI-Assistent aktivieren“ und speichern Sie; „KI-Assistent
-deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen stoppen, und kein neuer KI-Aufruf startet.
-Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
+deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen und laufende Entwürfe von Texten stoppen, und kein neuer KI-Aufruf
+startet; was sie verbraucht haben, zählt. Die Entwürfe der Interviews bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
 gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
 eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut. Keine neue
 Wertstrom-Bewertung kann starten, und die Wochenpläne pausieren; die schon erstellten Berichte
 bleiben lesbar. Um nur die Interviews zu Anleitungen zu beenden, entfernen Sie stattdessen den Haken bei
-„Prozesse aus Anleitungen entwerfen“.
+„Prozesse aus Anleitungen entwerfen“; um nur Entwürfe von Dokumenten und Testfällen zu beenden, den bei „Dokumente mit KI entwerfen“. Ein Entwurf eines
+Dokuments, den es schon gibt, bleibt bei seiner Person: Sie kann ihn weiter sehen und verwerfen, bis er spätestens nach 24 Stunden gelöscht wird.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.

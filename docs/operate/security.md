@@ -74,7 +74,7 @@ flowchart LR
 | `repo` volume | The company's git repository: the only place that holds architecture content | [ADR-0004](../adr/0004-app-managed-git-repository.md) |
 | Identity provider | Your OIDC provider (Entra ID, Keycloak, AD FS or another) | [Sign-in and roles](sign-in.md) |
 | Git host | An optional copy of the repository in your GitHub, GitLab or Azure DevOps | [Push mirror](git-and-mirror.md#push-mirror) |
-| AI provider | Anthropic's API, for the optional interview assistant, value stream review and drafts of documents | [AI assistant](ai-assistant.md) |
+| AI provider | Anthropic's API, for the optional AI uses | [AI in C4visual](ai-assistant.md#ai-in-c4visual) |
 | Mail server | Your SMTP server, for the optional mails: notifications about change proposals, a weekly summary of what waits, interview invitations and scheduled value stream reviews | [Email notifications](email-notifications.md) |
 
 The command line (`c4visual`) and the VS Code extension are not in the picture: both work on
@@ -145,7 +145,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: API tokens and MCP connections | A hash of each token, its name, scopes, expiry and last use; the registered MCP clients | Deleted 90 days after expiry, or at once when revoked ([Lifetime](running.md#lifetime)) |
 | PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
-| PostgreSQL: interviews | Invitations with the inviter's focus and the keys of the documents they start from; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its notes on the organization and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
+| PostgreSQL: interviews | Invitations with the inviter's focus and the keys of the documents they start from; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the summary of the changes, the open points, the accepted data notice, token counts; the admins' project briefing with its notes on the organization and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and the working draft are always deleted after a set period: of a sent interview by default 90 days after the proposal is merged or declined, of one that was not sent 30 days after its end. The summary of the changes and the open points stay with the proposal without a time limit. ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it (a person or the weekly schedule), when, and its token counts; each draft proposal made from one of its ideas: the drafted changes, the AI's explanation, the impact, why it was refused, who asked, when, its token counts and the proposal made from it; per scheduled value stream its weekday and its last check | Until deleted from the database; a schedule until an admin turns it off ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number, the kind of event and whose turn it is; per open proposal who was told; per person the Monday of the last weekly summary with short check sums of what waited; per waiting interview invitation mail: which invitation and the department's name; per mail about a scheduled value stream review: the person's user id, the value stream's key and name, the review and its score and the score before, or the budget limit that skipped it. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day (one about a scheduled review after eight days); a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
@@ -313,84 +313,28 @@ With the defaults of `.env.example`, the server connects to PostgreSQL and to no
 
 ## What the AI feature sends
 
-The interview assistant, the value stream review and drafts of documents are the AI features. They are off until an
-admin enables them and a provider key is configured, and nothing of an interview is sent before a
-person has accepted the data notice and chosen Begin: then the assistant opens the conversation
+Which AI uses there are, what each one sends and keeps, who may use it and which switch it hangs on stands in one table:
+[AI in C4visual](ai-assistant.md#ai-in-c4visual). This section says when something leaves the install, what never does, and what the AI can do.
+
+All of it is off until an admin enables it and a provider key is configured, and nothing of an interview is sent before a person has accepted the data notice and chosen Begin: then the assistant opens the conversation
 (no answers yet), and later each answer goes out when the person explicitly sends it. Four other
-occasions send requests: a draft of a document or of test cases that a person has made after they confirmed what goes out (below); a value stream review that an Expert or admin starts, or that the weekly
-schedule an admin set starts (below); a draft that an Expert or admin makes with „Draft as
-proposal“ from one of a review's ideas (below); and an admin's „Check connection“ on the assistant's admin page
+occasions send requests: a draft of a document or of test cases that a person has made after they confirmed what goes out; a value stream review that an Expert or admin starts, or that the weekly
+schedule an admin set starts (the schedule only when `main` changed since the stream's last review); a draft that an Expert or admin makes with „Draft as
+proposal“ from one of a review's ideas; and an admin's „Check connection“ on the assistant's admin page
 ([After adding a key or changing the model](ai-assistant.md#after-adding-a-key-or-changing-the-model)):
 it asks the provider to count the tokens of a fixed sentence for the chosen model, carries
 nothing of your company and generates no answer. It needs a key but not the enabled assistant,
 so a key can be checked before the assistant is switched on.
 
-**Drafts of documents** have a switch of their own, off by default. When a person has one made and has confirmed what goes out, it carries the files they uploaded, their
-note, the text that is revised, and the process, system or interface it is about with what changed there since the approval
-([Drafts of documents](ai-assistant.md#drafts-of-documents)). Test cases drafted for a process hang on the same switch: that request carries the process and the texts of its
-instructions, of the guides to its systems and of the test cases it has, each named before ([Test cases from a process](ai-assistant.md#test-cases-from-a-process)).
-
-The full account, with costs and retention, is in
-[AI assistant](ai-assistant.md#what-is-sent-to-anthropic); in short, each request of an
-interview carries:
-
-- the person's answers and pasted notes so far (the whole conversation, plain text only, no
-  file uploads);
-- an excerpt of the department's own architecture, from the current `main`;
-- a short summary of the shared catalog: the keys, kinds and names of its elements (of its
-  fields only those of the department's data);
-- other departments' role names;
-- other departments' KPI names and their other names (aliases);
-- other departments' names;
-- the value streams with their stages;
-- other departments' process names with the stages they sit on;
-- in an interview about one process, that process in full (its steps with their
-  systems and data, its hand-offs and findings);
-- in an interview about instructions, the complete texts of the documents chosen for it (up to ten, 100,000
-  bytes together, pictures only as their descriptions). It has a switch of its own that is off after the
-  install and after an upgrade ([Draft processes from instructions](ai-assistant.md#draft-processes-from-instructions));
-- the project briefing with the notes on the department and the units above it (its parent
-  departments, sites, legal entities and the company), and the interview's focus, when an admin
-  or the inviter set them;
-- what the assistant looked up while answering: text from the department's own files and the
-  keys and names listed above;
-- C4visual's fixed instructions and the descriptions of the assistant's tools.
-
-**Never sent:** other departments' files, the API key (it authenticates the request and is in
+**Never sent** with an interview: other departments' files, the API key (it authenticates the request and is in
 no content), user accounts, the comments on processes
 ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), the pictures of documents and who approved them, the texts of documents nobody chose for the interview, the reports of readers, and anything outside the
 department and the catalog summary. A
-token count before each call is itself a request with the same content.
+token count before each call of any use is itself a request with the same content. What the other uses leave out stands with each of them:
+[value stream review](ai-assistant.md#value-stream-review), [drafts of documents](ai-assistant.md#drafts-of-documents),
+[test cases](ai-assistant.md#test-cases-from-a-process). None of them reads data records of another system.
 
-**A value stream review** („Create AI review“ in a value stream's maturity panel) goes out only
-when an Expert or admin presses the button, from a login session, or when the weekly schedule an
-admin set for that value stream runs (from the weekday's 00:00 UTC, only while the assistant is
-enabled, only when `main` changed since the stream's last review, within the reviews' budget); API
-tokens and MCP clients cannot start one. Its request carries that value stream's model context and nothing else: its
-descriptions and targets (the expected and avoided systems and categories, the guideline texts)
-and those of its stages, its stages, the core processes on them with their descriptions, steps, lanes, systems, data read and written,
-the linked process that describes a step (its key and name), follow-ups, hand-off hints and the
-other value streams each process stands on; the systems,
-interfaces, data and KPIs they use and the departments' names; the check's findings about them as
-text (a finding's text can hold the keys of further processes, for example of every process on a
-loop of linked processes); the rule-based maturity score with its breakdown (with the names of the involved
-departments' core processes on no value stream); and C4visual's fixed instructions with the
-answer's format. No data records, no files, no conversation, no briefing, no comments on processes, no user
-account. The
-answer is checked on the server (every element it names must be one the request carried) and
-shown as plain text; the model never sets the score. The report is kept in the database and read
-by everyone who can read the value stream; MCP clients read it with `get_value_stream_report`
-([Value stream review](ai-assistant.md#value-stream-review),
-[ADR-0045](../adr/0045-value-stream-ai-review-report.md)). „Draft as proposal“ on one of its ideas
-sends one more request of the same kind, from a login session of an Expert or admin: the value
-stream's context and the idea, nothing else. The answer may hold only a fixed set of changes
-(stages, follow-ups, declined hand-offs, step and lane links; a step's links removed only where a
-BPMN diagram keeps the task); anything else refuses the draft,
-which is then planned and checked like a guided form's edit and written nowhere. Only an Expert's
-„Create proposal“ turns it into an ordinary change proposal of origin „AI draft“ for review
-([From an idea to a draft proposal](ai-assistant.md#from-an-idea-to-a-draft-proposal)).
-
-**What the AI can do** is bounded on the server, not by the prompt: it looks up only the
+**What the AI can do** is bounded on the server, not by the prompt: in an interview it looks up only the
 department's own files, drafts only into that one department's files (and, as a KeyUser of the
 department may, its maintenance of Stammdaten groups and the fields of its own data in the
 catalog, [ADR-0026](../adr/0026-keyuser-maintained-by.md) and
@@ -399,7 +343,10 @@ and its result is a draft that the person confirms and that becomes one change p
 Expert. It never commits ([ADR-0017](../adr/0017-interview-assistant.md),
 [ADR-0013](../adr/0013-mcp-server-and-ai-assistance.md)). A value stream review has no tools at
 all and changes nothing; a draft from its idea has no tools either and becomes a proposal only
-when an Expert creates it. Token limits per interview, per review and per month cap the usage.
+when an Expert creates it. A review's answer is checked: every element it names must be one the request carried. A draft from an idea may hold only a fixed set of changes and is
+planned and checked like a guided form's edit ([ADR-0045](../adr/0045-value-stream-ai-review-report.md)). A draft of a document or of test cases has no
+tools: whatever an uploaded file says, it can change nothing and open no address, and only the person's save makes a text of it. Token limits per
+interview, per review, per draft and per month cap the usage.
 
 **The AI context pack** is not an AI feature of the server: it sends nothing to an AI provider.
 It is the company's business data model as one text (Markdown or JSON) for an AI assistant of
@@ -533,7 +480,8 @@ creations and revocations, role mappings and direct roles, sign-ins and failed l
 interview invitations (also those waiting for a first sign-in, without their address), changes of the AI settings and of the interview's project briefing (the
 action and version, never its text), each „Check connection“ of the AI provider with its
 answer, each value stream review the AI made (the report, its value stream and version, never its
-text; a scheduled one without a person), each change of a value stream's review schedule (the
+text; a scheduled one without a person), each draft of a document or of test cases somebody asked the AI for (the document or the process and step,
+and the version, never a file's name, the note or a text), each change of a value stream's review schedule (the
 value stream and the weekday), redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
 each change of a colour profile (its name, never its colours), each deleted comment on a
@@ -687,8 +635,8 @@ For a production install, beyond the defaults of `compose.yaml`.
   [the health check](running.md#health).
 - [ ] The audit log's retention and purpose agreed with the works council
   ([Works council](running.md#works-council-betriebsrat)).
-- [ ] Before the AI assistant: data protection and works council, and a spending limit at the
-  provider ([Before you switch it on](ai-assistant.md#before-you-switch-it-on)).
+- [ ] Before the AI assistant, and before each further AI use: data protection and works council, with
+  [the table of all uses](ai-assistant.md#ai-in-c4visual), and a spending limit at the provider ([Before you switch it on](ai-assistant.md#before-you-switch-it-on)).
 - [ ] Before the mirror: the external repository restricted to people who may see the whole map
   ([Before you turn it on](git-and-mirror.md#before-you-turn-it-on)).
 - [ ] Before the first work instructions: the works council told about the names under the texts and the reports of readers, a key
