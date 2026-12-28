@@ -269,7 +269,7 @@ describe("whose word it is", () => {
   });
 
   test("a record that fails loses neither the save nor its audit entry", async () => {
-    const s = await start();
+    const s = await start({ retryAfterMs: [] });
     const { documentApprovals: approvals, models } = s.app;
     const record = approvals.refUpdated.bind(approvals);
     const failing = vi.spyOn(approvals, "refUpdated").mockImplementation(async (event) => {
@@ -288,6 +288,38 @@ describe("whose word it is", () => {
     // The sweep makes one from the commit: taken over, since git does not say which role the person had.
     await s.app.documentApprovals.sweep();
     expect(await recorded()).toMatchObject({ state: "taken-over", fromCommit: true });
+  });
+});
+
+describe("a record that fails for a moment", () => {
+  const failOnce = (s: Started) => {
+    const { records } = s.app.documentApprovals;
+    return vi.spyOn(records, "add").mockRejectedValueOnce(new Error("the database restarts"));
+  };
+  const recorded = async (s: Started, head: string) =>
+    (await rows(s)).find((row) => row.commit === head);
+
+  test("is tried again, so the KeyUser's word is not lost", async () => {
+    const s = await start({ retryAfterMs: [0] });
+    failOnce(s);
+    const saved = await commit(s, s.both, "main", { [TEXT_FILE]: "Neu.\n" });
+    await vi.waitFor(async () =>
+      expect(await recorded(s, saved)).toMatchObject({
+        state: "approved",
+        personId: s.both.userId,
+        fromCommit: false,
+      }),
+    );
+  });
+
+  test("replaces what a sweep read from the commit meanwhile, at the latest when the server stops", async () => {
+    const s = await start({ retryAfterMs: [3_600_000] });
+    failOnce(s);
+    const saved = await commit(s, s.both, "main", { [TEXT_FILE]: "Neu.\n" });
+    await s.app.documentApprovals.sweep();
+    expect(await recorded(s, saved)).toMatchObject({ state: "taken-over", fromCommit: true });
+    await s.app.documentApprovals.stop();
+    expect(await recorded(s, saved)).toMatchObject({ state: "approved", fromCommit: false });
   });
 });
 

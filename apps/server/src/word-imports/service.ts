@@ -40,7 +40,9 @@ const MAX_TEXT_BYTES = 1024 * 1024;
 type Person = Pick<Principal, "userId">;
 
 /** `WORD_IMPORT_LIMITS`, which tests make small. */
-export type WordImportLimits = Readonly<Record<"files" | "bytes" | "totalBytes" | "open", number>>;
+export type WordImportLimits = Readonly<
+  Record<"files" | "bytes" | "personBytes" | "totalBytes" | "open", number>
+>;
 
 export interface WordImportServiceDeps {
   readonly db: Database;
@@ -155,7 +157,7 @@ export class WordImportService {
     file: { readonly name: string; readonly data: Uint8Array },
   ): Promise<WordImportFileText> {
     // Before the work, and again when its result is stored.
-    await this.requireRoom(this.db, await this.find(person, id), file.data.byteLength);
+    await this.requireRoom(this.db, person, await this.find(person, id), file.data.byteLength);
     const read = await this.read(file.data);
     const refused = await this.deps.pictures.refusedOf(read.pictures.map(({ hash }) => hash));
     const text = withoutPictures(read, refused);
@@ -178,7 +180,7 @@ export class WordImportService {
         file.data.byteLength +
         Buffer.byteLength(text.markdown) +
         added.reduce((sum, { content }) => sum + content.byteLength, 0);
-      await this.requireRoom(tx, found, bytes);
+      await this.requireRoom(tx, person, found, bytes);
       for (const { hash, type, width, height, content } of added)
         await tx
           .insert(wordImportPictures)
@@ -421,6 +423,7 @@ export class WordImportService {
 
   private async requireRoom(
     db: Database,
+    person: Person,
     { id, bytes }: { readonly id: string; readonly bytes: number },
     added: number,
   ): Promise<void> {
@@ -428,13 +431,19 @@ export class WordImportService {
       const details: WordImportFullDetails = { limit, max };
       return new ApiProblem("word_import_full", "The import takes no more", details);
     };
-    const { files, bytes: maxBytes, totalBytes } = this.limits;
+    const { files, bytes: maxBytes, personBytes, totalBytes } = this.limits;
     if ((await db.$count(wordImportFiles, eq(wordImportFiles.import, id))) >= files)
       throw full("files", files);
     if (bytes + added > maxBytes) throw full("bytes", maxBytes);
     const [all] = await db
-      .select({ bytes: sql<number>`coalesce(sum(${wordImports.bytes}), 0)`.mapWith(Number) })
+      .select({
+        bytes: sql<number>`coalesce(sum(${wordImports.bytes}), 0)`.mapWith(Number),
+        own: sql<number>`coalesce(sum(${wordImports.bytes}) filter (where ${wordImports.createdBy} = ${person.userId}), 0)`.mapWith(
+          Number,
+        ),
+      })
       .from(wordImports);
+    if ((all?.own ?? 0) + added > personBytes) throw full("person", personBytes);
     if ((all?.bytes ?? 0) + added > totalBytes) throw full("total", totalBytes);
   }
 

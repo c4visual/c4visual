@@ -9173,6 +9173,7 @@
       "encrypted": "Die Datei ist mit einem Passwort geschützt. Entfernen Sie das Passwort in Word und speichern Sie sie neu.",
       "full_bytes": "Dieser Import enthält so viel, wie einer darf ({{max}} MB). Speichern Sie ihn und öffnen Sie einen weiteren.",
       "full_files": "Ein Import nimmt höchstens {{max}} Dateien auf.",
+      "full_person": "Ihre offenen Importe enthalten so viel, wie die einer Person dürfen ({{max}} MB). Speichern oder verwerfen Sie einen davon.",
       "full_total": "Im Moment werden zu viele Word-Dateien eingebracht. Versuchen Sie es später noch einmal.",
       "macros": "Die Datei enthält Makros. Speichern Sie sie als Word-Dokument ohne Makros (.docx).",
       "not_word": "Das ist kein Word-Dokument (.docx).",

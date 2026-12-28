@@ -1219,6 +1219,15 @@ describe("reconcile", () => {
       ["reconciled", null, { status: "merged" }],
     ]);
     expect((await stored(4)).at(-1)).toEqual(["reconciled", null, { status: "declined" }]);
+    // The API names the merge commit it found: the review reads the texts there.
+    const last = async (number: number) => (await server.app.proposals.get(number))?.events.at(-1);
+    expect(await last(3)).toMatchObject({ type: "reconciled", status: "merged", commit: merge });
+    expect(await last(4)).toEqual({
+      type: "reconciled",
+      status: "declined",
+      at: expect.any(String),
+      by: null,
+    });
     // A second run finds nothing to do.
     expect(await server.app.proposals.reconcile()).toEqual({ deleted: [], closed: [] });
   });

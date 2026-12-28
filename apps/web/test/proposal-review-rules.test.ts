@@ -96,6 +96,12 @@ describe("the closed proposal", () => {
   test("the merge commit and the closing event come from the timeline", () => {
     expect(mergeCommit(mergedDetail())).toBe(MERGE_COMMIT);
     expect(mergeCommit(proposalDetail())).toBeUndefined();
+    // After a restore the server found the merge itself; an older server does not say which commit.
+    const found = { type: "reconciled", at: "2026-12-01T09:00:00.000Z", by: null } as const;
+    const events = (more: object) => ({ events: [{ ...found, ...more }] as never });
+    expect(mergeCommit(events({ status: "merged", commit: MERGE_COMMIT }))).toBe(MERGE_COMMIT);
+    expect(mergeCommit(events({ status: "merged" }))).toBeUndefined();
+    expect(mergeCommit(events({ status: "declined" }))).toBeUndefined();
     expect(closingEvent(declinedDetail())?.type).toBe("declined");
     expect(closingEvent(proposalDetail())).toBeUndefined();
   });

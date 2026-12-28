@@ -209,6 +209,17 @@ test("commitParents lists every commit with its parents", async () => {
   expect(await workspace.commitParents("main", first)).toEqual(new Map([[second, [first]]]));
 });
 
+test("holdsCommit asks git for the commit itself, never for another object", async () => {
+  const workspace = await emptyRepo();
+  const commit = await mustCommit(workspace, "main", null, {
+    upsert: new Map([["catalog/a.md", "a\n"]]),
+  });
+  expect(await workspace.holdsCommit(commit)).toBe(true);
+  expect(await workspace.holdsCommit("0123456789".repeat(4))).toBe(false);
+  const [file] = await workspace.readDocuments("main", contentId);
+  expect(await workspace.holdsCommit(file?.id as string)).toBe(false);
+});
+
 describe("the texts of a version", () => {
   const picture = `picture:${"ab".repeat(32)}`;
 

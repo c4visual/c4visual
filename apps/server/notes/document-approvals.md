@@ -22,7 +22,8 @@ stands behind each, and what it rests on.
 **One tap for every channel.** `approvedAudit` wraps the audit port, as `mirroredAudit` does for the mirror: each
 update of `main` or a scenario reaches it once, after its compare-and-swap, with the actor, the old and the new
 commit. A new channel is covered as soon as it records its `ref-update`. It is awaited, so a read after a save
-sees the record, and it never fails the write (`document approvals not recorded`).
+sees the record, and it never fails the write (`document approvals not recorded`). What failed is tried again after `RETRY_AFTER_MS`, and
+at once when the server stops, since the commit alone does not say that a KeyUser approved the text; a version that cannot be read is not.
 
 **What one update records** (`recordsOfUpdate`), by comparing the two compiled versions:
 
@@ -121,7 +122,7 @@ the steps shown as gone; the click sends it back, so a change nobody saw is refu
 version before one of them does not have what is there now. So a change that went away and came back is told by its last commit. A version that
 cannot be read is passed over. At most `MAX_ORIGIN_VERSIONS` are looked at for a document, compiled through `ModelService.compileOld`, which
 keeps nothing; what they say about processes and systems stays in memory for the next document of the same step. Kept in
-`document_change_origins` (it may be emptied); a kept answer counts only for a version whose own line goes through its `head`, and
+`document_change_origins` (it may be emptied; the sweep of the search drops what no branch's text needs); a kept answer counts only for a version whose own line goes through its `head`, and
 only for the way before it.
 
 **The documents a change touches** (`affected.ts`, #574, route `affectedDocuments`): the versions of `comparedRefs` (`model/compare.ts`, as

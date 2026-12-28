@@ -15,7 +15,7 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   at a time for both ([spreadsheet-import.md](spreadsheet-import.md)). A client sends its files one after the
   other; too many at once are a retryable 503. The worker cleans the pictures (`write/word-reader.ts` with
   `pictures/clean.ts`), so they have the hash they will have in the store.
-- **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 2000 MB for all, three open imports per
+- **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 1000 MB for those of one person, 2000 MB for all, three open imports per
   person; a fourth discards the person's oldest. One advisory lock, taken before the import's row, holds the total
   with files sent at once. No variables: the file and the picture have theirs.
 - **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a newer import,
