@@ -7,8 +7,17 @@ import {
   type DictionaryUnread,
   DICTIONARY_LIMITS as LIMITS,
 } from "@c4visual/api-contract";
-import { booleanValue, columnOf, ImportError, RowFile } from "@c4visual/import";
+import {
+  booleanValue,
+  CsvRecords,
+  columnOf,
+  detectDelimiter,
+  ImportError,
+  RowFile,
+} from "@c4visual/import";
 import { cleanForeignText } from "@c4visual/markdown";
+import { NoText, PackedText } from "./packed-text";
+import type { FileInput } from "./readers";
 
 /** The cells of a row that are kept, each with the length it may have; every other column is ignored. */
 const KEPT = {
@@ -31,44 +40,110 @@ const PART_BYTES = 1024 * 1024;
 /** Bytes of one table, which is never torn apart and has to fit into a batch with some room. */
 const TABLE_BYTES = 3 * 1024 * 1024;
 
+/** Bytes of a CSV text, unpacked: 3,000,000 columns take about 300 MB. */
+const TEXT_BYTES = 512 * 1024 * 1024;
+/** Bytes of the parts of a workbook, unpacked. */
+const WORKBOOK_BYTES = 512 * 1024 * 1024;
+/** Columns a workbook may have. It has to stand in memory unpacked, and one of a million ends at the 1 GB of the container (#658). */
+export const WORKBOOK_COLUMNS = 300_000;
+/** Characters of a CSV text that a record may begin with: a quote that is never closed must not collect the rest of the file. */
+const RECORD_CHARACTERS = 1024 * 1024;
+
 /**
  * The tables of a list of columns: a file with the headers of the `tables` sheet of the import or of a database's catalog. Foreign text
  * throughout: what comes out is cleaned, but still to be checked.
  *
- * The rows of one table may stand anywhere, and millions of them do not fit into memory. So the file is read twice: first the rows of each
+ * The rows of one table may stand anywhere, and millions of them do not fit into memory. So the list is read twice: first the rows of each
  * table are counted, then each table is handed out with its last row. Lists come sorted by table, so few are ever open.
  */
-export function readDictionary(file: Buffer, out: (part: DictionaryBatch) => void): void {
-  let list: RowFile;
-  const rows = new Map<string, number>();
-  let hasHeaders = false;
+export async function readDictionary(
+  file: Pick<FileInput, "bytes" | "chunks">,
+  out: (part: DictionaryBatch) => void,
+): Promise<void> {
   try {
-    list = new RowFile(file, { maxBytes: UNPACKED_BYTES, maxFiles: 1 });
-    list.read(() =>
+    const list = await listOf(file);
+    const rows = new Map<string, number>();
+    let hasHeaders = false;
+    let count = 0;
+    await list.read(() =>
       sheetSink({
         header(places) {
           hasHeaders ||= places !== null;
         },
         row(texts) {
+          if (++count > list.most) throw new NoText("too-large");
           const key = keyOf(texts);
           if (key !== null) rows.set(key, (rows.get(key) ?? 0) + 1);
         },
       }),
     );
+    const tables = new Tables(rows, out);
+    const hiddenSheets = await list.read((sheet) => sheetSink(tables.sheet(sheet)));
+    for (const sheet of hiddenSheets) tables.ignoreSheet(sheet);
+    if (!tables.isEmpty) tables.end();
+    else out({ problem: hasHeaders ? "empty" : "headers" });
   } catch (error) {
-    if (!(error instanceof ImportError)) throw error;
-    out({ problem: problemOf(error) });
-    return;
+    if (error instanceof NoText) out({ problem: error.reason });
+    else if (error instanceof ImportError) out({ problem: problemOf(error) });
+    else throw error;
   }
-  const tables = new Tables(rows, out);
-  const { hiddenSheets } = list.read((sheet) => sheetSink(tables.sheet(sheet)));
-  for (const sheet of hiddenSheets) tables.ignoreSheet(sheet);
-  if (!tables.isEmpty) tables.end();
-  else out({ problem: hasHeaders ? "empty" : "headers" });
 }
 
-/** The longest text V8 holds: a part of a workbook is one text while it is read. */
-const UNPACKED_BYTES = 512 * 1024 * 1024 - 32;
+type OpenSheet = (sheet: string) => ReturnType<typeof sheetSink>;
+
+/** A list that can be read again from its beginning. Each time it answers the sheets it did not open. */
+interface ListFile {
+  /** Rows it may have. */
+  readonly most: number;
+  read(open: OpenSheet): Promise<readonly string[]>;
+}
+
+async function listOf({ bytes, chunks }: Pick<FileInput, "bytes" | "chunks">): Promise<ListFile> {
+  const from = chunks[Symbol.asyncIterator]();
+  // What the file is, its first bytes say. They may come one by one.
+  let start = Buffer.alloc(0);
+  while (start.length < 8) {
+    const { done, value } = await from.next();
+    if (done === true) break;
+    start = Buffer.concat([start, value]);
+  }
+  if (start.length === 0) throw new NoText("format");
+  async function* all(): AsyncGenerator<Buffer> {
+    yield start;
+    yield* { [Symbol.asyncIterator]: () => from };
+  }
+  if (RowFile.isWorkbook(start)) {
+    const data = Buffer.allocUnsafeSlow(bytes);
+    let at = 0;
+    for await (const chunk of all()) at += chunk.copy(data, at);
+    const workbook = new RowFile(data.subarray(0, at), { maxBytes: WORKBOOK_BYTES, maxFiles: 1 });
+    return {
+      most: WORKBOOK_COLUMNS,
+      read: async (open) => workbook.read(open).hiddenSheets,
+    };
+  }
+  const text = await PackedText.take(all(), PackedText.isPacked(start), TEXT_BYTES);
+  return {
+    most: Number.POSITIVE_INFINITY,
+    async read(open) {
+      const sink = open("");
+      let records: CsvRecords | undefined;
+      let before = "";
+      for await (const piece of text.read()) {
+        before += piece;
+        // The header row decides the delimiter, so it has to be there as a whole.
+        if (records === undefined && before.length < RECORD_CHARACTERS) continue;
+        records ??= new CsvRecords(detectDelimiter(before), sink);
+        records.push(before, false);
+        before = "";
+        if (records.open > RECORD_CHARACTERS) throw new NoText("format");
+      }
+      records ??= new CsvRecords(detectDelimiter(before), sink);
+      records.push(before, true);
+      return [];
+    },
+  };
+}
 
 function problemOf(error: ImportError): DictionaryProblem {
   if (error.code === "payload_too_large") return "too-large";

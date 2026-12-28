@@ -1,7 +1,6 @@
 import { strToU8 } from "fflate";
 import { describe, expect, test } from "vitest";
-import { CsvRecords, decodeInPieces } from "../src/csv";
-import { ImportError, RowFile, readImportFile, writeXlsx } from "../src/index";
+import { CsvRecords, ImportError, RowFile, readImportFile, writeXlsx } from "../src/index";
 
 const LIMITS = { maxBytes: 20 * 1024 * 1024, maxFiles: 1 };
 
@@ -17,14 +16,11 @@ function rowsOf(data: Uint8Array): (readonly [string, number, readonly string[]]
 describe("a file read row by row (RowFile)", () => {
   test("a CSV text cut anywhere gives the same records", () => {
     const text = 'a;"b\r\nc";"d""e"\r\n\r\nü;"";x\rlast;';
-    const inPieces = (bytes: number) => {
+    const inPieces = (length: number) => {
       const rows: unknown[] = [];
-      const records = new CsvRecords(";", {
-        full: false,
-        add: (number, cells) => rows.push([number, cells]),
-        sheet: () => ({ name: "", rows: [], overLimit: false }),
-      });
-      decodeInPieces(strToU8(text), bytes, (piece) => records.push(piece, false));
+      const records = new CsvRecords(";", { add: (number, cells) => rows.push([number, cells]) });
+      for (let at = 0; at < text.length; at += length)
+        records.push(text.slice(at, at + length), false);
       records.push("", true);
       return rows;
     };
@@ -35,14 +31,7 @@ describe("a file read row by row (RowFile)", () => {
       [3, ["ü", "", "x"]],
       [4, ["last", ""]],
     ]);
-    for (let bytes = 1; bytes < 40; bytes++) expect(inPieces(bytes)).toEqual(whole);
-  });
-
-  test("more rows than an import takes come out, each once", () => {
-    const text = `Tabelle;Spalte\n${Array.from({ length: 5000 }, (_, at) => `T;S${at}`).join("\n")}`;
-    const rows = rowsOf(strToU8(text));
-    expect(rows).toHaveLength(5001);
-    expect(rows.at(-1)).toEqual(["", 5001, ["T", "S4999"]]);
+    for (let length = 1; length < 40; length++) expect(inPieces(length)).toEqual(whole);
   });
 
   test("a workbook's rows are those the import reads", () => {
@@ -71,12 +60,7 @@ describe("a file read row by row (RowFile)", () => {
     expect(rowsOf(data)).toEqual(rows.map((cells, at) => ["Groß", at + 1, cells]));
   });
 
-  test("a quote that is never closed ends before it has collected the file", () => {
-    const text = `a;b\n"${"x".repeat(3 * 1024 * 1024)}`;
-    expect(() => rowsOf(strToU8(text))).toThrow(ImportError);
-  });
-
-  test("bytes that are no text are refused", () => {
-    expect(() => rowsOf(new Uint8Array([1, 0, 2]))).toThrow(ImportError);
+  test("a file that is no workbook is refused", () => {
+    expect(() => rowsOf(strToU8("Tabelle;Spalte\n"))).toThrow(ImportError);
   });
 });

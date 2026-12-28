@@ -1,6 +1,6 @@
 import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import { isCompoundFile, isEncryptedPackage } from "./cfb";
-import { CsvRecords, decodeInPieces, detectDelimiter, readCsv } from "./csv";
+import { readCsv } from "./csv";
 import { type ImportReadLimits, invalidImport, tooLarge } from "./errors";
 import { isOpenDocumentSpreadsheet, readOds } from "./ods";
 import {
@@ -96,46 +96,34 @@ function readWorkbook(
   return { format: "xls", ...readXls(data, budget) };
 }
 
-/** Bytes of a CSV file that are decoded at a time. */
-const CSV_PIECE_BYTES = 1024 * 1024;
-/** Characters of one record of a CSV file: a quote that is never closed must not collect the rest of the file. */
-const CSV_RECORD_CHARACTERS = 1024 * 1024;
-
 /**
- * A file far larger than an import, whose rows nobody keeps: each goes to the sink that `open` gives for its sheet. It may be read several times,
- * and a workbook is unpacked once for all of them. Without the limits of an import on rows, cells and characters, so only for a process with
- * limits of its own on memory and time. A file that is no workbook is read as CSV text, whatever its name.
+ * A workbook far larger than an import, whose rows nobody keeps: each goes to the sink that `open` gives for its sheet. It may be read several
+ * times, and is unpacked once for all of them. Without the limits of an import on rows, cells and characters, so only for a process with
+ * limits of its own on memory and time. Rows of a CSV text of any length: `CsvRecords`.
  */
 export class RowFile {
-  private readonly data: Uint8Array;
+  private readonly data: Uint8Array | ZipPackage;
   private readonly limits: ImportReadLimits;
-  private readonly pkg: ZipPackage | undefined;
 
   /** @throws ImportError `invalid_import`, `payload_too_large` */
   constructor(data: Uint8Array, limits: ImportReadLimits) {
     requireSize(data, limits);
-    this.data = data;
     this.limits = limits;
-    this.pkg = isZip(data) ? new ZipPackage(data, limits) : undefined;
+    this.data = isZip(data) ? new ZipPackage(data, limits) : data;
+  }
+
+  /** Whether a file that begins like this is a workbook. */
+  static isWorkbook(start: Uint8Array): boolean {
+    return isZip(start) || isCompoundFile(start);
   }
 
   /** @throws ImportError `invalid_import`, `payload_too_large` */
   read(open: OpenSheet): { readonly hiddenSheets: readonly string[] } {
-    const workbook = readWorkbook(this.pkg ?? this.data, this.limits, new HandedOn(open));
-    if (workbook !== undefined) return { hiddenSheets: workbook.hiddenSheets };
-    const rows = new HandedOn(open).sheet("");
-    let records: CsvRecords | undefined;
-    decodeInPieces(this.data, CSV_PIECE_BYTES, (piece) => {
-      if (piece === "") return;
-      // The first piece decides the delimiter: a header row is far shorter.
-      records ??= new CsvRecords(detectDelimiter(piece), rows);
-      records.push(piece, false);
-      if (records.open > CSV_RECORD_CHARACTERS) {
-        throw invalidImport("unsupported_format", "A record of the CSV file does not end");
-      }
-    });
-    records?.push("", true);
-    return { hiddenSheets: [] };
+    const workbook = readWorkbook(this.data, this.limits, new HandedOn(open));
+    if (workbook === undefined) {
+      throw invalidImport("unsupported_format", "The file is no workbook (.xlsx, .xls, .ods)");
+    }
+    return { hiddenSheets: workbook.hiddenSheets };
   }
 }
 

@@ -1,13 +1,20 @@
 // The list of tables and columns of a system, as the reader takes it out of a file (#664). Every name is invented.
+import { Readable } from "node:stream";
+import { gzipSync } from "node:zlib";
 import { DICTIONARY_LIMITS, DictionaryBatch, KNOWLEDGE_BATCH_BYTES } from "@c4visual/api-contract";
 import { writeXlsx } from "@c4visual/import";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { readDictionary } from "../src/reading/dictionary";
+import { PackedText } from "../src/reading/packed-text";
 
-/** Reads a file and checks every part as the program and the server do. */
-function read(file: string | Uint8Array): DictionaryBatch[] {
+/** Reads a file that arrives in chunks of `size` bytes, and checks every part as the program and the server do. */
+async function read(file: string | Uint8Array, size = 64 * 1024): Promise<DictionaryBatch[]> {
+  const data = Buffer.from(file as Uint8Array);
+  async function* chunks() {
+    for (let at = 0; at < data.length; at += size) yield data.subarray(at, at + size);
+  }
   const parts: DictionaryBatch[] = [];
-  readDictionary(Buffer.from(file as Uint8Array), (part) => {
+  await readDictionary({ bytes: data.length, chunks: chunks() }, (part) => {
     parts.push(DictionaryBatch.parse(JSON.parse(JSON.stringify(part))));
   });
   return parts;
@@ -28,10 +35,10 @@ const NOTHING_LEFT_OUT = {
   ignoredSheets: [],
 };
 
-test("a table with 20 columns, one of them a key, comes with all 20", () => {
+test("a table with 20 columns, one of them a key, comes with all 20", async () => {
   const names = Array.from({ length: 20 }, (_, at) => `F${at}`);
   const rows = names.map((name, at) => `ERP,dbo,KOPF,${name},int,${at === 0 ? "YES" : "NO"}`);
-  const parts = read(
+  const parts = await read(
     csv("TABLE_CATALOG,TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,DATA_TYPE,IS_KEY", ...rows),
   );
   expect(parts).toEqual([
@@ -49,8 +56,8 @@ test("a table with 20 columns, one of them a key, comes with all 20", () => {
   ]);
 });
 
-test("the headers of the import's sheet are read, the others are named and nothing of them is kept", () => {
-  const parts = read(
+test("the headers of the import's sheet are read, the others are named and nothing of them is kept", async () => {
+  const parts = await read(
     csv(
       "Tabelle;Spalte;Datentyp;Schlüssel;Bildet ab;Beschreibung;Zeilen",
       "A;X;char(4);ja;auftrag.nummer;Nummer  des\tAuftrags;481516",
@@ -73,8 +80,8 @@ test("the headers of the import's sheet are read, the others are named and nothi
   ]);
 });
 
-test("rows of one table may stand apart, a table comes with its last one, and the same name in another schema or database is another table", () => {
-  const [part] = read(
+test("rows of one table may stand apart, a table comes with its last one, and the same name in another schema or database is another table", async () => {
+  const [part] = await read(
     csv(
       "Datenbank;Schema;Tabelle;Spalte",
       "D1;S;T;A",
@@ -98,8 +105,8 @@ test("rows of one table may stand apart, a table comes with its last one, and th
   ]);
 });
 
-test("a row that cannot be read is named with its number and why, the others stay", () => {
-  const parts = read(
+test("a row that cannot be read is named with its number and why, the others stay", async () => {
+  const parts = await read(
     csv(
       "Tabelle;Spalte;Beschreibung",
       ";X;",
@@ -125,7 +132,7 @@ test("a row that cannot be read is named with its number and why, the others sta
   });
 });
 
-test("all visible sheets of a workbook with the headers are one list; the others are named", () => {
+test("all visible sheets of a workbook with the headers are one list; the others are named", async () => {
   const header = ["Tabelle", "Spalte"];
   const file = writeXlsx([
     { name: "Teil 1", header: true, rows: [header, ["T", "A"]] },
@@ -139,7 +146,7 @@ test("all visible sheets of a workbook with the headers are one list; the others
     },
     { name: "Teil 2", header: true, rows: [header, ["T", "B"], ["", "C"]] },
   ]);
-  expect(read(file)).toEqual([
+  expect(await read(file)).toEqual([
     {
       tables: [{ database: null, schema: null, name: "T", columns: [column("A"), column("B")] }],
     },
@@ -152,17 +159,17 @@ test("all visible sheets of a workbook with the headers are one list; the others
   ]);
 });
 
-test("a key that is neither yes nor no is not known", () => {
-  const [part] = read(csv("Tabelle;Spalte;Schlüssel", "T;A;vielleicht", "T;B;", "T;C;nein"));
+test("a key that is neither yes nor no is not known", async () => {
+  const [part] = await read(csv("Tabelle;Spalte;Schlüssel", "T;A;vielleicht", "T;B;", "T;C;nein"));
   expect(part).toMatchObject({
     tables: [{ columns: [{ key: null }, { key: null }, { key: false }] }],
   });
 });
 
-test("a table with more text than fits into a batch keeps what fits", () => {
+test("a table with more text than fits into a batch keeps what fits", async () => {
   const description = "ü".repeat(DICTIONARY_LIMITS.description);
   const rows = Array.from({ length: 500 }, (_, at) => `T;F${at};${description}`);
-  const parts = read(csv("Tabelle;Spalte;Beschreibung", ...rows));
+  const parts = await read(csv("Tabelle;Spalte;Beschreibung", ...rows));
   expect(Buffer.byteLength(JSON.stringify(parts[0]))).toBeLessThan(KNOWLEDGE_BATCH_BYTES);
   expect(parts[1]).toMatchObject({ unread: { "too-many": expect.any(Number) } });
 });
@@ -172,13 +179,13 @@ test.each([
   ["empty", csv("Tabelle;Spalte", ";")],
   ["format", new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])],
   ["format", new Uint8Array([1, 2, 0, 3])],
-])("a file nothing can be taken from says why: %s", (problem, file) => {
-  expect(read(file)).toEqual([{ problem }]);
+])("a file nothing can be taken from says why: %s", async (problem, file) => {
+  expect(await read(file)).toEqual([{ problem }]);
 });
 
-test("many tables come in several parts, each table once", () => {
+test("many tables come in several parts, each table once", async () => {
   const count = DICTIONARY_LIMITS.tables + 1;
-  const parts = read(
+  const parts = await read(
     csv("Tabelle;Spalte", ...Array.from({ length: count }, (_, at) => `T${at};A`)),
   );
   expect(parts.map((part) => ("tables" in part ? part.tables.length : 0))).toEqual([
@@ -186,4 +193,72 @@ test("many tables come in several parts, each table once", () => {
     1,
     0,
   ]);
+});
+
+const LIST = csv("Tabelle;Spalte;Beschreibung", "Größe;ID;Straße – 5 €", "Größe;NR;");
+const readOf = async (file: string | Uint8Array, size?: number) => {
+  const [part] = await read(file, size);
+  return part !== undefined && "tables" in part ? part.tables : part;
+};
+
+test("every way a list may be written in gives the same tables, however the bytes arrive", async () => {
+  const expected = await readOf(LIST);
+  expect(expected).toMatchObject([
+    { name: "Größe", columns: [{ name: "ID", description: "Straße – 5 €" }, { name: "NR" }] },
+  ]);
+  const windows = Buffer.from(LIST.replaceAll("–", "\x96").replaceAll("€", "\x80"), "latin1");
+  const files = {
+    utf8: Buffer.from(LIST),
+    signed: Buffer.from(`\ufeff${LIST}`),
+    utf16: Buffer.from(`\ufeff${LIST}`, "utf16le"),
+    windows,
+    packed: gzipSync(LIST),
+    packedWindows: gzipSync(windows),
+  };
+  for (const [name, file] of Object.entries(files))
+    for (const size of [1, 7, 100_000]) expect(await readOf(file, size), name).toEqual(expected);
+});
+
+describe("a hostile file ends with a reason, and early", () => {
+  test("of a packed file counts what comes out", async () => {
+    const packed = [gzipSync(Buffer.alloc(1_000_000, " "))];
+    expect(packed[0]?.length).toBeLessThan(2000);
+    const chunks = () => Readable.from(packed);
+    await expect(PackedText.take(chunks(), true, 999_999)).rejects.toMatchObject({
+      reason: "too-large",
+    });
+    await PackedText.take(chunks(), true, 1_000_000);
+  });
+
+  test("a packed file that is cut off or damaged", async () => {
+    const packed = gzipSync(LIST);
+    expect(await read(packed.subarray(0, packed.length - 9))).toEqual([{ problem: "format" }]);
+    const damaged = Buffer.from(packed);
+    damaged.fill(0xff, 12, 30);
+    expect(await read(damaged)).toEqual([{ problem: "format" }]);
+  });
+
+  test("a quote that is never closed", async () => {
+    const file = `Tabelle;Spalte\n"${"x".repeat(3 * 1024 * 1024)}`;
+    expect(await read(file)).toEqual([{ problem: "format" }]);
+  });
+
+  test("a first line a million columns wide", async () => {
+    expect(await read(`${"a;".repeat(1_000_000)}\nT;S\n`)).toEqual([{ problem: "format" }]);
+    const wide = `Tabelle;Spalte${";a".repeat(200_000)}\nT;S\n`;
+    expect(await read(wide)).toMatchObject([
+      { tables: [{ name: "T" }] },
+      { ignoredColumns: ["a"] },
+    ]);
+  });
+
+  test("a table's name in every way of writing it: each is a table of its own", async () => {
+    const names = Array.from({ length: 1024 }, (_, at) =>
+      [..."abcdefghij"].map((c, bit) => (at & (1 << bit) ? c.toUpperCase() : c)).join(""),
+    );
+    const tables = (await read(csv("Tabelle;Spalte", ...names.map((name) => `${name};X`)))).flatMap(
+      (part) => ("tables" in part ? part.tables : []),
+    );
+    expect(new Set(tables.map(({ name }) => name)).size).toBe(1024);
+  });
 });

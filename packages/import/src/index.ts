@@ -23,7 +23,15 @@ export {
   SHEET_COLUMNS,
   type SheetColumn,
 } from "./columns";
-export { type CsvText, csvSheetName, decodeCsv, detectDelimiter, parseCsv, readCsv } from "./csv";
+export {
+  CsvRecords,
+  type CsvText,
+  csvSheetName,
+  decodeCsv,
+  detectDelimiter,
+  parseCsv,
+  readCsv,
+} from "./csv";
 export { writeCsv } from "./csv-writer";
 export {
   DEFAULT_IMPORT_READ_LIMITS,

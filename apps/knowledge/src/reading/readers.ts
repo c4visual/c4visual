@@ -25,5 +25,5 @@ export const READERS: Readonly<Record<FileJobParameters["reader"], Reader>> = {
     }
     out({ bytes, sha256: hash.digest("hex") } satisfies ProbeBatch);
   },
-  dictionary: async (file, out) => readDictionary(await file.whole(), out),
+  dictionary: readDictionary,
 };

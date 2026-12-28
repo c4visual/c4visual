@@ -1,4 +1,3 @@
-import { isUtf8 } from "node:buffer";
 import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import { invalidImport } from "./errors";
 import {
@@ -36,49 +35,26 @@ function decoder(encoding: Encoding) {
  * @throws ImportError `invalid_import`
  */
 export function decodeCsv(data: Uint8Array): CsvText {
-  let text = "";
-  const encoding = decodeInPieces(data, Number.POSITIVE_INFINITY, (piece) => {
-    text += piece;
-  });
-  return { text, encoding };
-}
-
-/** {@link decodeCsv}, handing out the text of `bytes` bytes at a time, so that it never stands in memory as a whole. */
-export function decodeInPieces(
-  data: Uint8Array,
-  bytes: number,
-  piece: (text: string) => void,
-): Encoding {
   const [b0, b1, b2] = data;
-  let encoding: Encoding;
-  let rest: Uint8Array;
   if ((b0 === 0xff && b1 === 0xfe) || (b0 === 0xfe && b1 === 0xff)) {
-    encoding = b0 === 0xff ? "utf-16le" : "utf-16be";
-    rest = data.subarray(2);
-  } else {
-    const declared = b0 === 0xef && b1 === 0xbb && b2 === 0xbf;
-    rest = declared ? data.subarray(3) : data;
-    if (rest.includes(0)) {
-      throw invalidImport("unsupported_format", "The file is not a text file");
-    }
-    if (isUtf8(rest)) encoding = "utf-8";
-    // Every byte has a Windows-1252 meaning in the WHATWG decoder, so this one never throws.
-    else if (!declared) encoding = "windows-1252";
-    else throw invalidImport("unsupported_format", "The file is not valid UTF-8 text");
-  }
-  const decoding = decoder(encoding);
-  for (let at = 0; ; at += bytes) {
-    const isLast = at + bytes >= rest.byteLength;
-    let text: string;
+    const encoding = b0 === 0xff ? "utf-16le" : "utf-16be";
     try {
-      text = decoding.decode(rest.subarray(at, isLast ? undefined : at + bytes), {
-        stream: !isLast,
-      });
+      return { text: decoder(encoding).decode(data.subarray(2)), encoding };
     } catch {
       throw invalidImport("unsupported_format", "The file is not valid UTF-16 text");
     }
-    piece(text);
-    if (isLast) return encoding;
+  }
+  const declared = b0 === 0xef && b1 === 0xbb && b2 === 0xbf;
+  const bytes = declared ? data.subarray(3) : data;
+  if (bytes.includes(0)) {
+    throw invalidImport("unsupported_format", "The file is not a text file");
+  }
+  try {
+    return { text: decoder("utf-8").decode(bytes), encoding: "utf-8" };
+  } catch {
+    if (declared) throw invalidImport("unsupported_format", "The file is not valid UTF-8 text");
+    // Every byte has a Windows-1252 meaning in the WHATWG decoder, so this one never throws.
+    return { text: decoder("windows-1252").decode(bytes), encoding: "windows-1252" };
   }
 }
 
@@ -150,12 +126,12 @@ export function parseCsv(
 /** The records of a CSV text that comes in pieces; a record may lie across several of them. */
 export class CsvRecords {
   private readonly delimiter: Delimiter;
-  private readonly rows: SheetSink;
+  private readonly rows: Pick<SheetSink, "add">;
   private record = 1;
   /** The beginning of a record whose end has not come yet. */
   private rest = "";
 
-  constructor(delimiter: Delimiter, rows: SheetSink) {
+  constructor(delimiter: Delimiter, rows: Pick<SheetSink, "add">) {
     this.delimiter = delimiter;
     this.rows = rows;
   }
