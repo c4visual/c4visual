@@ -32,6 +32,8 @@ test.each([
   ["lists too deep", `${"- ".repeat(30)}x`, [["depth", 1]]],
   ["an unseen character", "a\r\n\r\nText\u200B", [["unseen", 3]]],
   ["one written as a number", "a\n\nText&#8203;", [["unseen", 3]]],
+  ["one in a later line of a paragraph", "a\nb\r\nc&#8203;", [["unseen", 3]]],
+  ["one in the second line of a link", '[a](https://x.de\n"b&#8203;")', [["unseen", 1]]],
   ["one written as a name", "a&rlm;b", [["unseen", 1]]],
   ["one in a description", `![a&#xE0041;b](picture:${HASH})`, [["unseen", 1]]],
   ["one in a title", '[a](https://example.com "b&#8203;")', [["unseen", 1]]],

@@ -32,7 +32,10 @@ const PICTURE = /^picture:([0-9a-f]{64})$/i;
  */
 export type SubsetProblem = "link" | "picture" | "depth" | "unseen" | "parts" | "other";
 
-/** A problem and the line it first stands in, counted from 1; without one when it is about the whole text. */
+/**
+ * A problem and the line it first stands in, counted from 1; that of a link or picture, also for what stands in its title or
+ * description, is where it starts. Without one when it is about the whole text.
+ */
 export interface SubsetFinding {
   readonly code: SubsetProblem;
   readonly line?: number;
@@ -57,7 +60,7 @@ export function checkMarkdown(
   if (unseen !== undefined) add("unseen", unseen);
   let tree: Block[];
   try {
-    tree = read(text, { found: add, isUnseen });
+    tree = read(text, { found: add, lineOfUnseen });
   } catch (error) {
     // The parser puts the description of a picture together by recursion.
     if (!(error instanceof RangeError)) throw error;
@@ -68,8 +71,6 @@ export function checkMarkdown(
   add("parts");
   return answer(null);
 }
-
-const isUnseen = (text: string) => cleanForeignText(text) !== text;
 
 /** The line of the first character that the cleaning would change. */
 function lineOfUnseen(text: string): number | undefined {
@@ -114,7 +115,7 @@ export function parseMarkdown(text: string): Block[] {
 /** Asked about a foreign text only. Handed in, so that the cleaning stays out of a bundle that only reads. */
 interface ForeignText {
   found(problem: SubsetProblem, line?: number): void;
-  isUnseen(text: string): boolean;
+  lineOfUnseen(text: string): number | undefined;
 }
 
 /** Tells `foreign` what it leaves as it is written, and what the parser made of a reference that no reader sees. */
@@ -137,8 +138,13 @@ function read(text: string, foreign?: ForeignText): Block[] {
     return { kind: "text", text: written(node) };
   };
   const look = (node: RootContent, ...texts: readonly (string | null | undefined)[]) => {
-    if (foreign !== undefined && texts.some((part) => part && foreign.isUnseen(part)))
-      foreign.found("unseen", node.position?.start.line);
+    for (const part of texts) {
+      const line = part ? foreign?.lineOfUnseen(part) : undefined;
+      if (line === undefined) continue;
+      // The text of a paragraph goes over several lines of the file, everything else has the line it starts in.
+      const start = node.position?.start.line ?? 1;
+      foreign?.found("unseen", node.type === "text" ? start + line - 1 : start);
+    }
   };
 
   const inlines = (nodes: readonly PhrasingContent[], depth: number, inLink = false): Inline[] =>
