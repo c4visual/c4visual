@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -10,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, onTestFinished, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 
 // Execute exactly what an operator copies. Docker is a shell function so failure cases
 // cannot start a real project. docker-smoke covers the same operations on real volumes.
@@ -29,7 +30,6 @@ const shell =
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "c4visual-backup-procedure-"));
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "backups"));
   const run = (block, fail = "", pair = "") => {
     writeFileSync(join(dir, "calls"), "");
@@ -72,6 +72,7 @@ test("the English and German backup and restore commands are identical", () => {
 
 test("failed same-day backups leave earlier verified pairs intact and restart the source app", () => {
   const { dir, run, pairs } = fixture();
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   expect(run(backup).status).toBe(0);
   const [good] = pairs();
   const manifest = join(dir, "backups", good, "SHA256SUMS");
@@ -88,25 +89,48 @@ test("failed same-day backups leave earlier verified pairs intact and restart th
   expect(readFileSync(manifest, "utf8")).toBe(before);
 });
 
-test("restore failure leaves the source running and never starts the target app", () => {
-  const { dir, run, pairs } = fixture();
-  expect(run(backup).status).toBe(0);
-  const [pair] = pairs();
-  for (const fail of ["restore", "fetch"]) {
-    const result = run(restore, fail, pair);
-    expect(result.status).not.toBe(0);
-    expect(result.calls).toContain(" pg_restore --exit-on-error --single-transaction ");
-    expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
-    if (fail === "restore") expect(result.calls).not.toContain("git init");
+describe("a restore", () => {
+  // One backup for both: each shell takes most of a second on Windows.
+  let made;
+  beforeAll(() => {
+    made = mkdtempSync(join(tmpdir(), "c4visual-backup-pair-"));
+    const { dir, run } = fixture();
+    expect(run(backup).status).toBe(0);
+    cpSync(join(dir, "backups"), made, { recursive: true });
+    rmSync(dir, { recursive: true, force: true });
+  });
+  afterAll(() => rmSync(made, { recursive: true, force: true }));
+
+  function restored() {
+    const { dir, run, pairs } = fixture();
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    cpSync(made, join(dir, "backups"), { recursive: true });
+    const [pair] = pairs();
+    return { dir, pair, run: (fail) => run(restore, fail, pair) };
   }
-  const good = run(restore, "", pair);
-  expect(good.status, good.stderr).toBe(0);
-  expect(good.calls).toMatch(
-    /compose stop c4visual\ncompose -p c4visual-restore-[\d-]+ up -d --wait c4visual/,
-  );
-  const dump = readdirSync(join(dir, "backups", pair)).find((name) => name.endsWith(".dump"));
-  writeFileSync(join(dir, "backups", pair, dump), "damaged");
-  const damaged = run(restore, "", pair);
-  expect(damaged.status).not.toBe(0);
-  expect(damaged.calls).toBe("");
+
+  test("that fails leaves the source running and never starts the target app", () => {
+    const { run } = restored();
+    for (const fail of ["restore", "fetch"]) {
+      const result = run(fail);
+      expect(result.status).not.toBe(0);
+      expect(result.calls).toContain(" pg_restore --exit-on-error --single-transaction ");
+      expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
+      if (fail === "restore") expect(result.calls).not.toContain("git init");
+    }
+  });
+
+  test("starts the target app when all went well, and touches nothing with a damaged dump", () => {
+    const { dir, pair, run } = restored();
+    const good = run("");
+    expect(good.status, good.stderr).toBe(0);
+    expect(good.calls).toMatch(
+      /compose stop c4visual\ncompose -p c4visual-restore-[\d-]+ up -d --wait c4visual/,
+    );
+    const dump = readdirSync(join(dir, "backups", pair)).find((name) => name.endsWith(".dump"));
+    writeFileSync(join(dir, "backups", pair, dump), "damaged");
+    const damaged = run("");
+    expect(damaged.status).not.toBe(0);
+    expect(damaged.calls).toBe("");
+  });
 });
