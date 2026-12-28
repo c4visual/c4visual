@@ -5,6 +5,10 @@ import { UiLocale } from "./preferences";
 import { OrgKeySchema } from "./primitives";
 import { UserRole } from "./roles";
 
+/** What this install's AI may be asked for now: main switch, key and the use's own switch are on. */
+export const AiUses = z.object({ documentDrafts: z.boolean(), processDrafts: z.boolean() });
+export type AiUses = z.infer<typeof AiUses>;
+
 /**
  * Body of the user name and password login: the local bootstrap admin (`C4V_ADMIN_*`) or a local
  * account (ADR-0038). OIDC login is a redirect flow.
@@ -87,6 +91,11 @@ export const Session = z.object({
   departments: z.array(OrgKeySchema),
   /** Enabled installation and configured key; never a permission grant. Old responses default off. */
   aiAvailable: z.boolean().default(false),
+  /**
+   * The AI uses with a switch of their own that are on (#577, #579), only while `aiAvailable`;
+   * pages offer a use only then. Never a permission grant. Left out by an older server.
+   */
+  aiUses: AiUses.optional(),
   /**
    * Git over HTTP is on (`C4V_GIT_HTTP`, ADR-0024): the shown-once token dialog shows its git
    * setup lines only then. An installation setting, never a permission grant: who may clone

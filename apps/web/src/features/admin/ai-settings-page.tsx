@@ -2,6 +2,7 @@ import {
   type AiConnectionCheckResponse,
   AiSettings,
   type AiSettingsResponse,
+  type AiUseSwitch,
   type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
@@ -25,6 +26,7 @@ import {
   settingsRequest,
 } from "./ai-settings";
 import { aiSettingsQuery, useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
+import { AiUseSwitches, OFFERED_AI_USES } from "./ai-uses";
 import { InterviewBriefingSection } from "./interview-briefing-section";
 import { RecommendedModel } from "./recommended-model";
 import { lookUpDepartment } from "./role-mappings";
@@ -193,7 +195,7 @@ function SettingsForm({
     }
     void save(result.settings);
   }
-  function field(key: Exclude<keyof SettingsDraft, "enabled">) {
+  function field(key: Exclude<keyof SettingsDraft, "enabled" | AiUseSwitch>) {
     const error = errors[key];
     const id = `${prefix}-${key}`;
     return (
@@ -263,6 +265,7 @@ function SettingsForm({
             {!data.keyConfigured && (
               <p className="text-sm text-text-2">{t("admin.aiSettings.missingKey")}</p>
             )}
+            <AiUseSwitches draft={draft} pending={mutation.isPending} onChange={change} />
             {field("model")}
             <div className="grid gap-4 sm:grid-cols-2">
               {field("interviewTokenLimit")}
@@ -274,6 +277,15 @@ function SettingsForm({
               {field("reportMonthlyTokenLimit")}
             </div>
             <p className="text-sm text-text-2">{t("admin.aiSettings.reportLimitsHint")}</p>
+            {OFFERED_AI_USES.includes("documentDraftsEnabled") && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {field("draftTokenLimit")}
+                  {field("draftMonthlyTokenLimit")}
+                </div>
+                <p className="text-sm text-text-2">{t("admin.aiSettings.draftLimitsHint")}</p>
+              </>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 ref={saveButton}
@@ -383,6 +395,24 @@ function SettingsForm({
                     data.usage.reportConsumedTokens + (data.usage.reportReservedTokens ?? 0),
                   ],
                   ["reportMonthlyLimit", data.settings.reportMonthlyTokenLimit],
+                ] as const
+              ).map(([key, value]) => (
+                <div key={key}>
+                  <dt className="text-text-2">{t(`admin.aiSettings.${key}`)}</dt>
+                  <dd className="font-semibold">{number.format(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {OFFERED_AI_USES.includes("documentDraftsEnabled") && (
+            <dl className="grid gap-3 sm:grid-cols-3" data-draft-usage="">
+              {(
+                [
+                  [
+                    "draftUsed",
+                    (data.usage.draftConsumedTokens ?? 0) + (data.usage.draftReservedTokens ?? 0),
+                  ],
+                  ["draftMonthlyLimit", data.settings.draftMonthlyTokenLimit],
                 ] as const
               ).map(([key, value]) => (
                 <div key={key}>

@@ -5,9 +5,11 @@ export {
   AI_CONNECTION_CHECK_INTERVAL_SECONDS,
   AI_CONNECTION_OUTCOMES,
   AI_DATA_NOTICE_FIELDS,
+  AI_DRAFT_TOKEN_DEFAULTS,
   AI_EFFORTS,
   AI_PROVIDER_FAILURES,
   AI_REPORT_TOKEN_DEFAULTS,
+  AI_USE_SWITCHES,
   AiAvailability,
   AiConnectionCheckRequest,
   AiConnectionCheckResponse,
@@ -21,6 +23,7 @@ export {
   AiRecommendedModel,
   AiSettings,
   AiSettingsResponse,
+  type AiUseSwitch,
   INTERVIEW_NOTICE_VERSION,
   InterviewBudgetState,
   InterviewRetention,
@@ -88,6 +91,7 @@ export {
   AuditValueStreamReportSchedule,
 } from "./audit";
 export {
+  AiUses,
   AuthMethods,
   BuildInfo,
   EndSessionUrl,

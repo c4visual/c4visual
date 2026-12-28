@@ -2,7 +2,13 @@ import { AiSettings } from "@c4visual/api-contract";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client.ts";
-import { aiBudgetCalls, aiInterviewUsage, aiMonthlyUsage, aiSettings } from "../db/schema.ts";
+import {
+  type AI_BUDGET_PURPOSES,
+  aiBudgetCalls,
+  aiInterviewUsage,
+  aiMonthlyUsage,
+  aiSettings,
+} from "../db/schema.ts";
 import {
   type CountBudgetTokens,
   type FrozenBudgetRequest,
@@ -38,15 +44,53 @@ export type BudgetAdmission =
     }
   | {
       readonly kind: "budget_exhausted";
-      readonly scope: "interview" | "month" | "report" | "report_month";
+      readonly scope: "interview" | "month" | "report" | "report_month" | "draft" | "draft_month";
     };
 /**
  * What a call is for: an interview turn (its accounting id the session's UUID, its limit
- * `interviewTokenLimit`), or a value stream report (ADR-0045: its accounting id the report's id,
- * its limits `reportTokenLimit` and, for all reports of the month, `reportMonthlyTokenLimit`). Both
- * count against the install's `monthlyTokenLimit`.
+ * `interviewTokenLimit`), a value stream report (ADR-0045: its accounting id the report's id,
+ * its limits `reportTokenLimit` and, for all reports of the month, `reportMonthlyTokenLimit`), or a
+ * draft of a document or of test cases (#577, #578: the draft's id, `draftTokenLimit` and
+ * `draftMonthlyTokenLimit`, only while `documentDraftsEnabled` is on). All count against the
+ * install's `monthlyTokenLimit`.
  */
-export type BudgetPurpose = "interview" | "report";
+export type BudgetPurpose = (typeof AI_BUDGET_PURPOSES)[number];
+type MonthlyUsage = typeof aiMonthlyUsage.$inferSelect;
+/** The limits of a purpose with a month of its own, and what that month has used of it. */
+export function ownMonthOf(
+  purpose: Exclude<BudgetPurpose, "interview">,
+  settings: AiSettings,
+  usage: MonthlyUsage | undefined,
+): { readonly limit: number; readonly monthlyLimit: number; readonly used: number } {
+  return purpose === "report"
+    ? {
+        limit: settings.reportTokenLimit,
+        monthlyLimit: settings.reportMonthlyTokenLimit,
+        used: (usage?.reportConsumedTokens ?? 0) + (usage?.reportReservedTokens ?? 0),
+      }
+    : {
+        limit: settings.draftTokenLimit,
+        monthlyLimit: settings.draftMonthlyTokenLimit,
+        used: (usage?.draftConsumedTokens ?? 0) + (usage?.draftReservedTokens ?? 0),
+      };
+}
+/** The change of a purpose's own month counters, none for an interview. */
+function ownMonthChange(purpose: BudgetPurpose, reserved: number, consumed: number) {
+  if (purpose === "report")
+    return {
+      reportReservedTokens: sql`${aiMonthlyUsage.reportReservedTokens} + ${reserved}`,
+      reportConsumedTokens: sql`${aiMonthlyUsage.reportConsumedTokens} + ${consumed}`,
+    };
+  if (purpose === "draft")
+    return {
+      draftReservedTokens: sql`${aiMonthlyUsage.draftReservedTokens} + ${reserved}`,
+      draftConsumedTokens: sql`${aiMonthlyUsage.draftConsumedTokens} + ${consumed}`,
+    };
+  return {};
+}
+/** The switch a purpose needs: the main one, and for a draft its own too. */
+const purposeEnabled = (purpose: BudgetPurpose, settings: AiSettings) =>
+  settings.enabled && (purpose !== "draft" || settings.documentDraftsEnabled);
 const uuid = z.uuid();
 
 function duplicate(call: BudgetCall, interviewId: string, hash: string): BudgetAdmission {
@@ -79,7 +123,7 @@ export async function reserveBudgetCall(
     readonly request: unknown;
     readonly count: CountBudgetTokens;
     readonly now?: () => Date;
-    /** Default `interview`; `interviewId` is then the session's UUID, else the report's id. */
+    /** Default `interview`; `interviewId` is then the session's UUID, else the report's or draft's id. */
     readonly purpose?: BudgetPurpose;
   },
 ): Promise<BudgetAdmission> {
@@ -101,7 +145,7 @@ export async function reserveBudgetCall(
     .where(eq(aiSettings.id, 1));
   if (!configured) return { kind: "ai_disabled" };
   const settings = AiSettings.parse(configured.settings);
-  if (!settings.enabled) return { kind: "ai_disabled" };
+  if (!purposeEnabled(purpose, settings)) return { kind: "ai_disabled" };
   if (
     frozen.request.model !== settings.model ||
     frozen.request.max_tokens > settings.maxOutputTokens
@@ -126,7 +170,7 @@ export async function reserveBudgetCall(
     const result = await db.transaction(async (tx): Promise<BudgetAdmission | "month_changed"> => {
       const [policy] = await tx.select().from(aiSettings).where(eq(aiSettings.id, 1)).for("share");
       const live = AiSettings.parse(policy?.settings);
-      if (!live.enabled) return { kind: "ai_disabled" };
+      if (!purposeEnabled(purpose, live)) return { kind: "ai_disabled" };
       if (frozen.request.model !== live.model || frozen.request.max_tokens > live.maxOutputTokens)
         return { kind: "policy_changed" };
       await tx.insert(aiMonthlyUsage).values({ month }).onConflictDoNothing();
@@ -140,15 +184,16 @@ export async function reserveBudgetCall(
 
       const [prior] = await tx.select().from(aiBudgetCalls).where(eq(aiBudgetCalls.id, callId));
       if (prior) return duplicate(prior, interviewId, frozen.hash);
-      const ownLimit = purpose === "report" ? live.reportTokenLimit : live.interviewTokenLimit;
+      const ownMonth = purpose === "interview" ? undefined : ownMonthOf(purpose, live, monthly);
+      const ownLimit = ownMonth?.limit ?? live.interviewTokenLimit;
       if (reservedTokens > ownLimit - interview.consumedTokens - interview.reservedTokens)
-        return { kind: "budget_exhausted", scope: purpose === "report" ? "report" : "interview" };
+        return { kind: "budget_exhausted", scope: purpose };
       if (
-        purpose === "report" &&
-        reservedTokens >
-          live.reportMonthlyTokenLimit - monthly.reportConsumedTokens - monthly.reportReservedTokens
+        purpose !== "interview" &&
+        ownMonth !== undefined &&
+        reservedTokens > ownMonth.monthlyLimit - ownMonth.used
       )
-        return { kind: "budget_exhausted", scope: "report_month" };
+        return { kind: "budget_exhausted", scope: `${purpose}_month` };
       if (reservedTokens > live.monthlyTokenLimit - monthly.consumedTokens - monthly.reservedTokens)
         return { kind: "budget_exhausted", scope: "month" };
       const [call] = await tx
@@ -180,11 +225,7 @@ export async function reserveBudgetCall(
         .update(aiMonthlyUsage)
         .set({
           reservedTokens: sql`${aiMonthlyUsage.reservedTokens} + ${reservedTokens}`,
-          ...(purpose === "report"
-            ? {
-                reportReservedTokens: sql`${aiMonthlyUsage.reportReservedTokens} + ${reservedTokens}`,
-              }
-            : {}),
+          ...ownMonthChange(purpose, reservedTokens, 0),
         })
         .where(eq(aiMonthlyUsage.month, month));
       await tx
@@ -217,12 +258,7 @@ async function changeCharge(db: Database, call: BudgetCall, charged: number) {
     .set({
       reservedTokens: sql`${aiMonthlyUsage.reservedTokens} - ${removeReserved}`,
       consumedTokens: sql`${aiMonthlyUsage.consumedTokens} + ${delta}`,
-      ...(call.purpose === "report"
-        ? {
-            reportReservedTokens: sql`${aiMonthlyUsage.reportReservedTokens} - ${removeReserved}`,
-            reportConsumedTokens: sql`${aiMonthlyUsage.reportConsumedTokens} + ${delta}`,
-          }
-        : {}),
+      ...ownMonthChange(call.purpose, -removeReserved, delta),
     })
     .where(eq(aiMonthlyUsage.month, call.month));
   await db

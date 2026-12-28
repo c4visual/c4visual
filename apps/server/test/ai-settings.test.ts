@@ -162,6 +162,39 @@ describe("session-only AI settings", () => {
     expect(disabled.json()).toMatchObject({ availability: "disabled", aiAvailable: false });
   });
 
+  test("the session names an AI use only while its switch, the main switch and the key are all on (#577)", async () => {
+    const uses = async (
+      apiKey: string | null,
+      stored: Partial<ReturnType<typeof defaultAiSettings>>,
+    ) => {
+      const server = await startServer({ config: { ai: { apiKey, defaultModel: "claude-x" } } });
+      const settings = { ...defaultAiSettings("claude-x"), ...stored };
+      await server.db
+        .insert(aiSettings)
+        .values({ id: 1, settings })
+        .onConflictDoUpdate({ target: aiSettings.id, set: { settings } });
+      const session = await server.app.inject({
+        method: "GET",
+        url: ROUTES.session.path,
+        headers: { cookie: await login(server.app) },
+      });
+      return session.json().aiUses;
+    };
+    const none = { documentDrafts: false, processDrafts: false };
+    const both = { documentDraftsEnabled: true, processDraftsEnabled: true };
+    expect(await uses("key", { enabled: true })).toEqual(none);
+    expect(await uses("key", { enabled: false, ...both })).toEqual(none);
+    expect(await uses(null, { enabled: true, ...both })).toEqual(none);
+    expect(await uses("key", { enabled: true, documentDraftsEnabled: true })).toEqual({
+      documentDrafts: true,
+      processDrafts: false,
+    });
+    expect(await uses("key", { enabled: true, processDraftsEnabled: true })).toEqual({
+      documentDrafts: false,
+      processDrafts: true,
+    });
+  });
+
   test("denies API tokens even with an admin cookie and every scope; all lower roles denied", async () => {
     const server = await startServer();
     const { cookie, userId } = await sessionFor(server, [{ role: "admin" }]);
@@ -241,6 +274,8 @@ describe("session-only AI settings", () => {
       reservedTokens: 25,
       reportConsumedTokens: 0,
       reportReservedTokens: 0,
+      draftConsumedTokens: 0,
+      draftReservedTokens: 0,
     });
     expect(
       (await describeAiSettings(server.db, false, undefined, new Date("2026-12-01T00:00:00Z")))
@@ -251,6 +286,8 @@ describe("session-only AI settings", () => {
       reservedTokens: 0,
       reportConsumedTokens: 0,
       reportReservedTokens: 0,
+      draftConsumedTokens: 0,
+      draftReservedTokens: 0,
     });
     await expect(server.db.insert(aiMonthlyUsage).values({ month: "2026-13" })).rejects.toThrow();
     await expect(

@@ -1,26 +1,33 @@
-import { AiSettings, type AiSettings as Settings } from "@c4visual/api-contract";
+import { AiSettings, type AiUseSwitch, type AiSettings as Settings } from "@c4visual/api-contract";
 
 export const EDITABLE_NUMBERS = [
   "interviewTokenLimit",
   "monthlyTokenLimit",
   "reportTokenLimit",
   "reportMonthlyTokenLimit",
+  "draftTokenLimit",
+  "draftMonthlyTokenLimit",
   "invitationExpiryDays",
   "closedProposalTranscriptDays",
 ] as const;
 export type NumberField = (typeof EDITABLE_NUMBERS)[number];
-export type SettingsDraft = { enabled: boolean; model: string } & Record<NumberField, string>;
+export type SettingsDraft = { enabled: boolean; model: string } & Record<AiUseSwitch, boolean> &
+  Record<NumberField, string>;
 export type FieldErrors = Partial<
   Record<keyof SettingsDraft, "model" | "tokens" | "days" | "output">
 >;
 export function settingsDraft(settings: Settings): SettingsDraft {
   return {
     enabled: settings.enabled,
+    documentDraftsEnabled: settings.documentDraftsEnabled,
+    processDraftsEnabled: settings.processDraftsEnabled,
     model: settings.model,
     interviewTokenLimit: String(settings.interviewTokenLimit),
     monthlyTokenLimit: String(settings.monthlyTokenLimit),
     reportTokenLimit: String(settings.reportTokenLimit),
     reportMonthlyTokenLimit: String(settings.reportMonthlyTokenLimit),
+    draftTokenLimit: String(settings.draftTokenLimit),
+    draftMonthlyTokenLimit: String(settings.draftMonthlyTokenLimit),
     invitationExpiryDays: String(settings.retention.invitationExpiryDays),
     closedProposalTranscriptDays: String(settings.retention.closedProposalTranscriptDays),
   };
@@ -64,11 +71,15 @@ export function settingsRequest(
   const settings = {
     ...base,
     enabled: draft.enabled,
+    documentDraftsEnabled: draft.documentDraftsEnabled,
+    processDraftsEnabled: draft.processDraftsEnabled,
     model: draft.model,
     interviewTokenLimit: Number(draft.interviewTokenLimit),
     monthlyTokenLimit: Number(draft.monthlyTokenLimit),
     reportTokenLimit: Number(draft.reportTokenLimit),
     reportMonthlyTokenLimit: Number(draft.reportMonthlyTokenLimit),
+    draftTokenLimit: Number(draft.draftTokenLimit),
+    draftMonthlyTokenLimit: Number(draft.draftMonthlyTokenLimit),
     retention: {
       ...base.retention,
       invitationExpiryDays: Number(draft.invitationExpiryDays),
