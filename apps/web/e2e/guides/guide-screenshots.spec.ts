@@ -21,7 +21,14 @@ import {
   GUIDE_NOW,
   GUIDE_REPORT_ID,
 } from "../support/guide-fixtures";
-import { COMMITTED_AT, fixCommittedAt, NODE, showMode, signInLocalAdmin } from "../support/guides";
+import {
+  COMMITTED_AT,
+  fixCommittedAt,
+  fixReadAt,
+  NODE,
+  showMode,
+  signInLocalAdmin,
+} from "../support/guides";
 import { expect, test } from "../support/test";
 import { t, tEn } from "../support/texts";
 
@@ -97,12 +104,17 @@ for (const locale of LOCALES) {
     });
 
     test(`viewing: a word inside the instructions (${locale})`, async ({ page }) => {
+      await fixReadAt(page);
       await page.goto("/r/main/instructions");
       await page.getByRole("searchbox").fill("EK-2140");
       const found = page.getByRole("region", { name: tr("documents.search.titleAlone") });
       await expect(
         found.getByRole("link", { name: "Bestellung anlegen", exact: true }),
       ).toBeVisible();
+      // The search in the knowledge sources is prepared a moment after the demo company was loaded.
+      const knowledge = page.getByRole("region", { name: tr("knowledge.search.everywhere") });
+      await expect(knowledge.locator("[data-knowledge-hit]").first()).toBeVisible();
+      await expect(knowledge).not.toContainText(tr("knowledge.search.indexing"));
       await shoot(page, "instructions-search", locale);
     });
 
