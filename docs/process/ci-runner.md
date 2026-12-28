@@ -29,8 +29,13 @@ hand ("Run workflow"). A push to a branch without a PR starts nothing; story bra
 `if: github.event_name != 'pull_request' || !github.event.pull_request.draft`; a skipped job
 counts as passed). Marking it ready for review (`ready_for_review`) starts the run. Sessions open
 their PR as a draft, apply their review round and mark it ready once, so a story usually costs one
-CI run instead of one per push. A PR's run tests GitHub's merge commit with `main` as it was when
-the run started, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+CI run instead of one per push.
+
+**Which `main` a pull request is tested with.** The run tests the merge commit that GitHub has stored for the pull
+request, and that can be older than `main`: on 2026-12-28 a run tested the merge with a `main` from 20 minutes
+before, three merges back. A re-run tests the same merge again, "ready for review" may; a push to the branch renews it.
+Merging `main` into a branch is therefore needed for a conflict, and when the pull request must be tested with
+something that has just been merged (`gh pr update-branch <n>`), but not to "stay current".
 
 **Every merge gets its own finished run.** Pull requests merged within a few minutes were not tested
 together. A push to a pull request cancels its older run, but on `main` the concurrency group holds

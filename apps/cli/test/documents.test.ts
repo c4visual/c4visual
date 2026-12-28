@@ -5,10 +5,10 @@ import { folderMcpContext, gitMcpContext } from "@c4visual/cli";
 import type { CompileResult } from "@c4visual/engine";
 import type { McpContext } from "@c4visual/mcp";
 import { contentIdOf, type DocumentFile, MAX_DOCUMENT_BYTES, storedText } from "@c4visual/model";
-import { FolderWorkspace, GitWorkspace, processGitRunner } from "@c4visual/workspace";
+import { FolderWorkspace, type GitWorkspace } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { readCommitContent, readFolderContent } from "../src/workspace";
-import { importHistory } from "./git-fixture";
+import { cloneRepository, importHistory, initRepository } from "./git-fixture";
 import { CLEAN_FILES, runCli, tempWorkspace, writeFiles } from "./helpers";
 
 // The texts of documents (`.md` below `catalog/` and `departments/<id>/`, ADR-0049) in every compile
@@ -87,7 +87,7 @@ let commit: string;
 
 beforeAll(async () => {
   fixtureDir = await mkdtemp(join(tmpdir(), "c4visual-cli-documents-"));
-  bare = await GitWorkspace.init(join(fixtureDir, "company.git"));
+  bare = await initRepository(join(fixtureDir, "company.git"));
   const files = { "c4visual.json": CONFIG, ...FILES, [TWIN]: Buffer.from(TEXT) };
   // The workspace at the top of the tree, and once more in its folder `ws`.
   const nested = Object.entries(files).map(([path, content]) => [`ws/${path}`, content] as const);
@@ -96,14 +96,7 @@ beforeAll(async () => {
   });
   commit = ids.main;
   const clone = join(fixtureDir, "clone");
-  await processGitRunner.run("git", undefined, [
-    "clone",
-    "--quiet",
-    "--no-checkout",
-    "--",
-    bare.gitDir,
-    clone,
-  ]);
+  await cloneRepository(bare.gitDir, clone, ["--no-checkout"]);
   await mkdir(join(clone, "ws"));
 });
 
