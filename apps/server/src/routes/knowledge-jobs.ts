@@ -6,7 +6,8 @@ import {
   WaitForJobRequest,
 } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { heldJobOf, refuse } from "../knowledge-jobs/guard.ts";
+import { heldJobOf, refuse, whenOver } from "../knowledge-jobs/guard.ts";
+import { Seldom } from "../knowledge-jobs/seldom.ts";
 import { type HeldJob, type KnowledgeJobs, KnowledgeRefused } from "../knowledge-jobs/service.ts";
 import { addRoute, ROUTES, type RouteDescriptor } from "./descriptors.ts";
 
@@ -27,13 +28,15 @@ export function registerKnowledgeJobRoutes(
   },
 ): void {
   const { jobs } = deps;
+  const seldom = new Seldom(60_000);
 
   const refused = (
     request: FastifyRequest,
     reply: FastifyReply,
     code: KnowledgeRefusal["refused"],
   ) => {
-    request.log.warn({ refused: code }, "request of the knowledge container refused");
+    if (seldom.may(code))
+      request.log.warn({ refused: code }, "request of the knowledge container refused");
     return refuse(reply, { refused: code });
   };
 
@@ -68,7 +71,7 @@ export function registerKnowledgeJobRoutes(
       const body = WaitForJobRequest.safeParse(request.body);
       if (!body.success) return refused(request, reply, "batch");
       const gone = new AbortController();
-      reply.raw.once("close", () => gone.abort());
+      whenOver(request, reply, () => gone.abort());
       const offer = await jobs.wait(body.data.lane, AbortSignal.any([gone.signal, deps.closing]));
       if (offer === null) return reply.code(204).send();
       return offer;

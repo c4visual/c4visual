@@ -2,13 +2,14 @@ import type { KnowledgeContainerState } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgeContainer } from "../db/schema.ts";
+import { Seldom } from "./seldom.ts";
 
 /** Without a request for so long the container counts as gone: it asks at least every 25 s, or every minute with another version. */
 export const KNOWLEDGE_GONE_MS = 90_000;
-/** How often the last contact is written down at most. */
+/** How often the last contact is written down and a change of version is logged, at most. */
 const WRITE_MS = 60_000;
-/** How often the log repeats that somebody asks with a wrong credential. */
-const REFUSED_LOG_MS = 10 * 60_000;
+/** How long a request without the right credential is worth mentioning, and how often the log does. */
+const REFUSED_MS = 10 * 60_000;
 
 /** The row of the one container. */
 const ROW = 1;
@@ -35,13 +36,20 @@ export interface ContainerPresenceOptions {
 /** Whether the knowledge container is there: its last contact, in memory and, now and then, in the database. */
 export class ContainerPresence {
   readonly #options: ContainerPresenceOptions;
+  readonly #log: Seldom;
+  readonly #writes: Seldom;
+  readonly #refusals: Seldom;
   #contact: Contact | null | undefined;
-  #written = 0;
+  #writing = false;
   #refusedAt: Date | null = null;
-  #refusedLogged = 0;
 
   constructor(options: ContainerPresenceOptions) {
     this.#options = options;
+    const now = () => options.now().getTime();
+    this.#log = new Seldom(WRITE_MS, now);
+    this.#writes = new Seldom(WRITE_MS, now);
+    // A server without a container says it once: anybody who reaches the port could make it say so.
+    this.#refusals = new Seldom(options.configured ? REFUSED_MS : Number.POSITIVE_INFINITY, now);
   }
 
   /** A request with the right credential. Answers whether the version is the server's. */
@@ -51,7 +59,7 @@ export class ContainerPresence {
     const same = version === this.#options.version;
     const before = this.#contact;
     const wasGone = before == null || at.getTime() - before.at.getTime() > KNOWLEDGE_GONE_MS;
-    if (before?.version !== version || wasGone) {
+    if ((before?.version !== version || wasGone) && this.#log.may(same ? "same" : "other")) {
       if (same) log.info({ version }, "knowledge container connected");
       else
         log.warn(
@@ -60,29 +68,32 @@ export class ContainerPresence {
         );
     }
     this.#contact = { version, at };
-    if (before?.version !== version || at.getTime() - this.#written >= WRITE_MS) {
-      this.#written = at.getTime();
-      void this.#write({ version, at });
-    }
+    if (!this.#writing && this.#writes.may()) void this.#write({ version, at });
     return same;
   }
 
-  /** A request without the right credential, or while the server has none. */
+  /** A request without the right credential, or while the server has none. Anybody can cause one. */
   refused(): void {
-    const at = this.#options.now();
-    this.#refusedAt = at;
-    if (at.getTime() - this.#refusedLogged < REFUSED_LOG_MS) return;
-    this.#refusedLogged = at.getTime();
-    this.#options.log.warn(
-      {},
-      this.#options.configured
-        ? "somebody asked for jobs of the knowledge container with a wrong credential: C4V_KNOWLEDGE_TOKEN must be the same on both sides"
-        : "a knowledge container asks for jobs, but C4V_KNOWLEDGE_TOKEN is not set on the server",
-    );
+    this.#refusedAt = this.#options.now();
+    if (!this.#refusals.may()) return;
+    const { configured, log } = this.#options;
+    if (configured)
+      log.warn(
+        {},
+        "somebody asked for jobs of the knowledge container with a wrong credential: if it is yours, C4V_KNOWLEDGE_TOKEN must be the same on both sides",
+      );
+    else
+      log.info(
+        {},
+        "somebody asked for jobs of a knowledge container: if you run one, C4V_KNOWLEDGE_TOKEN is not set on the server",
+      );
   }
 
+  /** The last such request, while it is recent and nobody has asked with the right credential since. */
   get refusedAt(): Date | null {
-    return this.#refusedAt;
+    const at = this.#refusedAt;
+    if (at === null || this.#options.now().getTime() - at.getTime() > REFUSED_MS) return null;
+    return this.#contact != null && this.#contact.at >= at ? null : at;
   }
 
   async state(): Promise<{
@@ -110,13 +121,16 @@ export class ContainerPresence {
 
   async #write({ version, at }: Contact): Promise<void> {
     const values = { version, lastContactAt: at };
-    await this.#options.db
-      .insert(knowledgeContainer)
-      .values({ id: ROW, ...values })
-      .onConflictDoUpdate({ target: knowledgeContainer.id, set: values })
-      .catch((error: unknown) => {
-        this.#written = 0;
-        this.#options.log.error({ err: error }, "contact of the knowledge container not stored");
-      });
+    this.#writing = true;
+    try {
+      await this.#options.db
+        .insert(knowledgeContainer)
+        .values({ id: ROW, ...values })
+        .onConflictDoUpdate({ target: knowledgeContainer.id, set: values });
+    } catch (error) {
+      this.#options.log.error({ err: error }, "contact of the knowledge container not stored");
+    } finally {
+      this.#writing = false;
+    }
   }
 }

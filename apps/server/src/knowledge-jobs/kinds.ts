@@ -38,7 +38,10 @@ export interface KnowledgeJobHandler {
   readonly passesInput: boolean;
   /** How long it may wait for the container at most; absent: as long as it takes. */
   readonly maxWaitMs?: number;
-  /** The most batches and the most pictures one run may send. */
+  /**
+   * The most batches and the most pictures one run may send. A picture whose answer got lost is sent again and counts
+   * again, so the limit is not the exact number.
+   */
   limits(job: KnowledgeJobRow): { readonly batches: number; readonly pictures: number };
   /** What the container learns about the job. */
   offer(job: KnowledgeJobRow): KnowledgeJobOffer["job"];
@@ -90,7 +93,7 @@ export const selfTest = (db: Database): KnowledgeJobHandler => ({
   lane: "other",
   passesInput: false,
   maxWaitMs: 5 * 60_000,
-  limits: (job) => ({ batches: SelfTestParameters.parse(job.parameters).batches, pictures: 1 }),
+  limits: (job) => ({ batches: SelfTestParameters.parse(job.parameters).batches, pictures: 5 }),
   offer: (job) => ({ kind: "self-test", parameters: SelfTestParameters.parse(job.parameters) }),
   async addPicture(_job, bytes) {
     const cleaned = cleanedPicture(bytes);

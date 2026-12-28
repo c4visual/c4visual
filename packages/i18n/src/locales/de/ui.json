@@ -799,8 +799,8 @@
       "never": "noch keiner",
       "note": {
         "off": "<b>Es ist kein Wissens-Container eingerichtet.</b> C4visual arbeitet ohne ihn wie gewohnt. Um ihn einzuschalten, setzen Sie in der Datei .env <code>{{profiles}}=knowledge</code> und <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) und starten Sie C4visual neu.",
-        "offButAsked": "<b>Ein Wissens-Container fragt nach Aufträgen, aber dem Server fehlt <code>{{token}}</code></b> (zuletzt {{asked}}). Setzen Sie auf beiden Seiten denselben Wert (oder <code>{{tokenFile}}</code>) und starten Sie beide neu.",
-        "refused": "<b>Zuletzt hat jemand mit falschen Zugangsdaten nach Aufträgen gefragt</b> ({{asked}}). Ist es Ihr Wissens-Container, setzen Sie <code>{{token}}</code> auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
+        "offButAsked": "<b>Jemand hat nach Aufträgen für einen Wissens-Container gefragt</b> ({{asked}}), aber hier ist keiner eingerichtet. Ist es Ihr Container, setzen Sie <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
+        "refused": "<b>Jemand hat mit falschen Zugangsdaten nach Aufträgen gefragt</b> (zuletzt {{asked}}). Ist es Ihr Wissens-Container, setzen Sie <code>{{token}}</code> auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "unreachable": "<b>Der Wissens-Container ist nicht erreichbar</b>, seit {{since}}. Neue Inhalte warten, bis er wieder da ist. Prüfen Sie, ob er läuft, und sehen Sie in sein Protokoll.",
         "version": "<b>Der Wissens-Container hat eine andere Version als der Server</b> und bekommt keine Aufträge: Container {{version}}, Server {{serverVersion}}. Aktualisieren Sie beide zusammen.",
         "waiting": "<b>Der Wissens-Container hat sich noch nicht gemeldet.</b> Der Server ist bereit. Prüfen Sie, ob der Container läuft (<code>{{profiles}}=knowledge</code>), und sehen Sie in sein Protokoll."

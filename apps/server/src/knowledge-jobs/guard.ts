@@ -28,6 +28,25 @@ const STATUS: Readonly<Record<KnowledgeRefusal["refused"], number>> = {
   incomplete: 422,
 };
 
+/**
+ * Runs `then` once when the request is over, however it ends. The answer's `close` alone is not enough: for one that waits
+ * behind another on the same connection Node never emits it when the connection goes away first.
+ */
+export function whenOver(request: FastifyRequest, reply: FastifyReply, then: () => void): void {
+  const { socket } = request.raw;
+  let isOver = false;
+  const over = () => {
+    if (isOver) return;
+    isOver = true;
+    reply.raw.off("close", over);
+    socket.off("close", over);
+    then();
+  };
+  reply.raw.once("close", over);
+  socket.once("close", over);
+  if (socket.destroyed) over();
+}
+
 /** Answers the container with a fixed code. */
 export function refuse(reply: FastifyReply, refusal: KnowledgeRefusal): FastifyReply {
   return reply.code(STATUS[refusal.refused]).send(refusal);
@@ -74,7 +93,7 @@ export function knowledgeGuard(deps: {
       return refuse(reply, { refused: "busy" });
     }
     open[kind] += 1;
-    reply.raw.once("close", () => {
+    whenOver(request, reply, () => {
       open[kind] -= 1;
     });
     if (!isJob) return undefined;

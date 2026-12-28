@@ -799,7 +799,7 @@
       "never": "none yet",
       "note": {
         "off": "<b>No knowledge container is set up.</b> C4visual works without it as usual. To switch it on, set <code>{{profiles}}=knowledge</code> and <code>{{token}}</code> (or <code>{{tokenFile}}</code>) in the file .env and restart C4visual.",
-        "offButAsked": "<b>A knowledge container asks for jobs, but the server has no <code>{{token}}</code></b> (last time {{asked}}). Set the same value on both sides (or <code>{{tokenFile}}</code>) and restart both.",
+        "offButAsked": "<b>Somebody asked for jobs of a knowledge container</b> (last time {{asked}}), but none is set up here. If it is your container, set <code>{{token}}</code> (or <code>{{tokenFile}}</code>) to the same value on both sides and restart both.",
         "refused": "<b>Somebody asked for jobs with wrong credentials</b> (last time {{asked}}). If it is your knowledge container, set <code>{{token}}</code> to the same value on both sides and restart both.",
         "unreachable": "<b>The knowledge container cannot be reached</b>, since {{since}}. New content waits until it is back. Check that it is running, and look into its log.",
         "version": "<b>The knowledge container is of another version than the server</b> and gets no jobs: container {{version}}, server {{serverVersion}}. Update both together.",

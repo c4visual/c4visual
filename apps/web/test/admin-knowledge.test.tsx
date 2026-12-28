@@ -91,9 +91,9 @@ describe("Administration · Wissens-Container", () => {
 
   test("a container that asks while the server has no credential is told apart", async () => {
     await openPage({ ...OFF, refusedAt: AT });
-    const text = note(/Ein Wissens-Container fragt nach Aufträgen/);
+    const text = note(/Jemand hat nach Aufträgen für einen Wissens-Container gefragt/);
     expect(text).toContain(formatDateTime("de", AT));
-    expect(text).toContain("auf beiden Seiten denselben Wert");
+    expect(text).toContain("C4V_KNOWLEDGE_TOKEN (oder C4V_KNOWLEDGE_TOKEN_FILE) auf beiden Seiten");
   });
 
   test.each([

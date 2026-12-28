@@ -5,7 +5,7 @@
 //   node scripts/knowledge-smoke.mjs --project c4visual-659 --image c4visual:659 --port 3659
 //
 // (the second image is <image's name>-knowledge with the same tag.) It checks from outside that the self-test travels the
-// whole way, also after the container was killed in the middle of the wait and after a restart of the server, and from
+// whole way, also after the container was killed in the middle of a job (which takes a minute) and after a restart of the server, and from
 // inside the container what it reaches: the server, but PostgreSQL neither by name nor by address.
 
 import { fileURLToPath } from "node:url";
@@ -139,11 +139,25 @@ export async function checkKnowledge(stack, { log = () => {} } = {}) {
   );
   expectEqual("the credential on another route", model, "401");
 
+  // Killed in the middle of a job: frozen, it still gets the job over its open request, and then it dies with it.
+  await stack.compose(["pause", "knowledge"]);
+  await api("POST", `${PAGE}/self-test`);
+  const { jobs } = await until(
+    "given out",
+    () => api("GET", PAGE),
+    (answer) => answer?.jobs?.[0]?.status === "running",
+    20,
+  );
   await stack.compose(["kill", "knowledge"]);
   await stack.compose(["up", "-d", "--wait", "--no-deps", "knowledge"]);
-  await connected();
-  await selfTest(api, 120);
-  log("killed and back: the next self-test succeeds");
+  const { selfTest: survived } = await until(
+    "the job of the killed container",
+    () => api("GET", PAGE),
+    (answer) => answer?.jobs?.length === 0 && answer.selfTest?.id === jobs[0].id,
+    100,
+  );
+  expectEqual("the job of the killed container", survived.status, "done");
+  log("killed in the middle of a job: started again, it gets the job once more and finishes it");
 
   const stopping = Date.now();
   await stack.compose(["stop", "-t", "10", "c4visual"]);

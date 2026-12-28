@@ -1,5 +1,6 @@
 // Who opens the routes of the knowledge container (ADR-0053 §3), what they take, and what an admin sees.
 import { createHash } from "node:crypto";
+import { connect } from "node:net";
 import {
   ROUTES as API,
   KNOWLEDGE_JOBS_PATHS,
@@ -11,7 +12,7 @@ import {
   type SelfTestParameters,
 } from "@c4visual/api-contract";
 import type { InjectOptions } from "fastify";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { KNOWLEDGE_GONE_MS } from "../src/knowledge-jobs/presence.ts";
 import { addRoute, ROUTES } from "../src/routes/descriptors.ts";
@@ -133,6 +134,8 @@ describe("the credential", () => {
       {},
       { cookie },
       { authorization: `Bearer ${token}` },
+      // The access token of an MCP connection is refused by its form alone, whether it is known or not.
+      { authorization: `Bearer c4va_${"a".repeat(43)}` },
       { authorization: `Bearer ${TOKEN}x` },
       { authorization: `Bearer ${TOKEN.toUpperCase()}` },
       { authorization: `Basic ${Buffer.from(`git:${TOKEN}`).toString("base64")}` },
@@ -220,8 +223,12 @@ describe("what the container sends", () => {
       refused: "batch",
     });
     expect((await picture(Buffer.from("no picture"))).json()).toEqual({ lost: "type" });
-    // One picture belongs to a self-test, and that was it.
-    expect((await picture(Buffer.from(png, "base64"))).json()).toEqual({ refused: "limit" });
+    // One belongs to a self-test. Its answer may get lost, so it can come again, but not for ever.
+    const answers = [];
+    for (let i = 0; i < 5; i++)
+      answers.push((await picture(Buffer.from(png, "base64"))).json() as object);
+    expect(answers.slice(0, 4).every((answer) => "hash" in answer)).toBe(true);
+    expect(answers[4]).toEqual({ refused: "limit" });
     expect((await batch(1, null)).statusCode).toBe(200);
   });
 
@@ -256,6 +263,53 @@ describe("what the container sends", () => {
     await eventually(async () => (await wait(server)).statusCode === 429);
     await server.app.close();
     for (const response of await Promise.all(waiting)) expect(response.statusCode).toBe(204);
+  });
+});
+
+describe("what a container that was taken over cannot leave behind", () => {
+  test("requests that wait behind one another on a connection that ends give their places back", async () => {
+    const server = await withContainer();
+    const { port } = new URL(await server.app.listen({ host: "127.0.0.1", port: 0 }));
+    const body = JSON.stringify({ lane: "other" });
+    const one = [
+      `POST ${KNOWLEDGE_JOBS_PATHS.wait} HTTP/1.1`,
+      "host: x",
+      `authorization: Bearer ${TOKEN}`,
+      `${KNOWLEDGE_VERSION_HEADER}: ${VERSION}`,
+      "content-type: application/json",
+      `content-length: ${body.length}`,
+      "",
+      body,
+    ].join("\r\n");
+    const wait4 = vi.spyOn(server.app.knowledgeJobs, "wait");
+    const socket = connect(Number(port), "127.0.0.1");
+    socket.on("error", () => {});
+    socket.write(one.repeat(6));
+    await eventually(() => wait4.mock.calls.length >= 4);
+    socket.destroy();
+    // Every place is free again: four new requests wait side by side.
+    await eventually(async () => {
+      const gone = wait4.mock.calls.slice(0, 4).every(([, signal]) => signal.aborted);
+      return gone;
+    });
+    const calls = wait4.mock.calls.length;
+    const waiting = [1, 2, 3, 4].map(() => wait(server).then((response) => response));
+    await eventually(() => wait4.mock.calls.length === calls + 4);
+    await server.app.close();
+    for (const response of await Promise.all(waiting)) expect(response.statusCode).toBe(204);
+  });
+
+  test("neither versions that change nor bad bodies fill the log or the database", async () => {
+    const server = await withContainer();
+    await server.app.ready();
+    const written = vi.spyOn(server.db, "insert");
+    const before = server.logs.length;
+    for (let i = 0; i < 100; i++) {
+      const version = { [KNOWLEDGE_VERSION_HEADER]: i % 2 === 0 ? VERSION : `9.9.${i}` };
+      await ask(server, KNOWLEDGE_JOBS_PATHS.wait, { lane: "none" }, version);
+    }
+    expect(server.logs.length - before).toBeLessThan(5);
+    expect(written).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -327,6 +381,22 @@ describe("the page for admins", () => {
     const second = await withContainer({ deps, database: first });
     const after = await (await admin(second)).page();
     expect(after).toMatchObject({ state: "unreachable", lastContactAt: contact });
+  });
+
+  test("a stranger who asks is mentioned for some minutes, and not once the container has been seen", async () => {
+    let now = Date.parse("2026-12-28T08:00:00Z");
+    const server = await withContainer({ deps: { now: () => new Date(now) } });
+    const { page } = await admin(server);
+    const stranger = () =>
+      server.app.inject({ method: "POST", url: KNOWLEDGE_JOBS_PATHS.wait, payload: {} });
+    await stranger();
+    expect((await page()).refusedAt).not.toBeNull();
+    now += 11 * 60_000;
+    expect((await page()).refusedAt).toBeNull();
+    await stranger();
+    now += 1000;
+    await ask(server, KNOWLEDGE_JOBS_PATHS.wait, { lane: "none" });
+    expect(await page()).toMatchObject({ state: "connected", refusedAt: null });
   });
 
   test("the health route knows nothing of the container", async () => {

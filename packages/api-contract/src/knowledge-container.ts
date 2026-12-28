@@ -71,8 +71,8 @@ export const KnowledgeContainerResponse = z.object({
   version: KnowledgeVersion.nullable(),
   lastContactAt: IsoDateTime.nullable(),
   /**
-   * When somebody last asked for jobs without the right credential, since the server started. With `off`: a
-   * container runs, and the server has no credential.
+   * When somebody asked for jobs without the right credential, in the last minutes and with no right request since. It
+   * may be the container, or anybody else who reaches the server.
    */
   refusedAt: IsoDateTime.nullable(),
   /** Running jobs first, then the waiting ones, the oldest first. */

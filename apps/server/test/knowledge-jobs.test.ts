@@ -41,10 +41,14 @@ function recorder(database: TestDatabase, overrides: Partial<KnowledgeJobHandler
 }
 
 /** One server process on `database`; the clock is shared between processes. */
-function process(database: TestDatabase, clock: { now: number }, handler: KnowledgeJobHandler) {
+function process(
+  { db }: Pick<TestDatabase, "db">,
+  clock: { now: number },
+  handler: KnowledgeJobHandler,
+) {
   return new KnowledgeJobs({
-    db: database.db,
-    log: { info() {}, warn() {} },
+    db,
+    log: { info() {}, warn() {}, error() {} },
     now: () => new Date(clock.now),
     handlers: { "self-test": handler },
   });
@@ -234,14 +238,40 @@ describe("the server stops", () => {
     expect(await row()).toMatchObject({ status: "running", lastBatch: 2, failures: 0 });
   });
 
-  test("nor is a database that was away while the server ran", async () => {
-    const { jobs, clock, take, row } = await setUp();
+  test("nor is a database that was away while the server ran: every look failed meanwhile", async () => {
+    const { database, handler, clock, jobs, take, row } = await setUp();
     await jobs.addSelfTest(null);
     const held = await take();
-    clock.now += 5 * KNOWLEDGE_TIMES.lease;
-    await jobs.watch();
-    await jobs.renew(held);
-    expect(await row()).toMatchObject({ status: "running", failures: 0 });
+    let away = false;
+    const db = new Proxy(database.db, {
+      get(target, name) {
+        if (away) throw new Error("connection refused");
+        const value = Reflect.get(target, name);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const server = process({ db }, clock, handler);
+    await server.watch();
+    away = true;
+    for (let passed = 0; passed < 5 * KNOWLEDGE_TIMES.lease; passed += KNOWLEDGE_WATCH_MS) {
+      clock.now += KNOWLEDGE_WATCH_MS;
+      await expect(server.watch()).rejects.toThrow("connection refused");
+    }
+    away = false;
+    clock.now += KNOWLEDGE_WATCH_MS;
+    await server.watch();
+    await server.addBatch(held, 1, {});
+    expect(await row()).toMatchObject({ status: "running", failures: 0, lastBatch: 1 });
+  });
+
+  test("a server that starts without a credential ends what is open, or it would stay so for ever", async () => {
+    const { jobs, take, row, events } = await setUp();
+    await jobs.addSelfTest(null);
+    await take();
+    await jobs.endAll();
+    expect(await row()).toMatchObject({ status: "failed", reason: "unreachable", lease: null });
+    expect(events).toEqual(["failed"]);
+    expect(await jobs.heldSubjects()).toEqual(new Set());
   });
 
   test("a waiting request is answered at once and no job is given out any more", async () => {
@@ -286,6 +316,56 @@ describe("a file that passes through", () => {
     await jobs.end(await take(), { outcome: "failed", reason: "error" });
     expect(await row()).toMatchObject({ status: "failed", reason: "error" });
   });
+});
+
+test("a self-test that ends for its age keeps the reason of its last run", async () => {
+  const { jobs, clock, take, row } = await setUp({ maxWaitMs: 60_000 });
+  await jobs.addSelfTest(null);
+  const held = await take();
+  for (let passed = 0; passed < KNOWLEDGE_TIMES.stall; passed += KNOWLEDGE_TIMES.renew) {
+    clock.now += KNOWLEDGE_TIMES.renew;
+    await jobs.renew(held).catch(() => {});
+    await jobs.watch();
+  }
+  for (let i = 0; i < 6; i++) {
+    clock.now += KNOWLEDGE_TIMES.renew;
+    await jobs.watch();
+  }
+  expect(await row()).toMatchObject({ status: "failed", reason: "stalled" });
+});
+
+test("a job that cannot be ended does not keep the watch from the others", async () => {
+  const { database, handler, jobs, clock, take } = await setUp();
+  await jobs.addSelfTest(null);
+  const broken = await take();
+  await database.db.update(knowledgeJobs).set({ failures: 2 });
+  await database.client.exec("drop index knowledge_jobs_self_test_idx");
+  try {
+    await database.db.insert(knowledgeJobs).values({
+      kind: "self-test",
+      lane: "wiki",
+      parameters: { challenge: "0".repeat(64), batches: 1 },
+      createdAt: new Date(clock.now + 1),
+    });
+    const other = await jobs.wait("wiki", NEVER);
+    Object.assign(handler, {
+      end: async () => {
+        throw new Error("cannot be ended");
+      },
+    });
+    for (let i = 0; i < 5; i++) {
+      clock.now += KNOWLEDGE_TIMES.renew + 1000;
+      await jobs.watch();
+    }
+    const rows = await database.db.select().from(knowledgeJobs);
+    const statusOf = (id: string | undefined) => rows.find((job) => job.id === id)?.status;
+    expect([statusOf(broken.id), statusOf(other?.id)]).toEqual(["running", "waiting"]);
+  } finally {
+    await database.client.exec("delete from knowledge_jobs");
+    await database.client.exec(
+      `create unique index knowledge_jobs_self_test_idx on knowledge_jobs (kind) where kind = 'self-test' and status in ('waiting', 'running')`,
+    );
+  }
 });
 
 describe("the line", () => {

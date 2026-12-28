@@ -118,6 +118,17 @@ test("while the server is away the same batch is sent again until it is taken", 
   expect(names).toContain("*/end");
 });
 
+test("a picture whose answer got lost is sent again, and only then", async () => {
+  let lost = 0;
+  const { names } = await run({
+    done: nextAsked,
+    answer: (name) =>
+      name === "*/pictures" && lost++ < 2 ? { status: 502, body: "?" } : undefined,
+  });
+  expect(names.filter((name) => name === "*/pictures")).toHaveLength(3);
+  expect(names.slice(-3)).toEqual(["*/batches/3", "*/end", "wait"]);
+});
+
 test("a job that is not ours any more is dropped without another word about it", async () => {
   const { names, log } = await run({
     done: nextAsked,

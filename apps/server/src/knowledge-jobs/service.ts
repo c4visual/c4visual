@@ -33,6 +33,7 @@ import {
   SELF_TEST_BATCHES,
   type TakenBatch,
 } from "./kinds.ts";
+import { Seldom } from "./seldom.ts";
 
 /** How often leases are looked at. */
 export const KNOWLEDGE_WATCH_MS = 5_000;
@@ -67,6 +68,7 @@ export interface KnowledgeJobsOptions {
   readonly log: {
     info(object: object, message: string): void;
     warn(object: object, message: string): void;
+    error(object: object, message: string): void;
   };
   readonly now?: () => Date;
   /** Tests bring kinds of their own. */
@@ -83,6 +85,7 @@ export class KnowledgeJobs {
   readonly #options: KnowledgeJobsOptions;
   readonly #handlers: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>>;
   readonly #waiting = new Set<() => void>();
+  readonly #errors = new Seldom(60_000);
   #watchedAt: number | null = null;
   #prunedAt = 0;
   #closed = false;
@@ -319,8 +322,7 @@ export class KnowledgeJobs {
       const stalled =
         job.progressAt !== null &&
         job.progressAt.getTime() <= now.getTime() - KNOWLEDGE_TIMES.stall;
-      // Renewed or ended since it was read: then it is left alone.
-      await this.#fail(job, stalled ? "stalled" : "unreachable", now).catch(ignoreLost);
+      await this.#aside(job, this.#fail(job, stalled ? "stalled" : "unreachable", now));
     }
     await this.#endUnwanted(now);
     if (now.getTime() - this.#prunedAt >= PRUNE_MS) {
@@ -332,6 +334,16 @@ export class KnowledgeJobs {
     // Only now, so a look that failed on the way counts as none.
     this.#watchedAt = now.getTime();
     this.#wake();
+  }
+
+  /** The server has no credential for a container any more: what is still open would stay so for ever. */
+  async endAll(): Promise<void> {
+    const open = await this.#options.db
+      .select()
+      .from(knowledgeJobs)
+      .where(inArray(knowledgeJobs.status, [...OPEN]));
+    for (const job of open)
+      await this.#aside(job, this.#endFailed(job, job.reason ?? "unreachable"));
   }
 
   /** The server stops: every waiting request is answered at once, and no job is given out any more. */
@@ -346,7 +358,7 @@ export class KnowledgeJobs {
       .select()
       .from(knowledgeJobs)
       .where(and(eq(knowledgeJobs.passesInput, true), inArray(knowledgeJobs.status, [...OPEN])));
-    for (const job of cutOff) await this.#endFailed(job, "file-needed-again").catch(ignoreLost);
+    for (const job of cutOff) await this.#aside(job, this.#endFailed(job, "file-needed-again"));
   }
 
   /** Jobs that waited longer than their kind makes sense for: nobody looks for a self-test's answer days later. */
@@ -363,7 +375,22 @@ export class KnowledgeJobs {
             lt(knowledgeJobs.createdAt, new Date(now.getTime() - handler.maxWaitMs)),
           ),
         );
-      for (const job of waited) await this.#endFailed(job, "unreachable").catch(ignoreLost);
+      // The reason of its last run says more than that it waited since.
+      for (const job of waited)
+        await this.#aside(job, this.#endFailed(job, job.reason ?? "unreachable"));
+    }
+  }
+
+  /**
+   * Work on a job beside its run. That the run was faster is no error, and one job that cannot be ended must not keep the
+   * others from being looked at.
+   */
+  async #aside(job: KnowledgeJobRow, work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      if (error instanceof KnowledgeRefused || !this.#errors.may(job.kind)) return;
+      this.#options.log.error({ err: error, job: job.id }, "knowledge job not ended");
     }
   }
 
@@ -521,11 +548,6 @@ const NO_LEASE = { lease: null, leaseUntil: null } as const;
 
 /** Undoes a batch that another request has stored meanwhile. */
 class StoredMeanwhile extends Error {}
-
-/** For work beside a run: that the run was faster is no error. */
-function ignoreLost(error: unknown): void {
-  if (!(error instanceof KnowledgeRefused)) throw error;
-}
 
 /** Whether `number` is the next batch of the job; `false`: it is stored already. */
 function follows(job: KnowledgeJobRow, number: number): boolean {

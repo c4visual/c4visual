@@ -76,6 +76,7 @@ import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./er
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import { knowledgeGuard } from "./knowledge-jobs/guard.ts";
 import { ContainerPresence } from "./knowledge-jobs/presence.ts";
+import { Seldom } from "./knowledge-jobs/seldom.ts";
 import {
   KNOWLEDGE_WATCH_MS,
   KnowledgeJobs,
@@ -840,10 +841,14 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
+  // Every few seconds, so a database that is away for an hour must not fill the log.
+  const watchErrors = new Seldom(60_000);
   const knowledgeWatch = schedule({
     job: () => knowledgeJobs.watch(),
     intervalMs: KNOWLEDGE_WATCH_MS,
-    onError: (error) => app.log.error({ err: error }, "knowledge jobs: watch failed"),
+    onError: (error) => {
+      if (watchErrors.may()) app.log.error({ err: error }, "knowledge jobs: watch failed");
+    },
   });
   // Before the server waits for its open requests: those of the container end at once.
   app.addHook("preClose", async () => {
@@ -1511,7 +1516,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     if (config.knowledge.token !== null) {
       await knowledgeWatch.run();
       knowledgeWatch.start();
-    }
+    } else await knowledgeJobs.endAll();
     // The first round runs in the background; it only sets the cursor on a first start.
     mail.start();
     await cachePrune.run();
