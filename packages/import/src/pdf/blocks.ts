@@ -31,20 +31,32 @@ export interface Run {
   readonly y: number;
   readonly size: number;
   readonly bold: boolean;
-  /** Where a gap inside it is wider than a space: it may be the narrow gap between two cells. */
-  readonly gaps: readonly { readonly x: number; readonly at: number }[];
+  /** As of its first piece. */
+  readonly look: string;
+  /** Whether the texts around it hold signs for their spaces: then a gap without one is no space, however narrow it is. */
+  readonly signed: boolean;
+  /** The gaps inside it without a sign for a space: spaces, or narrow gaps between two cells. */
+  readonly gaps: readonly {
+    /** Where the text goes on. */
+    readonly x: number;
+    /** Where the text before it ends. */
+    readonly end: number;
+    /** The place in `text`. */
+    readonly at: number;
+  }[];
 }
 
 /** Pieces whose lines are closer than this part of their size stand on one line, also a raised figure. */
 const ONE_LINE = 0.35;
 const SPACE = 0.12;
-const WIDE_SPACE = 0.42;
+/** A gap wider than a space, for files that write no signs for spaces. */
+export const WIDE_SPACE = 0.42;
 const COLUMN = 0.95;
 
 const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** The runs of some pieces from top to bottom, each line from left to right. */
-export function runsOf(pieces: readonly TextPiece[]): Run[] {
+/** The runs of some pieces from top to bottom, each line from left to right; `signed`: the other pages have signs for their spaces. */
+export function runsOf(pieces: readonly TextPiece[], signed = false): Run[] {
   const lines: { readonly y: number; readonly pieces: TextPiece[] }[] = [];
   for (const piece of [...pieces].sort((a, b) => b.y - a.y || a.x - b.x)) {
     // They come sorted, so only the last lines can be the one it belongs to.
@@ -57,17 +69,18 @@ export function runsOf(pieces: readonly TextPiece[]): Run[] {
     if (line === undefined) lines.push({ y: piece.y, pieces: [piece] });
     else line.pieces.push(piece);
   }
-  return lines.flatMap(({ y, pieces: found }) => {
+  const all = lines.flatMap(({ y, pieces: found }) => {
     const runs: { -readonly [Key in keyof Run]: Run[Key] }[] = [];
-    for (const { text, x, end, size, bold } of found.sort((a, b) => a.x - b.x)) {
+    for (const { text, x, end, size, bold, look } of found.sort((a, b) => a.x - b.x)) {
       const last = runs.at(-1);
       const gap = last === undefined ? 0 : x - last.end;
       if (last === undefined || gap >= COLUMN * Math.max(last.size, size)) {
-        runs.push({ text, x, end, y, size, bold, gaps: [] });
+        runs.push({ text, x, end, y, size, bold, look, signed: false, gaps: [] });
         continue;
       }
-      if (gap > WIDE_SPACE * size) last.gaps = [...last.gaps, { x, at: last.text.length }];
       const isParted = gap > SPACE * size && !/\s$/.test(last.text) && !/^\s/.test(text);
+      if (isParted || gap > WIDE_SPACE * size)
+        last.gaps = [...last.gaps, { x, end: last.end, at: last.text.length }];
       last.text += (isParted ? " " : "") + text;
       last.end = Math.max(last.end, end);
       last.size = Math.max(last.size, size);
@@ -79,6 +92,14 @@ export function runsOf(pieces: readonly TextPiece[]): Run[] {
         : { ...run, text: run.text.trimEnd() },
     );
   });
+  return signed || hasSigns(all) ? all.map((run) => ({ ...run, signed: true })) : all;
+}
+
+/** Whether a file writes signs for its spaces: most have them, except a stamp or a line at the edge that comes from another program. */
+export function hasSigns(runs: readonly Run[]): boolean {
+  const gaps = runs.reduce((sum, run) => sum + run.gaps.length, 0);
+  const spaces = runs.reduce((sum, { text }) => sum + text.split(" ").length - 1, 0);
+  return spaces > gaps && 20 * (spaces - gaps) >= gaps;
 }
 
 /** The runs of one line together; `runs` come from top to bottom. */
@@ -129,6 +150,9 @@ export function joinLines(before: string, after: string): string {
   if (before === "" || after === "") return before + after;
   // Browsers part words with a hyphen of its own (U+2010).
   if (/[\p{L}\d][-\u2010]$/u.test(before) && !LEFT_OPEN.test(after)) {
+    // "db-" + "prod01", "mes-" + "config.ini": names with a sign or a digit in them are no words.
+    const name = `${/\S+$/.exec(before)?.[0] ?? ""}${/^\S+/.exec(after)?.[0] ?? ""}`;
+    if (before.endsWith("-") && /[\d_\\/@]|\.\p{L}/u.test(name)) return before + after;
     // "MES-" + "305" is a code; "Auf-" + "trag" is a word.
     if (/^[\d\p{Lu}]/u.test(after)) return before + after;
     if (/\p{Ll}.$/u.test(before) && /^\p{Ll}/u.test(after)) return before.slice(0, -1) + after;
@@ -231,11 +255,11 @@ export function withScripts(pieces: readonly TextPiece[]): TextPiece[] {
   });
 }
 
-/** A line that begins as an entry of a list does, with what stands behind its mark. */
+/** A line that begins as an entry of a list does, with what stands behind its mark. "- 20 °C" is a temperature and "007." no number of a list. */
 export function itemOf(text: string): Item | undefined {
   const [, mark = "", number, rest = ""] =
-    /^([•‣◦▪●○■\uf0b7–-]|(\d{1,3})[.)])\s+(.*)$/su.exec(text) ?? [];
-  if (mark === "" || rest === "") return undefined;
+    /^([•‣◦▪●○■\uf0b7–-]|((?!0\d)\d{1,3})[.)])\s+(.*)$/su.exec(text) ?? [];
+  if (mark === "" || rest === "" || (/^[–-]$/.test(mark) && /^\d/.test(rest))) return undefined;
   return {
     kind: "item",
     text: rest,

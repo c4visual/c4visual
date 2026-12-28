@@ -12,6 +12,7 @@ readers they compare are no dependency of this repository.
 | `guard.mjs` | The container's first process: starts the reading one, ends it after a time, reports time and memory |
 | `run-readers.mjs` | Starts a fresh container for each file (read-only, no network, no privileges, 2 processors, no swap) |
 | `read-slides.ts` | A reader for PowerPoint files on the building blocks of `packages/import`. A trial |
+| `random-tables.ts` | Random tables and pages with a known truth, printed by a browser and read by our own PDF reader (#661) |
 
 The image is built from the `Dockerfile` here, for the processor of the machine. The scripts need Node 24 and Docker, and no
 `pnpm install`:
@@ -31,3 +32,14 @@ node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/mea
 
 `--folder <folder>` reads other files, such as those of `make/second-set.mjs` (which writes what it expects beside them) or
 `make/large_pdf.py`.
+
+```sh
+# after pnpm install, with Playwright's Chromium: three runs that together look at everything
+node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/measure/random-tables.ts --seed 1 --count 1000
+node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/measure/random-tables.ts --seed 2 --count 1000 --tagged
+node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/measure/random-tables.ts --seed 3 --count 1000 --pages
+```
+
+`wrong` counts files with a value in another row or below another head, a missing text, two values in one sentence, or a table read down
+one column and then the next. `--keep <folder>` writes these files. Two columns no further apart than two words, without a line, may become
+one sentence: nobody sees them on paper either.

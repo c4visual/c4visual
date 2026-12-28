@@ -1,5 +1,6 @@
-import { asPrinted, itemOf, type PdfBlock, textOf } from "./blocks";
+import { asPrinted, itemOf, linesOf, type PdfBlock, runsOf, textOf } from "./blocks";
 import type { Box, TextPiece } from "./drawing";
+import { isProven } from "./grid";
 
 // Headings, lists and tables as the file itself names them, where the program that made it did: Office, LibreOffice and browsers do.
 
@@ -62,13 +63,18 @@ export function blocksByTags(
   const blocks: PdfBlock[] = [];
   /** Where each block stands. */
   const boxes = new Map<PdfBlock, Box>();
+  const sources = new Map<PdfBlock, readonly TextPiece[]>();
   const put = (block: PdfBlock, pieces: readonly TextPiece[]) => {
     blocks.push(block);
     if (pieces.length > 0) boxes.set(block, boxOf(pieces));
+    sources.set(block, pieces);
   };
   const add = (pieces: readonly TextPiece[], block: (text: string) => PdfBlock) => {
     const text = textOf(pieces);
-    if (text !== "") put(block(text), pieces);
+    if (text === "") return;
+    // A row of tabs, a table the file does not call one: as one sentence its values would stand beside the wrong names.
+    if (hasGaps(pieces)) put({ kind: "printed", lines: linesAsPrinted(pieces) }, pieces);
+    else put(block(text), pieces);
   };
   /** The pictures met since the last block come behind it. */
   const placed = new Set<number>();
@@ -190,10 +196,71 @@ export function blocksByTags(
   };
   if (letters(used) < KNOWN * letters(content)) return undefined;
   return {
-    blocks: inReadingOrder(blocks, boxes),
+    blocks: inReadingOrder(withRows(blocks, sources, boxes), boxes),
     rest: content.filter((piece) => !used.has(piece)),
     simplified,
   };
+}
+
+/** Lines of pieces as they stand on the page. */
+const linesAsPrinted = (pieces: readonly TextPiece[]): string[] =>
+  asPrinted(linesOf(runsOf(pieces)));
+
+/** Whether a text goes on in the same line behind a gap as wide as between two columns; the mark of a list stands apart, too. */
+function hasGaps(pieces: readonly TextPiece[]): boolean {
+  const seen = pieces.filter(({ text }) => text.trim() !== "");
+  return seen.some((piece, at) => {
+    const before = seen[at - 1];
+    return (
+      before !== undefined &&
+      Math.abs(before.y - piece.y) < 0.35 * piece.size &&
+      piece.x - before.end > 0.95 * piece.size &&
+      !(at === 1 && itemOf(`${before.text.trim()} x`) !== undefined)
+    );
+  });
+}
+
+/**
+ * Texts of one line each that stand beside each other, one after the other, are the cells of a table the file does not call one. They and lines with
+ * gaps become one block: only then do their columns stand below each other.
+ */
+function withRows(
+  blocks: readonly PdfBlock[],
+  sources: ReadonlyMap<PdfBlock, readonly TextPiece[]>,
+  boxes: Map<PdfBlock, Box>,
+): readonly PdfBlock[] {
+  const isLevel = (one: TextPiece | undefined, other: TextPiece | undefined) =>
+    one !== undefined && other !== undefined && Math.abs(one.y - other.y) < 0.35 * one.size;
+  const firstOf = (block: PdfBlock | undefined) =>
+    block === undefined ? undefined : sources.get(block)?.[0];
+  const isLine = (block: PdfBlock | undefined): boolean => {
+    if (block?.kind === "printed") return true;
+    const own = block?.kind === "paragraph" ? (sources.get(block) ?? []) : [];
+    return own.length > 0 && own.every((piece) => isLevel(piece, own[0]));
+  };
+  const all: PdfBlock[] = [];
+  for (let at = 0; at < blocks.length; ) {
+    let end = at;
+    while (isLine(blocks[end])) end++;
+    if (end === at) end++;
+    const own = blocks.slice(at, end);
+    // A sentence above or below them is none of the rows.
+    const isCell = own.map(
+      (block, one) =>
+        block.kind === "printed" ||
+        isLevel(firstOf(block), firstOf(own[one - 1])) ||
+        isLevel(firstOf(block), firstOf(own[one + 1])),
+    );
+    const [first, last] = [isCell.indexOf(true), isCell.lastIndexOf(true)];
+    const pieces = own.slice(first, last + 1).flatMap((block) => sources.get(block) ?? []);
+    if (first < last && hasGaps(pieces)) {
+      const block: PdfBlock = { kind: "printed", lines: linesAsPrinted(pieces) };
+      boxes.set(block, boxOf(pieces));
+      all.push(...own.slice(0, first), block, ...own.slice(last + 1));
+    } else all.push(...own);
+    at = end;
+  }
+  return all;
 }
 
 const boxOf = (pieces: readonly TextPiece[]): Box => [
@@ -320,7 +387,12 @@ function tableOf(
     above = placed.map((cell, at) => cell ?? above[at]);
   }
   if (!top.some(({ isHead }) => isHead)) {
-    const head = headAbove(top, spans, decoration);
+    // A page that goes on with a table begins with a row like any other.
+    const own = runsOf(top.flatMap(({ pieces }) => pieces));
+    const others = runsOf(filled.slice(1).flatMap((row) => row.flatMap(({ pieces }) => pieces)));
+    const head =
+      headAbove(top, spans, decoration) ??
+      (isProven(own, others) ? undefined : Array.from({ length: width }, () => ""));
     if (head !== undefined) table.unshift(head);
   }
   return { kind: "table", rows: table };

@@ -28,6 +28,8 @@ export interface TextPiece {
    * `null`: they do not know it.
    */
   readonly mark: number | "artifact" | null;
+  /** Its colour and that of its ground: the head of a table is often told by them. */
+  readonly look: string;
 }
 
 export interface DrawnPicture {
@@ -90,6 +92,8 @@ interface Font {
   readonly bold?: boolean;
   readonly black?: boolean;
   readonly name?: string;
+  /** Drops the file of the font, which only drawing needs. */
+  clearData?(): void;
 }
 
 interface Glyph {
@@ -312,6 +316,7 @@ interface Letter {
   readonly bold: boolean;
   readonly turned: boolean;
   readonly mark: TextPiece["mark"];
+  readonly look: string;
   readonly seen: boolean;
   readonly middle: readonly [number, number];
   readonly from: readonly [number, number];
@@ -355,22 +360,62 @@ function isStraight(data: ArrayLike<number> | null | undefined): boolean {
 /** The level and upright lines of a path, each from its left or lower end. */
 function straightLines(data: ArrayLike<number> | null | undefined, matrix: Matrix): Box[] {
   const lines: Box[] = [];
-  let before: readonly [number, number] | undefined;
-  for (let at = 0; data && at < data.length && lines.length < 1000; ) {
-    const kind = data[at];
-    if (kind !== 0 && kind !== 1) break;
-    const here = point(matrix, data[at + 1] as number, data[at + 2] as number);
-    if (kind === 1 && before !== undefined && (before[0] === here[0] || before[1] === here[1]))
+  let [before, start]: (readonly [number, number] | undefined)[] = [];
+  const add = (here: readonly [number, number]) => {
+    if (
+      before !== undefined &&
+      (Math.abs(before[0] - here[0]) < 0.1 || Math.abs(before[1] - here[1]) < 0.1)
+    )
       lines.push([
         Math.min(before[0], here[0]),
         Math.min(before[1], here[1]),
         Math.max(before[0], here[0]),
         Math.max(before[1], here[1]),
       ]);
+  };
+  for (let at = 0; data && at < data.length && lines.length < 2000; ) {
+    const kind = data[at];
+    if (kind === 4) {
+      if (start !== undefined) add(start);
+      before = start;
+      at += 1;
+      continue;
+    }
+    if (kind !== 0 && kind !== 1) break;
+    const here = point(matrix, data[at + 1] as number, data[at + 2] as number);
+    if (kind === 1) add(here);
+    else start = here;
     before = here;
     at += 3;
   }
   return lines;
+}
+
+/** The boxes of a path that are so thin that they are lines. */
+function thinBoxes(data: ArrayLike<number> | null | undefined, matrix: Matrix): Box[] {
+  const boxes: Box[] = [];
+  let box: [number, number, number, number] | undefined;
+  const close = () => {
+    if (box !== undefined && Math.min(box[2] - box[0], box[3] - box[1]) < 2) boxes.push(box);
+    box = undefined;
+  };
+  for (let at = 0; data && at < data.length && boxes.length < 2000; ) {
+    const kind = data[at];
+    if (kind === 4) {
+      at += 1;
+      continue;
+    }
+    if (kind !== 0 && kind !== 1) break;
+    if (kind === 0) close();
+    const [x, y] = point(matrix, data[at + 1] as number, data[at + 2] as number);
+    box =
+      box === undefined
+        ? [x, y, x, y]
+        : [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)];
+    at += 3;
+  }
+  close();
+  return boxes;
 }
 
 /** Where a picture whose pixels say how much they cover lets nothing through. */
@@ -470,7 +515,11 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   };
 
   const setFont = async (id: string, size: number) => {
-    if (!fonts.has(id)) fonts.set(id, await loaded<Font>(page.commonObjs, id));
+    if (!fonts.has(id)) {
+      const font = await loaded<Font>(page.commonObjs, id);
+      font?.clearData?.();
+      fonts.set(id, font);
+    }
     now.font = fonts.get(id);
     now.size = size;
   };
@@ -547,6 +596,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
           isShown &&
           text.length <= SIGN_LETTERS &&
           standsOut(colour, ground.colour(x, y), alpha),
+        look: `${colour} ${ground.colour(x, y)}`,
       });
     }
   };
@@ -707,14 +757,16 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
           // A thick line hides as much as a bar.
           if (STROKES.has(how) && wide > 3 && isLevel)
             for (const [x0, y0, x1, y1] of straightLines(data, now.matrix)) {
-              const [across, up] = x0 === x1 ? [wide / 2, 0] : [0, wide / 2];
+              const [across, up] = x1 - x0 < y1 - y0 ? [wide / 2, 0] : [0, wide / 2];
               const bar: Box = [x0 - across, y0 - up, x1 + across, y1 + up];
               ground.paint(both(bar, now.clip), undefined, now.clips, paintOf(now.stroke, at));
             }
-          const thin = Math.min(outline[2] - outline[0], outline[3] - outline[1]) < 2;
           if (!isLevel || !isStraight(data)) {
             if (shapes.length < SHAPES_MAX) shapes.push(both(outline, now.clip));
-          } else if ((thin || !isFilled) && rules.length < RULES_MAX) rules.push(outline);
+          } else if (rules.length < RULES_MAX) {
+            if (STROKES.has(how)) rules.push(...straightLines(data, now.matrix));
+            else if (isFilled) rules.push(...thinBoxes(data, now.matrix));
+          }
         }
         if (clipNext !== undefined) {
           now.clip = both(now.clip, outline);
@@ -858,12 +910,65 @@ function once(letters: readonly Letter[]): Letter[] {
   });
 }
 
+/**
+ * How far apart the letters of a word are set around each letter, in parts of their size: E-401 written w i d e is still one code. Told by most gaps of a
+ * line being the same; the gap of a word is wider than these.
+ */
+function spacingOf(letters: readonly Letter[]): number[] {
+  const apart = letters.map(() => 0);
+  for (let from = 0; from < letters.length; ) {
+    let to = from + 1;
+    const first = letters[from] as Letter;
+    const gaps: number[] = [];
+    for (; to < letters.length; to++) {
+      const [last, next] = [letters[to - 1] as Letter, letters[to] as Letter];
+      if (next.turned || next.y !== first.y || next.size !== first.size || next.x < last.x) break;
+      if (last.text.trim() !== "" && next.text.trim() !== "")
+        gaps.push((next.x - last.end) / next.size);
+    }
+    if (gaps.length > 4) {
+      const middle = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)] as number;
+      const same = gaps.filter((gap) => Math.abs(gap - middle) < 0.03);
+      if (middle > 0.05 && middle < 0.5 && same.length > 0.6 * gaps.length)
+        apart.fill(middle, from, to);
+    }
+    from = to;
+  }
+  return apart;
+}
+
+/** Several spaces in a row are a gap, as between the columns of a list a program printed; two behind the end of a sentence are none. */
+function withoutWideSpaces(letters: readonly Letter[]): Letter[] {
+  const kept: Letter[] = [];
+  let spaces: Letter[] = [];
+  const isSpace = ({ text }: Letter) => text !== "" && text.trim() === "";
+  const flush = () => {
+    const isGap = spaces.length > (/[.:!?]$/.test(kept.at(-1)?.text ?? "") ? 2 : 1);
+    if (!isGap) for (const space of spaces) kept.push(space);
+    spaces = [];
+  };
+  for (const letter of letters) {
+    const last = spaces.at(-1);
+    if (
+      last !== undefined &&
+      (!isSpace(letter) || Math.abs(last.y - letter.y) > 0.05 * letter.size)
+    )
+      flush();
+    (isSpace(letter) ? spaces : kept).push(letter);
+  }
+  flush();
+  return kept;
+}
+
 /** Letters that follow each other on one line without a gap become one piece. */
 function joined(letters: readonly Letter[]): TextPiece[] {
   const pieces: { -readonly [Key in keyof TextPiece]: TextPiece[Key] }[] = [];
   let before: Letter | undefined;
-  for (const letter of letters) {
-    const { text, x, end, y, size, bold, turned, mark } = letter;
+  const all = withoutWideSpaces(letters);
+  const apart = spacingOf(all);
+  for (const [at, letter] of all.entries()) {
+    const wide = (GAP + (apart[at] ?? 0)) * letter.size;
+    const { text, x, end, y, size, bold, turned, mark, look } = letter;
     const last = pieces.at(-1);
     const goesOn =
       last !== undefined &&
@@ -873,15 +978,13 @@ function joined(letters: readonly Letter[]): TextPiece[] {
       last.mark === mark &&
       Math.abs(last.size - size) < 0.05 * size &&
       (turned
-        ? Math.hypot(letter.from[0] - before.to[0], letter.from[1] - before.to[1]) < GAP * size
-        : Math.abs(last.y - y) < 0.05 * size &&
-          x - last.end < GAP * size &&
-          x - last.end > -0.5 * size);
+        ? Math.hypot(letter.from[0] - before.to[0], letter.from[1] - before.to[1]) < wide
+        : Math.abs(last.y - y) < 0.05 * size && x - last.end < wide && x - last.end > -0.5 * size);
     if (goesOn) {
       last.text += text;
       last.x = Math.min(last.x, x);
       last.end = Math.max(last.end, end);
-    } else pieces.push({ text, x, end, y, size, bold, turned, mark });
+    } else pieces.push({ text, x, end, y, size, bold, turned, mark, look });
     before = letter;
   }
   return pieces.filter((piece) => piece.text.trim() !== "");

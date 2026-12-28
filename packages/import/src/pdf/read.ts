@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
 import { extractOutline, registerImageDecoders } from "unpdf";
-import { inOwnOrder, linesOf, type PdfBlock, type Run, runsOf, withScripts } from "./blocks";
+import {
+  hasSigns,
+  inOwnOrder,
+  linesOf,
+  type PdfBlock,
+  type Run,
+  runsOf,
+  withScripts,
+} from "./blocks";
 import {
   type Box,
   type DrawnPicture,
@@ -11,6 +19,7 @@ import {
   readDrawing,
   type TextPiece,
 } from "./drawing";
+import { gridsOf } from "./grid";
 import { blocksByPosition, countSizes, type Sizes, sizesOf } from "./layout";
 import { openPdf } from "./open";
 import { pictureOf } from "./pictures";
@@ -62,7 +71,7 @@ const EDGE = 0.08;
 /** Pages whose letters say how large the running text of the file is. */
 const SAMPLE = 40;
 /** A page is a scan when pictures cover more than this part of it and fewer letters than these are to be seen. */
-const SCAN = { covered: 0.5, letters: 20 } as const;
+const SCAN = { covered: 0.5, whole: 0.85, letters: 20 } as const;
 /** Dots per inch of a scanned page: letters of 7 points stay readable. */
 const SCAN_DPI = 150;
 /** Points of the longer side of any picture. */
@@ -149,24 +158,28 @@ async function readPages(
     };
 
     const letters = new Map<number, number>();
+    let signed = false;
     const step = Math.max(1, Math.floor(total / SAMPLE));
     for (let number = 1; number <= total; number += step) {
       const { page, drawing } = await draw(number);
-      countSizes(runsOf(drawing.texts), letters);
+      const runs = runsOf(drawing.texts);
+      signed ||= hasSigns(runs);
+      countSizes(runs, letters);
       page.cleanup();
     }
-    const sizes = sizesOf(letters);
+    const sizes = { ...sizesOf(letters), signed };
 
     const held: Held[] = [];
     let done = 0;
     const pictures = new Map<string, Made>();
     for (let number = 1; number <= total; number++) {
       const { page, drawing, left } = await draw(number);
+      const tree = (await page.getStructTree().catch(() => null)) as TagNode | null;
       held.push({
         ...{ number, drawing, tooLarge: left },
-        tree: (await page.getStructTree().catch(() => null)) as TagNode | null,
+        tree,
         pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
-        edges: edgeTexts(drawing, number),
+        edges: edgeTexts(drawing, number, tree !== null),
       });
       page.cleanup();
       while (done < number && (number === total || done + 1 + NEIGHBOURS <= number)) {
@@ -247,8 +260,23 @@ const around = (boxes: readonly Box[]): Box => [
   Math.max(...boxes.map((box) => box[3])),
 ];
 
-const isScan = ({ covered, texts }: PageDrawing) =>
-  covered > SCAN.covered && lettersIn(texts) < 4 * SCAN.letters;
+/**
+ * Whether a page is a picture: it covers most of the page, and hardly any letters are to be seen, or fewer than a scanner has laid invisibly below it, or no
+ * more than a stamp of a line or two on a picture of the whole page.
+ */
+function isScan(
+  { covered }: PageDrawing,
+  texts: readonly TextPiece[],
+  hidden: readonly TextPiece[],
+): boolean {
+  if (covered <= SCAN.covered) return false;
+  const letters = lettersIn(texts);
+  return (
+    letters < SCAN.letters ||
+    lettersIn(hidden) > Math.max(letters, SCAN.letters) ||
+    (covered > SCAN.whole && linesOf(runsOf(texts)).length < 3)
+  );
+}
 
 async function picturesOf(
   page: PdfPage,
@@ -258,7 +286,7 @@ async function picturesOf(
 ): Promise<HeldPicture[]> {
   const load = (id: string) => objectOf<Pixels>(page, id);
   // A scanned page comes as one picture, whatever it is made of.
-  const isWhole = isScan(drawing);
+  const isWhole = isScan(drawing, drawing.texts, drawing.unseen);
   const groups = isWhole ? [[...drawing.pictures]] : groupsOf(drawing.pictures);
   const all: HeldPicture[] = [];
   for (const group of groups) {
@@ -291,27 +319,81 @@ interface EdgeText {
   readonly run: Run;
   /** What names it on another page: its place and words, with one number of it as far from the number of the page as it is. */
   readonly keys: readonly string[];
+  /** As many texts beside each other as the lines below have: it may be the head of a table that goes on. */
+  readonly isHead: boolean;
 }
 
 const isAtEdge = ({ y }: { readonly y: number }, height: number, edge = EDGE) =>
   y > height * (1 - edge) || y < height * edge;
 
-function edgeTexts({ texts, height }: PageDrawing, page: number): EdgeText[] {
-  return runsOf(texts.filter((piece) => !piece.turned && isAtEdge(piece, height))).map((run) => {
-    const place = `${Math.round(run.y / 3)}`;
-    const text = run.text.trim();
-    const numbers = [...text.matchAll(/\d{1,6}/g)].slice(0, 5);
-    return {
-      run,
-      keys: [
-        `${place} ${text}`,
-        ...numbers.map(
-          ({ 0: number, index }) =>
-            `${place} ${text.slice(0, index)}<${Number(number) - page}>${text.slice(index + number.length)}`,
-        ),
-      ],
-    };
+function edgeTexts(
+  { texts, height, rules }: PageDrawing,
+  page: number,
+  hasTags: boolean,
+): EdgeText[] {
+  const lines = linesOf(runsOf(texts.filter((piece) => !piece.turned)));
+  const isContent = (run: Run) =>
+    hasTags &&
+    texts.some(({ mark, x, y }) => typeof mark === "number" && y === run.y && x === run.x);
+  // The rows of a drawn table are none either, however far its head stands from them.
+  const grids = gridsOf(rules);
+  const isInGrid = ({ x, y }: Run) =>
+    grids.some(({ box: [x0, y0, x1, y1] }) => x > x0 && x < x1 && y > y0 && y < y1);
+  const above = apartFromText(lines);
+  const heads = new Set(above.filter((line) => isLikeHead(line, lines.slice(above.length))).flat());
+  return [...above, ...apartFromText([...lines].reverse())]
+    .flat()
+    .filter((run) => isAtEdge(run, height) && !isContent(run) && !isInGrid(run))
+    .map((run) => {
+      const place = `${Math.round(run.y / 3)}`;
+      const text = run.text.trim();
+      const numbers = [...text.matchAll(/(?<![\p{L}\d.,-])\d{1,6}(?![\p{L}\d.,-])/gu)].slice(0, 5);
+      return {
+        run,
+        isHead: heads.has(run),
+        keys: [
+          `${place} ${text}`,
+          ...numbers.map(
+            ({ 0: number, index }) =>
+              `${place} ${text.slice(0, index)}<${Number(number) - page}>${text.slice(index + number.length)}`,
+          ),
+        ],
+      };
+    });
+}
+
+/** Whether a line has as many texts beside each other as the next lines have columns of short ones. */
+function isLikeHead(line: readonly Run[], below: readonly (readonly Run[])[]): boolean {
+  const rows = below.slice(0, 6);
+  if (
+    line.length < 2 ||
+    !rows.some((row) => row.length > 1 && row.some(({ text }) => text.length <= 24))
+  )
+    return false;
+  let [end, columns] = [Number.NEGATIVE_INFINITY, 0];
+  for (const run of rows.flat().sort((a, b) => a.x - b.x)) {
+    if (run.x >= end) columns++;
+    end = Math.max(end, run.end);
+  }
+  return columns === line.length;
+}
+
+/**
+ * The first lines of a page, up to the first gap that is clearly wider than the usual step: a header stands apart from the text, while the first row of a
+ * table stands as far from the second one as all others do.
+ */
+function apartFromText(lines: readonly (readonly Run[])[]): readonly (readonly Run[])[] {
+  const steps = lines
+    .slice(1)
+    .map((line, at) => Math.abs((lines[at]?.[0]?.y ?? 0) - (line[0]?.y ?? 0)));
+  const usual = [...steps].sort((a, b) => a - b)[Math.floor(steps.length / 2)] ?? 0;
+  const gap = steps.findIndex((step, at) => {
+    const size = Math.max(lines[at]?.[0]?.size ?? 0, lines[at + 1]?.[0]?.size ?? 0);
+    return step > Math.max(1.8 * size, 1.35 * usual);
   });
+  // A page with a header and a line or two has no usual step.
+  if (gap === -1) return steps.length < 3 ? lines.slice(0, 1) : [];
+  return lines.slice(0, gap + 1);
 }
 
 /** What stands at the same place on more than half of the pages around, and on two at least. */
@@ -327,12 +409,17 @@ function runningOf<T>(near: readonly Held[], keysOf: (page: Held) => Iterable<T>
 async function textOfPage(
   own: Held,
   near: readonly Held[],
-  sizes: Sizes,
+  sizes: Sizes & { readonly signed: boolean },
   outline: Outline,
   options: PdfOptions,
 ): Promise<PdfPageText> {
   const { number, drawing } = own;
   const runningKeys = runningOf(near, ({ edges }) => edges.flatMap(({ keys }) => keys));
+  // The head of a table that goes on from page to page stands like a header, too. A header stands above other texts as well.
+  const others = new Set(
+    near.flatMap(({ edges }) => edges.flatMap(({ keys, isHead }) => (isHead ? [] : keys))),
+  );
+  for (const key of [...runningKeys]) if (!others.has(key)) runningKeys.delete(key);
   const running = own.edges.filter(({ keys }) => keys.some((key) => runningKeys.has(key)));
   // Only the text that repeats itself: beside it, on the same line, may stand something that does not.
   const isRunning = ({ y, x, end, turned }: TextPiece) =>
@@ -352,8 +439,8 @@ async function textOfPage(
   const lose = (code: PdfLost, count: number) => {
     if (count > 0) lost[code] = (lost[code] ?? 0) + count;
   };
-  const isScanned = drawing.covered > SCAN.covered && lettersIn(texts) < SCAN.letters;
   const hidden = drawing.unseen.filter((piece) => piece.text.trim() !== "");
+  const isScanned = isScan(drawing, texts, hidden);
   let read = texts;
   let recognised: PdfBlock[] = [];
   if (isScanned) {
@@ -386,7 +473,7 @@ async function textOfPage(
         drawing.texts.filter(({ mark, turned }) => mark === "artifact" && !turned),
       );
   const byPosition = (pieces: readonly TextPiece[], pictures: readonly Box[]) =>
-    blocksByPosition(runsOf(pieces) as Run[], drawing.width, sizes, pictures);
+    blocksByPosition(runsOf(pieces, sizes.signed), drawing.width, sizes, pictures, drawing.rules);
   const blocks: PdfBlock[] =
     tagged === undefined
       ? byPosition(

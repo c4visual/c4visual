@@ -1,41 +1,8 @@
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { type PdfPageText, readPdf } from "../src/pdf/index";
-import { line, type PageContent, type PdfParts, pdfFile, stream } from "./pdf-fixtures";
-
-interface Read {
-  readonly pages: PdfPageText[];
-  readonly pictures: Uint8Array[];
-}
-
-async function readAll(file: Uint8Array, options: { pictures?: boolean } = {}): Promise<Read> {
-  const pages: PdfPageText[] = [];
-  const pictures: Uint8Array[] = [];
-  await readPdf(file, {
-    ...{ pages: 100, copyAllowed: false, clean: (text) => text.replaceAll("\u200b", "") },
-    ...(options.pictures === false
-      ? {}
-      : { take: async (png: Uint8Array) => `P${pictures.push(png)}` }),
-    page: async (page) => void pages.push(page),
-  });
-  return { pages, pictures };
-}
-
-const read = (pages: readonly (string | PageContent)[], parts?: PdfParts) =>
-  readAll(
-    pdfFile(
-      pages.map((page) => (typeof page === "string" ? { draw: page } : page)),
-      parts,
-    ),
-  );
-
-const only = async (draw: string, parts?: PdfParts): Promise<PdfPageText> =>
-  (await read([draw], parts)).pages[0] as PdfPageText;
-
-/** Texts of one line, each at its own place. */
-const row = (y: number, ...cells: readonly (readonly [x: number, text: string])[]) =>
-  cells.map(([x, text]) => line(text, x, y, 8)).join("");
+import { line, pdfFile, stream } from "./pdf-fixtures";
+import { gaps, head, only, read, readAll, row } from "./pdf-reading";
 
 test("headings by their size, paragraphs, a cut word and a code over two lines", async () => {
   const page = await only(
@@ -64,7 +31,7 @@ test("a list keeps its numbers, and text that looks like Markdown stays text", a
 
 test("a table whose cells are certain is a table", async () => {
   const page = await only(
-    row(140, [20, "Meldung"], [90, "Bedeutung"]) +
+    head(140, [20, "Meldung"], [90, "Bedeutung"]) +
       row(126, [20, "MES-101"], [90, "Kein Auftrag"]) +
       row(112, [20, "MES-305"], [90, "Falsche Maschine"]),
   );
@@ -119,12 +86,12 @@ test("two columns are read one after the other, a table in one of them included"
     line("Und noch ein Satz dazu.", 10, 110, 5.6);
   const { text } = await only(draw);
   expect(text.startsWith(left.join(" "))).toBe(true);
-  expect(text).toContain("| LA | Lager |");
+  expect(text).toMatch(/^LA {2,}Lager$/m);
 });
 
 test("rows below a head that stands apart are rows of their own", async () => {
   const { text } = await only(
-    row(150, [20, "Code"], [70, "Meldung"], [140, "Druck"]) +
+    head(150, [20, "Code"], [70, "Meldung"], [140, "Druck"]) +
       row(130, [20, "E1"], [70, "Kein Druck"], [140, "4 bar"]) +
       row(118, [20, "E2"], [70, "Klappe offen"], [140, "0"]) +
       row(106, [20, "E3"], [70, "Motor hei\\337"], [140, "90 C"]),
@@ -140,19 +107,35 @@ test("rows in groups are not certain: two lines close together may be one row or
   const page = await only(
     [150, 140, 122, 112].map((y, at) => row(y, [20, `E${at}`], [90, `Text ${at}`])).join(""),
   );
-  expect(page.text.replace(/ {2,}/g, " … ")).toBe(
-    "```\nE0 … Text 0\nE1 … Text 1\nE2 … Text 2\nE3 … Text 3\n```",
+  expect(gaps(page.text)).toBe("```\nE0 … Text 0\nE1 … Text 1\nE2 … Text 2\nE3 … Text 3\n```");
+});
+
+test("a line that goes on in a cell joins it only where lines are drawn between the rows", async () => {
+  const cells =
+    head(150, [20, "Code"], [90, "Ursache"]) +
+    row(135, [20, "E1"], [90, "Druck zu"]) +
+    row(126, [90, "niedrig"]) +
+    row(111, [20, "E2"], [90, "Klappe"]) +
+    row(96, [20, "E3"], [90, "Motor"]);
+  const rule = (y: number) => `20 ${y} 110 0.5 re f `;
+  const drawn = await only(cells + [145, 121, 106].map(rule).join(""));
+  expect(drawn.text).toContain("| E1 | Druck zu niedrig |");
+  const open = await only(cells);
+  expect(gaps(open.text)).toBe(
+    "```\nCode … Ursache\nE1 … Druck zu\n … niedrig\nE2 … Klappe\nE3 … Motor\n```",
   );
 });
 
-test("a line that goes on in a cell joins it when rows stand clearly further apart", async () => {
-  const { text } = await only(
-    row(150, [20, "E1"], [90, "Druck zu"]) +
-      row(141, [90, "niedrig"]) +
-      row(126, [20, "E2"], [90, "Klappe"]) +
-      row(111, [20, "E3"], [90, "Motor"]),
+test("lines drawn between groups of rows do not make one row of each group", async () => {
+  const page = await only(
+    head(150, [20, "Lampe"], [70, "Code"], [130, "Druck"]) +
+      row(135, [20, "Rot"], [70, "MES-101"], [130, "5 bar"]) +
+      row(125, [70, "MES-102"]) +
+      row(115, [70, "MES-103"], [130, "7 bar"]) +
+      row(100, [20, "Gelb"], [70, "MES-201"], [130, "9 bar"]) +
+      [145, 110, 95].map((y) => `20 ${y} 140 0.5 re f `).join(""),
   );
-  expect(text).toContain("| E1 | Druck zu niedrig |");
+  expect(gaps(page.text)).toContain("\n … MES-102\n … MES-103 … 7 bar\n");
 });
 
 test("raised and lowered figures never become digits of the number before them", async () => {
@@ -203,8 +186,8 @@ test("a table from edge to edge above two columns stays whole", async () => {
       prose(10, 110, "Links", 9) +
       prose(110, 107, "Rechts", 6),
   );
-  expect(text.startsWith("| KST-0 | Ursache 0 | Schritt 0 |")).toBe(true);
-  expect(text).toContain("| KST-5 | Ursache 5 | Schritt 5 |");
+  expect(gaps(text).startsWith("```\nKST-0 … Ursache 0 … Schritt 0\n")).toBe(true);
+  expect(gaps(text)).toContain("\nKST-5 … Ursache 5 … Schritt 5\n```");
   // The left column goes on where the right one has ended.
   expect(text.indexOf("Links Zeile 9")).toBeLessThan(text.indexOf("Rechts Zeile 1"));
 });
@@ -482,7 +465,7 @@ test("a table inside a box with a text of its own stays a table", async () => {
   ).toBe("Werte:\n\n| Farbe | Folge |\n| --- | --- |\n| Rot | Halt |");
 });
 
-test("rows of a tagged table that contradict each other are read by where they stand", async () => {
+test("rows of a tagged table that contradict each other stay as they are printed", async () => {
   // Three columns, but no row has all of them, and the file knows of two only.
   const rows: Tag = ["Table", ["TR", ["TD", 0], ["TD", 1]], ["TR", ["TD", 2], ["TD", 3]]];
   const page = await textWith(rows, [
@@ -491,30 +474,50 @@ test("rows of a tagged table that contradict each other are read by where they s
     ["Soll 10 bar", 20, 145],
     ["Ist 12 bar", 140, 145],
   ]);
-  expect(page).toBe(
-    "| Pumpe | Freigabe |  |\n| --- | --- | --- |\n| Soll 10 bar |  | Ist 12 bar |",
-  );
+  expect(page).toMatch(/^```\nPumpe {2,}Freigabe\nSoll 10 bar {12,}Ist 12 bar\n```$/);
 });
 
-test("numbers that end below each other belong to the head at the left edge of their column", async () => {
+test("tagged lines of texts beside each other keep their gaps, below each other", async () => {
+  const text = await textWith(
+    ["Document", ["H1", 0], ["P", 1, 2, 3], ["P", 4, 5, 6], ["P", 7, 8], ["P", 9]],
+    [
+      ["Schichtwerte", 20, 180],
+      ["Schicht", 20, 160],
+      ["Soll", 80, 160],
+      ["Ist", 140, 160],
+      ["Frueh", 20, 148],
+      ["120", 80, 148],
+      ["118", 140, 148],
+      ["Spaet", 20, 136],
+      ["85", 140, 136],
+      ["Danach folgt ein Satz.", 20, 110],
+    ],
+  );
+  expect(gaps(text ?? "")).toBe(
+    "# Schichtwerte\n\n```\nSchicht … Soll … Ist\nFrueh … 120 … 118\nSpaet … 85\n```\n\nDanach folgt ein Satz.",
+  );
+  const [, , , names = "", , late = ""] = (text ?? "").split("\n");
+  expect(late.indexOf("85")).toBe(names.indexOf("Ist"));
+});
+
+test("a number closer to the head of the next column than to its own is not brought below one", async () => {
   // As a sheet writes it: heads on the left, numbers on the right of their column.
   const right = (end: number, text: string): [number, string] => [
     end - 8 * 0.556 * text.length,
     text,
   ];
-  const { text } = await only(
-    row(150, [10, "Gang"], [50, "Gut"], [100, "Ausschuss"], [150, "Notiz"]) +
-      row(140, [10, "AG-1"], right(94, "37"), right(144, "1")) +
-      row(130, [10, "AG-2"], right(94, "1702")) +
-      row(120, [10, "AG-3"], right(94, "148"), right(144, "14"), [150, "neu"]),
+  const { text, lost } = await only(
+    head(150, [10, "Gang"], [50, "Gut"], [100, "Ausschuss"], [150, "Notiz"]) +
+      row(140, [10, "AG-1"], right(98, "37"), right(148, "1")) +
+      row(130, [10, "AG-2"], right(98, "1702")) +
+      row(120, [10, "AG-3"], right(98, "148"), right(148, "14"), [150, "neu"]),
   );
-  expect(text.split("\n").slice(0, 5)).toEqual([
-    "| Gang | Gut | Ausschuss | Notiz |",
-    "| --- | --- | --- | --- |",
-    "| AG-1 | 37 | 1 |  |",
-    "| AG-2 | 1702 |  |  |",
-    "| AG-3 | 148 | 14 | neu |",
+  expect(gaps(text).split("\n").slice(0, 3)).toEqual([
+    "```",
+    "Gang … Gut … Ausschuss … Notiz",
+    "AG-1 … 37 … 1",
   ]);
+  expect(lost).toEqual({ "table-printed": 1 });
 });
 
 test("two short lists beside each other are two lists, steps beside each other are steps", async () => {
@@ -630,6 +633,21 @@ test("the letters a scanner has recognised come marked, in its own order", async
   expect(pages[0]?.lost).toEqual({ scanned: 1, "recognised-text": 1 });
 });
 
+test("a stamp printed on a scan does not hide that it is one", async () => {
+  const { pages } = await read(
+    [
+      `q 200 0 0 200 0 0 cm /A Do Q 3 Tr ${line("Drehmoment 25 Nm an allen Schrauben", 20, 150, 8)}0 Tr ${line("Kopie aus dem Normenarchiv, Nutzer 4711", 10, 100, 6)}`,
+    ],
+    {
+      objects: [image(2, 2, Buffer.alloc(4, 200), "/ColorSpace /DeviceGray")],
+      resources: "/XObject << /A 5 0 R >>",
+    },
+  );
+  expect(pages[0]?.text).toContain("Drehmoment 25 Nm an allen Schrauben");
+  expect(pages[0]?.text).toContain("Kopie aus dem Normenarchiv, Nutzer 4711");
+  expect(pages[0]?.lost).toEqual({ scanned: 1, "recognised-text": 1 });
+});
+
 test("without pictures a scan is still named, and a sign of a few points is no picture", async () => {
   const parts = {
     objects: [image(2, 2, Buffer.alloc(12, 9))],
@@ -656,4 +674,13 @@ test("the MES manual: every code, the table over two pages, the scan named", asy
   expect(pages[1]?.text).toContain("| Rot | steht ohne Grund | innerhalb von 5 Minuten");
   expect(pages.flatMap(({ number, lost }) => (lost.scanned ? [number] : []))).toEqual([9]);
   expect(pages.some(({ lost }) => lost["table-printed"])).toBe(false);
+});
+
+test("an embedded font says by its name that it is bold: so the head of a printed table is one", async () => {
+  const { pages } = await readAll(
+    new Uint8Array(readFileSync(new URL("pdf-samples/02-chromium.pdf", material))),
+  );
+  expect(pages[0]?.text).toContain(
+    "| Schnittstelle | Von | Nach | Verfahren | Takt | Meldung bei Fehler |\n| --- |",
+  );
 });

@@ -49,6 +49,8 @@ export async function openPdf(
       // Nothing is drawn here, so no font of the machine is needed, and nothing is ever fetched.
       ...{ useSystemFonts: false, disableFontFace: true, enableXfa: false },
       ...{ disableAutoFetch: true, disableStream: true, disableRange: true },
+      // With it comes the name of a font: only that says whether an embedded one is bold.
+      fontExtraProperties: true,
       // Pixels as they are, for pictures that go on as PNG.
       ...{ isOffscreenCanvasSupported: false, isImageDecoderSupported: false },
       // It names a picture it leaves out for its size in a warning only. `readPdf` counts these; none reaches the console.
