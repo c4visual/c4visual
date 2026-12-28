@@ -82,7 +82,7 @@ hundreds of thousands of pages.
 - **Same is the same to the letter** (`content_hash`), but for where its links lead: „5 mW“ and „5 MW“ are two texts, although `text_hash`, which only finds pages again, takes them for one. A page that was not read is counted as such and nowhere else.
 - **A source with content keeps its kind** (`conflict`), since the addresses hang on it.
 - **An address without a page** says since when, if it had one (`knowledge_gone_pages`, `knowledge_page_gone`): `rememberGone` when a state is replaced, `takeOut` when a page is taken out of the state in use. The table holds the address and the day, nothing that says what the page was
-  or why it went, and the answer does not tell the two apart. Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
+  or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
 - **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state.
 
 **Finding a page again** (`editions.ts`, pure): by its text where that stands alone; by its reference where that names it in every edition (the page of the file itself, a page of a zip by its path); by its title below the same page, by its place where as many pages are left on both sides between two

@@ -31,7 +31,13 @@ export function isPossiblyOutdated(
   now: Date,
   months = KNOWLEDGE_OUTDATED_MONTHS,
 ): boolean {
-  const end = new Date(kind === "files" && date !== null ? date : readAt);
+  return now >= outdatedFrom(new Date(kind === "files" && date !== null ? date : readAt), months);
+}
+
+/** `months` after `day`; on the last day of a month that is too short. */
+export function outdatedFrom(day: Date, months: number): Date {
+  const end = new Date(day);
   end.setUTCMonth(end.getUTCMonth() + months);
-  return now >= end;
+  if (end.getUTCDate() !== day.getUTCDate()) end.setUTCDate(0);
+  return end;
 }

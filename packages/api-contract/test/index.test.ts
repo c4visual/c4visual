@@ -995,6 +995,7 @@ test("the package exports exactly the documented runtime API", () => {
     "mailTopicOf",
     "movedPathsProblem",
     "normalizeLocalUsername",
+    "outdatedFrom",
     "parseRequest",
     "parseScenarioArchiveRef",
     "passwordProblem",
