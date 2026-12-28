@@ -7,7 +7,7 @@
  * shows the archived processes under the map instead of the active ones (#272); `status=approved`
  * (or `draft`, `in_review`, `rework`, `none` for „ohne Status“) lists only the processes with that
  * review status (#402). `report=<id>` opens the maturity panel with that AI review report (#399:
- * the link of an AI proposal).
+ * the link of an AI proposal). `goal=people` or `goal=system&goalSystem=erp` opens it as well: what „Was hilft als Nächstes?“ is asked for (#727).
  */
 import {
   type CompanyModel,
@@ -39,6 +39,10 @@ export interface ProcessMapSearch {
   readonly report?: string;
   /** The cards' review status filter (#402): a status, or `none` for „ohne Status“. */
   readonly status?: ReviewStatusFilter;
+  /** What „Was hilft als Nächstes?“ puts first; absent: in general. */
+  readonly goal?: "system" | "people";
+  /** The system of `goal=system`, by its id. */
+  readonly goalSystem?: string;
 }
 
 /** The longest id the address carries. */
@@ -58,6 +62,7 @@ export function parseProcessMapSearch(search: Record<string, unknown>): ProcessM
   const area = id(search.area);
   const stage = id(search.stage);
   const process = id(search.process);
+  const goalSystem = id(search.goalSystem);
   return {
     ...(stream === undefined ? {} : { stream }),
     ...(area === undefined ? {} : { area }),
@@ -69,6 +74,8 @@ export function parseProcessMapSearch(search: Record<string, unknown>): ProcessM
       ? { report: search.report }
       : {}),
     ...(isReviewStatusFilter(search.status) ? { status: search.status } : {}),
+    ...(search.goal === "people" || search.goal === "system" ? { goal: search.goal } : {}),
+    ...(search.goal === "system" && goalSystem !== undefined ? { goalSystem } : {}),
   };
 }
 

@@ -82,6 +82,11 @@ the current model represents. Show Management the [views](../use/read-the-archit
 important findings and the known open questions. Further changes can go through proposals and
 scenarios without losing that baseline.
 
+## Bring one process to the end first
+
+Start with one value stream and open the maturity badge above its map: **What helps next?** names three steps, who does each and what it is good for
+([See what helps next](../use/process-map.md#see-what-helps-next)). Bring one process to the point where people can rely on it before you begin with all of them.
+
 ## Walk the processes along the value streams
 
 Once the departments' processes are in, discuss how they connect. An Expert declares the value

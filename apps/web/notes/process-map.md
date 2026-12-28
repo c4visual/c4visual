@@ -71,6 +71,11 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   the map (`process-list-page.tsx`, „Aktiv“ / „Archiviert (n)“, shown once the area has an
   archived process) to the archived ones, each with „Wiederherstellen“; the map itself never
   draws an archived process (`activeProcesses`).
+- **„Was hilft als Nächstes?“** (#727, `next-steps.tsx`, `next-steps-data.ts`): `valueStreamNextSteps` of `packages/model` with `documentStatesQuery` and `openReportsQuery`. Nothing is worked
+  out before both have answered, or the steps would jump. A failed one is passed as left out: its checks are „nicht bekannt“, and that is said. On a fixed version and in the public demo there are no
+  reports to ask for. The goal is `?goal=` and `?goalSystem=`, which open the panel. Put aside: `c4v.nextSteps.putAside.<user id>`, by ref and value stream, marks of keys and digests, never names; one
+  that is no step any more is dropped. The dialog that names the owner stands in the section, because its step goes when it is saved. Who gets
+  a button follows the rules of the place it leads to (`useMay`). Tests: `test/next-steps.test.tsx`, `e2e/demo-case/next-steps.spec.ts`.
 - **Maturity** (#396, `maturity-panel.tsx`, `maturity.ts`): `valueStreamMaturity` of
   `packages/model` on the main thread (the compiled model and its step order: a few journeys per
   stream, cheap beside a layout). The badge („Reifegrad 6,4 / 10“, or „noch nicht bewertbar“)

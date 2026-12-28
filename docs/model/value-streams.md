@@ -301,7 +301,7 @@ Target fit 13 %). A value stream without a target scores as if the dimension did
 The score is no finding: it adds no diagnostic and changes none. In the demo company the
 Maschinenauftrag scores 8.6 (8.5 without its target: 111 of 117 steps run where the target says,
 Target fit 95 %) and the Aftermarket-Auftrag, which states no target, 8.0; both lose most in
-Steering (no process has a lifecycle yet, and most of the Aftermarket-Auftrag have no owner) and in Data (most fields have no
+Steering (no process has a lifecycle yet, two of the Maschinenauftrag and most of the Aftermarket-Auftrag have no owner) and in Data (most fields have no
 description), the Aftermarket-Auftrag also in Coverage (several of its processes are not approved
 yet).
 

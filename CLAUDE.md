@@ -13,9 +13,8 @@ package goes into its `CLAUDE.md`. No change logs, no dated amendments, no numbe
 **C4visual** merges department architecture files into one **company architecture** for
 manufacturing SMEs (200–1500 employees, ERP-centric). Departments describe their roles, processes
 (BPMN), system usage and local tools. IT maintains a catalog of systems, Stammdaten (master data),
-interfaces, capabilities and shop-floor (OT) assets. C4visual merges everything, finds gaps
-(Medienbrüche, missing leading systems, shadow IT) and renders audience-specific views for
-**Management**, **KeyUsers** and **Experts**.
+interfaces, capabilities and shop-floor (OT) assets. C4visual finds gaps (Medienbrüche, missing leading
+systems, shadow IT) and renders views for **Management**, **KeyUsers** and **Experts**.
 
 It takes the C4 idea "one model, many views" with its own DSL (`.c4v`). Self-hosted, MIT.
 
@@ -167,11 +166,11 @@ Work is tracked as GitHub Issues: [workflow.md](docs/process/workflow.md). `/sto
 stories, `/story-start <n>` claims one (the pushed branch `story/<n>` is the lock), `/story-finish`
 verifies, rebases and opens the PR. Contributors work in a fork ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
-- One story per session, each in its own git worktree. Stay in its scope; new findings become new issues.
-- **The owner reviews and squash-merges every PR.** A session stops at an open PR with green CI; it never
-  merges and never pushes to `main`.
-- Shared hot spots (this file, the spec, the example workspace, i18n, diagnostic codes, ADR numbers,
-  migrations) follow the rules in the workflow doc.
+- One story per session, each in its own worktree. Stay in its scope; new findings become issues.
+- **A story session stops at an open PR with green CI.** The coordinating session reads the PR and squash-merges it
+  when all required checks are green, on the owner's standing word. Nobody pushes to `main` directly. Releases, tags,
+  ADRs and changes to security or access rights wait for the owner.
+- Shared hot spots (this file, the spec, i18n, ADR numbers, migrations …): see the workflow doc.
 - One full server suite at a time on one machine; beside another, run only the server test files you
   changed. Never raise a timeout: a slow test does less work.
 
