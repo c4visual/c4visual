@@ -1,0 +1,90 @@
+// The search of the knowledge base (#665) on a real PostgreSQL: one second for each search. The times with real pages stand in notes/knowledge-search.md. Skipped
+// unless C4V_TEST_DATABASE_URL points at a server (see postgres.test.ts). The database makes the passages itself, which takes a fifth of the time.
+import { randomBytes } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
+import { migrateDatabase } from "../src/db/migrate.ts";
+import { KnowledgeSearch } from "../src/search/knowledge-search.ts";
+import { PASSAGE_FORMAT, PassageIndex } from "../src/search/passage-index.ts";
+import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+
+const adminUrl = process.env.C4V_TEST_DATABASE_URL;
+const name = `c4v_test_${randomBytes(6).toString("hex")}`;
+let connection: DatabaseConnection | undefined;
+
+beforeAll(async () => {
+  if (!adminUrl) return;
+  const client = new Client({ connectionString: adminUrl });
+  await client.connect();
+  await client.query(`create database ${name}`);
+  await client.end();
+  const url = new URL(adminUrl);
+  url.pathname = `/${name}`;
+  connection = connectDatabase(url.toString());
+  await migrateDatabase(connection.db);
+});
+
+const PASSAGES = 20_000;
+
+/** Pages of 10 passages. A passage has about 40 words, the commonest in every second one, and a code of its own. */
+beforeAll(async () => {
+  if (!connection) return;
+  const { db } = connection;
+  for (const step of [
+    // Filled first and sorted in afterwards, which takes a fifth of the time.
+    sql`drop index search_passages_terms_idx`,
+    sql`insert into knowledge_sources (element, kind, name, publisher, created_at) values ('element:erp', 'files', 'Handbuch', 'vendor', now())`,
+    sql`insert into knowledge_states (source, status, prepared_kind, uploaded, report, created_at, changed_at)
+      select id, 'live', 'schedule', false, '{}', now(), now() from knowledge_sources`,
+    sql`update knowledge_sources s set live_state = (select id from knowledge_states where source = s.id)`,
+    sql`insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
+      select s.id, n, 'Seite ' || n, '', 0, '{"kind":"file","file":"a.pdf"}', '[]', '{}', n from knowledge_sources s, generate_series(1, ${PASSAGES / 10}::int) n`,
+    sql`insert into knowledge_state_pages (state, key, address, page, position, read_at)
+      select s.live_state, md5(p.reference), md5(p.reference), p.id, 0, now() from knowledge_pages p join knowledge_sources s on s.id = p.source`,
+    sql`with words as (
+        select g, array_agg(distinct 'wort' || translate(floor(4000 * power(random(), 2))::int::text, '0123456789', 'abcdefghij')) as terms
+        from generate_series(0, 499) g, generate_series(1, 40) group by g)
+      insert into search_passages (page, format, number, path, text, length, terms, times)
+      select p.id, ${PASSAGE_FORMAT}, n, array[p.title], 'Im Lager wird gebucht.', 40,
+        array_append(w.terms, 'ek-' || p.id * 10 + n), array_fill(1, array[cardinality(w.terms) + 1])
+      from knowledge_pages p cross join generate_series(0, 9) n join words w on w.g = (p.id * 10 + n) % 500`,
+    sql`create index search_passages_terms_idx on search_passages using gin (terms) with (fastupdate = off)`,
+    sql`insert into search_terms select term, count(*) from search_passages, unnest(terms) as term group by term`,
+    sql`insert into search_totals values (1, ${PASSAGES}, ${PASSAGES * 40})`,
+    sql`analyze`,
+  ])
+    await db.execute(step);
+});
+
+afterAll(async () => {
+  if (!adminUrl) return;
+  await connection?.close();
+  await dropOwnedPostgresDatabase(adminUrl, name);
+});
+
+describe.skipIf(!adminUrl)("20,000 passages", () => {
+  test("a code, a few words and a whole question are answered within a second", async () => {
+    const { db } = connection as DatabaseConnection;
+    const models = () => ({ getCompiled: async () => null }) as never;
+    const index = new PassageIndex({ db, models, log: { error: () => {} } });
+    const search = new KnowledgeSearch({ db, models, index, statesOnMain: async () => [] });
+    const reader = { principal: { userId: "a", role: "viewer", tokenId: null } } as const;
+    const ask = async (query: string) => {
+      const begin = performance.now();
+      const { answer } = await search.search(reader, { queries: [query], limit: 20 }, "a");
+      expect(performance.now() - begin, query).toBeLessThan(1000);
+      return answer;
+    };
+    const word = (at: number) =>
+      `wort${[...String(at)].map((digit) => "abcdefghij"[Number(digit)]).join("")}`;
+    // Looks once whether every page has its passages.
+    await ask(word(1));
+    const [code] = (await ask("ek-10011")).pages;
+    expect(code?.title).toBe("Seite 1001");
+    expect((await ask([0, 1, 2].map(word).join(" "))).pages).toHaveLength(20);
+    const question = Array.from({ length: 25 }, (_, at) => word(at * at)).join(" ");
+    expect((await ask(`${question} ek-10011`)).pages[0]?.title).toBe("Seite 1001");
+  });
+});

@@ -832,6 +832,14 @@
         "unreachable": "Der Container war nicht erreichbar."
       },
       "retry": "Erneut versuchen",
+      "search": {
+        "building": "Der Index wird gerade erstellt: {{passages}} Abschnitte bisher. Die Suche findet schon, was da ist.",
+        "complete": "{{passages}} Abschnitte, gefunden wird nach Wörtern.",
+        "error": "Der Index ließ sich nicht neu aufbauen. Bitte versuchen Sie es noch einmal.",
+        "hint": "Die Suche im Wissen geht durch Dokumente, Datenlexikon und Seiten von außen. Ihr Index ist aus ihnen abgeleitet und erstellt sich selbst.",
+        "panel": "Suche",
+        "rebuild": "Index neu aufbauen"
+      },
       "selfTest": {
         "done": "Erfolgreich, {{at}}",
         "failed": "Fehlgeschlagen, {{at}}. {{reason}}",

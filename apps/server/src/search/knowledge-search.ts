@@ -1,0 +1,588 @@
+import {
+  isPossiblyOutdated,
+  type KnowledgeDocumentHit,
+  type KnowledgeLayer,
+  type KnowledgePageHit,
+  type KnowledgeSearchRequest,
+  type KnowledgeSearchResponse,
+  type KnowledgeTableHit,
+} from "@c4visual/api-contract";
+import {
+  type CompanyModel,
+  compareStrings,
+  type DocumentKey,
+  documentsOfSystemSteps,
+  type ElementKey,
+  elementsOfKind,
+  type ModelDocument,
+  type ModelElement,
+  portfolioValue,
+} from "@c4visual/model";
+import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import type { Database } from "../db/client.ts";
+import {
+  knowledgePages,
+  knowledgeSources,
+  knowledgeStatePages,
+  knowledgeStates,
+  searchPassages,
+} from "../db/schema.ts";
+import type { DocumentStates } from "../documents/approvals.ts";
+import {
+  passageOf,
+  type SearchPiece,
+  searchableText,
+  searchWords,
+} from "../documents/search-text.ts";
+import { ApiProblem } from "../errors.ts";
+import { findTables } from "../knowledge/dictionary.ts";
+import type { SourceRow, StateRow } from "../knowledge/rows.ts";
+import { asksForAi, type KnowledgeReader } from "../knowledge/sources.ts";
+import type { CompiledRef, ModelService } from "../model/model-service.ts";
+import { KeyedLock, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
+import type { PassageIndex } from "./passage-index.ts";
+import { codesOf, PART, partsOf, spellingsOf, wordsOf } from "./words.ts";
+
+// The search of the knowledge base (#665, ADR-0053 §10) by words: BM25 over the passages of the index, codes and exact names in front. What was asked for
+// is written nowhere: it stands in no log, no error and no table.
+
+/** Longer nobody waits for the searches of others. */
+const WAIT_MS = 10_000;
+/** A search makes so much of a missing index itself. */
+const FILL_MS = 2000;
+/** The index is asked for the rarest words until so many passages have one of them; all words then rank these. */
+const CANDIDATES = 20_000;
+/** With fewer hits than this, all words are asked for after all. */
+const ENOUGH = 20;
+/** Pages of one list that are looked at further; the systems are counted among the first of them. */
+const RANKED = 200;
+const COUNTED = 100;
+/** Up to so many words somebody types names; more are a question, whose words are not searched inside other words. */
+const TYPED_WORDS = 4;
+/** What a word inside another one, or a part of a code, is worth beside the word itself. */
+const PART_WORTH = 0.5;
+/** Words that contain a typed one, the commonest first; more of them only cost time. */
+const CONTAINING_MAX = 20;
+/** Characters of a passage that has none of the words as they are marked. */
+const EXCERPT = 220;
+/** Names of one search that are looked up in the dictionaries. */
+const NAMES_MAX = 3;
+
+interface Term {
+  readonly term: string;
+  readonly weight: number;
+  readonly passages: number;
+}
+
+/** What one search asks the index for. */
+interface Plan {
+  readonly query: string;
+  readonly terms: readonly Term[];
+  /** Each code and exact name of the search, in its forms. */
+  readonly codes: readonly (readonly string[])[];
+  readonly average: number;
+}
+
+/** A page or a document, by its best passage. */
+interface Ranked {
+  readonly owner: string;
+  readonly passage: number;
+  readonly query: string;
+}
+
+type Among =
+  | { readonly kind: "page"; readonly states: readonly string[] }
+  | { readonly kind: "document"; readonly contents: readonly string[] };
+
+type LiveSource = { readonly source: SourceRow; readonly state: StateRow };
+
+export interface KnowledgeSearchDeps {
+  readonly db: Database;
+  readonly models: () => Pick<ModelService, "getCompiled">;
+  readonly index: PassageIndex;
+  readonly statesOnMain: (commit: string) => Promise<DocumentStates>;
+  readonly now?: () => Date;
+  readonly waitMs?: number;
+}
+
+export interface KnowledgeSearchResult {
+  readonly answer: KnowledgeSearchResponse;
+  /** Sources with a good hit that are not open to this reader. For the server's own use: a client learns their names, not that they had one. */
+  readonly leftOut: readonly { readonly id: string; readonly name: string }[];
+}
+
+export class KnowledgeSearch {
+  private readonly deps: KnowledgeSearchDeps;
+  private readonly db: Database;
+  /** One search at a time, and of one person one waits: apart from the search on „Anleitungen“, so neither holds up the other. */
+  private readonly lock = new KeyedLock();
+
+  constructor(deps: KnowledgeSearchDeps) {
+    this.deps = deps;
+    this.db = deps.db;
+  }
+
+  /** @throws ApiProblem `service_unavailable` when the searches of others take too long */
+  async search(
+    reader: KnowledgeReader,
+    request: KnowledgeSearchRequest,
+    user: string,
+    isGone: () => boolean = () => false,
+  ): Promise<KnowledgeSearchResult> {
+    const wait = { waitMs: this.deps.waitMs ?? WAIT_MS };
+    const task = async () => (isGone() ? NOTHING : this.answer(reader, request));
+    try {
+      return await this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait);
+    } catch (error) {
+      if (!(error instanceof KeyWaitTimeout)) throw error;
+      throw new ApiProblem("service_unavailable", "Too many searches at once; try again");
+    }
+  }
+
+  private async answer(
+    reader: KnowledgeReader,
+    { queries, element, layers, limit }: KnowledgeSearchRequest,
+  ): Promise<KnowledgeSearchResult> {
+    const main = await this.deps.models().getCompiled("main");
+    const complete = await this.deps.index.fill(main, FILL_MS);
+    const plans = (await Promise.all(queries.map((query) => this.plan(query)))).filter(
+      ({ terms }) => terms.length > 0,
+    );
+    const wants = (layer: KnowledgeLayer) => layers === undefined || layers.includes(layer);
+    const all = wants("tables") || wants("pages") ? await this.sources(element) : [];
+    const isOpen = ({ source }: LiveSource) => source.ai || !asksForAi(reader);
+    const open = all.filter(isOpen);
+    const model = main?.result.model;
+
+    const documents =
+      wants("documents") && main ? await this.documents(plans, main, element, limit) : [];
+    const tables = wants("tables") ? await this.tables(queries, open, model, limit) : [];
+    const pages = wants("pages") ? await this.pages(plans, open, model, limit) : NO_PAGES;
+    const leftOut = open.length < all.length ? await this.leftOut(plans, queries, all, limit) : [];
+    return { answer: { documents, tables, ...pages, complete }, leftOut };
+  }
+
+  // -------------------------------------------------------------------------------------------------- the words
+
+  private async plan(query: string): Promise<Plan> {
+    const { index } = this.deps;
+    const words = [...new Set(wordsOf(query))];
+    const others = words.flatMap((word) => [...spellingsOf(word), ...(partsOf(word) ?? [])]);
+    const forms = await index.formsOf([...words, ...others]);
+    const both = (word: string) => {
+      const { german = "", english = "" } = forms.get(word) ?? {};
+      return [...new Set([german, english])].filter((form) => form !== "");
+    };
+    const telling = words.filter((word) => both(word).length > 0);
+    const isTyped = telling.length <= TYPED_WORDS;
+    const itself = telling.map((word) => [word, ...spellingsOf(word)].flatMap(both));
+    const parts = telling.map((word) =>
+      [...(partsOf(word) ?? []), ...(isTyped ? [word] : [])]
+        .flatMap(both)
+        .map((form) => PART + form),
+    );
+    const counts = await this.counts([...itself.flat(), ...parts.flat()]);
+    const { passages, words: length } = await this.totals();
+    const weightOf = (having: number) =>
+      Math.log(1 + (Math.max(passages - having, 0) + 0.5) / (having + 0.5));
+
+    const terms = new Map<string, Term>();
+    const add = (term: string, having: number | undefined, worth: number) => {
+      if (having === undefined) return;
+      const weight = worth * weightOf(having);
+      if (weight > (terms.get(term)?.weight ?? 0))
+        terms.set(term, { term, weight, passages: having });
+    };
+    for (const [at, own] of itself.entries()) {
+      const found = own.filter((form) => counts.has(form));
+      // As rare as the word is in all its forms: that one of them is English and stands nowhere else says nothing.
+      const having = found.reduce((sum, form) => sum + (counts.get(form) ?? 0), 0);
+      for (const form of found) add(form, having, 1);
+      // A code that stands nowhere is looked for by its parts; a typed word also inside others.
+      if (isTyped || having === 0)
+        for (const form of parts[at] ?? []) add(form, counts.get(form), PART_WORTH);
+    }
+    if (isTyped)
+      for (const { term, passages: having } of await this.containing(itself.flat()))
+        add(term, having, PART_WORTH);
+    return {
+      query,
+      terms: [...terms.values()].sort(
+        (a, b) => a.passages - b.passages || compareStrings(a.term, b.term),
+      ),
+      codes: codesOf(query)
+        .map((code) => both(code).filter((form) => counts.has(form)))
+        .filter((forms) => forms.length > 0),
+      average: length / Math.max(passages, 1),
+    };
+  }
+
+  private async counts(terms: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const { rows } = (await this.db.execute(sql`
+      select term, passages from search_terms where term = any(${sql.param([...terms])}::text[])`)) as unknown as {
+      rows: { term: string; passages: number }[];
+    };
+    return new Map(rows.map(({ term, passages }) => [term, passages]));
+  }
+
+  private async totals(): Promise<{ passages: number; words: number }> {
+    const { rows } = (await this.db.execute(
+      sql`select passages, words from search_totals`,
+    )) as unknown as { rows: { passages: string; words: string }[] };
+    return { passages: Number(rows[0]?.passages ?? 0), words: Number(rows[0]?.words ?? 0) };
+  }
+
+  /** The words that have one of these inside: „Bestellfreigabe“ for „Freigabe“. */
+  private async containing(
+    forms: readonly string[],
+  ): Promise<{ term: string; passages: number }[]> {
+    const long = forms.filter((form) => form.length >= 4 && /^\p{L}+$/u.test(form));
+    if (long.length === 0) return [];
+    const { rows } = (await this.db.execute(sql`
+      select term, passages from search_terms
+      where (${sql.join(
+        long.map((form) => sql`strpos(term, ${form}) > 0`),
+        sql` or `,
+      )}) and not starts_with(term, ${PART}) and term <> all(${sql.param(long)}::text[])
+      order by passages desc, term limit ${CONTAINING_MAX}`)) as unknown as {
+      rows: { term: string; passages: number }[];
+    };
+    return rows;
+  }
+
+  // --------------------------------------------------------------------------------------------------- the order
+
+  /** The best pages or documents for each search, joined to one list: each place is worth 1 / (60 + place). */
+  private async ranked(plans: readonly Plan[], among: Among): Promise<Ranked[]> {
+    const lists: Ranked[][] = [];
+    for (const plan of plans) lists.push(await this.rank(plan, among));
+    const [only] = lists;
+    if (only !== undefined && lists.length === 1) return only;
+    const best = new Map<string, { hit: Ranked; place: number; worth: number }>();
+    for (const list of lists)
+      for (const [place, hit] of list.entries()) {
+        const known = best.get(hit.owner);
+        const worth = (known?.worth ?? 0) + 1 / (61 + place);
+        const isBetter = known === undefined || place < known.place;
+        best.set(hit.owner, isBetter ? { hit, place, worth } : { ...known, worth });
+      }
+    return [...best.values()]
+      .sort((a, b) => b.worth - a.worth || compareStrings(a.hit.owner, b.hit.owner))
+      .slice(0, RANKED)
+      .map(({ hit }) => hit);
+  }
+
+  private async rank(plan: Plan, among: Among, candidates = CANDIDATES): Promise<Ranked[]> {
+    const { terms, codes, average, query } = plan;
+    const asked: string[] = [];
+    let sum = 0;
+    for (const { term, passages } of terms) {
+      if (asked.length > 0 && sum + passages > candidates) break;
+      asked.push(term);
+      sum += passages;
+    }
+    const owner = among.kind === "page" ? sql`p.page` : sql`p.document`;
+    // Filtered before anything is ranked and cut: a better hit nobody may see never pushes one out.
+    const inside: SQL =
+      among.kind === "page"
+        ? sql`p.page in (select page from ${knowledgeStatePages} where state = any(${sql.param([...among.states])}::uuid[]))`
+        : sql`p.document = any(${sql.param([...among.contents])}::text[])`;
+    const { rows } = (await this.db.execute(sql`
+      select owner::text, (array_agg(id order by codes desc, score desc, id))[1] as passage
+      from (
+        select p.id, ${owner} as owner, s.score,
+          ${
+            codes.length === 0
+              ? sql`0`
+              : sql.join(
+                  codes.map((forms) => sql`(p.terms && ${sql.param([...forms])}::text[])::int`),
+                  sql` + `,
+                )
+          } as codes
+        from ${searchPassages} p, lateral (
+          select sum(w.weight * p.times[at] * 2.2 / (p.times[at] + 1.2 * (0.25 + 0.75 * p.length / ${average}::float8))) as score
+          from unnest(${sql.param(terms.map(({ term }) => term))}::text[], ${sql.param(terms.map(({ weight }) => weight))}::float8[]) as w(term, weight),
+            array_position(p.terms, w.term) as at
+          where at is not null) s
+        where p.terms && ${sql.param(asked)}::text[] and ${inside}
+      ) hits
+      group by owner order by max(codes) desc, max(score) desc, owner limit ${RANKED}`)) as unknown as {
+      rows: { owner: string; passage: string }[];
+    };
+    // Its rare words may stand only where this reader or this system has nothing: then its common ones have to do.
+    if (rows.length < ENOUGH && asked.length < terms.length)
+      return this.rank(plan, among, Number.POSITIVE_INFINITY);
+    return rows.map(({ owner, passage }) => ({ owner, passage: Number(passage), query }));
+  }
+
+  /** What a hit shows of its passage. */
+  private async shown(
+    hits: readonly Ranked[],
+  ): Promise<ReadonlyMap<number, { path: string[]; passage: SearchPiece[] }>> {
+    if (hits.length === 0) return new Map();
+    const rows = await this.db
+      .select({ id: searchPassages.id, path: searchPassages.path, text: searchPassages.text })
+      .from(searchPassages)
+      .where(
+        inArray(
+          searchPassages.id,
+          hits.map(({ passage }) => passage),
+        ),
+      );
+    const found = new Map(rows.map((row) => [row.id, row]));
+    return new Map(
+      hits.flatMap(({ passage: id, query }) => {
+        const row = found.get(id);
+        if (row === undefined) return [];
+        const text = searchableText(row.text);
+        const passage = passageOf(text, searchWords(query), []) ?? excerptOf(text.plain);
+        return [[id, { path: row.path, passage }]] as const;
+      }),
+    );
+  }
+
+  // --------------------------------------------------------------------------------------------------- the layers
+
+  private async documents(
+    plans: readonly Plan[],
+    { commit, result }: CompiledRef,
+    element: ElementKey | undefined,
+    limit: number,
+  ): Promise<KnowledgeDocumentHit[]> {
+    const { model } = result;
+    const steps = new Set(
+      element === undefined
+        ? []
+        : documentsOfSystemSteps(model, element).map(({ document }) => document),
+    );
+    const byContent = new Map<string, ModelDocument[]>();
+    for (const document of elementsOfKind(model, "document")) {
+      const { content } = document;
+      if (content === undefined) continue;
+      if (
+        element !== undefined &&
+        !steps.has(document.key as DocumentKey) &&
+        !isAbout(model, document, element)
+      )
+        continue;
+      byContent.set(content, [...(byContent.get(content) ?? []), document]);
+    }
+    if (byContent.size === 0) return [];
+    const hits = await this.ranked(plans, { kind: "document", contents: [...byContent.keys()] });
+    const states = new Map(
+      hits.length === 0
+        ? []
+        : (await this.deps.statesOnMain(commit)).map(({ document, state }) => [document, state]),
+    );
+    const first = hits.slice(0, limit);
+    const shown = await this.shown(first);
+    return first
+      .flatMap(({ owner, passage }) => {
+        const place = shown.get(passage);
+        if (place === undefined) return [];
+        return (byContent.get(owner) ?? []).map(({ key, name }) => ({
+          document: key as DocumentKey,
+          name,
+          state: states.get(key as DocumentKey) ?? "taken-over",
+          ...place,
+        }));
+      })
+      .slice(0, limit);
+  }
+
+  /** The dictionaries have a search of their own (#664); a question is looked up by the names in it. */
+  private async tables(
+    queries: readonly string[],
+    open: readonly LiveSource[],
+    model: CompanyModel | undefined,
+    limit: number,
+  ): Promise<KnowledgeTableHit[]> {
+    const hits = new Map<string, KnowledgeTableHit>();
+    for (const name of namesOf(queries))
+      for (const { source, state } of open.filter(({ source }) => source.kind === "dictionary")) {
+        if (hits.size >= limit) break;
+        const { tables } = await findTables(this.db, state.id, name);
+        for (const table of tables)
+          if (!hits.has(`${source.id} ${table.key}`))
+            hits.set(`${source.id} ${table.key}`, {
+              ...factsOf(source, model),
+              uploadedAt: state.createdAt.toISOString(),
+              table,
+            });
+      }
+    return [...hits.values()].slice(0, limit);
+  }
+
+  private async pages(
+    plans: readonly Plan[],
+    open: readonly LiveSource[],
+    model: CompanyModel | undefined,
+    limit: number,
+  ): Promise<Pick<KnowledgeSearchResponse, "pages" | "systems">> {
+    const sources = new Map(
+      open.filter(({ source }) => source.kind !== "dictionary").map((one) => [one.state.id, one]),
+    );
+    if (sources.size === 0 || plans.length === 0) return NO_PAGES;
+    const hits = await this.ranked(plans, { kind: "page", states: [...sources.keys()] });
+    if (hits.length === 0) return NO_PAGES;
+    const rows = await this.db
+      .select({
+        id: knowledgePages.id,
+        state: knowledgeStatePages.state,
+        key: knowledgeStatePages.address,
+        readAt: knowledgeStatePages.readAt,
+        title: knowledgePages.title,
+        original: knowledgePages.original,
+        version: knowledgePages.version,
+        date: knowledgePages.date,
+      })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(
+        and(
+          inArray(knowledgeStatePages.state, [...sources.keys()]),
+          inArray(
+            knowledgeStatePages.page,
+            hits.map(({ owner }) => Number(owner)),
+          ),
+        ),
+      )
+      .orderBy(knowledgeStatePages.key);
+    // The same text may stand in two places of a source: the first one is named.
+    const found = new Map<string, (typeof rows)[number]>();
+    for (const row of rows) if (!found.has(String(row.id))) found.set(String(row.id), row);
+
+    const systems = new Map<ElementKey, number>();
+    for (const { owner } of hits.slice(0, COUNTED)) {
+      const element = sources.get(found.get(owner)?.state ?? "")?.source.element as
+        | ElementKey
+        | undefined;
+      if (element !== undefined) systems.set(element, (systems.get(element) ?? 0) + 1);
+    }
+    const first = hits.slice(0, limit);
+    const shown = await this.shown(first);
+    const now = this.deps.now?.() ?? new Date();
+    return {
+      pages: first.flatMap(({ owner, passage }): KnowledgePageHit[] => {
+        const row = found.get(owner);
+        const place = shown.get(passage);
+        const source = sources.get(row?.state ?? "")?.source;
+        if (row === undefined || place === undefined || source === undefined) return [];
+        const dated = { date: row.date, readAt: row.readAt.toISOString() };
+        return [
+          {
+            ...factsOf(source, model),
+            key: row.key,
+            title: row.title,
+            original: row.original,
+            version: row.version ?? source.version,
+            ...dated,
+            outdated: isPossiblyOutdated(source.kind, dated, now, source.outdatedMonths),
+            ...place,
+          },
+        ];
+      }),
+      systems: [...systems]
+        .map(([element, count]) => ({ element, hits: count }))
+        .sort((a, b) => b.hits - a.hits || compareStrings(a.element, b.element)),
+    };
+  }
+
+  // -------------------------------------------------------------------------------------------------- the sources
+
+  /** What is in use below `element`: a system with its modules, a module with its system. */
+  private async sources(element: ElementKey | undefined): Promise<LiveSource[]> {
+    const rows = await this.db
+      .select({ source: knowledgeSources, state: knowledgeStates })
+      .from(knowledgeSources)
+      .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSources.liveState))
+      .where(isNull(knowledgeSources.deletedAt))
+      .orderBy(knowledgeSources.name, knowledgeSources.id);
+    return rows.filter(({ source }) => element === undefined || isNear(source.element, element));
+  }
+
+  /** The closed sources that would have been among the first hits of a person. */
+  private async leftOut(
+    plans: readonly Plan[],
+    queries: readonly string[],
+    all: readonly LiveSource[],
+    limit: number,
+  ): Promise<{ id: string; name: string }[]> {
+    const found = new Set<string>();
+    for (const { source, state } of all)
+      if (source.kind === "dictionary" && !source.ai)
+        for (const name of namesOf(queries))
+          if ((await findTables(this.db, state.id, name)).tables.length > 0) found.add(source.id);
+    const states = all
+      .filter(({ source }) => source.kind !== "dictionary")
+      .map(({ state }) => state.id);
+    const pages = (await this.ranked(plans, { kind: "page", states }))
+      .slice(0, limit)
+      .map(({ owner }) => Number(owner));
+    if (pages.length > 0)
+      for (const { source } of await this.db
+        .selectDistinct({ source: knowledgePages.source })
+        .from(knowledgePages)
+        .where(inArray(knowledgePages.id, pages)))
+        found.add(source);
+    return all.flatMap(({ source: { id, name, ai } }) =>
+      !ai && found.has(id) ? [{ id, name }] : [],
+    );
+  }
+}
+
+const NO_PAGES = { pages: [], systems: [] };
+const NOTHING: KnowledgeSearchResult = {
+  answer: { documents: [], tables: [], ...NO_PAGES, complete: true },
+  leftOut: [],
+};
+
+/** Whether one is the other, or a module below it: `element:erp.pps` and `element:erp`, whatever the model says today. */
+const isNear = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+
+/** Whether a document describes the system, one of its modules or an interface of it. */
+function isAbout(model: CompanyModel, { describes }: ModelDocument, element: ElementKey): boolean {
+  return describes.some(({ target }) => {
+    const found = (model.elements as Readonly<Record<string, ModelElement>>)[target];
+    const ends = found?.kind === "interface" ? [found.source, found.target] : [target];
+    return ends.some((end) => end !== undefined && isNear(end, element));
+  });
+}
+
+function factsOf(source: SourceRow, model: CompanyModel | undefined) {
+  const key = source.element as ElementKey;
+  const element = model && Object.hasOwn(model.elements, key) ? model.elements[key] : undefined;
+  return {
+    source: source.id,
+    sourceName: source.name,
+    element: key,
+    lifecycle:
+      (model && element && portfolioValue(model, element as ModelElement, "lifecycle")) ?? null,
+    ai: source.ai,
+  };
+}
+
+/** What of the searches may be the name of a table or a column: the codes of a question, or the few words somebody typed. */
+function namesOf(queries: readonly string[]): string[] {
+  const names = queries.flatMap((query) => {
+    const codes = codesOf(query);
+    if (codes.length > 0)
+      return codes.flatMap((code) =>
+        code.includes(".") ? [code, code.replaceAll(".", " ")] : [code],
+      );
+    const words = wordsOf(query);
+    // PostgreSQL takes neither a NUL nor half a character.
+    const typed = query
+      .replace(/\p{Cc}+/gu, " ")
+      .toWellFormed()
+      .trim();
+    return words.length > 0 && words.length <= TYPED_WORDS ? [typed] : [];
+  });
+  return [...new Set(names)].slice(0, NAMES_MAX);
+}
+
+function excerptOf(plain: string): SearchPiece[] {
+  const line = plain.replaceAll("\n", " · ");
+  if (line === "") return [];
+  return [{ text: line.length > EXCERPT ? `${line.slice(0, EXCERPT)} …` : line, found: false }];
+}

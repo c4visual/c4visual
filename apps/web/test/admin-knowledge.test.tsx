@@ -14,6 +14,7 @@ import { queriesSettled } from "./settle";
 
 const STATUS = "/api/v1/admin/knowledge-container";
 const SELF_TEST = `${STATUS}/self-test`;
+const INDEX = "/api/v1/admin/knowledge-index";
 const AT = "2026-12-28T08:15:00.000Z";
 const LATER = "2026-12-28T08:16:00.000Z";
 
@@ -57,6 +58,8 @@ async function openPage(
     session: session({ role: options.role ?? "admin" }),
     ...(options.locale ? { locale: options.locale } : {}),
     routes: (request) => {
+      if (request.url === INDEX) return json(200, { passages: 12340, complete: true });
+      if (request.url === `${INDEX}/rebuild`) return json(200, { passages: 0, complete: false });
       if (request.url !== STATUS && request.url !== SELF_TEST) return undefined;
       requests.push(request);
       if (request.url === STATUS) return json(200, initial);
@@ -78,6 +81,24 @@ const note = (words: string | RegExp) =>
   screen.getByText(words).closest("[role=status]")?.textContent ?? "";
 
 describe("Administration · Wissens-Container", () => {
+  test.each([
+    [
+      "de",
+      "12.340 Abschnitte, gefunden wird nach Wörtern.",
+      "Index neu aufbauen",
+      /^Der Index wird gerade erstellt: 0/,
+    ],
+    ["en", "12,340 passages, found by words.", "Rebuild the index", /^The index is being built: 0/],
+  ] as const)(
+    "the index of the search, also without a container (%s)",
+    async (locale, now, action, after) => {
+      const { user } = await openPage(OFF, { locale });
+      await user.click(await screen.findByRole("button", { name: action, description: "" }));
+      expect(await screen.findByText(after)).toBeTruthy();
+      expect(screen.queryByText(now)).toBeNull();
+    },
+  );
+
   test("not set up: says that nothing is missing and how to switch it on", async () => {
     await openPage(OFF);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Wissens-Container");

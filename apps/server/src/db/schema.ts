@@ -1262,6 +1262,61 @@ export const documentTexts = pgTable("document_texts", {
   lastUsedAt: timestamptz("last_used_at").notNull().defaultNow(),
 });
 
+/**
+ * The passages the search of the knowledge base looks through (search/index.ts, #665): of the pages of sources, and of the documents
+ * on `main`. Derived: what is missing the server makes itself, so the three tables may be truncated together at any time. They hang on the content, so a page
+ * that stays in the next edition keeps its own, and they go with it.
+ */
+export const searchPassages = pgTable(
+  "search_passages",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    page: bigint("page", { mode: "number" }).references(() => knowledgePages.id, {
+      onDelete: "cascade",
+    }),
+    /** Or the content id of a document's text. */
+    document: text("document"),
+    /** `PASSAGE_FORMAT` of the build that wrote it: one of another number is used until it is made again. */
+    format: integer("format").notNull(),
+    number: integer("number").notNull(),
+    /** The title of the page and the headings above it. */
+    path: text("path").array().notNull(),
+    text: text("text").notNull(),
+    /** How many words it has, those of its path twice. */
+    length: integer("length").notNull(),
+    /** Its words in their basic form, each once, and beside each how often it stands there. */
+    terms: text("terms").array().notNull(),
+    times: integer("times").array().notNull(),
+  },
+  (table) => [
+    // Without the list of entries that wait to be sorted in: until it is worked off, every search reads through it.
+    index("search_passages_terms_idx").using("gin", table.terms).with({ fastupdate: false }),
+    index("search_passages_page_idx").on(table.page),
+    index("search_passages_document_idx").on(table.document),
+    check(
+      "search_passages_owner_check",
+      sql`(${table.page} is null) <> (${table.document} is null)`,
+    ),
+  ],
+);
+
+/** In how many passages each word stands, roughly: what is deleted is not taken off, since only how rare a word is matters. */
+export const searchTerms = pgTable("search_terms", {
+  term: text("term").primaryKey(),
+  passages: integer("passages").notNull(),
+});
+
+/** How many passages {@link searchTerms} has counted, and their words together, in one row. */
+export const searchTotals = pgTable(
+  "search_totals",
+  {
+    id: integer("id").primaryKey().default(1),
+    passages: bigint("passages", { mode: "number" }).notNull(),
+    words: bigint("words", { mode: "number" }).notNull(),
+  },
+  (table) => [check("search_totals_one_row", sql`${table.id} = 1`)],
+);
+
 /** The facts of one step or element as stored: `changed` says whether the version before had others. */
 export interface StoredFactPart extends DocumentFactPart {
   readonly changed: boolean | null;

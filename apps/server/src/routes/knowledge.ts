@@ -1,11 +1,14 @@
 import { ROUTES as API } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
-import { principalOf, transportOf } from "../auth/access.ts";
+import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
+import { clientKey } from "../auth/client-key.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
 import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
+import type { KnowledgeSearch } from "../search/knowledge-search.ts";
+import type { PassageIndex } from "../search/passage-index.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { sendPicture } from "./pictures.ts";
 
@@ -25,6 +28,8 @@ export function registerKnowledgeRoutes(
     /** Whether the knowledge container is connected. */
     readonly container: () => Promise<boolean>;
     readonly sites: KnowledgeSites;
+    readonly search: KnowledgeSearch;
+    readonly index: PassageIndex;
     /** Ends a job that still fills a state that is refused or deleted. */
     readonly stopFilling: (state: string) => Promise<void>;
   },
@@ -39,6 +44,30 @@ export function registerKnowledgeRoutes(
       sources: await sources.list({ principal }, query),
       ...(maintains ? { container: await deps.container() } : {}),
     };
+  });
+
+  // Never logs its body, and neither does anything it calls: what people search for is theirs.
+  addContractRoute(app, API.searchKnowledge, async ({ body }, request) => {
+    const { userId, visitor } = requireAuth(request);
+    const { answer } = await deps.search.search(
+      { principal: principalOf(request) },
+      body,
+      // The visitors of a public demo are one user: they queue by address, as their request limit counts.
+      visitor === true ? `visitor:${clientKey(request.ip)}` : userId,
+      () => request.raw.socket?.destroyed === true,
+    );
+    return answer;
+  });
+
+  const indexed = async () => ({
+    passages: await deps.index.size(),
+    complete: deps.index.isComplete,
+  });
+  addContractRoute(app, API.knowledgeIndex, indexed);
+  addContractRoute(app, API.rebuildKnowledgeIndex, async (_input, request) => {
+    await deps.index.rebuild();
+    request.log.info("index of the knowledge search is made anew");
+    return indexed();
   });
 
   addContractRoute(app, API.knowledgeSource, ({ params }, request) =>

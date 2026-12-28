@@ -639,6 +639,19 @@ export {
   WaitForJobRequest,
 } from "./knowledge-jobs";
 export {
+  KNOWLEDGE_HITS_MAX,
+  KNOWLEDGE_LAYERS,
+  KNOWLEDGE_QUERIES_MAX,
+  KNOWLEDGE_QUERY_LENGTH_MAX,
+  KnowledgeDocumentHit,
+  KnowledgeIndexResponse,
+  type KnowledgeLayer,
+  KnowledgePageHit,
+  KnowledgeSearchRequest,
+  KnowledgeSearchResponse,
+  KnowledgeTableHit,
+} from "./knowledge-search";
+export {
   isPageOfSite,
   KNOWLEDGE_FETCH_FAILURES,
   KNOWLEDGE_SITE_ENDS,

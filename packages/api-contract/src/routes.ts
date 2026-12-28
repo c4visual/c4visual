@@ -179,6 +179,11 @@ import {
   DictionaryTableResponse,
 } from "./knowledge-dictionary";
 import {
+  KnowledgeIndexResponse,
+  KnowledgeSearchRequest,
+  KnowledgeSearchResponse,
+} from "./knowledge-search";
+import {
   KnowledgeSiteLook,
   KnowledgeSiteLookParams,
   KnowledgeSiteResponse,
@@ -1493,6 +1498,26 @@ export const ROUTES = {
     status: 200,
     response: KnowledgeContainerResponse,
     errors: ["conflict"],
+  },
+  /** How far the index of the search in the knowledge base is (#665). Admins only, session only. */
+  knowledgeIndex: {
+    method: "GET",
+    path: "/api/v1/admin/knowledge-index",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: KnowledgeIndexResponse,
+    errors: [],
+  },
+  /** „Suche neu aufbauen“: throws the index away and makes it again. Until it is there, searches find less and say so. */
+  rebuildKnowledgeIndex: {
+    method: "POST",
+    path: "/api/v1/admin/knowledge-index/rebuild",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: KnowledgeIndexResponse,
+    errors: [],
   },
   /**
    * Email notifications (ADR-0036): whether they are configured, the SMTP host and the
@@ -2830,6 +2855,20 @@ export const ROUTES = {
     request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
     response: KnowledgePage,
     errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
+  },
+  /**
+   * The search of the knowledge base (#665, ADR-0053 §10): documents on `main`, dictionaries and pages from outside, each with places of its own. A token
+   * gets only what is open to an AI. It only reads; `POST` for the reason `searchDocuments` gives, and the visitor of a public demo may call it, too.
+   */
+  searchKnowledge: {
+    method: "POST",
+    path: "/api/v1/knowledge/search",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { body: KnowledgeSearchRequest },
+    response: KnowledgeSearchResponse,
+    errors: ["service_unavailable"],
   },
   /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
   searchDictionary: {

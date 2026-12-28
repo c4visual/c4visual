@@ -832,6 +832,14 @@
         "unreachable": "The container could not be reached."
       },
       "retry": "Try again",
+      "search": {
+        "building": "The index is being built: {{passages}} passages so far. The search already finds what is there.",
+        "complete": "{{passages}} passages, found by words.",
+        "error": "The index could not be rebuilt. Please try again.",
+        "hint": "The search in the knowledge base goes through documents, the data dictionary and pages from outside. Its index is derived from them and builds itself.",
+        "panel": "Search",
+        "rebuild": "Rebuild the index"
+      },
       "selfTest": {
         "done": "Successful, {{at}}",
         "failed": "Failed, {{at}}. {{reason}}",
