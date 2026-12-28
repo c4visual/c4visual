@@ -88,7 +88,7 @@ re-run, which runs the same code:
 
 | Only on the tag | What is out when it fails | Repair |
 |---|---|---|
-| Login at ghcr.io, the token's rights on the package, the checks for an existing release and version tag | nothing | re-run the failed job; a fault in the commit: the next patch version |
+| The artifact's download and checksums, the installed cosign, the login at ghcr.io, the token's rights on the package, the checks for an existing release and version tag | nothing | re-run the failed job; a fault in the commit: the next patch version |
 | `cosign sign`, `cosign sign-blob` | the image by its digest, without a tag | the same |
 | `gh release create` with the assets | the signed image with its version tag | by hand from the signed assets ([Failed or withdrawn release](#failed-or-withdrawn-release)) |
 | The question for GitHub's latest release, `latest` on ghcr.io | the complete release; `latest` names the version before | re-run the job `latest` alone; a fault in the commit: with a login that may write the package, `docker buildx imagetools create --tag ghcr.io/c4visual/c4visual:latest ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, or leave it to the next patch version |

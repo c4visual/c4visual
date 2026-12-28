@@ -1,8 +1,17 @@
 // The publisher of a release against a stand-in for Docker, the registry, cosign and GitHub: no test starts
 // a container or contacts a service. The literal commands below are those the workflow's bash sent for
 // v0.6.1; a dry run executes only a part of them, so the rest is held here.
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -66,6 +75,8 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
     root,
     metadata,
     calls: [],
+    /** The commands whose output came back instead of going to the log. */
+    captured: [],
     /** `name:tag` or `name@digest` → the raw index or manifest. */
     refs: new Map([[`${NAME}:latest`, Buffer.from(`an index of ${latest}`)]]),
     signed: [],
@@ -172,6 +183,7 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
   };
   state.run = (command, args, { input, capture = false } = {}) => {
     state.calls.push([command, ...args, ...(input === undefined ? [] : [{ input }])]);
+    if (capture) state.captured.push(state.calls.at(-1));
     const failing = state.fail?.at === state.calls.length ? state.fail.when : null;
     if (failing === "before") throw new Error("injected failure");
     const output = execute(command, args, input);
@@ -279,6 +291,11 @@ describe("publish", () => {
     const release = world();
     await release.publish();
     expect(release.calls).toEqual(PUBLISH);
+    // Everything else writes to the job's log, which says how far a failed release came.
+    expect(release.captured.map((call) => call[1])).toEqual([
+      ...["create", "inspect"],
+      ...["create", "inspect"],
+    ]);
     expect(release.refs.get(`${NAME}:1.2.3`)).toEqual(INDEX);
     // The moving tag is the job latest's alone.
     expect(release.refs.get(`${NAME}:latest`).toString()).toBe("an index of 1.2.2");
@@ -362,9 +379,10 @@ describe("publish", () => {
 });
 
 describe("latest", () => {
-  /** A world whose version is published, as the job `latest` finds it. */
+  /** A world whose version is published, with the files of the artifact `release-publication`. */
   const published = (options) => {
     const release = world(options);
+    rmSync(join(release.root, "release/metadata.json"));
     release.refs.set(`${NAME}@${DIGEST}`, INDEX);
     return release;
   };
@@ -550,6 +568,43 @@ describe("the rehearsal", () => {
       throw new Error("refused");
     };
     await expect(dry.rehearse()).rejects.toThrow(/does not answer/);
+  });
+});
+
+describe("the command line", () => {
+  /** Runs a copy of the script with nothing on PATH: the first command it tries fails the run. */
+  function start(args, options) {
+    const { root } = world(options);
+    if (args[0] === "latest") rmSync(join(root, "release/metadata.json"));
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "empty"));
+    for (const file of ["publish-release.mjs", "release.mjs", "release-publication.mjs"])
+      copyFileSync(new URL(file, import.meta.url), join(root, "scripts", file));
+    const { SystemRoot } = { ...process.env };
+    return spawnSync(process.execPath, [join(root, "scripts/publish-release.mjs"), ...args], {
+      encoding: "utf8",
+      env: { ...environment, PATH: join(root, "empty"), ...(SystemRoot ? { SystemRoot } : {}) },
+    });
+  }
+
+  // `latest` and the Marketplace upload start only after a publisher that ended with 0.
+  test.each([
+    { args: ["publish"], first: "node scripts/release.mjs" },
+    { args: ["latest"], first: "gh api" },
+    { args: ["rehearse"], first: "docker run", publish: false },
+    { args: ["cleanup", "an-image"], first: "docker ps" },
+  ])("$args.0 starts with `$first`, and its failure fails the job", ({ args, first, publish }) => {
+    const { status, stderr } = start(args, { publish });
+    expect(stderr).toContain(`::error::${first} failed (ENOENT)`);
+    expect(status).toBe(1);
+  });
+
+  test("anything else is refused", () => {
+    for (const args of [[], ["release"], ["cleanup"]]) {
+      const { status, stderr } = start(args);
+      expect(stderr).toMatch(/^::error::Use publish or latest/);
+      expect(status).toBe(1);
+    }
   });
 });
 
