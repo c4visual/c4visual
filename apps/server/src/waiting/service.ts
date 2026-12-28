@@ -333,7 +333,7 @@ function foundIn(
 
 /** They belong to no version, so each version shows them. */
 const homelessIn = ({ homeless }: Snapshot): Found[] =>
-  homeless.open.map(({ id, name, element }) => ({
+  homeless.open.map(({ id, name, element, kind }) => ({
     entry: {
       kind: "knowledge",
       ref: null,
@@ -341,6 +341,7 @@ const homelessIn = ({ homeless }: Snapshot): Found[] =>
       source: id,
       name,
       element: element as ElementKey,
+      sourceKind: kind,
     },
     ids: [],
   }));

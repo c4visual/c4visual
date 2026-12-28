@@ -72,6 +72,14 @@ export type ImportWorkbook =
   | ({ readonly format: WorkbookFormat } & WorkbookSheets)
   | ({ readonly format: "csv"; readonly sheets: readonly [ImportSheet] } & CsvDetection);
 
+/** Where a reader puts the rows of one sheet, in order: {@link SheetRows}, or a caller that keeps none of them (`RowFile`). */
+export interface SheetSink {
+  add(number: number, cells: string[], numeric?: ReadonlySet<number>): void;
+  /** No further row is wanted: the reader neither reads nor pads its cells. */
+  readonly full: boolean;
+  sheet(): ImportSheet;
+}
+
 /**
  * The cells one read of a file may keep, over all its sheets (`IMPORT_LIMITS.maxCells`).
  * The file's size does not bound them: a repeated `.ods` cell in repeated rows, or an `.xlsx` row
@@ -80,6 +88,8 @@ export type ImportWorkbook =
  * `SheetRows` of that file draws on it.
  */
 export class CellBudget {
+  /** Whether the rows stay in memory. When not, a large sheet must not stand there as one text either. */
+  readonly keepsRows: boolean = true;
   private kept = 0;
   private characters = 0;
   private readonly maxCharacters: number;
@@ -95,6 +105,11 @@ export class CellBudget {
    */
   constructor(maxCharacters: number = IMPORT_LIMITS.maxCharacters) {
     this.maxCharacters = maxCharacters;
+  }
+
+  /** Where the rows of the sheet `name` go. */
+  sheet(name: string): SheetSink {
+    return new SheetRows(name, this);
   }
 
   /**
@@ -158,7 +173,7 @@ export function requireSheetName(name: string): string {
  * it keeps no further row and marks the sheet `overLimit`, so a huge sheet is not kept in memory.
  * Every kept row's cells and their characters count against the file's `budget`.
  */
-export class SheetRows {
+export class SheetRows implements SheetSink {
   private readonly name: string;
   private readonly budget: CellBudget;
   private readonly rows: ImportRow[] = [];

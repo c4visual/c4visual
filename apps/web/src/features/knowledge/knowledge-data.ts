@@ -16,30 +16,39 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
 
-const KEY = ["knowledge-sources"] as const;
+export const KNOWLEDGE_KEY = ["knowledge-sources"] as const;
+
+const FILLING_MS = 3000;
 
 /** Every version shows what is stored today; the ref only tells the demo company, which has none. */
 export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
   queryOptions({
-    queryKey: [...KEY, "list", ref, element],
+    queryKey: [...KNOWLEDGE_KEY, "list", ref, element],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSources, { query: { ref, element }, signal }),
+    // While something comes in, its numbers grow and its end shows without a reload.
+    refetchInterval: ({ state }) =>
+      state.data?.sources.some(
+        ({ details }) => details?.maintenance?.open?.status === "filling",
+      ) === true
+        ? FILLING_MS
+        : false,
   });
 
 export const knowledgeStateQuery = (id: string, state: string) =>
   queryOptions({
-    queryKey: [...KEY, "state", id, state],
+    queryKey: [...KNOWLEDGE_KEY, "state", id, state],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeState, { params: { id }, signal }),
   });
 
 /** One source by the id in the address of its pages, wherever it hangs today. */
 export const knowledgeSourceQuery = (id: string) =>
   queryOptions({
-    queryKey: [...KEY, "one", id],
+    queryKey: [...KNOWLEDGE_KEY, "one", id],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSource, { params: { id }, signal }),
   });
 
@@ -54,7 +63,7 @@ const which = ({ prepared }: KnowledgeReading) => (prepared ? { prepared: true a
 /** The pages below `parent`, without it the top, in parts. */
 export const knowledgeLevelQuery = (reading: KnowledgeReading, parent: string | undefined) =>
   infiniteQueryOptions({
-    queryKey: [...KEY, "level", reading.source, reading.prepared, parent ?? null],
+    queryKey: [...KNOWLEDGE_KEY, "level", reading.source, reading.prepared, parent ?? null],
     queryFn: ({ signal, pageParam }) =>
       callApi(ROUTES.knowledgeTree, {
         params: { id: reading.source },
@@ -71,7 +80,7 @@ export const knowledgeLevelQuery = (reading: KnowledgeReading, parent: string | 
 
 export const knowledgePageQuery = (reading: KnowledgeReading, page: string) =>
   queryOptions({
-    queryKey: [...KEY, "page", reading.source, reading.prepared, page],
+    queryKey: [...KNOWLEDGE_KEY, "page", reading.source, reading.prepared, page],
     queryFn: ({ signal }) =>
       callApi(ROUTES.knowledgePage, {
         params: { id: reading.source, page },
@@ -148,6 +157,51 @@ export async function saveSource(
   }
 }
 
+/** The file broke off on its way, and so did every new try. */
+export class FileLost extends Error {}
+
+const TRIES = 3;
+const BROKEN_MS = 2000;
+
+/** Sends the bytes to their place. A connection that broke says nothing, and the file is as lost as when the server says so. */
+async function isLost(place: string, file: Blob, pauseMs: number): Promise<boolean> {
+  try {
+    return (await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file })).lost;
+  } catch (error) {
+    if (!(error instanceof ApiRequestError && error.code === "network_error")) throw error;
+    // The server needs a moment to see it, too, and to let go of the place.
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    return true;
+  }
+}
+
+/**
+ * Brings the file of a dictionary in. It passes through the server and nobody keeps it, so a file that broke off is sent once more from here, where it
+ * still is.
+ */
+export async function sendDictionary(
+  input: { readonly source: string; readonly file: Blob; readonly answers: KnowledgeAnswers },
+  pauseMs = BROKEN_MS,
+): Promise<void> {
+  const { source, file, answers } = input;
+  for (let tried = 0; tried < TRIES; tried++) {
+    const { place } = await callApi(ROUTES.placeDictionaryFile, {
+      params: { id: source },
+      body: { ...answers, bytes: file.size },
+    });
+    if (!(await isLost(place, file, pauseMs))) return;
+  }
+  throw new FileLost();
+}
+
+export function useDictionaryUpload() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof sendDictionary>[0]) => sendDictionary(input),
+    onSettled: () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY }),
+  });
+}
+
 interface RemovePageInput {
   readonly reading: KnowledgeReading;
   readonly page: string;
@@ -159,14 +213,14 @@ interface RemovePageInput {
 export function useFreshTree(source: string, isStale: boolean) {
   const client = useQueryClient();
   useEffect(() => {
-    if (isStale) void client.invalidateQueries({ queryKey: [...KEY, "level", source] });
+    if (isStale) void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "level", source] });
   }, [client, source, isStale]);
 }
 
 /** Each loads the lists again, also after a refusal: somebody else may have been faster. */
 export function useKnowledgeWrites() {
   const client = useQueryClient();
-  const onSettled = () => client.invalidateQueries({ queryKey: KEY });
+  const onSettled = () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
   /** For what „Zu erledigen“ lists: a source without a system, or one to update or decide on. Busy until its row is gone. */
   const onWaitingSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({

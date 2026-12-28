@@ -33,7 +33,7 @@ Three kinds of setting, three places:
 | Language | Each person (app); `--lang` (command line); the display language (VS Code) | The browser's language, else the workspace's (`defaultLocale`), else German | [Languages](#languages) |
 | Upload limits | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 files | [Uploads](#uploads) |
 | Limits for pictures | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | 10 MB each, 2000 MB together | [Pictures of documents](#pictures-of-documents) |
-| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together; 100 MB per file | [Knowledge sources](#knowledge-sources) |
+| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together; 100 MB per file; 100 MB and 1,000,000 columns per list of tables | [Knowledge sources](#knowledge-sources) |
 | Git push limit | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git pushes](#git-pushes) |
 | Compiling | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus one (1 to 4), no memory limit, 100 rows, 7 days | [Compiling](#compiling) |
 | Session lifetime | `C4V_SESSION_TTL_HOURS` | 12 hours | [Sessions](#sessions) |
@@ -159,8 +159,15 @@ content.
 
 ### Knowledge sources
 
-Documentation about a system that others wrote is kept in the database, apart from the company's own documents. Five limits
-hold for it. For the first four each default is also the highest value.
+Documentation about a system that others wrote is kept in the database, apart from the company's own documents.
+
+**To fill a source from a wiki on the internet** you need the [knowledge container](knowledge-container.md#read-a-wiki-on-the-internet) and a host that an admin has allowed. On the page of the system an Expert
+names a source of the kind „Wiki“ and answers its two questions. Then „Read pages from the internet“ („Seiten aus dem Internet lesen“) asks for the address and looks at
+the site first: how many pages its map names, how long that takes, which licence it names, and whether it allows reading at all. Only then can reading start. What is read is that page and
+everything in its folder, without addresses that have a question mark. It goes on in the background; the card of the source shows how many pages are left, with „Stop reading“ („Lesen anhalten“) and
+„Go on reading“ („Weiterlesen“). The result is a prepared state, which only Experts and admins see until one of them uses it.
+
+Seven limits hold for the sources. For the first four each default is also the highest value.
 
 - `C4V_KNOWLEDGE_MAX_PAGES` (1 to 20000, default 20000) and `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 to 1000, default 1000): what one
   source may hold. A new state that is prepared counts for itself, beside the one in use.
@@ -169,6 +176,10 @@ hold for it. For the first four each default is also the highest value.
   do not count against the pictures of documents.
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 to 200, default 100): the largest file somebody may bring in. The reverse proxy must let a request of this size
   through. A file is read in a part of the knowledge container's memory: with files over 100 MB, raise `C4V_KNOWLEDGE_MEMORY`, too.
+- `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 to 250, default 100) and `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 to 3000000, default 1000000): the file with
+  [all tables and columns of a system](../model/import.md#all-tables-and-columns-of-a-system) and what it may hold. A list with more columns is refused
+  as a whole. Its tables count for none of the limits above. The reverse proxy must let the file through; packed with gzip it is much smaller. A list of 1,000,000
+  columns takes about 120 MB in the database, one of 3,000,000 about 300 MB.
 - When one of the first four is reached, reading stops, and an Expert decides whether to use what was read. For the two that hold for all sources, deleting
   one that nobody needs makes room about a minute later. The database and each dump of it grow with the sources, so plan the disk and
   the backups for them.

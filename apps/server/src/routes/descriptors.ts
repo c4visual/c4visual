@@ -177,6 +177,7 @@ export const ROUTES = {
   // The jobs of the knowledge container (ADR-0053 §3, routes/knowledge-jobs.ts).
   knowledgeJobWait: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.wait),
   knowledgeJobRenew: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.renew),
+  knowledgeJobNext: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.next),
   knowledgeJobInput: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.input, "GET"),
   knowledgeJobPicture: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.picture),
   knowledgeJobBatch: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.batch),

@@ -62,7 +62,11 @@ export function sessionStamps(): { readonly readStarted: number; readonly confir
   return { readStarted: sessionReadStarted, confirmed: sessionConfirmed };
 }
 
-type CallInput<R extends RouteDescriptor> = RouteInput<R> & { readonly signal?: AbortSignal };
+type CallInput<R extends RouteDescriptor> = RouteInput<R> & {
+  readonly signal?: AbortSignal;
+  /** For a route that takes the bytes of a file instead of a JSON body. */
+  readonly file?: Blob;
+};
 
 // `routeUrl` types its input per route; `callApi` has already typed it as `RouteInput<R>`.
 const urlOf = routeUrl as (route: RouteDescriptor, input?: unknown) => string;
@@ -80,6 +84,8 @@ export async function callApi<R extends RouteDescriptor>(
 ): Promise<RouteResponse<R>> {
   const url = urlOf(route, input);
   const body = input?.body;
+  const file = input?.file;
+  const type = file === undefined ? "application/json" : "application/octet-stream";
   const sentAt = requestStamp();
   let response: Response;
   try {
@@ -87,10 +93,10 @@ export async function callApi<R extends RouteDescriptor>(
       method: route.method,
       credentials: "same-origin",
       headers:
-        body === undefined
+        body === undefined && file === undefined
           ? { accept: "application/json" }
-          : { accept: "application/json", "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+          : { accept: "application/json", "content-type": type },
+      body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal: input?.signal,
     });
   } catch (error) {

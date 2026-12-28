@@ -366,8 +366,8 @@ Nach den Arten des Filters „Art“:
 - **„Prozesskommentare“:** jeder gelöschte Kommentar an einem Prozess oder jede gelöschte
   Antwort: die Person, die ID des Kommentars, die der Antwort und der Prozess, nie der Text
   ([Kommentare an Prozessen](../../adr/0044-comments-on-processes-are-app-data.md)).
-- **„Wissensquellen“:** jede Quelle, die ein Experte angelegt, geändert, zu einem anderen System verschoben oder gelöscht hat, jede Antwort auf ihre beiden Fragen, jeder
-  neue Stand, der verwendet oder verworfen wurde, und jede endgültig entfernte Seite, mit dem Namen der Quelle und ihrem System, nie welche Seite.
+- **„Wissensquellen“:** jede Quelle, die ein Experte angelegt, geändert, zu einem anderen System verschoben oder gelöscht hat, jede Antwort auf ihre beiden Fragen, jedes
+  gestartete oder fortgesetzte Lesen einer Website, jeder neue Stand, der verwendet oder verworfen wurde, und jede endgültig entfernte Seite, mit dem Namen der Quelle und ihrem System, nie welche Seite.
 - **„Hinweise von Lesern“:** jeder endgültig gelöschte Hinweis, mit der Person, die ihn gelöscht hat, und der Stelle, um die es
   ging, nie der Text; und jede Änderung von „Wo gibt es Hilfe?“. Dass jemand einen Hinweis gesendet hat, wird nicht
   festgehalten.

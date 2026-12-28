@@ -3,7 +3,14 @@ import { isCompoundFile, isEncryptedPackage } from "./cfb";
 import { readCsv } from "./csv";
 import { type ImportReadLimits, invalidImport, tooLarge } from "./errors";
 import { isOpenDocumentSpreadsheet, readOds } from "./ods";
-import { CellBudget, type ImportWorkbook, requireContent } from "./sheets";
+import {
+  CellBudget,
+  type ImportWorkbook,
+  requireContent,
+  type SheetSink,
+  type WorkbookFormat,
+  type WorkbookSheets,
+} from "./sheets";
 import { readXls } from "./xls";
 import { readXlsx } from "./xlsx";
 import { ZipPackage } from "./zip-xml";
@@ -47,30 +54,103 @@ function isZip(data: Uint8Array): boolean {
  */
 export function readImportFile(file: ImportFile, limits: ImportReadLimits): ImportWorkbook {
   const { data, name } = file;
-  if (data.byteLength > limits.maxBytes) throw tooLarge(limits);
-  if (data.byteLength === 0) throw invalidImport("empty", "The file is empty");
-  let workbook: ImportWorkbook;
+  requireSize(data, limits);
   // At least the file's own bytes: a text that is in them (a CSV, an inline string) never passes.
   const budget = new CellBudget(Math.max(IMPORT_LIMITS.maxCharacters, limits.maxBytes));
-  if (isZip(data)) {
-    const pkg = new ZipPackage(data, limits);
-    workbook = isOpenDocumentSpreadsheet(pkg)
-      ? { format: "ods", ...readOds(pkg, limits, budget) }
-      : { format: "xlsx", ...readXlsx(pkg, limits, budget) };
-  } else if (isCompoundFile(data)) {
-    if (isEncryptedPackage(data)) {
-      throw invalidImport("encrypted", "The workbook is encrypted with a password");
+  let workbook: ImportWorkbook | undefined = readWorkbook(data, limits, budget);
+  if (workbook === undefined) {
+    if (!CSV_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension))) {
+      throw invalidImport(
+        "unsupported_format",
+        "The file is neither a workbook (.xlsx, .xls, .ods) nor CSV text",
+      );
     }
-    workbook = { format: "xls", ...readXls(data, budget) };
-  } else if (CSV_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension))) {
     const { sheet, delimiter, encoding } = readCsv(data, name, budget);
     workbook = { format: "csv", sheets: [sheet], delimiter, encoding };
-  } else {
-    throw invalidImport(
-      "unsupported_format",
-      "The file is neither a workbook (.xlsx, .xls, .ods) nor CSV text",
-    );
   }
   requireContent(workbook.sheets);
   return workbook;
+}
+
+function requireSize(data: Uint8Array, limits: ImportReadLimits): void {
+  if (data.byteLength > limits.maxBytes) throw tooLarge(limits);
+  if (data.byteLength === 0) throw invalidImport("empty", "The file is empty");
+}
+
+/** A workbook of any format, told by its content; `undefined`: it is none. */
+function readWorkbook(
+  data: Uint8Array | ZipPackage,
+  limits: ImportReadLimits,
+  budget: CellBudget,
+): (WorkbookSheets & { readonly format: WorkbookFormat }) | undefined {
+  if (data instanceof ZipPackage || isZip(data)) {
+    const pkg = data instanceof ZipPackage ? data : new ZipPackage(data, limits);
+    return isOpenDocumentSpreadsheet(pkg)
+      ? { format: "ods", ...readOds(pkg, limits, budget) }
+      : { format: "xlsx", ...readXlsx(pkg, limits, budget) };
+  }
+  if (!isCompoundFile(data)) return undefined;
+  if (isEncryptedPackage(data)) {
+    throw invalidImport("encrypted", "The workbook is encrypted with a password");
+  }
+  return { format: "xls", ...readXls(data, budget) };
+}
+
+/**
+ * A workbook far larger than an import, whose rows nobody keeps: each goes to the sink that `open` gives for its sheet. It may be read several
+ * times. Without the limits of an import on rows, cells and characters, so only for a process with
+ * limits of its own on memory and time. Rows of a CSV text of any length: `CsvRecords`.
+ */
+export class RowFile {
+  private readonly data: Uint8Array | ZipPackage;
+  private readonly limits: ImportReadLimits;
+
+  /** @throws ImportError `invalid_import`, `payload_too_large` */
+  constructor(data: Uint8Array, limits: ImportReadLimits) {
+    requireSize(data, limits);
+    this.limits = limits;
+    this.data = isZip(data) ? new ZipPackage(data, limits) : data;
+  }
+
+  get isOpenDocument(): boolean {
+    return this.data instanceof ZipPackage && isOpenDocumentSpreadsheet(this.data);
+  }
+
+  /** Whether a file that begins like this is a workbook. */
+  static isWorkbook(start: Uint8Array): boolean {
+    return isZip(start) || isCompoundFile(start);
+  }
+
+  /** @throws ImportError `invalid_import`, `payload_too_large` */
+  read(open: OpenSheet): { readonly hiddenSheets: readonly string[] } {
+    const workbook = readWorkbook(this.data, this.limits, new HandedOn(open));
+    if (workbook === undefined) {
+      throw invalidImport("unsupported_format", "The file is no workbook (.xlsx, .xls, .ods)");
+    }
+    return { hiddenSheets: workbook.hiddenSheets };
+  }
+}
+
+type OpenSheet = (sheet: string) => Omit<SheetSink, "sheet">;
+
+/** No budget: the rows of each sheet go to whoever asked for them. */
+class HandedOn extends CellBudget {
+  override readonly keepsRows = false;
+  private readonly open: OpenSheet;
+
+  constructor(open: OpenSheet) {
+    super();
+    this.open = open;
+  }
+
+  override sheet(name: string): SheetSink {
+    const sink = this.open(name);
+    return {
+      add: (number, cells, numeric) => sink.add(number, cells, numeric),
+      get full() {
+        return sink.full;
+      },
+      sheet: () => ({ name, rows: [], overLimit: false }),
+    };
+  }
 }

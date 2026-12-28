@@ -435,7 +435,7 @@ describe("Prüfung", () => {
     const user = userEvent.setup();
     const homeless = (source: string, name: string): WaitingEntry => ({
       ...{ kind: "knowledge", ref: null, department: null },
-      ...{ source, name, element: "element:altes_erp" },
+      ...{ source, name, element: "element:altes_erp", sourceKind: "wiki" },
     });
     const given = server({
       answer: { entries: [homeless(FIRST, "Handbuch"), homeless(SECOND, "Wiki")] },

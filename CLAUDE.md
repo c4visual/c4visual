@@ -116,7 +116,7 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `packages/views` | View graphs, deterministic ELK layout, the Architektur tables and their CSV | model; engine in tests only |
 | `packages/diagram-ui` | React Flow rendering, bpmn-js wrappers, the theme (tokens, fonts) | views, model, i18n |
 | `packages/workspace` | Workspace files in a folder or git (plumbing, refs, CAS); Node only | — |
-| `packages/import` | The spreadsheet import and the Word reader; Node only, never in the browser | api-contract, model, i18n |
+| `packages/import` | The spreadsheet import, the Word and the HTML reader; Node only, never in the browser | api-contract, model, i18n, markdown |
 | `packages/mcp` | MCP tool definitions, transport-agnostic | engine, model, i18n, diagnostic-text, api-contract, context-pack; views in tests only |
 | `packages/api-contract` | zod schemas for web ↔ server and the MCP draft tools | model |
 | `packages/diagnostic-text` | The one diagnostic message renderer | model, i18n |
@@ -126,7 +126,7 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl, engine, bpmn, context-pack, markdown |
 | `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack, markdown |
 | `apps/cli` | The `c4visual` command line, on a folder or a git ref | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract, context-pack |
-| `apps/knowledge` | The optional second container (ADR-0053): does the server's jobs, reads foreign files | api-contract |
+| `apps/knowledge` | The optional second container (ADR-0053): does the server's jobs, reads foreign files and sites | api-contract, import, markdown |
 | `apps/docs` | The documentation site (VitePress), also `/help` | diagram-ui (theme CSS only) |
 | `apps/vscode` | VS Code extension: language server and preview | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 

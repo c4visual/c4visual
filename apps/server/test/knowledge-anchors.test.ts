@@ -199,6 +199,37 @@ describe("in the app", () => {
     expect(await w.at("element:sap.plan")).toHaveLength(1);
   });
 
+  test("a dictionary stays behind where the system has one already, everything else goes along; a swap swaps them", async () => {
+    const w = await appWorld();
+    const mine = await w.source("Meine Liste", "element:erp", "dictionary");
+    const wiki = await w.source("Wiki", "element:erp");
+    const [other] = await w.server.db
+      .insert(knowledgeSources)
+      .values({
+        ...{ element: "element:sap", kind: "dictionary", name: "Andere", publisher: "own" },
+        createdAt: new Date(),
+      })
+      .returning();
+    const places = async () =>
+      Object.fromEntries(
+        (await w.server.db.select().from(knowledgeSources)).map(({ id, element }) => [id, element]),
+      );
+    const anchors = new KnowledgeAnchors({ db: w.server.db, models: undefined as never });
+    await anchors.followOnMain({ renamedKeys: { "element:erp": "element:sap" } as never });
+    expect(await places()).toEqual({
+      [mine.id]: "element:erp",
+      [wiki.id]: "element:sap",
+      [other?.id as string]: "element:sap",
+    });
+    const renamedKeys = { "element:erp": "element:sap", "element:sap": "element:erp" } as never;
+    await anchors.followOnMain({ renamedKeys });
+    expect(await places()).toEqual({
+      [mine.id]: "element:sap",
+      [wiki.id]: "element:erp",
+      [other?.id as string]: "element:erp",
+    });
+  });
+
   test("a source follows a save in a scenario that alone has the system", async () => {
     const w = await appWorld();
     await w.ok(w.call(w.expert, "POST", "/api/v1/scenarios", { name: "neu", from: "main" }), 201);
@@ -221,7 +252,7 @@ describe("in the app", () => {
     expect(list.entries).toEqual([
       {
         ...{ kind: "knowledge", ref: null, department: null },
-        ...{ source: id, name: "Altes Wiki", element: "element:erp" },
+        ...{ source: id, name: "Altes Wiki", element: "element:erp", sourceKind: "wiki" },
       },
     ]);
     expect(list.elsewhere).toEqual([]);

@@ -22,6 +22,7 @@ export interface HomelessSource {
   readonly id: string;
   readonly name: string;
   readonly element: string;
+  readonly kind: (typeof knowledgeSources.$inferSelect)["kind"];
 }
 
 export interface KnowledgePlaces {
@@ -84,9 +85,9 @@ export class KnowledgeAnchors {
 
   /** Where the systems and modules of the sources are. */
   async look(): Promise<KnowledgePlaces> {
-    const { id, name, element } = knowledgeSources;
+    const { id, name, element, kind } = knowledgeSources;
     const sources = await this.deps.db
-      .select({ id, name, element })
+      .select({ id, name, element, kind })
       .from(knowledgeSources)
       .where(isNull(knowledgeSources.deletedAt));
     // An install without a source looks at no model.
@@ -108,9 +109,9 @@ export class KnowledgeAnchors {
   /** Those of `known` that are still there and hang where they did: a look takes its time, and somebody may have settled one meanwhile. */
   async still(known: readonly HomelessSource[]): Promise<readonly HomelessSource[]> {
     if (known.length === 0) return known;
-    const { id, name, element, deletedAt } = knowledgeSources;
+    const { id, name, element, kind, deletedAt } = knowledgeSources;
     const now = await this.deps.db
-      .select({ id, name, element })
+      .select({ id, name, element, kind })
       .from(knowledgeSources)
       .where(
         and(
@@ -187,7 +188,15 @@ export class KnowledgeAnchors {
       await tx
         .update(knowledgeSources)
         .set({ element: renamed(knowledgeSources.element) })
-        .where(inArray(knowledgeSources.element, from));
+        .where(
+          and(
+            inArray(knowledgeSources.element, from),
+            // A system has one dictionary. Where another one is already, this one stays behind and waits for the Experts.
+            sql`not (${knowledgeSources.kind} = 'dictionary' and exists (select 1 from knowledge_sources o
+              where o.kind = 'dictionary' and o.deleted_at is null and o.element = ${renamed(knowledgeSources.element)}
+              and o.element <> all(${sql.param(from)}::text[])))`,
+          ),
+        );
       await tx
         .update(knowledgeSources)
         .set({ responsible: renamed(knowledgeSources.responsible) })

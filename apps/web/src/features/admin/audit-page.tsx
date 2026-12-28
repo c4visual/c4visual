@@ -621,6 +621,7 @@ function whatValues(
     case "knowledgeRefuse":
     case "knowledgeMove":
     case "knowledgeRemovePage":
+    case "knowledgeReadSite":
       return { name: what.name, element: what.element.replace(/^element:/, "") };
     case "documentDrafted":
     case "readerReportDeleted":

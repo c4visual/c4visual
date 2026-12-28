@@ -2,11 +2,10 @@
 // part and ends. Started by `read-file.ts` with an empty environment and Node's permission switch.
 import "./closed-off-now";
 import { once } from "node:events";
-import type { FileJobParameters } from "@c4visual/api-contract";
-import { READERS, type Reader } from "./readers";
+import { READERS, type Reader, type ReadingParameters } from "./readers";
 
 // From the program that started it, which has checked them.
-const parameters = JSON.parse(process.argv[2] ?? "{}") as FileJobParameters;
+const parameters = JSON.parse(process.argv[2] ?? "{}") as ReadingParameters;
 if (!Object.hasOwn(READERS, parameters.reader)) process.exit(2);
 const { bytes } = parameters;
 const read = READERS[parameters.reader] as Reader<typeof parameters.reader>;

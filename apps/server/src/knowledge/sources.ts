@@ -1,5 +1,9 @@
 import {
   type CreateKnowledgeSourceRequest,
+  type DictionarySearchRequest,
+  type DictionarySearchResponse,
+  type DictionarySummary,
+  type DictionaryTableResponse,
   type DocumentPicture,
   isPossiblyOutdated,
   KNOWLEDGE_LEVEL_SIZE,
@@ -20,7 +24,7 @@ import {
   refKind,
 } from "@c4visual/api-contract";
 import { type CompanyModel, compareStrings, type ElementKey, picturesOf } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -31,10 +35,13 @@ import {
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
+  knowledgeStateTables,
+  knowledgeTables,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
+import { findTables } from "./dictionary.ts";
 import { openStateOf, seesState } from "./entrance.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
@@ -96,9 +103,9 @@ export class KnowledgeSourceService {
     transport: Transport,
     { ref, element, ...facts }: CreateKnowledgeSourceRequest,
   ): Promise<KnowledgeSource> {
-    await this.requireElement(ref, element);
+    await this.requireElement(ref, element, facts.kind);
     const row = await this.db.transaction(async (tx) => {
-      await this.requireRoom(tx, element);
+      await this.requireRoom(tx, element, facts.kind);
       const [created] = await tx
         .insert(knowledgeSources)
         .values({ ...facts, element, createdAt: this.now() })
@@ -107,7 +114,7 @@ export class KnowledgeSourceService {
       await this.record(tx, principal, transport, "create", created);
       return created;
     });
-    return this.view(row, undefined, undefined, { principal });
+    return this.view(row, undefined, undefined, undefined, { principal });
   }
 
   update(
@@ -118,6 +125,9 @@ export class KnowledgeSourceService {
   ): Promise<KnowledgeSource> {
     return this.change(principal, transport, id, "change", async (tx) => {
       const source = await lockSource(tx, id);
+      // What comes into a dictionary is stored in another way, so neither ever becomes the other.
+      if (source !== undefined && (source.kind === "dictionary") !== (facts.kind === "dictionary"))
+        throw new ApiProblem("conflict", "A dictionary stays one, and no other source becomes one");
       // How pages are named and compared hangs on the kind: with content of one kind it cannot become the other.
       if (source !== undefined && source.kind !== facts.kind) {
         const states = and(
@@ -160,9 +170,35 @@ export class KnowledgeSourceService {
     }));
   }
 
+  /**
+   * Whether a new list may be uploaded for this dictionary now.
+   *
+   * @throws ApiProblem `not_found`, also for a source of another kind; `knowledge_state_open` with who prepared the open one
+   */
+  async requireRoomForList(principal: Principal, id: string): Promise<void> {
+    const [row] = await this.db.select().from(knowledgeSources).where(present(id));
+    if (row?.kind !== "dictionary") throw notFound();
+    const [open] = await this.db
+      .select()
+      .from(knowledgeStates)
+      .where(
+        and(
+          eq(knowledgeStates.source, id),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
+        ),
+      );
+    if (open !== undefined)
+      throw new ApiProblem(
+        "knowledge_state_open",
+        "The dictionary has a prepared list nobody has decided on",
+        openStateOf(open, principal),
+      );
+  }
+
   /** From this moment nobody reads it; its rows and pictures go in batches (`tidy.ts`). */
-  async delete(principal: Principal, transport: Transport, id: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  /** Answers its states: a job may still fill one of them. */
+  async delete(principal: Principal, transport: Transport, id: string): Promise<string[]> {
+    return this.db.transaction(async (tx) => {
       const [row] = await tx
         .update(knowledgeSources)
         .set({ deletedAt: this.now(), liveState: null })
@@ -170,11 +206,13 @@ export class KnowledgeSourceService {
         .returning();
       if (row === undefined) throw notFound();
       await lockStates(tx, { source: id });
-      await tx
+      const states = await tx
         .update(knowledgeStates)
         .set({ status: "gone" })
-        .where(eq(knowledgeStates.source, id));
+        .where(eq(knowledgeStates.source, id))
+        .returning({ id: knowledgeStates.id });
       await this.record(tx, principal, transport, "delete", row);
+      return states.map((state) => state.id);
     });
   }
 
@@ -190,13 +228,16 @@ export class KnowledgeSourceService {
     id: string,
     { ref, from, element }: MoveKnowledgeSourceRequest,
   ): Promise<KnowledgeSource> {
-    await this.requireElement(ref, element);
+    const [row] = await this.db.select().from(knowledgeSources).where(present(id));
+    if (row === undefined) throw notFound();
+    // Never inside the transaction: the model has reads of its own. The kind of a source stays.
+    await this.requireElement(ref, element, row.kind);
     const shownNoMore = await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, id);
       if (source === undefined) throw notFound();
       if (source.element !== from)
         throw new ApiProblem("conflict", "The source belongs to another system by now");
-      await this.requireRoom(tx, element);
+      await this.requireRoom(tx, element, source.kind);
       const roots = [rootOf(from), rootOf(element)] as const;
       for (const root of [...new Set(roots)].sort()) await lockRoot(tx, root, "exclusive");
       await copyRemoved(tx, ...roots);
@@ -215,23 +256,33 @@ export class KnowledgeSourceService {
     return this.one({ principal }, id);
   }
 
-  private async requireElement(ref: string, element: ElementKey): Promise<void> {
+  private async requireElement(
+    ref: string,
+    element: ElementKey,
+    kind: SourceRow["kind"],
+  ): Promise<void> {
     const model = await this.deps.model(ref);
     const found = Object.hasOwn(model.elements, element) ? model.elements[element] : undefined;
-    if (found?.kind !== "system" && found?.kind !== "module")
+    // The database belongs to the system; its modules and containers are in the same list.
+    if (found?.kind !== "system" && (found?.kind !== "module" || kind === "dictionary"))
       throw new ApiProblem("element_not_found", `No system or module ${element} at ${ref}`);
   }
 
-  private async requireRoom(tx: Database, element: string): Promise<void> {
+  /** One dictionary, and beside it `KNOWLEDGE_SOURCES_MAX` of the others. */
+  private async requireRoom(tx: Database, element: string, kind: SourceRow["kind"]): Promise<void> {
     // Two at once must not pass the limit together.
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:knowledge ${element}`}, 0))`,
     );
     const there = await tx.$count(
       knowledgeSources,
-      and(eq(knowledgeSources.element, element), isNull(knowledgeSources.deletedAt)),
+      and(
+        eq(knowledgeSources.element, element),
+        isNull(knowledgeSources.deletedAt),
+        (kind === "dictionary" ? eq : ne)(knowledgeSources.kind, "dictionary"),
+      ),
     );
-    if (there >= KNOWLEDGE_SOURCES_MAX)
+    if (there >= (kind === "dictionary" ? 1 : KNOWLEDGE_SOURCES_MAX))
       throw new ApiProblem(
         "knowledge_sources_full",
         "The system has as many sources as it may have",
@@ -308,19 +359,16 @@ export class KnowledgeSourceService {
             knowledgeStates.source,
             rows.map(({ id }) => id),
           ),
-          or(
-            inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
-            and(eq(knowledgeStates.status, "failed"), eq(knowledgeStates.uploaded, false)),
-          ),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "failed", "live"]),
         ),
       );
     return rows
       .map((row) => {
         const live = states.find(({ id }) => id === row.liveState);
-        const prepared = states.find(
-          ({ source, status }) => source === row.id && status !== "live",
-        );
-        return this.view(row, live, prepared, reader);
+        const own = states.filter(({ source, status }) => source === row.id && status !== "live");
+        const open = own.find(({ status }) => status !== "failed");
+        const failed = own.find(({ status }) => status === "failed");
+        return this.view(row, live, open, failed, reader);
       })
       .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
   }
@@ -328,7 +376,8 @@ export class KnowledgeSourceService {
   private view(
     row: SourceRow,
     live: StateRow | undefined,
-    prepared: StateRow | undefined,
+    open: StateRow | undefined,
+    failed: StateRow | undefined,
     reader: KnowledgeReader,
   ): KnowledgeSource {
     const { id, name, ai } = row;
@@ -357,8 +406,9 @@ export class KnowledgeSourceService {
                 pages: live.pages,
                 since: (live.usedAt ?? live.changedAt).toISOString(),
                 incomplete: live.reason !== null,
+                dictionary: summaryOf(live),
               },
-        maintenance: maintains(reader) ? maintenanceOf(row, prepared, reader) : null,
+        maintenance: maintains(reader) ? maintenanceOf(row, open, failed, reader) : null,
       },
     };
   }
@@ -370,6 +420,7 @@ export class KnowledgeSourceService {
       ...openStateOf(state, reader.principal),
       pages: state.pages,
       report: await this.addressed(state),
+      dictionary: state.dictionary,
       live: source.liveState,
     };
   }
@@ -453,6 +504,37 @@ export class KnowledgeSourceService {
     if (gone === undefined) return notFound();
     const details: KnowledgePageGoneDetails = { since: gone.since.toISOString() };
     return new ApiProblem("knowledge_page_gone", "The source has this page no more", details);
+  }
+
+  /** Tables of a dictionary by name, the best hits first, or the first ones of the list. */
+  async tables(
+    reader: KnowledgeReader,
+    id: string,
+    { text, prepared }: DictionarySearchRequest,
+  ): Promise<DictionarySearchResponse> {
+    const { state } = await this.readable(reader, id, prepared !== undefined);
+    return {
+      ...(await findTables(this.db, state.id, text)),
+      uploadedAt: state.createdAt.toISOString(),
+    };
+  }
+
+  async table(
+    reader: KnowledgeReader,
+    id: string,
+    key: string,
+    options: { readonly prepared: boolean },
+  ): Promise<DictionaryTableResponse> {
+    const { state } = await this.readable(reader, id, options.prepared);
+    const [row] = await this.db
+      .select({ table: knowledgeTables })
+      .from(knowledgeStateTables)
+      .innerJoin(knowledgeTables, eq(knowledgeTables.id, knowledgeStateTables.table))
+      .where(and(eq(knowledgeStateTables.state, state.id), eq(knowledgeStateTables.key, key)));
+    if (row === undefined) throw notFound();
+    const { database, schema, name, columns } = row.table;
+    const uploadedAt = state.createdAt.toISOString();
+    return { key, database, schema, name, columns: [...columns], uploadedAt };
   }
 
   /** The pictures of a text as a document has them, so that a page says of one an admin removed that it was. */
@@ -585,7 +667,8 @@ export class KnowledgeSourceService {
 /** Both answers with who gave them, and a prepared state or the update that failed: for whoever maintains sources, nobody else. */
 const maintenanceOf = (
   row: SourceRow,
-  prepared: StateRow | undefined,
+  open: StateRow | undefined,
+  failed: StateRow | undefined,
   { principal }: KnowledgeReader,
 ): KnowledgeMaintenance => ({
   basis:
@@ -598,18 +681,26 @@ const maintenanceOf = (
           at: row.basisAt.toISOString(),
         },
   aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
-  // An attempt that failed goes when the next one opens: never both.
-  ...(prepared?.status === "failed"
-    ? {
-        open: null,
-        failed: {
-          id: prepared.id,
-          reason: prepared.reason,
-          since: (prepared.endedAt ?? prepared.changedAt).toISOString(),
+  open: open === undefined ? null : openStateOf(open, principal),
+  failed:
+    failed === undefined
+      ? null
+      : {
+          id: failed.id,
+          reason: failed.reason,
+          at: (failed.endedAt ?? failed.changedAt).toISOString(),
         },
-      }
-    : { open: prepared === undefined ? null : openStateOf(prepared, principal), failed: null }),
 });
+
+const summaryOf = ({ dictionary, columns, createdAt }: StateRow): DictionarySummary | null =>
+  dictionary === null
+    ? null
+    : {
+        columns,
+        places: [...dictionary.places],
+        placeCount: dictionary.placeCount,
+        uploadedAt: createdAt.toISOString(),
+      };
 
 const present = (id: string) =>
   and(eq(knowledgeSources.id, id), isNull(knowledgeSources.deletedAt));

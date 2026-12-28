@@ -151,6 +151,7 @@ import {
   CreateKnowledgeSourceRequest,
   KnowledgeAiRequest,
   KnowledgeBasisRequest,
+  KnowledgeFilePlace,
   KnowledgePage,
   KnowledgePageParams,
   KnowledgePictureParams,
@@ -166,10 +167,24 @@ import {
   KnowledgeUploadResponse,
   KnowledgeWhichQuery,
   MoveKnowledgeSourceRequest,
+  PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
 import { KnowledgeContainerResponse } from "./knowledge-container";
+import {
+  DictionarySearchRequest,
+  DictionarySearchResponse,
+  DictionaryTableParams,
+  DictionaryTableResponse,
+} from "./knowledge-dictionary";
+import {
+  KnowledgeSiteLook,
+  KnowledgeSiteLookParams,
+  KnowledgeSiteResponse,
+  LookAtKnowledgeSiteRequest,
+  StartKnowledgeSiteRequest,
+} from "./knowledge-site";
 import {
   ChangePasswordRequest,
   CreateLocalAccountRequest,
@@ -2816,6 +2831,27 @@ export const ROUTES = {
     response: KnowledgePage,
     errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
   },
+  /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
+  searchDictionary: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/tables/search",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: DictionarySearchRequest },
+    response: DictionarySearchResponse,
+    errors: ["not_found", "knowledge_not_for_ai"],
+  },
+  dictionaryTable: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/tables/:table",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DictionaryTableParams, query: KnowledgeWhichQuery },
+    response: DictionaryTableResponse,
+    errors: ["not_found", "knowledge_not_for_ai"],
+  },
   /** A picture a page of the source shows. `picture` does not know it, so an answer on AI cannot be passed by. */
   knowledgePicture: {
     method: "GET",
@@ -2889,6 +2925,106 @@ export const ROUTES = {
     request: { params: KnowledgeSourceParams, body: RefuseKnowledgeStateRequest },
     response: NoContent,
     errors: ["not_found", "knowledge_state_changed"],
+  },
+  /** Reading a site on the internet into a source of the kind `wiki` (#662): what is possible, and how far a reading is. */
+  knowledgeSite: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/site",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeSiteResponse,
+    errors: ["not_found"],
+  },
+  /** Asks the container to look at an address before anything is read: what the site forbids, and how many pages it has. */
+  lookAtKnowledgeSite: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/site/look",
+    role: "expert",
+    tokenScope: "none",
+    status: 201,
+    request: { params: KnowledgeSourceParams, body: LookAtKnowledgeSiteRequest },
+    response: KnowledgeSiteLook,
+    errors: ["not_found", "knowledge_no_container", "knowledge_host_not_allowed"],
+  },
+  knowledgeSiteLook: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/site/look/:look",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSiteLookParams },
+    response: KnowledgeSiteLook,
+    errors: ["not_found"],
+  },
+  /**
+   * Reads what was looked at into a new prepared state, in the background. `conflict`: the look was too long ago or ended without a yes;
+   * `knowledge_site_busy`: another site is being read.
+   */
+  startKnowledgeSite: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/site/start",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: StartKnowledgeSiteRequest },
+    response: KnowledgeSiteResponse,
+    errors: [
+      "not_found",
+      "conflict",
+      "knowledge_answers_missing",
+      "knowledge_state_open",
+      "knowledge_no_container",
+      "knowledge_host_not_allowed",
+      "knowledge_site_busy",
+    ],
+  },
+  /** Stops the reading; what was read stays, and it can go on. */
+  pauseKnowledgeSite: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/site/pause",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeSiteResponse,
+    errors: ["not_found"],
+  },
+  continueKnowledgeSite: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/site/continue",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeSiteResponse,
+    errors: [
+      "not_found",
+      "knowledge_no_container",
+      "knowledge_host_not_allowed",
+      "knowledge_site_busy",
+    ],
+  },
+  /**
+   * A place for the file of a dictionary. It answers at once what a large upload would hear late or never: no container, busy, too large, or
+   * a prepared list nobody has decided on. A login session only.
+   */
+  placeDictionaryFile: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/dictionary",
+    role: "expert",
+    tokenScope: "none",
+    status: 201,
+    request: { params: KnowledgeSourceParams, body: PlaceDictionaryFileRequest },
+    response: KnowledgeFilePlace,
+    errors: [
+      "not_found",
+      "knowledge_state_open",
+      "knowledge_no_container",
+      "knowledge_busy",
+      "payload_too_large",
+    ],
   },
   /**
    * The bytes of one file (`application/octet-stream`), whatever it is for: it passes through the server into the knowledge container and is

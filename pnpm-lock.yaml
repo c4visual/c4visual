@@ -257,6 +257,15 @@ importers:
       '@c4visual/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@c4visual/import':
+        specifier: workspace:*
+        version: link:../../packages/import
+      '@c4visual/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -807,12 +816,18 @@ importers:
       '@c4visual/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@c4visual/markdown':
+        specifier: workspace:*
+        version: link:../markdown
       '@c4visual/model':
         specifier: workspace:*
         version: link:../model
       fflate:
         specifier: ^0.8.4
         version: 0.8.4
+      parse5:
+        specifier: ^8.1.1
+        version: 8.1.1
       saxen:
         specifier: ^12.1.0
         version: 12.1.0

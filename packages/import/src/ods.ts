@@ -6,7 +6,7 @@ import {
   type ImportSheet,
   requireCellLength,
   requireSheetName,
-  SheetRows,
+  type SheetSink,
   type WorkbookSheets,
 } from "./sheets";
 import { damaged, MAX_COLUMN, MAX_ROW, numberText, parseXml, ZipPackage } from "./zip-xml";
@@ -169,7 +169,7 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
 
   let styleName: string | undefined;
   let tableDepth = 0;
-  let rows: SheetRows | undefined;
+  let rows: SheetSink | undefined;
   let hidden = false;
   let rowNumber = 0;
   let rowRepeat = 1;
@@ -206,7 +206,7 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
         const sheetName = requireSheetName(tableName ?? "");
         hidden = style !== undefined && hiddenStyles.has(style);
         if (hidden) hiddenSheets.push(sheetName);
-        rows = hidden ? undefined : new SheetRows(sheetName, budget);
+        rows = hidden ? undefined : budget.sheet(sheetName);
         rowNumber = 0;
         return;
       }

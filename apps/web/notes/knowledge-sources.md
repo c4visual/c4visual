@@ -1,7 +1,7 @@
 # „Wissensquellen“ on a system's page (ADR-0053, #660)
 
 `features/knowledge/`: the panel on the page of a system or module (`knowledge-sources-panel.tsx`), the dialog that names a source and asks its two questions
-(`source-dialog.tsx`), queries and writes (`knowledge-data.ts`), and the pages of a source ([below](#the-pages-of-a-source)). Bringing content in comes with #661 and #662.
+(`source-dialog.tsx`), queries and writes (`knowledge-data.ts`), and the pages of a source ([below](#the-pages-of-a-source)). Files come with #661.
 
 - **Who sees it:** readers once there is a source, whoever maintains sources (Experts, admins) always, with the sentence that new content waits for the
   container while that is not connected (`container` of the answer). Buttons only outside Management mode, on `main` and scenarios. A source hangs on the element's key, not on a version: every version shows
@@ -13,9 +13,15 @@
 - **A prepared state** is used with what the person saw (`changedAt`, `live`); after a 409 the list is loaded again and the question goes, since
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
+- **Reading a site** (#662: `site-reading.tsx`, `site-dialog.tsx`, `site-data.ts`): offered on a source of the kind „Wiki“ with both answers and no open state. The dialog looks first and starts what was looked at; another address or
+  wish needs another look. Every end of a site has its sentence (`knowledge.site.closed`), some failures one that helps an admin (`FAILURES`), and the zip is named only where it is a way. While pages are read the progress is asked
+  for every 5 s and the state's numbers go along.
 - **A source whose system is gone** has no page to stand on: `homeless-source.tsx` moves or deletes it in [„Zu erledigen“](what-waits.md).
+- **The data dictionary** (`dictionary.tsx`, #664): the kind „Datenlexikon“ is offered on a system without one. Its card has „Liste einlesen“ while the container is connected and nothing is prepared; the dialog
+  asks both questions again (`questions.tsx`, shared with the naming) with the last answers filled in, because they are confirmed for this very file. A file that broke off is sent up to three times from the page, which
+  still has it. While something is `filling` the list asks again every 3 s. The tables themselves are read with #666.
 - **A failed reload keeps the list** and the dialog somebody is writing in.
-- Tests: `test/knowledge-sources.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
+- Tests: `test/knowledge-sources.test.tsx`, `test/knowledge-site.test.tsx`, `test/knowledge-dictionary.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
 
 ## The pages of a source
 
@@ -36,4 +42,4 @@
 - **`?prepared=true`** shows the state nobody has decided on, to whom the server shows it; its links stay in it. Anybody else gets what a wrong address gets: neither a word that something is prepared nor a request for it.
 - **On a phone** only the three sentences, the date and the original stand above the text; the other facts wait behind „Angaben zur Quelle“. The tree goes with the page chosen in it, and the focus with neither: it moves to the new page. Only a real browser shows this (`checkVisibility`; jsdom hides nothing).
 - Below `demo/*` it asks for nothing: no source belongs to the demo company.
-- Tests: `test/knowledge-page.test.tsx`. No E2E test yet, since nothing on a running stack can fill a source before #661.
+- Tests: `test/knowledge-page.test.tsx`. `e2e/writes/knowledge-site.spec.ts` opens one that the container has read.

@@ -87,6 +87,8 @@ export function registerKnowledgeJobRoutes(
     return {};
   });
 
+  add(app, ROUTES.knowledgeJobNext, SMALL_BODY, (_request, held) => jobs.next(held));
+
   // The file that passes through. Its length is promised, so the container notices when it was cut off.
   addRoute(
     app,

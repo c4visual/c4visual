@@ -536,6 +536,8 @@ export {
   KnowledgeBatch,
   KnowledgeBatchRefusal,
   KnowledgeEndReason,
+  KnowledgeFileAnswers,
+  KnowledgeFilePlace,
   KnowledgeLost,
   KnowledgeMaintenance,
   KnowledgeOpenState,
@@ -564,6 +566,7 @@ export {
   KnowledgeWhichQuery,
   knowledgePictureUrl,
   MoveKnowledgeSourceRequest,
+  PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
@@ -583,6 +586,27 @@ export {
   KnowledgeJobReason,
   KnowledgeJobStatus,
 } from "./knowledge-container";
+export {
+  DICTIONARY_EXAMPLES,
+  DICTIONARY_HITS,
+  DICTIONARY_LIMITS,
+  DICTIONARY_MATCHES,
+  DICTIONARY_PROBLEMS,
+  DICTIONARY_UNREAD_CODES,
+  DictionaryBatch,
+  DictionaryColumn,
+  DictionaryHit,
+  type DictionaryProblem,
+  DictionaryReport,
+  DictionarySearchRequest,
+  DictionarySearchResponse,
+  DictionarySummary,
+  DictionaryTable,
+  DictionaryTableKey,
+  DictionaryTableParams,
+  DictionaryTableResponse,
+  DictionaryUnread,
+} from "./knowledge-dictionary";
 export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,
@@ -611,8 +635,27 @@ export {
   ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,
+  SiteJobParameters,
   WaitForJobRequest,
 } from "./knowledge-jobs";
+export {
+  isPageOfSite,
+  KNOWLEDGE_FETCH_FAILURES,
+  KNOWLEDGE_SITE_ENDS,
+  KnowledgeSiteClosed,
+  KnowledgeSiteLook,
+  KnowledgeSiteLooked,
+  KnowledgeSiteLookParams,
+  KnowledgeSiteParameters,
+  KnowledgeSiteProgress,
+  KnowledgeSiteResponse,
+  LookAtKnowledgeSiteRequest,
+  SITE_BATCH_LIMITS,
+  SiteBatch,
+  SiteLookBatch,
+  SiteNext,
+  StartKnowledgeSiteRequest,
+} from "./knowledge-site";
 export {
   ChangePasswordRequest,
   CreateLocalAccountRequest,

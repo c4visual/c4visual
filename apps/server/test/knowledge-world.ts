@@ -1,4 +1,9 @@
-import type { KnowledgeBatch, KnowledgePageInput, KnowledgeSource } from "@c4visual/api-contract";
+import type {
+  KnowledgeBatch,
+  KnowledgePageInput,
+  KnowledgeSource,
+  KnowledgeSourceFacts,
+} from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { and, eq, inArray } from "drizzle-orm";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -58,6 +63,8 @@ export async function knowledgeWorld(
   startServer: ReturnType<typeof useTestServer>,
   options: {
     /** The credential of a knowledge container. */ readonly container?: string;
+    /** What the container may read on the internet. */
+    readonly hosts?: readonly string[];
     readonly limits?: Partial<KnowledgeConfig>;
     readonly now?: () => Date;
   } = {},
@@ -70,12 +77,16 @@ export async function knowledgeWorld(
         textBytes: MB,
         pictureBytes: MB,
         allPictureBytes: MB,
+        dictionaryBytes: MB,
+        dictionaryColumns: 100,
         fileBytes: MB,
         ...options.limits,
       },
       ...(options.container === undefined
         ? {}
-        : { knowledgeContainer: { token: options.container } }),
+        : {
+            knowledgeContainer: { token: options.container, hosts: options.hosts ?? [] },
+          }),
     },
     deps: { pageChecker: checker, ...(options.now ? { now: options.now } : {}) },
   });
@@ -127,7 +138,7 @@ export async function knowledgeWorld(
   const source = async (
     name = "Wiki",
     element = "element:erp",
-    kind: "wiki" | "files" = "wiki",
+    kind: KnowledgeSourceFacts["kind"] = "wiki",
   ): Promise<KnowledgeSource> => {
     const made = await call(expert, "POST", KNOWLEDGE_URL, {
       ...FACTS,

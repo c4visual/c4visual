@@ -3,7 +3,6 @@
  * decide on it. Readers get the panel once there is a source, those who maintain sources always. The name leads to its pages (`knowledge-page.tsx`).
  */
 import type {
-  KnowledgeMaintenance,
   KnowledgeOpenState,
   KnowledgeSource,
   KnowledgeStateResponse,
@@ -23,12 +22,20 @@ import { findElement } from "../views/text";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
 import {
+  DictionaryChanges,
+  DictionaryDetails,
+  DictionaryInUse,
+  DictionaryUploadDialog,
+} from "./dictionary";
+import {
   knowledgeSourcesQuery,
   knowledgeStateQuery,
   useKnowledgeRights,
   useKnowledgeWrites,
 } from "./knowledge-data";
 import { originalText } from "./original";
+import { siteQuery } from "./site-data";
+import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
 import { languageName, SourceDialog } from "./source-dialog";
 
 /** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
@@ -47,6 +54,9 @@ export function KnowledgeSourcesPanel(props: {
   /** Held here and not in the card: when somebody else deletes the source, what was typed stays to be seen. */
   const [editing, setEditing] = useState<KnowledgeSource | "new">();
   const add = useRef<HTMLButtonElement>(null);
+  const others = sources.filter(({ details }) => details?.kind !== "dictionary").length;
+  const takesDictionary =
+    others === sources.length && findElement(model, element)?.kind === "system";
   const prepared = sources.filter(
     ({ details }) => details?.maintenance?.open != null || details?.maintenance?.failed != null,
   ).length;
@@ -70,7 +80,7 @@ export function KnowledgeSourcesPanel(props: {
       className="print:hidden"
       data-knowledge-sources=""
       actions={
-        edits && sources.length < MAX ? (
+        edits && (others < MAX || takesDictionary) ? (
           <Button ref={add} onClick={() => setEditing("new")}>
             {t("knowledge.add")}
           </Button>
@@ -88,6 +98,7 @@ export function KnowledgeSourcesPanel(props: {
               model={model}
               source={source}
               edits={edits}
+              container={data.container === true}
               onEdit={() => setEditing(source)}
             />
           ))}
@@ -104,6 +115,7 @@ export function KnowledgeSourcesPanel(props: {
           model={model}
           element={element}
           source={editing === "new" ? undefined : editing}
+          takesDictionary={takesDictionary}
           onClose={() => setEditing(undefined)}
         />
       )}
@@ -118,6 +130,8 @@ function SourceCard(props: {
   readonly model: CompanyModel;
   readonly source: KnowledgeSource;
   readonly edits: boolean;
+  /** Whether new content can come in now. */
+  readonly container: boolean;
   readonly onEdit: () => void;
 }) {
   const { t } = useTranslation();
@@ -126,6 +140,7 @@ function SourceCard(props: {
   const { details } = source;
   /** The question that is asked, and the prepared state it is about: when that is another one meanwhile, nobody is asked any more. */
   const [asking, setAsking] = useState<{ readonly what: Question; readonly of?: string }>();
+  const [bringing, setBringing] = useState(false);
   const { remove, use, refuse } = useKnowledgeWrites();
   const failed = use.isError || refuse.isError;
   /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
@@ -185,7 +200,8 @@ function SourceCard(props: {
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="m-0 break-words font-semibold text-sm">
-          {live !== null && live.pages > 0 ? (
+          {/* The tables of a dictionary have no page yet (#666). */}
+          {live !== null && live.pages > 0 && live.dictionary === null ? (
             <Link
               to="/r/$ref/e/knowledge/$source"
               params={{ ref: currentRef, source: source.id }}
@@ -219,15 +235,44 @@ function SourceCard(props: {
         )}
       </div>
       <p className="m-0 mt-1 text-[13px] text-text-2">
-        {live === null
-          ? t("knowledge.empty")
-          : t("knowledge.live", {
-              count: live.pages,
-              number: number.format(live.pages),
-              date: formatDate(locale, live.since),
-            })}
+        {live === null ? (
+          t("knowledge.empty")
+        ) : live.dictionary !== null ? (
+          <DictionaryInUse tables={live.pages} summary={live.dictionary} />
+        ) : (
+          t("knowledge.live", {
+            count: live.pages,
+            number: number.format(live.pages),
+            date: formatDate(locale, live.since),
+          })
+        )}
         {live?.incomplete === true && ` ${t("knowledge.incomplete")}`}
       </p>
+      {details.kind === "dictionary" && edits && props.container && maintenance?.open === null && (
+        <Button className="mt-2 min-h-9" onClick={() => setBringing(true)}>
+          {t(live === null ? "knowledge.dictionary.bringIn" : "knowledge.dictionary.replace")}
+        </Button>
+      )}
+      {maintenance?.failed != null && maintenance.open === null && (
+        <DialogNote className="mt-2">
+          {t("knowledge.failed", {
+            date: formatDate(locale, maintenance.failed.at),
+          })}{" "}
+          {maintenance.failed.reason !== null && t(`knowledge.reason.${maintenance.failed.reason}`)}
+          {edits && (
+            <Button
+              className="mt-2 block min-h-9"
+              disabled={refuse.isPending}
+              aria-label={t("knowledge.state.seenNamed", { name: source.name })}
+              onClick={() =>
+                refuse.mutate({ source: source.id, state: maintenance.failed?.id ?? "" })
+              }
+            >
+              {t("knowledge.state.seen")}
+            </Button>
+          )}
+        </DialogNote>
+      )}
       {edits && unanswered > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]">
           <span>{t("knowledge.questions", { count: unanswered })}</span>
@@ -250,6 +295,11 @@ function SourceCard(props: {
             </div>
           ))}
       </dl>
+      {edits &&
+        details.kind === "wiki" &&
+        !details.ended &&
+        unanswered === 0 &&
+        maintenance?.open === null && <ReadSite source={source} />}
       {failed && (
         <DialogNote role="alert" className="mt-3">
           {t("knowledge.error.changed")}
@@ -269,19 +319,15 @@ function SourceCard(props: {
           busy={use.isPending || refuse.isPending}
         />
       )}
-      {maintenance !== null && maintenance.failed !== null && (
-        <FailedUpdate
-          name={source.name}
-          failed={maintenance.failed}
-          edits={edits}
-          busy={refuse.isPending}
-          onSeen={(state) => refuse.mutate({ source: source.id, state })}
-        />
-      )}
+      {bringing && <DictionaryUploadDialog source={source} onClose={() => setBringing(false)} />}
       {asking?.what === "delete" && (
         <Confirm
           title={t("knowledge.deleteTitle", { name: source.name })}
-          text={t("knowledge.deleteText")}
+          text={t(
+            details.kind === "dictionary"
+              ? "knowledge.dictionary.deleteText"
+              : "knowledge.deleteText",
+          )}
           action={t("knowledge.delete")}
           error={remove.isError}
           busy={remove.isPending}
@@ -290,40 +336,6 @@ function SourceCard(props: {
         />
       )}
     </li>
-  );
-}
-
-/** An update that failed, until somebody has seen it or the next one begins. */
-function FailedUpdate(props: {
-  readonly name: string;
-  readonly failed: NonNullable<KnowledgeMaintenance["failed"]>;
-  readonly edits: boolean;
-  readonly busy: boolean;
-  readonly onSeen: (state: string) => void;
-}) {
-  const { t } = useTranslation();
-  const { locale } = useLocale();
-  const { id, reason, since } = props.failed;
-  return (
-    <div
-      className="mt-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]"
-      data-knowledge-state="failed"
-    >
-      <p className="m-0 font-semibold">
-        {t("knowledge.state.failed", { date: formatDate(locale, since) })}
-      </p>
-      {reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${reason}`)}</p>}
-      {props.edits && (
-        <Button
-          className="mt-2 min-h-9"
-          disabled={props.busy}
-          aria-label={t("knowledge.state.seenNamed", { name: props.name })}
-          onClick={() => props.onSeen(id)}
-        >
-          {t("knowledge.state.seen")}
-        </Button>
-      )}
-    </div>
   );
 }
 
@@ -395,6 +407,9 @@ function PreparedState(props: {
       : (open.preparedBy ?? t("knowledge.state.someone"));
   const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
   const done = open.status !== "filling";
+  const isSite = !done && source.details?.kind === "wiki";
+  const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
+  const isPaused = isSite && site.data?.progress?.status === "paused";
   const number = new Intl.NumberFormat(locale);
   return (
     <div
@@ -402,17 +417,21 @@ function PreparedState(props: {
       data-knowledge-state={open.status}
     >
       <p className="m-0 font-semibold">
-        {t(`knowledge.state.${open.status}`, {
+        {t(isPaused ? "knowledge.state.paused" : `knowledge.state.${open.status}`, {
           by,
           date: formatDate(locale, open.since),
         })}
       </p>
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
       {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
+      {isSite && <SiteProgress source={source} />}
       {isError && state === undefined && (
         <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
       )}
-      {state !== undefined && (
+      {state !== undefined && state.dictionary !== null && (
+        <DictionaryChanges report={state.dictionary} tables={state.pages} done={done} />
+      )}
+      {state !== undefined && state.dictionary === null && (
         <p className="m-0 mt-1">
           {/* What is gone is known at the end only. */}
           {t(done ? "knowledge.state.report" : "knowledge.state.soFar", {
@@ -438,7 +457,7 @@ function PreparedState(props: {
           places={state.report.samePlaces}
         />
       )}
-      {state !== undefined && state.pages > 0 && (
+      {state !== undefined && state.pages > 0 && state.dictionary === null && (
         <p className="m-0 mt-1">
           <Link
             to="/r/$ref/e/knowledge/$source"
@@ -457,10 +476,14 @@ function PreparedState(props: {
               {t("knowledge.state.use")}
             </Button>
           )}
+          {isSite && <SiteButton source={source} />}
           <Button className="min-h-9" onClick={() => props.onAsk("refuse", seen)}>
             {t("knowledge.state.refuse")}
           </Button>
         </div>
+      )}
+      {done && state !== undefined && state.dictionary !== null && (
+        <DictionaryDetails report={state.dictionary} />
       )}
       {asking === "use" && state !== undefined && (
         <Confirm

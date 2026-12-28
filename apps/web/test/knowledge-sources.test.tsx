@@ -53,7 +53,7 @@ const source = ({ basis, aiAnswer, open, failed, ...over }: Over = {}): Knowledg
     responsible: "org:it",
     ended: false,
     outdatedMonths: 12,
-    live: { state: STATE, pages: 1200, since: AT, incomplete: false },
+    live: { state: STATE, pages: 1200, since: AT, incomplete: false, dictionary: null },
     maintenance: {
       basis:
         basis === undefined
@@ -97,6 +97,7 @@ function server(
         ...open,
         pages: 1300,
         live: STATE,
+        dictionary: null,
         report: {
           added: 120,
           changed: 30,
@@ -377,7 +378,7 @@ test("somebody else's upload can be refused only, and a full install says what h
 });
 
 test("a failed update says why, and goes once somebody has seen it", async () => {
-  const api = server([source({ failed: { id: STATE, reason: "reader", since: AT } })]);
+  const api = server([source({ failed: { id: STATE, reason: "reader", at: AT } })]);
   const { user } = await open(api);
   const region = await panel();
   expect(region.textContent).toContain("ist gescheitert.");

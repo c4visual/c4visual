@@ -615,6 +615,19 @@ spielt keine Rolle):
   nennen, das eine Zeile derselben Datei hinzufügt. Der Import lokaler Werkzeuge einer Abteilung
   liest es nicht: Schemas gehören dem Katalog.
 
+#### Alle Tabellen und Spalten eines Systems
+
+Das Blatt oben ordnet die wenigen Tabellen zu, die das Modell beschreibt. Damit sich jedes Feld nachschlagen lässt, bringt ein Experte
+die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) des Systems ein: auf dessen Seite „Wissensquelle anlegen“ mit der Art
+„Datenlexikon“, dann „Liste einlesen“. Dafür braucht es den [Wissens-Container](../operate/knowledge-container.md).
+
+- **Die Datei:** `.csv`, auch gepackt als `.csv.gz`, oder `.xlsx` und `.xls` mit höchstens 200.000 Spalten, `.ods` mit höchstens 50.000. Die Überschriften sind die des Blatts
+  oben; nötig sind nur Tabelle und Spalte. Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere wird ausgelassen und genannt.
+- **Jede Zeile zählt,** auch ohne Schlüssel und ohne „Bildet ab“.
+- **Die Abfragen unten ohne ihren letzten Filter:** Lassen Sie die Zeile `AND … TABLE_NAME IN (…)` weg, dann kommen alle Tabellen des Schemas heraus. Mehrere Schemas oder Datenbanken fügen Sie in einer Datei zusammen.
+- **Die Liste muss nicht vollständig sein.** Die Tabellen der genutzten Module und alle eigenen reichen. Die Zahl der Zeilen kann bei der Auswahl helfen; eingelesen wird sie nie.
+- **Eine neue Liste ersetzt die alte** als Ganzes, nach einer Vorschau auf Neues, Geändertes und Wegfallendes.
+
 #### Filterabfragen
 
 Jede Abfrage listet die Spalten der genannten Tabellen mit dem zusammengesetzten Datentyp und der

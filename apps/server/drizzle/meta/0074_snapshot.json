@@ -1,5 +1,5 @@
 {
-  "id": "5c1310bb-b2ea-47d7-97ff-5899b6adbdc4",
+  "id": "04d143c1-71af-494c-9b4e-6fff549b2f3e",
   "prevId": "487fc9ac-18d1-401c-95d8-242c3eddc4c9",
   "version": "7",
   "dialect": "postgresql",
@@ -3262,52 +3262,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.knowledge_gone_pages": {
-      "name": "knowledge_gone_pages",
-      "schema": "",
-      "columns": {
-        "source": {
-          "name": "source",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gone_at": {
-          "name": "gone_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "knowledge_gone_pages_source_knowledge_sources_id_fk": {
-          "name": "knowledge_gone_pages_source_knowledge_sources_id_fk",
-          "tableFrom": "knowledge_gone_pages",
-          "tableTo": "knowledge_sources",
-          "columnsFrom": ["source"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "knowledge_gone_pages_source_address_pk": {
-          "name": "knowledge_gone_pages_source_address_pk",
-          "columns": ["source", "address"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.knowledge_jobs": {
       "name": "knowledge_jobs",
       "schema": "",
@@ -3868,13 +3822,6 @@
           "notNull": true,
           "default": false
         },
-        "outdated_months": {
-          "name": "outdated_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 12
-        },
         "basis": {
           "name": "basis",
           "type": "text",
@@ -3992,7 +3939,7 @@
       "checkConstraints": {
         "knowledge_sources_kind_check": {
           "name": "knowledge_sources_kind_check",
-          "value": "\"knowledge_sources\".\"kind\" in ('files', 'wiki')"
+          "value": "\"knowledge_sources\".\"kind\" in ('files', 'wiki', 'dictionary')"
         },
         "knowledge_sources_publisher_check": {
           "name": "knowledge_sources_publisher_check",
@@ -4000,7 +3947,7 @@
         },
         "knowledge_sources_basis_check": {
           "name": "knowledge_sources_basis_check",
-          "value": "(\"knowledge_sources\".\"basis\" is null and \"knowledge_sources\".\"basis_text\" is null and \"knowledge_sources\".\"basis_at\" is null) or (\"knowledge_sources\".\"basis\" in ('licence', 'contract', 'consent', 'own') and \"knowledge_sources\".\"basis_text\" <> '' and \"knowledge_sources\".\"basis_at\" is not null)"
+          "value": "(\"knowledge_sources\".\"basis\" is null and \"knowledge_sources\".\"basis_text\" is null and \"knowledge_sources\".\"basis_at\" is null) or (\"knowledge_sources\".\"basis\" in ('licence', 'contract', 'consent', 'own', 'own-database') and \"knowledge_sources\".\"basis_text\" <> '' and \"knowledge_sources\".\"basis_at\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -4223,6 +4170,77 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.knowledge_state_tables": {
+      "name": "knowledge_state_tables",
+      "schema": "",
+      "columns": {
+        "state": {
+          "name": "state",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "table": {
+          "name": "table",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "knowledge_state_tables_table_idx": {
+          "name": "knowledge_state_tables_table_idx",
+          "columns": [
+            {
+              "expression": "table",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "knowledge_state_tables_state_knowledge_states_id_fk": {
+          "name": "knowledge_state_tables_state_knowledge_states_id_fk",
+          "tableFrom": "knowledge_state_tables",
+          "tableTo": "knowledge_states",
+          "columnsFrom": ["state"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "knowledge_state_tables_table_knowledge_tables_id_fk": {
+          "name": "knowledge_state_tables_table_knowledge_tables_id_fk",
+          "tableFrom": "knowledge_state_tables",
+          "tableTo": "knowledge_tables",
+          "columnsFrom": ["table"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "knowledge_state_tables_state_key_pk": {
+          "name": "knowledge_state_tables_state_key_pk",
+          "columns": ["state", "key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.knowledge_states": {
       "name": "knowledge_states",
       "schema": "",
@@ -4297,6 +4315,13 @@
           "notNull": true,
           "default": 0
         },
+        "columns": {
+          "name": "columns",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "bytes": {
           "name": "bytes",
           "type": "bigint",
@@ -4316,6 +4341,18 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "dictionary": {
+          "name": "dictionary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answers": {
+          "name": "answers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "reason": {
           "name": "reason",
@@ -4429,6 +4466,143 @@
           "value": "\"knowledge_states\".\"prepared_kind\" in ('person', 'schedule')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.knowledge_tables": {
+      "name": "knowledge_tables",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "knowledge_tables_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "source": {
+          "name": "source",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "database": {
+          "name": "database",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "schema": {
+          "name": "schema",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "columns": {
+          "name": "columns",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "column_count": {
+          "name": "column_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folded_name": {
+          "name": "folded_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folded_columns": {
+          "name": "folded_columns",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folded_keys": {
+          "name": "folded_keys",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "knowledge_tables_source_idx": {
+          "name": "knowledge_tables_source_idx",
+          "columns": [
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "knowledge_tables_columns_idx": {
+          "name": "knowledge_tables_columns_idx",
+          "columns": [
+            {
+              "expression": "folded_columns",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "knowledge_tables_source_knowledge_sources_id_fk": {
+          "name": "knowledge_tables_source_knowledge_sources_id_fk",
+          "tableFrom": "knowledge_tables",
+          "tableTo": "knowledge_sources",
+          "columnsFrom": ["source"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.knowledge_totals": {

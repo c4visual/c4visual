@@ -686,12 +686,18 @@ describe("security and data-flow overview", () => {
       "Reporting a vulnerability",
       "Known limits",
     ]);
-    // One diagram, with the parts of the reference deployment and the four optional targets.
+    // One diagram, with the parts of the reference deployment and the five optional targets.
     const [diagram, ...more] = [...page().matchAll(/^```mermaid\n([\s\S]*?)^```$/gm)];
     expect(more).toEqual([]);
     for (const part of ["Browser", "Reverse proxy", "PostgreSQL", "repo volume"])
       expect(diagram[1], part).toContain(part);
-    for (const optional of ["Identity provider", "push mirror", "AI provider", "Mail server"])
+    for (const optional of [
+      "Identity provider",
+      "push mirror",
+      "AI provider",
+      "Mail server",
+      "Wikis on the internet",
+    ])
       expect(diagram[1], optional).toMatch(new RegExp(`${optional}[^"\n]*<br/>optional`));
   });
 

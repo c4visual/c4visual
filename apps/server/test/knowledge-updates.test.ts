@@ -105,7 +105,7 @@ test("whoever maintains sources sees a failed update at its system, and says onc
   await w.entrance.end(failing, "failed", "reader");
   const maintenance = async (who = w.expert) =>
     (await w.call(who, "GET", id)).json.details.maintenance;
-  const failed = { id: failing, reason: "reader", since: "2024-01-10T09:00:00.000Z" };
+  const failed = { id: failing, reason: "reader", at: "2024-01-10T09:00:00.000Z" };
   expect(await maintenance()).toMatchObject({ open: null, failed });
   expect(await maintenance(w.viewer)).toBeNull();
   const seen = (who = w.expert) => w.call(who, "POST", `${id}/state/refuse`, { state: failing });
@@ -127,11 +127,12 @@ test("whoever maintains sources sees a failed update at its system, and says onc
   await w.call(w.expert, "PUT", id, { ...w.FACTS, name: "Wiki", ended: true });
   expect(await waiting()).toEqual([]);
 
-  // What a person uploaded is theirs, also when it fails.
+  // What a person uploaded is theirs to see to: it is told at the system and nowhere else.
   const files = (await w.source("Dateien", "element:erp", "files")).id;
   const upload = await w.entrance.open(files, w.by(), { uploaded: true });
   await w.entrance.end(upload, "failed", "reader");
-  expect((await w.call(w.expert, "GET", files)).json.details.maintenance.failed).toBeNull();
+  const told = (await w.call(w.expert, "GET", files)).json.details.maintenance.failed;
+  expect(told).toMatchObject({ id: upload, reason: "reader" });
   expect(await waiting()).toEqual([]);
 });
 

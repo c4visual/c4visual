@@ -36,7 +36,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
-| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei | [Wissensquellen](#wissensquellen) |
+| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -172,7 +172,15 @@ einmal.
 ### Wissensquellen
 
 Dokumentation über ein System, die andere geschrieben haben, liegt in der Datenbank, getrennt von den eigenen Dokumenten des
-Unternehmens. Dafür gelten fünf Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
+Unternehmens.
+
+**Um eine Quelle aus einem Wiki im Internet zu füllen**, brauchen Sie den [Wissens-Container](knowledge-container.md#ein-wiki-im-internet-lesen) und einen Host, den ein Admin erlaubt hat. Auf der Seite des Systems legt ein Experte eine
+Quelle der Art „Wiki“ an und beantwortet ihre beiden Fragen. Dann fragt „Seiten aus dem Internet lesen“ nach der Adresse und sieht die Website zuerst an: wie viele Seiten ihre Übersicht nennt, wie lange das
+dauert, welche Lizenz sie nennt und ob sie das Lesen überhaupt erlaubt. Erst dann lässt es sich starten. Gelesen werden diese Seite und alles, was in ihrem Ordner liegt, ohne Adressen mit einem Fragezeichen.
+Es geht im Hintergrund weiter; die Karte der Quelle zeigt, wie viele Seiten noch auf der Liste stehen, mit „Lesen anhalten“ und „Weiterlesen“. Das Ergebnis ist ein vorbereiteter Stand, den nur Experten und Admins
+sehen, bis jemand von ihnen ihn verwendet.
+
+Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
 
 - `C4V_KNOWLEDGE_MAX_PAGES` (1 bis 20000, Voreinstellung 20000) und `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 bis 1000, Voreinstellung
   1000): was eine Quelle enthalten darf. Ein neuer Stand, der vorbereitet wird, zählt für sich, neben dem verwendeten.
@@ -182,6 +190,10 @@ Unternehmens. Dafür gelten fünf Grenzen. Bei den ersten vier ist die Voreinste
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 bis 200, Voreinstellung 100): die größte Datei, die jemand einbringen darf. Der Reverse-Proxy muss eine Anfrage
   dieser Größe durchlassen. Eine Datei wird in einem Teil des Speichers des Wissens-Containers gelesen: Erhöhen Sie bei Dateien über 100 MB auch
   `C4V_KNOWLEDGE_MEMORY`.
+- `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 bis 250, Voreinstellung 100) und `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 bis 3000000, Voreinstellung 1000000): die Datei mit
+  [allen Tabellen und Spalten eines Systems](../model/import.md#alle-tabellen-und-spalten-eines-systems) und was sie enthalten darf. Eine Liste mit mehr Spalten
+  wird als Ganzes abgewiesen. Ihre Tabellen zählen zu keiner der Grenzen oben. Der Reverse-Proxy muss die Datei durchlassen; mit gzip gepackt ist sie viel kleiner. Eine
+  Liste mit 1.000.000 Spalten belegt in der Datenbank etwa 120 MB, eine mit 3.000.000 etwa 300 MB.
 - Ist eine der ersten vier erreicht, endet das Lesen, und ein Experte entscheidet, ob das Gelesene verwendet wird. Bei den beiden Grenzen für alle
   Quellen schafft es nach etwa einer Minute Platz, eine Quelle zu löschen, die niemand mehr braucht. Die Datenbank und jeder Dump wachsen
   mit den Quellen; planen Sie Speicherplatz und Sicherungen dafür ein.

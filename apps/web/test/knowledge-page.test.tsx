@@ -53,7 +53,7 @@ const source = (over: Partial<Details> = {}, element = "element:erp"): Knowledge
     responsible: null,
     ended: false,
     outdatedMonths: 12,
-    live: { state: STATE, pages: 5, since: AT, incomplete: false },
+    live: { state: STATE, pages: 5, since: AT, incomplete: false, dictionary: null },
     maintenance: null,
     ...over,
   },
@@ -520,7 +520,7 @@ test.each([
 test("a prepared state is marked, asks for its own pages, and its links stay in it", async () => {
   const api = server({
     source: source({
-      live: { state: STATE, pages: 5, since: AT, incomplete: true },
+      live: { state: STATE, pages: 5, since: AT, incomplete: true, dictionary: null },
       maintenance: preparedFor(true),
     }),
   });
