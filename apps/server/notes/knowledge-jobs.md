@@ -25,6 +25,14 @@ expensive done.
   ends it with `file-needed-again`. At the start all of them end, the waiting ones, too.
 - A job given to a request that has gone meanwhile goes back without a failure.
 
+**A file that passes through** (`file-passage.ts`, #661): whoever has one asks for a place first, in a small request, and there
+is one in the whole install. A refusal of the large request would not arrive everywhere: a proxy collects a whole upload before it passes any
+of it on, and a browser that is still sending may show a broken connection. Then the server connects the sender's stream with the
+container's `GET …/input`. The slower side sets the pace, and nothing is kept: 50 files of 100 MB raised the server's memory by 1 MB. The upload ends with
+the last byte for the container; reading goes on as the job. A wrong length, 30 s of silence, a sender or container that leaves, and a stop of
+the server all end the job at once with `file-needed-again`. A slow line counts as progress, because the server sees the bytes itself. No route
+of the app starts one yet. A handler that streams an answer never returns the reply: one whose receiver has left would never settle.
+
 **A kind of job** is a `KnowledgeJobHandler` (`kinds.ts`). It gets foreign input and answers "stored", "refused" or
 "ended" (a limit is reached, so the job ends for good); the container learns a fixed code, never a reason in words. The
 handler opens its transactions itself, because a check may take seconds, and runs the function it is handed (`Within`) as

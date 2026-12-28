@@ -11,6 +11,8 @@ export const KNOWLEDGE_JOBS_PREFIX = "/internal/knowledge";
 export const KNOWLEDGE_JOBS_PATHS = {
   wait: `${KNOWLEDGE_JOBS_PREFIX}/jobs/wait`,
   renew: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/renew`,
+  /** The one request that is a GET: the file that passes through, as raw bytes, once. */
+  input: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/input`,
   picture: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/pictures`,
   batch: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/batches/:number`,
   end: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/end`,
@@ -48,7 +50,7 @@ export const KnowledgeLane = z.enum(KNOWLEDGE_LANES);
 
 export type KnowledgeLane = z.infer<typeof KnowledgeLane>;
 
-export const KNOWLEDGE_JOB_KINDS = ["self-test"] as const;
+export const KNOWLEDGE_JOB_KINDS = ["self-test", "file"] as const;
 
 export const KnowledgeJobKind = z.enum(KNOWLEDGE_JOB_KINDS);
 
@@ -70,6 +72,28 @@ export const SelfTestBatch = z.strictObject({
 
 export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
 
+/** What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. */
+export const KNOWLEDGE_FILE_READERS = ["probe"] as const;
+
+/** A file somebody uploads, on its way through the server into a process of its own in the container. */
+export const FileJobParameters = z.strictObject({
+  bytes: z
+    .int()
+    .positive()
+    .max(1024 ** 3),
+  reader: z.enum(KNOWLEDGE_FILE_READERS),
+});
+
+export type FileJobParameters = z.infer<typeof FileJobParameters>;
+
+/** The one batch of the reader `probe`. */
+export const ProbeBatch = z.strictObject({
+  bytes: z.int().min(0),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export type ProbeBatch = z.infer<typeof ProbeBatch>;
+
 export const WaitForJobRequest = z.strictObject({ lane: KnowledgeLane });
 
 /** A job for the container. `next` is the number of the batch it goes on with. */
@@ -79,6 +103,7 @@ export const KnowledgeJobOffer = z.object({
   next: z.int().positive(),
   job: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("self-test"), parameters: SelfTestParameters }),
+    z.object({ kind: z.literal("file"), parameters: FileJobParameters }),
   ]),
 });
 
@@ -101,8 +126,17 @@ export const KnowledgePictureAnswer = z.union([
 
 export type KnowledgePictureAnswer = z.infer<typeof KnowledgePictureAnswer>;
 
-/** Why the container gave a job up. */
-export const KNOWLEDGE_FAILURES = ["refused", "error"] as const;
+/**
+ * Why the container gave a job up: the server took no batch, something went wrong, the file was not to be read in the
+ * memory or in the time one file may take, or it did not arrive whole.
+ */
+export const KNOWLEDGE_FAILURES = [
+  "refused",
+  "error",
+  "file-too-large",
+  "file-too-slow",
+  "file-needed-again",
+] as const;
 
 export const EndJobRequest = z.discriminatedUnion("outcome", [
   z.strictObject({ outcome: z.literal("done") }),
@@ -118,6 +152,7 @@ export type EndJobRequest = z.infer<typeof EndJobRequest>;
  * - `version`: the two are of different versions; the answer names the server's.
  * - `busy`: too many requests at once. `closing`: the server stops.
  * - `lease-lost`: the job is not the container's any more; it drops it.
+ * - `no-input`: there is no file for the job, or it has been fetched already.
  * - `gap`: a batch whose number does not follow. `batch`: one the job does not take. `limit`: more batches or
  *   pictures than the job may have. `incomplete`: "done", but something is missing.
  */
@@ -128,6 +163,7 @@ export const KNOWLEDGE_REFUSALS = [
   "busy",
   "closing",
   "lease-lost",
+  "no-input",
   "gap",
   "batch",
   "limit",

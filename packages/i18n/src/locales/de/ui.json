@@ -801,6 +801,7 @@
         "waiting": "wartet"
       },
       "kind": {
+        "file": "Datei",
         "self-test": "Selbsttest"
       },
       "loadError": "Der Status konnte nicht geladen werden.",
@@ -818,6 +819,8 @@
       "reason": {
         "error": "Der Container konnte den Auftrag nicht erledigen.",
         "fileNeededAgain": "Die Datei wird noch einmal gebraucht.",
+        "fileTooLarge": "Die Datei braucht beim Lesen zu viel Speicher.",
+        "fileTooSlow": "Das Lesen der Datei dauerte zu lange.",
         "limit": "Eine Grenze dieser Installation war erreicht.",
         "refused": "Der Server hat das Ergebnis nicht angenommen.",
         "stalled": "Der Auftrag kam nicht voran.",

@@ -801,6 +801,7 @@
         "waiting": "waiting"
       },
       "kind": {
+        "file": "File",
         "self-test": "Self-test"
       },
       "loadError": "The status could not be loaded.",
@@ -818,6 +819,8 @@
       "reason": {
         "error": "The container could not do the job.",
         "fileNeededAgain": "The file is needed again.",
+        "fileTooLarge": "Reading the file takes too much memory.",
+        "fileTooSlow": "Reading the file took too long.",
         "limit": "A limit of this install was reached.",
         "refused": "The server did not accept the result.",
         "stalled": "The job did not get on.",

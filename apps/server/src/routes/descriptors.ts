@@ -78,9 +78,12 @@ export interface RouteDescriptor {
  * A route of the knowledge container. Its credential is checked in place of `role` and `tokenScope`; were that ever lost,
  * they would leave the route to an admin's session instead of opening it to everybody.
  */
-const knowledgeJobRoute = <const P extends string>(url: P) =>
+const knowledgeJobRoute = <const P extends string, const M extends "GET" | "POST" = "POST">(
+  url: P,
+  method: M = "POST" as M,
+) =>
   ({
-    method: "POST",
+    method,
     url,
     role: "admin",
     tokenScope: "none",
@@ -174,6 +177,7 @@ export const ROUTES = {
   // The jobs of the knowledge container (ADR-0053 §3, routes/knowledge-jobs.ts).
   knowledgeJobWait: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.wait),
   knowledgeJobRenew: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.renew),
+  knowledgeJobInput: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.input, "GET"),
   knowledgeJobPicture: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.picture),
   knowledgeJobBatch: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.batch),
   knowledgeJobEnd: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.end),

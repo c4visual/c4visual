@@ -498,6 +498,13 @@
       "when": 1798472058042,
       "tag": "0070_knowledge_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798472469686,
+      "tag": "0071_knowledge_file_jobs",
+      "breakpoints": true
     }
   ]
 }

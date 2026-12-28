@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "The knowledge container (ADR-0053): asks the server for jobs, reads files and pages from outside and hands back what it read. Holds no key to anything else.",
   "scripts": {
-    "build": "vite build && vite build --mode health",
+    "build": "vite build && vite build --mode health && vite build --mode reader",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
