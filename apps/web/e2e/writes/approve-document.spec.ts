@@ -3,6 +3,7 @@
 // earlier version back. All of it in a scenario of the run's own, so `main` stays as it is.
 import type { Page } from "@playwright/test";
 import { commit } from "../support/documents";
+import { literal } from "../support/editor";
 import { OIDC_USERS, signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
@@ -41,6 +42,15 @@ const saving = (page: Page) =>
   page.getByRole("dialog", { name: t("documents.write.save.title"), exact: true });
 
 let proposal = 0;
+
+/** What a merge names: the commits of the proposal and of its target, as the page read them. */
+async function heads(page: Page) {
+  const refs = (await (await page.request.get("/api/v1/refs")).json()) as {
+    refs: { name: string; commit: string }[];
+  };
+  const commitOf = (name: string) => refs.refs.find((ref) => ref.name === name)?.commit;
+  return { head: commitOf(`proposal/${proposal}`), targetHead: commitOf(SCENARIO) };
+}
 
 test.beforeAll(async ({ playwright, browser }) => {
   const canvas = await browser.newPage();
@@ -87,6 +97,28 @@ test.afterAll(async ({ playwright }) => {
   await asAdmin(playwright, (admin) =>
     admin.post(`/api/v1/scenarios/${slug}/archive`, { data: {} }),
   );
+});
+
+test("a Key-User of another department reads it and cannot approve it, on the page or past it", async ({
+  page,
+}) => {
+  await signIn(page, "keyuser-einkauf", `/r/${REF}/review/proposals/${proposal}`);
+  const changed = page.getByRole("region", { name: t("proposals.documents.title"), exact: true });
+  await expect(changed.locator("ins", { hasText: "und Preis" })).toBeVisible();
+  // Worked out in the background. IT is named where the department's Key-User never signed in to this stack.
+  const known = [
+    t("proposals.documents.approver.department", { department: "Vertrieb" }),
+    t("proposals.mine.status.open"),
+  ];
+  await expect(page.locator('[data-notice="approver"]')).toContainText(
+    new RegExp(known.map(literal).join("|")),
+  );
+  await expect(button(page, t("proposals.documents.approve.button"))).toHaveCount(0);
+  const { head, targetHead } = await heads(page);
+  const refused = await page.request.post(`/api/v1/proposals/${proposal}/merge`, {
+    data: { expectedHead: head, expectedTargetHead: targetHead },
+  });
+  expect(refused.status(), await refused.text()).toBe(403);
 });
 
 test("the Key-User reads what changed and approves it", async ({ page }, info) => {

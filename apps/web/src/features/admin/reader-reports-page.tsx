@@ -24,7 +24,8 @@ export function ReaderReportsPage() {
   const { t } = useTranslation();
   const admin = useIsAdmin();
   const help = useQuery({ ...helpQuery, enabled: admin });
-  const forbidden = isForbidden(help.error);
+  const [refused, setRefused] = useState(false);
+  const forbidden = isForbidden(help.error) || refused;
   useReloadSessionWhenForbidden(forbidden);
   return (
     <AdminPage
@@ -35,7 +36,7 @@ export function ReaderReportsPage() {
       <AdminNote role="note">{t("admin.readerReports.note")}</AdminNote>
       <Panel title={t("admin.readerReports.help")} hint={t("admin.readerReports.helpHint")}>
         {help.data !== undefined ? (
-          <HelpForm help={help.data} />
+          <HelpForm help={help.data} onForbidden={() => setRefused(true)} />
         ) : help.isError ? (
           <div className="flex flex-col items-start gap-3 p-[18px]">
             <p role="alert" className="text-sm">
@@ -51,7 +52,11 @@ export function ReaderReportsPage() {
   );
 }
 
-function HelpForm(props: { readonly help: ReaderReportHelp }) {
+function HelpForm(props: {
+  readonly help: ReaderReportHelp;
+  /** The role was dropped meanwhile. */
+  readonly onForbidden: () => void;
+}) {
   const { t } = useTranslation();
   const id = useId();
   const client = useQueryClient();
@@ -59,6 +64,9 @@ function HelpForm(props: { readonly help: ReaderReportHelp }) {
   const [link, setLink] = useState(props.help.link ?? "");
   const save = useMutation({
     mutationFn: (body: ReaderReportHelp) => callApi(ROUTES.setReaderReportHelp, { body }),
+    onError: (error) => {
+      if (isForbidden(error)) props.onForbidden();
+    },
     onSuccess: (saved) => {
       client.setQueryData(helpQuery.queryKey, saved);
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });

@@ -7,10 +7,12 @@
 // run id, so a kept stack can run it again, and finds its save in the audit log (origin `editor`).
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { commit } from "../support/documents";
 import {
   editorUrl,
   goTo,
   literal,
+  saveFromDialog,
   source,
   statusAt,
   tab,
@@ -511,6 +513,51 @@ test("a save that adds an error is refused, in the browser and by the server", a
     );
     expect(events).toEqual([]);
   });
+});
+
+test("the text of a document opens as plain text, is edited and saved as it is", async ({
+  page,
+  playwright,
+}) => {
+  const id = runId();
+  const slug = id.replace(/_/g, "-");
+  const ref = `scenario/${slug}`;
+  const file = `departments/vertrieb/${id}.md`;
+  // Two spaces at the end of a line are a line break in Markdown: nothing may tidy them away.
+  const text = `# Auftrag ${id}\n\nMenge prüfen  \nund speichern\n`;
+  await asAdmin(playwright, async (admin) => {
+    const made = await admin.post("/api/v1/scenarios", { data: { name: slug, from: "main" } });
+    expect(made.status(), await made.text()).toBe(201);
+    await commit(admin, ref, {
+      upsert: [
+        {
+          path: `departments/vertrieb/${id}.c4v`,
+          content: `department vertrieb {\n  document ${id} "Auftrag ${id}" {\n    kind work_instruction\n    file "${id}.md"\n  }\n}\n`,
+        },
+        { path: file, content: text },
+      ],
+    });
+  });
+  try {
+    await signIn(page, "expert", editorUrl(file, { line: 3, column: 1 }, encodeURIComponent(ref)));
+    await expect(viewLine(page, /^Menge\sprüfen/)).toHaveCount(1);
+    await expect(statusAt(page, 3, 1)).toBeVisible();
+    await source(page, file).focus();
+    await page.keyboard.insertText("Preis und ");
+    await expect(viewLine(page, /^Preis\sund\sMenge\sprüfen/)).toHaveCount(1);
+    await page.keyboard.press("Control+S");
+    await saveFromDialog(page, [file], ref);
+    const saved = await page.request.get(
+      `/api/v1/refs/${encodeURIComponent(ref)}/files/${encodeURIComponent(file)}`,
+    );
+    expect(((await saved.json()) as { content: string }).content).toBe(
+      text.replace("Menge", "Preis und Menge"),
+    );
+  } finally {
+    await asAdmin(playwright, (admin) =>
+      admin.post(`/api/v1/scenarios/${slug}/archive`, { data: {} }),
+    );
+  }
 });
 
 test("a commit id opens read-only", async ({ page }) => {

@@ -47,7 +47,7 @@ import {
   type RenderSettings,
   type WorkingCopyResponse,
 } from "../src/features/working-copy/worker/protocol";
-import { compiledExample, EXAMPLE_FILES } from "./example";
+import { compiledExample, EXAMPLE_DOCUMENT_LIST, EXAMPLE_FILES } from "./example";
 
 const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 const SYSTEMS = "catalog/systems.c4v";
@@ -95,7 +95,7 @@ function compileWith(change: { upsert?: [string, string][]; delete?: string[] })
   const files = new Map(EXAMPLE_FILES);
   for (const path of change.delete ?? []) files.delete(path);
   for (const [path, content] of change.upsert ?? []) files.set(path, content);
-  return compile(files);
+  return compile(files, EXAMPLE_DOCUMENT_LIST);
 }
 
 /** The page's renderer, per finding of `result`. */
@@ -193,7 +193,13 @@ beforeAll(async () => {
 
   // The page loads the working copy before a language client connects: the working-copy answer
   // comes, the language server stays silent until the client is initialized.
-  server.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+  server.handle({
+    type: "load",
+    version: 1,
+    files: EXAMPLE_FILES,
+    documents: EXAMPLE_DOCUMENT_LIST,
+    render: settings("de"),
+  });
   await server.handler.idle();
   expect(answers.map(({ type, version }) => `${type} ${version}`)).toEqual(["compiled 1"]);
 

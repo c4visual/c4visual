@@ -18,7 +18,7 @@ import type {
   WorkingCopyChange,
   WorkingCopyResponse,
 } from "../src/features/working-copy/worker/protocol";
-import { compiledExample, EXAMPLE_FILES } from "./example";
+import { compiledExample, EXAMPLE_DOCUMENT_LIST, EXAMPLE_FILES } from "./example";
 
 const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 const SYSTEMS = "catalog/systems.c4v";
@@ -106,7 +106,13 @@ function setup(options: { debounceMs?: number; compiler?: Compiler } = {}) {
 describe("working-copy handler", () => {
   test("equals compile() after a load and after each change, with the page's messages", async () => {
     const { handler, posted } = setup();
-    handler.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 1,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     await handler.idle();
     const loaded = posted.at(-1);
     expect(loaded).toMatchObject({ type: "compiled", version: 1 });
@@ -121,7 +127,7 @@ describe("working-copy handler", () => {
     const answer = posted.at(-1);
     if (answer?.type !== "compiled") throw new Error("expected a compile");
     expect(answer.version).toBe(2);
-    const expected = await compile(applied(EXAMPLE_FILES, change));
+    const expected = await compile(applied(EXAMPLE_FILES, change), EXAMPLE_DOCUMENT_LIST);
     expect(answer.result).toStrictEqual(expected);
     expect(answer.result.diagnostics.some((d) => d.params.reference === "unbekannt")).toBe(true);
     // The diagnostics are the result's, in its order, each with the page's message.
@@ -134,7 +140,13 @@ describe("working-copy handler", () => {
   test("coalesces updates: those within the debounce and those during a compile", async () => {
     const counting = countingCompiler();
     const { handler, posted } = setup({ debounceMs: 5, compiler: counting.compiler });
-    handler.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 1,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     await handler.idle();
 
     // Three updates in a row: one compile, answered as the last version.
@@ -152,7 +164,7 @@ describe("working-copy handler", () => {
     expect(posted.map((answer) => answer.version)).toEqual([1, 4]);
     let files = changes.reduce(applied, EXAMPLE_FILES);
     expect(posted.at(-1)?.type === "compiled" && posted.at(-1)).toMatchObject({
-      result: await compile(files),
+      result: await compile(files, EXAMPLE_DOCUMENT_LIST),
     });
 
     // While a compile runs, the next updates wait and are compiled together after it.
@@ -169,19 +181,27 @@ describe("working-copy handler", () => {
       upsert: [[extra, "// neu\n"]],
     });
     const last = posted.at(-1);
-    expect(last?.type === "compiled" && last.result).toStrictEqual(await compile(files));
+    expect(last?.type === "compiled" && last.result).toStrictEqual(
+      await compile(files, EXAMPLE_DOCUMENT_LIST),
+    );
   });
 
   test("a deleted file's references become C4V-REF-001", async () => {
     const { handler, posted } = setup();
-    handler.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 1,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     handler.handle({ type: "update", version: 2, change: { delete: [SYSTEMS] } });
     await handler.idle();
     const answer = posted.at(-1);
     if (answer?.type !== "compiled") throw new Error("expected a compile");
     expect(answer.version).toBe(2);
     const files = applied(EXAMPLE_FILES, { delete: [SYSTEMS] });
-    expect(answer.result).toStrictEqual(await compile(files));
+    expect(answer.result).toStrictEqual(await compile(files, EXAMPLE_DOCUMENT_LIST));
     const unresolved = answer.diagnostics.filter((d) => d.code === "C4V-REF-001");
     // The actor `kunde` uses the webshop, which only systems.c4v declared.
     const webshop = unresolved.find(
@@ -197,7 +217,13 @@ describe("working-copy handler", () => {
   test("re-renders the last result in a new locale without compiling", async () => {
     const counting = countingCompiler();
     const { handler, posted } = setup({ compiler: counting.compiler });
-    handler.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 1,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     await handler.idle();
     handler.handle({ type: "locale", render: settings("en", "management") });
     await handler.idle();
@@ -229,7 +255,13 @@ describe("working-copy handler", () => {
   test("refuses a change that upserts and deletes one path, and keeps the working copy", async () => {
     const counting = countingCompiler();
     const { handler, posted } = setup({ compiler: counting.compiler });
-    handler.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 1,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     handler.handle({
       type: "update",
       version: 2,
@@ -249,7 +281,13 @@ describe("working-copy handler", () => {
     const counting = countingCompiler();
     const { handler, posted } = setup({ debounceMs: 1000, compiler: counting.compiler });
     handler.handle({ type: "update", version: 1, change: { delete: [ACTORS] } });
-    handler.handle({ type: "load", version: 2, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 2,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     await handler.idle();
     expect(counting.calls).toEqual(["load"]);
     expect(posted.map((answer) => answer.version)).toEqual([2]);
@@ -269,7 +307,13 @@ describe("working-copy apply", () => {
   test("runs after the updates before it, writes the drawing first, and answers the compile", async () => {
     const counting = countingCompiler();
     const { handler, posted } = setup({ debounceMs: 1000, compiler: counting.compiler });
-    handler.handle({ type: "load", version: 1, files: EXAMPLE_FILES, render: settings("de") });
+    handler.handle({
+      type: "load",
+      version: 1,
+      files: EXAMPLE_FILES,
+      documents: EXAMPLE_DOCUMENT_LIST,
+      render: settings("de"),
+    });
     await handler.idle();
     // Still waiting for its debounce: the apply compiles it first.
     const extra = "departments/vertrieb/extra.c4v";
@@ -302,7 +346,7 @@ describe("working-copy apply", () => {
     );
     const files = applied(applied(EXAMPLE_FILES, update), { upsert: [...answer.files] });
     expect(counting.compiler.files()).toStrictEqual(files);
-    expect(answer.result).toStrictEqual(await compile(files));
+    expect(answer.result).toStrictEqual(await compile(files, EXAMPLE_DOCUMENT_LIST));
     expect(answer.diagnostics.map((d) => d.message)).toEqual(
       pageMessages(answer.result, "de", "keyuser"),
     );

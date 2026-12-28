@@ -210,9 +210,11 @@ const open = (
   url: string,
   { routes }: Pick<ReturnType<typeof server>, "routes">,
   who: Parameters<typeof session>[0] = {},
+  preferences: { audience?: "keyuser" } = {},
 ) =>
   renderApp({
     url,
+    preferences,
     session: session(who),
     refs: [
       ...REFS,
@@ -358,6 +360,11 @@ describe("reporting", () => {
     await user.click(dialog.getByRole("button", { name: "Senden" }));
     await waitFor(() =>
       expect(dialog.getByRole("alert").textContent).toMatch(/schon so viele Hinweise/),
+    );
+    code = "rate_limited";
+    await user.click(dialog.getByRole("button", { name: "Senden" }));
+    await waitFor(() =>
+      expect(dialog.getByRole("alert").textContent).toMatch(/in der letzten Stunde sehr viele/),
     );
     // Closed and opened again: what was typed is still there.
     await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
@@ -721,7 +728,129 @@ test("Management mode reads the reports and offers nothing to do with them, on t
   expect(screen.queryByRole("button", { name: "Hinweis ist erledigt" })).toBeNull();
 });
 
+describe("the way from a report to the correction", () => {
+  const LINKS = [
+    "Dokument korrigieren",
+    "Dokument schreiben",
+    "Prozess bearbeiten",
+    "Im Editor öffnen",
+  ];
+  const step = report({ element: "process:annehmen", step: "scannen", name: "Ware annehmen" });
+  const system = report({ element: "element:erp", department: null, name: "ERP" });
+  const expertAsKeyUser = "keyuser" as const;
+  test.each<
+    [string, Parameters<typeof session>[0], "keyuser" | undefined, ReaderReport, string, string[]]
+  >([
+    [
+      "a KeyUser and a text of their department",
+      KEYUSER,
+      undefined,
+      report(),
+      DOCUMENT,
+      ["Dokument korrigieren"],
+    ],
+    [
+      "a KeyUser of another department",
+      { ...KEYUSER, departments: ["org:zoll"] },
+      undefined,
+      report(),
+      DOCUMENT,
+      [],
+    ],
+    ["a KeyUser and a system", KEYUSER, undefined, system, SYSTEM, []],
+    [
+      "an Expert and a system",
+      EXPERT,
+      undefined,
+      system,
+      SYSTEM,
+      ["Dokument schreiben", "Im Editor öffnen"],
+    ],
+    [
+      "an Expert in Key-User mode and a system",
+      EXPERT,
+      expertAsKeyUser,
+      system,
+      SYSTEM,
+      ["Dokument schreiben"],
+    ],
+    [
+      "an Expert and a step that is not drawn",
+      EXPERT,
+      undefined,
+      step,
+      `${PROCESS}?step=scannen`,
+      ["Dokument schreiben"],
+    ],
+  ])("%s", async (_name, who, audience, one, url, expected) => {
+    localStorage.setItem("c4v.processComments.rail", "open");
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    await open(url, server({ reports: [one] }), who, audience && { audience });
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>("[data-reader-report]");
+      if (found === null) throw new Error("no card");
+      return found;
+    });
+    const links = within(card)
+      .queryAllByRole("link")
+      .map(({ textContent }) => textContent ?? "");
+    expect(links.filter((text) => LINKS.includes(text))).toEqual(expected);
+  });
+});
+
+test("what is done with a report and fails says so, and the report stays", async () => {
+  const s = server({
+    reports: [report(), report({ id: report().id.replace("0001", "0002"), state: "done" })],
+    stuck: true,
+  });
+  const { user } = await open(DOCUMENT, s, KEYUSER);
+  const panel = within(await screen.findByRole("region", { name: /^Hinweise/ }));
+  const failed = /^Das hat nicht geklappt. Vielleicht hat jemand anderes/;
+  await user.click(panel.getByRole("button", { name: "Erledigt" }));
+  expect((await panel.findByRole("alert")).textContent).toMatch(failed);
+  await user.click(panel.getByRole("button", { name: "1 geschlossenen anzeigen" }));
+  await user.click(panel.getByRole("button", { name: "Wieder öffnen" }));
+  await waitFor(() => expect(panel.getAllByRole("alert")).toHaveLength(2));
+  for (const [entry, confirm] of [
+    ["Weitergeben …", "Weitergeben"],
+    ["Endgültig löschen …", "Endgültig löschen"],
+  ] as const) {
+    await user.click(panel.getAllByRole("button", { name: /Weitere Aktionen/ })[0] as HTMLElement);
+    await user.click(await screen.findByRole("menuitem", { name: entry }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: confirm }));
+    expect((await dialog.findByRole("alert")).textContent).toMatch(failed);
+    await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+  }
+  expect(panel.getAllByRole("listitem")).toHaveLength(2);
+});
+
+test("a closed report is opened again", async () => {
+  const s = server({ reports: [report({ state: "dismissed" })] });
+  const { user } = await open(DOCUMENT, s, KEYUSER);
+  await user.click(await screen.findByRole("button", { name: "1 geschlossenen anzeigen" }));
+  await user.click(screen.getByRole("button", { name: "Wieder öffnen" }));
+  expect(await screen.findByRole("region", { name: "Hinweise (1)" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Erledigt" })).toBeTruthy();
+  expect(s.asked.findLast(({ method }) => method === "PUT")?.body).toEqual({ state: "open" });
+});
+
 describe("the help of the dialog in Administration", () => {
+  test("a role that was dropped meanwhile: the save is refused and the note shows", async () => {
+    const s = server();
+    const routes = async (request: ApiRequest) =>
+      request.url !== "/api/v1/admin/reader-report-help"
+        ? s.routes(request)
+        : request.method === "PUT"
+          ? apiErrorResponse(403, "forbidden")
+          : json(200, { text: null, link: null });
+    const { user } = await open("/admin/reader-reports", { routes }, { role: "admin" });
+    await pasteInto(user, await screen.findByRole("textbox", { name: "Text" }), "Hotline 4711");
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(await screen.findByText("Nur für Administratoren.")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Text" })).toBeNull();
+  });
+
   test("an admin enters a text and a link; another scheme is refused before it is sent", async () => {
     const s = server();
     const saved: unknown[] = [];
