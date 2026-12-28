@@ -7,7 +7,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Audience, RefInfo } from "@c4visual/api-contract";
+import type { Audience, KnowledgeSearchResponse, RefInfo } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { adminCredentials } from "./env";
@@ -32,6 +32,27 @@ export async function fixCommittedAt(page: Page) {
       const body = (await response.json()) as { refs: RefInfo[] };
       const refs = body.refs.map((ref) => ({ ...ref, committedAt: COMMITTED_AT }));
       await route.fulfill({ response, json: { ...body, refs } });
+    },
+  );
+}
+
+/** Answers the search of the knowledge base with every page and list brought in at `COMMITTED_AT`: the demo company's are from the day it was loaded. */
+export async function fixReadAt(page: Page) {
+  await page.route(
+    (url) => url.pathname === "/api/v1/knowledge/search",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as KnowledgeSearchResponse;
+      const pages = body.pages.hits.map((hit) => ({ ...hit, readAt: COMMITTED_AT }));
+      const tables = body.tables.hits.map((hit) => ({ ...hit, uploadedAt: COMMITTED_AT }));
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          pages: { ...body.pages, hits: pages },
+          tables: { ...body.tables, hits: tables },
+        },
+      });
     },
   );
 }

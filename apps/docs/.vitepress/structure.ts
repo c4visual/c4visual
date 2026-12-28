@@ -272,7 +272,7 @@ export const PARTS: readonly Part[] = [
         german: false,
       },
       { path: "reference/cli", en: "Command line", de: "Kommandozeile", german: false },
-      { path: "reference/diagnostics", en: "Diagnostics", de: "Diagnosen", german: false },
+      { path: "reference/diagnostics", en: "Diagnostics", de: "Diagnosen", german: true },
       { path: "reference/glossary", en: "Glossary", de: "Glossar", german: false },
     ],
   },

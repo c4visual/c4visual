@@ -273,7 +273,7 @@ Ein Prozess auf einem Abschnitt kann eine weitere Warnung bringen: `C4V-DOC-006`
 für einen seiner Schritte. Ohne andere Einstellung erscheint sie nur in Abteilungen, die schon eine Arbeitsanweisung haben; ein Admin kann das
 ändern ([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
 
-[Diagnostics](../../reference/diagnostics.md) nennt jede Meldung vollständig.
+[Diagnosen](../reference/diagnostics.md) nennt jede Meldung vollständig.
 
 ## Der Reifegrad
 

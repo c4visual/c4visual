@@ -22,7 +22,7 @@ geprüft), er ist auf die Dateien beschränkt, die Ihre Rolle ändern darf, und 
 Herkunft im Protokoll festgehalten. Die Sprache und ihre Konstrukte stehen in
 [Die Sprache .c4v](language.md) und in der
 [Sprachspezifikation](../../reference/language-specification.md), die Befunde in
-[Diagnosen](../../reference/diagnostics.md), der Aufbau der Dateien in
+[Diagnosen](../reference/diagnostics.md), der Aufbau der Dateien in
 [Konzepte](concepts.md).
 
 Beschriftungen in `„…“` sind so wiedergegeben, wie die deutsche Oberfläche sie zeigt. Die Sprache

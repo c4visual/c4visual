@@ -13,6 +13,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { withoutEntries } from "./diagnostics-page.mjs";
 
 const url = (file) => new URL(`../${file}`, import.meta.url);
 const read = (file) => readFileSync(url(file), "utf8");
@@ -133,7 +134,7 @@ describe("bilingual guides", () => {
   for (const locale of ["de", "en"]) {
     // A page without app labels (the language guide, the tutorial) quotes nothing at all.
     test.each(quoting)(`%s (${locale}): it quotes UI labels in „…“ and nothing else`, (name) => {
-      const { stray } = quoted(read(pageOf(name, locale)));
+      const { stray } = quoted(withoutEntries(read(pageOf(name, locale))));
       expect(stray, `quote UI labels in ${QUOTES.join("…")} only`).toEqual([]);
     });
     test.each(READER_PAGES)(`%s (${locale}): it sets UI labels in bold, without quotes`, (name) => {

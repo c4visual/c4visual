@@ -32,15 +32,15 @@ const INFORMAL_GERMAN_ADDRESS =
   /(?<![\p{L}\p{N}_])(?:du|dein[\p{L}\p{N}_]*|dir|dich)(?![\p{L}\p{N}_])/iu;
 
 describe("resource files", () => {
-  test("exactly one file per locale and namespace", () => {
+  test("exactly one file per locale and namespace, and the explanations of the codes", () => {
     const expected = locales.flatMap((locale) =>
-      namespaces.map((namespace) => `../src/locales/${locale}/${namespace}.json`),
+      [...namespaces, "diagnostic-help"].map((name) => `../src/locales/${locale}/${name}.json`),
     );
     expect(Object.keys(files).sort()).toEqual(expected.sort());
   });
 
   test("German UI copy consistently uses formal address", () => {
-    for (const namespace of namespaces) {
+    for (const namespace of [...namespaces, "diagnostic-help"]) {
       for (const [path, value] of leaves(file("de", namespace))) {
         expect(String(value), `de:${namespace}:${path}`).not.toMatch(INFORMAL_GERMAN_ADDRESS);
       }
