@@ -1,4 +1,5 @@
 import type { DocumentPicture } from "@c4visual/api-contract";
+import { type Align, type Block, hasContent, type Inline, type ListItem } from "@c4visual/markdown";
 import {
   createContext,
   Fragment,
@@ -34,9 +35,7 @@ import {
   TASK_LOOK,
   TEXT_LOOK,
 } from "./document-look";
-import type { Align, Block, Inline, ListItem } from "./markdown-tree";
 import { parseInWorker } from "./parse-markdown";
-import { hasContent } from "./same-text";
 
 type StoredPicture = DocumentPicture & { readonly url: string };
 
@@ -110,7 +109,7 @@ export function useMarkdownTrees(before: string, after: string): readonly [TextT
 }
 
 /**
- * The text of a document as React elements (ADR-0049 §5), never as HTML: only what `markdown-tree.ts` knows becomes an
+ * The text of a document as React elements (ADR-0049 §5), never as HTML: only what `@c4visual/markdown` knows becomes an
  * element. Links lead to `http`, `https` and `mailto`. A picture is shown only from the app's own store, by the
  * address the server gave for its hash.
  */

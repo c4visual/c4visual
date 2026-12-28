@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { readMarkdown } from "./markdown-tree";
+import { readMarkdown } from "@c4visual/markdown/parse";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.addEventListener("message", (event: MessageEvent<string>) => {

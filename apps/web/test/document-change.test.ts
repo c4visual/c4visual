@@ -1,6 +1,7 @@
 // What the writing page sends (#568), pure: a new document's id and file, the operations of a changed one, and what is
 // still missing.
 import { type CompileResult, compile } from "@c4visual/engine";
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { documentFileOf, type ModelDocument } from "@c4visual/model";
 import { beforeAll, expect, test } from "vitest";
 import {
@@ -15,7 +16,6 @@ import {
   valueOfDocument,
   withPlace,
 } from "../src/features/document-editor/document-change";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
 
 const FILES = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],

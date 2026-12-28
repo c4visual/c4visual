@@ -11,6 +11,7 @@ import {
   ROUTES,
   refKind,
 } from "@c4visual/api-contract";
+import { type Block, picturesIn } from "@c4visual/markdown";
 import {
   type CompanyModel,
   type DocumentKey,
@@ -50,7 +51,6 @@ import { fullTime } from "../../lib/relative-time";
 import { CopyButton } from "../account/dialog-parts";
 import { useOffersAiDrafts } from "../documents/ai-draft-links";
 import { approvesDocuments, useDocumentAccess } from "../documents/document-access";
-import { type Block, picturesIn } from "../documents/markdown-tree";
 import { openPoints } from "../documents/open-points";
 import { settleInWorker, WorkerNotLoaded } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";

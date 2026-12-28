@@ -113,6 +113,15 @@ test("sources import only declared dependencies, and every dependency is used", 
   ]);
 });
 
+test("reading and writing Markdown use one version of each library", () => {
+  // packages/markdown reads with them, apps/web writes: two versions would be two ideas of one tree.
+  const lock = readFileSync(new URL("../pnpm-lock.yaml", import.meta.url), "utf8");
+  const versions = new Set(lock.match(/^ {2}(?:mdast|micromark)[\w-]*@[\d.]+(?=:)/gm));
+  const names = [...versions].map((version) => version.trim().split("@")[0]).sort();
+  expect(names).toContain("mdast-util-gfm-table");
+  expect(names).toEqual([...new Set(names)]);
+});
+
 test("an undeclared, a dev-only, an unused and an unreadable dependency are found", () => {
   const repo = planted(
     {
@@ -219,6 +228,7 @@ test("the isomorphic packages use no Node, DOM or network API, clock, randomness
     "packages/views",
     "packages/diagnostic-text",
     "packages/context-pack",
+    "packages/markdown",
   ]);
   expect(impurities(repository, isomorphic)).toEqual([]);
 });

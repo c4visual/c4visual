@@ -1,12 +1,14 @@
 // What is left of a text that is pasted from Word, Google Docs or a web page: the rules of the editor's schema are the
 // only filter between the clipboard and the text that is saved. Each case is the HTML of a clipboard and the Markdown
 // that comes of it.
+
+import type { Block } from "@c4visual/markdown";
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { describe, expect, test } from "vitest";
 import { editorPlugins } from "../src/features/document-editor/commands";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
-import { type Block, parseMarkdown } from "../src/features/documents/markdown-tree";
 import { writeMarkdown } from "../src/features/documents/write-markdown";
 import recording from "./word-clipboard.txt?raw";
 

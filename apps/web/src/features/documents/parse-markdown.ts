@@ -1,4 +1,4 @@
-import type { Block } from "./markdown-tree";
+import type { Block } from "@c4visual/markdown";
 import type { SettledText } from "./write-markdown";
 
 /**
@@ -27,7 +27,7 @@ export class WorkerNotLoaded extends Error {
  */
 export async function parseInWorker(text: string, signal: AbortSignal): Promise<Block[] | null> {
   if (typeof Worker === "undefined")
-    return import("./markdown-tree").then(({ readMarkdown }) => readMarkdown(text));
+    return import("@c4visual/markdown/parse").then(({ readMarkdown }) => readMarkdown(text));
   const answer = await askWorker<{ readonly tree: Block[] | null }>(
     new Worker(new URL("./markdown.worker.ts", import.meta.url), { type: "module" }),
     text,

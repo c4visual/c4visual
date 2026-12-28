@@ -1,9 +1,10 @@
 /** The address of a link in the text, and its words when nothing is selected. */
+
+import { safeHref } from "@c4visual/markdown";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { safeHref } from "../documents/markdown-tree";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 
 /** What somebody types as an address: `www.…` means a page, a mail address a mail. */

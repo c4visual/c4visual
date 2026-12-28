@@ -1,11 +1,12 @@
 // The part of the app that reads a text did not load, as in a page that was open while the app was upgraded (#635, D57): the page says so and
 // offers another try, and never says that the text itself cannot be shown.
+
+import { readMarkdown } from "@c4visual/markdown/parse";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DocumentMarkdown } from "../src/features/documents/document-markdown";
-import { readMarkdown } from "../src/features/documents/markdown-tree";
 import { TextDifference } from "../src/features/documents/text-difference-view";
 import { createI18n } from "../src/i18n";
 

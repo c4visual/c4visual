@@ -157,7 +157,7 @@ below `docs/de/` at the same path.
   plus the named exceptions in [ADR-0014](docs/adr/0014-mit-license-dependency-policy.md) and the
   ADRs that amend it. No GPL, LGPL, AGPL, SSPL or BSL. `pnpm check-licenses` enforces this in CI.
 - Ask in the issue before adding a runtime dependency to an isomorphic package (`model`, `dsl`,
-  `bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack`): they run in browsers, the server, the CLI and VS
+  `bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack`, `markdown`): they run in browsers, the server, the CLI and VS
   Code alike.
 - The bpmn.io watermark of `bpmn-js` must stay visible.
 

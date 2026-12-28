@@ -1,6 +1,6 @@
 // The workers that read a text, whose files are there only while `loads`, as in a page that was open while the app was
 // upgraded. For tests of the writing page: `vi.stubGlobal("Worker", TextWorker)`.
-import { readMarkdown } from "../src/features/documents/markdown-tree";
+import { readMarkdown } from "@c4visual/markdown/parse";
 import { settledText } from "../src/features/documents/write-markdown";
 
 export class TextWorker extends EventTarget {

@@ -3,6 +3,8 @@
  * through, and a picture that took another one's place stands beside it. For every audience, so without the diff editor.
  * `text-difference.ts` says what changed.
  */
+
+import type { Block, Inline } from "@c4visual/markdown";
 import { createContext, Fragment, type ReactNode, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
@@ -24,7 +26,6 @@ import {
   TextFrame,
   useMarkdownTrees,
 } from "./document-markdown";
-import type { Block, Inline } from "./markdown-tree";
 import {
   type BlockDifference,
   type ItemDifference,
