@@ -22,6 +22,14 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   ([its side](../server/notes/knowledge-jobs.md)).
 - **It never imports `apps/server`,** and gets no variable, mount or route that leads to the company's data.
 - **A job gets a `JobContext` and nothing else:** no address, credential or other job. It keeps nothing between two jobs.
+- **A file from outside is opened in a process of its own only** (`src/reading/`), never in the program itself: empty environment, Node's
+  permission switch, readable is its own program file, no code from strings, a limit on time, whole memory (60 % of the container's) and
+  output. What it hands out is foreign input again. A new reader goes into `readers.ts`, and its packages into the notices of the image
+  (`vite.config.ts` collects those of `knowledge.mjs` only so far).
+- **The permission switch holds back neither the network nor signals** in Node 24. `closed-off.ts` takes both away in JavaScript, which stops a reader
+  that misbehaves, not somebody who has broken out of one. The real wall is the firewall rule of the guide.
+- **When memory runs out the kernel ends the reading process,** never the program: the parent raises its `oom_score_adj`. `test/fixtures/prober.ts`
+  is a process that misbehaves in every way we thought of; it is built for the tests only.
 - **Nothing foreign in the log:** codes, numbers and names of errors only. An error's message may quote a file.
 - **A server that is away is no failure:** the same batch is sent again until the server takes it or takes the job back.
   Only `lease-lost` drops a job.
@@ -39,6 +47,7 @@ src/config.ts        the variables, the build's version
 src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try again)
 src/lane.ts          one loop: wait, work, renew, end
 src/jobs/            one file per kind of job; job.ts is what a job may do
+src/reading/         a file from outside in a process of its own: read-file.ts (the parent), reader-process.ts (`reader.mjs`)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)
 vite.config.ts       the bundles, notices and list of components (ADR-0033)
 ```

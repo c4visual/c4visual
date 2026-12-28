@@ -38,6 +38,8 @@ const REASON_LABELS = {
   refused: "admin.knowledge.reason.refused",
   error: "admin.knowledge.reason.error",
   limit: "admin.knowledge.reason.limit",
+  "file-too-large": "admin.knowledge.reason.fileTooLarge",
+  "file-too-slow": "admin.knowledge.reason.fileTooSlow",
   "file-needed-again": "admin.knowledge.reason.fileNeededAgain",
 } as const satisfies Record<KnowledgeJobReason, string>;
 

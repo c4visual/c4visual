@@ -1,3 +1,4 @@
+import { finished } from "node:stream/promises";
 import {
   EndJobRequest,
   KNOWLEDGE_BATCH_BYTES,
@@ -6,6 +7,7 @@ import {
   WaitForJobRequest,
 } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FilePassages } from "../knowledge-jobs/file-passage.ts";
 import { heldJobOf, refuse, whenOver } from "../knowledge-jobs/guard.ts";
 import { Seldom } from "../knowledge-jobs/seldom.ts";
 import { type HeldJob, type KnowledgeJobs, KnowledgeRefused } from "../knowledge-jobs/service.ts";
@@ -22,6 +24,7 @@ export function registerKnowledgeJobRoutes(
   app: FastifyInstance,
   deps: {
     readonly jobs: KnowledgeJobs;
+    readonly files: FilePassages;
     readonly closing: AbortSignal;
     /** Bytes of one picture. */
     readonly maxPictureBytes: number;
@@ -83,6 +86,31 @@ export function registerKnowledgeJobRoutes(
     await jobs.renew(held);
     return {};
   });
+
+  // The file that passes through. Its length is promised, so the container notices when it was cut off.
+  addRoute(
+    app,
+    ROUTES.knowledgeJobInput,
+    async (request, reply) => {
+      const held = heldJobOf(request);
+      const isThere =
+        held !== null &&
+        (await deps.files
+          .fetch(held.id, async (file) => {
+            // An error in the stream cuts the connection: without its end the answer counts as broken off.
+            const over = finished(reply.raw);
+            reply.type("application/octet-stream").send(file);
+            await over;
+          })
+          .catch(() => {
+            reply.raw.destroy();
+            return true;
+          }));
+      // Never the reply: with a container that went away in the middle it would never settle.
+      return isThere ? undefined : refused(request, reply, "no-input");
+    },
+    { logLevel: "warn", compress: false },
+  );
 
   add(app, ROUTES.knowledgeJobBatch, KNOWLEDGE_BATCH_BYTES, async (request, held) => {
     const params = KnowledgeBatchParams.safeParse(request.params);

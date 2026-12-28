@@ -82,6 +82,7 @@ import {
   KnowledgeTidy,
   knowledgePictureUses,
 } from "./knowledge/tidy.ts";
+import { FilePassages, KNOWLEDGE_FILE_MAX_BYTES } from "./knowledge-jobs/file-passage.ts";
 import { knowledgeGuard } from "./knowledge-jobs/guard.ts";
 import { ContainerPresence } from "./knowledge-jobs/presence.ts";
 import { Seldom } from "./knowledge-jobs/seldom.ts";
@@ -225,6 +226,8 @@ declare module "fastify" {
     readonly documentSearch: DocumentSearch;
     /** The jobs of the knowledge container (ADR-0053 §3). */
     readonly knowledgeJobs: KnowledgeJobs;
+    /** Files on their way into the container (ADR-0053 §8). */
+    readonly knowledgeFiles: FilePassages;
   }
 }
 
@@ -899,6 +902,14 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.knowledgeHandlers === undefined ? {} : { handlers: deps.knowledgeHandlers }),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
+  // Files on their way into the container. Nothing in the app sends one yet (#661, #664).
+  const knowledgeFiles = new FilePassages({
+    jobs: knowledgeJobs,
+    state: () => knowledgePresence.state(),
+    maxBytes: KNOWLEDGE_FILE_MAX_BYTES,
+    closing: knowledgeClosing.signal,
+  });
+  app.decorate("knowledgeFiles", knowledgeFiles);
   // Every few seconds, so a database that is away for an hour must not fill the log.
   const watchErrors = new Seldom(60_000);
   const knowledgeWatch = schedule({
@@ -1131,6 +1142,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   registerKnowledgeJobRoutes(app, {
     jobs: knowledgeJobs,
+    files: knowledgeFiles,
     closing: knowledgeClosing.signal,
     maxPictureBytes: config.pictures.maxBytes,
   });

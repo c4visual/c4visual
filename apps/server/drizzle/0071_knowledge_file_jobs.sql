@@ -1,0 +1,4 @@
+ALTER TABLE "knowledge_jobs" DROP CONSTRAINT "knowledge_jobs_kind_check";--> statement-breakpoint
+ALTER TABLE "knowledge_jobs" DROP CONSTRAINT "knowledge_jobs_reason_check";--> statement-breakpoint
+ALTER TABLE "knowledge_jobs" ADD CONSTRAINT "knowledge_jobs_kind_check" CHECK ("knowledge_jobs"."kind" in ('self-test', 'file'));--> statement-breakpoint
+ALTER TABLE "knowledge_jobs" ADD CONSTRAINT "knowledge_jobs_reason_check" CHECK ("knowledge_jobs"."reason" is null or "knowledge_jobs"."reason" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-too-large', 'file-too-slow', 'file-needed-again'));
