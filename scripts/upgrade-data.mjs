@@ -309,6 +309,8 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
     if (status === "live")
       await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
   }
+  await sql(`INSERT INTO knowledge_removed_pages(root,reference,wiki,text_hash,removed_at)
+    VALUES ('element:erp','smoke-removed','wiki.example.com','${"cd".repeat(32)}',now());`);
   // What the app counts along with each page: two of five bytes.
   await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
   return { id, key };

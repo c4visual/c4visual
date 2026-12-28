@@ -8,9 +8,10 @@ import {
   knowledgeStatePictures,
   knowledgeStates,
   knowledgeTotals,
+  pictures,
 } from "../db/schema.ts";
 import type { PictureService, PictureUses } from "../pictures/service.ts";
-import { addToTexts } from "./entrance.ts";
+import { dropPages } from "./rows.ts";
 
 // What is left of knowledge sources that nobody reads any more (ADR-0053 §8). A state is `gone` in the step that replaces, refuses or deletes it;
 // its rows go here, in small transactions. The work is found by status, so a restart goes on where it stopped.
@@ -60,6 +61,8 @@ export class KnowledgeTidy {
   private readonly deps: KnowledgeTidyDeps;
   private readonly db: Database;
   private stopped = false;
+  /** When it last looked for pictures no state names. */
+  private straysAt = 0;
 
   constructor(deps: KnowledgeTidyDeps) {
     this.deps = deps;
@@ -86,6 +89,7 @@ export class KnowledgeTidy {
       if (await this.empty(state.id)) deleted++;
     }
     if (!this.stopped) await this.sources();
+    if (!this.stopped) await this.strayPictures();
     return deleted;
   }
 
@@ -110,27 +114,42 @@ export class KnowledgeTidy {
   private async expire(): Promise<void> {
     const now = (this.deps.now?.() ?? new Date()).getTime();
     const held = [...((await this.deps.held?.()) ?? [])];
-    await this.db
-      .update(knowledgeStates)
-      .set({ status: "gone" })
-      .where(
-        and(
-          or(
-            and(
-              inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
-              eq(knowledgeStates.uploaded, true),
-              lt(knowledgeStates.changedAt, new Date(now - UPLOADED_MS)),
+    await this.db.transaction(async (tx) => {
+      const old = await tx
+        .select({ id: knowledgeStates.id })
+        .from(knowledgeStates)
+        .where(
+          and(
+            or(
+              and(
+                inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
+                eq(knowledgeStates.uploaded, true),
+                lt(knowledgeStates.changedAt, new Date(now - UPLOADED_MS)),
+              ),
+              and(
+                inArray(knowledgeStates.status, ["complete", "stopped", "failed"]),
+                lt(knowledgeStates.endedAt, new Date(now - UNDECIDED_MS)),
+              ),
             ),
-            and(
-              inArray(knowledgeStates.status, ["complete", "stopped", "failed"]),
-              lt(knowledgeStates.endedAt, new Date(now - UNDECIDED_MS)),
-            ),
+            held.length === 0
+              ? undefined
+              : sql`${knowledgeStates.id} <> all(${sql.param(held)}::uuid[])`,
           ),
-          held.length === 0
-            ? undefined
-            : sql`${knowledgeStates.id} <> all(${sql.param(held)}::uuid[])`,
-        ),
-      );
+        )
+        // By their id, as everybody who locks more than one.
+        .orderBy(knowledgeStates.id)
+        .for("update");
+      if (old.length === 0) return;
+      await tx
+        .update(knowledgeStates)
+        .set({ status: "gone" })
+        .where(
+          inArray(
+            knowledgeStates.id,
+            old.map(({ id }) => id),
+          ),
+        );
+    });
   }
 
   /** Deletes a state with its rows; `false` when it was stopped before the end. */
@@ -153,25 +172,10 @@ export class KnowledgeTidy {
           )
           .returning({ page: knowledgeStatePages.page });
         if (gone.length === 0) return 0;
-        const deleted = await tx
-          .delete(knowledgePages)
-          .where(
-            and(
-              inArray(
-                knowledgePages.id,
-                gone.map(({ page }) => page),
-              ),
-              notExists(
-                tx
-                  .select({ one: sql`1` })
-                  .from(knowledgeStatePages)
-                  .where(eq(knowledgeStatePages.page, knowledgePages.id)),
-              ),
-            ),
-          )
-          .returning({ bytes: knowledgePages.bytes });
-        const bytes = deleted.reduce((sum, page) => sum + page.bytes, 0);
-        if (bytes > 0) await addToTexts(tx, -bytes);
+        await dropPages(
+          tx,
+          gone.map(({ page }) => page),
+        );
         return gone.length;
       });
       if (rows === 0) break;
@@ -200,6 +204,33 @@ export class KnowledgeTidy {
     }
     await this.db.delete(knowledgeStates).where(eq(knowledgeStates.id, state));
     return true;
+  }
+
+  /** Pictures no state names: a stop came between a page that was taken out and them. */
+  private async strayPictures(): Promise<void> {
+    const now = (this.deps.now?.() ?? new Date()).getTime();
+    if (now - this.straysAt < HOUR_MS) return;
+    this.straysAt = now;
+    const rows = await this.db
+      .select({ hash: pictures.hash })
+      .from(pictures)
+      .where(
+        and(
+          eq(pictures.purpose, "knowledge"),
+          eq(pictures.refused, false),
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(knowledgeStatePictures)
+              .where(eq(knowledgeStatePictures.hash, pictures.hash)),
+          ),
+        ),
+      )
+      .limit(BATCH);
+    await this.deps.pictures.drop(
+      rows.map(({ hash }) => hash),
+      "knowledge",
+    );
   }
 
   private async sources(): Promise<void> {

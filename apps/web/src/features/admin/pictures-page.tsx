@@ -1,7 +1,9 @@
 import {
   type AdminPicture,
+  adminPictureUrl,
   PICTURE_LISTS,
   PICTURE_PAGE_SIZE,
+  PICTURE_PURPOSES,
   type PicturesResponse,
   pictureUrl,
   UNUSED_PICTURE_DAYS,
@@ -20,13 +22,14 @@ import {
   type PicturesSearch,
   pictureSize,
   picturesQuery,
+  textsOf,
   useAllowPicture,
 } from "./pictures";
 import { RemovePicturesDialog, type RemovePicturesTarget } from "./remove-pictures-dialog";
 import { shortHash } from "./short-hash";
 
 /**
- * `/admin/pictures` (ADR-0049 §6): the pictures of documents, which lie in the database and not in git. How
+ * `/admin/pictures` (ADR-0049 §6): the pictures of documents or of knowledge sources (#660), which lie in the database and not in git. How
  * full the store is, then one of three lists: unused ones (the page opens with it), all, and removed
  * ones. „Endgültig löschen“ removes a picture everywhere and refuses its content from then on, for one
  * that shows personal data; „Seite aufräumen“ removes the unused ones shown. Both ask first and stand in
@@ -39,6 +42,8 @@ export function PicturesPage(props: {
   const { t } = useTranslation();
   const admin = useIsAdmin();
   const list = props.search.list ?? DEFAULT_PICTURE_LIST;
+  const { purpose } = props.search;
+  const texts = textsOf(purpose);
   const query = useQuery({ ...picturesQuery(props.search), enabled: admin });
   const allow = useAllowPicture();
   const forbidden = isForbidden(query.error) || isForbidden(allow.error);
@@ -80,7 +85,7 @@ export function PicturesPage(props: {
           }
         >
           <p className="border-border border-b px-[18px] py-3 text-sm text-text-3">
-            {t(`admin.pictures.lead.${list}`, { days: UNUSED_PICTURE_DAYS })}
+            {t(`${texts}.lead.${list}`, { days: UNUSED_PICTURE_DAYS })}
           </p>
           {pictures.length === 0 ? (
             <PanelMessage>{t(`admin.pictures.empty.${list}`)}</PanelMessage>
@@ -90,16 +95,20 @@ export function PicturesPage(props: {
                 <PictureRow
                   key={picture.hash}
                   picture={picture}
+                  purpose={purpose}
                   busy={allow.isPending}
                   onRemove={() => setRemoving({ mode: "for-good", pictures: [picture] })}
                   onAllow={() =>
-                    allow.mutate(picture.hash, {
-                      onSuccess: () => {
-                        setStatus(t("admin.pictures.allowed", { hash: shortHash(picture.hash) }));
-                        // Its button is gone.
-                        statusLine.current?.focus();
+                    allow.mutate(
+                      { hash: picture.hash, purpose },
+                      {
+                        onSuccess: () => {
+                          setStatus(t("admin.pictures.allowed", { hash: shortHash(picture.hash) }));
+                          // Its button is gone.
+                          statusLine.current?.focus();
+                        },
                       },
-                    })
+                    )
                   }
                 />
               ))}
@@ -120,7 +129,7 @@ export function PicturesPage(props: {
   return (
     <AdminPage
       title={t("admin.pictures.title")}
-      subtitle={t("admin.pictures.subtitle")}
+      subtitle={t(`${texts}.subtitle`)}
       forbidden={forbidden}
     >
       {allow.isError && !forbidden && (
@@ -130,6 +139,21 @@ export function PicturesPage(props: {
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Segmented
+          label={t("admin.pictures.purposes")}
+          value={purpose ?? "document"}
+          options={PICTURE_PURPOSES.map((value) => ({
+            value,
+            label: t(`admin.pictures.purpose.${value}`),
+          }))}
+          onChange={(next) => {
+            setStatus("");
+            props.onSearchChange({
+              ...(props.search.list === undefined ? {} : { list: props.search.list }),
+              ...(next === "document" ? {} : { purpose: next }),
+            });
+          }}
+        />
+        <Segmented
           label={t("admin.pictures.lists")}
           value={list}
           options={PICTURE_LISTS.map((value) => ({
@@ -138,7 +162,10 @@ export function PicturesPage(props: {
           }))}
           onChange={(next) => {
             setStatus("");
-            props.onSearchChange(next === DEFAULT_PICTURE_LIST ? {} : { list: next });
+            props.onSearchChange({
+              ...(next === DEFAULT_PICTURE_LIST ? {} : { list: next }),
+              ...(purpose === undefined ? {} : { purpose }),
+            });
           }}
         />
         {/* Never hidden: a hidden line takes no focus. */}
@@ -154,6 +181,7 @@ export function PicturesPage(props: {
       {body}
       <RemovePicturesDialog
         target={removing}
+        purpose={purpose}
         onClose={() => setRemoving(undefined)}
         onRemoved={(target, answer) => {
           setRemoving(undefined);
@@ -211,13 +239,17 @@ function Store({ store }: { readonly store: PicturesResponse["store"] }) {
 
 function PictureRow(props: {
   readonly picture: AdminPicture;
+  readonly purpose: PicturesSearch["purpose"];
   readonly busy: boolean;
   readonly onRemove: () => void;
   readonly onAllow: () => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { picture } = props;
+  const { picture, purpose } = props;
+  const texts = textsOf(purpose);
+  // One of a knowledge source is not to be had by its address alone, except here.
+  const url = purpose === undefined ? pictureUrl(picture.hash) : adminPictureUrl(picture.hash);
   const { removed } = picture;
   const hash = shortHash(picture.hash);
   const more = picture.useCount - picture.uses.length;
@@ -228,13 +260,13 @@ function PictureRow(props: {
     >
       {removed === null ? (
         <a
-          href={pictureUrl(picture.hash)}
+          href={url}
           target="_blank"
           rel="noreferrer"
           className="grid size-20 flex-none place-items-center overflow-hidden rounded border border-border bg-surface-subtle"
         >
           <img
-            src={pictureUrl(picture.hash)}
+            src={url}
             alt={t("admin.pictures.open", { hash })}
             loading="lazy"
             className="max-h-full max-w-full object-contain"
@@ -276,20 +308,18 @@ function PictureRow(props: {
           )}
         </p>
         {picture.useCount === 0 ? (
-          <p className="text-text-3">{t("admin.pictures.noUse")}</p>
+          <p className="text-text-3">{t(`${texts}.noUse`)}</p>
         ) : (
           <div>
             <p className="text-text-3">{t("admin.pictures.uses")}</p>
-            <ul className="m-0 list-none p-0 font-mono text-xs">
+            <ul className={`m-0 list-none p-0 text-xs ${purpose === undefined ? "font-mono" : ""}`}>
               {picture.uses.map((path) => (
                 <li key={path} className="break-all">
                   {path}
                 </li>
               ))}
               {more > 0 && (
-                <li className="font-sans text-text-3">
-                  {t("admin.pictures.moreUses", { count: more })}
-                </li>
+                <li className="font-sans text-text-3">{t(`${texts}.moreUses`, { count: more })}</li>
               )}
             </ul>
           </div>

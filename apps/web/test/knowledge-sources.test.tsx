@@ -100,9 +100,15 @@ function server(
           changed: 30,
           same: 1150,
           gone: 20,
+          removed: 2,
           lost: {},
           unread: { "too-slow": 2, forbidden: 1 },
           unreadExamples: [],
+          samePlace: 3,
+          samePlaces: [
+            { key: "a".repeat(32), original: { kind: "file", file: "handbuch.pdf", page: 12 } },
+            { key: "b".repeat(32), original: { kind: "file", file: "schulung.pptx", slide: 4 } },
+          ],
         },
       };
       return json(200, state);
@@ -266,6 +272,14 @@ test("a prepared state says what it changes, and is used as it was looked at", a
   );
   expect(region.textContent).toContain("vorbereitet von Eva Beispiel");
   expect(region.textContent).toContain("3 Seiten wurden nicht gelesen.");
+  expect(region.textContent).toContain("2 Seiten wurden früher endgültig entfernt");
+  expect(region.textContent).toContain("An 3 Stellen wurde früher eine Seite endgültig entfernt");
+  for (const place of [
+    "handbuch.pdf, Seite 12",
+    "schulung.pptx, Folie 4",
+    "und eine weitere Stelle",
+  ])
+    expect(region.textContent).toContain(place);
   await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
   const dialog = within(await screen.findByRole("dialog"));
   await user.click(dialog.getByRole("button", { name: "Neuen Stand verwenden" }));

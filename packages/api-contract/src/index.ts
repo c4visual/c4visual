@@ -560,6 +560,7 @@ export {
   KnowledgeTreeResponse,
   KnowledgeUnread,
   KnowledgeWhichQuery,
+  MoveKnowledgeSourceRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
@@ -673,6 +674,7 @@ export {
 } from "./payloads";
 export {
   AdminPicture,
+  adminPictureUrl,
   DocumentArchiveFile,
   DocumentArchiveQuery,
   INVALID_PICTURE_REASONS,
@@ -682,6 +684,7 @@ export {
   PICTURE_MAX_PIXELS,
   PICTURE_MAX_SIDE,
   PICTURE_PAGE_SIZE,
+  PICTURE_PURPOSES,
   PICTURE_TYPES,
   PICTURE_USES_SHOWN,
   PictureAction,
@@ -689,6 +692,8 @@ export {
   PictureHash,
   PictureListKind,
   PictureParams,
+  PicturePurpose,
+  PicturePurposeQuery,
   PictureStoreFullDetails,
   PicturesQuery,
   PicturesResponse,

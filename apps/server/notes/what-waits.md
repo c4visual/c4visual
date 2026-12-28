@@ -14,6 +14,10 @@ in the department's. For reports and texts a department with one KeyUser has som
 function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's `waiting-panel.tsx`; the mail has a text for each kind. `ref` may be
 `null`: then it belongs to no version. Never a second list beside this one.
 
+**A knowledge source without a system** (#660) stands in the list of the Experts of every version (`ref: null`). `KnowledgeAnchors.homeless` says which
+([knowledge.md](knowledge.md)); it reads versions, so a request waits `TEXTS_WAIT_MS` for it at most, then shows those last known that nobody has settled since (`still`), and says `complete: false` to the Experts. `elsewhere` and the weekly mail leave
+the kind out: it can wait.
+
 **It compiles nothing inside a request.** `VersionTexts` (`version-texts.ts`) looks at the open versions one after the other, behind the
 requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then has the older texts and `complete: false`; the client asks again.
 - What is kept counts for its head and `DocumentApprovals.recordsAt(head)`: an update of one branch does not make the others old. After a click on „Gilt weiterhin“

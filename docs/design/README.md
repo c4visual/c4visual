@@ -1835,6 +1835,8 @@ No canvas: built from the parts of the pages above (#557, ADR-0049).
 
 - **Header:** h1 "Bilder", subtitle "Die Bilder der Dokumente liegen in der Datenbank, nicht in Git. …".
   "Bilder" is the last tab.
+- **Whose pictures** as `Segmented` before the lists: "Dokumente" (the page opens with it), "Wissensquellen" (#660), whose rows name the sources
+  that show the picture.
 - **Lists** as `Segmented`: "Ungenutzt" (the page opens with it), "Alle", "Gelöscht", with the result of the
   last action beside them. Then three tiles:
   "Gespeicherte Bilder", "Belegter Speicher" with "von 2.000 MB", "Ungenutzt".

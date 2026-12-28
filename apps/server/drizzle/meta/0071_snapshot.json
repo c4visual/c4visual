@@ -1,5 +1,5 @@
 {
-  "id": "978513ac-0373-4ff1-b6d2-64a78f3d0516",
+  "id": "306f38dd-f5b6-4e2e-807a-fe89f63dbdff",
   "prevId": "2dbcb859-cdd4-472c-af71-2b35c4e17594",
   "version": "7",
   "dialect": "postgresql",
@@ -3480,7 +3480,7 @@
       "checkConstraints": {
         "knowledge_jobs_kind_check": {
           "name": "knowledge_jobs_kind_check",
-          "value": "\"knowledge_jobs\".\"kind\" in ('self-test', 'file')"
+          "value": "\"knowledge_jobs\".\"kind\" in ('self-test')"
         },
         "knowledge_jobs_lane_check": {
           "name": "knowledge_jobs_lane_check",
@@ -3492,7 +3492,7 @@
         },
         "knowledge_jobs_reason_check": {
           "name": "knowledge_jobs_reason_check",
-          "value": "\"knowledge_jobs\".\"reason\" is null or \"knowledge_jobs\".\"reason\" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-too-large', 'file-too-slow', 'file-needed-again')"
+          "value": "\"knowledge_jobs\".\"reason\" is null or \"knowledge_jobs\".\"reason\" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-needed-again')"
         },
         "knowledge_jobs_lease_check": {
           "name": "knowledge_jobs_lease_check",
@@ -3533,6 +3533,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
         },
         "title": {
           "name": "title",
@@ -3599,6 +3605,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "text_hash": {
+          "name": "text_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3607,6 +3619,21 @@
           "columns": [
             {
               "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "knowledge_pages_text_hash_idx": {
+          "name": "knowledge_pages_text_hash_idx",
+          "columns": [
+            {
+              "expression": "text_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3629,6 +3656,88 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.knowledge_removed_pages": {
+      "name": "knowledge_removed_pages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "knowledge_removed_pages_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "root": {
+          "name": "root",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wiki": {
+          "name": "wiki",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "text_hash": {
+          "name": "text_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "knowledge_removed_pages_root_idx": {
+          "name": "knowledge_removed_pages_root_idx",
+          "columns": [
+            {
+              "expression": "root",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

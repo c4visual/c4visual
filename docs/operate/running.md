@@ -321,7 +321,7 @@ By the types of the „Type“ filter:
   process key (never its name), the old and new status, the ref, the commit and the channel. The
   process page's „Status history“ shows these changes to everyone who reads the process
   ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
-- **„Pictures“** („Bilder“): each picture of a document an admin deleted for good, tidied up or allowed again,
+- **„Pictures“** („Bilder“): each picture of a document or a knowledge source an admin deleted for good, tidied up or allowed again,
   with the picture's hash, never the picture ([In a picture of a document](#in-a-picture-of-a-document)).
 - **„Documents“** („Dokumente“): each time somebody said with „Still valid“ that the text of a document still holds, with
   the document's key and the version, never its text.
@@ -330,8 +330,8 @@ By the types of the „Type“ filter:
 - **„Process comments“** („Prozesskommentare“): each deleted comment on a process or reply: the
   person, the comment's id, the reply's id and the process, never the text
   ([Comments on processes](../adr/0044-comments-on-processes-are-app-data.md)).
-- **„Knowledge sources“** („Wissensquellen“): each source an Expert added, changed or deleted, each answer to its two questions, and each new
-  state put into use or refused, with the source's name and its system, never a page.
+- **„Knowledge sources“** („Wissensquellen“): each source an Expert added, changed, moved to another system or deleted, each answer to its two questions, each new
+  state put into use or refused, and each page taken out for good, with the source's name and its system, never which page.
 - **„Reports from readers“** („Hinweise von Lesern“): each report deleted for good, with the person who deleted it and the
   place it was about, never the text; and each change of „Where to get help?“. That somebody sent a report is not recorded.
 
@@ -428,6 +428,9 @@ picture. The page shows each picture with the files that name it.
 
 „Unused“ („Ungenutzt“) on the same page is for tidying up: pictures nobody uploaded in the last 30 days and
 no document names today. Deleting them frees space and blocks nothing.
+
+The pictures of [knowledge sources](customization.md#knowledge-sources) have lists of their own there: choose „Knowledge sources“ („Wissensquellen“) on top. A picture
+deleted for good is refused in both.
 
 ### In the approval of a document
 
