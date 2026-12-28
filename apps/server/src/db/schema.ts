@@ -1047,7 +1047,10 @@ export const knowledgeStatePages = pgTable(
     state: uuid("state")
       .notNull()
       .references(() => knowledgeStates.id),
+    /** Where it stands in this state: made of its reference (`pageKey`). Whoever sends pages names them by it, and so do the links in texts. */
     key: text("key").notNull(),
+    /** What people and AI clients name it by, over all states of the source ({@link newAddress} in `knowledge/addresses.ts`). */
+    address: text("address").notNull(),
     page: bigint("page", { mode: "number" })
       .notNull()
       .references(() => knowledgePages.id),
@@ -1070,6 +1073,7 @@ export const knowledgeStatePages = pgTable(
       table.key,
     ),
     index("knowledge_state_pages_page_idx").on(table.page),
+    uniqueIndex("knowledge_state_pages_address_idx").on(table.state, table.address),
   ],
 );
 

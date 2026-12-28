@@ -71,15 +71,19 @@ before the state.
 **Not summed up again:** pages, bytes and picture bytes are counted on the state's row, and the report names 100 unread pages at most: a source may have
 hundreds of thousands of pages.
 
-**A new edition of a file** (`editions.ts`, #663, pure and **not wired in yet**: that follows #661). `matchEdition` says which new page is which old one: by its text where that stands alone, by its title below the same page,
-by its place where as many pages are left on both sides between two neighbours that are found, unless a title says otherwise. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
-**Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
-ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. `addressesOf` gives a page the key it had, so a link to it stays right, and never gives an old key to another page. For whoever wires it in:
+**Place and address** (`addresses.ts`, #663). `key` of `knowledge_state_pages` is the **place** of a page in this state: made of its reference (`pageKey`), so a sender knows it beforehand. Batches, `stays`, `parent`, `below`, `removed.ts` and the
+`page:` links in texts speak of places. `address` is what everybody outside gets as `key`: the routes, the tree, the places a report names. It is given once and kept, because in a manual with one page put in at the front every page stands somewhere else.
 
-- **Then the key is no longer the hash of the reference.** `inUse`, `stays` and `duplicate` look pages up by `pageKey(reference)`; they have to use the reference beside the key, which `knowledge_state_pages` does not have yet.
-- **`page:` links in texts** name the key made of the reference. They have to be translated when a page is read, never in the stored text: the text is compared and hashed.
-- **`taken`** holds the keys of the state in use and of every page that is gone, once its address says since when.
-- Hand over one file at a time, pages in the order of the file. The report counts from the answer, not from the keys.
+- **A new way of reading answers `address`, never `key`.** The two are the same in a wiki and in the first state of a source, so a mistake shows only from the second edition of a file on: test with one (`knowledge-addresses.test.ts`).
+- **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one, and nothing has to remember it.
+- **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
+  has an address of its own.
+- **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state.
+
+**Finding a page again** (`editions.ts`, pure): by its place where it has no page number (the page of the file itself, a page of a zip by its path), by its text where that stands alone, by its title below the same page, by its place where as many pages are left on both sides between two
+neighbours that are found, unless a title says otherwise. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
+**Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
+ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.
 
 **How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (12 months until each source has its setting; `outdated` of a page) and `knowledgeDateWords`. The words
 stand in `ui:knowledge.date`, never „Stand“.

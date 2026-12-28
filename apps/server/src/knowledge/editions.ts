@@ -82,8 +82,14 @@ export function matchEdition(
   /** Where the partner of the page at `at` stands in the old edition. */
   const partnerAt = (at: number) => places.get(partners.get(fresh[at]?.key ?? "") ?? "");
 
-  const texts = alone(old, ({ textHash }) => textHash);
-  for (const [hash, page] of alone(fresh, ({ textHash }) => textHash)) {
+  // Without a page number the key says more than where it stands: the page of the file itself, or a page of a zip by its path.
+  for (const page of fresh) {
+    const before = page.number === undefined ? old[places.get(page.key) ?? -1] : undefined;
+    if (before !== undefined && before.number === undefined) pair(page, before);
+  }
+
+  const texts = alone(left().old, ({ textHash }) => textHash);
+  for (const [hash, page] of alone(left().fresh, ({ textHash }) => textHash)) {
     const before = texts.get(hash);
     if (before !== undefined) pair(page, before);
   }
@@ -184,33 +190,4 @@ export function matchEdition(
     added: keys(fresh.filter(({ key }) => !partners.has(key))),
     gone: keys(old.filter(({ key }) => !taken.has(key))),
   };
-}
-
-/**
- * The address each page of the new edition gets: that of its partner, so a link still leads to it. A page that was not there keeps its own key only
- * when nobody has or had it (`taken`: every page in use and every one that is gone), else what `another` makes of it, again until it is free; so
- * `another` has to answer something new for each key. An old address never leads to another page.
- */
-export function addressesOf(
-  fresh: readonly Pick<EditionPage, "key">[],
-  partners: EditionMatch["partners"],
-  taken: ReadonlySet<string>,
-  another: (key: string) => string,
-): ReadonlyMap<string, string> {
-  const given = new Set(partners.values());
-  // First those that keep their own key: what `another` makes must not take it from them.
-  const keeps = fresh.filter(({ key }) => !partners.has(key) && !taken.has(key) && !given.has(key));
-  for (const { key } of keeps) given.add(key);
-  const own = new Set(keeps.map(({ key }) => key));
-  return new Map(
-    fresh.map(({ key }) => {
-      const partner = partners.get(key);
-      if (partner !== undefined) return [key, partner];
-      if (own.has(key)) return [key, key];
-      let address = another(key);
-      while (taken.has(address) || given.has(address)) address = another(address);
-      given.add(address);
-      return [key, address];
-    }),
-  );
 }

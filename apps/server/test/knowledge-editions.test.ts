@@ -1,11 +1,6 @@
 // Which page of a new edition is which page of the old one (#663).
 import { expect, test } from "vitest";
-import {
-  addressesOf,
-  type EditionMatch,
-  type EditionPage,
-  matchEdition,
-} from "../src/knowledge/editions.ts";
+import { type EditionMatch, type EditionPage, matchEdition } from "../src/knowledge/editions.ts";
 
 /** Pages as a reader sends them: the key comes from the number, as the reference does. */
 const edition = (
@@ -301,34 +296,19 @@ test("another title or another text is a change, another page number in the titl
   expect(match.changed).toEqual(["n3", "n5"]);
 });
 
-test("an old address never leads to another page", () => {
-  // References carry the page number, so both sides have the same keys.
-  const old = edition("p", texts(["a", "b", "c"]));
-  const now = edition("p", texts(["Neu", "a", "c", "Neu am Ende", "Noch eine"]));
-  const { partners, gone } = matchEdition(old, now);
-  expect(gone).toEqual(["p2"]);
-  const taken = new Set([...old.map(({ key }) => key), "p5"]);
-  const addresses = addressesOf(now, partners, taken, (key) => `anders-${key}`);
-  expect([...addresses.values()]).toEqual(["anders-p1", "p1", "p3", "p4", "anders-p5"]);
-  expect(new Set(addresses.values()).size).toBe(now.length);
-});
-
-test("from edition to edition no address is given twice", () => {
-  const another = (key: string) => `x${key}`;
-  let state = edition("p", texts(["a", "b"]));
-  const ever = new Map(state.map(({ key, textHash }) => [key, textHash]));
-  for (const text of ["Erste", "Zweite", "Dritte"]) {
-    const now = edition("p", texts([text, ...state.map(({ textHash }) => textHash as string)]));
-    const { partners } = matchEdition(state, now);
-    const addresses = addressesOf(now, partners, new Set(ever.keys()), another);
-    expect(new Set(addresses.values()).size).toBe(now.length);
-    state = now.map((page) => ({ ...page, key: addresses.get(page.key) as string }));
-    for (const { key, textHash } of state) {
-      expect(ever.get(key) ?? textHash).toBe(textHash);
-      ever.set(key, textHash);
-    }
-  }
-  expect(ever.size).toBe(5);
+test("a page without a number is the one at the same place, whatever it says", () => {
+  const at = (key: string, text: string): EditionPage => ({
+    key,
+    parent: null,
+    title: text,
+    textHash: text,
+  });
+  const match = matchEdition(
+    [at("handbuch", "Handbuch 7"), at("a.html", "a"), at("b.html", "b")],
+    [at("handbuch", "Handbuch 8"), at("b.html", "a"), at("c.html", "c")],
+  );
+  expect(Object.fromEntries(match.partners)).toEqual({ handbuch: "handbuch", "b.html": "b.html" });
+  expect([match.added, match.gone]).toEqual([["c.html"], ["a.html"]]);
 });
 
 test("20,000 pages, also when every one needs its place, take no time worth naming", () => {

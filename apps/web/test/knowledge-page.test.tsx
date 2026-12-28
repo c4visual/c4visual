@@ -233,7 +233,7 @@ test("links between pages stay in the app, one to a page that is not there is te
   const hash = "f".repeat(64);
   const url = `${API}/pictures/${hash}`;
   const text = [
-    `[Other](page:${key("b")}) and [Lost](page:${key("c")}).`,
+    `[Other](page:${key("e")}) and [Lost](page:${key("c")}).`,
     "<script>alert(1)</script> <img src=x onerror=alert(1)>",
     "[Outside](https://elsewhere.example.com/x) [Bad](javascript:alert(1))",
     `![Mask](picture:${hash}) ![Gone](picture:${"e".repeat(64)}) ![Far](https://elsewhere.example.com/x.png)`,
@@ -242,7 +242,8 @@ test("links between pages stay in the app, one to a page that is not there is te
     pages: [
       page("a", {
         text,
-        links: [key("b")],
+        // The text names the place where the page stands today, and the link leads to its address.
+        links: [{ page: key("e"), key: key("b") }],
         pictures: [
           { hash, state: "stored", url, type: "image/png", width: 40, height: 30 },
           { hash: "e".repeat(64), state: "removed" },

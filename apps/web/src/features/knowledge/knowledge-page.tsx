@@ -588,9 +588,10 @@ function PageText(props: {
   const tree = useMarkdownTree(page.text, true);
   const { links } = page;
   const PageLinkHere = useCallback<PageLink>(
-    ({ page: to, children }) =>
-      // A page the source does not have leads nowhere, so its link is only text.
-      links.includes(to) ? (
+    ({ page: written, children }) => {
+      // The text names a place, the answer the address of the page there. One the source does not have leads nowhere, so its link is only text.
+      const to = links.find((link) => link.page === written)?.key;
+      return to !== undefined ? (
         <Link
           to="/r/$ref/e/knowledge/$source/$page"
           params={{ ref: currentRef, source: reading.source, page: to }}
@@ -601,7 +602,8 @@ function PageText(props: {
         </Link>
       ) : (
         children
-      ),
+      );
+    },
     [links, currentRef, reading],
   );
   const isScan = page.lost.some(({ code }) => code === "scanned");

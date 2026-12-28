@@ -1,0 +1,121 @@
+// The address of a page is given once and kept over the editions of its file, while its place changes with each (#663).
+import { expect, test } from "vitest";
+import { pageKey } from "../src/knowledge/entrance.ts";
+import { useTestServer } from "./helpers.ts";
+import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+
+/** A manual as a reader sends it: a page for the file, and one for each page below it, named by its number. */
+const manual = (file: string, texts: readonly string[]) => [
+  page(file, { title: file, text: "", original: { kind: "file", file } }),
+  ...texts.map((text, at) =>
+    page(`${file}#${at + 1}`, {
+      parent: file,
+      position: at + 1,
+      title: `Seite ${at + 1}`,
+      text,
+      original: { kind: "file", file, page: at + 1 },
+    }),
+  ),
+];
+const linkTo = (reference: string) => `Siehe [dort](page:${pageKey(reference)}).`;
+
+async function world() {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbücher", "element:erp", "files");
+  const read = async (address: string, query = "") =>
+    (await w.call(w.expert, "GET", `${id}/pages/${address}${query}`)).json;
+  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
+  return { w, id, read, report };
+}
+
+test("a page keeps its address over every edition, and an old one never leads to another page", async () => {
+  const { w, id, read, report } = await world();
+  await w.prepare(id, [batch(manual("h.pdf", ["a", "b", "c"]))]);
+  await w.use(id);
+  const [a, b, c] = await Promise.all([1, 2, 3].map((at) => w.addressOf(id, `h.pdf#${at}`)));
+
+  await w.prepare(id, [batch(manual("h.pdf", ["Neu", "a", "c", "Neues Ende"]))]);
+  expect(await report()).toMatchObject({ same: 3, changed: 0, added: 2, gone: 1 });
+  // Already before anybody uses it.
+  expect((await read(a as string, "?prepared=true")).text).toBe("a");
+  await w.use(id);
+  expect((await read(a as string)).text).toBe("a");
+  expect((await read(c as string)).text).toBe("c");
+  expect((await read(b as string)).code).toBe("not_found");
+  const front = await w.addressOf(id, "h.pdf#1");
+  expect([a, b, c]).not.toContain(front);
+
+  // The page that was gone long ago leaves its address to nobody, although its place is taken again.
+  await w.prepare(id, [batch(manual("h.pdf", ["Noch neuer", "Neu", "a", "c", "Neues Ende"]))]);
+  await w.use(id);
+  expect((await read(a as string)).text).toBe("a");
+  expect((await read(front)).text).toBe("Neu");
+  expect((await read(b as string)).code).toBe("not_found");
+});
+
+test("a link leads to the page that stands at its place in the same edition", async () => {
+  const { w, id, read } = await world();
+  await w.prepare(id, [batch(manual("h.pdf", ["Vorwort", linkTo("h.pdf#3"), "Ziel"]))]);
+  await w.use(id);
+  const [from, to] = [await w.addressOf(id, "h.pdf#2"), await w.addressOf(id, "h.pdf#3")];
+  expect((await read(from)).links).toEqual([{ page: pageKey("h.pdf#3"), key: to }]);
+
+  // One page further back: the text names another place, and the same page answers.
+  await w.prepare(id, [batch(manual("h.pdf", ["Neu", "Vorwort", linkTo("h.pdf#4"), "Ziel"]))]);
+  await w.use(id);
+  const moved = await read(from);
+  expect(moved.text).toBe(linkTo("h.pdf#4"));
+  expect(moved.links).toEqual([{ page: pageKey("h.pdf#4"), key: to }]);
+  expect((await read(to)).text).toBe("Ziel");
+});
+
+test("the tree and the way up speak of addresses", async () => {
+  const { w, id, read } = await world();
+  const chapter = (text: string) =>
+    page("h.pdf#2.1", {
+      parent: "h.pdf#2",
+      title: "Unterpunkt",
+      text,
+      original: { kind: "file", file: "h.pdf", page: 9 },
+    });
+  await w.prepare(id, [batch([...manual("h.pdf", ["a", "b"]), chapter("x")])]);
+  await w.use(id);
+  await w.prepare(id, [batch([...manual("h.pdf", ["Neu", "a", "b"]), chapter("x")])]);
+  await w.use(id);
+  const top = await w.addressOf(id, "h.pdf");
+  const level = (await w.call(w.viewer, "GET", `${id}/pages?parent=${top}`)).json.pages;
+  const addresses = await Promise.all([1, 2, 3].map((at) => w.addressOf(id, `h.pdf#${at}`)));
+  expect(level.map(({ key }: { key: string }) => key)).toEqual(addresses);
+  const under = await read(await w.addressOf(id, "h.pdf#2.1"));
+  expect(under.above.map(({ key }: { key: string }) => key)).toEqual([top, addresses[1]]);
+});
+
+test("a file nobody brought in again stays as it is beside a new edition of another one", async () => {
+  const { w, id, read, report } = await world();
+  const other = manual("b.pdf", ["x", "y"]);
+  await w.prepare(id, [batch([...manual("a.pdf", ["a", "b"]), ...other])]);
+  await w.use(id);
+  await w.prepare(id, [batch([...manual("a.pdf", ["Neu", "a", "b"]), ...other])]);
+  await w.use(id);
+  const y = await w.addressOf(id, "b.pdf#2");
+  const stays = other.map(({ reference }) => ({ reference }));
+  await w.prepare(id, [batch(manual("a.pdf", ["a", "b"]), { stays })]);
+  expect(await report()).toMatchObject({ same: 6, changed: 0, added: 0, gone: 1 });
+  await w.use(id);
+  expect(await w.addressOf(id, "b.pdf#2")).toBe(y);
+  expect((await read(y)).text).toBe("y");
+});
+
+test("in a wiki the web address names the page: another text changes nothing about it", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  await w.prepare(id, [batch([page("a"), page("b")])]);
+  await w.use(id);
+  await w.prepare(id, [batch([page("a", { text: "neu" }), page("c", { text: "Text von b" })])]);
+  const { report } = (await w.call(w.expert, "GET", `${id}/state`)).json;
+  expect(report).toMatchObject({ same: 0, changed: 1, added: 1, gone: 1 });
+  await w.use(id);
+  expect([await w.addressOf(id, "a"), await w.addressOf(id, "c")]).toEqual(["a", "c"].map(pageKey));
+});

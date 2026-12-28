@@ -1,0 +1,122 @@
+import { createHash } from "node:crypto";
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { Database } from "../db/client.ts";
+import { knowledgePages, knowledgeStatePages } from "../db/schema.ts";
+import { type EditionPage, matchEdition } from "./editions.ts";
+import type { StateRow } from "./rows.ts";
+
+// The address of a page (#663): given once, and kept over every state of its source, so that a link to it stays right. Its place (`key`, made of its
+// reference) is another thing: in a manual with one page put in at the front, every page stands somewhere else.
+
+/**
+ * The address of a page that is new in a state. In a wiki, and in the first state of a source, it is the place: a web address names a page, and nobody had an
+ * address before. In every later state of files it is one that nobody ever had, not even a page that is gone for years.
+ */
+export const newAddress = (
+  state: Pick<StateRow, "id" | "base">,
+  isWiki: boolean,
+  key: string,
+): string =>
+  isWiki || state.base === null
+    ? key
+    : createHash("sha256").update(`${state.id} ${key}`).digest("hex").slice(0, 32);
+
+export interface EditionComparison {
+  /** By the place of a page: the address it had, for each that was there before and does not have it yet. */
+  readonly addresses: ReadonlyMap<string, string>;
+  readonly counts: Record<"added" | "changed" | "same" | "gone", number>;
+}
+
+const pagesOf = (tx: Database, state: string) =>
+  tx
+    .select({
+      key: knowledgeStatePages.key,
+      address: knowledgeStatePages.address,
+      below: knowledgeStatePages.below,
+      title: knowledgePages.title,
+      textHash: knowledgePages.textHash,
+      original: knowledgePages.original,
+    })
+    .from(knowledgeStatePages)
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+    .where(eq(knowledgeStatePages.state, state))
+    .orderBy(asc(knowledgeStatePages.position), asc(knowledgeStatePages.key));
+
+type Row = Awaited<ReturnType<typeof pagesOf>>[number];
+
+const fileOf = ({ original }: Row) => (original.kind === "file" ? original.file : "");
+const numberOf = ({ original }: Row) =>
+  original.kind === "file" ? (original.page ?? original.slide) : undefined;
+
+/** The pages of one file in its order: first what has no page of its own, such as the page that stands for the file. */
+function editionOf(rows: readonly Row[]): EditionPage[] {
+  const keys = new Set(rows.map(({ key }) => key));
+  return rows
+    .map((row) => ({
+      key: row.key,
+      parent: row.below !== null && keys.has(row.below) ? row.below : null,
+      title: row.title,
+      number: numberOf(row),
+      textHash: row.textHash,
+    }))
+    .sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+}
+
+/**
+ * A state of a source of files against the one in use: file by file, by its name. It only reads, so the numbers can be shown before a state has ended.
+ * What the state says of its pages has to be settled (`settle`).
+ */
+export async function compareEdition(
+  tx: Database,
+  { id, base }: { readonly id: string; readonly base: string },
+): Promise<EditionComparison> {
+  const [old, fresh] = [await pagesOf(tx, base), await pagesOf(tx, id)];
+  const known = new Map(old.map((row) => [row.address, row]));
+  /** Pages of files nobody brought in again have their address from the start. */
+  const stays = new Set(fresh.flatMap(({ address }) => (known.has(address) ? [address] : [])));
+  const files = (rows: readonly Row[]) =>
+    Map.groupBy(
+      rows.filter(({ address }) => !stays.has(address)),
+      fileOf,
+    );
+  const before = files(old);
+  const now = files(fresh);
+  const addresses = new Map<string, string>();
+  const counts = { added: 0, changed: 0, same: stays.size, gone: 0 };
+  for (const file of new Set([...before.keys(), ...now.keys()])) {
+    const rows = before.get(file) ?? [];
+    const match = matchEdition(editionOf(rows), editionOf(now.get(file) ?? []));
+    const had = new Map(rows.map(({ key, address }) => [key, address]));
+    for (const [key, partner] of match.partners) addresses.set(key, had.get(partner) as string);
+    counts.added += match.added.length;
+    counts.changed += match.changed.length;
+    counts.same += match.same.length;
+    counts.gone += match.gone.length;
+  }
+  return { addresses, counts };
+}
+
+/** Gives the pages at these places their address. */
+export async function writeAddresses(
+  tx: Database,
+  state: string,
+  addresses: EditionComparison["addresses"],
+): Promise<void> {
+  const all = [...addresses];
+  for (let at = 0; at < all.length; at += 1000) {
+    const part = all.slice(at, at + 1000);
+    const keys = sql.param(part.map(([key]) => key));
+    const values = sql.param(part.map(([, address]) => address));
+    await tx
+      .update(knowledgeStatePages)
+      .set({
+        address: sql`(${values}::text[])[array_position(${keys}::text[], ${knowledgeStatePages.key})]`,
+      })
+      .where(
+        and(
+          eq(knowledgeStatePages.state, state),
+          sql`${knowledgeStatePages.key} = any(${keys}::text[])`,
+        ),
+      );
+  }
+}
