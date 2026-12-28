@@ -108,6 +108,12 @@ test("the switches and the drafts' limits are saved with the other settings", ()
   expect(settingsRequest(base, { ...draft, draftTokenLimit: "15999" }).errors).toEqual({
     draftTokenLimit: "output",
   });
+  // A low value that is stored already holds up no save: its field may not even be shown.
+  const low = { ...base, draftTokenLimit: 500 };
+  expect(settingsRequest(low, { ...settingsDraft(low), enabled: false }).settings).toEqual({
+    ...low,
+    enabled: false,
+  });
   // Another admin's save meanwhile: the untouched switch follows, the edited one stays.
   const other = { ...base, processDraftsEnabled: false };
   expect(rebaseSettingsDraft(changed, base, other)).toMatchObject({

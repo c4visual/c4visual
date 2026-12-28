@@ -236,7 +236,7 @@ the detail here. The engineering detail:
   (`draftTokenLimit` per draft, `draftMonthlyTokenLimit` per month, `ai_monthly_usage.draft_*`,
   migration `0065_ai_draft_budget`); `reserveBudgetCall` refuses them while their switch is off,
   before the count request and again under the lock. A process from instructions is an interview and
-  uses its purpose and limits, so its switch is checked by the interview.
+  uses its purpose and limits, so the ledger does not look at its switch: #579 checks it in the interview.
 - **What reaches the provider:** native message and tool history is carried forward on follow-up
   calls, with the fixed system instructions and tool schemas; it is not just the last answer.
   Other departments' files and models, the eval's expected answers and generated BPMN XML are not

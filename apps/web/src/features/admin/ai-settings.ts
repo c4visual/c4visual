@@ -54,6 +54,7 @@ export function settingsRequest(
   draft: SettingsDraft,
 ): { settings: Settings; errors?: never } | { errors: FieldErrors; settings?: never } {
   const errors: FieldErrors = {};
+  const stored = settingsDraft(base);
   if (!AiSettings.shape.model.safeParse(draft.model).success) errors.model = "model";
   for (const key of EDITABLE_NUMBERS) {
     const value = Number(draft[key]);
@@ -65,7 +66,9 @@ export function settingsRequest(
       value > (days ? 3650 : 1_000_000_000)
     )
       errors[key] = days ? "days" : "tokens";
-    else if (!days && value < base.maxOutputTokens) errors[key] = "output";
+    // What is stored already is no error: its field may not be shown (`OFFERED_AI_USES`), and saving must go on.
+    else if (!days && value < base.maxOutputTokens && draft[key] !== stored[key])
+      errors[key] = "output";
   }
   if (Object.keys(errors).length > 0) return { errors };
   const settings = {
