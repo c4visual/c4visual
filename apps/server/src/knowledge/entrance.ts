@@ -919,7 +919,8 @@ const placeOf = ({ parent, position }: { parent: string | null; position: number
 const isSafeAddress = (original: KnowledgePageInput["original"]) =>
   original.kind === "web" && original.url.toLowerCase().startsWith("https:");
 
-function pageRow(
+/** A page as it is stored; its fingerprint tells whether two are the same. */
+export function pageRow(
   source: string,
   input: Omit<KnowledgePageInput, "parent" | "position">,
   shown: readonly string[],

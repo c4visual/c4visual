@@ -5,6 +5,11 @@ import { authorOf } from "../auth/author.ts";
 import type { Credentials } from "../auth/local-accounts.ts";
 import type { LoginThrottle } from "../auth/login-throttle.ts";
 import type { Database } from "../db/client.ts";
+import {
+  type DemoKnowledgeDependencies,
+  loadDemoKnowledge,
+  readDemoKnowledge,
+} from "../demo/demo-knowledge.ts";
 import { createDemoLoader, DEMO_TRANSPORT, type DemoDependencies } from "../demo/load-demo.ts";
 import { loadDemoRefs } from "../demo/load-demo-refs.ts";
 import { type PublicDemoCommits, publicDemoContent } from "../demo/public-demo-content.ts";
@@ -33,6 +38,8 @@ export interface DemoRouteDependencies extends DemoDependencies {
    * read the loaded demo; `null` without the mode.
    */
   readonly publicDemoCommits: PublicDemoCommits | null;
+  /** Where the demo company's knowledge sources go in. */
+  readonly knowledge: DemoKnowledgeDependencies;
 }
 
 /**
@@ -56,6 +63,13 @@ export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependen
       request.log,
     );
     request.log.info({ refs: refs.map((ref) => ref.name) }, "demo loaded");
+    // Only now that `main` has the systems. Never a reason to call the load failed: the company is there and loads only once.
+    try {
+      const knowledge = await readDemoKnowledge(deps.demoDir);
+      await loadDemoKnowledge(deps.knowledge, principal, knowledge, request.log);
+    } catch (error) {
+      request.log.error({ err: error }, "demo knowledge not loaded");
+    }
     if (deps.publicDemoCommits !== null) {
       // A public demo serves by id only what the content check verifies, as at startup.
       const content = await publicDemoContent(await deps.workspace(), deps.demoDir);
