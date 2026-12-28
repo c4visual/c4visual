@@ -836,9 +836,17 @@
       "retry": "Try again",
       "search": {
         "building": "The index is being built: {{passages}} passages so far. The search already finds what is there.",
-        "complete": "{{passages}} passages, found by words.",
+        "complete": "{{passages}} passages can be searched by words.",
         "error": "The index could not be rebuilt. Please try again.",
         "hint": "The search in the knowledge base goes through documents, the data dictionary and pages from outside. Its index is derived from them and builds itself.",
+        "meaning": {
+          "broken": "It does not search by meaning right now: the search model in the knowledge container does not work. Its log names the error; the container keeps trying.",
+          "busy": "It does not search by meaning right now: the knowledge container is reading a file. It goes on by itself afterwards.",
+          "memory": "It does not search by meaning: the knowledge container has too little memory for that. It needs at least 1.5 GB, better 2 (C4V_KNOWLEDGE_MEMORY).",
+          "no-container": "It searches by meaning only with the knowledge container. Without it a German question finds hardly any English page.",
+          "off": "The search by meaning is switched off (C4V_KNOWLEDGE_MEANING).",
+          "on": "It also searches by meaning, across German and English: {{vectors}} of {{passages}} passages are computed for that."
+        },
         "panel": "Search",
         "rebuild": "Rebuild the index"
       },

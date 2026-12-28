@@ -12,6 +12,8 @@
   those of their time. GitHub refused Dependabot's image updates under `.github/`.
   2026-12-28: the registry of the release's dry run (see
   [Update 2026-12-28](#update-2026-12-28-the-dry-runs-registry)).
+  2026-12-28: the first MPL-2.0 part that ships has its own decision, as this ADR asks for:
+  [ADR-0054](0054-eigen-inside-onnx-runtime.md).
 - **Amends:** [ADR-0014](0014-mit-license-dependency-policy.md)
 
 ## Context

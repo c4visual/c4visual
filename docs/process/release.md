@@ -13,6 +13,10 @@ public repository `c4visual/c4visual`, which publishes two images: the server,
 Both are built from one commit with one version. Their list is `RELEASE_IMAGES` in
 [`scripts/release.mjs`](../../scripts/release.mjs), the server's last: it always gets its tags last.
 
+**Releases named `search-model-<n>` are no versions of C4visual.** Each holds the files of one search model, and the build of the knowledge container takes them from
+there by checksum ([Dockerfile](../../Dockerfile), stage `search-model`). Never delete one while a supported version is built from it: that version could not be built again. Another model
+gets the next number, marked as a prerelease, so that GitHub's "latest" stays with C4visual.
+
 ## Rehearse without publishing
 
 After this workflow is on `main`, and after its source review and normal CI, run **Release → Run

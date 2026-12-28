@@ -98,6 +98,7 @@ describe("migrations", () => {
       "search_passages",
       "search_terms",
       "search_totals",
+      "search_vectors",
       "sessions",
       "user_preferences",
       "users",

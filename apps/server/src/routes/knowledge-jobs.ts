@@ -4,6 +4,7 @@ import {
   KNOWLEDGE_BATCH_BYTES,
   KnowledgeBatchParams,
   type KnowledgeRefusal,
+  KnowledgeTextsRequest,
   WaitForJobRequest,
 } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -11,6 +12,7 @@ import type { FilePassages } from "../knowledge-jobs/file-passage.ts";
 import { heldJobOf, refuse, whenOver } from "../knowledge-jobs/guard.ts";
 import { Seldom } from "../knowledge-jobs/seldom.ts";
 import { type HeldJob, type KnowledgeJobs, KnowledgeRefused } from "../knowledge-jobs/service.ts";
+import type { Meaning } from "../search/meaning.ts";
 import { addRoute, ROUTES, type RouteDescriptor } from "./descriptors.ts";
 
 /** Bodies that hold a word or two. */
@@ -25,6 +27,7 @@ export function registerKnowledgeJobRoutes(
   deps: {
     readonly jobs: KnowledgeJobs;
     readonly files: FilePassages;
+    readonly meaning: Meaning;
     readonly closing: AbortSignal;
     /** Bytes of one picture. */
     readonly maxPictureBytes: number;
@@ -78,6 +81,26 @@ export function registerKnowledgeJobRoutes(
       const offer = await jobs.wait(body.data.lane, AbortSignal.any([gone.signal, deps.closing]));
       if (offer === null) return reply.code(204).send();
       return offer;
+    },
+    { bodyLimit: SMALL_BODY, logLevel: "warn", compress: false },
+  );
+
+  // The search by meaning. Its texts are a question somebody asks or a passage: neither body nor answer is ever logged.
+  addRoute(
+    app,
+    ROUTES.knowledgeTexts,
+    async (request, reply) => {
+      const body = KnowledgeTextsRequest.safeParse(request.body);
+      if (!body.success) return refused(request, reply, "batch");
+      const gone = new AbortController();
+      whenOver(request, reply, () => gone.abort());
+      try {
+        const signal = AbortSignal.any([gone.signal, deps.closing]);
+        return (await deps.meaning.next(body.data, signal)) ?? reply.code(204).send();
+      } catch (error) {
+        if (error instanceof KnowledgeRefused) return refused(request, reply, error.refusal);
+        throw error;
+      }
     },
     { bodyLimit: SMALL_BODY, logLevel: "warn", compress: false },
   );

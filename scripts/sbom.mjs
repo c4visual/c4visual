@@ -9,8 +9,9 @@ export function npmPurl(pkg) {
 /**
  * @param {readonly {name:string, version:string, license?:string}[]} packages
  * @param {{name:string, version:string}} artifact
+ * @param {readonly object[]} others components that are no npm packages, each with its `bom-ref`
  */
-export function cyclonedx(packages, artifact) {
+export function cyclonedx(packages, artifact, others = []) {
   const components = [...new Map(packages.map((pkg) => [npmPurl(pkg), pkg])).entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([purl, pkg]) => ({
@@ -20,7 +21,8 @@ export function cyclonedx(packages, artifact) {
       version: pkg.version,
       purl,
       ...(pkg.license ? { licenses: [{ license: { name: pkg.license } }] } : {}),
-    }));
+    }))
+    .concat(others);
   return {
     $schema: "http://cyclonedx.org/schema/bom-1.6.schema.json",
     bomFormat: "CycloneDX",
@@ -43,6 +45,6 @@ export function cyclonedx(packages, artifact) {
 }
 
 /** Deterministic UTF-8 JSON, with the same LF convention as the notices. */
-export function renderSbom(packages, artifact) {
-  return `${JSON.stringify(cyclonedx(packages, artifact), null, 2)}\n`;
+export function renderSbom(packages, artifact, others) {
+  return `${JSON.stringify(cyclonedx(packages, artifact, others), null, 2)}\n`;
 }

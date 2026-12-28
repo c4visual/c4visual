@@ -645,8 +645,15 @@ export {
   WaitForJobRequest,
 } from "./knowledge-jobs";
 export {
+  KNOWLEDGE_TEXTS_MAX,
+  KNOWLEDGE_VECTOR_BYTES,
+  KnowledgeTexts,
+  KnowledgeTextsRequest,
+} from "./knowledge-meaning";
+export {
   KNOWLEDGE_HITS_MAX,
   KNOWLEDGE_LAYERS,
+  KNOWLEDGE_MEANING_STATES,
   KNOWLEDGE_QUERIES_MAX,
   KNOWLEDGE_QUERY_LENGTH_MAX,
   KnowledgeDocumentHit,

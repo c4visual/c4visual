@@ -50,6 +50,8 @@ export interface PassageIndexDeps {
   readonly db: Database;
   readonly models: () => ModelService;
   readonly log: { error(object: object, message: string): void };
+  /** After a change: `gone` when passages there were have gone. */
+  readonly changed?: (gone: boolean) => void;
 }
 
 export class PassageIndex {
@@ -135,12 +137,14 @@ export class PassageIndex {
    * numbers meanwhile.
    */
   private async recount(): Promise<void> {
+    let gone = false;
     await this.db.transaction(async (tx) => {
       const { rows } = (await tx.execute(sql`
         select (select count(*) from ${searchPassages}) = coalesce((select passages from search_totals), 0) as same`)) as unknown as {
         rows: { same: boolean }[];
       };
       if (rows[0]?.same === true) return;
+      gone = true;
       await tx.execute(sql`delete from search_terms`);
       await tx.execute(sql`delete from search_totals`);
       await tx.execute(sql`
@@ -148,6 +152,7 @@ export class PassageIndex {
       await tx.execute(sql`
         insert into search_totals (passages, words) select count(*), coalesce(sum(length), 0) from ${searchPassages}`);
     });
+    if (gone) this.deps.changed?.(true);
   }
 
   /** Whether nothing was missing when somebody looked last. */
@@ -399,6 +404,7 @@ export class PassageIndex {
         insert into search_totals as t (id, passages, words) values (1, ${stored.length}, ${length})
         on conflict (id) do update set passages = t.passages + excluded.passages, words = t.words + excluded.words`);
     });
+    this.deps.changed?.(false);
   }
 }
 

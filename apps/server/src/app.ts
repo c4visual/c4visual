@@ -183,6 +183,7 @@ import { registerWaitingRoutes } from "./routes/waiting.ts";
 import { registerWordImportRoutes } from "./routes/word-imports.ts";
 import { schedule } from "./schedule.ts";
 import { KnowledgeSearch } from "./search/knowledge-search.ts";
+import { Meaning } from "./search/meaning.ts";
 import { PassageIndex } from "./search/passage-index.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
@@ -238,6 +239,8 @@ declare module "fastify" {
     readonly passageIndex: PassageIndex;
     /** Finds passages, tables and documents for people and AI clients (search/knowledge-search.ts). */
     readonly knowledgeSearch: KnowledgeSearch;
+    /** The search by meaning (search/meaning.ts). */
+    readonly knowledgeMeaning: Meaning;
     /** The jobs of the knowledge container (ADR-0053 §3). */
     readonly knowledgeJobs: KnowledgeJobs;
     /** Files on their way into the container (ADR-0053 §8). */
@@ -852,19 +855,30 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     await Promise.all([knowledgeUpkeep.stop(), pictureRecount.stop(), pageChecker.close()]);
   });
   // The search of the knowledge base (#665): its index makes itself, beside the start and never before it.
-  const passageIndex = new PassageIndex({ db, models: () => models, log: app.log });
+  const meaning = new Meaning({ db, log: app.log, isOn: config.searchByMeaning });
+  const passageIndex = new PassageIndex({
+    db,
+    models: () => models,
+    log: app.log,
+    changed: (gone) => (gone ? meaning.passagesGone() : meaning.wake()),
+  });
   const passageSweep = passageIndex.schedule();
   app.decorate("passageIndex", passageIndex);
   const knowledgeSearch = new KnowledgeSearch({
     db,
     models: () => models,
     index: passageIndex,
+    meaning,
     statesOnMain: (commit) => approvals.statesAt("main", commit),
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.documentSearchWaitMs === undefined ? {} : { waitMs: deps.documentSearchWaitMs }),
   });
   app.decorate("knowledgeSearch", knowledgeSearch);
-  app.addHook("onClose", () => passageSweep.stop());
+  app.decorate("knowledgeMeaning", meaning);
+  app.addHook("onClose", async () => {
+    await passageSweep.stop();
+    await meaning.close();
+  });
   // „Zu erledigen“ (#573): reads what the services above keep.
   const texts = new VersionTexts({
     approvals,
@@ -1205,6 +1219,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     version: buildInfo().version,
   });
   registerKnowledgeJobRoutes(app, {
+    meaning,
     jobs: knowledgeJobs,
     files: knowledgeFiles,
     closing: knowledgeClosing.signal,
@@ -1420,6 +1435,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     entrance,
     stopFilling: (state) => knowledgeJobs.stop(state),
     index: passageIndex,
+    meaning,
     search: knowledgeSearch,
     sites: knowledgeSites,
     updates: siteUpdates,

@@ -12,7 +12,8 @@
 # Stages: `build` installs the workspace with pnpm (corepack), bundles apps/web and apps/server,
 # builds the documentation site (apps/docs) for /help and writes the third-party notices; `runtime`
 # is Node 24 + git with the bundles, the help and the git hooks only, run as the unprivileged
-# `node` user. `knowledge` is Node 24 with the bundle of the knowledge container and nothing else.
+# `node` user. `knowledge` is Node 24 with the bundles of the knowledge container, its search model and
+# the library that runs it.
 
 # All stages start from `base`: Node 24 on Debian trixie, pinned by digest, so every build
 # gets the same base image. Dependabot (.github/dependabot.yml, `docker`) proposes the new digest
@@ -28,8 +29,8 @@ RUN corepack enable
 WORKDIR /src
 
 # Dependencies first: this layer is reused while the lockfile is unchanged. `pnpm fetch` needs the
-# files of pnpm-workspace.yaml's patchedDependencies (patches/) too. It is the build's only
-# download (corepack fetches pnpm here, `pnpm install` below is offline). Behind a proxy that
+# files of pnpm-workspace.yaml's patchedDependencies (patches/) too. It is this
+# stage's only download (corepack fetches pnpm here, `pnpm install` below is offline). Behind a proxy that
 # inspects TLS, the company CA (PEM) comes in as the optional build secret `company_ca`
 # (docs/operate/install.md, "Behind a TLS-inspecting proxy"): Node trusts it for this one
 # step. A secret is mounted for the step only, so no layer, cache or stage keeps it, and the
@@ -46,7 +47,7 @@ RUN --mount=type=cache,id=c4visual-pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm-store
 
 # The bundles: apps/web/dist (index.html, assets/) and apps/server/dist (server.mjs,
-# compile-worker.mjs, import-worker.mjs, page-worker.mjs, hash-password.mjs, git-hook.mjs, drizzle/), and the
+# compile-worker.mjs, import-worker.mjs, page-worker.mjs, vector-worker.mjs, hash-password.mjs, git-hook.mjs, drizzle/), and the
 # documentation site in apps/docs/dist/site, built for /help (the in-app help; its manifest lists
 # the files the server serves, and its Changelog page includes the root CHANGELOG.md, which
 # `COPY . .` brings along).
@@ -59,6 +60,16 @@ RUN pnpm --filter @c4visual/web --filter @c4visual/server build \
 
 # The knowledge container's program, with the notices and the list of components of what is in it.
 RUN pnpm --filter @c4visual/knowledge build
+# The library that runs its search model is native and cannot be bundled: the files for this processor, and nothing of what its
+# installation needs.
+RUN set -eu; \
+    from="$(realpath apps/knowledge/node_modules/onnxruntime-node)"; \
+    to=/src/apps/knowledge/native/node_modules; \
+    native="bin/napi-v6/linux/$(node -p process.arch)"; \
+    mkdir -p "$to/onnxruntime-node/$native"; \
+    cp -R "$from/package.json" "$from/dist" "$to/onnxruntime-node/"; \
+    cp "$from/$native"/* "$to/onnxruntime-node/$native/"; \
+    cp -RL "$(dirname "$from")/onnxruntime-common" "$to/onnxruntime-common"
 
 # git runs the hooks' wrappers with sh: LF only (.gitattributes). A build context with CRLF copies
 # would refuse every push in the image, so the build stops here instead.
@@ -67,9 +78,26 @@ RUN if grep -l "$(printf '\r')" apps/server/git-hooks/*; then \
     fi
 
 
+# The search model of the knowledge container (ADR-0053 §11), from a release of this repository, `search-model-1`: what counts
+# are the checksums here. Rights and times are fixed, so every build makes the same layer.
+FROM base AS search-model
+ADD --chmod=644 --checksum=sha256:03d923bb1850ebdccb068e2f3abd8aa43fe81c50d07d037ef103fe3d0fb78e3b \
+    https://github.com/c4visual/c4visual/releases/download/search-model-1/snowflake-arctic-embed-m-v2.0-int8.onnx \
+    /files/model.onnx
+ADD --chmod=644 --checksum=sha256:f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec \
+    https://github.com/c4visual/c4visual/releases/download/search-model-1/snowflake-arctic-embed-m-v2.0-tokenizer.json \
+    /files/tokenizer.json
+RUN mkdir -p /image/app/model \
+ && mv /files/* /image/app/model/ \
+ && chmod 755 /image/app /image/app/model \
+ && find /image -exec touch --date=@0 {} +
+
+
 # The knowledge container (ADR-0053): no git, no web app, no database code, no port and no volume. Before `runtime`,
 # which stays the last stage: a build without a target gives the server.
 FROM base AS knowledge
+# First and with `--link`: its layer stays the same, so a new version of the image does not bring these 330 MB again.
+COPY --link --from=search-model /image/ /
 ARG C4V_VERSION=dev
 ARG C4V_COMMIT
 ENV C4V_VERSION=${C4V_VERSION} \
@@ -92,6 +120,8 @@ RUN apt-get update \
 ENV NODE_ENV=production
 WORKDIR /app
 # Owned by root and read-only for the program, which writes to /tmp only.
+COPY --from=build /src/apps/knowledge/native/ ./
+COPY --from=build /src/apps/knowledge/licences/ ./licences/
 COPY --from=build /src/apps/knowledge/dist/ /src/LICENSE ./
 USER node
 # Whether its work goes on; it asks nobody, so a server that is away does not make it unhealthy.

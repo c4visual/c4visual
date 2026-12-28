@@ -10,11 +10,12 @@
   `src/model/compile-worker.ts`; `server.mjs` starts it by the name `COMPILE_WORKER_BUNDLE`)
   `dist/import-worker.mjs` (`vite build --mode import-worker`, entry
   `src/write/import-worker.ts`; started by the name `IMPORT_WORKER_BUNDLE`)
-  and `dist/page-worker.mjs` (`vite build --mode page-worker`, entry `src/knowledge/page-worker.ts`; `PAGE_WORKER_BUNDLE`).
+  `dist/page-worker.mjs` (`vite build --mode page-worker`, entry `src/knowledge/page-worker.ts`; `PAGE_WORKER_BUNDLE`)
+  and `dist/vector-worker.mjs` (`vite build --mode vector-worker`, entry `src/search/vector-worker.ts`; `VECTOR_WORKER_BUNDLE`).
   One file per entry keeps the engine version's bundle hash (of `compile-worker.mjs`) covering
   the whole compiler. Exports `BUNDLE_FILE`, `COMPILE_WORKER_FILE`, `IMPORT_WORKER_FILE`,
   `HASH_PASSWORD_FILE`, `GIT_HOOK_SCRIPT_FILE`, `MIGRATIONS_DIR`, `HASH_PASSWORD_MODE`,
-  `COMPILE_WORKER_MODE`, `IMPORT_WORKER_MODE`, `PAGE_WORKER_FILE`, `PAGE_WORKER_MODE`.
+  `COMPILE_WORKER_MODE`, `IMPORT_WORKER_MODE`, `PAGE_WORKER_FILE`, `PAGE_WORKER_MODE`, `VECTOR_WORKER_FILE`, `VECTOR_WORKER_MODE`.
 - **Image** (root `Dockerfile`, ADR-0001): build stage = `pnpm install --frozen-lockfile`, the web
   and server builds and `pnpm third-party-notices`; both start from the stage `base`
   (`node:24-trixie-slim`, pinned by digest); runtime = `base` + git (no

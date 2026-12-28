@@ -88,7 +88,7 @@ printf '%s\n' "$PAIR"
   Eine Wiederherstellung bringt sie ohne den Wissens-Container zurück; aus dem Repository allein lassen sie sich nicht wiederherstellen. Zur
   Orientierung: Eine Liste mit 1.000.000 Spalten belegt in der Datenbank etwa 120 MB.
   Auch der Index ihrer Suche steht darin, etwa viermal so groß wie ihre Texte. Wer das sparen will, ergänzt `pg_dump` um
-  `--exclude-table-data='public.search_*'`: Nach einer Wiederherstellung baut der Server den Index selbst neu auf, bei 20.000 Seiten in etwa zwei Minuten.
+  `--exclude-table-data='public.search_*'`: Nach einer Wiederherstellung baut der Server den Index selbst neu auf, bei 20.000 Seiten in etwa zwei Minuten. Auch was die [Suche nach Sinn](knowledge-container.md#suche-nach-sinn) berechnet hat, wird dann neu berechnet; das dauert bei so vielen Seiten Stunden.
 - **Ein Dump, der entsteht, während jemand Word-Dateien einbringt, enthält diese Dateien**, wie sie sind, mit
   Autoren und Kommentaren. Die App löscht sie innerhalb von 24 Stunden, eine wiederhergestellte beim Start; der
   Dump behält sie, bis er aus der Rotation fällt ([Sicherungen im Sicherheitsüberblick](security.md#sicherung-und-wiederherstellung)). Dasselbe gilt für

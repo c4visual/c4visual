@@ -2,11 +2,12 @@
 
 - **Status:** Accepted; amended by [ADR-0016](0016-mpl-build-time-tools.md) (MPL-2.0 build tools, CC0-1.0),
   [ADR-0018](0018-more-permissive-licenses.md) (MIT-0, Unlicense, BlueOak-1.0.0; CC-BY-4.0 data),
-  [ADR-0019](0019-ofl-font-files.md) (OFL-1.1 font files) and [ADR-0027](0027-codicon-font-file.md)
-  (CC-BY-4.0 codicon font file)
+  [ADR-0019](0019-ofl-font-files.md) (OFL-1.1 font files), [ADR-0027](0027-codicon-font-file.md)
+  (CC-BY-4.0 codicon font file) and [ADR-0054](0054-eigen-inside-onnx-runtime.md) (Eigen inside ONNX Runtime)
 - **Date:** 2026-11-04
 - **Updated:** 2026-12-28, model files, and texts a company brings in
-  ([update](#update-2026-12-28-model-files-and-texts-from-outside))
+  ([update](#update-2026-12-28-model-files-and-texts-from-outside)); and one named exception, Eigen inside the
+  library that runs the model ([ADR-0054](0054-eigen-inside-onnx-runtime.md))
 
 ## Context
 
@@ -49,7 +50,8 @@ meaning, for which the measurements of #658 decided, will ship the file of a sma
   itself.
 - **It is handled like a dependency:** fetched when the image is built, from a fixed place and by checksum, named in the
   third-party notices and the list of components. It is never fetched by a running install.
-- **Which model** is decided in [ADR-0053 §11](0053-knowledge-base-about-the-systems.md#11-what-the-measurements-decided), under Apache-2.0;
-  when it ships, #665 names it here.
+- **The model that ships** is `Snowflake/snowflake-arctic-embed-m-v2.0` ([ADR-0053 §11](0053-knowledge-base-about-the-systems.md#11-what-the-measurements-decided)),
+  Apache-2.0 for its weights and its word list, unmodified, in the image of the knowledge container only. The build takes both files from the release
+  `search-model-1` of this repository and compares them with the checksums in the Dockerfile.
 - **Texts a company brings in are no dependency.** C4visual ships none of them, and the company answers for its right to keep a
   copy (ADR-0053 §6). Whatever the project ships as an example is invented.

@@ -10,6 +10,7 @@
 |---|---|
 | Das Wiki eines Herstellers, Handbücher oder eine [Tabellenliste](../model/knowledge-sources.md) einbringen | Ja |
 | Lesen, nachschlagen und löschen, was schon eingebracht wurde | Nein |
+| Mit einer deutschen Frage eine englische Seite finden ([Suche nach Sinn](#suche-nach-sinn)) | Ja |
 | Das [Beispielunternehmen](demo.md) zeigen | Nein |
 
 **Warum ein eigener Container:** Dokumentation von außen ist die gefährlichste Eingabe, die C4visual bekommt, und sie zu lesen braucht Speicher. Deshalb hat dieser Container keinen Schlüssel zu irgendetwas anderem: kein Datenbankpasswort, kein
@@ -19,13 +20,11 @@ Repository, keinen KI-Schlüssel, kein Volume und keinen offenen Port. Er fragt 
 
 | | |
 |---|---|
-| Speicher | 1 GB zum Lesen von Dateien und Seiten, zusätzlich zu Server und Datenbank |
+| Speicher | 2 GB, oder 1 GB nur zum Lesen von Dateien und Seiten, ohne die [Suche nach Sinn](#suche-nach-sinn), zusätzlich zu Server und Datenbank |
 | Prozessoren | Bis zu 2, nur während er arbeitet |
-| Festplatte | Für sich selbst nur sein Image. Was er einbringt, liegt in der Datenbank; sie und jede Sicherung wachsen also ([Wissensquellen](customization.md#wissensquellen)) |
-| Maschine | Die, auf der C4visual läuft. Die Images gibt es für x86-64 (amd64) und arm64. |
+| Festplatte | Etwa 620 MB für sein Image, 330 davon das Suchmodell, das bei einer Aktualisierung gleich bleibt. Was er einbringt, liegt in der Datenbank; sie und jede Sicherung wachsen also ([Wissensquellen](customization.md#wissensquellen)) |
+| Maschine | Die, auf der C4visual läuft. Die Images gibt es für x86-64 (amd64) und arm64. Die Suche nach Sinn wurde nur auf amd64 gemessen: Wie schnell sie auf arm64 ist, weiß noch niemand. |
 | Arbeit | Einen Wert erzeugen, eine Regel am Reverse Proxy, eine Firewall-Regel. Später werden beide Container zusammen aktualisiert |
-
-<!-- #668: search (#665): what the search by meaning brings and its switch; memory „1 GB zum Lesen allein, 2 GB mit der Suche nach Bedeutung“; machine „nur auf amd64 gemessen: Wie schnell sie auf arm64 ist, weiß noch niemand“ -->
 
 **Welcher Weg Ihrer ist:**
 
@@ -161,7 +160,7 @@ Zum Ausprobieren unter Windows oder macOS, wie [Docker Desktop allgemein](instal
 
 <!-- #668: Docker Desktop, tried with the rc -->
 
-1. **Geben Sie Docker Desktop genug Speicher:** was C4visual jetzt hat und 1 GB dazu ([Dimensionierung](#dimensionierung)). Mit WSL 2 legt Windows die Grenze fest; sonst steht sie in Docker Desktop unter *Settings* · *Resources*.
+1. **Geben Sie Docker Desktop genug Speicher:** was C4visual jetzt hat und 2 GB dazu ([Dimensionierung](#dimensionierung)). Mit WSL 2 legt Windows die Grenze fest; sonst steht sie in Docker Desktop unter *Settings* · *Resources*.
 2. **Erzeugen Sie die Zugangsdaten.** Windows bringt kein `openssl` mit; das Image von C4visual kann es. In PowerShell oder einem Terminal, in diesem Ordner:
 
    ```sh
@@ -192,13 +191,26 @@ Programm nicht erreichen darf, erreicht auch der Container nicht. Bringen Sie do
 
 | Einstellung in `.env` | Standard | Was sie begrenzt |
 |---|---|---|
-| `C4V_KNOWLEDGE_MEMORY` | `1g` | Speicher, einschließlich der 64 MB für sein `/tmp`. Er liest eine große Datei zur Zeit: Ein PDF mit 2.000 Seiten brauchte in unserer Messung 400 MB und zehn Sekunden |
+| `C4V_KNOWLEDGE_MEMORY` | `2g` | Speicher, einschließlich der 64 MB für sein `/tmp`. Das Suchmodell braucht 0,8 GB, solange es arbeitet. Er liest eine große Datei zur Zeit: Ein PDF mit 2.000 Seiten brauchte in unserer Messung 400 MB und zehn Sekunden |
 | `C4V_KNOWLEDGE_CPUS` | `2` | Prozessoren. Nicht mehr, als der Host hat, sonst startet Docker den Container nicht |
 
 - **Zu wenig Speicher** beendet das Lesen einer Datei, nicht den Container: Der Auftrag wird noch einmal versucht und endet nach drei Fehlschlägen ohne Fortschritt mit ihrem
   Grund. Dateien, die mehr als die Grenze brauchen, brauchen eine höhere Grenze.
 - Er darf bis zu 256 Prozesse haben. Sein Root-Dateisystem ist schreibgeschützt, und er behält zwischen den Aufträgen nichts; Platz braucht nur sein Image.
-- Rechnen Sie seinen Speicher zu dem des Hosts dazu: bei einer [Mindestinstallation](install.md#dimensionierung) mit 2 GB also 3 GB.
+- Rechnen Sie seinen Speicher zu dem des Hosts dazu: bei einer [Mindestinstallation](install.md#dimensionierung) mit 2 GB also 4 GB.
+- **Zum Lesen allein reicht 1 GB** (`C4V_KNOWLEDGE_MEMORY=1g`). Unter 1,5 GB startet der Container das Suchmodell nicht, und die Suche geht nach Wörtern.
+
+## Suche nach Sinn
+
+Die Suche im Wissen geht immer nach Wörtern. Mit dem Container geht sie auch nach Sinn, sodass eine deutsche Frage eine englische Seite findet. Das macht ein kleines Modell,
+das im Image steckt: Es vergleicht Texte, schreibt nichts, und **keine Frage und kein Text verlässt dafür die Installation**. Mit dem Hauptschalter für KI hat es nichts zu tun.
+
+- **Sie beginnt von selbst.** Neue Texte werden im Hintergrund durchgearbeitet, auf unserer Maschine mit 2 Prozessoren etwa 12 Abschnitte je Sekunde: 200 Seiten in zwei Minuten, 20.000 Seiten in
+  3 bis 4 Stunden. Bis dahin findet die Suche den Rest nach Wörtern. Auch während der Container eine Datei liest, geht die Suche nach Wörtern.
+- **Was der Container dafür bekommt:** die Texte aller veröffentlichten Dokumente und Wissensquellen und jede Frage, wenige auf einmal. Er behält nichts davon ([Was er sieht](security.md#der-wissens-container)).
+- **Wie weit sie ist,** steht unter Administration · „Wissens-Container“ im Teil „Suche“.
+- **Was sie braucht:** Das Modell startet mit dem ersten Text und endet nach zehn Minuten ohne Arbeit. Von der ersten Suche an hält der Server die Zahlen in seinem Speicher: etwa 50 MB für 200.000 Abschnitte.
+- **Abschalten** mit `C4V_KNOWLEDGE_MEANING=false` in `.env` und `docker compose up -d`. Was berechnet ist, bleibt in der Datenbank und wird nach dem Einschalten wieder verwendet.
 
 ## Ein Wiki im Internet lesen
 
@@ -496,7 +508,7 @@ docker network connect c4visual_knowledge c4visual
 docker create --name c4visual-knowledge --restart unless-stopped --init \
   --network c4visual_knowledge \
   --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges:true \
-  --memory 1g --memory-swap 1g --cpus 2 --pids-limit 256 \
+  --memory 2g --memory-swap 2g --cpus 2 --pids-limit 256 \
   --env C4V_KNOWLEDGE_SERVER_URL=http://c4visual:3000 \
   --env C4V_KNOWLEDGE_TOKEN=<der erzeugte Wert> \
   ghcr.io/c4visual/c4visual-knowledge:<version>
