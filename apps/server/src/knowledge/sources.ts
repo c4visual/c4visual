@@ -84,7 +84,8 @@ export interface KnowledgeReader {
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or page");
 
 /** The answer on AI holds for every token too: behind one stands an AI client as often as a script (ADR-0024). */
-const asksForAi = ({ principal, ai }: KnowledgeReader) => ai === true || principal.tokenId !== null;
+export const asksForAi = ({ principal, ai }: KnowledgeReader) =>
+  ai === true || principal.tokenId !== null;
 
 const maintains = (reader: KnowledgeReader) =>
   !asksForAi(reader) && (reader.principal.role === "expert" || reader.principal.role === "admin");

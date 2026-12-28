@@ -124,7 +124,7 @@ src/write/           the write path: gate, renamed keys, trailers, audit port, c
                      imports, maintained-by, scenarios
 src/proposals/       ProposalService (its parts: core, recovery, interview-submission), store,
                      comments, review, refresh
-src/comments/, reader-reports/, pictures/, knowledge/, knowledge-jobs/, documents/, waiting/, word-imports/
+src/comments/, reader-reports/, pictures/, knowledge/, knowledge-jobs/, documents/, search/, waiting/, word-imports/
                      one feature each, with its note below
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
@@ -174,7 +174,7 @@ Read the note before changing what its line names.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
 - [What waits](notes/what-waits.md): `waiting/`.
 - [Jobs of the knowledge container (ADR-0053)](notes/knowledge-jobs.md): `knowledge-jobs/` or its routes.
-- [Search in documents](notes/document-search.md): `documents/search*`.
+- Search [in documents](notes/document-search.md) (`documents/search*`), [in knowledge](notes/knowledge-search.md) (`search/`).
 - [Snapshots (ADR-0004)](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): `routes/colour-profiles.ts` or the profile preference.

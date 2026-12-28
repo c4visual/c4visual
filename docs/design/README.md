@@ -1738,6 +1738,8 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
   "Fehlgeschlagen, …" with the reason); below, what the container is.
 - **Panel "Aufträge"**, hint "2 Aufträge", not without a container: AUFTRAG, ZUSTAND ("läuft", "wartet"), SEIT, PAKETE.
   Empty: "Gerade ist nichts zu tun."
+- **Panel "Suche"**, also without a container: "12.340 Abschnitte, gefunden wird nach Wörtern." or, while the index is made, how many there are
+  so far (role `status`); below, what the search goes through; "Index neu aufbauen".
 
 ### Administration · Spiegelung (`/admin/mirror`)
 
