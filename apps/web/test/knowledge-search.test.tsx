@@ -116,6 +116,8 @@ async function open(
 ) {
   const { ref = "main", sources = [source(WIKI, "files"), source(LIST, "dictionary")] } = options;
   const asked: KnowledgeSearchRequest[] = [];
+  /** Requests that only wake the model. */
+  const wakes: KnowledgeSearchRequest[] = [];
   const urls: string[] = [];
   const app = await renderApp({
     url: `/r/${encodeURIComponent(ref)}${options.path ?? "/e/element%3Aerp"}`,
@@ -129,6 +131,10 @@ async function open(
       if (url.startsWith("/api/v1/knowledge/sources?")) return json(200, { sources });
       if (url === "/api/v1/knowledge/search") {
         const request = body as KnowledgeSearchRequest;
+        if (request.queries.every((query) => query === "")) {
+          wakes.push(request);
+          return json(200, answer());
+        }
         asked.push(request);
         return json(200, (options.answers ?? (() => answer()))(request));
       }
@@ -144,7 +150,7 @@ async function open(
     await app.user.click(screen.getByRole("searchbox", { name }));
     await app.user.paste(text);
   };
-  return { ...app, asked, urls, type };
+  return { ...app, asked, wakes, urls, type };
 }
 const section = () => screen.getByRole("region", { name: "Wissen" });
 const status = () => section().querySelector("[data-knowledge-results] [role=status]")?.textContent;
@@ -194,7 +200,7 @@ test("the hits stand in the order of trust, each with its place in words, and le
   expect(here.getByRole("link", { name: "dbo.FREIGABE" })).toBeDefined();
   expect(status()).toBe("3 Treffer.");
   expect(asked[0]).toEqual({
-    ...{ queries: ["freigabe"], element: "element:erp", limit: 20 },
+    ...{ queries: ["freigabe"], ref: "main", element: "element:erp", limit: 20 },
     layers: ["documents", "tables", "pages"],
   });
   // Another system, with the same words; not its own module, nor one this version does not have.
@@ -282,7 +288,7 @@ test("„Anleitungen“ names the systems first, and the way there brings the wo
   expect(screen.queryByRole("region", { name: "Wissen zu Systemen" })).toBeNull();
   await type("freigabe", /./);
   const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
-  expect(asked[0]).toEqual({ queries: ["freigabe"], layers: ["pages"], limit: 50 });
+  expect(asked[0]).toEqual({ queries: ["freigabe"], ref: "main", layers: ["pages"], limit: 8 });
   expect(within(group).queryByText("Fremd")).toBeNull();
   await user.click(within(group).getByRole("link", { name: "ERP" }));
   const field = await screen.findByRole("searchbox", { name: "In allem Wissen zu ERP suchen" });
@@ -411,7 +417,7 @@ test("the palette lists the systems, then the pages, below everything found in t
   expect(items).toHaveLength(2);
   expect(items[0]?.textContent).toBe("Wissen zu ERP");
   expect(items[1]?.textContent).toContain("Nicht freigegeben · ERP · Handbuch Einkauf");
-  expect(asked[0]).toEqual({ queries: ["freigabe"], layers: ["pages"], limit: 50 });
+  expect(asked[0]).toEqual({ queries: ["freigabe"], ref: "main", layers: ["pages"], limit: 20 });
   await user.click(items[0] as HTMLElement);
   const field = await screen.findByRole("searchbox", { name: "In allem Wissen zu ERP suchen" });
   expect((field as HTMLInputElement).value).toBe("freigabe");
@@ -515,3 +521,66 @@ test.each([
     expect(links).toHaveLength(ref === "main" ? 1 : 8);
   },
 );
+
+const LOOSE = "Passt vielleicht nur lose";
+
+test("a hit that fits only loosely stays in its place and says so", async () => {
+  const loose = page({ key: "c".repeat(32), title: "Quantity contract", weak: true });
+  const { type, wakes } = await open({
+    answers: () => answer({ by: "meaning", pages: { hits: [loose, page()], more: true } }),
+  });
+  expect(wakes).toEqual([]);
+  await type("freigabe");
+  await screen.findByRole("link", { name: "Bestellungen" });
+  // Another word narrows nothing when the meaning is compared.
+  expect(status()).toBe("Die besten 2 Treffer.");
+  const hits = [...section().querySelectorAll("[data-knowledge-hit]")];
+  expect(hits.map((one) => one.querySelector("a")?.textContent)).toEqual([
+    "Quantity contract",
+    "Bestellungen",
+  ]);
+  expect(hits.map((one) => one.textContent?.includes(LOOSE))).toEqual([true, false]);
+  // The field woke the model once, with nothing to look for.
+  expect(wakes).toEqual([{ queries: [""], limit: 1 }]);
+});
+
+test("when all fit only loosely, there may be nothing, and they are shown all the same", async () => {
+  const { type, asked } = await open({
+    sources: [source(WIKI, "files", "en")],
+    answers: () =>
+      answer({
+        by: "meaning",
+        documents: { hits: [{ ...DOCUMENT, weak: true }], more: true },
+        pages: { hits: [page({ weak: true })], more: true },
+      }),
+  });
+  await type("zahnrad");
+  await waitFor(() => expect(status()).toContain("Vielleicht steht dazu nichts hier."));
+  expect(section().textContent).not.toContain(NOTHING);
+  expect(screen.getByRole("link", { name: "Bestellungen" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "ERP im Überblick" })).toBeDefined();
+  expect(within(section()).getByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeDefined();
+  expect(section().textContent).not.toContain("in anderer Sprache");
+  // Once inside the system, once over everything; never again by itself.
+  expect(asked).toHaveLength(2);
+});
+
+test("„Anleitungen“ shows loose hits with their mark, the palette only for a question", async () => {
+  const { type, user } = await open({
+    path: "/instructions",
+    answers: () => answer({ by: "meaning", pages: { hits: [page({ weak: true })], more: true } }),
+  });
+  await type("zahnrad", /./);
+  const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
+  expect(group.textContent).toContain(LOOSE);
+  await user.keyboard("{Control>}k{/Control}");
+  const field = await screen.findByRole("combobox");
+  await user.click(field);
+  await user.paste("zahnrad");
+  await screen.findByText("Keine Treffer");
+  await user.clear(field);
+  await user.paste("wer prüft das zahnrad");
+  expect((await screen.findByRole("group", { name: "Wissen zu Systemen" })).textContent).toContain(
+    LOOSE,
+  );
+});

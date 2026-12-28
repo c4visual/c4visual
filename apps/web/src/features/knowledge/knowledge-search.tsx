@@ -7,6 +7,7 @@ import {
   DOCUMENT_SEARCH_LENGTH_MAX,
   KNOWLEDGE_QUERY_LENGTH_MAX,
   type KnowledgeLayer,
+  type KnowledgePageHit,
   type KnowledgeSource,
 } from "@c4visual/api-contract";
 import {
@@ -34,7 +35,7 @@ import { fieldClass } from "../edit/fields";
 import { ReportButton } from "../reader-reports/report-button";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
-import { PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit } from "./hits";
+import { LooseMark, PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit } from "./hits";
 import { hasKnowledgeSources } from "./knowledge-section-id";
 import { chapterText } from "./original";
 import {
@@ -43,6 +44,7 @@ import {
   searchTextOf,
   useKnowledgeSearch,
   useSettledSearch,
+  wakeKnowledgeSearch,
 } from "./search-data";
 import { languageName } from "./source-dialog";
 
@@ -96,6 +98,8 @@ export function KnowledgeSearch(props: Props) {
             maxLength={KNOWLEDGE_QUERY_LENGTH_MAX}
             placeholder={t("knowledge.search.label", { name: props.element.name })}
             autoComplete="off"
+            // The model of the search by meaning sleeps after a while, and needs a second or two to wake.
+            onFocus={() => hasKnowledgeSources(props.currentRef) && wakeKnowledgeSearch()}
             onChange={(event) => setText(event.currentTarget.value)}
             className={fieldClass(undefined, "min-h-11 w-full max-w-[520px] px-3")}
           />
@@ -169,6 +173,7 @@ function Results(
     return some;
   }, [isMain, hasTexts, props.hasTables, props.pages.length]);
   const search = useKnowledgeSearch(asked, {
+    ref: currentRef,
     element: element.key,
     layers,
     limit: HITS,
@@ -198,7 +203,7 @@ function Results(
     isMain
       ? (search.data?.documents.hits ?? [])
       : (inVersion.data?.hits ?? []).map(({ document, passage }) => ({
-          ...{ document, passage: passage ?? [], path: [] as string[], heading: 0 },
+          ...{ document, passage: passage ?? [], path: [] as string[], heading: 0, weak: false },
         }))
   ).flatMap((hit) => {
     const document = findElement(model, hit.document);
@@ -213,7 +218,29 @@ function Results(
   const count = documents.length + tables.length + pages.length;
   const isMore = moreDocuments || here?.tables.more === true || here?.pages.more === true;
   const languages = new Map(sources.map(({ id, details }) => [id, details?.language ?? undefined]));
+  const byMeaning = search.data?.by === "meaning";
+  // A hint and no verdict: some of them are the right answer, so they stay where they are and only the words above them change.
+  const isLoose =
+    count > 0 && tables.length === 0 && [...documents, ...pages].every(({ weak }) => weak);
   const isNothing = count === 0 && !isPending && !isFailed && !isIndexing;
+  const drawDocument = (hit: (typeof documents)[number]) => (
+    <DocumentHit
+      key={hit.document.key}
+      currentRef={currentRef}
+      compiled={compiled}
+      states={states}
+      hit={hit}
+    />
+  );
+  const drawPage = (hit: KnowledgePageHit) => (
+    <PageHit
+      key={`${hit.source} ${hit.key}`}
+      currentRef={currentRef}
+      compiled={compiled}
+      hit={hit}
+      lang={languages.get(hit.source)}
+    />
+  );
   return (
     <div data-knowledge-results="" className="border-border border-t">
       <p role="status" className="m-0 px-[18px] pt-3 text-[13px] text-text-muted">
@@ -222,9 +249,16 @@ function Results(
           : isFailed
             ? t("knowledge.search.failed")
             : [
-                ...(count > 0
-                  ? [t(isMore ? "knowledge.search.best" : "knowledge.search.count", { count })]
-                  : []),
+                ...(isLoose
+                  ? [t("knowledge.search.allLoose")]
+                  : count > 0
+                    ? [
+                        t(
+                          `knowledge.search.${!isMore ? "count" : byMeaning ? "nearest" : "best"}`,
+                          { count },
+                        ),
+                      ]
+                    : []),
                 ...(isIndexing ? [t("knowledge.search.indexing")] : []),
                 ...(isNothing ? [t("knowledge.search.nothing", { text: asked })] : []),
               ].join(" ")}
@@ -242,20 +276,12 @@ function Results(
           </Button>
         </div>
       )}
-      {isNothing && <Nothing {...props} />}
+      {(isNothing || (isLoose && !isPending && !isFailed)) && (
+        <Nothing {...props} byWords={!byMeaning} />
+      )}
       <div aria-busy={isPending} className={cn(isPending && "opacity-60")}>
         {documents.length > 0 && (
-          <Group title={t("knowledge.search.documents")}>
-            {documents.map((hit) => (
-              <DocumentHit
-                key={hit.document.key}
-                currentRef={currentRef}
-                compiled={compiled}
-                states={states}
-                hit={hit}
-              />
-            ))}
-          </Group>
+          <Group title={t("knowledge.search.documents")}>{documents.map(drawDocument)}</Group>
         )}
         {tables.length > 0 && (
           <Group title={t("knowledge.tables.title")}>
@@ -269,19 +295,7 @@ function Results(
             ))}
           </Group>
         )}
-        {pages.length > 0 && (
-          <Group title={t("knowledge.title")}>
-            {pages.map((hit) => (
-              <PageHit
-                key={`${hit.source} ${hit.key}`}
-                currentRef={currentRef}
-                compiled={compiled}
-                hit={hit}
-                lang={languages.get(hit.source)}
-              />
-            ))}
-          </Group>
-        )}
+        {pages.length > 0 && <Group title={t("knowledge.title")}>{pages.map(drawPage)}</Group>}
       </div>
       <Elsewhere {...props} enabled={!isPending && !isFailed && hasKnowledgeSources(currentRef)} />
       <div className="h-3.5" />
@@ -327,6 +341,7 @@ function DocumentHit(props: {
     readonly document: ModelDocument;
     readonly path: readonly string[];
     readonly heading: number;
+    readonly weak: boolean;
     readonly passage: readonly { readonly text: string; readonly found: boolean }[];
   };
 }) {
@@ -351,6 +366,7 @@ function DocumentHit(props: {
           .join(" · ")}
       </span>
       <StandingMark document={document} states={props.states} />
+      {props.hit.weak && <LooseMark />}
       {passage.length > 0 && (
         <p className="m-0 mt-1 max-w-[80ch] break-words text-text-2" lang={content}>
           <MarkedText pieces={passage} />
@@ -366,6 +382,8 @@ function Nothing(props: {
   readonly compiled: Compiled;
   readonly element: System | Module;
   readonly pages: readonly KnowledgeSource[];
+  /** The search by meaning finds a page in another language too. */
+  readonly byWords: boolean;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -381,7 +399,8 @@ function Nothing(props: {
     <div className="flex flex-col items-start gap-2 px-[18px] pt-1.5 text-[13px]">
       <p className="m-0">
         {t("knowledge.search.otherWord")}
-        {foreign.size > 0 &&
+        {props.byWords &&
+          foreign.size > 0 &&
           ` ${t("knowledge.search.otherLanguage", {
             languages: new Intl.ListFormat(locale).format(foreign),
           })}`}
@@ -409,6 +428,7 @@ function Elsewhere(props: {
   const { compiled, element, asked } = props;
   const { model } = compiled;
   const { data, pending } = useKnowledgeSearch(asked, {
+    ref: props.currentRef,
     layers: PAGES,
     limit: 1,
     enabled: props.enabled,

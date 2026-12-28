@@ -84,6 +84,7 @@ export function KnowledgeCommandGroup(props: {
             <b className="truncate">{hit.title}</b>
             <span className="truncate text-[13px] text-text-3">
               {hint(hit.element, placeText(t, hit))}
+              {hit.weak && ` · ${t("knowledge.search.loose")}`}
             </span>
             {hit.passage.length > 0 && (
               <span className="line-clamp-2 text-[13px] text-text-3">

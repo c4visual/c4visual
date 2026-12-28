@@ -34,10 +34,12 @@
 
 `knowledge-search.tsx` (the field at the top of „Wissen“ and its results), `hits.tsx` (one hit; „Wissen zu Systemen“ on „Anleitungen“), `knowledge-command.tsx` (the same in the palette), `search-data.ts` (what is asked, and when). The server's side: [knowledge-search](../../server/notes/knowledge-search.md).
 
-- **Documents are those of the open version:** on `main` the layer `documents` of `searchKnowledge`, everywhere else `searchDocuments` in that version, over the documents „Wissen“ shows. A document of `main` is never asked for there. Sources are the install's, so hits
-  are kept only for systems and modules the open version has (`hitsHere`), with their lifecycle in it.
+- **Documents are those of the open version:** on `main` the layer `documents` of `searchKnowledge`, everywhere else `searchDocuments` in that version, over the documents „Wissen“ shows. A document of `main` is never asked for there. Sources are the install's, so the
+  search takes the open version as `ref` and leaves out systems and modules it lacks (`hitsHere` does it once more, for a model that changed a moment ago).
 - **No word in an address:** what is typed stands in the body, and in `knowledgeQuery` of the history's entry, for „Zurück“ and for the way from „Anleitungen“ and the palette. The entry is written when somebody pauses, without the router's scroll to `#knowledge`.
 - **Never „nichts gefunden“** while the sources load, the index is made (`complete: false`, asked again every 3 s) or the answer is one to other words.
+- **By meaning** (`by`, `weak`, #665): `weak` is a hint and no verdict. On the demo company 4 of 7 right English pages carried it, so a weak hit is never hidden, moved or put behind a click: it stands where the server puts it and says „Passt vielleicht nur lose“. When all are weak, the line
+  above says that there may be nothing. Only the palette leaves them out below three words, or it would show something for every name. The field wakes the model when it gets the focus (`wakeKnowledgeSearch`). After `by: "words"` the page never asks again by itself.
 - **While somebody searches the parts of the section are hidden, not taken away,** so a dialog or a running reading in them goes on.
 - **The way to the passage** is `?at=`, the number of a heading (`documents/arrive-at-heading.ts`), for pages and documents alike. The server counts the lines of the
   text (`numberedHeadings` of `packages/markdown` counts the same), the page finds the drawn heading by its words, since it may draw one more or less. Each way there counts (`useHeadingToReach`), also one to the page that is open.
