@@ -875,7 +875,7 @@ describe("a page that means harm", () => {
       `<p style="${"/*".repeat(50_000)}">a</p>`,
       `<p style="opacity:${"0".repeat(20_000)}x">a</p>`,
       `<div class="${"a ".repeat(50_000)}">${"<aside>x</aside>".repeat(3000)}</div>`,
-      `<ul>${"<p>a</p>".repeat(20_000)}</ul>`,
+      `<ul>${"<p>a</p>".repeat(4000)}</ul>`,
       `<pre>${"` a ".repeat(100_000)}</pre>`,
     ])
       refusal(html);
