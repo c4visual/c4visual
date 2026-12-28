@@ -1,13 +1,15 @@
 /**
- * Writes the tree of a text (`markdown-tree.ts`) as Markdown, in the one form the app writes (#568): `-` for lists,
+ * Writes the tree of a text (`@c4visual/markdown`) as Markdown, in the one form the app writes (#568): `-` for lists,
  * `**` and `*`, `\` at a line that breaks, one line per paragraph, tables without padding, as the Word reader does.
  * Reading what was written gives a tree that says the same (`saysTheSame`), and writing that gives the same text.
  */
+
+import type { Align, Block, Inline } from "@c4visual/markdown";
+import { readMarkdown } from "@c4visual/markdown/parse";
 import type { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmTaskListItemToMarkdown } from "mdast-util-gfm-task-list-item";
 import { type Options, toMarkdown } from "mdast-util-to-markdown";
-import { type Align, type Block, type Inline, readMarkdown } from "./markdown-tree";
 import { oneSpace, saysTheSame, settled } from "./same-text";
 
 export { nested, type Run, runsOf } from "./same-text";

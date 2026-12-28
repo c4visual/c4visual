@@ -219,6 +219,7 @@ test("the isomorphic packages use no Node, DOM or network API, clock, randomness
     "packages/views",
     "packages/diagnostic-text",
     "packages/context-pack",
+    "packages/markdown",
   ]);
   expect(impurities(repository, isomorphic)).toEqual([]);
 });

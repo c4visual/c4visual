@@ -2,9 +2,10 @@
 // is one form: writing what was written changes nothing.
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { Block } from "@c4visual/markdown";
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { describe, expect, test } from "vitest";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
-import { type Block, parseMarkdown } from "../src/features/documents/markdown-tree";
 import { saysTheSame } from "../src/features/documents/same-text";
 import { settledText, writeMarkdown } from "../src/features/documents/write-markdown";
 import { randomMarkdown } from "./random-markdown";

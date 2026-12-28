@@ -123,15 +123,16 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `packages/api-contract` | zod schemas for web ↔ server and the MCP draft tools | model |
 | `packages/diagnostic-text` | The one diagnostic message renderer | model, i18n |
 | `packages/context-pack` | The AI context pack, the dbt export, a value stream's review context | model, i18n, diagnostic-text |
+| `packages/markdown` | The closed Markdown subset: tree, parser, check and cleaning of foreign texts | — |
 | `packages/i18n` | de/en resources: UI, diagnostics, glossary | — |
-| `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl, engine, bpmn, context-pack |
+| `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl, engine, bpmn, context-pack, markdown |
 | `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack |
 | `apps/cli` | The `c4visual` command line, on a folder or a git ref | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract, context-pack |
 | `apps/docs` | The documentation site (VitePress), also the help under `/help` | diagram-ui (theme CSS only) |
 | `apps/vscode` | VS Code extension: language server and preview | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 
 No cycles. Internal deps are declared as `workspace:*` in each `package.json`. **`model`, `dsl`,
-`bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack` are isomorphic**: no Node or DOM APIs, no
+`bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack`, `markdown` are isomorphic**: no Node or DOM APIs, no
 IO, clock or randomness, so they run in browser workers, the server, the CLI and VS Code alike.
 `scripts/architecture.test.mjs` reads the table and this list and checks every import: a new dependency
 changes the table in the same change.
@@ -179,16 +180,16 @@ maintainers refine their reports before `status:ready`.
 ## Commands
 
 ```sh
-corepack enable        # once per machine; the pnpm version comes from package.json
+corepack enable        # once per machine
 pnpm install
 pnpm lint              # biome check (lint + format check); pnpm format writes
-pnpm typecheck         # turbo → tsc --noEmit per package
-pnpm test              # turbo → vitest per package, then the tests in scripts/
-pnpm build             # turbo → bundles apps
-pnpm generate          # turbo → Langium codegen in packages/dsl
-pnpm dev               # turbo → web + server in watch mode
+pnpm typecheck         # tsc --noEmit per package
+pnpm test              # vitest per package, then scripts/
+pnpm build             # bundles apps
+pnpm generate          # Langium codegen in packages/dsl
+pnpm dev               # web + server in watch mode
 pnpm --filter @c4visual/<pkg> <script>   # one package; the documentation site is c4visual-docs
-pnpm check-licenses    # licences and named exceptions (docs/process/dependencies.md)
+pnpm check-licenses    # licences (docs/process/dependencies.md)
 pnpm docker-smoke      # build the image, run compose.yaml and the quick start; --upgrade-from <tested|previous|version>
 pnpm e2e               # Playwright against compose.yaml; --retake-guides takes docs/img/ again
                        # parallel sessions give both their own --project <name> --image <tag> --port <n>

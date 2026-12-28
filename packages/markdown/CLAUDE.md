@@ -1,0 +1,61 @@
+# @c4visual/markdown
+
+The closed Markdown subset of texts ([ADR-0049](../../docs/adr/0049-documents-belong-to-processes-and-steps.md) §5), for
+every place that reads one: the web app today, the server and a reader of foreign files next (#660). Isomorphic.
+
+## Public API
+
+Two entries, so that a page that only draws a tree does not load the parser (38 KiB gzip). `test/index.test.ts` pins both.
+
+| Export of `.` | Purpose |
+|---|---|
+| `Block`, `Inline`, `ListItem`, `Align`, `CodeInfo` | The tree: everything a page may show of a text |
+| `safeHref(address)` | The address of a link that may be opened (`http`, `https`, `mailto`), else `undefined` |
+| `picturesIn(tree)`, `hasContent(line)` | The pictures a tree shows; whether something of a line is to be seen |
+| `cleanForeignText(text)` | A text from outside without what no reader sees |
+
+| Export of `./parse` | Purpose |
+|---|---|
+| `parseMarkdown(text)`, `readMarkdown(text)` | The tree; `readMarkdown` answers `null` over `MAX_PARTS` parts |
+| `checkMarkdown(text)` | The tree of a foreign text and what of it is not in the subset (`SubsetProblem`) |
+
+## Rules
+
+- **What is not in the subset stays the text it is written as,** in the company's documents and in foreign ones. HTML and
+  definitions of link targets are text, so `checkMarkdown` does not name them.
+- `sideEffects: false` in the manifest keeps the cleaning, which the web does not use, out of its bundle.
+- **No limit on time in here.** Some texts of 64 KB keep every parser of Markdown busy for minutes. Whoever parses a text
+  of somebody else does it where it can be ended: the web in a worker (`parse-markdown.ts`), the server never on
+  its main thread.
+- `picturesIn` must find what `picturesOf` (`@c4visual/model`) finds (`test/parse.test.ts`).
+- The parser's character names use the DOM in browsers; the web app replaces them
+  (`apps/web/src/lib/character-references.ts`).
+- The writer (`write-markdown.ts`), the comparison and the workers stay in `apps/web`: nobody else needs them.
+
+## Cleaning foreign text
+
+For texts from outside only (files, wikis). **Never for the company's own documents:** they are saved as they were written.
+Clean first, then check: without an unseen character a line can become a heading or a link. Cleaning a clean text changes nothing, so
+a receiver can refuse a text that its own cleaning would change.
+
+**Taken out:** everything Unicode calls default ignorable (tags, zero-width characters, direction controls, variation
+selectors, the soft hyphen, fillers), the marks of annotations, and control characters but for tab, line feed and carriage return. They can carry
+instructions for an AI, make two names look the same or turn a line around.
+
+**What stays, because a reader sees the difference,** one at a time and in its place only:
+
+- a joiner or non-joiner (U+200C, U+200D) right behind a letter or mark of a script that needs it (Arabic, Persian, the
+  scripts of India, Sinhala, Khmer, Myanmar);
+- a joiner between two emoji (a family, a profession), and the sign that says "as emoji" or "as text" (U+FE0F, U+FE0E)
+  behind an emoji.
+
+**What is lost, on purpose:** the flags of England, Scotland and Wales become a black flag (they are written with tags); rare forms of a Chinese
+or Japanese character become the usual one; a line that mixes writing directions may put a sign at its edge elsewhere; hints where a long word
+or a Thai or Khmer line may break are gone. What stays can still hide a little, in a text of such a script: the list
+narrows it, no list ends it.
+
+**Replaced:** a vertical tab, the end of a page and Unicode's own ends of lines by a space, because they part words and a space tears no table
+apart; half a character by U+FFFD, because it cannot be stored. Non-breaking spaces and signs of icon fonts stay: they are seen.
+
+A character written as a reference (`&#8203;`) is text until it is parsed, so `checkMarkdown` finds it (`unseen`), not the
+cleaning. In code it is shown as it is written and stays.

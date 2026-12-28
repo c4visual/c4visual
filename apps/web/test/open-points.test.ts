@@ -1,5 +1,5 @@
+import { readMarkdown } from "@c4visual/markdown/parse";
 import { expect, test } from "vitest";
-import { readMarkdown } from "../src/features/documents/markdown-tree";
 import { openPoints } from "../src/features/documents/open-points";
 
 const count = (text: string) => openPoints(readMarkdown(text) ?? []);

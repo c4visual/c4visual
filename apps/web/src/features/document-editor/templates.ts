@@ -1,6 +1,7 @@
 /** The three beginnings of a text (#568): headings only, as the Word templates and the guide „Eine Anweisung schreiben“. */
+
+import type { Block, Inline } from "@c4visual/markdown";
 import type { TFunction } from "i18next";
-import type { Block, Inline } from "../documents/markdown-tree";
 
 export const TEMPLATES = ["instruction", "test", "error"] as const;
 export type TemplateName = (typeof TEMPLATES)[number];

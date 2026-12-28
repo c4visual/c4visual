@@ -3,10 +3,10 @@
  * text is written by the app's own template from the proposal's data, so every case looks like one written by hand.
  */
 import type { ProposedTestCase, TestCaseDraftBasis, TestCaseRow } from "@c4visual/api-contract";
+import type { Block, Inline } from "@c4visual/markdown";
 import type { OrgKey, ProcessBranch, ProcessKey } from "@c4visual/model";
 import type { TFunction } from "i18next";
 import type { DocumentValue } from "../document-editor/document-change";
-import type { Block, Inline } from "../documents/markdown-tree";
 
 const text = (value: string): Inline[] => (value === "" ? [] : [{ kind: "text", text: value }]);
 
