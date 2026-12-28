@@ -4,6 +4,7 @@ import {
   KnowledgeSourcesOutputSchema,
   sourcesAbout,
   sourcesOutput,
+  TODAY_NOTE,
 } from "../format/knowledge";
 import { namesOf } from "../format/names";
 import { resolveElement } from "../search";
@@ -39,6 +40,7 @@ export const listKnowledgeSourcesTool = defineTool({
     "Lists what the company has collected about its systems beside its own documents: documentation of the vendor or of others (files, wikis) and data dictionaries, the uploaded lists of a system's tables and columns.",
     "Use get_knowledge_page to read documentation, search_tables and get_table for a dictionary. The company's own documents (get_document) and the model come first: where both answer a question, the company's own counts.",
     FOREIGN_TEXT_NOTE,
+    TODAY_NOTE,
     "Returns { ref, commit?, total, sources, nextCursor?, names }: sources = [{ source, element, name, kind (files, wiki, dictionary), state, lifecycle?, publisher, version, language?, rightsHolder, licence, ended?, page?, inUseSince?, pages?, tables?, columns?, uploadedAt?, incomplete? }], or { element, name, notForAi, page? } for one the company does not open to AI clients: say so, a person reads it in the app.",
     'Example: list_knowledge_sources {"element":"erp"} -> {"total":1,"sources":[{"source":"7c9e6679-7425-40de-944b-e07fc1f90ae7","element":"element:erp","name":"Handbuch Einkauf","kind":"files","state":"not-approved","publisher":"vendor","version":"unknown",…,"pages":212}],"names":{"element:erp":"ERP"}}',
   ].join("\n"),

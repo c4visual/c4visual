@@ -1139,6 +1139,7 @@ Beside the company's own documents stands what others wrote: a vendor's manuals,
 answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name and that it is not open to it, nothing else.
 
 - `list_knowledge_sources` or `get_element` name the sources of a system. A source counts where the version that is read has its system, so the manual of a new ERP is found in the scenario that brings it.
+  The texts and lists themselves are always those of today, also when a snapshot is read.
 - `get_knowledge_page` starts at the top of a source and goes down by titles.
 - `search_tables` finds a table or column by a part of its name or the words of its description, `get_table` gives its columns with their fields in your model.
 

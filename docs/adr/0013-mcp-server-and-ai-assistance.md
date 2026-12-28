@@ -436,9 +436,9 @@ They come with #667 and give what the update above allows, only on the server, w
 
 - **`list_knowledge_sources`, `get_knowledge_page`, `search_tables` and `get_table`;** `get_element` names the sources of a system or module and the address of its page.
 - **Always as for an AI client:** a login session at `/mcp` gets no more than a token. Of a source with "no" a client learns the element and the name.
-- **A foreign text is a quotation:** it stands in a field of its own, every line marked, so that nothing in it can end the quotation. Titles, names and descriptions
-  are foreign too, and the descriptions of the tools say so. Every answer carries `not-approved`, the version or that it is unknown, the holder of the rights and the licence.
-- **The version that is read decides** which systems there are, and so which sources.
+- **A foreign text is a quotation:** it stands in a field of its own, every line marked, so that nothing in it can end the quotation; the description of a column too. Titles and names
+  are foreign as well: they stay on one line, and the descriptions of the tools say so. Every answer carries `not-approved`, the version or that it is unknown, the holder of the rights and the licence.
+- **The version that is read decides** which systems there are, and so which sources. The texts are those of today, and the tools say so. The demo company's versions show none, by name and by commit.
 - **Not in the list is not missing:** a search in a dictionary without a hit says so in the answer itself.
 - **What stays with the login session:** the list of differences between model and dictionary, and everything that changes a source.
 

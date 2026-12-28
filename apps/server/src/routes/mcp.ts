@@ -13,7 +13,7 @@ import type { Database } from "../db/client.ts";
 import { apiError } from "../errors.ts";
 import { type McpProposals, mcpLocale, serverMcpContext } from "../mcp/context.ts";
 import type { McpDocuments } from "../mcp/documents.ts";
-import type { McpKnowledgeDependencies } from "../mcp/knowledge.ts";
+import { isOfDemo, type McpKnowledgeDependencies } from "../mcp/knowledge.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { ProposalService } from "../proposals/proposal-service.ts";
 import { buildInfo } from "../version.ts";
@@ -118,7 +118,11 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDependenci
           processComments: deps.processComments,
           reports: deps.valueStreamReports,
           documents,
-          knowledge: { sources: deps.knowledge, publicUrl },
+          knowledge: {
+            sources: deps.knowledge,
+            publicUrl,
+            isDemo: (ref) => isOfDemo(ref, deps),
+          },
           locale,
           onError: (error, tool) => request.log.error({ err: error, tool }, "mcp tool failed"),
         }),

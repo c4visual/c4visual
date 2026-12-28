@@ -7219,6 +7219,8 @@
       "invalidCursorDocument": "Unknown cursor, or the text has changed since; read the document from the start, without a cursor.",
       "invalidCursorFilters": "Unknown cursor; pass the nextCursor of the previous answer, with the same filters.",
       "invalidPath": "\"{{path}}\" is not a workspace path: use a relative path with '/', without '..', e.g. departments/einkauf/einkauf.c4v.",
+      "knowledgeHasPages": "\"{{name}}\" has pages and no tables. Read it with get_knowledge_page.",
+      "knowledgeHasTables": "\"{{name}}\" is a data dictionary. Use search_tables and get_table.",
       "knowledgeNotForAi": "The company does not open the source \"{{name}}\" to AI clients. A person can read it in the app.",
       "knowledgePageGone": "The source \"{{name}}\" has this page no more, since {{day}}. Look for it again from the top of the source.",
       "knowledgePageNotFound": "The source \"{{name}}\" has no such page. Call get_knowledge_page without `page` for its top pages.",

@@ -51,7 +51,7 @@ creates or appends to a proposal branch, never writes to `main` or scenarios (in
   then `KNOWLEDGE_TOOL_NAMES` (`knowledge`, ADR-0053), then `WRITE_TOOL_NAMES`, each
   write tool only when its host method exists (the CLI serves read tools only). One server per
   `ctx`, i.e. per caller.
-- **Texts from outside** (`format/knowledge.ts`, ADR-0053) go out only through `quoted`, in `foreignText`, every other string about them through `oneLined`; the description of every tool with one holds `FOREIGN_TEXT_NOTE`.
+- **Texts from outside** (`format/knowledge.ts`, ADR-0053) go out only through `quoted` or `describedAs`, in `foreignText`, every other string about them through `oneLined`; the description of every tool with one holds `FOREIGN_TEXT_NOTE`.
 - **Interview draft tools** are in-process definitions only, never registered in
   `createMcpServer`, `/mcp` or the CLI.
 - **`propose_change` safety:** checked against the version the client loaded (`base`,

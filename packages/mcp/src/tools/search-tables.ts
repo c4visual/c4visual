@@ -1,13 +1,17 @@
 import { DICTIONARY_LIMITS, DICTIONARY_MATCHES, type DictionaryHit } from "@c4visual/api-contract";
 import { z } from "zod";
 import { renderMcpMessage } from "../errors";
-import { appPage } from "../format/documents";
 import {
-  addressOf,
+  describedAs,
+  descriptionField,
   FOREIGN_TEXT_NOTE,
+  isOpen,
   knowledgeOf,
   oneLined,
+  sourceFacts,
+  sourceFactsOf,
   sourcesAbout,
+  TODAY_NOTE,
 } from "../format/knowledge";
 import { namesOf } from "../format/names";
 import { resolveElement } from "../search";
@@ -20,6 +24,9 @@ const HITS = 20;
 
 /** Dictionaries one call searches: each is read through, which takes up to a second. */
 const DICTIONARIES = 5;
+
+/** Characters of a description in a hit; get_table has the whole one. */
+const DESCRIPTION = 200;
 
 /** The names of a table as the list has them; absent: the list does not say. */
 export const tableNames = {
@@ -40,9 +47,7 @@ export const SearchTablesOutputSchema = z.strictObject({
   dictionaries: z
     .array(
       z.strictObject({
-        source: z.string().describe("The dictionary's id, for get_table."),
-        element: out.key.describe("The system."),
-        name: z.string(),
+        ...sourceFacts,
         uploadedAt: z.string().describe("The day the list is from."),
         total: out.count.describe("All tables that fit; `tables` has the first of them."),
         tables: z.array(
@@ -57,13 +62,12 @@ export const SearchTablesOutputSchema = z.strictObject({
                 "Why: the table's name, a key column, a column, a name that begins with the text, one that contains it, or words of a description.",
               ),
             found: z
-              .array(z.strictObject({ name: z.string(), description: z.string().optional() }))
+              .array(z.strictObject({ name: z.string(), foreignText: descriptionField }))
               .optional()
-              .describe("The first columns that show why."),
+              .describe("The first columns that show why, long descriptions cut."),
           }),
         ),
         note: z.string().optional().describe("For your user, when nothing was found."),
-        page: appPage,
       }),
     )
     .describe("One entry per dictionary that was searched. Empty: there is none you may read."),
@@ -90,13 +94,20 @@ export const searchTablesTool = defineTool({
     "`text` is a name or a part of it (MARA, kundennr, /BIC/AZ), or words that all have to be in the table, in the language of the list; under three letters only whole names. One search per call: try another term, or the same one in German and English, before you give up. The model describes only the few tables that matter and says what they mean: for those find_source and get_join_path are better.",
     "No hit means that the name is not in the uploaded list, which need not be complete. Never tell your user that the table or field does not exist: pass on `note`.",
     FOREIGN_TEXT_NOTE,
-    "Returns { ref, commit?, dictionaries: [{ source, element, name, uploadedAt, total, tables: [{ table, database?, schema?, name, columns, match?, found? }], note?, page? }], nextCursor?, notForAi?, names }: five dictionaries a call, so name the system when you know it; get_table gives all columns of a table.",
-    'Example: search_tables {"element":"erp","text":"kundennr"} -> {"dictionaries":[{"source":"9b2d…","element":"element:erp","name":"ERP-Datenbank","uploadedAt":"2027-03-01T08:00:00.000Z","total":1,"tables":[{"table":"3f0a…","schema":"dbo","name":"RECHNUNGSKOPF","columns":42,"match":"begins","found":[{"name":"KUNDENNR","description":"Kunde der Rechnung"}]}]}],"names":{"element:erp":"ERP"}}',
+    TODAY_NOTE,
+    "Returns { ref, commit?, dictionaries: [{ source, element, name, state, version, …, uploadedAt, total, tables: [{ table, database?, schema?, name, columns, match?, found? }], note? }], nextCursor?, notForAi?, names }: five dictionaries a call, so name the system when you know it; get_table gives all columns of a table.",
+    'Example: search_tables {"element":"erp","text":"kundennr"} -> {"dictionaries":[{"source":"9b2d…","element":"element:erp","name":"ERP-Datenbank","state":"not-approved",…,"uploadedAt":"2027-03-01T08:00:00.000Z","total":1,"tables":[{"table":"3f0a…","schema":"dbo","name":"RECHNUNGSKOPF","columns":42,"match":"begins","found":[{"name":"KUNDENNR","foreignText":"> Kunde der Rechnung"}]}]}],"names":{"element:erp":"ERP"}}',
   ].join("\n"),
   input: {
     ref: refArgument,
     element: systemArgument,
-    text: z.string().trim().min(1).max(DICTIONARY_LIMITS.name).describe("What to look for."),
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(DICTIONARY_LIMITS.name)
+      .regex(/^\P{Cc}*$/u, "Expected one line")
+      .describe("What to look for."),
     cursor: cursorArgument,
   },
   output: SearchTablesOutputSchema,
@@ -104,7 +115,7 @@ export const searchTablesTool = defineTool({
   readsRef: true,
   async run(args, call) {
     const compiled = await call.compiled();
-    const { ref, result } = compiled;
+    const { result } = compiled;
     const element =
       args.element === undefined
         ? undefined
@@ -118,7 +129,9 @@ export const searchTablesTool = defineTool({
       .filter(({ details }) => details === null)
       .map(({ element, name }) => ({ element, name }));
     const { page, nextCursor } = paginate(
-      sources.filter(({ details }) => details?.kind === "dictionary" && details.live !== null),
+      sources
+        .filter(isOpen)
+        .filter(({ details }) => details.kind === "dictionary" && details.live !== null),
       DICTIONARIES,
       args.cursor,
     );
@@ -132,11 +145,8 @@ export const searchTablesTool = defineTool({
         continue;
       }
       const { tables, total, uploadedAt } = oneLined(answer);
-      const address = addressOf(call, ref, source);
       dictionaries.push({
-        source: id,
-        element: source.element,
-        name,
+        ...sourceFactsOf(call, compiled, source),
         uploadedAt,
         total,
         tables: tables.slice(0, HITS).map((hit) => ({
@@ -149,7 +159,7 @@ export const searchTablesTool = defineTool({
             : {
                 found: hit.found.map(({ name, description }) => ({
                   name,
-                  ...(description === null ? {} : { description }),
+                  ...describedAs(description, DESCRIPTION),
                 })),
               }),
         })),
@@ -164,7 +174,6 @@ export const searchTablesTool = defineTool({
                 call.ctx.locale,
               ),
             }),
-        ...(address === undefined ? {} : { page: address }),
       });
     }
     const body = {

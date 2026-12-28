@@ -7219,6 +7219,8 @@
       "invalidCursorDocument": "Unbekannter Cursor, oder der Text hat sich seither geändert; lesen Sie das Dokument ohne Cursor von vorn.",
       "invalidCursorFilters": "Unbekannter Cursor; übergeben Sie den nextCursor der vorigen Antwort, mit denselben Filtern.",
       "invalidPath": "„{{path}}“ ist kein Workspace-Pfad: Verwenden Sie einen relativen Pfad mit „/“, ohne „..“, z. B. departments/einkauf/einkauf.c4v.",
+      "knowledgeHasPages": "„{{name}}“ hat Seiten und keine Tabellen. get_knowledge_page liest sie.",
+      "knowledgeHasTables": "„{{name}}“ ist ein Datenlexikon. search_tables und get_table lesen es.",
       "knowledgeNotForAi": "Das Unternehmen gibt die Quelle „{{name}}“ nicht für KI-Clients frei. In der App kann ein Mensch sie lesen.",
       "knowledgePageGone": "Die Quelle „{{name}}“ hat diese Seite seit {{day}} nicht mehr. Suchen Sie sie von oben in der Quelle neu.",
       "knowledgePageNotFound": "Die Quelle „{{name}}“ hat keine solche Seite. get_knowledge_page ohne `page` nennt ihre obersten Seiten.",

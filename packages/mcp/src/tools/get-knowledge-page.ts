@@ -2,6 +2,7 @@ import type { KnowledgeLost, KnowledgePage } from "@c4visual/api-contract";
 import { getResources, type Locale } from "@c4visual/i18n";
 import { replacePictures } from "@c4visual/model";
 import { z } from "zod";
+import { McpToolError } from "../errors";
 import {
   addressOf,
   FOREIGN_TEXT_NOTE,
@@ -13,6 +14,7 @@ import {
   quoted,
   sourceFactsOf,
   sourceOf,
+  TODAY_NOTE,
 } from "../format/knowledge";
 import { namesOf } from "../format/names";
 import { partOf } from "../format/parts";
@@ -83,8 +85,12 @@ export const GetKnowledgePageOutputSchema = z.strictObject({
 
 export type GetKnowledgePageOutput = z.infer<typeof GetKnowledgePageOutputSchema>;
 
-/** In front of a cursor that goes on in the list of pages and not in the text. */
-const BELOW = "below.";
+/**
+ * A cursor that goes on in the list of pages and not in the text: below which page of which state it goes on, and where. So one of another page or an older
+ * state is refused and not read as a place in this one.
+ */
+const belowCursor = (state: string, page: string | undefined) =>
+  `below.${state.slice(0, 8)}.${page?.slice(0, 12) ?? "top"}.`;
 
 export const getKnowledgePageTool = defineTool({
   name: "get_knowledge_page",
@@ -93,6 +99,7 @@ export const getKnowledgePageTool = defineTool({
     "Returns a page of documentation from outside (a vendor's manual, a wiki): its text, where it comes from and how far it can be trusted. Without `page` it returns the top pages of the source, to look for the right one by title.",
     "`source` comes from list_knowledge_sources or get_element, `page` from `below`, `above` or a link page:<page> in a text. For the tables of a dictionary use search_tables.",
     FOREIGN_TEXT_NOTE,
+    TODAY_NOTE,
     "Say too when it is possiblyOutdated, simplified or of another version than the company's. What `simplified` says about tables, drawings or the order of the text you tell your user before you rely on one of them. Something wrong or missing is reported by a person, not by you: give your user the `address`.",
     "Returns { ref, commit?, source, page?, length?, foreignText?, nextCursor?, below?, nextBelow?, names }: a long text comes in parts, get the next one with `cursor`.",
     'Example: get_knowledge_page {"source":"7c9e6679-7425-40de-944b-e07fc1f90ae7","page":"0123456789abcdef0123456789abcdef"} -> {"source":{"name":"Handbuch Einkauf","state":"not-approved",…},"page":{"title":"Bestellung anlegen","version":"unknown","original":{"file":"einkauf.pdf","page":12},…},"length":1840,"foreignText":"> # Bestellung anlegen\\n> …"}',
@@ -119,21 +126,28 @@ export const getKnowledgePageTool = defineTool({
     const compiled = await call.compiled();
     const { ref, result } = compiled;
     const host = knowledgeOf(call);
-    const source = await sourceOf(call, compiled, args.source);
+    const source = await sourceOf(call, compiled, args.source, "pages");
     const id = args.page?.replace(/^page:/, "");
     const { cursor } = args;
-    const goesOnBelow = cursor?.startsWith(BELOW) === true;
+    const list = belowCursor(source.details.live?.state ?? "", id);
+    const after = cursor?.startsWith(list) ? cursor.slice(list.length) : undefined;
+    const isInText = cursor !== undefined && after === undefined;
+    if (
+      after === undefined ? isInText && id === undefined : !/^\d{1,8}-[0-9a-f]{32}$/.test(after)
+    ) {
+      throw new McpToolError("invalid_cursor", { key: "invalidCursorDocument" });
+    }
     const answer =
-      id === undefined || goesOnBelow
+      id === undefined || after !== undefined
         ? undefined
         : given(await host.page(source.id, id), source, "knowledgePageNotFound");
     const level =
-      answer?.children === 0 || (cursor !== undefined && !goesOnBelow)
+      answer?.children === 0 || isInText
         ? undefined
         : given(
             await host.pages(source.id, {
               ...(id === undefined ? {} : { parent: id }),
-              ...(goesOnBelow ? { after: cursor.slice(BELOW.length) } : {}),
+              ...(after === undefined ? {} : { after }),
             }),
             source,
             "knowledgePageNotFound",
@@ -166,7 +180,7 @@ export const getKnowledgePageTool = defineTool({
               ...(children === 0 ? {} : { pages: children }),
             })),
           }),
-      ...(level === undefined || level.next === null ? {} : { nextBelow: BELOW + level.next }),
+      ...(level === undefined || level.next === null ? {} : { nextBelow: list + level.next }),
     };
     return { ...refOf(compiled), ...body, names: namesOf(result.model, body.source) };
   },

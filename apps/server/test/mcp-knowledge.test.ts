@@ -1,5 +1,6 @@
 // Knowledge sources and dictionaries over /mcp (ADR-0053 §6, #667): the answer "no" counts for a token and for a session, from the next call on, and a version
 // decides which systems there are. What the tools make of it: packages/mcp/test/knowledge-tools.test.ts. Every name is invented.
+import { execFileSync } from "node:child_process";
 import { GitWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import { pageKey } from "../src/knowledge/entrance.ts";
@@ -155,4 +156,47 @@ test("a manual of a system that only a scenario has is found there and not on ma
   const here = await w.ask(w.viewer, "get_knowledge_page", args);
   expect(here.json.error.code).toBe("not_found");
   expect((await w.ask(w.viewer, "list_knowledge_sources")).text).not.toContain("WMS");
+});
+
+test("the demo company has none of the install's sources, by its name and by its commit", async () => {
+  const w = await world();
+  await w.open(w.manual, true);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", w.server.repoPath, ...args], { encoding: "utf8" }).trim();
+  const person = ["-c", "user.name=Demo", "-c", "user.email=demo@example.invalid"];
+  // The same files, so the same keys, in a history of its own.
+  const demo = git(...person, "commit-tree", "refs/heads/main^{tree}", "-m", "Demo");
+  git("update-ref", "refs/demo/main", demo);
+  const main = git("rev-parse", "refs/heads/main");
+  const page = await w.addressOf(w.manual, "start");
+  for (const [ref, count, code] of [
+    ["demo/main", 0, "not_found"],
+    [demo, 0, "not_found"],
+    [main, 2, undefined],
+    ["main", 2, undefined],
+  ] as const) {
+    const { json } = await w.ask(w.viewer, "list_knowledge_sources", { ref });
+    expect(json.total, ref).toBe(count);
+    const read = await w.ask(w.viewer, "get_knowledge_page", { ref, source: w.manual, page });
+    expect(read.json.error?.code, ref).toBe(code);
+  }
+});
+
+test("a sign that PostgreSQL refuses and a made-up place are the client's mistake, not a failure", async () => {
+  const w = await world();
+  await w.open(w.manual, true);
+  await w.open(w.list, true);
+  const { json } = await w.ask(w.viewer, "get_knowledge_page", {
+    ...{ source: w.manual, cursor: "below.0-zz" },
+  });
+  expect(json.error.code).toBe("invalid_cursor");
+  const call = { name: "search_tables", arguments: { text: "a\u0000bc" } };
+  const { raw } = await w.call(
+    w.viewer,
+    "POST",
+    "/mcp",
+    { jsonrpc: "2.0", id: 1, method: "tools/call", params: call },
+    { accept: "application/json, text/event-stream" },
+  );
+  expect(raw.body).toContain("Expected one line");
 });

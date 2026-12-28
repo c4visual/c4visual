@@ -1251,6 +1251,7 @@ eines Systems ([Wissensquellen](../operate/customization.md#wissensquellen)). Ei
 hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen und dass sie für ihn nicht freigegeben ist, sonst nichts.
 
 - `list_knowledge_sources` oder `get_element` nennen die Quellen eines Systems. Eine Quelle zählt dort, wo die gelesene Version ihr System enthält; das Handbuch eines neuen ERP findet sich also in dem Szenario, das es einführt.
+  Die Texte und Listen selbst sind immer die von heute, auch wenn ein Snapshot gelesen wird.
 - `get_knowledge_page` beginnt oben in einer Quelle und geht über die Titel nach unten.
 - `search_tables` findet eine Tabelle oder Spalte über einen Teil ihres Namens oder die Wörter ihrer Beschreibung, `get_table` liefert ihre Spalten mit den Feldern in Ihrem Modell.
 
