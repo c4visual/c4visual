@@ -1042,6 +1042,16 @@ export class GitWorkspace {
     return parents;
   }
 
+  /**
+   * Whether the repository holds the commit `id` (a full commit id) at this moment, asked of git each time: a commit no ref reaches any more goes
+   * with git's own clean-up, while the other reads still remember it.
+   */
+  async holdsCommit(id: string): Promise<boolean> {
+    const commit = assertObjectId(id, "commit");
+    const { stdout } = await this.git(["cat-file", "--batch-check"], { input: `${commit}\n` });
+    return stdout.toString("utf8").startsWith(`${commit} commit `);
+  }
+
   /** All branches, sorted by name. */
   async listBranches(): Promise<BranchInfo[]> {
     const records = await this.readRefs(["refs/heads"]);

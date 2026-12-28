@@ -675,6 +675,11 @@ export class ModelService {
     return (await this.workspace()).commitParents(commit, from);
   }
 
+  /** Whether git has the commit at this moment (`GitWorkspace.holdsCommit`). */
+  async holdsCommit(commit: string): Promise<boolean> {
+    return (await this.workspace()).holdsCommit(commit);
+  }
+
   /** The best common ancestor of two commits, or `null` for unrelated histories. */
   async mergeBase(a: string, b: string): Promise<string | null> {
     return (await this.workspace()).mergeBase(a, b);
