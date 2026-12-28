@@ -187,6 +187,7 @@ describe("direct roles page", () => {
       "Arbeitsanweisungen",
       "Bilder",
       "Hinweise",
+      "Wissens-Container",
     ]);
     expect(
       within(tabs).getByRole("link", { name: "Direkte Rollen" }).getAttribute("aria-current"),
