@@ -132,3 +132,5 @@ list once it authorizes and gates first.
   It posts the workspace's files and the list of its documents, as the server does.
 - `pnpm eval-interview` runs the interview persona evaluation. A live run costs money: it needs the
   explicit cost acknowledgement and the model, token, turn and time caps, and refuses CI.
+- `pnpm eval-drafts` measures the drafts of documents over five fictional cases, once each, under the same rule: a live run needs
+  `--ack-api-cost` and the maintainer's approval; `--estimate` sends nothing.

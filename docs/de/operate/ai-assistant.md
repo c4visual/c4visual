@@ -1,6 +1,6 @@
 # KI-Assistent
 
-<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten und die Wertstrom-Bewertung einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
+<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten, die Wertstrom-Bewertung und Entwürfe von Dokumenten einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
 
 Mit dem Interview-Assistenten beschreibt eine Abteilung ihre Arbeit in einem Chat, statt
 Architekturdateien zu schreiben. Ein KI-Modell (Claude von Anthropic) stellt Fragen und entwirft
@@ -15,10 +15,14 @@ bittet die KI um einen Bericht über einen Wertstrom der Prozesslandkarte, mit S
 und Ideen ([unten](#wertstrom-bewertung)). Der Bericht ist ein Text zum Lesen; er ändert nichts
 und setzt nicht den Reifegrad des Wertstroms, den C4visual nach festen Regeln berechnet.
 
-Nach der Installation ist der Assistent **ausgeschaltet**.
+**Entwürfe von Dokumenten** haben einen eigenen Schalter unter dem Hauptschalter: Ein Key-User oder Experte lädt Dateien hoch und bekommt den
+Entwurf einer Arbeitsanweisung, eines Testfalls oder einer Systemanleitung, oder eine Überarbeitung des Textes, den es schon gibt
+([unten](#entwürfe-von-dokumenten)). Er öffnet sich im Editor; die Person korrigiert und speichert ihn, die KI speichert nichts.
 
-Der Schalter und der Schlüssel gelten nur für den Interview-Assistenten und die
-Wertstrom-Bewertung: Ein MCP-Client, den
+Nach der Installation ist der Assistent **ausgeschaltet**, und Entwürfe von Dokumenten sind es auch, ebenso nach dem Upgrade einer Installation, die den
+Assistenten schon nutzt.
+
+Die Schalter und der Schlüssel gelten nur für diese Funktionen: Ein MCP-Client, den
 Menschen mit C4visual verbinden (Claude Code, Claude Desktop, VS Code), läuft über deren eigenen
 KI-Anbieter. Weder dieser Schalter noch dieser Schlüssel erlaubt oder stoppt ihn, und was er im
 Rahmen der Rechte seiner Person liest, kann an diesen Anbieter gehen
@@ -74,8 +78,8 @@ geht erst hinaus, nachdem die Person den Datenhinweis angenommen hat: einmal, we
 mit dem, was der Ausschnitt der Abteilung schon enthält, und seiner ersten Frage (noch ohne
 Antworten oder Notizen), und danach jedes Mal, wenn sie ausdrücklich eine Antwort sendet
 („Senden“ oder Strg/Command + Enter). „Interview beginnen“ bleibt gesperrt, bis die Person „Ich habe
-die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Zwei weitere Anlässe senden
-Anfragen: „Verbindung prüfen“ durch einen Admin
+die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Drei weitere Anlässe senden
+Anfragen: eine Person, die ein Dokument entwerfen lässt ([Entwürfe von Dokumenten](#entwürfe-von-dokumenten)); „Verbindung prüfen“ durch einen Admin
 ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
 festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
 oder Admin oder der Wochenplan eines Admins startet und die den Modellkontext dieses Wertstroms
@@ -275,6 +279,46 @@ Wertstroms, seinen Reifegrad und die Änderung seit der vorigen Bewertung und ei
 Bewertung auf der Prozesslandkarte öffnet, nie den Text der Bewertung. Eine wegen des Budgets übersprungene Bewertung
 schickt denen von ihnen, die Admins sind, eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
 Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
+
+## Entwürfe von Dokumenten
+
+Sie schalten sie unter **Administration · KI-Assistent** mit „Dokumente mit KI entwerfen“ ein. Der Schalter wirkt nur, solange der Hauptschalter an und ein
+Schlüssel eingerichtet ist. Ist er aus, bietet keine Seite einen Entwurf an, und Dokumente schreiben geht wie bisher.
+
+Wer ein Dokument schreiben darf, darf es auch entwerfen lassen, auf `main` und in einem Szenario: Key-User für die eigene Abteilung, Experten und Admins überall,
+Systemanleitungen nur Experten und Admins. Nur aus einer Anmeldesitzung, nie mit einem API-Token oder über MCP.
+
+**Was gesendet wird.** Eine Datei hochzuladen sendet nichts an Anthropic. Die Seite nennt, was hinausgeht, und die Person bestätigt jedes Mal, dass die Dateien und
+der Hinweis keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
+
+- die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei immer ganz, mit allen Bildern darin,
+  und angehakte Bilder (PNG, JPEG, WebP), ohne Ort, Gerät und andere Angaben. Ein Bild ohne Haken bleibt hier, samt seiner Beschreibung;
+- den Hinweis der Person;
+- bei einer Überarbeitung den jetzigen Text mit den Beschreibungen seiner Bilder, aber ohne die Bilder;
+- den Prozess, um den es geht: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und
+  verknüpften Prozessen und die Namen seiner Vorgänger und Nachfolger; oder das System, das Modul oder die Schnittstelle mit Beschreibung und Lebenszyklus;
+- bei einer Überarbeitung, was sich daran seit der Freigabe des Textes geändert hat;
+- die festen Anweisungen von C4visual.
+
+Nicht gesendet werden andere Dokumente, Kommentare, Hinweise der Leser, Befunde, Benutzerkonten und wer was freigegeben hat.
+
+C4visual liest PDF-Dateien nicht: Eine geschützte oder unvollständige wird schon beim Hochladen abgewiesen, alles andere bemerkt Anthropic, und die Person bekommt eine
+verständliche Meldung. Eine Word-Datei geht als der Text hinaus, den C4visual liest, also ohne Autor, Kommentare und nachverfolgte Änderungen; eine PDF-Datei kann
+solche Angaben enthalten.
+
+**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht. Der Aufruf hat keine Werkzeuge: Was auch
+immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als offener Punkt, der mit **Offen:** beginnt. Die Seite bittet
+die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum Speichern zählt die offenen Punkte. Wer speichert, ist der Autor, und die Abteilung gibt
+den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
+
+**Was aufbewahrt wird.** Dateien, Hinweis und Entwurf stehen in der Datenbank, und nur die Person, die sie hochgeladen hat, sieht sie. Sie werden gelöscht, wenn der Text
+gespeichert oder der Entwurf verworfen wird, spätestens nach 24 Stunden. Was die Person an einem Entwurf geändert hat, bleibt in ihrem Browser, bis sie speichert, verwirft oder sich abmeldet. Eine Sicherung aus dieser Zeit enthält sie, bis sie selbst gelöscht wird. Das Protokoll hält fest,
+wer für welches Dokument oder welche Stelle einen Entwurf angefordert hat, nie den Namen einer Datei, den Hinweis oder einen Text.
+
+**Grenzen.** Bis zu fünf Dateien je Entwurf; PDF-Dateien und Bilder zusammen bis 20 MB; eine Word-Datei bis zu Ihrer Upload-Grenze; bis zu 50 Bilder werden gesendet. Eine
+Person lässt einen Entwurf zur Zeit erstellen, die ganze Installation drei. „Grenze je Entwurf · Tokens“ (300.000) und „Monatsgrenze Entwürfe · Tokens“ (10.000.000)
+können Sie ändern; die Monatsgrenze der Installation steht darüber. Aus den Angaben des Anbieters geschätzt, nicht gemessen: Eine PDF-Seite zählt etwa 2.000 bis 4.500 Tokens, also passen etwa 50 dichte Seiten oder 120 Folien in
+einen Entwurf. Wird ein Entwurf verworfen, während er entsteht, zählt, was er gelesen hat, und höchstens, was er geschrieben haben kann; der Rest geht an die Grenzen zurück.
 
 ## Projektbriefing und Schwerpunkt
 

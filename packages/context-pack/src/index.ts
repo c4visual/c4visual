@@ -33,6 +33,18 @@ export {
   isDbtPrefix,
 } from "./dbt";
 export {
+  DOCUMENT_DRAFT_MAX_STEPS,
+  type DocumentDraftContext,
+  type DocumentDraftInput,
+  type DocumentDraftPlace,
+  type DraftChange,
+  type DraftElement,
+  type DraftProcess,
+  type DraftStep,
+  documentDraftContext,
+  documentDraftJson,
+} from "./document-draft";
+export {
   CONTEXT_PACK_DOCUMENTS_ID,
   type DocumentEntryData,
   type DocumentPlaceData,

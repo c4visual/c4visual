@@ -21,6 +21,7 @@ import { useCompiled } from "../views/compiled";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
+import { AiReviseLink } from "./ai-draft-links";
 import { ApprovalNote, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
 import { StandingMark, StandingNote, useDocumentStates } from "./document-standing";
@@ -255,6 +256,9 @@ function DocumentCard(props: {
             className="mb-3"
           />
           <DocumentText currentRef={currentRef} document={document} load={props.load} />
+          <p className="m-0 mt-2 empty:hidden">
+            <AiReviseLink currentRef={currentRef} document={document} inline />
+          </p>
         </div>
       )}
     </article>

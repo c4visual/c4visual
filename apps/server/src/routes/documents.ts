@@ -6,8 +6,10 @@ import {
 } from "@c4visual/api-contract";
 import { type ModelDocument, picturesOf } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
+import { aiTextsAmong } from "../ai/document-draft.ts";
 import { requireAuth } from "../auth/access.ts";
 import { clientKey } from "../auth/client-key.ts";
+import type { Database } from "../db/client.ts";
 import type { DocumentApprovals } from "../documents/approvals.ts";
 import type { ChangeOrigins } from "../documents/change-origins.ts";
 import type { DocumentConfirmations } from "../documents/confirmations.ts";
@@ -25,6 +27,7 @@ import { addContractRoute } from "./descriptors.ts";
 export function registerDocumentRoutes(
   app: FastifyInstance,
   deps: {
+    readonly db: Database;
     readonly models: ModelService;
     readonly approvals: DocumentApprovals;
     readonly confirmations: DocumentConfirmations;
@@ -33,7 +36,7 @@ export function registerDocumentRoutes(
     readonly search: DocumentSearch;
   },
 ): void {
-  const { models, approvals, confirmations, origins, pictures, search } = deps;
+  const { db, models, approvals, confirmations, origins, pictures, search } = deps;
 
   const documentAt = async ({ ref, key }: DocumentParams) => {
     const compiled = await models.getCompiled(ref);
@@ -52,10 +55,13 @@ export function registerDocumentRoutes(
       document.file === undefined || document.content === undefined
         ? null
         : await models.readFile(commit, document.file);
-    const [shown, approved, target] = await Promise.all([
+    const said =
+      document.content === undefined ? [] : [{ document: document.key, content: document.content }];
+    const [shown, approved, target, isAiDraft] = await Promise.all([
       picturesIn(pictures, text ?? ""),
       approvals.approvalAt(params.ref, commit, document),
       approvals.targetOf(params.ref),
+      aiTextsAmong(db, said, (one) => Object.hasOwn(compiled.model.elements, one)),
     ]);
     const { approval, basis } = approved;
     const standing = await confirmations.standingFor(
@@ -71,6 +77,7 @@ export function registerDocumentRoutes(
       text,
       pictures: shown,
       approval,
+      aiDraft: said.some(isAiDraft),
       target,
       basis,
       standing,
@@ -139,9 +146,22 @@ export function registerDocumentRoutes(
     if (document.content === undefined) {
       return { document: document.key, versions: [], complete: true };
     }
+    const { versions, complete } = await approvals.versionsAt(params.ref, commit, document);
+    const said = versions.map((version) => ({
+      document: version.document ?? document.key,
+      content: version.content,
+    }));
+    const isAiDraft = await aiTextsAmong(db, said);
     return {
       document: document.key,
-      ...(await approvals.versionsAt(params.ref, commit, document)),
+      versions: versions.map((version) => ({
+        ...version,
+        aiDraft: isAiDraft({
+          document: version.document ?? document.key,
+          content: version.content,
+        }),
+      })),
+      complete,
     };
   });
 }

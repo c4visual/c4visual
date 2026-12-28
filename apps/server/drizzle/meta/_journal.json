@@ -470,6 +470,13 @@
       "when": 1798447815299,
       "tag": "0066_ai_draft_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798447852455,
+      "tag": "0067_document_drafts",
+      "breakpoints": true
     }
   ]
 }

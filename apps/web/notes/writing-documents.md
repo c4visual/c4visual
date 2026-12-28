@@ -73,3 +73,21 @@ since a cell is one line.
 Tests: `write-markdown`, `document-commands` (keys and commands on a document alone), `document-change`,
 `document-paste` (what is left of a clipboard), `write-document-page` (jsdom, the text written in the Markdown view), `e2e/writes/write-document.spec.ts` (typing, pasting,
 the CSP).
+
+## A draft by the AI (#577)
+
+`/r/$ref/instructions/draft` (`ai-draft-page.tsx`) asks for one, `?draft=<id>` on the two writing addresses opens it. The server's side:
+[document-drafts.md](../../server/notes/document-drafts.md).
+
+- **Offered** (`documents/ai-draft-links.tsx`, never importing the page) by `Session.aiUses.documentDrafts`, on `main` and scenarios, where the person may write that document.
+- **The page makes the draft on the server** with the first file or the start, not by being opened. `made` keeps the form (and what it says about a refused file) when the
+  address gets the draft's id. Whatever changes what is sent takes the confirmation back.
+- **`AiNotice`** (`ai-notice.tsx`) is shared with the test cases (#578): what is sent and left out from the caller, the rest always.
+- **On the writing page** the draft has a slot of its own in this browser (`["ai", id]`), so it never takes the place of what the person began by hand. It is written with the first change, not by opening the page: a second tab that only shows it
+  would overwrite the first one. The changed text and its mark survive a reload and the 24 hours; „Ihre Entwürfe“ lists it („nur noch in diesem Browser“) once the server has deleted the draft, and discarding removes both. A draft that
+  could not be loaded is not a deleted one: the page offers to try again and opens nothing, since its pictures would be lost with the save. `base` is the text the AI revised: a change since then ends in the known question. „Änderungen“ shows `TextDifference` for a revision.
+- **Before each save** (`SaveDocumentDialog`'s `before`) the draft's pictures go into the store and `markAiTexts` gets exactly the text that is saved; an error there saves nothing.
+  Afterwards the draft is deleted.
+- **`openPoints`** (`documents/open-points.ts`) counts what begins with „Offen:“ or „Open:“, in the panel and, for every text, in the save dialog.
+
+Tests: `ai-drafts.test.tsx`, `open-points.test.ts`, `e2e/interview/document-drafts.spec.ts` (with `--interview-mock`).

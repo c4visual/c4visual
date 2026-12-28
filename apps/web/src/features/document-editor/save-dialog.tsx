@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { ApiRequestError } from "../../lib/api";
 import { adoptSession, signedInNow } from "../../lib/auth";
 import { useAudience } from "../../preferences/audience-provider";
 import { documentTextQuery } from "../documents/queries";
@@ -47,6 +48,8 @@ export interface DocumentChange {
   readonly base: string | null;
   /** What it does to the text, in words; „Text von … ändern“ unless given. */
   readonly summary?: string;
+  /** How many points the text to be saved leaves open (#577): said, never a reason not to save. */
+  readonly openPoints?: number;
   /** What the person should know before it goes out. */
   readonly note?: string | undefined;
 }
@@ -63,6 +66,11 @@ export function SaveDocumentDialog(props: {
   /** Another person changed the text: the page asks which of the two stays. */
   readonly onChanged: () => void;
   readonly onSaved: (submitted: EditSubmitted) => void;
+  /**
+   * Runs before every save, with the document as it is saved: what a draft of the AI has to leave behind (#577). What it throws
+   * is said, and nothing is saved.
+   */
+  readonly before?: ((change: DocumentChange) => Promise<void>) | undefined;
   readonly onClose: (submitted: EditSubmitted | undefined) => void;
 }) {
   const { t } = useTranslation();
@@ -156,7 +164,7 @@ export function SaveDocumentDialog(props: {
   const [waiting, setWaiting] = useState(false);
   // The person the dialog opened for, whoever the page's session is by now.
   const [writer] = useState(props.writer?.user.id);
-  const [unsent, setUnsent] = useState<"otherPerson" | "nobody" | EditProblem>();
+  const [unsent, setUnsent] = useState<"otherPerson" | "nobody" | "draftPictures" | EditProblem>();
   const textOptions: EditTextOptions = {
     t,
     locale,
@@ -202,11 +210,21 @@ export function SaveDocumentDialog(props: {
       return false;
     }
   };
+  const isPrepared = async () => {
+    try {
+      await props.before?.(change);
+      return true;
+    } catch (error) {
+      const gone = error instanceof ApiRequestError && error.code === "document_draft_not_found";
+      setUnsent(gone ? "draftPictures" : problemOf(error));
+      return false;
+    }
+  };
   const send = async (kind: EditSubmitKind) => {
     setSending(kind);
     setUnsent(undefined);
     setWaiting(true);
-    const goes = await isWriter();
+    const goes = (await isWriter()) && (await isPrepared());
     setWaiting(false);
     if (!goes) return;
     if (alone) save.mutate({ kind, title: proposalTitle(shownTitle, suggested) });
@@ -272,6 +290,11 @@ export function SaveDocumentDialog(props: {
                 />
               )}
               {preview !== undefined && <Findings preview={preview} model={compiled.model} />}
+              {(change.openPoints ?? 0) > 0 && (
+                <DialogNote>
+                  {t("documents.write.openPoints", { count: change.openPoints ?? 0 })}
+                </DialogNote>
+              )}
               {change.note !== undefined && <DialogNote>{change.note}</DialogNote>}
               {text !== undefined && <DialogNote>{t("documents.write.save.privacy")}</DialogNote>}
               {sendsProposal(modes) && (alone || preview !== undefined) && (
