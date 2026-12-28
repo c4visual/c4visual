@@ -2182,6 +2182,8 @@
       "done": "Done",
       "loading": "Loading text …",
       "newTab": "(opens in a new tab)",
+      "notLoaded": "A part of C4visual did not load. The text is shown here as it is written.",
+      "notLoadedRetry": "Try again. If it stays like this, reload the page.",
       "open": "Open",
       "table": "Table"
     },
@@ -2349,6 +2351,7 @@
           "failed": "Approving did not work. Open the proposal and try again there.",
           "moved": "{{ref}} has just changed. Look at the proposal against the new state and approve it there.",
           "rights": "Your rights have changed. Somebody else has to approve it.",
+          "targetGone": "Your text is saved as proposal #{{number}}. {{ref}} no longer exists, so it cannot be approved.",
           "unknown": "Something went wrong while approving. The page of proposal #{{number}} shows whether the text applies already."
         },
         "title": "Save document",
@@ -6980,9 +6983,11 @@
         "conflict": "It is in conflict with {{target}}. Refresh it first.",
         "errors": "It would bring new errors into the model.",
         "failed": "That did not work. Try again on its own page.",
+        "forbidden": "You do not have the rights for this.",
         "mixed": "It holds more than documents. Accept it on its own page.",
         "nothing": "{{target}} already holds it.",
-        "targetChanged": "Others are changing {{target}} right now. Try again."
+        "targetChanged": "Others are changing {{target}} right now. Try again.",
+        "targetGone": "{{target}} no longer exists."
       },
       "refused": "Still open:",
       "take_one": "Accept {{count}} proposal",

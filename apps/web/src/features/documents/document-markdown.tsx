@@ -1,5 +1,13 @@
 import type { DocumentPicture } from "@c4visual/api-contract";
-import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -45,19 +53,60 @@ const ShownContext = createContext<Shown>({
   enlarge: () => {},
 });
 
-/** A text and its tree: `undefined` while it is read, `null` when a page cannot draw it. */
-export function useMarkdownTree(text: string): readonly Block[] | null | undefined {
-  const [read, setRead] = useState<{ text: string; tree: Block[] | null }>();
+/** The reader did not load: it says nothing about the text, and trying again may help. */
+export interface NotLoaded {
+  readonly retry: () => void;
+  /** Another try is under way: the notice stays, and the focus with its button. */
+  readonly trying: boolean;
+}
+
+/** The tree of a text: `undefined` while it is read, `null` when a page cannot draw it. */
+export type TextTree = readonly Block[] | null | undefined | NotLoaded;
+
+export const isNotLoaded = (tree: TextTree): tree is NotLoaded => tree != null && "retry" in tree;
+
+/** The parts of a text that was read; `undefined` for every other one. */
+export const blocksOf = (tree: TextTree): readonly Block[] | undefined =>
+  tree == null || isNotLoaded(tree) ? undefined : tree;
+
+export function useMarkdownTree(text: string): TextTree {
+  const [read, setRead] = useState<{
+    text: string;
+    tree: Block[] | null | "not-loaded";
+    attempt: number;
+  }>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     void parseInWorker(text, controller.signal)
-      .catch(() => null)
+      .catch((): "not-loaded" => "not-loaded")
       .then((tree) => {
-        if (!controller.signal.aborted) setRead({ text, tree });
+        if (!controller.signal.aborted) setRead({ text, tree, attempt });
       });
     return () => controller.abort();
-  }, [text]);
-  return read?.text === text ? read.tree : undefined;
+  }, [text, attempt]);
+  const tree = read?.text === text ? read.tree : undefined;
+  const trying = read?.attempt !== attempt;
+  return useMemo(
+    () => (tree === "not-loaded" ? { trying, retry: () => setAttempt((last) => last + 1) } : tree),
+    [tree, trying],
+  );
+}
+
+/** Two texts shown together: whichever did not load, trying again on one side tries both. */
+export function useMarkdownTrees(before: string, after: string): readonly [TextTree, TextTree] {
+  const old = useMarkdownTree(before);
+  const now = useMarkdownTree(after);
+  return useMemo(() => {
+    const failed = [old, now].filter(isNotLoaded);
+    const both: NotLoaded = {
+      trying: failed.some(({ trying }) => trying),
+      retry: () => {
+        for (const { retry } of failed) retry();
+      },
+    };
+    return [isNotLoaded(old) ? both : old, isNotLoaded(now) ? both : now];
+  }, [old, now]);
 }
 
 /**
@@ -90,7 +139,7 @@ export function MarkdownView({
   dense = false,
 }: {
   readonly text: string;
-  readonly tree: readonly Block[] | null | undefined;
+  readonly tree: TextTree;
   readonly pictures: readonly DocumentPicture[];
   readonly headingLevel?: number;
   readonly marked?: ReadonlySet<string>;
@@ -104,10 +153,26 @@ export function MarkdownView({
       </p>
     );
   }
-  if (tree === null) {
+  if (tree === null || isNotLoaded(tree)) {
     return (
       <div className="space-y-3" data-document-text>
-        <p className="text-sm text-text-muted">{t("documents.text.asWritten")}</p>
+        {tree === null ? (
+          <p className="text-sm text-text-muted">{t("documents.text.asWritten")}</p>
+        ) : (
+          <div role="alert" className="flex flex-col items-start gap-2 text-sm">
+            <p>
+              {t("documents.text.notLoaded")}{" "}
+              <span className="print:hidden">{t("documents.text.notLoadedRetry")}</span>
+            </p>
+            <Button
+              className="print:hidden"
+              aria-disabled={tree.trying}
+              onClick={() => !tree.trying && tree.retry()}
+            >
+              {t(tree.trying ? "documents.text.loading" : "edit.panel.retry")}
+            </Button>
+          </div>
+        )}
         <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-6">{text}</pre>
       </div>
     );
