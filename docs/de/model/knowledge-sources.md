@@ -69,6 +69,10 @@ Sie brauchen einen Host, den ein Admin [erlaubt](../operate/knowledge-container.
 2. „Website ansehen“ fragt die Website zuerst: wie viele Seiten ihre Übersicht nennt, wie lange das dauert, welche Lizenz sie nennt und ob sie das Lesen überhaupt erlaubt.
 3. „Lesen starten“. Es geht im Hintergrund weiter und übersteht Neustarts: 10.000 Seiten dauern drei Stunden oder mehr. „Lesen anhalten“ und „Weiterlesen“ stehen auf der Karte.
 
+**Bilder kommen nur mit, wenn Sie es wünschen.** Klären Sie vorher auch deren Rechte; sie können eigene haben. Bei einem MediaWiki, das über seine Schnittstelle gefragt wird, steht unter jedem Bild seine eigene Lizenz, als Link zu seiner Seite im Wiki, die auch nennt, von wem es ist.
+Bilder ohne Lizenz bleiben weg, außer Sie sagen vor dem Start, dass die Lizenz des Wikis auch für sie gilt; solche, die das Wiki als nicht frei kennzeichnet, bleiben immer weg. Jede Seite sagt, wie viele fehlen und warum. Bei jeder anderen Website sieht niemand, welche Rechte an einem
+einzelnen Bild bestehen. Oft liegen Bilder auf einem anderen Host: „Website ansehen“ nennt die, die ein Admin nicht erlaubt hat.
+
 Verbietet es die Website, führt hier kein Weg daran vorbei. Dann hilft eine Zip-Datei mit den Seiten, wenn Ihr Unternehmen sie haben darf.
 
 <!-- #668: updates (#663): reading a wiki again on a schedule, what is taken over by itself and what waits -->

@@ -14,7 +14,7 @@
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
 - **Reading a site** (#662: `site-reading.tsx`, `site-dialog.tsx`, `site-data.ts`): offered on a source of the kind „Wiki“ with both answers and no open state. The dialog looks first and starts what was looked at; another address or
-  wish needs another look. Of a MediaWiki over its interface it shows what there is to choose (`media-wiki-choice.tsx`); a translation is never ticked by itself. Every end of a site has its sentence (`knowledge.site.closed`), some failures one that helps an admin (`FAILURES`), and the zip is named only where it is a way. While pages are read the progress is asked
+  wish needs another look. Of a MediaWiki over its interface it shows what there is to choose (`media-wiki-choice.tsx`); a translation is never ticked by itself, nor that the licence of the wiki covers its pictures. Every end of a site has its sentence (`knowledge.site.closed`), some failures one that helps an admin (`FAILURES`), and the zip is named only where it is a way. While pages are read the progress is asked
   for every 5 s and the state's numbers go along.
 - **A source whose system is gone** has no page to stand on: `homeless-source.tsx` moves or deletes it in [„Zu erledigen“](what-waits.md).
 - **The data dictionary** (`dictionary.tsx`, #664): the kind „Datenlexikon“ is offered on a system without one. Its card has „Liste einlesen“ while the container is connected and nothing is prepared; the dialog

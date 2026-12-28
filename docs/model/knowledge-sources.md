@@ -71,6 +71,10 @@ You need a host that an admin has [allowed](../operate/knowledge-container.md#re
 2. „Look at the site“ („Website ansehen“) asks the site first: how many pages its map names, how long that takes, which licence it names, and whether it allows reading at all.
 3. „Start reading“ („Lesen starten“). It goes on in the background and survives restarts: 10,000 pages take three hours or more. „Stop reading“ („Lesen anhalten“) and „Go on reading“ („Weiterlesen“) stand on the card.
 
+**Pictures come along only if you ask for them.** Clear the rights to them first; they can have their own. Of a MediaWiki that is asked over its interface each picture has its own licence below it, as a link to its page in the wiki, where its maker is named.
+Pictures without a licence are left out, unless you say before the start that the licence of the wiki covers them too; those the wiki marks as not free always are. Each page says how many are missing and why. On any other site nobody can see the rights to a
+single picture. Pictures often lie on another host: „Look at the site“ names those an admin has not allowed.
+
 When the site forbids it, there is no way around it here. A zip of the pages is the way, if your company may have them.
 
 <!-- #668: updates (#663): reading a wiki again on a schedule, what is taken over by itself and what waits -->

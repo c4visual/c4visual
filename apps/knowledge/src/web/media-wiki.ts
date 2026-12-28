@@ -1,3 +1,4 @@
+import { cleanForeignText } from "@c4visual/markdown";
 import { z } from "zod";
 import type { SitePage } from "../reading/html-page";
 import type { LeftOut, Site } from "./site";
@@ -9,6 +10,12 @@ import type { LeftOut, Site } from "./site";
 const AT_ONCE = 500;
 const LIST_BYTES = 4 * 1024 * 1024;
 const ARTICLE_BYTES = 10 * 1024 * 1024;
+/** It makes no more small pictures at once. */
+const FILES_AT_ONCE = 50;
+/** Pictures of one article that are asked for. */
+const MOST_FILES = 500;
+/** A screenshot can be read at this width; one that is smaller comes as it is, and a drawing (SVG) as a picture. */
+const PICTURE_WIDTH = 1280;
 /** Questions for one list. A list that never ends is none. */
 const MOST_STEPS = 2000;
 /** Stands for the title while an address is put together. */
@@ -18,6 +25,8 @@ const MAX_LAG = 5;
 const REST_MS = 5000;
 
 const text = z.string().max(4000);
+/** What need not be there, and is looked at only where it is a text. */
+const said = text.optional().catch(undefined);
 const Failure = z.object({ error: z.object({ code: z.string().max(200) }) });
 
 const Facts = z.object({
@@ -34,6 +43,10 @@ const Facts = z.object({
       z.object({ id: z.int(), name: text, content: z.boolean().optional() }),
     ),
     rightsinfo: z.object({ url: text.optional(), text: text.optional() }).optional(),
+    repos: z
+      .array(z.object({ url: said, thumbUrl: said }))
+      .optional()
+      .catch(undefined),
   }),
 });
 
@@ -50,6 +63,28 @@ const ListAnswer = z.object({
             lastrevid: z.int().positive().optional(),
             pagelanguage: text.optional(),
             redirects: z.array(z.object({ title: text })).optional(),
+          }),
+        )
+        .max(AT_ONCE * 2),
+    })
+    .optional(),
+});
+const FilesAnswer = z.object({
+  continue: More,
+  query: z
+    .object({
+      pages: z
+        .array(
+          z.object({
+            title: text,
+            imageinfo: z
+              .array(
+                z.object({
+                  ...{ url: said, thumburl: said, descriptionurl: said },
+                  extmetadata: z.unknown().optional(),
+                }),
+              )
+              .optional(),
           }),
         )
         .max(AT_ONCE * 2),
@@ -80,6 +115,21 @@ export interface MediaWikiFacts {
   readonly nameSpaces: readonly NameSpace[];
   /** What it says about the rights to its texts. */
   readonly licence: { readonly name: string | null; readonly address: string | null } | null;
+  /** Where its pictures lie, which may be a store on another host. */
+  readonly stores: readonly string[];
+}
+
+/** A picture of an article and what the wiki says about its rights. */
+export interface WikiFile {
+  /** Where it lies, large enough to be read. */
+  readonly address: string;
+  /** Where the file itself lies. */
+  readonly original: string | null;
+  /** Its page in the wiki, with the licence and who made it. */
+  readonly filePage: string;
+  /** `null`: it names none. */
+  readonly licence: string | null;
+  readonly isFree: boolean;
 }
 
 export interface ListedArticle {
@@ -131,10 +181,15 @@ export class MediaWiki {
   static async open(site: Asker, address: string): Promise<MediaWiki | undefined> {
     if (!URL.canParse(address) || new URL(address).origin !== site.origin) return undefined;
     const found = await question(site, address, Facts, {
-      ...{ action: "query", meta: "siteinfo", siprop: "general|namespaces|rightsinfo" },
+      ...{
+        action: "query",
+        meta: "siteinfo|filerepoinfo",
+        siprop: "general|namespaces|rightsinfo",
+        friprop: "url|thumbUrl",
+      },
     });
     if ("leftOut" in found) return undefined;
-    const { general, namespaces, rightsinfo } = found.answer.query;
+    const { general, namespaces, rightsinfo, repos = [] } = found.answer.query;
     // `//wiki.example.com` in some wikis; an interface that names another host is not the one of this site.
     if (!URL.canParse(general.server, site.origin) || !general.articlepath.includes("$1"))
       return undefined;
@@ -146,7 +201,7 @@ export class MediaWiki {
     const articles = new URL(origin + path).href.replace(PLACE, () => "$1");
     if (!articles.startsWith(`${origin}/`) || !articles.includes("$1")) return undefined;
     const licence = {
-      name: rightsinfo?.text?.slice(0, 300) || null,
+      name: plain(rightsinfo?.text, 300),
       address: https(rightsinfo?.url, site.origin),
     };
     return new MediaWiki(site, address, {
@@ -157,6 +212,9 @@ export class MediaWiki {
         .map(({ id, name, content }) => ({ id, name, isContent: content === true || id === 0 }))
         .sort((a, b) => a.id - b.id),
       licence: licence.name === null && licence.address === null ? null : licence,
+      stores: repos
+        .flatMap(({ url, thumbUrl }) => [url, thumbUrl])
+        .flatMap((store) => https(store, site.origin) ?? []),
     });
   }
 
@@ -212,6 +270,49 @@ export class MediaWiki {
     return { pageId, title, revision: revid === undefined ? null : String(revid), html };
   }
 
+  /**
+   * The pictures of an article by the names of their files, {@link fileNameIn}. `isWhole`: otherwise there are more, of which nothing is known.
+   *
+   * @throws SiteClosed
+   */
+  async files(
+    pageId: number,
+    article: string,
+    /** Said before each question: with long pauses they take minutes. */
+    tell: () => Promise<void> = async () => {},
+  ): Promise<{ readonly files: ReadonlyMap<string, WikiFile>; readonly isWhole: boolean }> {
+    const files = new Map<string, WikiFile>();
+    const list = this.#list(
+      FilesAnswer,
+      {
+        ...{ pageids: String(pageId), generator: "images", gimlimit: String(FILES_AT_ONCE) },
+        ...{ prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: String(PICTURE_WIDTH) },
+        iiextmetadatafilter: "LicenseShortName|UsageTerms|License|LicenseUrl|NonFree",
+      },
+      article,
+    );
+    let parts = 0;
+    await tell();
+    for await (const part of list) {
+      if ("leftOut" in part) return { files, isWhole: false };
+      for (const { title, imageinfo } of part.answer.query?.pages ?? []) {
+        const [about] = imageinfo ?? [];
+        const address = https(about?.thumburl ?? about?.url, this.#site.origin);
+        if (about === undefined || address === null) continue;
+        const { url, descriptionurl, extmetadata } = about;
+        files.set(nameOfFile(title), {
+          address,
+          original: https(url, this.#site.origin),
+          filePage: https(descriptionurl, this.#site.origin) ?? this.addressOf(title),
+          ...rightsOf(extmetadata),
+        });
+      }
+      if (++parts >= MOST_FILES / FILES_AT_ONCE) return { files, isWhole: false };
+      await tell();
+    }
+    return { files, isWhole: true };
+  }
+
   addressOf(title: string): string {
     return articleAddress(this.facts.articles, title);
   }
@@ -219,13 +320,13 @@ export class MediaWiki {
   async *#list<Shape extends z.ZodType<{ continue?: Record<string, string | number> | undefined }>>(
     shape: Shape,
     asked: Readonly<Record<string, string>>,
+    article?: string,
   ): AsyncGenerator<{ readonly answer: z.infer<Shape> } | NoAnswer> {
     let more: Record<string, string> = {};
     const seen = new Set<string>();
     for (let step = 0; step < MOST_STEPS; step++) {
-      const found = await question(this.#site, this.#interface, shape, {
-        ...{ action: "query", ...asked, ...more },
-      });
+      const all = { action: "query", ...asked, ...more };
+      const found = await question(this.#site, this.#interface, shape, all, { article });
       yield found;
       if ("leftOut" in found) return;
       const next = found.answer.continue;
@@ -238,6 +339,100 @@ export class MediaWiki {
     }
     yield { leftOut: "unreadable" };
   }
+}
+
+/** `Datei:Maske 1.png` as it stands in addresses, `Maske_1.png`. */
+const nameOfFile = (title: string) =>
+  title
+    .slice(title.indexOf(":") + 1)
+    .trim()
+    .replaceAll(" ", "_");
+
+/**
+ * The name of the file a picture in an article shows, told by its address: `…/a/ab/Maske.png`, `…/thumb/a/ab/Maske.png/300px-Maske.png` or `thumb.php?f=Maske.png`. The address
+ * itself is never asked for: what is fetched is the file whose licence is known.
+ */
+export function fileNameIn(address: string): string | undefined {
+  const { pathname, searchParams } = new URL(address);
+  const parts = pathname.split("/");
+  const isProgram = parts.some((part) => /^thumb\.php$/i.test(part));
+  const written = parts.includes("thumb") ? parts.at(-2) : parts.at(-1);
+  try {
+    const name = isProgram ? searchParams.get("f") : decodeURIComponent(written ?? "");
+    return name?.replaceAll(" ", "_") || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a picture shows only a part of its file: another page of a PDF, a language of a drawing, a moment of a film. The interface was asked for the first one. */
+export function isPartOfFile(address: string): boolean {
+  const { pathname, searchParams } = new URL(address);
+  const [, before = ""] = /\/([^/]*?)\d+px-[^/]*$/.exec(pathname) ?? [];
+  const page = searchParams.get("page") ?? "1";
+  return (
+    /(?:^|-)(?:page(?!1-)\d+-|lang|seek)/.test(before) || page !== "1" || searchParams.has("lang")
+  );
+}
+
+/** Shown smaller than this it is a sign in a text, and stays one. */
+const SIGN_WIDTH = 100;
+
+/**
+ * The address in the article, when it shows the file as a small sign: at its full width it would be as wide as the page. Only when it lies in the folder the wiki keeps for this very
+ * file, `…/thumb/a/ab/Haken.svg/20px-Haken.svg.png` for `…/a/ab/Haken.svg`; an article can name any address.
+ */
+export function signOf(
+  address: string,
+  { original }: Pick<WikiFile, "original">,
+): string | undefined {
+  if (original === null) return undefined;
+  const { origin, pathname, search } = new URL(address);
+  const parts = pathname.split("/");
+  const width = Number(/^(\d+)px-/.exec(parts.pop() ?? "")?.[1] ?? SIGN_WIDTH);
+  const at = parts.lastIndexOf("thumb");
+  if (search !== "" || at < 0 || width >= SIGN_WIDTH) return undefined;
+  parts.splice(at, 1);
+  const file = new URL(original);
+  return file.origin === origin && file.pathname === parts.join("/") ? address : undefined;
+}
+
+/** Words of a licence that is none for us, should the wiki not have marked the picture. */
+const NOT_FREE =
+  /\b(?:fair[ -]?use|non[ -]?free|not[ -]free|all rights reserved|alle rechte vorbehalten|nicht[ -]?frei|unfrei|zitatrecht)\b/i;
+
+/** A foreign text as one line that can be seen, without marks of HTML; `null` when nothing is left. It is cut first: its length is the wiki's choice. */
+function plain(value: unknown, most: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = cleanForeignText(value.slice(0, 1000).toWellFormed()).replace(/<[^<>]*>/g, " ");
+  return text.replace(/\s+/g, " ").trim().slice(0, most).trim() || null;
+}
+
+/**
+ * What the wiki says about the rights to a picture; who made it is not asked for (ADR-0053). Where that cannot be understood the picture counts as not free: a mark must not get lost
+ * because something beside it is broken.
+ */
+function rightsOf(about: unknown): Pick<WikiFile, "licence" | "isFree"> {
+  // An empty one comes as a list.
+  if (about == null || (Array.isArray(about) && about.length === 0))
+    return { licence: null, isFree: true };
+  if (typeof about !== "object" || Array.isArray(about)) return { licence: null, isFree: false };
+  const entries = new Map(Object.entries(about));
+  const saidOf = (name: string): unknown => {
+    const entry: unknown = entries.get(name);
+    return typeof entry === "object" && entry !== null && "value" in entry ? entry.value : entry;
+  };
+  const all = ["LicenseShortName", "UsageTerms", "License", "LicenseUrl"].flatMap(
+    (name) => plain(saidOf(name), 1000) ?? [],
+  );
+  const mark = saidOf("NonFree");
+  const isUnmarked =
+    mark == null ||
+    (typeof mark !== "object" && /^(?:|0|false|no)$/i.test(String(mark).slice(0, 10)));
+  return {
+    licence: all[0]?.slice(0, 100).trim() ?? null,
+    isFree: isUnmarked && !all.some((one) => NOT_FREE.test(one)),
+  };
 }
 
 /** A code as the contract with the server has it, `de`, `pt-br`, `zh-hans`. */
@@ -356,7 +551,10 @@ async function question<Shape extends z.ZodType>(
   address: string,
   shape: Shape,
   asked: Readonly<Record<string, string>>,
-  { bytes = LIST_BYTES, article }: { readonly bytes?: number; readonly article?: string } = {},
+  {
+    bytes = LIST_BYTES,
+    article,
+  }: { readonly bytes?: number; readonly article?: string | undefined } = {},
 ): Promise<{ readonly answer: z.infer<Shape> } | NoAnswer> {
   const url = new URL(address);
   const all = { ...asked, format: "json", formatversion: "2", maxlag: String(MAX_LAG) };
@@ -396,6 +594,8 @@ function jsonOf(body: Buffer): unknown {
 function https(address: string | undefined, origin: string): string | null {
   if (address === undefined || address === "" || !URL.canParse(address, origin)) return null;
   const url = new URL(address, origin);
+  url.username = "";
+  url.password = "";
   const isWeb = url.protocol === "https:" || url.protocol === "http:";
   return isWeb && url.href.length <= 2000 ? url.href : null;
 }

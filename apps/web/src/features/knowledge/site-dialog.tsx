@@ -110,8 +110,8 @@ export function SiteDialog(props: {
             <label className="flex min-h-10 items-center gap-2 text-[13px]">
               <input
                 type="checkbox"
-                checked={pictures && wiki === undefined}
-                disabled={busy || wiki !== undefined}
+                checked={pictures}
+                disabled={busy}
                 aria-describedby={`${id}-pictures`}
                 onChange={(event) => {
                   const { checked } = event.currentTarget;
@@ -121,11 +121,7 @@ export function SiteDialog(props: {
               {t("knowledge.site.pictures")}
             </label>
             <p id={`${id}-pictures`} className="m-0 text-[13px] text-text-3">
-              {t(
-                wiki === undefined
-                  ? "knowledge.site.picturesHelp"
-                  : "knowledge.site.picturesNotYet",
-              )}
+              {t("knowledge.site.picturesHelp")}
             </p>
           </div>
           <div aria-live="polite" className="flex flex-col gap-3">
@@ -141,6 +137,7 @@ export function SiteDialog(props: {
               <MediaWikiChoices
                 looked={wiki}
                 choice={choice}
+                pictures={data?.pictures === true}
                 sourceLanguage={source.details?.language ?? null}
                 disabled={start.isPending}
                 onChange={setChosen}
@@ -150,7 +147,7 @@ export function SiteDialog(props: {
               <Looked
                 looked={looked}
                 choice={choice}
-                pictures={data?.pictures === true && wiki === undefined}
+                pictures={data?.pictures === true}
                 mostPages={props.mostPages}
               />
             )}
@@ -275,6 +272,14 @@ function Looked(props: {
           {t(wiki === undefined ? "knowledge.site.tooMany" : "knowledge.site.tooManyArticles", {
             most: number.format(mostPages),
           })}
+        </DialogNote>
+      )}
+      {props.pictures && mediaWiki?.way === "pages" && (
+        <DialogNote>{t("knowledge.site.picturesUnknown")}</DialogNote>
+      )}
+      {props.pictures && looked.pictureHosts.length > 0 && (
+        <DialogNote>
+          {t("knowledge.site.pictureHosts", { hosts: looked.pictureHosts.join(", ") })}
         </DialogNote>
       )}
       {!looked.reservations && <DialogNote>{t("knowledge.site.reservationsUnknown")}</DialogNote>}

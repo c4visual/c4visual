@@ -13,6 +13,7 @@ export function usualChoice({ nameSpaces }: ByInterface): MediaWikiChoice {
   return {
     nameSpaces: (own.length > 0 ? own : nameSpaces.slice(0, 1)).map(({ id }) => id),
     languages: [],
+    coversPictures: false,
   };
 }
 
@@ -44,6 +45,8 @@ function languagesOf({ nameSpaces }: ByInterface, chosen: readonly number[]) {
 export function MediaWikiChoices(props: {
   readonly looked: ByInterface;
   readonly choice: MediaWikiChoice;
+  /** Somebody wants them. */
+  readonly pictures: boolean;
   /** What an Expert has said about the source. */
   readonly sourceLanguage: string | null;
   readonly disabled: boolean;
@@ -55,6 +58,7 @@ export function MediaWikiChoices(props: {
   const number = new Intl.NumberFormat(locale);
   const { nameSpaces, languages } = choice;
   const found = languagesOf(looked, nameSpaces);
+  const licence = looked.licence?.name ?? looked.licence?.address ?? null;
   const own = props.sourceLanguage?.toLowerCase().split("-", 1)[0];
   const isOwnThere =
     own !== undefined &&
@@ -96,6 +100,26 @@ export function MediaWikiChoices(props: {
               onToggle: () => onChange({ ...choice, languages: toggled(languages, code) }),
             }))}
           />
+        </DialogSection>
+      )}
+      {props.pictures && (
+        <DialogSection title={t("knowledge.site.wikiPictures")}>
+          <p className="m-0 text-[13px]">{t("knowledge.site.wikiPicturesHelp")}</p>
+          {licence !== null && (
+            <label className="flex min-h-8 items-center gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                checked={choice.coversPictures}
+                disabled={disabled}
+                onChange={(event) =>
+                  onChange({ ...choice, coversPictures: event.currentTarget.checked })
+                }
+              />
+              <span className="min-w-0 break-words">
+                {t("knowledge.site.coversPictures", { licence })}
+              </span>
+            </label>
+          )}
         </DialogSection>
       )}
     </>

@@ -18,6 +18,13 @@ export interface HtmlAbout {
   readonly links?: Readonly<Record<string, string>>;
   /** The pictures the server has, by their address. */
   readonly pictures: Readonly<Record<string, string>>;
+  /** What is said below each of them, by the same address. */
+  readonly credits?: Readonly<Record<string, PictureCredit>>;
+}
+
+export interface PictureCredit {
+  readonly text: string;
+  readonly address: string;
 }
 
 const text = z.string().max(4000);
