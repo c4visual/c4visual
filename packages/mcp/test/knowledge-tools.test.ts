@@ -428,7 +428,7 @@ test("a description is a quotation, cut in a search, and long ones make a table'
     }),
   });
   const { json, text } = await call("get_table", { source: TABLES, table: TABLE });
-  expect(json.columns[0].foreignText).toBe(`> ${description.replace("\n", " ")}`);
+  expect(json.columns[0].foreignText).toBe(`> ${description.replaceAll("\n", " ")}`);
   expect(json.columns[0]).not.toHaveProperty("description");
   expect(text.length).toBeLessThan(40_000);
   const { length } = json.columns;
