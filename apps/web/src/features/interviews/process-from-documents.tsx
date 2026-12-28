@@ -101,8 +101,6 @@ export function ProcessFromDocumentsButton(props: {
   );
 }
 
-const kilobytes = (bytes: number) => Math.ceil(bytes / 1000);
-
 /** Why the server refused the choice, and the open interview it names. */
 function refusalOf(error: unknown): {
   readonly reason?: InterviewDocumentRefusal;
@@ -154,7 +152,12 @@ function ProcessFromDocumentsDialog(props: {
       : total > textBytes
         ? t("interview.documents.tooLong")
         : undefined;
-  const number = new Intl.NumberFormat(i18n.resolvedLanguage);
+  // Small texts with a decimal, so the sizes shown and their sum agree; a large one never reads smaller than it is.
+  const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
+  const kilobytes = (bytes: number) =>
+    bytes > 0 && bytes < 1000
+      ? t("interview.documents.sizeSmall")
+      : number.format(bytes < 10_000 ? bytes / 1000 : Math.ceil(bytes / 1000));
   const go = () => {
     if (department === undefined || selected.length === 0 || problem !== undefined) return;
     const keys = selected.map(({ key }) => key as DocumentKey);
@@ -253,7 +256,7 @@ function ProcessFromDocumentsDialog(props: {
                             (size === undefined
                               ? ""
                               : t("interview.documents.size", {
-                                  size: number.format(kilobytes(size)),
+                                  size: kilobytes(size),
                                 }))}
                         </span>
                       </span>
@@ -267,8 +270,8 @@ function ProcessFromDocumentsDialog(props: {
             {t("interview.documents.chosen", {
               count: selected.length,
               max,
-              size: number.format(kilobytes(total)),
-              maxSize: number.format(kilobytes(textBytes)),
+              size: kilobytes(total),
+              maxSize: kilobytes(textBytes),
             })}
           </p>
           {problem !== undefined && <DialogNote role="alert">{problem}</DialogNote>}

@@ -6064,6 +6064,7 @@
         "text_changed": "Die Anleitung „{{document}}“ wurde seit Beginn des Interviews geändert. Das Gespräch beruht auf dem früheren Text."
       },
       "size": "{{size}} KB",
+      "sizeSmall": "unter 1",
       "title": "Prozess aus Anleitungen entwerfen",
       "toInterview": "Weiter zum Interview",
       "toInvitation": "Weiter zur Einladung",

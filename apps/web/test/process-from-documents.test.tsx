@@ -59,7 +59,11 @@ const SIZES: Readonly<Record<string, number>> = { a: 60_000, b: 40_001, pruefung
 
 async function open(
   person: Session,
-  options: { readonly start?: () => Response; readonly url?: string } = {},
+  options: {
+    readonly start?: () => Response;
+    readonly url?: string;
+    readonly sizes?: Readonly<Record<string, number>>;
+  } = {},
 ) {
   const calls: ApiRequest[] = [];
   const routes: ApiFixture["routes"] = (request) => {
@@ -72,7 +76,7 @@ async function open(
       return json(200, {
         documents: ids.map((id) => ({
           document: `document:${department}.${id}`,
-          bytes: SIZES[id] ?? 2_000,
+          bytes: (options.sizes ?? SIZES)[id] ?? 2_000,
         })),
       });
     }
@@ -142,6 +146,22 @@ test("a KeyUser chooses documents of the own department and goes on to the own i
   expect(
     within(alert).getByRole("link", { name: "Zum offenen Interview" }).getAttribute("href"),
   ).toBe(`/interviews/${ID}`);
+});
+
+test("small sizes and their sum agree", async () => {
+  const app = await open(KEYUSER, { sizes: { a: 400, b: 400, pruefung: 1_400 } });
+  await app.user.click(await button());
+  const shown = await dialog();
+  await waitFor(async () => expect(await box(shown, "Text a")).toHaveProperty("disabled", false));
+  expect((await box(shown, "Text a")).closest("li")?.textContent).toContain("unter 1 KB");
+  expect((await box(shown, "Prüfung")).closest("li")?.textContent).toContain("1,4 KB");
+  const status = within(shown).getByRole("status");
+  expect(status.textContent).toBe("0 von höchstens 10 ausgewählt · 0 von 100 KB Text");
+  await app.user.click(await box(shown, "Text a"));
+  await app.user.click(await box(shown, "Text b"));
+  expect(status.textContent).toBe("2 von höchstens 10 ausgewählt · unter 1 von 100 KB Text");
+  await app.user.click(await box(shown, "Prüfung"));
+  expect(status.textContent).toBe("3 von höchstens 10 ausgewählt · 2,2 von 100 KB Text");
 });
 
 test("more than ten documents are too many", async () => {

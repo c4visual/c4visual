@@ -6064,6 +6064,7 @@
         "text_changed": "The instruction “{{document}}” was changed since the interview began. The conversation rests on the earlier text."
       },
       "size": "{{size}} KB",
+      "sizeSmall": "under 1",
       "title": "Draft a process from instructions",
       "toInterview": "Continue to the interview",
       "toInvitation": "Continue to the invitation",
