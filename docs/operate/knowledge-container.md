@@ -376,6 +376,8 @@ kubectl --namespace c4visual rollout restart deployment/c4visual
 kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
 ```
 
+When the container had just asked the old server, it can take up to a minute and a half until the page shows it as connected.
+
 It is a Deployment `c4visual-knowledge` with one pod and no Service. The pod meets the Pod Security Standard `restricted`, has no service account token and
 gets that one key of the Secret. Number of processes: the pod's own limit cannot be set here; it is `podPidsLimit` of the nodes' kubelet.
 

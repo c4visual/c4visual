@@ -398,10 +398,13 @@ const CONNECT = `
  * network plugin enforces the policies.
  */
 async function checkKnowledge(kubectl, port, cookie) {
+  // The container may have connected to the server's old pod just before that went away: then no answer and no
+  // reset ever comes, and it asks anew when its own limit for a waiting request is over (85 s).
+  const PATIENCE_S = 110;
   const page = "/api/v1/admin/knowledge-container";
   const state = async (ready, what) => {
     let answer;
-    for (let tries = 0; tries < 30; tries++) {
+    for (let tries = 0; tries < PATIENCE_S; tries++) {
       answer = await request(port, "GET", page, { cookie });
       if (answer.status === 200 && ready(answer.json)) return check(true, what);
       await new Promise((resolve) => setTimeout(resolve, 1000));
