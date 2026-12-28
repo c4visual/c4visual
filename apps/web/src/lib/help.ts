@@ -57,6 +57,16 @@ export function wordWritingHelp(locale: Locale): {
   };
 }
 
+/** How to find, read and print a document. */
+function readingGuide(locale: Locale): HelpGuide {
+  return guide(
+    locale === "de"
+      ? "de/use/read-the-architecture#eine-anleitung-lesen-und-drucken"
+      : "use/read-the-architecture#read-and-print-an-instruction",
+    locale,
+  );
+}
+
 /** How to write or correct a document in the app. */
 function writingGuide(locale: Locale): HelpGuide {
   return guide(
@@ -127,6 +137,13 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       de ? "de/operate/customization#hilfe-für-leser" : "operate/customization#help-for-readers",
       locale,
     );
+  if (pathname.startsWith("/admin/pictures"))
+    return guide(
+      de
+        ? "de/operate/documents#bilder-und-ihre-grenzen"
+        : "operate/documents#pictures-and-their-limits",
+      locale,
+    );
   const page = /^\/r\/[^/]+\/([^/]+)(.*)$/.exec(pathname);
   switch (page?.[1]) {
     case "landscape":
@@ -159,12 +176,7 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
             : "use/scenarios#which-instructions-are-affected",
           locale,
         );
-      return guide(
-        de
-          ? "de/use/read-the-architecture#eine-anleitung-lesen-und-drucken"
-          : "use/read-the-architecture#read-and-print-an-instruction",
-        locale,
-      );
+      return readingGuide(locale);
     case "process":
       if (page[2]?.endsWith("/edit"))
         return guide(
@@ -237,13 +249,7 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       );
     case "e":
       if (/^\/documents\/[^/]+\/edit$/.test(page[2] ?? "")) return writingGuide(locale);
-      if (/^\/documents(?:\/|$)/.test(page[2] ?? ""))
-        return guide(
-          de
-            ? "de/use/read-the-architecture#eine-anleitung-lesen-und-drucken"
-            : "use/read-the-architecture#read-and-print-an-instruction",
-          locale,
-        );
+      if (/^\/documents(?:\/|$)/.test(page[2] ?? "")) return readingGuide(locale);
       if (/^\/data-sources(?:\/|$)/.test(page[2] ?? ""))
         return guide(
           de

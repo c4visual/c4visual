@@ -301,6 +301,19 @@ describe("POST /api/v1/admin/demo-refs beside real data", () => {
       { name: "main", kind: "main" },
       ...DEMO_REFS.map((name) => ({ name, kind: "demo" })),
     ]);
+    // A text of the demo has the state and the page it has in the app, and takes no reports there (#580).
+    const document = await call("get_document", {
+      ref: "demo/main",
+      document: "einkauf.bestellung_freigeben",
+    });
+    expect(document.json).toMatchObject({
+      ref: "demo/main",
+      state: "taken-over",
+      page: expect.stringMatching(
+        /\/r\/demo%2Fmain\/e\/documents\/document%3Aeinkauf\.bestellung_freigeben$/,
+      ),
+    });
+    expect(document.json).not.toHaveProperty("openReports");
     const proposed = await call("propose_change", {
       title: "In die Demo",
       ref: "demo/main",

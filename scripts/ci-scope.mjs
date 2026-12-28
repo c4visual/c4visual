@@ -43,7 +43,8 @@
 //
 // A pull request's checkout is GitHub's merge commit, whose first parent is the base the PR is
 // tested against; every job checks out two commits deep for it and runs this script in its own
-// first step, so no job waits for another one. Tests: scripts/ci-scope.test.mjs.
+// first step, so no job waits for another one (but `server-tests`, the check for both halves of
+// `server`). Tests: scripts/ci-scope.test.mjs.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";

@@ -654,6 +654,7 @@ describe("saving and approving in one step (ADR-0051)", () => {
     // Nobody knows whether it is in, so nothing claims that it is not.
     [{ code: "internal_error" }, "Vorschlag gesendet", /Ob der Text schon gilt/],
     [{ code: "proposal_not_open" }, "Vorschlag gesendet", /ist schon geschlossen/],
+    [{ code: "ref_not_found" }, "Vorschlag gesendet", /main gibt es inzwischen nicht mehr/],
   ] as const)(
     "a merge refused with %o stays a proposal, and the dialog says why",
     async (refused, chip, why) => {

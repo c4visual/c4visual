@@ -4,7 +4,15 @@
  * (`documents/markdown-tree.ts`) to the editor's document and back; no other reader or writer of Markdown exists.
  */
 import { PictureHash } from "@c4visual/api-contract";
-import { type DOMOutputSpec, type Mark, type Node, Schema } from "prosemirror-model";
+import {
+  type DOMOutputSpec,
+  Fragment,
+  type Mark,
+  type Node,
+  type NodeSpec,
+  Schema,
+  type TagParseRule,
+} from "prosemirror-model";
 import { TableMap, tableNodes } from "prosemirror-tables";
 import { cn } from "../../lib/utils";
 import {
@@ -25,6 +33,7 @@ import {
 } from "../documents/document-look";
 import { type Align, type Block, type Inline, safeHref } from "../documents/markdown-tree";
 import { nested, type Run, runsOf } from "../documents/write-markdown";
+import { isFrame, lineOfCell } from "./cell-line";
 
 const tables = tableNodes({
   tableGroup: "block",
@@ -39,6 +48,26 @@ const tables = tableNodes({
     },
   },
 });
+
+/** The parts of a table that is only a frame are passed over; what stands in it is read as if they were not there. */
+const frameRule = (tag: string): TagParseRule => ({
+  tag,
+  skip: true,
+  getAttrs: (part) => (isFrame(part, schema) ? null : false),
+});
+
+/** A cell that is pasted with more than a paragraph in it is one line, or its second paragraph would open another cell. */
+const cellRules = ({ parseDOM = [] }: NodeSpec): TagParseRule[] =>
+  (parseDOM as readonly TagParseRule[]).flatMap((rule) => [
+    frameRule(rule.tag),
+    {
+      ...rule,
+      getAttrs: (cell) =>
+        lineOfCell(cell, schema) === null ? false : (rule.getAttrs?.(cell) ?? null),
+      getContent: (cell) => lineOfCell(cell as HTMLElement, schema) ?? Fragment.empty,
+    },
+    rule,
+  ]);
 
 const cellDom =
   (tag: "td" | "th", look: string) =>
@@ -157,15 +186,24 @@ export const schema = new Schema({
     },
     table: {
       ...tables.table,
+      parseDOM: [frameRule("table"), { tag: "table" }],
       toDOM: () => [
         "div",
         { class: TABLE_FRAME_LOOK },
         ["table", { class: TABLE_LOOK }, ["tbody", 0]],
       ],
     },
-    table_row: tables.table_row,
-    table_cell: { ...tables.table_cell, toDOM: cellDom("td", CELL_LOOK) },
-    table_header: { ...tables.table_header, toDOM: cellDom("th", HEAD_CELL_LOOK) },
+    table_row: { ...tables.table_row, parseDOM: [frameRule("tr"), { tag: "tr" }] },
+    table_cell: {
+      ...tables.table_cell,
+      parseDOM: cellRules(tables.table_cell),
+      toDOM: cellDom("td", CELL_LOOK),
+    },
+    table_header: {
+      ...tables.table_header,
+      parseDOM: cellRules(tables.table_header),
+      toDOM: cellDom("th", HEAD_CELL_LOOK),
+    },
     text: { group: "inline" },
     picture: {
       group: "inline",

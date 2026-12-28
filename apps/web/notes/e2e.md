@@ -552,7 +552,7 @@ the write paths to their specs and tests: a new one adds its row.
 
 The write paths and the spec or test that proves each. CI runs them all: the E2E specs in job `e2e` ("E2E (Playwright against
 compose)", `pnpm e2e`), the Vitest files in job `verify` ("Lint, typecheck, test, licenses",
-`pnpm test`), the server's in job `server` ("Server tests"). E2E paths are relative to
+`pnpm test`), the server's in job `server` (its two halves, "Server tests"). E2E paths are relative to
 `apps/web/e2e/`, server tests to `apps/server/test/`. A spec or test that a row names must
 not be renamed or narrowed without updating this table.
 

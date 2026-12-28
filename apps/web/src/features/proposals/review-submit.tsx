@@ -282,8 +282,8 @@ function NotApproved(
   const { proposal, refused } = props;
   const reason = refusedReason(refused);
   const values = { ref: proposal.target, number: proposal.number };
-  // Closed by somebody, or nobody knows: then the first sentence would not be true.
-  const open = reason !== "closed" && reason !== "unknown";
+  // Closed by somebody, its target gone, or nobody knows: then the first sentence would not be true.
+  const open = reason !== "closed" && reason !== "targetGone" && reason !== "unknown";
   return (
     <>
       <div
@@ -315,6 +315,8 @@ export function refusedReason({ code, details }: ApiError) {
       return "errors";
     case "proposal_not_open":
       return "closed";
+    case "ref_not_found":
+      return "targetGone";
     case "internal_error":
     case "service_unavailable":
       return "unknown";
