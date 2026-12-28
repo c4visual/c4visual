@@ -15,7 +15,8 @@
   `api_tokens`, listed and revoked like tokens.
 - **Updated:** 2026-11-14, a link to the push mirror's ADR, and the edit of an open proposal's
   title and description in the `propose` scope (see
-  [Update 2026-11-14](#update-2026-11-14))
+  [Update 2026-11-14](#update-2026-11-14)); 2026-12-28, texts a token reads only with a "yes" (see
+  [Update 2026-12-28](#update-2026-12-28-texts-that-are-not-open-to-ai))
 
 ## Context
 
@@ -61,7 +62,7 @@ into a key that can merge into `main`.
 
 | Scope | Actions |
 |---|---|
-| `read` | Every read route (refs, model, diagnostics, elements, files, proposals, their reviews and comments); previews that write nothing (upload staging, edit previews); the `/mcp` tools that read (`validate_dsl` included); git clone and fetch |
+| `read` | Every read route (refs, model, diagnostics, elements, files, proposals, their reviews and comments), with the content of a knowledge source or data dictionary only where its answer on AI is "yes" ([update 2026-12-28](#update-2026-12-28-texts-that-are-not-open-to-ai)); previews that write nothing (upload staging, edit previews); the `/mcp` tools that read (`validate_dsl` included); git clone and fetch |
 | `propose` | Proposal create from any channel (an upload or an "Als Vorschlag speichern" save, edit operations, MCP `propose_change`), append, withdraw, a refresh without conflicts, the edit of an open proposal's title and description (`editProposal`); comments (write, edit and delete, mark a Rückfrage); git push to `proposal/<slug>` or an open `proposal/<n>` |
 | `commit` | `commitChanges`, `commitEdits`, uploads to `main` or a scenario, creating scenarios and snapshots, `mergeProposal`, `declineProposal`, a refresh with resolutions; git push to `main` or `scenario/*` |
 | none (session only) | Token routes, role mappings, the admin token overview, the audit log, settings |
@@ -263,3 +264,14 @@ Update 2026-11-14 (a note, no new decision; following
 proposal's title and description (`editProposal`, over `rest`), as ADR-0023 "Permissions" records
 it (a row and a note). It changes no file and no ref, so a `[read, propose]` token still can never
 change `main` or a scenario.
+
+## Update 2026-12-28 (texts that are not open to AI)
+
+[ADR-0053](0053-knowledge-base-about-the-systems.md) §6, #657. The scope `read` opened every read route. Documentation from
+outside and data dictionaries carry an answer to the question whether excerpts may go to an AI, by default "no".
+
+- **With "no" no API token reads the content,** whatever its scopes and its owner's role, and `/mcp` gives it to nobody, also
+  not to a request with a session cookie. Behind a token stands an AI client as often as a script, and the server cannot tell them
+  apart.
+- **With "yes"** the scope `read` is enough. There is no new scope.
+- **Bringing in and maintaining** them is session only.

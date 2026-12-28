@@ -12,6 +12,8 @@
   the file's encoding, and the server reads a file in a worker ([update](#update-2026-12-24-damaged-files-and-a-declared-encoding)).
 - **Updated:** 2026-11-13 and 2026-11-14, the updates listed below; 2026-12-24: the section
   [Current decision](#current-decision).
+- **Updated:** 2026-12-28: the data dictionary reads the form of the `tables` sheet and is no import
+  ([update](#update-2026-12-28-the-data-dictionary-is-no-import)).
 - **Extends:** [ADR-0021](0021-one-write-path.md) (a new write channel; see its
   [Update 2026-11-12 (import channel)](0021-one-write-path.md#update-2026-11-12-import-channel))
   and [ADR-0022](0022-semantic-edit-operations.md) (the import's rows become operations; the
@@ -27,7 +29,7 @@
 
 ## Current decision
 
-What holds after the update of 2026-12-24, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-28, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **Rows become edit operations** ([ADR-0022](0022-semantic-edit-operations.md)) on the one write path, as
@@ -62,6 +64,9 @@ Rewrite it with every update ([the ADR rule](README.md)).
   in double quotes. The table downloads follow the same rule: change both writers together.
 - **An empty `main`:** the import is the first commit, with `c4visual.json` and the company
   ([update](#update-2026-11-14-an-inventory-from-zero-organization-used-by-capabilities-an-empty-main)).
+
+- **No import:** the data dictionary („Datenlexikon“) reads a list in the form of the `tables` sheet, but writes
+  no operation and nothing into the model ([update](#update-2026-12-28-the-data-dictionary-is-no-import)).
 
 ## Context
 
@@ -1044,3 +1049,17 @@ that are missing without a word leave a catalog that looks complete.
 - Alternatives: a note in the preview for a CSV without a mark whose text looks decoded twice (the
   preview already names the encoding); reading what is left of a damaged workbook with a warning (a
   partial inventory is easily taken for the whole).
+
+## Update 2026-12-28 (the data dictionary is no import)
+
+[ADR-0053](0053-knowledge-base-about-the-systems.md) §9, #657; #664 builds it. IT will upload a broad list of a system's tables and columns, so that any of these fields can be looked up. It is the same file as for the `tables` sheet, without its narrow filter, so this update says where the two part.
+
+- **What they share:** the readers of `packages/import`, the columns of the `tables` sheet and the
+  `INFORMATION_SCHEMA` aliases.
+- **What the dictionary does otherwise:** it writes no edit operation, commit or proposal. It stores rows as app data,
+  replaces the last list as a whole instead of only adding, and keeps a row without a key or a mapping, which the import
+  skips and counts. It has limits of its own; the 1,000 rows and 500 operations stay the import's.
+- **Where it is read:** in the optional knowledge container, not in the server's worker. The import into the model stays in
+  the server and needs no container.
+- **Nothing changes for the import.** A curated list goes into the model, a broad one into the dictionary; neither turns
+  into the other by itself.
