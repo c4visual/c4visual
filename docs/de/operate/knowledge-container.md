@@ -19,13 +19,13 @@ Repository, keinen KI-Schlüssel, kein Volume und keinen offenen Port. Er fragt 
 
 | | |
 |---|---|
-| Speicher | 1 GB zum Lesen von Dateien und Seiten, 2 GB mit der Suche nach Bedeutung, zusätzlich zu Server und Datenbank |
+| Speicher | 1 GB zum Lesen von Dateien und Seiten, zusätzlich zu Server und Datenbank |
 | Prozessoren | Bis zu 2, nur während er arbeitet |
 | Festplatte | Für sich selbst nur sein Image. Was er einbringt, liegt in der Datenbank; sie und jede Sicherung wachsen also ([Wissensquellen](customization.md#wissensquellen)) |
-| Maschine | Die, auf der C4visual läuft. Die Images gibt es für x86-64 (amd64) und arm64. Die Suche nach Bedeutung ist nur auf amd64 gemessen: Wie schnell sie auf arm64 ist, weiß noch niemand |
+| Maschine | Die, auf der C4visual läuft. Die Images gibt es für x86-64 (amd64) und arm64. |
 | Arbeit | Einen Wert erzeugen, eine Regel am Reverse Proxy, eine Firewall-Regel. Später werden beide Container zusammen aktualisiert |
 
-<!-- #668: search (#665): what the search by meaning brings, its switch, the default of 2 GB -->
+<!-- #668: search (#665): what the search by meaning brings and its switch; memory „1 GB zum Lesen allein, 2 GB mit der Suche nach Bedeutung“; machine „nur auf amd64 gemessen: Wie schnell sie auf arm64 ist, weiß noch niemand“ -->
 
 **Welcher Weg Ihrer ist:**
 
@@ -88,7 +88,8 @@ mit `C4V_KNOWLEDGE_TOKEN_FILE=/run/secrets/knowledge-token` in `.env`. Der Benut
 
 ## Kubernetes
 
-Die [Referenzmanifeste](install.md#kubernetes) enthalten ihn als optionale kustomize-Komponente. In Ihrem Overlay:
+Die Schritte 1, 3 und 5 aus [Einschalten](#einschalten) gelten auch hier: die Zugangsdaten erzeugen, die Routen am Ingress schließen und am Ende den Selbsttest starten. Die [Referenzmanifeste](install.md#kubernetes) enthalten den Container als optionale
+kustomize-Komponente. In Ihrem Overlay:
 
 ```yaml
 resources:
@@ -472,7 +473,7 @@ Bauen Sie immer beide aus demselben Checkout: Ein anderer Commit zählt als ande
 
 ## Zwei einzelne Container, ohne Compose
 
-Für Plattformen, die einzelne Container statt einer Compose-Datei starten, zum Beispiel Unraid. Dieser Container braucht zwei einfache Variablen: die Adresse des Servers und die Zugangsdaten. Die Zugangsdaten braucht auch der
+Für Plattformen, die einzelne Container statt einer Compose-Datei starten, zum Beispiel Unraid. Die Schritte 1, 3, 4 und 5 aus [Einschalten](#einschalten) gelten auch hier: die Zugangsdaten, die Routen am Reverse Proxy, die Firewall-Regel und der Selbsttest. Dieser Container braucht zwei einfache Variablen: die Adresse des Servers und die Zugangsdaten. Die Zugangsdaten braucht auch der
 Server.
 
 | Variable | An welchem Container | Wert |

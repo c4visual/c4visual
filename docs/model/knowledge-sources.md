@@ -43,7 +43,7 @@ Before the first content comes in, C4visual asks two questions and keeps who ans
 | Question | What it means |
 |---|---|
 | „On what basis may the company keep a copy?“ | A licence, a contract, a written consent or a document of your own, and which one exactly. For the list of tables there is „Extract of our own database“ too; the contract with the vendor can also cover the names and descriptions of its tables |
-| „May excerpts go to an AI?“ | **No until you say yes.** With a no, only people read the source, in the app. With a yes, the AI programs of people that are [connected over MCP](expert-tools.md#knowledge-about-the-systems) may read it too, and what they have read cannot be called back |
+| „May excerpts go to an AI?“ | **No until you say yes.** With a no, only people read the source, in the app. A yes covers the AI programs of people that are [connected over MCP](expert-tools.md#knowledge-about-the-systems), every API token, and C4visual's own AI, which so far gets nothing from knowledge sources. What has been read cannot be called back |
 
 ::: warning No legal advice
 C4visual asks these questions, but it does not check the answers. When you are not sure, ask whoever looks after contracts and data protection in your company.
@@ -56,7 +56,7 @@ C4visual asks these questions, but it does not check the answers. When you are n
    than a guess.
 3. Answer the two questions, or let somebody else do it later. Until then no content comes in.
 4. Bring in the content, as described below for each kind.
-5. **Look before you use it.** What comes in is a prepared state that only Experts and admins see. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them. Then
+5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. A list you uploaded is seen **only by you, and is deleted after 24 hours** when you have not decided. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them. Then
    „Use the new state“ („Neuen Stand verwenden“) or „Refuse the new state“ („Neuen Stand verwerfen“).
 
 Bringing in content needs the [knowledge container](../operate/knowledge-container.md). Reading what is there does not.
@@ -102,7 +102,8 @@ Never correct a page from outside: C4visual does not let you, because the next e
 - **Who answers for it:** name a department or role in „Responsible in the company“ („Zuständig im Unternehmen“).
 - **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, for a wiki the last reading.
 - **The original is gone:** tick it. The pages stay and say so.
-- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once and no update brings it back. Only its reference and a fingerprint of its text stay.
+- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. The same page of a wiki never comes in again. **With files look again after the next edition:** a page there with another
+  text comes in again, and the new state names the place. Only the reference and a fingerprint of the text stay.
 - **A whole source:** „Delete“ on its card. Nobody can read it from that moment on.
 - **Backups made before still hold what you deleted,** until you rotate them out ([Backup](../operate/backup.md#take-a-backup)).
 

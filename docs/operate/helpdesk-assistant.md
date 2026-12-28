@@ -20,9 +20,12 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 
 Never use the account of a person: its token would end when that person leaves, and the audit log would name the wrong one.
 
-1. **Create an account for the assistant,** for example `helpdesk-assistant`: a [local account](sign-in.md#without-a-company-login), or a technical user of your company login.
-2. **Give it the role `viewer`** and nothing else ([Direct roles](sign-in.md#direct-roles)).
-3. **Sign in as it once, and create a token** with „Read“ only ([Create a token](running.md#create-a-token)). **Never „Propose“** („Vorschlagen“) and never „Commit“: an assistant that reads texts from outside must not be able to write.
+1. **Create an account for the assistant,** for example `helpdesk-assistant`, with the role `viewer` and nothing else:
+   - *Without a company login:* a [local account](sign-in.md#without-a-company-login); you choose the role when you create it.
+   - *With a company login:* a technical user there, in no group that gives more than `viewer`. Sign in to C4visual as it once; only then can you give it the [direct role](sign-in.md#direct-roles) when no group does. A direct role
+     never takes away what a group gives. Local accounts are off with a company login, unless you set `C4V_LOCAL_ACCOUNTS=true`.
+2. **Check it:** signed in as the assistant, you see no „Administration“ and nothing to edit.
+3. **Still signed in as it, create a token** with „Read“ only ([Create a token](running.md#create-a-token)). **Never „Propose“** („Vorschlagen“) and never „Commit“: an assistant that reads texts from outside must not be able to write.
 4. **Put the token into the assistant's secret store.** Note when it expires, and who renews it.
 5. **Connect it** to `<your C4visual address>/mcp` with the header `Authorization: Bearer <token>`, with `?lang=en` at the end of the address for English answers.
 

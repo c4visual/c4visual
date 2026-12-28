@@ -1,6 +1,6 @@
 # Wissen über Ihre Systeme
 
-<p class="lead">Für die IT, als Experten: welche Handbücher, Wikis und Tabellenlisten sich einzubringen lohnt, was Sie vor dem Kopieren klären und was Sie besser selbst schreiben.</p>
+<p class="lead">Für die IT, als Experten: welche Handbücher, Wikis und Tabellenlisten sich einzubringen lohnen, was Sie vor dem Kopieren klären und was Sie besser selbst schreiben.</p>
 
 Jemand kommt in einer Maske des ERP nicht weiter. Der Hersteller hat sie beschrieben, aber niemand findet die Seite. Deshalb kann C4visual neben den eigenen Dokumenten auch aufbewahren, was andere über ein System
 geschrieben haben: als **Wissensquelle** des Systems oder eines seiner Module.
@@ -41,7 +41,7 @@ Bevor der erste Inhalt hereinkommt, stellt C4visual zwei Fragen und hält fest, 
 | Frage | Was sie bedeutet |
 |---|---|
 | „Auf welcher Grundlage darf das Unternehmen eine Kopie aufbewahren?“ | Eine Lizenz, ein Vertrag, eine schriftliche Zustimmung oder ein eigenes Dokument, und welche genau. Für die Tabellenliste gibt es auch „Auszug aus unserer eigenen Datenbank“; der Vertrag mit dem Hersteller kann auch die Namen und Beschreibungen seiner Tabellen umfassen |
-| „Dürfen Auszüge an eine KI gehen?“ | **Nein, bis Sie Ja sagen.** Bei Nein lesen nur Menschen die Quelle, in der App. Bei Ja dürfen auch die KI-Programme von Personen sie lesen, die [über MCP verbunden](expert-tools.md#wissen-zu-den-systemen) sind, und was sie gelesen haben, lässt sich nicht zurückholen |
+| „Dürfen Auszüge an eine KI gehen?“ | **Nein, bis Sie Ja sagen.** Bei Nein lesen nur Menschen die Quelle, in der App. Ein Ja gilt für die KI-Programme von Personen, die [über MCP verbunden](expert-tools.md#wissen-zu-den-systemen) sind, für jedes API-Token und für die eigene KI von C4visual, die bisher nichts aus Wissensquellen bekommt. Was gelesen wurde, lässt sich nicht zurückholen |
 
 ::: warning Keine Rechtsberatung
 C4visual stellt diese Fragen, prüft die Antworten aber nicht. Fragen Sie im Zweifel die Stelle, die sich in Ihrem Unternehmen um Verträge und Datenschutz kümmert.
@@ -54,7 +54,7 @@ C4visual stellt diese Fragen, prüft die Antworten aber nicht. Fragen Sie im Zwe
    besser als geraten.
 3. Beantworten Sie die beiden Fragen, oder überlassen Sie das jemand anderem für später. Bis dahin kommt kein Inhalt herein.
 4. Bringen Sie den Inhalt ein, wie unten für jede Art beschrieben.
-5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand, den nur Experten und Admins sehen. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie. Danach
+5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Eine Liste, die Sie hochgeladen haben, sehen **nur Sie, und sie wird nach 24 Stunden gelöscht**, wenn Sie nicht entschieden haben. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie. Danach
    „Neuen Stand verwenden“ oder „Neuen Stand verwerfen“.
 
 Um Inhalte einzubringen, brauchen Sie den [Wissens-Container](../operate/knowledge-container.md). Um zu lesen, was da ist, nicht.
@@ -100,7 +100,8 @@ Korrigieren Sie nie eine Seite von außen: C4visual lässt es nicht zu, denn die
 - **Wer dafür zuständig ist:** Nennen Sie unter „Zuständig im Unternehmen“ eine Abteilung oder Rolle.
 - **Wie alt es ist:** Nach so vielen Monaten, wie Sie einstellen, steht auf den Seiten „Möglicherweise veraltet.“. Bei Dateien zählt die Ausgabe, bei einem Wiki das letzte Einlesen.
 - **Das Original gibt es nicht mehr:** Kreuzen Sie es an. Die Seiten bleiben und sagen es.
-- **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort, und keine Aktualisierung bringt sie zurück. Nur ihr Verweis und ein Fingerabdruck ihres Textes bleiben.
+- **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, und mit ihr jede Seite mit demselben Text. Dieselbe Seite eines Wikis kommt nicht wieder herein. **Bei Dateien sehen Sie nach der nächsten Ausgabe noch einmal nach:** Eine
+  Seite mit anderem Text an derselben Stelle kommt wieder herein, und der neue Stand nennt die Stelle. Nur der Verweis und ein Fingerabdruck des Textes bleiben.
 - **Eine ganze Quelle:** „Löschen“ auf ihrer Karte. Ab diesem Moment kann niemand sie mehr lesen.
 - **Sicherungen von vorher enthalten noch, was Sie gelöscht haben,** bis Sie sie aussondern ([Sicherung](../operate/backup.md#eine-sicherung-erstellen)).
 

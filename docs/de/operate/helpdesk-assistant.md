@@ -18,9 +18,12 @@ den Ihr Unternehmen für ihn gewählt hat ([Welche KI ein MCP-Client verwendet](
 
 Nehmen Sie nie das Konto einer Person: Sein Token würde enden, wenn sie das Unternehmen verlässt, und das Audit-Log würde die falsche nennen.
 
-1. **Legen Sie ein Konto für den Assistenten an,** zum Beispiel `helpdesk-assistent`: ein [lokales Konto](sign-in.md#ohne-firmen-login) oder einen technischen Benutzer Ihres Firmen-Logins.
-2. **Geben Sie ihm die Rolle `viewer`** und sonst nichts ([Direkte Rollen](sign-in.md#direkte-rollen)).
-3. **Melden Sie sich einmal damit an, und legen Sie ein Token an,** nur mit „Lesen“ ([Ein Token anlegen](running.md#ein-token-anlegen)). **Nie „Vorschlagen“** und nie „Commit“: Ein Assistent, der Texte von außen liest, darf nicht schreiben können.
+1. **Legen Sie ein Konto für den Assistenten an,** zum Beispiel `helpdesk-assistent`, mit der Rolle `viewer` und sonst nichts:
+   - *Ohne Firmen-Login:* ein [lokales Konto](sign-in.md#ohne-firmen-login); die Rolle wählen Sie beim Anlegen.
+   - *Mit Firmen-Login:* ein technischer Benutzer dort, in keiner Gruppe, die mehr als `viewer` gibt. Melden Sie sich einmal damit bei C4visual an; erst danach können Sie ihm die [direkte Rolle](sign-in.md#direkte-rollen) geben, wenn keine Gruppe es tut.
+     Eine direkte Rolle nimmt nie weg, was eine Gruppe gibt. Lokale Konten sind mit Firmen-Login aus, außer Sie setzen `C4V_LOCAL_ACCOUNTS=true`.
+2. **Prüfen Sie es:** Angemeldet als der Assistent sehen Sie keine „Administration“ und nichts zu bearbeiten.
+3. **Legen Sie, noch immer so angemeldet, ein Token an,** nur mit „Lesen“ ([Ein Token anlegen](running.md#ein-token-anlegen)). **Nie „Vorschlagen“** und nie „Ändern“: Ein Assistent, der Texte von außen liest, darf nicht schreiben können.
 4. **Legen Sie das Token in den Geheimnisspeicher des Assistenten.** Notieren Sie, wann es abläuft und wer es erneuert.
 5. **Verbinden Sie ihn** mit `<Ihre C4visual-Adresse>/mcp` und dem Header `Authorization: Bearer <token>`. Die Antworten sind deutsch.
 

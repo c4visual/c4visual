@@ -21,13 +21,13 @@ repository, no AI key, no volume and no open port. It asks the server for work a
 
 | | |
 |---|---|
-| Memory | 1 GB for reading files and pages, 2 GB with the search by meaning, on top of what the server and the database have |
+| Memory | 1 GB for reading files and pages, on top of what the server and the database have |
 | Processors | Up to 2, only while it works |
 | Disk | None for itself but its image. What it brings in lies in the database, so the database and each backup grow ([Knowledge sources](customization.md#knowledge-sources)) |
-| Machine | The one C4visual runs on. The images are there for x86-64 (amd64) and arm64. The search by meaning was measured on amd64 only: on arm64 nobody knows yet how fast it is |
+| Machine | The one C4visual runs on. The images are there for x86-64 (amd64) and arm64. |
 | Work | One value to generate, a rule at the reverse proxy, a firewall rule. Later both containers are upgraded together |
 
-<!-- #668: search (#665): what the search by meaning brings, its switch, the default of 2 GB -->
+<!-- #668: search (#665): what the search by meaning brings and its switch; memory "1 GB for reading alone, 2 GB with the search by meaning"; machine "measured on amd64 only: on arm64 nobody knows yet how fast it is" -->
 
 **Which way is yours:**
 
@@ -91,7 +91,8 @@ with `C4V_KNOWLEDGE_TOKEN_FILE=/run/secrets/knowledge-token` in `.env`. The imag
 
 ## Kubernetes
 
-The [reference manifests](install.md#kubernetes) hold it as an optional kustomize component. In your overlay:
+Steps 1, 3 and 5 of [Switch it on](#switch-it-on) count here as well: generate the credential, close the routes at your ingress, and start the self-test at the end. The [reference manifests](install.md#kubernetes) hold the container as an optional
+kustomize component. In your overlay:
 
 ```yaml
 resources:
@@ -477,7 +478,7 @@ Always build both from the same checkout: a different commit counts as a differe
 
 ## Two single containers, without Compose
 
-For platforms that start single containers instead of a compose file, Unraid for example. This container needs two plain variables: the server's address and the credential. The server needs
+For platforms that start single containers instead of a compose file, Unraid for example. Steps 1, 3, 4 and 5 of [Switch it on](#switch-it-on) count here as well: the credential, the routes at the reverse proxy, the firewall rule and the self-test. This container needs two plain variables: the server's address and the credential. The server needs
 the credential as well.
 
 | Variable | On which container | Value |
