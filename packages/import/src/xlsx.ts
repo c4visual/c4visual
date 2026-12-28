@@ -11,7 +11,6 @@ import {
   type ImportSheet,
   requireCellLength,
   requireSheetName,
-  SheetRows,
   type WorkbookSheets,
 } from "./sheets";
 import {
@@ -139,7 +138,7 @@ function readWorksheet(
   sharedStrings: readonly string[],
   budget: CellBudget,
 ): ImportSheet {
-  const rows = new SheetRows(sheet.name, budget);
+  const rows = budget.sheet(sheet.name);
   let rowNumber = 0;
   let cells: string[] | undefined;
   let numeric = new Set<number>();

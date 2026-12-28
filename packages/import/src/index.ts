@@ -49,7 +49,7 @@ export {
   rowId,
   workbookLocale,
 } from "./plan-rows";
-export { type ImportFile, readImportFile } from "./read";
+export { type ImportFile, readImportFile, readRows } from "./read";
 export {
   CellBudget,
   type CsvDetection,
@@ -59,6 +59,7 @@ export {
   requireContent,
   requireRowLimit,
   SheetRows,
+  type SheetSink,
   type WorkbookFormat,
   type WorkbookSheets,
 } from "./sheets";

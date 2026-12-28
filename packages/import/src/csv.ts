@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import { invalidImport } from "./errors";
 import {
@@ -5,7 +6,7 @@ import {
   type CsvDetection,
   type ImportSheet,
   requireRowLimit,
-  SheetRows,
+  type SheetSink,
 } from "./sheets";
 
 type Delimiter = CsvDetection["delimiter"];
@@ -35,26 +36,49 @@ function decoder(encoding: Encoding) {
  * @throws ImportError `invalid_import`
  */
 export function decodeCsv(data: Uint8Array): CsvText {
+  let text = "";
+  const encoding = decodeInPieces(data, Number.POSITIVE_INFINITY, (piece) => {
+    text += piece;
+  });
+  return { text, encoding };
+}
+
+/** {@link decodeCsv}, handing out the text of `bytes` bytes at a time, so that it never stands in memory as a whole. */
+export function decodeInPieces(
+  data: Uint8Array,
+  bytes: number,
+  piece: (text: string) => void,
+): Encoding {
   const [b0, b1, b2] = data;
+  let encoding: Encoding;
+  let rest: Uint8Array;
   if ((b0 === 0xff && b1 === 0xfe) || (b0 === 0xfe && b1 === 0xff)) {
-    const encoding = b0 === 0xff ? "utf-16le" : "utf-16be";
+    encoding = b0 === 0xff ? "utf-16le" : "utf-16be";
+    rest = data.subarray(2);
+  } else {
+    const declared = b0 === 0xef && b1 === 0xbb && b2 === 0xbf;
+    rest = declared ? data.subarray(3) : data;
+    if (rest.includes(0)) {
+      throw invalidImport("unsupported_format", "The file is not a text file");
+    }
+    if (isUtf8(rest)) encoding = "utf-8";
+    // Every byte has a Windows-1252 meaning in the WHATWG decoder, so this one never throws.
+    else if (!declared) encoding = "windows-1252";
+    else throw invalidImport("unsupported_format", "The file is not valid UTF-8 text");
+  }
+  const decoding = decoder(encoding);
+  for (let at = 0; ; at += bytes) {
+    const isLast = at + bytes >= rest.byteLength;
+    let text: string;
     try {
-      return { text: decoder(encoding).decode(data.subarray(2)), encoding };
+      text = decoding.decode(rest.subarray(at, isLast ? undefined : at + bytes), {
+        stream: !isLast,
+      });
     } catch {
       throw invalidImport("unsupported_format", "The file is not valid UTF-16 text");
     }
-  }
-  const declared = b0 === 0xef && b1 === 0xbb && b2 === 0xbf;
-  const bytes = declared ? data.subarray(3) : data;
-  if (bytes.includes(0)) {
-    throw invalidImport("unsupported_format", "The file is not a text file");
-  }
-  try {
-    return { text: decoder("utf-8").decode(bytes), encoding: "utf-8" };
-  } catch {
-    if (declared) throw invalidImport("unsupported_format", "The file is not valid UTF-8 text");
-    // Every byte has a Windows-1252 meaning in the WHATWG decoder, so this one never throws.
-    return { text: decoder("windows-1252").decode(bytes), encoding: "windows-1252" };
+    piece(text);
+    if (isLast) return encoding;
   }
 }
 
@@ -117,23 +141,67 @@ export function parseCsv(
   name: string,
   budget: CellBudget = new CellBudget(),
 ): ImportSheet {
-  const rows = new SheetRows(name, budget);
+  const rows = budget.sheet(name);
+  const records = new CsvRecords(delimiter, rows);
+  records.push(text, true);
+  return rows.sheet();
+}
+
+/** The records of a CSV text that comes in pieces; a record may lie across several of them. */
+export class CsvRecords {
+  private readonly delimiter: Delimiter;
+  private readonly rows: SheetSink;
+  private record = 1;
+  /** The beginning of a record whose end has not come yet. */
+  private rest = "";
+
+  constructor(delimiter: Delimiter, rows: SheetSink) {
+    this.delimiter = delimiter;
+    this.rows = rows;
+  }
+
+  /** Characters of the record that is not complete yet. */
+  get open(): number {
+    return this.rest.length;
+  }
+
+  push(piece: string, isLast: boolean): void {
+    const text = this.rest === "" ? piece : this.rest + piece;
+    let at = 0;
+    while (at < text.length) {
+      const found = csvRecord(text, at, this.delimiter);
+      // It ends at the end of the text: more may follow, also the LF of a CRLF or the second of two quotes.
+      if (!isLast && (found === undefined || found.next >= text.length)) break;
+      if (found === undefined) {
+        throw invalidImport(
+          "unsupported_format",
+          `Record ${this.record} of the CSV file has a quote that is never closed`,
+        );
+      }
+      this.rows.add(this.record, found.cells);
+      this.record++;
+      at = found.next;
+    }
+    this.rest = text.slice(at);
+  }
+}
+
+/** The record that starts at `i` and where the next one does; `undefined` when a quote is never closed. */
+function csvRecord(
+  text: string,
+  start: number,
+  delimiter: Delimiter,
+): { readonly cells: string[]; readonly next: number } | undefined {
   const length = text.length;
-  let record = 1;
-  let cells: string[] = [];
-  let i = 0;
+  const cells: string[] = [];
+  let i = start;
   while (i < length) {
     let field = "";
     if (text[i] === '"') {
       i++;
       for (;;) {
         const quote = text.indexOf('"', i);
-        if (quote < 0) {
-          throw invalidImport(
-            "unsupported_format",
-            `Record ${record} of the CSV file has a quote that is never closed`,
-          );
-        }
+        if (quote < 0) return undefined;
         field += text.slice(i, quote).replaceAll("\r\n", "\n");
         if (text[quote + 1] === '"') {
           field += '"';
@@ -156,13 +224,9 @@ export function parseCsv(
       continue;
     }
     // A line break or the end of the text ends the record.
-    i += text[i] === "\r" && text[i + 1] === "\n" ? 2 : 1;
-    rows.add(record, cells);
-    record++;
-    cells = [];
+    return { cells, next: i + (text[i] === "\r" && text[i + 1] === "\n" ? 2 : 1) };
   }
-  if (cells.length > 0) rows.add(record, cells);
-  return rows.sheet();
+  return { cells, next: length };
 }
 
 /**
