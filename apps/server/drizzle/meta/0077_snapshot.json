@@ -1,5 +1,5 @@
 {
-  "id": "3650a376-495b-4b25-bce4-088a66118755",
+  "id": "d82d4f71-292f-4e30-8f56-06a916bac843",
   "prevId": "67fe3ddd-971d-425a-b798-b0aa90e3efe3",
   "version": "7",
   "dialect": "postgresql",
@@ -3857,18 +3857,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "page_id": {
-          "name": "page_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -3949,32 +3937,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "media_wiki": {
-          "name": "media_wiki",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "licence": {
-          "name": "licence",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_listed": {
-          "name": "is_listed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "only_changed": {
-          "name": "only_changed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "by_person": {
           "name": "by_person",
@@ -4808,15 +4770,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "folded_columns": {
-          "name": "folded_columns",
-          "type": "text[]",
+        "folded_names": {
+          "name": "folded_names",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
         "folded_keys": {
           "name": "folded_keys",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folded_texts": {
+          "name": "folded_texts",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -4841,21 +4809,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "knowledge_tables_columns_idx": {
-          "name": "knowledge_tables_columns_idx",
-          "columns": [
-            {
-              "expression": "folded_columns",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },

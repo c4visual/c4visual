@@ -1175,17 +1175,16 @@ export const knowledgeTables = pgTable(
     name: text("name").notNull(),
     columns: jsonb("columns").$type<readonly DictionaryColumn[]>().notNull(),
     columnCount: integer("column_count").notNull(),
-    /** Its name and the names of its columns as the search compares them, and which of them are keys. */
+    /** Its name as the search compares it, the names of its columns, each between two line breaks, and which of them are keys. */
     foldedName: text("folded_name").notNull(),
-    foldedColumns: text("folded_columns").array().notNull(),
+    foldedNames: text("folded_names").notNull(),
     foldedKeys: text("folded_keys").array().notNull(),
+    /** The descriptions of its columns the same way, a line each. */
+    foldedTexts: text("folded_texts").notNull(),
     /** The SHA-256 of the columns: a table with another one has changed. */
     fingerprint: text("fingerprint").notNull(),
   },
-  (table) => [
-    index("knowledge_tables_source_idx").on(table.source),
-    index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
-  ],
+  (table) => [index("knowledge_tables_source_idx").on(table.source)],
 );
 
 /** The tables of a state. */
