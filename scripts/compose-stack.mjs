@@ -28,19 +28,20 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** The compose file that builds the image from this checkout, layered over compose.yaml. */
 export const BUILD_FILE = "compose.build.yaml";
-/** The same for the image of the optional knowledge container (ADR-0053). */
+
+/** The same for the optional knowledge container (ADR-0053), layered over {@link BUILD_FILE}. */
 export const KNOWLEDGE_BUILD_FILE = "compose.build.knowledge.yaml";
 
 /**
  * The environment of the compose commands, without the deployment's variables (and the E2E's mock
- * IdP's) and Compose's own choice of profiles: they would win over the env file.
+ * IdP's): in Compose's interpolation they would win over the env file.
  */
 export function composeEnv(env = process.env) {
   return Object.fromEntries(
     Object.entries(env).filter(
       ([name]) =>
-        !/^(C4V_|POSTGRES_|MOCK_OIDC_|ANTHROPIC_)/.test(name) &&
-        !["DATABASE_URL", "COMPOSE_PROFILES"].includes(name),
+        !/^(C4V_|POSTGRES_|MOCK_OIDC_|ANTHROPIC_|COMPOSE_PROFILES$)/.test(name) &&
+        name !== "DATABASE_URL",
     ),
   );
 }
@@ -112,7 +113,7 @@ const IMAGE_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/;
 
 /**
  * The stack options both scripts take: `--port <n>`, `--project <name>`, `--image <tag>`,
- * `--no-build`, `--keep`, `--keep-image`, and `--knowledge-image <tag>` where the defaults have one. With `rest`, everything after `--` is returned as `rest` (for another
+ * `--no-build`, `--keep`, `--keep-image`. With `rest`, everything after `--` is returned as `rest` (for another
  * tool); without it `--` is an unknown argument. `hint` is appended to the unknown-argument error.
  */
 export function parseStackArgs(argv, defaults, { rest: takesRest = false, hint = "" } = {}) {
@@ -132,8 +133,6 @@ export function parseStackArgs(argv, defaults, { rest: takesRest = false, hint =
     if (arg === "--port") options.port = Number(argv[++i]);
     else if (arg === "--project") options.project = argv[++i];
     else if (arg === "--image") options.image = argv[++i];
-    else if (arg === "--knowledge-image" && "knowledgeImage" in defaults)
-      options.knowledgeImage = argv[++i];
     else if (arg === "--no-build") options.build = false;
     else if (arg === "--keep") options.keep = true;
     else if (arg === "--keep-image") options.keepImage = true;
@@ -150,12 +149,6 @@ export function parseStackArgs(argv, defaults, { rest: takesRest = false, hint =
   if (typeof options.image !== "string" || !IMAGE_REFERENCE.test(options.image)) {
     throw new Error("--image needs an image tag such as c4visual:mine");
   }
-  if (
-    "knowledgeImage" in defaults &&
-    (typeof options.knowledgeImage !== "string" || !IMAGE_REFERENCE.test(options.knowledgeImage))
-  ) {
-    throw new Error("--knowledge-image needs an image tag such as c4visual-knowledge:mine");
-  }
   return options;
 }
 
@@ -167,25 +160,6 @@ export async function removeImage(images, runner = run) {
   const names = [images].flat();
   if (names.length > 0) await runner("docker", ["image", "rm", ...names]).catch(() => undefined);
 }
-
-/** What switches the knowledge container on in an env file: the profile, its image and a random credential. */
-export const knowledgeSettings = (image) => ({
-  COMPOSE_PROFILES: "knowledge",
-  C4V_KNOWLEDGE_IMAGE: image,
-  C4V_KNOWLEDGE_TOKEN: randomBytes(32).toString("base64url"),
-});
-
-/**
- * `node -e` with host and port behind it prints `open` when a TCP connection succeeds within 4 seconds, else the
- * error's code or `timeout`: what a container reaches, asked from its inside.
- */
-export const CONNECT = `
-  const [host, port] = process.argv.slice(1);
-  const socket = require("node:net").connect({ host, port: Number(port) });
-  const done = (text) => { console.log(text); process.exit(0); };
-  socket.on("connect", () => done("open"));
-  socket.on("error", (error) => done(error.code));
-  setTimeout(() => done("timeout"), 4000);`;
 
 /** A variable name an env file can carry. */
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
@@ -243,14 +217,13 @@ export function envFileContents({
  * (each random, the hash absent, when left out): a stack whose volumes outlive it, the demo, starts
  * again with the password its database was created with. `adminUsername` is the local admin's
  * user name (default `admin`; the demo gives that name to a local account, ADR-0038). `runner`
- * runs the compose commands (as `run`; tests pass one that records them). With `knowledgeImage` the optional
- * knowledge container runs as well, from that image; without it the stack is that of an install that never
- * switched it on.
+ * runs the compose commands (as `run`; tests pass one that records them).
+ * `knowledgeImage` switches the knowledge container on (ADR-0053: the profile `knowledge`) with this image and a
+ * fresh credential; `build` and `remove` then take both images.
  */
 export function createStack({
   project,
   image,
-  knowledgeImage,
   port,
   version = project,
   publicUrl = `http://127.0.0.1:${port}`,
@@ -260,6 +233,7 @@ export function createStack({
   work: lasting,
   secrets = {},
   adminUsername = "admin",
+  knowledgeImage,
   runner = run,
 }) {
   if (lasting !== undefined) mkdirSync(lasting, { recursive: true });
@@ -278,7 +252,16 @@ export function createStack({
     sessionSecret: secrets.sessionSecret ?? randomBytes(32).toString("base64url"),
     adminUsername: admin.username,
     adminPasswordHash: secrets.adminPasswordHash,
-    extra: { ...env, ...(knowledgeImage ? knowledgeSettings(knowledgeImage) : {}) },
+    extra: {
+      ...env,
+      ...(knowledgeImage === undefined
+        ? {}
+        : {
+            COMPOSE_PROFILES: "knowledge",
+            C4V_KNOWLEDGE_IMAGE: knowledgeImage,
+            C4V_KNOWLEDGE_TOKEN: randomBytes(32).toString("base64url"),
+          }),
+    },
   };
   writeFileSync(envFile, envFileContents(settings));
 
@@ -290,9 +273,12 @@ export function createStack({
   // The build adds compose.build.yaml, the build from this checkout (compose.yaml pulls the
   // released image), after compose.yaml and before the stack's own files.
   const buildFileArgs = [
-    ...["compose.yaml", BUILD_FILE, ...(knowledgeImage ? [KNOWLEDGE_BUILD_FILE] : [])],
+    "compose.yaml",
+    BUILD_FILE,
+    ...(knowledgeImage === undefined ? [] : [KNOWLEDGE_BUILD_FILE]),
     ...files,
   ].flatMap((f) => ["-f", f]);
+  const images = [image, ...(knowledgeImage === undefined ? [] : [knowledgeImage])];
   /** `docker compose -p <project> [-f …] --env-file <envFile> …args` (options as for `run`). */
   const compose = (args, extra) =>
     runner(
@@ -312,7 +298,9 @@ export function createStack({
     work,
     envFile,
     compose,
-    /** Builds `image`, and `knowledgeImage` when there is one, from the Dockerfile of this checkout. */
+    /** The stack's runner, for commands beside compose. */
+    run: runner,
+    /** Builds `image` from the Dockerfile of this checkout (compose.build.yaml). */
     async build(extra) {
       // .git is deliberately outside Docker's context; stamp the exact checked-out source here.
       const source = await runner("git", ["rev-parse", "HEAD"]);
@@ -331,7 +319,7 @@ export function createStack({
           "--build-arg",
           `C4V_COMMIT=${commit}`,
           "c4visual",
-          ...(knowledgeImage ? ["knowledge"] : []),
+          ...(knowledgeImage === undefined ? [] : ["knowledge"]),
         ],
         extra,
       );
@@ -381,7 +369,7 @@ export function createStack({
     /**
      * The teardown at the end of a run: `down`, then the images compose built for this
      * project alone, the ones it named `<project>-<service>` itself (the E2E's mock IdP and mock
-     * provider). With `image`, the stack's images go too: a run that built it passes true, so no
+     * provider). With `image`, the stack's image goes too: a run that built it passes true, so no
      * run leaves an image behind (a session's own tag would stay for good). An image that is not
      * there, or that another stack still runs, stays without an error. Not `down --rmi local`:
      * Compose 5 takes every image the project can build with it, the stack's own tag included.
@@ -391,9 +379,10 @@ export function createStack({
       const listed = await compose(["config", "--images"]).catch(() => undefined);
       const own = (listed?.stdout.toString("utf8") ?? "")
         .split(/\r?\n/)
-        .filter((name) => name !== image && name.startsWith(`${project}-`) && !/[:/@]/.test(name));
-      const built = [image, ...(knowledgeImage ? [knowledgeImage] : [])];
-      await removeImage([...own, ...(withImage ? built : [])], runner);
+        .filter(
+          (name) => !images.includes(name) && name.startsWith(`${project}-`) && !/[:/@]/.test(name),
+        );
+      await removeImage([...own, ...(withImage ? images : [])], runner);
     },
     /** Stops the stack and removes its containers; the volumes and their data stay. */
     stop: (extra) => compose(["down", "--remove-orphans"], extra),

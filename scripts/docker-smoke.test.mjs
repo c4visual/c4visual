@@ -21,27 +21,24 @@ import {
   reportAsReader,
 } from "./docker-smoke.mjs";
 
-test("defaults: build, port 3999, project c4visual-smoke, both images tagged smoke, tear down", () => {
+test("defaults: build, port 3999, project c4visual-smoke, image c4visual:smoke, tear down", () => {
   expect(parseArgs([])).toEqual({
     port: 3999,
     project: "c4visual-smoke",
     image: "c4visual:smoke",
-    knowledgeImage: "c4visual-knowledge:smoke",
     build: true,
     keep: false,
     keepImage: false,
   });
 });
 
-test("--project, --image and --knowledge-image give a parallel session its own stack", () => {
+test("--project and --image give a parallel session its own stack", () => {
   expect(
     parseArgs([
       "--project",
       "c4visual-smoke-151",
       "--image",
       "c4visual:smoke-151",
-      "--knowledge-image",
-      "c4visual-knowledge:smoke-151",
       "--port",
       "3151",
     ]),
@@ -49,7 +46,6 @@ test("--project, --image and --knowledge-image give a parallel session its own s
     port: 3151,
     project: "c4visual-smoke-151",
     image: "c4visual:smoke-151",
-    knowledgeImage: "c4visual-knowledge:smoke-151",
     build: true,
     keep: false,
     keepImage: false,
@@ -111,7 +107,6 @@ test("refuses unknown arguments, bad ports, project names and image tags", () =>
   expect(() => parseArgs(["--port", "0"])).toThrow(/port number/);
   expect(() => parseArgs(["--project", "Smoke"])).toThrow(/--project needs/);
   expect(() => parseArgs(["--image"])).toThrow(/--image needs/);
-  expect(() => parseArgs(["--knowledge-image"])).toThrow(/--knowledge-image needs/);
 });
 
 test("the restore asks postgres over TCP, as compose.yaml's healthcheck does, before pg_restore", () => {

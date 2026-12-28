@@ -1,9 +1,9 @@
 // Smoke test of the Docker deployment (compose.yaml, Dockerfile), run by CI and locally:
 //
-//   pnpm docker-smoke [--port <n>] [--project <name>] [--image <tag>] [--knowledge-image <tag>] [--no-build]
-//                     [--keep] [--keep-image] [--upgrade-from <tested|previous|version,…>]
+//   pnpm docker-smoke [--port <n>] [--project <name>] [--image <tag>] [--no-build] [--keep]
+//                     [--keep-image] [--upgrade-from <tested|previous|version,…>]
 //
-// Builds both images (default tags c4visual:smoke and c4visual-knowledge:smoke), starts the stack as a compose project (default
+// Builds the image (default tag c4visual:smoke), starts the stack as a compose project (default
 // `c4visual-smoke`) with a throwaway configuration (random secrets, the local admin with a hash
 // from hash-password.mjs; scripts/compose-stack.mjs, shared with scripts/e2e.mjs), and checks:
 // health, the web app (shell, deep link, an asset), the MCP endpoint, a login, an upload of
@@ -12,8 +12,6 @@
 // hooks, third-party notices, the demo company's files below /app/demo), a PostgreSQL restart under
 // the running server (503 meanwhile, then the first signed-in request), git over HTTP with an API
 // token (clone, push one commit to main through the hooks of the read-only container, fetch it),
-// the optional knowledge container, switched on (ADR-0053: connected with the server's version, a self-test
-// job there and back, its limits, no secret but its credential, the server in reach and PostgreSQL not),
 // change proposals (one open with a comment, one declined with its archived head),
 // default-off/keyless AI, real deterministic interview consent/submit plus a paused draft (no
 // provider calls), and the backup and restore of docs/operate/backup.md (git bundle with the
@@ -24,7 +22,7 @@
 // Then, on the same image and port, the quick start (compose.quickstart.yaml as the project
 // `<project>-quickstart`, scripts/quick-start-smoke.mjs): no env file, the generated admin
 // password signs in, a restart keeps it; not with --keep, whose stack still holds the port.
-// Last, passed or failed, the images the run built are removed unless --keep or
+// Last, passed or failed, the image the run built is removed unless --keep or
 // --keep-image.
 //
 // With --upgrade-from it tests an upgrade instead (project `<project>-upgrade`), from one release after
@@ -52,7 +50,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { CONNECT, createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
+import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
 import {
   checkAppData,
@@ -77,13 +75,8 @@ import {
 let example = path.join(ROOT, "examples", "muster-fertigung");
 /** The folders the image carries below /app/demo: the demo company and its layer. */
 export const DEMO_FOLDERS = ["demo-company", "demo-company-layer"];
-// The images are the tags this script builds and starts; with --no-build it starts the ones there.
-export const DEFAULTS = {
-  port: 3999,
-  project: "c4visual-smoke",
-  image: "c4visual:smoke",
-  knowledgeImage: "c4visual-knowledge:smoke",
-};
+// The image is the tag this script builds and starts; with --no-build it starts the one there.
+export const DEFAULTS = { port: 3999, project: "c4visual-smoke", image: "c4visual:smoke" };
 
 /**
  * compose.yaml's postgres healthcheck: over TCP, which the temporary server of initdb on a fresh
@@ -435,129 +428,6 @@ async function checkContainer() {
     notices.startsWith("C4visual third-party notices") && /^fastify \d/m.test(notices),
     "the image contains THIRD-PARTY-NOTICES.txt",
   );
-}
-
-/** What Docker says about the container of a service. */
-async function inspectService(service) {
-  const id = (await compose(["ps", "--quiet", service])).stdout.toString("utf8").trim();
-  const { stdout } = await run("docker", ["inspect", id]);
-  return JSON.parse(stdout.toString("utf8"))[0];
-}
-
-/** The state of the knowledge container as admins see it, once `ready` says so; at most half a minute. */
-async function knowledgeState(cookie, ready, what) {
-  let answer;
-  for (let tries = 0; tries < 30; tries++) {
-    answer = await request("GET", "/api/v1/admin/knowledge-container", { cookie });
-    if (answer.status === 200 && ready(answer.json)) return answer.json;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error(`check failed: ${what} (${answer.status} ${answer.text.slice(0, 500)})`);
-}
-
-/** The optional knowledge container (ADR-0053 §3): it works, it is closed in, and it reaches the server only. */
-async function checkKnowledge(cookie) {
-  const connected = await knowledgeState(
-    cookie,
-    ({ state }) => state === "connected",
-    "the knowledge container is connected",
-  );
-  check(
-    connected.version === connected.serverVersion,
-    `the knowledge container is connected, with the server's version (${connected.version})`,
-  );
-  const started = await request("POST", "/api/v1/admin/knowledge-container/self-test", { cookie });
-  check(started.status === 200, "its self-test starts");
-  const { selfTest } = await knowledgeState(
-    cookie,
-    (json) => json.selfTest !== null && json.jobs.length === 0,
-    "the self-test ends",
-  );
-  check(
-    selfTest.status === "done",
-    `the self-test went to the container and back (${selfTest.reason ?? "no error"})`,
-  );
-
-  const { Config, HostConfig, Mounts, NetworkSettings } = await inspectService("knowledge");
-  check(
-    HostConfig.ReadonlyRootfs &&
-      HostConfig.CapDrop?.join() === "ALL" &&
-      HostConfig.SecurityOpt?.includes("no-new-privileges:true") &&
-      HostConfig.Memory === 1024 ** 3 &&
-      HostConfig.MemorySwap === HostConfig.Memory &&
-      HostConfig.NanoCpus === 2e9 &&
-      HostConfig.PidsLimit === 256 &&
-      /size=64m/.test(HostConfig.Tmpfs?.["/tmp"] ?? ""),
-    "it is read-only, without capabilities, with limits on memory, processors, processes and /tmp",
-  );
-  check(
-    Mounts.length === 0 &&
-      Object.keys(NetworkSettings.Ports ?? {}).length === 0 &&
-      Object.keys(NetworkSettings.Networks).join() === `${stack.project}_knowledge`,
-    "it has no volume, no port and one network",
-  );
-  const secrets = Config.Env.map((line) => line.split("=")[0]).filter((name) =>
-    /SECRET|PASSWORD|TOKEN|KEY|DATABASE/.test(name),
-  );
-  check(
-    secrets.every((name) => name.startsWith("C4V_KNOWLEDGE_TOKEN")),
-    "it holds no secret but its credential",
-  );
-  const inside = async (service, command) => (await exec(service, command)).toString("utf8").trim();
-  check((await inside("knowledge", ["id", "-u"])) !== "0", "it runs as a non-root user");
-  const tools = await inside("knowledge", [
-    "sh",
-    "-c",
-    "for tool in git npm psql; do command -v $tool; done; ls /app",
-  ]);
-  check(
-    tools.split(/\s+/).toSorted().join() ===
-      "LICENSE,THIRD-PARTY-NOTICES.txt,c4visual-knowledge.cdx.json,health.mjs,knowledge.mjs",
-    "its image has no git and nothing of the web app or the server",
-  );
-
-  const { Networks } = (await inspectService("postgres")).NetworkSettings;
-  const [{ IPAddress: database }] = Object.values(Networks);
-  const connect = (service, host, port) =>
-    inside(service, ["node", "-e", CONNECT, host, String(port)]);
-  const [server, byName, byAddress, control] = await Promise.all([
-    connect("knowledge", "c4visual", 3000),
-    connect("knowledge", "postgres", 5432),
-    connect("knowledge", database, 5432),
-    connect("c4visual", database, 5432),
-  ]);
-  check(server === "open", "it reaches the server");
-  check(
-    byName !== "open" && byAddress !== "open" && control === "open",
-    `it reaches PostgreSQL neither by name (${byName}) nor by address (${byAddress}), the server does`,
-  );
-  // The same credential, from where the container stands, on a route of everybody else.
-  const other = await inside("knowledge", [
-    "node",
-    "-e",
-    `fetch("http://c4visual:3000/api/v1/refs", { headers: { authorization: "Bearer " + process.env.C4V_KNOWLEDGE_TOKEN } }).then((r) => console.log(r.status))`,
-  ]);
-  check(other === "401", "its credential opens no other route");
-
-  // Killed, it comes back and takes the next job.
-  await compose(["kill", "knowledge"]);
-  await compose(["up", "-d", "--wait", "--no-deps", "knowledge"]);
-  const again = await request("POST", "/api/v1/admin/knowledge-container/self-test", { cookie });
-  check(again.status === 200, "killed and started again, it gets another self-test");
-  const second = await knowledgeState(
-    cookie,
-    (json) => json.jobs.length === 0 && json.selfTest?.id !== selfTest.id,
-    "the second self-test ends",
-  );
-  check(second.selfTest.status === "done", "the second self-test went there and back");
-
-  // Its requests for work stay open; they must not hold up a server that stops (Docker kills after 10 s).
-  const stopping = Date.now();
-  await compose(["stop", "--timeout", "10", "c4visual"]);
-  const seconds = (Date.now() - stopping) / 1000;
-  check(seconds < 5, `the server stops while the container waits (${seconds.toFixed(1)} s)`);
-  await inside("knowledge", ["node", "health.mjs"]);
-  await waitHealthy();
 }
 
 /** SHA-256 of every file of the demo folders in this checkout, by path below /app/demo. */
@@ -2112,8 +1982,7 @@ async function upgradeSmoke(options) {
     console.error(`\n${error instanceof Error ? error.message : error}`);
   }
   await removeImage(pulled);
-  if (options.build && !options.keepImage && !options.keep)
-    await removeImage([options.image, options.knowledgeImage]);
+  if (options.build && !options.keepImage && !options.keep) await removeImage(options.image);
   if (failed.length > 0) console.error(`Upgrade test failed from ${failed.join(", ")}.`);
   return failed.length > 0 ? 1 : 0;
 }
@@ -2216,7 +2085,6 @@ async function main(options) {
   stack = createStack({
     project: options.project,
     image: options.image,
-    knowledgeImage: options.knowledgeImage,
     port: options.port,
     version: "smoke",
     publicUrl: `http://localhost:${options.port}`,
@@ -2226,7 +2094,7 @@ async function main(options) {
   let failed = false;
   try {
     if (options.build) {
-      console.log(`Building ${options.image} and ${options.knowledgeImage} ...`);
+      console.log(`Building ${stack.image} ...`);
       await stack.build({ echo: true, detailLines: 5 });
     }
     await stack.hashAdmin({ detailLines: 5 });
@@ -2242,7 +2110,6 @@ async function main(options) {
     await checkMcp(cookie);
     await checkContainer();
     await checkDemoFiles();
-    await checkKnowledge(cookie);
     await checkDatabaseRestart(cookie);
     const { pushed } = await gitPush(cookie, uploaded);
     const proposals = await createProposals(cookie, pushed);
@@ -2286,10 +2153,9 @@ async function main(options) {
       console.error(`\n${error instanceof Error ? error.message : error}`);
     });
   }
-  // Nothing of the run stays in Docker: the images it built go last, passed or failed.
-  // With --no-build the images are someone else's and stay.
-  if (!options.keep && options.build && !options.keepImage)
-    await removeImage([options.image, options.knowledgeImage]);
+  // Nothing of the run stays in Docker: the image it built goes last, passed or failed.
+  // With --no-build the image is someone else's and stays.
+  if (!options.keep && options.build && !options.keepImage) await removeImage(options.image);
   return failed ? 1 : 0;
 }
 

@@ -9,7 +9,6 @@ import {
   composeEnv,
   createStack,
   envFileContents,
-  KNOWLEDGE_BUILD_FILE,
   parseStackArgs,
   removeImage,
   run,
@@ -202,7 +201,6 @@ test("the compose commands do not see the deployment's variables of the caller's
       C4V_IMAGE: "other:tag",
       POSTGRES_PASSWORD: "x",
       DATABASE_URL: "postgres://",
-      COMPOSE_PROFILES: "knowledge",
       MOCK_OIDC_PORT: "3997",
       ANTHROPIC_API_KEY: "test-key-must-not-enter-disposable-stack",
       ANTHROPIC_API_KEY_FILE: "/private/key-path",
@@ -339,7 +337,7 @@ test("both scripts end with remove, passed or failed, and take the image only wh
   const smoke = teardown("docker-smoke.mjs");
   expect(smoke).toContain("await stack.remove().catch(");
   const last =
-    "if (!options.keep && options.build && !options.keepImage)\n    await removeImage([options.image, options.knowledgeImage]);";
+    "if (!options.keep && options.build && !options.keepImage) await removeImage(options.image);";
   expect(smoke).toContain(last);
   expect(smoke.indexOf("quickStartSmoke(")).toBeGreaterThan(smoke.indexOf("stack.remove()"));
   expect(smoke.indexOf(last)).toBeGreaterThan(smoke.indexOf("quickStartSmoke("));
@@ -430,43 +428,6 @@ test("the build layers the stack's own compose files after the build file", asyn
   }
 });
 
-test("with a knowledge image the stack switches the container on, builds both images and removes both", async () => {
-  const calls = [];
-  const commit = "1234567890abcdef1234567890abcdef12345678";
-  const options = {
-    ...defaults,
-    runner: async (command, args) => {
-      calls.push([command, args]);
-      return { stdout: Buffer.from(`${commit}\n`) };
-    },
-  };
-  const stack = createStack({ ...options, knowledgeImage: "c4visual-knowledge:test" });
-  const without = createStack(options);
-  try {
-    const env = readFileSync(stack.envFile, "utf8");
-    expect(env).toMatch(
-      /^COMPOSE_PROFILES=knowledge\nC4V_KNOWLEDGE_IMAGE=c4visual-knowledge:test\nC4V_KNOWLEDGE_TOKEN=[\w-]{32,}$/m,
-    );
-    expect(readFileSync(without.envFile, "utf8")).not.toMatch(/KNOWLEDGE|COMPOSE_PROFILES/);
-    await stack.build();
-    const [, build] = calls.at(-1);
-    expect(build.filter((_, i) => build[i - 1] === "-f")).toEqual([
-      ...["compose.yaml", BUILD_FILE, KNOWLEDGE_BUILD_FILE],
-    ]);
-    expect(build.slice(-2)).toEqual(["c4visual", "knowledge"]);
-    await stack.remove({ image: true });
-    expect(calls.at(-1)).toEqual([
-      "docker",
-      ["image", "rm", "c4visual:test", "c4visual-knowledge:test"],
-    ]);
-  } finally {
-    stack.dispose();
-    without.dispose();
-  }
-  // Only the scripts that start the container know the option.
-  expect(() => parseStackArgs(["--knowledge-image", "x"], defaults)).toThrow(/unknown argument/);
-});
-
 test("compose.build.yaml builds the c4visual service from this checkout and names the local tag", () => {
   const build = readFileSync(new URL(`../${BUILD_FILE}`, import.meta.url), "utf8");
   // Its image name, c4visual:local by default, is held by scripts/quick-start.test.mjs.
@@ -521,4 +482,38 @@ test("run: a child that exits 0 without reading its input still rejects", async 
     { input, env: process.env },
   );
   expect(read.stdout.toString()).toBe(String(input.length));
+});
+
+test("knowledgeImage switches the second container on: built, started and removed with the first", async () => {
+  const calls = [];
+  const stack = createStack({
+    project: "c4visual-test",
+    image: "c4visual:test",
+    knowledgeImage: "c4visual-knowledge:test",
+    port: 3990,
+    runner: async (command, args) => {
+      calls.push([command, ...args].join(" "));
+      return { stdout: Buffer.from(command === "git" ? "a".repeat(40) : "") };
+    },
+  });
+  try {
+    const env = readFileSync(stack.envFile, "utf8");
+    expect(env).toContain(
+      "COMPOSE_PROFILES=knowledge\nC4V_KNOWLEDGE_IMAGE=c4visual-knowledge:test\n",
+    );
+    expect(env).toMatch(/^C4V_KNOWLEDGE_TOKEN=\S{40,}$/m);
+    await stack.build();
+    expect(calls.at(-1)).toContain(
+      "-f compose.yaml -f compose.build.yaml -f compose.build.knowledge.yaml ",
+    );
+    expect(calls.at(-1)).toMatch(/ c4visual knowledge$/);
+    await stack.remove({ image: true });
+    expect(calls.at(-1)).toBe("docker image rm c4visual:test c4visual-knowledge:test");
+  } finally {
+    stack.dispose();
+  }
+  // Without it nothing of the container is there.
+  const plain = createStack({ project: "c4visual-test", image: "c4visual:test", port: 3990 });
+  expect(readFileSync(plain.envFile, "utf8")).not.toContain("KNOWLEDGE");
+  plain.dispose();
 });

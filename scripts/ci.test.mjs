@@ -636,7 +636,7 @@ test("docker and e2e end by trimming the build cache, also after a failed or can
     // The image the job's stacks shared; --force also when the build never produced it.
     docker: [
       "Remove the image and trim the Docker build cache",
-      `docker image rm --force ${SMOKE.image} ${SMOKE.knowledgeImage} && ${TRIM}`,
+      `docker image rm --force ${SMOKE.image} && ${TRIM}`,
     ],
     e2e: [
       "Remove the image and trim the Docker build cache",
