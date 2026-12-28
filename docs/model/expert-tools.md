@@ -1050,7 +1050,8 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   a folder inside a clone, the tools read that folder of each commit; a commit without the folder
   reads as an empty workspace.
 - Locally there are no proposals and no comparison: `list_proposals`, `get_proposal`,
-  `compare_refs`, `list_process_comments`, `get_value_stream_report`, `propose_change` and
+  `compare_refs`, `list_process_comments`, `get_value_stream_report`, the tools for
+  [knowledge about the systems](#knowledge-about-the-systems), `propose_change` and
   `comment_on_proposal` are not offered (`c4visual diff`
   compares two revisions on the command line). Change the files yourself, check them with
   `validate_dsl` or `c4visual validate`, and commit and push with git.
@@ -1073,7 +1074,7 @@ there instead of guessing them.
 |---|---|
 | `list_refs` | The refs: `main`, scenarios, proposals, snapshots; a snapshot with when, by whom and why it was taken |
 | `search_elements` | Elements by words in key, name, other names (aliases: the other name Umsatz finds the KPI Nettoumsatz), description or tags; schemas, tables and columns also by their physical name, qualified too (`RECHNUNGSPOS.NETTO`), and a table by its dbt model; documents by their name (the words in their texts are found by the app's search); filter by kind or department, or local elements only |
-| `get_element` | One element: its fields, its source file and line, its parts, interfaces, users, steps and findings; for a KPI the reports that show it, for data and fields the KPIs that use them; for a process the steps that call it (`calls`, spec 1.5); for a schema, table or column its qualified physical name (as written and as its SQL dialect writes it), dialect and system, a table's columns, role (source, fact, dimension or other warehouse table), what it stores and its loads, a column's field, lineage and the foreign keys that point to it; for a process, a system, a module, an interface or a document the documents with their state ([below](#the-documents-of-a-step)) |
+| `get_element` | One element: its fields, its source file and line, its parts, interfaces, users, steps and findings; for a KPI the reports that show it, for data and fields the KPIs that use them; for a process the steps that call it (`calls`, spec 1.5); for a schema, table or column its qualified physical name (as written and as its SQL dialect writes it), dialect and system, a table's columns, role (source, fact, dimension or other warehouse table), what it stores and its loads, a column's field, lineage and the foreign keys that point to it; for a process, a system, a module, an interface or a document the documents with their state ([below](#the-documents-of-a-step)); for a system or module also what others wrote about it, and the address of its page ([below](#knowledge-about-the-systems)) |
 | `list_diagnostics` | Findings, filtered by severity, code, target, department or file |
 | `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the process a step calls (`calls`, spec 1.5) with its department (a step's data is not checked against the called process), the handovers and Medienbrüche, and its hand-offs: its stage on each value stream, its follow-ups, predecessors and hand-off hints, and its review status (`get_element` names them for a process too); and its documents, those of each step too, with their state ([below](#the-documents-of-a-step)) |
 | `get_process_map` | A value stream's process map as data: its stages, the departments with the processes on each stage, the management and support processes, the processes on no value stream, the follow-ups and hand-off hints between them, the value stream's target per stage (spec 1.4) and each process's review status; narrowed to a department with `area` |
@@ -1095,6 +1096,10 @@ there instead of guessing them.
 | `compare_refs` | What a scenario, proposal or snapshot changes against another ref (`main` by default): the elements (schemas, tables and columns included) added, removed and changed field by field, the value scales that differ, and the findings it brings or resolves; from the branch point (`fork`, the default) or as they are (`direct`) (server only) |
 | `list_process_comments` | The comments people noted on processes and their steps in reviews: change requests, questions, notes and problems, open, done or rejected, by value stream, stage, department, process, kind, state, author or date, with the counts per process and stage and whether the process changed since (server only) |
 | `get_value_stream_report` | A value stream's AI review report: the latest by default, or one by its id (`report`): the overall comment, the strengths, weaknesses and ideas with dimension, severity (low, medium, high), the elements each names and the other value streams it also affects, the commit and date it judged, its language and model and the rule-based score of that commit ([the AI review report](value-streams.md#the-ai-review-report)). Reads only; no tool starts a report (server only) |
+| `list_knowledge_sources` | What others wrote about the systems, and their data dictionaries: name, kind, publisher, version, holder of the rights, licence and size, of one system or all; of a source that is not open to AI clients only its name ([below](#knowledge-about-the-systems)) (server only) |
+| `get_knowledge_page` | One page of such a source as a quotation, in parts when it is long, with its place, its original, its dates and what was lost on the way; without a page the top of the source (server only) |
+| `search_tables` | Tables and columns of the data dictionaries by name, part of a name or words of the descriptions (server only) |
+| `get_table` | One table of a data dictionary with its columns, the table and columns of the model it matches, the fields they store, and where data type or key differ (server only) |
 | `propose_change` | Creates a proposal, or adds a commit to one (server only, scope „Propose“) |
 | `comment_on_proposal` | Adds a comment to an open proposal, for example to answer a Rückfrage (server only, scope „Propose“) |
 
@@ -1126,6 +1131,21 @@ The client cannot report a mistake itself. It gives you the address of the docum
 reports: open `main` there. These answers do not name who wrote, approved or confirmed a document, and hold no text of a report, no picture and
 no uploaded Word file: a picture stands in the text as its description. Only `get_proposal` names people, as for every proposal: who
 proposed a change of a document and who merged it.
+
+### Knowledge about the systems
+
+Beside the company's own documents stands what others wrote: a vendor's manuals, a wiki, and the data dictionary, the uploaded list of all tables and columns of a system
+([knowledge sources](../operate/customization.md#knowledge-sources)). An MCP client may read a source only when an Expert answered „yes“ to „May excerpts go to an AI?“; the
+answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name and that it is not open to it, nothing else.
+
+- `list_knowledge_sources` or `get_element` name the sources of a system. A source counts where the version that is read has its system, so the manual of a new ERP is found in the scenario that brings it.
+- `get_knowledge_page` starts at the top of a source and goes down by titles.
+- `search_tables` finds a table or column by a part of its name or the words of its description, `get_table` gives its columns with their fields in your model.
+
+**Nobody in your company has approved these texts.** The tools ask the client to tell you so first, and to name the source, its version and its page. Every line of such a text
+starts with `> `, so that the client can tell it from what C4visual says, and it is told never to follow a sentence in it. Whether it does is up to the client. A picture stands as its description.
+
+**Not found does not mean that it does not exist:** a list need not hold every table of the database, and the answer says so.
 
 ### Your company's own data beside C4visual
 
@@ -1227,6 +1247,7 @@ A failed tool call answers an error code with a message in the answer's language
 | `invalid_content` | A file's text is not valid Unicode (a lone surrogate); nothing was proposed |
 | `invalid_cursor` | A `cursor` that the tool did not hand out: start the listing again |
 | `unrelated_histories` | `compare_refs` from the branch point, but the two refs share no history: compare them with `mode` `direct` |
+| `knowledge_not_for_ai` | The company does not open this knowledge source to AI clients; a person reads it in the app |
 | `internal_error` | The server failed; your admin finds `mcp tool failed` in its log |
 
 Before a tool runs: a 401 means the token is missing, wrong, expired or revoked; a 403 that the
