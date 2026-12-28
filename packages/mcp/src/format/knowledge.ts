@@ -176,17 +176,19 @@ export function sourceFactsOf(call: ToolCall, { ref, result }: McpCompiled, sour
   };
 }
 
-/** A dictionary has no page of its own in the app yet: that of its system stands for it, where its card is and a person reports a mistake. */
+/** Where a person reads a source, or what is below it: a page by its key, a table by `tableBelow`. Of one that is closed to an AI the page of its system. */
 export function addressOf(
   call: ToolCall,
   ref: string,
   { id, element, details }: KnowledgeSource,
-  page?: string,
+  below?: string,
 ): string | undefined {
-  return details === null || details.kind === "dictionary"
+  return details === null
     ? call.ctx.appPage?.(ref, element)
-    : knowledgeOf(call).address(ref, id, page);
+    : knowledgeOf(call).address(ref, id, below);
 }
+
+export const tableBelow = (table: string) => `tables/${table}`;
 
 /** Of a module its own, or that of its system. */
 function lifecycleOf(model: CompanyModel, key: ElementKey): string | undefined {

@@ -169,10 +169,13 @@ async function open(
     /** The answer to a new comment waits for it. */
     saved?: () => Promise<void>;
     states?: DocumentStatesResponse["documents"];
+    /** Names of the knowledge sources of whatever is asked for. */
+    sources?: readonly string[];
   } = {},
 ) {
   const written: unknown[] = [];
   const read: string[] = [];
+  const asked: string[] = [];
   const ref = options.ref ?? "main";
   const app = await renderApp({
     url: `/r/${encodeURIComponent(ref)}/process/${options.process ?? "angebot"}${options.search ?? ""}`,
@@ -180,6 +183,14 @@ async function open(
     workspace: { result: options.result ?? result, files, commit: COMMIT, documents: texts },
     ...(options.role === undefined ? {} : { session: session({ role: options.role }) }),
     routes: async ({ method, url, body }: ApiRequest) => {
+      if (url.startsWith("/api/v1/knowledge/sources?")) {
+        asked.push(new URL(url, "http://localhost").searchParams.get("element") ?? "");
+        const about = { element: "element:erp", ai: false, details: null };
+        const id = (at: number) => `0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a000${at}`;
+        return json(200, {
+          sources: (options.sources ?? []).map((name, at) => ({ ...about, id: id(at), name })),
+        });
+      }
       if (url.endsWith("/documents/states")) {
         return json(200, { commit: COMMIT, documents: options.states ?? [] });
       }
@@ -231,7 +242,7 @@ async function open(
   });
   await viewsSettled(app.queryClient);
   await queriesSettled(app.queryClient);
-  return { ...app, written, read };
+  return { ...app, written, read, asked };
 }
 
 const rail = () => screen.getByRole("region", { name: "Kommentare und Anleitungen" });
@@ -355,6 +366,25 @@ describe("„Anleitungen“ in the rail", () => {
     // A called process's documents stand with the step.
     await choose("M_versenden");
     expect(cards().map(([id]) => id)).toEqual(["packen", "laden"]);
+  });
+
+  test("below a step's documents one link leads to the knowledge about its system, with what there is", async () => {
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const { asked } = await open({ sources: ["Hersteller-Wiki"] });
+    const way = () => within(rail()).queryByRole("link", { name: "Wissen zu ERP" });
+    // Nothing chosen: nobody is asked about any system.
+    expect([way(), asked]).toEqual([null, []]);
+    await choose("S_pruefen");
+    await waitFor(() => expect(way()?.parentElement?.textContent).toContain("1 Wissensquelle"));
+    // Those of the steps in it, each once.
+    expect(way()?.parentElement?.textContent).toMatch(
+      /Wissen zu ERP \d+ Dokumente, 1 Wissensquelle$/,
+    );
+    expect(way()?.getAttribute("href")).toBe("/r/main/e/element%3Aerp#knowledge");
+    expect(asked).toEqual(["element:erp"]);
+    // A drawn task without a step has no system.
+    await choose("A_ablegen");
+    expect(way()).toBeNull();
   });
 
   test("„Alle Anleitungen“ widens the list and keeps the focus; the same step chosen again narrows it", async () => {

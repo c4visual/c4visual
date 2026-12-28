@@ -61,6 +61,7 @@ import { OneFormProvider, useOneFormHost } from "../edit/one-form";
 import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
+import { StepKnowledge } from "../knowledge/step-knowledge";
 import { isGhost } from "../landscape/drill-down";
 import { openCommentsOn } from "../process-comments/comments-data";
 import { ProcessCommentsPanel } from "../process-comments/comments-panel";
@@ -927,6 +928,15 @@ function Journey(props: {
                     className="min-h-0 flex-1"
                     action={
                       <>
+                        <StepKnowledge
+                          currentRef={currentRef}
+                          compiled={props.compiled}
+                          system={
+                            props.process.steps.find(({ id }) => id === instructionStep.chosen?.id)
+                              ?.system
+                          }
+                          visible={visible}
+                        />
                         <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-[18px] py-3 empty:hidden">
                           <WriteDocumentButton
                             currentRef={currentRef}

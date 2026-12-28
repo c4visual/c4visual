@@ -340,10 +340,12 @@ describe("the same documents elsewhere", () => {
   ])("the page of %s", async (key, expected) => {
     await open(`/r/main/e/${encodeURIComponent(key)}`);
     await screen.findByRole("link", { name: expected[0] });
-    const shown = screen
+    // Of a system or module they stand in „Wissen“, of everything else among the details.
+    const about = window.document.querySelector<HTMLElement>("[data-system-documents]");
+    const shown = (about === null ? screen : within(about))
       .getAllByRole("link")
       .filter((link) =>
-        decodeURIComponent(link.getAttribute("href") ?? "").includes("/e/document:"),
+        /\/e\/(documents\/)?document:/.test(decodeURIComponent(link.getAttribute("href") ?? "")),
       )
       .map((link) => link.textContent ?? "");
     expect(shown.toSorted()).toEqual(expected.toSorted());
