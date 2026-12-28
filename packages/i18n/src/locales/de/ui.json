@@ -1947,6 +1947,8 @@
         "testsPart_other": "{{count}} Testfälle, davon {{ready}} fertig",
         "testsReady_one": "{{count}} Testfall, fertig",
         "testsReady_other": "{{count}} Testfälle, alle fertig",
+        "testsUncovered_one": "{{count}} Schritt ohne Testfall",
+        "testsUncovered_other": "{{count}} Schritte ohne Testfall",
         "title": "Geänderte Prozesse",
         "uncovered": "Arbeitsanweisung fehlt jetzt"
       },
@@ -2470,6 +2472,8 @@
       "noRows": "In der Tabelle dieses Testfalls ist noch kein Schritt eingetragen.",
       "noTable": "Diesem Testfall fehlt noch die Tabelle mit den Schritten und dem erwarteten Ergebnis.",
       "notAllowed": "Sie können hier keine Dokumente schreiben. Dokumente einer Abteilung schreiben ihre Key-User, Dokumente zu Systemen die Experten, auf main, in einem Szenario oder in einem eigenen offenen Vorschlag.",
+      "openPointsIn_one": "{{count}} Punkt ist noch offen, in {{names}}.",
+      "openPointsIn_other": "{{count}} Punkte sind noch offen, in {{names}}.",
       "openPoints_one": "{{count}} Punkt ist noch offen.",
       "openPoints_other": "{{count}} Punkte sind noch offen.",
       "picture": {
@@ -2496,6 +2500,7 @@
         "title": "Bild einfügen",
         "uploading": "Wird eingefügt …"
       },
+      "quoted": "„{{name}}“",
       "reason": {
         "changed": "Erst entscheiden, welcher Text gilt",
         "ended": "Hier nicht mehr möglich",
@@ -8724,6 +8729,92 @@
       "label": "Design",
       "light": "Helles Design",
       "system": "Systemeinstellung"
+    }
+  },
+  "testCases": {
+    "branchTo": "weiter zu „{{to}}“",
+    "branchUnnamed": "Zweig ohne Namen",
+    "discard": {
+      "action": "Vorschläge verwerfen",
+      "help": "Die Vorschläge und Ihre Korrekturen werden gelöscht. Danach können Sie sich neue machen lassen.",
+      "title": "Vorschläge verwerfen?"
+    },
+    "failed": {
+      "budget_draft": "Der Prozess und seine Texte sind zusammen zu lang für einen Entwurf. Ihre Administration kann die Grenze erhöhen.",
+      "max_tokens": "Es wären zu viele Testfälle geworden. Versuchen Sie es noch einmal.",
+      "refusal": "Die KI hat diese Anfrage abgelehnt. Prüfen Sie, was in den Texten steht."
+    },
+    "kind": {
+      "branch": "Zweig",
+      "exception": "Ausnahme",
+      "normal": "Normalfall"
+    },
+    "notice": {
+      "confirm": "Diese Texte enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
+      "document": "der Text von „{{name}}“",
+      "missing": {
+        "elsewhere": "liegt in einem anderen System",
+        "size": "zu lang, die Texte zusammen passen nicht hinein",
+        "unreadable": "nicht lesbar"
+      },
+      "process": "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
+      "text": "Text von „{{name}}“"
+    },
+    "open": "Offen: {{question}}",
+    "openResult": "erwartetes Ergebnis klären",
+    "page": {
+      "action": "Testfälle entwerfen",
+      "noSteps": "Dieser Prozess hat noch keine Schritte. Zeichnen oder beschreiben Sie ihn zuerst.",
+      "notAllowed": "Sie können hier keine Testfälle entwerfen. Das tun die Key-User der Abteilung und die Experten, auf main oder in einem Szenario.",
+      "off": "Entwürfe mit KI sind ausgeschaltet.",
+      "subtitle": "Die KI schlägt Testfälle vor. Sie wählen aus, korrigieren und speichern.",
+      "title": "Testfälle entwerfen: {{process}}"
+    },
+    "pick": {
+      "all": "Alle auswählen",
+      "editNone": "Testfälle bearbeiten",
+      "edit_one": "{{count}} Testfall bearbeiten",
+      "edit_other": "{{count}} Testfälle bearbeiten",
+      "help": "Wählen Sie aus, was Sie behalten. Den Text korrigieren Sie im nächsten Schritt.",
+      "none": "Die KI hat keinen weiteren Testfall vorgeschlagen.",
+      "openResults_one": "{{count}} Ergebnis offen",
+      "openResults_other": "{{count}} Ergebnisse offen",
+      "sources": "Ergebnisse aus: {{names}}",
+      "title": "Vorgeschlagene Testfälle",
+      "way": "Weg: {{way}}"
+    },
+    "run": {
+      "changed": "Der Prozess wurde inzwischen geändert. Lesen Sie noch einmal, was gesendet wird.",
+      "failed": "Es sind keine Testfälle entstanden.",
+      "help": "Das kann einige Minuten dauern. Sie können die Seite verlassen: Die Vorschläge warten hier bis zu 24 Stunden auf Sie.",
+      "needs": "Bestätigen Sie, was gesendet wird",
+      "others": "Vorschläge warten auf Sie auch zu:",
+      "running": "Testfälle werden entworfen …",
+      "start": "Testfälle vorschlagen lassen"
+    },
+    "state": {
+      "covered": "Jeder Schritt hat einen Testfall.",
+      "help": "Das sagt C4visual aus den Zuordnungen der Testfälle, ohne KI.",
+      "step": "{{step}} ({{branch}})",
+      "title": "Was noch offen ist",
+      "unchecked": "Nicht geprüft: {{branches}}. Diese Zweige haben keinen eigenen Schritt.",
+      "unknown": "Die Zweige sind nicht bekannt, weil sich das Diagramm nicht lesen lässt.",
+      "untested": "Ohne Testfall: {{open}} von {{steps}} Schritten",
+      "whole": "Für den ganzen Prozess: {{names}}. Das zählt nicht für einzelne Schritte."
+    },
+    "write": {
+      "back": "Zurück zur Auswahl",
+      "cases": "Ausgewählte Testfälle",
+      "intro": "Prüfen Sie jeden Text, bevor Sie ihn speichern: Zahlen, Transaktionscodes, Namen von Feldern. Die KI kann sich irren.",
+      "missingName": "Geben Sie jedem Testfall einen Namen",
+      "missingText": "Ein Testfall hat keinen Text",
+      "remove": "Entfernen",
+      "save": "Speichern …",
+      "sources": "Woher die Ergebnisse kommen",
+      "sourcesNone": "Kein Ergebnis kommt aus einem Text. Alle sind offen.",
+      "title_one": "{{count}} Testfall für „{{process}}“",
+      "title_other": "{{count}} Testfälle für „{{process}}“",
+      "unnamed": "Ohne Namen"
     }
   },
   "time": {

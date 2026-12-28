@@ -902,6 +902,26 @@ export {
   snapshotTagMessage,
 } from "./snapshots";
 export {
+  ProposedTestCase,
+  StartTestCaseDraftRequest,
+  sentDocuments,
+  TEST_CASE_DRAFT_LIMITS,
+  TEST_CASE_KINDS,
+  TEST_CASE_SOURCES,
+  TEST_CASE_TEXT_MISSING,
+  TestCaseCoverageAnswer,
+  TestCaseDraft,
+  TestCaseDraftBasis,
+  TestCaseDraftDocument,
+  TestCaseDraftIdParams,
+  TestCaseDraftParams,
+  TestCaseDraftQuery,
+  TestCaseDraftResult,
+  TestCaseDraftSubject,
+  type TestCaseKind,
+  TestCaseRow,
+} from "./test-case-drafts";
+export {
   CommitUploadRequest,
   CommitUploadResponse,
   ElementChanges,

@@ -281,20 +281,24 @@ export function testCaseContext(
   const body = {
     format: TEST_CASE_CONTEXT_FORMAT as typeof TEST_CASE_CONTEXT_FORMAT,
     locale,
-    process: compact<TestCaseContext["process"]>({
-      key: process,
-      name: element.name,
-      description: described(element.description),
-      department: element.department,
+    process: {
+      ...compact<TestCaseContext["process"]>({
+        key: process,
+        name: element.name,
+        description: described(element.description),
+        department: element.department,
+        steps,
+        stepsCut: all.length > steps.length ? all.length - steps.length : undefined,
+        branches: branchList,
+        branchesCut:
+          coverage.branches.length > branchList.length
+            ? coverage.branches.length - branchList.length
+            : undefined,
+        branchesUnknown: coverage.branchesKnown ? undefined : true,
+      }),
+      // Always there, also when there is none.
       steps,
-      stepsCut: all.length > steps.length ? all.length - steps.length : undefined,
-      branches: branchList,
-      branchesCut:
-        coverage.branches.length > branchList.length
-          ? coverage.branches.length - branchList.length
-          : undefined,
-      branchesUnknown: coverage.branchesKnown ? undefined : true,
-    }),
+    },
     open: compact<TestCaseContext["open"]>({
       steps: coverage.untested.map(({ id }) => id).filter((id) => keptSteps.has(id)),
       uncheckedBranches: coverage.uncheckedBranches.filter((id) => branchIds.has(id)),

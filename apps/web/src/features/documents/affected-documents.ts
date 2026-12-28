@@ -15,6 +15,9 @@ import {
   type DocumentKey,
   type DocumentKind,
   type OrgKey,
+  type StepSequences,
+  sequenceOf,
+  testCaseCoverage,
 } from "@c4visual/model";
 import { departmentsBelow } from "../process-journey/process-map-search";
 import { type Comparison, comparisonOf } from "../scenarios/scenarios";
@@ -235,4 +238,21 @@ export function testCasesText(t: Translate, { testCases }: AffectedProcessEntry)
   return ready === count
     ? t("documents.affected.processes.testsReady", { count })
     : t("documents.affected.processes.testsPart", { count, ready });
+}
+
+/**
+ * „3 Schritte ohne Testfall“, where the process has a test case but not every step has one (#578): „alle fertig“ would hide it.
+ * `undefined` where there is nothing to say; a process without any test case says so already.
+ */
+export function untestedStepsText(
+  t: Translate,
+  { model, stepSequences }: { readonly model: CompanyModel; readonly stepSequences: StepSequences },
+  { process, testCases }: Pick<AffectedProcessEntry, "process" | "testCases">,
+): string | undefined {
+  const element = Object.hasOwn(model.elements, process) ? model.elements[process] : undefined;
+  if (testCases.length === 0 || element?.kind !== "process") return undefined;
+  const sequence = sequenceOf({ stepSequences }, process);
+  const count = testCaseCoverage(model, element, sequence === undefined ? {} : { sequence })
+    .untested.length;
+  return count === 0 ? undefined : t("documents.affected.processes.testsUncovered", { count });
 }

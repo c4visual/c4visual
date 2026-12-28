@@ -133,4 +133,4 @@ list once it authorizes and gates first.
 - `pnpm eval-interview` runs the interview persona evaluation. A live run costs money: it needs the
   explicit cost acknowledgement and the model, token, turn and time caps, and refuses CI.
 - `pnpm eval-drafts` measures the drafts of documents over five fictional cases, once each, under the same rule: a live run needs
-  `--ack-api-cost` and the maintainer's approval; `--estimate` sends nothing.
+  `--ack-api-cost` and the maintainer's approval; `--estimate` sends nothing. With `--test-cases` it measures drafted test cases over five processes of the demo company.

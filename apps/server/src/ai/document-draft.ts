@@ -8,6 +8,7 @@ import {
   DOCUMENT_DRAFT_LIMITS,
   type DocumentDraft,
   type DocumentDraftFile,
+  type DocumentDraftResult,
   type DocumentDraftSubject,
   type DocumentDraftSummary,
   type DocumentDraftsResponse,
@@ -68,7 +69,7 @@ const HOUR_MS = 60 * 60_000;
 /** How often drafts whose time is over are deleted. */
 export const DOCUMENT_DRAFT_PRUNE_INTERVAL_MS = HOUR_MS / 2;
 /** An hour less than promised, so that the next prune is still within the promise. */
-const LIFETIME_MS = (DOCUMENT_DRAFT_LIMITS.hours - 1) * HOUR_MS;
+export const DRAFT_LIFETIME_MS = (DOCUMENT_DRAFT_LIMITS.hours - 1) * HOUR_MS;
 
 /** `DOCUMENT_DRAFT_LIMITS`, which tests make small. */
 export type DocumentDraftLimits = Readonly<
@@ -106,6 +107,12 @@ type PictureRow = Pick<
   typeof documentDraftPictures.$inferSelect,
   "hash" | "type" | "width" | "height" | "bytes" | "chosen"
 >;
+
+/** The rows of `document_drafts` that are of one document: the table's types hold those of test cases (#578) too. */
+type DocumentRow = DraftRow & {
+  readonly subject: DocumentDraftSubject;
+  readonly result: DocumentDraftResult | null;
+};
 
 const notFound = () => new ApiProblem("document_draft_not_found", "No such draft");
 const pictureColumns = {
@@ -151,11 +158,11 @@ export class DocumentDraftService {
 
   async list(person: Principal): Promise<DocumentDraftsResponse> {
     const settings = await readAiSettings(this.db, this.deps.defaultModel);
-    const rows = await this.db
+    const rows = (await this.db
       .select()
       .from(documentDrafts)
       .where(and(eq(documentDrafts.createdBy, person.userId), eq(documentDrafts.use, "document")))
-      .orderBy(desc(documentDrafts.createdAt), desc(documentDrafts.id));
+      .orderBy(desc(documentDrafts.createdAt), desc(documentDrafts.id))) as DocumentRow[];
     const now = this.now();
     return {
       drafts: rows.filter(({ expiresAt }) => expiresAt > now).map(summaryOf),
@@ -179,6 +186,8 @@ export class DocumentDraftService {
         documentDrafts,
         and(
           eq(documentDrafts.createdBy, person.userId),
+          // Each use counts its own: the person is told to discard one, and finds only those here.
+          eq(documentDrafts.use, "document"),
           sql`${documentDrafts.expiresAt} > ${createdAt}`,
         ),
       );
@@ -188,13 +197,13 @@ export class DocumentDraftService {
         .values({
           createdBy: person.userId,
           createdAt,
-          expiresAt: new Date(createdAt.getTime() + LIFETIME_MS),
+          expiresAt: new Date(createdAt.getTime() + DRAFT_LIFETIME_MS),
           ref,
           subject,
         })
         .returning();
       if (created === undefined) throw new Error("the draft was not created");
-      return created;
+      return created as DocumentRow;
     });
     return this.whole(row);
   }
@@ -405,9 +414,9 @@ export class DocumentDraftService {
       context: documentDraftContext(compiled.result, place, changes),
       note: body.note.trim(),
     };
-    const started = await this.deps.runs.begin(row, { note: body.note, base }, (tx) =>
+    const started = (await this.deps.runs.begin(row, { note: body.note, base }, (tx) =>
       this.requireConfirmed(id, body, tx),
-    );
+    )) as DocumentRow;
     // At once: a draft that is discarded from here on ends its call.
     let sent: DraftRequestInput | undefined;
     this.deps.runs.run(id, {
@@ -558,7 +567,7 @@ export class DocumentDraftService {
   }
 
   /** The person's own draft; for everyone else, admins included, there is none. In a transaction it is locked. */
-  private async find(person: Principal, id: string, tx?: Database): Promise<DraftRow> {
+  private async find(person: Principal, id: string, tx?: Database): Promise<DocumentRow> {
     const query = (tx ?? this.db)
       .select()
       .from(documentDrafts)
@@ -571,7 +580,7 @@ export class DocumentDraftService {
       );
     const [row] = await (tx === undefined ? query : query.for("update"));
     if (row === undefined || row.expiresAt <= this.now()) throw notFound();
-    return row;
+    return row as DocumentRow;
   }
 
   private contents(id: string, db: Database = this.db): Promise<[FileRow[], PictureRow[]]> {
@@ -597,7 +606,7 @@ export class DocumentDraftService {
   }
 
   private async whole(
-    row: DraftRow,
+    row: DocumentRow,
     files?: readonly FileRow[],
     pictures?: readonly PictureRow[],
   ): Promise<DocumentDraft> {
@@ -687,7 +696,7 @@ const departmentOf = (key: DocumentKey): OrgKey | undefined => {
   return id === undefined ? undefined : `org:${department}`;
 };
 
-const summaryOf = (row: DraftRow): DocumentDraftSummary => ({
+const summaryOf = (row: DocumentRow): DocumentDraftSummary => ({
   id: row.id,
   ref: row.ref as DocumentDraftSummary["ref"],
   subject: row.subject,

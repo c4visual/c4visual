@@ -16,8 +16,8 @@ und Ideen ([unten](#wertstrom-bewertung)). Der Bericht ist ein Text zum Lesen; e
 und setzt nicht den Reifegrad des Wertstroms, den C4visual nach festen Regeln berechnet.
 
 **Entwürfe von Dokumenten** haben einen eigenen Schalter unter dem Hauptschalter: Ein Key-User oder Experte lädt Dateien hoch und bekommt den
-Entwurf einer Arbeitsanweisung, eines Testfalls oder einer Systemanleitung, oder eine Überarbeitung des Textes, den es schon gibt
-([unten](#entwürfe-von-dokumenten)). Er öffnet sich im Editor; die Person korrigiert und speichert ihn, die KI speichert nichts.
+Entwurf einer Arbeitsanweisung, eines Testfalls oder einer Systemanleitung, oder eine Überarbeitung des Textes, den es schon gibt, oder lässt sich für einen Prozess Testfälle vorschlagen
+([unten](#entwürfe-von-dokumenten)). Der Entwurf öffnet sich im Editor; die Person korrigiert und speichert ihn, die KI speichert nichts.
 
 Nach der Installation ist der Assistent **ausgeschaltet**, und Entwürfe von Dokumenten sind es auch, ebenso nach dem Upgrade einer Installation, die den
 Assistenten schon nutzt.
@@ -79,7 +79,7 @@ mit dem, was der Ausschnitt der Abteilung schon enthält, und seiner ersten Frag
 Antworten oder Notizen), und danach jedes Mal, wenn sie ausdrücklich eine Antwort sendet
 („Senden“ oder Strg/Command + Enter). „Interview beginnen“ bleibt gesperrt, bis die Person „Ich habe
 die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Drei weitere Anlässe senden
-Anfragen: eine Person, die ein Dokument entwerfen lässt ([Entwürfe von Dokumenten](#entwürfe-von-dokumenten)); „Verbindung prüfen“ durch einen Admin
+Anfragen: eine Person, die ein Dokument oder Testfälle entwerfen lässt ([Entwürfe von Dokumenten](#entwürfe-von-dokumenten)); „Verbindung prüfen“ durch einen Admin
 ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
 festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
 oder Admin oder der Wochenplan eines Admins startet und die den Modellkontext dieses Wertstroms
@@ -319,6 +319,26 @@ wer für welches Dokument oder welche Stelle einen Entwurf angefordert hat, nie 
 Person lässt einen Entwurf zur Zeit erstellen, die ganze Installation drei. „Grenze je Entwurf · Tokens“ (300.000) und „Monatsgrenze Entwürfe · Tokens“ (10.000.000)
 können Sie ändern; die Monatsgrenze der Installation steht darüber. Aus den Angaben des Anbieters geschätzt, nicht gemessen: Eine PDF-Seite zählt etwa 2.000 bis 4.500 Tokens, also passen etwa 50 dichte Seiten oder 120 Folien in
 einen Entwurf. Wird ein Entwurf verworfen, während er entsteht, zählt, was er gelesen hat, und höchstens, was er geschrieben haben kann; der Rest geht an die Grenzen zurück.
+
+### Testfälle aus einem Prozess
+
+Mit demselben Schalter kann, wer die Dokumente einer Abteilung schreiben darf, sich für einen ihrer Prozesse Testfälle vorschlagen lassen („Testfälle entwerfen“). Die Seite zeigt zuerst,
+ohne KI, welche Schritte kein Testfall beschreibt. Die Person bestätigt, was hinausgeht, wählt aus den Vorschlägen, korrigiert die Texte und speichert sie zusammen; die KI speichert nichts.
+
+**Was gesendet wird**, in einer Anfrage und der Token-Zählung davor:
+
+- der Prozess: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und verknüpften Prozessen, seine Zweige und welche Schritte noch kein Testfall beschreibt;
+- die Texte seiner Arbeitsanweisungen, der Anleitungen zu den Systemen und Schnittstellen, die er nutzt, und der Testfälle, die er schon hat, mit den Beschreibungen ihrer Bilder, aber ohne die Bilder;
+- die festen Anweisungen von C4visual.
+
+Die Seite nennt jedes Dokument, dessen Text hinausgeht, und jedes, dessen Text nicht hinausgeht: weil es in einem anderen System liegt, nicht lesbar oder zu lang ist. Alle Texte zusammen dürfen 120.000 Zeichen haben;
+einer, der nicht hineinpasst, bleibt ganz weg. Zuerst kommen die Arbeitsanweisungen, dann die Anleitungen zu Systemen, dann die Testfälle. Dateien und Hinweise werden nicht gesendet.
+
+**Was zurückkommt**, ist eine Liste von höchstens 12 Testfällen. Ein erwartetes Ergebnis wird nur übernommen, wenn es einen Text nennt, der gesendet wurde; jedes andere steht im Testfall als offener
+Punkt. Die Seite nennt die Dokumente, aus denen die Ergebnisse kommen.
+
+**Was aufbewahrt wird.** Die Vorschläge warten in der Datenbank auf die Person, die sie angefordert hat, bis sie gespeichert oder verworfen werden, längstens 24 Stunden lang. Sobald die Person etwas ausgewählt hat, bewahrt ihr Browser die Vorschläge mit den Korrekturen auf, bis
+sie gespeichert oder verworfen sind oder die Person sich abmeldet. Grenzen, Protokoll und die Marke „Mit KI entworfen“ sind die von oben.
 
 ## Projektbriefing und Schwerpunkt
 

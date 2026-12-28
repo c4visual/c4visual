@@ -136,7 +136,8 @@ Nach einigen Tagen prüfen, ob die Auftragsbestätigung da ist.
       },
     ],
     holds: ["NB"],
-    lacks: ["EK21"],
+    // Not EK21: the slides say themselves that the app takes its place, so a draft may say it too.
+    lacks: [],
     contradictions: 0,
     open: 1,
   },

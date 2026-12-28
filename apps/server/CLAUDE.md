@@ -195,7 +195,7 @@ Read the note before changing what its line names.
 - [Token setup metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
 - [AI: interview assistant (ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
 - [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, their routes and tables or the ledger's report counters.
-- [Drafts of documents](notes/document-drafts.md): `ai/document-draft*`.
+- [AI drafts](notes/document-drafts.md): `ai/document-draft*`, `test-case*`.
 - [Interview briefing and focus](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, its routes or the interview focus.
 - [Interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
 - [Interview provider coordinator](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.

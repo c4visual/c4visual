@@ -1244,7 +1244,8 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   ([below](#who-is-warned-about-missing-work-instructions)).
 - **„Geänderte Prozesse“** below: every active process that is new, whose steps rest on other facts, or that lacks a work instruction only since this change (it lost it, was
   put on a value stream or is no longer archived); whether it has test
-  cases, whether all of them are ready, and its review status.
+  cases, whether all of them are ready, how many of its steps have none („3 Schritte ohne Testfall“, only where the process has a
+  test case at all; a test case for the whole process counts for no step), and its review status.
 - **The numbers** per state stand on top, of the rows shown. `department` (with those below it) and `kind` are in the address.
   „Exportieren“ saves the rows shown as Excel, CSV or picture.
 - It is no finding and blocks nothing.
@@ -1379,6 +1380,23 @@ everywhere, on `main`, in scenarios and in one's own open proposal.
   check, counts the open points, lists where the AI sees files and model apart (somebody has to find out who is right) and offers the pictures the text does not show.
 - **Saving** is the same as for every text. The dialog says how many points are still open and stops nobody. „Mit KI entworfen“ stands on the review page and beside
   this version in „Fassungen“.
+
+## Test cases for a process
+
+*The ERP changes in spring. What does purchasing have to test?* „Testfälle entwerfen“ (`/r/<ref>/instructions/test-cases?process=`, #578), for whoever may write
+the department's documents, on `main` and in scenarios, with the same switch as above
+([Test cases from a process](../operate/ai-assistant.md#test-cases-from-a-process)). In the rail of a process, and beside each process of „Geänderte Prozesse“.
+
+- **„Was noch offen ist“** comes from a rule, not from the AI: the steps no test case describes, each with the branch it stands on; the test cases for the whole process,
+  which count for no single step; the branches without a step of their own, as not checked.
+- **„Was an Anthropic gesendet wird“** names every document whose text goes out, and every one whose text does not, with the reason.
+- **The proposals** are a list to pick from: the normal case first, then branches and exceptions, each with its way, the documents its results come from and how many
+  results are open. Nothing is ticked beforehand.
+- **The chosen ones** stand side by side with the editor of every document, in the template of a test case. What no text says is there as „Offen: …“. Taking one out and picking it
+  again keeps its corrections.
+- **„Speichern …“** saves all of them in one go: one proposal, or in one step for whoever approves or commits directly. The dialog counts the open points of all, and each document reads „Mit KI entworfen“.
+- **Nothing is lost by a reload.** The server keeps the proposals for 24 hours at the latest, this browser keeps them with what was picked and corrected. „Vorschläge verwerfen“ asks first, because it deletes both;
+  after that new ones can be made. Proposals for other processes that still wait are named with a link.
 
 ## The page of a document
 

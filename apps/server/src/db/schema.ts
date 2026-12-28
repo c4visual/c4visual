@@ -39,6 +39,8 @@ import {
   type ProfileColours,
   READER_REPORT_KINDS,
   READER_REPORT_STATES,
+  type TestCaseDraftResult,
+  type TestCaseDraftSubject,
   THEME_PREFERENCES,
   UI_LOCALES,
   VALUE_STREAM_REPORT_RUN_OUTCOMES,
@@ -1085,13 +1087,13 @@ export const documentDrafts = pgTable(
     use: text("use", { enum: DOCUMENT_DRAFT_USES }).notNull().default("document"),
     /** `main` or a scenario. */
     ref: text("ref").notNull(),
-    subject: jsonb("subject").$type<DocumentDraftSubject>().notNull(),
+    subject: jsonb("subject").$type<DocumentDraftSubject | TestCaseDraftSubject>().notNull(),
     state: text("state", { enum: DOCUMENT_DRAFT_STATES }).notNull().default("open"),
     note: text("note").notNull().default(""),
     /** The text that is revised, as it was sent. */
     base: text("base"),
     failure: jsonb("failure").$type<DocumentDraftFailure>(),
-    result: jsonb("result").$type<DocumentDraftResult>(),
+    result: jsonb("result").$type<DocumentDraftResult | TestCaseDraftResult>(),
     bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
   },
   (table) => [

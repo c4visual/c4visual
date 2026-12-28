@@ -57,6 +57,7 @@ import { Route as RRefInstructionsChangesRouteImport } from "./../routes/r.$ref.
 import { Route as RRefInstructionsDraftRouteImport } from "./../routes/r.$ref.instructions_.draft";
 import { Route as RRefInstructionsImportRouteImport } from "./../routes/r.$ref.instructions_.import";
 import { Route as RRefInstructionsNewRouteImport } from "./../routes/r.$ref.instructions_.new";
+import { Route as RRefInstructionsTestCasesRouteImport } from "./../routes/r.$ref.instructions_.test-cases";
 import { Route as RRefKpisIndexRouteImport } from "./../routes/r.$ref.kpis.index";
 import { Route as RRefKpisKeyRouteImport } from "./../routes/r.$ref.kpis.$key";
 import { Route as RRefKpisOriginRouteImport } from "./../routes/r.$ref.kpis.origin";
@@ -319,6 +320,12 @@ const RRefInstructionsNewRoute = RRefInstructionsNewRouteImport.update({
   path: "/instructions/new",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefInstructionsTestCasesRoute =
+  RRefInstructionsTestCasesRouteImport.update({
+    id: "/instructions_/test-cases",
+    path: "/instructions/test-cases",
+    getParentRoute: () => RRefRoute,
+  } as any);
 const RRefKpisIndexRoute = RRefKpisIndexRouteImport.update({
   id: "/kpis/",
   path: "/kpis/",
@@ -476,6 +483,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/instructions/draft": typeof RRefInstructionsDraftRoute;
   "/r/$ref/instructions/import": typeof RRefInstructionsImportRoute;
   "/r/$ref/instructions/new": typeof RRefInstructionsNewRoute;
+  "/r/$ref/instructions/test-cases": typeof RRefInstructionsTestCasesRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
   "/r/$ref/kpis/origin": typeof RRefKpisOriginRoute;
   "/r/$ref/kpis/reports": typeof RRefKpisReportsRoute;
@@ -542,6 +550,7 @@ export interface FileRoutesByTo {
   "/r/$ref/instructions/draft": typeof RRefInstructionsDraftRoute;
   "/r/$ref/instructions/import": typeof RRefInstructionsImportRoute;
   "/r/$ref/instructions/new": typeof RRefInstructionsNewRoute;
+  "/r/$ref/instructions/test-cases": typeof RRefInstructionsTestCasesRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
   "/r/$ref/kpis/origin": typeof RRefKpisOriginRoute;
   "/r/$ref/kpis/reports": typeof RRefKpisReportsRoute;
@@ -614,6 +623,7 @@ export interface FileRoutesById {
   "/r/$ref/instructions_/draft": typeof RRefInstructionsDraftRoute;
   "/r/$ref/instructions_/import": typeof RRefInstructionsImportRoute;
   "/r/$ref/instructions_/new": typeof RRefInstructionsNewRoute;
+  "/r/$ref/instructions_/test-cases": typeof RRefInstructionsTestCasesRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
   "/r/$ref/kpis/origin": typeof RRefKpisOriginRoute;
   "/r/$ref/kpis/reports": typeof RRefKpisReportsRoute;
@@ -687,6 +697,7 @@ export interface FileRouteTypes {
     | "/r/$ref/instructions/draft"
     | "/r/$ref/instructions/import"
     | "/r/$ref/instructions/new"
+    | "/r/$ref/instructions/test-cases"
     | "/r/$ref/kpis/$key"
     | "/r/$ref/kpis/origin"
     | "/r/$ref/kpis/reports"
@@ -753,6 +764,7 @@ export interface FileRouteTypes {
     | "/r/$ref/instructions/draft"
     | "/r/$ref/instructions/import"
     | "/r/$ref/instructions/new"
+    | "/r/$ref/instructions/test-cases"
     | "/r/$ref/kpis/$key"
     | "/r/$ref/kpis/origin"
     | "/r/$ref/kpis/reports"
@@ -824,6 +836,7 @@ export interface FileRouteTypes {
     | "/r/$ref/instructions_/draft"
     | "/r/$ref/instructions_/import"
     | "/r/$ref/instructions_/new"
+    | "/r/$ref/instructions_/test-cases"
     | "/r/$ref/kpis/$key"
     | "/r/$ref/kpis/origin"
     | "/r/$ref/kpis/reports"
@@ -1197,6 +1210,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefInstructionsNewRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/instructions_/test-cases": {
+      id: "/r/$ref/instructions_/test-cases";
+      path: "/instructions/test-cases";
+      fullPath: "/r/$ref/instructions/test-cases";
+      preLoaderRoute: typeof RRefInstructionsTestCasesRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/kpis/": {
       id: "/r/$ref/kpis/";
       path: "/kpis";
@@ -1448,6 +1468,7 @@ interface RRefRouteChildren {
   RRefInstructionsDraftRoute: typeof RRefInstructionsDraftRoute;
   RRefInstructionsImportRoute: typeof RRefInstructionsImportRoute;
   RRefInstructionsNewRoute: typeof RRefInstructionsNewRoute;
+  RRefInstructionsTestCasesRoute: typeof RRefInstructionsTestCasesRoute;
   RRefKpisKeyRoute: typeof RRefKpisKeyRoute;
   RRefKpisOriginRoute: typeof RRefKpisOriginRoute;
   RRefKpisReportsRoute: typeof RRefKpisReportsRoute;
@@ -1488,6 +1509,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefInstructionsDraftRoute: RRefInstructionsDraftRoute,
   RRefInstructionsImportRoute: RRefInstructionsImportRoute,
   RRefInstructionsNewRoute: RRefInstructionsNewRoute,
+  RRefInstructionsTestCasesRoute: RRefInstructionsTestCasesRoute,
   RRefKpisKeyRoute: RRefKpisKeyRoute,
   RRefKpisOriginRoute: RRefKpisOriginRoute,
   RRefKpisReportsRoute: RRefKpisReportsRoute,

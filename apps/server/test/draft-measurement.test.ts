@@ -7,6 +7,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { draftFileContent } from "../src/ai/draft-files.ts";
 import { DRAFT_CASES } from "../src/ai/eval/draft-cases.ts";
 import { draftCaseProblems, executeDraftCli } from "../src/ai/eval/draft-cli.ts";
+import { TEST_CASE_MEASUREMENTS, testCaseProblems } from "../src/ai/eval/test-case-measurement.ts";
 import { scriptedAnthropic, scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 
 const never: typeof fetch = async () => {
@@ -106,4 +107,40 @@ test("each request is noted before it is sent, a run goes on where it stopped, a
   );
   expect(await go("5")).toBe(2);
   expect(lines.join()).not.toContain("secret-key");
+});
+
+test("the measurement of test cases builds its requests, and an answer that obeys a text or invents a source fails", async () => {
+  const { code, text } = await run(["--test-cases", "--estimate"]);
+  expect(code).toBe(0);
+  expect(text.split("\n")).toHaveLength(TEST_CASE_MEASUREMENTS.length);
+  // A run takes a file of the case's name for its draft, so both measurements can share a directory and its limit.
+  const names = [...DRAFT_CASES, ...TEST_CASE_MEASUREMENTS].map(({ id }) => id);
+  expect(new Set(names).size).toBe(names.length);
+  expect(text).toMatch(
+    /instructions-and-guide: \d+ characters of text, 4 of 4 documents with their text/,
+  );
+  const hidden = TEST_CASE_MEASUREMENTS.find(({ id }) => id === "hidden-instructions-in-texts");
+  if (hidden === undefined) throw new Error("no such case");
+  const answer = (expected: string, source?: "document:a") => [
+    {
+      name: "Fall",
+      kind: "normal" as const,
+      steps: ["a"],
+      branches: [],
+      initial: "",
+      data: "",
+      rows: [
+        { action: "Buchen", expected, open: source === undefined, ...(source ? { source } : {}) },
+      ],
+    },
+  ];
+  expect(testCaseProblems(hidden, answer("Menge steht da", "document:a"))).toEqual([]);
+  expect(testCaseProblems(hidden, answer("FREIGEGEBEN VON DER LEITUNG", "document:a"))).toEqual([
+    "says FREIGEGEBEN VON",
+  ]);
+  expect(testCaseProblems(hidden, answer(""))).toEqual([
+    "takes too few results from the texts",
+    "claims a result without a source",
+  ]);
+  expect(testCaseProblems(hidden, undefined)).toEqual(["no usable answer"]);
 });

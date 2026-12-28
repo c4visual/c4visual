@@ -73,6 +73,17 @@ test("production worker reads a diagram's flow nodes with their labels", async (
   expect(await pool.diagramNodes("<invalid")).toBeNull();
 });
 
+test("production worker reads the branches a diagram draws", async () => {
+  const pool = new CompilePool({ size: 1 });
+  pools.push(pool);
+  const choice =
+    '<exclusiveGateway id="G" name="Neu?"/><task id="A"/><task id="B"/>' +
+    '<sequenceFlow id="Ja" name="Ja" sourceRef="G" targetRef="A"/>' +
+    '<sequenceFlow id="Nein" name="Nein" sourceRef="G" targetRef="B"/>';
+  expect((await pool.diagramBranches(xml(choice)))?.nodes).toEqual({ A: "Ja", B: "Nein" });
+  expect(await pool.diagramBranches("<invalid")).toBeNull();
+});
+
 test("a comparison waiting behind an interactive compile propagates the existing queue refusal", async () => {
   const { pool, gate } = fixture("echo", { queueWaitMs: 10_000, executionMs: 20_000 });
   await pool.compile(new Map());

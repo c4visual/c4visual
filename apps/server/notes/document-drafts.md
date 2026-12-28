@@ -36,5 +36,21 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
 - **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs five fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
   sends nothing. A changed instruction, schema or context is measured again.
 
+## Test cases (#578)
+
+Read before changing `ai/test-case-draft*.ts` or `routes/test-case-drafts.ts`.
+
+- **A row with `use: "test_cases"`:** `subject` is the process, `result` the version that was read (commit, steps, coverage, documents) with the cases. It is made by
+  `DraftRuns`. One per person, process and version: one that failed gives way to a new start, proposals that wait do not (`conflict`), since they have cost tokens. Each use counts its own five open drafts, because a
+  person can only discard what the page shows (`others` of `basis`). `DocumentDraftService` never sees these rows, nor the other way round.
+- **`basis`** answers without sending: the rule's coverage, the documents with those left out, the limit that refuses, and the person's draft. `start` reads everything anew and refuses with
+  `ref_changed` when the commit is not the one the notice was made of, and a process without steps with `invalid_edit`.
+- **What is sent** is `testCaseContext` (`packages/context-pack`, [its note](../../../packages/context-pack/notes/test-cases.md)); the branches come from `ModelService.diagramBranches`, parsed in the
+  compile pool. `<` is escaped in the JSON, so no text closes the tags around it.
+- **The answer** (`checkTestCases`): a case without a step of the process or without a row is dropped, unknown steps and branches go. An expected result counts only with a document whose text was sent;
+  with any other source its text is dropped and the row is open. Cases of which none can be used are `invalid_response`; an empty list is an answer.
+
+Tests: `test-case-draft` (request and check), `test-case-drafts` (over HTTP with the scripted provider).
+
 Tests: `document-drafts` (the whole way with the scripted provider), `document-draft-answer`, `draft-files`, `draft-measurement`, `ai-budget-draft`,
 `packages/context-pack/test/document-draft`.
