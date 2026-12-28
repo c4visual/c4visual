@@ -19,7 +19,8 @@ loses what is not in it. A new kind of block goes into the tree, the page, the s
 `mdast-util-to-markdown`. `title` of a link and `info` of a code block are kept though no page shows them.
 `settledText` (in `settle.worker.ts`, under the limits of `parse-markdown.ts`) reads, writes and reads again: a text
 that would not say the same (`saysTheSame`) or cannot be drawn is edited as Markdown only and saved as it is. A change is
-measured against the settled form of the text that is stored, so opening a file of another form is no change.
+measured against the settled form of the text that is stored, so opening a file of another form is no change. In the
+Markdown view that shows only when „Speichern …“ settles the text: then `same` remembers it, for this `base` alone.
 
 **Why ProseMirror.** Measured on the 12 texts of the examples and 21 hard cases (a picture in a step, a list that starts
 at 4, a pipe in a cell, HTML as text), bundled alone: ProseMirror with our tree 88 KiB and nothing lost; Milkdown 153 KiB,
