@@ -1135,7 +1135,7 @@ proposed a change of a document and who merged it.
 ### Knowledge about the systems
 
 Beside the company's own documents stands what others wrote: a vendor's manuals, a wiki, and the data dictionary, the uploaded list of all tables and columns of a system
-([knowledge sources](../operate/customization.md#knowledge-sources)). An MCP client may read a source only when an Expert answered „yes“ to „May excerpts go to an AI?“; the
+([Knowledge about your systems](knowledge-sources.md)). An MCP client may read a source only when an Expert answered „yes“ to „May excerpts go to an AI?“; the
 answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name and that it is not open to it, nothing else.
 
 - `list_knowledge_sources` or `get_element` name the sources of a system. A source counts where the version that is read has its system, so the manual of a new ERP is found in the scenario that brings it.

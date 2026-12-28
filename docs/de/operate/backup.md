@@ -85,6 +85,8 @@ printf '%s\n' "$PAIR"
   nicht wieder einspielen.
 - **Der Dump enthält auch die Wissensquellen** mit Seiten, Bildern und den Listen der Tabellen und Spalten, bis zu den
   [Grenzen, die dafür gelten](customization.md#wissensquellen). Was ein Experte löscht, bleibt in den Dumps von vorher.
+  Eine Wiederherstellung bringt sie ohne den Wissens-Container zurück; aus dem Repository allein lassen sie sich nicht wiederherstellen. Zur
+  Orientierung: Eine Liste mit 1.000.000 Spalten belegt in der Datenbank etwa 120 MB.
 - **Ein Dump, der entsteht, während jemand Word-Dateien einbringt, enthält diese Dateien**, wie sie sind, mit
   Autoren und Kommentaren. Die App löscht sie innerhalb von 24 Stunden, eine wiederhergestellte beim Start; der
   Dump behält sie, bis er aus der Rotation fällt ([Sicherungen im Sicherheitsüberblick](security.md#sicherung-und-wiederherstellung)). Dasselbe gilt für

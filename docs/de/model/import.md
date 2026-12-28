@@ -618,7 +618,7 @@ spielt keine Rolle):
 #### Alle Tabellen und Spalten eines Systems
 
 Das Blatt oben ordnet die wenigen Tabellen zu, die das Modell beschreibt. Damit sich jedes Feld nachschlagen lässt, bringt ein Experte
-die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) des Systems ein: auf dessen Seite „Wissensquelle anlegen“ mit der Art
+die ganze Liste als [Wissensquelle](knowledge-sources.md#die-liste-der-tabellen-und-spalten) des Systems ein: auf dessen Seite „Wissensquelle anlegen“ mit der Art
 „Datenlexikon“, dann „Liste einlesen“. Dafür braucht es den [Wissens-Container](../operate/knowledge-container.md).
 
 - **Die Datei:** `.csv`, auch gepackt als `.csv.gz`, oder `.xlsx` und `.xls` mit höchstens 200.000 Spalten, `.ods` mit höchstens 50.000. Die Überschriften sind die des Blatts

@@ -1,0 +1,118 @@
+# Knowledge about your systems
+
+<p class="lead">For IT, as Experts: which manuals, wikis and lists of tables are worth bringing in, what to clear before you copy them, and what is better written by yourselves.</p>
+
+Somebody is stuck in a mask of the ERP. The vendor has described it, but nobody finds the page. So C4visual can hold what others wrote about a system beside the
+company's own documents: as a **knowledge source** („Wissensquelle“) of the system or of one of its modules.
+
+| What | Where it comes from | How far it counts |
+|---|---|---|
+| Your own documents | Your departments and IT write and approve them in C4visual | They come first, always |
+| Data dictionary („Datenlexikon“) | The list of tables and columns from the system's database | Says what the database has, not what it means for you |
+| Knowledge sources | The vendor's manual, a wiki, files | Describes the standard, not your adaptations. Nobody has approved it, and every page says so |
+
+Labels in `„…“` are quoted as the English interface shows them, with the German one beside it where it helps.
+
+## What fits which system
+
+| You have | Take | Notes |
+|---|---|---|
+| A wiki or an online help of the vendor that everybody can open | the kind „Wiki“ | An admin has to allow its host first |
+| A wiki behind a login, or in your own network | the kind „Files“, with a zip of its pages | C4visual never signs in anywhere and reads nothing from your own network |
+| Manuals, release notes, training slides | the kind „Files“ | One source per product and version, so that a new edition replaces the right one |
+| The database of an ERP, CRM or MES with cryptic names | the kind „Data dictionary“ | One per system |
+| A page of your own that explains what is special in your company | no source: [a guide to the system](../use/write-instructions.md) | [What you write yourselves](#what-you-write-yourselves) |
+
+Start with one system people ask about often. Put a source on a **module** when it is about that module only. The data dictionary always belongs to the system.
+
+<!-- #668: files (725, 730): formats and limits, what a good export looks like, adding text to scans with the company's own software, PowerPoint notes, zip -->
+
+## Before you copy
+
+**A page that anybody can read may still not be copied.** Whoever wrote it decides about copies. So clear this first:
+
+1. **Look for a licence** on the page or in the footer of the site, for example a Creative Commons licence, and read what it asks for.
+2. **No licence? Look into the contract** with the vendor: may you keep copies of the documentation, for whom, and for how long?
+3. **Nothing there? Ask the publisher,** and keep the answer. A short email with a yes is enough for the field „Which one exactly?“.
+4. **Look for personal data.** Names, phone numbers and pictures of people are often in training slides and in tickets. C4visual leaves out authors, comments and properties of files, but not a
+   name in the middle of a text.
+5. **Remember who can read it:** everybody who signs in to C4visual. There is no source for some people only.
+
+Before the first content comes in, C4visual asks two questions and keeps who answered them and when:
+
+| Question | What it means |
+|---|---|
+| „On what basis may the company keep a copy?“ | A licence, a contract, a written consent or a document of your own, and which one exactly. For the list of tables there is „Extract of our own database“ too; the contract with the vendor can also cover the names and descriptions of its tables |
+| „May excerpts go to an AI?“ | **No until you say yes.** With a no, only people read the source, in the app. A yes covers the AI programs of people that are [connected over MCP](expert-tools.md#knowledge-about-the-systems), every API token, and C4visual's own AI, which so far gets nothing from knowledge sources. What has been read cannot be called back |
+
+::: warning No legal advice
+C4visual asks these questions, but it does not check the answers. When you are not sure, ask whoever looks after contracts and data protection in your company.
+:::
+
+## Create a source
+
+1. Open the page of the system or module and choose „Add a knowledge source“ („Wissensquelle anlegen“).
+2. Name it so that people recognise it, choose the kind, and say who published it, which version of the product it covers and in which language it is. A version nobody knows is shown as „Unknown“; that is better
+   than a guess.
+3. Answer the two questions, or let somebody else do it later. Until then no content comes in.
+4. Bring in the content, as described below for each kind.
+5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. A list you uploaded is seen **only by you, and is deleted after 24 hours** when you have not decided. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them. Then
+   „Use the new state“ („Neuen Stand verwenden“) or „Refuse the new state“ („Neuen Stand verwerfen“).
+
+Bringing in content needs the [knowledge container](../operate/knowledge-container.md). Reading what is there does not.
+
+## Read a wiki on the internet
+
+You need a host that an admin has [allowed](../operate/knowledge-container.md#read-a-wiki-on-the-internet).
+
+1. On the card of the source choose „Read pages from the internet“ („Seiten aus dem Internet lesen“) and enter the address of a start page. **What is read is that page and everything in its folder**, without addresses that have a
+   question mark. So take the address of the part you need, not of the whole site.
+   **A MediaWiki** gives all its articles, wherever you begin. When it lets programs ask its interface, you choose its areas (name spaces) and translations before the start. Otherwise its articles are read page by page, without talk pages and translations.
+2. „Look at the site“ („Website ansehen“) asks the site first: how many pages its map names, how long that takes, which licence it names, and whether it allows reading at all.
+3. „Start reading“ („Lesen starten“). It goes on in the background and survives restarts: 10,000 pages take three hours or more. „Stop reading“ („Lesen anhalten“) and „Go on reading“ („Weiterlesen“) stand on the card.
+
+**Pictures come along only if you ask for them.** Clear the rights to them first; they can have their own. Of a MediaWiki that is asked over its interface each picture has its own licence below it, as a link to its page in the wiki, where its maker is named.
+Pictures without a licence are left out, unless you say before the start that the licence of the wiki covers them too; those the wiki marks as not free always are. Each page says how many are missing and why. On any other site nobody can see the rights to a
+single picture. Pictures often lie on another host: „Look at the site“ names those an admin has not allowed.
+
+When the site forbids it, there is no way around it here. A zip of the pages is the way, if your company may have them.
+
+<!-- #668: updates (#663): reading a wiki again on a schedule, what is taken over by itself and what waits -->
+
+## The list of tables and columns
+
+With it people find what is behind a cryptic field name, and Experts see where [the model and the database differ](import.md#all-tables-and-columns-of-a-system). Names, types, keys and descriptions only, never data.
+
+1. **Choose the tables.** The tables of the modules you use and **all of your own** are enough. A large ERP has many times more, and they only make searching harder. The page says which databases and schemas were brought in, and a search without a hit says that the name is not in this list,
+   not that it does not exist.
+2. **Export them.** The [queries for the common databases](import.md#filter-queries) are in the import guide. Descriptions make the difference: when your ERP keeps them in tables of its own, join them to the query.
+3. „Bring in a list“ („Liste einlesen“). A new list replaces the old one as a whole, after a preview.
+
+## What you write yourselves
+
+A vendor's page describes the standard. Write a [document of your own](../use/write-instructions.md) for everything that is different or decided in your company:
+
+- **who may do what:** *The head of purchasing releases a supplier*, where the vendor writes *any buyer*;
+- **messages people really get**, with what helps here and whom to ask;
+- **settings and own programs** the vendor does not know;
+- **the way around** a known error, until it is gone.
+
+Never correct a page from outside: C4visual does not let you, because the next edition would bring the mistake back. Where the two say something different, your document stands first.
+
+<!-- #668: „Wissen“ (#666) and the search (#665): where people find all this, how the search orders it, what it finds and what not -->
+
+## Keep it in order
+
+- **Who answers for it:** name a department or role in „Responsible in the company“ („Zuständig im Unternehmen“).
+- **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, for a wiki the last reading.
+- **The original is gone:** tick it. The pages stay and say so.
+- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. The same page of a wiki never comes in again. **With files look again after the next edition:** a page there with another
+  text comes in again, and the new state names the place. Only the reference and a fingerprint of the text stay.
+- **A whole source:** „Delete“ on its card. Nobody can read it from that moment on.
+- **Backups made before still hold what you deleted,** until you rotate them out ([Backup](../operate/backup.md#take-a-backup)).
+
+## Where next
+
+- [Switch on the knowledge container](../operate/knowledge-container.md)
+- [Limits and disk space](../operate/customization.md#knowledge-sources)
+- [What an AI client reads of it](expert-tools.md#knowledge-about-the-systems) and [a helpdesk assistant of your own](../operate/helpdesk-assistant.md)
