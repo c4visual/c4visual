@@ -2,17 +2,11 @@
 
   05-reportlab.pdf   two columns, a table without lines, and text no reader of the page would see
   09-encrypted.pdf   opens with a password only (it is in the README)
-  10-HOSTILE-unpacks-to-4-GB.pdf   one page whose content unpacks from a few kilobytes to 4 GB
-
-The hostile file is written here byte by byte. It holds no script, no link and no exploit: it is only
-large once unpacked, and nothing unpacks it unless a program opens it as a PDF.
 
 Run: python examples/knowledge-material/make/pdf_samples.py   (Python 3.11, reportlab 4.4.10)
 """
 
 import pathlib
-import sys
-import zlib
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.pdfencrypt import StandardEncryption
@@ -92,38 +86,8 @@ def encrypted():
     pdf.save()
 
 
-def hostile():
-    size = 4 * 1024**3
-    start = b"BT /F1 14 Tf 60 760 Td (Hostile test file: this page unpacks to 4 GB.) Tj ET\n"
-    # Spaces mean nothing in a page's content, so the page is valid. Compressed twice: 4 GB, 4 MB, a few KB.
-    outer, inner = zlib.compressobj(9), zlib.compressobj(9)
-    data = [outer.compress(inner.compress(start))]
-    block = b" " * (64 * 1024 * 1024)
-    for _ in range(size // len(block)):
-        data.append(outer.compress(inner.compress(block)))
-    data.append(outer.compress(inner.flush()))
-    data.append(outer.flush())
-    content = b"".join(data)
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-        b"<< /Length %d /Filter [/FlateDecode /FlateDecode] >>\nstream\n%s\nendstream" % (len(content), content),
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    ]
-    pdf, places = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", []
-    for number, item in enumerate(objects, 1):
-        places.append(len(pdf))
-        pdf += b"%d 0 obj\n%s\nendobj\n" % (number, item)
-    table = b"".join(b"%010d 00000 n \n" % place for place in places)
-    end = b"xref\n0 6\n0000000000 65535 f \n%strailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (table, len(pdf))
-    (OUT / "10-HOSTILE-unpacks-to-4-GB.pdf").write_bytes(pdf + end)
-
-
 OUT.mkdir(exist_ok=True)
 test_bench()
 encrypted()
-if "--without-hostile" not in sys.argv:  # it takes twelve seconds
-    hostile()
 for file in sorted(OUT.iterdir()):
     print(file.name, file.stat().st_size)

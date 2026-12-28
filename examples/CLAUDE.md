@@ -14,8 +14,8 @@ tutorial (Expert docs are English), and `apps/cli/test/tutorial.test.ts` replays
 tutorial and compares the result file by file, so the tutorial and this folder change together.
 `knowledge-material/` is no workspace but invented vendor documentation about the demo company's systems (wiki, PDF
 manuals, slides, a dictionary of 300 tables) with 90 questions, for measuring readers and search (#658). It is not in the
-image, and its `questions/` never change. One PDF there is hostile on purpose: read its
-[README](knowledge-material/README.md) before opening or reading any of them.
+image, and its `questions/` never change. Its hostile PDF is made on demand in
+a temporary folder (`make/hostile-pdf.mjs`) and never committed ([README](knowledge-material/README.md)).
 
 ## Rules
 

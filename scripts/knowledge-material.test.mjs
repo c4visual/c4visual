@@ -1,6 +1,6 @@
 // Keeps examples/knowledge-material what its README says: invented, small, free of personal data, and
 // outside the image. Its questions are part of a measurement (#658): their exact text is pinned.
-// The PDF and PowerPoint files are read here as bytes only; the hostile one is never unpacked.
+// The hostile PDF file is never committed: its script is tried here with 3 MB instead of 4 GB.
 
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { inflateRawSync, inflateSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { dictionaryCsv, modelTables } from "../examples/knowledge-material/make/dictionary.mjs";
+import { hostilePdf } from "../examples/knowledge-material/make/hostile-pdf.mjs";
 
 const FOLDER = "examples/knowledge-material";
 const url = (file) => new URL(`../${FOLDER}/${file}`, import.meta.url);
@@ -17,7 +18,6 @@ const files = readdirSync(fileURLToPath(url("")), { recursive: true, encoding: "
   .map((name) => name.replaceAll("\\", "/"))
   .filter((name) => statSync(url(name)).isFile())
   .sort();
-const HOSTILE = "pdf-samples/10-HOSTILE-unpacks-to-4-GB.pdf";
 const binaries = files.filter((name) => /\.(?:pdf|pptx)$/.test(name));
 
 test("the wiki has 40 English and 10 German pages, and every link in a page leads somewhere", () => {
@@ -132,7 +132,7 @@ function contents(name) {
         (data.readUInt16LE(at + 8) === 8 ? inflateRawSync(packed) : packed).toString("utf8"),
       );
     }
-  } else if (name !== HOSTILE) {
+  } else {
     for (const stream of text.matchAll(/stream\r?\n/g)) {
       const from = stream.index + stream[0].length;
       try {
@@ -151,7 +151,7 @@ function contents(name) {
 }
 
 test("the binary files are small and tell nothing about who made them where", () => {
-  expect(binaries).toHaveLength(14);
+  expect(binaries).toHaveLength(13);
   for (const name of binaries) {
     expect(statSync(url(name)).size, name).toBeLessThan(300_000);
     const text = contents(name);
@@ -192,6 +192,17 @@ test("the fonts inside the files are open ones", () => {
         /^(?:IBMPlex|Liberation|GlyphLessFont|(?:Times|Helvetica|Courier)\b)/,
       );
   }
+});
+
+test("the hostile file is made on demand, small and valid, and is not in the repository", () => {
+  expect(files.filter((name) => /hostile.*\.pdf$/i.test(name))).toEqual([]);
+  expect(hostilePdf().length).toBeLessThan(20_000);
+  const small = hostilePdf(3);
+  const from = small.indexOf("stream\n") + 7;
+  const once = inflateSync(small.subarray(from, small.indexOf("\nendstream")));
+  const page = inflateSync(once, { maxOutputLength: 4_000_000 });
+  expect(page.length).toBeGreaterThan(3 * 1024 * 1024);
+  expect(page.subarray(0, 80).toString()).toContain("Hostile test file");
 });
 
 test("nothing of it reaches the image", () => {

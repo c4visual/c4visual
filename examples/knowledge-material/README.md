@@ -10,10 +10,10 @@ vendor, product, company or person. Only the shape of the cryptic names (short G
 class and number) follows real systems. It is not part of the C4visual image (`.dockerignore`) and no workspace.
 `scripts/knowledge-material.test.mjs` keeps the main numbers below, the metadata and the fonts.
 
-> **`pdf-samples/10-HOSTILE-unpacks-to-4-GB.pdf` is hostile on purpose.** It is 7 KB small and holds one page that unpacks to
-> 4 GB. It contains no script, no link and no exploit, and it does nothing as long as nobody opens it: cloning,
-> copying and searching the repository are safe. Do not open it in a PDF viewer or a browser; the program may freeze until
-> you end it.
+**The hostile PDF file is not here, on purpose.** `make/hostile-pdf.mjs` makes one of 10 KB that unpacks to 4 GB, to show that such a
+file ends only the process reading it. In a public repository it could reach somebody's virus scanner, file preview or search
+index, which would unpack it. So whoever needs it makes it in a temporary folder and deletes it afterwards, as
+`measure/run-readers.mjs` does. It holds no script, no link and no exploit.
 
 ## What is here
 
@@ -24,7 +24,7 @@ class and number) follows real systems. It is not part of the C4visual image (`.
 | `mes-manual/` | The MES manual in German and English, 10 pages each: tables with merged cells, a table over two pages, two columns, page 9 as a scan without text | `make/mes-manual.mjs` (Chromium) |
 | `crm-slides/` | Two slide decks with notes, one per language, each with a hidden slide, a slide that is only a picture, merged cells and a text outside the slide | `make/crm_slides.py` (python-pptx) |
 | `names/` | 20 pages on short, cryptic and nearly equal names | written by hand |
-| `pdf-samples/` | Ten short PDF files from different programs, see below | see below |
+| `pdf-samples/` | Nine short PDF files from different programs, see below | see below |
 | `questions/` | 90 questions with the page that answers, and 200 pairs of terms. **Fixed: never change them** ([why](questions/README.md)) | written by hand |
 | `make/` | What makes the files | |
 | `measure/` | What reads and compares them ([how](measure/README.md)) | |
@@ -41,7 +41,7 @@ How it fits the demo company:
   for all plants, and the order is parked. In the demo company the head of purchasing releases it per plant, and the
   order is not saved. The company's own document wins.
 
-## The ten PDF files
+## The PDF files
 
 | File | Program | What is special |
 |---|---|---|
@@ -54,7 +54,7 @@ How it fits the demo company:
 | `07-pdf-lib.pdf` | pdf-lib 1.17 | every word placed on its own, right column written first |
 | `08-scan-with-text-layer.pdf` | Tesseract 5.3 | a scan with the hidden text a scanner adds |
 | `09-encrypted.pdf` | ReportLab 4.4 | encrypted, opens with the password `muster` |
-| `10-HOSTILE-unpacks-to-4-GB.pdf` | `make/pdf_samples.py`, byte by byte | see above |
+| the tenth, hostile, only on demand | `make/hostile-pdf.mjs`, byte by byte | unpacks to 4 GB, see above |
 
 There is no file from Microsoft Office: its programs write the name and the organization of whoever uses them into the
 file, and embed fonts without an open licence.
@@ -74,7 +74,7 @@ another version is used. Run from the root of the repository, after `pnpm instal
 node examples/knowledge-material/make/dictionary.mjs
 node examples/knowledge-material/make/mes-manual.mjs
 python examples/knowledge-material/make/crm_slides.py          # python-pptx 1.0.2, Pillow
-python examples/knowledge-material/make/pdf_samples.py         # reportlab 4.4.10: files 05, 09, 10
+python examples/knowledge-material/make/pdf_samples.py         # reportlab 4.4.10: files 05, 09
 
 # files 04 and 07: pdfkit 0.21.0 and pdf-lib 1.17.1 (both MIT), installed in a folder of their own
 node examples/knowledge-material/make/pdf-samples/pdfkit.mjs <folder with node_modules>

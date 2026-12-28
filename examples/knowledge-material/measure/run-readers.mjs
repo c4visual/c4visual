@@ -2,14 +2,25 @@
 // node examples/knowledge-material/measure/run-readers.mjs --out <folder> [--reader unpdf,liteparse]
 //   [--memory 1g] [--files <part of the name>] [--folder <another folder with PDF files>] [--parallel 4]
 //   [--repeat 1] [--seconds 60] [--image c4v-658-reader] [--quiet] [--node=<option>]
+// Without --folder it also reads the hostile file, made in a temporary folder that is deleted afterwards.
 // The container: read-only, no network, no privileges, 2 processors, no swap. Its image holds Node 24 and,
 // in /app/node_modules, the readers (measure/README.md).
 
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
+import { hostilePdf } from "../make/hostile-pdf.mjs";
 import { EXPECTED } from "./expected.mjs";
 import { score } from "./score.mjs";
 
@@ -35,6 +46,11 @@ const { values } = parseArgs({
 const folders = values.folder
   ? [path.resolve(values.folder)]
   : [path.join(MATERIAL, "mes-manual"), path.join(MATERIAL, "pdf-samples")];
+const temporary = values.folder ? undefined : mkdtempSync(path.join(tmpdir(), "c4v-658-"));
+if (temporary !== undefined) {
+  writeFileSync(path.join(temporary, "10-HOSTILE-unpacks-to-4-GB.pdf"), hostilePdf());
+  folders.push(temporary);
+}
 mkdirSync(values.out, { recursive: true });
 // Files made on demand carry what is expected of them beside them.
 const beside = path.join(folders[0], "expected.json");
@@ -115,7 +131,11 @@ async function work() {
     });
   }
 }
-await Promise.all(Array.from({ length: Number(values.parallel) }, work));
+try {
+  await Promise.all(Array.from({ length: Number(values.parallel) }, work));
+} finally {
+  if (temporary !== undefined) rmSync(temporary, { recursive: true, force: true });
+}
 results.sort((a, b) => (a.reader + a.file < b.reader + b.file ? -1 : 1));
 const label = `${values.reader.replaceAll(",", "+")}-${values.memory}${values.files}${values.repeat > 1 ? "-times" : ""}${values.quiet ? "-quiet" : ""}${values.folder ? `-${path.basename(folders[0])}` : ""}`;
 writeFileSync(path.join(values.out, `${label}.json`), `${JSON.stringify(results, null, 1)}\n`);
