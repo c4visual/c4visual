@@ -1,0 +1,106 @@
+// Prints the MES manuals of mes-manual/ from make/mes-manual/: headings that become the outline,
+// a running header and footer, tables with merged cells, a table over two pages, a page in two
+// columns, and page 7 as a picture like a photocopy on a scanner, without any text behind it.
+// Run: node examples/knowledge-material/make/mes-manual.mjs [--browser <path of a Chromium>]
+
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const SOURCE = fileURLToPath(new URL("./mes-manual/", import.meta.url));
+const OUT = fileURLToPath(new URL("../mes-manual/", import.meta.url));
+const read = (name) => readFileSync(path.join(SOURCE, name), "utf8");
+
+const fonts = createRequire(path.join(ROOT, "packages/diagram-ui/package.json"));
+const face = (family, file, weight) =>
+  `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url("${pathToFileURL(fonts.resolve(file)).href}"); }`;
+const FACES = [
+  face("IBM Plex Sans", "@ibm/plex-sans/fonts/complete/woff2/IBMPlexSans-Regular.woff2", 400),
+  face("IBM Plex Sans", "@ibm/plex-sans/fonts/complete/woff2/IBMPlexSans-Bold.woff2", 700),
+  face("IBM Plex Mono", "@ibm/plex-mono/fonts/complete/woff2/IBMPlexMono-Regular.woff2", 400),
+].join("\n");
+
+const messages = read("messages.txt")
+  .trim()
+  .split("\n")
+  .map((line) => line.split("|"));
+const rows = (locale) =>
+  messages
+    .map(([number, ...texts]) => {
+      const cells = locale === "de" ? texts.slice(0, 3) : texts.slice(3);
+      return `<tr><td><code>${number}</code></td>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
+    })
+    .join("\n");
+
+const running = (left, right) =>
+  `<div style="font: 7pt sans-serif; width: 100%; margin: 0 18mm; display: flex; justify-content: space-between"><span>${left}</span><span>${right}</span></div>`;
+
+const { values } = parseArgs({ options: { browser: { type: "string" } } });
+const { chromium } = createRequire(path.join(ROOT, "apps/web/package.json"))("@playwright/test");
+const browser = await chromium.launch({ executablePath: values.browser });
+const work = mkdtempSync(path.join(tmpdir(), "mes-manual-"));
+mkdirSync(OUT, { recursive: true });
+try {
+  for (const locale of ["de", "en"]) {
+    const style = `<style>${FACES}\n${read("manual.css")}</style>`;
+    const file = path.join(work, `${locale}.html`);
+    const page = await browser.newPage({
+      viewport: { width: 794, height: 1100 },
+      deviceScaleFactor: 1.6,
+    });
+    const open = async (html) => {
+      writeFileSync(file, html);
+      await page.goto(pathToFileURL(file).href);
+      await page.evaluate(() => document.fonts.ready);
+    };
+
+    // The scan: slightly turned, grey, grainy, unevenly lit.
+    await open(`<!doctype html><meta charset="utf-8">${style}<style>
+      body { background: #d9d9d4; } #sheet { transform: rotate(0.6deg); }
+      #grain { position: fixed; inset: 0; mix-blend-mode: multiply; }
+      html { filter: grayscale(1) contrast(1.15); }</style>
+      <div id="sheet">${read(`sheet-${locale}.html`)}</div>
+      <svg id="grain" width="794" height="1100"><defs><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0 1"/></filter>
+      <filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="7"/><feColorMatrix type="saturate" values="0"/></filter>
+      <linearGradient id="l"><stop offset="0" stop-color="#b9b9b4"/><stop offset="0.12" stop-color="#fff"/></linearGradient></defs>
+      <rect width="794" height="1100" fill="url(#l)"/><rect width="794" height="1100" filter="url(#g)" opacity="0.28"/></svg>`);
+    const scan = await page.screenshot({ type: "jpeg", quality: 45 });
+
+    await open(
+      read(`manual-${locale}.html`)
+        .replace("</head>", `${style}</head>`)
+        .replace("<!--ERRORS-->", rows(locale))
+        .replace(
+          '<section class="scan"></section>',
+          `<section class="scan"><img src="data:image/jpeg;base64,${scan.toString("base64")}"></section>`,
+        ),
+    );
+    const title = await page.title();
+    const pdf = await page.pdf({
+      preferCSSPageSize: true,
+      outline: true,
+      tagged: true,
+      displayHeaderFooter: true,
+      headerTemplate: running(title, "Beispiel Leittechnik GmbH"),
+      footerTemplate: running(
+        locale === "de" ? "Ausgabe März 2026" : "Edition March 2026",
+        `${locale === "de" ? "Seite" : "Page"} <span class="pageNumber"></span> / <span class="totalPages"></span>`,
+      ),
+    });
+    // The time of printing is the one thing that would change the file with every run.
+    const fixed = Buffer.from(
+      pdf.toString("latin1").replace(/D:\d{14}/g, "D:20260301080000"),
+      "latin1",
+    );
+    writeFileSync(path.join(OUT, `mes-manual-${locale}.pdf`), fixed);
+    console.log(`mes-manual-${locale}.pdf  ${fixed.length} bytes, scan ${scan.length} bytes`);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  rmSync(work, { recursive: true, force: true });
+}

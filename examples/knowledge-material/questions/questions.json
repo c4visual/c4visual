@@ -1,0 +1,494 @@
+[
+  {
+    "id": "C01",
+    "group": "code",
+    "question": "Wollte gerade eine Bestellung abspeichern, jetzt kommt EK-2140 und nichts geht weiter. Was will der von mir?",
+    "questionEn": "I was just trying to save a purchase order, now EK-2140 comes up and nothing moves on. What does it want from me?",
+    "page": "erp-wiki/en/purchasing/error-ek-2140.md"
+  },
+  {
+    "id": "C02",
+    "group": "code",
+    "question": "Kollegin meinte, ich soll mal LIFR30 aufrufen. Was macht das und darf ich das überhaupt?",
+    "questionEn": "A colleague said I should open LIFR30. What does it do, and am I even allowed to use it?",
+    "page": "erp-wiki/en/purchasing/supplier-release.md"
+  },
+  {
+    "id": "C03",
+    "group": "code",
+    "question": "Rechnung vom Lieferanten lässt sich nicht buchen, da steht nur FB-5230, was stimmt da nicht?",
+    "questionEn": "A supplier's invoice can't be posted, it only says FB-5230. What is wrong there?",
+    "page": "erp-wiki/en/finance/invoice-does-not-match.md"
+  },
+  {
+    "id": "C04",
+    "group": "code",
+    "question": "Seit heute früh kommt drüben im anderen System nichts mehr an, bei uns im Protokoll steht SY-9210",
+    "questionEn": "Since early this morning nothing has been arriving in the other system, our log says SY-9210",
+    "page": "erp-wiki/en/system/interface-monitor.md"
+  },
+  {
+    "id": "C05",
+    "group": "code",
+    "question": "ich will einen neuen Auftrag für die Fertigung anlegen und kriege immer PP-4010, woran liegt das?",
+    "questionEn": "I want to create a new order for production and keep getting PP-4010. What is the cause?",
+    "page": "erp-wiki/en/production/production-orders.md"
+  },
+  {
+    "id": "C06",
+    "group": "code",
+    "question": "LKW steht am Tor, ich kann die Ware nicht einbuchen wegen WE-1240. Was tun?",
+    "questionEn": "The truck is at the gate and I can't book the goods in because of WE-1240. What should I do?",
+    "page": "erp-wiki/en/inventory/over-and-under-delivery.md"
+  },
+  {
+    "id": "C07",
+    "group": "code",
+    "question": "An meiner Maschine zeigt der Bildschirm MES-305 an, was muss ich da jetzt machen?",
+    "questionEn": "The screen at my machine is showing MES-305. What do I have to do now?",
+    "page": "mes-manual/mes-manual-de.pdf#7",
+    "also": [
+      "mes-manual/mes-manual-en.pdf#7"
+    ]
+  },
+  {
+    "id": "C08",
+    "group": "code",
+    "question": "Bei uns steht MES-312 am Terminal, muss ich sofort jemanden holen oder reicht das nach der Schicht?",
+    "questionEn": "Our terminal says MES-312. Do I have to get someone right away, or is after the shift soon enough?",
+    "page": "mes-manual/mes-manual-de.pdf#8",
+    "also": [
+      "mes-manual/mes-manual-en.pdf#8"
+    ]
+  },
+  {
+    "id": "C09",
+    "group": "code",
+    "question": "Bin unterwegs und auf dem Handy kommt dauernd CRM-E15, was heißt das denn?",
+    "questionEn": "I'm on the road and CRM-E15 keeps coming up on my phone. What does that mean?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#6"
+  },
+  {
+    "id": "C10",
+    "group": "code",
+    "question": "Bei einem meiner Kunden bekomme ich CRM-E34 angezeigt, bei den anderen nicht. Was ist da los?",
+    "questionEn": "For one of my customers I get CRM-E34, but not for the others. What is going on there?",
+    "page": "crm-slides/crm-administration-en.pptx#6"
+  },
+  {
+    "id": "C11",
+    "group": "code",
+    "question": "Der Kollege von der Frühschicht hat S13 als Grund für den Stillstand eingegeben, wofür steht das?",
+    "questionEn": "The colleague from the early shift entered S13 as the reason for the stop. What does it stand for?",
+    "page": "mes-manual/mes-manual-de.pdf#4",
+    "also": [
+      "mes-manual/mes-manual-en.pdf#4"
+    ]
+  },
+  {
+    "id": "C12",
+    "group": "code",
+    "question": "Bin in der Konfiguration über erp.retry.max gestolpert, was bewirkt der Wert und kann ich den hochsetzen?",
+    "questionEn": "I came across erp.retry.max in the configuration. What does the value do, and can I increase it?",
+    "page": "mes-manual/mes-manual-de.pdf#6",
+    "also": [
+      "mes-manual/mes-manual-en.pdf#6"
+    ]
+  },
+  {
+    "id": "C13",
+    "group": "code",
+    "question": "Brauche für eine Auswertung das Feld TERMINGERECHT, in welcher Tabelle liegt das und was steht da drin?",
+    "questionEn": "I need the field TERMINGERECHT for an analysis. Which table is it in and what does it contain?",
+    "page": "erp-dictionary/erp-dictionary.csv#LIEFERSCHEINPOS"
+  },
+  {
+    "id": "C14",
+    "group": "code",
+    "question": "Was genau wird eigentlich in OP_MONATSENDE gespeichert? Ich soll daraus einen Bericht bauen.",
+    "questionEn": "What exactly is stored in OP_MONATSENDE? I'm supposed to build a report from it.",
+    "page": "erp-dictionary/erp-dictionary.csv#OP_MONATSENDE"
+  },
+  {
+    "id": "C15",
+    "group": "code",
+    "question": "Mir ist mitten in ZAHL10 der Rechner abgestürzt. Einfach nochmal starten, oder überweisen wir dann doppelt?",
+    "questionEn": "My computer crashed in the middle of ZAHL10. Do I just start it again, or will we then pay twice?",
+    "page": "erp-wiki/en/finance/payment-run.md"
+  },
+  {
+    "id": "G01",
+    "group": "german",
+    "question": "Bin ab Montag zwei Wochen weg, wie kann meine Kollegin solange die Sachen freigeben, die sonst bei mir landen?",
+    "questionEn": "I'm away for two weeks from Monday. How can my colleague approve the things that normally land with me in the meantime?",
+    "page": "erp-wiki/de/grundlagen/vertretung.md"
+  },
+  {
+    "id": "G02",
+    "group": "german",
+    "question": "Habe die Liste aus dem ERP nach Excel geholt, da fehlt aber ein ganzer Haufen Zeilen",
+    "questionEn": "I pulled the list from the ERP into Excel, but a whole lot of rows are missing",
+    "page": "erp-wiki/de/grundlagen/export-in-tabellen.md"
+  },
+  {
+    "id": "G03",
+    "group": "german",
+    "question": "Jeden Morgen schiebe ich mir die Spalten wieder zurecht, kann sich das Programm das nicht endlich mal merken?",
+    "questionEn": "Every morning I move the columns back into place again. Can't the program finally remember that?",
+    "page": "erp-wiki/de/grundlagen/listen-und-varianten.md"
+  },
+  {
+    "id": "G04",
+    "group": "german",
+    "question": "Wie sehe ich, wie viele Teile von uns gerade noch bei der Härterei liegen?",
+    "questionEn": "How do I see how many of our parts are still at the hardening shop right now?",
+    "page": "erp-wiki/de/einkauf/lohnbearbeitung.md"
+  },
+  {
+    "id": "G05",
+    "group": "german",
+    "question": "Kunde zahlt die große Anlage in drei Raten, wie schreibe ich ihm jetzt die Rechnung für die erste?",
+    "questionEn": "The customer is paying for the big machine in three instalments. How do I now write the invoice for the first one?",
+    "page": "erp-wiki/de/verkauf/anzahlung-und-schlussrechnung.md"
+  },
+  {
+    "id": "G06",
+    "group": "german",
+    "question": "Zum Jahreswechsel soll alles 4 Prozent teurer werden, muss ich das wirklich bei jedem Artikel einzeln eintippen?",
+    "questionEn": "At the turn of the year everything is supposed to get 4 percent more expensive. Do I really have to type that in for every item individually?",
+    "page": "erp-wiki/de/verkauf/preisaenderung-zum-stichtag.md"
+  },
+  {
+    "id": "G07",
+    "group": "german",
+    "question": "Der Kunde hat viel zu spät überwiesen und sich trotzdem die 2 Prozent abgezogen, was mache ich mit dem Rest?",
+    "questionEn": "The customer transferred the money far too late and still took off the 2 percent. What do I do with the remainder?",
+    "page": "erp-wiki/de/finanzen/skonto.md"
+  },
+  {
+    "id": "G08",
+    "group": "german",
+    "question": "Karton kam völlig zerdrückt an, habe Fotos auf dem Handy. Wie kriege ich die zu der Lieferung ins ERP?",
+    "questionEn": "The box arrived completely crushed and I have photos on my phone. How do I get them attached to that delivery in the ERP?",
+    "page": "erp-wiki/de/finanzen/belege-anhaengen.md"
+  },
+  {
+    "id": "G09",
+    "group": "german",
+    "question": "Ich klicke mich jedes Mal durch zig Ebenen, bis ich in meiner Maske bin. Geht das nicht kürzer?",
+    "questionEn": "I click through umpteen levels every time until I get to my screen. Isn't there a shorter way?",
+    "page": "erp-wiki/de/grundlagen/navigation.md"
+  },
+  {
+    "id": "G10",
+    "group": "german",
+    "question": "gestern Abend heimgegangen ohne mich am Terminal abzumelden, läuft meine Zeit jetzt immer noch?",
+    "questionEn": "went home last night without signing off at the terminal, is my time still running now?",
+    "page": "mes-manual/mes-manual-de.pdf#5"
+  },
+  {
+    "id": "G11",
+    "group": "german",
+    "question": "Der Chef will ein eiliges Teil sofort auf der Maschine haben, aber da läuft noch was anderes. Wie mache ich das?",
+    "questionEn": "The boss wants a rush part on the machine immediately, but something else is still running there. How do I do that?",
+    "page": "mes-manual/mes-manual-de.pdf#3"
+  },
+  {
+    "id": "G12",
+    "group": "german",
+    "question": "Mist, habe am Terminal 500 statt 50 Stück gemeldet, wie kriege ich das wieder raus?",
+    "questionEn": "Damn, I reported 500 pieces instead of 50 at the terminal. How do I get that back out?",
+    "page": "mes-manual/mes-manual-de.pdf#3"
+  },
+  {
+    "id": "G13",
+    "group": "german",
+    "question": "ERP geht seit einer Stunde nicht. Können wir in der Halle trotzdem weiterarbeiten und am Terminal melden?",
+    "questionEn": "The ERP has been down for an hour. Can we still carry on working on the shop floor and report at the terminal?",
+    "page": "mes-manual/mes-manual-de.pdf#6"
+  },
+  {
+    "id": "G14",
+    "group": "german",
+    "question": "Gestern stand die Maschine wegen fehlendem Material, eingetragen wurde aber Werkzeugbruch. Kann man das noch ändern?",
+    "questionEn": "Yesterday the machine was stopped because of missing material, but tool breakage was entered. Can that still be changed?",
+    "page": "mes-manual/mes-manual-de.pdf#4"
+  },
+  {
+    "id": "G15",
+    "group": "german",
+    "question": "Das Terminal nimmt meine PIN plötzlich nicht mehr, gestern ging sie noch",
+    "questionEn": "The terminal suddenly doesn't take my PIN any more, it still worked yesterday",
+    "page": "mes-manual/mes-manual-de.pdf#2"
+  },
+  {
+    "id": "G16",
+    "group": "german",
+    "question": "Wieso steht bei der Fräse 130 Prozent Leistung, das kann doch gar nicht sein?",
+    "questionEn": "Why does it say 130 percent performance for the milling machine? That can't be right, can it?",
+    "page": "mes-manual/mes-manual-de.pdf#10"
+  },
+  {
+    "id": "G17",
+    "group": "german",
+    "question": "Ich lege den Auftrag extra auf Mittwoch und das Programm schiebt ihn jedes Mal wieder woanders hin. Nervt!",
+    "questionEn": "I deliberately put the job on Wednesday and the program moves it somewhere else again every time. Annoying!",
+    "page": "mes-manual/mes-manual-de.pdf#5"
+  },
+  {
+    "id": "G18",
+    "group": "german",
+    "question": "Beim Kunden in der Halle habe ich nie Netz, komme ich dann trotzdem an meine Kundendaten im CRM?",
+    "questionEn": "I never have a signal in the customer's hall. Can I still get at my customer data in the CRM then?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#5"
+  },
+  {
+    "id": "G19",
+    "group": "german",
+    "question": "In meinem Bericht vom Kundentermin vor zwei Wochen steht was Falsches, ich kann aber nichts mehr ändern",
+    "questionEn": "There is something wrong in my report on the customer meeting two weeks ago, but I can't change anything any more",
+    "page": "crm-slides/crm-grundlagen-de.pptx#3"
+  },
+  {
+    "id": "G20",
+    "group": "german",
+    "question": "Den Auftrag hat die Konkurrenz bekommen, aber das CRM lässt mich die Sache nicht zumachen. Was fehlt dem noch?",
+    "questionEn": "The competition got the order, but the CRM won't let me close the thing. What else does it need?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#4"
+  },
+  {
+    "id": "E01",
+    "group": "english",
+    "question": "Die letzten 20 Stück kommen vom Lieferanten nicht mehr, wie kriege ich die Bestellung endlich aus meiner Liste?",
+    "questionEn": "The last 20 pieces aren't coming from the supplier any more. How do I finally get the purchase order out of my list?",
+    "page": "erp-wiki/en/purchasing/change-a-purchase-order.md"
+  },
+  {
+    "id": "E02",
+    "group": "english",
+    "question": "Ein Ansprechpartner beim Kunden will, dass wir alles über ihn löschen. Wie mache ich das im CRM richtig?",
+    "questionEn": "A contact person at a customer wants us to delete everything about him. How do I do that properly in the CRM?",
+    "page": "crm-slides/crm-administration-en.pptx#5"
+  },
+  {
+    "id": "E03",
+    "group": "english",
+    "question": "Neuen Preis vom Lieferanten in die Bestellung eingetragen, jetzt meckert das ERP und lässt mich nicht weiter",
+    "questionEn": "I entered the supplier's new price in the purchase order, now the ERP is complaining and won't let me continue",
+    "page": "erp-wiki/en/purchasing/price-tolerance.md"
+  },
+  {
+    "id": "E04",
+    "group": "english",
+    "question": "Wir haben mit dem Lieferanten 10.000 Stück fürs Jahr ausgemacht, wo sehe ich, was davon noch offen ist?",
+    "questionEn": "We agreed on 10,000 pieces for the year with the supplier. Where do I see how much of that is still open?",
+    "page": "erp-wiki/en/purchasing/framework-agreements.md"
+  },
+  {
+    "id": "E05",
+    "group": "english",
+    "question": "Habe letzte Woche neue Handschuhe beim Einkauf angefragt und seitdem Funkstille. Wo hängt das denn?",
+    "questionEn": "I asked purchasing for new gloves last week and it's been radio silence since. Where is it stuck?",
+    "page": "erp-wiki/en/purchasing/purchase-requisitions.md"
+  },
+  {
+    "id": "E06",
+    "group": "english",
+    "question": "Bei mir sind acht Lieferanten zu spät dran, kann ich die alle auf einmal anschreiben statt jeden einzeln?",
+    "questionEn": "Eight of my suppliers are running late. Can I write to them all at once instead of each one individually?",
+    "page": "erp-wiki/en/purchasing/late-deliveries.md"
+  },
+  {
+    "id": "E07",
+    "group": "english",
+    "question": "Null zu viel getippt: 100 Stück angenommen, es waren aber nur 10 auf der Palette. Wie korrigiere ich das?",
+    "questionEn": "Typed one zero too many: I received 100 pieces, but there were only 10 on the pallet. How do I correct that?",
+    "page": "erp-wiki/en/inventory/reverse-a-goods-receipt.md"
+  },
+  {
+    "id": "E08",
+    "group": "english",
+    "question": "Teile sind gestern im Hauptwerk raus, wir im zweiten Werk sehen davon im System aber nichts",
+    "questionEn": "The parts left the main plant yesterday, but we in the second plant can't see any of them in the system",
+    "page": "erp-wiki/en/inventory/move-stock-between-plants.md"
+  },
+  {
+    "id": "E09",
+    "group": "english",
+    "question": "Ende Dezember müssen wir wieder alles im Lager zählen, wie läuft das ab und was muss ich vorher machen?",
+    "questionEn": "At the end of December we have to count everything in the warehouse again. How does it work and what do I have to do beforehand?",
+    "page": "erp-wiki/en/inventory/stocktaking.md"
+  },
+  {
+    "id": "E10",
+    "group": "english",
+    "question": "Ich stehe vor dem Regal, da liegen genug Teile, aber das ERP behauptet, es reicht nicht. Warum?",
+    "questionEn": "I'm standing in front of the shelf and there are enough parts there, but the ERP claims it's not enough. Why?",
+    "page": "erp-wiki/en/inventory/stock-would-become-negative.md"
+  },
+  {
+    "id": "E11",
+    "group": "english",
+    "question": "Der Stahl aus einer Lieferung ist fehlerhaft, wie finde ich raus, welche Kunden Teile daraus bekommen haben?",
+    "questionEn": "The steel from one delivery is faulty. How do I find out which customers received parts made from it?",
+    "page": "erp-wiki/en/inventory/batches-and-serial-numbers.md"
+  },
+  {
+    "id": "E12",
+    "group": "english",
+    "question": "Auftrag von einem Stammkunden geht nicht raus, angeblich hat er zu viele offene Rechnungen. Wer kann das freigeben?",
+    "questionEn": "A regular customer's order isn't going out, supposedly he has too many unpaid invoices. Who can release it?",
+    "page": "erp-wiki/en/sales/credit-limit-check.md"
+  },
+  {
+    "id": "E13",
+    "group": "english",
+    "question": "Kunde braucht es schon nächste Woche, das ERP sagt aber erst in vier. Kann man da was drehen?",
+    "questionEn": "The customer needs it next week already, but the ERP says not for four weeks. Is there anything we can do about it?",
+    "page": "erp-wiki/en/sales/delivery-date-and-availability.md"
+  },
+  {
+    "id": "E14",
+    "group": "english",
+    "question": "Der Kunde will nicht drei Pakete, sondern alles auf einmal. Wo stelle ich das im Auftrag ein?",
+    "questionEn": "The customer doesn't want three parcels, but everything in one go. Where do I set that in the order?",
+    "page": "erp-wiki/en/sales/deliver-in-one-shipment.md"
+  },
+  {
+    "id": "E15",
+    "group": "english",
+    "question": "Wie kommt das ERP bei dem Kunden auf 84,50 Euro? Ich kann ihm das am Telefon nicht erklären.",
+    "questionEn": "How does the ERP arrive at 84.50 euros for this customer? I can't explain it to him on the phone.",
+    "page": "erp-wiki/en/sales/prices-and-discounts.md"
+  },
+  {
+    "id": "E16",
+    "group": "english",
+    "question": "Dem Kunden wurde eine falsche Rechnung geschickt, kann ich die einfach löschen oder wie nehme ich die zurück?",
+    "questionEn": "A wrong invoice was sent to the customer. Can I simply delete it, or how do I take it back?",
+    "page": "erp-wiki/en/sales/cancel-an-invoice.md"
+  },
+  {
+    "id": "E17",
+    "group": "english",
+    "question": "Uns gehen die Dichtungen aus und das System schlägt einfach keine neue Bestellung vor, wieso nicht?",
+    "questionEn": "We're running out of seals and the system just doesn't suggest a new order. Why not?",
+    "page": "erp-wiki/en/production/planning-run.md"
+  },
+  {
+    "id": "E18",
+    "group": "english",
+    "question": "Der Auftrag ist seit Wochen durch und ausgeliefert, in der Fertigung steht er aber immer noch als offen",
+    "questionEn": "The job was done and delivered weeks ago, but in production it is still shown as open",
+    "page": "erp-wiki/en/production/confirm-production.md"
+  },
+  {
+    "id": "E19",
+    "group": "english",
+    "question": "Ab nächstem Monat verbauen wir überall ein anderes Lager. Muss ich jetzt jedes Produkt einzeln anfassen?",
+    "questionEn": "From next month we're fitting a different bearing everywhere. Do I have to touch every product individually now?",
+    "page": "erp-wiki/en/production/where-used-and-engineering-changes.md"
+  },
+  {
+    "id": "E20",
+    "group": "english",
+    "question": "Habe noch einen Beleg vom letzten Monat gefunden, das ERP lässt mich den aber nicht mehr buchen",
+    "questionEn": "I found another document from last month, but the ERP won't let me post it any more",
+    "page": "erp-wiki/en/finance/posting-periods.md"
+  },
+  {
+    "id": "E21",
+    "group": "english",
+    "question": "Kunde hat reklamiert und ist sauer, der soll erstmal keine Mahnung von uns kriegen. Wie halte ich das an?",
+    "questionEn": "A customer has complained and is angry, he shouldn't get a payment reminder from us for now. How do I stop that?",
+    "page": "erp-wiki/en/finance/dunning.md"
+  },
+  {
+    "id": "E22",
+    "group": "english",
+    "question": "Angeblich hat ein Kollege den Artikel noch offen, der ist aber längst im Feierabend. Wie komme ich da rein?",
+    "questionEn": "Supposedly a colleague still has the item open, but they left for the day long ago. How do I get in?",
+    "page": "erp-wiki/en/system/record-is-locked.md"
+  },
+  {
+    "id": "E23",
+    "group": "english",
+    "question": "Drücke beim Lieferschein auf Drucken und es kommt kein Blatt raus, der Fahrer wartet schon",
+    "questionEn": "I press print for the delivery note and no sheet comes out, the driver is already waiting",
+    "page": "erp-wiki/en/system/printing.md"
+  },
+  {
+    "id": "E24",
+    "group": "english",
+    "question": "Warum kommt meine Kollegin in die Maske rein und ich nicht? Wir machen doch dieselbe Arbeit.",
+    "questionEn": "Why can my colleague get into the screen and I can't? We do the same work, after all.",
+    "page": "erp-wiki/en/system/users-and-roles.md"
+  },
+  {
+    "id": "E25",
+    "group": "english",
+    "question": "Einer aus dem Außendienst hat gekündigt, wer bekommt jetzt seine Kunden im CRM und wie übertrage ich die?",
+    "questionEn": "One of our field sales people has resigned. Who gets his customers in the CRM now, and how do I transfer them?",
+    "page": "crm-slides/crm-administration-en.pptx#8"
+  },
+  {
+    "id": "N01",
+    "group": "none",
+    "question": "War drei Tage auf Montage beim Kunden, wo gebe ich im ERP Hotel und Bahnticket ein?",
+    "questionEn": "I was on an installation job at a customer's for three days. Where do I enter the hotel and train ticket in the ERP?"
+  },
+  {
+    "id": "N02",
+    "group": "none",
+    "question": "Kann ich im MES irgendwo sehen, wie viel Strom die alte Presse am Tag frisst?",
+    "questionEn": "Can I see somewhere in the MES how much electricity the old press eats up per day?"
+  },
+  {
+    "id": "N03",
+    "group": "none",
+    "question": "Wir haben zwei Betreffzeilen für den Newsletter, kann das CRM testen, welche öfter geöffnet wird?",
+    "questionEn": "We have two subject lines for the newsletter. Can the CRM test which one gets opened more often?"
+  },
+  {
+    "id": "N04",
+    "group": "none",
+    "question": "Das Statistikamt will jeden Monat unsere Lieferungen ins EU-Ausland gemeldet haben, wie bekomme ich das aus dem ERP?",
+    "questionEn": "The statistics office wants our deliveries to other EU countries reported every month. How do I get that out of the ERP?"
+  },
+  {
+    "id": "N05",
+    "group": "none",
+    "question": "Die Stadtwerke nehmen keine PDF-Rechnung mehr an, die wollen so eine XML-Datei. Kann unser ERP das?",
+    "questionEn": "The municipal utility no longer accepts PDF invoices, they want one of those XML files. Can our ERP do that?"
+  },
+  {
+    "id": "N06",
+    "group": "none",
+    "question": "Habe gefilmt, wie die Maschine hängen bleibt. Kann ich das Video am Terminal zum Stillstand dazupacken?",
+    "questionEn": "I filmed how the machine gets stuck. Can I add the video to the stop at the terminal?"
+  },
+  {
+    "id": "N07",
+    "group": "none",
+    "question": "Wir wollen die neue Drehmaschine nicht mehr linear abschreiben, wo stelle ich das um?",
+    "questionEn": "We no longer want to depreciate the new lathe on a straight-line basis. Where do I change that?"
+  },
+  {
+    "id": "N08",
+    "group": "none",
+    "question": "Kann das CRM meine Telefonate mit Kunden automatisch mitschreiben, damit ich nicht alles selbst tippen muss?",
+    "questionEn": "Can the CRM automatically write down my phone calls with customers so that I don't have to type everything myself?"
+  },
+  {
+    "id": "N09",
+    "group": "none",
+    "question": "Brauche Donnerstag um zehn einen Raum für acht Leute, wo kann ich den reservieren?",
+    "questionEn": "I need a room for eight people on Thursday at ten. Where can I reserve one?"
+  },
+  {
+    "id": "N10",
+    "group": "none",
+    "question": "Unsere Messschieber müssen regelmäßig zur Prüfung, kann mich das ERP erinnern, wann welcher dran ist?",
+    "questionEn": "Our calipers have to be checked regularly. Can the ERP remind me when each one is due?"
+  }
+]
