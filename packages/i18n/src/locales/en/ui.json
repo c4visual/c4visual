@@ -6307,7 +6307,7 @@
       "replyFailed": "The reply could not be sent. Please try again.",
       "replyHint": "Your reply ends the change request. IT can then continue reviewing the proposal.",
       "replyOnly": "You can read and reply here. IT makes file changes. Replying does not reopen the interview.",
-      "retention": "An invitation you have not started expires after {{invite}} days. Once the proposal is closed, the conversation is deleted after {{closed}} days. The summary of the changes and the open points you see before sending stay with the proposal without a time limit.",
+      "retention": "An invitation you have not started expires after {{invite}} days. Once the proposal is closed, the conversation is deleted after {{closed}} days. The summary of the changes and the open points stay with the proposal without a time limit. You see both before you send.",
       "retentionHeading": "How long data is kept",
       "retentionTitle": "Data notice and retention",
       "saved": "Saved",
@@ -7077,9 +7077,9 @@
       "title": "From the interview",
       "transcript": "Interview transcript (read only)",
       "transcriptState": {
-        "pruned": "The transcript was deleted. Verified architecture evidence is retained.",
+        "pruned": "The conversation was deleted. The summary of the changes and the open points stay with the proposal without a time limit.",
         "restricted": "You do not have access to this private transcript.",
-        "retention_ended": "The transcript retention period has ended."
+        "retention_ended": "The retention period of the conversation has ended."
       },
       "truncated": "The text is shortened here.",
       "unavailable": "These interview details are no longer accessible."

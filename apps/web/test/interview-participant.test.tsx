@@ -335,7 +335,7 @@ test("opening an invitation makes no mutation; notice uses configured retention 
   expect(screen.getByText(/Sobald Sie eine Antwort senden, geht sie an Anthropic/)).toBeTruthy();
   expect(screen.getByText(/Ohne Ihre Bestätigung kommt nichts ins Architekturmodell/)).toBeTruthy();
   expect(screen.getByText(/nach 12 Tagen.*nach 47 Tagen/).textContent).toBe(
-    "Eine nicht begonnene Einladung läuft nach 12 Tagen ab. Ist der Vorschlag abgeschlossen, wird das Gespräch nach 47 Tagen gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte, die Sie vor dem Senden sehen, bleiben ohne Frist beim Vorschlag.",
+    "Eine nicht begonnene Einladung läuft nach 12 Tagen ab. Ist der Vorschlag abgeschlossen, wird das Gespräch nach 47 Tagen gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Beides sehen Sie vor dem Senden.",
   );
   expect(app.actions).toEqual([]);
   // Begin needs the explicit consent; a click before it starts nothing.

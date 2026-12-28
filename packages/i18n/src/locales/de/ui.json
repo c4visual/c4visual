@@ -6307,7 +6307,7 @@
       "replyFailed": "Die Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
       "replyHint": "Ihre Antwort beendet die Rückfrage. Die IT kann den Vorschlag anschließend weiter prüfen.",
       "replyOnly": "Sie können hier lesen und antworten. Dateiänderungen übernimmt die IT. Das Interview wird dadurch nicht wieder geöffnet.",
-      "retention": "Eine nicht begonnene Einladung läuft nach {{invite}} Tagen ab. Ist der Vorschlag abgeschlossen, wird das Gespräch nach {{closed}} Tagen gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte, die Sie vor dem Senden sehen, bleiben ohne Frist beim Vorschlag.",
+      "retention": "Eine nicht begonnene Einladung läuft nach {{invite}} Tagen ab. Ist der Vorschlag abgeschlossen, wird das Gespräch nach {{closed}} Tagen gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Beides sehen Sie vor dem Senden.",
       "retentionHeading": "Wie lange Daten aufbewahrt werden",
       "retentionTitle": "Datenhinweis und Aufbewahrung",
       "saved": "Gespeichert",
@@ -7077,9 +7077,9 @@
       "title": "Aus dem Interview",
       "transcript": "Interview-Transkript (nur lesen)",
       "transcriptState": {
-        "pruned": "Das Transkript wurde gelöscht. Die verifizierten Architektur-Belege bleiben erhalten.",
+        "pruned": "Das Gespräch wurde gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.",
         "restricted": "Sie haben keinen Zugriff auf dieses private Transkript.",
-        "retention_ended": "Die Aufbewahrungsfrist des Transkripts ist abgelaufen."
+        "retention_ended": "Die Aufbewahrungsfrist des Gesprächs ist abgelaufen."
       },
       "truncated": "Der Text ist hier gekürzt.",
       "unavailable": "Diese Interview-Details sind nicht mehr zugänglich."

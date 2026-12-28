@@ -41,6 +41,8 @@
 - **Updated:** 2026-12-28: an interview may start from documents of the department without a process, drafts the process they
   describe and puts them at its steps; a switch of its own, notice version 8 (see
   [Update 2026-12-28](#update-2026-12-28--a-process-from-instructions)).
+- **Updated:** 2026-12-28 (second): one rule and one wording for what stays of a sent interview and of one that was not sent (see
+  [below](#update-2026-12-28--what-stays-of-an-interview)).
 - **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
   **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
 
@@ -865,11 +867,6 @@ already brought in. It stays the one interview: one person, one department, one 
   place somebody else gave the document stays.
 - **Kept and deleted:** the texts are part of the conversation and are deleted with it. The keys of the documents stay with the
   invitation, like its process.
-- **What stays with the proposal:** the summary of the changes and the open points of a sent interview are kept with its
-  proposal without a time limit, as they always were, and the data notice now says so. Until version 7 it said that the draft is
-  deleted with the conversation. The owner decided to keep them: the person has read and confirmed these points before sending,
-  and they belong to the proposal like its reason. Nothing changes in the data or in the clean-up, also not for interviews sent
-  before.
 - **After the merge** a text stands as it did: its approval is about the text, and its first line starts with the step of that
   day (ADR-0049, update of 2026-12-27), so no mark appears until the step changes.
 - **The data notice** names the new data (`chosen-documents`) and its version goes from 7 to 8, so every running interview
@@ -883,6 +880,24 @@ messages breaks its replay); cutting long texts (the person would not know what 
 
 Following the update of 2026-12-12 (a process interview) for the frozen context and the invitation;
 following [ADR-0049](0049-documents-belong-to-processes-and-steps.md) for what a document is and who owns it.
+
+## Update 2026-12-28 — what stays of an interview
+
+The data notice said that conversation and draft are deleted once the proposal is closed. The summary of the changes and the open
+points were kept with the proposal all the same. The owner decided to keep them and to say so, the same everywhere:
+
+- **An interview that was sent:** the conversation and the working draft are deleted a configurable time after the proposal is
+  merged, declined or withdrawn (default 90 days). The summary of the changes and the open points stay with the proposal without a
+  time limit.
+- **An interview that was not sent** (cancelled, expired, not continued): everything is deleted a configurable time after its end
+  (default 30 days), summary and open points included.
+- **Why they stay:** the person has read and confirmed them before sending, and they belong to the proposal like its reason. Who
+  asks later why a process looks as it does finds the answer there.
+- **Nothing changes in the data, the periods or the clean-up,** also not for interviews sent before. The new sentence comes with
+  notice version 8, so nobody is asked twice.
+- **The words are the same everywhere:** "The summary of the changes and the open points stay with the proposal without a time
+  limit." („Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.“) What is deleted is called the
+  conversation („Gespräch“).
 
 ## Consequences
 
