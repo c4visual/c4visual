@@ -56,8 +56,8 @@ The dev machine (i9-13900K, 32 threads, 128 GB) runs the `verify` job in under a
 
 ## Update 2026-11-15: release preparation
 
-Owner-created `v*` tags also trigger the full CI workflow. Ordinary branch
-pushes still do not add duplicate runs. The separate release workflow runs on those tag pushes
+Owner-created `v*` tags trigger no CI run of their own (update 2026-12-27). Ordinary branch
+pushes do not add duplicate runs either. The separate release workflow runs on those tag pushes
 and by manual dispatch; a manual release run always rehearses without registry login, publication,
 OIDC or signing, even when the selected ref is an existing tag. Its two jobs use the private
 self-hosted runners until the owner performs the all-workflow hosted-runner move. The release
@@ -87,3 +87,9 @@ the public repository.
 runners are amd64, so the job exists only on `c4visual/c4visual` and is skipped elsewhere. A release
 needs it green (`REQUIRED_IMAGES` in `scripts/release.mjs`); releases come from the public
 repository only. The job `windows` now also runs the command line's tests.
+
+## Update 2026-12-27: a release tag starts no CI run
+
+A `v*` tag no longer starts CI. The release requires a finished green run on exactly the tagged commit
+(`preflight` in `scripts/release.mjs`), which is the run on `main` from before the tag, or one started by
+hand on that commit. The run a tag started was never waited for: it cost a second full run and could only turn red after the publication.

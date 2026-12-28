@@ -2,13 +2,14 @@ name: CI
 
 # One run per commit: pull requests (story branches, Dependabot) and `main` after a merge. A
 # push to a branch without a PR starts nothing; "Run workflow" (workflow_dispatch) runs CI on any
-# branch by hand. Owner-created v tags also run the full checks. A draft pull request runs
+# branch by hand. A `v*` tag starts none: the release needs a finished green run on its commit
+# (scripts/release.mjs, `preflight`), which is that of `main` or one started by hand, and a second one
+# would gate nothing. A draft pull request runs
 # nothing: every job is skipped until the PR is marked ready for review (ready_for_review), so a
 # story's work in progress and its review round cost no runner time (2026-11-15).
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -276,7 +277,7 @@ jobs:
       # newest release and of the last one of each earlier minor since the oldest tested
       # (CHANGELOG.md; scripts/upgrade-from.mjs) is filled through its own API, then the
       # image built above starts on the same volumes and everything has to be there. A minute or
-      # a little more each. On `main` and `v*` tags, and on a pull request that changes the migrations, the schema,
+      # a little more each. On `main`, and on a pull request that changes the migrations, the schema,
       # what reads stored data, the deployment or this job (scripts/ci-scope.mjs, `upgrade`).
       - name: Upgrade an install of each tested release
         if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.upgrade != 'false'
@@ -583,7 +584,7 @@ jobs:
         if: steps.scope.outputs.extension != 'false'
         run: |
           cd "$RUNNER_TEMP"
-          curl --fail --location --retry 3 https://update.code.visualstudio.com/1.149.0/linux-x64/stable --output vscode.tar.gz
+          curl --fail --location --retry 3 --retry-all-errors https://update.code.visualstudio.com/1.149.0/linux-x64/stable --output vscode.tar.gz
           echo 'f1ded37104f5e121d475256593bf47de8863ad404237e8c7110d8edf54e19d46  vscode.tar.gz' | sha256sum --check
           tar -xzf vscode.tar.gz
           sudo chown root:root VSCode-linux-x64/chrome-sandbox

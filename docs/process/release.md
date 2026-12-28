@@ -34,6 +34,10 @@ The workflow keeps `release-preparation` for seven days:
   platform descriptor before Trivy sees it: Trivy 0.76.1 cannot read the direct OCI tar, and its
   OCI-directory reader would otherwise pick the first image. Tools use `docker cp` across DinD;
   no runner package/service change or registry login occurs in this preparation;
+- the proof that these bytes run: the amd64 archive of the scan is loaded and goes through the compose
+  smoke test (`docker-smoke --no-build`), and the release's own `.vsix` through the check in a real
+  VS Code. CI tested its own builds of the same commit; the release builds again, with that hour's
+  Debian updates. The arm64 image is scanned here and started by the **Images** workflow only;
 - `c4visual.mjs`, its notices and npm inventory; the `.vsix` and its inventory (also inside the
   package), the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
 
@@ -49,7 +53,8 @@ Every tool on this path is pinned: each action in `release.yml` by its commit SH
 version comment (Dependabot's `github-actions` entry keeps both current), the privileged QEMU
 emulator image (`tonistiigi/binfmt`) and BuildKit (`moby/buildkit`, which writes the SBOM and
 provenance) by version and digest, bumped by hand since Dependabot does not read action inputs,
-and Skopeo and Trivy by the digests of their Dockerfiles (`scripts/base-images.test.mjs`). The
+and so is BuildKit's SBOM scanner (`docker/buildkit-syft-scanner`), whose list the signature covers;
+Skopeo and Trivy by the digests of their Dockerfiles (`scripts/base-images.test.mjs`). The
 Dockerfiles name no frontend image (`# syntax=`), so that BuildKit's own built-in Dockerfile
 frontend builds the image.
 Skopeo uses its `-immutable` tag (`v<version>-immutable`): quay.io re-pushes the plain version tag
@@ -93,8 +98,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    the version is a deliberate trade-off ([security.md](../operate/security.md)).
 3. **Review the release commit.** Require all six CI jobs of `REQUIRED_CI`
    (`scripts/release.mjs`, which the preflight checks) on that exact commit, including Docker smoke,
-   E2E, the Kubernetes job and the **VS Code extension smoke test**; on a push to `main` and a `v*`
-   tag the last two always run their smoke tests, never only their scope step. No missing check
+   E2E, the Kubernetes job and the **VS Code extension smoke test**; on a push to `main`
+   the last two always run their smoke tests, never only their scope step. No missing check
    counts as success. The extension's smoke test installs the `.vsix` in a real VS Code and checks
    its findings and the preview; do the wider
    [manual checks](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md) before the tag too when
@@ -112,9 +117,15 @@ partial result, suppress the finding or increase a budget to make it pass.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
    both architecture inventories, labels and image attestations. Keep the actual logs/artifacts.
    The release preflight checks version/notes and the exact CI/Images run jobs before any write.
+   **What must be checked by hand comes before the tag:** the rehearsal's artifacts, the changelog's
+   upgrade notes and the extension's manual checks. From the tag on nothing waits for a person: the
+   release starts its own image and `.vsix`, publishes, and moves `latest` minutes later, so installs that
+   follow `latest` have the version before step 6. Steps 6 and 7 confirm what is out; what they
+   find is repaired by the next patch release.
 5. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
-   it. This starts full CI and the release workflow. The release builds/validates its actual OCI
-   and assets again, then the isolated publishing job rechecks the gates and hashes before it
+   it. This starts the release workflow only: the gate is the finished CI run of the same
+   commit, on `main` or started by hand, and the tag starts no other. The release builds/validates its actual OCI
+   and assets again and starts both, the image and the `.vsix`; then the isolated publishing job rechecks the gates and hashes before it
    obtains registry credentials or requests a signature. A pre-existing GitHub release is refused
    before publication. The final publisher's existing `contents: write` token also lists releases,
    including pending drafts and prereleases, through every page to an explicit empty page (ten
@@ -225,7 +236,8 @@ copies the signed digest to it and compares the result.
 - **Which versions:** only `major.minor.patch`. For a release candidate or a version with build
   metadata, the job says in a notice that the tag stays.
 - **Never backwards:** the job fails without writing unless GitHub's latest release is the one it runs
-  for, so re-running an older release's job moves nothing.
+  for and its version is above the one `latest` names (the image's version label). Where `latest`
+  names it already, a re-run only compares the digest.
 - **If it fails,** the release is complete without it: fix the cause and re-run **only the failed
   job**. Never re-run the publisher for it.
 - **A withdrawn release:** `latest` keeps naming it until the next patch release moves it on.

@@ -222,8 +222,8 @@ install does with a release, also one that skips some
   the registry fails the step. `--upgrade-from previous` tests the newest only, `--upgrade-from
   0.4.4,0.5.0` the ones named. The step downloads the images from ghcr.io and the tags' files from the
   public repository, and removes the images it downloaded.
-- **When:** on every run that is not a pull request, so on `main` and on the `v*` tag a release is
-  published from, and on a pull request that changes the migrations or the schema, the code
+- **When:** on every run that is not a pull request, so on the commit of `main` a release is
+  tagged on, and on a pull request that changes the migrations or the schema, the code
   that reads stored interviews, reports, proposals, comments, mails, sessions, tokens and git refs, the schemas of
   `packages/api-contract` it checks them with, the replay of edit operations, the
   Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in

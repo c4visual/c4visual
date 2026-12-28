@@ -6,12 +6,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
+  acceptedRun,
   assertReleaseGates,
   assertTagCommit,
   changelogProblems,
   checksums,
   DATABASE_SCHEMA_VALUES,
   demoCompanyChangedSinceLastTag,
+  latestStep,
   NOTE_HEADINGS,
   REQUIRED_CI,
   REQUIRED_IMAGES,
@@ -25,6 +27,7 @@ import {
   inspectDockerArchive,
   inspectOci,
   materializationArgs,
+  STARTED_ARCHITECTURE,
 } from "./release-image.mjs";
 
 const sha = "a".repeat(40);
@@ -172,7 +175,7 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
   ]);
   for (const name of REQUIRED_CI) expect(ids[name], name).toBeDefined();
   // The smoke tests of kubernetes and extension depend on the scope's output of the job's name,
-  // which every run that is not a pull request sets to true (a push to main, a v tag): the gate
+  // which every run that is not a pull request sets to true (a push to main): the gate
   // never takes a skipped step for a run.
   const kubernetes = ci.slice(
     ci.indexOf(`  ${ids["Kubernetes manifests and kind smoke test"]}:\n`),
@@ -182,12 +185,29 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
   expect(extension).toContain(
     "        id: smoke\n        if: steps.scope.outputs.extension != 'false'\n",
   );
-  expect(ci).toMatch(/^ {4}tags: \["v\*"\]$/m);
+  expect(ci).not.toMatch(/^ {4}tags:/m);
   const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.stdout, event).toContain("kubernetes=true\n");
     expect(result.stdout, event).toContain("extension=true\n");
+  }
+});
+
+test("the release takes a finished green run on the tagged commit, and waits for no other", () => {
+  const run = { head_sha: sha, event: "push", status: "completed", conclusion: "success" };
+  const main = { ...run, id: 1, head_branch: "main" };
+  // As with 0.6.0: a run that the tag started was still going when both preflights passed.
+  const ofTag = { ...run, id: 2, head_branch: "v1.2.3", status: "in_progress", conclusion: null };
+  expect(acceptedRun([ofTag, main], "ci.yml", sha)).toBe(main);
+  expect(acceptedRun([main], "ci.yml", sha)).toBe(main);
+  for (const other of [
+    ofTag,
+    { ...main, conclusion: "failure" },
+    { ...main, head_sha: "b".repeat(40) },
+    { ...main, event: "pull_request" },
+  ]) {
+    expect(acceptedRun([other], "ci.yml", sha)).toBeUndefined();
   }
 });
 
@@ -443,7 +463,7 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(build).toContain('"$GITHUB_SHA" "$GITHUB_REPOSITORY"');
   expect(publish).toContain(")).imageReference");
   expect(publish).not.toContain('image="ghcr.io/');
-  expect(build).toContain("          sbom: true");
+  expect(build).toContain("          sbom: generator=");
   expect(build).toContain("          provenance: mode=max");
   expect(build).toContain("ci-images/skopeo");
   expect(build).not.toContain("apt-get install");
@@ -472,6 +492,36 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(publish).toContain("gh release create");
   expect(publish).toContain("release_flags=(--prerelease)");
   expect(publish).toContain(`"\${release_flags[@]}"`);
+});
+
+test("nothing is published before the release's own image and .vsix have run", () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const [build, publish] = read(".github/workflows/release.yml").split("\n  publish:\n");
+  const at = (text) => {
+    expect(build.split(text), text).toHaveLength(2);
+    return build.indexOf(text);
+  };
+  // The scanned archive of the OCI export, never a second build.
+  const order = [
+    at("node scripts/release-image.mjs release/c4visual-image.oci.tar"),
+    at("node scripts/release.mjs assets"),
+    at(`docker load --input release/scan-${STARTED_ARCHITECTURE}.tar`),
+    at(`node scripts/docker-smoke.mjs --no-build --image c4visual-scan:${STARTED_ARCHITECTURE}`),
+    at("cmp apps/vscode/dist/c4visual-vscode-*.vsix release/assets/c4visual-vscode-*.vsix"),
+    at('/apps/vscode/smoke/extension-host.mjs"'),
+  ];
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(materializationArgs(STARTED_ARCHITECTURE).at(-1)).toBe(
+    `docker-archive:/tmp/scan.tar:c4visual-scan:${STARTED_ARCHITECTURE}`,
+  );
+  expect(publish).toMatch(/^ {4}needs: build$/m);
+  // One VS Code for both checks: the commands of ci.yml's job `extension`.
+  const commands = /^ {10}cd "\$RUNNER_TEMP"\n(?: {10}.+\n)+/m;
+  const ofCi = commands.exec(read(".github/workflows/ci.yml"))?.[0];
+  expect(ofCi).toContain("extension-host.mjs");
+  // A download that breaks off (curl's exit code 18) is tried again; the checksum follows.
+  expect(ofCi).toMatch(/curl .*--retry 3 --retry-all-errors .*\n.*sha256sum --check\n/);
+  expect(commands.exec(build)?.[0]).toBe(ofCi);
 });
 
 test("the publisher pushes by digest, signs, adds the version tag, and creates the release last", () => {
@@ -550,12 +600,43 @@ test("the image tag latest moves after the release, only to a stable one that Gi
     String.raw`"$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$`,
     'gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name',
     '"$newest" != "$GITHUB_REF_NAME"',
+    'node scripts/release.mjs latest "$version" <<< "$images"',
+    "::error::The image tag latest stays where it is",
+    'if [[ "$step" == move ]]; then',
     'docker buildx imagetools create --tag "$name:latest" "$name@$digest"',
     'test "sha256:$remote" = "$digest"',
   ].map((text) => latest.indexOf(text));
   expect(order).not.toContain(-1);
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(latest.match(/imagetools create/g)).toHaveLength(1);
+});
+
+test("latest moves only to a higher version, by its numbers, and stays when it is there already", () => {
+  const named = (...versions) =>
+    Object.fromEntries(
+      versions.map((version, index) => [
+        `linux/${index}`,
+        { config: { Labels: { "org.opencontainers.image.version": version } } },
+      ]),
+    );
+  expect(latestStep("0.6.1", named("0.6.0", "0.6.0"))).toBe("move");
+  expect(latestStep("0.10.0", named("0.9.9"))).toBe("move");
+  expect(latestStep("1.0.0", named("0.99.99"))).toBe("move");
+  expect(latestStep("0.6.1", named("0.6.1", "0.6.1"))).toBe("stay");
+  // A newer GitHub release was deleted, or a patch of an older minor came later.
+  expect(() => latestStep("0.6.1", named("0.7.0"))).toThrow(/names 0\.7\.0, above 0\.6\.1/);
+  expect(() => latestStep("0.9.9", named("0.10.0"))).toThrow(/above/);
+  // What it names is unclear: nothing moves.
+  for (const images of [
+    {},
+    null,
+    named("0.6.0", "0.5.0"),
+    named(undefined),
+    { "linux/amd64": {} },
+  ]) {
+    expect(() => latestStep("0.6.1", images)).toThrow(/unknown/);
+  }
+  expect(() => latestStep("0.6.1-rc.1", named("0.6.0"))).toThrow(/unknown/);
 });
 
 test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {

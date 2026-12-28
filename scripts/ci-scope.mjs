@@ -35,9 +35,9 @@
 // repository's root (the license, the changelog, the notices), the example the smoke test opens,
 // the installed packages or the job's lines.
 //
-// `upgrade=true|false` says the same for one step of the job `docker`: the upgrade from the
-// previous release (scripts/docker-smoke.mjs --upgrade-from previous). On every run that is not a
-// pull request, so on `main` and on a release tag, and on a pull request that changes the database
+// `upgrade=true|false` says the same for one step of the job `docker`: the upgrade from
+// each tested release (scripts/docker-smoke.mjs --upgrade-from tested). On every run that is not a
+// pull request, so on `main`, and on a pull request that changes the database
 // (the migrations, the schema), what reads the data an older version stored, the deployment, the
 // test itself or the job's lines.
 //

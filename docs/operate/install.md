@@ -1223,6 +1223,9 @@ tested, so take the backup of step 1 and, if you can, try the upgrade on a resto
    an unstamped build explicitly reads `dev+unknown` and reports a null commit. Old images (and a
    source build's cache) stay on the disk until `docker image prune` (and `docker builder prune`)
    remove them.
+4. Then update the `c4visual` command line and the VS Code extension to the same release
+   ([Expert tools](../model/expert-tools.md)). The server comes first: newer tools may accept files
+   that an older server still refuses.
 
 **Your architecture files.** An upgrade never rewrites the `.c4v`, `.bpmn` and `.md` files in the git
 repository. A workspace that compiles keeps compiling with later releases; a release that changes
