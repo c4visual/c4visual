@@ -51,8 +51,14 @@ const fileOf = ({ original }: Row) => (original.kind === "file" ? original.file 
 const numberOf = ({ original }: Row) =>
   original.kind === "file" ? (original.page ?? original.slide) : undefined;
 
-/** A reference that ends with a number, as `handbuch.docx#3`, says where a page stands, and a page with a number stands where the number says. */
-const isNamed = (row: Row) => numberOf(row) === undefined && !/#\d+$/.test(row.reference);
+/**
+ * A reference that ends with a number, as `handbuch.docx#3`, says where a page stands, and a page with a number stands where the number says. A page of a zip
+ * is named by its path, whatever that ends with.
+ */
+const isNamed = (row: Row) =>
+  numberOf(row) === undefined &&
+  ((row.original.kind === "file" && row.original.path !== undefined) ||
+    !/#\d+$/.test(row.reference));
 
 /** The pages of one file in its order: first what has no page of its own, such as the page that stands for the file. */
 function editionOf(rows: readonly Row[]): EditionPage[] {

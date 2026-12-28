@@ -7,15 +7,25 @@ import { checkMarkdown, MAX_PARTS } from "@c4visual/markdown/parse";
 export type LostCode = KnowledgeLost["code"];
 export type LostCounts = Partial<Record<LostCode, number>>;
 
-export interface DocumentPage {
+export type DocumentPage = PageText &
+  (
+    | {
+        readonly kind: "page" | "slide" | "chapter";
+        /** The earlier page it stands below; `null`: right below the file. */
+        readonly below: number | null;
+      }
+    | {
+        readonly kind: "entry";
+        /** Where it lies in the zip. A folder ends with a slash. */
+        readonly path: string;
+        /** The path of the page it stands below. */
+        readonly above: string | null;
+      }
+  );
+
+interface PageText {
   /** From 1 on, without a gap. */
   readonly number: number;
-  /** `entry`: a page of a zip, or a folder in it. */
-  readonly kind: "page" | "slide" | "chapter" | "entry";
-  /** The earlier page it stands below; `null`: right below the file. */
-  readonly below: number | null;
-  /** Of an entry: where it lies in the zip. A folder ends with a slash. */
-  readonly path?: string;
   readonly title: string | null;
   /** Markdown of the closed subset, without the title. Each picture stands in it by the name `take` gave it. */
   readonly text: string;

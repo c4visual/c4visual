@@ -64,7 +64,11 @@ async function readSample(name: string): Promise<Record<string, unknown>[]> {
     new URL(`../../../examples/knowledge-material/${name}`, import.meta.url),
   );
   const parts: Record<string, unknown>[] = [];
-  const parameters = { reader: "pdf", bytes: file.length, copyAllowed: false, pictures: true };
+  const parameters = {
+    ...{ reader: "document", bytes: file.length, name: "handbuch", copyAllowed: false },
+    ...{ pictures: true, pictureBytes: 10 * 1024 * 1024 },
+    zip: { files: 1000, unpackedBytes: 100 * 1024 * 1024 },
+  };
   await readFileApart({
     ...{ file: Readable.from([file]), parameters, signal: new AbortController().signal },
     part: async (part) => void parts.push(part as Record<string, unknown>),

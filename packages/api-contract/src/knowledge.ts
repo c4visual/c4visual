@@ -39,7 +39,7 @@ export const KnowledgeReference = line(KNOWLEDGE_BATCH_LIMITS.reference);
 
 export type KnowledgeReference = z.infer<typeof KnowledgeReference>;
 
-/** The way to the original: the address, or the file with its page or slide. A page of a wiki has an `https` address. */
+/** The way to the original: the address, or the file with its page, its slide or the path in a zip. A page of a wiki has an `https` address. */
 export const KnowledgeOriginal = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("web"),
@@ -50,6 +50,8 @@ export const KnowledgeOriginal = z.discriminatedUnion("kind", [
     file: line(KNOWLEDGE_BATCH_LIMITS.label),
     page: z.int().positive().max(1_000_000).optional(),
     slide: z.int().positive().max(1_000_000).optional(),
+    /** Where the page lies in a zip. */
+    path: line(KNOWLEDGE_BATCH_LIMITS.reference).optional(),
   }),
 ]);
 

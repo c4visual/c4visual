@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KNOWLEDGE_BATCH_LIMITS, KnowledgeLost } from "./knowledge";
+import { KNOWLEDGE_BATCH_LIMITS, KNOWLEDGE_LOST_CODES, KnowledgeLost, line } from "./knowledge";
 import { KnowledgeSiteParameters } from "./knowledge-site";
 import { PictureHash } from "./pictures";
 
@@ -77,9 +77,12 @@ export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
 
 /**
  * What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. `dictionary` reads the list of
- * tables and columns of a system (`DictionaryBatch`).
+ * tables and columns of a system (`DictionaryBatch`). `document` reads the pages of a PDF, PowerPoint or Word file or of a zip of web pages, told by its content.
  */
-export const KNOWLEDGE_FILE_READERS = ["probe", "dictionary", "pdf"] as const;
+export const KNOWLEDGE_FILE_READERS = ["probe", "dictionary", "document"] as const;
+
+/** The most files of one zip; the setting of the install may be lower. */
+export const KNOWLEDGE_ZIP_FILES_MAX = 200_000;
 
 const fileBytes = z
   .int()
@@ -91,12 +94,20 @@ export const FileJobParameters = z.discriminatedUnion("reader", [
   z.strictObject({ reader: z.literal("probe"), bytes: fileBytes }),
   z.strictObject({ reader: z.literal("dictionary"), bytes: fileBytes }),
   z.strictObject({
-    reader: z.literal("pdf"),
+    reader: z.literal("document"),
     bytes: fileBytes,
+    /** Its name: links between the pages of a zip lead to addresses that begin with it. */
+    name: line(KNOWLEDGE_BATCH_LIMITS.label),
     /** A person has confirmed for this file that its licence or a contract allows a copy, though the file says "copying not allowed". */
     copyAllowed: z.boolean(),
-    /** Whether its pictures come along. */
+    /** Whether its pictures come along, and bytes of one. */
     pictures: z.boolean(),
+    pictureBytes: z.int().positive(),
+    /** What a zip may hold, by what it says itself before anything is unpacked. */
+    zip: z.strictObject({
+      files: z.int().positive().max(KNOWLEDGE_ZIP_FILES_MAX),
+      unpackedBytes: z.int().positive(),
+    }),
   }),
 ]);
 
@@ -110,12 +121,14 @@ export const ProbeBatch = z.strictObject({
 
 export type ProbeBatch = z.infer<typeof ProbeBatch>;
 
-/** The most pages of one file. Reckoned: 2,000 pages took 10 seconds (#658). */
+/** The most pages of one PDF file, slides of a presentation or chapters of a Word file. Reckoned: 2,000 pages took 10 seconds (#658). */
 export const KNOWLEDGE_FILE_PAGES = 5000;
 
 /**
- * Why a file is not read. `restricted`: a PDF file that opens without a password and says that its text must not be copied; nothing but this is
- * known of it until a person has confirmed the right to do so.
+ * Why a file is not read. `restricted`: a PDF file that opens without a password and says that its text must not be copied; nothing but this is known of it
+ * until a person has confirmed the right to do so. `old-*`: a format of an older program, which has to save it anew. `too-many-files`, `unpacked-too-large`:
+ * a zip with more in it than allowed, and any file whose content takes more room. `unsafe-zip`: a way out of its folder, a link, or a zip in the zip.
+ * `zip-without-pages`: no HTML or Markdown in it. `empty`: nothing in it can be read.
  */
 export const KNOWLEDGE_FILE_PROBLEMS = [
   "type",
@@ -123,29 +136,66 @@ export const KNOWLEDGE_FILE_PROBLEMS = [
   "encrypted",
   "restricted",
   "too-many-pages",
+  "too-many-files",
+  "macros",
+  "old-word",
+  "old-slides",
+  "old-help",
+  "unpacked-too-large",
+  "unsafe-zip",
+  "zip-without-pages",
+  "empty",
 ] as const;
 
-/** One page of a PDF file. What it is called in its source, and where it stands, the server makes of the file and these numbers. */
-export const PdfPage = z.strictObject({
-  number: z.int().min(1).max(KNOWLEDGE_FILE_PAGES),
-  /** The page its chapter begins on, by the file's outline; an earlier one. */
-  chapter: z.int().min(1).max(KNOWLEDGE_FILE_PAGES).nullable(),
-  title: z.string().min(1).max(KNOWLEDGE_BATCH_LIMITS.title).nullable(),
+export type KnowledgeFileProblem = (typeof KNOWLEDGE_FILE_PROBLEMS)[number];
+
+const documentPage = {
+  /** From 1 on without a gap, in the order of the file. */
+  number: z
+    .int()
+    .min(1)
+    .max(2 * KNOWLEDGE_ZIP_FILES_MAX),
+  title: line(KNOWLEDGE_BATCH_LIMITS.title).nullable(),
   text: z.string().max(KNOWLEDGE_BATCH_LIMITS.text),
-  tables: z.int().min(0).max(10_000),
-  lost: z.array(KnowledgeLost).max(20),
-});
+  tables: z.int().min(0).max(1_000_000),
+  lost: z.array(KnowledgeLost).max(KNOWLEDGE_LOST_CODES.length),
+};
+/** Where a page lies in a zip; a folder ends with a slash. With the name of the file before it, it is the reference of the page. */
+const zipPath = line(KNOWLEDGE_BATCH_LIMITS.reference - KNOWLEDGE_BATCH_LIMITS.label - 1);
 
-export type PdfPage = z.infer<typeof PdfPage>;
+/** One page of a file. What it is called in its source the server makes of the file and the number or the path. */
+export const DocumentPageInput = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.enum(["page", "slide", "chapter"]),
+    ...documentPage,
+    /** The earlier page it stands below, which is the first of its chapter. */
+    below: z.int().min(1).max(KNOWLEDGE_FILE_PAGES).nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal("entry"),
+    ...documentPage,
+    path: zipPath,
+    /** The path of the page it stands below. */
+    above: zipPath.nullable(),
+  }),
+]);
 
-/** A batch of the reader `pdf`: pages in their order, and as the last one how many the file has, or alone why it was not read. */
-export const PdfBatch = z.union([
-  z.strictObject({ pages: z.array(PdfPage).min(1).max(KNOWLEDGE_BATCH_LIMITS.pages) }),
-  z.strictObject({ total: z.int().min(1).max(KNOWLEDGE_FILE_PAGES) }),
+export type DocumentPageInput = z.infer<typeof DocumentPageInput>;
+
+/**
+ * A batch of the reader `document`: pages in their order, and as the last one how many the file has, or alone why it was not read. `lost`, with the first
+ * pages only: what is missing somewhere in the file.
+ */
+export const DocumentBatch = z.union([
+  z.strictObject({
+    pages: z.array(DocumentPageInput).min(1).max(KNOWLEDGE_BATCH_LIMITS.pages),
+    lost: documentPage.lost.optional(),
+  }),
+  z.strictObject({ total: documentPage.number }),
   z.strictObject({ problem: z.enum(KNOWLEDGE_FILE_PROBLEMS) }),
 ]);
 
-export type PdfBatch = z.infer<typeof PdfBatch>;
+export type DocumentBatch = z.infer<typeof DocumentBatch>;
 /** The reading of a site; `hasRead`: a run before this one has read pages of it. */
 export const SiteJobParameters = KnowledgeSiteParameters.extend({ hasRead: z.boolean() });
 

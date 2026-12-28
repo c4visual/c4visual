@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  DocumentBatch,
   FileJobParameters,
-  KNOWLEDGE_FILE_PAGES,
   type KNOWLEDGE_PICTURE_LOSSES,
+  KNOWLEDGE_ZIP_FILES_MAX,
   type KnowledgeEndReason,
   type KnowledgeFileReason,
   type KnowledgeJobKind,
@@ -11,7 +12,6 @@ import {
   type KnowledgeLane,
   type KnowledgeLost,
   type KnowledgePictureAnswer,
-  PdfBatch,
   ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,
@@ -184,12 +184,12 @@ const PICTURE_LOSSES: Readonly<
   "picture-too-large": "dimensions",
 };
 
-/** One PDF file of an upload (#661): its pages go into the prepared state that is the job's subject, beside those of the other files. */
-export const pdfFile = (
-  files: Pick<KnowledgeFiles, "addPdf" | "addPicture" | "end" | "giveUp">,
+/** One file of an upload (#661): its pages go into the prepared state that is the job's subject, beside those of the other files. */
+export const documentFile = (
+  files: Pick<KnowledgeFiles, "addPages" | "addPicture" | "end" | "giveUp">,
 ): FileReaderHandler => ({
   // A batch for each page at most, and one that says how many there are.
-  limits: () => ({ batches: KNOWLEDGE_FILE_PAGES + 1, pictures: 100_000 }),
+  limits: () => ({ batches: 2 * KNOWLEDGE_ZIP_FILES_MAX + 1, pictures: 100_000 }),
   async addPicture(job, bytes) {
     const state = subjectOf(job);
     const taken = await files.addPicture(state, bytes);
@@ -199,9 +199,9 @@ export const pdfFile = (
     return "ended";
   },
   async addBatch(job, number, body, counted) {
-    const parsed = PdfBatch.safeParse(body);
+    const parsed = DocumentBatch.safeParse(body);
     if (!parsed.success) return "refused";
-    return files.addPdf(subjectOf(job), number, parsed.data, counted);
+    return files.addPages(subjectOf(job), number, parsed.data, counted);
   },
   end: (job, how, settled, reason) =>
     files.end(subjectOf(job), how, FILE_REASONS[reason ?? "error"] ?? "error", settled),
@@ -264,10 +264,14 @@ export const fileJob = (readers: FileReaderHandlers): KnowledgeJobHandler => {
 export const knowledgeJobHandlers = (
   db: Database,
   entrance: SiteEntrance & Parameters<typeof dictionaryFile>[0],
-  files: Parameters<typeof pdfFile>[0],
+  files: Parameters<typeof documentFile>[0],
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
-  file: fileJob({ probe: probe(db), dictionary: dictionaryFile(entrance), pdf: pdfFile(files) }),
+  file: fileJob({
+    probe: probe(db),
+    dictionary: dictionaryFile(entrance),
+    document: documentFile(files),
+  }),
   "site-look": siteLookJob(db),
   site: siteJob(db, entrance),
 });

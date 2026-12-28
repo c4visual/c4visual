@@ -81,6 +81,7 @@ export async function knowledgeWorld(
         dictionaryColumns: 100,
         fileBytes: MB,
         files: 200,
+        zip: { files: 1000, unpackedBytes: MB },
         ...options.limits,
       },
       ...(options.container === undefined

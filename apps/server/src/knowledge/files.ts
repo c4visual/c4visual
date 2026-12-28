@@ -1,17 +1,20 @@
 import {
   type ChangeKnowledgeFileRequest,
+  type DocumentBatch,
+  type DocumentPageInput,
   KNOWLEDGE_REPORT_EXAMPLES,
   type KnowledgeBatchRefusal,
   type KnowledgeFile,
   type KnowledgeFileReason,
   type KnowledgeFilesAnswers,
   type KnowledgeFilesResponse,
+  type KnowledgeOriginal,
   type KnowledgePageInput,
   type KnowledgeReport,
   type OpenKnowledgeFilesRequest,
-  type PdfBatch,
   type PlaceKnowledgeFileRequest,
 } from "@c4visual/api-contract";
+import { picturesOf, withoutPictures } from "@c4visual/markdown";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Principal } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -73,7 +76,7 @@ export class KnowledgeFiles {
     principal: Pick<Principal, "userId">,
     source: string,
   ): Promise<KnowledgeFilesResponse> {
-    await this.source(source);
+    const { live } = await this.source(source);
     const found = await openState(this.db, source);
     // Of another person's upload nobody learns more than that there is one.
     const isTheirs =
@@ -89,6 +92,7 @@ export class KnowledgeFiles {
       .limit(1);
     return {
       open: isTheirs ? await this.opened(found) : null,
+      inUse: live === null ? [] : (await filesInUse(this.db, live)).map(({ row }) => row),
       confirmed:
         confirmed === undefined
           ? null
@@ -160,12 +164,12 @@ export class KnowledgeFiles {
   async open(
     principal: Principal,
     source: string,
-    { files, ...answers }: OpenKnowledgeFilesRequest,
+    { files, stay, ...answers }: OpenKnowledgeFilesRequest,
   ): Promise<void> {
     const { kind } = await this.source(source);
     if (kind !== "files") throw new ApiProblem("conflict", "The source is none of files");
     const { files: maxFiles, fileBytes: maxBytes } = this.deps.limits;
-    if (files.length > maxFiles)
+    if (files.length + stay.length > maxFiles)
       throw new ApiProblem("payload_too_large", `More than ${maxFiles} files`, {
         ...{ limit: "maxFiles", maxFiles, maxBytes },
       });
@@ -174,16 +178,59 @@ export class KnowledgeFiles {
       { kind: "person", userId: principal.userId },
       { uploaded: true, answers },
       async (tx, state) => {
-        await tx.insert(knowledgeStateFiles).values(
-          files.map((file, position) => ({
-            ...file,
-            state,
-            position,
-            status: "waiting" as const,
-          })),
-        );
+        const { base } = await stateOf(tx, state);
+        const inUse = base === null ? [] : await filesInUse(tx, base);
+        const places = new Map(inUse.map(({ row }) => [row.name, row.position]));
+        // A new edition stands where the old one did, and what is new behind all of them.
+        let last = Math.max(-1, ...places.values());
+        if (files.length > 0)
+          await tx.insert(knowledgeStateFiles).values(
+            files.map((file) => ({
+              ...file,
+              state,
+              position: places.get(file.name) ?? ++last,
+              status: "waiting" as const,
+            })),
+          );
+        for (const name of stay) {
+          const file = inUse.find(({ row }) => row.name === name);
+          if (file === undefined) throw new ApiProblem("conflict", "The file is not in use");
+          await this.keep(tx, state, file);
+        }
       },
     );
+  }
+
+  /** Takes a file over as it is in use. */
+  private async keep(
+    tx: Database,
+    state: string,
+    { row: { id: _, ...row }, state: from }: FileInUse,
+  ): Promise<void> {
+    const pages = await tx
+      .select({ reference: knowledgePages.reference })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(
+        and(
+          eq(knowledgeStatePages.state, from),
+          sql`${knowledgePages.original} ->> 'file' = ${row.name}`,
+        ),
+      )
+      .orderBy(asc(knowledgeStatePages.key));
+    const before = await stateOf(tx, state);
+    await this.deps.entrance.carry(
+      tx,
+      state,
+      pages.map(({ reference }) => reference),
+    );
+    const { report } = await stateOf(tx, state);
+    await tx.insert(knowledgeStateFiles).values({
+      ...{ ...row, state, status: "read", reason: null, before: null },
+      // No reader counted them now: that tells a file that stays from one that was read.
+      total: null,
+      report: minus(report, before.report, row.name),
+    });
   }
 
   /**
@@ -196,9 +243,9 @@ export class KnowledgeFiles {
     source: string,
     file: string,
     request: PlaceKnowledgeFileRequest,
-  ): Promise<{ readonly begin: () => Promise<string> }> {
-    const { state } = await this.own(this.db, principal, source, file);
-    return { begin: () => this.begin(state.id, file, request) };
+  ): Promise<{ readonly name: string; readonly begin: () => Promise<string> }> {
+    const { state, name } = await this.own(this.db, principal, source, file);
+    return { name, begin: () => this.begin(state.id, file, request) };
   }
 
   /** What was read of it before goes, and it is being read. Answers the state its job fills. */
@@ -282,11 +329,11 @@ export class KnowledgeFiles {
       .where(and(eq(knowledgeStateFiles.state, state), eq(knowledgeStateFiles.status, "reading")));
   }
 
-  /** Batch `number` of the job that reads a PDF file. */
-  async addPdf(
+  /** Batch `number` of the job that reads a file. */
+  async addPages(
     state: string,
     number: number,
-    batch: PdfBatch,
+    batch: DocumentBatch,
     counted: Within,
   ): Promise<"stored" | "refused" | "ended"> {
     const row = await this.reading(state);
@@ -314,30 +361,26 @@ export class KnowledgeFiles {
       });
       return "stored";
     }
-    const { pages } = batch;
+    const { pages, lost = [] } = batch;
     // One after the other, or two would claim the same place.
     if (pages.some((page, at) => page.number !== row.pages + at + 1)) return "refused";
+    if (lost.length > 0 && row.pages > 0) return "refused";
     const names = await this.chapterNames(state, row, pages);
     const input: KnowledgePageInput[] = pages.map((page) => ({
-      reference: `${row.name}#${page.number}`,
-      parent:
-        page.chapter === null || page.chapter === page.number
-          ? row.name
-          : `${row.name}#${page.chapter}`,
+      ...placeOf(row.name, page),
       position: page.number,
-      title: page.title ?? `${names(page.chapter)}, ${page.number}`,
+      title: page.title ?? `${names(chapterOf(page))}, ${page.number}`,
       text: page.text,
-      original: { kind: "file", file: row.name, page: page.number },
       ...namedBy(row),
       lost: page.lost,
     }));
-    if (row.pages === 0) input.unshift(filePage(row));
+    if (row.pages === 0) input.unshift({ ...filePage(row), lost });
     const answer = await this.deps.entrance.addBatch(
       state,
       row.before.lastBatch + number,
       { pages: input, stays: [], unread: [] },
       async (tx) => {
-        const shown = new Set(pages.flatMap(({ text }) => text.match(PICTURE) ?? []));
+        const shown = new Set(pages.flatMap(({ text }) => picturesOf(text)));
         await tx
           .update(knowledgeStateFiles)
           .set({
@@ -362,15 +405,14 @@ export class KnowledgeFiles {
   private async chapterNames(
     state: string,
     { name }: FileRow,
-    pages: readonly {
-      readonly number: number;
-      readonly chapter: number | null;
-      readonly title: string | null;
-    }[],
+    pages: readonly DocumentPageInput[],
   ): Promise<(chapter: number | null) => string> {
     const titles = new Map(pages.map(({ number, title }) => [number, title]));
     const missing = new Set(
-      pages.flatMap(({ chapter }) => (chapter === null || titles.has(chapter) ? [] : [chapter])),
+      pages.flatMap((page) => {
+        const chapter = chapterOf(page);
+        return page.title !== null || chapter === null || titles.has(chapter) ? [] : [chapter];
+      }),
     );
     if (missing.size > 0) {
       const keys = new Map([...missing].map((chapter) => [pageKey(`${name}#${chapter}`), chapter]));
@@ -522,7 +564,7 @@ export class KnowledgeFiles {
 
   private async source(id: string) {
     const [source] = await this.db
-      .select({ kind: knowledgeSources.kind })
+      .select({ kind: knowledgeSources.kind, live: knowledgeSources.liveState })
       .from(knowledgeSources)
       .where(and(eq(knowledgeSources.id, id), sql`${knowledgeSources.deletedAt} is null`));
     if (source === undefined) throw notFound();
@@ -535,14 +577,15 @@ export class KnowledgeFiles {
     principal: Pick<Principal, "userId">,
     source: string,
     file: string,
-  ): Promise<{ readonly state: StateRow }> {
+  ): Promise<{ readonly state: StateRow; readonly name: string }> {
     await this.source(source);
     const state = await openState(db, source);
     if (state === undefined || state.status !== "filling" || !seesState(state, principal))
       throw notFound();
     const rows = await filesOf(db, state.id);
-    if (!rows.some(({ id }) => id === file)) throw notFound();
-    return { state };
+    const row = rows.find(({ id }) => id === file);
+    if (row === undefined) throw notFound();
+    return { state, name: row.name };
   }
 }
 
@@ -552,10 +595,37 @@ const NOTHING = {
   ...{ before: null, report: null },
 };
 
-const PICTURE = /!\[\]\(picture:[0-9a-f]{64}\)/g;
+/** Only a picture, or nothing at all. A slide or chapter may be no more than its title, and an entry of a zip a folder. */
+const isTextless = ({ kind, title, text, lost }: DocumentPageInput) =>
+  withoutPictures(text).trim() === "" &&
+  (kind === "page" || title === null || lost.some(({ code }) => code === "scanned"));
 
-/** Only a picture, or nothing at all. */
-const isTextless = ({ text }: { readonly text: string }) => text.replace(PICTURE, "").trim() === "";
+/** The page of the chapter a page stands in. */
+const chapterOf = (page: DocumentPageInput): number | null =>
+  page.kind === "entry" || page.below === page.number ? null : page.below;
+
+/** What names a page in its source, the page it stands below, and the way to the original. */
+function placeOf(
+  file: string,
+  page: DocumentPageInput,
+): Pick<KnowledgePageInput, "reference" | "parent" | "original"> {
+  if (page.kind === "entry")
+    return {
+      reference: `${file}/${page.path}`,
+      parent: page.above === null ? file : `${file}/${page.above}`,
+      original: { kind: "file", file, path: page.path },
+    };
+  const chapter = chapterOf(page);
+  return {
+    reference: `${file}#${page.number}`,
+    parent: chapter === null ? file : `${file}#${chapter}`,
+    original: {
+      ...{ kind: "file", file },
+      ...(page.kind === "page" ? { page: page.number } : {}),
+      ...(page.kind === "slide" ? { slide: page.number } : {}),
+    },
+  };
+}
 
 /** What ends the reading of one file and not the state. */
 const LIMITS: Partial<Record<KnowledgeBatchRefusal["code"], KnowledgeFileReason>> = {
@@ -567,6 +637,21 @@ const LIMITS: Partial<Record<KnowledgeBatchRefusal["code"], KnowledgeFileReason>
 
 const filesOf = (tx: Database, state: string): Promise<FileRow[]> =>
   tx.select().from(knowledgeStateFiles).where(eq(knowledgeStateFiles.state, state));
+
+interface FileInUse {
+  readonly state: string;
+  readonly row: FileRow;
+}
+
+/** The files a state holds, in their order. */
+async function filesInUse(tx: Database, state: string): Promise<FileInUse[]> {
+  const rows = await tx
+    .select()
+    .from(knowledgeStateFiles)
+    .where(and(eq(knowledgeStateFiles.state, state), eq(knowledgeStateFiles.status, "read")))
+    .orderBy(asc(knowledgeStateFiles.position), asc(knowledgeStateFiles.name));
+  return rows.map((row) => ({ state, row }));
+}
 
 async function stateOf(tx: Database, id: string): Promise<StateRow> {
   const [state] = await tx.select().from(knowledgeStates).where(eq(knowledgeStates.id, id));
@@ -622,10 +707,12 @@ async function renamePages(
       );
     const changed = rows.flatMap(({ key, page: { id, ...page } }) => {
       // The database keeps the parts of `original` in an order of its own, and the fingerprint is made of them as they were sent.
-      const { file, page: number } = page.original as { file: string; page?: number };
+      const own = page.original as Extract<KnowledgeOriginal, { kind: "file" }>;
       const original = {
-        ...{ kind: "file" as const, file },
-        ...(number === undefined ? {} : { page: number }),
+        ...{ kind: "file" as const, file: own.file },
+        ...(own.page === undefined ? {} : { page: own.page }),
+        ...(own.slide === undefined ? {} : { slide: own.slide }),
+        ...(own.path === undefined ? {} : { path: own.path }),
       };
       const next = {
         ...page,
@@ -675,7 +762,10 @@ function minus(all: KnowledgeReport, part: KnowledgeReport, file?: string): Know
   const unreadExamples = all.unreadExamples.filter(
     ({ reference }) =>
       !has.has(reference) &&
-      (file === undefined || reference === file || reference.startsWith(`${file}#`)),
+      (file === undefined ||
+        reference === file ||
+        reference.startsWith(`${file}#`) ||
+        reference.startsWith(`${file}/`)),
   );
   const less = (key: "added" | "changed" | "same" | "gone" | "removed" | "samePlace") =>
     Math.max(0, (all[key] ?? 0) - (part[key] ?? 0));
@@ -698,9 +788,11 @@ function fileOf(row: FileRow, page: string | null, isHeld: boolean): KnowledgeFi
     ...{ pages, textless, tables, pictureCount, page },
     status: isLeftBehind
       ? "failed"
-      : row.status === "read" && textless === pages
-        ? "no-text"
-        : row.status,
+      : row.status === "read" && row.total === null
+        ? "kept"
+        : row.status === "read" && textless === pages
+          ? "no-text"
+          : row.status,
     reason: isLeftBehind ? "needed-again" : row.reason,
     lost: Object.entries(report?.lost ?? {}).map(([code, count]) => ({
       code: code as keyof KnowledgeReport["lost"],

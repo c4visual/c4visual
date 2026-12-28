@@ -5,7 +5,7 @@ import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { count, type DocumentOptions, type LostCounts, Pictures, titleOf } from "../document/page";
 import { DocumentRefused } from "../document/refused";
-import { type HtmlPage, HtmlRefused, readHtml } from "../html";
+import { HtmlRefused, readHtml } from "../html";
 import type { ZipEntry } from "../zip";
 import { filesOf, unpack } from "./open";
 import { commonFolder, treeOf } from "./tree";
@@ -50,71 +50,62 @@ export async function readPages(
   const pictures = new Pictures(options);
   const find = finder(files.keys());
   const tree = treeOf(pages);
-  const numbers = new Map(tree.map(({ path }, index) => [path, index + 1]));
-  const target = finder(numbers.keys());
+  const target = finder(tree.map(({ path }) => path));
   const link = (address: string): string => {
     const path = target(address);
     if (path !== undefined) return `page:${keyOf(`${options.name}/${path}`)}`;
     // A page that is not there: the app shows such a link as text.
     return address.startsWith(ROOT) ? `page:${keyOf(address)}` : address;
   };
+  /** A page as it can be read; `undefined`: nobody could show it. */
+  const pageOf = async (path: string, entry: ZipEntry, lost: LostCounts) => {
+    if (entry.size > PAGE_BYTES) return undefined;
+    const bytes = unpack(data, entry);
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3)
+      throw new DocumentRefused("unsafe-zip");
+    const isMarkdown = MARKDOWN.test(path);
+    const html = isMarkdown ? htmlOf(bytes) : bytes;
+    const said = {
+      // Without its ending: a page without a title is called after its address.
+      address: ROOT + encoded(path.replace(/\.[a-z]+$/i, "")),
+      link,
+      ...(isMarkdown ? { charset: "utf-8" } : {}),
+    };
+    try {
+      const first = readHtml(html, said);
+      if (!pictures.areWanted || first.pictures.length === 0) return first;
+      const names = new Map<string, string>();
+      for (const address of first.pictures) {
+        const at = find(address);
+        const from = at === undefined ? undefined : files.get(at);
+        const found = await pictures.named(
+          at === undefined || from === undefined
+            ? undefined
+            : { key: at, size: from.size, bytes: () => unpack(data, from) },
+        );
+        if ("name" in found) names.set(address, found.name);
+        else count(lost, found.lost);
+      }
+      return names.size === 0 ? first : readHtml(html, { ...said, pictures: names });
+    } catch (error) {
+      if (error instanceof HtmlRefused) return undefined;
+      throw error;
+    }
+  };
+
   for (const [index, { path, above }] of tree.entries()) {
     const lost: LostCounts = {};
-    const place = {
-      ...({ number: index + 1, kind: "entry", path } as const),
-      below: above === null ? null : (numbers.get(above) as number),
-    };
-    const name = path.replace(/\/$/, "").split("/").at(-1) as string;
     const entry = files.get(path);
-    let text = "";
-    let title: string | null = name.replace(/\.[a-z]+$/i, "") || name;
-    if (entry === undefined) title = name;
-    else {
-      const page = await pageOf(path, entry);
-      if (page === undefined) count(lost, "unreadable-text");
-      else {
-        ({ text, title } = page);
-        for (const one of page.lost) count(lost, one.code, one.count);
-      }
-    }
+    const page = entry === undefined ? undefined : await pageOf(path, entry, lost);
+    if (entry !== undefined && page === undefined) count(lost, "unreadable-text");
+    for (const one of page?.lost ?? []) count(lost, one.code, one.count);
+    const name = path.replace(/\/$/, "").split("/").at(-1) as string;
+    const text = page?.text ?? "";
     await options.page({
-      ...place,
-      title: titleOf(title, KNOWLEDGE_BATCH_LIMITS.title),
-      text,
+      ...{ number: index + 1, kind: "entry", path, above, text, lost },
+      title: titleOf(page?.title ?? name, KNOWLEDGE_BATCH_LIMITS.title),
       tables: text.match(TABLE)?.length ?? 0,
-      lost,
     });
-
-    async function pageOf(at: string, { size }: ZipEntry): Promise<HtmlPage | undefined> {
-      if (size > PAGE_BYTES) return undefined;
-      const bytes = unpack(data, entry as ZipEntry);
-      if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3)
-        throw new DocumentRefused("unsafe-zip");
-      const html = MARKDOWN.test(at) ? htmlOf(bytes) : bytes;
-      // Without its ending: a page without a title is called after its address.
-      const address = ROOT + encoded(at.replace(/\.[a-z]+$/i, ""));
-      const said = { address, link, ...(MARKDOWN.test(at) ? { charset: "utf-8" } : {}) };
-      try {
-        const first = readHtml(html, said);
-        if (!pictures.areWanted || first.pictures.length === 0) return first;
-        const names = new Map<string, string>();
-        for (const one of first.pictures) {
-          const path = find(one);
-          const from = path === undefined ? undefined : files.get(path);
-          const found = await pictures.named(
-            path === undefined || from === undefined
-              ? undefined
-              : { key: path, size: from.size, bytes: () => unpack(data, from) },
-          );
-          if ("name" in found) names.set(one, found.name);
-          else count(lost, found.lost);
-        }
-        return names.size === 0 ? first : readHtml(html, { ...said, pictures: names });
-      } catch (error) {
-        if (error instanceof HtmlRefused) return undefined;
-        throw error;
-      }
-    }
   }
   return tree.length;
 }

@@ -24,7 +24,7 @@ import { FieldError, fieldClass } from "../edit/fields";
 import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
 import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
-const ACCEPT = ".pdf,application/pdf";
+const ACCEPT = ".pdf,.pptx,.docx,.zip";
 const TITLE_MAX = 300;
 const LABEL_MAX = 255;
 
@@ -34,6 +34,15 @@ const NEEDS_ANOTHER: ReadonlySet<KnowledgeFileReason> = new Set([
   "damaged",
   "encrypted",
   "too-many-pages",
+  "too-many-files",
+  "macros",
+  "old-word",
+  "old-slides",
+  "old-help",
+  "unpacked-too-large",
+  "unsafe-zip",
+  "zip-without-pages",
+  "empty",
 ]);
 const mayHelp = (reason: KnowledgeFileReason | null) =>
   reason === null || (reason !== "restricted" && !NEEDS_ANOTHER.has(reason));
@@ -43,15 +52,18 @@ const withoutEnding = (name: string) => name.replace(/\.[a-z0-9]{1,5}$/i, "") ||
 export function FilesDialog(props: {
   readonly source: KnowledgeSource;
   readonly limits: KnowledgeFilesResponse["limits"];
+  /** The files in use, which may stay. */
+  readonly inUse: KnowledgeFilesResponse["inUse"];
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const id = useId();
-  const { source, limits } = props;
+  const { source, limits, inUse } = props;
   const queue = useFileQueue(source.id);
   const { open } = useKnowledgeFileWrites(source.id);
   const [files, setFiles] = useState<readonly File[]>([]);
+  const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [pictures, setPictures] = useState(true);
   const [answers, setAnswers] = useState(() => answersOf(source));
   const [holder, setHolder] = useState(source.details?.rightsHolder ?? "");
@@ -61,13 +73,14 @@ export function FilesDialog(props: {
   const megabytes = number.format(Math.floor(limits.bytes / 2 ** 20));
   const noHolder = tried && holder.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const names = new Set(files.map(({ name }) => name));
+  const stay = inUse.flatMap(({ name }) => (names.has(name) || dropped.has(name) ? [] : [name]));
   const large = files.filter(({ size }) => size > limits.bytes);
   const problem =
-    files.length === 0
+    files.length === 0 && (stay.length === 0 || stay.length === inUse.length)
       ? tried
         ? t("knowledge.files.none")
         : undefined
-      : files.length > limits.files
+      : files.length + stay.length > limits.files
         ? t("knowledge.files.tooMany", { number: number.format(limits.files) })
         : names.size < files.length
           ? t("knowledge.files.sameName")
@@ -83,11 +96,11 @@ export function FilesDialog(props: {
     setTried(true);
     const given = givenAnswers("files", answers);
     const rightsHolder = holder.trim();
-    if (files.length === 0 || problem !== undefined || given === undefined || rightsHolder === "")
-      return;
+    const isNothing = files.length === 0 && (stay.length === 0 || stay.length === inUse.length);
+    if (isNothing || problem !== undefined || given === undefined || rightsHolder === "") return;
     open.mutate(
       {
-        ...{ ...given, rightsHolder },
+        ...{ ...given, rightsHolder, stay },
         files: files.map(({ name, size }) => ({
           ...{ name, bytes: size, title: withoutEnding(name).slice(0, TITLE_MAX) },
           ...{ version: null, edition: null, pictures },
@@ -142,6 +155,46 @@ export function FilesDialog(props: {
               />
               {t("knowledge.files.withPictures")}
             </label>
+            {inUse.length > 0 && (
+              <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
+                <legend className="mb-1 p-0 font-medium text-[13px]">
+                  {t("knowledge.files.stay")}
+                </legend>
+                <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
+                  {t("knowledge.files.stayHelp")}
+                </p>
+                <ul className="m-0 max-h-48 list-none overflow-y-auto p-0">
+                  {inUse.map(({ name, restricted, ...file }) => (
+                    <li key={name} className="py-0.5 text-[13px]">
+                      <label className="flex min-h-6 items-start gap-2">
+                        <input
+                          type="checkbox"
+                          checked={stay.includes(name)}
+                          disabled={busy || names.has(name)}
+                          onChange={(event) => {
+                            const next = new Set(dropped);
+                            if (event.currentTarget.checked) next.delete(name);
+                            else next.add(name);
+                            setDropped(next);
+                          }}
+                          className="mt-0.5"
+                        />
+                        <span className="min-w-0 break-words">
+                          {name}
+                          <Named file={file} />
+                          {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
+                          {restricted && stay.includes(name) && (
+                            <span className="block text-text-2">
+                              {t("knowledge.files.stayRestricted")}
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            )}
           </DialogSection>
           <DialogNote>
             {t("knowledge.files.answersHold")} {t("knowledge.files.sameRights")}
@@ -289,7 +342,7 @@ function FileRow(props: {
   const isHere = queue.state.here.has(name);
   const problem = queue.state.problems.get(name);
   const number = new Intl.NumberFormat(locale);
-  const isRead = status === "read" || status === "no-text";
+  const isRead = status === "read" || status === "no-text" || status === "kept";
   const facts = [
     ...(file.pages > 0
       ? [t("knowledge.files.pages", { count: file.pages, number: number.format(file.pages) })]
@@ -653,7 +706,9 @@ export function useFilesQuestion(
   const { t } = useTranslation();
   const { locale } = useLocale();
   if (open == null) return undefined;
-  const count = open.files.filter(({ status }) => status === "read" || status === "no-text").length;
+  const count = open.files.filter(({ status }) =>
+    ["read", "no-text", "kept"].includes(status),
+  ).length;
   const { basis, text, ai, rightsHolder } = open.answers;
   return t("knowledge.files.useText", {
     ...{ count, number: new Intl.NumberFormat(locale).format(count) },

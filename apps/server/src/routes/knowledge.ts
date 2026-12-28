@@ -25,6 +25,10 @@ export function registerKnowledgeRoutes(
     readonly uploaded: KnowledgeFiles;
     /** Bytes of one of them. */
     readonly fileBytes: number;
+    /** Bytes of one picture. */
+    readonly pictureBytes: number;
+    /** What a zip may hold. */
+    readonly zip: { readonly files: number; readonly unpackedBytes: number };
     /** Bytes of the file of a dictionary. */
     readonly dictionaryBytes: number;
     /** Whether the knowledge container is connected. */
@@ -112,10 +116,13 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.placeKnowledgeFile, async ({ params: { id, file }, body }, request) => {
     const principal = principalOf(request);
-    const { begin } = await uploaded.sending(principal, id, file, body);
+    const { name, begin } = await uploaded.sending(principal, id, file, body);
     const { bytes, pictures, copyConfirmed: copyAllowed } = body;
     const place = await requirePlace(deps.files, {
-      parameters: { reader: "pdf", bytes, pictures, copyAllowed },
+      parameters: {
+        ...{ reader: "document", name, bytes, pictures, copyAllowed },
+        ...{ pictureBytes: deps.pictureBytes, zip: deps.zip },
+      },
       maxBytes: deps.fileBytes,
       by: principal.userId,
       subject: begin,

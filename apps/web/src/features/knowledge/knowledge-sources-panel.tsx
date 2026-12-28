@@ -326,7 +326,12 @@ function SourceCard(props: {
         <DictionaryUploadDialog source={source} onClose={() => setBringing(false)} />
       )}
       {bringing && details.kind === "files" && uploaded !== undefined && (
-        <FilesDialog source={source} limits={uploaded.limits} onClose={() => setBringing(false)} />
+        <FilesDialog
+          source={source}
+          limits={uploaded.limits}
+          inUse={uploaded.inUse}
+          onClose={() => setBringing(false)}
+        />
       )}
       {asking?.what === "delete" && (
         <Confirm

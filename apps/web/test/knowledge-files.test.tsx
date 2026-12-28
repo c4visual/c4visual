@@ -50,6 +50,7 @@ async function open(
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
     readonly container?: boolean;
     readonly fallingAway?: string[];
+    readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
     readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
   } = {},
@@ -95,6 +96,7 @@ async function open(
                 ? { added: 241, changed: 0, same: 0, gone: 0 }
                 : options.counts,
           },
+    inUse: options.inUse ?? [],
     confirmed: options.confirmed ?? null,
     limits: { files: 200, bytes: 100 * 2 ** 20 },
   });

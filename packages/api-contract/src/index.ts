@@ -621,6 +621,8 @@ export {
 } from "./knowledge-files";
 export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
+  DocumentBatch,
+  DocumentPageInput,
   EndJobRequest,
   FileJobParameters,
   KNOWLEDGE_BATCH_BYTES,
@@ -638,7 +640,9 @@ export {
   KNOWLEDGE_TIMES,
   KNOWLEDGE_TOKEN_MIN_LENGTH,
   KNOWLEDGE_VERSION_HEADER,
+  KNOWLEDGE_ZIP_FILES_MAX,
   KnowledgeBatchParams,
+  type KnowledgeFileProblem,
   KnowledgeJobKind,
   KnowledgeJobOffer,
   KnowledgeJobParams,
@@ -646,8 +650,6 @@ export {
   KnowledgePictureAnswer,
   KnowledgeRefusal,
   KnowledgeVersion,
-  PdfBatch,
-  PdfPage,
   ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,
