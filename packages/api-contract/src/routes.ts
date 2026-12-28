@@ -134,6 +134,8 @@ import {
 import {
   CreateInterviewInvitationRequest,
   CreatePendingInterviewInvitationRequest,
+  InterviewDocumentChoicesQuery,
+  InterviewDocumentChoicesResponse,
   InterviewInvitation,
   InterviewInvitationResponse,
   InterviewInvitationsResponse,
@@ -1525,7 +1527,17 @@ export const ROUTES = {
     status: 200,
     request: { body: StartOwnInterviewRequest },
     response: OwnInterviewResponse,
-    errors: ["not_found", "service_unavailable"],
+    errors: ["not_found", "conflict", "service_unavailable"],
+  },
+  interviewDocumentChoices: {
+    method: "GET",
+    path: "/api/v1/interviews/documents",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { query: InterviewDocumentChoicesQuery },
+    response: InterviewDocumentChoicesResponse,
+    errors: ["not_found"],
   },
   myInterviews: {
     method: "GET",

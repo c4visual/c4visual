@@ -1,5 +1,6 @@
 import {
   type Audience,
+  InterviewDocumentRefusal,
   type InterviewInvitation,
   InterviewProcessRefusal,
   OPEN_INTERVIEW_STATUSES,
@@ -139,6 +140,14 @@ export function pendingConflictOf(
 export function processRefusalOf(error: unknown): InterviewProcessRefusal | null {
   if (!(error instanceof ApiRequestError) || error.code !== "not_found") return null;
   const reason = InterviewProcessRefusal.safeParse(
+    (error.details as { reason?: unknown } | null | undefined)?.reason,
+  );
+  return reason.success ? reason.data : null;
+}
+/** Why the invitation's documents were refused (`INTERVIEW_DOCUMENT_REFUSALS`, #579); `null` for any other error. */
+export function documentRefusalOf(error: unknown): InterviewDocumentRefusal | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  const reason = InterviewDocumentRefusal.safeParse(
     (error.details as { reason?: unknown } | null | undefined)?.reason,
   );
   return reason.success ? reason.data : null;

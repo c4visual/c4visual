@@ -207,3 +207,11 @@ malformed/unknown-flag calls retain SDK errors. No interview draft tool is regis
 `createMcpServer`; ordinary file-based `propose_change` and its schema remain unchanged. This is
 an MCP result code, not a per-tool HTTP 422 status. REST edit routes use HTTP 422 where ADR-0022
 specifies that transport. CLI/other hosts continue to expose only their registered tools.
+
+### `link_document` (#579, ADR-0017 update 2026-12-28)
+
+The factory adds `link_document` only when the host names `documents` (the documents the interview starts from), so the tool
+list and with it the cached prefix of every other interview stay as they are. It takes a document of that list and the
+processes of the department with an optional step, and applies `setDocumentField` with `describes` through `applyOperation`;
+the document operations stay out of `draft_operations`. A step the process has not is answered with the ids of its steps. An
+accepted change that took places away (`InterviewDraftOutcome.droppedLinks`) says so in the tool's answer.

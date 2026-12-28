@@ -132,7 +132,7 @@ async function fixture(firstStart = START) {
     if (!found) throw Error("Missing session store");
     return found;
   };
-  await store(0).begin(id, owner, "7", BASE);
+  await store(0).begin(id, owner, "8", BASE);
   now = START;
   const content = {
     ...emptySessionContent(),

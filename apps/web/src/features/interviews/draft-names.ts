@@ -9,6 +9,7 @@ export function interviewPreviewNames(preview: InterviewDraftPreview): PreviewNa
   );
   const parents: Record<string, ElementKey> = {};
   const steps: Record<string, Record<string, string>> = {};
+  for (const { document, name } of preview.documents ?? []) names[document] = name;
   for (const element of preview.elements) {
     names[element.key] = element.name;
     if ("parent" in element && element.parent !== undefined) parents[element.key] = element.parent;

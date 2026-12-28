@@ -17,6 +17,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { LostReportsPanel } from "../reader-reports/report-cards";
 import { type Compiled, useCompiled } from "../views/compiled";
@@ -312,6 +313,7 @@ function Instructions({
               list={list}
               compiled={compiled}
               currentRef={currentRef}
+              department={department}
             />
           ))}
         </div>
@@ -402,6 +404,8 @@ function GroupCard(props: {
   readonly list: InstructionList;
   readonly compiled: Compiled;
   readonly currentRef: string;
+  /** The department the page is filtered by. */
+  readonly department: OrgKey | undefined;
 }) {
   const { t } = useTranslation();
   const content = useContentLocale();
@@ -424,6 +428,13 @@ function GroupCard(props: {
         )}
       </div>
       <DocumentLinks documents={group.documents} currentRef={currentRef} />
+      {group.key === undefined && list !== "systems" && (
+        <ProcessFromDocumentsButton
+          currentRef={currentRef}
+          compiled={props.compiled}
+          department={props.department}
+        />
+      )}
       {group.key !== undefined && isElementKey(group.key, "process") && (
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
           <WriteDocumentButton

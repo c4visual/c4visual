@@ -378,6 +378,9 @@ Anfrage eines Interviews:
 - die Prozessnamen anderer Abteilungen mit den Abschnitten, in denen sie stehen;
 - bei einem Interview zu einem Prozess dieser Prozess vollständig (seine Schritte mit ihren
   Systemen und Daten, seine Übergaben und Befunde);
+- bei einem Interview zu Anleitungen die vollständigen Texte der dafür ausgewählten Dokumente (bis zu zehn, zusammen
+  100.000 Bytes, Bilder nur mit ihrer Beschreibung). Es hat einen eigenen Schalter, der nach der Installation und nach
+  einem Upgrade aus ist ([Prozesse aus Anleitungen entwerfen](ai-assistant.md#prozesse-aus-anleitungen-entwerfen));
 - das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
   Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
   wenn ein Admin oder die einladende Person sie gesetzt hat;
@@ -387,7 +390,7 @@ Anfrage eines Interviews:
 
 **Nie gesendet:** die Dateien anderer Abteilungen, der API-Schlüssel (er authentifiziert die Anfrage
 und steht in keinem Inhalt), Benutzerkonten, die Kommentare zu Prozessen
-([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)), die Texte und Bilder der Dokumente und wer sie freigegeben hat, die Hinweise der Leser und alles außerhalb der
+([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)), die Bilder der Dokumente und wer sie freigegeben hat, die Texte von Dokumenten, die niemand für das Interview ausgewählt hat, die Hinweise der Leser und alles außerhalb der
 Abteilung und der Katalogzusammenfassung. Eine Token-Zählung vor jedem Aufruf ist selbst eine Anfrage mit demselben
 Inhalt.
 

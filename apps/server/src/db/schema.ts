@@ -19,6 +19,7 @@ import {
   type EditPreview,
   INTERVIEW_BRIEFING_ACTIONS,
   INTERVIEW_BRIEFING_MAX_BYTES,
+  INTERVIEW_DOCUMENT_LIMITS,
   INTERVIEW_FOCUS_AREAS,
   INTERVIEW_FOCUS_NOTE_MAX,
   INTERVIEW_INVITE_EMAIL_MAX,
@@ -1696,12 +1697,21 @@ export const interviews = pgTable(
      * interview. Guidance for the interviewer, never a grant.
      */
     process: text("process"),
+    /**
+     * The documents the interview drafts a process from (ADR-0017, update 2026-12-28): `document:` keys,
+     * checked on `main` when the invitation was made; empty: none. Keys only, never a text.
+     */
+    documents: text("documents").array().notNull().default(sql`'{}'::text[]`),
   },
   (table) => [
     check("interviews_status_check", sql`${table.status} in (${sqlList(INTERVIEW_STATUSES)})`),
     check(
       "interviews_process_check",
       sql`${table.process} is null or (${table.process} ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length(${table.process}) <= ${sql.raw(String(INTERVIEW_PROCESS_KEY_MAX))})`,
+    ),
+    check(
+      "interviews_documents_check",
+      sql`cardinality(${table.documents}) <= ${sql.raw(String(INTERVIEW_DOCUMENT_LIMITS.documents))}`,
     ),
     check(
       "interviews_focus_areas_check",
@@ -1746,11 +1756,17 @@ export const interviewPendingInvitations = pgTable(
     focusNote: text("focus_note"),
     /** The process of a process interview, as `interviews.process` (ADR-0017, 2026-12-12). */
     process: text("process"),
+    /** The documents it starts from, as `interviews.documents` (ADR-0017, 2026-12-28). */
+    documents: text("documents").array().notNull().default(sql`'{}'::text[]`),
   },
   (table) => [
     check(
       "interview_pending_invitations_process_check",
       sql`${table.process} is null or (${table.process} ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length(${table.process}) <= ${sql.raw(String(INTERVIEW_PROCESS_KEY_MAX))})`,
+    ),
+    check(
+      "interview_pending_invitations_documents_check",
+      sql`cardinality(${table.documents}) <= ${sql.raw(String(INTERVIEW_DOCUMENT_LIMITS.documents))}`,
     ),
     check(
       "interview_pending_invitations_email_check",

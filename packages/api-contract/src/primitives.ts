@@ -1,5 +1,6 @@
 import {
   type DiagnosticCode,
+  type DocumentKey,
   type ElementKey,
   isDocumentPath,
   isElementKey,
@@ -189,3 +190,9 @@ export const ExistingPath = z
 export const SafeRelativePath = z
   .string()
   .refine(isSafeRelativePath, "Expected a relative POSIX path without . or .. segments");
+
+/** A `document:` key (`document:einkauf.bestellen`, in the catalog `document:edi_stoerungen`). */
+export const DocumentKeySchema = z.custom<DocumentKey>(
+  (value) => isElementKey(value, "document"),
+  "Expected a document key such as document:einkauf.bestellen",
+);

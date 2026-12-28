@@ -27,6 +27,7 @@ import { InterviewDraftCards } from "./draft-cards";
 import { DraftCorrection, type DraftCorrectionSelection } from "./draft-correction";
 import { InterviewDraftFindings } from "./draft-findings";
 import { interviewPreviewNames } from "./draft-names";
+import { InterviewDocumentPlaces } from "./interview-documents";
 import { InterviewPoints } from "./interview-evidence-text";
 import { participantKey } from "./participant-queries";
 import { usePaneHeight } from "./use-pane-height";
@@ -308,6 +309,7 @@ export function InterviewChatWorkspace(props: {
                     {!props.corrections && (
                       <DialogNote>{t("interview.chat.correctionsNeedAssistant")}</DialogNote>
                     )}
+                    <InterviewDocumentPlaces preview={draft} />
                     <InterviewDraftCards
                       preview={draft}
                       summaries={props.session.summaries}

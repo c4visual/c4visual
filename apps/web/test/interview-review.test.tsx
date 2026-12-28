@@ -166,7 +166,9 @@ test("unavailable retained evidence does not synthesize process facts", async ()
   const region = await screen.findByRole("region", { name: "Aus dem Interview" });
   await within(region).findByText(/ursprünglichen Interview-Belege können nicht verifiziert/);
   expect(region.textContent).not.toContain("Näherungsweise Analyse");
-  expect(region.textContent).toContain("Transkript wurde gelöscht");
+  expect(region.textContent).toContain(
+    "Das Gespräch wurde gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.",
+  );
 });
 
 test("Expert retains exact split/join/writer identifiers", async () => {

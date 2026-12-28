@@ -73,7 +73,7 @@ async function setup(clock: () => Date = () => new Date()) {
       firstStartedAt: activity,
       lastParticipantActivityAt: activity,
       deadlineKind: "absolute",
-      noticeVersion: "7",
+      noticeVersion: "8",
       noticeAcceptedAt: activity,
       content: {
         ...emptySessionContent(),

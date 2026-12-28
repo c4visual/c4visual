@@ -53,12 +53,15 @@ export function StartInterview(props: {
   const latest = rows.find((row) => row.id === start.data?.invitation.id);
   const accepted = latest ?? start.data?.invitation ?? existing;
   const begin = () =>
-    start.mutate(props.department, {
-      onSuccess: (result) => {
-        if (result.otherOpenInterviews === 0)
-          void navigate({ to: "/interviews/$id", params: { id: result.invitation.id } });
+    start.mutate(
+      { department: props.department },
+      {
+        onSuccess: (result) => {
+          if (result.otherOpenInterviews === 0)
+            void navigate({ to: "/interviews/$id", params: { id: result.invitation.id } });
+        },
       },
-    });
+    );
   return (
     <Panel title={t("interview.start.title")} bodyClassName="flex flex-col items-start gap-3 p-4">
       <p className="text-sm text-text-3">{t("interview.start.hint")}</p>

@@ -1,5 +1,6 @@
 import {
   AiSettings,
+  type InterviewDocuments,
   type InterviewFocus,
   type InterviewListQuery,
   type InterviewProcess,
@@ -10,7 +11,8 @@ import { and, asc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviewPendingInvitations, type interviews, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
-import { createInvitation, focusOf, processOf } from "./invitations.ts";
+import { documentsOf } from "./interview-documents.ts";
+import { createInvitation, documentsOut, focusOf, processOf } from "./invitations.ts";
 
 /**
  * Invitations that wait for a person's first sign-in (ADR-0017, update 2026-12-10). An Expert
@@ -32,6 +34,7 @@ export function pendingOut(
   row: PendingRow,
   departmentName?: string | null,
   processName?: string | null,
+  documentName?: (document: string) => string | null,
 ): PendingInterviewInvitation {
   const process = processOf(row);
   return {
@@ -45,6 +48,7 @@ export function pendingOut(
     process,
     ...(departmentName === undefined ? {} : { departmentName }),
     ...(process === null || processName === undefined ? {} : { processName }),
+    ...documentsOut(row, documentName),
   };
 }
 
@@ -67,6 +71,8 @@ export async function createPendingInvitation(
     readonly focus: InterviewFocus | null;
     /** The process of a process interview, checked by the caller on `main` (2026-12-12). */
     readonly process: InterviewProcess | null;
+    /** The documents it starts from, checked by the caller on `main` (2026-12-28). */
+    readonly documents?: InterviewDocuments | null;
     readonly keyConfigured: boolean;
     readonly now: () => Date;
   },
@@ -89,6 +95,11 @@ export async function createPendingInvitation(
       throw new ApiProblem("service_unavailable", "Interview AI is unavailable", {
         reason: settings?.enabled ? "missing_key" : "disabled",
       });
+    const documents = input.documents ?? [];
+    if (documents.length > 0 && !settings.processDraftsEnabled)
+      throw new ApiProblem("service_unavailable", "Interviews about documents are unavailable", {
+        reason: "documents_disabled",
+      });
     const now = input.now();
     await tx
       .delete(interviewPendingInvitations)
@@ -108,6 +119,7 @@ export async function createPendingInvitation(
         focusAreas: [...(input.focus?.areas ?? [])],
         focusNote: input.focus?.note ? input.focus.note : null,
         process: input.process,
+        documents: [...documents],
         createdAt: now,
         expiresAt: new Date(now.getTime() + settings.retention.invitationExpiryDays * DAY),
       })
@@ -209,6 +221,7 @@ export async function bindPendingInvitations(
         invitedBy: pending.invitedBy,
         focus: focusOf(pending),
         process: processOf(pending),
+        documents: documentsOf(pending),
         keyConfigured: input.keyConfigured,
         now: input.now,
         resumeExisting: false,

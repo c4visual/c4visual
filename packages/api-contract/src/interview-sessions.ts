@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { AiDataNotice, INTERVIEW_NOTICE_VERSION, InterviewBudgetState } from "./ai-settings";
 import { OperationSummarySchema } from "./edit-summaries";
-import { InterviewInvitation } from "./interviews";
-import { CommitId, IsoDateTime } from "./primitives";
+import { INTERVIEW_DOCUMENT_LIMITS, InterviewInvitation } from "./interviews";
+import { CommitId, DocumentKeySchema, IsoDateTime } from "./primitives";
 import { ProcessDraftOpenPointSchema, ProcessDraftSummarySchema } from "./process-draft-summary";
 
 export const SESSION_REPLAN_STATES = ["ready", "replan_required", "replanning", "refused"] as const;
@@ -22,6 +22,11 @@ export const BeginInterviewRequest = z.strictObject({
    * begin that leaves it out keeps what was chosen.
    */
   mailNotifications: z.boolean().optional(),
+  /**
+   * Which of the invitation's documents the assistant reads (#579): the person may leave some out, or all
+   * of them, before the first begin. Left out: every one. Ignored once the interview has begun.
+   */
+  documents: z.array(DocumentKeySchema).max(INTERVIEW_DOCUMENT_LIMITS.documents).optional(),
 });
 export const AcquireInterviewWriterRequest = z.strictObject({
   takeover: z.boolean(),
@@ -40,7 +45,31 @@ const SessionIssue = z.strictObject({
   reason: z.string(),
   path: z.string().optional(),
 });
-export const InterviewSessionOpenPoint = z.union([SessionIssue, ProcessDraftOpenPointSchema]);
+/**
+ * What an interview from documents (ADR-0017, 2026-12-28) has to say about one of them, by the names of that
+ * moment: `step_gone` and `process_gone`, its line was dropped with the step or process; `text_changed`,
+ * `main` has another text than the one the conversation read; `document_gone`, `main` has it no longer.
+ */
+export const INTERVIEW_DOCUMENT_POINTS = [
+  "step_gone",
+  "process_gone",
+  "text_changed",
+  "document_gone",
+] as const;
+const DocumentPoint = z.strictObject({
+  kind: z.literal("document"),
+  reason: z.enum(INTERVIEW_DOCUMENT_POINTS),
+  document: DocumentKeySchema,
+  documentName: z.string(),
+  process: z.string().optional(),
+  step: z.string().optional(),
+});
+export type InterviewDocumentPoint = z.infer<typeof DocumentPoint>;
+export const InterviewSessionOpenPoint = z.union([
+  SessionIssue,
+  DocumentPoint,
+  ProcessDraftOpenPointSchema,
+]);
 export const InterviewSessionResponse = z.object({
   invitation: InterviewInvitation,
   aiAvailable: z.boolean(),

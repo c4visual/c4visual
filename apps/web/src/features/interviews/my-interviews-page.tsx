@@ -7,6 +7,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { formatDateTime } from "../account/api-tokens";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import { DocumentsLine } from "./interview-documents";
 import { InterviewExpiryText } from "./interview-expiry";
 import { FocusSummary } from "./interview-focus";
 import { InterviewNextLink } from "./next-step";
@@ -97,6 +98,7 @@ export function MyInterviewsPage() {
                         {row.departmentName ?? t("interview.participant.unknownDepartment")}
                         <span className="font-normal">
                           <ProcessLine process={row.process} name={row.processName} />
+                          <DocumentsLine documents={row.documents} />
                         </span>
                         {row.focus && (
                           <span className="font-normal">

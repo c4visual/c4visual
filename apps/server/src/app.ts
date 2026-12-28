@@ -1045,6 +1045,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     anthropic: interviewAnthropic,
     providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
     compiledCommit: (commit) => models.compiledCommit(commit),
+    readBlobs: (ids) => models.readBlobs(ids),
     diagramNodes: async (commit, path) => {
       const xml = await models.readFile(commit, path);
       return xml === null ? null : models.diagramNodes(xml);

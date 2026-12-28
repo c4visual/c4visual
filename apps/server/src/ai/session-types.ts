@@ -1,5 +1,7 @@
-import type { InterviewDraftPreview } from "@c4visual/api-contract";
+import type { InterviewDocumentPoint, InterviewDraftPreview } from "@c4visual/api-contract";
 import type {
+  DocumentKey,
+  DocumentTarget,
   InterviewOperation,
   OperationSummary,
   ProcessDescription,
@@ -34,6 +36,7 @@ export interface InterviewSessionMessage {
 }
 export type InterviewSessionOpenPoint =
   | ProcessDraftOpenPoint
+  | InterviewDocumentPoint
   | {
       readonly kind: "planner" | "compiler" | "replan";
       readonly operationIndex?: number;
@@ -54,6 +57,21 @@ export interface InterviewDraftState {
   readonly processes: readonly InterviewProcessBinding[];
   readonly processSummaries: readonly ProcessDraftSummary[];
 }
+/** A document whose text the conversation reads (`interview-documents.ts`). */
+export interface InterviewReadDocument {
+  readonly document: DocumentKey;
+  readonly name: string;
+  /** The content id of the text the conversation reads (`ModelDocument.content`). */
+  readonly content: string;
+}
+/**
+ * Where the interview puts a document, without the lines `main` has: those come from `main` with every plan, so what
+ * somebody else adds or removes meanwhile stays theirs.
+ */
+export interface InterviewDocumentPlaces {
+  readonly document: DocumentKey;
+  readonly places: readonly DocumentTarget[];
+}
 /** Pending intent only. Architecture remains in Git; a stale snapshot is never a current preview. */
 export interface InterviewSessionContent {
   readonly operations: readonly InterviewOperation[];
@@ -66,6 +84,13 @@ export interface InterviewSessionContent {
    */
   readonly providerHistory: readonly BudgetJson[];
   readonly planHash: string | null;
+  /**
+   * The documents whose texts the conversation reads (ADR-0017, 2026-12-28), written with its first call
+   * and never changed: the interview may put exactly these at processes and steps. Absent: none.
+   */
+  readonly documents?: readonly InterviewReadDocument[];
+  /** With `documents`: the places the interview gave them, sorted by document; one without any is left out. */
+  readonly documentPlaces?: readonly InterviewDocumentPlaces[];
   /** Optional for pre-draft sessions; opaque ownership bindings are never public DTO fields. */
   readonly draft?: InterviewDraftState;
 }

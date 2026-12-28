@@ -274,3 +274,36 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   characters in the cached fixed block, so the token limits stay.
 - **Tests:** `test/interview-agent-value-stream.test.ts` (the opening request carries the link in the
   excerpt and the line in the fixed block).
+
+## An interview from documents (#579, ADR-0017 update 2026-12-28)
+
+- **What is stored where.** `interviews.documents` and `interview_pending_invitations.documents` (migration
+  `0068_interview_documents`): the chosen `document:` keys, sorted, at most ten. `content.documents`
+  (`InterviewReadDocument`): key, name and content id of each text the conversation reads, written with the first
+  publication and never changed; also part of the frozen intent, so a recovery replays the same. The texts stand only in
+  the provider history's prefix and go with it when the content is pruned.
+- **`ai/interview-documents.ts`** says which documents may be chosen (`requireInterviewDocuments`, the reasons of
+  `INTERVIEW_DOCUMENT_REFUSALS`; `interviewDocumentChoices` for the route `interviewDocumentChoices`) and reads the texts at
+  the first call from the session's accepted base (`readInterviewDocuments`, through `ModelService.readBlobs` by content id).
+  Sizes are those of the text as it is sent (`documentTextForInterview`: a picture as its description). A document that is
+  gone, linked or without a text since the invitation is `found: false`, one that no longer fits `tooLong`: both are told.
+  Before the interview begins `interviewParticipation` adds the `bytes` of each (`interviewDocumentSizes`), and the first
+  `begin` may name fewer documents, never others: `interviews.documents` then holds those.
+- **The switch.** `processDraftsEnabled` is checked in `createInvitation`, `createPendingInvitation` and in the session
+  store's `available` (begin, resume, claim, every turn check); `assertLive` reads it with every event. The review path does not
+  use `available`, so checking and sending work without it.
+- **Prompt.** Only with documents: a second fixed block (`DOCUMENTS_SYSTEM`), the part `INTERVIEW DOCUMENTS` in the context
+  block and `currentDepartment.documents` in the user message. Without them the request is what it was; the last test of
+  `interview-agent-documents.test.ts` holds that.
+- **The places (`ai/interview-document-links.ts`).** `setDocumentField` with `describes`, one per document, always the last
+  operations of the intent. The interview's own places are kept apart in `content.documentPlaces`; the operation is made anew
+  with every plan from them and the lines `main` has at that moment (`placesOperation`), so a line somebody else writes or
+  removes meanwhile stays theirs, also a dead one (C4V-DOC-004). Only own places are dropped with their step or process. It
+  plans once when all fit; a lost one costs two more. A confirmed intent (`singleTask`) is never rearranged: `addsOnly` refuses
+  one that would take away a line of `main` or bring one back, and the replan of a resume settles it. `placeOf` maps an operation's place in the plan back to the one the caller counts.
+- **Points of the kind `document`** (`INTERVIEW_DOCUMENT_POINTS`) are part of `openPoints` and so of the result hash: that is what
+  asks for a new consent when a text changed on `main`. `step_gone` and `process_gone` stay until the document gets another
+  place, the other two are made anew by each plan. Within a turn the tools answer `droppedLinks`.
+- **Tests:** `interview-agent-documents.test.ts` (three texts to one proposal in both languages, the places, the refusals, a changed
+  and a removed document, the marks after the merge, the switch), `interview-invitation-documents.test.ts` (the choice, its limits,
+  an open interview, invitations), `interview-opening-notice.test.ts`; E2E `apps/web/e2e/interview/documents.spec.ts`.

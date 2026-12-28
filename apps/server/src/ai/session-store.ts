@@ -127,10 +127,19 @@ const intentDigest = sql<string>`encode(sha256(convert_to((${interviewSessions.c
 const mutable = (status: InterviewStatus) => ["active", "paused", "confirmed"].includes(status);
 const conflict = (reason: string) =>
   new ApiProblem("conflict", "Interview state changed", { reason });
-const available = (policy: AiSettings, keyConfigured: boolean) => {
+/** An interview that reads documents also needs their own switch (ADR-0017, 2026-12-28): each call sends them again. */
+const available = (
+  policy: AiSettings,
+  keyConfigured: boolean,
+  interview: Pick<Identity, "documents">,
+) => {
   if (!policy.enabled || !keyConfigured)
     throw new ApiProblem("service_unavailable", "Interview AI is unavailable", {
       reason: policy.enabled ? "missing_key" : "disabled",
+    });
+  if (interview.documents.length > 0 && !policy.processDraftsEnabled)
+    throw new ApiProblem("service_unavailable", "Interviews about documents are unavailable", {
+      reason: "documents_disabled",
     });
 };
 /**
@@ -493,7 +502,7 @@ export class InterviewSessionStore {
     )
       throw conflict("not_active");
     const row = requireWriter({ now, interview, session }, fence);
-    available(policy, this.options.keyConfigured);
+    available(policy, this.options.keyConfigured, interview);
     if (
       interview.status !== "active" ||
       row.replanState !== "ready" ||
@@ -810,11 +819,22 @@ export class InterviewSessionStore {
    * session that accepted an older notice accepts the current one here; only the notice
    * version and its acceptance time change.
    */
-  async begin(id: string, userId: string, noticeVersion: string, pinnedMain: string | null) {
+  async begin(
+    id: string,
+    userId: string,
+    noticeVersion: string,
+    pinnedMain: string | null,
+    /** Those of the invitation's documents the person wants read (#579); left out: all. First begin only. */
+    documents?: readonly string[],
+  ) {
     if (noticeVersion !== INTERVIEW_NOTICE_VERSION) throw conflict("notice_changed");
     return this.lockedLean(id, userId, async (lock) => {
       const { tx, now, policy, interview, session } = lock;
-      available(policy, this.options.keyConfigured);
+      const read =
+        documents === undefined || interview.status !== "invited"
+          ? interview.documents
+          : interview.documents.filter((document) => documents.includes(document));
+      available(policy, this.options.keyConfigured, { documents: read });
       if (session && mutable(interview.status)) {
         if (session.noticeVersion === noticeVersion) return { interview, session };
         const [accepted] = await tx
@@ -844,7 +864,12 @@ export class InterviewSessionStore {
         .returning(leanSessionColumns);
       const [active] = await tx
         .update(interviews)
-        .set({ status: "active", updatedAt: now, expiresAt: deadline.expiresAt })
+        .set({
+          status: "active",
+          updatedAt: now,
+          expiresAt: deadline.expiresAt,
+          documents: read,
+        })
         .where(eq(interviews.id, id))
         .returning();
       if (!created || !active) throw new Error("Session start returned no row");
@@ -863,7 +888,8 @@ export class InterviewSessionStore {
     let invalidated = false;
     const result = await this.lockedLean(id, userId, async (lock) => {
       const { tx, session, interview, policy } = lock;
-      if (reviewLoginSessionHash === undefined) available(policy, this.options.keyConfigured);
+      if (reviewLoginSessionHash === undefined)
+        available(policy, this.options.keyConfigured, interview);
       if (!session || !mutable(interview.status)) throw conflict("not_active");
       const now =
         reviewLoginSessionHash === undefined
@@ -978,7 +1004,7 @@ export class InterviewSessionStore {
   ) {
     return this.locked(id, userId, async (lock) => {
       const row = requireWriter(lock, writer);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       if (row.activeTurnId !== null) throw conflict("turn_running");
       if (row.replanState === "replanning") throw conflict("replan_running");
       const now = await this.publicationBoundary(lock, userId, writer, loginSessionHash);
@@ -1027,7 +1053,7 @@ export class InterviewSessionStore {
   claimReplan(id: string, userId: string, writer: SessionWriter, loginSessionHash?: string) {
     return this.locked(id, userId, async (lock) => {
       const row = requireWriter(lock, writer);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       if (row.activeTurnId !== null) throw conflict("turn_running");
       if (row.replanState !== "replan_required" && row.replanState !== "refused")
         throw conflict("replan_not_required");
@@ -1070,7 +1096,7 @@ export class InterviewSessionStore {
   ) {
     return this.lockedLean(id, userId, async (lock) => {
       const row = requireWriter(lock, writer);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       if (
         row.activeTurnId !== null ||
         row.replanState !== "replanning" ||
@@ -1108,7 +1134,7 @@ export class InterviewSessionStore {
   ) {
     return this.lockedLean(id, userId, async (lock) => {
       const row = requireWriter(lock, writer);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       const [existing] = await lock.tx
         .select()
         .from(interviewTurns)
@@ -1861,7 +1887,7 @@ export class InterviewSessionStore {
   readForWriter(id: string, userId: string, writer: SessionWriter): Promise<SessionSnapshot> {
     return this.locked(id, userId, async (lock) => {
       requireWriter(lock, writer);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       return { interview: lock.interview, session: lock.session };
     });
   }
@@ -1871,7 +1897,7 @@ export class InterviewSessionStore {
   checkWriter(id: string, userId: string, writer: SessionWriter): Promise<LeanSessionSnapshot> {
     return this.lockedLean(id, userId, async (lock) => {
       requireWriter(lock, writer);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       return { interview: lock.interview, session: lock.session };
     });
   }
@@ -1880,7 +1906,7 @@ export class InterviewSessionStore {
   readTurn(fence: SessionTurnFence): Promise<SessionSnapshot> {
     return this.locked(fence.interviewId, fence.userId, async (lock) => {
       const row = requireWriter(lock, fence);
-      available(lock.policy, this.options.keyConfigured);
+      available(lock.policy, this.options.keyConfigured, lock.interview);
       if (
         lock.interview.status !== "active" ||
         row.replanState !== "ready" ||
@@ -1929,7 +1955,7 @@ export class InterviewSessionStore {
     loginSessionHash: string | undefined,
   ): Promise<SessionTurnFence> {
     const row = requireWriter(lock, fence);
-    available(lock.policy, this.options.keyConfigured);
+    available(lock.policy, this.options.keyConfigured, lock.interview);
     if (
       lock.interview.status !== "active" ||
       row.replanState !== "ready" ||

@@ -37,6 +37,7 @@ import { useAnswerExit } from "./answer-exit";
 import { AssistantMarkdown } from "./assistant-markdown";
 import { InterviewChatWorkspace } from "./chat-workspace";
 import { ConversationLog } from "./conversation-log";
+import { ParticipantDocuments, useDocumentChoice } from "./interview-documents";
 import {
   participantKey,
   participantMetadataQuery,
@@ -111,6 +112,10 @@ export function ParticipantDataNotice({ notice }: { readonly notice: AiDataNotic
           {/* ADR-0017 (2026-12-12): a process interview's process goes in full. */}
           {notice.fields.includes("process-context") && (
             <li>{t("interview.participant.noticeProcess")}</li>
+          )}
+          {/* ADR-0017 (2026-12-28): the texts an interview starts from go in full, with every call. */}
+          {notice.fields.includes("chosen-documents") && (
+            <li>{t("interview.participant.noticeDocuments")}</li>
           )}
         </ul>
         {/* ADR-0017 (2026-11-16): that a briefing guides the questions, never its text. */}
@@ -410,6 +415,8 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
     () => client.invalidateQueries({ queryKey: participantKey(viewer, id) }),
     [client, viewer, id],
   );
+  // Which of the invitation's documents are read (#579): the person may leave some out before they begin.
+  const documentChoice = useDocumentChoice(row?.documents);
   const action = useMutation({
     // "accept" accepts the current notice for a session begun under an older one, then continues.
     mutationFn: async (kind: "begin" | "accept" | "continue" | "takeover" | "pause") => {
@@ -421,6 +428,9 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
             // The choice is offered at the first start only, and only while the server sends
             // mails (ADR-0036); accepting a changed notice keeps what was chosen then.
             ...(kind === "begin" && mailOffered ? { mailNotifications: mailConsent } : {}),
+            ...(kind === "begin" && documentChoice.read !== undefined
+              ? { documents: [...documentChoice.read] }
+              : {}),
           },
         });
       if (kind === "pause") {
@@ -725,6 +735,11 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
             <div className="space-y-4 p-[18px]">
               <p className="text-sm text-text-2">{t("interview.participant.purpose")}</p>
               <ParticipantProcess row={row} />
+              <ParticipantDocuments
+                documents={row.documents}
+                choice={noticeOutdated ? undefined : documentChoice}
+                disabled={action.isPending}
+              />
               <ParticipantFocus focus={state.data.invitation.focus} />
             </div>
           </Panel>
@@ -759,7 +774,11 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
             </label>
             <Button
               variant="primary"
-              disabled={action.isPending || !noticeConsent}
+              disabled={
+                action.isPending ||
+                !noticeConsent ||
+                (!noticeOutdated && documentChoice.tooLong !== undefined)
+              }
               onClick={() => action.mutate(noticeOutdated ? "accept" : "begin")}
             >
               {t("interview.participant.begin")}
