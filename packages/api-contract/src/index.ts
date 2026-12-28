@@ -574,6 +574,7 @@ export {
   KnowledgeJobReason,
   KnowledgeJobStatus,
 } from "./knowledge-container";
+export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,
   KNOWLEDGE_BATCH_BYTES,
