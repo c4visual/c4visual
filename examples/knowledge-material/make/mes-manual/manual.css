@@ -1,0 +1,103 @@
+@page {
+  size: A4;
+  margin: 22mm 18mm 20mm;
+}
+body {
+  font:
+    10pt / 1.4 "IBM Plex Sans",
+    sans-serif;
+  margin: 0;
+  color: #111;
+}
+h1 {
+  font-size: 19pt;
+  margin: 0 0 4mm;
+  break-before: page;
+}
+h2 {
+  font-size: 13pt;
+  margin: 6mm 0 2mm;
+  break-after: avoid;
+}
+p,
+ul,
+ol {
+  margin: 0 0 2.5mm;
+}
+code {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 9.5pt;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 2mm 0 4mm;
+  font-size: 9pt;
+}
+th,
+td {
+  border: 0.3pt solid #777;
+  padding: 1.2mm 1.8mm;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: #e6eaee;
+}
+tr {
+  break-inside: avoid;
+}
+.cover {
+  height: 230mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.cover b {
+  font-size: 30pt;
+}
+.cover p {
+  font-size: 13pt;
+}
+.columns {
+  column-count: 2;
+  column-gap: 9mm;
+}
+.columns h2:first-child {
+  margin-top: 0;
+}
+.scan {
+  break-before: page;
+}
+.scan img {
+  width: 174mm;
+  display: block;
+}
+/* The table of messages goes on over a second page and repeats its header. The German one breaks
+   each number after the hyphen, as narrow columns do; the English one does not. */
+.messages tr:nth-child(15) {
+  break-before: page;
+}
+:lang(en) .messages code {
+  white-space: nowrap;
+}
+/* The sheet that becomes the scanned page: typed on another machine, photocopied, put on a scanner. */
+#sheet {
+  width: 794px;
+  height: 1100px;
+  padding: 70px 76px;
+  box-sizing: border-box;
+  background: #fbfbf8;
+  font:
+    17px / 1.45 "IBM Plex Mono",
+    monospace;
+  color: #222;
+}
+#sheet h1 {
+  font-size: 25px;
+  margin: 0 0 18px;
+  break-before: auto;
+}
+#sheet table {
+  font-size: 16px;
+}

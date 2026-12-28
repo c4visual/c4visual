@@ -1,0 +1,92 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>MES Bedienhandbuch 7.2</title></head><body>
+<section class="cover"><b>MES Bedienhandbuch</b><p>Betriebs- und Maschinendatenerfassung, Feinplanung</p><p>Version 7.2 · Ausgabe März 2026</p><p>Beispiel Leittechnik GmbH</p></section>
+
+<h1>1 Anmelden und Aufbau des Terminals</h1>
+<p>Das Terminal steht an der Maschine oder an einer Gruppe von Maschinen. Es zeigt links die Maschinen, in der Mitte den laufenden Auftrag und rechts die Tasten.</p>
+<h2>1.1 Anmelden</h2>
+<ol><li>Ausweis an den Leser halten. Es ertönt ein kurzer Ton.</li><li>Ist kein Ausweis zur Hand, <b>Personalnummer</b> tippen und die vierstellige PIN eingeben.</li><li>Maschine wählen. Mehrere Maschinen gleichzeitig sind möglich (Mehrmaschinenbedienung).</li></ol>
+<p>Nach drei falschen Eingaben ist die PIN für 15 Minuten gesperrt. Die Schichtleitung setzt sie unter <b>Verwaltung → Personen → PIN zurücksetzen</b> neu.</p>
+<h2>1.2 Farben der Maschinen</h2>
+<table><tr><th>Farbe</th><th>Zustand</th><th>Was zu tun ist</th></tr>
+<tr><td>Grün</td><td>läuft mit Auftrag</td><td>nichts</td></tr>
+<tr><td>Blau</td><td>rüstet</td><td>nach dem Rüsten <b>Produktion starten</b></td></tr>
+<tr><td>Rot</td><td>steht ohne Grund</td><td>innerhalb von 5 Minuten einen Störgrund wählen</td></tr>
+<tr><td>Gelb</td><td>steht mit Grund</td><td>nach dem Ende <b>Störung beenden</b></td></tr>
+<tr><td>Grau</td><td>keine Verbindung</td><td>siehe Meldung <code>MES-301</code></td></tr></table>
+
+<h1>2 Auftrag bearbeiten</h1>
+<h2>2.1 Auftrag anmelden</h2>
+<p>Den Strichcode auf der Laufkarte scannen. Das Terminal vergleicht Arbeitsgang und Maschine. Passt beides, wechselt die Maschine in den Zustand „rüstet“. Ohne Laufkarte steht der Auftrag unter <b>Auftrag → Vorrat</b>, geordnet nach der Feinplanung.</p>
+<h2>2.2 Auftrag unterbrechen</h2>
+<p>Soll ein eiliger Auftrag dazwischen, <b>Unterbrechen</b> drücken und die bis dahin gefertigte Menge melden. Der unterbrochene Auftrag bleibt mit dem Vermerk <code>U</code> oben im Vorrat. Die Rüstzeit zählt beim Fortsetzen erneut.</p>
+<h2>2.3 Mengen melden</h2>
+<table><tr><th>Feld</th><th>Bedeutung</th><th>Pflicht</th></tr>
+<tr><td>Gutmenge</td><td>Teile, die weitergehen</td><td>ja</td></tr>
+<tr><td>Ausschuss</td><td>Teile, die nicht mehr zu retten sind</td><td>ja, auch 0</td></tr>
+<tr><td>Nacharbeit</td><td>Teile, die noch einmal bearbeitet werden</td><td>nein</td></tr>
+<tr><td>Grund</td><td>Kennbuchstabe und Ziffer, zum Beispiel <code>A3</code></td><td>bei Ausschuss</td></tr></table>
+<h2>2.4 Falsch gemeldet</h2>
+<p>Bis zum Ende der Schicht lässt sich jede Meldung unter <b>Auftrag → Meldungen → Korrigieren</b> ändern. Danach ist sie an das ERP übertragen; dann storniert die Arbeitsvorbereitung dort und meldet neu.</p>
+
+<h1>3 Störungen und Stillstände</h1>
+<p>Steht eine Maschine länger als 5 Minuten, verlangt das Terminal einen Grund. Kürzere Pausen fasst es unter „Kurzstillstand“ zusammen.</p>
+<table><tr><th>Gruppe</th><th>Code</th><th>Störgrund</th><th>Zählt zur</th></tr>
+<tr><td rowspan="4">Technik</td><td><code>S10</code></td><td>Maschine defekt, Instandhaltung gerufen</td><td>Verfügbarkeit</td></tr>
+<tr><td><code>S11</code></td><td>Werkzeugbruch</td><td>Verfügbarkeit</td></tr>
+<tr><td><code>S12</code></td><td>Kühlschmierstoff fehlt oder schäumt</td><td>Verfügbarkeit</td></tr>
+<tr><td><code>S13</code></td><td>Späneförderer verstopft</td><td>Verfügbarkeit</td></tr>
+<tr><td rowspan="4">Organisation</td><td><code>S20</code></td><td>Material fehlt</td><td>Verfügbarkeit</td></tr>
+<tr><td><code>S21</code></td><td>Kein Bediener</td><td>Verfügbarkeit</td></tr>
+<tr><td><code>S22</code></td><td>NC-Programm fehlt</td><td>Verfügbarkeit</td></tr>
+<tr><td><code>S23</code></td><td>Warten auf Freigabe des Erstteils</td><td>Qualität</td></tr>
+<tr><td rowspan="2">Geplant</td><td><code>S30</code></td><td>Wartung nach Plan</td><td>nicht gewertet</td></tr>
+<tr><td><code>S31</code></td><td>Pause, Betriebsversammlung</td><td>nicht gewertet</td></tr></table>
+<h2>3.1 Falscher Störgrund</h2>
+<p>Die Schichtleitung ändert den Grund nachträglich unter <b>Auswertung → Stillstände</b>. Dort lässt sich ein langer Stillstand auch teilen, etwa in Warten auf Material und Reparatur.</p>
+
+<h1>4 Schichtwechsel und Feinplanung</h1>
+<div class="columns">
+<h2>4.1 Schicht übergeben</h2>
+<p>Zum Ende der Schicht meldet jede Person ihre Menge und drückt <b>Schicht beenden</b>. Der Auftrag bleibt an der Maschine angemeldet. Die nächste Schicht übernimmt ihn mit <b>Übernehmen</b>, ohne neu zu rüsten.</p>
+<p>Wer das Abmelden vergisst, dessen Zeit läuft weiter. Nach zehn Stunden meldet das System die Person selbst ab und schickt der Schichtleitung den Hinweis <code>MES-118</code>.</p>
+<h2>4.2 Schichtbuch</h2>
+<p>Im Schichtbuch stehen Notizen für die Kollegen: Besonderheiten der Maschine, offene Reparaturen, Hinweise zum Werkzeug. Einträge lassen sich nicht löschen, nur als erledigt markieren.</p>
+<h2>4.3 Plantafel</h2>
+<p>Die Plantafel zeigt je Maschine die Aufträge der nächsten zehn Tage. Ein Balken lässt sich mit der Maus auf eine andere Maschine ziehen. Rot umrandete Balken enden nach dem Termin, den das ERP verlangt.</p>
+<h2>4.4 Automatisch planen</h2>
+<p><b>Planung → Vorschlag rechnen</b> ordnet die Aufträge so, dass wenig gerüstet wird. Drei Regler gewichten Termin, Rüstzeit und Auslastung. Der Vorschlag ändert nichts, bis jemand <b>Übernehmen</b> wählt.</p>
+<h2>4.5 Aufträge festhalten</h2>
+<p>Ein Rechtsklick und <b>Fixieren</b> hält einen Auftrag an seinem Platz. Der Vorschlag plant dann um ihn herum. Ein kleines Schloss zeigt, was fixiert ist.</p>
+</div>
+
+<h1>5 Verbindung zum ERP</h1>
+<p>Das MES erhält freigegebene Fertigungsaufträge und sendet Rückmeldungen. Beides läuft über einen Puffer.</p>
+<h2>5.1 Das ERP ist nicht erreichbar</h2>
+<p>An der Maschine kann ohne Einschränkung weitergearbeitet werden. Die Meldungen sammeln sich im Puffer, höchstens 72 Stunden lang. Sobald die Verbindung steht, überträgt das MES sie in der richtigen Reihenfolge. Niemand muss etwas doppelt eingeben.</p>
+<h2>5.2 Einzelne Rückmeldungen kommen nicht an</h2>
+<p>Unter <b>Verwaltung → Schnittstelle → Abgelehnt</b> stehen Meldungen, die das ERP zurückgewiesen hat, mit dessen Meldungstext, zum Beispiel <code>PP-4120</code>. Nach der Klärung <b>Erneut senden</b> wählen.</p>
+<h2>5.3 Werte der Schnittstelle</h2>
+<table><tr><th>Einstellung</th><th>Wert ab Werk</th><th>Bedeutung</th></tr>
+<tr><td><code>erp.poll.seconds</code></td><td>300</td><td>Abstand, in dem neue Aufträge geholt werden</td></tr>
+<tr><td><code>erp.buffer.hours</code></td><td>72</td><td>Aufbewahrung im Puffer</td></tr>
+<tr><td><code>erp.retry.max</code></td><td>12</td><td>Versuche, bevor eine Meldung als abgelehnt gilt</td></tr></table>
+
+<h1>6 Meldungen</h1>
+<p>Jede Meldung hat eine Nummer. Meldungen ab 300 betreffen die Technik und gehören zur IT oder zur Instandhaltung.</p>
+<table class="messages"><thead><tr><th>Nummer</th><th>Text</th><th>Ursache</th><th>Abhilfe</th></tr></thead><tbody>
+<!--ERRORS-->
+</tbody></table>
+
+<section class="scan"></section>
+
+<h1>8 Kennzahlen</h1>
+<h2>8.1 Gesamtanlageneffektivität (OEE)</h2>
+<p>Die Kennzahl ist das Produkt aus drei Anteilen: Verfügbarkeit × Leistung × Qualität.</p>
+<table><tr><th>Anteil</th><th>Rechnung</th><th>Beispiel</th></tr>
+<tr><td>Verfügbarkeit</td><td>Laufzeit ÷ geplante Zeit</td><td>400 ÷ 460 min = 87,0 %</td></tr>
+<tr><td>Leistung</td><td>Sollzeit der Menge ÷ Laufzeit</td><td>360 ÷ 400 min = 90,0 %</td></tr>
+<tr><td>Qualität</td><td>Gutmenge ÷ Gesamtmenge</td><td>291 ÷ 300 = 97,0 %</td></tr>
+<tr><td colspan="2">OEE</td><td>75,9 %</td></tr></table>
+<h2>8.2 Leistung über 100 Prozent</h2>
+<p>Dann ist die Stückzeit im Arbeitsplan zu hoch. Die Arbeitsvorbereitung misst nach und ändert sie im ERP. Das MES übernimmt sie mit dem nächsten Auftrag.</p>
+</body></html>

@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MES User Manual 7.2</title></head><body>
+<section class="cover"><b>MES User Manual</b><p>Shop-floor and machine data, detailed scheduling</p><p>Version 7.2 · Edition March 2026</p><p>Beispiel Leittechnik GmbH</p></section>
+
+<h1>1 Signing in and the terminal</h1>
+<p>The terminal stands at a machine or a group of machines. It shows the machines on the left, the running order in the middle and the keys on the right.</p>
+<h2>1.1 Signing in</h2>
+<ol><li>Hold your badge to the reader. You hear a short tone.</li><li>Without a badge type your <b>personnel number</b> and the four-digit PIN.</li><li>Choose the machine. One person can run several machines at once.</li></ol>
+<p>After three wrong entries the PIN is locked for 15 minutes. The shift leader sets a new one under <b>Administration → People → Reset PIN</b>.</p>
+<h2>1.2 Colours of the machines</h2>
+<table><tr><th>Colour</th><th>State</th><th>What to do</th></tr>
+<tr><td>Green</td><td>running with an order</td><td>nothing</td></tr>
+<tr><td>Blue</td><td>setting up</td><td>after the setup <b>Start production</b></td></tr>
+<tr><td>Red</td><td>stopped without a reason</td><td>choose a reason within 5 minutes</td></tr>
+<tr><td>Yellow</td><td>stopped with a reason</td><td>at the end <b>Finish stop</b></td></tr>
+<tr><td>Grey</td><td>no connection</td><td>see message <code>MES-301</code></td></tr></table>
+
+<h1>2 Working on an order</h1>
+<h2>2.1 Starting an order</h2>
+<p>Scan the bar code on the job card. The terminal compares operation and machine. If both match, the machine changes to “setting up”. Without a job card you find the order under <b>Order → Queue</b>, sorted by the schedule.</p>
+<h2>2.2 Interrupting an order</h2>
+<p>When an urgent order has to go first, press <b>Interrupt</b> and report the quantity made so far. The interrupted order stays at the top of the queue with the mark <code>U</code>. The setup time counts again when you continue.</p>
+<h2>2.3 Reporting quantities</h2>
+<table><tr><th>Field</th><th>Meaning</th><th>Required</th></tr>
+<tr><td>Good quantity</td><td>parts that move on</td><td>yes</td></tr>
+<tr><td>Scrap</td><td>parts that cannot be saved</td><td>yes, even 0</td></tr>
+<tr><td>Rework</td><td>parts that will be machined again</td><td>no</td></tr>
+<tr><td>Reason</td><td>letter and digit, for example <code>A3</code></td><td>with scrap</td></tr></table>
+<h2>2.4 Wrong report</h2>
+<p>Until the end of the shift every report can be changed under <b>Order → Reports → Correct</b>. After that it has been sent to the ERP; production planning then cancels it there and reports again.</p>
+
+<h1>3 Stops</h1>
+<p>When a machine stops for more than 5 minutes, the terminal asks for a reason. Shorter breaks are collected as “minor stops”.</p>
+<table><tr><th>Group</th><th>Code</th><th>Reason</th><th>Counts towards</th></tr>
+<tr><td rowspan="4">Technical</td><td><code>S10</code></td><td>Machine defect, maintenance called</td><td>availability</td></tr>
+<tr><td><code>S11</code></td><td>Tool breakage</td><td>availability</td></tr>
+<tr><td><code>S12</code></td><td>Coolant missing or foaming</td><td>availability</td></tr>
+<tr><td><code>S13</code></td><td>Chip conveyor blocked</td><td>availability</td></tr>
+<tr><td rowspan="4">Organization</td><td><code>S20</code></td><td>Material missing</td><td>availability</td></tr>
+<tr><td><code>S21</code></td><td>No operator</td><td>availability</td></tr>
+<tr><td><code>S22</code></td><td>NC program missing</td><td>availability</td></tr>
+<tr><td><code>S23</code></td><td>Waiting for approval of the first part</td><td>quality</td></tr>
+<tr><td rowspan="2">Planned</td><td><code>S30</code></td><td>Scheduled maintenance</td><td>not counted</td></tr>
+<tr><td><code>S31</code></td><td>Break, works meeting</td><td>not counted</td></tr></table>
+<h2>3.1 Wrong reason</h2>
+<p>The shift leader changes the reason later under <b>Reports → Stops</b>. A long stop can also be split there, for example into waiting for material and repair.</p>
+
+<h1>4 Change of shift and scheduling</h1>
+<div class="columns">
+<h2>4.1 Handing over a shift</h2>
+<p>At the end of the shift everybody reports their quantity and presses <b>End shift</b>. The order stays at the machine. The next shift takes it over with <b>Take over</b>, without a new setup.</p>
+<p>If somebody forgets to sign out, their time goes on. After ten hours the system signs the person out by itself and sends the shift leader the note <code>MES-118</code>.</p>
+<h2>4.2 Shift log</h2>
+<p>The shift log holds notes for colleagues: the machine's moods, open repairs, hints about tools. Entries cannot be deleted, only marked as done.</p>
+<h2>4.3 Planning board</h2>
+<p>The planning board shows the orders of the next ten days for each machine. Drag a bar to another machine with the mouse. Bars with a red border end after the date the ERP asks for.</p>
+<h2>4.4 Automatic scheduling</h2>
+<p><b>Planning → Calculate proposal</b> sorts the orders so that little setup is needed. Three sliders weigh date, setup time and load. The proposal changes nothing until somebody chooses <b>Accept</b>.</p>
+<h2>4.5 Keeping an order in place</h2>
+<p>A right click and <b>Pin</b> keeps an order where it is. The proposal then plans around it. A small lock shows what is pinned.</p>
+</div>
+
+<h1>5 Connection to the ERP</h1>
+<p>The MES receives released production orders and sends confirmations. Both pass through a buffer.</p>
+<h2>5.1 The ERP cannot be reached</h2>
+<p>Work at the machine goes on without any limits. The reports collect in the buffer, for 72 hours at most. As soon as the connection is back, the MES sends them in the right order. Nobody has to enter anything twice.</p>
+<h2>5.2 Single confirmations do not arrive</h2>
+<p><b>Administration → Interface → Rejected</b> lists the reports the ERP has refused, with its message, for example <code>PP-4120</code>. When the cause is settled choose <b>Send again</b>.</p>
+<h2>5.3 Settings of the interface</h2>
+<table><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>erp.poll.seconds</code></td><td>300</td><td>interval for fetching new orders</td></tr>
+<tr><td><code>erp.buffer.hours</code></td><td>72</td><td>how long the buffer keeps reports</td></tr>
+<tr><td><code>erp.retry.max</code></td><td>12</td><td>attempts before a report counts as rejected</td></tr></table>
+
+<h1>6 Messages</h1>
+<p>Every message has a number. Messages from 300 on are technical and belong to IT or maintenance.</p>
+<table class="messages"><thead><tr><th>Number</th><th>Text</th><th>Cause</th><th>Remedy</th></tr></thead><tbody>
+<!--ERRORS-->
+</tbody></table>
+
+<section class="scan"></section>
+
+<h1>8 Key figures</h1>
+<h2>8.1 Overall equipment effectiveness (OEE)</h2>
+<p>The figure is the product of three shares: availability × performance × quality.</p>
+<table><tr><th>Share</th><th>Calculation</th><th>Example</th></tr>
+<tr><td>Availability</td><td>run time ÷ planned time</td><td>400 ÷ 460 min = 87.0 %</td></tr>
+<tr><td>Performance</td><td>target time of the quantity ÷ run time</td><td>360 ÷ 400 min = 90.0 %</td></tr>
+<tr><td>Quality</td><td>good quantity ÷ total quantity</td><td>291 ÷ 300 = 97.0 %</td></tr>
+<tr><td colspan="2">OEE</td><td>75.9 %</td></tr></table>
+<h2>8.2 Performance above 100 percent</h2>
+<p>The time per piece in the routing is then too long. Production planning measures again and changes it in the ERP. The MES takes it over with the next order.</p>
+</body></html>
