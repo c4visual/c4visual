@@ -75,7 +75,8 @@ of three scopes:
   `docs/operate/accessibility.md`, `${prefix}use/faq` → both FAQ pages). A file counts when the
   checkout or the PR's base has it, so deleting or renaming one is not docs only either.
 - **Skipped steps report success.** Every job (`verify`, `server`, `docker`, `e2e`) computes the
-  scope in its own first step `Scope`, so no job waits for another one in the runner queue. On a
+  scope in its own first step `Scope`, so no job waits for another one in the runner queue (but
+  `server-tests`, which judges the halves of `server`). On a
   docs-only PR, server, docker and e2e skip their other steps and end green after a few seconds;
   the PR stays mergeable. If `ci-scope.mjs` fails, the scope stays empty and every job runs
   everything.
@@ -84,7 +85,26 @@ of three scopes:
 
 ## The job `server` and the test caps
 
-**The server's tests run in a job of their own**. `@c4visual/server#test` is the longest
+**The server's tests run in two halves** since 2026-12-28, on two machines, each with its own PostgreSQL:
+one machine took 9 to 15 minutes for the same tests and was once stopped at the limit of 15.
+
+- **Which half runs a file:** the job `server` is a matrix (`half: [1, 2]`) and passes Vitest `--shard=1/2` or
+  `--shard=2/2`. Vitest orders the test files by a hash of their paths and cuts the list in two, so every file
+  is in exactly one half, on pull requests and on `main`. It counts files, not time: by the times of
+  2026-12-28 the second half has about 58 % of the work. A third half is one more number in the matrix.
+- **The required check** is the job `server-tests`, named **Server tests**. It waits for both halves and is green only
+  when GitHub reports both as successful: a half that failed, was cancelled, ran into its limit or was skipped makes it red. It
+  runs with `always()`, because GitHub counts a skipped required check as passed. A draft skips all three jobs;
+  on a docs-only pull request both halves end green after `Scope`, and so does the check.
+- **A red check:** open the failed half, and re-run only the failed jobs. One half's failure does not stop the other.
+- **The turbo cache** keeps the halves apart, because the arguments after `--` are part of a task's hash.
+- **Cost:** a second install, PostgreSQL and test setup, and a few seconds for the check. A run asks for one or two
+  runners more; the public repository gets at most 20 jobs at once.
+
+`scripts/ci.test.mjs` holds these rules: it lists both halves with Vitest and compares them with the files on disk, and
+compares turbo's two hashes. `pnpm test` on your machine runs the whole suite as before.
+
+**They have a job of their own**. `@c4visual/server#test` is the longest
 package test (159 files; 179 s of the 189 s step `Test` in run 43498037040) and sits deepest in
 turbo's task graph, so with a concurrency cap it starts last. The job `server` installs on
 its own runner and runs only `turbo run test --filter=@c4visual/server` (on a pull request with

@@ -10,6 +10,8 @@
 //   signed off by its author (scripts/dco.mjs, CONTRIBUTING.md);
 // - on `main`, the jobs `verify` and `server` together run what `pnpm typecheck` and `pnpm test`
 //   run: the server's tests in a job of their own, everything else in `verify`;
+// - `server` runs its test files in two halves, each file in exactly one, and `server-tests`, the
+//   required check "Server tests", is green only when both halves are;
 // - every test step is capped at one runner's share of the machine: turbo's `--concurrency`
 //   times Vitest's `--maxWorkers` stays within its 32 threads divided by the runners;
 // - a pull request runs what scripts/ci-scope.mjs decides: the affected packages through
@@ -38,8 +40,11 @@
 // - `server` runs the real-PostgreSQL server tests against a disposable postgres:17 service that
 //   `C4V_TEST_DATABASE_URL` points them at, instead of skipping them.
 
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { matchesGlob } from "node:path";
+import { join, matchesGlob } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { DEFAULTS as SMOKE } from "./docker-smoke.mjs";
 import { DEFAULTS as K8S } from "./k8s-smoke.mjs";
@@ -67,6 +72,9 @@ const jobIds = block("jobs")
 
 /** The jobs that test the scope of a run on Linux; `windows` and `dco` are extra checks. */
 const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes", "extension"];
+
+/** The required check "Server tests": it judges the two halves of `server` and tests nothing itself. */
+const SERVER_CHECK = "server-tests";
 
 /** The lines of one job: from its key up to the next job or comment. */
 function job(id) {
@@ -127,6 +135,8 @@ test("a draft pull request runs no job until it is marked ready for review", () 
   );
   expect(conditions).toEqual({
     ...Object.fromEntries(LINUX_JOBS.map((id) => [id, DRAFT_SKIP])),
+    // Also after a failed or cancelled half, but not on a draft.
+    [SERVER_CHECK]: `always() && (${DRAFT_SKIP})`,
     // Only on GitHub-hosted runners.
     windows: `vars.CI_RUNNER != 'self-hosted' && (${DRAFT_SKIP})`,
     // Only on a ready pull request to the public repository.
@@ -135,8 +145,8 @@ test("a draft pull request runs no job until it is marked ready for review", () 
 });
 
 test("every Linux job runs where CI_RUNNER says: the self-hosted runners or ubuntu-latest", () => {
-  expect(jobIds).toEqual([...LINUX_JOBS, "windows", "dco"]);
-  for (const id of [...LINUX_JOBS, "dco"]) {
+  expect(jobIds.toSorted()).toEqual([...LINUX_JOBS, SERVER_CHECK, "windows", "dco"].sort());
+  for (const id of [...LINUX_JOBS, SERVER_CHECK, "dco"]) {
     expect(/^ {4}runs-on: (.+)$/m.exec(job(id))?.[1], id).toBe(RUNNER);
   }
   // The Windows check needs a Windows machine, which only GitHub hosts.
@@ -216,9 +226,10 @@ const TEST_READS =
   "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
 const TEST_SCRIPTS = "pnpm exec vitest run --dir scripts --maxWorkers=4";
 const TEST_CLI_WINDOWS = "pnpm --filter @c4visual/cli exec vitest run --maxWorkers=4";
-const TEST_SERVER = "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4";
+const TEST_SERVER =
+  "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4 --shard=$SHARD";
 const TEST_SERVER_AFFECTED =
-  "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4";
+  "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4 --shard=$SHARD";
 
 test("main runs what `pnpm typecheck` and `pnpm test` run, also when the scope is missing", () => {
   const verify = job("verify");
@@ -308,6 +319,75 @@ test("verify and server split the package tests: the server's in server, every o
       TEST_SERVER_AFFECTED,
     ].sort(),
   );
+});
+
+/** The halves of the job `server`, as its matrix names them: `1/2`, `2/2`. */
+const shards = () => {
+  const halves = JSON.parse(/^ {8}half: (.+)$/m.exec(job("server"))?.[1] ?? "[]");
+  return halves.map((half) => `${half}/${halves.length}`);
+};
+
+test("the halves of the server's tests run every test file exactly once", async () => {
+  // Every number from 1 to the matrix's size, which the job itself puts behind the slash.
+  expect(shards()).toEqual(["1/2", "2/2"]);
+  const server = job("server");
+  expect(server).toContain(
+    `      SHARD: ${expression("matrix.half")}/${expression("strategy.job-total")}\n`,
+  );
+  // One half's failure does not cancel the other: a run shows every failed test.
+  expect(server).toMatch(/^ {6}fail-fast: false$/m);
+  // The files Vitest gives to each half, against the files on disk.
+  const folder = fileURLToPath(new URL("../apps/server/", import.meta.url));
+  const vitest = fileURLToPath(new URL("../node_modules/vitest/vitest.mjs", import.meta.url));
+  const halves = await Promise.all(
+    shards().map(async (shard) => {
+      const args = [vitest, "list", "--filesOnly", `--shard=${shard}`];
+      const { stdout } = await promisify(execFile)(process.execPath, args, { cwd: folder });
+      return stdout.split(/\r?\n/).filter(Boolean);
+    }),
+  );
+  const files = readdirSync(join(folder, "test"), { recursive: true })
+    .filter((file) => file.endsWith(".test.ts"))
+    .map((file) => `test/${file.replaceAll("\\", "/")}`);
+  expect(files.length).toBeGreaterThan(300);
+  expect(halves.flat().toSorted()).toEqual(files.toSorted());
+  expect(Math.abs(halves[0].length - halves[1].length)).toBeLessThanOrEqual(1);
+});
+
+test("turbo's cache never answers one half of the server's tests with the other's result", () => {
+  const turbo = fileURLToPath(new URL("../node_modules/turbo/bin/turbo", import.meta.url));
+  const hash = (shard) => {
+    // The command without `pnpm turbo`, as a dry run.
+    const args = TEST_SERVER.replace("$SHARD", shard).split(" ").slice(2);
+    args.splice(args.indexOf("--"), 0, "--dry=json");
+    const { tasks } = JSON.parse(
+      execFileSync(process.execPath, [turbo, ...args], {
+        cwd: fileURLToPath(new URL("..", import.meta.url)),
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    );
+    return tasks.find((task) => task.taskId === "@c4visual/server#test").hash;
+  };
+  const [first, second] = shards().map(hash);
+  expect(first).toMatch(/^[0-9a-f]+$/);
+  expect(second).not.toBe(first);
+});
+
+test("the required check Server tests is green only when both halves are", () => {
+  const check = job(SERVER_CHECK);
+  // Branch protection and the release's gate know this name; the halves have names of their own.
+  expect(check).toMatch(/^ {4}name: Server tests$/m);
+  expect(job("server")).toMatch(/^ {4}name: Server tests, half$/m);
+  expect(check).toMatch(/^ {4}needs: server$/m);
+  const judge = step(check, "Both halves passed");
+  // GitHub's result of the matrix: `success` only when every half ended so.
+  expect(judge).toContain(`          HALVES: ${expression("needs.server.result")}\n`);
+  expect(judge).toMatch(/\n {10}test "\$HALVES" = success\n*$/);
+  expect(check).not.toMatch(/continue-on-error|^ {8}if:/m);
+  expect(job("server")).not.toContain("continue-on-error");
+  // The limit is not raised, and nothing is tried again.
+  expect(job("server")).toMatch(/^ {4}timeout-minutes: 15$/m);
 });
 
 test("every test step stays within one runner's share of the machine's threads", () => {
