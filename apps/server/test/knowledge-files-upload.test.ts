@@ -361,3 +361,17 @@ test("a no on AI for the files holds at once, the other answer once they are in 
     details: { maintenance: { basis: { basis: "licence" } } },
   });
 });
+
+test("a file that a stop of the server left behind bars nothing", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  // Its row says so, and the job was never made.
+  await w.server.db.execute(
+    sql`update knowledge_state_files set status = 'reading' where name = 'b.pdf'`,
+  );
+  expect(await w.named("b.pdf")).toMatchObject({ status: "failed", reason: "needed-again" });
+  expect((await w.change("b.pdf", { leftOut: true })).status).toBe(200);
+  expect(await w.named("b.pdf")).toMatchObject({ status: "left-out" });
+  expect((await w.use(w.id)).status).toBe(200);
+});

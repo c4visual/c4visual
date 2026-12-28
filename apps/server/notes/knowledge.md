@@ -49,7 +49,7 @@ who answered on what basis a copy is kept.
 - **Nothing is changed while a file is being read** (`conflict`): the row's `before` would no longer be true.
 - **Title, version and day of the edition stand on the pages.** A correction makes new rows for them (`renamePages`), never changes one: the state in use may share it. The database keeps `original` in an order of its own, so the fingerprint is made of the parts in
   the order they were sent.
-- **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by the next file.
+- **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
 - What the container says is not believed: pages count on from 1, and at the end their number has to be the one the reader gives.
 

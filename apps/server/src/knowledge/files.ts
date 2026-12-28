@@ -193,10 +193,7 @@ export class KnowledgeFiles {
     const isHeld = (await this.deps.held()).has(stateId);
     await this.change(stateId, async (tx, state) => {
       if (isHeld) throw new ApiProblem("conflict", "A file of this state is being read");
-      const rows = await filesOf(tx, stateId);
-      // The server was stopped between the row and its job: nobody reads that one any more.
-      for (const row of rows)
-        if (row.status === "reading") await this.failed(tx, state, row, "needed-again");
+      await this.tidyLeftBehind(tx, state);
       const row = (await filesOf(tx, stateId)).find(({ id }) => id === file);
       if (row === undefined) throw notFound();
       await this.takeAway(tx, stateId, row);
@@ -221,12 +218,12 @@ export class KnowledgeFiles {
     { title, version, edition, leftOut }: ChangeKnowledgeFileRequest,
   ): Promise<void> {
     const { state } = await this.own(this.db, principal, source, file);
-    await this.change(state.id, async (tx) => {
-      const rows = await filesOf(tx, state.id);
-      const row = rows.find(({ id }) => id === file);
+    const isHeld = (await this.deps.held()).has(state.id);
+    await this.change(state.id, async (tx, locked) => {
+      if (isHeld) throw new ApiProblem("conflict", "A file of this state is being read");
+      await this.tidyLeftBehind(tx, locked);
+      const row = (await filesOf(tx, state.id)).find(({ id }) => id === file);
       if (row === undefined) throw notFound();
-      if (rows.some(({ status }) => status === "reading"))
-        throw new ApiProblem("conflict", "A file of this state is being read");
       await tx
         .update(knowledgeStateFiles)
         .set({ title, version, edition })
@@ -413,6 +410,12 @@ export class KnowledgeFiles {
   }
 
   // -------------------------------------------------------------------------------------------------------- the rows
+
+  /** The server was stopped between the row and its job: nobody reads that file any more. */
+  private async tidyLeftBehind(tx: Database, state: StateRow): Promise<void> {
+    for (const row of await filesOf(tx, state.id))
+      if (row.status === "reading") await this.failed(tx, state, row, "needed-again");
+  }
 
   private async failed(
     tx: Database,
