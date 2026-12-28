@@ -1,6 +1,6 @@
 # ADR-0053: C4visual's own knowledge base about the systems
 
-- **Status:** Accepted (the owner reviews and merges it before any story that builds on it, #658 to #669)
+- **Status:** Accepted (2026-12-28)
 - **Date:** 2026-12-28
 - **Builds on:** [ADR-0008](0008-roles-department-scope-oidc.md) (who reads and who maintains),
   [ADR-0024](0024-api-tokens-and-git-access.md) (login session or API token; its dated update of the same day narrows

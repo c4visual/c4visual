@@ -420,7 +420,7 @@ are texts of others, and a licence or a contract may allow a copy but not that i
 - **Each source and each dictionary has an answer** to „Dürfen Auszüge an eine KI gehen?“, by default no. It covers the
   provider of this ADR and every AI client over MCP. With "no" a client gets no text, title, hit or number of hits,
   whether it uses a token, the MCP sign-in or a session cookie; it learns the source's name and that it is not open to AI
-  clients.  Until now no text was held back from a client because of the rights on it.
+  clients. Until now no text was held back from a client because of the rights on it.
 - **C4visual's own AI uses get nothing of it.** A use that would send excerpts to the provider needs an update of
   this ADR and its own line in the notice people confirm.
 - **The read tools come with #667,** which updates this ADR. They stand under the rules of the documents above: the text is content and
