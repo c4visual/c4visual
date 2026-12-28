@@ -91,7 +91,7 @@ it is not set up. What was brought in stays in both cases. The empty Docker netw
 | Setting in `.env` | Default | What it limits |
 |---|---|---|
 | `C4V_KNOWLEDGE_MEMORY` | `1g` | Memory, the 64 MB of its `/tmp` included. One large file is read at a time: a PDF with 2,000 pages took 400 MB and ten seconds in our measurement |
-| `C4V_KNOWLEDGE_CPUS` | `2` | Processors |
+| `C4V_KNOWLEDGE_CPUS` | `2` | Processors. Not more than the host has, or Docker does not start the container |
 
 - **Too little memory** ends the reading of one file, not the container: the job is tried again and ends with its reason after three failures without
   progress. Files that need more than the limit need a higher limit.

@@ -88,7 +88,7 @@ eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Do
 | Einstellung in `.env` | Standard | Was sie begrenzt |
 |---|---|---|
 | `C4V_KNOWLEDGE_MEMORY` | `1g` | Speicher, einschließlich der 64 MB für sein `/tmp`. Er liest eine große Datei zur Zeit: Ein PDF mit 2.000 Seiten brauchte in unserer Messung 400 MB und zehn Sekunden |
-| `C4V_KNOWLEDGE_CPUS` | `2` | Prozessoren |
+| `C4V_KNOWLEDGE_CPUS` | `2` | Prozessoren. Nicht mehr, als der Host hat, sonst startet Docker den Container nicht |
 
 - **Zu wenig Speicher** beendet das Lesen einer Datei, nicht den Container: Der Auftrag wird noch einmal versucht und endet nach drei Fehlschlägen ohne Fortschritt mit ihrem
   Grund. Dateien, die mehr als die Grenze brauchen, brauchen eine höhere Grenze.
