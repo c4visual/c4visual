@@ -19,7 +19,7 @@ export const html = (title: string, body = ""): Answer => ({
 });
 
 /** The reader as the closed-off process runs it, but in this one: each process takes its time. */
-const readHere: SiteTools["read"] = async (file, about) => {
+export const readHere: SiteTools["read"] = async (file, about) => {
   const parts: Record<string, unknown>[] = [];
   const before = Buffer.from(JSON.stringify(about));
   const whole = Buffer.concat([before, file]);
