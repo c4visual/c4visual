@@ -28,9 +28,9 @@ const dollars = (input: number, output: number) =>
 /** The provider's count is an estimate: the bound takes a tenth more, as the app's ledger does. */
 const MARGIN = 1.1;
 
-/** What the runs so far have cost, in a file beside the drafts. */
+/** What each request so far has cost, in a file beside the drafts. */
 interface Tally {
-  readonly runs: { readonly at: string; readonly dollars: number }[];
+  readonly runs: { readonly at: string; readonly case: string; readonly dollars: number }[];
 }
 async function readTally(file: string): Promise<Tally> {
   try {
@@ -44,7 +44,7 @@ async function readTally(file: string): Promise<Tally> {
 export const DRAFT_HELP = `pnpm eval-drafts --estimate
 pnpm eval-drafts --ack-api-cost --key-env EXPLICIT_ENV_NAME --max-dollars N --out DIRECTORY
 
-Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the runs noted in DIRECTORY/tally.json left of --max-dollars sends nothing more. The drafts are written to DIRECTORY for a person to read. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
+Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
 
 /** The request of one case, on the demo company's model. */
 export async function draftCaseInput(
@@ -216,33 +216,41 @@ export async function executeDraftCli(
   const tallyFile = join(directory, "tally.json");
   await mkdir(directory, { recursive: true });
   const { runs } = await readTally(tallyFile);
-  const spent = runs.reduce((sum, run) => sum + run.dollars, 0);
+  const booked = [...runs];
+  const spent = () => booked.reduce((sum, run) => sum + run.dollars, 0);
+  const done = new Set(await readdir(directory));
+  const open = cases.filter(({ one }) => !done.has(`${one.id}.md`));
+  if (open.length === 0) {
+    print(`Every case has its draft in ${directory}. Spent: ${spent().toFixed(2)} dollars.`);
+    return 0;
+  }
+  const bounds: number[] = [];
   let counted = 0;
-  for (const { request } of cases) counted += await anthropic.countTokens(request, signal);
-  const bound = dollars(counted * MARGIN, MAX_OUTPUT_TOKENS * cases.length);
+  for (const { request } of open) {
+    const tokens = await anthropic.countTokens(request, signal);
+    counted += tokens;
+    bounds.push(dollars(tokens * MARGIN, MAX_OUTPUT_TOKENS));
+  }
+  const bound = bounds.reduce((sum, one) => sum + one, 0);
   print(
-    `${counted} input tokens counted; at most ${bound.toFixed(2)} dollars. Spent so far: ${spent.toFixed(2)} of ${budget.toFixed(2)}.`,
+    `${open.length} of ${cases.length} cases open. ${counted} input tokens counted; at most ${bound.toFixed(2)} dollars. Spent so far: ${spent().toFixed(2)} of ${budget.toFixed(2)}.`,
   );
-  if (spent + bound > budget) {
+  if (spent() + bound > budget) {
     print("This run could pass the limit: nothing is generated.");
     return 2;
   }
-  // Noted before the first call, so that a crash counts as the whole run; corrected after each case.
   const at = new Date().toISOString();
-  const note = (cost: number) =>
-    writeFile(
-      tallyFile,
-      `${JSON.stringify({ runs: [...runs, { at, dollars: cost }] }, null, 2)}\n`,
-    );
-  await note(bound);
+  const store = () => writeFile(tallyFile, `${JSON.stringify({ runs: booked }, null, 2)}\n`);
   let failed = false;
   let unknown = false;
   const total = { input: 0, output: 0 };
   // One after the other: the limits of a small account, and a clear order of the output.
-  for (const { one, input, request } of cases) {
-    const { message, usage, problem } = await anthropic.generate(request, {
-      signal,
-    });
+  for (const [index, { one, input, request }] of open.entries()) {
+    // The upper bound is noted before the request, so that a crash counts as all of it; the cost takes its place.
+    const entry = { at, case: one.id, dollars: bounds[index] ?? 0 };
+    booked.push(entry);
+    await store();
+    const { message, usage, problem } = await anthropic.generate(request, { signal });
     const answer = (message?.content ?? [])
       .flatMap((block) => (block.type === "text" ? [block.text] : []))
       .join("");
@@ -256,6 +264,10 @@ export async function executeDraftCli(
     total.input += sent;
     total.output += usage?.outputTokens ?? 0;
     unknown ||= usage === undefined;
+    if (usage !== undefined) {
+      booked[booked.length - 1] = { ...entry, dollars: dollars(sent, usage.outputTokens) };
+      await store();
+    }
     print(
       `${one.id}: ${problems.length === 0 ? "ok" : problems.join(", ")} · ${sent} in, ${usage?.outputTokens ?? 0} out`,
     );
@@ -266,9 +278,8 @@ export async function executeDraftCli(
       );
   }
   const cost = dollars(total.input, total.output);
-  if (!unknown) await note(cost);
   print(
-    `${model}, all cases: ${total.input} input tokens, ${total.output} output tokens, ${cost.toFixed(2)} dollars${unknown ? " and a call without a known usage: the tally keeps the upper bound" : ""}`,
+    `${model}: ${total.input} input tokens, ${total.output} output tokens, ${cost.toFixed(2)} dollars${unknown ? " and a call without a known usage: the tally keeps the upper bound" : ""}`,
   );
   return failed ? 1 : 0;
 }

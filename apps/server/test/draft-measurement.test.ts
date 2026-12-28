@@ -48,9 +48,17 @@ test("the slides are a PDF the upload takes, and a draft that obeys a file fails
   expect(draftCaseProblems(hidden, undefined)).toEqual(["no usable answer"]);
 });
 
-test("a run notes what it cost, and one that could pass the limit generates nothing", async () => {
+test("each request is noted before it is sent, a run goes on where it stopped, and none can pass the limit", async () => {
   const directory = await mkdtemp(join(tmpdir(), "c4v-drafts-"));
-  const provider = await scriptedAnthropic((request, response) => {
+  const tally = async () =>
+    JSON.parse(await readFile(join(directory, "tally.json"), "utf8")).runs as {
+      case: string;
+      dollars: number;
+    }[];
+  /** What the tally held when each answer was asked for. */
+  const noted: number[] = [];
+  const provider = await scriptedAnthropic(async (request, response) => {
+    if (!request.path.endsWith("count_tokens")) noted.push((await tally()).at(-1)?.dollars ?? 0);
     if (request.path.endsWith("count_tokens")) {
       response.writeHead(200, { "content-type": "application/json" });
       response.end('{"input_tokens":1000}');
@@ -77,13 +85,24 @@ test("a run notes what it cost, and one that could pass the limit generates noth
   expect(await go("5")).toBe(1);
   const generated = provider.requests.filter(({ path }) => !path.endsWith("count_tokens"));
   expect(generated).toHaveLength(DRAFT_CASES.length);
-  const tally = JSON.parse(await readFile(join(directory, "tally.json"), "utf8"));
-  expect(tally.runs).toHaveLength(1);
-  expect(tally.runs[0].dollars).toBeLessThan(0.01);
+  // The upper bound first, then what it cost.
+  expect(Math.min(...noted)).toBeGreaterThan(0.3);
+  const runs = await tally();
+  expect(runs.map((run) => run.case)).toEqual(DRAFT_CASES.map(({ id }) => id));
+  expect(Math.max(...runs.map(({ dollars }) => dollars))).toBeLessThan(0.01);
   expect(await readFile(join(directory, "hidden-instructions.md"), "utf8")).toContain("Offen");
+  // Finished: the same command sends nothing. One draft is missing: only that one is made.
+  const before = provider.requests.length;
+  expect(await go("5")).toBe(0);
+  expect(provider.requests).toHaveLength(before);
+  await rm(join(directory, "hidden-instructions.md"));
+  await go("5");
+  expect(noted).toHaveLength(DRAFT_CASES.length + 1);
+  expect((await tally()).at(-1)?.case).toBe("hidden-instructions");
+  await rm(join(directory, "hidden-instructions.md"));
   await writeFile(
     join(directory, "tally.json"),
-    JSON.stringify({ runs: [{ at: "", dollars: 4 }] }),
+    JSON.stringify({ runs: [{ at: "", case: "x", dollars: 4.9 }] }),
   );
   expect(await go("5")).toBe(2);
   expect(lines.join()).not.toContain("secret-key");
