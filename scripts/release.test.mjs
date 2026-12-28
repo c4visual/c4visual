@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { publicationTarget } from "./publish-release.mjs";
 import {
   acceptedRun,
   assertReleaseGates,
@@ -15,6 +16,7 @@ import {
   demoCompanyChangedSinceLastTag,
   latestStep,
   NOTE_HEADINGS,
+  RELEASE_IMAGES,
   REQUIRED_CI,
   REQUIRED_IMAGES,
   releaseMetadata,
@@ -688,14 +690,29 @@ test("only the final publisher enables draft-aware release listing", () => {
   expect(before).not.toContain("includeDrafts: true");
   expect(publisher).toContain("includeDrafts: true");
   expect(publisher.indexOf("includeDrafts: true")).toBeLessThan(
-    publisher.indexOf("await requireNoRegistryVersion"),
+    publisher.indexOf("await requireFreeRegistryVersion"),
   );
 });
 
-test("OCI and publication share one lowercase metadata-derived image reference", () => {
+test("OCI and publication share lowercase metadata-derived image references, the server's last", () => {
   expect(releaseMetadata(input)).toMatchObject({
     repository: "fixture/repo",
     imageReference: "ghcr.io/fixture/repo:1.2.3",
+    images: [
+      { id: "knowledge", reference: "ghcr.io/fixture/repo-knowledge:1.2.3" },
+      { id: "server", reference: "ghcr.io/fixture/repo:1.2.3" },
+    ],
+  });
+  // The publisher takes exactly this list.
+  expect(publicationTarget(releaseMetadata(input)).images.map(({ id }) => id)).toEqual([
+    "knowledge",
+    "server",
+  ]);
+  expect(RELEASE_IMAGES.at(-1)).toEqual({
+    id: "server",
+    suffix: "",
+    file: "c4visual-image",
+    digest: "IMAGE-DIGEST",
   });
   expect(
     releaseMetadata({
