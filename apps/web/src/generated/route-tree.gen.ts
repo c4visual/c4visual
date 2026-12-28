@@ -82,6 +82,7 @@ import { Route as RRefProcessIdEditRouteImport } from "./../routes/r.$ref.proces
 import { Route as RRefReviewProposalsNumberRouteImport } from "./../routes/r.$ref.review.proposals.$number";
 import { Route as RRefEDocumentsKeyEditRouteImport } from "./../routes/r.$ref.e.documents.$key_.edit";
 import { Route as RRefEKnowledgeSourcePageRouteImport } from "./../routes/r.$ref.e.knowledge.$source.$page";
+import { Route as RRefEKnowledgeSourceTablesTableRouteImport } from "./../routes/r.$ref.e.knowledge.$source.tables.$table";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -453,6 +454,12 @@ const RRefEKnowledgeSourcePageRoute =
     path: "/$page",
     getParentRoute: () => RRefEKnowledgeSourceRoute,
   } as any);
+const RRefEKnowledgeSourceTablesTableRoute =
+  RRefEKnowledgeSourceTablesTableRouteImport.update({
+    id: "/tables/$table",
+    path: "/tables/$table",
+    getParentRoute: () => RRefEKnowledgeSourceRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -528,6 +535,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/e/data-sources/": typeof RRefEDataSourcesIndexRoute;
   "/r/$ref/e/documents/$key/edit": typeof RRefEDocumentsKeyEditRoute;
   "/r/$ref/e/knowledge/$source/$page": typeof RRefEKnowledgeSourcePageRoute;
+  "/r/$ref/e/knowledge/$source/tables/$table": typeof RRefEKnowledgeSourceTablesTableRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -598,6 +606,7 @@ export interface FileRoutesByTo {
   "/r/$ref/e/data-sources": typeof RRefEDataSourcesIndexRoute;
   "/r/$ref/e/documents/$key/edit": typeof RRefEDocumentsKeyEditRoute;
   "/r/$ref/e/knowledge/$source/$page": typeof RRefEKnowledgeSourcePageRoute;
+  "/r/$ref/e/knowledge/$source/tables/$table": typeof RRefEKnowledgeSourceTablesTableRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -674,6 +683,7 @@ export interface FileRoutesById {
   "/r/$ref/e/data-sources/": typeof RRefEDataSourcesIndexRoute;
   "/r/$ref/e/documents/$key_/edit": typeof RRefEDocumentsKeyEditRoute;
   "/r/$ref/e/knowledge/$source/$page": typeof RRefEKnowledgeSourcePageRoute;
+  "/r/$ref/e/knowledge/$source/tables/$table": typeof RRefEKnowledgeSourceTablesTableRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -750,7 +760,8 @@ export interface FileRouteTypes {
     | "/r/$ref/review/proposals/$number"
     | "/r/$ref/e/data-sources/"
     | "/r/$ref/e/documents/$key/edit"
-    | "/r/$ref/e/knowledge/$source/$page";
+    | "/r/$ref/e/knowledge/$source/$page"
+    | "/r/$ref/e/knowledge/$source/tables/$table";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -820,7 +831,8 @@ export interface FileRouteTypes {
     | "/r/$ref/review/proposals/$number"
     | "/r/$ref/e/data-sources"
     | "/r/$ref/e/documents/$key/edit"
-    | "/r/$ref/e/knowledge/$source/$page";
+    | "/r/$ref/e/knowledge/$source/$page"
+    | "/r/$ref/e/knowledge/$source/tables/$table";
   id:
     | "__root__"
     | "/"
@@ -895,7 +907,8 @@ export interface FileRouteTypes {
     | "/r/$ref/review/proposals/$number"
     | "/r/$ref/e/data-sources/"
     | "/r/$ref/e/documents/$key_/edit"
-    | "/r/$ref/e/knowledge/$source/$page";
+    | "/r/$ref/e/knowledge/$source/$page"
+    | "/r/$ref/e/knowledge/$source/tables/$table";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1422,6 +1435,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefEKnowledgeSourcePageRouteImport;
       parentRoute: typeof RRefEKnowledgeSourceRoute;
     };
+    "/r/$ref/e/knowledge/$source/tables/$table": {
+      id: "/r/$ref/e/knowledge/$source/tables/$table";
+      path: "/tables/$table";
+      fullPath: "/r/$ref/e/knowledge/$source/tables/$table";
+      preLoaderRoute: typeof RRefEKnowledgeSourceTablesTableRouteImport;
+      parentRoute: typeof RRefEKnowledgeSourceRoute;
+    };
   }
 }
 
@@ -1514,10 +1534,12 @@ const InterviewsRouteWithChildren = InterviewsRoute._addFileChildren(
 
 interface RRefEKnowledgeSourceRouteChildren {
   RRefEKnowledgeSourcePageRoute: typeof RRefEKnowledgeSourcePageRoute;
+  RRefEKnowledgeSourceTablesTableRoute: typeof RRefEKnowledgeSourceTablesTableRoute;
 }
 
 const RRefEKnowledgeSourceRouteChildren: RRefEKnowledgeSourceRouteChildren = {
   RRefEKnowledgeSourcePageRoute: RRefEKnowledgeSourcePageRoute,
+  RRefEKnowledgeSourceTablesTableRoute: RRefEKnowledgeSourceTablesTableRoute,
 };
 
 const RRefEKnowledgeSourceRouteWithChildren =

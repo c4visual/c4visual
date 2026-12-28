@@ -440,8 +440,8 @@ export interface McpKnowledge {
     table: string,
     ref: string,
   ): Promise<DictionaryTableResponse | McpKnowledgeRefused>;
-  /** The address of a source or one of its pages in the app. */
-  address(ref: string, source: string, page?: string): string;
+  /** The address of a source in the app, or of what is `below` it: `<page>` or `tables/<table>`. */
+  address(ref: string, source: string, below?: string): string;
 }
 
 /** One text of a version in short, for the lists of documents. */

@@ -37,6 +37,51 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: migrates forward (backup first)
+- PostgreSQL image: unchanged
+- Configuration: none needed. All new variables are optional: `COMPOSE_PROFILES=knowledge` and `C4V_KNOWLEDGE_TOKEN` (or `C4V_KNOWLEDGE_TOKEN_FILE`) switch the new second container on, `C4V_KNOWLEDGE_HOSTS` lets it read sites on the internet; the others are limits and sizes ([Configuration](docs/reference/configuration.md))
+- Manual steps: company installs: none. Without the new settings no second image is pulled, no second container runs and no new connection goes out. Readers see nothing new until a knowledge source is there; Experts and admins find an empty section „Knowledge sources“ on the page of a system, and admins the page „Knowledge container“; Docker Compose creates one more network, which stays empty. If you keep a compose file of your own, it works as before. If an override names networks for the server and `C4V_TRUST_PROXY` is set, look at `remoteAddress` in the log after the upgrade ([Your own compose file or networks](docs/operate/knowledge-container.md#your-own-compose-file-or-networks)). A public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)). Reconnect AI clients that stay connected over MCP
+
+### Added
+
+- **Knowledge about your systems, beside your own instructions.** On the page of a system or module an Expert adds what others wrote about it. People read the pages in the app, with a table of contents, links and pictures. Above each stands in words
+  that nobody in the company has approved it, whose it is, which version it covers, how old it is and what was lost on the way. The company's own documents always come first. Before the first content comes in, C4visual asks on what basis the company
+  may keep a copy, and whether excerpts may go to an AI; the answer to the second is no until somebody says yes. The guide says what is worth bringing in and what to clear before
+  ([Knowledge about your systems](docs/model/knowledge-sources.md)) (#657, #660, #666, #668).
+- **Read a wiki on the internet.** Off until an admin names the hosts in `C4V_KNOWLEDGE_HOSTS`. An Expert gives an address and first sees how many pages there are, how long it takes, which licence the site names and whether it allows reading. It is
+  read slowly, in the background, and survives restarts. A site that forbids it, reserves its rights or asks whether a person is reading is not read, and nobody can override that. Pictures come along only if somebody asks for them; those of a MediaWiki
+  that is asked over its interface each show their licence (#662).
+- **A wiki stays up to date.** „Update now“, or by itself every week or month; it is „Never“ until an Expert chooses. An Expert decides when an update is incomplete, has fewer than half as many pages as before or names another licence. Pages say
+  „Possibly out of date“ after 12 months, or after the time set for a source. What needs a decision stands under „To do“ (#663).
+- **The data dictionary of a system.** IT brings in the list of its tables and columns from the database, as CSV or a spreadsheet; names, types, keys and descriptions only, never data. It is searched by a part of a name or the words of a description, and
+  compared with the model: which table it is, which field a column stores, where data type or key differ. A name that is not found is not in the uploaded list, which need not be complete (#664).
+- **An optional second container reads files and sites,** so that harmful input meets no database, no repository and no key. It is off after the upgrade. Without it, everything that is there stays readable. Administration · „Knowledge container“ shows
+  whether it is connected. The guide begins with whether you need it, what it costs and which way is yours: Compose, Kubernetes, Docker Desktop or single containers
+  ([The knowledge container](docs/operate/knowledge-container.md)) (#659, #668).
+- **Your AI client reads it too, where you allow it.** Four new tools over MCP: `list_knowledge_sources`, `get_knowledge_page`, `search_tables` and `get_table`. Of a source with a „no“ a client learns the name and nothing else, whether it uses a
+  token or a login session. Every text is marked as a quotation from outside that nobody approved. `get_element` names the sources of a system or module and gives the address of its page (#667).
+- **A helpdesk assistant of your own:** a guide for connecting it over MCP, with an account that only reads, the tools it needs and what stays a risk ([guide](docs/operate/helpdesk-assistant.md)) (#668).
+- **Who answers for a process** stands on its page, a role or function such as „Head of Purchasing“. KeyUsers propose it for their department, Experts and admins save it. Until now only the editor could set it (`business_owner`) (#727).
+- The demo company brings knowledge about its ERP: the invented wiki of the vendor and the list of its 300 tables. It needs no second container. An install that has loaded the demo before gets nothing of it by the upgrade (#668).
+
+### Changed
+
+- **Texts from outside are never part of the model,** of git, a snapshot, an export or the AI context pack, and no finding comes from them. They are in the backup of the database, which grows with them ([Backup](docs/operate/backup.md#take-a-backup)) (#657, #660).
+- A release has two images with the same version, `ghcr.io/c4visual/c4visual` and `ghcr.io/c4visual/c4visual-knowledge`, both signed and for `linux/amd64` and `linux/arm64`. Installs without the second container need only the first, as before (#659).
+- Demo company: most processes of the Maschinenauftrag name who answers for them, so its maturity score is 8.6 instead of 8.4 (#727).
+
+### Fixed
+
+- Word import: bold text right behind an emoji showed its asterisks when it began with a quotation mark (#662).
+
+### Security
+
+- **One more connection can leave your network, and only if you want it:** with `C4V_KNOWLEDGE_HOSTS` set, the second container reads the named hosts over https, never private addresses. The server itself makes no new connection. The security overview
+  says what goes out, and the guide has a firewall rule that keeps the container out of your company network ([Security](docs/operate/security.md)) (#659, #662).
+- `C4V_TRUST_PROXY` should name your reverse proxy only. With the second container on, a wide range that covers its network would let it invent addresses of clients (#659).
+
 ## [0.6.2] - 2026-12-28
 
 ### Upgrade notes

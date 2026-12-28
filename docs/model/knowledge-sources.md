@@ -77,7 +77,21 @@ single picture. Pictures often lie on another host: „Look at the site“ names
 
 When the site forbids it, there is no way around it here. A zip of the pages is the way, if your company may have them.
 
-<!-- #668: updates (#663): reading a wiki again on a schedule, what is taken over by itself and what waits -->
+### Reading a wiki again
+
+Once a wiki is in use, the source has **Update now**, and for a MediaWiki **Read everything again** as well. You need the second one when a template has changed: no number of an article changes with it, so an update does not notice.
+**Update by itself** is **Never** until an Expert chooses **Weekly** or **Monthly**. Before each update the hosts allowed then count, and what the site's `robots.txt` says then.
+
+A finished update is used by itself. It waits for an Expert
+
+- when it did not come to its end,
+- when it has fewer than half as many pages as before,
+- when the site names another licence, or none any more; then the question on the basis of the copy is asked again, too,
+- when another text stands where a page was once removed for good,
+- when somebody has said meanwhile that the original does not exist any more.
+
+When an update is due while the knowledge container is off, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
+That entry stays until somebody acts or an update succeeds.
 
 ## The list of tables and columns
 
@@ -99,7 +113,19 @@ A vendor's page describes the standard. Write a [document of your own](../use/wr
 
 Never correct a page from outside: C4visual does not let you, because the next edition would bring the mistake back. Where the two say something different, your document stands first.
 
-<!-- #668: „Wissen“ (#666) and the search (#665): where people find all this, how the search orders it, what it finds and what not -->
+## Where everybody finds this
+
+On the page of a system or module everything there is about it stands under **Knowledge**. The order is the one in which you can rely on it: first your company's own documents about the system, then the instructions and test cases of the steps that run in it,
+last the knowledge sources, which others wrote. A system shows the sources of its modules as well, a module those of its system.
+
+From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are.
+
+The tables and columns of a data dictionary show in **Expert** mode. Search for a name, from three characters on also for a part of one or a word of a description. Beside each column stands the field your model stores in it. A name that is not in the list
+need not be missing in the database: the list need not be complete. Experts and admins also open **Differences to the model** there.
+
+When something on a page is wrong, choose the button for reports. The report goes to the system, with title and address of the page in it already.
+
+<!-- #668: the search (#665): how it orders what it finds, and what it does not find -->
 
 ## Keep it in order
 

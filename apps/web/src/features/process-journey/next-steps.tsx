@@ -354,43 +354,41 @@ function Steps(props: StepProps & { readonly next: NextSteps }) {
     );
   }
   return (
-    <>
-      <ol className="m-0 flex max-w-[860px] list-none flex-col gap-2 p-0">
-        {isOneSentence(steps) ? (
-          <li className={item} data-next-step={steps[0]?.rule}>
-            <span className="max-w-[720px]">{text(steps[0] as NextStep, true)}</span>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {steps.map((step) => (
-                <li
-                  key={step.mark}
-                  className="flex flex-col gap-1 border-border border-t pt-2"
-                  data-next-step-of={step.process ?? step.stage}
-                >
-                  <span className="font-semibold" lang={content}>
-                    {nameOf(model, subjectOf(step))}
-                  </span>
-                  <Because model={model} step={step} />
-                  <StepActions {...props} step={step} />
-                </li>
-              ))}
-            </ul>
+    <ol className="m-0 flex max-w-[860px] list-none flex-col gap-2 p-0">
+      {isOneSentence(steps) ? (
+        <li className={item} data-next-step={steps[0]?.rule}>
+          <span className="max-w-[720px]">{text(steps[0] as NextStep, true)}</span>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {steps.map((step) => (
+              <li
+                key={step.mark}
+                className="flex flex-col gap-1 border-border border-t pt-2"
+                data-next-step-of={step.process ?? step.stage}
+              >
+                <span className="font-semibold" lang={content}>
+                  {nameOf(model, subjectOf(step))}
+                </span>
+                <Because model={model} step={step} />
+                <StepActions {...props} step={step} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ) : (
+        steps.map((step) => (
+          <li
+            key={step.mark}
+            className={item}
+            data-next-step={step.rule}
+            data-next-step-of={step.process ?? step.stage}
+          >
+            <span className="max-w-[720px]">{text(step, false)}</span>
+            <Because model={model} step={step} />
+            <StepActions {...props} step={step} />
           </li>
-        ) : (
-          steps.map((step) => (
-            <li
-              key={step.mark}
-              className={item}
-              data-next-step={step.rule}
-              data-next-step-of={step.process ?? step.stage}
-            >
-              <span className="max-w-[720px]">{text(step, false)}</span>
-              <Because model={model} step={step} />
-              <StepActions {...props} step={step} />
-            </li>
-          ))
-        )}
-      </ol>
-    </>
+        ))
+      )}
+    </ol>
   );
 }
 
@@ -601,7 +599,7 @@ function StandingTable(props: {
       <summary className="cursor-pointer text-text-2">
         {t("explore.processMap.nextSteps.table.title")}
       </summary>
-      <div className="relative mt-2 overflow-x-auto">
+      <div className="relative mt-2 overflow-x-auto overflow-y-hidden">
         <table
           aria-label={t("explore.processMap.nextSteps.table.title")}
           className="w-full min-w-[820px] border-collapse"
