@@ -383,6 +383,10 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
     case "setElementField":
       return elementFieldKey(params);
     case "setProperty":
+      if (params.key === "business_owner" && String(params.element).startsWith("process:"))
+        return removed(params).includes("value")
+          ? "edit.summary.setProperty_processOwner_removed"
+          : "edit.summary.setProperty_processOwner";
       return removed(params).includes("value")
         ? "edit.summary.setProperty_removed"
         : "edit.summary.setProperty";

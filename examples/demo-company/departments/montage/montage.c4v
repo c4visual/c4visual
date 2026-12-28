@@ -32,7 +32,7 @@ department montage "Montage und Endprüfung" {
     triggers endpruefung
     bpmn "processes/montage.bpmn"
     capabilities fertigungssteuerung, endpruefung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Montagewerk" }
 
     lane Lane_Meister { role montagemeister }
     lane Lane_Monteur { role monteur }

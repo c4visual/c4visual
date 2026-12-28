@@ -13,6 +13,8 @@ import {
   type ElementKey,
   elementFieldKind,
   type FieldKey,
+  isSettableProperty,
+  type ProcessKey,
   type PropertyTargetKind,
   propertyTargetKind,
   type SetElementField,
@@ -50,7 +52,7 @@ import {
   unitFieldText,
   valueListEdits,
 } from "./field.js";
-import { aliasesEdits, listEdits, repeatedEdits, scalar } from "./metadata.js";
+import { aliasesEdits, listEdits, processTarget, repeatedEdits, scalar } from "./metadata.js";
 import { descriptionEdits } from "./set-description.js";
 import { declarationToEdit } from "./target.js";
 
@@ -207,7 +209,7 @@ export function planSetElementField(linked: Workspace, operation: SetElementFiel
 /**
  * Sets the `properties` entry `key` of the declaration `element` (spec §5; `propertyTargetKind`:
  * the keys of `setElementField`, of any declaration they name but a local object, and a
- * capability, a module and the company, a legal entity, a site or a department): the
+ * capability, a module, the company, a legal entity, a site or a department, and a process with the keys of `PROCESS_PROPERTIES`): the
  * value of the first entry with the key (the one the builder reads) is replaced, else the entry
  * goes after the last entry of the first `properties` block, else a new `properties` block goes
  * after the element's last statement (one-line in a one-line block). A key that is an identifier
@@ -219,7 +221,15 @@ export function planSetElementField(linked: Workspace, operation: SetElementFiel
  */
 export function planSetProperty(linked: Workspace, operation: SetProperty): PlanResult {
   const kind = propertyTargetKind(operation.element);
-  if (kind === undefined) return editFailure("wrong_kind", { element: operation.element });
+  if (kind === undefined || !isSettableProperty(kind, operation.key))
+    return editFailure("wrong_kind", { element: operation.element });
+  // A process is its department's: one that stands elsewhere is edited by nobody here, as with its status.
+  if (kind === "process") {
+    const process = processTarget(linked, operation.element as ProcessKey);
+    if (isEditFailure(process)) return process;
+    const edits = propertyEdits(process.node, operation.key, operation.value);
+    return createWorkspaceEdit({ files: [{ file: process.file, edits }] });
+  }
   const match = declarationToEdit(linked, operation.element);
   if (match === undefined) return editFailure("not_found", { element: operation.element });
   if (!isPropertyTarget(kind, match.node)) {

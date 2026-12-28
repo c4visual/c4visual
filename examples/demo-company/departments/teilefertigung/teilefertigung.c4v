@@ -31,7 +31,7 @@ department teilefertigung "Verzahnung und Teilefertigung" {
     triggers montage
     bpmn "processes/teile-fertigen.bpmn"
     capabilities fertigungssteuerung, bde_mde
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Teilefertigung" }
 
     lane Lane_Fertigungsplaner { role fertigungsplaner }
     lane Lane_Maschinenbediener { role maschinenbediener }

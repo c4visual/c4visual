@@ -105,7 +105,7 @@ department that owns this step links it to that process, also when it is not the
 
 ## Read the maturity score
 
-The badge at the start of the row above the map, such as **Maturity 8.4 / 10**, is the value
+The badge at the start of the row above the map, such as **Maturity 8.6 / 10**, is the value
 stream's maturity: how completely and consistently it is described, from 1.0 to 10.0. C4visual
 computes it by fixed rules from the model, so the same version always gives the same score. A
 value stream without stages or without a placed core process shows **Maturity: not assessable
@@ -124,9 +124,9 @@ A click on the badge opens the panel below the map:
 In **Management** mode the panel shows the score and the dimensions; **Key user** and **Expert**
 also see what costs points.
 
-In the demo company the Maschinenauftrag scores 8.4: complete in **Consistency**, high in
-**Coverage**, **Flow continuity** and **Target fit**, low in **Steering**, since no process has an
-owner or a lifecycle yet.
+In the demo company the Maschinenauftrag scores 8.6: complete in **Consistency**, high in
+**Coverage**, **Flow continuity** and **Target fit**, low in **Steering**, since no process has a
+lifecycle yet and one names nobody who answers for it.
 
 **Target fit** counts the steps that run in a system the value stream's target expects. Its
 weight is a share: beside it each dimension counts a little less (**Weight 17 %** instead of 20 %).
