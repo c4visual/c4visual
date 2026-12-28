@@ -22,6 +22,13 @@ that would not say the same (`saysTheSame`) or cannot be drawn is edited as Mark
 measured against the settled form of the text that is stored, so opening a file of another form is no change. In the
 Markdown view that shows only when „Speichern …“ settles the text: then `same` remembers it, for this `base` alone.
 
+**The reader did not load** (`NOT_LOADED` in `write-document-page.tsx`, #635): a poor connection, or a page that was open while the app was
+upgraded. `settleInWorker` says so with `WorkerNotLoaded`, and that is never the text's fault. The page shows the text as Markdown with a
+notice and another try, changes neither text nor draft, and saves the text as it is written, which the dialog says. `Base.read` remembers
+that the stored text was not read either: until it is, another form of it counts as a change, never a change as none. An empty text needs no
+reader. The text and the stored one are read only together (`readBoth`). **One read at a time** (`alone`): it works on the text as it was when
+it began, so until it is done nothing else changes the text or puts another one in its place. Tests: `editor-not-loaded`, with the workers of `test/text-worker.ts`.
+
 **Why ProseMirror.** Measured on the 12 texts of the examples and 21 hard cases (a picture in a step, a list that starts
 at 4, a pipe in a cell, HTML as text), bundled alone: ProseMirror with our tree 88 KiB and nothing lost; Milkdown 153 KiB,
 nothing lost; Tiptap 161 KiB, lost 3 and inserts a `<style>`; Lexical 182 KiB, lost 4. All are MIT and need no `eval`.

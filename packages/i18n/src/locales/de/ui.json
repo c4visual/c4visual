@@ -2548,6 +2548,7 @@
         "titleHint": "So steht die Änderung in der Prüfung und in der Versionsgeschichte. Höchstens {{max}} Zeichen."
       },
       "saveButton": "Speichern …",
+      "savedAsWritten": "Ein Teil von C4visual wurde nicht geladen. Der Text wird so gespeichert, wie er hier steht. Offene Punkte darin sind nicht gezählt.",
       "sessionEnded": "Ihr Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
       "subtitle": "Schreiben wie in einer Textverarbeitung. Bilder fügen Sie direkt aus der Zwischenablage ein.",
       "template": {

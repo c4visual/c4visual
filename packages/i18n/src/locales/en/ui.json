@@ -2548,6 +2548,7 @@
         "titleHint": "This is how the change is listed in the review and in the version history. At most {{max}} characters."
       },
       "saveButton": "Save …",
+      "savedAsWritten": "A part of C4visual did not load. The text is saved as it stands here. Open points in it are not counted.",
       "sessionEnded": "Your text stays here. Sign in again in a new tab, then save here.",
       "subtitle": "Write as in a word processor. Paste pictures straight from the clipboard.",
       "template": {

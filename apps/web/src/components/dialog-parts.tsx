@@ -22,12 +22,14 @@ export function DialogSection(props: {
 /** A neutral inner note (`surface-subtle`): what it says is no finding. */
 export function DialogNote(props: {
   readonly role?: "alert" | "status";
+  readonly id?: string;
   readonly children: ReactNode;
   readonly className?: string;
 }) {
   return (
     <p
       role={props.role}
+      id={props.id}
       className={cn(
         "rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]",
         props.className,

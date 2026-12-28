@@ -14,7 +14,8 @@ import { DiscardDialog } from "./ai-draft-discard";
 export function AiDraftPanel(props: {
   /** `undefined`: the server has deleted it meanwhile; the text of this browser stays. */
   readonly draft: DocumentDraft | undefined;
-  readonly openPoints: number;
+  /** `undefined` while the text is not in the visual editor: nobody has counted them. */
+  readonly openPoints: number | undefined;
   /** The pictures the text shows now. */
   readonly shown: ReadonlySet<string>;
   readonly disabled: boolean;
@@ -46,11 +47,13 @@ export function AiDraftPanel(props: {
       <p className="m-0">
         {t("documents.aiDraft.panel.intro")} {t("documents.aiDraft.panel.names")}
       </p>
-      <p role="status" className="m-0 font-semibold" data-open-points={openPoints}>
-        {openPoints === 0
-          ? t("documents.aiDraft.panel.noOpen")
-          : t("documents.write.openPoints", { count: openPoints })}
-      </p>
+      {openPoints !== undefined && (
+        <p role="status" className="m-0 font-semibold" data-open-points={openPoints}>
+          {openPoints === 0
+            ? t("documents.aiDraft.panel.noOpen")
+            : t("documents.write.openPoints", { count: openPoints })}
+        </p>
+      )}
       {draft === undefined && <DialogNote>{t("documents.aiDraft.panel.picturesGone")}</DialogNote>}
       {contradictions.length > 0 && (
         <section className="flex flex-col gap-2 border-border border-t pt-3">
