@@ -76,6 +76,7 @@ import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./er
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import { KnowledgeAnchors } from "./knowledge/anchors.ts";
 import { KnowledgeEntrance } from "./knowledge/entrance.ts";
+import { KnowledgeFiles } from "./knowledge/files.ts";
 import { PageChecker } from "./knowledge/page-checker.ts";
 import { KnowledgeSourceService } from "./knowledge/sources.ts";
 import {
@@ -810,6 +811,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("knowledgeEntrance", entrance);
+  const uploadedFiles = new KnowledgeFiles({
+    db,
+    entrance,
+    pictures,
+    limits: config.knowledge,
+    held: () => knowledgeJobs.heldSubjects(),
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   const knowledgeAnchors = new KnowledgeAnchors({ db, models });
   models.onKeysRenamedOnMain((renamed) => knowledgeAnchors.followOnMain(renamed));
   models.onKeysRenamedInScenario((renamed) => knowledgeAnchors.followInScenario(renamed));
@@ -908,7 +918,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     isUpdating: () => knowledgePresence.isUpdating,
     ...(deps.now ? { now: deps.now } : {}),
-    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance),
+    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance, uploadedFiles),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
   // Files on their way into the container.
@@ -1348,6 +1358,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
   registerKnowledgeRoutes(app, {
     files: knowledgeFiles,
+    uploaded: uploadedFiles,
+    fileBytes: config.knowledge.fileBytes,
     dictionaryBytes: config.knowledge.dictionaryBytes,
     container: isKnowledgeConnected,
     entrance,

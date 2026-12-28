@@ -23,7 +23,7 @@ export const KNOWLEDGE_BATCH_LIMITS = {
 } as const;
 
 /** One line of text without control characters and half characters, which no database takes. */
-const line = (max: number) =>
+export const line = (max: number) =>
   z
     .string()
     .min(1)

@@ -641,7 +641,7 @@ test("docker and e2e end by trimming the build cache, also after a failed or can
     ],
     e2e: [
       "Remove the image and trim the Docker build cache",
-      `docker image rm --force c4visual:e2e && ${TRIM}`,
+      `docker image rm --force c4visual:e2e ${knowledgeImageOf("c4visual:e2e")} && ${TRIM}`,
     ],
   };
   for (const [id, [name, command]] of Object.entries(steps)) {

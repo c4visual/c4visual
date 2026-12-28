@@ -11,6 +11,7 @@ import {
   BRAND_NAME_MAX_LENGTH,
   type BrandLogoType,
   brandAccentProblems,
+  KNOWLEDGE_FILES_MAX,
   KNOWLEDGE_TOKEN_MIN_LENGTH,
   type KnowledgeHost,
   LOCAL_ACCOUNT_SETTINGS,
@@ -364,6 +365,8 @@ export interface KnowledgeConfig {
   readonly dictionaryColumns: number;
   /** Bytes of one file (`C4V_KNOWLEDGE_FILE_MAX_MB`). */
   readonly fileBytes: number;
+  /** Files of one upload (`C4V_KNOWLEDGE_FILES_MAX`). */
+  readonly files: number;
 }
 
 /**
@@ -378,6 +381,7 @@ export const KNOWLEDGE_MAX = {
   dictionaryMb: 250,
   dictionaryColumns: 3_000_000,
   fileMb: 200,
+  files: KNOWLEDGE_FILES_MAX,
 } as const;
 
 /** Limits of the picture store (ADR-0049 §6). */
@@ -698,6 +702,12 @@ const envSchema = z
         `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`,
       )
       .default(1_000_000),
+    C4V_KNOWLEDGE_FILES_MAX: z.coerce
+      .number()
+      .int()
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.files}`)
+      .max(KNOWLEDGE_MAX.files, `must be between 1 and ${KNOWLEDGE_MAX.files}`)
+      .default(200),
     C4V_KNOWLEDGE_FILE_MAX_MB: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -1091,6 +1101,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       dictionaryBytes: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_MB * MEGABYTE,
       dictionaryColumns: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS,
       fileBytes: parsed.C4V_KNOWLEDGE_FILE_MAX_MB * MEGABYTE,
+      files: parsed.C4V_KNOWLEDGE_FILES_MAX,
     },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),
     compileWorkerMemoryMb: parsed.C4V_COMPILE_WORKER_MEMORY_MB ?? null,

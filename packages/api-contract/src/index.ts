@@ -605,6 +605,20 @@ export {
   DictionaryTableResponse,
   DictionaryUnread,
 } from "./knowledge-dictionary";
+export {
+  ChangeKnowledgeFileRequest,
+  KNOWLEDGE_FILE_REASONS,
+  KNOWLEDGE_FILE_STATUSES,
+  KNOWLEDGE_FILES_MAX,
+  KnowledgeConfirmation,
+  KnowledgeFile,
+  KnowledgeFileParams,
+  KnowledgeFileReason,
+  KnowledgeFilesAnswers,
+  KnowledgeFilesResponse,
+  OpenKnowledgeFilesRequest,
+  PlaceKnowledgeFileRequest,
+} from "./knowledge-files";
 export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,

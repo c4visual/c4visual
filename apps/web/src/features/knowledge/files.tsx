@@ -1,0 +1,669 @@
+/**
+ * The files of one upload into a source (#661): choosing them with both answers, what became of each, and what a person can do about it before the new
+ * state is used.
+ */
+import type {
+  KnowledgeConfirmation,
+  KnowledgeFile,
+  KnowledgeFileReason,
+  KnowledgeFilesResponse,
+  KnowledgeSource,
+} from "@c4visual/api-contract";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { useLocale } from "../../i18n/use-locale";
+import { ApiRequestError } from "../../lib/api";
+import { formatDate } from "../account/api-tokens";
+import { LINK_LOOK } from "../documents/document-look";
+import { FieldError, fieldClass } from "../edit/fields";
+import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+
+const ACCEPT = ".pdf,application/pdf";
+const TITLE_MAX = 300;
+const LABEL_MAX = 255;
+
+/** Read once more it would fail once more: somebody has to do something about the file first. */
+const NEEDS_ANOTHER: ReadonlySet<KnowledgeFileReason> = new Set([
+  "type",
+  "damaged",
+  "encrypted",
+  "too-many-pages",
+]);
+const mayHelp = (reason: KnowledgeFileReason | null) =>
+  reason === null || (reason !== "restricted" && !NEEDS_ANOTHER.has(reason));
+
+const withoutEnding = (name: string) => name.replace(/\.[a-z0-9]{1,5}$/i, "") || name;
+
+export function FilesDialog(props: {
+  readonly source: KnowledgeSource;
+  readonly limits: KnowledgeFilesResponse["limits"];
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const id = useId();
+  const { source, limits } = props;
+  const queue = useFileQueue(source.id);
+  const { open } = useKnowledgeFileWrites(source.id);
+  const [files, setFiles] = useState<readonly File[]>([]);
+  const [pictures, setPictures] = useState(true);
+  const [answers, setAnswers] = useState(() => answersOf(source));
+  const [holder, setHolder] = useState(source.details?.rightsHolder ?? "");
+  const [tried, setTried] = useState(false);
+  const busy = open.isPending;
+  const number = new Intl.NumberFormat(locale);
+  const megabytes = number.format(Math.floor(limits.bytes / 2 ** 20));
+  const noHolder = tried && holder.trim() === "" ? t("knowledge.dialog.required") : undefined;
+  const names = new Set(files.map(({ name }) => name));
+  const large = files.filter(({ size }) => size > limits.bytes);
+  const problem =
+    files.length === 0
+      ? tried
+        ? t("knowledge.files.none")
+        : undefined
+      : files.length > limits.files
+        ? t("knowledge.files.tooMany", { number: number.format(limits.files) })
+        : names.size < files.length
+          ? t("knowledge.files.sameName")
+          : files.some(({ size }) => size === 0)
+            ? t("knowledge.files.emptyFile")
+            : large.length > 0
+              ? t("knowledge.files.tooLarge", {
+                  size: megabytes,
+                  names: large.map(({ name }) => name).join(", "),
+                })
+              : undefined;
+  const submit = () => {
+    setTried(true);
+    const given = givenAnswers("files", answers);
+    const rightsHolder = holder.trim();
+    if (files.length === 0 || problem !== undefined || given === undefined || rightsHolder === "")
+      return;
+    open.mutate(
+      {
+        ...{ ...given, rightsHolder },
+        files: files.map(({ name, size }) => ({
+          ...{ name, bytes: size, title: withoutEnding(name).slice(0, TITLE_MAX) },
+          ...{ version: null, edition: null, pictures },
+        })),
+      },
+      {
+        onSuccess: () => {
+          queue.end();
+          queue.add(files);
+          props.onClose();
+        },
+      },
+    );
+  };
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && props.onClose()}>
+      <DialogContent className="w-[640px]">
+        <div className="border-border border-b px-[18px] py-3.5">
+          <DialogTitle>{t("knowledge.files.bringIn")}</DialogTitle>
+          <DialogDescription>{t("knowledge.files.help")}</DialogDescription>
+        </div>
+        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+          <DialogSection title={t("knowledge.files.title")}>
+            <Field
+              id={`${id}-files`}
+              label={t("knowledge.files.choose")}
+              help={t("knowledge.files.chooseHelp", {
+                number: number.format(limits.files),
+                size: megabytes,
+              })}
+            >
+              <input
+                id={`${id}-files`}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                disabled={busy}
+                aria-invalid={problem !== undefined}
+                aria-describedby={`${id}-files-help${problem === undefined ? "" : ` ${id}-files-error`}`}
+                onChange={(event) => setFiles([...(event.currentTarget.files ?? [])])}
+                className={fieldClass(problem, "min-h-10 px-2.5 py-2")}
+              />
+              <FieldError id={`${id}-files-error`} text={problem} />
+            </Field>
+            <label className="flex min-h-6 items-start gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                checked={pictures}
+                disabled={busy}
+                onChange={(event) => setPictures(event.currentTarget.checked)}
+                className="mt-0.5"
+              />
+              {t("knowledge.files.withPictures")}
+            </label>
+            <DialogNote>{t("knowledge.files.sameRights")}</DialogNote>
+          </DialogSection>
+          <DialogNote>{t("knowledge.files.answersHold")}</DialogNote>
+          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")}>
+            <input
+              id={`${id}-holder`}
+              value={holder}
+              maxLength={LABEL_MAX}
+              disabled={busy}
+              aria-invalid={noHolder !== undefined}
+              aria-describedby={noHolder === undefined ? undefined : `${id}-holder-error`}
+              onChange={(event) => setHolder(event.currentTarget.value)}
+              className={fieldClass(noHolder, "min-h-10 px-2.5")}
+            />
+            <FieldError id={`${id}-holder-error`} text={noHolder} />
+          </Field>
+          <KnowledgeQuestions
+            of="files"
+            answers={answers}
+            tried={tried}
+            busy={busy}
+            onChange={setAnswers}
+          />
+          <DialogNote>{t("knowledge.files.look")}</DialogNote>
+          {open.isError && (
+            <DialogNote role="alert">
+              {t(
+                open.error instanceof ApiRequestError && open.error.code === "knowledge_state_open"
+                  ? "knowledge.files.error.open"
+                  : "knowledge.files.error.other",
+              )}
+            </DialogNote>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
+          <Button onClick={props.onClose} disabled={busy}>
+            {t("knowledge.cancel")}
+          </Button>
+          <Button variant="primary" onClick={submit} disabled={busy}>
+            {t("knowledge.files.send")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Every file of the prepared state with what was read of it. */
+export function PreparedFiles(props: {
+  readonly currentRef: string;
+  readonly source: string;
+  readonly open: NonNullable<KnowledgeFilesResponse["open"]>;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const id = useId();
+  const { source, open } = props;
+  const queue = useFileQueue(source);
+  const { here, sending, wait } = queue.state;
+  const number = new Intl.NumberFormat(locale);
+  const { files } = open;
+  const missing = files.filter(
+    ({ name, status, reason }) =>
+      !here.has(name) &&
+      (status === "waiting" || (status === "failed" && reason === "needed-again")),
+  );
+  const isUnderWay = files.some(
+    ({ name, status }) => status === "reading" || (status === "waiting" && here.has(name)),
+  );
+  // The page has the files, nobody else: closing it now would leave the rest unsent.
+  useEffect(() => {
+    if (!isUnderWay) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isUnderWay]);
+  const done = files.filter(({ status }) => status !== "waiting" && status !== "reading").length;
+  return (
+    <div className="mt-2 flex flex-col gap-2" data-knowledge-files="">
+      <p role="status" className="m-0">
+        {isUnderWay
+          ? t("knowledge.files.underWay", {
+              done: number.format(done),
+              all: number.format(files.length),
+            })
+          : t("knowledge.files.done", { count: files.length, number: number.format(files.length) })}
+        {wait !== null && ` ${t(`knowledge.files.wait.${wait}`)}`}
+      </p>
+      {missing.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-more`} className="font-medium">
+            {t("knowledge.files.chooseAgain", {
+              count: missing.length,
+              number: number.format(missing.length),
+            })}
+          </label>
+          <input
+            id={`${id}-more`}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            className={fieldClass(undefined, "min-h-10 px-2.5 py-2")}
+            onChange={(event) => {
+              const known = new Set(files.map(({ name }) => name));
+              queue.add(
+                [...(event.currentTarget.files ?? [])].filter(({ name }) => known.has(name)),
+              );
+              event.currentTarget.value = "";
+            }}
+          />
+        </div>
+      )}
+      <ul className="m-0 list-none divide-y divide-border p-0">
+        {files.map((file) => (
+          <FileRow
+            key={file.id}
+            {...props}
+            file={file}
+            isSending={sending === file.name}
+            isLocked={files.some(({ status }) => status === "reading")}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function FileRow(props: {
+  readonly currentRef: string;
+  readonly source: string;
+  readonly file: KnowledgeFile;
+  readonly isSending: boolean;
+  /** A file is being read: nothing of the state can be changed meanwhile. */
+  readonly isLocked: boolean;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { source, file, isSending, isLocked } = props;
+  const queue = useFileQueue(source);
+  const { change } = useKnowledgeFileWrites(source);
+  const [editing, setEditing] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const { name, status, reason } = file;
+  const isHere = queue.state.here.has(name);
+  const problem = queue.state.problems.get(name);
+  const number = new Intl.NumberFormat(locale);
+  const isRead = status === "read" || status === "no-text";
+  const facts = [
+    ...(file.pages > 0
+      ? [t("knowledge.files.pages", { count: file.pages, number: number.format(file.pages) })]
+      : []),
+    ...(isRead && file.textless > 0
+      ? [
+          t("knowledge.files.textless", {
+            count: file.textless,
+            number: number.format(file.textless),
+            all: number.format(file.pages),
+          }),
+        ]
+      : []),
+    ...(isRead && file.tables > 0
+      ? [t("knowledge.files.tables", { count: file.tables, number: number.format(file.tables) })]
+      : []),
+    ...(isRead && file.pictureCount > 0
+      ? [
+          t("knowledge.files.pictures", {
+            count: file.pictureCount,
+            number: number.format(file.pictureCount),
+          }),
+        ]
+      : []),
+  ];
+  // Pages that are only a picture are named above.
+  const lost = file.lost.filter(({ code }) => code !== "scanned");
+  return (
+    <li className="py-2.5" data-knowledge-file={status}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="min-w-0 break-words font-medium">{name}</span>
+        <span className="text-text-2">
+          {isSending
+            ? t("knowledge.files.sending")
+            : status === "waiting" && !isHere
+              ? t("knowledge.files.status.notSent")
+              : t(`knowledge.files.status.${status}`)}
+        </span>
+      </div>
+      {isRead && (
+        <p className="m-0 mt-0.5 break-words text-text-2">
+          {t("knowledge.files.named", { title: file.title })}
+          <Named file={file} />
+        </p>
+      )}
+      {facts.length > 0 && <p className="m-0 mt-0.5 text-text-2">{facts.join(", ")}</p>}
+      {lost.length > 0 && (
+        <p className="m-0 mt-0.5 text-text-2">
+          {t("knowledge.page.lostList", {
+            parts: lost
+              .map(({ code, count }) =>
+                t(`knowledge.page.lost.${code}`, { count, number: number.format(count) }),
+              )
+              .join(", "),
+          })}
+        </p>
+      )}
+      {status === "no-text" && <p className="m-0 mt-0.5">{t("knowledge.files.onlyPictures")}</p>}
+      {status === "failed" && reason !== null && reason !== "restricted" && (
+        <p className="m-0 mt-0.5">{t(`knowledge.files.reason.${reason}`)}</p>
+      )}
+      {problem !== undefined && (
+        <p role="alert" className="m-0 mt-0.5">
+          {t(`knowledge.files.problem.${problem}`)}
+        </p>
+      )}
+      {file.restricted && (
+        <div className="mt-1 flex flex-col items-start gap-1.5">
+          <p className="m-0">
+            {t("knowledge.files.restricted")}
+            {file.copyConfirmed && ` ${t("knowledge.files.copyConfirmed")}`}
+          </p>
+          {reason === "restricted" &&
+            (isHere ? (
+              <>
+                <label className="flex min-h-6 items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    onChange={(event) => setConfirmed(event.currentTarget.checked)}
+                    className="mt-0.5"
+                  />
+                  {t("knowledge.files.mayCopy")}
+                </label>
+                <Button
+                  className="min-h-9"
+                  disabled={!confirmed || isLocked}
+                  aria-label={t("knowledge.files.readNamed", { name })}
+                  onClick={() =>
+                    queue.again(name, { pictures: file.pictures, copyConfirmed: true })
+                  }
+                >
+                  {t("knowledge.files.read")}
+                </Button>
+              </>
+            ) : (
+              <ChooseOne
+                source={source}
+                name={name}
+                label={t("knowledge.files.chooseOne", { name })}
+              />
+            ))}
+        </div>
+      )}
+      {status === "failed" && reason !== null && NEEDS_ANOTHER.has(reason) && !isLocked && (
+        <div className="mt-1">
+          <ChooseOne
+            source={source}
+            name={name}
+            label={t("knowledge.files.chooseBetter", { name })}
+            onChosen={() =>
+              queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
+            }
+          />
+        </div>
+      )}
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        {file.page !== null && (
+          <Link
+            to="/r/$ref/e/knowledge/$source/$page"
+            params={{ ref: props.currentRef, source, page: file.page }}
+            search={{ prepared: true }}
+            className={LINK_LOOK}
+            aria-label={t("knowledge.files.lookNamed", { name })}
+          >
+            {t("knowledge.files.lookAt")}
+          </Link>
+        )}
+        {isRead && (
+          <Button
+            className="min-h-9"
+            disabled={isLocked}
+            aria-label={t("knowledge.files.correctNamed", { name })}
+            onClick={() => setEditing(true)}
+          >
+            {t("knowledge.files.correct")}
+          </Button>
+        )}
+        {isRead && file.pictureCount > 0 && isHere && (
+          <Button
+            className="min-h-9"
+            disabled={isLocked}
+            aria-label={t("knowledge.files.withoutPicturesNamed", { name })}
+            onClick={() =>
+              queue.again(name, { pictures: false, copyConfirmed: file.copyConfirmed })
+            }
+          >
+            {t("knowledge.files.withoutPictures")}
+          </Button>
+        )}
+        {(status === "left-out" || (status === "failed" && mayHelp(reason))) && isHere && (
+          <Button
+            className="min-h-9"
+            disabled={isLocked}
+            aria-label={t("knowledge.files.againNamed", { name })}
+            onClick={() =>
+              queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
+            }
+          >
+            {t("knowledge.files.again")}
+          </Button>
+        )}
+        {status !== "left-out" && status !== "reading" && (
+          <Button
+            className="min-h-9"
+            disabled={isLocked || change.isPending}
+            aria-label={t("knowledge.files.leaveOutNamed", { name })}
+            onClick={() =>
+              change.mutate({
+                ...{
+                  file: file.id,
+                  title: file.title,
+                  version: file.version,
+                  edition: file.edition,
+                },
+                leftOut: true,
+              })
+            }
+          >
+            {t("knowledge.files.leaveOut")}
+          </Button>
+        )}
+      </div>
+      {change.isError && !editing && (
+        <DialogNote role="alert" className="mt-1">
+          {t("knowledge.files.error.change")}
+        </DialogNote>
+      )}
+      {editing && <CorrectDialog source={source} file={file} onClose={() => setEditing(false)} />}
+    </li>
+  );
+}
+
+/** The page does not have this file any more, or another version of it is needed: the person chooses it. */
+function ChooseOne(props: {
+  readonly source: string;
+  readonly name: string;
+  readonly label: string;
+  readonly onChosen?: () => void;
+}) {
+  const { source, name } = props;
+  const { t } = useTranslation();
+  const id = useId();
+  const queue = useFileQueue(source);
+  const [other, setOther] = useState(false);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id}>{props.label}</label>
+      <input
+        id={id}
+        type="file"
+        accept={ACCEPT}
+        aria-invalid={other}
+        aria-describedby={other ? `${id}-error` : undefined}
+        className={fieldClass(undefined, "min-h-10 px-2.5 py-2")}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file === undefined) return;
+          setOther(file.name !== name);
+          if (file.name !== name) return;
+          queue.add([file]);
+          props.onChosen?.();
+        }}
+      />
+      <FieldError
+        id={`${id}-error`}
+        text={other ? t("knowledge.files.otherName", { name }) : undefined}
+      />
+    </div>
+  );
+}
+
+function CorrectDialog(props: {
+  readonly source: string;
+  readonly file: KnowledgeFile;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const { file, onClose } = props;
+  const { change } = useKnowledgeFileWrites(props.source);
+  const [title, setTitle] = useState(file.title);
+  const [version, setVersion] = useState(file.version ?? "");
+  const [edition, setEdition] = useState(file.edition ?? "");
+  const busy = change.isPending;
+  const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
+  const submit = () => {
+    if (missing !== undefined) return;
+    change.mutate(
+      {
+        ...{ file: file.id, title: title.trim(), version: version.trim() || null },
+        ...{ edition: edition || null, leftOut: false },
+      },
+      { onSuccess: onClose },
+    );
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="w-[480px]">
+        <div className="border-border border-b px-[18px] py-3.5">
+          <DialogTitle>{t("knowledge.files.correct")}</DialogTitle>
+          <DialogDescription className="break-words">{file.name}</DialogDescription>
+        </div>
+        <div className="flex flex-col gap-4 px-[18px] py-4">
+          <Field id={`${id}-title`} label={t("knowledge.files.titleField")}>
+            <input
+              id={`${id}-title`}
+              value={title}
+              maxLength={TITLE_MAX}
+              disabled={busy}
+              aria-invalid={missing !== undefined}
+              aria-describedby={missing === undefined ? undefined : `${id}-title-error`}
+              onChange={(event) => setTitle(event.currentTarget.value)}
+              className={fieldClass(missing, "min-h-10 px-2.5")}
+            />
+            <FieldError id={`${id}-title-error`} text={missing} />
+          </Field>
+          <Field id={`${id}-version`} label={t("knowledge.files.versionField")}>
+            <input
+              id={`${id}-version`}
+              value={version}
+              maxLength={LABEL_MAX}
+              disabled={busy}
+              onChange={(event) => setVersion(event.currentTarget.value)}
+              className={fieldClass(undefined, "min-h-10 px-2.5")}
+            />
+          </Field>
+          <Field
+            id={`${id}-edition`}
+            label={t("knowledge.files.editionField")}
+            help={t("knowledge.files.editionHelp")}
+          >
+            <input
+              id={`${id}-edition`}
+              type="date"
+              value={edition}
+              disabled={busy}
+              aria-describedby={`${id}-edition-help`}
+              onChange={(event) => setEdition(event.currentTarget.value)}
+              className={fieldClass(undefined, "min-h-10 px-2.5")}
+            />
+          </Field>
+          {change.isError && (
+            <DialogNote role="alert">{t("knowledge.files.error.change")}</DialogNote>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
+          <Button onClick={onClose} disabled={busy}>
+            {t("knowledge.cancel")}
+          </Button>
+          <Button variant="primary" onClick={submit} disabled={busy}>
+            {t("knowledge.save")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Version and day of the edition, when somebody said them. */
+function Named({ file }: { readonly file: Pick<KnowledgeFile, "version" | "edition"> }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  return (
+    <>
+      {file.version !== null && `, ${t("knowledge.files.version", { version: file.version })}`}
+      {file.edition !== null &&
+        `, ${t("knowledge.files.edition", { day: formatDate(locale, file.edition) })}`}
+    </>
+  );
+}
+
+/** What the person confirms once more with „Neuen Stand verwenden“: for which files, and what they said about them. */
+export function useFilesQuestion(
+  open: KnowledgeFilesResponse["open"] | undefined,
+): string | undefined {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  if (open == null) return undefined;
+  const count = open.files.filter(({ status }) => status === "read" || status === "no-text").length;
+  const { basis, text, ai, rightsHolder } = open.answers;
+  return t("knowledge.files.useText", {
+    ...{ count, number: new Intl.NumberFormat(locale).format(count) },
+    ...{ basis: t(`knowledge.basis.${basis}`), text, holder: rightsHolder },
+    ai: t(ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+  });
+}
+
+/** Who confirmed the files in use, for those who maintain sources. */
+export function ConfirmedFiles(props: { readonly source: string }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { data } = useQuery(knowledgeFilesQuery(props.source));
+  const confirmed: KnowledgeConfirmation | null = data?.confirmed ?? null;
+  if (confirmed === null) return null;
+  const by = confirmed.by ?? t("knowledge.state.someone");
+  return (
+    <details className="mt-2 text-[13px]">
+      <summary className="min-h-6 cursor-pointer">
+        {t("knowledge.files.confirmed", {
+          count: confirmed.files.length,
+          number: new Intl.NumberFormat(locale).format(confirmed.files.length),
+          ...{ by, date: formatDate(locale, confirmed.at) },
+        })}
+      </summary>
+      <ul className="m-0 mt-1 list-disc pl-5">
+        {confirmed.files.map(({ copyConfirmed, ...file }) => (
+          <li key={file.name} className="break-words">
+            {file.name}
+            <Named file={file} />
+            {copyConfirmed &&
+              `. ${t("knowledge.files.restricted")} ${t("knowledge.files.copyConfirmedBy", { by })}`}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

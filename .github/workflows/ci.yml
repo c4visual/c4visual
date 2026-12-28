@@ -533,7 +533,7 @@ jobs:
       - name: Remove the image and trim the Docker build cache
         if: always() && steps.scope.outputs.scope != 'docs'
         continue-on-error: true
-        run: docker image rm --force c4visual:e2e && docker builder prune --force --reserved-space 15GB
+        run: docker image rm --force c4visual:e2e c4visual-knowledge:e2e && docker builder prune --force --reserved-space 15GB
 
   # The Kubernetes reference manifests (deploy/kubernetes/base, ADR-0001, and the optional component of the
   # knowledge container, ADR-0053): renders the base with
