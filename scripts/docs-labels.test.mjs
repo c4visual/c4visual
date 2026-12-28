@@ -218,7 +218,11 @@ describe("UI labels quoted in the guides", () => {
   });
 
   test.each(GUIDES)("every label %s quotes exists in its i18n resources", (file) => {
-    const unknown = quotedLabels(read(file))
+    // The entries of the diagnostic codes come from the resources: their „…“ hold what a finding names.
+    const text = read(file).replace(/<!-- codes: [\s\S]*?<!-- \/codes -->/g, (entries) =>
+      entries.replace(/[^\n]/g, ""),
+    );
+    const unknown = quotedLabels(text)
       .filter(({ label }) => !isKnown(file, label))
       .map(({ line, label }) => `${file}:${line} „${label}“`);
     expect(unknown).toEqual([]);

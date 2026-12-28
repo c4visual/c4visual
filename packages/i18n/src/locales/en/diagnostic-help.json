@@ -1,0 +1,111 @@
+{
+  "C4V-DOC-001": {
+    "fix": [
+      "The file does not exist: check the name, upper and lower case too, or add the file.",
+      "The file is in the wrong place: it must end in `.md` and lie in the folder of its own department, for a document of the catalog in the folder `catalog`.",
+      "Neither a file nor an address is named: add `file` for a text in C4visual, or `url` for a text in another system.",
+      "Both are named: remove one of them.",
+      "Nobody needs the document any more: delete the entry."
+    ],
+    "matters": "Somebody who needs the instructions may not find them. A change with a new error is not saved.",
+    "means": "The document is recorded, but C4visual does not know where its text is. The message gives the reason.",
+    "name": "Document without a valid text"
+  },
+  "C4V-LOC-001": {
+    "fix": [
+      "An Expert reviews the entry. If it is new and needed, they promote it to the catalog.",
+      "If the same thing is in the catalog already, they map the entry to it.",
+      "If the department no longer uses it, the entry is removed.",
+      "The department can help with a short description of what it is used for."
+    ],
+    "matters": "What IT does not know, it cannot back up, protect or consider when systems change.",
+    "means": "A department has recorded a tool, an interface or data that is not in IT's catalog. This is also called shadow IT. It is no reproach: IT has just not reviewed the entry yet.",
+    "name": "Local element, not reviewed yet"
+  },
+  "C4V-MD-001": {
+    "fix": [
+      "Enter the system in which the data is maintained and from which the others get it.",
+      "If it is maintained in several systems, decide with the departments which one counts.",
+      "If another system leads for some of the details, split the master data into attribute groups.",
+      "If the data is created anew with every transaction, like an order, record it as transaction data."
+    ],
+    "matters": "When two systems say different things, nobody can tell which one is right. A change with a new error is not saved.",
+    "means": "For this master data, or one of its attribute groups, nobody has said in which system it is maintained as the authority. Every attribute group needs exactly one leading system.",
+    "name": "Master data without a leading system"
+  },
+  "C4V-MD-003": {
+    "fix": [
+      "There is an interface, but it does not name this data: add the data there, and check its direction.",
+      "The interface is missing from the model: record it.",
+      "Somebody transfers the data by hand: record that as a manual interface. Another finding then points to the manual work instead of this one.",
+      "The system does not use the data at all: remove it from the consumers of the master data."
+    ],
+    "matters": "Nobody can see how the data gets into that system. If somebody types it in by hand, it can be out of date or wrong without anyone noticing.",
+    "means": "This master data names a system that uses it. But no interface brings it there.",
+    "name": "Master data without an interface"
+  },
+  "C4V-OT-001": {
+    "fix": [
+      "Route the connection through a level 3 system.",
+      "If there is such a system in between already, enter it on the interface and check its level. Without an entry, only MES and WMS count as level 3.",
+      "If the asset or the system has the wrong level, correct it.",
+      "If the direct connection is intended, the warning stays. It blocks nothing."
+    ],
+    "matters": "The shop floor network should be separate from the office network. Over a direct connection, a fault or an attack gets from one side to the other more easily.",
+    "means": "An interface connects something on the shop floor, such as a machine, a controller or a terminal, directly to a business system such as the ERP. There is no level 3 system in between, for example an MES.",
+    "name": "Shop floor bypasses the zone boundary"
+  },
+  "C4V-PR-003": {
+    "fix": [
+      "There is an automatic interface: record it, or add this data to it.",
+      "The data really is transferred by hand: record that as a manual interface. The finding stays and names it until there is an automatic one.",
+      "One of the steps names the wrong system or the wrong data: correct the step.",
+      "The flow in the diagram is wrong: correct the diagram."
+    ],
+    "matters": "Typing data again takes time and causes mistakes. Afterwards the two systems can say different things.",
+    "means": "In this process, data is created in one system, and another step needs it in another system. The model knows no automatic interface that brings it there. So somebody transfers it by hand.",
+    "name": "Manual handover between two systems"
+  },
+  "C4V-PR-004": {
+    "fix": [
+      "Link the task, and enter its system and data.",
+      "If it is done without a system, say that it is done by hand.",
+      "If the task no longer exists, take it out of the diagram."
+    ],
+    "matters": "These tasks are missing from the analyses. C4visual cannot find a manual handover there.",
+    "means": "The diagram of this process has tasks for which nobody has recorded yet in which system they are done and which data they need.",
+    "name": "Tasks in the diagram not linked yet"
+  },
+  "C4V-REF-001": {
+    "fix": [
+      "Check the spelling. The message often suggests the right name.",
+      "If it belongs to a system or to another department, write the whole path, for example `erp.pps`.",
+      "If it is not recorded yet, add it first. IT adds shared systems and data to the catalog.",
+      "If it was renamed or deleted, change or remove the reference."
+    ],
+    "matters": "C4visual does not know what is meant. Other checks leave the reference out, so problems at this place stay hidden. A change with a new error is not saved.",
+    "means": "An entry names something, such as a system, data or a department. There is nothing of that name here.",
+    "name": "Reference to something that does not exist"
+  },
+  "C4V-SRC-005": {
+    "fix": [
+      "Record the interface from the system that delivers to the one that loads, with this data.",
+      "If there is one already, add the data to it, and check its direction.",
+      "If the table does not really load from there, correct where it loads from.",
+      "If one of the two tables does not hold this data at all, correct what it holds."
+    ],
+    "matters": "Whoever changes the system that delivers cannot see that somebody takes the data from it. How often it is loaded is not known either.",
+    "means": "A table, mostly in the data warehouse, takes data from the table of another system. The model knows no interface between the two systems that carries this data.",
+    "name": "Table loads without an interface"
+  },
+  "C4V-SYN-001": {
+    "fix": [
+      "Start with the first error of the file. The later ones often go with it.",
+      "Read in the message what is expected here, and look at the line before as well.",
+      "If the statement is spelled correctly, it belongs in another block."
+    ],
+    "matters": "What stands there may be missing from the views, and more errors often follow from it. A change with a new error is not saved.",
+    "means": "C4visual cannot read the file at this place. Either something is missing, such as a bracket or a quotation mark, or a statement stands where it does not belong.",
+    "name": "Text incomplete or in the wrong place"
+  }
+}

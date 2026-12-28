@@ -4,9 +4,11 @@
 src/
   index.ts               loader API and key types
   diagnostic-params.ts   params per diagnostic code: the contract for rule authors
+  diagnostic-help.ts     the names and explanations of the codes, an entry point of its own (not in `resources`)
   locales/{de,en}/
     ui.json              UI texts, one top-level section per owner (see below)
     diagnostics.json     one message per code of spec §15, e.g. "C4V-MD-001"
+    diagnostic-help.json what each code means, why it matters and how to fix it: { name, means, matters, fix }
     enums.json           labels of the DSL value sets (system categories, protocols, formats,
                          triggers, asset kinds, ISA-95 levels, process categories) and element kinds
     glossary.json        terms of docs/reference/glossary.md: { term, description? } per entry
