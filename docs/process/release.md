@@ -271,7 +271,7 @@ A record, nothing to repeat:
   image and prerelease stay; they are never deleted, moved or reused.
 - **Package visibility:** the first copy created the `c4visual` container package on GHCR; it is
   linked to the repository and **Public**.
-- **Merge rule:** owner-reviewed squash merges since `v0.1.1` ([workflow.md](workflow.md) step 5,
+- **Merge rule:** squash merges with all required checks green since `v0.1.1` ([workflow.md](workflow.md) step 5,
   [CONTRIBUTING.md](../../CONTRIBUTING.md), the root `CLAUDE.md`).
 - **Install instructions:** the reference deployment and the quick start pull the published image.
 
