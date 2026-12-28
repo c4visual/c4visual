@@ -4,13 +4,15 @@
 
 const TITLE = String.raw`\s+(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\((?:\\[\s\S]|[^()\\])*\))`;
 /** What follows the alternative text's closing bracket. */
-const TARGET = new RegExp(
-  String.raw`\]\(\s*<?picture:([0-9a-fA-F]{64})>?((?:${TITLE})?)\s*\)`,
-  "y",
-);
+const TARGET = new RegExp(String.raw`\]\(\s*<?picture:([0-9a-f]{64})>?((?:${TITLE})?)\s*\)`, "iy");
 const FENCE = /^(`{3,}|~{3,})/;
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/;
 const HEADING = /^#{1,6}(?:[ \t]|$)/;
+
+/** The underline of a heading, behind a line of a paragraph. */
+const UNDERLINE = /^(?:=+|-+)[ \t]*$/;
+/** A line across the page. */
+const BREAK = /^(?:(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})$/;
 
 /** One picture of a text. */
 export interface PictureReference {
@@ -101,6 +103,8 @@ export function replacePictures(text: string, replace: Replace): string {
   /** Where the content of the open list items starts, the outermost first: each further in than the one before. */
   let items: number[] = [];
   let quotes = 0;
+  /** Whether an indented line goes on with the line before: with a paragraph, also one of a quote that ended, or maybe a table. */
+  let goesOn = false;
   const endRun = () => {
     result += inRun(run, replace);
     run = "";
@@ -130,18 +134,26 @@ export function replacePictures(text: string, replace: Replace): string {
       items = [];
       quotes = line.marks.length;
     }
+    const behindText = goesOn;
+    goesOn = false;
     if (blank) {
       run += raw;
       endRun();
       continue;
     }
-    if (line.items.length > 0 || run === "") items.length = countUpTo(items, line.indent);
+    if (line.items.length > 0 || (run === "" && !behindText))
+      items.length = countUpTo(items, line.indent);
     // One by one: a line may open more of them than a call takes arguments.
     for (const column of line.items) items.push(column);
     // The list item the line stands in; one further to the left than an item's content is outside it.
     const item = line.items.at(-1) ?? items[countUpTo(items, line.indent) - 1] ?? 0;
-    // Four columns further in, a fence is a line of indented code.
-    const marker = line.column - item < 4 ? FENCE.exec(line.text)?.[1] : undefined;
+    const indented = line.column - item >= 4;
+    // Behind a blank line or a heading that is code.
+    if (indented && !behindText) {
+      result += raw;
+      continue;
+    }
+    const marker = !indented ? FENCE.exec(line.text)?.[1] : undefined;
     // "``` x ``` y": its first backticks open a span, since the line holds more of them.
     if (marker !== undefined && !(marker[0] === "`" && line.text.includes("`", marker.length))) {
       endRun();
@@ -149,13 +161,16 @@ export function replacePictures(text: string, replace: Replace): string {
       fence = { marker, quotes, item };
       continue;
     }
+    const rule = !indented && (BREAK.test(line.text) || (run !== "" && UNDERLINE.test(line.text)));
+    const heading = HEADING.test(line.text) || rule;
+    goesOn = !heading;
     if (line.text.startsWith("|")) {
       endRun();
       // A code span ends at its cell.
       for (const cell of raw.split(/(?<=(?<!\\)(?:\\\\)*\|)/)) result += inRun(cell, replace);
       continue;
     }
-    const alone = HEADING.test(line.text) || line.text.includes("|");
+    const alone = heading || line.text.includes("|");
     if (alone || line.items.length > 0) endRun();
     run += raw;
     if (alone) endRun();

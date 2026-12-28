@@ -146,6 +146,17 @@ test("shows exactly the pictures the server lists for a text", () => {
     `[![x](picture:${HASH})](https://example.com)`,
     `<div>![x](picture:${HASH})</div>`,
     `![x][bild]\n\n[bild]: picture:${HASH}`,
+    `![x](PICTURE:${HASH})`,
+    `ein \` allein\n===\n![x](picture:${HASH}) \``,
+    `ein \` allein\n***\n![x](picture:${HASH}) \``,
+    `Text\n\n    ![x](picture:${HASH})\n\n![y](picture:${other})`,
+    `- a\n\n      ![x](picture:${HASH})\n\n    ![y](picture:${other})`,
+    `Text\n    ![x](picture:${HASH})`,
+    // The line below goes on with the paragraph of the quote.
+    `> Hinweis\n    ![x](picture:${HASH})`,
+    // No underline, since nothing stands above it.
+    `===\n    ![x](picture:${HASH})`,
+    `--\n    ![x](picture:${HASH})`,
   ]) {
     expect(picturesIn(parseMarkdown(source)), source).toEqual(picturesOf(source));
   }
