@@ -1411,6 +1411,11 @@ async function markAiText(cookie) {
   return true;
 }
 
+async function checkAiText(cookie, label) {
+  const shown = await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie });
+  check(shown.json.aiDraft === true, `${label}: the text says that it came from an AI draft`);
+}
+
 /** Reads the Word file and leaves its import open; `null` from a release before 0.6.0, without the route. */
 async function startWordImport(cookie, label) {
   const url = "/api/v1/word-imports";
@@ -1883,8 +1888,7 @@ async function checkUpgraded(before) {
   }
   if (before.document !== null) {
     if (before.aiText === null) await markAiText(cookie);
-    const shown = await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie });
-    check(shown.json.aiDraft === true, "upgrade: the text says that it came from an AI draft");
+    await checkAiText(cookie, "upgrade");
   }
   if (before.wordImport !== null) await discardWordImport(cookie, before.wordImport, "upgrade");
   await startWordImport(cookie, "upgrade");
@@ -1921,7 +1925,7 @@ async function checkUpgraded(before) {
 /**
  * The warnings about missing work instructions as the notes of 0.6.1 promise them: none by the upgrade,
  * and those of a department once it has an instruction. An example without documents gets its first ones
- * here, approved, found and confirmed like the later examples' own.
+ * here, approved, found, marked as an AI draft's and confirmed like the later examples' own.
  */
 async function checkInstructions(before, main) {
   const { cookie } = before;
@@ -1937,6 +1941,8 @@ async function checkInstructions(before, main) {
     const { approval, basis } = await documentApproval(cookie);
     check(approval.person !== null && basis.length > 0, `${label}: the text has its approval`);
     await findsDocument(cookie, label);
+    await markAiText(cookie);
+    await checkAiText(cookie, label);
   }
   await commitToMain(cookie, head, SALES_INSTRUCTION);
   check(
