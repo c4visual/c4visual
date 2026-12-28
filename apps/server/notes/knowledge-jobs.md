@@ -30,7 +30,9 @@ handler opens its transactions itself, because a check may take seconds, and run
 the last step in them: that one counts the batch or ends the job, and throws when the run has lost it. So content and
 number cannot drift apart. **Lock order:** first what the job fills, then the job's row. The entrance of #660 has the same
 parameter (`within`). The same number again is answered as the first time. The row keeps parameters and a short memory
-(`kept`), never a text or picture. `KnowledgeJobs.heldSubjects()` names the prepared states that are still being filled.
+(`kept`), never a text or picture. `KnowledgeJobs.heldSubjects()` names the prepared states that are still being filled. A job that ended with
+`limit` says little to people: the state it filled may still be used as an incomplete one, and the exact reason stands on that
+state, so a page shows the state's reason, not the job's.
 
 **Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
 reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.
