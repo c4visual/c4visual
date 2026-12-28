@@ -56,7 +56,7 @@ git holds the content and the heads.
   `ProposalEvent` is discriminated by `type` (`PROPOSAL_EVENT_TYPES`): `created` (commit),
   `committed` (commit, origin), `refreshed` (commit, targetHead, resolved), `review_restarted`
   (from, to: a force push), `commented` (comment, requestsChanges), `merged` (commit),
-  `declined` (reason), `withdrawn`, `reconciled` (status merged | declined). Each has `at` and
+  `declined` (reason), `withdrawn`, `reconciled` (status merged | declined; merged with the `commit` found on the target, optional). Each has `at` and
   `by` (`SessionUser`; `null` for the startup reconcile). The close intent the server records
   before a close stays internal.
 - **List:** `ProposalsQuery` filters `status`, `target`, `department`, `origin` and

@@ -89,10 +89,11 @@ export function viewsRef(proposal: Pick<ProposalSummary, "status" | "ref" | "hea
   return proposal.status === "open" ? proposal.ref : proposal.head;
 }
 
-/** The merge commit of a merged proposal, from its timeline. */
+/** The merge commit of a merged proposal, from its timeline: also of a merge the server found after a restore. */
 export function mergeCommit(proposal: Pick<ProposalDetail, "events">): string | undefined {
   for (const event of proposal.events) {
     if (event.type === "merged") return event.commit;
+    if (event.type === "reconciled" && event.status === "merged") return event.commit;
   }
   return undefined;
 }

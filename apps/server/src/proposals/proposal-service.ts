@@ -3401,7 +3401,7 @@ export class ProposalService {
       detail: {
         ...summaryOf(record, { head, targetHead }),
         description: record.row.description,
-        events: timelineOf(events),
+        events: timelineOf(events, record.row),
         ...(operations.length === 0
           ? {}
           : {

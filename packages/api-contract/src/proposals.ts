@@ -231,7 +231,8 @@ const eventBase = {
  * `review_restarted`: a force push moved the head from `from` to `to`; `commented`: a comment,
  * `requestsChanges` for a 'Rückfrage'; `merged`: the merge commit on the target; `declined` with
  * the reviewer's `reason`; `withdrawn` by the author; `reconciled`: the startup reconcile closed
- * the proposal after a crash or a partial restore.
+ * the proposal after a crash or a partial restore, `merged` with the merge commit (`commit`) it found on the target
+ * (left out by older servers).
  */
 export const ProposalEvent = z.discriminatedUnion("type", [
   z.object({ ...eventBase, type: z.literal("created"), commit: CommitId }),
@@ -262,6 +263,7 @@ export const ProposalEvent = z.discriminatedUnion("type", [
     ...eventBase,
     type: z.literal("reconciled"),
     status: z.enum(["merged", "declined"]),
+    commit: CommitId.optional(),
   }),
 ]);
 

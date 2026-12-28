@@ -170,6 +170,9 @@ describe("summary and detail", () => {
   test("ProposalEvent has one shape per event type", () => {
     expect(events.map((event) => event.type)).toEqual([...PROPOSAL_EVENT_TYPES]);
     for (const event of events) expect(ProposalEvent.parse(event), event.type).toEqual(event);
+    // The merge the server found after a restore; an older server does not name it.
+    const found = { type: "reconciled", at: AT, by: null, status: "merged", commit: HEAD } as const;
+    expect(ProposalEvent.parse(found)).toEqual(found);
   });
 
   test("ProposalEvent refuses unknown types and missing fields", () => {
