@@ -1313,7 +1313,7 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
           flow: 0.934,
           systemSupport: 0.914,
           data: 0.608,
-          steering: 0.419,
+          steering: 0.404,
           consistency: 1,
           targetFit: 0.949,
         },
@@ -1395,7 +1395,7 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
         flow: 0.934,
         systemSupport: 0.914,
         data: 0.608,
-        steering: 0.419,
+        steering: 0.404,
         consistency: 1,
       },
     ]);

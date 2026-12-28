@@ -69,6 +69,7 @@ import { dslPath, nameOf } from "../views/text";
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
 import { DiagramPanel, StateMessage } from "../views/view-frame";
 import { MaturityBadge, MaturityPanel } from "./maturity-panel";
+import { NextStepsSection } from "./next-steps";
 import { type ProcessMapSearch, processMapAreas, processMapKeys } from "./process-map-search";
 import { starterStreamModes } from "./starter-stream";
 import { StarterStreamAction } from "./starter-stream-dialog";
@@ -138,6 +139,7 @@ export function ProcessMapSection(props: {
   const [open, setOpen] = useState(
     () =>
       search.report !== undefined ||
+      search.goal !== undefined ||
       initiallyOpen(typeof window === "undefined" ? undefined : window.innerWidth),
   );
   const toggle = () => {
@@ -152,7 +154,9 @@ export function ProcessMapSection(props: {
         : valueStreamMaturity(model, stream.valueStream.key, compiled),
     [model, stream, compiled],
   );
-  const [maturityOpen, setMaturityOpen] = useState(search.report !== undefined);
+  const [maturityOpen, setMaturityOpen] = useState(
+    search.report !== undefined || search.goal !== undefined,
+  );
   // Open comments per process on the cards (ADR-0044): KeyUser and Expert modes, on `main`.
   const showsComments =
     !management && currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
@@ -309,6 +313,18 @@ export function ProcessMapSection(props: {
         details={!management}
         technical={audience === "expert"}
         report={search.report}
+        nextSteps={
+          <NextStepsSection
+            // What is put aside and what is asked for belong to one value stream at one ref.
+            key={`${currentRef}\n${maturity.valueStream}`}
+            compiled={compiled}
+            currentRef={currentRef}
+            valueStream={maturity.valueStream}
+            goal={search.goal}
+            system={search.goalSystem}
+            onGoal={(goal, goalSystem) => set({ goal, goalSystem }, true)}
+          />
+        }
         onClose={() => setMaturityOpen(false)}
       />
     );

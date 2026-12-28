@@ -102,6 +102,8 @@ export function ProcessOwnerDialog(props: {
   readonly process: Process;
   readonly modes: EditSubmitModes;
   readonly onClose: () => void;
+  /** Where the focus goes when what opened it is gone. */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -150,6 +152,7 @@ export function ProcessOwnerDialog(props: {
         </DialogSection>
       )}
       onClose={props.onClose}
+      onCloseAutoFocus={props.onCloseAutoFocus}
     />
   );
 }

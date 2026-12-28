@@ -215,6 +215,21 @@ export {
   valueStreamMaturity,
 } from "./analysis/value-stream-maturity";
 export {
+  type DocumentStanding,
+  MAX_NEXT_STEPS,
+  NEXT_STEP_CHECKS,
+  NEXT_STEP_RULES,
+  type NextStep,
+  type NextStepCheck,
+  type NextStepCheckState,
+  type NextStepGoal,
+  type NextStepRule,
+  type NextSteps,
+  type NextStepsInput,
+  type ProcessStanding,
+  valueStreamNextSteps,
+} from "./analysis/value-stream-next-steps";
+export {
   declaresTarget,
   type StageTarget,
   stageTarget,
