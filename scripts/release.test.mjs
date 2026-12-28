@@ -550,7 +550,7 @@ test("both images are built alike, and each step that keeps or checks one has th
   );
   for (const { file, digest } of RELEASE_IMAGES) {
     expect(build).toContain(`> release/assets/${digest}\n`);
-    expect(build).toContain(`third-party-notices --out release/${file}-NOTICES.txt`);
+    expect(build).toContain(` release/${file}-NOTICES.txt`);
     expect(build).toMatch(new RegExp(`sha256sum .*\\b${file}\\.oci\\.tar .*> OCI-SHA256SUMS`));
     expect(build).toContain(`            release/${file}.oci.tar\n`);
   }

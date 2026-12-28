@@ -51,13 +51,15 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
 
-      # The image's notices from the Dockerfile's own inputs: the help's bundle modules too.
+      # The images' notices from the Dockerfile's own inputs: the help's bundle modules too, and for the
+      # knowledge image the ones its bundle writes.
       - name: Build the CLI and VS Code package with their inventories
         run: |
           pnpm --filter @c4visual/cli --filter c4visual-vscode build
           C4V_DOCS_BASE=/help/ pnpm --filter c4visual-docs build
           pnpm third-party-notices --out release/c4visual-image-NOTICES.txt --modules apps/docs/dist/modules.json
-          pnpm third-party-notices --out release/c4visual-knowledge-image-NOTICES.txt --project @c4visual/knowledge
+          pnpm --filter @c4visual/knowledge build
+          cp apps/knowledge/dist/THIRD-PARTY-NOTICES.txt release/c4visual-knowledge-image-NOTICES.txt
 
       # The emulator image runs privileged, BuildKit writes the signed provenance and its scanner the
       # signed SBOM, so all three are pinned by version and digest; Dependabot does not read these
