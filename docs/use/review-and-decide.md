@@ -318,7 +318,9 @@ description names the department, the date and the focus. Review it like any oth
 | **Stored changes** | What the person confirmed before sending, in plain words |
 | **Open points** | What the interview left unclear. Settle these before merging. |
 | **Free text — review carefully** | Text the assistant wrote directly into the department's `.c4v` file where no guided edit fits. It passed the **No new errors** check, but read it line by line. |
-| **Interview transcript (read only)** | The chat itself, for Experts and admins until the install deletes it (by default 90 days after the proposal closes), and for the interviewed person while the proposal is open |
+| **Interview transcript (read only)** | The chat itself, for Experts and admins until the install deletes it (by default 90 days after the proposal is merged or declined), and for the interviewed person while the proposal is open |
+
+After the conversation is deleted, the panel says so and still shows the other parts. The summary of the changes and the open points stay with the proposal without a time limit.
 
 The interviewed person reads and replies only; they cannot change the files or withdraw the
 proposal. So you do the rest:

@@ -736,24 +736,80 @@ describe("security and data-flow overview", () => {
     expect([...named].filter((name) => !documented.has(name))).toEqual([]);
   });
 
-  test("what the AI feature sends is the admin guide's list", () => {
+  test("what an interview never sends is the admin guide's list", () => {
     const guide = read("docs/operate/ai-assistant.md");
     const sent = guide.slice(guide.indexOf("Each request carries:"), guide.indexOf("Not sent:"));
-    const items = [...sent.matchAll(/^- ([\s\S]*?)(?=\n- |\n\n)/gm)].map(([, item]) =>
-      squash(item),
-    );
-    expect(items).toHaveLength(13);
+    // A further item is a reason to read the table's row and the notice again.
+    expect([...sent.matchAll(/^- /gm)]).toHaveLength(13);
     const mine = squash(section("What the AI feature sends"));
-    const own = [...section("What the AI feature sends").matchAll(/^- /gm)];
-    expect(own).toHaveLength(items.length);
-    // Each item up to its first explanation (`:`, `,`, `(` or the final stop).
-    for (const item of items) expect(mine).toContain(item.split(/[:,(]|[.;]$/)[0].trim());
     const notSent = squash(guide.slice(guide.indexOf("Not sent:")).split("\n\n")[0])
       .replace(/^Not sent: /, "")
       .replace(/\.$/, "")
       .split(/, (?:and )?/);
     expect(notSent).toHaveLength(7);
     for (const item of notSent) expect(mine).toContain(item);
+  });
+
+  test("what stays of a sent interview is said in one sentence everywhere (ADR-0017, #581)", () => {
+    // The owner's decision of 2026-12-28. The people interviewed, the reviewers and the works council read the same.
+    for (const [locale, folder, sentence] of [
+      [
+        "en",
+        "docs",
+        "The summary of the changes and the open points stay with the proposal without a time limit.",
+      ],
+      [
+        "de",
+        "docs/de",
+        "Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.",
+      ],
+    ]) {
+      const ui = JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`));
+      const notice = ui.interview.participant.retention;
+      expect(notice, `${locale}: the notice before an interview`).toContain(sentence);
+      const deleted = ui.proposals.interview.transcriptState.pruned;
+      expect(deleted, `${locale}: the review page`).toContain(sentence);
+      for (const page of [
+        "operate/ai-assistant.md",
+        "operate/security.md",
+        "operate/running.md",
+        "use/interview.md",
+        "use/review-and-decide.md",
+      ])
+        expect(squash(read(`${folder}/${page}`)), `${folder}/${page}`).toContain(sentence);
+    }
+  });
+
+  test("the one table of AI uses names every switch of the code, and the overviews link to it (#581)", () => {
+    const settings = read("packages/api-contract/src/ai-settings.ts");
+    const switches = [
+      .../AI_USE_SWITCHES = \[([^\]]+)\]/.exec(settings)[1].matchAll(/"(\w+)"/g),
+    ].map(([, name]) => name);
+    expect(switches.length).toBeGreaterThan(1);
+    for (const [locale, folder, heading, anchor, planned] of [
+      ["en", "docs/operate", "## AI in C4visual", "ai-in-c4visual", "Planned"],
+      ["de", "docs/de/operate", "## KI in C4visual", "ki-in-c4visual", "Geplant"],
+    ]) {
+      const guide = read(`${folder}/ai-assistant.md`);
+      const [table] = guide.slice(guide.indexOf(`\n${heading}\n`)).match(/(?:^\|.*\n)+/m);
+      const rows = table
+        .trim()
+        .split("\n")
+        .slice(2)
+        .map((row) => row.slice(2, -2).split(" | "));
+      // Before the first other section: an admin finds it without scrolling.
+      expect(guide.indexOf("\n## ")).toBe(guide.indexOf(`\n${heading}\n`));
+      for (const row of rows) expect(row, row[0]).toHaveLength(5);
+      const ui = JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`)).admin.aiSettings;
+      for (const name of switches)
+        expect(rows.map((row) => row[4])).toContain(`„${ui.uses[name].label}“`);
+      expect(guide).toContain(`„${ui.enable}“`);
+      // Interview, review, document, test cases, process, and what is planned.
+      expect(rows).toHaveLength(6);
+      expect(rows.at(-1)[0]).toContain(planned);
+      for (const page of ["security.md", "running.md"])
+        expect(read(`${folder}/${page}`), page).toContain(`(ai-assistant.md#${anchor})`);
+    }
   });
 
   test("the admin page's data notice names the inviter's focus, as the guide's list does", () => {
@@ -1366,14 +1422,12 @@ describe("the operator guides agree with the code (#430)", () => {
 
   test("the review report lists name the linked process of a step (#497)", () => {
     const squash = (path) => read(path).replace(/\s+/g, " ");
-    for (const page of ["ai-assistant.md", "security.md"]) {
-      expect(squash(`docs/operate/${page}`), page).toContain(
-        "the linked process that describes a step (its key and name)",
-      );
-      expect(squash(`docs/de/operate/${page}`), page).toContain(
-        "dem verknüpften Prozess, der einen Schritt beschreibt (sein Schlüssel und Name)",
-      );
-    }
+    expect(squash("docs/operate/ai-assistant.md")).toContain(
+      "the linked process that describes a step (its key and name)",
+    );
+    expect(squash("docs/de/operate/ai-assistant.md")).toContain(
+      "dem verknüpften Prozess, der einen Schritt beschreibt (sein Schlüssel und Name)",
+    );
   });
 
   test("the list of what a review does not send excepts the processes a finding names (#497)", () => {
@@ -1381,14 +1435,8 @@ describe("the operator guides agree with the code (#430)", () => {
     expect(squash("docs/operate/ai-assistant.md")).toContain(
       "the keys of processes that a finding's text names",
     );
-    expect(squash("docs/operate/security.md")).toContain(
-      "a finding's text can hold the keys of further processes",
-    );
     expect(squash("docs/de/operate/ai-assistant.md")).toContain(
       "die Schlüssel der Prozesse, die der Text eines Befunds nennt",
-    );
-    expect(squash("docs/de/operate/security.md")).toContain(
-      "der Text eines Befunds kann die Schlüssel weiterer Prozesse enthalten",
     );
   });
 

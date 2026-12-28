@@ -296,6 +296,9 @@ What makes a text helpful is on one page: [Write an instruction that helps](writ
 **Delete document** stands below the text. When somebody asks for changes to your proposal (a Rückfrage), **Change proposal** leads
 back to your text, and the correction goes into the same proposal.
 
+*A draft instead of an empty page:* where your admin has switched it on, **Draft with AI** writes a first text from your files, and **Revise with AI**
+adapts one to a changed step ([Have the AI draft instructions and test cases](ai-drafts.md)).
+
 If approving does not work, for example because `main` has just changed, your text is not lost: it waits as a proposal, and
 the dialog says why. An Expert saves a text directly; it then reads **Taken over by … on …** until your department confirms it.
 

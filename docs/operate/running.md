@@ -307,6 +307,8 @@ By the types of the „Type“ filter:
   settings and every „Check connection“ with its answer, a change of the project briefing, each
   AI review of a value stream (by a person or the weekly schedule) and each change of a value
   stream's review schedule ([AI assistant](ai-assistant.md)).
+  Also each draft of a document or of test cases somebody asked the AI for (the person, the document or the process and step, and
+  the version; never a file's name, the note or a text).
 - **„Mirror“** („Spiegelung“): each „Sync now“ ([Push mirror](git-and-mirror.md#push-mirror)).
 - **„Email“** („E-Mail“): each notification mail queued for a person (its kind, the proposal and
   the recipient, never the address or the text) and each test mail an admin sent
@@ -353,7 +355,13 @@ no. 6**, which needs the works council's co-determination, usually as a works ag
 changes and access settings, not performance control), who reads it (admins only), the retention
 (`C4V_AUDIT_RETENTION_DAYS`) and how employees are informed. The GDPR applies as well (purpose,
 retention, information of the people concerned); include the log in the record of processing
-activities. This note is no legal advice; ask your data protection officer.
+activities.
+
+The AI uses are a second point for the works council: [AI in C4visual](ai-assistant.md#ai-in-c4visual) lists each with what is sent, what is kept
+and who may use it. One point to name: the conversation of a sent
+interview is deleted after its period, not everything is. The summary of the changes and the open points stay with the proposal without a time limit. The names under instructions and the reports of readers are a third ([Before the first import](documents.md#before-the-first-import)).
+
+This note is no legal advice; ask your data protection officer.
 
 ## Personal data
 

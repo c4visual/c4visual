@@ -7,7 +7,7 @@
 // The Playwright project `demo-case` on a stack of its own (`pnpm e2e --demo -- --project demo-case`, CI job e2e): the
 // case changes `main`, and the guides' screenshots of the other demo stack show `main` as it was loaded.
 import type { Page, TestInfo } from "@playwright/test";
-import { adminCredentials, BASE_URL } from "../support/env";
+import { demoAdmin, saveAndApprove } from "../support/demo-case";
 import { OIDC_USERS, signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
@@ -42,10 +42,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 }
 
 test("the admin loads the demo company", async ({ playwright }) => {
-  const admin = await playwright.request.newContext({ baseURL: BASE_URL });
-  expect((await admin.post("/api/v1/auth/login", { data: adminCredentials() })).status()).toBe(200);
-  const loaded = await admin.post("/api/v1/admin/demo");
-  expect(loaded.status(), await loaded.text()).toBe(201);
+  const admin = await demoAdmin(playwright);
   await admin.dispose();
 });
 
@@ -257,16 +254,7 @@ async function writeAndApprove(page: Page, line: string, words: string) {
     .click();
   await page.keyboard.press("End");
   await page.keyboard.type(words);
-  await page
-    .getByRole("button", { name: t("documents.write.saveButton"), exact: true })
-    .first()
-    .click();
-  const saving = page.getByRole("dialog", { name: t("documents.write.save.title"), exact: true });
-  await saving.getByRole("button", { name: t("edit.submit.approve"), exact: true }).click();
-  await expect(saving.getByText(t("documents.write.save.approved"), { exact: true })).toBeVisible();
-  await saving
-    .getByRole("button", { name: t("proposals.local.promote.close"), exact: true })
-    .click();
+  await saveAndApprove(page);
 }
 
 test("the scenario moves a step to a new ERP: the Key-User revises its instruction and approves it", async ({

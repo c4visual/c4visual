@@ -338,7 +338,9 @@ Bereich **Aus dem Interview**:
 | **Gespeicherte Änderungen** | Was die Person vor dem Senden bestätigt hat, in einfachen Worten |
 | **Offene Punkte** | Was das Interview offen ließ. Klären Sie diese vor der Übernahme. |
 | **Freitext — besonders prüfen** | Text, den der Assistent direkt in die `.c4v`-Datei der Abteilung geschrieben hat, wo keine geführte Bearbeitung passt. Er hat die Prüfung **Keine neuen Fehler** bestanden, aber lesen Sie ihn Zeile für Zeile. |
-| **Interview-Transkript (nur lesen)** | Der Chat selbst, für Experten und Admins, bis die Installation ihn löscht (standardmäßig 90 Tage nach dem Schließen des Vorschlags), und für die befragte Person, solange der Vorschlag offen ist |
+| **Interview-Transkript (nur lesen)** | Der Chat selbst, für Experten und Admins, bis die Installation ihn löscht (standardmäßig 90 Tage, nachdem der Vorschlag übernommen oder abgelehnt ist), und für die befragte Person, solange der Vorschlag offen ist |
+
+Ist das Gespräch gelöscht, sagt der Bereich das und zeigt weiter die anderen Teile. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.
 
 Die befragte Person liest und antwortet nur; sie kann weder die Dateien ändern noch den Vorschlag
 zurückziehen. Den Rest machen also Sie:

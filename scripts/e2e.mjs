@@ -21,7 +21,8 @@
 // which needs a repository without refs and so a stack of its own, and after it `guides` (the user
 // guides' screenshots of the demo company): `pnpm e2e --demo -- --project guides` (CI job e2e runs
 // it after the suite). `--demo -- --project demo-case` runs the case that changes the demo company,
-// again on a fresh stack. `--public-demo` starts the stack as a public demo (C4V_PUBLIC_DEMO=true with
+// again on a fresh stack. Both have the stand-in AI of `--interview-mock` on the port above --port, with the AI switched off
+// as after an install, until a spec turns it on (#581). `--public-demo` starts the stack as a public demo (C4V_PUBLIC_DEMO=true with
 // the local admin's flag, ADR-0037) without the mock IdP, which the mode refuses, and defines the
 // Playwright project `public-demo`: `pnpm e2e --public-demo -- --project public-demo`.
 // `--retake-guides` starts the `--demo` stack and takes the changed pictures of docs/img/ again, in
@@ -106,8 +107,11 @@ export function parseArgs(argv) {
   if (options.port < 2) {
     throw new Error("--port needs a port number above 1 (the mock IdP listens on the one below)");
   }
-  if (mockFlags && options.port === 65535)
-    throw new Error("--interview-mock needs a port below 65535");
+  const standInAi = mockFlags + demoFlags + retakeFlags > 0;
+  if (standInAi && options.port === 65535)
+    throw new Error(
+      "--interview-mock and --demo need a port below 65535 (the stand-in AI's is the one above)",
+    );
   return {
     ...options,
     ...(mockFlags ? { interviewMock: true } : {}),
@@ -142,6 +146,9 @@ async function main(options) {
   // Requests and the browser use the address the stack is published on (127.0.0.1, compose.yaml's
   // default bind address), so the public URL is the same origin.
   const oidc = oidcSettings(options.port);
+  // The scripted stand-in for the AI provider: the demo company's stacks have it too (#581).
+  const standInAi = options.interviewMock || options.demo;
+
   const stack = createStack({
     project: options.project,
     image: options.image,
@@ -150,12 +157,12 @@ async function main(options) {
     // A public demo refuses OIDC (ADR-0037): its stack is compose.yaml alone.
     files: options.publicDemo
       ? []
-      : [OIDC_COMPOSE_FILE, ...(options.interviewMock ? [INTERVIEW_COMPOSE_FILE] : [])],
+      : [OIDC_COMPOSE_FILE, ...(standInAi ? [INTERVIEW_COMPOSE_FILE] : [])],
     env: options.publicDemo
       ? PUBLIC_DEMO_SETTINGS
       : {
           ...oidc.env,
-          ...(options.interviewMock ? interviewMockSettings(options.port) : {}),
+          ...(standInAi ? interviewMockSettings(options.port) : {}),
           ...(options.demo ? DEMO_SETTINGS : {}),
         },
   });
@@ -168,10 +175,9 @@ async function main(options) {
     }
     // The mock IdP's small image, also with --no-build: it has to match this checkout.
     if (!options.publicDemo) {
-      await stack.compose(
-        ["build", "mock-oidc", ...(options.interviewMock ? ["mock-anthropic"] : [])],
-        { inherit: true },
-      );
+      await stack.compose(["build", "mock-oidc", ...(standInAi ? ["mock-anthropic"] : [])], {
+        inherit: true,
+      });
     }
     await stack.hashAdmin();
 
@@ -186,7 +192,7 @@ async function main(options) {
       C4V_E2E_ADMIN_PASSWORD: stack.admin.password,
       C4V_E2E_OIDC_URL: oidc.origin,
       C4V_E2E_INTERVIEW_MOCK: options.interviewMock ? "1" : "",
-      C4V_E2E_MOCK_ORIGIN: options.interviewMock ? `http://127.0.0.1:${options.port + 1}` : "",
+      C4V_E2E_MOCK_ORIGIN: standInAi ? `http://127.0.0.1:${options.port + 1}` : "",
       // The Playwright projects `demo` and `guides`: "Beispielunternehmen laden"
       // needs a repository without refs, so it runs on a stack of its own, never beside the
       // upload setup.

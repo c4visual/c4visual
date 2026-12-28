@@ -9,8 +9,11 @@
 // (apps/web/notes/compose-interview-lifecycle.md, Guide screenshots).
 
 import { fileURLToPath } from "node:url";
+import { AiSettingsResponse, TestCaseDraftBasis } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { programSteps } from "../interview/scenario";
+import { furtherTestCases, INSTRUCTION_POINTS, revisedInstruction } from "../support/ai-drafts";
 import {
   fixProcessComments,
   fixReviewHistory,
@@ -464,5 +467,89 @@ for (const locale of LOCALES) {
       });
       await shoot(page, "system-dependents", locale);
     });
+
+    test(`AI drafts: an instruction revised for the new ERP (${locale})`, async ({ page }) => {
+      await withAiDrafts(page, async () => {
+        const document = encodeURIComponent("document:einkauf.bestellung_anlegen");
+        await page.goto(
+          `/r/${encodeURIComponent(SCENARIO)}/instructions/draft?document=${document}`,
+        );
+        await programSteps(page.request, [revisedInstruction]);
+        await page
+          .getByRole("checkbox", { name: tr("documents.aiDraft.notice.confirm"), exact: true })
+          .check();
+        await page
+          .getByRole("button", { name: tr("documents.aiDraft.start"), exact: true })
+          .click();
+        // It opens with what the AI changed; the picture shows the text with an open point, the panel at the window's top.
+        const panel = page.locator("[data-ai-draft]");
+        await expect(panel.locator('[data-open-points="2"]')).toBeVisible();
+        await page
+          .getByRole("group", { name: tr("documents.write.view"), exact: true })
+          .getByRole("button", { name: tr("documents.write.visual"), exact: true })
+          .click();
+        const text = page.getByRole("textbox", { name: tr("documents.write.text") });
+        await expect(text.getByText(INSTRUCTION_POINTS[0].open)).toBeVisible();
+        await toTop(panel);
+        await shoot(page, "ai-revision", locale);
+      });
+    });
+
+    test(`AI drafts: a proposed test case (${locale})`, async ({ page }) => {
+      await withAiDrafts(page, async () => {
+        const process = encodeURIComponent("process:p2p");
+        await page.goto(
+          `/r/${encodeURIComponent(SCENARIO)}/instructions/test-cases?process=${process}`,
+        );
+        await programSteps(page.request, [furtherTestCases]);
+        await page
+          .getByRole("checkbox", { name: tr("testCases.notice.confirm"), exact: true })
+          .check();
+        await page.getByRole("button", { name: tr("testCases.run.start"), exact: true }).click();
+        const proposed = page.locator("[data-proposed-case]");
+        await expect(proposed).toHaveCount(1);
+        await proposed.getByRole("checkbox").check();
+        await toTop(page.getByRole("heading", { level: 1 }));
+        await shoot(page, "ai-test-cases", locale);
+      });
+    });
   });
+}
+
+/** Scrolls until `element` stands at the window's top and nothing keeps the focus. */
+async function toTop(element: Locator) {
+  await element.evaluate((node) => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    node.scrollIntoView({ block: "start" });
+  });
+}
+
+/**
+ * Runs `shots` with the drafts of the AI switched on (#581). Afterwards the drafts are gone and the settings are the ones of the
+ * loaded demo company again, so no other picture shows the buttons.
+ */
+async function withAiDrafts(page: Page, shots: () => Promise<void>) {
+  await showMode(page, "keyuser");
+  const { request } = page;
+
+  const read = await request.get("/api/v1/admin/ai");
+  expect(read.status(), await read.text()).toBe(200);
+  const { settings } = AiSettingsResponse.parse(await read.json());
+  const save = async (data: AiSettingsResponse["settings"]) =>
+    expect((await request.put("/api/v1/admin/ai", { data })).status()).toBe(200);
+  await save({ ...settings, enabled: true, documentDraftsEnabled: true });
+  try {
+    await shots();
+  } finally {
+    const { drafts } = (await (await request.get("/api/v1/document-drafts")).json()) as {
+      drafts: { id: string }[];
+    };
+    for (const { id } of drafts) await request.delete(`/api/v1/document-drafts/${id}`);
+    const basis = await request.get(
+      `/api/v1/refs/${encodeURIComponent(SCENARIO)}/processes/${encodeURIComponent("process:p2p")}/test-case-draft?locale=de`,
+    );
+    const { draft } = TestCaseDraftBasis.parse(await basis.json());
+    if (draft !== null) await request.delete(`/api/v1/test-case-drafts/${draft.id}`);
+    await save(settings);
+  }
 }

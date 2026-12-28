@@ -34,9 +34,6 @@ findet sie bei einem Schritt.
   **Prozess daraus entwerfen** auf der Seite **Anleitungen** den KI-Assistenten den Prozess entwerfen und jede Anweisung an
   ihren Schritt stellen ([Ein Interview zu Anleitungen](interview.md#ein-interview-zu-anleitungen)). Die Texte gehen an den
   KI-Anbieter: Nehmen Sie Namen und Kundendaten vorher heraus.
-- *Mit dem Interview*, wo der KI-Assistent eingeschaltet ist: Starten Sie ein Interview, fügen Sie den Text einer
-  Anweisung in **Ihre Antwort** ein und bitten Sie um den Prozess dahinter. Nehmen Sie Namen und Kundendaten vorher heraus: Der
-  Text geht an den KI-Anbieter ([Das Abteilungsinterview](interview.md#die-fragen-beantworten)).
 
 Beginnen Sie mit den Prozessen Ihrer Wertströme. Die Seite eines solchen Prozesses sagt, wenn er keine Arbeitsanweisung
 hat. Sobald Ihre Abteilung die erste hat, warnt auch **Mein Bereich** bei jedem ihrer Prozesse auf einem Wertstrom, dem
@@ -97,6 +94,7 @@ Schritt. Für ein ganzes Projekt:
 
 Für neue Anweisungen gibt es Word-Vorlagen und eine Seite Anleitung: [Eine Anweisung schreiben, die hilft](write-instructions.md).
 Ein neuer Text oder eine kleine Korrektur braucht keine Word-Datei: [Schreiben Sie sie in C4visual](keep-your-department-current.md#eine-anleitung-schreiben-oder-korrigieren).
+Sie haben nur Folien oder Bildschirmfotos? Wo der Admin es eingeschaltet hat, [entwirft die KI daraus einen Text](ai-drafts.md#aus-ihren-dateien-einen-entwurf-bekommen).
 
 ## Für ein System schreiben, das erst noch kommt
 
@@ -130,13 +128,17 @@ dem Grund und ihrem Stand ([Welche Anleitungen betroffen sind](scenarios.md#welc
 3. Ein Key-User öffnet ein Dokument aus der Liste und korrigiert es, oder er bestätigt es mit **Gilt weiterhin**. Nach der Freigabe
    steht in der Zeile **Fertig**. Hat eine Abteilung keinen Key-User, bleibt sie bei **Übernommen**, auch wenn ein Experte den Text bestätigt
    hat: Benennen Sie dort vor dem Go-live einen Key-User.
+4. Viele Texte zu überarbeiten? Wo es eingeschaltet ist, macht **Mit KI überarbeiten** in der Zeile einen ersten Entwurf für den neuen Schritt
+   ([Einen Text überarbeiten, wenn sich sein Schritt geändert hat](ai-drafts.md#einen-text-überarbeiten-wenn-sich-sein-schritt-geändert-hat)). Jeden davon
+   prüft trotzdem ein Mensch.
 
 Die Liste hält nichts auf. Ob Sie mit einer offenen Zeile live gehen, entscheidet das Projektteam.
 
 ### Den Testtag vorbereiten
 
 1. Stellen Sie in der Liste die **Art** auf **Testfall**. Darunter sagt **Geänderte Prozesse** zu jedem Prozess, wie viele Testfälle er
-   hat. Wo **kein Testfall** steht, entscheiden Sie, ob die Änderung einen wert ist, und schreiben ihn.
+   hat. Wo **kein Testfall** steht, entscheiden Sie, ob die Änderung einen wert ist, und schreiben ihn oder
+   [lassen sich welche vorschlagen](ai-drafts.md#testfälle-vorschlagen-lassen).
 2. Lassen Sie die Testfälle überarbeiten und freigeben wie die Arbeitsanweisungen. Sie beschreiben, was im *neuen* System passieren soll.
 3. **Exportieren** speichert die Liste als Excel, mit den Zeilen, die Sie sehen. Ergänzen Sie Spalten für wer was testet und für das
    Ergebnis: C4visual hält keine Testergebnisse fest.
@@ -147,7 +149,8 @@ Die Liste hält nichts auf. Ob Sie mit einer offenen Zeile live gehen, entscheid
 
 ::: tip Mit dem Beispielunternehmen ausprobieren
 Im Szenario `scenario/soll-2027` bekommt der Einkauf ein neues ERP. Dort nennt **Betroffene Dokumente** die Arbeitsanweisung *Bestellung
-anlegen* und ihren Testfall als **Nicht überarbeitet**. Überarbeitet hat sie noch niemand, das können also Sie tun. Die Anweisung zur Freigabe
+anlegen* und ihren Testfall als **Nicht überarbeitet**. Überarbeitet hat sie noch niemand, das können also Sie tun, von Hand oder
+[mit der KI](ai-drafts.md#ein-beispiel-der-einkauf-bekommt-ein-neues-erp). Die Anweisung zur Freigabe
 mit Unterschrift fehlt in der Liste: Ihr Schritt bleibt, wie er ist.
 :::
 

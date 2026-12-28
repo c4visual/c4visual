@@ -1118,14 +1118,20 @@ Each document comes with its state in the version that was read:
 | `unknown` | Not known here: a local folder or clone has neither approvals nor reports |
 
 `changed` says that something the document describes is no longer what it was when the text was approved, and `get_document` says
-what: the system of the step before and now, for example. The tools ask the client to tell you when a text is not approved, when its step has
-changed and when reports of readers are open. Whether it does is up to the client, so ask it.
+what: the system of the step before and now, for example. The tools ask the client to tell you first, before any advice, when a text is not approved, when its
+step has changed and when reports of readers are open. Whether it does is up to the client, so ask it.
 
 The client cannot report a mistake itself. It gives you the address of the document's page or of the process page, where you report it
 ([Say that something is wrong or missing](../use/read-the-architecture.md#say-that-something-is-wrong-or-missing)). The page of a snapshot or of a single commit takes no
 reports: open `main` there. These answers do not name who wrote, approved or confirmed a document, and hold no text of a report, no picture and
 no uploaded Word file: a picture stands in the text as its description. Only `get_proposal` names people, as for every proposal: who
 proposed a change of a document and who merged it.
+
+### Your company's own data beside C4visual
+
+C4visual knows how a step is done, not today's orders or tickets. For those your IT can connect an MCP server of its own to the same client, best a
+read-only one: the client then reads the rule here and the figures there. C4visual does not get the figures. The client's own AI provider gets what the client
+reads from both ([Which AI an MCP client uses](#which-ai-an-mcp-client-uses)).
 
 ### KPIs and the data model
 

@@ -319,6 +319,9 @@ Zwischenablage. Was einen Text hilfreich macht, steht auf einer Seite: [Eine Anw
 um oder ordnen es einem anderen Schritt zu, **Dokument löschen** steht unter dem Text. Hat jemand eine Rückfrage zu Ihrem
 Vorschlag, führt **Vorschlag ändern** wieder zu Ihrem Text, und die Korrektur kommt in denselben Vorschlag.
 
+*Ein Entwurf statt einer leeren Seite:* Wo Ihr Admin es eingeschaltet hat, schreibt **Mit KI entwerfen** aus Ihren Dateien einen ersten Text, und
+**Mit KI überarbeiten** passt einen an einen geänderten Schritt an ([Anweisungen und Testfälle von der KI entwerfen lassen](ai-drafts.md)).
+
 Klappt das Freigeben nicht, etwa weil sich `main` gerade geändert hat, geht Ihr Text nicht verloren: Er wartet als Vorschlag,
 und der Dialog nennt den Grund. Ein Experte speichert einen Text direkt; dann steht **Übernommen von … am …** darüber, bis Ihre
 Abteilung ihn bestätigt.

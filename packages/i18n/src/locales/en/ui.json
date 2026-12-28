@@ -441,7 +441,7 @@
         },
         "mainOff": "Available once the AI assistant is enabled.",
         "processDraftsEnabled": {
-          "hint": "Draft a process from the instructions of a department in the interview. The texts go to the provider again with every answer: with a full set (10 instructions, 100 KB) about 70,000 more tokens per answer. They count towards the limit of the interview and of the month.",
+          "hint": "Draft a process from the instructions of a department in the interview. The texts go to the provider again with every answer: with a full set (10 instructions, 100 KB) about 130,000 more tokens per answer. They count towards the limit of the interview and of the month.",
           "label": "Draft processes from instructions"
         },
         "title": "Single AI functions"

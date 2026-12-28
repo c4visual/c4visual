@@ -34,9 +34,6 @@ finds it at a step.
   **Draft a process from these** on the page **Instructions** lets the AI assistant draft the process and put each
   instruction at its step ([An interview about instructions](interview.md#an-interview-about-instructions)). The texts go
   to the AI provider: take out names and customer data first.
-- *With the interview*, where the AI assistant is on: start an interview, paste the text of an instruction into **Your
-  answer** and ask for the process behind it. Take out names and customer data first: the text goes to the AI provider
-  ([The department interview](interview.md#answer-the-questions)).
 
 Start with the processes on your value streams. The page of such a process tells you when it has no work instruction.
 Once your department has its first one, **My area** also warns about each of its processes on a value stream that has none.
@@ -95,6 +92,7 @@ project:
 
 For new instructions there are Word templates and a one-page guide: [Write an instruction that helps](write-instructions.md).
 A new text or a small correction needs no Word file: [write it in C4visual](keep-your-department-current.md#write-or-correct-an-instruction).
+Only slides or screenshots? Where the admin has switched it on, [the AI drafts a text from them](ai-drafts.md#get-a-draft-from-your-files).
 
 ## Write for a system that is still to come
 
@@ -125,13 +123,16 @@ with the reason and its state ([Which instructions are affected](scenarios.md#wh
 3. A key user opens a document from the list and corrects it, or confirms it with **Still valid**. After the approval its
    row reads **Ready**. In a department without a key user it stays at **Taken over**, also when an Expert has confirmed the text: name a key
    user there before the go-live.
+4. Many texts to revise? Where it is switched on, **Revise with AI** in the row makes a first draft for the new step
+   ([Revise a text when its step has changed](ai-drafts.md#revise-a-text-when-its-step-has-changed)). A person still checks each one.
 
 The list holds up nothing. Whether you go live with an open row is for the project team to decide.
 
 ### Prepare the test day
 
 1. In the list, set **Kind** to **Test case**. Below it, **Changed processes** says for each process how many test cases it has. Where
-   **no test case** stands, decide whether the change is worth one, and write it.
+   **no test case** stands, decide whether the change is worth one, and write it or
+   [have some proposed](ai-drafts.md#have-test-cases-proposed).
 2. Have the test cases revised and approved like the instructions. They describe what should happen in the *new* system.
 3. **Export** saves the list as Excel, with the rows you see. Add columns for who tests what and for the result: C4visual keeps no
    test results.
@@ -142,7 +143,8 @@ The list holds up nothing. Whether you go live with an open row is for the proje
 
 ::: tip Try it with the demo company
 In the scenario `scenario/soll-2027`, purchasing gets a new ERP. **Affected documents** there lists the instruction *Bestellung
-anlegen* and its test case as **Not revised**. Nobody has revised them yet, so you can. The instruction for the approval by signature
+anlegen* and its test case as **Not revised**. Nobody has revised them yet, so you can, by hand or
+[with the AI](ai-drafts.md#an-example-purchasing-gets-a-new-erp). The instruction for the approval by signature
 is not in the list: its step stays as it is.
 :::
 

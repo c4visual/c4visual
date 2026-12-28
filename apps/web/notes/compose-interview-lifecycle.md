@@ -28,7 +28,9 @@ node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo --image c4vis
 `--demo` sets `C4V_E2E_DEMO=1`, which alone defines the `demo` project (no dependencies, one
 worker, no stored session: the spec signs the local admin in itself) and the `guides` project
 after it (the guide screenshots, below); the read-only `chromium` project ignores `demo/**` and
-`guides/**`. `--demo` and `--interview-mock` refuse each other. CI runs it last, after the public
+`guides/**`. `--demo` and `--interview-mock` refuse each other, but the `--demo` stack has the
+stand-in AI too, on the port above its own, with the AI switched off as after an install: `demo-case/ai-drafts.spec.ts` and the
+guide pictures of the drafts turn it on (#581). CI runs it last, after the public
 demo, from the same image, with `--project guides` (which runs `demo` first): its picture
 comparison is what fails most often, so nothing functional comes after it.
 

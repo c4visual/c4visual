@@ -441,7 +441,7 @@
         },
         "mainOff": "Erst möglich, wenn der KI-Assistent aktiviert ist.",
         "processDraftsEnabled": {
-          "hint": "Im Interview einen Prozess aus den Anleitungen einer Abteilung entwerfen. Die Texte gehen mit jeder Antwort erneut an den Anbieter: mit einem vollen Satz (10 Anleitungen, 100 KB) etwa 70.000 Tokens mehr je Antwort. Sie zählen zum Limit des Interviews und des Monats.",
+          "hint": "Im Interview einen Prozess aus den Anleitungen einer Abteilung entwerfen. Die Texte gehen mit jeder Antwort erneut an den Anbieter: mit einem vollen Satz (10 Anleitungen, 100 KB) etwa 130.000 Tokens mehr je Antwort. Sie zählen zum Limit des Interviews und des Monats.",
           "label": "Prozesse aus Anleitungen entwerfen"
         },
         "title": "Einzelne KI-Funktionen"

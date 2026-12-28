@@ -65,7 +65,7 @@ ist der Hinweis erledigt. Brauchen Sie jetzt Hilfe, steht vielleicht im Dialog, 
 ## Brauchen wir KI, um das Unternehmen zu modellieren?
 
 Nein. Formulare, Prozess-Editor, Tabellen-Import und Architekturdateien funktionieren ohne den
-Assistenten. Für Interviews muss er eingeschaltet sein. Lesen Sie vor dem Beginn den Datenhinweis;
+Assistenten, Anweisungen und Testfälle ebenso. Für Interviews und [Entwürfe von Texten](ai-drafts.md) muss er eingeschaltet sein. Lesen Sie vor dem Beginn den Datenhinweis;
 er erklärt, was übertragen wird und welche Aufbewahrung eingestellt ist. Die
 [Einrichtung](../operate/ai-assistant.md) übernimmt die IT, nicht die Person im Fachbereich.
 
