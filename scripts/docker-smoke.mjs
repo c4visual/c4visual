@@ -1397,7 +1397,8 @@ async function readWordFile(cookie, label) {
 
 /** Marks the work instruction's text as one that came from an AI draft; `null` from a release before 0.6.2. */
 async function markAiText(cookie) {
-  const { text } = (await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie })).json;
+  const { text } = (await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie }))
+    .json;
   const marked = await request("POST", "/api/v1/document-ai-texts", {
     cookie,
     body: { texts: [{ document: DOCUMENT, text }] },
