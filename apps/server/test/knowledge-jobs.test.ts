@@ -225,6 +225,43 @@ describe("the container stops", () => {
   });
 });
 
+describe("one of the two is updated after the other", () => {
+  test.each([false, true])(
+    "a job loses nothing by it (a file passes through: %s)",
+    async (passesInput) => {
+      const { database, handler, clock, jobs, take, row } = await setUp({ passesInput });
+      await jobs.addSelfTest(null);
+      const held = await take();
+      await jobs.addBatch(held, 1, {});
+      await database.db.update(knowledgeJobs).set({ failures: 2 });
+      let isUpdating = true;
+      const { db } = database;
+      const log = { info() {}, warn() {}, error() {} };
+      const now = () => new Date(clock.now);
+      const updated = new KnowledgeJobs({
+        db,
+        log,
+        now,
+        handlers: { "self-test": handler },
+        isUpdating: () => isUpdating,
+      });
+      if (!passesInput) await updated.watch();
+      for (let passed = 0; passed < LEASE_OVER; passed += KNOWLEDGE_WATCH_MS * 4) {
+        clock.now += KNOWLEDGE_WATCH_MS * 4;
+        await updated.watch();
+      }
+      if (passesInput) {
+        // Its file is gone, whatever the reason.
+        expect(await row()).toMatchObject({ status: "failed", reason: "file-needed-again" });
+        return;
+      }
+      expect(await row()).toMatchObject({ status: "waiting", failures: 2, lastBatch: 1 });
+      isUpdating = false;
+      expect(await updated.wait("other", NEVER)).toMatchObject({ id: held.id, next: 2 });
+    },
+  );
+});
+
 describe("the server stops", () => {
   test("a stop of the server, however long, is no failure: the run goes on with its lease", async () => {
     const { jobs, clock, take, row, restarted } = await setUp();

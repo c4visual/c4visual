@@ -19,7 +19,8 @@ expensive done.
   lease, so a stop of the server is no failure of the container.
 - A lease that ran out, or a job given up, counts one failure; a new batch sets the count to 0; the third in a row ends the
   job. A run that renews but sends nothing for 10 minutes loses the job (`stalled`), so nobody holds a lane for ever. One
-  picture too many is no progress. Without a credential on the server nobody looks after the jobs, so the start ends all open ones.
+  picture too many is no progress. A slow reader therefore sends a batch by time as well as by size (every 5 minutes at the latest),
+  however few pages it holds; the renewal carries no counter, because the server could not check it. Without a credential on the server nobody looks after the jobs, so the start ends all open ones.
 - **A file that passes through** (`passesInput`) is kept nowhere, so its job is never given out again: a stop on either side
   ends it with `file-needed-again`. At the start all of them end, the waiting ones, too.
 - A job given to a request that has gone meanwhile goes back without a failure.
@@ -36,8 +37,11 @@ state, so a page shows the state's reason, not the job's.
 
 **Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
 reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.
+**While one of the two is updated** and the other not yet, the page says so without calling it a fault, no job is given out, and one
+whose lease runs out meanwhile waits again without counting a failure.
 Somebody who asks with a wrong credential, or while the server has none, is mentioned on the page for 10 minutes and only until
-the right one is seen; anybody who reaches the port can cause that. What a stranger or a container that was taken over can make
+the right one is seen; anybody who reaches the port can cause that. The log has one line when it begins and one with the number of
+requests when it is over. What a stranger or a container that was taken over can make
 the server log or write is held back by `Seldom`. A request counts as over with its answer or its connection (`whenOver`): Node
 emits no `close` for an answer that still waited behind another one on the same connection.
 

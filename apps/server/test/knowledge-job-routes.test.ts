@@ -14,11 +14,11 @@ import {
 import type { InjectOptions } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
-import { KNOWLEDGE_GONE_MS } from "../src/knowledge-jobs/presence.ts";
+import { ContainerPresence, KNOWLEDGE_GONE_MS } from "../src/knowledge-jobs/presence.ts";
 import { addRoute, ROUTES } from "../src/routes/descriptors.ts";
 import { buildInfo } from "../src/version.ts";
 import { png } from "./fixtures/pictures.ts";
-import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
+import { ADMIN, sessionFor, type TestServer, testConfig, useTestServer } from "./helpers.ts";
 import { eventually } from "./waiting.ts";
 
 const startServer = useTestServer({ warm: true });
@@ -313,6 +313,32 @@ describe("what a container that was taken over cannot leave behind", () => {
   });
 });
 
+describe("the sign-in page, which the container reaches past the reverse proxy", () => {
+  test("an address it invents is not believed, and its failed sign-ins lock out nobody else", async () => {
+    // C4V_TRUST_PROXY is empty, as compose.yaml ships it.
+    expect(testConfig().trustProxy).toEqual([]);
+    const server = await withContainer();
+    const signIn = (remoteAddress: string, password: string, invented?: string) =>
+      server.app.inject({
+        method: "POST",
+        url: API.login.path,
+        remoteAddress,
+        headers: invented === undefined ? {} : { "x-forwarded-for": invented },
+        payload: { username: ADMIN.username, password },
+      });
+    const container = "172.19.0.3";
+    for (let i = 1; i <= 10; i++) {
+      expect((await signIn(container, "wrong password", `10.0.0.${i}`)).statusCode).toBe(401);
+    }
+    // Another invented address does not help it, and the right password would not either.
+    expect((await signIn(container, ADMIN.password, "10.0.0.99")).statusCode).toBe(429);
+    // Neither the proxy's address nor the ones it invented are held responsible.
+    for (const other of ["172.18.0.1", "10.0.0.1"]) {
+      expect((await signIn(other, ADMIN.password)).statusCode, other).toBe(200);
+    }
+  });
+});
+
 describe("versions", () => {
   test("a container of another version gets no job, and everybody is told", async () => {
     const server = await withContainer();
@@ -397,6 +423,43 @@ describe("the page for admins", () => {
     now += 1000;
     await ask(server, KNOWLEDGE_JOBS_PATHS.wait, { lane: "none" });
     expect(await page()).toMatchObject({ state: "connected", refusedAt: null });
+  });
+
+  test("a flood of wrong requests is two lines in the log: when it begins, and how many there were", async () => {
+    let now = Date.parse("2026-12-28T08:00:00Z");
+    const lines: string[] = [];
+    const log = (_details: object, message: string) => lines.push(message);
+    const numbers: object[] = [];
+    const presence = new ContainerPresence({
+      db: (await startServer.newDatabase()).db,
+      version: VERSION,
+      configured: true,
+      now: () => new Date(now),
+      log: {
+        info: (details, message) => {
+          numbers.push(details);
+          log(details, message);
+        },
+        warn: log,
+        error: log,
+      },
+    });
+    for (let i = 0; i < 500; i++) {
+      presence.refused();
+      presence.watch();
+      now += 60_000;
+    }
+    expect(lines).toHaveLength(1);
+    now += 10 * 60_000;
+    presence.watch();
+    presence.watch();
+    expect(lines).toEqual([
+      expect.stringContaining("with a wrong credential"),
+      "no more requests with a wrong credential",
+    ]);
+    expect(numbers).toEqual([{ requests: 500 }]);
+    presence.refused();
+    expect(lines).toHaveLength(3);
   });
 
   test("the health route knows nothing of the container", async () => {
