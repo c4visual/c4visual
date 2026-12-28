@@ -669,6 +669,16 @@ export {
   StartKnowledgeSiteRequest,
 } from "./knowledge-site";
 export {
+  KNOWLEDGE_HOLDS,
+  KNOWLEDGE_RHYTHMS,
+  KNOWLEDGE_UPDATE_WAITS,
+  type KnowledgeHold,
+  KnowledgeUpdates,
+  type KnowledgeUpdateWait,
+  ScheduleKnowledgeUpdatesRequest,
+  StartKnowledgeUpdateRequest,
+} from "./knowledge-updates";
+export {
   ChangePasswordRequest,
   CreateLocalAccountRequest,
   InvalidPasswordDetails,

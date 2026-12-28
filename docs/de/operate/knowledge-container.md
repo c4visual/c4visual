@@ -124,6 +124,10 @@ Wiki aus dessen Seiten füllen ([Wissensquellen](customization.md#wissensquellen
 oder mehr. Es geht im Hintergrund weiter, übersteht Neustarts, und ein Experte kann es anhalten und weitergehen lassen. Ein MediaWiki fragt er über dessen Schnittstelle (`api.php`), wenn die `robots.txt` das erlaubt: erst nach der Liste der Artikel, dann nach einem nach dem anderen. Viele große Wikis verbieten es; sie liest er Seite für Seite. Nach einem Rechtevorbehalt sieht er zu Beginn jedes Laufs auf der Seite nach, die Sie nennen; einen, der nur an einem einzelnen Artikel steht, sieht er Seite für Seite, aber nicht über die Schnittstelle. Er meldet sich nirgends an und sendet keine Cookies. **Hinaus gehen** die Adressen der Seiten,
 der Name `C4visual` mit der Version und Ihre Kontaktadresse. Der Betreiber der Website sieht Ihre Adresse im Internet und was gelesen wird.
 
+**Noch einmal lesen:** Ist eine Website in Verwendung, findet ein Experte an der Quelle „Jetzt aktualisieren“ und „Automatisch aktualisieren“: nie, wöchentlich oder monatlich. Es steht auf „Nie“, bis jemand etwas anderes wählt. Jedes Mal zählen die Hosts, die dann erlaubt sind, und die `robots.txt` der Website.
+Eine fällige Aktualisierung wartet, wenn der Container aus ist, eine andere Website gelesen wird oder ein vorbereiteter Stand offen ist, und läuft danach einmal. Ist sie fertig, wird sie von selbst verwendet. Ein Experte entscheidet, wenn sie unvollständig ist, weniger als halb so viele Seiten hat wie bisher,
+eine andere Lizenz nennt oder neuen Text an einer Stelle hat, an der früher eine Seite endgültig entfernt wurde. Was wartet, steht unter „Zu erledigen“.
+
 **Was ihn aufhält und niemand übergehen kann:** ein Verbot in der `robots.txt` der Website; ein Rechtevorbehalt, den Maschinen lesen können (`tdmrep.json`, der Header oder das Meta-Tag `tdm-reservation` und
 Kennzeichen, die die Nutzung durch eine KI oder eine Kopie verbieten); und eine Prüfung, ob ein Mensch liest. Dann, und für ein Wiki hinter einer Anmeldung oder im eigenen Netz, ist eine Zip-Datei mit den Seiten der Weg.
 

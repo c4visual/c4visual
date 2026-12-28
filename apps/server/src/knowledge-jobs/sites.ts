@@ -42,7 +42,7 @@ import {
   pageKey,
   type Within,
 } from "../knowledge/entrance.ts";
-import { openState, type StateRow } from "../knowledge/rows.ts";
+import { lockState, openState, type StateRow } from "../knowledge/rows.ts";
 import { parentsByAddress } from "../knowledge/tree.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import type { KnowledgeJobHandler, KnowledgeJobRow, TakenPicture } from "./kinds.ts";
@@ -605,6 +605,12 @@ export class KnowledgeSites {
       .where(eq(knowledgeSites.state, state.id));
     await this.busy(() =>
       this.db.transaction(async (tx) => {
+        // Somebody acts: „Zu erledigen“ need not tell any more that updates come to nothing. Locked, or the schedule could throw this very reading away meanwhile.
+        await tx
+          .update(knowledgeSources)
+          .set({ updateHaltedAt: null })
+          .where(eq(knowledgeSources.id, source));
+        if ((await lockState(tx, state.id))?.status !== "filling") throw notFound();
         await tx
           .update(knowledgeSites)
           .set({ byPerson: false, closed: null })
