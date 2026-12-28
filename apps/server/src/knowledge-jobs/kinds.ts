@@ -124,15 +124,15 @@ export const selfTest = (db: Database): KnowledgeJobHandler => ({
   },
 });
 
-/**
- * A file that passes through the server into a process of its own in the container (`file-passage.ts`). Its reader so far is
- * `probe`: one batch that says how long the file was and its SHA-256, kept with the job.
- */
-export const fileJob = (db: Database): KnowledgeJobHandler => ({
-  lane: "other",
-  passesInput: true,
+/** What the server does with what one reader takes out of a file: a {@link KnowledgeJobHandler} without what all files share. */
+export type FileReaderHandler = Pick<
+  KnowledgeJobHandler,
+  "limits" | "addPicture" | "addBatch" | "end"
+>;
+
+/** The reader `probe`: one batch that says how long the file was and its SHA-256, kept with the job. */
+const probe = (db: Database): FileReaderHandler => ({
   limits: () => ({ batches: 1, pictures: 0 }),
-  offer: (job) => ({ kind: "file", parameters: FileJobParameters.parse(job.parameters) }),
   addPicture: async () => ({ answer: { lost: "type" } }),
   async addBatch(job, _number, body, counted) {
     const parsed = ProbeBatch.safeParse(body);
@@ -151,9 +151,29 @@ export const fileJob = (db: Database): KnowledgeJobHandler => ({
   },
 });
 
+/** What is done with a file, by its reader. */
+export type FileReaderHandlers = Readonly<Record<FileJobParameters["reader"], FileReaderHandler>>;
+
+/**
+ * A file that passes through the server into a process of its own in the container (`file-passage.ts`). What comes back goes to the
+ * handler of its reader.
+ */
+export const fileJob = (readers: FileReaderHandlers): KnowledgeJobHandler => {
+  const of = (job: KnowledgeJobRow) => readers[FileJobParameters.parse(job.parameters).reader];
+  return {
+    lane: "other",
+    passesInput: true,
+    limits: (job) => of(job).limits(job),
+    offer: (job) => ({ kind: "file", parameters: FileJobParameters.parse(job.parameters) }),
+    addPicture: (job, bytes) => of(job).addPicture(job, bytes),
+    addBatch: (job, number, body, counted) => of(job).addBatch(job, number, body, counted),
+    end: (job, how, settled) => of(job).end(job, how, settled),
+  };
+};
+
 export const knowledgeJobHandlers = (
   db: Database,
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
-  file: fileJob(db),
+  file: fileJob({ probe: probe(db) }),
 });

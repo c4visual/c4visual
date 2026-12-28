@@ -559,6 +559,8 @@ export {
   KnowledgeTreeQuery,
   KnowledgeTreeResponse,
   KnowledgeUnread,
+  KnowledgeUploadParams,
+  KnowledgeUploadResponse,
   KnowledgeWhichQuery,
   MoveKnowledgeSourceRequest,
   RefuseKnowledgeStateRequest,

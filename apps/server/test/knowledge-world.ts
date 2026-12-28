@@ -68,6 +68,7 @@ export async function knowledgeWorld(
         textBytes: MB,
         pictureBytes: MB,
         allPictureBytes: MB,
+        fileBytes: MB,
         ...options.limits,
       },
       ...(options.container === undefined

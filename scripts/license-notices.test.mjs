@@ -123,3 +123,18 @@ test("refuses a bundled module whose package has no name and version", () => {
   const module = writePackage(path.join(root, "node_modules", "broken"), { private: true });
   expect(() => bundledPackages([module])).toThrow(/no package\.json with a name and a version/);
 });
+
+test("prints the licenses a package keeps in a folder for the code it has bundled itself", () => {
+  const dir = path.join(tempDir(), "node_modules", "reader");
+  const module = writePackage(
+    dir,
+    { name: "reader", version: "1.0.0", license: "MIT" },
+    { LICENSE: "Reader license" },
+  );
+  mkdirSync(path.join(dir, "dist", "licenses"), { recursive: true });
+  writeFileSync(path.join(dir, "dist", "licenses", "LICENSE_DECODER"), "Decoder license");
+  expect(bundledPackages([module])[0]?.files).toEqual([
+    { name: "dist/licenses/LICENSE_DECODER", text: "Decoder license" },
+    { name: "LICENSE", text: "Reader license" },
+  ]);
+});

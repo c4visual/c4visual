@@ -503,6 +503,8 @@ test("the package exports exactly the documented runtime API", () => {
     "KnowledgeTreeQuery",
     "KnowledgeTreeResponse",
     "KnowledgeUnread",
+    "KnowledgeUploadParams",
+    "KnowledgeUploadResponse",
     "KnowledgeVersion",
     "KnowledgeWhichQuery",
     "LANE_PERFORMER_DESCRIPTION",
