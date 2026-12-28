@@ -252,6 +252,19 @@ importers:
         specifier: ^3.5.48
         version: 3.5.48(typescript@7.1.2)
 
+  apps/knowledge:
+    dependencies:
+      '@c4visual/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
   apps/server:
     dependencies:
       '@anthropic-ai/sdk':

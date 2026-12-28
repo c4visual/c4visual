@@ -1,0 +1,143 @@
+import { z } from "zod";
+import { PictureHash } from "./pictures";
+
+// What the knowledge container and the server say to each other (ADR-0053 §3). The container asks, the server
+// never calls it. Everything the container sends is foreign input: strict shapes, numbers and fixed codes, no
+// free text. These are no routes of the REST API: only the container's credential opens them.
+
+/** Everything the container may ask lies below this, so that a reverse proxy closes it with one rule. */
+export const KNOWLEDGE_JOBS_PREFIX = "/internal/knowledge";
+
+export const KNOWLEDGE_JOBS_PATHS = {
+  wait: `${KNOWLEDGE_JOBS_PREFIX}/jobs/wait`,
+  renew: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/renew`,
+  picture: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/pictures`,
+  batch: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/batches/:number`,
+  end: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/end`,
+} as const;
+
+/** Beside `authorization: Bearer <credential>`: the version on every request, the lease on those of a job. */
+export const KNOWLEDGE_VERSION_HEADER = "x-c4visual-version";
+export const KNOWLEDGE_LEASE_HEADER = "x-c4visual-lease";
+
+/** Bytes of one batch as JSON. */
+export const KNOWLEDGE_BATCH_BYTES = 4 * 1024 * 1024;
+
+/** The shortest credential both sides take. */
+export const KNOWLEDGE_TOKEN_MIN_LENGTH = 32;
+
+/** Milliseconds both sides reckon with. */
+export const KNOWLEDGE_TIMES = {
+  /** How long the server holds a waiting request open. */
+  wait: 25_000,
+  /** How long a job belongs to the container without a sign of life. */
+  lease: 60_000,
+  /** How often the container renews it. */
+  renew: 15_000,
+  /** How long a job may be renewed without a new batch or picture. */
+  stall: 10 * 60_000,
+} as const;
+
+/** A version as {@link KNOWLEDGE_VERSION_HEADER} carries it; it reaches the log and the page for admins. */
+export const KnowledgeVersion = z.string().regex(/^[0-9A-Za-z.+-]{1,64}$/);
+
+/** The container works on one job of each lane at a time: a long wiki run holds up no file. */
+export const KNOWLEDGE_LANES = ["wiki", "other"] as const;
+
+export const KnowledgeLane = z.enum(KNOWLEDGE_LANES);
+
+export type KnowledgeLane = z.infer<typeof KnowledgeLane>;
+
+export const KNOWLEDGE_JOB_KINDS = ["self-test"] as const;
+
+export const KnowledgeJobKind = z.enum(KNOWLEDGE_JOB_KINDS);
+
+export type KnowledgeJobKind = z.infer<typeof KnowledgeJobKind>;
+
+/** The self-test: batches made from a random number, the last one names a picture sent before. */
+export const SelfTestParameters = z.strictObject({
+  challenge: z.string().regex(/^[0-9a-f]{64}$/),
+  batches: z.int().min(1).max(10),
+});
+
+export type SelfTestParameters = z.infer<typeof SelfTestParameters>;
+
+export const SelfTestBatch = z.strictObject({
+  /** SHA-256 of `<challenge>:<number>`, in hex. */
+  answer: z.string().regex(/^[0-9a-f]{64}$/),
+  picture: PictureHash.nullable(),
+});
+
+export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
+
+export const WaitForJobRequest = z.strictObject({ lane: KnowledgeLane });
+
+/** A job for the container. `next` is the number of the batch it goes on with. */
+export const KnowledgeJobOffer = z.object({
+  id: z.uuid(),
+  lease: z.uuid(),
+  next: z.int().positive(),
+  job: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("self-test"), parameters: SelfTestParameters }),
+  ]),
+});
+
+export type KnowledgeJobOffer = z.infer<typeof KnowledgeJobOffer>;
+
+export const KnowledgeJobParams = z.strictObject({ id: z.uuid() });
+
+export const KnowledgeBatchParams = z.strictObject({
+  id: z.uuid(),
+  number: z.coerce.number().int().min(1).max(10_000_000),
+});
+
+/** Why the server kept no picture; the job goes on without it. */
+export const KNOWLEDGE_PICTURE_LOSSES = ["type", "broken", "animated", "dimensions"] as const;
+
+export const KnowledgePictureAnswer = z.union([
+  z.object({ hash: PictureHash }),
+  z.object({ lost: z.enum(KNOWLEDGE_PICTURE_LOSSES) }),
+]);
+
+export type KnowledgePictureAnswer = z.infer<typeof KnowledgePictureAnswer>;
+
+/** Why the container gave a job up. */
+export const KNOWLEDGE_FAILURES = ["refused", "error"] as const;
+
+export const EndJobRequest = z.discriminatedUnion("outcome", [
+  z.strictObject({ outcome: z.literal("done") }),
+  z.strictObject({ outcome: z.literal("failed"), reason: z.enum(KNOWLEDGE_FAILURES) }),
+]);
+
+export type EndJobRequest = z.infer<typeof EndJobRequest>;
+
+/**
+ * Why the server refused a request of the container:
+ *
+ * - `credential`: missing or wrong. `not-set-up`: the server has none itself.
+ * - `version`: the two are of different versions; the answer names the server's.
+ * - `busy`: too many requests at once. `closing`: the server stops.
+ * - `lease-lost`: the job is not the container's any more; it drops it.
+ * - `gap`: a batch whose number does not follow. `batch`: one the job does not take. `limit`: more batches or
+ *   pictures than the job may have. `incomplete`: "done", but something is missing.
+ */
+export const KNOWLEDGE_REFUSALS = [
+  "credential",
+  "not-set-up",
+  "version",
+  "busy",
+  "closing",
+  "lease-lost",
+  "gap",
+  "batch",
+  "limit",
+  "incomplete",
+] as const;
+
+export const KnowledgeRefusal = z.object({
+  refused: z.enum(KNOWLEDGE_REFUSALS),
+  /** The server's version, with `version`. */
+  server: KnowledgeVersion.optional(),
+});
+
+export type KnowledgeRefusal = z.infer<typeof KnowledgeRefusal>;

@@ -42,11 +42,13 @@ const froms = (text) => text.split("\n").filter((line) => line.startsWith("FROM 
 const composeImages = () =>
   [...read("compose.yaml").matchAll(/^ {4}image: (.+)$/gm)].map((match) => match[1]);
 
-test("the Dockerfile pins its one base image by digest, and both stages start from it", () => {
+test("the Dockerfile pins its one base image by digest, and every stage starts from it", () => {
   const dockerfile = read("Dockerfile");
   expect(froms(dockerfile)).toEqual([
     expect.stringMatching(new RegExp(`^FROM ${NODE}${DIGEST} AS base$`)),
     "FROM base AS build",
+    "FROM base AS knowledge",
+    // The last one: a build without a target gives the server.
     "FROM base AS runtime",
   ]);
   // Dependabot reads FROM lines, not ARG defaults: no build argument names the image.
@@ -69,12 +71,15 @@ test("no Dockerfile pulls a frontend image: the pinned BuildKit's built-in one b
   }
 });
 
-test("compose.yaml pins PostgreSQL by digest; the C4visual image is the release's", () => {
+test("compose.yaml pins PostgreSQL by digest; the C4visual images are the release's", () => {
   // The project's own image by its release tag, which is never moved (scripts/version.test.mjs
   // holds it to the root version); compose.build.yaml builds it from the Dockerfile instead.
   expect(composeImages()).toEqual([
     expect.stringMatching(/^\$\{C4V_IMAGE:-ghcr\.io\/c4visual\/c4visual:[0-9][^}]*\}$/),
     expect.stringMatching(new RegExp(`^${POSTGRES}${DIGEST}$`)),
+    expect.stringMatching(
+      /^\$\{C4V_KNOWLEDGE_IMAGE:-ghcr\.io\/c4visual\/c4visual-knowledge:[0-9][^}]*\}$/,
+    ),
   ]);
 });
 

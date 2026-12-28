@@ -1,5 +1,6 @@
 import {
   isRouteTokenScope,
+  KNOWLEDGE_JOBS_PREFIX,
   type MissingScopeDetails,
   type RouteTokenScope,
   type TokenScope,
@@ -45,6 +46,8 @@ declare module "fastify" {
      * check on its writes. From its RouteDescriptor.
      */
     crossOrigin?: boolean;
+    /** Only the knowledge container's credential opens the route (ADR-0053 §3). From its RouteDescriptor. */
+    credential?: "knowledge";
   }
 
   interface FastifyRequest {
@@ -160,6 +163,11 @@ export function sameOriginRequest(
   return url.protocol === new URL(ownOrigin).protocol || isLoopbackHost(url.hostname);
 }
 
+/** Whether `url` is a route of the knowledge container (ADR-0053 §3), in any letter case. */
+function belowKnowledgeJobs(url: string): boolean {
+  return `${url}/`.toLowerCase().startsWith(`${KNOWLEDGE_JOBS_PREFIX}/`);
+}
+
 /** Methods that change nothing: no `Origin` check (browsers send none on a same-origin GET). */
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -193,6 +201,9 @@ function unauthenticated(reply: FastifyReply, message: string) {
  * Routes of the `git` transport (`/git`, ADR-0024) take only HTTP Basic with an API token as the
  * password: cookies and bearer tokens are ignored there (a browser session can never fetch or
  * push), and every 401 carries `WWW-Authenticate: Basic realm="C4visual"`.
+ *
+ * The routes of the knowledge container (`credential: "knowledge"`, ADR-0053 §3) are handled before all of this by
+ * `deps.knowledge`: its credential opens them and nothing else, and opens nothing else.
  *
  * In a public demo (`deps.publicDemo`, ADR-0037) a session of the shared visitor is a viewer like
  * any other for the checks above, and is narrowed before them: 429 `rate_limited` (with
@@ -233,6 +244,14 @@ export function registerAccessControl(
      * Absent: only the request's own host counts.
      */
     readonly publicUrl?: string;
+    /**
+     * Admits a request to the routes of the knowledge container (ADR-0053 §3), or answers it. Absent: nothing opens
+     * them.
+     */
+    readonly knowledge?: (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => Promise<FastifyReply | undefined>;
   },
 ): void {
   const grantsOf = deps.grants ?? NO_GRANTS;
@@ -258,10 +277,22 @@ export function registerAccessControl(
     if (transport !== undefined && !(TRANSPORTS as readonly string[]).includes(transport)) {
       throw new Error(`Route ${route.url} declares an unknown transport ${String(transport)}`);
     }
+    // One rule of the reverse proxy closes the prefix, so nothing else may stand below it, and no route of the
+    // container beside it.
+    if ((route.config?.credential === "knowledge") !== belowKnowledgeJobs(route.url)) {
+      throw new Error(
+        `Route ${method} ${route.url}: exactly the routes below ${KNOWLEDGE_JOBS_PREFIX} are the knowledge container's`,
+      );
+    }
   });
 
   app.addHook("onRequest", async (request, reply) => {
     if (request.is404) return;
+    // Before everything else: no cookie, API token or OAuth token counts here.
+    if (request.routeOptions.config.credential === "knowledge") {
+      if (deps.knowledge !== undefined) return deps.knowledge(request, reply);
+      return unauthenticated(reply, "Only for the knowledge container");
+    }
     const required = request.routeOptions.config.role;
     if (required === "public") {
       if (

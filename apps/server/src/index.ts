@@ -6,6 +6,8 @@ export { hasRole, ROLES, type Role, type RouteRole } from "./auth/roles.ts";
 export {
   type Config,
   ConfigError,
+  KNOWLEDGE_OFF,
+  type KnowledgeConfig,
   type LocalAdminConfig,
   loadConfig,
   MAIL_OFF,

@@ -55,14 +55,17 @@ const probes: readonly Probe[] = [
     tokenScope: route.tokenScope,
     git: false,
   })),
-  ...Object.entries(ROUTES).map(([name, route]) => ({
-    name: `server:${name}`,
-    method: route.method,
-    url: concrete(route.url),
-    role: route.role,
-    tokenScope: route.tokenScope,
-    git: "transport" in route && route.transport === "git",
-  })),
+  // Not those of the knowledge container, which nobody here opens (test/knowledge-job-routes.test.ts).
+  ...Object.entries(ROUTES)
+    .filter(([, route]) => !("credential" in route))
+    .map(([name, route]) => ({
+      name: `server:${name}`,
+      method: route.method,
+      url: concrete(route.url),
+      role: route.role,
+      tokenScope: route.tokenScope,
+      git: "transport" in route && route.transport === "git",
+    })),
 ];
 
 async function stubApp(database: TestDatabase): Promise<FastifyInstance> {
@@ -257,6 +260,7 @@ describe("route token scopes (ADR-0024)", () => {
       "interviewSubmission",
       "interviewTurn",
       "keepDraftPictures",
+      "knowledgeContainer",
       "listAllApiTokens",
       "listApiTokens",
       "listAuditEvents",
@@ -307,6 +311,7 @@ describe("route token scopes (ADR-0024)", () => {
       "setReaderReportState",
       "setValueStreamReportSchedule",
       "startDocumentDraft",
+      "startKnowledgeSelfTest",
       "startOwnInterview",
       "startTestCaseDraft",
       "submitInterview",

@@ -274,5 +274,9 @@
   "0068_interview_documents": {
     "sha256": "e0fec147f47f69d584a73bf7e3b15bffa82d508f7c1b159256a4b9742f460b33",
     "when": 1798453761301
+  },
+  "0069_knowledge_jobs": {
+    "sha256": "859ff8181ee965afc30d7e195482989bb5bcef9363c0a2e34ef5b49163e64cdd",
+    "when": 1798468083268
   }
 }

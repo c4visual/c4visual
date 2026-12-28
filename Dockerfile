@@ -4,12 +4,17 @@
 #
 #   docker compose build                     (or: docker build -t c4visual:local .)
 #
+# A second, optional image comes from the same file: the knowledge container (ADR-0053), which reads files and
+# pages from outside. It has a stage of its own; without a target the build gives the server.
+#
+#   docker build --target knowledge -t c4visual-knowledge:local .
+#
 # Stages: `build` installs the workspace with pnpm (corepack), bundles apps/web and apps/server,
 # builds the documentation site (apps/docs) for /help and writes the third-party notices; `runtime`
 # is Node 24 + git with the bundles, the help and the git hooks only, run as the unprivileged
-# `node` user.
+# `node` user. `knowledge` is Node 24 with the bundle of the knowledge container and nothing else.
 
-# Both stages start from `base`: Node 24 on Debian trixie, pinned by digest, so every build
+# All stages start from `base`: Node 24 on Debian trixie, pinned by digest, so every build
 # gets the same base image. Dependabot (.github/dependabot.yml, `docker`) proposes the new digest
 # when the tag is rebuilt with Debian or Node fixes; majors are bumped by hand
 # (docs/operate/install.md, "Upgrade"). The E2E's mock images (apps/web/e2e/compose.*.yaml)
@@ -52,11 +57,46 @@ RUN pnpm --filter @c4visual/web --filter @c4visual/server build \
  && pnpm third-party-notices --out /src/THIRD-PARTY-NOTICES.txt --sbom /src/c4visual.cdx.json \
       --modules apps/docs/dist/modules.json
 
+# The knowledge container's program, with the notices and the list of components of what is in it.
+RUN pnpm --filter @c4visual/knowledge build
+
 # git runs the hooks' wrappers with sh: LF only (.gitattributes). A build context with CRLF copies
 # would refuse every push in the image, so the build stops here instead.
 RUN if grep -l "$(printf '\r')" apps/server/git-hooks/*; then \
       echo "apps/server/git-hooks: the files above need LF line endings" >&2; exit 1; \
     fi
+
+
+# The knowledge container (ADR-0053): no git, no web app, no database code, no port and no volume. Before `runtime`,
+# which stays the last stage: a build without a target gives the server.
+FROM base AS knowledge
+ARG C4V_VERSION=dev
+ARG C4V_COMMIT
+ENV C4V_VERSION=${C4V_VERSION} \
+    C4V_COMMIT=${C4V_COMMIT}
+LABEL org.opencontainers.image.title="C4visual knowledge container" \
+      org.opencontainers.image.description="Optional second container of C4visual: reads documentation from outside, without access to its data" \
+      org.opencontainers.image.source="https://github.com/c4visual/c4visual" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${C4V_VERSION}" \
+      org.opencontainers.image.revision="${C4V_COMMIT}"
+
+# As `runtime`: Debian's security updates, and none of the package managers.
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
+ENV NODE_ENV=production
+WORKDIR /app
+# Owned by root and read-only for the program, which writes to /tmp only.
+COPY --from=build /src/apps/knowledge/dist/ /src/LICENSE ./
+USER node
+# Whether its work goes on; it asks nobody, so a server that is away does not make it unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["node", "health.mjs"]
+CMD ["node", "knowledge.mjs"]
 
 
 FROM base AS runtime

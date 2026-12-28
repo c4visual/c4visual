@@ -947,6 +947,8 @@ describe("the reference pages", () => {
       ...names(schema, /^ {4}([A-Z][A-Z0-9_]+): /gm),
       ...names(read("Dockerfile"), /^ARG (C4V_[A-Z0-9_]+)/gm),
       ...names(read("compose.yaml"), /\$\{([A-Z][A-Z0-9_]+)/g),
+      // What compose.yaml sets for a container itself, such as the server's address for the knowledge container.
+      ...names(read("compose.yaml"), /^ {6}(C4V_[A-Z0-9_]+): /gm),
       ...names(read("compose.quickstart.yaml"), /^ {6}(C4V_[A-Z0-9_]+): /gm),
     ]);
     // Node's own variable for a company CA, which the sign-in and mail pages set.

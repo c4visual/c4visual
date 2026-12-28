@@ -11,6 +11,7 @@ import {
   BRAND_NAME_MAX_LENGTH,
   type BrandLogoType,
   brandAccentProblems,
+  KNOWLEDGE_TOKEN_MIN_LENGTH,
   LOCAL_ACCOUNT_SETTINGS,
   type LocalAccountSetting,
   localAccountsEnabled,
@@ -166,6 +167,8 @@ export interface Config {
   readonly mail: MailConfig;
   /** The company branding: from the environment only, checked at startup. */
   readonly branding: BrandingConfig;
+  /** The optional knowledge container (ADR-0053 §3): from the environment only, never stored. */
+  readonly knowledge: KnowledgeConfig;
   /**
    * What an error code that a contract route does not declare does (`routeErrorCodes`):
    * `fail` (tests, `pnpm dev`) logs it at error and answers 500 `internal_error` naming it, so a
@@ -322,6 +325,15 @@ export interface MailConfig {
 
 /** Mail when no `C4V_SMTP_*` or `C4V_MAIL_*` variable is set (tests, tools). */
 export const MAIL_OFF: MailConfig = { smtp: null, from: null };
+
+/** What the server knows about the knowledge container. Holds the credential: never log it. */
+export interface KnowledgeConfig {
+  /** `C4V_KNOWLEDGE_TOKEN`, or the content of `C4V_KNOWLEDGE_TOKEN_FILE`; `null`: there is no container. */
+  readonly token: string | null;
+}
+
+/** Without a knowledge container (tests, tools). */
+export const KNOWLEDGE_OFF: KnowledgeConfig = { token: null };
 
 /** Limits of one upload (overview §7 and §10). */
 export interface UploadConfig {
@@ -505,6 +517,9 @@ const SMTP_URL_PROBLEM =
 
 /** A token of a git host: printable ASCII without spaces (also the content of a token file). */
 const MIRROR_TOKEN = /^[!-~]{1,1024}$/;
+/** The credential of the knowledge container: long enough that nobody guesses it. */
+const KNOWLEDGE_TOKEN = new RegExp(`^[!-~]{${KNOWLEDGE_TOKEN_MIN_LENGTH},1024}$`);
+const KNOWLEDGE_TOKEN_PROBLEM = `must be at least ${KNOWLEDGE_TOKEN_MIN_LENGTH} characters without spaces`;
 /** A file path: no control characters (it ends up in git's config through the environment). */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
 const FILE_PATH = /^[^\u0000-\u001f\u007f]+$/;
@@ -746,6 +761,8 @@ const envSchema = z
       .refine((value) => parseSmtpUrl(value) !== null, SMTP_URL_PROBLEM)
       .optional(),
     C4V_SMTP_URL_FILE: z.string().regex(FILE_PATH, "must be a file path").optional(),
+    C4V_KNOWLEDGE_TOKEN: z.string().regex(KNOWLEDGE_TOKEN, KNOWLEDGE_TOKEN_PROBLEM).optional(),
+    C4V_KNOWLEDGE_TOKEN_FILE: z.string().regex(FILE_PATH, "must be a file path").optional(),
     C4V_MAIL_FROM: z
       .string()
       .transform((value) => value.trim())
@@ -792,6 +809,12 @@ const envSchema = z
     if (env.C4V_SMTP_URL !== undefined && env.C4V_SMTP_URL_FILE !== undefined) {
       issue("C4V_SMTP_URL_FILE", "configure only one of C4V_SMTP_URL and C4V_SMTP_URL_FILE");
     }
+    if (env.C4V_KNOWLEDGE_TOKEN !== undefined && env.C4V_KNOWLEDGE_TOKEN_FILE !== undefined) {
+      issue(
+        "C4V_KNOWLEDGE_TOKEN_FILE",
+        "configure only one of C4V_KNOWLEDGE_TOKEN and C4V_KNOWLEDGE_TOKEN_FILE",
+      );
+    }
     const hasSmtp = env.C4V_SMTP_URL !== undefined || env.C4V_SMTP_URL_FILE !== undefined;
     if (hasSmtp && env.C4V_MAIL_FROM !== undefined && env.C4V_PUBLIC_URL === undefined) {
       issue(
@@ -827,6 +850,8 @@ const envSchema = z
         if (name.startsWith("C4V_SMTP_") || name === "C4V_MAIL_FROM") {
           refuse(name, "email notifications");
         }
+        // ADR-0053: nobody may bring anything in there, and the container has a way out of its own.
+        if (name.startsWith("C4V_KNOWLEDGE_")) refuse(name, "the knowledge container");
       }
       if (env.C4V_GIT_HTTP === true) refuse("C4V_GIT_HTTP", "git over HTTP");
       if (env.C4V_MCP_OAUTH === true) refuse("C4V_MCP_OAUTH", "MCP sign-in");
@@ -981,6 +1006,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     mirror: mirrorConfig(parsed),
     mail: mailConfig(parsed),
     branding: brandingConfig(parsed),
+    knowledge: knowledgeConfig(parsed),
     undeclaredErrors: parsed.NODE_ENV === "production" ? "log" : "fail",
     publicDemo,
     quickStartLogins: quickStartLogins(parsed, localAccounts, username ?? null),
@@ -1120,6 +1146,21 @@ function mailConfig(env: Env): MailConfig {
       throw new ConfigError([`C4V_SMTP_URL_FILE: its content ${SMTP_URL_PROBLEM}`]);
   }
   return { smtp, from: env.C4V_MAIL_FROM ?? null };
+}
+
+/** The knowledge container's credential, from the variable or the file. */
+function knowledgeConfig(env: Env): KnowledgeConfig {
+  if (env.C4V_KNOWLEDGE_TOKEN_FILE === undefined) return { token: env.C4V_KNOWLEDGE_TOKEN ?? null };
+  let content: string;
+  try {
+    content = readFileSync(env.C4V_KNOWLEDGE_TOKEN_FILE.trim(), "utf8").trim();
+  } catch {
+    throw new ConfigError(["C4V_KNOWLEDGE_TOKEN_FILE: cannot read the token file"]);
+  }
+  if (!KNOWLEDGE_TOKEN.test(content)) {
+    throw new ConfigError([`C4V_KNOWLEDGE_TOKEN_FILE: its content ${KNOWLEDGE_TOKEN_PROBLEM}`]);
+  }
+  return { token: content };
 }
 
 /** Key sources are exclusive; failures reveal only variable names, never paths or file contents. */

@@ -26,6 +26,10 @@ import {
   INTERVIEW_PROCESS_KEY_MAX,
   INTERVIEW_STATUSES,
   type InterviewProposalEvidenceRecord,
+  KNOWLEDGE_JOB_KINDS,
+  KNOWLEDGE_JOB_REASONS,
+  KNOWLEDGE_JOB_STATUSES,
+  KNOWLEDGE_LANES,
   MAIL_KINDS,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
@@ -2139,3 +2143,76 @@ export const mailScannedEvents = pgTable("mail_scanned_events", {
    */
   readAt: timestamptz("read_at").notNull(),
 });
+
+/**
+ * What the knowledge container is asked to do (ADR-0053 §3). Only the server touches these rows; the container
+ * learns of a job by asking. Working data without any content: the pages a job reads are in the prepared state
+ * that `subject` names, and a file that passes through is kept nowhere.
+ */
+export const knowledgeJobs = pgTable(
+  "knowledge_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: KNOWLEDGE_JOB_KINDS }).notNull(),
+    lane: text("lane", { enum: KNOWLEDGE_LANES }).notNull(),
+    status: text("status", { enum: KNOWLEDGE_JOB_STATUSES }).notNull().default("waiting"),
+    /** Its input is a file that passes through, so it is never given out a second time. */
+    passesInput: boolean("passes_input").notNull().default(false),
+    /** What the job fills, a prepared state; `null`: nothing that stays. */
+    subject: uuid("subject"),
+    parameters: jsonb("parameters").$type<unknown>().notNull(),
+    /** What its kind remembers between two batches. */
+    kept: jsonb("kept").$type<unknown>(),
+    /** Who started it; `null`: a schedule, or a user that is gone. */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamptz("created_at").notNull(),
+    startedAt: timestamptz("started_at"),
+    endedAt: timestamptz("ended_at"),
+    /** Names the one run that may send something for the job. */
+    lease: uuid("lease"),
+    leaseUntil: timestamptz("lease_until"),
+    /** The last batch or picture, or when it was given out. */
+    progressAt: timestamptz("progress_at"),
+    lastBatch: integer("last_batch").notNull().default(0),
+    /** Pictures taken since it was given out. */
+    pictures: integer("pictures").notNull().default(0),
+    /** Failures since the last new batch. */
+    failures: integer("failures").notNull().default(0),
+    reason: text("reason", { enum: KNOWLEDGE_JOB_REASONS }),
+  },
+  (table) => [
+    index("knowledge_jobs_status_idx").on(table.status, table.lane, table.createdAt),
+    index("knowledge_jobs_subject_idx").on(table.subject),
+    uniqueIndex("knowledge_jobs_running_idx")
+      .on(table.lane)
+      .where(sql`${table.status} = 'running'`),
+    uniqueIndex("knowledge_jobs_self_test_idx")
+      .on(table.kind)
+      .where(sql`${table.kind} = 'self-test' and ${table.status} in ('waiting', 'running')`),
+    check("knowledge_jobs_kind_check", sql`${table.kind} in (${sqlList(KNOWLEDGE_JOB_KINDS)})`),
+    check("knowledge_jobs_lane_check", sql`${table.lane} in (${sqlList(KNOWLEDGE_LANES)})`),
+    check(
+      "knowledge_jobs_status_check",
+      sql`${table.status} in (${sqlList(KNOWLEDGE_JOB_STATUSES)})`,
+    ),
+    check(
+      "knowledge_jobs_reason_check",
+      sql`${table.reason} is null or ${table.reason} in (${sqlList(KNOWLEDGE_JOB_REASONS)})`,
+    ),
+    check(
+      "knowledge_jobs_lease_check",
+      sql`(${table.status} = 'running') = (${table.lease} is not null and ${table.leaseUntil} is not null)`,
+    ),
+  ],
+);
+
+/** The last contact of the knowledge container, one row: "not reachable since" outlives a restart of the server. */
+export const knowledgeContainer = pgTable(
+  "knowledge_container",
+  {
+    id: integer("id").primaryKey(),
+    version: text("version").notNull(),
+    lastContactAt: timestamptz("last_contact_at").notNull(),
+  },
+  (table) => [check("knowledge_container_one_row_check", sql`${table.id} = 1`)],
+);

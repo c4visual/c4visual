@@ -1,0 +1,41 @@
+# Jobs of the knowledge container (ADR-0053 §3)
+
+`knowledge-jobs/`, `routes/knowledge-jobs.ts` (what the container asks) and `routes/knowledge-container.ts` (what an
+admin sees). The container is `apps/knowledge`; the shapes are in `packages/api-contract/src/knowledge-jobs.ts`.
+
+**The container asks, the server never calls it.** A request for a job stays open for up to 25 s per lane (`wiki`,
+`other`); a new job wakes it. Everything else names a job and its lease.
+
+**Who may ask** (`guard.ts`, called by `auth/access.ts` before anything else). The routes below `/internal/knowledge` carry
+`credential: "knowledge"`; the server does not start when a route below the prefix lacks it or one elsewhere has it. No cookie,
+API token or OAuth token is looked at there, and the credential is an unknown token everywhere else. The order: credential,
+version, a place among the requests of the moment, the lease; only then is a body read. So the credential alone gets nothing
+expensive done.
+
+**Leases** (`service.ts`, the one writer of `knowledge_jobs`):
+
+- A run holds its job by the random `lease`. Only `watch()` takes it back, never the time by itself: `watch` knows whether
+  anybody could have renewed it. After a gap in its own looks (a start, a database that was away) every run gets a full new
+  lease, so a stop of the server is no failure of the container.
+- A lease that ran out, or a job given up, counts one failure; a new batch sets the count to 0; the third in a row ends the
+  job. A run that renews but sends nothing for 10 minutes loses the job (`stalled`), so nobody holds a lane for ever. One
+  picture too many is no progress.
+- **A file that passes through** (`passesInput`) is kept nowhere, so its job is never given out again: a stop on either side
+  ends it with `file-needed-again`. At the start all of them end, the waiting ones, too.
+- A job given to a request that has gone meanwhile goes back without a failure.
+
+**Batches** are checked outside a transaction (a check may take seconds), then stored and counted in one: number and
+content cannot drift apart. The same number again is answered as the first time.
+
+**A kind of job** is a `KnowledgeJobHandler` (`kinds.ts`). It gets foreign input and answers "taken" or "not taken"; the
+container learns a fixed code, never a reason in words. `failed` drops what the job filled. The row keeps parameters and a
+short memory (`kept`), never a text or picture. `KnowledgeJobs.isHeld(subject)` says whether a prepared state is still being filled.
+
+**Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
+reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.
+Somebody who asks with a wrong credential, or while the server has none, is mentioned on the page and at most every 10
+minutes in the log.
+
+**Shutdown:** `preClose` answers the waiting requests at once; without it `app.close()` would wait for them.
+
+The health route of the server knows nothing of the container. The self-test's picture is cleaned like every other one and not stored.

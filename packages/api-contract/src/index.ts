@@ -131,6 +131,7 @@ export {
   contrastRatio,
   relativeLuminance,
 } from "./branding";
+export { buildInfoProblems, readBuildInfo } from "./build-info";
 export {
   CLIENT_ORIGINS,
   ClientOrigin,
@@ -514,6 +515,42 @@ export {
   PendingInvitationConflict,
   StartOwnInterviewRequest,
 } from "./interviews";
+export {
+  KNOWLEDGE_CONTAINER_STATES,
+  KNOWLEDGE_JOB_REASONS,
+  KNOWLEDGE_JOB_STATUSES,
+  KNOWLEDGE_VARIABLES,
+  KnowledgeContainerResponse,
+  KnowledgeContainerState,
+  KnowledgeJobReason,
+  KnowledgeJobStatus,
+} from "./knowledge-container";
+export {
+  EndJobRequest,
+  KNOWLEDGE_BATCH_BYTES,
+  KNOWLEDGE_FAILURES,
+  KNOWLEDGE_JOB_KINDS,
+  KNOWLEDGE_JOBS_PATHS,
+  KNOWLEDGE_JOBS_PREFIX,
+  KNOWLEDGE_LANES,
+  KNOWLEDGE_LEASE_HEADER,
+  KNOWLEDGE_PICTURE_LOSSES,
+  KNOWLEDGE_REFUSALS,
+  KNOWLEDGE_TIMES,
+  KNOWLEDGE_TOKEN_MIN_LENGTH,
+  KNOWLEDGE_VERSION_HEADER,
+  KnowledgeBatchParams,
+  KnowledgeJobKind,
+  KnowledgeJobOffer,
+  KnowledgeJobParams,
+  KnowledgeLane,
+  KnowledgePictureAnswer,
+  KnowledgeRefusal,
+  KnowledgeVersion,
+  SelfTestBatch,
+  SelfTestParameters,
+  WaitForJobRequest,
+} from "./knowledge-jobs";
 export {
   ChangePasswordRequest,
   CreateLocalAccountRequest,

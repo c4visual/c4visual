@@ -199,8 +199,13 @@ test("the ConfigMap and the Secret carry compose.yaml's variables, none missing 
   expect(read("compose.yaml")).toMatch(
     /^ {6}DATABASE_URL: postgres:\/\/c4visual:\$\{POSTGRES_PASSWORD:\?[^}]*\}@postgres:5432\/c4visual$/m,
   );
+  // The base has no knowledge container (ADR-0053), so its server gets no credential for one.
+  const optional = ["C4V_KNOWLEDGE_TOKEN", "C4V_KNOWLEDGE_TOKEN_FILE"];
   expect([...config, ...secret].sort()).toEqual(
-    [...compose.filter((name) => name !== "DATABASE_URL"), "POSTGRES_PASSWORD"].sort(),
+    [
+      ...compose.filter((name) => name !== "DATABASE_URL" && !optional.includes(name)),
+      "POSTGRES_PASSWORD",
+    ].sort(),
   );
   // The ConfigMap in compose.yaml's order; the secrets are the values a person keeps private.
   expect(config).toEqual(compose.filter((name) => config.includes(name)));
@@ -223,7 +228,9 @@ test(".env.example explains every key of the ConfigMap and the Secret, and only 
   const keys = [...configKeys(), ...secretKeys()];
   // The image, its build identity and the published port belong to Compose alone.
   const composeOnly = ["C4V_IMAGE", "C4V_VERSION", "C4V_BIND_ADDRESS", "C4V_HTTP_PORT"];
-  expect(example.filter((name) => !keys.includes(name)).sort()).toEqual([...composeOnly].sort());
+  // So do the switch and the settings of the optional knowledge container (ADR-0053).
+  const others = example.filter((name) => !/^(?:COMPOSE_PROFILES$|C4V_KNOWLEDGE_)/.test(name));
+  expect(others.filter((name) => !keys.includes(name)).sort()).toEqual([...composeOnly].sort());
   expect(keys.filter((name) => !example.includes(name))).toEqual([]);
 });
 

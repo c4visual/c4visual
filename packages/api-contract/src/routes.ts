@@ -147,6 +147,7 @@ import {
   PendingInterviewInvitationsResponse,
   StartOwnInterviewRequest,
 } from "./interviews";
+import { KnowledgeContainerResponse } from "./knowledge-container";
 import {
   ChangePasswordRequest,
   CreateLocalAccountRequest,
@@ -1427,6 +1428,32 @@ export const ROUTES = {
     tokenScope: "none",
     status: 200,
     response: MirrorStatusResponse,
+    errors: ["conflict"],
+  },
+  /**
+   * The knowledge container (ADR-0053 §3): whether it is there, its version, its open jobs and the last self-test.
+   * Never the credential. Admins only, session only, as the mirror's status.
+   */
+  knowledgeContainer: {
+    method: "GET",
+    path: "/api/v1/admin/knowledge-container",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: KnowledgeContainerResponse,
+    errors: [],
+  },
+  /**
+   * „Selbsttest starten“: a job that travels the whole way to the container and back. One at a time: while one waits
+   * or runs, nothing new starts. `conflict`: the container is not connected. Admins only, session only.
+   */
+  startKnowledgeSelfTest: {
+    method: "POST",
+    path: "/api/v1/admin/knowledge-container/self-test",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: KnowledgeContainerResponse,
     errors: ["conflict"],
   },
   /**

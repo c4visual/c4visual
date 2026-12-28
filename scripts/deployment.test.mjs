@@ -20,7 +20,7 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf
 
 /** Configuration, the server-only Anthropic loader and build identity read deployment variables. */
 const config = read("apps/server/src/config.ts");
-const buildIdentity = read("apps/server/src/version.ts");
+const buildIdentity = read("packages/api-contract/src/build-info.ts");
 const serverVariables = [
   ...new Set([...buildIdentity.matchAll(/\benv\.(C4V_[A-Z0-9_]+)\b/g)].map(([, name]) => name)),
   ...[...config.matchAll(/^ {4}(C4V_[A-Z0-9_]+|DATABASE_URL):/gm)].map(([, name]) => name),
@@ -63,6 +63,8 @@ const imageVariables = (() => {
 
 /** The build from a checkout, layered over compose.yaml (which pulls the released image). */
 const composeBuild = read("compose.build.yaml");
+/** The same for the optional knowledge container (ADR-0053). */
+const composeBuildKnowledge = read("compose.build.knowledge.yaml");
 
 /**
  * Every `${NAME}`, `${NAME:-…}` or `${NAME:?…}` interpolated in compose.yaml or its build file
@@ -70,7 +72,9 @@ const composeBuild = read("compose.build.yaml");
  */
 const interpolated = [
   ...new Set(
-    [...`${compose}${composeBuild}`.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map(([, name]) => name),
+    [...`${compose}${composeBuild}${composeBuildKnowledge}`.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map(
+      ([, name]) => name,
+    ),
   ),
 ];
 
@@ -98,7 +102,12 @@ test("the patterns find the variables", () => {
 
 test("every image build stamps the commit it builds; .env never holds it", () => {
   // A commit in .env would still name the previous checkout after an upgrade.
-  for (const file of ["compose.yaml", "compose.build.yaml", "compose.quickstart.yaml"]) {
+  for (const file of [
+    "compose.yaml",
+    "compose.build.yaml",
+    "compose.build.knowledge.yaml",
+    "compose.quickstart.yaml",
+  ]) {
     expect(read(file), file).not.toContain("${C4V_COMMIT");
   }
   expect(envExample).not.toMatch(/^C4V_COMMIT=/m);
@@ -161,7 +170,8 @@ test("compose.yaml passes each variable from .env under its own name", () => {
 });
 
 test("the root .env.example documents exactly the variables compose.yaml reads", () => {
-  expect(sorted(documented)).toEqual(sorted(interpolated));
+  // Compose reads COMPOSE_PROFILES itself: it switches the knowledge container on.
+  expect(sorted(documented)).toEqual(sorted([...interpolated, "COMPOSE_PROFILES"]));
   // Required values stay empty in the example, so compose refuses to start until they are set.
   for (const name of ["POSTGRES_PASSWORD", "C4V_SESSION_SECRET", "C4V_PUBLIC_URL"]) {
     expect(compose).toContain(`\${${name}:?`);
@@ -594,12 +604,79 @@ test("the runtime applies Debian base security updates and includes the bundled 
   );
 });
 
-test("both services rotate their logs and sensitive host backups stay outside source/build inputs", () => {
+/** The service of compose.yaml named `name`, up to the next one. */
+function serviceOf(name) {
+  const [, rest] = compose.split("\nservices:")[1].split(`\n  ${name}:\n`);
+  return rest.split(/\n {2}\S|\n\S/)[0];
+}
+
+test("the knowledge container is off by default, closed in, and holds nothing but its credential", () => {
+  const knowledge = serviceOf("knowledge");
+  expect(knowledge).toMatch(/^ {4}profiles:\n {6}- knowledge$/m);
+  expect(envExample).toMatch(/^COMPOSE_PROFILES=$/m);
+  // An install without it must start with an empty credential.
+  expect(compose).not.toMatch(/C4V_KNOWLEDGE_[A-Z_]+:\?/);
+  const environment = [...knowledge.matchAll(/^ {6}([A-Z][A-Z0-9_]*): /gm)].map(([, name]) => name);
+  expect(environment).toEqual([
+    "C4V_KNOWLEDGE_SERVER_URL",
+    "C4V_KNOWLEDGE_TOKEN",
+    "C4V_KNOWLEDGE_TOKEN_FILE",
+  ]);
+  expect(knowledge).not.toMatch(
+    /^ {4}(?:ports|expose|volumes|env_file|depends_on|privileged|secrets):/m,
+  );
+  for (const line of [
+    "    read_only: true",
+    "    tmpfs:\n      - /tmp:size=",
+    "    cap_drop:\n      - ALL",
+    "    security_opt:\n      - no-new-privileges:true",
+    "    mem_limit: ",
+    "    memswap_limit: ",
+    "    cpus: ",
+    "    pids_limit: ",
+  ]) {
+    expect(knowledge).toContain(line);
+  }
+});
+
+test("the knowledge container shares one network with the server, and PostgreSQL is not in it", () => {
+  const networksOf = (name) =>
+    serviceOf(name)
+      .match(/^ {4}networks:\n((?: {6}- \S+\n?)+)/m)?.[1]
+      .match(/[a-z]+/g);
+  expect(networksOf("knowledge")).toEqual(["knowledge"]);
+  expect(networksOf("postgres")).toBeUndefined();
+  const server = networksOf("c4visual");
+  expect(server).toEqual(["default", "knowledge"]);
+  // Docker publishes the port through the first network by name: it has to stay `default`.
+  expect(sorted(server)[0]).toBe("default");
+});
+
+test("the knowledge container's image has a stage of its own before the server's, without git or a port", () => {
+  const stage = dockerfile.slice(
+    dockerfile.indexOf("AS knowledge"),
+    dockerfile.indexOf("AS runtime"),
+  );
+  expect(stage).toContain("USER node\n");
+  expect(stage).toContain("apt-get upgrade -y");
+  expect(stage).not.toMatch(/^(?:EXPOSE|VOLUME)|apt-get install/m);
+  expect([...stage.matchAll(/^COPY .+$/gm)].map(([line]) => line)).toEqual([
+    "COPY --from=build /src/apps/knowledge/dist/ /src/LICENSE ./",
+  ]);
+  expect(composeBuildKnowledge).toContain("target: knowledge\n");
+  // The quick start has no such container, and compose.build.yaml is layered over it.
+  expect(composeBuild).not.toContain("knowledge");
+  expect(read("compose.quickstart.yaml")).not.toContain("knowledge");
+});
+
+test("every service rotates its logs and sensitive host backups stay outside source/build inputs", () => {
   const services = compose
     .split("\nvolumes:")[0]
-    .split(/\n {2}(?:c4visual|postgres):\n/)
+    .split(/\n {2}(?:c4visual|postgres|knowledge):\n/)
     .slice(1);
-  expect(services).toHaveLength(2);
+  // The last piece is the network of the same name.
+  expect(services.pop()).toBe("");
+  expect(services).toHaveLength(3);
   for (const service of services) expect(service).toContain("    logging:\n      driver: local\n");
   for (const file of [".gitignore", ".dockerignore"]) {
     for (const pattern of [

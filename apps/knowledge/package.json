@@ -1,0 +1,20 @@
+{
+  "name": "@c4visual/knowledge",
+  "version": "0.6.2",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The knowledge container (ADR-0053): asks the server for jobs, reads files and pages from outside and hands back what it read. Holds no key to anything else.",
+  "scripts": {
+    "build": "vite build && vite build --mode health",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/api-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "vite": "^8.4.6"
+  }
+}
