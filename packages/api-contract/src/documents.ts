@@ -165,6 +165,8 @@ export const DocumentTextResponse = z.object({
    * proposal it is the one of the version the proposal is for.
    */
   approval: DocumentApproval.nullable(),
+  /** „Mit KI entworfen“: this very text came from a draft of the AI (#577). Left out by an older server. */
+  aiDraft: z.boolean().optional(),
   /** The branch a proposal is for; `null` for every other ref. */
   target: RefName.nullable(),
   /** One entry for each `describes` line that relates to an element; none without an approval. */
@@ -188,6 +190,8 @@ export const DocumentVersion = z.object({
   /** The document's key in that version, which a rename may have changed since. Left out by a server before 0.6.1. */
   document: DocumentKeySchema.optional(),
   approval: DocumentApproval.nullable(),
+  /** As in `DocumentTextResponse`. */
+  aiDraft: z.boolean().optional(),
 });
 
 export type DocumentVersion = z.infer<typeof DocumentVersion>;

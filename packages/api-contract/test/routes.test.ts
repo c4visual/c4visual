@@ -297,6 +297,17 @@ describe("route table", () => {
       mergeImportProposals: "none",
       createAndMergeProposal: "none",
       discardWordImport: "none",
+      // #577: a person's drafts by the AI, never a token's.
+      documentDrafts: "none",
+      createDocumentDraft: "none",
+      documentDraft: "none",
+      discardDocumentDraft: "none",
+      addDocumentDraftFile: "none",
+      removeDocumentDraftFile: "none",
+      documentDraftPicture: "none",
+      startDocumentDraft: "none",
+      keepDraftPictures: "none",
+      markAiTexts: "none",
       // ADR-0044: process comments are read as every read and written as proposal comments.
       listProcessComments: "read",
       processCommentCounts: "read",

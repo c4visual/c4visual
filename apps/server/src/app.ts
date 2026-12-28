@@ -6,6 +6,12 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { type FastifyInstance, fastify } from "fastify";
 import { expireBudgetReservations } from "./ai/budget.ts";
 import { scheduleBudgetExpiry } from "./ai/budget-expiry.ts";
+import {
+  DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
+  DOCUMENT_DRAFT_TIMEOUT_MS,
+  type DocumentDraftLimits,
+  DocumentDraftService,
+} from "./ai/document-draft.ts";
 import { InterviewAgent } from "./ai/interview-agent.ts";
 import { InterviewAnthropic } from "./ai/interview-anthropic.ts";
 import { InterviewDraftService, interviewPreviewPoolKey } from "./ai/interview-drafts.ts";
@@ -108,6 +114,7 @@ import { registerCommitRoutes } from "./routes/commits.ts";
 import { registerCompareRoutes } from "./routes/compare.ts";
 import { registerDemoRoutes } from "./routes/demo.ts";
 import { undeclaredProblem } from "./routes/descriptors.ts";
+import { registerDocumentDraftRoutes } from "./routes/document-drafts.ts";
 import { registerDocumentRoutes } from "./routes/documents.ts";
 import { registerEditRoutes } from "./routes/edits.ts";
 import { registerGitRoutes } from "./routes/git.ts";
@@ -166,6 +173,8 @@ declare module "fastify" {
     readonly models: ModelService;
     /** Word files on their way to becoming documents; saving one has no route yet (#564). */
     readonly wordImports: WordImportService;
+    /** Drafts of documents by the AI (#577); tests wait for its calls. */
+    readonly documentDrafts: DocumentDraftService;
     /** Trusted session/worker draft host for the provider loop; not a client-selected transport. */
     readonly interviewDrafts: InterviewDraftService;
     /**
@@ -194,6 +203,10 @@ export interface AppDependencies {
   readonly interviewAnthropic?: InterviewAnthropic;
   /** The same for the value stream reports (ADR-0045); default: a client with their timeout. */
   readonly reportAnthropic?: InterviewAnthropic;
+  /** The provider client of the drafts of documents (#577). Default: `interviewAnthropic`, else its own. */
+  readonly documentDraftAnthropic?: InterviewAnthropic;
+  /** The limits of those drafts. Default: `DOCUMENT_DRAFT_LIMITS`. */
+  readonly documentDraftLimits?: DocumentDraftLimits;
   /** How often the report schedules are checked (#398); default hourly. */
   readonly valueStreamReportScheduleIntervalMs?: number;
   /** Trusted moved-main worker/path/gate adapter; absent means nonempty draft remains stale. */
@@ -1167,7 +1180,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
-  registerDocumentRoutes(app, { models, approvals, confirmations, origins, pictures, search });
+  registerDocumentRoutes(app, {
+    db,
+    models,
+    approvals,
+    confirmations,
+    origins,
+    pictures,
+    search,
+  });
   registerRoleMappingRoutes(app, { db, recordAudit });
   registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerLocalAccountRoutes(app, {
@@ -1246,6 +1267,46 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     uploads: config.upload,
     workspaceLocale: workspaceLocaleReader(models, app.log),
     budgetMs: deps.stepsBudgetMs,
+  });
+  // Drafts of documents by the AI (#577): their own client for a longer call, their files through the same reader.
+  const draftsClosing = new AbortController();
+  app.addHook("preClose", async () => draftsClosing.abort());
+  const documentDrafts = new DocumentDraftService({
+    db,
+    models,
+    approvals,
+    pictures,
+    readWord: deps.readWord ?? importReader.readWord,
+    uploads: config.upload,
+    pictureLimits: config.pictures,
+    anthropic:
+      ai.apiKey === null
+        ? null
+        : (deps.documentDraftAnthropic ??
+          deps.interviewAnthropic ??
+          new InterviewAnthropic({ apiKey: ai.apiKey, timeoutMs: DOCUMENT_DRAFT_TIMEOUT_MS })),
+    recordAudit,
+    log: app.log,
+    defaultModel: ai.defaultModel,
+    providerStatus: aiProviderStatus,
+    signal: draftsClosing.signal,
+    ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("documentDrafts", documentDrafts);
+  registerDocumentDraftRoutes(app, { drafts: documentDrafts, uploads: config.upload });
+  app.addHook("onReady", () => documentDrafts.endInterrupted());
+  const documentDraftPrune = schedule({
+    job: async () => {
+      const deleted = await documentDrafts.prune();
+      if (deleted > 0) app.log.info({ deleted }, "document drafts deleted: their time was over");
+    },
+    intervalMs: DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "document drafts: prune failed"),
+  });
+  app.addHook("onClose", async () => {
+    documentDraftPrune.stop();
+    await documentDrafts.settled();
   });
   const wordImportPrune = schedule({
     job: async () => {

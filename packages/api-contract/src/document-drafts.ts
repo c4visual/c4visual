@@ -1,11 +1,11 @@
 import { DOCUMENT_KINDS } from "@c4visual/model";
 import { z } from "zod";
 import { DocumentKeySchema } from "./documents";
-import { InterfaceKeySchema, LandscapeKeySchema, ProcessKeySchema, StepId } from "./edits";
+import { DocumentTargetKeySchema, StepId } from "./edits";
 import { PictureHash, UploadedPicture } from "./pictures";
 import { UiLocale } from "./preferences";
 import { IsoDateTime, WritableRef } from "./primitives";
-import { ValueStreamReportBlock } from "./value-stream-reports";
+import { DocumentDraftBlock } from "./value-stream-reports";
 import { InvalidWordFileReason, WordLost } from "./word-files";
 
 // Drafts of documents made by the AI from uploaded files (#577): working data of one person, in PostgreSQL until the
@@ -51,16 +51,19 @@ export const DocumentDraftSubject = z.union([
   z
     .strictObject({
       kind: z.enum(DOCUMENT_KINDS),
-      process: ProcessKeySchema.optional(),
+      /** A process of a department, or a system, a module or an interface of the catalog. */
+      target: DocumentTargetKeySchema,
       step: StepId.optional(),
-      /** A system, a module or an interface. */
-      about: LandscapeKeySchema.or(InterfaceKeySchema).optional(),
     })
-    .refine((subject) => (subject.process === undefined) !== (subject.about === undefined), {
-      message: "A process or a system",
-    })
-    .refine((subject) => subject.step === undefined || subject.process !== undefined, {
-      message: "A step needs its process",
+    .refine(
+      (subject) => (subject.kind === "system_guide") !== subject.target.startsWith("process:"),
+      {
+        message: "A guide is about a system, every other kind about a process",
+        path: ["kind"],
+      },
+    )
+    .refine((subject) => subject.step === undefined || subject.target.startsWith("process:"), {
+      message: "Only a process has steps",
       path: ["step"],
     }),
 ]);
@@ -122,10 +125,12 @@ export const DocumentDraftPicture = UploadedPicture.extend({
 });
 export type DocumentDraftPicture = z.infer<typeof DocumentDraftPicture>;
 
+export const DOCUMENT_DRAFT_FILE_TYPES = ["word", "pdf", "picture"] as const;
+
 export const DocumentDraftFile = z.object({
   id: z.uuid(),
   name: z.string(),
-  type: z.enum(["word", "pdf", "picture"]),
+  type: z.enum(DOCUMENT_DRAFT_FILE_TYPES),
   bytes: z.int().positive(),
   /** Of a Word file each once, of a picture file itself; none of a PDF, whose pictures cannot be taken out. */
   pictures: z.array(DocumentDraftPicture),
@@ -147,11 +152,6 @@ export const StartDocumentDraftRequest = z.strictObject({
   confirmed: z.literal(true),
 });
 export type StartDocumentDraftRequest = z.infer<typeof StartDocumentDraftRequest>;
-
-/** The limits a draft of a document or of test cases can hit. */
-export const DOCUMENT_DRAFT_BLOCKS = ["draft", "draft_month", "month"] as const;
-export const DocumentDraftBlock = z.enum(DOCUMENT_DRAFT_BLOCKS);
-export type DocumentDraftBlock = z.infer<typeof DocumentDraftBlock>;
 
 /**
  * Why no draft came: `files_refused` (the provider could not read a file: protected, damaged or too long), `budget` (a
@@ -248,11 +248,3 @@ export const MarkAiTextsRequest = z.strictObject({
     .max(50),
 });
 export type MarkAiTextsRequest = z.infer<typeof MarkAiTextsRequest>;
-
-/** `details` of `ai_budget_exhausted`, for every use beside the interview. */
-export const AiBudgetExhaustedDetails = z.strictObject({
-  scope: ValueStreamReportBlock.or(DocumentDraftBlock),
-  /** The refusal came after the token count, so the content did go to the provider. Absent: nothing was sent. */
-  sent: z.literal(true).optional(),
-});
-export type AiBudgetExhaustedDetails = z.infer<typeof AiBudgetExhaustedDetails>;

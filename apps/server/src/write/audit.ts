@@ -420,7 +420,21 @@ export interface DocumentConfirmationEvent {
   readonly commit: string;
 }
 
+/**
+ * Somebody asked the AI for a draft of a document (#577): the document that is revised or the place a new one is for, by
+ * key, the ref and the head whose facts were sent. Never a file's name, the note or a text.
+ */
+export interface DocumentDraftEvent {
+  readonly type: "document-draft";
+  readonly actor: AuditActor;
+  readonly element: string;
+  readonly step: string | null;
+  readonly ref: string;
+  readonly commit: string;
+}
+
 export type AuditEvent =
+  | DocumentDraftEvent
   | DocumentConfirmationEvent
   | ValueStreamReportEvent
   | ValueStreamReportScheduleEvent

@@ -611,6 +611,7 @@
         "colourProfileUpdated": "changed the colour profile “{{name}}”",
         "commentDeleted": "deleted a comment in proposal {{proposal}}",
         "documentConfirmed": "confirmed the document {{document}} (“Still valid”)",
+        "documentDrafted": "asked for an AI draft for {{place}}",
         "interviewCancelled": "cancelled the interview of {{person}} for {{department}}",
         "interviewInvited": "invited {{person}} to an interview for {{department}}",
         "interviewProposalRevoked": "revoked access to the proposal from the interview of {{person}} for {{department}}",

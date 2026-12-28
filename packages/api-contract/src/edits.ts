@@ -235,11 +235,11 @@ export const LandscapeKeySchema = key<LandscapeKey>(
 const DataKeySchema = key<DataKey>("Expected a data key such as data:material.dispo", {
   namespace: "data",
 });
-export const InterfaceKeySchema = key<InterfaceKey>("Expected an interface key", {
+const InterfaceKeySchema = key<InterfaceKey>("Expected an interface key", {
   namespace: "interface",
 });
 /** What a `describes` line may name. */
-const DocumentTargetKeySchema = key<ProcessKey | LandscapeKey | InterfaceKey>(
+export const DocumentTargetKeySchema = key<ProcessKey | LandscapeKey | InterfaceKey>(
   "Expected a process, system, module or interface key",
   { namespace: "process", segments: 1 },
   { namespace: "element" },

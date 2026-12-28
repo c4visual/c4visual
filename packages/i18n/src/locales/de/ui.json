@@ -611,6 +611,7 @@
         "colourProfileUpdated": "hat das Farbprofil „{{name}}“ geändert",
         "commentDeleted": "hat in Vorschlag {{proposal}} einen Kommentar gelöscht",
         "documentConfirmed": "hat das Dokument {{document}} bestätigt („Gilt weiterhin“)",
+        "documentDrafted": "hat für {{place}} einen Entwurf mit KI angefordert",
         "interviewCancelled": "hat das Interview von {{person}} für {{department}} abgebrochen",
         "interviewInvited": "hat {{person}} zu einem Interview für {{department}} eingeladen",
         "interviewProposalRevoked": "hat den Vorschlagszugriff aus dem Interview von {{person}} für {{department}} widerrufen",
