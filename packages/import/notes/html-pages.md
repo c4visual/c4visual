@@ -1,0 +1,21 @@
+# HTML pages (#661, #662)
+
+`src/html/`, with an entry of its own (`@c4visual/import/html`), so that the server and the command line do not carry the parser (`parse5`). `readHtml(bytes, options)` reads one page from
+outside into the closed Markdown subset; it knows no network and follows nothing. **The page is hostile: call it only in a process that can be ended.**
+
+- **Two readings when pictures are wanted.** The first says which addresses the text shows (`pictures`) and leads to (`links`); the caller fetches the pictures and reads the page
+  again with their hashes. A picture without one is left out. `link` says what a link is written as: the address, or `page:<key>` of another page of the source. Addresses are put into the
+  tree and never into the finished text: what a picture leaves behind there can become a list, a heading or another link.
+- **Which part is the text** (`read.ts`): what a MediaWiki, DokuWiki, Confluence or Docusaurus marks as such, else `main`, else the only `article`, else the page without its menus, head, foot and margin. One without a
+  text, or one nobody sees, says nothing.
+- **The tree is closed** (`tree.ts`): an element that `rules.ts` does not name gives its text, never a node. Programs, styles, forms, menus and what is embedded are left out; what is lost is counted with the codes of
+  `KNOWLEDGE_LOST_CODES`.
+- **Text nobody sees** (`style.ts`): by `hidden` or by its own style, also when an element around it says so. `visibility`, size, colour and indent are inherited, and an element below can take them back. **What a style
+  sheet hides or paints over is not known here and comes through.** Text a style hides counts once for each place that hides some.
+- **A formula** is written as its source (TeX) only when that has no word the formula does not show: nobody sees the source.
+- **Refused as a whole** (`HtmlRefused`): nesting deeper than browsers show, more parts than a page can draw, too much text. The text goes through the server's own check (`checkMarkdown`) before it leaves, so
+  that a page the server would refuse costs itself and not its batch.
+- **Merged cells repeat their value** while it is short; the grid is counted before it is made, and a cell is written once, because a few bytes can ask for millions of cells.
+- Escaping, bold and italic come from the Word reader's writer (`word/markdown.ts`).
+
+Tests: `test/html.test.ts`, with 400 random pages that must lose no word, and the pages a review found.

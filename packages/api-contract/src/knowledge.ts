@@ -63,6 +63,7 @@ export const KNOWLEDGE_LOST_CODES = [
   "embedded-file",
   "unseen-text",
   "scanned",
+  "strikethrough",
   "link",
   "picture-type",
   "picture-too-large",
