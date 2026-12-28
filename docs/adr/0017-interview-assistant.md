@@ -83,7 +83,7 @@ Rewrite it with every update ([the ADR rule](README.md)).
   weight, a turn refused before anything is sent. After "Interview beginnen" the assistant opens.
 - **After submit:** the invitee reads and comments on that one proposal until it closes; merge and
   decline are its closures. Every session has a finite expiry, and transcripts are deleted after the
-  configured time.
+  configured time; the summary and the open points the person confirmed stay with the proposal.
 - **Model:** the default of a new install is `claude-opus-5-6`, set with `C4V_AI_MODEL` or by an admin.
   An upgrade never changes a stored model; an install on an earlier default is told of the new one
   ([2026-12-25](#update-2026-12-25--claude-opus-56-as-the-default-model)).
@@ -865,6 +865,11 @@ already brought in. It stays the one interview: one person, one department, one 
   place somebody else gave the document stays.
 - **Kept and deleted:** the texts are part of the conversation and are deleted with it. The keys of the documents stay with the
   invitation, like its process.
+- **What stays with the proposal:** the summary of the changes and the open points of a sent interview are kept with its
+  proposal without a time limit, as they always were, and the data notice now says so. Until version 7 it said that the draft is
+  deleted with the conversation. The owner decided to keep them: the person has read and confirmed these points before sending,
+  and they belong to the proposal like its reason. Nothing changes in the data or in the clean-up, also not for interviews sent
+  before.
 - **After the merge** a text stands as it did: its approval is about the text, and its first line starts with the step of that
   day (ADR-0049, update of 2026-12-27), so no mark appears until the step changes.
 - **The data notice** names the new data (`chosen-documents`) and its version goes from 7 to 8, so every running interview

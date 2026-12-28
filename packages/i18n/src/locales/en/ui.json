@@ -6307,7 +6307,7 @@
       "replyFailed": "The reply could not be sent. Please try again.",
       "replyHint": "Your reply ends the change request. IT can then continue reviewing the proposal.",
       "replyOnly": "You can read and reply here. IT makes file changes. Replying does not reopen the interview.",
-      "retention": "An invitation you have not started expires after {{invite}} days. Once the proposal is closed, the conversation and the draft are deleted after {{closed}} days.",
+      "retention": "An invitation you have not started expires after {{invite}} days. Once the proposal is closed, the conversation is deleted after {{closed}} days. The summary of the changes and the open points you see before sending stay with the proposal without a time limit.",
       "retentionHeading": "How long data is kept",
       "retentionTitle": "Data notice and retention",
       "saved": "Saved",

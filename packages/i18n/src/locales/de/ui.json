@@ -6307,7 +6307,7 @@
       "replyFailed": "Die Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
       "replyHint": "Ihre Antwort beendet die Rückfrage. Die IT kann den Vorschlag anschließend weiter prüfen.",
       "replyOnly": "Sie können hier lesen und antworten. Dateiänderungen übernimmt die IT. Das Interview wird dadurch nicht wieder geöffnet.",
-      "retention": "Eine nicht begonnene Einladung läuft nach {{invite}} Tagen ab. Ist der Vorschlag abgeschlossen, werden Gespräch und Entwurf nach {{closed}} Tagen gelöscht.",
+      "retention": "Eine nicht begonnene Einladung läuft nach {{invite}} Tagen ab. Ist der Vorschlag abgeschlossen, wird das Gespräch nach {{closed}} Tagen gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte, die Sie vor dem Senden sehen, bleiben ohne Frist beim Vorschlag.",
       "retentionHeading": "Wie lange Daten aufbewahrt werden",
       "retentionTitle": "Datenhinweis und Aufbewahrung",
       "saved": "Gespeichert",
