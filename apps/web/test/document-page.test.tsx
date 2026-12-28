@@ -2,12 +2,12 @@
 // scenario stand to each other, the printed sheet, and what a printed code opens.
 import type { DocumentLinkResponse, DocumentTextResponse } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { differingBlocks } from "../src/features/documents/differing-blocks";
 import { printedAddress } from "../src/features/documents/document-print";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
 
 const COMMIT = "4d2882ba4f8cc7f7c056a168adf69de1b942039c";

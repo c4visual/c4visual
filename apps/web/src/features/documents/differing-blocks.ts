@@ -1,4 +1,4 @@
-import type { Block } from "./markdown-tree";
+import type { Block } from "@c4visual/markdown";
 import { blockKey, itemKey, rowKey } from "./same-text";
 import { align } from "./text-difference";
 

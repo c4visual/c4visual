@@ -1,5 +1,7 @@
 // What the toolbar and the keys of the visual editor do to a document (#568), without a browser: each case starts from a
 // text and ends with the Markdown that is saved.
+
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { type Command, EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { expect, test } from "vitest";
@@ -21,7 +23,6 @@ import {
 } from "../src/features/document-editor/commands";
 import { linkAddress } from "../src/features/document-editor/link-dialog";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
 import { writeMarkdown } from "../src/features/documents/write-markdown";
 
 const HASH = "ab".repeat(32);

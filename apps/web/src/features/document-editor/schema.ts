@@ -1,9 +1,10 @@
 /**
  * What the visual editor can hold (#568): exactly the closed subset of ADR-0049 §5, as a schema of ProseMirror, so what
  * is pasted loses whatever is not in it. `docOf` and `treeOf` lead from the tree the page draws
- * (`documents/markdown-tree.ts`) to the editor's document and back; no other reader or writer of Markdown exists.
+ * (`@c4visual/markdown`) to the editor's document and back; no other reader or writer of Markdown exists.
  */
 import { PictureHash } from "@c4visual/api-contract";
+import { type Align, type Block, type Inline, safeHref } from "@c4visual/markdown";
 import {
   type DOMOutputSpec,
   Fragment,
@@ -31,7 +32,6 @@ import {
   TABLE_FRAME_LOOK,
   TABLE_LOOK,
 } from "../documents/document-look";
-import { type Align, type Block, type Inline, safeHref } from "../documents/markdown-tree";
 import { nested, type Run, runsOf } from "../documents/write-markdown";
 import { isFrame, lineOfCell } from "./cell-line";
 

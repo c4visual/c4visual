@@ -1,9 +1,10 @@
 // The page of a document off its first path (#633): a text no page can draw, a key nobody has, the demo company's sheet, a
 // second „Gilt weiterhin“ after a refusal, and how deep a text may nest.
 import type { DocumentTextResponse, RefInfo } from "@c4visual/api-contract";
+import type { Block, Inline } from "@c4visual/markdown";
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { type Block, type Inline, parseMarkdown } from "../src/features/documents/markdown-tree";
 import { BESTELLEN, DOCUMENT_WORKSPACE, documentRoutes, textAnswer } from "./document-fixtures";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
 import { holds, shown } from "./settle";

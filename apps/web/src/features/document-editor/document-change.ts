@@ -3,6 +3,8 @@
  * belongs to. Pure. The form compares with what it was filled from (`seed`), never with a newer model, so a field nobody
  * touched is never turned back.
  */
+
+import type { Block } from "@c4visual/markdown";
 import {
   CATALOG_DOCUMENT_KINDS,
   type CompanyModel,
@@ -17,7 +19,6 @@ import {
   type ProcessKey,
 } from "@c4visual/model";
 import { documentAddress } from "../documents/link-document";
-import type { Block } from "../documents/markdown-tree";
 
 /** Who answers for the document: a department, or IT for one about systems. */
 export type Place = OrgKey | "catalog";

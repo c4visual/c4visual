@@ -1,9 +1,9 @@
 // Drafted test cases without React (#578): the text the app writes from a proposal, the way in words, and what is saved and kept.
 import type { ProposedTestCase } from "@c4visual/api-contract";
+import { readMarkdown } from "@c4visual/markdown/parse";
 import type { ProcessBranch, TakenByDocuments } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import { lacksExpectedResults } from "../src/features/document-editor/document-change";
-import { readMarkdown } from "../src/features/documents/markdown-tree";
 import {
   branchPath,
   branchText,

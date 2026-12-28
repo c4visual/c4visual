@@ -2,7 +2,7 @@
  * How the parts of a document's text look, for the page (`document-markdown.tsx`) and for the editor
  * (`features/document-editor`): somebody who writes sees what the reader will get.
  */
-import type { Align } from "./markdown-tree";
+import type { Align } from "@c4visual/markdown";
 
 export const TEXT_LOOK = "break-words space-y-3 text-base leading-7";
 export const HEADING_LOOK = "break-after-avoid font-semibold leading-snug pt-3";

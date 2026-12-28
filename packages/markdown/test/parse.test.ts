@@ -1,13 +1,7 @@
+import { type Block, type Inline, picturesIn, safeHref } from "@c4visual/markdown";
+import { parseMarkdown, readMarkdown } from "@c4visual/markdown/parse";
 import { picturesOf } from "@c4visual/model";
 import { expect, test } from "vitest";
-import {
-  type Block,
-  type Inline,
-  parseMarkdown,
-  picturesIn,
-  readMarkdown,
-  safeHref,
-} from "../src/features/documents/markdown-tree";
 
 const HASH = "ab".repeat(32);
 const text = (value: string): Inline => ({ kind: "text", text: value });

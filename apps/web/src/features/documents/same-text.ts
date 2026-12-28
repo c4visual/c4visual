@@ -1,10 +1,10 @@
 /**
  * When two texts say the same (#568, #629): the one answer for the editor, which must lose nothing, and for both comparisons
  * (`text-difference.ts`, `differing-blocks.ts`), which mark what a reader sees. A page draws spaces in a row and the end of
- * a line in the file as one space, and marks have no order. Pure, on the trees of `markdown-tree.ts`, of which it takes only
- * the types: the page does not load the parser.
+ * a line in the file as one space, and marks have no order. Pure, on the trees of `@c4visual/markdown`, never its
+ * `/parse`: the page does not load the parser.
  */
-import type { Block, Inline, ListItem } from "./markdown-tree";
+import { type Block, hasContent, type Inline, type ListItem } from "@c4visual/markdown";
 
 // ------------------------------------------------------------------------------------------ runs
 
@@ -65,15 +65,6 @@ const sameLink = (a: LinkTarget | undefined, b: LinkTarget | undefined) =>
 
 const sameMarks = (a: Run, b: Run) =>
   a.strong === b.strong && a.emphasis === b.emphasis && sameLink(a.link, b.link);
-
-/** Whether something of a line is to be seen: a link without it shows its address. */
-export function hasContent(nodes: readonly Inline[]): boolean {
-  return nodes.some((node) =>
-    "children" in node
-      ? hasContent(node.children)
-      : node.kind === "picture" || ("text" in node && node.text.trim() !== ""),
-  );
-}
 
 /** Without spaces at the edges of the line and of bold and italic parts, and without what is empty. */
 function tidy(all: readonly Run[], lineBreaks: boolean): Run[] {

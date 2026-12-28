@@ -1,5 +1,7 @@
 // The visual editor of a document alone, for `visual-editor.test.tsx` and `picture-problems.test.tsx`: it starts from a
 // Markdown text and answers the Markdown that would be saved.
+
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,7 +10,6 @@ import { TextSelection } from "prosemirror-state";
 import { I18nextProvider } from "react-i18next";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
 import { type EditorHandle, VisualEditor } from "../src/features/document-editor/visual-editor";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
 import { writeMarkdown } from "../src/features/documents/write-markdown";
 import { createI18n } from "../src/i18n";
 import { createQueryClient } from "../src/lib/query-client";

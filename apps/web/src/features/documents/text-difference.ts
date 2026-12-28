@@ -1,13 +1,12 @@
 /**
  * Two versions of a document's text as one text that says what was added, removed and rewritten (#570): blocks, entries of
- * a list and rows of a table first, then the words inside of what was only rewritten. Pure: the trees of `markdown-tree.ts`
+ * a list and rows of a table first, then the words inside of what was only rewritten. Pure: the trees of `@c4visual/markdown`
  * in, a tree with the changes out (`text-difference-view.tsx` draws it). What reads the same is no change: `same-text.ts` says
  * when, and a part is only `rewritten` when something in it is marked.
  */
-import type { Align, Block, Inline, ListItem } from "./markdown-tree";
+import { type Align, type Block, hasContent, type Inline, type ListItem } from "@c4visual/markdown";
 import {
   blockKey,
-  hasContent,
   isBlank,
   itemKey,
   lineKey,
