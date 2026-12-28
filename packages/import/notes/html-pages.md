@@ -6,6 +6,7 @@ outside into the closed Markdown subset; it knows no network and follows nothing
 - **Two readings when pictures are wanted.** The first says which addresses the text shows (`pictures`) and leads to (`links`); the caller fetches the pictures and reads the page
   again with their hashes. A picture without one is left out. `link` says what a link is written as: the address, or `page:<key>` of another page of the source. Addresses are put into the
   tree and never into the finished text: what a picture leaves behind there can become a list, a heading or another link.
+- **What is said of a picture** (`credits`: its licence) stands on the line below it, or right behind it where the line has a text, which would fall apart otherwise. Of a heading it follows the heading with its picture.
 - **Which part is the text** (`read.ts`): what a MediaWiki, DokuWiki, Confluence or Docusaurus marks as such, else `main`, else the only `article`, else the page without its menus, head, foot and margin. One without a
   text, or one nobody sees, says nothing. Of several marked ones the longest is the page, but never a comment while there is another.
 - **The tree is closed** (`tree.ts`): an element that `rules.ts` does not name gives its text, never a node. Programs, styles, forms, menus and what is embedded are left out; what is lost is counted with the codes of

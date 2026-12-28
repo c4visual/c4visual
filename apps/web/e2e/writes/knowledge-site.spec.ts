@@ -98,10 +98,13 @@ test("a MediaWiki over its interface: chosen, read and used", async ({ page }) =
     await dialog
       .getByLabel(t("knowledge.site.address"), { exact: true })
       .fill("https://hilfe.example.com/wiki/Hauptseite");
+    await dialog.getByLabel(t("knowledge.site.pictures"), { exact: true }).check();
     await dialog.getByRole("button", { name: t("knowledge.site.look"), exact: true }).click();
     await expect(dialog).toContainText(t("knowledge.site.wayInterface"));
     await expect(dialog).toContainText(t("knowledge.site.articles", { count: 2, number: "2" }));
     await expect(dialog.getByRole("checkbox", { name: /^Englisch/ })).not.toBeChecked();
+    const covers = t("knowledge.site.coversPictures", { licence: "CC BY-SA 4.0" });
+    await expect(dialog.getByRole("checkbox", { name: covers })).not.toBeChecked();
     await dialog.getByRole("button", { name: t("knowledge.site.start"), exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('[data-knowledge-state="complete"]')).toContainText(
@@ -115,7 +118,16 @@ test("a MediaWiki over its interface: chosen, read and used", async ({ page }) =
     // A redirect leads to the article itself, inside the app.
     await page.getByRole("article").getByRole("link", { name: "Auftrag", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Bestellung");
-    await expect(page.getByRole("article")).toContainText("BST-FREI");
+    const article = page.getByRole("article");
+    await expect(article).toContainText("BST-FREI");
+    // The picture with its licence below it, which leads to its page; the one that is not free is missing.
+    await expect(article.getByRole("img")).toHaveCount(1);
+    await expect(article.getByRole("link", { name: /^CC BY 4\.0/ })).toHaveAttribute(
+      "href",
+      "https://hilfe.example.com/wiki/Datei:Maske_1.png",
+    );
+    const lost = t("knowledge.page.lost.picture-not-free", { count: 1, number: "1" });
+    await expect(page.getByRole("main")).toContainText(lost);
   } finally {
     expect((await page.request.delete(`${SOURCES}/${id}`)).status()).toBe(204);
   }

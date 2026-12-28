@@ -27,7 +27,9 @@ export type LostPicture =
   | "picture-type"
   | "picture-animated"
   | "picture-unreadable"
-  | "picture-refused";
+  | "picture-refused"
+  | "picture-no-licence"
+  | "picture-not-free";
 
 export type Outcome = KnowledgePageInput | { readonly leftOut: Unread };
 
