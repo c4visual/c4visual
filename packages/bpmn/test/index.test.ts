@@ -14,6 +14,7 @@ test("the package exports exactly the documented runtime API", () => {
     "generateBpmn",
     "parseBpmn",
     "parseBpmnFiles",
+    "processBranches",
     "processCoverage",
     "stepOrder",
     "unknownLinkIds",

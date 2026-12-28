@@ -143,6 +143,11 @@ change there is deliberate and updates this section.
   change touches with their reasons (`added`, `removed`, `text`, `base-text`, `facts`, `element`) and the active processes
   whose facts changed with `instructionMissing` and their test cases; how far each document is, only the server knows.
   `documentsOfSystemSteps(model, key)` gives the documents of the steps that run in a system or a module.
+  `testCaseCoverage(model, process, { sequence, branches })` (`analysis/test-case-coverage.ts`, #578) lists the steps no
+  `test_case` describes in step order, each with the innermost branch it stands on, the test cases for the process as a whole
+  (`wholeProcess`; they count for no step) and the branches without a step of their own (`uncheckedBranches`). `branches`
+  (`ProcessBranches`) comes from `processBranches` in `bpmn`, since the compile keeps no labels of gateways and flows;
+  `branchesKnown` is `false` when a drawn process comes without them. `processSteps(process, sequence)` lists its steps, declared or only drawn.
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`
