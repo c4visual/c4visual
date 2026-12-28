@@ -262,6 +262,7 @@ describe("the first sign-in", () => {
       role: "keyuser",
       departments: ["org:einkauf"],
       aiAvailable: false,
+      aiUses: { documentDrafts: false, processDrafts: false },
       gitHttp: true,
       mcpOAuth: true,
       localAccount: true,
@@ -1025,6 +1026,7 @@ describe("a local account is a user like any other", () => {
       role: "admin",
       departments: [],
       aiAvailable: false,
+      aiUses: { documentDrafts: false, processDrafts: false },
       gitHttp: true,
       mcpOAuth: true,
     });
