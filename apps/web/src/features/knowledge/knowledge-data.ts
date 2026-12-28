@@ -167,16 +167,16 @@ export function useFreshTree(source: string, isStale: boolean) {
 export function useKnowledgeWrites() {
   const client = useQueryClient();
   const onSettled = () => client.invalidateQueries({ queryKey: KEY });
-  /** „Zu erledigen“ lists a source without a system; busy until its row is gone. */
-  const onPlaceSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
+  /** For what „Zu erledigen“ lists: a source without a system, or one to update or decide on. Busy until its row is gone. */
+  const onWaitingSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({
     mutationFn: (input: SaveSource & { readonly onStep: (stored: KnowledgeSource) => void }) =>
       saveSource(input, input.onStep),
-    onSettled,
+    onSettled: onWaitingSettled,
   });
   const remove = useMutation({
     mutationFn: (id: string) => callApi(ROUTES.deleteKnowledgeSource, { params: { id } }),
-    onSettled: onPlaceSettled,
+    onSettled: onWaitingSettled,
   });
   const use = useMutation({
     mutationFn: (input: { readonly source: string; readonly state: KnowledgeStateResponse }) =>
@@ -188,7 +188,7 @@ export function useKnowledgeWrites() {
           live: input.state.live,
         },
       }),
-    onSettled,
+    onSettled: onWaitingSettled,
   });
   const move = useMutation({
     mutationFn: (input: {
@@ -201,7 +201,7 @@ export function useKnowledgeWrites() {
         params: { id: input.source },
         body: { ref: input.ref, from: input.from, element: input.element },
       }),
-    onSettled: onPlaceSettled,
+    onSettled: onWaitingSettled,
   });
   const refuse = useMutation({
     mutationFn: (input: { readonly source: string; readonly state: string }) =>
@@ -209,7 +209,7 @@ export function useKnowledgeWrites() {
         params: { id: input.source },
         body: { state: input.state },
       }),
-    onSettled,
+    onSettled: onWaitingSettled,
   });
   const removePage = useMutation({
     mutationFn: ({ reading, page }: RemovePageInput) =>

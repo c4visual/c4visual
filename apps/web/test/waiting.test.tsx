@@ -393,18 +393,24 @@ describe("Prüfung", () => {
     const update = (source: string, name: string, change: object): WaitingEntry =>
       ({
         ...{ kind: "update", ref: null, department: null, source, name },
-        ...{ element: "element:erp", why: "failed", since: "2026-11-03T08:00:00.000Z" },
+        ...{
+          element: "element:erp",
+          version: "main",
+          why: "failed",
+          since: "2026-11-03T08:00:00.000Z",
+        },
         ...change,
       }) as WaitingEntry;
     const THIRD = SECOND.replace(/.$/, "9");
     const FOURTH = SECOND.replace(/.$/, "8");
+    const MES = "element:mes";
     const given = server({
       answer: {
         entries: [
           update(FIRST, "Wiki", {}),
           update(SECOND, "Handbuch", { why: "decide" }),
-          update(THIRD, "Schulung", { why: "outdated", element: "element:gibtsnicht" }),
-          update(FOURTH, "Portal", { why: "decide", element: "element:gibtsnicht" }),
+          update(THIRD, "Schulung", { why: "outdated", element: MES, version: "scenario/neu" }),
+          update(FOURTH, "Portal", { why: "decide", element: MES, version: null }),
         ],
       },
     });
@@ -417,8 +423,11 @@ describe("Prüfung", () => {
     const target = (name: string) =>
       screen.getByRole("link", { name: `Ansehen: ${name}` }).getAttribute("href");
     expect(target("Wiki")).toBe("/r/main/e/element%3Aerp");
-    // This version does not have its system: its pages are there all the same.
-    expect(target("Schulung")).toBe(`/r/main/e/knowledge/${THIRD}`);
+    // Its system is in another version only, and that is where the buttons are.
+    expect(page).toContain("möglicherweise veraltet. · Zu finden in scenario/neu.");
+    expect(page?.match(/Zu finden in/g)).toHaveLength(1);
+    expect(target("Schulung")).toBe("/r/scenario%2Fneu/e/element%3Ames");
+    // Not known yet: its pages are there all the same.
     expect(target("Portal")).toBe(`/r/main/e/knowledge/${FOURTH}?prepared=true`);
   });
 

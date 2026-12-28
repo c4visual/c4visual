@@ -237,12 +237,12 @@ function KnowledgeRow({ entry, ...shared }: Shared & { readonly entry: Of<"knowl
   );
 }
 
-/** A knowledge source to look after. It is settled where it stands: on the page of its system, or, where this version does not have that, at its pages. */
+/** A knowledge source to look after. It is settled on the page of its system, in this version or in one that has it; until that is known the row leads to its pages. */
 function UpdateRow({ entry, ...shared }: Shared & { readonly entry: Of<"update"> }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { currentRef, model } = shared;
-  const { source, name, element, why, since } = entry;
+  const { source, name, element, version, why, since } = entry;
   const system = model && findElement(model, element);
   const label = (
     <>
@@ -256,7 +256,7 @@ function UpdateRow({ entry, ...shared }: Shared & { readonly entry: Of<"update">
       department={undefined}
       action={
         <Button asChild className="min-h-9">
-          {system === undefined ? (
+          {version === null ? (
             <Link
               to="/r/$ref/e/knowledge/$source"
               params={{ ref: currentRef, source }}
@@ -268,7 +268,7 @@ function UpdateRow({ entry, ...shared }: Shared & { readonly entry: Of<"update">
           ) : (
             <Link
               to="/r/$ref/e/$key"
-              params={{ ref: currentRef, key: element }}
+              params={{ ref: version, key: element }}
               className="no-underline"
             >
               {label}
@@ -279,6 +279,9 @@ function UpdateRow({ entry, ...shared }: Shared & { readonly entry: Of<"update">
     >
       {system !== undefined && `${system.name} · `}
       {t(`waiting.update.${why}`, { date: formatDate(locale, since) })}
+      {version !== null &&
+        version !== currentRef &&
+        ` · ${t("waiting.update.elsewhere", { ref: version })}`}
     </Line>
   );
 }

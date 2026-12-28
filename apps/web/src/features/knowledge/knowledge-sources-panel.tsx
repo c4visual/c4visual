@@ -3,6 +3,7 @@
  * decide on it. Readers get the panel once there is a source, those who maintain sources always. The name leads to its pages (`knowledge-page.tsx`).
  */
 import type {
+  KnowledgeMaintenance,
   KnowledgeOpenState,
   KnowledgeSource,
   KnowledgeStateResponse,
@@ -47,7 +48,7 @@ export function KnowledgeSourcesPanel(props: {
   const [editing, setEditing] = useState<KnowledgeSource | "new">();
   const add = useRef<HTMLButtonElement>(null);
   const prepared = sources.filter(
-    ({ details }) => details?.maintenance != null && details.maintenance.open !== null,
+    ({ details }) => details?.maintenance?.open != null || details?.maintenance?.failed != null,
   ).length;
   const focus = useFocusAfterCard(
     sources.length + prepared,
@@ -268,6 +269,15 @@ function SourceCard(props: {
           busy={use.isPending || refuse.isPending}
         />
       )}
+      {maintenance !== null && maintenance.failed !== null && (
+        <FailedUpdate
+          name={source.name}
+          failed={maintenance.failed}
+          edits={edits}
+          busy={refuse.isPending}
+          onSeen={(state) => refuse.mutate({ source: source.id, state })}
+        />
+      )}
       {asking?.what === "delete" && (
         <Confirm
           title={t("knowledge.deleteTitle", { name: source.name })}
@@ -280,6 +290,40 @@ function SourceCard(props: {
         />
       )}
     </li>
+  );
+}
+
+/** An update that failed, until somebody has seen it or the next one begins. */
+function FailedUpdate(props: {
+  readonly name: string;
+  readonly failed: NonNullable<KnowledgeMaintenance["failed"]>;
+  readonly edits: boolean;
+  readonly busy: boolean;
+  readonly onSeen: (state: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { id, reason, since } = props.failed;
+  return (
+    <div
+      className="mt-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]"
+      data-knowledge-state="failed"
+    >
+      <p className="m-0 font-semibold">
+        {t("knowledge.state.failed", { date: formatDate(locale, since) })}
+      </p>
+      {reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${reason}`)}</p>}
+      {props.edits && (
+        <Button
+          className="mt-2 min-h-9"
+          disabled={props.busy}
+          aria-label={t("knowledge.state.seenNamed", { name: props.name })}
+          onClick={() => props.onSeen(id)}
+        >
+          {t("knowledge.state.seen")}
+        </Button>
+      )}
+    </div>
   );
 }
 

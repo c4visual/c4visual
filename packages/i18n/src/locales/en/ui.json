@@ -6851,18 +6851,21 @@
     "save": "Save",
     "state": {
       "complete": "New state, prepared by {{by}} on {{date}}",
+      "failed": "The update of {{date}} failed.",
       "filling": "A new state is being prepared, by {{by}} since {{date}}",
       "hidden": "Only this person sees what is in it. You can refuse it all the same.",
       "loadError": "What changes could not be loaded. Please reload the page.",
       "look": "Look at the prepared pages",
       "refuse": "Refuse the new state",
-      "refuseText": "What was prepared is deleted. The state in use stays.",
+      "refuseText": "What was prepared is deleted.",
       "removed_one": "{{number}} page was removed for good earlier and stays out.",
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "the schedule",
+      "seen": "Dismiss",
+      "seenNamed": "Dismiss: {{name}}",
       "soFar": "{{pages}} pages so far: {{added}} new, {{changed}} changed.",
       "someone": "somebody whose account no longer exists",
       "stopped": "New state, prepared incompletely by {{by}} on {{date}}",
@@ -9843,6 +9846,7 @@
     },
     "update": {
       "decide": "A new state has been waiting for a decision since {{date}}.",
+      "elsewhere": "Found in {{ref}}.",
       "failed": "The update of {{date}} failed.",
       "outdated": "Last updated on {{date}}, possibly out of date."
     }

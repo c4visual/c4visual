@@ -501,6 +501,7 @@ const preparedFor = (visible: boolean): Details["maintenance"] => ({
     changedAt: AT,
     visible,
   },
+  failed: null,
 });
 
 test.each([

@@ -755,8 +755,9 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
    has any more, with „Verschieben“ to another system or module and „Löschen“. They belong to no version, so every one lists them, and the weekly
    mail does not count them.
 7. **Wissensquellen: Aktualisierung**, in the same list and also without the mail: sources whose update failed, whose new state waits for a decision, or whose last
-   update is longer ago than the source allows; each once, with the first of these reasons and its day. An ended source is never called out of date there, and
-   what a person uploaded is only theirs to look into. It leads to the page of the system.
+   update is longer ago than the source allows; each once, with the first of these reasons and its day. For an ended source only a new state is listed, and
+   what a person uploaded is only theirs to look into. It leads to the page of the system, in another version when the open one does not have it. There a failed update says
+   why, until an Expert closes the note or the next one begins.
 
 - An entry goes once it is settled. More than five of a kind fold behind „Alle n anzeigen“.
 - **All other taken-over texts are only a number**, with a link for each list of „Anleitungen“ and state, the filter set. They are

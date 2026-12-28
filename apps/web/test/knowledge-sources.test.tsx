@@ -38,7 +38,7 @@ type Details = NonNullable<KnowledgeSource["details"]>;
 type Over = Partial<Omit<Details, "maintenance">> & Partial<KnowledgeMaintenance>;
 
 /** A source as those who maintain sources get it. */
-const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource => ({
+const source = ({ basis, aiAnswer, open, failed, ...over }: Over = {}): KnowledgeSource => ({
   id: ID,
   element: "element:erp",
   name: "Hersteller-Wiki",
@@ -61,6 +61,7 @@ const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource 
           : basis,
       aiAnswer: aiAnswer === undefined ? { by: "Eva Beispiel", at: AT } : aiAnswer,
       open: open ?? null,
+      failed: failed ?? null,
     },
     ...over,
   },
@@ -373,6 +374,22 @@ test("somebody else's upload can be refused only, and a full install says what h
   await user.click(dialog.getByRole("button", { name: "Neuen Stand verwerfen" }));
   await waitFor(() => expect(region.textContent).not.toContain("vorbereitet"));
   expect(api.asked[0]?.url).toBe(`/${ID}/state/refuse`);
+});
+
+test("a failed update says why, and goes once somebody has seen it", async () => {
+  const api = server([source({ failed: { id: STATE, reason: "reader", since: AT } })]);
+  const { user } = await open(api);
+  const region = await panel();
+  expect(region.textContent).toContain("ist gescheitert.");
+  expect(region.textContent).toContain("Das Lesen ist mehrmals gescheitert.");
+  await user.click(
+    within(region).getByRole("button", { name: "Hinweis schließen: Hersteller-Wiki" }),
+  );
+  await waitFor(() => expect(region.textContent).not.toContain("gescheitert"));
+  expect(api.asked).toEqual([
+    { method: "POST", url: `/${ID}/state/refuse`, body: { state: STATE } },
+  ]);
+  expect(region.contains(document.activeElement)).toBe(true);
 });
 
 test("deleting asks first, and the focus stays on the panel", async () => {

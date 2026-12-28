@@ -20,7 +20,7 @@ import {
   refKind,
 } from "@c4visual/api-contract";
 import { type CompanyModel, compareStrings, type ElementKey, picturesOf } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -308,14 +308,19 @@ export class KnowledgeSourceService {
             knowledgeStates.source,
             rows.map(({ id }) => id),
           ),
-          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
+          or(
+            inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
+            and(eq(knowledgeStates.status, "failed"), eq(knowledgeStates.uploaded, false)),
+          ),
         ),
       );
     return rows
       .map((row) => {
         const live = states.find(({ id }) => id === row.liveState);
-        const open = states.find(({ source, status }) => source === row.id && status !== "live");
-        return this.view(row, live, open, reader);
+        const prepared = states.find(
+          ({ source, status }) => source === row.id && status !== "live",
+        );
+        return this.view(row, live, prepared, reader);
       })
       .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
   }
@@ -323,7 +328,7 @@ export class KnowledgeSourceService {
   private view(
     row: SourceRow,
     live: StateRow | undefined,
-    open: StateRow | undefined,
+    prepared: StateRow | undefined,
     reader: KnowledgeReader,
   ): KnowledgeSource {
     const { id, name, ai } = row;
@@ -353,7 +358,7 @@ export class KnowledgeSourceService {
                 since: (live.usedAt ?? live.changedAt).toISOString(),
                 incomplete: live.reason !== null,
               },
-        maintenance: maintains(reader) ? maintenanceOf(row, open, reader) : null,
+        maintenance: maintains(reader) ? maintenanceOf(row, prepared, reader) : null,
       },
     };
   }
@@ -577,10 +582,10 @@ export class KnowledgeSourceService {
   }
 }
 
-/** Both answers with who gave them, and a prepared state: for whoever maintains sources, nobody else. */
+/** Both answers with who gave them, and a prepared state or the update that failed: for whoever maintains sources, nobody else. */
 const maintenanceOf = (
   row: SourceRow,
-  open: StateRow | undefined,
+  prepared: StateRow | undefined,
   { principal }: KnowledgeReader,
 ): KnowledgeMaintenance => ({
   basis:
@@ -593,7 +598,17 @@ const maintenanceOf = (
           at: row.basisAt.toISOString(),
         },
   aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
-  open: open === undefined ? null : openStateOf(open, principal),
+  // An attempt that failed goes when the next one opens: never both.
+  ...(prepared?.status === "failed"
+    ? {
+        open: null,
+        failed: {
+          id: prepared.id,
+          reason: prepared.reason,
+          since: (prepared.endedAt ?? prepared.changedAt).toISOString(),
+        },
+      }
+    : { open: prepared === undefined ? null : openStateOf(prepared, principal), failed: null }),
 });
 
 const present = (id: string) =>

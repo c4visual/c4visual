@@ -18,6 +18,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
+  KNOWLEDGE_OPEN_STATUSES,
   knowledgePages,
   knowledgeRemovedPages,
   knowledgeSources,
@@ -643,7 +644,10 @@ export class KnowledgeEntrance {
     });
   }
 
-  /** Refuses the prepared state. Whoever maintains sources may, also without looking into it: it blocks new content. */
+  /**
+   * Refuses the prepared state. Whoever maintains sources may, also without looking into it: it blocks new content. Of an update that failed it says that
+   * somebody has seen it.
+   */
   async refuse(
     principal: Principal,
     transport: Transport,
@@ -653,12 +657,18 @@ export class KnowledgeEntrance {
     await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
       if (source === undefined) throw notFound();
-      const state = await openState(tx, sourceId, { lock: true });
-      if (state === undefined || state.id !== stateId) throw changed();
-      await tx
+      const [state] = await tx
         .update(knowledgeStates)
         .set({ status: "gone" })
-        .where(eq(knowledgeStates.id, state.id));
+        .where(
+          and(
+            eq(knowledgeStates.id, stateId),
+            eq(knowledgeStates.source, sourceId),
+            inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "failed"]),
+          ),
+        )
+        .returning({ id: knowledgeStates.id });
+      if (state === undefined) throw changed();
       await this.record(tx, principal, transport, "refuse", source);
     });
   }

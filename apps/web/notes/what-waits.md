@@ -13,8 +13,8 @@
   decides the place, never the model of the list's version.
 - **A knowledge source without a system** (#660) is settled in the row itself (`features/knowledge/homeless-source.tsx`): moved to a system or module of the open version,
   or deleted. The buttons stay busy until the row is gone.
-- **A knowledge source to look after** (#663) leads to the page of its system, where its panel has the buttons; in a version without that system to the source's pages, the
-  prepared ones when a new state waits.
+- **A knowledge source to look after** (#663) leads to the page of its system, where its panel has the buttons („Hinweis schließen“ for a failed update); when the open
+  version does not have the system, in the version the server names, and the row says which.
 - In Management mode a KeyUser of the department gets one line with a button (`WaitingHiddenNote`), since the weekly mail leads there.
 - The page shows one department, the number and the mail count all of the viewer: `OtherDepartment` names the others.
 - Several buttons read the same, so each one's accessible name ends with its entry.

@@ -6851,18 +6851,21 @@
     "save": "Speichern",
     "state": {
       "complete": "Neuer Stand, vorbereitet von {{by}} am {{date}}",
+      "failed": "Die Aktualisierung vom {{date}} ist gescheitert.",
       "filling": "Ein neuer Stand wird gerade vorbereitet, von {{by}} seit {{date}}",
       "hidden": "Nur diese Person sieht, was darin steht. Verwerfen können Sie ihn trotzdem.",
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "look": "Vorbereitete Seiten ansehen",
       "refuse": "Neuen Stand verwerfen",
-      "refuseText": "Was vorbereitet wurde, wird gelöscht. Der verwendete Stand bleibt.",
+      "refuseText": "Was vorbereitet wurde, wird gelöscht.",
       "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "dem Zeitplan",
+      "seen": "Hinweis schließen",
+      "seenNamed": "Hinweis schließen: {{name}}",
       "soFar": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
       "someone": "jemandem, dessen Konto es nicht mehr gibt",
       "stopped": "Neuer Stand, unvollständig vorbereitet von {{by}} am {{date}}",
@@ -9843,6 +9846,7 @@
     },
     "update": {
       "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
+      "elsewhere": "Zu finden in {{ref}}.",
       "failed": "Die Aktualisierung vom {{date}} ist gescheitert.",
       "outdated": "Zuletzt aktualisiert am {{date}}, möglicherweise veraltet."
     }

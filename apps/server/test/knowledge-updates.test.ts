@@ -1,4 +1,5 @@
 // The knowledge sources somebody has to look after, in „Zu erledigen“ of the Experts (#663).
+import { GitWorkspace } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { knowledgeSources } from "../src/db/schema.ts";
@@ -95,4 +96,75 @@ test("the weekly mail and the departments do not count it, and a source without 
     .set({ element: "element:weg" })
     .where(eq(knowledgeSources.id, id));
   expect((await waiting()).map(([kind]: string[]) => kind)).toEqual(["knowledge"]);
+});
+
+test("whoever maintains sources sees a failed update at its system, and says once that it was seen", async () => {
+  const { w, waiting, inUse } = await world();
+  const id = await inUse("Wiki");
+  const failing = await w.entrance.open(id, { kind: "schedule" }, { uploaded: false });
+  await w.entrance.end(failing, "failed", "reader");
+  const maintenance = async (who = w.expert) =>
+    (await w.call(who, "GET", id)).json.details.maintenance;
+  const failed = { id: failing, reason: "reader", since: "2024-01-10T09:00:00.000Z" };
+  expect(await maintenance()).toMatchObject({ open: null, failed });
+  expect(await maintenance(w.viewer)).toBeNull();
+  const seen = (who = w.expert) => w.call(who, "POST", `${id}/state/refuse`, { state: failing });
+  expect((await seen(w.viewer)).status).toBe(403);
+  expect((await seen()).status).toBe(204);
+  expect((await seen()).json.code).toBe("knowledge_state_changed");
+  expect(await maintenance()).toMatchObject({ open: null, failed: null });
+  expect(await waiting()).toEqual([]);
+  // What is in use is not touched by it, and never refused this way.
+  expect(await w.titles(id)).toEqual(["Seite a"]);
+  const { live } = (await w.call(w.expert, "GET", id)).json.details;
+  const other = await w.call(w.expert, "POST", `${id}/state/refuse`, { state: live.state });
+  expect(other.json.code).toBe("knowledge_state_changed");
+
+  // A source that has ended has no next attempt.
+  const again = await w.entrance.open(id, { kind: "schedule" }, { uploaded: false });
+  await w.entrance.end(again, "failed", "reader");
+  expect(await waiting()).toHaveLength(1);
+  await w.call(w.expert, "PUT", id, { ...w.FACTS, name: "Wiki", ended: true });
+  expect(await waiting()).toEqual([]);
+
+  // What a person uploaded is theirs, also when it fails.
+  const files = (await w.source("Dateien", "element:erp", "files")).id;
+  const upload = await w.entrance.open(files, w.by(), { uploaded: true });
+  await w.entrance.end(upload, "failed", "reader");
+  expect((await w.call(w.expert, "GET", files)).json.details.maintenance.failed).toBeNull();
+  expect(await waiting()).toEqual([]);
+});
+
+test("an entry names a version that has the system, first the open one", async () => {
+  const { w, clock, inUse } = await world();
+  await inUse("Wiki");
+  const scenario = await w.call(w.expert, "POST", "/api/v1/scenarios", {
+    name: "neu",
+    from: "main",
+  });
+  expect(scenario.status).toBe(201);
+  const workspace = await GitWorkspace.open(w.server.repoPath);
+  const without = async () => {
+    const parent = (await workspace.resolve("main")) as string;
+    await workspace.commit({
+      ref: "main",
+      expectedParent: parent,
+      changes: {
+        upsert: new Map([["catalog/systems.c4v", 'system mes "MES" { category mes }\n']]),
+      },
+      author: { name: "Jörg", email: "joerg@example.invalid" },
+      message: "x",
+    });
+  };
+  clock.now = new Date("2025-06-10T09:00:00.000Z");
+  const versionIn = async (ref: string) =>
+    (
+      await w.call(w.expert, "GET", `/api/v1/refs/${encodeURIComponent(ref)}/waiting?for=experts`)
+    ).json.entries.map(({ version }: { version: string }) => version);
+  expect([await versionIn("main"), await versionIn("scenario/neu")]).toEqual([
+    ["main"],
+    ["scenario/neu"],
+  ]);
+  await without();
+  expect(await versionIn("main")).toEqual(["scenario/neu"]);
 });

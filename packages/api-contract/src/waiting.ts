@@ -134,8 +134,9 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     ...entry,
     source: z.uuid(),
     name: z.string(),
-    /** The system or module it is about; the open version may not have it. */
+    /** The system or module it is about, and a version that has it, first the open one; `null` while that is not known. */
     element: ElementKeySchema,
+    version: ReportableRef.nullable(),
     why: KnowledgeUpdateReason,
     /** When the update failed, the new state was ready, or the last update came into use. */
     since: IsoDateTime,

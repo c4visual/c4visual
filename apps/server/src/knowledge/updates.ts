@@ -16,7 +16,7 @@ export interface SourceToUpdate {
 /**
  * The sources whose update failed, whose new state waits for a decision, or whose last update is longer ago than they allow; each once, with what matters
  * most. What a person uploaded is left out: only that person can look into it, and it goes after a day. The time counts from the last update and not from the
- * edition, or an old manual that is still the newest would wait for ever; and a source whose original is no more cannot be updated.
+ * edition, or an old manual that is still the newest would wait for ever; and a source whose original is no more is not updated any more.
  */
 export async function sourcesToUpdate(db: Database, now: Date): Promise<readonly SourceToUpdate[]> {
   const rows = await db
@@ -51,8 +51,9 @@ export async function sourcesToUpdate(db: Database, now: Date): Promise<readonly
     const { id, name, months, status } = row;
     const about = { id, name, element: row.element as ElementKey };
     const end = row.endedAt ?? row.changedAt;
-    if (status === "failed") found.set(id, { ...about, why: "failed", since: end });
-    else if (status !== "live") {
+    if (status === "failed") {
+      if (!row.ended) found.set(id, { ...about, why: "failed", since: end });
+    } else if (status !== "live") {
       if (found.get(id)?.why !== "failed") found.set(id, { ...about, why: "decide", since: end });
     } else {
       const since = row.usedAt ?? row.changedAt;

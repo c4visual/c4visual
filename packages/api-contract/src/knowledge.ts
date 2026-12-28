@@ -369,6 +369,10 @@ export const KnowledgeMaintenance = z.object({
     .nullable(),
   aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
   open: KnowledgeOpenState.nullable(),
+  /** The last update when it failed and nobody has seen to it yet (`refuseKnowledgeState`); never one a person uploaded. */
+  failed: z
+    .object({ id: z.uuid(), reason: KnowledgeEndReason.nullable(), since: IsoDateTime })
+    .nullable(),
 });
 
 export type KnowledgeMaintenance = z.infer<typeof KnowledgeMaintenance>;
