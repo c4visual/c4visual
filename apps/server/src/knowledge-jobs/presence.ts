@@ -4,7 +4,7 @@ import type { Database } from "../db/client.ts";
 import { knowledgeContainer } from "../db/schema.ts";
 import { Seldom } from "./seldom.ts";
 
-/** Without a request for so long the container counts as gone: it asks at least every 25 s, or every minute with another version. */
+/** Without a request for so long the container counts as gone: it asks at least every 25 s, also with another version. */
 export const KNOWLEDGE_GONE_MS = 90_000;
 /** How often the last contact is written down and a change of version is logged, at most. */
 const WRITE_MS = 60_000;

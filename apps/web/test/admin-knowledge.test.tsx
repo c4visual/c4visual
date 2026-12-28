@@ -85,6 +85,9 @@ describe("Administration · Wissens-Container", () => {
     expect(text).toContain("C4visual arbeitet ohne ihn wie gewohnt.");
     expect(text).toContain("COMPOSE_PROFILES=knowledge und C4V_KNOWLEDGE_TOKEN");
     expect(within(fact("Zustand")).getByText("Nicht eingerichtet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Anleitung" }).getAttribute("href")).toBe(
+      "/help/de/operate/knowledge-container",
+    );
     expect(screen.queryByRole("button", { name: "Selbsttest starten" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Aufträge" })).toBeNull();
   });
@@ -127,7 +130,7 @@ describe("Administration · Wissens-Container", () => {
         ],
       }),
     );
-    expect(screen.queryByRole("link", { name: "Anleitung (Englisch)" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Anleitung" })).toBeNull();
     expect(screen.getByText("2 Aufträge")).toBeTruthy();
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     const at = formatDateTime("de", AT);

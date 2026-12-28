@@ -204,6 +204,12 @@ export const PARTS: readonly Part[] = [
         de: "Dokumente und ihre Bilder",
         german: true,
       },
+      {
+        path: "operate/knowledge-container",
+        en: "The knowledge container",
+        de: "Der Wissens-Container",
+        german: true,
+      },
       { path: "operate/security", en: "Security", de: "Sicherheit", german: true },
       { path: "operate/customization", en: "Customising", de: "Anpassen", german: true },
       {

@@ -126,7 +126,7 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       locale,
     );
   if (pathname.startsWith("/admin/knowledge-container"))
-    return guide("reference/configuration#knowledge-container", locale);
+    return guide("operate/knowledge-container", locale);
   if (pathname.startsWith("/admin/work-instructions"))
     return guide(
       de

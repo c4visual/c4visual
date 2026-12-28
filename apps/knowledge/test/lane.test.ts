@@ -6,7 +6,7 @@ import {
   KNOWLEDGE_VERSION_HEADER,
   type KnowledgeRefusal,
 } from "@c4visual/api-contract";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { selfTestPicture } from "../src/jobs/self-test";
 import { runLane } from "../src/lane";
 import { createLog } from "../src/log";
@@ -199,4 +199,26 @@ test("the credential follows no redirect", async () => {
     answer: () => ({ status: 307, headers: { location: `${elsewhere.url}/internal` } }),
   });
   expect(elsewhere.asked).toEqual([]);
+});
+
+test("a server that is gone without an answer or a reset is asked again after 35 s, not only when the page calls it lost", async () => {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const limits: number[] = [];
+  // A thousand times faster.
+  const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    limits.push(ms);
+    return timeout(ms === 35_000 ? 35 : ms);
+  });
+  onTestFinished(() => spy.mockRestore());
+  let waits = 0;
+  const { names, log } = await run({
+    answer: (name) => (name === "wait" && ++waits === 1 ? null : undefined),
+    done: (all) => all.includes("*/end"),
+  });
+  expect(names.slice(0, 2)).toEqual(["wait", "wait"]);
+  expect(names.at(-1)).toBe("*/end");
+  expect(log).toContain("the server is not available, trying again");
+  // Only the request that waits for a job is cut that short: pictures and batches keep their minute.
+  expect(limits.slice(0, 2)).toEqual([35_000, 35_000]);
+  expect(new Set(limits.slice(2, names.length))).toEqual(new Set([60_000]));
 });

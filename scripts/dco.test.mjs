@@ -3,7 +3,7 @@
 // a real temporary repository, never the developer's.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
@@ -76,43 +76,41 @@ const dir = mkdtempSync(join(tmpdir(), "c4v-dco-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test("commitsBetween reads the authors and messages of base..head, merges left out", () => {
-  const git = (...args) =>
-    execFileSync("git", args, {
-      cwd: dir,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: ADA.name,
-        GIT_AUTHOR_EMAIL: ADA.email,
-        GIT_COMMITTER_NAME: ADA.name,
-        GIT_COMMITTER_EMAIL: ADA.email,
-        GIT_CONFIG_GLOBAL: join(dir, "no-global-config"),
-        GIT_CONFIG_NOSYSTEM: "1",
-      },
-    }).trim();
-  git("init", "--quiet", "--initial-branch=main");
-  const change = (file, message, ...flags) => {
-    writeFileSync(join(dir, file), file);
-    git("add", file);
-    git("commit", "--quiet", ...flags, "-m", message);
-    return git("rev-parse", "HEAD");
+  const git = (args, input) => execFileSync("git", args, { cwd: dir, input });
+  const signOff = `Signed-off-by: ${ADA.name} <${ADA.email}>`;
+  // One git process makes the history: a commit is its branch, its message and its parents.
+  const history = {
+    start: ["main", "chore: start"],
+    signed: ["topic", `feat: signed\n\nWith a body.\n\n${signOff}`, "start"],
+    // The pull request's base: main's tip, which the branch then merges ("Update branch").
+    base: ["main", "chore: main moves on", "start"],
+    merge: ["topic", "Merge branch 'main' into topic", "signed", "base"],
+    plain: ["topic", "fix: not signed", "merge"],
   };
-  change("a.txt", "chore: start");
-  git("switch", "--quiet", "-c", "topic");
-  const signed = change("b.txt", "feat: signed\n\nWith a body.", "--signoff");
-  git("switch", "--quiet", "main");
-  // The pull request's base: main's tip, which the branch then merges ("Update branch").
-  const base = change("c.txt", "chore: main moves on");
-  git("switch", "--quiet", "topic");
-  git("merge", "--quiet", "--no-edit", "main");
-  const plain = change("d.txt", "fix: not signed");
+  const names = Object.keys(history);
+  const mark = (name) => `:${names.indexOf(name) + 1}`;
+  const stream = Object.entries(history).flatMap(([name, [branch, text, first, second]], index) => {
+    const message = `${text}\n`;
+    return [
+      ...[`commit refs/heads/${branch}`, `mark ${mark(name)}`],
+      `committer ${ADA.name} <${ADA.email}> ${1_700_000_000 + index} +0000`,
+      ...[`data ${message.length}`, message],
+      ...(first ? [`from ${mark(first)}`] : []),
+      ...(second ? [`merge ${mark(second)}`] : []),
+      "",
+    ];
+  });
+  git(["init", "--quiet", "--initial-branch=topic"]);
+  git(["fast-import", "--quiet", `--export-marks=${join(dir, "marks")}`], stream.join("\n"));
+  const marks = readFileSync(join(dir, "marks"), "utf8").split("\n");
+  const shaOf = (name) => marks.find((line) => line.startsWith(`${mark(name)} `)).split(" ")[1];
 
-  const commits = commitsBetween(base, "HEAD", dir);
+  const commits = commitsBetween(shaOf("base"), "HEAD", dir);
   // Newest first, the branch's own commits only: no merge, nothing of the base.
-  expect(commits.map((entry) => entry.sha)).toEqual([plain, signed]);
+  expect(commits.map((entry) => entry.sha)).toEqual([shaOf("plain"), shaOf("signed")]);
   expect(commits[0]).toMatchObject({ ...ADA, message: "fix: not signed\n" });
   expect(commits[1].message).toBe(
     "feat: signed\n\nWith a body.\n\nSigned-off-by: Ada Example <ada@example.com>\n",
   );
-  expect(unsigned(commits).map((entry) => entry.sha)).toEqual([plain]);
+  expect(unsigned(commits).map((entry) => entry.sha)).toEqual([shaOf("plain")]);
 });

@@ -2,21 +2,28 @@
 // runs the same functions in the dry run against a throwaway registry on the job's own loopback address.
 // Every command goes through one injected runner, so scripts/publish-release.test.mjs holds the exact
 // commands and runs a failure after each of them. What to do after a failure: docs/process/release.md.
+//
+// A release has a list of images (RELEASE_IMAGES in release.mjs), the server's last: no version tag before
+// every image is signed, and the server's tag, which installs follow, only when the others have theirs.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { latestStep } from "./release.mjs";
-import { assertRegistryVersionAbsent, MANIFEST_TYPES } from "./release-publication.mjs";
+import { imageDigest, latestStep, releaseImage } from "./release.mjs";
+import {
+  assertFirstStableVersion,
+  assertRegistryVersionFree,
+  MANIFEST_TYPES,
+  STABLE_VERSION,
+  TAGS_PATH,
+} from "./release-publication.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const REGISTRY = "ghcr.io";
 const RUN_LABEL = "c4visual.release.run";
 const TASK_LABEL = "c4visual.release.task";
-/** Only `major.minor.patch` moves `latest`: a suffix is a prerelease or build metadata. */
-const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
 const INDEX_TYPE = "application/vnd.oci.image.index.v1+json";
 const MANIFEST_TYPE = "application/vnd.oci.image.manifest.v1+json";
 const CONFIG_TYPE = "application/vnd.oci.image.config.v1+json";
@@ -44,39 +51,51 @@ export const commandRunner =
 const sha256 = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 const readJson = (root, file) => JSON.parse(readFileSync(join(root, file), "utf8"));
 
-function imageDigest(root) {
-  const digest = readFileSync(join(root, "release/assets/IMAGE-DIGEST"), "utf8").trim();
-  if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error("Invalid image index digest");
-  return digest;
-}
+/** The images of the target with the digests this run built. */
+const withDigests = (root, { images }) =>
+  images.map((image) => ({
+    ...image,
+    digest: imageDigest(join(root, "release/assets"), image.id),
+  }));
+
+/** Distinguishes the other images' containers and files from the server's, which have the plain name. */
+const taskOf = (task, { id }) => (id === "server" ? task : `${task}-${id}`);
 
 function required(environment, name) {
   if (!environment[name]) throw new Error(`${name} is not set`);
   return environment[name];
 }
 
-/** Where a tag publishes: the image reference of the release's metadata, on ghcr.io and nowhere else. */
-export function publicationTarget({ imageReference, imageTag }) {
-  if (!imageReference?.startsWith(`${REGISTRY}/`) || !imageReference.endsWith(`:${imageTag}`))
-    throw new Error("The image reference does not name ghcr.io and the release's image tag");
-  return {
-    registry: REGISTRY,
-    name: imageReference.slice(0, -`:${imageTag}`.length),
-    tag: imageTag,
-    rehearsal: false,
-  };
+/** Where a tag publishes: the image references of the release's metadata, on ghcr.io and nowhere else. */
+export function publicationTarget({ images, imageTag }) {
+  const targets = (images ?? []).map(({ id, reference }) => {
+    if (!reference?.startsWith(`${REGISTRY}/`) || !reference.endsWith(`:${imageTag}`))
+      throw new Error("An image reference does not name ghcr.io and the release's image tag");
+    return { id, name: reference.slice(0, -`:${imageTag}`.length) };
+  });
+  const server = targets.at(-1);
+  if (
+    server?.id !== "server" ||
+    targets.some(({ id, name }) => name !== `${server.name}${releaseImage(id).suffix}`) ||
+    new Set(targets.map(({ id }) => id)).size !== targets.length
+  )
+    throw new Error("The release's images must be named after the server's, which comes last");
+  return { registry: REGISTRY, tag: imageTag, rehearsal: false, images: targets };
 }
 
-/** The same image on a throwaway registry, which must listen on the loopback address. */
+/** The same images on a throwaway registry, which must listen on the loopback address. */
 export function rehearsalTarget(address, metadata) {
   if (!/^127\.0\.0\.1:[1-9]\d{0,4}$/.test(address))
     throw new Error("A rehearsal only writes to a registry on 127.0.0.1");
-  const { name, tag } = publicationTarget(metadata);
+  const { tag, images } = publicationTarget(metadata);
   return {
     registry: address,
-    name: `${address}${name.slice(REGISTRY.length)}`,
     tag,
     rehearsal: true,
+    images: images.map(({ id, name }) => ({
+      id,
+      name: `${address}${name.slice(REGISTRY.length)}`,
+    })),
   };
 }
 
@@ -105,8 +124,9 @@ function copyScript({ registry, rehearsal }) {
  * the destination's raw index to hash to the verified digest. After a failure the container stays for
  * `cleanup`.
  */
-function copyVerified({ root, run, environment }, target, digest, task, source, destination) {
+function copyVerified({ root, run, environment }, target, image, step, source, destination) {
   const runId = required(environment, "GITHUB_RUN_ID");
+  const task = taskOf(step, image);
   const id = run(
     "docker",
     [
@@ -122,7 +142,11 @@ function copyVerified({ root, run, environment }, target, digest, task, source, 
     .trim();
   if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Docker returned no owned container ID");
   if (source.startsWith("oci-archive:"))
-    run("docker", ["cp", "release/c4visual-image.oci.tar", `${id}:/tmp/image.oci.tar`]);
+    run("docker", [
+      "cp",
+      `release/${releaseImage(image.id).file}.oci.tar`,
+      `${id}:/tmp/image.oci.tar`,
+    ]);
   run("docker", ["start", "--attach", "--interactive", id], {
     input: `${required(environment, "GH_TOKEN")}\n`,
   });
@@ -134,21 +158,23 @@ function copyVerified({ root, run, environment }, target, digest, task, source, 
   run("docker", ["cp", `${id}:/tmp/remote-index.json`, index]);
   run("docker", ["rm", "--force", id]);
   const remote = sha256(readFileSync(join(root, index)));
-  if (remote !== digest)
-    throw new Error(`${destination} holds the index ${remote}, not the verified ${digest}`);
+  if (remote !== image.digest)
+    throw new Error(`${destination} holds the index ${remote}, not the verified ${image.digest}`);
 }
 
 /**
- * Push by digest with no tag, verify, sign, only then add the version tag, verify, and create the release
- * last. Until the tag exists the absence checks still hold, so a failure before it leaves no pullable
- * version and a re-run of the job is safe. After the tag only the release is left. A rehearsal has no
- * release to look for, sign or create; in place of the signatures it checks that no tag exists yet.
+ * Push every image by digest with no tag and verify it, sign them all, only then add the version tags, the
+ * server's last, verify each, and create the release last. A failure before the first tag leaves no pullable
+ * version. A re-run of the job does every step again: it takes a version tag that names this run's digest
+ * for its own and refuses any other, and it refuses an existing release. A rehearsal has no release to look
+ * for, sign or create; in place of the signatures it checks the version tags as the preflight does, and that
+ * they are what `context.versionTags` expects.
  */
 export async function publishRelease(context, target) {
   const { root, run, environment, log } = context;
   const { version, prerelease } = readJson(root, "release/metadata.json");
-  const digest = imageDigest(root);
-  const image = `${target.name}@${digest}`;
+  const images = withDigests(root, target);
+  const byDigest = ({ name, digest }) => `${name}@${digest}`;
   if (!target.rehearsal)
     run("node", [
       "scripts/release.mjs",
@@ -157,19 +183,30 @@ export async function publishRelease(context, target) {
       required(environment, "GITHUB_ACTOR"),
     ]);
   const archive = "oci-archive:/tmp/image.oci.tar";
-  copyVerified(context, target, digest, "publication-copy", archive, image);
+  for (const image of images)
+    copyVerified(context, target, image, "publication-copy", archive, byDigest(image));
   if (target.rehearsal) {
-    assertRegistryVersionAbsent(await readManifest(context, target, target.tag));
-    log("Rehearsal: copied by digest, no version tag yet; both signatures are left out");
+    const states = [];
+    for (const image of images) {
+      const reply = await read(context, target, image, `manifests/${target.tag}`);
+      states.push(assertRegistryVersionFree(reply, image.digest));
+    }
+    if (states.join() !== context.versionTags.join())
+      throw new Error(`Rehearsal: version tags ${states}, expected ${context.versionTags}`);
+    log(
+      `Rehearsal: copied by digest, version tags: ${states.join(", ")}; the signatures are left out`,
+    );
   } else {
-    run("cosign", ["sign", "--yes", image]);
+    for (const image of images) run("cosign", ["sign", "--yes", byDigest(image)]);
     const sums = "release/assets/SHA256SUMS";
     run("cosign", ["sign-blob", "--yes", "--bundle", `${sums}.sigstore.json`, sums]);
   }
-  const versionTag = `${target.name}:${target.tag}`;
-  copyVerified(context, target, digest, "publication-tag", `docker://${image}`, versionTag);
+  for (const image of images) {
+    const [source, versionTag] = [`docker://${byDigest(image)}`, `${image.name}:${target.tag}`];
+    copyVerified(context, target, image, "publication-tag", source, versionTag);
+  }
   if (target.rehearsal) {
-    log("Rehearsal: added the version tag; the GitHub release is left out");
+    log("Rehearsal: added the version tags; the GitHub release is left out");
     return;
   }
   const assets = readdirSync(join(root, "release/assets"))
@@ -184,17 +221,53 @@ export async function publishRelease(context, target) {
 }
 
 /**
- * Points the image tag `latest` at the signed digest of a stable release: only to a higher version than it
- * names, and only to the release GitHub shows as the latest one (which a rehearsal cannot ask). Answers
- * `move`, `stay` (it is there already) or `skip` (no stable version).
+ * What `latest` of one image will do, read only: `move`, `stay` (it names this version already) or
+ * `create`. Never to a lower version: an install that follows the tag would refuse its own database. What
+ * latest names cannot be read, or is higher: an error. A missing one is created with the first stable
+ * release of an image; the server's exists, so there it stays an error.
  */
-export function moveLatest({ root, run, environment, log }, target) {
+async function planLatest(context, target, image, version) {
+  const { run, environment } = context;
+  const inspect = ["buildx", "imagetools", "inspect", "--format", "{{json .Image}}"];
+  let images;
+  try {
+    images = run("docker", [...inspect, `${image.name}:latest`], { capture: true });
+  } catch (error) {
+    if (image.id === "server") throw error;
+    // Not an answer yet: the registry has to say itself that there is none.
+    try {
+      if (target.rehearsal) {
+        const latest = await read(context, target, image, "manifests/latest");
+        const tags = await read(context, target, image, TAGS_PATH);
+        assertFirstStableVersion({ latest, tags }, version);
+      } else {
+        const repository = image.name.slice(`${REGISTRY}/`.length);
+        const actor = required(environment, "GITHUB_ACTOR");
+        run("node", ["scripts/release.mjs", "first-latest", repository, version, actor]);
+      }
+    } catch (reason) {
+      throw new Error(`${error.message}, and this is no first release: ${reason.message}`);
+    }
+    return "create";
+  }
+  return latestStep(version, JSON.parse(images.toString()));
+}
+
+/**
+ * Points the image tag `latest` of every image at the signed digest of a stable release, the server's last:
+ * only to the release GitHub shows as the latest one (which a rehearsal cannot ask), and only when
+ * `planLatest` allows it for all of them; else nothing is written. Answers the step of each image, or
+ * `skip` for each (no stable version).
+ */
+export async function moveLatest(context, target) {
+  const { root, run, environment, log } = context;
   const { version } = readJson(root, "release/assets/BUILD-METADATA.json");
-  const digest = imageDigest(root);
-  const latest = `${target.name}:latest`;
+  const images = withDigests(root, target);
+  const answer = (steps) =>
+    Object.fromEntries(images.map(({ id }, position) => [id, steps[position]]));
   if (!STABLE_VERSION.test(version)) {
     log(`::notice::${version} is not a stable version: the image tag latest stays where it is.`);
-    return "skip";
+    return answer(images.map(() => "skip"));
   }
   if (!target.rehearsal) {
     const repository = required(environment, "GITHUB_REPOSITORY");
@@ -206,26 +279,25 @@ export function moveLatest({ root, run, environment, log }, target) {
         `GitHub's latest release is ${newest}, not ${tag}: the image tag latest was not moved.`,
       );
   }
+  const steps = [];
+  for (const image of images)
+    try {
+      steps.push(await planLatest(context, target, image, version));
+    } catch (error) {
+      throw new Error(
+        `The image tag latest stays where it is: ${image.name}: ${error.message}. The release ${version} is complete without it.`,
+      );
+    }
   const imagetools = (args, options) => run("docker", ["buildx", "imagetools", ...args], options);
-  // Never to a lower version: an install that follows the tag would refuse its own database. What
-  // latest names cannot be read, or is higher: nothing is written.
-  let step;
-  try {
-    const images = imagetools(["inspect", "--format", "{{json .Image}}", latest], {
-      capture: true,
-    });
-    step = latestStep(version, JSON.parse(images.toString()));
-  } catch (error) {
-    throw new Error(
-      `The image tag latest stays where it is: ${error.message}. The release ${version} is complete without it.`,
-    );
+  for (const [position, { name, digest }] of images.entries()) {
+    const latest = `${name}:latest`;
+    // One index as the only source is copied unchanged, so latest has the signed digest.
+    if (steps[position] !== "stay") imagetools(["create", "--tag", latest, `${name}@${digest}`]);
+    const remote = sha256(imagetools(["inspect", "--raw", latest], { capture: true }));
+    if (remote !== digest)
+      throw new Error(`${latest} holds the index ${remote}, not the signed ${digest}`);
   }
-  // One index as the only source is copied unchanged, so latest has the signed digest.
-  if (step === "move") imagetools(["create", "--tag", latest, `${target.name}@${digest}`]);
-  const remote = sha256(imagetools(["inspect", "--raw", latest], { capture: true }));
-  if (remote !== digest)
-    throw new Error(`${latest} holds the index ${remote}, not the signed ${digest}`);
-  return step;
+  return answer(steps);
 }
 
 /** The rehearsal's own requests: to its loopback registry only, wherever an answer points to. */
@@ -235,24 +307,26 @@ function request({ fetcher }, { registry }, url, init = {}) {
   return fetcher(url, { ...init, redirect: "error" });
 }
 
-const repositoryUrl = ({ registry, name }) => `http://${registry}/v2${name.slice(registry.length)}`;
+const repositoryUrl = ({ registry }, { name }) =>
+  `http://${registry}/v2${name.slice(registry.length)}`;
 
-async function readManifest(context, target, reference) {
-  const response = await request(
-    context,
-    target,
-    `${repositoryUrl(target)}/manifests/${reference}`,
-    {
-      headers: { accept: MANIFEST_TYPES },
-    },
-  );
+/** An answer of the rehearsal's registry about one image, as release-publication.mjs reads ghcr.io's. */
+async function read(context, target, image, path) {
+  const response = await request(context, target, `${repositoryUrl(target, image)}/${path}`, {
+    headers: { accept: MANIFEST_TYPES },
+  });
   const bytes = Buffer.from(await response.arrayBuffer());
-  return { status: response.status, body: JSON.parse(bytes.toString()), digest: sha256(bytes) };
+  return {
+    status: response.status,
+    body: JSON.parse(bytes.toString()),
+    link: response.headers.get("link"),
+    digest: sha256(bytes),
+  };
 }
 
-/** Lets `latest` name an image of `version`: an index of two platforms without layers. */
-async function seedLatest(context, target, version) {
-  const url = repositoryUrl(target);
+/** Lets `latest` of one image name an image of `version`: an index of two platforms without layers. */
+async function seedLatest(context, target, image, version) {
+  const url = repositoryUrl(target, image);
   const put = async (address, type, bytes) => {
     const response = await request(context, target, address, {
       method: "PUT",
@@ -303,9 +377,30 @@ async function registryAnswers(context, target) {
   throw new Error("The rehearsal's registry does not answer");
 }
 
+/** Stops the publisher before the server's version tag, the last moment at which the images can differ. */
+const stoppedBeforeLastTag = (run) => (command, args, options) => {
+  if (args.includes(`${TASK_LABEL}=publication-tag`)) throw new Error("stopped on purpose");
+  return run(command, args, options);
+};
+
+/** Publishes; with several images, a first run is stopped between their version tags and run again. */
+async function rehearsePublication(context, target) {
+  let versionTags = target.images.map(() => "absent");
+  if (target.images.length > 1) {
+    const stopped = { ...context, versionTags, run: stoppedBeforeLastTag(context.run) };
+    const error = await publishRelease(stopped, target).catch((reason) => reason);
+    if (error?.message !== "stopped on purpose")
+      throw error ?? new Error("Rehearsal: the publisher did not stop between the version tags");
+    versionTags = target.images.map(({ id }) => (id === "server" ? "absent" : "same"));
+    context.log("Rehearsal: stopped before the server's version tag, now the same job again");
+  }
+  await publishRelease({ ...context, versionTags }, target);
+}
+
 /**
- * The dry run: starts the throwaway registry, publishes the built archive to it with `publishRelease`, then
- * lets `moveLatest` move the tag up, stay where it is and refuse to go down. `cleanup` removes the registry.
+ * The dry run: starts the throwaway registry, publishes the built archives to it with `publishRelease`, then
+ * lets `moveLatest` create a missing tag of a new image, move the tags up, leave them where they are and
+ * refuse to go down. `cleanup` removes the registry.
  */
 export async function rehearse({
   root,
@@ -342,39 +437,66 @@ export async function rehearse({
     wait,
   };
   await registryAnswers(context, target);
-  await publishRelease(context, target);
+  await rehearsePublication(context, target);
 
-  const digest = imageDigest(root);
+  const images = withDigests(root, target);
+  const server = images.at(-1);
+  const others = images.slice(0, -1);
+  const released = new Map(images.map(({ id, digest }) => [id, digest]));
+  /** Compares every image's `latest` with the digests given; `null`: it has none. */
   const expectLatest = async (expected, what) => {
-    const { digest: actual } = await readManifest(context, target, "latest");
-    if (actual !== expected) throw new Error(`Rehearsal: latest holds ${actual}, ${what}`);
+    for (const image of images) {
+      const { status, digest } = await read(context, target, image, "manifests/latest");
+      const actual = status === 404 ? null : digest;
+      if (actual !== expected.get(image.id))
+        throw new Error(`Rehearsal: latest of ${image.name} holds ${actual}, ${what}`);
+    }
   };
-  const expectStep = (expected) => {
-    const step = moveLatest(context, target);
-    if (step !== expected) throw new Error(`Rehearsal: latest did "${step}", not "${expected}"`);
+  const expectSteps = async (expected) => {
+    const steps = await moveLatest(context, target);
+    for (const [position, { id, name }] of images.entries())
+      if (steps[id] !== expected[position])
+        throw new Error(
+          `Rehearsal: latest of ${name} did "${steps[id]}", not "${expected[position]}"`,
+        );
   };
-  const lower = await seedLatest(context, target, "0.0.0");
+  /** `latest` of every image names `version`; the result maps the image to the digest. */
+  const seed = async (seeded, version) => {
+    const digests = new Map();
+    for (const image of seeded)
+      digests.set(image.id, await seedLatest(context, target, image, version));
+    return digests;
+  };
+  // The first release of a new image: it has no latest, the server's names an older version.
+  const none = others.map(({ id }) => [id, null]);
+  const lower = new Map([...none, ...(await seed([server], "0.0.0"))]);
   if (!STABLE_VERSION.test(metadata.version)) {
-    expectStep("skip");
+    await expectSteps(images.map(() => "skip"));
     await expectLatest(lower, "but only a stable version moves it");
     log(`Rehearsal: latest stayed, ${metadata.version} is not a stable version`);
     return;
   }
-  expectStep("move");
-  await expectLatest(digest, "not the release after its move");
-  expectStep("stay");
-  await expectLatest(digest, "not the release after a second run");
-  const higherVersion = `${Number(metadata.version.split(".")[0]) + 1}.0.0`;
-  const higher = await seedLatest(context, target, higherVersion);
-  let refusal;
-  try {
-    moveLatest(context, target);
-  } catch (error) {
-    refusal = error.message;
+  await expectSteps([...others.map(() => "create"), "move"]);
+  await expectLatest(released, "not the release after its move");
+  await expectSteps(images.map(() => "stay"));
+  await expectLatest(released, "not the release after a second run");
+  if (others.length > 0) {
+    // Every later release: all of them name an older version.
+    await seed(images, "0.0.0");
+    await expectSteps(images.map(() => "move"));
+    await expectLatest(released, "not the release after a later release's move");
   }
+  // One image names a higher version: none of them moves.
+  const older = await seed(others, "0.0.0");
+  const higherVersion = `${Number(metadata.version.split(".")[0]) + 1}.0.0`;
+  const higher = await seed([server], higherVersion);
+  const refusal = await moveLatest(context, target).then(
+    () => null,
+    (error) => error.message,
+  );
   if (!refusal?.includes(`names ${higherVersion}, above ${metadata.version}`))
     throw new Error(`Rehearsal: latest was not refused a lower version (${refusal})`);
-  await expectLatest(higher, "but a refusal writes nothing");
+  await expectLatest(new Map([...older, ...higher]), "but a refusal writes nothing");
   log("Rehearsal: latest moved up, stayed on a second run and refused to move down");
 }
 
@@ -397,7 +519,10 @@ async function main([command, ...args]) {
   if (command === "publish")
     await publishRelease(context, publicationTarget(readJson(ROOT, "release/metadata.json")));
   else if (command === "latest")
-    moveLatest(context, publicationTarget(readJson(ROOT, "release/assets/BUILD-METADATA.json")));
+    await moveLatest(
+      context,
+      publicationTarget(readJson(ROOT, "release/assets/BUILD-METADATA.json")),
+    );
   else if (command === "rehearse") await rehearse(context);
   else if (command === "cleanup" && args.length > 0) cleanup(context, args);
   else throw new Error("Use publish or latest (tag only), rehearse, or cleanup <tool image>...");

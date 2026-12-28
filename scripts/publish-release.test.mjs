@@ -1,6 +1,7 @@
 // The publisher of a release against a stand-in for Docker, the registry, cosign and GitHub: no test starts
-// a container or contacts a service. The literal commands below are those the workflow's bash sent for
-// v0.6.1; a dry run executes only a part of them, so the rest is held here.
+// a container or contacts a service. The literal commands below are those the publisher sent for
+// v0.6.2, whose release had the server's image alone; a dry run executes only a part of them, so the rest is
+// held here. A release with a second image is held to the same list, extended by that image.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -25,11 +26,17 @@ import {
   rehearsalTarget,
   rehearse,
 } from "./publish-release.mjs";
+import { assertFirstStableVersion, assertRegistryVersionFree } from "./release-publication.mjs";
 
 const sha256 = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 const INDEX = Buffer.from('{"schemaVersion":2,"manifests":["the release"]}');
 const DIGEST = sha256(INDEX);
 const NAME = "ghcr.io/fixture/repo";
+const KNOWLEDGE_INDEX = Buffer.from('{"schemaVersion":2,"manifests":["the knowledge container"]}');
+const KNOWLEDGE_DIGEST = sha256(KNOWLEDGE_INDEX);
+const KNOWLEDGE = `${NAME}-knowledge`;
+const ONE = ["server"];
+const TWO = ["knowledge", "server"];
 const LOCAL = "127.0.0.1:5001";
 const VERSION_LABEL = "org.opencontainers.image.version";
 const environment = {
@@ -46,10 +53,17 @@ afterEach(() => {
 });
 
 /**
- * A release folder and the services behind the runner. `fail` stops the command with that number (from 1)
+ * A release folder and the services behind the runner. `images` are those of the release, `latest` is the
+ * version that the server's tag of this name has (the other image has none). `fail` stops the command with that number (from 1)
  * `before` or `after` it had its effect; the other options are faults of the services.
  */
-function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1.2.2" } = {}) {
+function world({
+  images = ONE,
+  version = "1.2.3",
+  publish = true,
+  address = LOCAL,
+  latest = "1.2.2",
+} = {}) {
   const root = mkdtempSync(join(tmpdir(), "c4visual-publish-release-"));
   roots.push(root);
   mkdirSync(join(root, "release/assets"), { recursive: true });
@@ -57,7 +71,10 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
   const metadata = {
     version,
     imageTag,
-    imageReference: `${NAME}:${imageTag}`,
+    images: images.map((id) => ({
+      id,
+      reference: `${id === "server" ? NAME : KNOWLEDGE}:${imageTag}`,
+    })),
     prerelease: version.includes("-"),
     publish,
   };
@@ -68,6 +85,7 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
     ["assets/RELEASE-NOTES.md", "notes"],
     ["assets/SHA256SUMS", "sums"],
     ["assets/c4visual.mjs", "cli"],
+    ...(images.length > 1 ? [["assets/KNOWLEDGE-IMAGE-DIGEST", `${KNOWLEDGE_DIGEST}\n`]] : []),
   ])
     writeFileSync(join(root, "release", file), text);
 
@@ -93,7 +111,7 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
   const versionsOf = (reference) => {
     const bytes = state.refs.get(reference);
     if (!bytes) throw new Error("manifest unknown");
-    if (bytes.equals(INDEX)) return [version, version];
+    if (bytes.equals(INDEX) || bytes.equals(KNOWLEDGE_INDEX)) return [version, version];
     const old = /^an index of (.+)$/.exec(bytes.toString());
     if (old) return [old[1], old[1]];
     const name = reference.slice(0, reference.lastIndexOf(":"));
@@ -132,7 +150,11 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
         return `${state.exitCode ?? 0}\n`;
       case "cp": {
         const [from, to] = args.slice(1);
-        if (path(to)) state.containers.get(path(to)[0]).archive = INDEX;
+        if (path(to))
+          state.containers.get(path(to)[0]).archive = {
+            "release/c4visual-image.oci.tar": INDEX,
+            "release/c4visual-knowledge-image.oci.tar": KNOWLEDGE_INDEX,
+          }[from];
         else writeFileSync(join(root, to), state.containers.get(path(from)[0]).index);
         return "";
       }
@@ -165,8 +187,21 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
   const execute = (command, args, input) => {
     if (command === "docker") return docker(args, input);
     if (command === "node") {
-      if (state.release || state.refs.has(metadata.imageReference))
-        throw new Error("already exists; never replace a published version");
+      const { answer } = state;
+      if (args[1] === "first-latest") {
+        const image = `ghcr.io/${args[2]}`;
+        const tags = [...state.refs.keys()].flatMap((reference) =>
+          reference.startsWith(`${image}:`) ? [reference.slice(image.length + 1)] : [],
+        );
+        assertFirstStableVersion(
+          { latest: answer(`${image}:latest`), tags: { status: 200, body: { tags } } },
+          args[3],
+        );
+        return "";
+      }
+      if (state.release) throw new Error("GitHub release already exists");
+      for (const { id, reference } of metadata.images)
+        assertRegistryVersionFree(answer(reference), id === "server" ? DIGEST : KNOWLEDGE_DIGEST);
       return "";
     }
     if (command === "cosign") {
@@ -180,6 +215,13 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
       return "";
     }
     throw new Error(`unexpected ${command}`);
+  };
+  /** What the registry answers about a tag, as release-publication.mjs reads it. */
+  state.answer = (reference) => {
+    const bytes = state.refs.get(reference);
+    return bytes
+      ? { status: 200, body: {}, digest: sha256(bytes) }
+      : { status: 404, body: { errors: [{ code: "MANIFEST_UNKNOWN", message: "unknown" }] } };
   };
   state.run = (command, args, { input, capture = false } = {}) => {
     state.calls.push([command, ...args, ...(input === undefined ? [] : [{ input }])]);
@@ -206,6 +248,11 @@ function world({ version = "1.2.3", publish = true, address = LOCAL, latest = "1
     if (kind === "blobs") {
       blobs.set(searchParams.get("digest"), body);
       return answer(201);
+    }
+    if (kind === "tags") {
+      const prefix = `${host}/${repository}:`;
+      const tags = [...state.refs.keys()].filter((reference) => reference.startsWith(prefix));
+      return answer(200, JSON.stringify({ tags: tags.map((tag) => tag.slice(prefix.length)) }));
     }
     const key = `${host}/${repository}${last.startsWith("sha256:") ? "@" : ":"}${last}`;
     if (method === "PUT") {
@@ -287,7 +334,7 @@ const LATEST = [
 ];
 
 describe("publish", () => {
-  test("sends exactly the commands of v0.6.1: digest, compare, sign, tag, compare, release", async () => {
+  test("sends exactly the commands of v0.6.2: digest, compare, sign, tag, compare, release", async () => {
     const release = world();
     await release.publish();
     expect(release.calls).toEqual(PUBLISH);
@@ -335,11 +382,11 @@ describe("publish", () => {
 
       release.fail = null;
       const before = release.calls.length;
-      if (tagged) {
-        // Only the release is left, by hand (docs/process/release.md): a re-run writes nothing.
+      if (release.release) {
         await expect(release.publish()).rejects.toThrow(/already exists/);
         expect(release.calls.slice(before)).toEqual([PUBLISH[0]]);
       } else {
+        // Also after the version tag: it names this run's digest, so the re-run finishes the release.
         await release.publish();
         expect(release.refs.get(`${NAME}:1.2.3`)).toEqual(INDEX);
         // The bundle of a first, failed run is an asset once, never twice.
@@ -378,6 +425,116 @@ describe("publish", () => {
   });
 });
 
+describe("publish with a second image", () => {
+  const K = "publication-copy-knowledge";
+  const byDigest = `${KNOWLEDGE}@${KNOWLEDGE_DIGEST}`;
+  const [preflight, copy, archive, ...rest] = PUBLISH;
+  const renumber = (calls, from, to) =>
+    calls.map((call) => call.map((word) => word.replaceAll?.(ID(from), ID(to)) ?? word));
+  const serverTag = rest.slice(6, 11);
+  // The list of one image, and before each of its stages the same stage for the other image.
+  const PUBLISH_TWO = [
+    preflight,
+    create(K, "oci-archive:/tmp/image.oci.tar", byDigest),
+    ["docker", "cp", "release/c4visual-knowledge-image.oci.tar", `${ID(1)}:/tmp/image.oci.tar`],
+    ...compare(K, ID(1)),
+    ...renumber([copy, archive, ...rest.slice(0, 4)], 1, 2),
+    ["cosign", "sign", "--yes", byDigest],
+    ...rest.slice(4, 6),
+    create("publication-tag-knowledge", `docker://${byDigest}`, `${KNOWLEDGE}:1.2.3`),
+    ...compare("publication-tag-knowledge", ID(3)),
+    ...renumber(serverTag, 2, 4),
+    [
+      ...rest.at(-1).slice(0, 6),
+      ...["release/assets/KNOWLEDGE-IMAGE-DIGEST", ...rest.at(-1).slice(6)],
+    ],
+  ];
+  /** The number of the command that writes the version tag of the image whose copy is container `id`. */
+  const tagging = (id) =>
+    PUBLISH_TWO.findIndex((call) => call[1] === "start" && call[4] === ID(id)) + 1;
+
+  test("copies and signs both, then tags both, the server last, then creates one release", async () => {
+    const release = world({ images: TWO });
+    await release.publish();
+    expect(release.calls).toEqual(PUBLISH_TWO);
+    expect(release.refs.get(`${KNOWLEDGE}:1.2.3`)).toEqual(KNOWLEDGE_INDEX);
+    expect(release.refs.get(`${NAME}:1.2.3`)).toEqual(INDEX);
+    expect(release.containers.size).toBe(0);
+    for (const file of [`${K}`, "publication-tag", "publication-tag-knowledge"])
+      expect(existsSync(join(release.root, `release/remote-index-${file}.json`))).toBe(true);
+  });
+
+  test.each(
+    PUBLISH_TWO.flatMap((call, index) =>
+      ["before", "after"].map((when) => ({
+        at: index + 1,
+        when,
+        step: call.slice(0, 2).join(" "),
+      })),
+    ),
+  )(
+    "a failure $when command $at ($step): what is out, and a re-run completes it",
+    async ({ at, when }) => {
+      const release = world({ images: TWO });
+      release.fail = { at, when };
+      await expect(release.publish()).rejects.toThrow("injected failure");
+      const done = (command) => at > command || (at === command && when === "after");
+      const tagged = [`${KNOWLEDGE}:1.2.3`, `${NAME}:1.2.3`].map((tag) => release.refs.has(tag));
+      expect(tagged).toEqual([done(tagging(3)), done(tagging(4))]);
+      // No version tag before both images and the checksums are signed.
+      if (tagged.includes(true))
+        expect(release.signed).toEqual([
+          byDigest,
+          `${NAME}@${DIGEST}`,
+          "release/assets/SHA256SUMS",
+        ]);
+      expect(release.release !== null).toBe(done(PUBLISH_TWO.length));
+
+      release.fail = null;
+      const before = release.calls.length;
+      if (release.release) {
+        await expect(release.publish()).rejects.toThrow(/GitHub release already exists/);
+        expect(release.calls.slice(before)).toEqual([preflight]);
+        return;
+      }
+      const written = new Map(release.refs);
+      await release.publish();
+      // What was out names the same bytes as before; the rest was added.
+      for (const [reference, bytes] of written)
+        expect(release.refs.get(reference), reference).toEqual(bytes);
+      expect(release.refs.get(`${KNOWLEDGE}:1.2.3`)).toEqual(KNOWLEDGE_INDEX);
+      expect(release.refs.get(`${NAME}:1.2.3`)).toEqual(INDEX);
+      expect(release.release).toHaveLength(8);
+    },
+  );
+
+  test("a version tag with other bytes stops a run before its first write, whichever image has it", async () => {
+    for (const name of [KNOWLEDGE, NAME]) {
+      const release = world({ images: TWO });
+      release.refs.set(`${name}:1.2.3`, Buffer.from("another build of this version"));
+      await expect(release.publish()).rejects.toThrow(/never replace a published image/);
+      expect(release.calls).toEqual([preflight]);
+    }
+  });
+
+  test("a damaged copy of one image leaves neither with a version tag", async () => {
+    for (const name of [KNOWLEDGE, NAME]) {
+      const release = world({ images: TWO });
+      release.damage = (destination) =>
+        destination.startsWith(`${name}@`) ? Buffer.from("other bytes") : null;
+      await expect(release.publish()).rejects.toThrow(/not the verified/);
+      expect(release.signed).toEqual([]);
+      expect([...release.refs.keys()].filter((reference) => reference.endsWith(":1.2.3"))).toEqual(
+        [],
+      );
+    }
+    const missing = world({ images: TWO });
+    rmSync(join(missing.root, "release/assets/KNOWLEDGE-IMAGE-DIGEST"));
+    await expect(missing.publish()).rejects.toThrow(/KNOWLEDGE-IMAGE-DIGEST/);
+    expect(missing.calls).toEqual([]);
+  });
+});
+
 describe("latest", () => {
   /** A world whose version is published, with the files of the artifact `release-publication`. */
   const published = (options) => {
@@ -388,67 +545,226 @@ describe("latest", () => {
   };
   const named = (release) => release.refs.get(`${NAME}:latest`).toString();
 
-  test("sends exactly the commands of v0.6.1 and names the signed digest", () => {
+  test("sends exactly the commands of v0.6.2 and names the signed digest", async () => {
     const release = published();
-    expect(release.latest()).toBe("move");
+    expect(await release.latest()).toEqual({ server: "move" });
     expect(release.calls).toEqual(LATEST);
     expect(release.refs.get(`${NAME}:latest`)).toEqual(INDEX);
   });
 
-  test("a second run only compares", () => {
+  test("a second run only compares", async () => {
     const release = published();
-    release.latest();
+    await release.latest();
     release.calls.length = 0;
-    expect(release.latest()).toBe("stay");
+    expect(await release.latest()).toEqual({ server: "stay" });
     expect(release.calls).toEqual([LATEST[0], LATEST[1], LATEST[3]]);
   });
 
   test.each(
     LATEST.flatMap((_, index) => ["before", "after"].map((when) => ({ at: index + 1, when }))),
-  )("after a failure $when command $at the job can be run again alone", ({ at, when }) => {
+  )("after a failure $when command $at the job can be run again alone", async ({ at, when }) => {
     const release = published();
     release.fail = { at, when };
-    expect(() => release.latest()).toThrow("injected failure");
+    await expect(release.latest()).rejects.toThrow("injected failure");
     const moved = at > 3 || (at === 3 && when === "after");
     expect(named(release) === INDEX.toString()).toBe(moved);
     release.fail = null;
-    expect(release.latest()).toBe(moved ? "stay" : "move");
+    expect(await release.latest()).toEqual({ server: moved ? "stay" : "move" });
     expect(named(release)).toBe(INDEX.toString());
   });
 
-  test("a higher or unreadable version in latest, or a newer release on GitHub: nothing is written", () => {
+  test("a higher or unreadable version in latest, or a newer release on GitHub: nothing is written", async () => {
     const refused = [
       [published({ latest: "1.10.0" }), /stays where it is: .*names 1\.10\.0, above 1\.2\.3/],
       [published({ latest: "unknown" }), /stays where it is: .*unknown/],
       [published(), /GitHub's latest release is v1\.3\.0, not v1\.2\.3/],
-      [published(), /stays where it is: manifest unknown.*1\.2\.3 is complete without it/],
+      // The server's latest has been there since 0.4.5: a missing one is a fault, never a first release.
+      [published(), /stays where it is: .*manifest unknown.*1\.2\.3 is complete without it/],
     ];
     refused[2][0].newest = "v1.3.0";
     refused[3][0].refs.delete(`${NAME}:latest`);
     for (const [release, message] of refused) {
       const before = release.refs.get(`${NAME}:latest`);
-      expect(() => release.latest()).toThrow(message);
+      await expect(release.latest()).rejects.toThrow(message);
+      expect(release.calls.every(([command]) => command !== "node")).toBe(true);
       expect(release.refs.get(`${NAME}:latest`)).toBe(before);
     }
   });
 
-  test("a prerelease or build metadata leaves it with a notice, before any command", () => {
+  test("a prerelease or build metadata leaves it with a notice, before any command", async () => {
     for (const version of ["1.2.3-rc.1", "1.2.3+001"]) {
       const release = published({ version });
-      expect(release.latest()).toBe("skip");
+      expect(await release.latest()).toEqual({ server: "skip" });
       expect(release.calls).toEqual([]);
       expect(release.log).toEqual([expect.stringMatching(/^::notice::.* is not a stable version/)]);
     }
   });
 
-  test("another index under latest fails the job", () => {
+  test("another index under latest fails the job", async () => {
     const release = published({ latest: "1.2.3" });
-    expect(() => release.latest()).toThrow(/not the signed/);
+    await expect(release.latest()).rejects.toThrow(/not the signed/);
+  });
+});
+
+describe("latest with a second image", () => {
+  /** Both images are published; the other image's `latest` names `knowledge`, or it has none. */
+  const published = ({ knowledge, ...options } = {}) => {
+    const release = world({ images: TWO, ...options });
+    rmSync(join(release.root, "release/metadata.json"));
+    const { version } = release.metadata;
+    for (const [name, digest, bytes] of [
+      [KNOWLEDGE, KNOWLEDGE_DIGEST, KNOWLEDGE_INDEX],
+      [NAME, DIGEST, INDEX],
+    ]) {
+      release.refs.set(`${name}@${digest}`, bytes);
+      release.refs.set(`${name}:${version}`, bytes);
+    }
+    if (knowledge) release.refs.set(`${KNOWLEDGE}:latest`, Buffer.from(`an index of ${knowledge}`));
+    return release;
+  };
+  const named = (release) =>
+    [KNOWLEDGE, NAME].map((name) => release.refs.get(`${name}:latest`)?.toString() ?? null);
+  const RELEASED = [KNOWLEDGE_INDEX.toString(), INDEX.toString()];
+  const [newest, inspect, move, raw] = LATEST;
+  const other = (call) =>
+    call.map((word) => word.replace(DIGEST, KNOWLEDGE_DIGEST).replace(NAME, KNOWLEDGE));
+  const first = [
+    ...["node", "scripts/release.mjs", "first-latest"],
+    ...["fixture/repo-knowledge", "1.2.3", "fixture-actor"],
+  ];
+  const FIRST = [newest, other(inspect), first, inspect, other(move), other(raw), move, raw];
+  const LATER = [newest, other(inspect), inspect, other(move), other(raw), move, raw];
+
+  test("both are checked before the first one moves, and the server's moves last", async () => {
+    const release = published({ knowledge: "1.2.2" });
+    expect(await release.latest()).toEqual({ knowledge: "move", server: "move" });
+    expect(release.calls).toEqual(LATER);
+    expect(named(release)).toEqual(RELEASED);
+    expect(await release.latest()).toEqual({ knowledge: "stay", server: "stay" });
+  });
+
+  test("the first release of a new image creates its tag", async () => {
+    const release = published();
+    expect(await release.latest()).toEqual({ knowledge: "create", server: "move" });
+    expect(release.calls).toEqual(FIRST);
+    expect(named(release)).toEqual(RELEASED);
+  });
+
+  test("a prerelease of the new image before it does not count, and creates no tag itself", async () => {
+    const candidate = published({ version: "1.2.3-rc.1" });
+    expect(await candidate.latest()).toEqual({ knowledge: "skip", server: "skip" });
+    expect(candidate.calls).toEqual([]);
+    expect(named(candidate)).toEqual([null, "an index of 1.2.2"]);
+    const release = published();
+    release.refs.set(`${KNOWLEDGE}:1.2.3-rc.1`, Buffer.from("the candidate"));
+    release.refs.set(`${KNOWLEDGE}:sha256-${"a".repeat(64)}`, Buffer.from("a signature"));
+    expect(await release.latest()).toEqual({ knowledge: "create", server: "move" });
+  });
+
+  test.each([
+    ...FIRST.map((_, index) => ({ at: index + 1, commands: FIRST })),
+    ...LATER.map((_, index) => ({ at: index + 1, commands: LATER, knowledge: "1.2.2" })),
+  ])(
+    "after a failure at command $at the job can be run again alone (before: $knowledge)",
+    async ({ at, commands, knowledge }) => {
+      for (const when of ["before", "after"]) {
+        const release = published({ knowledge });
+        release.fail = { at, when };
+        const failed = release.latest();
+        // The first inspect of a tag that is not there may fail in any way: the registry is asked itself.
+        if (commands[at - 1] === FIRST[1] && commands === FIRST) {
+          expect(await failed).toEqual({ knowledge: "create", server: "move" });
+          continue;
+        }
+        await expect(failed).rejects.toThrow("injected failure");
+        const done = (call) =>
+          at > commands.indexOf(call) + 1 ||
+          (at === commands.indexOf(call) + 1 && when === "after");
+        const moves = commands.filter((call) => call.includes("create"));
+        expect(named(release).map((bytes, index) => bytes === RELEASED[index])).toEqual(
+          moves.map(done),
+        );
+        release.fail = null;
+        const steps = await release.latest();
+        expect(Object.values(steps).map((step) => step === "stay")).toEqual(moves.map(done));
+        expect(named(release)).toEqual(RELEASED);
+      }
+    },
+  );
+
+  test("one image that must not move keeps both where they are", async () => {
+    const without = (release, ...references) => {
+      for (const reference of references) release.refs.delete(reference);
+      return release;
+    };
+    const with_ = (release, tag) => {
+      release.refs.set(`${KNOWLEDGE}:${tag}`, Buffer.from("another release"));
+      return release;
+    };
+    const unreachable = published();
+    unreachable.answer = () => ({ status: 503, body: {} });
+    const there = published({ knowledge: "1.2.2" });
+    there.fail = { at: 2, when: "before" };
+    for (const [release, message] of [
+      [published({ knowledge: "1.3.0" }), /repo-knowledge: .*names 1\.3\.0, above 1\.2\.3/],
+      [published({ knowledge: "1.2.2", latest: "1.3.0" }), /names 1\.3\.0, above 1\.2\.3/],
+      [published({ latest: "1.3.0" }), /names 1\.3\.0, above 1\.2\.3/],
+      [published({ knowledge: "unknown" }), /unknown/],
+      [without(published(), `${NAME}:latest`), /manifest unknown/],
+      // It has no latest, but this is not its first stable version: somebody has to look.
+      [with_(published(), "1.2.2"), /not its only stable version/],
+      [with_(published(), "1.3.0"), /not its only stable version/],
+      [without(published(), `${KNOWLEDGE}:1.2.3`), /not its only stable version \(none\)/],
+      // No clear answer is no absence.
+      [unreachable, /absence is unverified \(HTTP 503\)/],
+      [there, /has a tag latest already/],
+    ]) {
+      const before = named(release);
+      await expect(release.latest()).rejects.toThrow(message);
+      expect(named(release)).toEqual(before);
+      expect(release.calls.some((call) => call.includes("create"))).toBe(false);
+    }
+  });
+
+  test("a damaged move of the other image stops before the server's", async () => {
+    const release = published({ knowledge: "1.2.3" });
+    await expect(release.latest()).rejects.toThrow(/not the signed/);
+    expect(named(release)[1]).toBe("an index of 1.2.2");
   });
 });
 
 describe("the rehearsal", () => {
   const local = `${LOCAL}/fixture/repo`;
+
+  test("with a second image it is stopped before the last version tag, run again, and creates latest", async () => {
+    const dry = world({ images: TWO, publish: false });
+    await dry.rehearse();
+    const tasks = dry.calls.flatMap((call) =>
+      call[1] === "create" ? [call[8].replace("c4visual.release.task=publication-", "")] : [],
+    );
+    const both = ["copy-knowledge", "copy", "tag-knowledge"];
+    expect(tasks).toEqual([...both, ...both, "tag"]);
+    const moved = dry.calls.flatMap((call) =>
+      call.includes("--tag") ? [call.at(-2).replace(`${LOCAL}/fixture/`, "")] : [],
+    );
+    // The first release, then a later one; the refusals write nothing.
+    const each = ["repo-knowledge:latest", "repo:latest"];
+    expect(moved).toEqual([...each, ...each]);
+    expect(dry.log[0]).toMatch(/version tags: absent, absent/);
+    expect(dry.log[1]).toMatch(/stopped before the server's version tag/);
+    expect(dry.log[2]).toMatch(/version tags: same, absent/);
+    expect(dry.refs.get(`${local}:1.2.3`)).toEqual(INDEX);
+    expect(dry.refs.get(`${local}-knowledge:1.2.3`)).toEqual(KNOWLEDGE_INDEX);
+    expect(JSON.stringify(dry.calls)).not.toMatch(/ghcr\.io|fictional-token/);
+    expect(dry.calls.every(([command]) => command === "docker")).toBe(true);
+  });
+
+  test("with a second image a prerelease creates no latest", async () => {
+    const dry = world({ images: TWO, publish: false, version: "1.2.3-rc.1" });
+    await dry.rehearse();
+    expect(dry.refs.has(`${local}-knowledge:latest`)).toBe(false);
+    expect(dry.log.at(-1)).toMatch(/latest stayed/);
+  });
 
   test("publishes to the loopback registry with the publisher's own steps, without signing", async () => {
     const dry = world({ publish: false });
@@ -478,7 +794,7 @@ describe("the rehearsal", () => {
       inspect,
     ]);
     expect(dry.refs.get(`${local}:1.2.3`)).toEqual(INDEX);
-    expect(dry.log.join("\n")).toMatch(/no version tag yet.*\n.*release is left out\n.*refused/);
+    expect(dry.log.join("\n")).toMatch(/version tags: absent;.*\n.*release is left out\n.*refused/);
     // The registry is left to cleanup; the copies removed their own containers.
     expect([...dry.containers.values()]).toEqual([{ registry: true }]);
   });
@@ -499,9 +815,9 @@ describe("the rehearsal", () => {
     const { metadata } = world();
     expect(rehearsalTarget("127.0.0.1:32768", metadata)).toEqual({
       registry: "127.0.0.1:32768",
-      name: "127.0.0.1:32768/fixture/repo",
       tag: "1.2.3",
       rehearsal: true,
+      images: [{ id: "server", name: "127.0.0.1:32768/fixture/repo" }],
     });
     for (const address of [
       ...["ghcr.io", "ghcr.io:443", "0.0.0.0:5000", "10.0.0.1:5000", "localhost:5000", ""],
@@ -538,8 +854,27 @@ describe("the rehearsal", () => {
     const tag = world();
     await expect(tag.rehearse()).rejects.toThrow(/no rehearsal/);
     expect(tag.calls).toEqual([]);
-    for (const imageReference of [`${LOCAL}/fixture/repo:1.2.3`, `${NAME}:1.2.4`, undefined])
-      expect(() => publicationTarget({ imageReference, imageTag: "1.2.3" })).toThrow(/ghcr\.io/);
+    for (const reference of [`${LOCAL}/fixture/repo:1.2.3`, `${NAME}:1.2.4`, undefined])
+      expect(() =>
+        publicationTarget({ images: [{ id: "server", reference }], imageTag: "1.2.3" }),
+      ).toThrow(/ghcr\.io/);
+    // The server's image last, every other one named after it, each once.
+    const server = { id: "server", reference: `${NAME}:1.2.3` };
+    const knowledge = { id: "knowledge", reference: `${KNOWLEDGE}:1.2.3` };
+    expect(publicationTarget({ images: [knowledge, server], imageTag: "1.2.3" }).images).toEqual([
+      { id: "knowledge", name: KNOWLEDGE },
+      { id: "server", name: NAME },
+    ]);
+    for (const images of [
+      undefined,
+      [],
+      [knowledge],
+      [server, knowledge],
+      [knowledge, knowledge, server],
+      [{ ...knowledge, reference: "ghcr.io/other/repo-knowledge:1.2.3" }, server],
+      [{ ...knowledge, id: "other" }, server],
+    ])
+      expect(() => publicationTarget({ images, imageTag: "1.2.3" })).toThrow();
   });
 
   test("it fails on a changed image and on a version tag that came too early", async () => {
@@ -551,7 +886,7 @@ describe("the rehearsal", () => {
       early.refs.set(`${local}:1.2.3`, INDEX);
       return INDEX;
     };
-    await expect(early.rehearse()).rejects.toThrow(/tag already exists/);
+    await expect(early.rehearse()).rejects.toThrow(/version tags same, expected absent/);
   });
 
   test("for a prerelease it shows that latest stays", async () => {
