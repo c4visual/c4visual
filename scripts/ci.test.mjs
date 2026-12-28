@@ -376,8 +376,12 @@ test("turbo's cache never answers one half of the server's tests with the other'
 
 test("the required check Server tests is green only when both halves are", () => {
   const check = job(SERVER_CHECK);
-  // Branch protection and the release's gate know this name; the halves have names of their own.
-  expect(check).toMatch(/^ {4}name: Server tests$/m);
+  // Branch protection and the release's gate know the name "Server tests"; the halves have names of their
+  // own. A draft's skipped check must not carry it: GitHub would count it as passed while the halves of
+  // the run after "ready for review" still test the same commit.
+  expect(/^ {4}name: (.+)$/m.exec(check)?.[1]).toBe(
+    expression("github.event.pull_request.draft && 'Server tests (draft)' || 'Server tests'"),
+  );
   expect(job("server")).toMatch(/^ {4}name: Server tests, half$/m);
   expect(check).toMatch(/^ {4}needs: server$/m);
   const judge = step(check, "Both halves passed");

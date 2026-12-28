@@ -86,20 +86,23 @@ of three scopes:
 ## The job `server` and the test caps
 
 **The server's tests run in two halves** since 2026-12-28, on two machines, each with its own PostgreSQL:
-one machine took 9 to 15 minutes for the same tests and was once stopped at the limit of 15.
+one machine took 9 to 15 minutes for the same tests and was stopped at the limit of 15 twice that day.
 
 - **Which half runs a file:** the job `server` is a matrix (`half: [1, 2]`) and passes Vitest `--shard=1/2` or
   `--shard=2/2`. Vitest orders the test files by a hash of their paths and cuts the list in two, so every file
   is in exactly one half, on pull requests and on `main`. It counts files, not time: by the times of
-  2026-12-28 the second half has about 58 % of the work. A third half is one more number in the matrix.
+  2026-12-28 the second half has about 58 % of the test time. A third part is one more number in the matrix and in
+  `scripts/ci.test.mjs`.
 - **The required check** is the job `server-tests`, named **Server tests**. It waits for both halves and is green only
   when GitHub reports both as successful: a half that failed, was cancelled, ran into its limit or was skipped makes it red. It
-  runs with `always()`, because GitHub counts a skipped required check as passed. A draft skips all three jobs;
+  runs with `always()`, because GitHub counts a skipped required check as passed. A draft skips all three jobs, the check under
+  another name ("Server tests (draft)"): GitHub creates the check only when both halves have ended, and until then a
+  skipped one of the draft would stand for it on the same commit;
   on a docs-only pull request both halves end green after `Scope`, and so does the check.
 - **A red check:** open the failed half, and re-run only the failed jobs. One half's failure does not stop the other.
 - **The turbo cache** keeps the halves apart, because the arguments after `--` are part of a task's hash.
-- **Cost:** a second install, PostgreSQL and test setup, and a few seconds for the check. A run asks for one or two
-  runners more; the public repository gets at most 20 jobs at once.
+- **Cost:** a second install, PostgreSQL and test setup, and a few seconds for the check, which queues for a runner after the
+  halves. A run asks for one runner more; the public repository gets at most 20 jobs at once.
 
 `scripts/ci.test.mjs` holds these rules: it lists both halves with Vitest and compares them with the files on disk, and
 compares turbo's two hashes. `pnpm test` on your machine runs the whole suite as before.
@@ -107,12 +110,12 @@ compares turbo's two hashes. `pnpm test` on your machine runs the whole suite as
 **They have a job of their own**. `@c4visual/server#test` is the longest
 package test (159 files; 179 s of the 189 s step `Test` in run 43498037040) and sits deepest in
 turbo's task graph, so with a concurrency cap it starts last. The job `server` installs on
-its own runner and runs only `turbo run test --filter=@c4visual/server` (on a pull request with
+its own runner and runs only `turbo run test --filter=@c4visual/server` with its shard (on a pull request with
 `--affected`, so it runs only when the PR changes the server or a package it depends on);
 `verify` runs every other package's tests with `--filter=!@c4visual/server`, and typechecks every
 package, the server among them. The PostgreSQL service and `C4V_TEST_DATABASE_URL` moved to
 `server`. On the archive's self-hosted runners the second job
-costs no paid minutes (ADR-0020), only runner capacity: a run there occupies all four runners, so a
+costs no paid minutes (ADR-0020), only runner capacity: a run there asks for more than the four runners, so a
 second PR's run queues until one is free. That is accepted: `e2e` sets a run's wall time (216-555
 s on `main` before this change, against 125-238 s for `verify`), so the extra job lengthens no run,
 and neither test job has to share its runner's share of the machine with the other.

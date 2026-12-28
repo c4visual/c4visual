@@ -259,9 +259,13 @@ jobs:
 
   # The required check for both halves (branch protection, REQUIRED_CI in scripts/release.mjs). `always()`,
   # because GitHub counts a skipped required check as passed: a half that failed, ran into its time
-  # limit, was cancelled or was skipped makes this job red. A draft skips it like every other job.
+  # limit, was cancelled or was skipped makes this job red.
+  #
+  # A draft skips it like every other job, but under another name: GitHub creates this check only when
+  # both halves have ended, so a skipped "Server tests" of the draft would count as passed on the same
+  # commit until then. Without one, a pull request marked ready waits for the real check.
   server-tests:
-    name: Server tests
+    name: ${{ github.event.pull_request.draft && 'Server tests (draft)' || 'Server tests' }}
     needs: server
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
