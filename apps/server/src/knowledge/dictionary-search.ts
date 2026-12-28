@@ -29,10 +29,10 @@ const RANKS = [
 ] as const satisfies readonly (typeof DICTIONARY_MATCHES)[number][];
 const NONE_SQL = sql.raw(String(RANKS.length));
 
-/** How well one word fits a table; `names` has every name of a column between two line breaks, which no name holds. */
+/** How well one word fits a table; no name holds a line break. */
 const rankOf = (word: string): SQL =>
-  sql`case when starts_with(folded_name, ${word}) then 3 when strpos(names, ${`\n${word}`}) > 0 then 4
-    when strpos(folded_name, ${word}) > 0 then 5 when strpos(names, ${word}) > 0 then 6
+  sql`case when starts_with(folded_name, ${word}) then 3 when strpos(folded_names, ${`\n${word}`}) > 0 then 4
+    when strpos(folded_name, ${word}) > 0 then 5 when strpos(folded_names, ${word}) > 0 then 6
     when strpos(folded_texts, ${word}) > 0 then 7 else ${NONE_SQL} end`;
 
 export async function findTables(
@@ -49,15 +49,13 @@ export async function findTables(
   const rank =
     text === undefined
       ? sql`0`
-      : sql`case when folded_name = ${whole} then 0 when ${whole} = any(folded_keys) then 1 when strpos(names, ${`\n${whole}\n`}) > 0 then 2
+      : sql`case when folded_name = ${whole} then 0 when ${whole} = any(folded_keys) then 1 when strpos(folded_names, ${`\n${whole}\n`}) > 0 then 2
           else ${words.length === 0 ? NONE_SQL : sql`greatest(${sql.join(words.map(rankOf), sql`, `)})`} end`;
-  // `offset 0`: the names of a table are put together once and not again for every comparison.
   const { rows } = (await db.execute(sql`
     select id, key, database, schema, name, columns, rank, count(*) over () as total
-    from (select *, ${rank} as rank from (
-      select t.id, t.key, t.database, t.schema, t.name, t.column_count as columns, t.folded_name, t.folded_keys, t.folded_texts,
-        E'\\n' || array_to_string(t.folded_columns, E'\\n') || E'\\n' as names
-      from ${knowledgeStateTables} s join ${knowledgeTables} t on t.id = s."table" where s.state = ${state} offset 0) read) ranked
+    from (
+      select t.id, t.key, t.database, t.schema, t.name, t.column_count as columns, t.folded_name, ${rank} as rank
+      from ${knowledgeStateTables} s join ${knowledgeTables} t on t.id = s."table" where s.state = ${state}) ranked
     where rank < ${NONE_SQL}
     order by rank, ${text === undefined ? sql`` : sql`length(folded_name), `}folded_name, key limit ${DICTIONARY_HITS}`)) as unknown as {
     rows: (Omit<DictionaryHit, "match" | "found"> & {

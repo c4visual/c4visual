@@ -157,7 +157,7 @@ function rowOf(source: string, { columns, ...names }: DictionaryTable) {
     columns,
     columnCount: columns.length,
     foldedName: foldName(name),
-    foldedColumns: [...new Set(columns.map((column) => foldName(column.name)))],
+    foldedNames: `\n${[...new Set(columns.map((column) => foldName(column.name)))].join("\n")}\n`,
     foldedKeys: [
       ...new Set(columns.filter(({ key }) => key === true).map((column) => foldName(column.name))),
     ],
