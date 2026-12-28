@@ -8688,6 +8688,7 @@
       "column": {
         "code": "Code",
         "element": "Element",
+        "finding": "Finding",
         "message": "Message",
         "severity": "Severity",
         "source": "Source"
@@ -8701,8 +8702,18 @@
         "warning_other": "{{count}} warnings"
       },
       "empty": "No findings: all checks passed.",
+      "emptyCode": "This version has no such finding.",
       "emptyFiltered": "No findings for this filter.",
       "error": "The diagnostics could not be loaded.",
+      "explanation": {
+        "close": "Close the explanation",
+        "fix": "How to fix it",
+        "help": "Open in the help",
+        "label": "Explanation",
+        "matters": "Why it matters",
+        "means": "What it means",
+        "only": "Show only these findings ({{number}})"
+      },
       "filter": {
         "allDepartments": "All departments",
         "code": "Code",

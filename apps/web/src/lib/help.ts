@@ -1,5 +1,5 @@
 import type { Audience, Session } from "@c4visual/api-contract";
-import type { Locale } from "@c4visual/i18n";
+import type { DiagnosticCode, Locale } from "@c4visual/i18n";
 
 export interface HelpContext {
   readonly audience: Audience;
@@ -55,6 +55,12 @@ export function wordWritingHelp(locale: Locale): {
     guide: docsUrl(locale === "de" ? "de/use/write-instructions" : "use/write-instructions"),
     template: `/help/${locale === "de" ? "files/vorlage-arbeitsanweisung.docx" : "files/work-instruction-template.docx"}`,
   };
+}
+
+/** The entry of a diagnostic code in the reference, in the reader's language (#739). */
+export function diagnosticCodeGuide(code: DiagnosticCode, locale: Locale): string {
+  const page = locale === "de" ? "de/reference/diagnostics" : "reference/diagnostics";
+  return docsUrl(`${page}#${code.toLowerCase()}`);
 }
 
 /** How to find, read and print a document. */

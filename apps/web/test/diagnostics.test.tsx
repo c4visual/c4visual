@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { apiCalls, currentPath, json, renderApp, session } from "./helpers";
 import { DIAGNOSTICS, reviewRoutes } from "./review-fixtures";
@@ -10,7 +10,7 @@ function panel(name = "Befunde") {
   return screen.getByRole("region", { name });
 }
 
-/** The table rows as cell texts: `[severity, message, element]`; Experts `[severity, code, message, element, source]`. */
+/** The table rows as cell texts: `[severity, finding, element]`; Experts also the code at the end. */
 function rows(): string[][] {
   return within(screen.getByRole("table"))
     .getAllByRole("row")
@@ -132,14 +132,16 @@ describe("diagnostics list", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Schwere", "Code", "Meldung", "Element", "Quelle"]);
-    const medienbruch = rows().find((row) => row[1] === "C4V-PR-003");
+    ).toEqual(["Schwere", "Befund", "Element", "Code"]);
+    await screen.findByRole("button", { name: /^Medienbruch: Daten von Hand übergeben/ });
+    const medienbruch = rows().find((row) => row[3] === "C4V-PR-003");
     expect(medienbruch).toEqual([
       "Warnung",
+      // The name of the code, which opens the explanation, then the message.
+      "Medienbruch: Daten von Hand übergeben ErklärungMedienbruch im Prozess „o2c“: „angebot“ geht von „crm“ (Schritt „Task_Angebot“) an „erp“ (Schritt „Task_Auftrag“), aber keine Schnittstelle überträgt die Daten. Sie werden von Hand übergeben.",
+      // The source stands below the element.
+      "o2cdepartments/vertrieb/vertrieb.c4v:34",
       "C4V-PR-003",
-      "Medienbruch im Prozess „o2c“: „angebot“ geht von „crm“ (Schritt „Task_Angebot“) an „erp“ (Schritt „Task_Auftrag“), aber keine Schnittstelle überträgt die Daten. Sie werden von Hand übergeben.",
-      "o2c",
-      "departments/vertrieb/vertrieb.c4v:34",
     ]);
     expect(within(table).getByRole("link", { name: "o2c" }).className).toContain("font-mono");
   });
@@ -262,7 +264,7 @@ describe("diagnostics list", () => {
       ["org:einkauf", "Einkauf"],
       ["org:vertrieb", "Vertrieb"],
     ]);
-    expect(rows().find((row) => row[1] === "C4V-PR-003")?.[3]).toBe("o2c");
+    expect(rows().find((row) => row[3] === "C4V-PR-003")?.[2]).toMatch(/^o2c/);
 
     await user.selectOptions(select, "Vertrieb");
     await waitFor(() => expect(codes()).toEqual(["C4V-REF-001", "C4V-PR-003"]));
@@ -460,6 +462,111 @@ describe("diagnostics list", () => {
     ]);
     expect(within(panel("Findings")).getByText("1 error")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Warnings" })).toBeTruthy();
+  });
+});
+
+describe("the explanation of a finding", () => {
+  const EXPLANATION = "Medienbruch: Daten von Hand übergeben";
+  const nameButton = () => screen.findByRole("button", { name: `${EXPLANATION} Erklärung` });
+  const explanation = () => screen.queryByRole("complementary", { name: EXPLANATION });
+
+  /** A window as narrow as a phone, or a wide one. */
+  function windowIs(narrow: boolean) {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: narrow && query === "(max-width: 1179px)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("its name opens it beside the list, with the focus; Esc closes it and gives the focus back", async () => {
+    const { user, router } = await openList({ session: EXPERT });
+    const button = await nameButton();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+
+    await user.click(button);
+
+    const aside = await waitFor(() => {
+      const found = explanation();
+      if (found === null) throw new Error("no explanation yet");
+      return found;
+    });
+    expect(
+      within(aside)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual([EXPLANATION, "Was das heißt", "Warum es wichtig ist", "So beheben Sie es"]);
+    expect(aside.textContent).toContain("C4V-PR-003 · Warnung");
+    expect(within(aside).getAllByRole("listitem").length).toBeGreaterThan(1);
+    expect(document.activeElement?.textContent).toBe(EXPLANATION);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.getAttribute("aria-controls")).toBe(aside.id);
+    // Beside the list, not in it, and the list stays.
+    expect(aside.closest("table")).toBeNull();
+    expect(rows()).toHaveLength(5);
+    expect(router.state.location.search).toEqual({ explain: "C4V-PR-003" });
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(explanation()).toBeNull());
+    expect(document.activeElement).toBe(button);
+    expect(router.state.location.search).toEqual({});
+  });
+
+  test("it shows only its findings, and links to its entry in the help", async () => {
+    const { user, router } = await openList({ session: EXPERT });
+    await user.click(await nameButton());
+    const aside = await screen.findByRole("complementary", { name: EXPLANATION });
+    expect(
+      within(aside).getByRole("link", { name: "In der Hilfe öffnen" }).getAttribute("href"),
+    ).toBe("/help/de/reference/diagnostics#c4v-pr-003");
+
+    await user.click(within(aside).getByRole("button", { name: "Nur diese Befunde zeigen (1)" }));
+    await waitFor(() => expect(codes()).toEqual(["C4V-PR-003"]));
+    expect(router.state.location.search).toEqual({ code: "C4V-PR-003", explain: "C4V-PR-003" });
+    // The list shows only them now: the button has nothing left to do.
+    expect(screen.queryByRole("button", { name: /^Nur diese Befunde/ })).toBeNull();
+
+    await user.click(within(aside).getByRole("button", { name: "Erklärung schließen" }));
+    await waitFor(() => expect(explanation()).toBeNull());
+  });
+
+  test("in a narrow window it stands below its row", async () => {
+    windowIs(true);
+    const { user } = await openList({ session: EXPERT });
+    await user.click(await nameButton());
+    const aside = await screen.findByRole("complementary", { name: EXPLANATION });
+    expect(aside.closest("tr")?.previousElementSibling?.getAttribute("data-code")).toBe(
+      "C4V-PR-003",
+    );
+  });
+
+  test("Key-User mode shows the name and the same explanation without the code", async () => {
+    const { user } = await openList({
+      url: "/r/main/diagnostics?department=all",
+      session: session({ role: "keyuser", departments: ["org:vertrieb"] }),
+    });
+    await user.click(await nameButton());
+    const aside = await screen.findByRole("complementary", { name: EXPLANATION });
+    expect(aside.textContent).toContain("So beheben Sie es");
+    expect(aside.textContent).not.toMatch(/C4V-/);
+    expect(screen.getByRole("table").textContent).not.toMatch(/C4V-/);
+    // What the finding offers today stays at its message.
+    expect(screen.getByRole("link", { name: "Datenfluss erfassen" })).toBeTruthy();
+  });
+
+  test("the address opens it, also for a code this version has no finding of", async () => {
+    await renderApp({
+      url: "/r/main/diagnostics?code=C4V-DOC-001&explain=C4V-DOC-001",
+      routes: reviewRoutes(),
+      session: EXPERT,
+    });
+    expect(await screen.findByText("Diese Version hat keinen solchen Befund.")).toBeTruthy();
+    const aside = await screen.findByRole("complementary", { name: "Dokument ohne gültigen Text" });
+    expect(aside.textContent).toContain("Fehler");
+    // Words of the file language, not the backticks around them.
+    expect([...aside.querySelectorAll("code")].map((code) => code.textContent)).toContain("url");
+    expect(aside.textContent).not.toContain("`");
   });
 });
 

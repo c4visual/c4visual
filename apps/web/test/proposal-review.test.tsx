@@ -11,6 +11,7 @@ import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
 import { diagnosticLabels, diagnosticMessage } from "../src/features/diagnostics/render";
 import { type ApiRequest, renderApp, session } from "./helpers";
+import { CODE_NAMES } from "./marked-i18n";
 import { HEAD } from "./proposal-fixtures";
 import {
   conflictReview,
@@ -525,6 +526,7 @@ function unmarkedTexts(root: HTMLElement, messages: ReadonlySet<string>): string
       text.includes("⟧") ||
       DATA.test(text) ||
       messages.has(text) ||
+      CODE_NAMES.has(text) ||
       // The bold lead-in of a note (`<b>` of a Trans text): marked around the whole sentence.
       (node.parentElement?.tagName === "B" &&
         (node.parentElement.parentElement?.textContent ?? "").startsWith("⟦"));

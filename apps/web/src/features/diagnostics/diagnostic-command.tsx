@@ -70,7 +70,7 @@ export function DiagnosticAliasItems(props: {
 /**
  * The palette's group "Befunde" (#739): every code the search finds by its number or its name in either language
  * (`findCodes`), with how many findings of it this version has; a code without one is listed, too. Below
- * the elements, and only while the search has text. Each opens the diagnostics filtered by the code. The
+ * the elements, and only while the search has text. Each opens the diagnostics filtered by the code, with its explanation. The
  * number counts the whole version, so in Key-User mode the list opens with every department.
  */
 export function DiagnosticCodeGroup(props: {
@@ -101,7 +101,11 @@ export function DiagnosticCodeGroup(props: {
             void navigate({
               to: "/r/$ref/diagnostics",
               params: { ref: props.currentRef },
-              search: { code, ...(audience === "keyuser" ? { department: "all" } : {}) },
+              search: {
+                code,
+                explain: code,
+                ...(audience === "keyuser" ? { department: "all" } : {}),
+              },
             });
           })}
         >

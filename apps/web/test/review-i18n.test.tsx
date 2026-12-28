@@ -10,6 +10,7 @@ import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
 import { diagnosticLabels, diagnosticMessage } from "../src/features/diagnostics/render";
 import { json, renderApp, session } from "./helpers";
+import { CODE_NAMES } from "./marked-i18n";
 import { DIAGNOSTICS, MODEL, REF_ERROR, reviewRoutes, uploadPreview } from "./review-fixtures";
 
 function mark(node: unknown): unknown {
@@ -39,7 +40,7 @@ function markedI18n() {
 
 /** Company data, codes, paths and ids that the page shows as they are. */
 const DATA =
-  /^(?:main|DM|C4visual|C4V-[A-Z]+-\d{3}|[a-z_][a-z0-9_]*(?:\.[a-z0-9_]+)*|[\w./-]+\.(?:c4v|bpmn|zip)(?::\d+)?|departments\/[a-z_]+|Qualitätsprüfung|Lieferantenbewertung\.xlsx|Messeleads|CRM|ERP|Order-to-Cash|Einkauf|Vertrieb)$/;
+  /^(?:main|DM|C4visual|C4V-[A-Z]+-\d{3}|[a-z_][a-z0-9_]*(?:\.[a-z0-9_]+)*|[\w./-]+\.(?:c4v|bpmn|zip)(?::\d+)?|departments\/[a-z_]+|[a-z_]+[/.]|c4v:\d+|Qualitätsprüfung|Lieferantenbewertung\.xlsx|Messeleads|CRM|ERP|Order-to-Cash|Einkauf|Vertrieb)$/;
 
 const AUDIENCES: readonly Audience[] = ["management", "keyuser", "expert"];
 
@@ -57,7 +58,8 @@ function unmarkedTexts(root: HTMLElement): string[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     const text = node.textContent?.trim() ?? "";
-    const known = text.includes("⟦") || DATA.test(text) || MESSAGES.has(text);
+    const known =
+      text.includes("⟦") || DATA.test(text) || MESSAGES.has(text) || CODE_NAMES.has(text);
     if (/\p{L}/u.test(text) && !known) found.push(text);
   }
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder]")) {

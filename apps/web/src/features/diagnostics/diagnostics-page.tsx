@@ -1,10 +1,12 @@
 import { DiagnosticCodeSchema, OrgKeySchema, SeveritySchema } from "@c4visual/api-contract";
+import type { DiagnosticCode } from "@c4visual/i18n";
 import { compareDiagnostics, type OrgKey, type Severity } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { PageHeader } from "../../components/shell/page-header";
+import { Button } from "../../components/ui/button";
 import { ApiRequestError, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
@@ -14,6 +16,7 @@ import { scopeDepartment } from "../my-area/my-area-data";
 import { useProposalAuthor } from "../process-edit/proposal-author";
 import { UploadButton, useUpload } from "../upload/upload-provider";
 import { useCompiled } from "../views/compiled";
+import { Explanation, FindingName, useCloseWithEscape } from "./diagnostic-explanation";
 import { DiagnosticsTable } from "./diagnostics-table";
 import { diagnosticsQuery } from "./queries";
 import {
@@ -24,6 +27,7 @@ import {
   SEVERITY_ORDER,
 } from "./render";
 import { SeverityCountChips } from "./severity";
+import { useExplanationBelow } from "./use-explanation-below";
 
 /**
  * `?department=all`: every department, chosen in Key-User mode, where a missing `department`
@@ -32,13 +36,14 @@ import { SeverityCountChips } from "./severity";
 export const ALL_DEPARTMENTS = "all";
 
 /**
- * Search params of `/r/$ref/diagnostics`: one severity, one department (org key, or `all`) and
- * one diagnostic code (`C4V-PR-003`, the landscape's KPI tiles link with it), all
- * optional. Unknown or invalid values are dropped, so old links still open the list.
+ * Search params of `/r/$ref/diagnostics`: one severity, one department (org key, or `all`),
+ * one diagnostic code (`C4V-PR-003`, the landscape's KPI tiles link with it) and the code whose
+ * explanation is open (`explain`, the search of Ctrl+K opens it), all optional. Unknown or invalid values are dropped, so old links still open the list.
  */
 export const DiagnosticsSearch = z.object({
   severity: SeveritySchema.optional().catch(undefined),
   code: DiagnosticCodeSchema.optional().catch(undefined),
+  explain: DiagnosticCodeSchema.optional().catch(undefined),
   department: z
     .union([OrgKeySchema, z.literal(ALL_DEPARTMENTS)])
     .optional()
@@ -61,7 +66,9 @@ export function parseDiagnosticsSearch(search: Record<string, unknown>): Diagnos
  * also see the upload action in the header. In Key-User mode a list opened without a department
  * preselects the KeyUser's own department (the first of the session's scope that the model
  * declares, as Mein Bereich) and writes it into the URL; the KeyUser's
- * "All departments" stays in the URL as `department=all`, so a reload keeps it.
+ * "All departments" stays in the URL as `department=all`, so a reload keeps it. The name of a finding opens
+ * the explanation of its code beside the list, in a narrow window below the row (#739); Management mode
+ * has no names, and shows an explanation only when its address asks for one.
  */
 export function DiagnosticsPage(props: {
   readonly currentRef: string;
@@ -72,7 +79,13 @@ export function DiagnosticsPage(props: {
   const { audience } = useAudience();
   const { available: uploadAvailable, hiddenByMode: uploadHiddenByMode } = useUpload();
   const headingId = useId();
+  const explanationId = useId();
   const filters = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // The row whose name was clicked: a code may have many findings.
+  const [openRow, setOpenRow] = useState<number>();
+  const below = useExplanationBelow();
   const { currentRef, search, onSearchChange } = props;
   const session = useSession();
   // The compiled model of the views (one query per ref): names for the labels and departments.
@@ -107,9 +120,10 @@ export function DiagnosticsPage(props: {
     onSearchChange({
       ...(search.severity === undefined ? {} : { severity: search.severity }),
       ...(search.code === undefined ? {} : { code: search.code }),
+      ...(search.explain === undefined ? {} : { explain: search.explain }),
       department: preselect,
     });
-  }, [preselect, search.severity, search.code, onSearchChange]);
+  }, [preselect, search.severity, search.code, search.explain, onSearchChange]);
 
   const diagnostics = useQuery({
     ...diagnosticsQuery(currentRef, department),
@@ -143,9 +157,48 @@ export function DiagnosticsPage(props: {
     onSearchChange({
       ...(next.severity === undefined ? {} : { severity: next.severity }),
       ...(next.code === undefined ? {} : { code: next.code }),
+      ...(next.explain === undefined ? {} : { explain: next.explain }),
       ...(nextDepartment === undefined ? {} : { department: nextDepartment }),
     });
   };
+
+  const explained = search.explain as DiagnosticCode | undefined;
+  const explainedRow =
+    openRow !== undefined && shown[openRow]?.code === explained
+      ? openRow
+      : shown.findIndex((item) => item.code === explained);
+  const close = () => {
+    update({ explain: undefined });
+    // Back to the name that opened it; one that came with the address goes to the first name of its code.
+    const name = opener.current?.isConnected
+      ? opener.current
+      : page.current?.querySelector<HTMLElement>(`tr[data-code="${explained}"] button`);
+    (name ?? page.current?.querySelector<HTMLElement>("h2"))?.focus();
+    opener.current = null;
+  };
+  useCloseWithEscape(explained !== undefined, page, close, true);
+  const ofCode = (diagnostics.data?.diagnostics ?? []).filter((item) => item.code === explained);
+  const explanation =
+    explained === undefined ? undefined : (
+      <Explanation
+        id={explanationId}
+        code={explained}
+        onClose={close}
+        focus={openRow !== undefined}
+        className={below ? undefined : "sticky top-3 max-h-[calc(100dvh-88px)] overflow-y-auto"}
+        footer={
+          ofCode.length > 0 &&
+          search.code !== explained && (
+            <Button
+              variant="secondary"
+              onClick={() => update({ code: explained, severity: undefined })}
+            >
+              {t("review.diagnostics.explanation.only", { number: ofCode.length })}
+            </Button>
+          )
+        }
+      />
+    );
 
   let body: ReactNode;
   if (diagnostics.isPending || (compiled.isPending && audience !== "expert")) {
@@ -163,7 +216,11 @@ export function DiagnosticsPage(props: {
   } else if (shown.length === 0) {
     body = (
       <Message role="status">
-        {filtered ? t("review.diagnostics.emptyFiltered") : t("review.diagnostics.empty")}
+        {search.code !== undefined && search.severity === undefined && department === undefined
+          ? t("review.diagnostics.emptyCode")
+          : filtered
+            ? t("review.diagnostics.emptyFiltered")
+            : t("review.diagnostics.empty")}
       </Message>
     );
   } else {
@@ -173,6 +230,34 @@ export function DiagnosticsPage(props: {
         labels={labels}
         currentRef={currentRef}
         model={model}
+        explained={
+          explainedRow < 0
+            ? undefined
+            : { row: explainedRow, ...(below ? { below: explanation } : {}) }
+        }
+        nameOf={
+          audience === "management"
+            ? undefined
+            : (diagnostic, row) => {
+                const expanded = row === explainedRow;
+                return (
+                  <FindingName
+                    code={diagnostic.code}
+                    expanded={expanded}
+                    controls={explanationId}
+                    onToggle={(button) => {
+                      opener.current = button;
+                      if (expanded) {
+                        close();
+                        return;
+                      }
+                      setOpenRow(row);
+                      update({ explain: diagnostic.code });
+                    }}
+                  />
+                );
+              }
+        }
         actionContext={
           model && session.data && compiled.data?.commit === diagnostics.data?.commit
             ? { model, session: session.data, audience, proposal, localItems }
@@ -195,41 +280,56 @@ export function DiagnosticsPage(props: {
           </>
         }
       />
-      <section aria-labelledby={headingId} className="rounded-xl border border-border bg-surface">
-        <div
-          ref={filters}
-          className="flex flex-wrap items-center gap-3 border-border border-b px-4 py-3"
+      <div
+        ref={page}
+        className={cn(
+          "grid items-start gap-[18px]",
+          explanation !== undefined && !below && "grid-cols-[minmax(0,1fr)_372px]",
+        )}
+      >
+        <section
+          aria-labelledby={headingId}
+          className="min-w-0 rounded-xl border border-border bg-surface"
         >
-          <h2 id={headingId} className="font-semibold text-base">
-            {t("review.diagnostics.heading")}
-          </h2>
-          {diagnostics.isSuccess && <SeverityCountChips counts={counts} />}
-          <span className="flex-1" />
-          {search.code !== undefined && (
-            <FilterChip
-              filter={{ label: t("review.diagnostics.filter.code"), value: search.code }}
-              onRemove={() => {
-                update({ code: undefined });
-                // The chip goes: focus moves to the severity filter's pressed button beside it.
-                filters.current
-                  ?.querySelector<HTMLElement>("fieldset button[aria-pressed='true']")
-                  ?.focus();
-              }}
-            />
-          )}
-          {!diagnostics.isError && (
-            <SeverityFilter value={search.severity} onChange={(severity) => update({ severity })} />
-          )}
-          {departments.length > 0 && (
-            <DepartmentFilter
-              value={department}
-              options={departments}
-              onChange={(department) => update({ department })}
-            />
-          )}
-        </div>
-        {body}
-      </section>
+          <div
+            ref={filters}
+            className="flex flex-wrap items-center gap-3 border-border border-b px-4 py-3"
+          >
+            <h2 id={headingId} tabIndex={-1} className="font-semibold text-base outline-none">
+              {t("review.diagnostics.heading")}
+            </h2>
+            {diagnostics.isSuccess && <SeverityCountChips counts={counts} />}
+            <span className="flex-1" />
+            {search.code !== undefined && (
+              <FilterChip
+                filter={{ label: t("review.diagnostics.filter.code"), value: search.code }}
+                onRemove={() => {
+                  update({ code: undefined });
+                  // The chip goes: focus moves to the severity filter's pressed button beside it.
+                  filters.current
+                    ?.querySelector<HTMLElement>("fieldset button[aria-pressed='true']")
+                    ?.focus();
+                }}
+              />
+            )}
+            {!diagnostics.isError && (
+              <SeverityFilter
+                value={search.severity}
+                onChange={(severity) => update({ severity })}
+              />
+            )}
+            {departments.length > 0 && (
+              <DepartmentFilter
+                value={department}
+                options={departments}
+                onChange={(department) => update({ department })}
+              />
+            )}
+          </div>
+          {body}
+        </section>
+        {(!below || explainedRow < 0) && explanation}
+      </div>
     </>
   );
 }

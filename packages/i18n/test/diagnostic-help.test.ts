@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { diagnosticParams, locales, resources } from "../src";
-import { type DiagnosticHelp, diagnosticHelp } from "../src/diagnostic-help";
+import { type DiagnosticHelp, diagnosticHelp, diagnosticSeverity } from "../src/diagnostic-help";
 
 const codes = Object.keys(diagnosticParams).sort();
 const entries = locales.flatMap((locale) =>
@@ -14,6 +14,18 @@ describe("the explanations of the diagnostic codes", () => {
     const written = Object.keys(diagnosticHelp[locale]);
     expect(codes.filter((code) => !written.includes(code))).toEqual([]);
     expect(written).toEqual(codes);
+  });
+
+  test("each code has the severity of the spec", () => {
+    const [spec = ""] = Object.values(
+      import.meta.glob<string>("../../../docs/reference/language-specification.md", {
+        eager: true,
+        query: "?raw",
+        import: "default",
+      }),
+    );
+    const rows = spec.matchAll(/^\| (C4V-[A-Z]+-\d{3}) \| (error|warning|info) \|/gm);
+    expect(diagnosticSeverity).toEqual(Object.fromEntries([...rows].map(([, c, s]) => [c, s])));
   });
 
   test("each says what it means, why it matters and how to fix it, in whole sentences", () => {

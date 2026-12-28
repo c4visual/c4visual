@@ -50,7 +50,7 @@ beside them.
   "Diagnosen" and open the diagnostics filtered by C4V-PR-003 / C4V-LOC-001 at the current ref.
   Built: every diagnostic code is found by its number, a part of it (`MD-003`) or the words of its name in
   either language, in the group „Befunde“ below the elements, with how many findings of it the version has,
-  also none. It opens the diagnostics filtered by the code, in Key-User mode with every department.
+  also none. It opens the diagnostics filtered by the code, with its explanation, in Key-User mode with every department.
   Built: KPIs, reports and fields are listed too; an alias of a KPI, a report,
   Stammdaten, Bewegungsdaten or a field finds it as its name does (the rule "Search"), a field also by `<object>.<field>`; a KPI or report opens its page under
   Kennzahlen, a field its element page.
@@ -99,6 +99,13 @@ beside them.
   label, the definition list, the overview's rows) and tokens only. The date-relative findings
   are not in „Diagnosen“, the counts or the KPIs: those show the commit's compile, which never
   depends on the day (core invariant 2).*
+- **What a finding means** (#739): in „Diagnosen“ the name of a finding's code stands above its message and opens
+  the explanation: what it means, why it matters, how to fix it, „Nur diese Befunde zeigen (n)“ and the entry
+  in the help. It stands beside the list, in a window below 1180px under the row; Esc or its button closes it and
+  gives the focus back; the address holds it (`explain`). Experts see the code at the end of the row and the
+  source below the element, Key-User mode no code. Management mode stays without names. The findings of the editor,
+  of a comparison (proposal, upload, save, import) and of an edit's preview have the same names, and open the
+  explanation under the row.
 - **Diagnostics and review queue:** the findings list ("Diagnosen"; in Key-User mode it opens on
   the KeyUser's own department, as Mein Bereich picks it; its department filter names the
   departments in every mode, Expert mode too, while the findings keep their Expert-mode keys,

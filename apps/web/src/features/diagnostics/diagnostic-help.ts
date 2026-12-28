@@ -1,9 +1,11 @@
 import type { DiagnosticCode } from "@c4visual/i18n";
-import type { diagnosticHelp } from "@c4visual/i18n/diagnostic-help";
+import type { diagnosticHelp, diagnosticSeverity } from "@c4visual/i18n/diagnostic-help";
 import { useQuery } from "@tanstack/react-query";
 
 /** The names and explanations of the codes in both languages (#739). */
-export type DiagnosticHelpTexts = typeof diagnosticHelp;
+export type DiagnosticHelpTexts = typeof diagnosticHelp & {
+  readonly severity: typeof diagnosticSeverity;
+};
 
 /**
  * The explanations of the codes, loaded with their first use: a chunk of its own, so the app does not start
@@ -12,7 +14,10 @@ export type DiagnosticHelpTexts = typeof diagnosticHelp;
 export function useDiagnosticHelp(): DiagnosticHelpTexts | undefined {
   return useQuery({
     queryKey: ["diagnostic-help"],
-    queryFn: async () => (await import("@c4visual/i18n/diagnostic-help")).diagnosticHelp,
+    queryFn: async (): Promise<DiagnosticHelpTexts> => {
+      const { diagnosticHelp, diagnosticSeverity } = await import("@c4visual/i18n/diagnostic-help");
+      return { ...diagnosticHelp, severity: diagnosticSeverity };
+    },
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
   }).data;

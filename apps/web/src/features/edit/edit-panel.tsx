@@ -14,6 +14,7 @@ import type { UserRole } from "@c4visual/api-contract";
 import type { CompanyModel, Diagnostic, EditOperation, OrgKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import {
+  Fragment,
   type ReactNode,
   type Ref,
   useCallback,
@@ -29,6 +30,7 @@ import { DialogDescription } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { diagnosticMessage, type PreviewNames } from "../diagnostics/render";
 import { useApprovingDepartment } from "../proposals/approving-department";
 import { changeKeys, ElementChangeList } from "../proposals/element-changes";
@@ -540,8 +542,13 @@ function PreviewBlock(props: {
   const { text, state } = props;
   const { preview } = state;
   const labels = plannedLabels(props.options, preview);
+  const explanations = useExplanations<HTMLDivElement>();
   return (
-    <div className="flex flex-col gap-3.5 border-border border-t pt-3.5" data-preview="">
+    <div
+      ref={explanations.region}
+      className="flex flex-col gap-3.5 border-border border-t pt-3.5"
+      data-preview=""
+    >
       <h3 className={BLOCK_LABEL}>{t("edit.preview.label")}</h3>
       <div className="flex flex-wrap items-center gap-2">
         <p className="m-0 flex-[1_1_100%] text-[13px] text-text-3">{text.base}</p>
@@ -576,50 +583,61 @@ function PreviewBlock(props: {
       )}
       {text.findings.length > 0 && (
         <PreviewPart label={t("edit.preview.findings")}>
-          {text.findings.map((finding, index) => (
-            <div
+          {text.findings.map((finding, index) => {
+            const { name, explanation } = explanations.of(index, finding.diagnostic.code);
+            return (
               // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
-              key={index}
-              data-code={finding.diagnostic.code}
-              data-state={finding.state}
-              className={cn(
-                "flex gap-2.5 rounded-lg border p-3",
-                FINDING_CARD[finding.diagnostic.severity],
-              )}
-            >
-              <span className="flex min-w-[72px] flex-col items-start gap-1.5">
-                <span
+              <Fragment key={index}>
+                <div
+                  data-code={finding.diagnostic.code}
+                  data-state={finding.state}
                   className={cn(
-                    "font-semibold text-xs",
-                    SEVERITY_TEXT[finding.diagnostic.severity],
+                    "flex gap-2.5 rounded-lg border p-3",
+                    FINDING_CARD[finding.diagnostic.severity],
                   )}
                 >
-                  {props.plain(`diagnostics.severity.${finding.diagnostic.severity}`)}
-                </span>
-                <Chip
-                  tone={finding.state === "resolved" ? "ok" : "neutral"}
-                  className="whitespace-nowrap py-0.5"
-                >
-                  {t(FINDING_CHIPS[finding.state])}
-                </Chip>
-              </span>
-              <span
-                className={cn("min-w-0 text-[13px]", finding.state === "resolved" && "text-text-3")}
-              >
-                {finding.message}
-                {props.technical && (
-                  <span className="ml-2 font-mono text-text-muted text-xs">
-                    {finding.diagnostic.code}
+                  <span className="flex min-w-[72px] flex-col items-start gap-1.5">
+                    <span
+                      className={cn(
+                        "font-semibold text-xs",
+                        SEVERITY_TEXT[finding.diagnostic.severity],
+                      )}
+                    >
+                      {props.plain(`diagnostics.severity.${finding.diagnostic.severity}`)}
+                    </span>
+                    <Chip
+                      tone={finding.state === "resolved" ? "ok" : "neutral"}
+                      className="whitespace-nowrap py-0.5"
+                    >
+                      {t(FINDING_CHIPS[finding.state])}
+                    </Chip>
                   </span>
-                )}
-                {finding.hint !== undefined && (
-                  <span className="mt-1 block text-text-3 text-xs leading-[18px]">
-                    {finding.hint}
+                  <span
+                    className={cn(
+                      "min-w-0 text-[13px]",
+                      finding.state === "resolved" && "text-text-3",
+                    )}
+                  >
+                    {name}
+                    <span className="block">
+                      {finding.message}
+                      {props.technical && (
+                        <span className="ml-2 font-mono text-text-muted text-xs">
+                          {finding.diagnostic.code}
+                        </span>
+                      )}
+                    </span>
+                    {finding.hint !== undefined && (
+                      <span className="mt-1 block text-text-3 text-xs leading-[18px]">
+                        {finding.hint}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            </div>
-          ))}
+                </div>
+                {explanation}
+              </Fragment>
+            );
+          })}
         </PreviewPart>
       )}
       {props.proposal !== undefined && (

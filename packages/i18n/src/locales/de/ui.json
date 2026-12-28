@@ -8688,6 +8688,7 @@
       "column": {
         "code": "Code",
         "element": "Element",
+        "finding": "Befund",
         "message": "Meldung",
         "severity": "Schwere",
         "source": "Quelle"
@@ -8701,8 +8702,18 @@
         "warning_other": "{{count}} Warnungen"
       },
       "empty": "Keine Befunde: alle Prüfungen bestanden.",
+      "emptyCode": "Diese Version hat keinen solchen Befund.",
       "emptyFiltered": "Keine Befunde für diesen Filter.",
       "error": "Die Diagnosen konnten nicht geladen werden.",
+      "explanation": {
+        "close": "Erklärung schließen",
+        "fix": "So beheben Sie es",
+        "help": "In der Hilfe öffnen",
+        "label": "Erklärung",
+        "matters": "Warum es wichtig ist",
+        "means": "Was das heißt",
+        "only": "Nur diese Befunde zeigen ({{number}})"
+      },
       "filter": {
         "allDepartments": "Alle Abteilungen",
         "code": "Code",

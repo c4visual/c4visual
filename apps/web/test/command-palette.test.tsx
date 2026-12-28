@@ -327,7 +327,10 @@ describe("the diagnostic codes in the palette", () => {
     });
     await user.keyboard("{Enter}");
     await waitFor(() => expect(currentPath(router)).toBe("/r/main/diagnostics"));
-    expect(router.state.location.search).toEqual({ code: "C4V-MD-003" });
+    expect(router.state.location.search).toEqual({ code: "C4V-MD-003", explain: "C4V-MD-003" });
+    expect(
+      await screen.findByRole("complementary", { name: "Stammdaten ohne Schnittstelle" }),
+    ).toBeTruthy();
   });
 
   test("a code without a finding is found, too", async () => {
@@ -350,7 +353,11 @@ describe("the diagnostic codes in the palette", () => {
     await user.paste("MD-003");
     await user.click(await within(palette()).findByRole("option", { name: /C4V-MD-003/ }));
     await waitFor(() =>
-      expect(router.state.location.search).toEqual({ code: "C4V-MD-003", department: "all" }),
+      expect(router.state.location.search).toEqual({
+        code: "C4V-MD-003",
+        explain: "C4V-MD-003",
+        department: "all",
+      }),
     );
   });
 });

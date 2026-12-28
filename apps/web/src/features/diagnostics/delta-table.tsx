@@ -1,9 +1,11 @@
 import type { Diagnostic } from "@c4visual/model";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { SourceLink } from "../editor/source-link";
 import { Chip, SEVERITY_TEXT } from "../views/ui/panel";
+import { ExplanationRow, useExplanations } from "./diagnostic-explanation";
 import { errorsFirst } from "./errors-first";
 import { type DiagnosticLabels, diagnosticMessage } from "./render";
 
@@ -39,8 +41,9 @@ export function deltaRows(delta: {
 }
 
 /**
- * The delta as a table: the severity word in its colour, the code (Expert), the message, the
- * source `file:line` (Expert, when `source`), and the state chip ("neu", OK chip "behoben"); fixed
+ * The delta as a table: the severity word in its colour, the name of the code above the message (it opens
+ * the explanation below the row, #739), the source `file:line` (Expert, when `source`), the code (Expert)
+ * and the state chip ("neu", OK chip "behoben"); fixed
  * findings in `text-3`. `labels.before` names the fixed findings, `labels.after` the new ones; the
  * code and source columns follow `labels.after.technical`. The header row is for screen readers.
  * Without `stateText` the state cell stays empty; without `stateText.introduced` only the new
@@ -83,16 +86,20 @@ export function DeltaTable(props: {
   const expert = props.labels.after.technical;
   const source = expert && props.source === true;
   const { stateText } = props;
+  const explanations = useExplanations<HTMLDivElement>();
   const columns = 3 + (expert ? 1 : 0) + (source ? 1 : 0);
   return (
-    <div className={cn("relative overflow-x-auto overflow-y-hidden", props.className)}>
+    <div
+      ref={explanations.region}
+      className={cn("@container relative overflow-x-auto overflow-y-hidden", props.className)}
+    >
       <table className="w-full border-collapse text-[13px]">
         <thead className="sr-only">
           <tr>
             <th scope="col">{t("review.diagnostics.column.severity")}</th>
-            {expert && <th scope="col">{t("review.diagnostics.column.code")}</th>}
             <th scope="col">{t("review.diagnostics.column.message")}</th>
             {source && <th scope="col">{t("proposals.review.diagnostics.column.source")}</th>}
+            {expert && <th scope="col">{t("review.diagnostics.column.code")}</th>}
             <th scope="col">
               {stateText?.column ?? t("proposals.review.diagnostics.column.state")}
             </th>
@@ -103,45 +110,54 @@ export function DeltaTable(props: {
             const { diagnostic, state } = row;
             const resolved = state === "resolved";
             const labels = resolved ? props.labels.before : props.labels.after;
+            const { name, explanation } = explanations.of(index, diagnostic.code);
             return (
-              <tr
-                // Findings may repeat; the position is their identity here.
-                // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                key={index}
-                className={cn("border-border border-t first:border-t-0", resolved && "text-text-3")}
-                data-code={diagnostic.code}
-                data-state={state}
-              >
-                <td
+              // Findings may repeat; the position is their identity here.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              <Fragment key={index}>
+                <tr
                   className={cn(
-                    "whitespace-nowrap px-3 py-2 align-top font-semibold",
-                    !resolved && SEVERITY_TEXT[diagnostic.severity],
+                    "border-border border-t first:border-t-0",
+                    resolved && "text-text-3",
                   )}
+                  data-code={diagnostic.code}
+                  data-state={state}
                 >
-                  {t(`diagnostics.severity.${diagnostic.severity}`)}
-                </td>
-                {expert && (
-                  <td className="whitespace-nowrap px-1.5 py-2 align-top font-mono text-xs leading-5">
-                    {diagnostic.code}
+                  <td
+                    className={cn(
+                      "whitespace-nowrap px-3 py-2 align-top font-semibold",
+                      !resolved && SEVERITY_TEXT[diagnostic.severity],
+                    )}
+                  >
+                    {t(`diagnostics.severity.${diagnostic.severity}`)}
                   </td>
-                )}
-                <td className="px-1.5 py-2 align-top">
-                  {diagnosticMessage(locale, diagnostic, labels)}
-                </td>
-                {source && (
-                  <td className="break-all px-1.5 py-2 align-top font-mono text-text-3 text-xs leading-5">
-                    <DeltaSource diagnostic={diagnostic} sourceRef={props.sourceRefs?.[state]} />
+                  <td className="px-1.5 py-2 align-top">
+                    {name}
+                    <div>{diagnosticMessage(locale, diagnostic, labels)}</div>
                   </td>
+                  {source && (
+                    <td className="break-all px-1.5 py-2 align-top font-mono text-text-3 text-xs leading-5">
+                      <DeltaSource diagnostic={diagnostic} sourceRef={props.sourceRefs?.[state]} />
+                    </td>
+                  )}
+                  {expert && (
+                    <td className="whitespace-nowrap px-1.5 py-2 align-top font-mono text-text-muted text-xs leading-5">
+                      {diagnostic.code}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap px-3 py-2 text-right align-top">
+                    {resolved && stateText !== undefined && (
+                      <Chip tone="ok">{stateText.resolved}</Chip>
+                    )}
+                    {!resolved && stateText?.introduced !== undefined && (
+                      <Chip tone="neutral">{stateText.introduced}</Chip>
+                    )}
+                  </td>
+                </tr>
+                {explanation !== undefined && (
+                  <ExplanationRow columns={columns}>{explanation}</ExplanationRow>
                 )}
-                <td className="whitespace-nowrap px-3 py-2 text-right align-top">
-                  {resolved && stateText !== undefined && (
-                    <Chip tone="ok">{stateText.resolved}</Chip>
-                  )}
-                  {!resolved && stateText?.introduced !== undefined && (
-                    <Chip tone="neutral">{stateText.introduced}</Chip>
-                  )}
-                </td>
-              </tr>
+              </Fragment>
             );
           })}
           {props.remainder?.map((line) => (
