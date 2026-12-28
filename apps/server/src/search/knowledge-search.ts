@@ -50,6 +50,8 @@ const WAIT_MS = 10_000;
 const FILL_MS = 2000;
 /** The index is asked for the rarest words until so many passages have one of them; all words then rank these. */
 const CANDIDATES = 20_000;
+/** Longer no list may take: the others wait for it. The answer is 503 then. */
+const RANK_MS = 5000;
 /** With fewer hits than this, more words are asked for after all. */
 const ENOUGH = 20;
 const ALL_CANDIDATES = 100_000;
@@ -233,7 +235,7 @@ export class KnowledgeSearch {
     return { passages: Number(rows[0]?.passages ?? 0), words: Number(rows[0]?.words ?? 0) };
   }
 
-  /** The words that have one of these inside: „Bestellfreigabe“ for „Freigabe“. */
+  /** The words that have one of these inside: „Bestellfreigabe“ for „Freigabe“. Words of letters only: no part ({@link PART}), path or name of a program. */
   private async containing(
     forms: readonly string[],
   ): Promise<{ term: string; passages: number }[]> {
@@ -244,7 +246,7 @@ export class KnowledgeSearch {
       where (${sql.join(
         long.map((form) => sql`strpos(term, ${form}) > 0`),
         sql` or `,
-      )}) and not starts_with(term, ${PART}) and term <> all(${sql.param(long)}::text[])
+      )}) and term !~ '[0-9_./~]' and term <> all(${sql.param(long)}::text[])
       order by passages desc, term limit ${CONTAINING_MAX}`)) as unknown as {
       rows: { term: string; passages: number }[];
     };
@@ -286,13 +288,15 @@ export class KnowledgeSearch {
     // Filtered before anything is ranked and cut: a better hit nobody may see never pushes one out.
     const inside: SQL =
       among.kind === "page"
-        ? sql`p.page in (select page from ${knowledgeStatePages} where state = any(${sql.param([...among.states])}::uuid[]))`
-        : sql`p.document = any(${sql.param([...among.owners])}::text[])`;
-    const { rows } = (await this.db.execute(sql`
+        ? sql`f.owner in (select page from ${knowledgeStatePages} where state = any(${sql.param([...among.states])}::uuid[]))`
+        : sql`f.owner = any(${sql.param([...among.owners])}::text[])`;
+    const statement = sql`
       with wanted as materialized (
         select * from unnest(${sql.param(terms.map(({ term }) => term))}::text[], ${sql.param(terms.map(({ weight }) => weight))}::float8[]) as w(term, weight)
+      ), found as materialized (
+        select p.id, ${owner} as owner from ${searchPassages} p where p.terms && ${sql.param(asked)}::text[]
       ), hits as (
-        select p.id, ${owner} as owner,
+        select p.id, f.owner,
           sum(w.weight * x.times * 2.2 / (x.times + 1.2 * (0.25 + 0.75 * p.length / ${average}::float8))) as score,
           ${
             codes.length === 0
@@ -302,14 +306,21 @@ export class KnowledgeSearch {
                   sql` + `,
                 )
           } as codes
-        from ${searchPassages} p cross join lateral unnest(p.terms, p.times) as x(term, times) join wanted w on w.term = x.term
-        where p.terms && ${sql.param(asked)}::text[] and ${inside}
-        group by p.id
+        from found f join ${searchPassages} p on p.id = f.id
+          cross join lateral unnest(p.terms, p.times) as x(term, times) join wanted w on w.term = x.term
+        where ${inside}
+        group by p.id, f.owner
       )
       select owner::text, (array_agg(id order by codes desc, score desc, id))[1] as passage
-      from hits group by owner order by max(codes) desc, max(score) desc, owner limit ${RANKED}`)) as unknown as {
-      rows: { owner: string; passage: string }[];
-    };
+      from hits group by owner order by max(codes) desc, max(score) desc, owner limit ${RANKED}`;
+    const { rows } = (await this.db.transaction(async (tx) => {
+      // PostgreSQL thinks comparing two lists of words as cheap as two numbers, and would read every passage instead of the index.
+      await tx.execute(
+        sql`select set_config('enable_seqscan', 'off', true), set_config('jit', 'off', true),
+          set_config('statement_timeout', ${String(RANK_MS)}, true)`,
+      );
+      return tx.execute(statement);
+    })) as unknown as { rows: { owner: string; passage: string }[] };
     // Its rare words may stand only where this reader or this system has nothing: then its common ones have to do.
     if (rows.length < ENOUGH && asked.length < terms.length && candidates < ALL_CANDIDATES)
       return this.rank(plan, among, ALL_CANDIDATES);
