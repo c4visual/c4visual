@@ -283,8 +283,8 @@ test("a check that could not run says so; a lost permission shows the admin-only
 });
 
 test.each([
-  ["de", "Letzter Fehler eines Interviews beim Anbieter:", "Anfragelimit erreicht", "Nutzung"],
-  ["en", "Last provider failure of an interview:", "Rate limit reached", "Usage"],
+  ["de", "Letzter Fehler beim Anbieter:", "Anfragelimit erreicht", "Nutzung"],
+  ["en", "Last provider failure:", "Rate limit reached", "Usage"],
 ] as const)(
   "%s: the usage panel names the last provider failure's class and time",
   async (locale, label, chip, usage) => {
@@ -307,7 +307,7 @@ test("without a failure the usage panel says nothing about one, also for an olde
     const api = server([], initial);
     const view = await renderApp({ url: URL, session: api.auth, routes: api.routes });
     await screen.findByRole("button", { name: "Verbindung prüfen" });
-    expect(screen.queryByText("Letzter Fehler eines Interviews beim Anbieter:")).toBeNull();
+    expect(screen.queryByText("Letzter Fehler beim Anbieter:")).toBeNull();
     expect(keyPanel("Nutzung").queryByRole("time")).toBeNull();
     view.unmount();
   }

@@ -194,7 +194,7 @@ export const AI_PROVIDER_FAILURES = [
 export const AiProviderFailure = z.enum(AI_PROVIDER_FAILURES);
 export type AiProviderFailure = z.infer<typeof AiProviderFailure>;
 /**
- * The last provider failure of an interview call on this server process: its class and time only,
+ * The last provider failure of any AI use on this server process: its class and time only,
  * kept in memory (gone after a restart), no participant content and no secret. `null`: none since
  * the start.
  */

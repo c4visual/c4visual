@@ -332,7 +332,8 @@ Schlüssel eingerichtet ist. Ist er aus, bietet keine Seite einen Entwurf an, un
 Entwürfe entstehen auf `main` und in einem Szenario, nur aus einer Anmeldesitzung, nie mit einem API-Token oder über MCP.
 
 **Was gesendet wird.** Eine Datei hochzuladen sendet nichts an Anthropic. Die Seite nennt, was hinausgeht, und die Person bestätigt jedes Mal, dass die Dateien und
-der Hinweis keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
+der Hinweis, bei einer Überarbeitung auch der jetzige Text, keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Haben sich der Stand, die
+Dateien oder die Bilder seitdem geändert, wird nichts gesendet, und die Seite fragt noch einmal. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
 
 - die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei immer ganz, mit allen Bildern darin,
   und angehakte Bilder (PNG, JPEG, WebP), ohne Ort, Gerät und andere Angaben. Ein Bild ohne Haken bleibt hier, samt seiner Beschreibung;
@@ -768,7 +769,7 @@ Einstellungen für eine Token-Zählung. Was sie nicht zeigen kann, weil nichts e
 das Modell interviewt ([nächster Abschnitt](#wechsel-zu-einem-anderen-oder-neu-erschienenen-modell)); eine
 Einstellung, die der Anbieter erst beim Erzeugen ablehnt; und freie Kapazität, da der Anbieter das
 Erzeugen getrennt vom Zählen begrenzt. Eine solche Ursache zeigt sich stattdessen bei der ersten
-Antwort im Interview, unter „Letzter Fehler eines Interviews beim Anbieter:“ (unten).
+Antwort, die die KI schreibt, unter „Letzter Fehler beim Anbieter:“ (unten).
 
 Die Antwort erscheint unter der Schaltfläche:
 
@@ -790,11 +791,10 @@ Schaltfläche drückt. Eine Prüfung wird nicht wiederholt, sodass Sie ein Anfra
 Überlastung so sehen, wie sie ist. Der Schlüssel erreicht nie den Browser, und der eigene
 Fehlertext des Anbieters wird weder angezeigt noch protokolliert.
 
-**Wenn ein Interview fehlschlägt.** „Nutzung“ auf derselben Seite zeigt „Letzter Fehler eines
-Interviews beim Anbieter:“ mit einer der Antworten oben und ihrer Uhrzeit, sobald eine Erwiderung
-wegen des Anbieters gestoppt hat (nach den Wiederholungen, die unter
-[Was es kostet](#was-es-kostet) beschrieben sind). Diese Angabe liegt nur im Arbeitsspeicher des
-Servers: Nach einem Neustart ist sie weg. Die befragte Person sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
+**Wenn eine KI-Funktion fehlschlägt.** „Nutzung“ auf derselben Seite zeigt „Letzter Fehler beim Anbieter:“ mit einer der Antworten oben und ihrer
+Uhrzeit, sobald eine Erwiderung im Interview (nach den Wiederholungen, die unter [Was es kostet](#was-es-kostet) beschrieben sind), eine
+Wertstrom-Bewertung oder ein Entwurf wegen des Anbieters gestoppt hat. Welche davon es war, steht dort nicht. Diese Angabe liegt nur im Arbeitsspeicher des
+Servers: Nach einem Neustart ist sie weg. Wer die KI nutzt, sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
 Ursache noch besteht.
 
 ## Wechsel zu einem anderen oder neu erschienenen Modell
@@ -869,13 +869,14 @@ wenn Anthropic es annimmt. Ein Modell, das Sie selbst gewählt haben, löst kein
 ## Ausschalten
 
 Entfernen Sie den Haken bei „KI-Assistent aktivieren“ und speichern Sie; „KI-Assistent
-deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen stoppen, und kein neuer KI-Aufruf startet.
-Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
+deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen und laufende Entwürfe von Texten stoppen, und kein neuer KI-Aufruf
+startet; was sie verbraucht haben, zählt. Die Entwürfe der Interviews bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
 gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
 eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut. Keine neue
 Wertstrom-Bewertung kann starten, und die Wochenpläne pausieren; die schon erstellten Berichte
 bleiben lesbar. Um nur die Interviews zu Anleitungen zu beenden, entfernen Sie stattdessen den Haken bei
-„Prozesse aus Anleitungen entwerfen“.
+„Prozesse aus Anleitungen entwerfen“; um nur Entwürfe von Dokumenten und Testfällen zu beenden, den bei „Dokumente mit KI entwerfen“. Ein Entwurf eines
+Dokuments, den es schon gibt, bleibt bei seiner Person: Sie kann ihn weiter sehen und verwerfen, bis er spätestens nach 24 Stunden gelöscht wird.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.

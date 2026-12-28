@@ -11,7 +11,7 @@ admins for every department. Guides to systems are for Experts and admins only.
 
 Uploading a file sends nothing yet. Before each draft the page lists what goes to the AI provider Anthropic, and you confirm it.
 
-- *Take out names and customer data first*, in texts and in pictures. Untick a picture that shows some: it is not sent.
+- *Take out names and customer data first*, in texts and in pictures. For a revision that holds for the present text as well: it is sent too. Untick a picture that shows some: it is not sent.
 - *A PDF file always goes whole*, with every picture in it. If a page of it must not leave, do not upload the file.
 - *Only you see your files and the draft.* The server deletes them when you save or discard, and after 24 hours at the latest. What you have
   corrected stays in this browser until you save, discard or sign out.

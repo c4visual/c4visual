@@ -388,7 +388,7 @@
       "keyHint": "The key is neither displayed nor entered here.",
       "keyMissing": "Not configured",
       "keyPresent": "Configured",
-      "lastFailure": "Last provider failure of an interview:",
+      "lastFailure": "Last provider failure:",
       "lastFailureHint": "Since the server last started. “Check connection” shows whether the key and the model are accepted now.",
       "limitsHint": "Limits count tokens, not money. Every model call sends the whole conversation again and counts all of it, cache reads included: one answer takes about 2 calls (draft and reply), and a 40-answer interview of a mid-size department uses about 8 million tokens. The guide estimates the cost.",
       "loadError": "The settings could not be loaded.",

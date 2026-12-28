@@ -298,8 +298,9 @@ and a key is configured. While it is off, no page offers a draft and writing doc
 
 Drafts are made on `main` and in a scenario, only from a login session, never with an API token or over MCP.
 
-**What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note
-hold no personal or customer data they may not pass on. Then one request (and the token count before it, with the same content) carries:
+**What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note,
+and for a revision the present text, hold no personal or customer data they may not pass on. When the version, the files or the pictures have changed since,
+nothing is sent and the page asks again. Then one request (and the token count before it, with the same content) carries:
 
 - the uploaded files with their names: the text of a Word file with the pictures the person left ticked, a PDF file always whole, with every picture in it, and ticked pictures (PNG, JPEG,
   WebP), without place, device and other details. A picture that is not ticked stays here, with its description;
@@ -702,8 +703,8 @@ What the check shows: the provider accepts the key, knows the model, and accepts
 for a token count. What it cannot show, because nothing is generated: how well the model
 interviews ([next section](#switching-to-another-or-a-newly-released-model)); a setting the
 provider rejects only when the model generates; and free capacity, since the provider limits
-generation separately from counting. Such a cause shows in the first interview answer instead,
-under „Last provider failure of an interview“ (below).
+generation separately from counting. Such a cause shows with the first answer the AI writes instead,
+under „Last provider failure“ (below).
 
 The answer appears under the button:
 
@@ -724,10 +725,10 @@ One check reaches the provider per 10 seconds for the whole install, whoever pre
 not retried, so you see a rate limit or an overload as it is. The key never reaches the browser,
 and the provider's own error text is neither shown nor logged.
 
-**When an interview fails.** „Usage“ on the same page shows „Last provider failure of an
-interview“ with one of the answers above and its time, once a reply stopped because of the
-provider (after the retries described under [What it costs](#what-it-costs)). It is kept in the
-server's memory only: it is gone after a restart. The person interviewed never sees it. Press „Check connection“ to see whether the cause is
+**When an AI use fails.** „Usage“ on the same page shows „Last provider failure“ with one of the answers above and its time, once an
+interview reply (after the retries described under [What it costs](#what-it-costs)), a value stream review or a draft stopped because of the
+provider. It does not say which of them it was. It is kept in the
+server's memory only: it is gone after a restart. The people who use the AI never see it. Press „Check connection“ to see whether the cause is
 still there.
 
 ## Switching to another or a newly released model
@@ -796,12 +797,13 @@ A model you chose yourself brings no such notice.
 
 ## Switch it off
 
-Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies stop and
-no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
+Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies and running
+drafts of texts stop, and no new AI call starts; what they used counts. The drafts of interviews are kept, people can still read their own interviews, and proposals
 already sent keep their review and comments. When you switch it on again, a stopped reply does not
 resume by itself; the person sends their answer again. No new value stream review can be started, and the
 weekly schedules pause; the reports already made stay readable. To stop only the interviews about
-instructions, clear „Draft processes from instructions“ instead.
+instructions, clear „Draft processes from instructions“ instead; to stop only drafts of documents and test cases, „Draft documents with AI“. A draft of a document that
+is there already stays with its person, who can still see and discard it until it is deleted after 24 hours at the latest.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.

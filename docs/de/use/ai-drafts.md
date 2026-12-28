@@ -11,7 +11,8 @@ Abteilung, Experten und Admins für jede. Anleitungen zu Systemen sind nur für 
 
 Eine Datei hochzuladen sendet noch nichts. Vor jedem Entwurf nennt die Seite, was an den KI-Anbieter Anthropic geht, und Sie bestätigen es.
 
-- *Nehmen Sie Namen und Kundendaten vorher heraus*, aus Texten und aus Bildern. Steht so etwas auf einem Bild, nehmen Sie das Häkchen weg: Dann
+- *Nehmen Sie Namen und Kundendaten vorher heraus*, aus Texten und aus Bildern. Bei einer Überarbeitung gilt das auch für den jetzigen Text: Er wird
+  mitgesendet. Steht so etwas auf einem Bild, nehmen Sie das Häkchen weg: Dann
   wird es nicht gesendet.
 - *Eine PDF-Datei geht immer ganz hinaus*, mit allen Bildern darin. Darf eine Seite davon nicht hinaus, laden Sie die Datei nicht hoch.
 - *Nur Sie sehen Ihre Dateien und den Entwurf.* Der Server löscht sie, wenn Sie speichern oder verwerfen, spätestens nach 24 Stunden. Was Sie

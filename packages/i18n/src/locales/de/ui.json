@@ -388,7 +388,7 @@
       "keyHint": "Der Schlüssel wird hier weder angezeigt noch eingegeben.",
       "keyMissing": "Nicht konfiguriert",
       "keyPresent": "Konfiguriert",
-      "lastFailure": "Letzter Fehler eines Interviews beim Anbieter:",
+      "lastFailure": "Letzter Fehler beim Anbieter:",
       "lastFailureHint": "Seit dem letzten Start des Servers. „Verbindung prüfen“ zeigt, ob der Schlüssel und das Modell jetzt angenommen werden.",
       "limitsHint": "Die Limits zählen Tokens, kein Geld. Jeder Modellaufruf sendet das ganze Gespräch erneut und zählt alles, auch Cache-Lesezugriffe: Eine Antwort braucht etwa 2 Aufrufe (Entwurf und Antwort), und ein Interview mit 40 Antworten einer mittelgroßen Abteilung braucht etwa 8 Millionen Tokens. Die Anleitung schätzt die Kosten.",
       "loadError": "Die Einstellungen konnten nicht geladen werden.",
