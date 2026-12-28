@@ -1,6 +1,7 @@
 # The questions
 
-Written down on 2026-12-28, **before the first search ran on the material**, and not changed since: the measurement of
+`questions.json` and `terms.csv` were written down on 2026-12-28, **before the first search ran on the material**, the
+other two files later (below). None was changed since: the measurement of
 [#658](https://github.com/c4visual/c4visual/issues/658) forbids it, and a changed question makes every number worthless.
 
 How they came about, in the order of the commits:
@@ -31,3 +32,12 @@ the table of the dictionary. `also` names a second page that answers as well and
 found, too. In the group `german` only German pages count, on purpose: the English manual says the same, but the target is
 about finding the German page. `questionEn` is the same question as an AI client would pass it on in English; it is used by the
 one candidate that measures this, never by the others.
+
+`fresh-questions.json` holds 40 more, 15 with the answer on a German page and 25 on an English one. The first results on the 90 had shown that
+the way of joining words and the search model decides, and two ways were added knowing those results. So the 40 were
+written afterwards, by someone who had only the pages: not the 90 questions, no result and not the ways of searching.
+They were checked against the real documentation, five were written again, and they were fixed before their one run.
+
+`last-questions.json` holds 40 more, again 15 and 25, for the one last run after the model and the way of joining were chosen.
+They were written in the same way, were not read before that run, and are in no result that a choice was made on. Three of the
+25 "English" ones are about the MES, whose German manual says the same; its page counts as well (`also`).
