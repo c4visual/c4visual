@@ -74,6 +74,8 @@ export interface AuthRouteDependencies {
   readonly mail?: boolean;
   /** `defaultLocale` of `c4visual.json` on `main` (ADR-0011), `undefined` when it sets none. */
   readonly workspaceLocale: () => Promise<Locale | undefined>;
+  /** `C4V_PUBLIC_URL`, the session's `publicUrl` unless it is this machine's own. */
+  readonly publicUrl: string;
   /** The public demo (ADR-0037): its visitor and the limits of new visitor sessions. Absent: off. */
   readonly publicDemo?: PublicDemoAccess | null;
   /**
@@ -106,7 +108,14 @@ export interface AuthRouteDependencies {
 async function describeSession(
   deps: Pick<
     AuthRouteDependencies,
-    "db" | "gitHttp" | "mcpOAuth" | "mail" | "workspaceLocale" | "publicDemo" | "publicDemoLinks"
+    | "db"
+    | "gitHttp"
+    | "mcpOAuth"
+    | "mail"
+    | "workspaceLocale"
+    | "publicUrl"
+    | "publicDemo"
+    | "publicDemoLinks"
   >,
   auth: AuthContext,
   aiAvailable: boolean,
@@ -127,6 +136,9 @@ async function describeSession(
     ...(deps.mail === true ? { mail: true } : {}),
     departments: auth.departments.map((department): OrgKey => `org:${department}`),
     ...(defaultLocale === undefined ? {} : { defaultLocale }),
+    ...(auth.role === null || isLoopbackHost(new URL(deps.publicUrl).hostname)
+      ? {}
+      : { publicUrl: deps.publicUrl.replace(/\/+$/, "") }),
     ...(auth.visitor === true ? { visitor: true } : {}),
     ...(deps.publicDemo ? { publicDemo: true } : {}),
     ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
