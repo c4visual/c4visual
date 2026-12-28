@@ -78,6 +78,19 @@ export const REPORT_TOOL_NAMES = ["get_value_stream_report"] as const;
 export type ReportToolName = (typeof REPORT_TOOL_NAMES)[number];
 
 /**
+ * The names of the knowledge read tools (ADR-0053), in registration order, after the report
+ * tools. A host gets them only when it has `McpContext.knowledge` (the server).
+ */
+export const KNOWLEDGE_TOOL_NAMES = [
+  "list_knowledge_sources",
+  "get_knowledge_page",
+  "search_tables",
+  "get_table",
+] as const;
+
+export type KnowledgeToolName = (typeof KNOWLEDGE_TOOL_NAMES)[number];
+
+/**
  * The names of the write tools, in registration order. A host gets each only when it
  * implements its write (`McpContext.propose`, `McpContext.commentOnProposal`); they never commit
  * (invariant 10).
@@ -92,6 +105,7 @@ export type ToolName =
   | CompareToolName
   | CommentToolName
   | ReportToolName
+  | KnowledgeToolName
   | WriteToolName;
 
 /** The `ref` argument every per-ref tool accepts. */

@@ -8,9 +8,9 @@ import {
 } from "@c4visual/model";
 import { z } from "zod";
 import type { McpCompiled } from "../context";
-import { McpToolError } from "../errors";
 import { appPage, documentKind, documentState, textState } from "../format/documents";
 import { namesOf } from "../format/names";
+import { partOf } from "../format/parts";
 import { resolveElement } from "../search";
 import * as out from "./output";
 import {
@@ -21,9 +21,6 @@ import {
   refOf,
   type ToolCall,
 } from "./tool";
-
-/** The most characters of a text in one answer; a longer one comes in parts, cut at the end of a line. */
-export const DOCUMENT_PART_LENGTH = 20_000;
 
 /** The successful get_document result, also registered as its MCP output schema. */
 export const GetDocumentOutputSchema = z.strictObject({
@@ -198,35 +195,6 @@ async function readText(
   const file = await call.ctx.readFile(commit ?? ref, document.file);
   if (file === undefined || file.content === null) return undefined;
   return replacePictures(file.content, ({ alt, title }) => `![${alt}]${title}`);
-}
-
-/** The part of `text` a cursor names. It holds the text's content id, so parts of two versions are never put together. */
-function partOf(text: string, content: string, cursor: string | undefined) {
-  const id = content.slice(0, 12);
-  let start = 0;
-  if (cursor !== undefined) {
-    const [of, offset = "", ...more] = cursor.split(".");
-    start = /^[1-9][0-9]{0,8}$/.test(offset) ? Number(offset) : text.length;
-    if (of !== id || more.length > 0 || start >= text.length) {
-      throw new McpToolError("invalid_cursor", { key: "invalidCursorDocument" });
-    }
-  }
-  const end = endOfPart(text, start);
-  return {
-    length: text.length,
-    text: text.slice(start, end),
-    ...(end < text.length ? { nextCursor: `${id}.${end}` } : {}),
-  };
-}
-
-/** After the last line that fits, or inside a line longer than half a part, never inside a character. */
-function endOfPart(text: string, start: number): number {
-  const most = start + DOCUMENT_PART_LENGTH;
-  if (most >= text.length) return text.length;
-  const line = text.lastIndexOf("\n", most - 1) + 1;
-  if (line > start + DOCUMENT_PART_LENGTH / 2) return line;
-  const before = text.charCodeAt(most - 1);
-  return before >= 0xd800 && before <= 0xdbff ? most - 1 : most;
 }
 
 function changeOutput({ target, step, gone, parts }: DocumentTargetChange) {

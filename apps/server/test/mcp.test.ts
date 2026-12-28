@@ -12,6 +12,7 @@ import {
   GetFileOutputSchema,
   type GetProcessJourneyOutput,
   GetProcessJourneyOutputSchema,
+  KNOWLEDGE_TOOL_NAMES,
   ListFilesOutputSchema,
   type McpContext,
   PROPOSAL_TOOL_NAMES,
@@ -313,6 +314,7 @@ describe("POST /mcp access", () => {
         ...COMPARE_TOOL_NAMES,
         ...COMMENT_TOOL_NAMES,
         ...REPORT_TOOL_NAMES,
+        ...KNOWLEDGE_TOOL_NAMES,
         ...WRITE_TOOL_NAMES,
       ]);
       const listed = ListFilesOutputSchema.parse(

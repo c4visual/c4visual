@@ -346,6 +346,16 @@ export class KnowledgeSourceService {
     return this.views(reader, eq(knowledgeSources.element, element));
   }
 
+  /** Those of several systems and modules, by name. */
+  async about(
+    reader: KnowledgeReader,
+    ref: string,
+    elements: readonly ElementKey[],
+  ): Promise<KnowledgeSource[]> {
+    if (refKind(ref) === "demo" || elements.length === 0) return [];
+    return this.views(reader, inArray(knowledgeSources.element, [...elements]));
+  }
+
   async one(reader: KnowledgeReader, id: string): Promise<KnowledgeSource> {
     const [source] = await this.views(reader, eq(knowledgeSources.id, id));
     if (source === undefined) throw notFound();

@@ -51,6 +51,7 @@ import { type CompareDependencies, compareRefModels } from "../model/compare.ts"
 import type { ModelService, OverlayCompile } from "../model/model-service.ts";
 import type { ProposalService } from "../proposals/proposal-service.ts";
 import { type McpDocuments, mcpDocuments, refPageUrl } from "./documents.ts";
+import { type McpKnowledgeDependencies, mcpKnowledge } from "./knowledge.ts";
 
 /** German is the reference language and the fallback (ADR-0011), as in the web app. */
 export const MCP_DEFAULT_LOCALE: Locale = DEFAULT_LOCALE;
@@ -297,6 +298,8 @@ export interface ServerMcpContextOptions {
    * tools answer the state `unknown`.
    */
   readonly documents?: McpDocuments | undefined;
+  /** Documentation from outside and data dictionaries (ADR-0053); absent: the knowledge tools are not listed. */
+  readonly knowledge?: McpKnowledgeDependencies | undefined;
 }
 
 /** `ApiProblem`s that mean "no proposal you may read": the tools answer `not_found`. */
@@ -515,6 +518,7 @@ export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
       return { ref, commit, content, unreadable };
     },
     ...(options.documents === undefined ? {} : mcpDocuments(options.documents)),
+    ...(options.knowledge === undefined ? {} : mcpKnowledge(options.knowledge, reader().principal)),
     ...(propose === undefined ? {} : { propose }),
     ...(processComments === undefined
       ? {}
