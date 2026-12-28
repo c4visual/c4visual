@@ -44,8 +44,8 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   convention ([spec §5](../reference/language-specification.md#5-common-attributes)): `lifecycle`, `lifecycle_until`,
   `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`,
   `contract_end`, `notice_period_months`, `cost_per_year`, `users` and `disposition` on a
-  system (some also on modules, interfaces, capabilities and assets), `lifecycle` and
-  `review_status` on a process (see [processes and BPMN](#processes-and-bpmn)), and `code` on a site or a
+  system (some also on modules, interfaces, capabilities and assets), `lifecycle`,
+  `business_owner` and `review_status` on a process (see [processes and BPMN](#processes-and-bpmn)), and `code` on a site or a
   legal entity: the code the source systems store it under (a plant number, a company code; the
   key column of a table that `holds site`, spec 1.2). The editor's completion
   offers them and their values inside `properties`; the views show them as labelled fields; a

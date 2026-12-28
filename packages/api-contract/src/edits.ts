@@ -20,6 +20,7 @@ import {
   ISA_LEVELS,
   isDocumentPath,
   isMeasureFormula,
+  isSettableProperty,
   KNOWN_SYSTEM_CATEGORIES,
   type LandscapeKey,
   MEASURE_AGGREGATIONS,
@@ -780,13 +781,13 @@ const SetElementFieldSchema = z
 /**
  * What `setProperty` addresses (`propertyTargetKind` of `@c4visual/model`): the keys of
  * `setElementField` (fields included), and a capability `capability:<id>`, a module
- * `element:<system>.<module>` and the org structure `org:<id>` (ADR-0009). Whether it is declared
+ * `element:<system>.<module>`, the org structure `org:<id>` (ADR-0009), and a process with the keys of `PROCESS_PROPERTIES`. Whether it is declared
  * and of that kind the planner checks. The check is the model's function itself, so the two never
  * drift.
  */
 const PropertyTargetSchema = z.custom<PropertyTarget>(
   (value) => typeof value === "string" && propertyTargetKind(value) !== undefined,
-  "Expected the key of a catalog system, module, interface, Stammdaten object or attribute group, a field, a capability or an org element, such as element:erp, field:kunde.nummer, capability:vertrieb or org:werk_a",
+  "Expected the key of a catalog system, module, interface, Stammdaten object or attribute group, a field, a capability, an org element or a process, such as element:erp, field:kunde.nummer, capability:vertrieb, org:werk_a or process:o2c",
 );
 
 /**
@@ -799,6 +800,10 @@ const SetPropertySchema = z
     element: PropertyTargetSchema,
     key: Text,
     value: Text.nullable(),
+  })
+  .refine(({ element, key }) => isSettableProperty(propertyTargetKind(element) ?? "system", key), {
+    path: ["key"],
+    error: "Expected business_owner: a process's other properties have operations of their own",
   })
   .readonly();
 

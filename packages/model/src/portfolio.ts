@@ -57,6 +57,9 @@ const APPLICATIONS = ["system", "module"] as const;
  */
 const LIFECYCLED = [...EVERY_KIND, "process"] as const;
 
+/** Who answers for a process is said on the process too (ADR-0009 update 2026-12-28). */
+const OWNED = [...EVERY_KIND, "process"] as const;
+
 /**
  * The well-known keys, in the order every reader shows them. `criticality` accepts the German
  * words as aliases, so workspaces written before the set stay valid.
@@ -82,7 +85,7 @@ export const WELL_KNOWN_PROPERTIES = [
     kinds: ["system"],
     values: ["on_premises", "private_cloud", "saas", "hybrid", "external_provider"],
   },
-  { key: "business_owner", type: "text", kinds: EVERY_KIND },
+  { key: "business_owner", type: "text", kinds: OWNED },
   { key: "it_owner", type: "text", kinds: OPERATED },
   { key: "vendor_support_until", type: "date", kinds: CONTRACTED },
   { key: "contract_end", type: "date", kinds: CONTRACTED },
@@ -308,6 +311,13 @@ export function processReviewStatus(
   process: Pick<ModelElement, "kind" | "properties">,
 ): string | undefined {
   return portfolioValue(model, process, "review_status");
+}
+
+/** Who answers for the process (`business_owner`), a role or function; `undefined` when nobody is named. */
+export function processOwner(process: Pick<Process, "properties">): string | undefined {
+  const { properties } = process;
+  const named = Object.hasOwn(properties, "business_owner") ? properties.business_owner : undefined;
+  return named?.trim() || undefined;
 }
 
 /** `true` when the process's review status is `approved` (Abgestimmt). */

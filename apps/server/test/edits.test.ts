@@ -1032,6 +1032,52 @@ test(
 );
 
 test(
+  "a KeyUser proposes who answers for a process of the own department, and for no other",
+  async () => {
+    const { server, main } = await setup();
+    const process = (id: string, status = "") => `\n  process ${id} "Probe" {${status}}\n`;
+    const head = await commitDirect(server, "main", main, {
+      [EINKAUF]: `${EINKAUF_TEXT}\ndepartment einkauf {${process("fremd")}}\n`,
+      [VERTRIEB]: `${VERTRIEB_TEXT}\ndepartment vertrieb {${process("eigen", ' properties { review_status "draft" } ')}}\n`,
+    });
+    const keyuser = await sessionFor(server, [{ role: "keyuser", department: "vertrieb" }]);
+    const owner = (element: string, key = "business_owner") =>
+      ({ op: "setProperty", element, key, value: "Vertriebsleitung" }) as never;
+    const foreign = await previewOf(server.app, keyuser.cookie, "main", [owner("process:fremd")]);
+    expect([foreign.status, foreign.body.code]).toEqual([403, "forbidden"]);
+    // Not past the rules for the review status and for archiving.
+    for (const key of ["review_status", "lifecycle"]) {
+      const around = await previewOf(server.app, keyuser.cookie, "main", [
+        owner("process:eigen", key),
+      ]);
+      expect([around.status, around.body.code], key).toEqual([400, "bad_request"]);
+    }
+    const own = await previewOf(server.app, keyuser.cookie, "main", [owner("process:eigen")]);
+    expect(own.status).toBe(200);
+    const preview = EditPreview.parse(own.body);
+    expect(preview).toMatchObject({ canSubmit: true, introduced: [], files: [{ path: VERTRIEB }] });
+    const commit = await commitOf(
+      server.app,
+      keyuser.cookie,
+      "main",
+      [owner("process:eigen")],
+      preview,
+    );
+    expect([commit.status, commit.body.code]).toEqual([403, "forbidden"]);
+    const propose = (id: string) =>
+      proposeOf(server.app, keyuser.cookie, head, "Verantwortliche angeben", [owner(id)]);
+    expect((await propose("process:fremd")).status).toBe(403);
+    const proposed = await propose("process:eigen");
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
+    expect(await server.app.models.readFile(proposed.body.head as string, VERTRIEB)).toContain(
+      'properties { review_status "draft" business_owner "Vertriebsleitung" }',
+    );
+    expect(await server.app.models.resolve("main")).toBe(head);
+  },
+  UPLOAD_TIMEOUT,
+);
+
+test(
   "new metadata operations authorize their actual department paths without moving process ownership",
   async () => {
     const { server, main } = await setup();

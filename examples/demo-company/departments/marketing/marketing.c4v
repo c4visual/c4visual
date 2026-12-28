@@ -35,7 +35,7 @@ department marketing "Marketing" {
     triggers lead_qualifizieren
     bpmn "processes/lead-gewinnen.bpmn"
     capabilities leadmanagement, kampagnen
-    properties { review_status "draft" }
+    properties { review_status "draft" business_owner "Leitung Marketing" }
 
     lane Lane_Marketing { role marketingmanager }
     lane Lane_Aussendienst { role aussendienst.gebietsverkaeufer }

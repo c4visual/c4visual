@@ -54,7 +54,7 @@ department aussendienst "Vertrieb Außendienst" {
     notTriggers o2c
     bpmn "processes/verkaufschance.bpmn"
     capabilities kundenbetreuung, angebotserstellung
-    properties { review_status "in_review" }
+    properties { review_status "in_review" business_owner "Vertriebsleitung" }
 
     lane Lane_Aussendienst { role gebietsverkaeufer }
     lane Lane_Anwendungstechnik { role anwendungstechniker }

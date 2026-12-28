@@ -69,7 +69,7 @@ operations, never text edits; the server plans them on the ref's head.
   field may be empty (both clear it), `setProperty.value` is nullable (removes the entry) and
   its `element` is a `PropertyTarget`: the keys of `setElementField` (fields
   `field:<object>.<field>` and `field:<department>.<object>.<field>` included) plus
-  `element:<a>.<b>` (modules), `capability:<id>` and `org:<id>`. Both target schemas call the
+  `element:<a>.<b>` (modules), `capability:<id>`, `org:<id>` and, with the key `business_owner` only, `process:<id>`. Both target schemas call the
   model's `elementFieldKind` and `propertyTargetKind` themselves, so the contract takes exactly
   the keys the model and the planner do (`test/edits.test.ts` compares them key by key). Transaction data (ADR-0032 update 2026-11-14):
   `addTransactionData` (`name`, `id?`, `origin?` an `element:` key) and `setOrigin` (`data` a
