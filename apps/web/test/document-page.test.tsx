@@ -114,6 +114,7 @@ async function open(
     /** The answer of the versions waits for it, or fails. */
     versions?: () => Promise<Response | undefined>;
     signedOut?: boolean;
+    findings?: typeof result.diagnostics;
   } = {},
 ) {
   const asked: string[] = [];
@@ -125,7 +126,12 @@ async function open(
     url,
     session: options.signedOut === true ? null : session({ role: "viewer" }),
     refs: [...REFS, refInfo(SCENARIO, "scenario"), refInfo("proposal/7", "proposal")],
-    workspace: { result, files, commit: COMMIT, documents },
+    workspace: {
+      result: { ...result, diagnostics: options.findings ?? result.diagnostics },
+      files,
+      commit: COMMIT,
+      documents,
+    },
     routes: async ({ url }: ApiRequest) => {
       const path = decodeURIComponent(url);
       if (!path.includes("/documents/")) return undefined;
@@ -370,6 +376,18 @@ test("a text that cannot be read names its finding", async () => {
   await screen.findByText(/keinen lesbaren Text/);
   const findings = within(screen.getByRole("complementary", { name: "Befunde" }));
   expect(findings.queryByText("Keine Befunde")).toBeNull();
+});
+
+test("a finding of the whole workspace is none of a document that is only a link", async () => {
+  const {
+    target: _,
+    source: __,
+    ...whole
+  } = result.diagnostics[0] as (typeof result.diagnostics)[0];
+  const key = "document:einkauf.allgemein";
+  await open({ key, text: answer({ text: null, approval: null }), findings: [whole] });
+  const findings = within(await screen.findByRole("complementary", { name: "Befunde" }));
+  expect(findings.getByText("Keine Befunde")).toBeDefined();
 });
 
 test("the sheet waits for its version, and says so when nobody can tell it", async () => {

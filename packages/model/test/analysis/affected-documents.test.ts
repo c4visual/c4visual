@@ -270,6 +270,20 @@ describe("affectedDocuments", () => {
     });
   });
 
+  test("a text that gave way to a link, and the other way round", () => {
+    const { file: _, content: __, ...own } = instruction("text", "pruefen");
+    const linked = { ...own, url: "https://dokumente.example/1" } as ModelElement;
+    for (const [before, after] of [
+      [instruction("text", "pruefen"), linked],
+      [linked, instruction("text", "pruefen")],
+    ] as const) {
+      const found = compare(version([before]), version([after]));
+      expect(reasonsOf(found)).toEqual({ "document:einkauf.text": ["text"] });
+      expect(found.documents[0]?.sameText).toBe(false);
+    }
+    expect(compare(version([linked]), version([linked])).documents).toEqual([]);
+  });
+
   test("a text that the branch it left from changed as well", () => {
     const before = version([instruction("beide"), instruction("nur_hier"), instruction("gleich")]);
     const here = version([
