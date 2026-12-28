@@ -153,6 +153,12 @@ export class FilePassages {
     });
     file.once("error", stop);
     let job = "";
+    // From here on the place is held for this time at most, whatever hangs. What still comes afterwards ends as lost.
+    at.timer = setTimeout(() => {
+      stop();
+      this.#leave(place);
+    }, this.#times.fetch);
+    at.timer.unref();
     try {
       const subject = typeof at.subject === "function" ? await at.subject() : at.subject;
       job = await jobs.add({
@@ -162,6 +168,7 @@ export class FilePassages {
         createdBy: at.by,
       });
       named.resolve(job);
+      clearTimeout(at.timer);
       at.timer = setTimeout(stop, this.#times.fetch);
       at.timer.unref();
       await done.promise;
