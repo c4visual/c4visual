@@ -28,6 +28,7 @@ import {
   formerly,
   namesInProposal,
 } from "./other-branch.ts";
+import { coverUnrecordedMerges, recordPushedMerges } from "./pushed-merges.ts";
 import {
   type ApprovalRow,
   bestApproval,
@@ -157,6 +158,12 @@ export class DocumentApprovals {
   async refUpdated(event: RefUpdateEvent): Promise<void> {
     const { ref, new: head } = event;
     if (head === null) return;
+    try {
+      // Before any history of the head is read for good.
+      await recordPushedMerges(this.db, this.models(), event);
+    } catch (error) {
+      this.log.error({ err: error, ref, commit: head }, "pushed merges not recorded");
+    }
     // Somebody may have looked at the head before the app had noted its own commit with the renames in it.
     this.histories.forget(head);
     if (refKind(ref) === "main") this.histories.mainAt(head);
@@ -178,7 +185,7 @@ export class DocumentApprovals {
     if (documents.length === 0) return;
     const old = event.old ?? (await this.startOf(event.ref, head));
     const before: Compiled = old === null ? NOTHING : (await models.readCompiled(old)).result;
-    const history = await this.histories.afterUpdate({ from: event.old, to: head });
+    const history = await this.histories.afterUpdate(head);
     const contents = [...new Set(documents.map(({ content }) => content))];
     const stored = await this.records.of(contents);
     // What a sweep read from this very commit counts only when another branch had the commit before:
@@ -704,6 +711,11 @@ export class DocumentApprovals {
   async sweepAtStart(): Promise<void> {
     const main = await this.models().resolve("main");
     if (main !== null) this.histories.mainAt(main);
+    try {
+      await coverUnrecordedMerges(this.db, this.models());
+    } catch (error) {
+      this.log.error({ err: error }, "pushed merges not recorded");
+    }
     await this.sweeper.atStart();
   }
 

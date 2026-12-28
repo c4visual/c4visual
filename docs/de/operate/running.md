@@ -32,7 +32,8 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   [Pflege des Repositorys](#pflege-des-repositorys)) und `compile cache: prune failed` (warn).
 - Einen Blick wert, wenn sie sich wiederholen (alle error; kein Text geht verloren): `document approvals not recorded`, `document
   approvals: some documents not recorded` und `document approvals: sweep failed` (ein von der Abteilung freigegebener Text kann als
-  „Übernommen“ erscheinen, bis ein Key-User „Gilt weiterhin“ wählt); `document search: sweep failed` und `document search: texts not
+  „Übernommen“ erscheinen, bis ein Key-User „Gilt weiterhin“ wählt); `pushed merges not recorded` (bei den Fassungen eines Dokuments
+  kann stehen, dass die Liste unvollständig sein kann); `document search: sweep failed` und `document search: texts not
   indexed` (die nächste Suche dauert länger); `document search: text not searchable` (diesen einen Text findet die Suche nur an seinem
   Namen); `reader reports: upkeep failed` (geschlossene Hinweise bleiben länger als 90 Tage); `reader reports not moved` (Hinweise eines
   beendeten Szenarios oder Vorschlags ziehen beim nächsten Ansehen um); `word imports: prune failed` (Word-Dateien bleiben länger als einen Tag).
@@ -378,7 +379,9 @@ Die Ereignisse gehören zur Sicherung der Datenbank, ein wiederhergestellter Dum
 Ereignisse bis zur Aufbewahrungsfrist des nächsten Starts zurück. Die Aufbewahrung berührt nicht die
 Liste der Commits, die C4visual selbst geschrieben hat (`app_commits`: nur Commit-IDs, keine
 Person), sodass der Vergleich von Szenarien und Snapshots ein in C4visual umbenanntes Element auch
-dann noch als eine Änderung erkennt, wenn das Protokollereignis dieses Commits gelöscht ist.
+dann noch als eine Änderung erkennt, wenn das Protokollereignis dieses Commits gelöscht ist. Ebenso
+bleibt, wo ein Branch stand, bevor jemand einen mit einem Git-Programm gemachten Merge gepusht hat
+(`pushed_merges`: zwei Commit-IDs, keine Person und keine Zeit); so bleibt der Verlauf eines Dokuments gleich.
 
 ### Betriebsrat
 

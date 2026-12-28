@@ -236,7 +236,7 @@ export const counting = (processes: string[]): GitRunner => ({
 
 /** A push as the server records it: `ref` moved from `old` to `head`, by `who`. */
 export const pushed = async (
-  s: Started,
+  s: Pick<Started, "app" | "server">,
   who: { userId: string },
   ref: string,
   old: string,

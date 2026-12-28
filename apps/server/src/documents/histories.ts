@@ -1,14 +1,15 @@
 import { RENAMED_KEY_TRAILER } from "@c4visual/model";
 import type { TrailerCommit } from "@c4visual/workspace";
-import { and, eq, like, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { auditEvents, documentApprovals } from "../db/schema.ts";
+import { documentApprovals } from "../db/schema.ts";
 import { appWrittenCommits } from "../model/app-commits.ts";
 import { LruCache } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { MOVED_PATH_TRAILER, ORIGIN_TRAILER } from "../write/trailers.ts";
 import { isUnreadable } from "./document-walk.ts";
-import { type NameStep, RefHistory, type RefMove } from "./history.ts";
+import { type NameStep, RefHistory } from "./history.ts";
+import { pushedMergeUpdates } from "./pushed-merges.ts";
 
 // The histories of versions (`history.ts`), read from git and the database and kept for the last heads.
 
@@ -54,12 +55,12 @@ export class Histories {
   }
 
   /**
-   * The history of the head `update` just moved a ref to, read anew: somebody may have looked at it before the app had noted its
+   * The history of the head an update just moved a ref to, read anew: somebody may have looked at it before the app had noted its
    * own commit with the renames in it.
    */
-  afterUpdate(update: RefMove): Reading {
-    this.forget(update.to);
-    return this.keep(update.to, readHistory(this.deps(), update.to, update));
+  afterUpdate(head: string): Reading {
+    this.forget(head);
+    return this.keep(head, readHistory(this.deps(), head));
   }
 
   /** `main` stands on `head` now. */
@@ -98,12 +99,7 @@ export class Histories {
   }
 }
 
-/** `update`: the one that just moved a ref to `head`, which the audit log does not have yet. */
-async function readHistory(
-  deps: HistoryDependencies,
-  head: string,
-  update?: RefMove,
-): Promise<RefHistory> {
+async function readHistory(deps: HistoryDependencies, head: string): Promise<RefHistory> {
   const [parents, renamed, moved, origins] = await Promise.all([
     deps.models.commitParents(head),
     deps.models.trailersBetween(null, head, RENAMED_KEY_TRAILER),
@@ -118,16 +114,16 @@ async function readHistory(
   // decides which side of a merge is shown as the ref's own, and nothing else.
   const app = new Set(origins.map(({ commit }) => commit));
   const outside = [...parents].some(([commit, before]) => before.length > 1 && !app.has(commit));
-  const { recorded, updates } = outside
-    ? await refVersions(deps.db)
-    : { recorded: [], updates: [] };
+  const [recorded, updates] = outside
+    ? await Promise.all([recordedCommits(deps.db), pushedMergeUpdates(deps.db)])
+    : [[], []];
   return RefHistory.of(head, {
     parents,
     renames: stepsOf(renamed, own),
     moves: stepsOf(moved, own),
     own: app,
     recorded,
-    updates: [...updates, ...(update === undefined ? [] : [update])],
+    updates,
     elements: async (commit) => {
       try {
         const { elements } = (await deps.models.readCompiled(commit)).result.model;
@@ -161,28 +157,11 @@ function stepsOf(
     }));
 }
 
-/** The commits a write was recorded for, and every update of `main` and the scenarios in their order. */
-async function refVersions(
-  db: HistoryDependencies["db"],
-): Promise<{ recorded: string[]; updates: RefMove[] }> {
-  const [recorded, updates] = await Promise.all([
-    db
-      .selectDistinct({ commit: documentApprovals.commit })
-      .from(documentApprovals)
-      .where(eq(documentApprovals.fromCommit, false)),
-    db
-      .select({ from: auditEvents.oldCommit, to: auditEvents.newCommit })
-      .from(auditEvents)
-      .where(
-        and(
-          eq(auditEvents.type, "ref-update"),
-          or(eq(auditEvents.ref, "main"), like(auditEvents.ref, "scenario/%")),
-        ),
-      )
-      .orderBy(auditEvents.id),
-  ]);
-  return {
-    recorded: recorded.map(({ commit }) => commit),
-    updates: updates.flatMap(({ from, to }) => (to === null ? [] : [{ from, to }])),
-  };
+/** The commits a write was recorded for. */
+async function recordedCommits(db: HistoryDependencies["db"]): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ commit: documentApprovals.commit })
+    .from(documentApprovals)
+    .where(eq(documentApprovals.fromCommit, false));
+  return rows.map(({ commit }) => commit);
 }

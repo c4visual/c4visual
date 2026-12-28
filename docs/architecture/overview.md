@@ -208,7 +208,8 @@ engine.
   app data for admins (`audit_events`, `GET /api/v1/admin/audit`), kept 365 days by default
   (`C4V_AUDIT_RETENTION_DAYS`). Beside them, outside that retention, `app_commits` lists the
   commits the app wrote (commit id and whether it was planned from edit operations, no person): only their rename and move trailers count in the compare and a scenario proposal's
-  review.
+  review; and `pushed_merges` where a ref stood before an update that brought merges made with a git client (two commit ids, no person, no time),
+  for the history of documents.
 - **Scenarios and snapshots** (a clarification of 2026-11-11, following ADR-0008 and ADR-0021, recorded in
   [ADR-0004](../adr/0004-app-managed-git-repository.md#update-2026-11-11)): Experts and admins
   create `scenario/<slug>` and tag `snapshot/<slug>` and archive a scenario. Archiving moves the
