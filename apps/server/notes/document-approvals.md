@@ -11,7 +11,8 @@ stands behind each, and what it rests on.
 | `update-records.ts` | `recordsOfUpdate`: what one update records. Pure | `document-update-records` |
 | `standing.ts` | `standingOf`: how a text stands. Pure | `document-standing-rules` |
 | `whose-word.ts` | Whose word approves. Pure | `document-whose-word` |
-| `histories.ts` | Reads a `RefHistory` from git and the audit log, and keeps the last ones | `document-versions` |
+| `histories.ts` | Reads a `RefHistory` from git and the database, and keeps the last ones | `document-versions` |
+| `pushed-merges.ts` | Where a ref stood before merges made outside the app: writes and reads `pushed_merges` | `document-pushed-merges` |
 | `document-walk.ts` | The commits that changed a document; its limits (`WalkLimits`) are options | `document-walk` |
 | `text-records.ts` | `TextRecordStore`, the one writer of `document_approvals`, `document_facts` and `document_confirmations`; it says itself when something told before is old | `document-approvals` |
 | `commit-records.ts`, `approval-sweep.ts` | What commits alone tell, and the sweep that stores it | `document-commit-records` |
@@ -60,10 +61,16 @@ text decides. After conflicting renames on both sides and a further one a name m
 counts as taken over, never as approved.
 
 **The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side on which the
-ref stood before the update that brought the merge in (the audit log's `ref-update`; `recordUpdate` passes its own,
-which is not logged yet), else the only side with commits of the app (by trailer) or a recorded write.
+ref stood before the update that brought the merge in (`pushed_merges`), else the only side with commits of the app (by trailer) or a recorded write.
 So a pushed `git pull` loses none of main's versions. Where nothing tells (an adopted repository), `otherSide` follows
 the parent the text came from as it is, and `complete` is false when a side with a text of its own is left out.
+
+**`pushed_merges`** (#650) holds the updates of `main` and the scenarios that brought a merge without the app's trailer, with a push or with a proposal
+whose branch was pushed: the commit the ref moved to and the one it stood on. It outlives the audit log (`C4V_AUDIT_RETENTION_DAYS`), so
+it says neither who nor when, and nothing else may be added to it. `refUpdated` writes it before a history of the new head is read, also
+where there is no document yet. Of two rows that contain a merge the first counts. So `coverUnrecordedMerges` closes at every start what is there
+without a row (an adopted repository, a crash): a row without `stood_on`, or a later push that brings such a merge to another
+branch would be taken for the one that made it. Migration 0065 took over every update of the audit log, since SQL cannot see the merges.
 
 **`documentChanges`** walks that line from two `git log`s, the text's file and the declaring file. `DocumentReader`
 reads a page of versions with two git processes and compiles the declaring file alone; the last 1000 texts of such

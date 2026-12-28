@@ -75,6 +75,7 @@ describe("migrations", () => {
       "proposal_reads",
       "proposal_write_intents",
       "proposals",
+      "pushed_merges",
       "reader_report_help",
       "reader_reports",
       "role_assignments",

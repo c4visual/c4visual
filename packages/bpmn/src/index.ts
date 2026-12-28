@@ -3,6 +3,7 @@
  * diff and deterministic new-diagram generation.
  */
 
+export { processBranches } from "./branches";
 export { type ProcessCoverage, processCoverage } from "./coverage";
 export {
   type BpmnDiff,

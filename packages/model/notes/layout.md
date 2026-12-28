@@ -35,6 +35,7 @@ src/
                      lineage, the KPI origin to the column, coverage),
                      semantic-joins.ts (the physical join paths per fact and role)
                      documents.ts (which element a `describes` relates, an element's documents; spec 1.6)
+                     test-case-coverage.ts (the steps no test case describes, with their branch; #578)
                      work-instructions.ts (processes without an instruction, whose department is told; spec 1.7)
                      process-calls.ts (the steps that call a process, "used by"; spec 1.5)
                      system-dependents.ts (what depends on a system, the scenario compare,

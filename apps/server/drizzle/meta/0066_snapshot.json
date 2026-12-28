@@ -1,6 +1,6 @@
 {
-  "id": "e2f9260f-3540-4f1a-b04d-7d8532ad82dd",
-  "prevId": "1cd33f8b-7140-4d1b-a94e-45316518aa9a",
+  "id": "330ec749-bfca-4a2f-8bee-051360ea4f8b",
+  "prevId": "d175eb95-178a-486b-af94-31200c4e10cb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -719,7 +719,7 @@
       "checkConstraints": {
         "audit_events_type_check": {
           "name": "audit_events_type_check",
-          "value": "\"audit_events\".\"type\" in ('ref-update', 'token-create', 'token-revoke', 'role-mapping-create', 'role-mapping-delete', 'proposal-redact', 'role-assignment-create', 'role-assignment-delete', 'sessions-end', 'comment-delete', 'ai-settings-change', 'interview-invite', 'interview-cancel', 'interview-proposal-revoke', 'mirror-sync', 'proposal-edit', 'ai-connection-check', 'mail-queue', 'mail-test', 'local-account', 'login', 'login-failed', 'colour-profile', 'interview-briefing-change', 'interview-pending', 'interview-mail', 'process-comment-delete', 'value-stream-report', 'value-stream-report-schedule', 'process-review-status', 'picture', 'document-confirmation', 'reader-report-delete', 'reader-report-help', 'document-draft')"
+          "value": "\"audit_events\".\"type\" in ('ref-update', 'token-create', 'token-revoke', 'role-mapping-create', 'role-mapping-delete', 'proposal-redact', 'role-assignment-create', 'role-assignment-delete', 'sessions-end', 'comment-delete', 'ai-settings-change', 'interview-invite', 'interview-cancel', 'interview-proposal-revoke', 'mirror-sync', 'proposal-edit', 'ai-connection-check', 'mail-queue', 'mail-test', 'local-account', 'login', 'login-failed', 'colour-profile', 'interview-briefing-change', 'interview-pending', 'interview-mail', 'process-comment-delete', 'value-stream-report', 'value-stream-report-schedule', 'process-review-status', 'picture', 'document-confirmation', 'reader-report-delete', 'reader-report-help')"
         },
         "audit_events_transport_check": {
           "name": "audit_events_transport_check",
@@ -940,47 +940,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.document_ai_texts": {
-      "name": "document_ai_texts",
-      "schema": "",
-      "columns": {
-        "document": {
-          "name": "document",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "document_ai_texts_content_document_pk": {
-          "name": "document_ai_texts_content_document_pk",
-          "columns": ["content", "document"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_ai_texts_content_check": {
-          "name": "document_ai_texts_content_check",
-          "value": "\"document_ai_texts\".\"content\" ~ '^[0-9a-f]{40}([0-9a-f]{24})?$'"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.document_approvals": {
@@ -1301,350 +1260,6 @@
         "document_confirmations_state_check": {
           "name": "document_confirmations_state_check",
           "value": "\"document_confirmations\".\"state\" in ('approved', 'taken-over')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.document_draft_files": {
-      "name": "document_draft_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "draft": {
-          "name": "draft",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "document_draft_files_position_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "markdown": {
-          "name": "markdown",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lost": {
-          "name": "lost",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "document_draft_files_draft_idx": {
-          "name": "document_draft_files_draft_idx",
-          "columns": [
-            {
-              "expression": "draft",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "document_draft_files_draft_document_drafts_id_fk": {
-          "name": "document_draft_files_draft_document_drafts_id_fk",
-          "tableFrom": "document_draft_files",
-          "tableTo": "document_drafts",
-          "columnsFrom": ["draft"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_draft_files_type_check": {
-          "name": "document_draft_files_type_check",
-          "value": "\"document_draft_files\".\"type\" in ('word', 'pdf', 'picture')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.document_draft_pictures": {
-      "name": "document_draft_pictures",
-      "schema": "",
-      "columns": {
-        "draft": {
-          "name": "draft",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chosen": {
-          "name": "chosen",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "content": {
-          "name": "content",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "document_draft_pictures_draft_document_drafts_id_fk": {
-          "name": "document_draft_pictures_draft_document_drafts_id_fk",
-          "tableFrom": "document_draft_pictures",
-          "tableTo": "document_drafts",
-          "columnsFrom": ["draft"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "document_draft_pictures_draft_hash_pk": {
-          "name": "document_draft_pictures_draft_hash_pk",
-          "columns": ["draft", "hash"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_draft_pictures_type_check": {
-          "name": "document_draft_pictures_type_check",
-          "value": "\"document_draft_pictures\".\"type\" in ('image/png', 'image/jpeg', 'image/webp')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.document_drafts": {
-      "name": "document_drafts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "use": {
-          "name": "use",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'document'"
-        },
-        "ref": {
-          "name": "ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "base": {
-          "name": "base",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failure": {
-          "name": "failure",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result": {
-          "name": "result",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "document_drafts_created_by_idx": {
-          "name": "document_drafts_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "document_drafts_expires_at_idx": {
-          "name": "document_drafts_expires_at_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "document_drafts_created_by_users_id_fk": {
-          "name": "document_drafts_created_by_users_id_fk",
-          "tableFrom": "document_drafts",
-          "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_drafts_use_check": {
-          "name": "document_drafts_use_check",
-          "value": "\"document_drafts\".\"use\" in ('document', 'test_cases')"
-        },
-        "document_drafts_state_check": {
-          "name": "document_drafts_state_check",
-          "value": "\"document_drafts\".\"state\" in ('open', 'running', 'ready', 'failed')"
         }
       },
       "isRLSEnabled": false
@@ -4963,6 +4578,54 @@
           "value": "(\"proposals\".\"source_ref\" is null) = (\"proposals\".\"source_head\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pushed_merges": {
+      "name": "pushed_merges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "pushed_merges_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "head": {
+          "name": "head",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stood_on": {
+          "name": "stood_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pushed_merges_head_key": {
+          "name": "pushed_merges_head_key",
+          "nullsNotDistinct": false,
+          "columns": ["head"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.reader_report_help": {

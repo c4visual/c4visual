@@ -142,6 +142,14 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   `attachedTo`, `triggeredByEvent`, `process`/`subProcess`, a lane's `parent`). Both screens
   show one neutral sentence for it (`processEdit.saveDialog.diagramUnlisted`), and for a file
   that means something else while no list names a change.
+- **`processBranches(document) → ProcessBranches`** (type from `model`, #578; all pools): the ways a process can take instead of
+  another, in the drawn order, and per flow node the innermost one only it is reached by. A **choice** is each way out of a gateway with
+  several (not a parallel one) and out of another node with several of which one has a label; an **event** is one at the border of an
+  activity, or an event sub-process. "Only it" is dominance over `flowGraph` without the message flows, with each way of a choice as a
+  node of its own: a node behind a join stands on no branch, a way back has no node of its own, and all that follows a way that
+  alone goes on stands on that way. A stray node with no way in is no start where the drawing has a start event. For `testCaseCoverage` in `model`.
+  Not told apart, because the parser does not read it: a condition on a flow without a label; a compensation event, whose handler hangs on an
+  association, so the event is a branch without a step and the handler stands on none; an error end event, which leads on out of its sub-process as in `flowGraph`.
 - **`checkBpmnLinks(model, files) → { diagnostics, coverage }`**: runs `bpmnLinkRules` (one module
   per code in `src/rules/`, `{ code, severity, check(context) }` like the model rules) over every
   process with a `bpmnFile`, and `unknownDescribedSteps` (C4V-DOC-004, `src/rules/doc-004.ts`) over every
