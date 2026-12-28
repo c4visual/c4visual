@@ -278,7 +278,7 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
 ## An interview from documents (#579, ADR-0017 update 2026-12-28)
 
 - **What is stored where.** `interviews.documents` and `interview_pending_invitations.documents` (migration
-  `0066_interview_documents`): the chosen `document:` keys, sorted, at most ten. `content.documents`
+  `0068_interview_documents`): the chosen `document:` keys, sorted, at most ten. `content.documents`
   (`InterviewReadDocument`): key, name and content id of each text the conversation reads, written with the first
   publication and never changed; also part of the frozen intent, so a recovery replays the same. The texts stand only in
   the provider history's prefix and go with it when the content is pruned.
