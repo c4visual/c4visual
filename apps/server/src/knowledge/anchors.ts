@@ -25,6 +25,15 @@ export interface HomelessSource {
   readonly kind: (typeof knowledgeSources.$inferSelect)["kind"];
 }
 
+export interface KnowledgePlaces {
+  /** The sources whose system or module neither `main` nor a scenario has, by name. */
+  readonly homeless: readonly HomelessSource[];
+  /** The open versions that have the system or module of a source, `main` first; empty when one of them cannot be read. */
+  readonly versions: ReadonlyMap<string, readonly string[]>;
+}
+
+const NOWHERE: KnowledgePlaces = { homeless: [], versions: new Map() };
+
 export interface KnowledgeAnchorsDeps {
   readonly db: Database;
   readonly models: Pick<ModelService, "listBranchHeads" | "compiledAside">;
@@ -63,7 +72,7 @@ export class KnowledgeAnchors {
     if (used.length === 0) return;
     const others = await this.places((name) => name !== ref);
     if (others === undefined) return;
-    const isFree = (key: string) => !others.some((keys) => keys.has(key));
+    const isFree = (key: string) => !others.some(({ keys }) => keys.has(key));
     const free = used.filter(({ element }) => isFree(element));
     // The system's own key goes along with that of a module, for the pages taken out below it.
     const mine = new Set(free.flatMap(({ element }) => [element, rootOf(element)]));
@@ -74,20 +83,27 @@ export class KnowledgeAnchors {
     );
   }
 
-  /** The sources whose system or module neither `main` nor a scenario has, by name. */
-  async homeless(): Promise<readonly HomelessSource[]> {
+  /** Where the systems and modules of the sources are. */
+  async look(): Promise<KnowledgePlaces> {
     const { id, name, element, kind } = knowledgeSources;
     const sources = await this.deps.db
       .select({ id, name, element, kind })
       .from(knowledgeSources)
       .where(isNull(knowledgeSources.deletedAt));
     // An install without a source looks at no model.
-    if (sources.length === 0) return [];
+    if (sources.length === 0) return NOWHERE;
     const places = await this.places(() => true);
-    if (places === undefined || places.length === 0) return [];
-    return sources
-      .filter((source) => !places.some((keys) => keys.has(source.element)))
+    if (places === undefined || places.length === 0) return NOWHERE;
+    const versions = new Map(
+      sources.map((source) => [
+        source.element,
+        places.filter(({ keys }) => keys.has(source.element)).map(({ ref }) => ref),
+      ]),
+    );
+    const homeless = sources
+      .filter((source) => versions.get(source.element)?.length === 0)
       .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
+    return { homeless, versions };
   }
 
   /** Those of `known` that are still there and hang where they did: a look takes its time, and somebody may have settled one meanwhile. */
@@ -117,20 +133,25 @@ export class KnowledgeAnchors {
    */
   private async places(
     counts: (ref: string) => boolean,
-  ): Promise<readonly ReadonlySet<string>[] | undefined> {
-    const heads = (await this.deps.models.listBranchHeads()).filter(({ ref }) => {
-      const kind = refKind(ref);
-      return kind === "main" || kind === "scenario";
-    });
+  ): Promise<readonly { readonly ref: string; readonly keys: ReadonlySet<string> }[] | undefined> {
+    const heads = (await this.deps.models.listBranchHeads())
+      .filter(({ ref }) => {
+        const kind = refKind(ref);
+        return kind === "main" || kind === "scenario";
+      })
+      .sort(
+        (a, b) =>
+          Number(b.ref === "main") - Number(a.ref === "main") || compareStrings(a.ref, b.ref),
+      );
     const current = new Set(heads.map(({ head }) => head));
     for (const head of this.known.keys()) if (!current.has(head)) this.known.delete(head);
-    const found: ReadonlySet<string>[] = [];
+    const found: { ref: string; keys: ReadonlySet<string> }[] = [];
     // One after the other: a model takes memory.
     for (const { ref, head } of heads) {
       if (!counts(ref)) continue;
       const elements = await this.elementsAt(head);
       if (elements === undefined) return undefined;
-      found.push(elements);
+      found.push({ ref, keys: elements });
     }
     return found;
   }

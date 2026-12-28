@@ -35,6 +35,7 @@ import {
   KNOWLEDGE_JOB_REASONS,
   KNOWLEDGE_JOB_STATUSES,
   KNOWLEDGE_LANES,
+  KNOWLEDGE_OUTDATED_MONTHS,
   KNOWLEDGE_PREPARERS,
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
@@ -893,6 +894,8 @@ export const knowledgeSources = pgTable(
     responsible: text("responsible"),
     /** The original does not exist any more. */
     ended: boolean("ended").notNull().default(false),
+    /** Months after which its pages may be out of date. */
+    outdatedMonths: integer("outdated_months").notNull().default(KNOWLEDGE_OUTDATED_MONTHS),
     /** On what basis the company keeps a copy; `null` until it is answered, and then nothing may come in. */
     basis: text("basis", { enum: KNOWLEDGE_BASES }),
     basisText: text("basis_text"),
@@ -1129,6 +1132,22 @@ export const knowledgeStatePages = pgTable(
 );
 
 /**
+ * Addresses that led to a page once, and since when they do not: whoever follows an old link learns that much. No title, no text and no reference, since the page
+ * may have been taken out for one of them. A page of a wiki that comes back leaves this table.
+ */
+export const knowledgeGonePages = pgTable(
+  "knowledge_gone_pages",
+  {
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: "cascade" }),
+    address: text("address").notNull(),
+    goneAt: timestamptz("gone_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.address] })],
+);
+
+/**
  * The tables of dictionaries, one row each with all columns in one value: millions of columns stay few rows, and one that did not change
  * costs the next state one short row. A row goes when no state has it any more.
  */
@@ -1146,17 +1165,16 @@ export const knowledgeTables = pgTable(
     name: text("name").notNull(),
     columns: jsonb("columns").$type<readonly DictionaryColumn[]>().notNull(),
     columnCount: integer("column_count").notNull(),
-    /** Its name and the names of its columns as the search compares them, and which of them are keys. */
+    /** Its name as the search compares it, the names of its columns, each between two line breaks, and which of them are keys. */
     foldedName: text("folded_name").notNull(),
-    foldedColumns: text("folded_columns").array().notNull(),
+    foldedNames: text("folded_names").notNull(),
     foldedKeys: text("folded_keys").array().notNull(),
+    /** The descriptions of its columns the same way, a line each. */
+    foldedTexts: text("folded_texts").notNull(),
     /** The SHA-256 of the columns: a table with another one has changed. */
     fingerprint: text("fingerprint").notNull(),
   },
-  (table) => [
-    index("knowledge_tables_source_idx").on(table.source),
-    index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
-  ],
+  (table) => [index("knowledge_tables_source_idx").on(table.source)],
 );
 
 /** The tables of a state. */

@@ -69,13 +69,18 @@ original, never a title), because one changed word must not bring back unnoticed
 taken out below its old system, and leaves behind what was taken out below the new one.
 
 **A dictionary** (`dictionary.ts`, #664): the list of all tables and columns of a system, a source of the kind `dictionary`, one per system, never of a module. Answers, states, deletion, `readable` and `use` are those above; only
-the content differs: `knowledge_tables` with one row per database table (the columns as one value, their folded names with a GIN index) and `knowledge_state_tables`, as content and tree above. One row per column would be ten times the rows and
+the content differs: `knowledge_tables` with one row per database table (the columns as one value, their folded names and descriptions for the search) and `knowledge_state_tables`, as content and tree above. One row per column would be ten times the rows and
 twice the disk (#658).
 - `addTables` is its `addBatch`: same numbers, same `within`. Tables first, then one part with what the reader left out. Too many columns (`C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS`) or a file nobody can use ends the state as `failed`, never as
   stopped: half a list would look like a whole one. The page learns why from `maintenance.failed`.
 - The key of a table is made of database, schema and name as written, so two that differ in upper and lower case are two tables, and the address survives a new upload. Only the search folds.
 - `placeDictionaryFile` answers before a byte is sent and confirms both answers for this very file: they wait on the state (`answers`) and become the source's with `use`, or a "yes" would open the
   old list; only a "no" on AI holds at once. The bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
+- **Search** (`dictionary-search.ts`) reads every table of the state through, its names and descriptions as one text each, for parts of names and words of descriptions: exact names first, then beginnings, parts and descriptions. From three letters
+  on, below that whole names; several words all have to be in the table, short ones too. #665 calls this search and indexes no dictionary again. An index with a vocabulary of all names was built first and thrown away: slower, larger, and it had to stop at 500 names a
+  word, so that tables were missing without a word about it.
+- **Matching with the model** (`dictionary-match.ts`; the rules in `packages/model`, `matchDictionary` and `type-synonyms.ts`): only tables with a name the model has are read, and only the columns of those that fit once. The answer to one
+  table names its tables of the model with `ref`; `dictionaryDifferences` is the list for Experts in a login session. Neither is a finding (ADR-0053 §9).
 - "Not in the uploaded list" is never "missing in the database" (ADR-0053 §9): the search has no word for it, the page and MCP must.
 
 **Locks**, always in this order (`rows.ts`): the source, its system (`lockRoot`: batches beside each other, taking a page out alone), its states by their id, pages by theirs, the running totals. The
@@ -97,12 +102,14 @@ hundreds of thousands of pages.
 `page:` links in texts speak of places. `address` is what everybody outside gets as `key`: the routes, the tree, the places a report names. It is given once and kept, because in a manual with one page put in at the front every page stands somewhere else.
 
 - **A new way of reading answers `address`, never `key`.** The two are the same in a wiki and in the first state of a source, so a mistake shows only from the second edition of a file on: test with one (`knowledge-addresses.test.ts`).
-- **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one, and nothing has to remember it.
+- **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
 - **A reference that ends with `#` and a number** (`handbuch.docx#3`), or a page with a page number, only says where the page stands. Whoever sends pages gives every other one a reference that stays the same from edition to edition.
 - **Same is the same to the letter** (`content_hash`), but for where its links lead: „5 mW“ and „5 MW“ are two texts, although `text_hash`, which only finds pages again, takes them for one. A page that was not read is counted as such and nowhere else.
 - **A source with content keeps its kind** (`conflict`), since the addresses hang on it.
+- **An address without a page** says since when, if it had one (`knowledge_gone_pages`, `knowledge_page_gone`): `rememberGone` when a state is replaced, `takeOut` when a page is taken out of the state in use. The table holds the address and the day, nothing that says what the page was
+  or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
 - **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state.
 
 **Finding a page again** (`editions.ts`, pure): by its text where that stands alone; by its reference where that names it in every edition (the page of the file itself, a page of a zip by its path); by its title below the same page, by its place where as many pages are left on both sides between two
@@ -110,5 +117,5 @@ neighbours that are found, unless a title says otherwise. A title that ends with
 **Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
 ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.
 
-**How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (12 months until each source has its setting; `outdated` of a page) and `knowledgeDateWords`. The words
+**How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (after the months its source says, `outdated_months`, 12 without a word; `outdated` of a page) and `knowledgeDateWords`. The words
 stand in `ui:knowledge.date`, never „Stand“.

@@ -1,5 +1,6 @@
 import {
   type CreateKnowledgeSourceRequest,
+  type DictionaryDifferencesResponse,
   type DictionarySearchRequest,
   type DictionarySearchResponse,
   type DictionarySummary,
@@ -12,6 +13,7 @@ import {
   type KnowledgeBasisRequest,
   type KnowledgeMaintenance,
   type KnowledgePage,
+  type KnowledgePageGoneDetails,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   type KnowledgeSourcesQuery,
@@ -22,12 +24,19 @@ import {
   type MoveKnowledgeSourceRequest,
   refKind,
 } from "@c4visual/api-contract";
-import { type CompanyModel, compareStrings, type ElementKey, picturesOf } from "@c4visual/model";
+import {
+  type CompanyModel,
+  compareStrings,
+  type ElementKey,
+  type LandscapeKey,
+  picturesOf,
+} from "@c4visual/model";
 import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
   KNOWLEDGE_OPEN_STATUSES,
+  knowledgeGonePages,
   knowledgePages,
   knowledgeSources,
   knowledgeStatePages,
@@ -39,7 +48,8 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { findTables } from "./dictionary.ts";
+import { differencesOf, matchState } from "./dictionary-match.ts";
+import { findTables } from "./dictionary-search.ts";
 import { openStateOf, seesState } from "./entrance.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
@@ -395,6 +405,7 @@ export class KnowledgeSourceService {
         rightsHolder: row.rightsHolder,
         responsible: row.responsible as ElementKey | null,
         ended: row.ended,
+        outdatedMonths: row.outdatedMonths,
         live:
           live === undefined
             ? null
@@ -472,7 +483,7 @@ export class KnowledgeSourceService {
       .from(knowledgeStatePages)
       .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
       .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.address, key)));
-    if (row === undefined) throw notFound();
+    if (row === undefined) throw options.prepared ? notFound() : await this.goneOr404(id, key);
     const { knowledge_pages: page, knowledge_state_pages: place } = row;
     const dated = { date: page.date, readAt: place.readAt.toISOString() };
     return {
@@ -485,11 +496,22 @@ export class KnowledgeSourceService {
       original: page.original,
       version: page.version,
       ...dated,
-      outdated: isPossiblyOutdated(source.kind, dated, this.now()),
+      outdated: isPossiblyOutdated(source.kind, dated, this.now(), source.outdatedMonths),
       lost: [...page.lost],
       links: await this.linked(state.id, page.text),
       pictures: await this.shown(id, page.text, options.prepared),
     };
+  }
+
+  /** Whether an address without a page had one, and until when. */
+  private async goneOr404(source: string, address: string): Promise<ApiProblem> {
+    const [gone] = await this.db
+      .select({ since: knowledgeGonePages.goneAt })
+      .from(knowledgeGonePages)
+      .where(and(eq(knowledgeGonePages.source, source), eq(knowledgeGonePages.address, address)));
+    if (gone === undefined) return notFound();
+    const details: KnowledgePageGoneDetails = { since: gone.since.toISOString() };
+    return new ApiProblem("knowledge_page_gone", "The source has this page no more", details);
   }
 
   /** Tables of a dictionary by name, the best hits first, or the first ones of the list. */
@@ -509,9 +531,9 @@ export class KnowledgeSourceService {
     reader: KnowledgeReader,
     id: string,
     key: string,
-    options: { readonly prepared: boolean },
+    options: { readonly prepared: boolean; readonly ref?: string | undefined },
   ): Promise<DictionaryTableResponse> {
-    const { state } = await this.readable(reader, id, options.prepared);
+    const { source, state } = await this.readable(reader, id, options.prepared);
     const [row] = await this.db
       .select({ table: knowledgeTables })
       .from(knowledgeStateTables)
@@ -520,7 +542,43 @@ export class KnowledgeSourceService {
     if (row === undefined) throw notFound();
     const { database, schema, name, columns } = row.table;
     const uploadedAt = state.createdAt.toISOString();
-    return { key, database, schema, name, columns: [...columns], uploadedAt };
+    const answer = { key, database, schema, name, columns: [...columns], uploadedAt };
+    if (options.ref === undefined) return answer;
+    const described = await this.matches(source, state, options.ref, { key, name });
+    return { ...answer, described };
+  }
+
+  /** @throws ApiProblem `not_found`, also for a source that is no dictionary; `ref_not_found` */
+  async differences(
+    reader: KnowledgeReader,
+    id: string,
+    { ref, prepared }: { readonly ref: string; readonly prepared: boolean },
+  ): Promise<DictionaryDifferencesResponse> {
+    const { source, state } = await this.readable(reader, id, prepared);
+    if (source.kind !== "dictionary") throw notFound();
+    const matches = await this.matches(source, state, ref);
+    return {
+      described: matches.length,
+      tables: differencesOf(matches),
+      uploadedAt: state.createdAt.toISOString(),
+    };
+  }
+
+  /** The demo company is another one: its systems have no sources here, as in `list`. */
+  private async matches(
+    source: SourceRow,
+    state: StateRow,
+    ref: string,
+    only?: { key: string; name: string },
+  ) {
+    const model = await this.deps.model(ref);
+    if (refKind(ref) === "demo") return [];
+    const system = source.element as LandscapeKey;
+    return matchState(this.db, state.id, {
+      model,
+      system,
+      ...(only === undefined ? {} : { only }),
+    });
   }
 
   /** The pictures of a text as a document has them, so that a page says of one an admin removed that it was. */
@@ -650,7 +708,7 @@ export class KnowledgeSourceService {
   }
 }
 
-/** Both answers with who gave them, and a prepared state: for whoever maintains sources, nobody else. */
+/** Both answers with who gave them, and a prepared state or the update that failed: for whoever maintains sources, nobody else. */
 const maintenanceOf = (
   row: SourceRow,
   open: StateRow | undefined,
@@ -669,7 +727,13 @@ const maintenanceOf = (
   aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
   open: open === undefined ? null : openStateOf(open, principal),
   failed:
-    failed === undefined ? null : { reason: failed.reason, at: failed.changedAt.toISOString() },
+    failed === undefined
+      ? null
+      : {
+          id: failed.id,
+          reason: failed.reason,
+          at: (failed.endedAt ?? failed.changedAt).toISOString(),
+        },
 });
 
 const summaryOf = ({ dictionary, columns, createdAt }: StateRow): DictionarySummary | null =>

@@ -62,7 +62,7 @@ export function KnowledgeSourcesPanel(props: {
   const takesDictionary =
     others === sources.length && findElement(model, element)?.kind === "system";
   const prepared = sources.filter(
-    ({ details }) => details?.maintenance != null && details.maintenance.open !== null,
+    ({ details }) => details?.maintenance?.open != null || details?.maintenance?.failed != null,
   ).length;
   const focus = useFocusAfterCard(
     sources.length + prepared,
@@ -274,6 +274,18 @@ function SourceCard(props: {
             date: formatDate(locale, maintenance.failed.at),
           })}{" "}
           {maintenance.failed.reason !== null && t(`knowledge.reason.${maintenance.failed.reason}`)}
+          {edits && (
+            <Button
+              className="mt-2 block min-h-9"
+              disabled={refuse.isPending}
+              aria-label={t("knowledge.state.seenNamed", { name: source.name })}
+              onClick={() =>
+                refuse.mutate({ source: source.id, state: maintenance.failed?.id ?? "" })
+              }
+            >
+              {t("knowledge.state.seen")}
+            </Button>
+          )}
         </DialogNote>
       )}
       {edits && unanswered > 0 && (

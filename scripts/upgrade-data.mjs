@@ -314,6 +314,9 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
   }
   await sql(`INSERT INTO knowledge_removed_pages(root,reference,wiki,text_hash,removed_at)
     VALUES ('element:erp','smoke-removed','wiki.example.com','${"cd".repeat(32)}',now());`);
+  await sql(
+    `INSERT INTO knowledge_gone_pages(source,address,gone_at) VALUES ('${id}','${"ef".repeat(16)}',now());`,
+  );
   // What the app counts along with each page: two of five bytes.
   await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
   return {
@@ -371,8 +374,8 @@ async function seedDictionary({ request, sql }, cookie, userId) {
   await sql(`WITH s AS (INSERT INTO knowledge_states(id,source,status,prepared_kind,prepared_by,uploaded,last_batch,pages,columns,
       report,dictionary,created_at,changed_at,ended_at,used_at) VALUES ('${state}','${id}','live','person','${userId}',true,2,1,1,
       '${JSON.stringify(pages)}','${JSON.stringify(report)}',now(),now(),now(),now()) RETURNING id),
-    t AS (INSERT INTO knowledge_tables(source,key,schema,name,columns,column_count,folded_name,folded_columns,folded_keys,fingerprint)
-      VALUES ('${id}','${"ef".repeat(16)}','dbo','SMOKE','${JSON.stringify([column])}',1,'smoke','{smoke_nr}','{smoke_nr}','smoke') RETURNING id,key)
+    t AS (INSERT INTO knowledge_tables(source,key,schema,name,columns,column_count,folded_name,folded_names,folded_texts,folded_keys,fingerprint)
+      VALUES ('${id}','${"ef".repeat(16)}','dbo','SMOKE','${JSON.stringify([column])}',1,'smoke',E'\\nsmoke_nr\\n','','{smoke_nr}','smoke') RETURNING id,key)
     INSERT INTO knowledge_state_tables(state,key,"table") SELECT s.id,t.key,t.id FROM s,t;`);
   await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
   return id;

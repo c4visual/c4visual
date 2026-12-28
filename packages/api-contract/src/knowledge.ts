@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { KNOWLEDGE_OUTDATED_MONTHS } from "./knowledge-age";
 import { DictionaryReport, DictionarySummary } from "./knowledge-dictionary";
 import { DocumentPicture, PictureHash } from "./pictures";
 import { ElementKeySchema, IsoDateTime, RefName } from "./primitives";
@@ -317,6 +318,8 @@ export const KnowledgeSourceFacts = z.strictObject({
   responsible: ElementKeySchema.nullable(),
   /** The original does not exist any more. */
   ended: z.boolean(),
+  /** Months after which its pages read „möglicherweise veraltet“ (`isPossiblyOutdated`). */
+  outdatedMonths: z.int().min(1).max(120).default(KNOWLEDGE_OUTDATED_MONTHS),
 });
 
 export type KnowledgeSourceFacts = z.infer<typeof KnowledgeSourceFacts>;
@@ -386,8 +389,10 @@ export const KnowledgeMaintenance = z.object({
     .nullable(),
   aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
   open: KnowledgeOpenState.nullable(),
-  /** The last attempt, when it failed and nothing was prepared since. */
-  failed: z.object({ reason: KnowledgeEndReason.nullable(), at: IsoDateTime }).nullable(),
+  /** The last attempt, when it failed, nothing was prepared since and nobody has closed the note (`refuseKnowledgeState`). */
+  failed: z
+    .object({ id: z.uuid(), reason: KnowledgeEndReason.nullable(), at: IsoDateTime })
+    .nullable(),
 });
 
 export type KnowledgeMaintenance = z.infer<typeof KnowledgeMaintenance>;
@@ -532,6 +537,11 @@ export const KnowledgePage = z.object({
 });
 
 export type KnowledgePage = z.infer<typeof KnowledgePage>;
+
+/** `details` of `knowledge_page_gone`: since when the address leads to no page. Whether the page fell away or was taken out it does not say. */
+export const KnowledgePageGoneDetails = z.object({ since: IsoDateTime });
+
+export type KnowledgePageGoneDetails = z.infer<typeof KnowledgePageGoneDetails>;
 
 /** The open state with its report, for whom it is visible. */
 export const KnowledgeStateResponse = KnowledgeOpenState.extend({

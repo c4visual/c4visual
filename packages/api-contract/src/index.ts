@@ -543,6 +543,7 @@ export {
   KnowledgeOpenState,
   KnowledgeOriginal,
   KnowledgePage,
+  KnowledgePageGoneDetails,
   KnowledgePageInput,
   KnowledgePageKey,
   KnowledgePageParams,
@@ -573,6 +574,7 @@ export {
   isPossiblyOutdated,
   KNOWLEDGE_OUTDATED_MONTHS,
   knowledgeDateWords,
+  outdatedFrom,
 } from "./knowledge-age";
 export {
   KNOWLEDGE_CONTAINER_STATES,
@@ -586,13 +588,17 @@ export {
 } from "./knowledge-container";
 export {
   DICTIONARY_EXAMPLES,
+  DICTIONARY_FOUND,
   DICTIONARY_HITS,
   DICTIONARY_LIMITS,
   DICTIONARY_MATCHES,
+  DICTIONARY_PART_LENGTH,
   DICTIONARY_PROBLEMS,
   DICTIONARY_UNREAD_CODES,
   DictionaryBatch,
   DictionaryColumn,
+  DictionaryDifferencesQuery,
+  DictionaryDifferencesResponse,
   DictionaryHit,
   type DictionaryProblem,
   DictionaryReport,
@@ -601,7 +607,9 @@ export {
   DictionarySummary,
   DictionaryTable,
   DictionaryTableKey,
+  DictionaryTableMatch,
   DictionaryTableParams,
+  DictionaryTableQuery,
   DictionaryTableResponse,
   DictionaryUnread,
 } from "./knowledge-dictionary";
@@ -1175,6 +1183,8 @@ export {
 } from "./value-stream-reports";
 export {
   DOCUMENT_LISTS,
+  KNOWLEDGE_UPDATE_REASONS,
+  KnowledgeUpdateReason,
   UnconfirmedPlace,
   WAITING_KINDS,
   WaitingCountResponse,

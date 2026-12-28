@@ -58,7 +58,7 @@ const tableAt = (at: number, type = "int"): DictionaryTable => ({
     name: column === 0 ? "MANDANT" : `F${at}_${column}`,
     type,
     key: column === 0,
-    description: null,
+    description: column === 1 ? `Kennzeichen ${at}` : null,
   })),
 });
 
@@ -132,6 +132,17 @@ describe.skipIf(!adminUrl)("a dictionary of 200,000 columns", () => {
     expect(await quick(sources.tables(reader, id, { text: "nowhere" }))).toMatchObject({
       total: 0,
     });
+  });
+
+  test("so are a part of a name, 2,000 names that begin alike, and words of a description", async () => {
+    const { sources, id } = world as NonNullable<typeof world>;
+    const part = await quick(sources.tables(reader, id, { text: "7777_3" }));
+    expect(part).toMatchObject({ total: 1, tables: [{ name: "T7777", match: "part" }] });
+    const many = await quick(sources.tables(reader, id, { text: "f77" }));
+    // T77, T770 to T779, T7700 to T7799, with 19 such names each.
+    expect(many).toMatchObject({ total: 111, tables: Array(50).fill({ match: "begins" }) });
+    const words = await quick(sources.tables(reader, id, { text: "kennzeichen 7777" }));
+    expect(words).toMatchObject({ total: 1, tables: [{ name: "T7777", match: "words" }] });
   });
 
   test("a new list stores only the tables that changed, and the old ones leave the database", async () => {

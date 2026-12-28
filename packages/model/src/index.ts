@@ -33,6 +33,15 @@ export {
 } from "./analysis/coverage";
 export { departmentFindingFilter } from "./analysis/department-findings";
 export {
+  type ColumnMatch,
+  type Difference,
+  describedTables,
+  type ListedColumn,
+  type ListedTable,
+  matchDictionary,
+  type TableMatch,
+} from "./analysis/dictionary-match";
+export {
   type DescribingDocument,
   describedTarget,
   documentsByElement,

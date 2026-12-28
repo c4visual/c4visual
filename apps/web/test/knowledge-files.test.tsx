@@ -70,7 +70,7 @@ async function open(
     ...{ id, element: "element:erp", name: "Handbücher", ai: false },
     details: {
       ...{ kind: "files", publisher: "vendor", version: null, language: null, licence: null },
-      ...{ rightsHolder: null, responsible: null, ended: false },
+      ...{ rightsHolder: null, responsible: null, ended: false, outdatedMonths: 12 },
       live:
         options.confirmed == null
           ? null

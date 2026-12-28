@@ -242,6 +242,7 @@ describe("route token scopes (ADR-0024)", () => {
       "deleteReaderReport",
       "deleteRoleAssignment",
       "deleteRoleMapping",
+      "dictionaryDifferences",
       "disableLocalAccount",
       "discardDocumentDraft",
       "discardTestCaseDraft",
