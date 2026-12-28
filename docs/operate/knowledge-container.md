@@ -124,7 +124,7 @@ wiki from its pages ([Knowledge sources](customization.md#knowledge-sources)).
    [Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy). The certificate is always checked; no setting turns that off.
 
 **How it reads:** one site at a time in the whole install, one page after the other with at least a second in between, longer when the site asks for it; one that asks for more than two minutes is not read. 10,000 pages take three hours or more.
-It goes on in the background, survives restarts, and an Expert can stop it and let it go on. It has no login and sends no cookies. **What goes out** are the addresses of the pages, the name `C4visual` with its version and your
+It goes on in the background, survives restarts, and an Expert can stop it and let it go on. A MediaWiki is asked over its interface (`api.php`) when its `robots.txt` allows that: first for the list of its articles, then for one after the other. Many large wikis forbid it; they are read page by page. A reservation of rights is looked for on the page you name, at the begin of each run; one that stands on a single article only is seen page by page, but not over the interface. It has no login and sends no cookies. **What goes out** are the addresses of the pages, the name `C4visual` with its version and your
 contact address. The site's operator sees your address on the internet and what is read.
 
 **What stops it, and nobody can override:** a ban in the site's `robots.txt`; a reservation of rights that machines can read (`tdmrep.json`, the header or meta tag `tdm-reservation`, and

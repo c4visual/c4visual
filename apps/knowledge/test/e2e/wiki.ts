@@ -1,3 +1,5 @@
+import type { InventedMediaWiki } from "../invented-media-wiki";
+
 /** An invented wiki about an invented system, by path. */
 export const WIKI: Readonly<
   Record<string, { readonly type: string; readonly body: string | Buffer } | undefined>
@@ -26,6 +28,25 @@ export const WIKI: Readonly<
     ),
   },
 };
+
+/** An invented MediaWiki, read over its interface. */
+export const MEDIA_WIKI = {
+  host: "hilfe.example.com",
+  articles: [
+    {
+      ...{ id: 1, title: "Hauptseite" },
+      html: `<p>Die Hilfe des erfundenen Muster-ERP sagt, wie eine Bestellung entsteht und wer sie freigibt.</p>
+        <p>Siehe <a href="/wiki/Bestellung">Bestellung</a> und <a href="/wiki/Auftrag">Auftrag</a>.</p>`,
+    },
+    {
+      ...{ id: 2, title: "Bestellung", revision: 7 },
+      html: "<p>Eine Bestellung legt der Einkauf an. Freigeben darf sie, wer das Recht <code>BST-FREI</code> hat.</p>",
+    },
+    { id: 3, title: "Bestellung/en", language: "en", html: "<p>Purchasing creates an order.</p>" },
+    { id: 4, title: "Auftrag", redirect: "Bestellung" },
+    { id: 5, title: "Diskussion:Bestellung", nameSpace: 1, html: "<p>Nur Gerede.</p>" },
+  ],
+} satisfies InventedMediaWiki;
 
 function text(body: string) {
   return { type: "text/plain", body };

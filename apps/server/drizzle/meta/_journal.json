@@ -547,6 +547,13 @@
       "when": 1798488402902,
       "tag": "0077_knowledge_texts",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798489958773,
+      "tag": "0078_knowledge_media_wiki",
+      "breakpoints": true
     }
   ]
 }
