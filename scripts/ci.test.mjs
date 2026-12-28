@@ -48,6 +48,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { DEFAULTS as SMOKE } from "./docker-smoke.mjs";
 import { DEFAULTS as K8S } from "./k8s-smoke.mjs";
+import { knowledgeImageOf } from "./knowledge-smoke.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -583,7 +584,7 @@ test("kubernetes smoke-tests the base through the root script, when the scope sa
   // node container) and image, then the build cache as in docker and e2e. Never fails the job.
   const cleanUp = "Delete the kind cluster and trim the Docker build cache";
   expect(run(kubernetes, cleanUp)).toBe(
-    `docker rm --force ${K8S.cluster}-control-plane; docker image rm --force ${K8S.image}; docker builder prune --force --reserved-space 15GB`,
+    `docker rm --force ${K8S.cluster}-control-plane; docker image rm --force ${K8S.image} ${knowledgeImageOf(K8S.image)}; docker builder prune --force --reserved-space 15GB`,
   );
   expect(condition(kubernetes, cleanUp)).toBe(`always() && ${RUNS}`);
   expect(step(kubernetes, cleanUp)).toMatch(/^ {8}continue-on-error: true$/m);
@@ -636,7 +637,7 @@ test("docker and e2e end by trimming the build cache, also after a failed or can
     // The image the job's stacks shared; --force also when the build never produced it.
     docker: [
       "Remove the image and trim the Docker build cache",
-      `docker image rm --force ${SMOKE.image} && ${TRIM}`,
+      `docker image rm --force ${SMOKE.image} ${knowledgeImageOf(SMOKE.image)} && ${TRIM}`,
     ],
     e2e: [
       "Remove the image and trim the Docker build cache",

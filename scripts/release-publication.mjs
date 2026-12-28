@@ -1,5 +1,7 @@
 // Publication target checks only. Manual rehearsals never call these authenticated probes.
 // Absence needs protocol-defined not-found replies plus the final authenticated draft listing.
+import { createHash } from "node:crypto";
+
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const IMAGE_TAG = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
 export const MANIFEST_TYPES = [
@@ -14,6 +16,10 @@ export const MANIFEST_TYPES = [
 const RELEASES_PER_PAGE = 10;
 const RELEASE_PAGES = 1000;
 const MAX_RESPONSE_CHARS = 4 * 1024 * 1024;
+/** Only `major.minor.patch` moves `latest`: a suffix is a prerelease or build metadata. */
+export const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
+/** The registry's list of an image's tags, in one page. */
+export const TAGS_PATH = "tags/list?n=1000";
 
 export function assertGitHubReleaseAbsent({ status, body }) {
   if (
@@ -44,6 +50,33 @@ export function assertRegistryVersionAbsent({ status, body }) {
   throw new Error(`Registry version absence is unverified (HTTP ${status}); publication refused`);
 }
 
+/**
+ * The version tag may be absent, or name exactly this run's index, which a run that failed after it left
+ * there: a re-run then writes the same bytes again. Every other tag is refused. Answers `absent` or `same`.
+ */
+export function assertRegistryVersionFree(reply, digest) {
+  if (reply.status === 200 && reply.digest === digest && /^sha256:[a-f0-9]{64}$/.test(digest))
+    return "same";
+  assertRegistryVersionAbsent(reply);
+  return "absent";
+}
+
+/**
+ * An image gets its first `latest` with its first stable release and at no other time: the registry says
+ * that there is no `latest`, and `version` is the only stable version among the image's tags.
+ */
+export function assertFirstStableVersion({ latest, tags }, version) {
+  if (latest.status === 200) throw new Error("The image has a tag latest already");
+  assertRegistryVersionAbsent(latest);
+  if (tags.status !== 200 || !Array.isArray(tags.body?.tags) || tags.link)
+    throw new Error("The image's versions are not fully listed");
+  const stable = tags.body.tags.filter((tag) => STABLE_VERSION.test(tag));
+  if (stable.length !== 1 || stable[0] !== version)
+    throw new Error(
+      `The image has no tag latest, but ${version} is not its only stable version (${stable.join(", ") || "none"})`,
+    );
+}
+
 function validate(repo, token) {
   if (
     !REPOSITORY.test(repo ?? "") ||
@@ -66,12 +99,18 @@ async function reply(fetcher, url, headers) {
     const type = response.headers.get("content-type") ?? "";
     if (!/^application\/(?:json|[a-z0-9.+-]+\+json)(?:\s*;|$)/i.test(type))
       throw new Error("not JSON");
-    const text = await response.text();
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const text = bytes.toString();
     if (text.length > MAX_RESPONSE_CHARS) {
       tooLarge = true;
       throw new Error("response too large");
     }
-    return { status: response.status, body: JSON.parse(text), link: response.headers.get("link") };
+    return {
+      status: response.status,
+      body: JSON.parse(text),
+      link: response.headers.get("link"),
+      digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
+    };
   } catch {
     // Never attach a request/credential or remote response body to an error/log.
     if (tooLarge)
@@ -165,10 +204,10 @@ export async function requireNoGitHubRelease(
   throw new Error("Release pagination is incomplete; publication refused");
 }
 
-export async function requireNoRegistryVersion(repo, imageTag, actor, token, fetcher = fetch) {
+/** An authenticated reader of one image on ghcr.io: `read("manifests/<tag>")`. */
+async function registryReader(repo, actor, token, fetcher) {
   validate(repo, token);
-  if (!IMAGE_TAG.test(imageTag ?? "") || !/^[A-Za-z0-9_.-]+(?:\[bot\])?$/.test(actor ?? ""))
-    throw new Error("Invalid registry version or actor");
+  if (!/^[A-Za-z0-9_.-]+(?:\[bot\])?$/.test(actor ?? "")) throw new Error("Invalid registry actor");
   const image = repo.toLowerCase();
   // Fixed trusted GHCR origin, scoped only to this repository. No challenge/redirect can send
   // the job credential to an arbitrary realm. The opaque token is never logged or persisted.
@@ -189,11 +228,29 @@ export async function requireNoRegistryVersion(repo, imageTag, actor, token, fet
       auth.body.token !== auth.body.access_token)
   )
     throw new Error("Registry authorization failed; absence is not established");
-  const result = await reply(
-    fetcher,
-    `https://ghcr.io/v2/${image}/manifests/${encodeURIComponent(imageTag)}`,
-    { accept: MANIFEST_TYPES, authorization: `Bearer ${registryToken}` },
-  );
-  assertRegistryVersionAbsent(result);
-  return { registryVersionAbsent: true };
+  return (path) =>
+    reply(fetcher, `https://ghcr.io/v2/${image}/${path}`, {
+      accept: path.startsWith("manifests/") ? MANIFEST_TYPES : "application/json",
+      authorization: `Bearer ${registryToken}`,
+    });
+}
+
+/** Refuses a version tag that exists, unless it names `digest`, the index this run publishes. */
+export async function requireFreeRegistryVersion(
+  { repo, imageTag, digest },
+  actor,
+  token,
+  fetcher = fetch,
+) {
+  if (!IMAGE_TAG.test(imageTag ?? "")) throw new Error("Invalid registry version");
+  const read = await registryReader(repo, actor, token, fetcher);
+  return assertRegistryVersionFree(await read(`manifests/${imageTag}`), digest);
+}
+
+/** Refuses unless `version` is the first stable one of an image without `latest`. */
+export async function requireFirstStableVersion({ repo, version }, actor, token, fetcher = fetch) {
+  const read = await registryReader(repo, actor, token, fetcher);
+  const latest = await read("manifests/latest");
+  const tags = await read(TAGS_PATH);
+  assertFirstStableVersion({ latest, tags }, version);
 }

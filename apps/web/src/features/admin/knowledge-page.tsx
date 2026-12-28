@@ -19,7 +19,7 @@ import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { AdminNote, AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import { knowledgeContainerQuery, useStartKnowledgeSelfTest } from "./knowledge-query";
 
-const GUIDE = docsUrl("reference/configuration#knowledge-container");
+const GUIDE = "operate/knowledge-container";
 const HEAD =
   "whitespace-nowrap py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
 const CELL = "py-2.5 align-top";
@@ -126,9 +126,12 @@ function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) 
       role="status"
       action={
         <Button asChild>
-          <a href={GUIDE} hrefLang="en" target="_blank" rel="noopener noreferrer">
+          <a
+            href={docsUrl(locale === "de" ? `de/${GUIDE}` : GUIDE)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             {t("admin.knowledge.guide")}
-            {locale === "de" ? ` (${t("shell.help.english")})` : ""}
           </a>
         </Button>
       }

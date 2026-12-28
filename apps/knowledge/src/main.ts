@@ -12,7 +12,7 @@ function readConfig() {
     return loadConfig(process.env);
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
-    process.stderr.write(`${error.message}\nGuide: docs/operate/install.md\n`);
+    process.stderr.write(`${error.message}\nGuide: docs/operate/knowledge-container.md\n`);
     return process.exit(1);
   }
 }

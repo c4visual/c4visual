@@ -337,7 +337,7 @@ test("both scripts end with remove, passed or failed, and take the image only wh
   const smoke = teardown("docker-smoke.mjs");
   expect(smoke).toContain("await stack.remove().catch(");
   const last =
-    "if (!options.keep && options.build && !options.keepImage) await removeImage(options.image);";
+    "if (!options.keep && options.build && !options.keepImage)\n    await removeImage([options.image, knowledgeImage]);";
   expect(smoke).toContain(last);
   expect(smoke.indexOf("quickStartSmoke(")).toBeGreaterThan(smoke.indexOf("stack.remove()"));
   expect(smoke.indexOf(last)).toBeGreaterThan(smoke.indexOf("quickStartSmoke("));

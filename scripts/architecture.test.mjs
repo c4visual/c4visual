@@ -391,3 +391,34 @@ test("a call, an alias and a destructured commit function are found, a commit id
   ]);
   expect(filesUsing(sources, "commit", { called: true })).toEqual(["apps/server/src/e.ts"]);
 });
+
+test("the knowledge container has two ways out: the server, and the one that checks each connection (#662)", () => {
+  /** Whatever opens a connection, whether it comes from Node or from a package. */
+  const NETWORK =
+    /^(?:node:)?(?:net|tls|http|https|http2|dgram|dns)(?:\/|$)|^(?:undici|ws|axios|got)$/;
+  const outward = ({ imports, globals }) =>
+    imports.some(({ specifier, kind }) => kind !== "type" && NETWORK.test(specifier)) ||
+    globals.some(({ name }) => ["fetch", "WebSocket", "EventSource"].includes(name));
+  const files = (sources) =>
+    [...sources].flatMap(([file, source]) =>
+      file.startsWith("apps/knowledge/src/") && outward(source) ? [file] : [],
+    );
+  expect(files(repository.sources).sort()).toEqual([
+    "apps/knowledge/src/server-client.ts",
+    // Only to compare addresses.
+    "apps/knowledge/src/web/addresses.ts",
+    "apps/knowledge/src/web/client.ts",
+    "apps/knowledge/src/web/connection.ts",
+  ]);
+  const { sources } = planted({
+    "apps/knowledge/src/a.ts": 'import { request } from "node:https";',
+    "apps/knowledge/src/b.ts": "await fetch(address);",
+    "apps/knowledge/src/c.ts": 'const dns = await import("dns/promises");',
+    "apps/knowledge/src/d.ts": 'import type { Socket } from "node:net";\n// fetch(address)',
+  });
+  expect(files(sources)).toEqual([
+    "apps/knowledge/src/a.ts",
+    "apps/knowledge/src/b.ts",
+    "apps/knowledge/src/c.ts",
+  ]);
+});

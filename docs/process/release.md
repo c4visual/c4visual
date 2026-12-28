@@ -7,7 +7,11 @@ tag, publish anything, change repository visibility/settings or activate an iden
 The owner makes those release-day decisions. Its jobs, like CI's, take their runners from the
 repository variable `CI_RUNNER` ([ADR-0020](../adr/0020-self-hosted-ci-runners.md), update
 2026-12-01): the self-hosted runners in the private repository, GitHub-hosted runners in the
-public repository `c4visual/c4visual`, which publishes `ghcr.io/c4visual/c4visual`.
+public repository `c4visual/c4visual`, which publishes two images: the server,
+`ghcr.io/c4visual/c4visual`, and the optional knowledge container,
+`ghcr.io/c4visual/c4visual-knowledge` ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)).
+Both are built from one commit with one version. Their list is `RELEASE_IMAGES` in
+[`scripts/release.mjs`](../../scripts/release.mjs), the server's last: it always gets its tags last.
 
 ## Rehearse without publishing
 
@@ -19,26 +23,26 @@ signs or requests an OIDC identity token, and it pushes only to a throwaway regi
 
 The workflow keeps `release-preparation` for seven days:
 
-- the actual multi-architecture OCI archive (`linux/amd64`, `linux/arm64`), with BuildKit's SBOM
+- for each image the actual multi-architecture OCI archive (`linux/amd64`, `linux/arm64`), with BuildKit's SBOM
   and build provenance attestations; ordinary Docker `--load` would discard those attestations;
-- a checked image proof (both architectures, canonical version/full-commit OCI labels and both
+- a checked proof per image (`image-proof.json`, `image-proof-knowledge.json`: both architectures, canonical version/full-commit OCI labels and both
   attestations), plus the image index digest and OCI archive checksum. The OCI export receives
   the same metadata-derived image reference as the future publisher: lowercase repository and
   the existing encoded image tag. Naming the archive does not push an image or create a Git tag.
   BuildKit uses this name to generate native in-toto subjects; the runtime inspector requires
   every SPDX/SLSA statement's nonempty subject list to match its exact target-platform image
   digest. Outer OCI annotations alone do not satisfy this portable-verification gate;
-- a CycloneDX image SBOM per architecture, with both Debian and bundled npm packages visible;
+- a CycloneDX image SBOM per image and architecture, with both Debian and bundled npm packages visible;
   fixable HIGH/CRITICAL findings fail the rehearsal; the scanner is the pinned weekly Trivy.
   A pinned Apache-2.0 Skopeo tool container materializes a single-platform Docker-save archive
   for each scan. Its sole configuration hash and architecture must match the original OCI
   platform descriptor before Trivy sees it: Trivy 0.76.1 cannot read the direct OCI tar, and its
   OCI-directory reader would otherwise pick the first image. Tools use `docker cp` across DinD;
   no runner package/service change or registry login occurs in this preparation;
-- the proof that these bytes run: the amd64 archive of the scan is loaded and goes through the compose
-  smoke test (`docker-smoke --no-build`), and the release's own `.vsix` through the check in a real
+- the proof that these bytes run: the amd64 archives of the scan are loaded and go through the compose
+  smoke test together, with the knowledge container switched on (`docker-smoke --no-build`), and the release's own `.vsix` through the check in a real
   VS Code. CI tested its own builds of the same commit; the release builds again, with that hour's
-  Debian updates. The arm64 image is scanned here and started by the **Images** workflow only;
+  Debian updates. The arm64 images are scanned here and started by the **Images** workflow only;
 - the publisher's comparison files (`remote-index-*.json`) of its rehearsal;
 - `c4visual.mjs`, its notices and npm inventory; the `.vsix` and its inventory (also inside the
   package), the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
@@ -74,24 +78,28 @@ partial result, suppress the finding or increase a budget to make it pass.
 
 The steps that publish are [`scripts/publish-release.mjs`](../../scripts/publish-release.mjs): `publish` and
 `latest` are the jobs of those names, `rehearse` is the dry run's step, `cleanup` removes a run's containers.
-`rehearse` calls the same functions as the two jobs, with the archive the run has just built.
+`rehearse` calls the same functions as the two jobs, with the archives the run has just built.
 
 The dry run executes:
 
-- the copy by digest and its comparison, in the same Skopeo container, and that no version tag exists yet;
-- the version tag and its comparison;
-- `latest`, over two stand-in images: it moves up, stays on a second run and refuses to go down;
+- the copy of both images by digest and its comparison, in the same Skopeo container, and that no version tag
+  exists yet;
+- the version tag of the knowledge image, then a stop on purpose, and the whole job again: it accepts that tag,
+  because it names this run's digest, and adds the server's;
+- `latest`, over stand-in images: it is created where the new image has none, moves up, stays on a second run,
+  and moves neither image when one of them would go down;
 - the removal of the containers and the tool image.
 
 These steps run for the first time on the tag. A fault in the tagged commit itself cannot be repaired by a
-re-run, which runs the same code:
+re-run, which runs the same code. "Re-run" is always *Re-run failed jobs*:
 
 | Only on the tag | What is out when it fails | Repair |
 |---|---|---|
 | The artifact's download and checksums, the installed cosign, the login at ghcr.io, the token's rights on the package, the checks for an existing release and version tag | nothing | re-run the failed job; a fault in the commit: the next patch version |
-| `cosign sign`, `cosign sign-blob` | the image by its digest, without a tag | the same |
-| `gh release create` with the assets | the signed image with its version tag | by hand from the signed assets ([Failed or withdrawn release](#failed-or-withdrawn-release)) |
-| The question for GitHub's latest release, `latest` on ghcr.io | the complete release; `latest` names the version before | re-run the job `latest` alone; a fault in the commit: with a login that may write the package, `docker buildx imagetools create --tag ghcr.io/c4visual/c4visual:latest ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, or leave it to the next patch version |
+| `cosign sign` for each image, `cosign sign-blob` | the images by their digests, without a tag | the same |
+| The version tags on ghcr.io, the server's last | both images signed; perhaps the knowledge image with its version tag, which nothing uses without the server's | re-run the failed job ([Failed or withdrawn release](#failed-or-withdrawn-release)) |
+| `gh release create` with the assets | both signed images with their version tags | re-run the failed job, or by hand from the signed assets ([Failed or withdrawn release](#failed-or-withdrawn-release)) |
+| The question for GitHub's latest release, `latest` on ghcr.io | the complete release; `latest` names the version before | re-run the job `latest` alone; a fault in the commit: [by hand](#the-image-tag-latest), or leave it to the next patch version |
 | The Marketplace upload | the complete release | re-run the job `extension` alone |
 
 What no dry run reaches is held by `scripts/publish-release.test.mjs`: the exact arguments, and after a failure at
@@ -113,7 +121,8 @@ names ghcr.io. Plain HTTP is for that address only.
    consistently in package manifests and the `.vsix`, and as the default image tag of
    `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base
    (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`, which the
-   quick start's readers download from `main`); keep the version consistency tests green.
+   quick start's readers download from `main`), and of the knowledge container in `compose.yaml` and
+   `deploy/kubernetes/components/knowledge/knowledge.yaml`; keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes, in the form of [Release notes](#release-notes).
    `scripts/version.test.mjs` holds the manifests, the default tags and the heading to the root
@@ -145,7 +154,7 @@ names ghcr.io. Plain HTTP is for that address only.
    what a release's upgrade notes promise for a starting release is asserted there
    (`checkUpgraded` in `scripts/docker-smoke.mjs`). Run the existing **Images** workflow
    on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
-   the image started on a native arm64 runner through the compose smoke test. The no-cache image build applies
+   both images started on a native arm64 runner through the compose smoke test. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
@@ -166,8 +175,9 @@ names ghcr.io. Plain HTTP is for that address only.
    releases per page, because each entry carries its notes and assets; a page over 4 MiB is
    refused). A matching tag, malformed response, repeated entry or incomplete pagination stops publication;
    the build job keeps read-only permissions and does not claim draft visibility. Immediately
-   before copying, the publisher also refuses an existing registry
-   version tag, including a previous publication that got as far as the tag. GitHub absence requires the authenticated
+   before copying, the publisher also refuses a registry version tag of either image, unless it names
+   exactly the digest this run built: then an earlier attempt of the same run set it, and the
+   job writes the same bytes again. GitHub absence requires the authenticated
    list to reach an empty page; registry absence requires a protocol-defined not-found response.
    Authentication, network, redirect, malformed and unknown
    responses fail closed. No clobber or replacement retry exists. Manual dispatch cannot reach
@@ -177,28 +187,31 @@ names ghcr.io. Plain HTTP is for that address only.
    the publisher's authenticated [draft-aware listing](https://docs.github.com/en/rest/releases/releases#list-releases),
    and [Registry V2 error codes](https://distribution.github.io/distribution/spec/api/#errors),
    not a generic command failure.
-6. **Verify publication.** The publishing job works in this order: it copies the same
-   checked OCI archive with all manifests and preserved digests to
-   `ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, by digest and without a tag, and compares the
-   remote index digest; it signs that digest and `SHA256SUMS`; only then it adds the version tag
-   (`ghcr.io/c4visual/c4visual:<version>`, a copy of the digest, compared again), and it creates
-   the GitHub release with the assets last. The signed assets stay in the run's
+6. **Verify publication.** The publishing job works in this order: it copies the same two
+   checked OCI archives with all manifests and preserved digests to
+   `ghcr.io/c4visual/c4visual-knowledge@<KNOWLEDGE-IMAGE-DIGEST>` and
+   `ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, by digest and without a tag, and compares each
+   remote index digest; it signs both digests and `SHA256SUMS`; only then it adds the version tags
+   (`:<version>`, a copy of the digest, compared again), the server's last, and it creates
+   the GitHub release with the assets at the end. The signed assets stay in the run's
    `release-publication` artifact for 30 days.
    BuildKit image provenance is attached to the image; CLI/VSIX bytes and their inventories are
    covered by the signed checksum manifest. `BUILD-METADATA.json` identifies the source commit;
    it is metadata, not a separate SLSA attestation for those executable files. Then the job
-   `latest` moves the image tag `latest` to the same digest
+   `latest` moves the image tag `latest` of both images to the same digests
    ([The image tag latest](#the-image-tag-latest)), and the job `extension` publishes the `.vsix` on the Visual Studio Marketplace (see
    [The VS Code extension on the Marketplace](#the-vs-code-extension-on-the-marketplace)); there
    is no Open VSX or npm publication.
 
-   Then check, as an anonymous visitor, that the version tag lists both architectures and that its
-   image downloads:
+   Then check, as an anonymous visitor, that both version tags list both architectures and that their
+   images download:
 
    ```sh
    anon=$(mktemp -d)
-   DOCKER_CONFIG="$anon" docker buildx imagetools inspect ghcr.io/c4visual/c4visual:<version>
-   DOCKER_CONFIG="$anon" docker pull ghcr.io/c4visual/c4visual:<version>
+   for image in ghcr.io/c4visual/c4visual ghcr.io/c4visual/c4visual-knowledge; do
+     DOCKER_CONFIG="$anon" docker buildx imagetools inspect "$image:<version>"
+     DOCKER_CONFIG="$anon" docker pull "$image:<version>"
+   done
    rm -r "$anon"
    ```
 
@@ -260,24 +273,58 @@ A record, nothing to repeat:
   [CONTRIBUTING.md](../../CONTRIBUTING.md), the root `CLAUDE.md`).
 - **Install instructions:** the reference deployment and the quick start pull the published image.
 
+## A new image's first publication
+
+The knowledge image is published for the first time with 0.6.3. Two things then differ from every other release,
+and no dry run reaches them, so they run once with a prerelease (`v0.6.3-rc.1`) before the final tag. A third one,
+the image's first `latest`, runs for the first time on the final tag, because a prerelease moves none; when it stops, nothing
+is written, and [the way by hand](#the-image-tag-latest) is left.
+
+- **The package does not exist yet.** The publisher's first copy creates it. The registry answers "not found" for
+  its version tag until then, which the absence check accepts; every other answer stops the job before a write.
+- **A new package is private.** ghcr.io gives a package made by a workflow no public visibility by itself, so an
+  install could not pull it. **The owner makes it public once, after the prerelease and before the final tag:**
+  GitHub → the organization `c4visual` → *Packages* → `c4visual-knowledge` → *Package settings*. There,
+  under *Manage Actions access*, check that the repository `c4visual/c4visual` is listed with the role *Write* (a package
+  that the workflow created has it); then *Danger Zone* → *Change visibility* → *Public*. This cannot be taken
+  back to private. Afterwards the anonymous check of step 6 has to work for the prerelease's tag:
+  `DOCKER_CONFIG="$(mktemp -d)" docker buildx imagetools inspect ghcr.io/c4visual/c4visual-knowledge:0.6.3-rc.1`.
+
+If this is forgotten, the release is complete all the same and the server's image works. Installs that switch the knowledge
+container on get `denied` for its image until the package is public; nothing has to be published again.
+
 ## The image tag latest
 
-`ghcr.io/c4visual/c4visual:latest` is the only tag that moves. It serves container platforms that find an
+`ghcr.io/c4visual/c4visual:latest` and `ghcr.io/c4visual/c4visual-knowledge:latest` are the only tags that move. It serves container platforms that find an
 update by watching one tag; `compose.yaml`, the quick start and the Kubernetes base keep naming the
 version. The job `latest` of `release.yml` (`needs: publish`, tag pushes only, `packages: write`)
-copies the signed digest to it and compares the result.
+copies each signed digest to it and compares the result, the server's last. It checks both images before it moves the first
+one: when one of them must stay, both stay.
 
 - **Which versions:** only `major.minor.patch`. For a release candidate or a version with build
   metadata, the job says in a notice that the tag stays.
 - **Never backwards:** the job fails without writing unless GitHub's latest release is the one it runs
   for and its version is above the one `latest` names (the image's version label). Where `latest`
   names it already, a re-run only compares the digest.
+- **An image's first one:** the knowledge image has no `latest` before its first stable release. The job
+  creates it only when the registry says that there is none and that this version is the image's only
+  stable one. For the server's image a missing `latest` is an error.
 - **If it fails,** the release is complete without it: fix the cause and re-run **only the failed
-  job**. Never re-run the publisher for it.
+  job**. Never re-run the publisher for it. An image that moved before the failure stays where it is, and the re-run
+  moves the other.
+- **By hand,** with a login that may write the packages, when a re-run cannot help, for example because the knowledge
+  image missed its first `latest` and has a second stable version by now. In this order, each digest from the
+  release's assets:
+
+  ```sh
+  docker buildx imagetools create --tag ghcr.io/c4visual/c4visual-knowledge:latest ghcr.io/c4visual/c4visual-knowledge@<KNOWLEDGE-IMAGE-DIGEST>
+  docker buildx imagetools create --tag ghcr.io/c4visual/c4visual:latest ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>
+  ```
+
 - **A withdrawn release:** `latest` keeps naming it until the next patch release moves it on.
 
-After a stable release, `docker buildx imagetools inspect ghcr.io/c4visual/c4visual:latest` must show
-the digest of the version tag.
+After a stable release, `docker buildx imagetools inspect` of each image's `latest` must show
+the digest of its version tag.
 
 ## The VS Code extension on the Marketplace
 
@@ -365,7 +412,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 cosign verify \
   --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<VERSION>" \
   --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>
+  ghcr.io/c4visual/c4visual@<IMAGE-DIGEST> ghcr.io/c4visual/c4visual-knowledge@<KNOWLEDGE-IMAGE-DIGEST>
 ```
 
 Do not substitute a broad identity regex or skip transparency verification. [GitHub's artifact
@@ -385,23 +432,53 @@ patch version; the tag stays where it is, without a release. The publishing job'
 log shows the last stage it reached; an external registry/release operation cannot be an atomic
 transaction, so stop, inspect the exact digest and report what was written before retrying:
 
-- **Before the version tag** (the copy by digest, the remote digest check, `cosign sign` or
+- **Before the first version tag** (a copy by digest, a remote digest check, `cosign sign` or
   `cosign sign-blob` failed, for example during a Sigstore or OIDC outage): the registry holds at
-  most an untagged image under its digest, perhaps with a signature, and no version tag or
-  release. The absence checks still pass, so re-run the failed publishing job once the cause is
-  gone; it copies the same digest again (no change) and signs it again.
-- **After the version tag** (the comparison of the tag or `gh release create` failed): a rerun is refused,
-  since the tag now exists. If the comparison failed, look at the digest that
-  `docker buildx imagetools inspect ghcr.io/c4visual/c4visual:<VERSION>` shows: when it is not the one in
-  `IMAGE-DIGEST`, the version is bad, so create no release and publish the next patch version. Otherwise
-  download the run's `release-publication` artifact. It holds the folder `assets/`
-  (the release assets, `SHA256SUMS`, its signature bundle and `RELEASE-NOTES.md`) and, beside it,
-  `remote-index-publication-copy.json` and `remote-index-publication-tag.json`, the publisher's
-  registry checks, which are not release assets. Run every command inside `assets/`: `cd assets`,
-  then `sha256sum --check SHA256SUMS` and `cosign verify-blob` as in
-  [Verify what was published](#verify-what-was-published), and create the release by hand from
-  those exact files: `gh release create v<VERSION> * --verify-tag --title "C4visual <VERSION>"
-  --notes-file RELEASE-NOTES.md` (add `--prerelease` for a prerelease version).
+  most untagged images under their digests, perhaps with a signature, and no version tag or
+  release. Re-run the failed publishing job once the cause is
+  gone; it copies the same digests again (no change) and signs them again.
+- **Between the two version tags:** the knowledge image has its version tag, the server's has none, and there is no
+  release. Whoever pulls that image by hand in the meantime has a new container beside an old server. That does no harm, because the server gives a container of
+  another version no jobs and says so on its page. **Re-run the failed job.** It accepts the
+  tag that is there, because it names this run's digest, writes the same bytes again and goes on with the
+  server's.
+- **After both version tags** (`gh release create` failed): both images are out, the release is missing. Re-run the failed
+  job; it finds its own two tags and creates the release. When it says that a release exists already, a
+  draft may be left from the failed attempt: look at it, delete the **draft** by hand and re-run.
+- **The release is out, but the job is red** (GitHub published it and the answer was lost, the job was cancelled right
+  after, or keeping its artifact failed): it is complete when it is no draft and has every asset of `SHA256SUMS`. A re-run
+  is refused for ever, and the jobs `latest` and `extension` wait for this job, so do their work by hand: move
+  [`latest`](#the-image-tag-latest) of both images, and upload the release's own `.vsix` on the
+  [publisher management page](https://marketplace.visualstudio.com/manage) (the extension → *Update*). The same after a release that
+  was created by hand.
+
+**What a re-run attaches belongs to the tags it finds.** Before it writes, the job checks all of it again: the files against `SHA256SUMS`, which covers
+`BUILD-METADATA.json` with the commit and both digest files; that the git tag still names that commit, with green CI and Images on it; and that each version tag
+names the digest in its file. Then it signs both digests and `SHA256SUMS` anew, so the release has the signatures of the attempt that created it.
+
+**The VS Code extension** is published only after a green publisher, so no re-run of the publisher meets a published one. A re-run of its own job takes a version that the
+Marketplace already has as a success.
+
+**Always *Re-run failed jobs*, never *Re-run all jobs*.** The failed job takes the archives of the first attempt, which
+the artifact `release-preparation` keeps for seven days. A new build has other bytes, and the publisher refuses them as soon as one version
+tag exists ("never replace a published image"). So publish no release of this version, and go on with the next patch version,
+
+- when a version tag names another digest than `IMAGE-DIGEST` or `KNOWLEDGE-IMAGE-DIGEST` (compare with
+  `docker buildx imagetools inspect <image>:<VERSION>`), or
+- after seven days, unless both version tags are there with the right digests: then the way by hand below is open for 30 days.
+
+A version tag that is left over then belongs to no release; it stays. When it was the knowledge image's first one, the next
+release's job `latest` stops for both images, because that image has two stable versions and no `latest`: move both
+[by hand](#the-image-tag-latest) then.
+
+**By hand,** when both version tags name the right digests but a re-run cannot create the release: download the run's
+`release-publication` artifact. It holds the folder `assets/`
+(the release assets, `SHA256SUMS`, its signature bundle and `RELEASE-NOTES.md`) and, beside it,
+`remote-index-*.json`, the publisher's registry checks, which are not release assets. Run every command inside
+`assets/`: `cd assets`, then `sha256sum --check SHA256SUMS` and `cosign verify-blob` as in
+[Verify what was published](#verify-what-was-published), and create the release by hand from
+those exact files: `gh release create v<VERSION> * --verify-tag --title "C4visual <VERSION>"
+--notes-file RELEASE-NOTES.md` (add `--prerelease` for a prerelease version).
 
 Never overwrite a version tag (only [`latest`](#the-image-tag-latest) moves). If a published version is bad, the owner withdraws its GitHub release, clearly warns
 users and publishes a new fixed patch version. Never move or reuse a release tag. Revoke a leaked

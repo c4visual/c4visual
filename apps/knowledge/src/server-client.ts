@@ -34,6 +34,11 @@ export class Unavailable extends Error {
 
 /** How long a request may take that the server answers at once. */
 const ANSWER_MS = 60_000;
+/**
+ * How much longer than the server holds it a request for a job may take. A server that went away in the middle may
+ * leave no answer and no reset; the page for admins calls the container gone after 90 s without a request.
+ */
+const WAIT_MARGIN_MS = 10_000;
 
 /** The run a request belongs to. */
 export interface Held {
@@ -43,16 +48,16 @@ export interface Held {
 
 /** The requests of the container (ADR-0053 §3). It only asks; the credential goes to the configured address and nowhere else. */
 export class ServerClient {
-  readonly #config: KnowledgeContainerConfig;
+  readonly #config: Pick<KnowledgeContainerConfig, "serverUrl" | "token" | "version">;
 
-  constructor(config: KnowledgeContainerConfig) {
+  constructor(config: Pick<KnowledgeContainerConfig, "serverUrl" | "token" | "version">) {
     this.#config = config;
   }
 
   /** The next job of `lane`, or `null` when there was none for a while. */
   async wait(lane: KnowledgeLane, signal: AbortSignal): Promise<KnowledgeJobOffer | null> {
     const response = await this.#send(KNOWLEDGE_JOBS_PATHS.wait, { lane }, signal, {
-      timeoutMs: KNOWLEDGE_TIMES.wait + ANSWER_MS,
+      timeoutMs: KNOWLEDGE_TIMES.wait + WAIT_MARGIN_MS,
     });
     return response.status === 204 ? null : KnowledgeJobOffer.parse(await read(response));
   }

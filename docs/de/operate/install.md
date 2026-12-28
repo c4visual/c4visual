@@ -14,6 +14,7 @@ Um sich zuerst umzusehen, auf einem Rechner und ohne etwas einzurichten, nehmen 
 |---|---|
 | Dienst `c4visual` | Ein Image: der API-Server, die Web-App, der MCP-Endpunkt (`/mcp`) und der Git-Endpunkt (`/git/c4visual.git`), dazu `git` (2.38 oder neuer; mit einer älteren Version verweigert der Server den Start). Node 24 auf Debian, läuft als der Benutzer ohne Sonderrechte `node` (uid 1000) mit schreibgeschütztem Root-Dateisystem. Lauscht auf Port 3000; Health-Check unter `/api/v1/health` |
 | Dienst `postgres` | PostgreSQL 17: Benutzer, Rollenzuweisungen und Zuordnungen, Sitzungen, API-Tokens, Vorschläge, das Audit-Log, Caches |
+| Dienst `knowledge` | Optional, standardmäßig aus: ein zweites Image, das Dokumentation über Ihre Systeme für die Wissensbasis liest ([Der Wissens-Container](knowledge-container.md)). Eine Installation, die ihn nicht einschaltet, lädt und startet ihn nicht |
 | Volume `repo` | `/data/repo`, das Unternehmens-Repository (bare git): **die maßgebliche Quelle** für alle Architekturinhalte |
 | Volume `postgres` | Die Datenbankdateien |
 | Reverse Proxy (Ihrer) | TLS-Terminierung (Caddy, nginx, IIS mit ARR, Traefik), leitet an `127.0.0.1:3000` weiter; siehe [Reverse Proxy](#reverse-proxy) |
@@ -314,7 +315,8 @@ cosign verify \
 Es gibt die geprüfte Signatur mit dem Digest des Images aus, demselben wie im Release-Asset
 `IMAGE-DIGEST`. Um genau diesen Digest zu betreiben, nennen Sie ihn in `.env`:
 `C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<digest>`. Ein Release-Tag wird nie
-verschoben oder wiederverwendet.
+verschoben oder wiederverwendet. Das Image des [Wissens-Containers](knowledge-container.md) prüfen Sie genauso unter seinem Namen,
+`ghcr.io/c4visual/c4visual-knowledge`; sein Digest ist das Asset `KNOWLEDGE-IMAGE-DIGEST`.
 
 Nur der Tag `latest` wandert: Er nennt das neueste stabile Release, nie einen Release Candidate. Er
 ist für Container-Plattformen gedacht, die ein Update an einem gleichbleibenden Tag erkennen, zum
@@ -725,6 +727,57 @@ einer `location`, siehe oben); eine zweite `content-security-policy` oder ein `x
 stammt aus einem Härtungs-Snippet am Proxy. In PowerShell rufen Sie `curl.exe -sI ...` auf (ein
 einfaches `curl` ist in Windows PowerShell 5.1 ein Alias von `Invoke-WebRequest`).
 
+### Die Routen des Wissens-Containers
+
+Nur mit dem optionalen [Wissens-Container](knowledge-container.md). Er fragt den Server unter `/internal/knowledge/` nach Aufträgen, innerhalb des Hosts und nie
+über den Proxy. Diese Routen öffnen nur seine Zugangsdaten; am Proxy geschlossen, kann es sonst niemand auch nur versuchen. Ergänzen Sie in dem Beispiel, das Sie
+verwenden:
+
+**Caddy**, vor `reverse_proxy`:
+
+```caddy
+	respond /internal/* 404
+```
+
+**Traefik**, die Regel des Routers in `c4visual.yml`:
+
+```yaml
+      rule: Host(`c4visual.example.com`) && !PathPrefix(`/internal/`)
+```
+
+**nginx**, neben den anderen `location`-Blöcken:
+
+```nginx
+  location /internal/ {
+    return 404;
+  }
+```
+
+**IIS**, als erste Regel in `web.config` (auf einem echten IIS-Server ungetestet, wie das Beispiel):
+
+```xml
+           <rule name="Knowledge container" stopProcessing="true">
+             <match url="^internal/" />
+             <action type="CustomResponse" statusCode="404" statusReason="Not Found" statusDescription="Not Found" />
+           </rule>
+```
+
+Prüfen Sie es von einem anderen Rechner aus. Die Antwort muss 404 sein, und `docker compose logs c4visual` zeigt keine Anfrage:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://c4visual.example.com/internal/knowledge/jobs/wait
+```
+
+**Große Dateien für den Container.** Sobald sich Dateien für ihn hochladen lassen, gehen sie durch den Proxy und den Server zum Container, bis zu 100 MB je Datei. C4visual
+speichert eine solche Datei nirgends, ein Proxy aber vielleicht:
+
+- **nginx** weist sie mit der Grenze des Beispiels ab (413), und mit einer höheren Grenze allein sammelt es zuerst die ganze Datei auf der eigenen Festplatte. Setzen Sie
+  `client_max_body_size 110m;` für den Server, und ergänzen Sie `proxy_request_buffering off;` in `location /`, wie es in `location /git/` steht.
+- **Caddy und Traefik** reichen sie mit den Beispielen oben durch, während sie ankommt.
+- **IIS:** Die Grenze des Beispiels von 128 MB reicht. Ob IIS die Datei für einen Moment auf seine Festplatte legt, haben wir nicht geprüft.
+
+Ausprobiert mit einer Datei von 100 MB durch nginx, Caddy und Traefik.
+
 ## MCP-Anmeldung
 
 MCP-Clients wie Claude, Claude Code und VS Code verbinden sich mit `<C4V_PUBLIC_URL>/mcp` über die
@@ -921,6 +974,7 @@ betreibt. Ein Helm-Chart gibt es nicht.
 | Service `c4visual-postgres` | Headless: Der Server erreicht die Datenbank als `c4visual-postgres:5432` |
 | NetworkPolicy `c4visual-postgres` | Nur der Pod des Servers erreicht PostgreSQL (wo das Netzwerk-Plugin des Clusters Policies durchsetzt) |
 | ConfigMap `c4visual-config` | Jede nicht geheime Variable aus `compose.yaml`, leer ([`config.env`](../../../deploy/kubernetes/base/config.env)); leer gilt als nicht gesetzt, wie in `.env` |
+| Komponente `knowledge` | **Optional, nicht in der Basis:** der Wissens-Container als Deployment ohne Service, mit einer eigenen NetworkPolicy ([Der Wissens-Container](knowledge-container.md#kubernetes)) |
 | Secret `c4visual-secrets` | **Nicht in der Basis.** Sie legen es an; [`secret.example.yaml`](../../../deploy/kubernetes/base/secret.example.yaml) nennt seine Schlüssel: `POSTGRES_PASSWORD`, `C4V_SESSION_SECRET`, Passwort oder Hash des lokalen Admins und die Geheimnisse von OIDC, Spiegel, Mail und KI-Anbieter |
 
 Die Basis hat keinen Namespace, keinen Ingress (Installationen unterscheiden sich; ein Beispiel
@@ -1236,7 +1290,8 @@ Wiederherstellung wie unter [Aktualisieren](#aktualisieren), in ein neues Volume
 ## Aktualisieren
 
 Auf Kubernetes gelten die Schritte aus [Auf Kubernetes aktualisieren](#auf-kubernetes-aktualisieren);
-die Release Notes lesen Sie genauso.
+die Release Notes lesen Sie genauso. Ist der [Wissens-Container](knowledge-container.md#beide-zusammen-aktualisieren) eingeschaltet, nehmen die Schritte
+unten beide Images mit; ohne ihn ist für ihn nichts zu tun.
 
 Lesen Sie vor dem Aktualisieren den Eintrag des neuen Release in den [Änderungen](changelog.md):
 Er nennt die Schritte, die ein Update braucht, etwa eine Einstellung, die vor dem Start der neuen

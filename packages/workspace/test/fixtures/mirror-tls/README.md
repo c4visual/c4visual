@@ -1,6 +1,6 @@
 # Test TLS material for the push mirror tests
 
-Test-only, never used outside `test/mirror.test.ts` (workspace) and `apps/server/test/mirror.test.ts`:
+Test-only, never used outside `test/mirror.test.ts` (workspace), `apps/server/test/mirror.test.ts` and `apps/knowledge/test/web-connection.test.ts` (as a certificate nobody vouches for):
 the https relay (`test/git-http-relay.ts`, `tls` option) serves `server.pem` with `server-key.pem`
 on `127.0.0.1`, and the push gets `ca.pem` as `caFile` (`http.sslCAInfo`, ADR-0031). The key
 protects nothing; the CA's own key was deleted after signing, so nothing else chains to `ca.pem`.

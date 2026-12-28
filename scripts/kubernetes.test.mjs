@@ -6,17 +6,20 @@
 //   no privilege escalation, the RuntimeDefault seccomp profile, /tmp an emptyDir, PID 1 a reaper;
 // - the ConfigMap's and the Secret's keys are compose.yaml's variables, which .env.example
 //   explains: none missing, none added; the Secret template is not part of the base;
+// - the optional component of the knowledge container (ADR-0053): hardened alike, one key of the Secret, no
+//   Service, and a NetworkPolicy with nothing in and little out;
 // - the smoke test's options, its tools pinned by digest and checksum, and its overlay.
 // The image tag stays with the root version (scripts/version.test.mjs) and PostgreSQL with
 // compose.yaml's digest (scripts/base-images.test.mjs). Rendering, kubeconform and the kind run
 // need Docker: CI's job `kubernetes` does them.
 
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   BASE,
   DEFAULTS,
   KIND,
+  KNOWLEDGE_COMPONENT,
   KUBERNETES_VERSION,
   kindAsset,
   kindConfig,
@@ -269,7 +272,11 @@ test("defaults: cluster c4visual-k8s, port 3990, image c4visual:k8s-smoke, build
     keepImage: false,
     renderOnly: false,
   });
-  expect(DEFAULTS).toEqual({ cluster: "c4visual-k8s", port: 3990, image: "c4visual:k8s-smoke" });
+  expect(DEFAULTS).toEqual({
+    cluster: "c4visual-k8s",
+    port: 3990,
+    image: "c4visual:k8s-smoke",
+  });
   expect(
     parseArgs(["--cluster", "c4visual-k8s-382", "--port", "3991", "--image", "c4visual:k8s-382"]),
   ).toMatchObject({ cluster: "c4visual-k8s-382", port: 3991, image: "c4visual:k8s-382" });
@@ -332,6 +339,130 @@ test("the cluster publishes the NodePort on 127.0.0.1 only, with the pinned node
         ],
       },
     ],
+  });
+});
+
+describe("the optional knowledge container", () => {
+  const folder = `deploy/kubernetes/${KNOWLEDGE_COMPONENT}`;
+  const manifest = read(`${folder}/knowledge.yaml`)
+    .split(/^---$/m)
+    .map((text) => text.replace(/^(?:#.*\n|\n)+/, ""));
+  const [deployment, policy] = manifest;
+
+  test("is a component that the base does not name: a Deployment and a policy, no Service or volume", () => {
+    const lines = read(`${folder}/kustomization.yaml`)
+      .split("\n")
+      .filter((line) => /^\s*[^\s#]/.test(line));
+    expect(lines).toEqual([
+      "apiVersion: kustomize.config.k8s.io/v1alpha1",
+      "kind: Component",
+      "resources:",
+      "  - knowledge.yaml",
+    ]);
+    expect(manifest.map((text) => /^kind: (\w+)$/m.exec(text)?.[1])).toEqual([
+      "Deployment",
+      "NetworkPolicy",
+    ]);
+    expect(read(`${BASE}/kustomization.yaml`)).not.toMatch(/knowledge/i);
+    expect(deployment).not.toMatch(/containerPort|persistentVolumeClaim|hostPath|envFrom/);
+    // The image says how its program starts; one of its own here would lose the switches it needs.
+    expect(deployment).not.toMatch(/^ {10}(?:command|args):/m);
+  });
+
+  test("is hardened as the server, with the limits of compose.yaml's service", () => {
+    expect(deployment).toMatch(/^ {2}replicas: 1\n {2}strategy:\n {4}type: Recreate$/m);
+    expect(deployment).toMatch(
+      /^ {6}securityContext:\n {8}runAsNonRoot: true\n(?: {8}#.*\n)* {8}runAsUser: 1000\n {8}runAsGroup: 1000\n {8}seccompProfile:\n {10}type: RuntimeDefault$/m,
+    );
+    expect(deployment).toMatch(
+      /^ {10}securityContext:\n {12}allowPrivilegeEscalation: false\n {12}readOnlyRootFilesystem: true\n {12}capabilities:\n {14}drop:\n {16}- ALL$/m,
+    );
+    expect(deployment).toMatch(/^ {6}automountServiceAccountToken: false$/m);
+    expect(deployment).toMatch(/^ {6}enableServiceLinks: false$/m);
+    expect(deployment).toMatch(/^ {10}emptyDir:\n {12}medium: Memory\n {12}sizeLimit: 64Mi$/m);
+    expect(deployment).toMatch(/^ {12}limits:\n {14}cpu: "2"\n {14}memory: 1Gi$/m);
+  });
+
+  test("gets the server's address and its one key of the Secret, nothing else", () => {
+    const env = deployment.slice(
+      deployment.indexOf("          env:\n"),
+      deployment.indexOf("          securityContext:\n"),
+    );
+    expect(env).toBe(
+      [
+        "          env:",
+        "            - name: C4V_KNOWLEDGE_SERVER_URL",
+        "              value: http://c4visual:3000",
+        "            - name: C4V_KNOWLEDGE_TOKEN",
+        "              valueFrom:",
+        "                secretKeyRef:",
+        "                  name: c4visual-secrets",
+        "                  key: C4V_KNOWLEDGE_TOKEN",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("its policy lets nothing in, and out only DNS, the server and port 443 on public addresses", () => {
+    expect(policy).toMatch(/^ {2}policyTypes:\n {4}- Ingress\n {4}- Egress$/m);
+    expect(policy).not.toMatch(/^ {2}ingress:/m);
+    const component = (text) => /^ {4,}app\.kubernetes\.io\/component: (\w+)$/m.exec(text)?.[1];
+    expect(component(policy.slice(policy.indexOf("  podSelector:")))).toBe("knowledge");
+    const [dns, toServer, outside, ...more] = policy
+      .slice(policy.indexOf("\n  egress:\n"))
+      .split(/^ {4}- to:$/m)
+      .slice(1);
+    expect(more).toEqual([]);
+    const ports = (rule) => [...rule.matchAll(/^ {8}- port: (\S+)$/gm)].map(([, port]) => port);
+    expect(dns).toContain("k8s-app: kube-dns\n");
+    expect(ports(dns)).toEqual(["53", "53"]);
+    expect(component(toServer)).toBe("server");
+    expect(ports(toServer)).toEqual(["3000"]);
+    expect(ports(outside)).toEqual(["443"]);
+    // No private address behind the open port: a blocked range holds each of these.
+    const number = (ip) => ip.split(".").reduce((sum, part) => sum * 256 + Number(part), 0);
+    const blocked = [...outside.matchAll(/^ {14}- ([\d.]+)\/(\d+)$/gm)].map(([, ip, bits]) => [
+      number(ip),
+      number(ip) + 2 ** (32 - Number(bits)),
+    ]);
+    const isBlocked = (ip) => blocked.some(([from, to]) => number(ip) >= from && number(ip) < to);
+    for (const ip of [
+      ...["10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.255", "192.168.0.1"],
+      ...["127.0.0.1", "169.254.169.254", "100.64.0.1", "100.127.255.255", "0.0.0.0", "224.0.0.1"],
+      "255.255.255.255",
+    ])
+      expect(isBlocked(ip), ip).toBe(true);
+    for (const ip of [
+      "1.1.1.1",
+      "9.255.255.255",
+      "11.0.0.0",
+      "172.15.0.1",
+      "172.32.0.1",
+      "100.128.0.1",
+    ])
+      expect(isBlocked(ip), ip).toBe(false);
+    expect(outside).toContain("cidr: 2000::/3\n");
+  });
+
+  test("the smoke overlay names it only with its image", () => {
+    const settings = { image: "c4visual:x", port: 3991, secrets: {} };
+    expect(smokeOverlay(settings)["kustomization.yaml"]).not.toMatch(/components:|knowledge/);
+    expect(
+      smokeOverlay({ ...settings, knowledgeImage: "c4visual-knowledge:x" })["kustomization.yaml"],
+    ).toContain(
+      [
+        "components:",
+        "  - ../components/knowledge",
+        "images:",
+        "  - name: ghcr.io/c4visual/c4visual",
+        "    newName: c4visual",
+        '    newTag: "x"',
+        "  - name: ghcr.io/c4visual/c4visual-knowledge",
+        "    newName: c4visual-knowledge",
+        '    newTag: "x"',
+        "",
+      ].join("\n"),
+    );
   });
 });
 

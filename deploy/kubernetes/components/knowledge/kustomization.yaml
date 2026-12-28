@@ -1,0 +1,14 @@
+# The optional knowledge container (ADR-0053) for the base beside this folder: it reads files and wiki pages
+# for the knowledge base about the systems and hands them to the server. An install that does not name this
+# component runs without it and pulls no second image. Guide: docs/operate/knowledge-container.md.
+#
+#   components:                               # in your overlay's kustomization.yaml
+#     - ../base/deploy/kubernetes/components/knowledge
+#
+# It needs the key C4V_KNOWLEDGE_TOKEN (at least 32 characters) in the Secret c4visual-secrets: the server
+# takes it with the Secret's other keys, this container gets that one key only.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - knowledge.yaml

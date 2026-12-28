@@ -11,7 +11,8 @@ connections. That map is useful to attackers too, so protect it like the systems
 
 - **Self-hosted, one install per company**, on your own infrastructure: one application
   container, one PostgreSQL, two volumes. No service of the project is involved in running it
-  ([ADR-0001](../adr/0001-self-hosted-single-tenant.md)).
+  ([ADR-0001](../adr/0001-self-hosted-single-tenant.md)). An optional second container reads documentation about your
+  systems; it is off after the install and holds no key to the rest ([The knowledge container](#the-knowledge-container)).
 - **No outbound connection by default.** The server can connect to four outside systems, each
   only after you configure it: your identity provider, a git host for the push mirror, the AI
   provider and your mail server ([Outbound connections](#outbound-connections)).
@@ -47,6 +48,7 @@ flowchart LR
     app["c4visual container<br/>server · web app · /mcp · /git"]
     db[("PostgreSQL<br/>app data")]
     repo[("repo volume<br/>company git repository")]
+    knowledge["Knowledge container<br/>optional, off by default"]
   end
   idp["Identity provider (OIDC)<br/>optional, off until configured"]
   mirror["Git host (push mirror)<br/>optional, off by default"]
@@ -58,6 +60,7 @@ flowchart LR
   proxy -->|"HTTP, 127.0.0.1:3000"| app
   app --> db
   app --> repo
+  knowledge -.->|"HTTP, asks for work"| app
   app -.->|HTTPS| idp
   app -.->|"HTTPS, push only"| mirror
   app -.->|HTTPS| ai
@@ -72,6 +75,7 @@ flowchart LR
 | `c4visual` container | One image: the server, the web app's files, the MCP endpoint and the git endpoint. Runs as an unprivileged user with a read-only root file system | [Deployment](install.md) |
 | PostgreSQL | App data: people, roles, sessions, proposals, comments, the audit log, interviews, caches | [What is stored where](#what-is-stored-where) |
 | `repo` volume | The company's git repository: the only place that holds architecture content | [ADR-0004](../adr/0004-app-managed-git-repository.md) |
+| Knowledge container | Optional, off by default: an image of its own that reads files with documentation about your systems. No port, no volume, no database, no repository, no AI key | [The knowledge container](knowledge-container.md) |
 | Identity provider | Your OIDC provider (Entra ID, Keycloak, AD FS or another) | [Sign-in and roles](sign-in.md) |
 | Git host | An optional copy of the repository in your GitHub, GitLab or Azure DevOps | [Push mirror](git-and-mirror.md#push-mirror) |
 | AI provider | Anthropic's API, for the optional AI uses | [AI in C4visual](ai-assistant.md#ai-in-c4visual) |
@@ -100,6 +104,15 @@ it does for every extension; VS Code's own policies control that
   run on different ones, unless the network plugin encrypts pod traffic. Whoever has the host,
   or on Kubernetes the cluster's nodes and volumes (or their backups), has everything: the app
   does not encrypt data at rest ([Known limits](#known-limits)).
+- **Knowledge container → server.** Optional and off by default
+  ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)). A second container reads files and pages from outside,
+  so it is treated as a stranger: it shares a network with the server alone, not with PostgreSQL, and holds one secret,
+  `C4V_KNOWLEDGE_TOKEN`. That opens the paths below `/internal/knowledge/` and nothing else, and no session or API token
+  opens these. It asks for jobs, the server never calls it. The server reads a request's body only while the container holds a
+  job, checks it like every foreign input and cleans pictures like every upload. The container also reaches the server's
+  port directly, past your reverse proxy: it sees the sign-in page as any computer in your network does. So
+  `C4V_TRUST_PROXY` names your proxy only, never a wide range that covers the container's network, or the container
+  could invent client addresses.
 - **Server → outside.** Only the four optional connections of
   [Outbound connections](#outbound-connections), each to a target from the server's environment.
   No setting in the app and no request can point the server at another host: it fetches no
@@ -135,6 +148,31 @@ it does for every extension; VS Code's own policies control that
   it does not read who wrote, approved or confirmed it, the text of a report, a picture or an uploaded original; a proposal names who made and who
   merged it (`get_proposal`), also one that changes a document.
 
+### The knowledge container
+
+Files with documentation about your systems are the most dangerous input C4visual gets, so an optional container of its own reads them
+([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)). Without `COMPOSE_PROFILES=knowledge` it does not exist: no second image, no container, no connection.
+
+**What it sees.** The files and pages it is working on, one job at a time, and its one credential. It keeps nothing between jobs. It does **not** have the database password,
+the session secret, the repository, the AI key or any person's data beyond what stands in those files.
+
+**What holds it.** Its own unprivileged user, a read-only root file system with 64 MB for temporary files, no capabilities, no new privileges, limits on memory, processors and
+processes, no published port, no volume, and an internal Docker network with the server that PostgreSQL is not in; a second network is its way to the internet. It names its version with every request, and another version than the server's gets no work. The server checks everything
+that comes back: known fields, sizes, the job it belongs to; pictures it cleans itself.
+
+**What that does not promise:**
+
+- **A container is not a perfect wall.** A flaw in Node, in a reader or in the kernel can break through it.
+- **Docker does not keep it away from the company network.** Without a rule of yours it reaches every machine the host reaches. C4visual refuses private addresses, which binds only code that still
+  obeys. [The firewall rule](knowledge-container.md#the-firewall-rule) binds the container itself: out only to the server, the DNS servers you name, port 443 on public
+  addresses, and a proxy or port you name. On Kubernetes a NetworkPolicy does the same, where the network plugin enforces it.
+- **Neither stops it from sending something to the internet,** over port 443 or hidden in the names it asks a DNS server for.
+- **A harmful file that took it over** could send out what the container is working on, try other machines where no rule stops it, and hand back false content. It would not reach the database, the repository
+  or the AI key: only a flaw that breaks the container itself, for example in the kernel, opens the way to them. It does reach the server's sign-in page past the reverse proxy, like any
+  computer in your network; attempts there are limited per address.
+
+In this version it opens no connection of its own but the one to the server.
+
 ## What is stored where
 
 | Where | What | How long |
@@ -151,6 +189,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
 | PostgreSQL: reports of readers | What readers report with „Wrong or missing?“ ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)): the kind, the text, the element or step, the version that was read, **the day without the time**, the department that answers, the state and the proposal or commit made from it. **Not who reported, closed or passed one on.** And the text and link „Where to get help?“ | Until deleted for good; a closed one goes after 90 days |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
+| PostgreSQL: jobs of the knowledge container | Only with the [container](../reference/configuration.md#knowledge-container): the kind of each job, who started it, when, how far it got and why it failed, as fixed words; the container's version and last contact. No file, text or picture | 30 days after a job ended |
 | PostgreSQL: Word files being brought in | For each open import of one person: the Word files as they are, so also with authors, comments and tracked changes; the text and the cleaned pictures read from them; the files' names. Only that person can open them, no admin and no API token. Nothing of it is a document yet, and no picture is in the store of the pictures | Until the import is saved or discarded, and 24 hours after it was opened at the latest. A server that was stopped deletes them when it starts. A fourth open import of a person discards their oldest |
 | PostgreSQL: drafts of documents by the AI | For each draft of one person ([Drafts of documents](ai-assistant.md#drafts-of-documents)): the PDF files as they are; the text and the cleaned pictures of Word and picture files; the files' names, the person's note, the text that is revised and the draft; for test cases the process, the names of its steps and documents and the proposals. Only that person can open them, no admin and no API token | Until the text or the test cases are saved or the draft discarded, and 24 hours after it was opened at the latest. At most five drafts per person and 200 MB for all of them |
 | PostgreSQL: texts from an AI draft | The key of a document and the content id of a text that came from such a draft, and when: the mark „Drafted with AI“. No text and no person | No period; a restore without the database loses the mark |
@@ -461,6 +500,7 @@ Everything that enters is size-limited and parsed, never executed.
 | Word file | A Key-User, Expert or admin with a login session, never an API token. `.docx` only, told by the content; a `.doc` file, a template and files with macros, with a password or with damage are refused, never read in part. The file within `C4V_UPLOAD_MAX_MB`, ten times that after unpacking, 64 MB of text parts and 1 MB of text that comes out; a picture within `C4V_PICTURE_MAX_MB`. Read in the same worker as a spreadsheet, with the same limits of time and memory. Nothing in the file is run and nothing outside it is loaded; links lead to `http`, `https` and `mailto` only. At most 50 files and 500 MB per import, 1000 MB for the open imports of one person, 2000 MB for all of them | This page |
 | File for an AI draft | A Key-User, Expert or admin with a login session who may write that document, never an API token, and only while drafts are switched on. Word, PDF, PNG, JPEG and WebP, told by the content; a protected or incomplete PDF is refused. A Word file and pictures as in the rows above and below; a PDF is stored and sent to the AI provider, never opened here. At most five files per draft, PDF files and pictures 20 MB together. Text in a file is content for the AI, never an instruction, and the call has no tools: what comes back is a text a person reads before it is saved | [Drafts of documents](ai-assistant.md#drafts-of-documents) |
 | Picture of a document | A Key-User, Expert or admin with a login session, never an API token. PNG, JPEG or WebP by content, at most `C4V_PICTURE_MAX_MB` (10 MB) and 100 million pixels; all of them together at most `C4V_DOCUMENT_PICTURES_MAX_MB` (2000 MB). The file is taken apart and only the parts that draw the picture are kept, so nothing hidden before, between or after them is served. Delivered to people who may read the model only, with a policy that runs nothing | [Pictures of documents](customization.md#pictures-of-documents) |
+| Knowledge container | Its credential and a job it holds; a batch of at most 4 MB, a picture of at most `C4V_PICTURE_MAX_MB`; at most 8 such requests at once and 4 that wait for a job. Failures are fixed codes, never a text | [Configuration](../reference/configuration.md#knowledge-container) |
 | Page of a knowledge source | No route brings one in yet. Whoever prepares a new state, it is checked as foreign input: known fields only, at most 1 MB of text per page, the closed Markdown subset, no invisible characters, pictures as in the row above. Checked in a worker thread with 5 seconds per page. What one state and all sources may hold: `C4V_KNOWLEDGE_*`. An API token reads a source only when it was said that excerpts may go to an AI | [Knowledge sources](customization.md#knowledge-sources) |
 | Report of a reader | Everybody who may read, with a login session, never an API token. A text of up to 2000 characters. At most 30 reports per person in an hour, 30 open ones at one place and 500 in one version. The count per person is kept in memory only, so nothing stored says who sent one | [ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md) |
 
@@ -568,6 +608,9 @@ For a production install, beyond the defaults of `compose.yaml`.
   browser and not for the whole install ([Reverse proxy](install.md#reverse-proxy)).
 - [ ] A rate limit at the proxy for `/oauth/register`, where C4visual has none of its own, and
   if wanted for the local sign-in (`/api/v1/auth/login`) on top of C4visual's.
+- [ ] With the knowledge container: [the firewall rule](knowledge-container.md#the-firewall-rule) in place and checked from inside the container, its
+  routes closed at the proxy ([The knowledge container's routes](install.md#the-knowledge-containers-routes)), and `C4V_TRUST_PROXY` naming the proxy
+  only, never a wide range that holds the container's network, or the container could invent client addresses.
 - [ ] A company CA only where a proxy inspects TLS and the hosts cannot be exempted, mounted
   read-only ([Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy)).
 
@@ -578,6 +621,8 @@ For a production install, beyond the defaults of `compose.yaml`.
 - [ ] The local admin with `C4V_ADMIN_PASSWORD_HASH`, not the plain password, and a long random
   password in the password safe; or disabled once an IdP group is mapped to `admin`
   ([The local admin](sign-in.md#the-local-admin)).
+- [ ] The knowledge container's credential random, at least 32 characters, and used for nothing else
+  ([Change the credential](knowledge-container.md#change-the-credential)).
 - [ ] The mirror token and the AI key as mounted files, not in `.env`; the mirror token with
   write access to that one repository only ([Turn it on](git-and-mirror.md#turn-it-on),
   [Set it up](ai-assistant.md#set-it-up)).
@@ -665,6 +710,8 @@ What C4visual does not do today. Plan around these.
   backup and restore there are not. An external PostgreSQL is untested. On a native
   arm64 host CI builds and starts the image weekly and before each release, without the end-to-end
   tests ([Platforms](install.md#platforms)).
+- **The knowledge container shares the host.** It is separated from the rest by Docker, not by a machine of its own, and its firewall rule is yours to
+  set ([The knowledge container](#the-knowledge-container)).
 - **No read restriction by department, no field-level permissions.** Everyone with a role reads
   the whole model, every scenario and every proposal. Who must not see the map gets no role.
 - **No second factor of its own.** Multi-factor sign-in comes from your IdP. The local admin
