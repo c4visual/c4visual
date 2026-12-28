@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { encode } from "uqr";
 
 /** The address a printed code holds: the document's key and no version, and the scenario it was printed from. */
-export function printedAddress(origin: string, key: string, scenario: string | undefined): string {
+export function printedAddress(app: string, key: string, scenario: string | undefined): string {
   const query = scenario === undefined ? "" : `?scenario=${encodeURIComponent(scenario)}`;
-  return `${origin}/d/${key}${query}`;
+  return `${app}/d/${key}${query}`;
 }
 
 /** A QR code as one shape, dark on light, with the quiet zone a reader needs. */

@@ -3,7 +3,7 @@
 import type { AffectedDocumentsResponse, RefInfo } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import { NARROW_NAVIGATION_QUERY } from "../src/components/shell/use-narrow-navigation";
 import {
@@ -14,7 +14,7 @@ import {
   testCasesText,
 } from "../src/features/documents/affected-documents";
 import { createI18n } from "../src/i18n";
-import { type ApiRequest, json, renderApp, session } from "./helpers";
+import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 
 const COMMIT = "4d2882ba4f8cc7f7c056a168adf69de1b942039c";
 const FROM = "a".repeat(40);
@@ -180,6 +180,7 @@ async function open(
   options: { answer?: AffectedDocumentsResponse; audience?: "expert" } = {},
 ) {
   const asked: string[] = [];
+  const list = { fails: false };
   const rendered = await renderApp({
     url,
     session: session({
@@ -194,6 +195,7 @@ async function open(
         return json(404, { code: "proposal_not_found", message: "" });
       }
       if (pathname === "/api/v1/compare/documents") {
+        if (list.fails) return apiErrorResponse(500, "internal_error");
         asked.push(["base", "head", "mode"].map((name) => searchParams.get(name)).join(" "));
         return json(200, options.answer ?? ANSWER);
       }
@@ -222,7 +224,7 @@ async function open(
       return undefined;
     },
   });
-  return { ...rendered, asked };
+  return { ...rendered, asked, list };
 }
 const PAGE = `/r/${encodeURIComponent(SCENARIO)}/instructions/changes`;
 const rows = () =>
@@ -376,10 +378,23 @@ describe("the page", () => {
     const legend = screen.getByText("Was der Stand bedeutet").closest("details") as HTMLElement;
     expect([...legend.querySelectorAll("dt")].map((term) => term.textContent)).toEqual([
       "Fehlt",
-      "Schritt seither geändert",
+      // As the table calls it: here it is a system's guide.
+      "System seither geändert",
       "Wartet auf Freigabe",
       "Fertig",
     ]);
+  });
+
+  test("a list that could not be read again is still shown, and says that it may be old", async () => {
+    const { user, queryClient, list } = await open(PAGE);
+    await loaded();
+    list.fails = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: ["ref", SCENARIO] }));
+    expect(await screen.findByText("Die Liste ist vielleicht nicht mehr aktuell.")).toBeTruthy();
+    expect(rows()).toHaveLength(5);
+    list.fails = false;
+    await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    await waitFor(() => expect(screen.queryByText(/vielleicht nicht mehr aktuell/)).toBeNull());
   });
 
   test("a proposal that cannot be read is said so, and nobody is asked what to compare", async () => {
