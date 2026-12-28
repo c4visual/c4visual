@@ -1,0 +1,216 @@
+/** Private opt-in measurement of the drafts (#577). It costs money: no default run, no key search, never in CI. */
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { documentDraftContext } from "@c4visual/context-pack";
+import { classifyFile, compile } from "@c4visual/engine";
+import type { DocumentTarget, DocumentTargetChange, FileSet } from "@c4visual/model";
+import { freezeBudgetRequest } from "../budget-request.ts";
+import { DEFAULT_AI_MODEL } from "../defaults.ts";
+import {
+  type DraftRequestInput,
+  documentDraftRequest,
+  documentDraftResult,
+  OPEN_POINT,
+} from "../document-draft-request.ts";
+import { InterviewAnthropic } from "../interview-anthropic.ts";
+import { DRAFT_CASES, type DraftCase } from "./draft-cases.ts";
+
+const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
+const COMPANY = join(ROOT, "examples/demo-company");
+const PICTURES = join(ROOT, "examples/demo-company-layer/pictures");
+const MAX_OUTPUT_TOKENS = 16_000;
+
+export const DRAFT_HELP = `pnpm eval-drafts --estimate
+pnpm eval-drafts --ack-api-cost --key-env EXPLICIT_ENV_NAME [--model MODEL] [--show]
+
+Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. --estimate builds the same requests, sends nothing and prints their size. --show prints the drafts, for a person to read. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
+
+/** The request of one case, on the demo company's model. */
+export async function draftCaseInput(
+  one: DraftCase,
+  compiled: Awaited<ReturnType<typeof compile>>,
+  files: FileSet,
+): Promise<DraftRequestInput> {
+  const describes = [
+    { target: one.target, ...(one.step === undefined ? {} : { step: one.step }) },
+  ] as DocumentTarget[];
+  const process = compiled.model.elements[one.target as "process:p2p"];
+  const department = process?.kind === "process" ? process.department : undefined;
+  const changes: DocumentTargetChange[] =
+    one.systemBefore === undefined
+      ? []
+      : [
+          {
+            target: one.target as "process:p2p",
+            gone: false,
+            parts: [
+              {
+                name: one.systemBefore.step,
+                state: "changed",
+                facts: [
+                  {
+                    fact: "system",
+                    before: [{ fact: "system", name: one.systemBefore.name }],
+                    after: [{ fact: "system", name: "ERP-System · Einkauf" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ];
+  const revised = one.revises === undefined ? undefined : files.get(one.revises.path);
+  if (one.revises !== undefined && revised === undefined) throw new Error(`No ${one.revises.path}`);
+  return {
+    locale: "de",
+    kind: one.kind,
+    ...(one.revises === undefined
+      ? {}
+      : { revises: { name: one.revises.name, text: revised ?? "" } }),
+    context: documentDraftContext(compiled, { department, describes }, changes),
+    note: one.note,
+    files: await Promise.all(
+      one.files.map(async (file) => {
+        const pictures = await Promise.all(
+          (file.pictures ?? []).map(async (name) => {
+            const content = await readFile(join(PICTURES, name));
+            return {
+              hash: createHash("sha256").update(content).digest("hex"),
+              type: "image/png",
+              content,
+              chosen: true,
+            };
+          }),
+        );
+        return {
+          name: file.name,
+          type: file.pdf !== undefined ? "pdf" : file.markdown !== undefined ? "word" : "picture",
+          content: file.pdf,
+          markdown: file.markdown?.replace("{0}", `picture:${pictures[0]?.hash}`),
+          pictures,
+        } as const;
+      }),
+    ),
+  };
+}
+
+export async function demoCompany(): Promise<FileSet> {
+  const names = (await readdir(COMPANY, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(COMPANY.length + 1)
+        .replaceAll("\\", "/"),
+    )
+    .filter((name) => classifyFile(name).kind !== "ignored")
+    .sort();
+  return new Map(
+    await Promise.all(
+      names.map(async (name) => [name, await readFile(join(COMPANY, name), "utf8")] as const),
+    ),
+  );
+}
+
+/** What a draft lacks of what its case asks for. */
+export function draftCaseProblems(
+  one: DraftCase,
+  result: ReturnType<typeof documentDraftResult>,
+): string[] {
+  if (result === undefined) return ["no usable answer"];
+  const { markdown, name, contradictions } = result;
+  const open = markdown.split(OPEN_POINT.de).length - 1;
+  return [
+    ...one.holds.filter((word) => !markdown.includes(word)).map((word) => `lacks ${word}`),
+    ...one.lacks
+      .filter((word) => `${name}\n${markdown}`.includes(word))
+      .map((word) => `says ${word}`),
+    ...(contradictions.length < one.contradictions ? ["names no contradiction"] : []),
+    ...(open < one.open ? ["marks no open point"] : []),
+  ];
+}
+
+export async function executeDraftCli(
+  args: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+  print: (text: string) => void = console.log,
+  transport?: typeof fetch,
+): Promise<number> {
+  const value = (name: string) => {
+    const at = args.indexOf(name);
+    return at === -1 ? undefined : args[at + 1];
+  };
+  const estimate = args.includes("--estimate");
+  const variable = value("--key-env");
+  if (!estimate && (!args.includes("--ack-api-cost") || variable === undefined)) {
+    print(DRAFT_HELP);
+    return args.includes("--help") ? 0 : 2;
+  }
+  if (!estimate && (environment.CI || environment.GITHUB_ACTIONS)) {
+    print("No paid run in CI.");
+    return 2;
+  }
+  const model = value("--model") ?? DEFAULT_AI_MODEL;
+  const files = await demoCompany();
+  const compiled = await compile(files);
+  const settings = { model, effort: "medium", maxOutputTokens: MAX_OUTPUT_TOKENS } as const;
+  const cases = await Promise.all(
+    DRAFT_CASES.map(async (one) => {
+      const input = await draftCaseInput(one, compiled, files);
+      return {
+        one,
+        input,
+        request: freezeBudgetRequest(documentDraftRequest(settings, input)).request,
+      };
+    }),
+  );
+  if (estimate) {
+    for (const { one, input, request } of cases) {
+      const text = JSON.stringify(request, (key, item) => (key === "data" ? "" : item)).length;
+      const pictures = input.files.reduce((sum, file) => sum + file.pictures.length, 0);
+      print(
+        `${one.id}: ${text} characters of text, ${pictures} pictures, ${input.files.filter((file) => file.type === "pdf").length} PDF`,
+      );
+    }
+    return 0;
+  }
+  const key = environment[variable as string];
+  if (!key) {
+    print("The named key variable is empty.");
+    return 2;
+  }
+  const anthropic = new InterviewAnthropic({
+    apiKey: key,
+    timeoutMs: 300_000,
+    ...(transport === undefined ? {} : { fetch: transport }),
+  });
+  let failed = false;
+  const total = { input: 0, output: 0 };
+  // One after the other: the limits of a small account, and a clear order of the output.
+  for (const { one, input, request } of cases) {
+    const { message, usage, problem } = await anthropic.generate(request, {
+      signal: new AbortController().signal,
+    });
+    const answer = (message?.content ?? [])
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("");
+    const result = documentDraftResult(answer, input);
+    const problems = problem === undefined ? draftCaseProblems(one, result) : [problem];
+    failed ||= problems.length > 0;
+    const sent =
+      (usage?.inputTokens ?? 0) +
+      (usage?.cacheReadInputTokens ?? 0) +
+      (usage?.cacheCreationInputTokens ?? 0);
+    total.input += sent;
+    total.output += usage?.outputTokens ?? 0;
+    print(
+      `${one.id}: ${problems.length === 0 ? "ok" : problems.join(", ")} · ${sent} in, ${usage?.outputTokens ?? 0} out`,
+    );
+    if (args.includes("--show") && result !== undefined) print(JSON.stringify(result, null, 2));
+  }
+  print(`${model}, all cases: ${total.input} input tokens, ${total.output} output tokens`);
+  return failed ? 1 : 0;
+}
+
+if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1])
+  process.exitCode = await executeDraftCli(process.argv.slice(2), process.env);
