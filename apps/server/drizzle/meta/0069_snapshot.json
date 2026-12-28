@@ -1,5 +1,5 @@
 {
-  "id": "691f937e-dec2-4968-b2b1-91ff44976cb2",
+  "id": "448c29cc-7c8c-4ec4-ba60-74f356471de0",
   "prevId": "fedc0070-c5de-42bb-a074-98a15dac5546",
   "version": "7",
   "dialect": "postgresql",
@@ -3492,7 +3492,7 @@
         },
         "knowledge_jobs_reason_check": {
           "name": "knowledge_jobs_reason_check",
-          "value": "\"knowledge_jobs\".\"reason\" is null or \"knowledge_jobs\".\"reason\" in ('unreachable', 'stalled', 'refused', 'error', 'file-needed-again')"
+          "value": "\"knowledge_jobs\".\"reason\" is null or \"knowledge_jobs\".\"reason\" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-needed-again')"
         },
         "knowledge_jobs_lease_check": {
           "name": "knowledge_jobs_lease_check",

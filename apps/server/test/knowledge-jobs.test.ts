@@ -17,21 +17,23 @@ const START = Date.parse("2026-12-28T08:00:00Z");
 const NEVER = new AbortController().signal;
 
 /** A kind that takes every batch and writes down what happens to it. */
-function recorder(overrides: Partial<KnowledgeJobHandler> = {}) {
+function recorder(database: TestDatabase, overrides: Partial<KnowledgeJobHandler> = {}) {
   const stored: number[] = [];
   const events: string[] = [];
   const handler: KnowledgeJobHandler = {
-    ...selfTest,
+    ...selfTest(database.db),
     maxWaitMs: Number.MAX_SAFE_INTEGER / 1e6,
     limits: () => ({ batches: 100, pictures: 2 }),
     addPicture: async () => ({ answer: { hash: "a".repeat(64) } }),
-    checkBatch: async (_job, _number, body) => body,
-    storeBatch: async (_tx, _job, number) => {
+    addBatch: async (_job, number, _body, counted) => {
+      await database.db.transaction(counted);
       stored.push(number);
+      return "stored";
     },
-    complete: async () => true,
-    failed: async () => {
-      events.push("failed");
+    end: async (_job, how, settled) => {
+      await database.db.transaction(settled);
+      events.push(how);
+      return true;
     },
     ...overrides,
   };
@@ -51,7 +53,7 @@ function process(database: TestDatabase, clock: { now: number }, handler: Knowle
 async function setUp(overrides: Partial<KnowledgeJobHandler> = {}) {
   const database = await newDatabase();
   const clock = { now: START };
-  const { handler, stored, events } = recorder(overrides);
+  const { handler, stored, events } = recorder(database, overrides);
   const jobs = process(database, clock, handler);
   await jobs.watch();
   /** Time passes while the server watches. */
@@ -73,7 +75,7 @@ async function setUp(overrides: Partial<KnowledgeJobHandler> = {}) {
     return job;
   };
   const restarted = () => process(database, clock, handler);
-  return { database, clock, jobs, stored, events, pass, take, row, restarted };
+  return { database, handler, clock, jobs, stored, events, pass, take, row, restarted };
 }
 
 const refused = (refusal: string) =>
@@ -96,9 +98,13 @@ describe("batches", () => {
   });
 
   test("a gap, a batch too many and one the kind does not take are refused", async () => {
-    const { jobs, stored, take } = await setUp({
+    const { handler, jobs, stored, take } = await setUp({
       limits: () => ({ batches: 1, pictures: 0 }),
-      checkBatch: async (_job, _number, body) => (body === "good" ? body : null),
+    });
+    const { addBatch } = handler;
+    Object.assign(handler, {
+      addBatch: (...args: Parameters<typeof addBatch>) =>
+        args[2] === "good" ? addBatch(...args) : Promise.resolve("refused"),
     });
     await jobs.addSelfTest(null);
     const held = await take();
@@ -112,9 +118,14 @@ describe("batches", () => {
 
   test("a failing store counts nothing: the same batch can come again", async () => {
     let broken = true;
-    const { jobs, take, row } = await setUp({
-      storeBatch: async () => {
-        if (broken) throw new Error("disk full");
+    const { database, handler, jobs, take, row } = await setUp();
+    Object.assign(handler, {
+      addBatch: async (...[, , , counted]: Parameters<KnowledgeJobHandler["addBatch"]>) => {
+        await database.db.transaction(async (tx) => {
+          await counted(tx);
+          if (broken) throw new Error("disk full");
+        });
+        return "stored";
       },
     });
     await jobs.addSelfTest(null);
@@ -125,6 +136,20 @@ describe("batches", () => {
     await jobs.addBatch(held, 1, {});
     expect((await row()).lastBatch).toBe(1);
   });
+});
+
+test.each(["batch", "picture"])("a limit met with a %s ends the job for good", async (what) => {
+  const { jobs, take, row, events } = await setUp({
+    addBatch: async () => "ended",
+    addPicture: async () => "ended",
+  });
+  await jobs.addSelfTest(null);
+  const held = await take();
+  const sent =
+    what === "batch" ? jobs.addBatch(held, 1, {}) : jobs.addPicture(held, Buffer.from("x"));
+  await expect(sent).rejects.toEqual(refused("limit"));
+  expect(await row()).toMatchObject({ status: "failed", reason: "limit", failures: 0 });
+  expect(events).toEqual(["failed"]);
 });
 
 describe("the container stops", () => {
@@ -302,9 +327,9 @@ describe("the line", () => {
   test("a job given to a request that has gone meanwhile goes back without a failure", async () => {
     const gone = new AbortController();
     const { jobs, row } = await setUp({
-      offer: (job) => {
+      offer: () => {
         gone.abort();
-        return selfTest.offer(job);
+        return { kind: "self-test", parameters: { challenge: "0".repeat(64), batches: 1 } };
       },
     });
     await jobs.addSelfTest(null);
@@ -326,11 +351,11 @@ describe("the line", () => {
     const subject = "11111111-1111-4111-8111-111111111111";
     const parameters = { challenge: "0".repeat(64), batches: 1 };
     await jobs.add({ kind: "self-test", parameters, subject, createdBy: null });
-    expect(await jobs.isHeld(subject)).toBe(true);
+    expect(await jobs.heldSubjects()).toEqual(new Set([subject]));
     const held = await take();
-    expect(await jobs.isHeld(subject)).toBe(true);
+    expect(await jobs.heldSubjects()).toEqual(new Set([subject]));
     await jobs.end(held, { outcome: "done" });
-    expect(await jobs.isHeld(subject)).toBe(false);
+    expect(await jobs.heldSubjects()).toEqual(new Set());
   });
 
   test("ended jobs are deleted after 30 days, open ones never", async () => {

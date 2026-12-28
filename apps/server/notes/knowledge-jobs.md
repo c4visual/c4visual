@@ -24,12 +24,13 @@ expensive done.
   ends it with `file-needed-again`. At the start all of them end, the waiting ones, too.
 - A job given to a request that has gone meanwhile goes back without a failure.
 
-**Batches** are checked outside a transaction (a check may take seconds), then stored and counted in one: number and
-content cannot drift apart. The same number again is answered as the first time.
-
-**A kind of job** is a `KnowledgeJobHandler` (`kinds.ts`). It gets foreign input and answers "taken" or "not taken"; the
-container learns a fixed code, never a reason in words. `failed` drops what the job filled. The row keeps parameters and a
-short memory (`kept`), never a text or picture. `KnowledgeJobs.isHeld(subject)` says whether a prepared state is still being filled.
+**A kind of job** is a `KnowledgeJobHandler` (`kinds.ts`). It gets foreign input and answers "stored", "refused" or
+"ended" (a limit is reached, so the job ends for good); the container learns a fixed code, never a reason in words. The
+handler opens its transactions itself, because a check may take seconds, and runs the function it is handed (`Within`) as
+the last step in them: that one counts the batch or ends the job, and throws when the run has lost it. So content and
+number cannot drift apart. **Lock order:** first what the job fills, then the job's row. The entrance of #660 has the same
+parameter (`within`). The same number again is answered as the first time. The row keeps parameters and a short memory
+(`kept`), never a text or picture. `KnowledgeJobs.heldSubjects()` names the prepared states that are still being filled.
 
 **Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
 reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.

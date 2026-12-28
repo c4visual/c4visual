@@ -809,6 +809,7 @@
       "reason": {
         "error": "Der Container konnte den Auftrag nicht erledigen.",
         "fileNeededAgain": "Die Datei wird noch einmal gebraucht.",
+        "limit": "Eine Grenze dieser Installation war erreicht.",
         "refused": "Der Server hat das Ergebnis nicht angenommen.",
         "stalled": "Der Auftrag kam nicht voran.",
         "unreachable": "Der Container war nicht erreichbar."

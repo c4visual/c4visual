@@ -809,6 +809,7 @@
       "reason": {
         "error": "The container could not do the job.",
         "fileNeededAgain": "The file is needed again.",
+        "limit": "A limit of this install was reached.",
         "refused": "The server did not accept the result.",
         "stalled": "The job did not get on.",
         "unreachable": "The container could not be reached."

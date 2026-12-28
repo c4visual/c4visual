@@ -37,6 +37,7 @@ const REASON_LABELS = {
   stalled: "admin.knowledge.reason.stalled",
   refused: "admin.knowledge.reason.refused",
   error: "admin.knowledge.reason.error",
+  limit: "admin.knowledge.reason.limit",
   "file-needed-again": "admin.knowledge.reason.fileNeededAgain",
 } as const satisfies Record<KnowledgeJobReason, string>;
 

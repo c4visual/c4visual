@@ -10,15 +10,28 @@ import {
   type KnowledgePictureAnswer,
   type KnowledgeRefusal,
 } from "@c4visual/api-contract";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lt, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { findErrorCode } from "../db/errors.ts";
 import { knowledgeJobs } from "../db/schema.ts";
 import {
-  KNOWLEDGE_JOB_HANDLERS,
   type KnowledgeJobHandler,
   type KnowledgeJobRow,
+  knowledgeJobHandlers,
   SELF_TEST_BATCHES,
+  type TakenBatch,
 } from "./kinds.ts";
 
 /** How often leases are looked at. */
@@ -76,7 +89,7 @@ export class KnowledgeJobs {
 
   constructor(options: KnowledgeJobsOptions) {
     this.#options = options;
-    this.#handlers = options.handlers ?? KNOWLEDGE_JOB_HANDLERS;
+    this.#handlers = options.handlers ?? knowledgeJobHandlers(options.db);
   }
 
   #now(): Date {
@@ -120,14 +133,13 @@ export class KnowledgeJobs {
     }
   }
 
-  /** Whether a job that waits or runs fills `subject`: it must stay until the job has ended. */
-  async isHeld(subject: string): Promise<boolean> {
-    const [row] = await this.#options.db
-      .select({ id: knowledgeJobs.id })
+  /** What the jobs that wait or run fill: it must stay until they have ended. */
+  async heldSubjects(): Promise<ReadonlySet<string>> {
+    const rows = await this.#options.db
+      .select({ subject: knowledgeJobs.subject })
       .from(knowledgeJobs)
-      .where(and(eq(knowledgeJobs.subject, subject), inArray(knowledgeJobs.status, [...OPEN])))
-      .limit(1);
-    return row !== undefined;
+      .where(and(isNotNull(knowledgeJobs.subject), inArray(knowledgeJobs.status, [...OPEN])));
+    return new Set(rows.flatMap(({ subject }) => (subject === null ? [] : [subject])));
   }
 
   /** What an admin sees: the open jobs and the last self-test that ended. */
@@ -223,7 +235,9 @@ export class KnowledgeJobs {
       .where(and(this.#mine(held), lt(knowledgeJobs.pictures, handler.limits(before).pictures)))
       .returning();
     if (job === undefined) throw new KnowledgeRefused("limit");
-    const { answer, kept } = await handler.addPicture(job, bytes);
+    const taken = await handler.addPicture(job, bytes);
+    if (taken === "ended") return this.#endAtLimit(job);
+    const { answer, kept } = taken;
     if (kept !== undefined) await db.update(knowledgeJobs).set({ kept }).where(this.#mine(held));
     return answer;
   }
@@ -236,33 +250,46 @@ export class KnowledgeJobs {
     if (!follows(before, number)) return;
     const handler = this.#handlers[before.kind];
     if (number > handler.limits(before).batches) throw new KnowledgeRefused("limit");
-    const checked = await handler.checkBatch(before, number, body);
-    if (checked === null) throw new KnowledgeRefused("batch");
-    await db.transaction(async (tx) => {
-      const job = await this.#lock(tx, held);
-      if (!follows(job, number)) return;
-      await handler.storeBatch(tx, job, number, checked);
-      await tx
-        .update(knowledgeJobs)
-        .set({ lastBatch: number, failures: 0, ...this.#progress(this.#now()) })
-        .where(eq(knowledgeJobs.id, job.id));
-    });
+    let taken: TakenBatch;
+    try {
+      taken = await handler.addBatch(before, number, body, async (tx) => {
+        const counted = await tx
+          .update(knowledgeJobs)
+          .set({ lastBatch: number, failures: 0, ...this.#progress(this.#now()) })
+          .where(and(this.#mine(held), eq(knowledgeJobs.lastBatch, number - 1)))
+          .returning({ id: knowledgeJobs.id });
+        if (counted.length > 0) return;
+        const [job] = await tx.select().from(knowledgeJobs).where(this.#mine(held));
+        throw job === undefined ? new KnowledgeRefused("lease-lost") : new StoredMeanwhile();
+      });
+    } catch (error) {
+      // The same batch came twice at once, and the other one was faster.
+      if (error instanceof StoredMeanwhile) return;
+      throw error;
+    }
+    if (taken === "ended") return this.#endAtLimit(before);
+    if (taken === "refused") throw new KnowledgeRefused("batch");
   }
 
   /** The container has finished the job or given it up. */
   async end(held: HeldJob, request: EndJobRequest): Promise<void> {
-    const ended = await this.#options.db.transaction(async (tx) => {
-      const job = await this.#lock(tx, held);
-      if (request.outcome === "failed") return this.#fail(tx, job, request.reason);
-      if (!(await this.#handlers[job.kind].complete(tx, job)))
-        throw new KnowledgeRefused("incomplete");
-      await tx
-        .update(knowledgeJobs)
-        .set({ status: "done", endedAt: this.#now(), ...NO_LEASE })
-        .where(eq(knowledgeJobs.id, job.id));
-      return { job: job.id, kind: job.kind, status: "done" as const };
-    });
-    this.#options.log.info(ended, "knowledge job ended");
+    const [job] = await this.#options.db
+      .select()
+      .from(knowledgeJobs)
+      .where(this.#mine(held))
+      .limit(1);
+    if (job === undefined) throw new KnowledgeRefused("lease-lost");
+    if (request.outcome === "failed") await this.#fail(job, request.reason);
+    else {
+      const complete = await this.#handlers[job.kind].end(job, "complete", (tx) =>
+        this.#settle(tx, job, { status: "done", endedAt: this.#now() }),
+      );
+      if (!complete) throw new KnowledgeRefused("incomplete");
+      this.#options.log.info(
+        { job: job.id, kind: job.kind, status: "done" },
+        "knowledge job ended",
+      );
+    }
     this.#wake();
   }
 
@@ -285,29 +312,15 @@ export class KnowledgeJobs {
         .where(eq(knowledgeJobs.status, "running"));
     }
     const expired = await db
-      .select({ id: knowledgeJobs.id })
+      .select()
       .from(knowledgeJobs)
       .where(and(eq(knowledgeJobs.status, "running"), lt(knowledgeJobs.leaseUntil, now)));
-    for (const { id } of expired) {
-      const taken = await db.transaction(async (tx) => {
-        const [job] = await tx
-          .select()
-          .from(knowledgeJobs)
-          .where(
-            and(
-              eq(knowledgeJobs.id, id),
-              eq(knowledgeJobs.status, "running"),
-              lt(knowledgeJobs.leaseUntil, now),
-            ),
-          )
-          .for("update");
-        if (job === undefined) return null;
-        const stalled =
-          job.progressAt !== null &&
-          job.progressAt.getTime() <= now.getTime() - KNOWLEDGE_TIMES.stall;
-        return this.#fail(tx, job, stalled ? "stalled" : "unreachable");
-      });
-      if (taken !== null) this.#options.log.warn(taken, "knowledge job taken back");
+    for (const job of expired) {
+      const stalled =
+        job.progressAt !== null &&
+        job.progressAt.getTime() <= now.getTime() - KNOWLEDGE_TIMES.stall;
+      // Renewed or ended since it was read: then it is left alone.
+      await this.#fail(job, stalled ? "stalled" : "unreachable", now).catch(ignoreLost);
     }
     await this.#endUnwanted(now);
     if (now.getTime() - this.#prunedAt >= PRUNE_MS) {
@@ -330,13 +343,10 @@ export class KnowledgeJobs {
   /** At the start: a file that was passing through is gone, so its job cannot go on. */
   async #endCutOff(): Promise<void> {
     const cutOff = await this.#options.db
-      .select({ id: knowledgeJobs.id })
+      .select()
       .from(knowledgeJobs)
       .where(and(eq(knowledgeJobs.passesInput, true), inArray(knowledgeJobs.status, [...OPEN])));
-    await this.#endAll(
-      cutOff.map(({ id }) => id),
-      "file-needed-again",
-    );
+    for (const job of cutOff) await this.#endFailed(job, "file-needed-again").catch(ignoreLost);
   }
 
   /** Jobs that waited longer than their kind makes sense for: nobody looks for a self-test's answer days later. */
@@ -344,7 +354,7 @@ export class KnowledgeJobs {
     for (const [kind, handler] of Object.entries(this.#handlers)) {
       if (handler.maxWaitMs === undefined) continue;
       const waited = await this.#options.db
-        .select({ id: knowledgeJobs.id })
+        .select()
         .from(knowledgeJobs)
         .where(
           and(
@@ -353,53 +363,64 @@ export class KnowledgeJobs {
             lt(knowledgeJobs.createdAt, new Date(now.getTime() - handler.maxWaitMs)),
           ),
         );
-      await this.#endAll(
-        waited.map(({ id }) => id),
-        "unreachable",
-      );
-    }
-  }
-
-  async #endAll(ids: readonly string[], reason: KnowledgeJobReason): Promise<void> {
-    for (const id of ids) {
-      await this.#options.db.transaction(async (tx) => {
-        const [job] = await tx
-          .select()
-          .from(knowledgeJobs)
-          .where(and(eq(knowledgeJobs.id, id), inArray(knowledgeJobs.status, [...OPEN])))
-          .for("update");
-        if (job !== undefined) await this.#endFailed(tx, job, reason);
-      });
-      this.#options.log.warn({ job: id, reason }, "knowledge job ended");
+      for (const job of waited) await this.#endFailed(job, "unreachable").catch(ignoreLost);
     }
   }
 
   /** One failure more: the job waits again, or it was the last one it may have. */
-  async #fail(tx: Database, job: KnowledgeJobRow, reason: KnowledgeJobReason) {
-    const seen = { job: job.id, kind: job.kind, reason };
+  async #fail(job: KnowledgeJobRow, reason: KnowledgeJobReason, expiredAt?: Date): Promise<void> {
     if (job.passesInput) {
       // What the container says about the file counts; for everything else the file is missing now.
-      const why = reason === "error" || reason === "refused" ? reason : "file-needed-again";
-      await this.#endFailed(tx, job, why);
-      return { ...seen, reason: why, status: "failed" as const };
+      const own = reason === "error" || reason === "refused";
+      return this.#endFailed(job, own ? reason : "file-needed-again", expiredAt);
     }
-    if (job.failures + 1 >= KNOWLEDGE_MAX_FAILURES) {
-      await this.#endFailed(tx, job, reason);
-      return { ...seen, status: "failed" as const };
-    }
-    await tx
-      .update(knowledgeJobs)
-      .set({ status: "waiting", failures: job.failures + 1, reason, ...NO_LEASE })
-      .where(eq(knowledgeJobs.id, job.id));
-    return { ...seen, status: "waiting" as const };
+    if (job.failures + 1 >= KNOWLEDGE_MAX_FAILURES) return this.#endFailed(job, reason, expiredAt);
+    const again = { status: "waiting", failures: job.failures + 1, reason } as const;
+    await this.#settle(this.#options.db, job, again, expiredAt);
+    this.#options.log.warn(
+      { job: job.id, kind: job.kind, reason, failures: again.failures },
+      "knowledge job failed, waits again",
+    );
   }
 
-  async #endFailed(tx: Database, job: KnowledgeJobRow, reason: KnowledgeJobReason): Promise<void> {
-    await this.#handlers[job.kind].failed(tx, job);
-    await tx
+  async #endFailed(
+    job: KnowledgeJobRow,
+    reason: KnowledgeJobReason,
+    expiredAt?: Date,
+  ): Promise<void> {
+    await this.#handlers[job.kind].end(job, "failed", (tx) =>
+      this.#settle(tx, job, { status: "failed", reason, endedAt: this.#now() }, expiredAt),
+    );
+    this.#options.log.warn({ job: job.id, kind: job.kind, reason }, "knowledge job failed");
+  }
+
+  /** What the job fills takes nothing more: the job ends for good, and the container hears why. */
+  async #endAtLimit(job: KnowledgeJobRow): Promise<never> {
+    await this.#endFailed(job, "limit");
+    this.#wake();
+    throw new KnowledgeRefused("limit");
+  }
+
+  /** Takes the job from the run that `job` was read with, and from no later one. */
+  async #settle(
+    tx: Database,
+    job: KnowledgeJobRow,
+    values: Partial<KnowledgeJobRow>,
+    expiredAt?: Date,
+  ): Promise<void> {
+    const settled = await tx
       .update(knowledgeJobs)
-      .set({ status: "failed", reason, endedAt: this.#now(), ...NO_LEASE })
-      .where(eq(knowledgeJobs.id, job.id));
+      .set({ ...values, lease: null, leaseUntil: null })
+      .where(
+        and(
+          eq(knowledgeJobs.id, job.id),
+          eq(knowledgeJobs.status, job.status),
+          job.lease === null ? isNull(knowledgeJobs.lease) : eq(knowledgeJobs.lease, job.lease),
+          expiredAt === undefined ? undefined : lt(knowledgeJobs.leaseUntil, expiredAt),
+        ),
+      )
+      .returning({ id: knowledgeJobs.id });
+    if (settled.length === 0) throw new KnowledgeRefused("lease-lost");
   }
 
   // ------------------------------------------------------------------------------------------------- leases
@@ -473,12 +494,6 @@ export class KnowledgeJobs {
     );
   }
 
-  async #lock(tx: Database, held: HeldJob): Promise<KnowledgeJobRow> {
-    const [job] = await tx.select().from(knowledgeJobs).where(this.#mine(held)).for("update");
-    if (job === undefined) throw new KnowledgeRefused("lease-lost");
-    return job;
-  }
-
   #progress(now: Date) {
     return { progressAt: now, leaseUntil: new Date(now.getTime() + KNOWLEDGE_TIMES.lease) };
   }
@@ -503,6 +518,14 @@ export class KnowledgeJobs {
 }
 
 const NO_LEASE = { lease: null, leaseUntil: null } as const;
+
+/** Undoes a batch that another request has stored meanwhile. */
+class StoredMeanwhile extends Error {}
+
+/** For work beside a run: that the run was faster is no error. */
+function ignoreLost(error: unknown): void {
+  if (!(error instanceof KnowledgeRefused)) throw error;
+}
 
 /** Whether `number` is the next batch of the job; `false`: it is stored already. */
 function follows(job: KnowledgeJobRow, number: number): boolean {

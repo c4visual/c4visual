@@ -28,7 +28,7 @@ CREATE TABLE "knowledge_jobs" (
 	CONSTRAINT "knowledge_jobs_kind_check" CHECK ("knowledge_jobs"."kind" in ('self-test')),
 	CONSTRAINT "knowledge_jobs_lane_check" CHECK ("knowledge_jobs"."lane" in ('wiki', 'other')),
 	CONSTRAINT "knowledge_jobs_status_check" CHECK ("knowledge_jobs"."status" in ('waiting', 'running', 'done', 'failed')),
-	CONSTRAINT "knowledge_jobs_reason_check" CHECK ("knowledge_jobs"."reason" is null or "knowledge_jobs"."reason" in ('unreachable', 'stalled', 'refused', 'error', 'file-needed-again')),
+	CONSTRAINT "knowledge_jobs_reason_check" CHECK ("knowledge_jobs"."reason" is null or "knowledge_jobs"."reason" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-needed-again')),
 	CONSTRAINT "knowledge_jobs_lease_check" CHECK (("knowledge_jobs"."status" = 'running') = ("knowledge_jobs"."lease" is not null and "knowledge_jobs"."lease_until" is not null))
 );
 --> statement-breakpoint

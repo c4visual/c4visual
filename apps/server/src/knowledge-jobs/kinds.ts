@@ -14,15 +14,23 @@ import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
 
 export type KnowledgeJobRow = typeof knowledgeJobs.$inferSelect;
 
-/** What a checked picture means for its job; `kept` replaces what the job remembers. */
-export interface TakenPicture {
-  readonly answer: KnowledgePictureAnswer;
-  readonly kept?: unknown;
-}
+/**
+ * Counts what a handler stores, in the handler's own transaction and as its last step, so that content and job cannot
+ * drift apart. It throws when the job is not the run's any more, and the handler lets everything be undone.
+ */
+export type Within = (tx: Database) => Promise<void>;
+
+/** `ended`: what the job fills has reached a limit and takes nothing more, so trying again helps nobody. */
+export type TakenPicture =
+  { readonly answer: KnowledgePictureAnswer; readonly kept?: unknown } | "ended";
+export type TakenBatch = "stored" | "refused" | "ended";
 
 /**
  * What the server does with what the container sends for one kind of job. Everything it gets is foreign input:
- * a kind that does not know what it was sent refuses it (`false`), and the container never learns more than that.
+ * a kind that does not know what it was sent refuses it, and the container never learns more than that.
+ *
+ * A handler opens its transactions itself, because checking may take seconds and holds no connection meanwhile. It locks
+ * what the job fills first and the job's row last, through {@link Within}: never the other way round.
  */
 export interface KnowledgeJobHandler {
   readonly lane: KnowledgeLane;
@@ -36,17 +44,18 @@ export interface KnowledgeJobHandler {
   offer(job: KnowledgeJobRow): KnowledgeJobOffer["job"];
   /** Cleans a picture and puts it where the job's batches may name it. */
   addPicture(job: KnowledgeJobRow, bytes: Buffer): Promise<TakenPicture>;
+  /** Checks batch `number` and stores it together with `counted`, or not at all. */
+  addBatch(
+    job: KnowledgeJobRow,
+    number: number,
+    body: unknown,
+    counted: Within,
+  ): Promise<TakenBatch>;
   /**
-   * Checks a batch, which may take seconds, so no transaction is open and no row locked. Answers what
-   * {@link storeBatch} needs, or `null` for a batch it does not take.
+   * Ends what the job filled, together with `settled`: read to its end, or failed for good. `false`: it is not complete.
+   * What has ended before stays as it is; `settled` runs all the same.
    */
-  checkBatch(job: KnowledgeJobRow, number: number, body: unknown): Promise<unknown | null>;
-  /** Stores a checked batch in the transaction that also counts it. */
-  storeBatch(tx: Database, job: KnowledgeJobRow, number: number, checked: unknown): Promise<void>;
-  /** Whether everything is there when the container says "done"; ends what the job filled. */
-  complete(tx: Database, job: KnowledgeJobRow): Promise<boolean>;
-  /** The job failed for good: drops or closes what it filled. */
-  failed(tx: Database, job: KnowledgeJobRow): Promise<void>;
+  end(job: KnowledgeJobRow, how: "complete" | "failed", settled: Within): Promise<boolean>;
 }
 
 /** A cleaned picture's address, or why there is none (`pictures/clean.ts`). */
@@ -77,7 +86,7 @@ export function selfTestAnswer(challenge: string, number: number): string {
  * container proves with each batch that it got the job's random number, and with the last one that it got the
  * address of the picture as the server cleaned it. Nothing of it is kept.
  */
-export const selfTest: KnowledgeJobHandler = {
+export const selfTest = (db: Database): KnowledgeJobHandler => ({
   lane: "other",
   passesInput: false,
   maxWaitMs: 5 * 60_000,
@@ -88,24 +97,27 @@ export const selfTest: KnowledgeJobHandler = {
     if ("lost" in cleaned) return { answer: { lost: cleaned.lost } };
     return { answer: { hash: cleaned.hash }, kept: { picture: cleaned.hash } };
   },
-  async checkBatch(job, number, body) {
+  async addBatch(job, number, body, counted) {
     const parsed = SelfTestBatch.safeParse(body);
-    if (!parsed.success) return null;
+    if (!parsed.success) return "refused";
     const { challenge, batches } = SelfTestParameters.parse(job.parameters);
-    if (parsed.data.answer !== selfTestAnswer(challenge, number)) return null;
+    if (parsed.data.answer !== selfTestAnswer(challenge, number)) return "refused";
     const sent = (job.kept as { readonly picture?: string } | null)?.picture ?? null;
     // Only the last batch names the picture, and only the address the server gave.
-    const expected = number === batches ? sent : null;
-    if (parsed.data.picture !== expected || (number === batches && sent === null)) return null;
-    return parsed.data;
+    const isLast = number === batches;
+    if (parsed.data.picture !== (isLast ? sent : null) || (isLast && sent === null))
+      return "refused";
+    await db.transaction(counted);
+    return "stored";
   },
-  async storeBatch() {},
-  async complete(_tx, job) {
-    return job.lastBatch === SelfTestParameters.parse(job.parameters).batches;
+  async end(job, how, settled) {
+    if (how === "complete" && job.lastBatch !== SelfTestParameters.parse(job.parameters).batches)
+      return false;
+    await db.transaction(settled);
+    return true;
   },
-  async failed() {},
-};
+});
 
-export const KNOWLEDGE_JOB_HANDLERS: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> = {
-  "self-test": selfTest,
-};
+export const knowledgeJobHandlers = (
+  db: Database,
+): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({ "self-test": selfTest(db) });
