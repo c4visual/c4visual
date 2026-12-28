@@ -519,9 +519,9 @@ function gitClient(token) {
 
 /**
  * Git access (ADR-0024, docs/operate/git-and-mirror.md "Git access"): an API token, a clone of
- * main, one pushed commit (a comment line, so the gate finds no new error) that passes the hooks
- * in the read-only container, and a fetch of it into an empty repository. Returns the pushed
- * commit and the git client with the token.
+ * main, one push (a comment line, so the gate finds no new error, brought by a merge, which leaves a row in
+ * `pushed_merges`) that passes the hooks in the read-only container, and a fetch of it into an empty repository. Returns the
+ * pushed commit and the git client with the token.
  */
 async function gitPush(cookie, uploaded) {
   const created = await request("POST", "/api/v1/api-tokens", {
@@ -539,8 +539,11 @@ async function gitPush(cookie, uploaded) {
     "git clone over HTTP gets main at the uploaded commit",
   );
 
+  await git(clone, ["checkout", "--quiet", "-b", "smoke"]);
   appendFileSync(path.join(clone, "catalog", "actors.c4v"), "\n// Smoke test: a pushed commit\n");
   await git(clone, ["commit", "--quiet", "-am", "Smoke test: a push"]);
+  await git(clone, ["checkout", "--quiet", "main"]);
+  await git(clone, ["merge", "--quiet", "--no-ff", "-m", "Smoke test: a merge", "smoke"]);
   const pushed = await git(clone, ["rev-parse", "HEAD"]);
   await git(clone, ["push", "--quiet", "origin", "main"]);
   const refs = await request("GET", "/api/v1/refs", { cookie });
