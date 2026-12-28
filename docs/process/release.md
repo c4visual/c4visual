@@ -242,7 +242,9 @@ in a migration, or a jump would miss it.
 The upgrade is tested from the newest release and from the last release of each earlier minor down to the
 **oldest tested release**, today 0.4.0: `OLDEST_TESTED_RELEASE` in
 [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs). The install guide names it and tells an older
-install to take its backup and try a copy first. A required stop, with a start-up check that refuses, comes
+install to take its backup and try a copy first. A published release is a starting release from the day it is out, whatever the changelog says (the
+script asks the registry). Before a tag, read in the log of the Docker job which versions it started from (`Upgrading from …`): from 0.6.2 to #738 the newest one was
+left out without a word while `## Unreleased` was empty. A required stop, with a start-up check that refuses, comes
 only with a migration that needs one.
 
 ## Release notes

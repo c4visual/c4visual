@@ -245,8 +245,8 @@ install does with a release, also one that skips some
 - **The starting releases** come from `CHANGELOG.md` (`testedReleases` and `previousReleases` in
   [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the newest release and the last one of
   each earlier minor, down to the oldest tested release
-  ([release.md](release.md#which-releases-upgrade-directly)). The newest is the root version while
-  `## Unreleased` has entries; otherwise, as on the commit that is tagged, the newest stable
+  ([release.md](release.md#which-releases-upgrade-directly)). The newest is the root version as soon as the registry has its image, also while
+  `## Unreleased` is still empty; on the commit that is tagged, whose version is not out yet, it is the newest stable
   release below it. A version whose image the registry does not have yet (a change merged between
   the release commit and its publication) is passed over for the one before it; any other answer of
   the registry fails the step. `--upgrade-from previous` tests the newest only, `--upgrade-from
