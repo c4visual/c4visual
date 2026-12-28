@@ -191,6 +191,16 @@ function fromPo(text: string): Map<string, string> {
   return new Map([...pages].map(([page, lines]) => [page, lines.join("\n\n")]));
 }
 
+/** Without `<!-- … -->`; one that is never closed is text. */
+const withoutComments = (text: string) =>
+  text
+    .split("<!--")
+    .map((part, at) => {
+      const end = at === 0 ? -1 : part.indexOf("-->");
+      return end >= 0 ? part.slice(end + 3) : at === 0 ? part : `<!--${part}`;
+    })
+    .join("");
+
 /** The real pages, in an order that depends on nothing but their names. */
 export function haystackPages(folder: string): Page[] {
   return filesIn(folder, /\.(?:md|rst|po)$/)
@@ -204,7 +214,7 @@ export function haystackPages(folder: string): Page[] {
               "",
               name.endsWith(".rst")
                 ? fromRst(text)
-                : text.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/<!--[\s\S]*?-->/g, ""),
+                : withoutComments(text.replace(/^---\n[\s\S]*?\n---\n/, "")),
             ],
           ]);
       return [...texts].flatMap(([part, markdown]) =>
