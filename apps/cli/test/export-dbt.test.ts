@@ -5,10 +5,10 @@ import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { exportDbt } from "@c4visual/context-pack";
 import { compile } from "@c4visual/engine";
-import { FolderWorkspace, GitWorkspace } from "@c4visual/workspace";
+import { FolderWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import { parseCommandLine } from "../src/args";
-import { importHistory } from "./git-fixture";
+import { importHistory, initRepository } from "./git-fixture";
 import { CLEAN_FILES, EXAMPLE, EXAMPLE_ARG, runCli, tempDir, tempWorkspace } from "./helpers";
 
 const folder = new FolderWorkspace(EXAMPLE);
@@ -57,7 +57,7 @@ test("files in both languages and with the prefixes are byte-identical to the pa
 
 test("a git ref's file names that commit, as the web's download does", async () => {
   const dir = await tempDir();
-  const git = await GitWorkspace.init(join(dir, "company.git"));
+  const git = await initRepository(join(dir, "company.git"));
   // With the texts of its documents: without one the workspace has an error and exports nothing.
   const upsert = Object.fromEntries(await files);
   for (const { path } of await folder.listDocuments()) {

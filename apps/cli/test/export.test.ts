@@ -4,12 +4,12 @@ import { compile } from "@c4visual/engine";
 import { getResources } from "@c4visual/i18n";
 import { contextArrangement, deriveView, layoutView, type ViewRequest } from "@c4visual/views";
 import { renderViewSvg } from "@c4visual/views/export";
-import { FolderWorkspace, GitWorkspace } from "@c4visual/workspace";
+import { FolderWorkspace } from "@c4visual/workspace";
 import { beforeAll, expect, test } from "vitest";
 import { parseCommandLine } from "../src/args";
 import { viewLabelText } from "../src/commands/export";
 import { EXPORT_VIEW_NAMES } from "../src/export-options";
-import { importHistory } from "./git-fixture";
+import { importHistory, initRepository } from "./git-fixture";
 import { CLEAN_FILES, EXAMPLE, EXAMPLE_ARG, runCli, tempDir, tempWorkspace } from "./helpers";
 
 const example = new FolderWorkspace(EXAMPLE).readFiles().then(compile);
@@ -315,7 +315,7 @@ test("dated output file is UTF8 deterministic and stdout stays a report", async 
 
 test("actual bare-Git ref exports only that immutable commit and names its full hash", async () => {
   const dir = await tempDir();
-  const git = await GitWorkspace.init(join(dir, "company.git"));
+  const git = await initRepository(join(dir, "company.git"));
   const ids = await importHistory(git, {
     base: {
       branch: "main",
