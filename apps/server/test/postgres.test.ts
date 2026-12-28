@@ -376,8 +376,8 @@ describe.skipIf(!adminUrl)("a total that several writes share", () => {
     const store = (maxTotalBytes: number) =>
       new PictureService({
         db,
-        limits: { maxBytes: 1024 * 1024, maxTotalBytes },
-        uses: [],
+        maxBytes: 1024 * 1024,
+        shelves: { document: { maxTotalBytes, uses: async () => new Map() } },
         recordAudit: noAudit,
         log: { info: () => {}, error: () => {} },
       });
