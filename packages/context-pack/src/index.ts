@@ -5,12 +5,7 @@
  * `@c4visual/model`, `@c4visual/i18n` and `@c4visual/diagnostic-text` only.
  */
 
-export {
-  namesIn,
-  type ReviewData,
-  type ReviewInterface,
-  type ReviewSystem,
-} from "./context-elements";
+export type { ReviewData, ReviewInterface, ReviewSystem } from "./context-elements";
 export {
   CONTEXT_PACK_CHUNK_KINDS,
   CONTEXT_PACK_FORMAT,
@@ -67,20 +62,14 @@ export {
   physicalChunkId,
 } from "./physical";
 export {
-  type DescribedProcess,
-  type DescribedStep,
-  PROCESS_CONTEXT_LIMITS,
-  type ProcessContext,
-  type ProcessContextInput,
-  processContext,
-} from "./process-context";
-export {
   TEST_CASE_CONTEXT_FORMAT,
   TEST_CASE_CONTEXT_LIMITS,
   type TestCaseContext,
+  type TestCaseContextInput,
   type TestCaseContextOptions,
   type TestCaseDocument,
   type TestCaseSource,
+  type TestCaseStep,
   type TestCaseTextMissing,
   testCaseContext,
   testCaseContextJson,

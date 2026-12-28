@@ -63,7 +63,6 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
 | `DBT_EXPORT_PATH`, `DBT_SUPPORTED_RANGE`, `DBT_DEFAULT_PREFIX` | `"models/_c4visual.yml"`, `">=1.12.0, <1.13.0"`, `"c4v_"` |
 | `valueStreamReviewContext(compiled, valueStream, { locale })`, `valueStreamReviewJson(context)`, `valueStreamReviewKeys(context)` | A value stream's review context (ADR-0045): stages, the placed core processes (steps with the process each calls, lanes, follow-ups, open hints, Medienbrüche, the other value streams each stands on), the systems, interfaces, data and KPIs they use, the departments, the stream's findings (messages in the locale) and the maturity breakdown, with a `names` map of every key; its compact JSON (what the provider reads, byte-identical per compile and locale); the keys a report point may name. `undefined` for an unknown stream. Caps `VALUE_STREAM_REVIEW_LIMITS` ([review context](notes/value-stream-review.md)) |
 | `testCaseContext(compiled, process, { locale, texts, branches?, textLimit? })`, `testCaseContextJson(context)`, `testCaseDocuments(model, process)` | What the AI reads to draft test cases of a process (#578), its compact JSON, and the documents it names, so the caller knows which texts to load. Limits `TEST_CASE_CONTEXT_LIMITS` ([test case context](notes/test-cases.md)) |
-| `processContext(compiled, process, { branches? })`, `namesIn(model, body)` | One process as the AI reads it (steps, branches, systems, interfaces, data), shared by the drafts of test cases and of documents; the names of every element key in a context, called last. Limits `PROCESS_CONTEXT_LIMITS` |
 | `CONTEXT_PACK_FORMAT`, `CONTEXT_PACK_HEADER_ID`, `CONTEXT_PACK_CHUNK_KINDS` | `1`, `"header"`, `["header", "masterData", "fact", "measure", "physical"]` |
 | `physicalChunkId(fact, system)`, `PHYSICAL_CHUNK_PREFIX` | A physical chunk's id, `physical:<fact key>@<system key>`; `"physical:"` |
 | `MAX_PHYSICAL_TABLES`, `MAX_PHYSICAL_JOINS`, `MAX_PHYSICAL_COLUMNS`, `MAX_PHYSICAL_MEASURES` | The caps per physical chunk: 8 tables, 32 JOIN lines and 64 columns per table, 32 KPIs per table ([physical chunks](notes/physical.md)) |
@@ -87,7 +86,6 @@ src/
                 (relationships from the joins), exposures from the reports
   metricflow.ts the dbt export's semantic models and metrics, the skip list (metricFlowShape)
   value-stream-review.ts  the context of a value stream's AI review report (ADR-0045)
-  process-context.ts  one process as the AI reads it: steps, branches, what surrounds them (#577, #578)
   test-cases.ts the context for drafting test cases of a process (#578)
   context-elements.ts  what both contexts share: system, interface and data entries, the names map
 test/           index, isomorphic, pack (determinism, de/en, no records, Markdown safety), physical
