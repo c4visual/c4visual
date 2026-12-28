@@ -1,0 +1,201 @@
+de;en
+Abschreibung;depreciation
+Angebot;quotation
+Anfrage;inquiry
+Anlage;asset
+Arbeitsgang;operation
+Arbeitsplan;routing
+Arbeitsplatz;work center
+Artikel;item
+Auftrag;order
+Auftragsbestätigung;order confirmation
+Ausschuss;scrap
+Auswertung;report
+Bankverbindung;bank details
+Bedarf;demand
+Beleg;document
+Belegnummer;document number
+Benutzer;user
+Berechtigung;authorization
+Bestand;stock
+Bestellanforderung;purchase requisition
+Bestellung;purchase order
+Bezugsquelle;source of supply
+Bilanz;balance sheet
+Buchung;posting
+Buchungsperiode;posting period
+Budget;budget
+Charge;batch
+Datensicherung;backup
+Debitor;customer account
+Dienstleistung;service
+Disposition;material requirements planning
+Drucker;printer
+Druck;print
+Durchlaufzeit;lead time
+Eigenfertigung;in-house production
+Einheit;unit
+Einkauf;purchasing
+Einkäufer;buyer
+Einkaufspreis;purchase price
+Einstellung;setting
+Entnahme;withdrawal
+Ersatzteil;spare part
+Fälligkeit;due date
+Fehler;error
+Fehlermeldung;error message
+Fehlteil;missing part
+Feld;field
+Fertigung;production
+Fertigungsauftrag;production order
+Forderung;receivable
+Formular;form
+Fracht;freight
+Freigabe;release
+Frist;deadline
+Garantie;warranty
+Gebühr;fee
+Genehmigung;approval
+Gerät;device
+Geschäftsjahr;fiscal year
+Geschäftspartner;business partner
+Gewicht;weight
+Gutschrift;credit memo
+Hauptbuch;general ledger
+Hersteller;manufacturer
+Herstellkosten;manufacturing cost
+Historie;history
+Instandhaltung;maintenance
+Inventur;stocktaking
+Jahresabschluss;year-end closing
+Kasse;cash desk
+Kapazität;capacity
+Kennwort;password
+Konto;account
+Kontierung;account assignment
+Kopie;copy
+Kosten;costs
+Kostenrechnung;cost accounting
+Kostenstelle;cost center
+Kostenträger;cost object
+Kreditlimit;credit limit
+Kreditor;vendor account
+Kunde;customer
+Kundenauftrag;sales order
+Kundennummer;customer number
+Kündigung;termination
+Lager;warehouse
+Lagerbestand;stock level
+Lagerort;storage location
+Lagerplatz;storage bin
+Lieferadresse;delivery address
+Lieferant;supplier
+Lieferbedingung;terms of delivery
+Lieferschein;delivery note
+Liefertermin;delivery date
+Lieferung;delivery
+Lieferzeit;delivery time
+Lizenz;license
+Lohn;wage
+Los;lot
+Losgröße;lot size
+Mahnung;reminder
+Mahnwesen;dunning
+Mandant;client
+Maschine;machine
+Maske;screen
+Material;material
+Mehrwertsteuer;value-added tax
+Meldung;message
+Menge;quantity
+Mengeneinheit;unit of measure
+Mindestbestand;minimum stock
+Mitarbeiter;employee
+Nachbestellung;reorder
+Nacharbeit;rework
+Nachricht;notification
+Nettowert;net value
+Nummernkreis;number range
+offene Posten;open items
+Passwort;password
+Periode;period
+Personal;staff
+Position;line item
+Preis;price
+Preisliste;price list
+Projekt;project
+Protokoll;log
+Prüfung;inspection
+Prüfplan;inspection plan
+Qualität;quality
+Quittung;receipt
+Rabatt;discount
+Rahmenvertrag;framework agreement
+Rechnung;invoice
+Rechnungsprüfung;invoice verification
+Rechnungssteller;issuer of the invoice
+Reklamation;complaint
+Rechte;permissions
+Reservierung;reservation
+Rolle;role
+Rückgabe;return
+Rückmeldung;confirmation
+Rückstand;backlog
+Rüstzeit;setup time
+Sachkonto;ledger account
+Schicht;shift
+Schnittstelle;interface
+Seriennummer;serial number
+Sicherheitsbestand;safety stock
+Skonto;cash discount
+Sperre;block
+Stammdaten;master data
+Steuer;tax
+Steuerkennzeichen;tax code
+Störung;malfunction
+Storno;cancellation
+Stückliste;bill of materials
+Suche;search
+Tabelle;table
+Teillieferung;partial delivery
+Termin;date
+Überweisung;bank transfer
+Umbuchung;transfer posting
+Umlagerung;stock transfer
+Umsatz;revenue
+Umsatzsteuer;sales tax
+Unterschrift;signature
+Ursache;cause
+Verbindlichkeit;payable
+Verbrauch;consumption
+Verfügbarkeit;availability
+Verkauf;sales
+Verpackung;packaging
+Versand;shipping
+Vertrag;contract
+Vertreter;substitute
+Vertrieb;sales
+Verzug;delay
+Vorgang;transaction
+Vorlage;template
+Währung;currency
+Ware;goods
+Warenausgang;goods issue
+Wareneingang;goods receipt
+Warengruppe;material group
+Wartung;maintenance
+Wechselkurs;exchange rate
+Werk;plant
+Werkzeug;tool
+Werkzeugwechsel;tool change
+Zahlung;payment
+Zahlungsbedingung;terms of payment
+Zahlungseingang;incoming payment
+Zahlungslauf;payment run
+Zeichnung;drawing
+Zeiterfassung;time recording
+Zertifikat;certificate
+Zoll;customs
+Zugang;access
+Zugriff;access
+Zuschlag;surcharge

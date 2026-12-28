@@ -40,6 +40,9 @@ what a version bump needs beside the bump. The licence decisions are
 - Fonts load from the app's own origin only, never from a CDN. The web build fails on a font URL to
   another origin (`apps/web/vite-plugins/same-origin-fonts.ts`) and on a font file that is neither IBM
   Plex nor named in `scripts/embedded-licenses.mjs` (`apps/web/vite-plugins/font-license-guard.ts`).
+- **Sample documents may hold parts of an open font:** the PDF files in `examples/knowledge-material/` embed parts of IBM
+  Plex and Liberation (OFL-1.1, which allows embedding and does not extend to the document) and Tesseract's empty
+  GlyphLessFont (Apache-2.0). They are no font files and never ship; `scripts/knowledge-material.test.mjs` checks the names.
 - The IBM Plex packages' install telemetry is dropped: `pnpm-workspace.yaml` overrides
   `@ibm/telemetry-js` to `-` and sets `allowBuilds: false` for both packages (ADR-0019).
 

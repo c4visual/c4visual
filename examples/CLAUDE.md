@@ -12,6 +12,10 @@ a manifest, a predecessor patch for `snapshot/ist-2026-q3` and a scenario patch 
 [docs/model/tutorial.md](../docs/model/tutorial.md): English content like the
 tutorial (Expert docs are English), and `apps/cli/test/tutorial.test.ts` replays the
 tutorial and compares the result file by file, so the tutorial and this folder change together.
+`knowledge-material/` is no workspace but invented vendor documentation about the demo company's systems (wiki, PDF
+manuals, slides, a dictionary of 300 tables) with 90 questions, for measuring readers and search (#658). It is not in the
+image, and its `questions/` never change. Its hostile PDF is made on demand in
+a temporary folder (`make/hostile-pdf.mjs`) and never committed ([README](knowledge-material/README.md)).
 
 ## Rules
 
@@ -52,6 +56,9 @@ tutorial and compares the result file by file, so the tutorial and this folder c
   lines, or a rule change that moves a finding, means regenerating the patch or updating the
   expected diagnostics in the same change (`packages/engine/test/demo-layer.test.ts`; the
   layer's README says how).
+- `knowledge-material/`: every binary file is made by a script there with open tools and open fonts and carries only
+  invented names (`scripts/knowledge-material.test.mjs`); never one from an Office program. Its dictionary follows
+  `demo-company/catalog/schemas/erp.c4v`: after a change there run `make/dictionary.mjs`.
 - The import samples (`demo-company-layer/import/`) import onto the golden example (the E2E
   spec) and onto the demo's `main` and scenario with exactly the rows of their README; their
   column Werke stays empty, since the two workspaces have different sites. An example or scenario edit that changes a

@@ -1,0 +1,49 @@
+Schnittstelle;Von;Nach;Verfahren;Takt;Meldung bei Fehler
+IF-1007 Fertigungsaufträge;ERP;MES;REST;5 min;SST-2113
+IF-1014 Rückmeldungen;MES;ERP;Datenbank;stündlich;SST-2126
+IF-1021 Lieferaufträge;ERP;LVS;EDI;15 min;SST-2139
+IF-1028 Bestände;LVS;ERP;REST;5 min;SST-2152
+IF-1035 Kunden;CRM;ERP;Datei;nachts 02:30;SST-2165
+IF-1042 Umsätze;ERP;CRM;Datenbank;stündlich;SST-2178
+IF-1049 Artikel;PLM;ERP;EDI;15 min;SST-2191
+IF-1056 Bewegungen;ERP;BI;REST;5 min;SST-2204
+IF-1063 Bestellungen;ERP;EDI;Datei;nachts 02:30;SST-2217
+IF-1070 Lieferavise;EDI;ERP;Datenbank;stündlich;SST-2230
+IF-1077 Aufträge;Webshop;ERP;EDI;15 min;SST-2243
+IF-1084 Belege;ERP;DMS;REST;5 min;SST-2256
+IF-1091 Fertigungsaufträge Teil 2;ERP;MES;Datenbank;5 min;SST-2269
+IF-1098 Rückmeldungen Teil 2;MES;ERP;EDI;nachts 02:30;SST-2282
+IF-1105 Lieferaufträge Teil 2;ERP;LVS;REST;stündlich;SST-2295
+IF-1112 Bestände Teil 2;LVS;ERP;Datei;15 min;SST-2308
+IF-1119 Kunden Teil 2;CRM;ERP;Datenbank;5 min;SST-2321
+IF-1126 Umsätze Teil 2;ERP;CRM;EDI;nachts 02:30;SST-2334
+IF-1133 Artikel Teil 2;PLM;ERP;REST;stündlich;SST-2347
+IF-1140 Bewegungen Teil 2;ERP;BI;Datei;15 min;SST-2360
+IF-1147 Bestellungen Teil 2;ERP;EDI;Datenbank;5 min;SST-2373
+IF-1154 Lieferavise Teil 2;EDI;ERP;EDI;nachts 02:30;SST-2386
+IF-1161 Aufträge Teil 2;Webshop;ERP;REST;stündlich;SST-2399
+IF-1168 Belege Teil 2;ERP;DMS;Datei;15 min;SST-2412
+IF-1175 Fertigungsaufträge Teil 3;ERP;MES;EDI;15 min;SST-2425
+IF-1182 Rückmeldungen Teil 3;MES;ERP;REST;5 min;SST-2438
+IF-1189 Lieferaufträge Teil 3;ERP;LVS;Datei;nachts 02:30;SST-2451
+IF-1196 Bestände Teil 3;LVS;ERP;Datenbank;stündlich;SST-2464
+IF-1203 Kunden Teil 3;CRM;ERP;EDI;15 min;SST-2477
+IF-1210 Umsätze Teil 3;ERP;CRM;REST;5 min;SST-2490
+IF-1217 Artikel Teil 3;PLM;ERP;Datei;nachts 02:30;SST-2503
+IF-1224 Bewegungen Teil 3;ERP;BI;Datenbank;stündlich;SST-2516
+IF-1231 Bestellungen Teil 3;ERP;EDI;EDI;15 min;SST-2529
+IF-1238 Lieferavise Teil 3;EDI;ERP;REST;5 min;SST-2542
+IF-1245 Aufträge Teil 3;Webshop;ERP;Datei;nachts 02:30;SST-2555
+IF-1252 Belege Teil 3;ERP;DMS;Datenbank;stündlich;SST-2568
+IF-1259 Fertigungsaufträge Teil 4;ERP;MES;REST;stündlich;SST-2581
+IF-1266 Rückmeldungen Teil 4;MES;ERP;Datei;15 min;SST-2594
+IF-1273 Lieferaufträge Teil 4;ERP;LVS;Datenbank;5 min;SST-2607
+IF-1280 Bestände Teil 4;LVS;ERP;EDI;nachts 02:30;SST-2620
+IF-1287 Kunden Teil 4;CRM;ERP;REST;stündlich;SST-2633
+IF-1294 Umsätze Teil 4;ERP;CRM;Datei;15 min;SST-2646
+IF-1301 Artikel Teil 4;PLM;ERP;Datenbank;5 min;SST-2659
+IF-1308 Bewegungen Teil 4;ERP;BI;EDI;nachts 02:30;SST-2672
+IF-1315 Bestellungen Teil 4;ERP;EDI;REST;stündlich;SST-2685
+IF-1322 Lieferavise Teil 4;EDI;ERP;Datei;15 min;SST-2698
+IF-1329 Aufträge Teil 4;Webshop;ERP;Datenbank;5 min;SST-2711
+IF-1336 Belege Teil 4;ERP;DMS;EDI;nachts 02:30;SST-2724
