@@ -28,7 +28,7 @@
     "eval-interview": "node --import ./apps/server/src/resolve-hooks.ts apps/server/src/ai/eval/persona-cli.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "turbo": "^2.11.17",
     "typescript": "^7.1.2",
