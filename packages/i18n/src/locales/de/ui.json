@@ -6725,6 +6725,7 @@
       "editionUnknown": "Ausgabe unbekannt, eingelesen am {{read}}",
       "ended": "Das Original gibt es nicht mehr.",
       "excerpt": "Auszug, vereinfacht.",
+      "facts": "Angaben zur Quelle",
       "filling": "Dieser Stand wird gerade noch vorbereitet; es können Seiten dazukommen.",
       "gone": "Diese Seite gibt es in der Wissensquelle nicht mehr. Sie ist mit einem neuen Stand weggefallen oder wurde entfernt.",
       "lastRead": "Zuletzt gelesen am {{read}}",

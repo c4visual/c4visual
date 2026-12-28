@@ -362,6 +362,24 @@ test("a page that stands apart in the tree opens what is below it", async () => 
   expect(await within(tree()).findByRole("link", { name: "Page e" })).toBeDefined();
 });
 
+test("on a phone the date and the original stay in sight, and a button opens what else is said of the source", async () => {
+  const { user } = await open(server({}));
+  const button = within(about()).getByRole("button", { name: "Angaben zur Quelle" });
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  const rest = document.getElementById(button.getAttribute("aria-controls") ?? "") as HTMLElement;
+  // jsdom hides nothing: the classes say what a phone hides. From a tablet on both lists are one.
+  expect(rest.className).toContain("max-sm:hidden");
+  expect(within(rest).getByText("Rechteinhaber")).toBeDefined();
+  for (const name of ["Datum", "Original"]) {
+    expect(within(rest).queryByText(name, { selector: "dt" })).toBeNull();
+    expect(fact(name)).toBeDefined();
+  }
+  button.focus();
+  await user.keyboard("{Enter}");
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(rest.className).not.toContain("max-sm:hidden");
+});
+
 test("without a page the tree is there on a phone, too", async () => {
   const { user } = await open(server({}), HOME);
   const hide = within(tree()).getByRole("button", { name: "Inhaltsverzeichnis ausblenden" });

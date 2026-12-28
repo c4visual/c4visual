@@ -445,6 +445,8 @@ function About(props: {
   const { locale } = useLocale();
   const { source, page, model } = props;
   const { details } = source;
+  const factsId = useId();
+  const [showsAll, setShowsAll] = useState(false);
   if (details === null) return null;
   const found = model && findElement(model, source.element);
   const element = found?.kind === "system" || found?.kind === "module" ? found : undefined;
@@ -489,13 +491,15 @@ function About(props: {
     [t("knowledge.field.rightsHolder"), details.rightsHolder ?? t("knowledge.unknown")],
     [t("knowledge.field.licence"), details.licence ?? t("knowledge.unknown")],
     [t("knowledge.field.version"), page?.version ?? details.version ?? t("knowledge.unknown")],
-    ...(page === undefined
+  ];
+  /** What tells how far to trust the page stays in sight on a phone, too. */
+  const first: [string, string][] =
+    page === undefined
       ? []
-      : ([
+      : [
           [t("knowledge.page.date"), dateText()],
           [t("knowledge.page.original"), originalText(t, page.original)],
-        ] satisfies [string, string][])),
-  ];
+        ];
   function dateText(): string {
     if (page === undefined) return "";
     const read = formatDate(locale, page.readAt);
@@ -526,16 +530,45 @@ function About(props: {
       )}
       {details.ended && <p className="m-0 mt-1">{t("knowledge.page.ended")}</p>}
       {state !== undefined && <p className="m-0 mt-1">{state}</p>}
-      <dl className="m-0 mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
-        {facts.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-text-muted text-xs">{label}</dt>
-            <dd className="m-0 [overflow-wrap:anywhere]">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* From a tablet on one grid with all of them, these two last, and no button. */}
+      <div className="mt-3 gap-x-6 gap-y-1.5 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+        {first.length > 0 && (
+          <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:contents">
+            <Facts facts={first} className="sm:order-1" />
+          </dl>
+        )}
+        <Button
+          className="mt-3 w-full sm:hidden"
+          aria-expanded={showsAll}
+          aria-controls={factsId}
+          onClick={() => setShowsAll(!showsAll)}
+        >
+          {t("knowledge.page.facts")}
+        </Button>
+        <dl
+          id={factsId}
+          className={cn(
+            "m-0 mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:contents",
+            !showsAll && "max-sm:hidden",
+          )}
+        >
+          <Facts facts={facts} />
+        </dl>
+      </div>
     </div>
   );
+}
+
+function Facts(props: {
+  readonly facts: readonly (readonly [string, string])[];
+  readonly className?: string;
+}) {
+  return props.facts.map(([label, value]) => (
+    <div key={label} className={cn("min-w-0", props.className)}>
+      <dt className="text-text-muted text-xs">{label}</dt>
+      <dd className="m-0 [overflow-wrap:anywhere]">{value}</dd>
+    </div>
+  ));
 }
 
 /** What the original has and this page does not: „2 Tabellen vereinfacht, 1 Diagramm fehlt“. */

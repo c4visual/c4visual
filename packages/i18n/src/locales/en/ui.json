@@ -6725,6 +6725,7 @@
       "editionUnknown": "Edition unknown, brought in on {{read}}",
       "ended": "The original no longer exists.",
       "excerpt": "Excerpt, simplified.",
+      "facts": "About the source",
       "filling": "This state is still being prepared; more pages may come.",
       "gone": "The knowledge source no longer has this page. A new state came without it, or it was removed.",
       "lastRead": "Last read on {{read}}",

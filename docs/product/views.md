@@ -1269,7 +1269,7 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
   was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
 - **The pages of a source** (#666, `/r/<ref>/e/knowledge/<source>/<page>`), in all three modes: the name of a source leads to its table of contents, loaded by level, with the page beside it; on a phone
-  the table of contents waits behind a button. Above the text stands in words that the page is not approved, that it is an excerpt and what was lost, that a vendor's page describes the standard and not the
+  the table of contents waits behind a button, and so does most of what is said about the source. Above the text stands in words that the page is not approved, that it is an excerpt and what was lost, that a vendor's page describes the standard and not the
   company's adaptations, and whose it is: system with lifecycle, source, holder of the rights, licence, version, date, original. A file shows its edition and the day it was brought in, a wiki page the day it was last read, never „Stand“.
   A scanned page shows its picture and says so, one that was not read says why and where the original has it. „Zum Original“ opens a new tab. Experts take a page out for good, after a question.
   The address names source and page only, so it survives an update, a rename and a move; a page that is gone says so and leads to its source. Those who decide on a prepared state can look into it first.
