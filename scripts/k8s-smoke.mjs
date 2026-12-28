@@ -399,8 +399,8 @@ const CONNECT = `
  */
 async function checkKnowledge(kubectl, port, cookie) {
   // The container may have connected to the server's old pod just before that went away: then no answer and no
-  // reset ever comes, and it asks anew when its own limit for a waiting request is over (85 s).
-  const PATIENCE_S = 110;
+  // reset ever comes, and it asks anew when its own limit for a waiting request is over (35 s).
+  const PATIENCE_S = 50;
   const page = "/api/v1/admin/knowledge-container";
   const state = async (ready, what) => {
     let answer;

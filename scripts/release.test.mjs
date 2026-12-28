@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1016,52 +1016,81 @@ test("the real CHANGELOG names the public demo's step when the demo company chan
   ).toEqual([]);
 });
 
-test("the comparison with the last release needs its tag in the history", () => {
+/**
+ * Calls `check` with a repository whose history two git processes make, whatever its length: a release, two READMEs of
+ * the demo company, a change of it, and the next release. `at(commit, version)` moves HEAD there without git.
+ */
+function withHistory(tags, check) {
   const dir = mkdtempSync(join(tmpdir(), "c4visual-release-history-"));
-  const git = (...args) => {
-    const result = spawnSync(
-      "git",
-      [
-        "-c",
-        "user.name=t",
-        "-c",
-        "user.email=t@example.invalid",
-        "-c",
-        "commit.gpgsign=false",
-        ...args,
-      ],
-      { cwd: dir, encoding: "utf8" },
-    );
-    expect(result.status, `git ${args.join(" ")}: ${result.stderr}`).toBe(0);
+  const git = (args, input) => {
+    const { status, stderr } = spawnSync("git", args, { cwd: dir, encoding: "utf8", input });
+    expect(status, `git ${args[0]}: ${stderr}`).toBe(0);
   };
-  const commit = (file, text) => {
-    mkdirSync(join(dir, file, ".."), { recursive: true });
-    writeFileSync(join(dir, file), text);
-    git("add", "-A");
-    git("commit", "--quiet", "--message", file);
+  const commits = [
+    ["released", ["package.json", '{ "version": "1.0.0" }']],
+    [
+      "readmes",
+      ["examples/demo-company/README.md", "# Demo"],
+      ["examples/demo-company-layer/README.md", "# Layer"],
+    ],
+    ["changed", ["examples/demo-company/catalog/systems.c4v", "system erp {}"]],
+    ["next", ["package.json", '{ "version": "1.1.0" }']],
+  ];
+  const stream = commits.flatMap(([name, ...files], index) => [
+    ...[`commit refs/heads/${name}`, `mark :${index + 1}`],
+    ...[`committer t <t@example.invalid> ${1_700_000_000 + index} +0000`, "data 0", ""],
+    ...(index === 0 ? [] : [`from :${index}`]),
+    ...files.flatMap(([file, text]) => [`M 100644 inline ${file}`, `data ${text.length}`, text]),
+    "",
+  ]);
+  for (const [tag, name] of Object.entries(tags))
+    stream.push(`reset refs/tags/${tag}`, `from refs/heads/${name}`, "");
+  const at = (name, version) => {
+    writeFileSync(join(dir, ".git/HEAD"), `ref: refs/heads/${name}\n`);
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ version }));
   };
   try {
-    git("init", "--quiet");
-    commit("package.json", '{ "version": "1.0.0" }');
-    // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
-    expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
-    expect(untaggedVersion(dir)).toBe("1.0.0");
-    git("tag", "v1.0.0");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
-    expect(untaggedVersion(dir)).toBeNull();
-    // A public demo loads no README, so it starts as before.
-    commit("examples/demo-company/README.md", "# Demo\n");
-    commit("examples/demo-company-layer/README.md", "# Layer\n");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
-    commit("examples/demo-company/catalog/systems.c4v", "system erp {}\n");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
-    // The release commit: the next version, no tag yet.
-    commit("package.json", '{ "version": "1.1.0" }');
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
-    expect(untaggedVersion(dir)).toBe("1.1.0");
-    git("tag", "v1.1.0");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    git(["init", "--quiet"]);
+    git(["fast-import", "--quiet"], stream.join("\n"));
+    check(dir, at);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("the comparison with the last release needs its tag in the history", () => {
+  // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
+  withHistory({}, (dir, at) => {
+    at("released", "1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
+    expect(untaggedVersion(dir)).toBe("1.0.0");
+  });
+});
+
+test("a changed demo company counts since the last tag, its READMEs do not", () => {
+  withHistory({ "v1.0.0": "released" }, (dir, at) => {
+    at("released", "1.0.0");
+    expect(untaggedVersion(dir)).toBeNull();
+    // A public demo loads no README, so it starts as before.
+    at("readmes", "1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    at("changed", "1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+  });
+});
+
+test("the commit of the next release still counts the change", () => {
+  withHistory({ "v1.0.0": "released" }, (dir, at) => {
+    at("next", "1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+    expect(untaggedVersion(dir)).toBe("1.1.0");
+  });
+});
+
+test("the tag of the next release ends that", () => {
+  withHistory({ "v1.0.0": "released", "v1.1.0": "next" }, (dir, at) => {
+    at("next", "1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    expect(untaggedVersion(dir)).toBeNull();
+  });
 });
