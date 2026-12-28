@@ -424,9 +424,7 @@ test("a table says which one of the model it is, what its columns store and what
   const { json } = await w.call(w.viewer, "GET", `${at}?ref=main`);
   expect(json.described).toEqual([{ ...kunde, columns: [alt, name, nummer] }]);
   expect((await w.call(w.viewer, "GET", at)).json.described).toBeUndefined();
-  expect((await w.call(w.viewer, "GET", `${at}?ref=nowhere`)).json.error.code).toBe(
-    "ref_not_found",
-  );
+  expect((await w.call(w.viewer, "GET", `${at}?ref=nowhere`)).json.code).toBe("ref_not_found");
 
   const differences = await w.call(w.expert, "GET", `${w.id}/differences?ref=main`);
   expect(differences.json).toMatchObject({ described: 3 });
