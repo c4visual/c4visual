@@ -5,8 +5,7 @@
  */
 
 import type { Align, Block, Inline } from "@c4visual/markdown";
-import { readMarkdown } from "@c4visual/markdown/parse";
-import type { fromMarkdown } from "mdast-util-from-markdown";
+import { type MarkdownRoot, readMarkdown } from "@c4visual/markdown/parse";
 import { gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmTaskListItemToMarkdown } from "mdast-util-gfm-task-list-item";
 import { type Options, toMarkdown } from "mdast-util-to-markdown";
@@ -14,8 +13,7 @@ import { oneSpace, saysTheSame, settled } from "./same-text";
 
 export { nested, type Run, runsOf } from "./same-text";
 
-type Root = ReturnType<typeof fromMarkdown>;
-type Content = Root["children"][number];
+type Content = MarkdownRoot["children"][number];
 type Phrasing = Extract<Content, { type: "paragraph" }>["children"][number];
 type TableNode = Extract<Content, { type: "table" }>;
 

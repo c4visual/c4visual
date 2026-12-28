@@ -17,7 +17,8 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 | Export of `./parse` | Purpose |
 |---|---|
 | `parseMarkdown(text)`, `readMarkdown(text)` | The tree; `readMarkdown` answers `null` over `MAX_PARTS` parts |
-| `checkMarkdown(text)` | The tree of a foreign text and what of it is not in the subset (`SubsetProblem`) |
+| `checkMarkdown(text, { maxParts })` | The tree of a foreign text, and what of it is not in the subset: each `SubsetProblem` once, a fixed code with the line it first stands in, never words of the text |
+| `MAX_PARTS`, `MarkdownRoot` | The parts a page can draw; the type of the parser's own tree, for the writer in the web app |
 
 ## Rules
 
@@ -27,6 +28,10 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 - **No limit on time in here.** Some texts of 64 KB keep every parser of Markdown busy for minutes. Whoever parses a text
   of somebody else does it where it can be ended: the web in a worker (`parse-markdown.ts`), the server never on
   its main thread.
+- **A deeply nested text must not overflow the stack.** The parser's own tree can be as deep as the text is long; what follows
+  it stops at `MAX_DEPTH`. Nothing here may follow that tree by recursion without this limit.
+- One version of each `mdast` and `micromark` library in the lockfile, because the web app writes with them
+  (`scripts/architecture.test.mjs`).
 - `picturesIn` must find what `picturesOf` (`@c4visual/model`) finds (`test/parse.test.ts`).
 - The parser's character names use the DOM in browsers; the web app replaces them
   (`apps/web/src/lib/character-references.ts`).

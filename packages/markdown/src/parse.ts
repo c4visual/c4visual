@@ -9,7 +9,9 @@ import { type Block, hasContent, type Inline, safeHref } from "./tree";
 // A text as a tree of the closed subset (`tree.ts`), read by the same parser the Word reader's output is tested with.
 // Whatever is not in the subset stays the text it is written as.
 
-type RootContent = ReturnType<typeof fromMarkdown>["children"][number];
+/** The parser's own tree, for the writer in apps/web. */
+export type MarkdownRoot = ReturnType<typeof fromMarkdown>;
+type RootContent = MarkdownRoot["children"][number];
 type PhrasingContent = Extract<RootContent, { type: "paragraph" }>["children"][number];
 
 /** How deep lists, quotes and marks may nest: what lies deeper is shown as it is written. */
@@ -26,49 +28,70 @@ const PICTURE = /^picture:([0-9a-f]{64})$/i;
 /**
  * What of a text is not in the subset: an address that may not be opened (`link`), a picture that is none of the store
  * (`picture`), nesting deeper than a page shows (`depth`), a character no reader sees, also one written as `&#8203;`
- * (`unseen`), more than {@link MAX_PARTS} parts (`parts`), anything else (`other`).
+ * (`unseen`), more parts than allowed (`parts`), anything else (`other`).
  */
 export type SubsetProblem = "link" | "picture" | "depth" | "unseen" | "parts" | "other";
 
+/** A problem and the line it first stands in, counted from 1; without one when it is about the whole text. */
+export interface SubsetFinding {
+  readonly code: SubsetProblem;
+  readonly line?: number;
+}
+
 /**
- * The tree of a text from outside, and what of it is not in the subset: nothing for one that may be stored. HTML and
- * definitions of link targets are no problem, because they are text here. Give it a cleaned text
+ * The tree of a text from outside, and what of it is not in the subset, each problem once: nothing for a text that may
+ * be stored. HTML and definitions of link targets are no problem, because they are text here. Give it a cleaned text
  * (`cleanForeignText`). No limit on time: some short texts keep every parser busy for minutes, so call it where
  * it can be ended.
  */
-export function checkMarkdown(text: string): {
-  readonly tree: Block[] | null;
-  readonly problems: ReadonlySet<SubsetProblem>;
-} {
-  const problems = new Set<SubsetProblem>();
-  const tree = read(text, (problem) => problems.add(problem));
-  if (countParts(tree) > MAX_PARTS) return { tree: null, problems: problems.add("parts") };
-  if (isUnseen(text) || hasUnseen(tree)) problems.add("unseen");
-  return { tree, problems };
+export function checkMarkdown(
+  text: string,
+  { maxParts }: { readonly maxParts: number },
+): { readonly tree: Block[] | null; readonly problems: readonly SubsetFinding[] } {
+  const found = new Map<SubsetProblem, SubsetFinding>();
+  const add = (code: SubsetProblem, line?: number) => {
+    if (!found.has(code)) found.set(code, line === undefined ? { code } : { code, line });
+  };
+  const answer = (tree: Block[] | null) => ({ tree, problems: [...found.values()] });
+  const unseen = lineOfUnseen(text);
+  if (unseen !== undefined) add("unseen", unseen);
+  let tree: Block[];
+  try {
+    tree = read(text, add);
+  } catch (error) {
+    // The parser puts the description of a picture together by recursion.
+    if (!(error instanceof RangeError)) throw error;
+    add("depth");
+    return answer(null);
+  }
+  if (countParts(tree, maxParts) <= maxParts) return answer(tree);
+  add("parts");
+  return answer(null);
 }
 
-const isUnseen = (text: string) => cleanForeignText(text) !== text;
-
-/** Whether a text anywhere in a tree has a character that no reader sees: the parser turns `&#8203;` into one. */
-function hasUnseen(part: unknown): boolean {
-  if (typeof part === "string") return isUnseen(part);
-  return typeof part === "object" && part !== null && Object.values(part).some(hasUnseen);
+/** The line of the first character that the cleaning would change. */
+function lineOfUnseen(text: string): number | undefined {
+  const clean = cleanForeignText(text);
+  if (clean === text) return undefined;
+  let at = 0;
+  while (text[at] === clean[at]) at++;
+  return text.slice(0, at).split(/\r\n?|\n/).length;
 }
 
 /** The tree of a text, or `null` when it has more than {@link MAX_PARTS} parts. */
 export function readMarkdown(text: string): Block[] | null {
   const tree = parseMarkdown(text);
-  return countParts(tree) > MAX_PARTS ? null : tree;
+  return countParts(tree, MAX_PARTS) > MAX_PARTS ? null : tree;
 }
 
-/** The parts of a tree; stops counting at more than {@link MAX_PARTS}. */
-function countParts(tree: readonly Block[]): number {
+/** The parts of a tree; stops counting at more than `most`. */
+function countParts(tree: readonly Block[], most: number): number {
   let parts = 0;
   const open: (Block | Inline)[] = [...tree];
   const add = (nodes: readonly (Block | Inline)[]) => {
     for (const node of nodes) open.push(node);
   };
-  for (let node = open.pop(); node !== undefined && parts <= MAX_PARTS; node = open.pop()) {
+  for (let node = open.pop(); node !== undefined && parts <= most; node = open.pop()) {
     parts++;
     if (node.kind === "list") for (const item of node.items) add(item.blocks);
     else if (node.kind === "quote") add(node.blocks);
@@ -83,11 +106,11 @@ function countParts(tree: readonly Block[]): number {
 }
 
 export function parseMarkdown(text: string): Block[] {
-  return read(text, () => {});
+  return read(text);
 }
 
-/** Tells `outside` what it leaves as it is written. */
-function read(text: string, outside: (problem: SubsetProblem) => void): Block[] {
+/** Tells `outside` what it leaves as it is written, and what the parser made of a reference that no reader sees. */
+function read(text: string, outside?: (problem: SubsetProblem, line?: number) => void): Block[] {
   const source = text.replace(/^\uFEFF+/, "");
   const root = fromMarkdown(source, {
     // Without these constructs HTML and definitions of link targets are the characters they are written with.
@@ -102,14 +125,19 @@ function read(text: string, outside: (problem: SubsetProblem) => void): Block[] 
   const written = ({ position }: RootContent) =>
     source.slice(position?.start.offset ?? 0, position?.end.offset ?? 0);
   const plain = (node: RootContent, problem: SubsetProblem): Inline => {
-    outside(problem);
+    outside?.(problem, node.position?.start.line);
     return { kind: "text", text: written(node) };
+  };
+  const look = (node: RootContent, ...texts: readonly (string | null | undefined)[]) => {
+    if (outside !== undefined && texts.some((part) => part && cleanForeignText(part) !== part))
+      outside("unseen", node.position?.start.line);
   };
 
   const inlines = (nodes: readonly PhrasingContent[], depth: number, inLink = false): Inline[] =>
     nodes.map((node): Inline => {
       switch (node.type) {
         case "text":
+          look(node, node.value);
           return { kind: "text", text: node.value };
         case "inlineCode":
           return { kind: "code", text: node.value };
@@ -125,6 +153,7 @@ function read(text: string, outside: (problem: SubsetProblem) => void): Block[] 
           // An address in a link's label: one text cannot lead to two places.
           if (href === undefined || inLink) return plain(node, "link");
           if (depth >= MAX_DEPTH) return plain(node, "depth");
+          look(node, node.title);
           const label = inlines(node.children, depth + 1, true);
           return {
             kind: "link",
@@ -136,6 +165,7 @@ function read(text: string, outside: (problem: SubsetProblem) => void): Block[] 
         }
         case "image": {
           const hash = PICTURE.exec(node.url)?.[1];
+          look(node, node.alt, node.title);
           return hash === undefined
             ? plain(node, "picture")
             : {
@@ -162,6 +192,7 @@ function read(text: string, outside: (problem: SubsetProblem) => void): Block[] 
         case "paragraph":
           return { kind: "paragraph", children: inlines(node.children, depth) };
         case "code":
+          look(node, node.lang, node.meta);
           return {
             kind: "code",
             text: node.value,
