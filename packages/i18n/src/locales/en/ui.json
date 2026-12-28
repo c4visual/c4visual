@@ -9161,6 +9161,7 @@
       "encrypted": "The file is protected with a password. Remove the password in Word and save it again.",
       "full_bytes": "This import holds as much as one may ({{max}} MB). Save it and open another one.",
       "full_files": "One import takes at most {{max}} files.",
+      "full_person": "Your open imports hold as much as those of one person may ({{max}} MB). Save or discard one of them.",
       "full_total": "Too many Word files are being brought in at the moment. Try again later.",
       "macros": "The file contains macros. Save it as a Word document without macros (.docx).",
       "not_word": "This is not a Word document (.docx).",
