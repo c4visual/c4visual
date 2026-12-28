@@ -2,12 +2,7 @@
  * The data dictionary of a system in the list of its sources (#664): bringing a list in, what a new one would change, and what the one in use holds. Its
  * tables are read elsewhere (#666).
  */
-import {
-  DICTIONARY_UNREAD_CODES,
-  type DictionaryReport,
-  type DictionarySummary,
-  type KnowledgeSource,
-} from "@c4visual/api-contract";
+import type { DictionaryReport, DictionarySummary, KnowledgeSource } from "@c4visual/api-contract";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
@@ -174,7 +169,7 @@ const placeName = (
   unnamed: string,
 ) => [database, schema].filter((name) => name !== null).join(".") || unnamed;
 
-/** What a new list changes against the one in use, and which of its rows were not read. */
+/** What a new list changes against the one in use, in numbers. */
 export function DictionaryChanges(props: {
   readonly report: DictionaryReport;
   readonly tables: number;
@@ -187,8 +182,6 @@ export function DictionaryChanges(props: {
   const number = new Intl.NumberFormat(locale);
   const counts = { tables: number.format(props.tables), columns: number.format(report.columns) };
   if (!done) return <p className="m-0 mt-1">{t("knowledge.dictionary.soFar", counts)}</p>;
-  const unread = DICTIONARY_UNREAD_CODES.map((code) => [code, report.unread[code] ?? 0] as const);
-  const unreadRows = unread.reduce((sum, [, count]) => sum + count, 0);
   return (
     <div className="mt-1 flex flex-col gap-2">
       <p className="m-0">
@@ -219,13 +212,28 @@ export function DictionaryChanges(props: {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Which tables these are, which rows were not read and what else was left out: below the decision, because the counts often say enough. */
+export function DictionaryDetails({ report }: { readonly report: DictionaryReport }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const number = new Intl.NumberFormat(locale);
+  const { compare } = new Intl.Collator(locale, { numeric: true });
+  const unreadRows = Object.values(report.unread).reduce((sum, count) => sum + count, 0);
+  return (
+    <div className="mt-2 flex flex-col gap-2">
       {(["added", "changed", "gone"] as const).map((what) => (
         <Named
           key={what}
           title={t(`knowledge.dictionary.which.${what}`)}
-          names={report[what].examples.map((table) =>
-            [table.database, table.schema, table.name].filter((name) => name !== null).join("."),
-          )}
+          names={report[what].examples
+            .map((table) =>
+              [table.database, table.schema, table.name].filter((name) => name !== null).join("."),
+            )
+            .sort(compare)}
           count={report[what].tables}
         />
       ))}

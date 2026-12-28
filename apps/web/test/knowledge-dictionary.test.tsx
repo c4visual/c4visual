@@ -76,7 +76,15 @@ const OPEN: NonNullable<Maintenance["open"]> = {
   visible: true,
 };
 const REPORT: DictionaryReport = {
-  added: { tables: 1, columns: 12, examples: [{ database: "ERP", schema: "dbo", name: "NEU" }] },
+  added: {
+    tables: 3,
+    columns: 12,
+    examples: ["NEU_10", "NEU_7", "NEU_1"].map((name) => ({
+      database: "ERP",
+      schema: "dbo",
+      name,
+    })),
+  },
   changed: { tables: 2, columns: 3, examples: [{ database: null, schema: null, name: "KOPF" }] },
   gone: { tables: 0, columns: 4, examples: [] },
   same: 1233,
@@ -259,21 +267,25 @@ test("the preview says what changes, which rows were left out and what was ignor
   const rows = within(region).getAllByRole("row");
   expect(rows.map(({ textContent }) => textContent)).toEqual([
     "TabellenSpalten",
-    "Neu112",
+    "Neu312",
     "Geändert23",
     "Fällt weg04",
   ]);
   for (const text of [
-    "Neue TabellenERP.dbo.NEU",
+    "Neue TabellenERP.dbo.NEU_1ERP.dbo.NEU_7ERP.dbo.NEU_10",
     "Geänderte TabellenKOPFund 1 weitere",
-    "31 Zeilen wurden nicht übernommen",
+    "31 Zeilen wurden nicht gelesen",
     "Zeile 7: keine Tabelle angegeben",
     "Blatt „Teil 2“, Zeile 1.200: diese Spalte hat die Tabelle schon",
     "und 29 weitere",
     "2 Beschreibungen oder Datentypen waren zu lang",
-    "Nicht übernommene Spalten der Datei: Zeilen",
+    "Nicht gelesene Spalten der Datei: Zeilen",
   ])
     expect(region.textContent).toContain(text);
+  // The decision stands right below the numbers, whatever the lists hold.
+  const use = within(region).getByRole("button", { name: "Neuen Stand verwenden" });
+  const lists = within(region).getByText("Neue Tabellen");
+  expect(use.compareDocumentPosition(lists)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   // While it waits for the decision there is no room for another one.
   expect(within(region).queryByRole("button", { name: "Neue Liste einlesen" })).toBeNull();
 });

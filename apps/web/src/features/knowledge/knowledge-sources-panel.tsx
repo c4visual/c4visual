@@ -19,7 +19,12 @@ import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { findElement } from "../views/text";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
-import { DictionaryChanges, DictionaryInUse, DictionaryUploadDialog } from "./dictionary";
+import {
+  DictionaryChanges,
+  DictionaryDetails,
+  DictionaryInUse,
+  DictionaryUploadDialog,
+} from "./dictionary";
 import {
   knowledgeSourcesQuery,
   knowledgeStateQuery,
@@ -412,6 +417,9 @@ function PreparedState(props: {
             {t("knowledge.state.refuse")}
           </Button>
         </div>
+      )}
+      {done && state !== undefined && state.dictionary !== null && (
+        <DictionaryDetails report={state.dictionary} />
       )}
       {asking === "use" && state !== undefined && (
         <Confirm

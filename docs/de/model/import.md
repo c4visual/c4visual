@@ -622,7 +622,7 @@ die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) 
 „Datenlexikon“, dann „Liste einlesen“. Dafür braucht es den [Wissens-Container](../operate/knowledge-container.md).
 
 - **Die Datei:** `.csv`, auch gepackt als `.csv.gz`, oder `.xlsx` und `.xls` mit höchstens 200.000 Spalten, `.ods` mit höchstens 50.000. Die Überschriften sind die des Blatts
-  oben; nötig sind nur Tabelle und Spalte. Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch übernommen, alles andere wird ignoriert und genannt.
+  oben; nötig sind nur Tabelle und Spalte. Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere wird ausgelassen und genannt.
 - **Jede Zeile zählt,** auch ohne Schlüssel und ohne „Bildet ab“.
 - **Die Abfragen unten ohne ihren letzten Filter:** Lassen Sie die Zeile `AND … TABLE_NAME IN (…)` weg, dann kommen alle Tabellen des Schemas heraus. Mehrere Schemas oder Datenbanken fügen Sie in einer Datei zusammen.
 - **Die Liste muss nicht vollständig sein.** Die Tabellen der genutzten Module und alle eigenen reichen. Die Zahl der Zeilen kann bei der Auswahl helfen; eingelesen wird sie nie.
