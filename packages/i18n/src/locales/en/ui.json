@@ -7135,7 +7135,8 @@
       "prepared": "This list is prepared and not in use yet.",
       "search": "Table, column or word of a description",
       "title": "Tables and columns",
-      "type": "Type"
+      "type": "Type",
+      "visitor": "Visitors of this demo cannot search the tables."
     },
     "title": "Knowledge sources",
     "unanswered": "Not answered yet",

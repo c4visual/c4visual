@@ -7135,7 +7135,8 @@
       "prepared": "Diese Liste ist vorbereitet und noch nicht in Verwendung.",
       "search": "Tabelle, Spalte oder Wort aus einer Beschreibung",
       "title": "Tabellen und Spalten",
-      "type": "Typ"
+      "type": "Typ",
+      "visitor": "Besucher dieser Demo können die Tabellen nicht durchsuchen."
     },
     "title": "Wissensquellen",
     "unanswered": "Noch nicht beantwortet",

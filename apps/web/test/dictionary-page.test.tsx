@@ -111,11 +111,15 @@ async function open(
     readonly path?: string;
     readonly role?: "viewer" | "expert";
     readonly mode?: "management" | "keyuser" | "expert";
+    readonly visitor?: boolean;
   } = {},
 ) {
   const app = await renderApp({
     url: `/r/main/e/knowledge/${ID}${options.path ?? ""}`,
-    session: session({ role: options.role ?? "viewer" }),
+    session: session({
+      role: options.role ?? "viewer",
+      ...(options.visitor === true ? { publicDemo: true } : {}),
+    }),
     refs: [...REFS, refInfo("snapshot/alt", "snapshot")],
     preferences: { audience: options.mode ?? "expert" },
     routes: api.routes,
@@ -380,6 +384,17 @@ test.each([
   await open(api, { role, path: "?prepared=true" });
   expect(document.body.textContent).not.toContain(PREPARED);
   expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(api.asked).toEqual([]);
+});
+
+test("a visitor of the public demo gets no field that could only fail", async () => {
+  const api = server({ hits: () => [hit("a", "KNA1")] });
+  await open(api, { visitor: true });
+  expect(document.body.textContent).toContain(MARK);
+  expect(document.body.textContent).toContain(
+    "Besucher dieser Demo können die Tabellen nicht durchsuchen.",
+  );
+  expect([screen.queryByRole("searchbox"), screen.queryByRole("alert")]).toEqual([null, null]);
   expect(api.asked).toEqual([]);
 });
 

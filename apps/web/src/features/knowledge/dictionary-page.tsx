@@ -19,7 +19,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, useSession } from "../../lib/api";
 import { refDisplayKind } from "../../lib/refs";
 import { useSettled } from "../../lib/use-settled";
 import { cn } from "../../lib/utils";
@@ -69,6 +69,8 @@ export function DictionaryPage(props: {
   const model = useCompiled(currentRef).data?.model;
   const { maintains } = useKnowledgeRights(currentRef);
   const isExpert = audience === "expert";
+  // A visitor of the public demo may not call the search (ADR-0037): no field that could only fail.
+  const isVisitor = useSession().data?.publicDemo === true;
   const lang = source.details?.language ?? undefined;
   const live = source.details?.live ?? null;
   const summary = live?.dictionary ?? null;
@@ -114,6 +116,10 @@ export function DictionaryPage(props: {
       ) : !isExpert ? (
         <div className={CARD}>
           <PanelMessage>{t("knowledge.tables.expertOnly")}</PanelMessage>
+        </div>
+      ) : table === undefined && isVisitor ? (
+        <div className={CARD}>
+          <PanelMessage>{t("knowledge.tables.visitor")}</PanelMessage>
         </div>
       ) : table === undefined ? (
         <>
