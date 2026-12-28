@@ -1,14 +1,8 @@
-import { compoundFileNames, isCompoundFile } from "../cfb";
-import { ImportError } from "../errors";
-import {
-  firstOfType,
-  OFFICE_DOCUMENT,
-  OFFICE_RELATIONSHIPS_NAMESPACES,
-  type Relationship,
-  readRelationships,
-} from "../ooxml";
-import { parseXml, type XmlHandlers, ZipPackage } from "../zip-xml";
-import { damagedWord, WordFileError } from "./errors";
+import { type OfficePackage, openOffice, parsePart, refuseCompound } from "../document/office";
+import { type DocumentProblem, DocumentRefused } from "../document/refused";
+import { OFFICE_RELATIONSHIPS_NAMESPACES, type Relationship } from "../ooxml";
+import type { XmlHandlers } from "../zip-xml";
+import { damagedWord, WordFileError, type WordFileProblem } from "./errors";
 
 /** What reading one Word file may cost. Every limit is checked before the bytes behind it are unpacked. */
 export interface WordReadLimits {
@@ -64,15 +58,6 @@ const NAMESPACES = {
   "urn:schemas-microsoft-com:office:office": "o",
 } as const;
 
-const CONTENT_TYPES_NAMESPACES = {
-  "http://schemas.openxmlformats.org/package/2006/content-types": "ct",
-} as const;
-
-const CONTENT_TYPES = "[Content_Types].xml";
-const DOCUMENT_TYPE = /wordprocessingml\.document\.main\+xml$/i;
-const MACRO_TYPE = /macroEnabled|vbaProject|vbaData/i;
-const MACRO_PART = /(?:^|\/)vba(?:Project|Data)[^/]*$/i;
-
 /** A Word file, opened: its package and where its text is. */
 export interface WordPackage {
   /** The part with the text, such as `word/document.xml`. */
@@ -86,33 +71,12 @@ export interface WordPackage {
   bytes(part: string): Uint8Array;
 }
 
-/** Runs `read` and answers the shared zip and XML readers' refusals as those of a Word file. */
-function asWordFile<T>(read: () => T): T {
-  try {
-    return read();
-  } catch (error) {
-    if (!(error instanceof ImportError)) throw error;
-    const reason = error.code === "payload_too_large" ? "unpacked_too_large" : "damaged";
-    throw new WordFileError(reason, error.message, { cause: error });
-  }
-}
-
 /**
  * Parses a part of a Word file. A document type declaration, which the format forbids, is damage: no
  * entity is ever read, let alone expanded.
  */
 export function parseWordXml(xml: string, part: string, handlers: XmlHandlers): void {
-  parse(xml, part, NAMESPACES, handlers);
-}
-
-function parse(
-  xml: string,
-  part: string,
-  namespaces: Readonly<Record<string, string>>,
-  handlers: XmlHandlers,
-): void {
-  if (/<!DOCTYPE/i.test(xml)) throw damagedWord(`${part} declares a document type`);
-  asWordFile(() => parseXml(xml, part, namespaces, handlers));
+  asWordFile(() => parsePart(xml, part, NAMESPACES, handlers));
 }
 
 /** An attribute of the element's own namespace, which a file may write with or without its prefix. */
@@ -123,21 +87,23 @@ export function wordAttribute(
   return attributes[`w:${name}`] ?? attributes[name];
 }
 
-/** The content type of `part`, and whether any part is declared to hold macros. */
-function contentTypes(xml: string, part: string): { main: string; macros: boolean } {
-  let main = "";
-  let macros = false;
-  const extension = part.slice(part.lastIndexOf(".") + 1).toLowerCase();
-  parse(xml, CONTENT_TYPES, CONTENT_TYPES_NAMESPACES, {
-    open(name, attrs) {
-      if (name !== "ct:Override" && name !== "ct:Default") return;
-      const { PartName, Extension, ContentType = "" } = attrs();
-      if (MACRO_TYPE.test(ContentType)) macros = true;
-      if (PartName?.toLowerCase() === `/${part.toLowerCase()}`) main = ContentType;
-      else if (main === "" && Extension?.toLowerCase() === extension) main = ContentType;
-    },
-  });
-  return { main, macros };
+/** What the shared opener calls it, as this reader does. */
+const REASONS: Readonly<Partial<Record<DocumentProblem, WordFileProblem>>> = {
+  damaged: "damaged",
+  encrypted: "encrypted",
+  macros: "macros",
+  "old-word": "old_format",
+  "unpacked-too-large": "unpacked_too_large",
+};
+
+/** Runs `read` and answers the shared readers' refusals as those of a Word file. */
+function asWordFile<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (!(error instanceof DocumentRefused)) throw error;
+    throw new WordFileError(REASONS[error.reason] ?? "not_word", error.message, { cause: error });
+  }
 }
 
 /** Tells by its content whether a file is a Word document that can be read, and opens it. */
@@ -145,54 +111,31 @@ export function openWordFile(data: Uint8Array, limits: WordReadLimits): WordPack
   if (data.byteLength > limits.maxBytes) {
     throw new WordFileError("too_large", `The file exceeds ${limits.maxBytes} bytes`);
   }
-  if (isCompoundFile(data)) {
-    const names = compoundFileNames(data);
-    if (names.includes("EncryptedPackage")) {
-      throw new WordFileError("encrypted", "The file is encrypted with a password");
-    }
-    if (names.includes("WordDocument")) {
-      throw new WordFileError("old_format", "The file is a .doc of Word 97 to 2003");
-    }
-    throw new WordFileError("not_word", "The file is no Word document");
-  }
+  asWordFile(() => refuseCompound(data));
   if (data[0] !== 0x50 || data[1] !== 0x4b) {
     throw new WordFileError("not_word", "The file is no Word document");
   }
-  const pkg = asWordFile(() => new ZipPackage(data, { maxBytes: limits.maxXmlBytes, maxFiles: 0 }));
-  if (pkg.encrypted) throw new WordFileError("encrypted", "The file's parts are encrypted");
-  let unpacked = 0;
-  for (const name of pkg.names()) {
-    if (MACRO_PART.test(name)) throw new WordFileError("macros", "The file carries macros");
-    unpacked += pkg.declaredSize(name) ?? 0;
-  }
-  if (unpacked > limits.maxUnpackedBytes) {
-    throw new WordFileError(
-      "unpacked_too_large",
-      `The file unpacks to more than ${limits.maxUnpackedBytes} bytes`,
-    );
-  }
-
-  const text = (part: string): string => {
-    const xml = asWordFile(() => pkg.read([part])).get(part);
-    if (xml === undefined) throw damagedWord(`The part ${part} is missing`);
-    return xml;
-  };
-  if (!pkg.has(CONTENT_TYPES)) throw new WordFileError("not_word", "The zip is no Office file");
-  const main = firstOfType(
-    asWordFile(() => readRelationships(pkg, "")),
-    OFFICE_DOCUMENT,
+  const office = asWordFile(() =>
+    openOffice(data, { unpackedBytes: limits.maxUnpackedBytes, xmlBytes: limits.maxXmlBytes }),
   );
-  if (main === undefined) throw new WordFileError("not_word", "The Office file has no main part");
-  const types = contentTypes(text(CONTENT_TYPES), main);
-  if (types.macros) throw new WordFileError("macros", "The file carries macros");
-  if (!DOCUMENT_TYPE.test(types.main)) {
+  if (office === undefined) throw new WordFileError("not_word", "The zip is no Office file");
+  if (office.kind !== "word") {
     throw new WordFileError("not_word", "The Office file is no Word document");
   }
+  return wordPackage(office);
+}
+
+/** The Word document in an Office file that is one. */
+export function wordPackage(office: OfficePackage): WordPackage {
   return {
-    main,
-    relationships: asWordFile(() => readRelationships(pkg, main)),
-    text,
-    size: (part) => pkg.declaredSize(part),
-    bytes: (part) => asWordFile(() => pkg.readBytes(part)),
+    main: office.main,
+    relationships: asWordFile(() => office.relationships(office.main)),
+    text(part) {
+      const xml = asWordFile(() => office.text(part));
+      if (xml === undefined) throw damagedWord(`The part ${part} is missing`);
+      return xml;
+    },
+    size: (part) => office.size(part),
+    bytes: (part) => asWordFile(() => office.bytes(part)),
   };
 }

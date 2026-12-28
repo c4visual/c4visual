@@ -66,6 +66,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "embedded-file",
   "unseen-text",
   "scanned",
+  /** The slide is not shown in the presentation. */
+  "hidden-slide",
   /** The text of a scanned page as a scanner has recognised it: letters and numbers may be wrong. */
   "recognised-text",
   /** The file does not say which letter is which. */
@@ -81,6 +83,12 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-unreadable",
   "picture-refused",
   "picture-missing",
+  /** The author cropped it, and what was cut away is there. */
+  "picture-cropped",
+  "text-box",
+  "footnote",
+  /** Files of a zip that are read only when they are chosen themselves. */
+  "documents-inside",
 ] as const;
 
 export const KnowledgeLost = z.strictObject({

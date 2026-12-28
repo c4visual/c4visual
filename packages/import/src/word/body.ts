@@ -1,4 +1,5 @@
 import type { WordLostKind } from "@c4visual/api-contract";
+import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "./blocks";
 import { damagedWord, WordFileError } from "./errors";
 import type { LostContent } from "./lost";
@@ -23,6 +24,11 @@ export interface BodyContext {
   readonly lost: LostContent;
   /** The most characters the text may have. */
   readonly maxCharacters: number;
+  /**
+   * For a text that is searched and never edited: a merged cell repeats what stands in it, and a raised figure is written as one, because 10³ is not 103.
+   * Without it both are as a person goes on writing: empty cells, and figures on the line.
+   */
+  readonly isForReading?: boolean;
   /** The address of the picture a relationship leads to, or why there is none. */
   picture(relationship: string): { readonly address: string } | { readonly lost: WordLostKind };
   /** The address outside the file a relationship leads to. */
@@ -688,16 +694,18 @@ class BodyReader {
       return;
     }
     this.count(text.length);
+    let shift: CharacterFormat["shifted"] = false;
     if (visible) {
       const styled = this.styled(run);
       if (run.struck ?? styled.struck) this.lost.addAt("strikethrough", paragraph);
-      if (run.shifted ?? styled.shifted) this.lost.addAt("raised_lowered", paragraph);
+      shift = run.shifted ?? styled.shifted ?? false;
+      if (shift !== false) this.lost.addAt("raised_lowered", paragraph);
     }
     this.showsResult();
     const target = this.linkHere();
     paragraph.inlines.push({
       kind: "text",
-      text,
+      text: shift && this.context.isForReading ? scriptOf(text, shift === "raised") : text,
       bold: this.toggled(run, "bold"),
       italic: this.toggled(run, "italic"),
       ...(target === undefined ? {} : { link: target }),
@@ -1143,7 +1151,10 @@ class BodyReader {
     const blocks = this.targets.pop();
     if (table?.row === undefined || blocks === undefined)
       throw damagedWord("A cell ends outside a row");
-    addCells(table.row, table.span, blocks);
+    const isRepeated = this.context.isForReading === true;
+    const above = table.rows.at(-1)?.[table.row.length];
+    if (isRepeated && table.continued) addCells(table.row, table.span, above, true);
+    else addCells(table.row, table.span, blocks, isRepeated);
     if (table.span > 1 || table.continued) table.uneven = true;
   }
 
@@ -1177,11 +1188,16 @@ class BodyReader {
   }
 }
 
-/** Adds a cell as wide as `count` columns to a row: its content, then empty ones. */
-function addCells(row: (readonly Block[])[], count: number, blocks: readonly Block[] = []): void {
+/** Adds a cell as wide as `count` columns to a row: its content, then empty ones or the same again. */
+function addCells(
+  row: (readonly Block[])[],
+  count: number,
+  blocks: readonly Block[] = [],
+  isRepeated = false,
+): void {
   // Before they are added: a few bytes claim the widest cell there is.
   if (row.length + count > MAX_CELLS_PER_ROW) throw damagedWord("A row has too many cells");
-  for (let column = 0; column < count; column++) row.push(column === 0 ? blocks : []);
+  for (let column = 0; column < count; column++) row.push(column === 0 || isRepeated ? blocks : []);
 }
 
 /** Whether a side of a picture is cut off: thousandths of a percent, a fraction or a length. */

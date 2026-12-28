@@ -6925,6 +6925,8 @@
         "embedded-file_other": "{{number}} eingebettete Dateien fehlen",
         "formula_one": "{{number}} Formel fehlt",
         "formula_other": "{{number}} Formeln fehlen",
+        "hidden-slide_one": "{{number}} im Original ausgeblendete Folie",
+        "hidden-slide_other": "{{number}} im Original ausgeblendete Folien",
         "link_one": "{{number}} Link ohne Ziel",
         "link_other": "{{number}} Links ohne Ziel",
         "picture-animated_one": "{{number}} animiertes Bild fehlt",

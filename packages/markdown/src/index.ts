@@ -1,4 +1,5 @@
 export { cleanForeignText } from "./clean";
+export { picturesOf, renamePictures, withoutPictures } from "./pictures";
 export {
   type Align,
   type Block,

@@ -6925,6 +6925,8 @@
         "embedded-file_other": "{{number}} embedded files are missing",
         "formula_one": "{{number}} formula is missing",
         "formula_other": "{{number}} formulas are missing",
+        "hidden-slide_one": "{{number}} slide hidden in the original",
+        "hidden-slide_other": "{{number}} slides hidden in the original",
         "link_one": "{{number}} link leads nowhere",
         "link_other": "{{number}} links lead nowhere",
         "picture-animated_one": "{{number}} animated picture is missing",

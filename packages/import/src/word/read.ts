@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import type { WordLost, WordLostKind } from "@c4visual/api-contract";
+import { isWebPicture } from "../document/page";
 import { firstOfType } from "../ooxml";
+import type { Block } from "./blocks";
 import { readBody } from "./body";
 import { WordFileError } from "./errors";
 import { LostContent } from "./lost";
@@ -24,24 +26,13 @@ export interface WordText<Picture extends { readonly address: string } = WordPic
 }
 
 /** Takes a PNG, JPEG or WebP of a file: how the Markdown names it, or why it is left out. */
-export type TakePicture<Picture> = (data: Uint8Array) => Picture | WordLostKind;
+export type TakePicture<Picture> = (data: Uint8Array, part: string) => Picture | WordLostKind;
 
 /** The picture as it is, named by the SHA-256 of its bytes. */
 export const asItIs: TakePicture<WordPicture> = (data) => ({
   address: `picture:${createHash("sha256").update(data).digest("hex")}`,
   data,
 });
-
-/** Whether the bytes start as a picture that every browser shows. */
-function isWebPicture(data: Uint8Array): boolean {
-  const start = Buffer.from(data.buffer, data.byteOffset, Math.min(12, data.byteLength));
-  const text = start.toString("latin1");
-  return (
-    text.startsWith("\x89PNG\r\n") ||
-    text.startsWith("\xff\xd8\xff") ||
-    (text.startsWith("RIFF") && text.endsWith("WEBP"))
-  );
-}
 
 /** Whether a header or footer shows anything: Word names empty ones, too. */
 function hasContent(xml: string, part: string): boolean {
@@ -87,18 +78,37 @@ export function readWordFile(
   limits: WordReadLimits,
   take: TakePicture<{ readonly address: string }> = asItIs,
 ): WordText<{ readonly address: string }> {
-  const file = openWordFile(data, limits);
-  const lost = new LostContent();
-  const pictures = new Map<string, { readonly address: string }>();
-  /** By part: one picture often stands in many places. */
-  const taken = new Map<string, { readonly address: string } | WordLostKind>();
+  const { blocks, pictures, lost } = readWordBlocks(openWordFile(data, limits), limits, take);
+  const markdown = writeMarkdown(blocks);
+  if (markdown === "") throw new WordFileError("empty", "The file has no text that can be read");
+  if (Buffer.byteLength(markdown) > limits.maxTextBytes)
+    throw new WordFileError("text_too_long", "The text is too long for one document");
+  return {
+    markdown,
+    // One in a part of the text that is left out is not named.
+    pictures: pictures.filter(({ address }) => markdown.includes(`(${address})`)),
+    lost,
+  };
+}
 
-  const picture = (part: string): { readonly address: string } | WordLostKind => {
+/** What a Word file holds, before it is written: the text in blocks, the pictures it names and what is missing. */
+export function readWordBlocks<Picture extends { readonly address: string }>(
+  file: WordPackage,
+  limits: Pick<WordReadLimits, "maxPictureBytes" | "maxTextBytes">,
+  take: TakePicture<Picture>,
+  isForReading = false,
+): { readonly blocks: readonly Block[]; readonly pictures: Picture[]; readonly lost: WordLost[] } {
+  const lost = new LostContent();
+  const pictures = new Map<string, Picture>();
+  /** By part: one picture often stands in many places. */
+  const taken = new Map<string, Picture | WordLostKind>();
+
+  const picture = (part: string): Picture | WordLostKind => {
     const size = file.size(part);
     if (size === undefined || size === 0) return "picture_broken";
     if (size > limits.maxPictureBytes) return "picture_too_large";
     const bytes = file.bytes(part);
-    return isWebPicture(bytes) ? take(bytes) : "picture_type";
+    return isWebPicture(bytes) ? take(bytes, part) : "picture_type";
   };
 
   const { blocks, margins } = readBody(file.text(file.main), file.main, {
@@ -106,6 +116,7 @@ export function readWordFile(
     lists: new Lists(...optionalPart(file, "/numbering")),
     lost,
     maxCharacters: limits.maxTextBytes,
+    isForReading,
     link(id) {
       const relationship = file.relationships.get(id);
       return relationship?.external === true ? relationship.target : undefined;
@@ -134,14 +145,5 @@ export function readWordFile(
     if (file.size(part) !== undefined && hasContent(file.text(part), part))
       lost.add("header_footer");
 
-  const markdown = writeMarkdown(blocks);
-  if (markdown === "") throw new WordFileError("empty", "The file has no text that can be read");
-  if (Buffer.byteLength(markdown) > limits.maxTextBytes)
-    throw new WordFileError("text_too_long", "The text is too long for one document");
-  return {
-    markdown,
-    // One in a part of the text that is left out is not named.
-    pictures: [...pictures.values()].filter(({ address }) => markdown.includes(`(${address})`)),
-    lost: lost.list(),
-  };
+  return { blocks, pictures: [...pictures.values()], lost: lost.list() };
 }
