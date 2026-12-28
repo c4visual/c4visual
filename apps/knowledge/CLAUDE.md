@@ -43,7 +43,7 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   Only `lease-lost` drops a job.
 - **A slow job sends a batch at least every 5 minutes,** however few pages it has: a site may ask for a long pause between two
   pages, and only batches and pictures count as progress. The renewal alone never does. A site that asks for longer pauses
-  than that cannot be read this way.
+  than 2 minutes cannot be read this way.
 - **The health check asks nobody.** `Pulse` knows until when each loop has to give a sign of life; a new step that may
   take longer says so with `alive`.
 
@@ -53,11 +53,11 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
 ## Map
 
 ```
-src/main.ts          entry: settings, one loop per lane, heartbeat, signals
+src/main.ts, run.ts  entry: settings, one loop per lane, heartbeat, signals
 src/config.ts        the variables, the build's version
 src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try again)
 src/lane.ts          one loop: wait, work, renew, end
-src/jobs/            one file per kind of job; job.ts is what a job may do
+src/jobs/            one file per kind of job (site.ts: the look at a site and its reading); job.ts is what a job may do
 src/reading/         a file from outside in a process of its own: read-file.ts (the parent), reader-process.ts (`reader.mjs`)
 src/web/             a site on the internet: client.ts (the one way out), connection.ts, site.ts (what it forbids)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)

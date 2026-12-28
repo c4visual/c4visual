@@ -172,7 +172,15 @@ einmal.
 ### Wissensquellen
 
 Dokumentation über ein System, die andere geschrieben haben, liegt in der Datenbank, getrennt von den eigenen Dokumenten des
-Unternehmens. Dafür gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
+Unternehmens.
+
+**Um eine Quelle aus einem Wiki im Internet zu füllen**, brauchen Sie den [Wissens-Container](knowledge-container.md#ein-wiki-im-internet-lesen) und einen Host, den ein Admin erlaubt hat. Auf der Seite des Systems legt ein Experte eine
+Quelle der Art „Wiki“ an und beantwortet ihre beiden Fragen. Dann fragt „Seiten aus dem Internet lesen“ nach der Adresse und sieht die Website zuerst an: wie viele Seiten ihre Übersicht nennt, wie lange das
+dauert, welche Lizenz sie nennt und ob sie das Lesen überhaupt erlaubt. Erst dann lässt es sich starten. Gelesen werden diese Seite und alles, was in ihrem Ordner liegt, ohne Adressen mit einem Fragezeichen.
+Es geht im Hintergrund weiter; die Karte der Quelle zeigt, wie viele Seiten noch auf der Liste stehen, mit „Lesen anhalten“ und „Weiterlesen“. Das Ergebnis ist ein vorbereiteter Stand, den nur Experten und Admins
+sehen, bis jemand von ihnen ihn verwendet.
+
+Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
 
 - `C4V_KNOWLEDGE_MAX_PAGES` (1 bis 20000, Voreinstellung 20000) und `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 bis 1000, Voreinstellung
   1000): was eine Quelle enthalten darf. Ein neuer Stand, der vorbereitet wird, zählt für sich, neben dem verwendeten.

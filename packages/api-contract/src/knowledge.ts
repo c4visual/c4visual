@@ -562,6 +562,7 @@ export const KNOWLEDGE_ACTIONS = [
   "refuse",
   "move",
   "remove-page",
+  "read-site",
 ] as const;
 
 export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);

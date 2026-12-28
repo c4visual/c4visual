@@ -14,6 +14,8 @@ export interface JobContext {
    * a job that reads slowly sends what it has every 5 minutes, however little that is.
    */
   batch(batch: object): Promise<void>;
+  /** What the server says is to be done next, for a kind whose steps it knows. */
+  nextStep(): Promise<unknown>;
   /** Aborted when the job is not this run's any more, or the container stops. */
   readonly signal: AbortSignal;
 }

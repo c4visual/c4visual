@@ -77,3 +77,64 @@ export async function settle(tx: Database, state: string): Promise<void> {
       );
   }
 }
+
+/** Another parent for some pages, as {@link settle} takes it from there. */
+export async function reparent(
+  tx: Database,
+  state: string,
+  parents: ReadonlyMap<string, string | null>,
+): Promise<void> {
+  const all = [...parents];
+  for (let at = 0; at < all.length; at += 1000) {
+    const part = all.slice(at, at + 1000);
+    const keys = sql.param(part.map(([key]) => key));
+    const ups = sql.param(part.map(([, up]) => up));
+    await tx
+      .update(knowledgeStatePages)
+      .set({
+        parent: sql`(${ups}::text[])[array_position(${keys}::text[], ${knowledgeStatePages.key})]`,
+      })
+      .where(
+        and(
+          eq(knowledgeStatePages.state, state),
+          sql`${knowledgeStatePages.key} = any(${keys}::text[])`,
+        ),
+      );
+  }
+}
+
+const MOST_FOLDERS = 50;
+
+/**
+ * The tree of a site by the folders of its addresses: a page stands below the nearest folder that is a page itself, and otherwise below the page the reading
+ * started at. Known only at the end, because the page of a folder may be read last.
+ */
+export function parentsByAddress(
+  start: string,
+  pages: readonly { readonly key: string; readonly reference: string }[],
+): Map<string, string | null> {
+  const keys = new Map(pages.map(({ key, reference }) => [reference, key]));
+  const root = keys.get(start) ?? null;
+  return new Map(
+    pages.map(({ key, reference }) => {
+      if (reference === start) return [key, null];
+      const folder = /\/index\.[a-z]+$/i.test(reference)
+        ? reference.slice(0, reference.lastIndexOf("/"))
+        : reference.replace(/\/$/, "");
+      // Up to the host, whose two slashes stand first. An address may have hundreds of folders, and each costs time.
+      let cut = folder.lastIndexOf("/");
+      for (
+        let up = 0;
+        up < MOST_FOLDERS && cut > "https://".length;
+        up++, cut = folder.lastIndexOf("/", cut - 1)
+      ) {
+        const above = folder.slice(0, cut);
+        const found = ["", "/", ".html", ".htm", "/index.html", "/index.htm"]
+          .map((end) => keys.get(above + end))
+          .find((one) => one !== undefined && one !== key);
+        if (found !== undefined) return [key, found];
+      }
+      return [key, root];
+    }),
+  );
+}

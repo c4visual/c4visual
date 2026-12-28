@@ -17,6 +17,7 @@ import type { Database } from "../db/client.ts";
 import { knowledgeJobs } from "../db/schema.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
+import { type SiteEntrance, siteJob, siteLookJob } from "./sites.ts";
 
 export type KnowledgeJobRow = typeof knowledgeJobs.$inferSelect;
 
@@ -60,6 +61,8 @@ export interface KnowledgeJobHandler {
     body: unknown,
     counted: Within,
   ): Promise<TakenBatch>;
+  /** What the container does next, for a kind whose steps the server knows. */
+  next?(job: KnowledgeJobRow): Promise<object>;
   /**
    * Ends what the job filled, together with `settled`: read to its end, or failed for good. `false`: it is not complete.
    * What has ended before stays as it is; `settled` runs all the same.
@@ -180,9 +183,11 @@ export const dictionaryFile = (
     const state = subjectOf(job);
     if (how === "complete") {
       if (!(await entrance.holdsTables(state))) return false;
-      await entrance.end(state, "complete", undefined, settled);
+      await entrance.end(state, "complete", undefined, { within: settled });
     } else
-      await entrance.end(state, "failed", LIST_REASONS[reason ?? "error"] ?? "reader", settled);
+      await entrance.end(state, "failed", LIST_REASONS[reason ?? "error"] ?? "reader", {
+        within: settled,
+      });
     return true;
   },
 });
@@ -214,8 +219,10 @@ export const fileJob = (readers: FileReaderHandlers): KnowledgeJobHandler => {
 
 export const knowledgeJobHandlers = (
   db: Database,
-  entrance: Parameters<typeof dictionaryFile>[0],
+  entrance: SiteEntrance & Parameters<typeof dictionaryFile>[0],
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
   file: fileJob({ probe: probe(db), dictionary: dictionaryFile(entrance) }),
+  "site-look": siteLookJob(db),
+  site: siteJob(db, entrance),
 });

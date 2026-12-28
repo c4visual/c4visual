@@ -1,0 +1,560 @@
+import {
+  isPageOfSite,
+  KNOWLEDGE_BATCH_LIMITS,
+  type KnowledgeHost,
+  type KnowledgeSiteLook,
+  KnowledgeSiteLooked,
+  KnowledgeSiteParameters,
+  type KnowledgeSiteProgress,
+  type KnowledgeSiteResponse,
+  knowledgeHostOf,
+  type LookAtKnowledgeSiteRequest,
+  SITE_BATCH_LIMITS,
+  SiteBatch,
+  SiteJobParameters,
+  SiteLookBatch,
+  SiteNext,
+} from "@c4visual/api-contract";
+import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Principal, Transport } from "../auth/permissions.ts";
+import type { Database } from "../db/client.ts";
+import { findErrorCode } from "../db/errors.ts";
+import {
+  knowledgeJobs,
+  knowledgeSitePages,
+  knowledgeSites,
+  knowledgeSources,
+  knowledgeStatePages,
+  knowledgeStates,
+} from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
+import {
+  type Ending,
+  type KnowledgeEntrance,
+  type PictureAnswer,
+  pageKey,
+  type Within,
+} from "../knowledge/entrance.ts";
+import { openState, type StateRow } from "../knowledge/rows.ts";
+import { parentsByAddress } from "../knowledge/tree.ts";
+import type { RecordAudit } from "../write/audit.ts";
+import type { KnowledgeJobHandler, KnowledgeJobRow, TakenPicture } from "./kinds.ts";
+import type { KnowledgeJobs } from "./service.ts";
+
+// Reading a site on the internet into a prepared state (#662). The container asks the site; the server holds the list of pages, says what is read next, and
+// checks that what comes back belongs to it. A run is a job; the reading is what stays when a job has ended: it can go on with another one.
+
+const UNIQUE_VIOLATION: ReadonlySet<string> = new Set(["23505"]);
+/** A look says how things are now, not tomorrow. */
+const LOOK_LIVES_MS = 60 * 60_000;
+/** Addresses of one site that are remembered; far more than may be read. */
+const MOST_LISTED = 200_000;
+
+// ------------------------------------------------------------------------------------------------ the two kinds of job
+
+/** What a look found waits in the job's own row. */
+export const siteLookJob = (db: Database): KnowledgeJobHandler => ({
+  lane: "other",
+  passesInput: false,
+  maxWaitMs: 2 * 60_000,
+  limits: () => ({ batches: 1, pictures: 0 }),
+  offer: (job) => ({ kind: "site-look", parameters: lookParameters(job) }),
+  addPicture: async () => ({ answer: { lost: "type" } }),
+  async addBatch(job, _number, body, counted) {
+    const parsed = SiteLookBatch.safeParse(body);
+    if (!parsed.success) return "refused";
+    await db.transaction(async (tx) => {
+      await tx.update(knowledgeJobs).set({ kept: parsed.data }).where(eq(knowledgeJobs.id, job.id));
+      await counted(tx);
+    });
+    return "stored";
+  },
+  async end(job, how, settled) {
+    if (how === "complete" && job.lastBatch !== 1) return false;
+    await db.transaction(settled);
+    return true;
+  },
+});
+
+/** Without what the server only notes for itself. */
+const lookParameters = ({ parameters }: KnowledgeJobRow) => {
+  const { start, pictures } = parameters as KnowledgeSiteParameters;
+  return KnowledgeSiteParameters.parse({ start, pictures });
+};
+
+export type SiteEntrance = Pick<KnowledgeEntrance, "addBatch" | "addPicture" | "end">;
+
+export const siteJob = (db: Database, entrance: SiteEntrance): KnowledgeJobHandler => ({
+  lane: "wiki",
+  passesInput: false,
+  // The limits of the source end it first.
+  limits: () => ({ batches: 10_000_000, pictures: 10_000_000 }),
+  offer: (job) => ({ kind: "site", parameters: SiteJobParameters.parse(job.parameters) }),
+
+  async next(job) {
+    const rows = await db
+      .select({ address: knowledgeSitePages.address })
+      .from(knowledgeSitePages)
+      .where(waiting(stateOf(job)))
+      .orderBy(asc(knowledgeSitePages.place))
+      .limit(SITE_BATCH_LIMITS.next);
+    return SiteNext.parse({ addresses: rows.map(({ address }) => address) });
+  },
+
+  async addPicture(job, bytes) {
+    let answer: PictureAnswer;
+    const { start } = SiteJobParameters.parse(job.parameters);
+    try {
+      answer = await entrance.addPicture(stateOf(job), bytes, endingOf(stateOf(job), start));
+    } catch (error) {
+      // The state is refused or in use by now: nobody waits for the rest.
+      if (error instanceof ApiProblem && error.code === "not_found") return "ended";
+      throw error;
+    }
+    if ("limit" in answer) return "ended";
+    return { answer: "hash" in answer ? answer : { lost: LOST[answer.lost] ?? "broken" } };
+  },
+
+  async addBatch(job, _number, body, counted) {
+    const parsed = SiteBatch.safeParse(body);
+    if (!parsed.success) return "refused";
+    const id = stateOf(job);
+    const [run] = await db
+      .select({ start: knowledgeSites.start, lastBatch: knowledgeStates.lastBatch })
+      .from(knowledgeSites)
+      .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSites.state))
+      .where(eq(knowledgeSites.state, id));
+    if (run === undefined) return "ended";
+    const step = await stepOf(db, id, run.start, parsed.data);
+    if (step === undefined) return "refused";
+    // The state counts on through all runs, each job from 1.
+    const within = async (tx: Database) => {
+      await list(tx, id, step.found);
+      if (step.done.length > 0)
+        await tx
+          .update(knowledgeSitePages)
+          .set({ isDone: true })
+          .where(and(eq(knowledgeSitePages.state, id), inArray(knowledgeSitePages.key, step.done)));
+      // Whatever comes after a "closed" says that the site is open again: a run may begin anew before it could end.
+      await tx
+        .update(knowledgeSites)
+        .set({ closed: parsed.data.closed ?? null })
+        .where(eq(knowledgeSites.state, id));
+      await counted(tx);
+      // Should this run be given out again, it is one that goes on.
+      const parameters = SiteJobParameters.parse(job.parameters);
+      if (!parameters.hasRead && step.batch.pages.length > 0)
+        await tx
+          .update(knowledgeJobs)
+          .set({ parameters: { ...parameters, hasRead: true } })
+          .where(eq(knowledgeJobs.id, job.id));
+    };
+    const { start } = run;
+    const number = run.lastBatch + 1;
+    const answer = await entrance.addBatch(id, number, step.batch, within, endingOf(id, start));
+    if ("stored" in answer) return answer.status === "filling" ? "stored" : "ended";
+    const { code } = answer.refused;
+    return code.startsWith("limit-") || code === "slow-pages" || code === "closed"
+      ? "ended"
+      : "refused";
+  },
+
+  async end(job, how, settled) {
+    const id = stateOf(job);
+    const [run] = await db.select().from(knowledgeSites).where(eq(knowledgeSites.state, id));
+    // Failed, or closed by the site: what was read stays, and somebody may let it go on.
+    if (how === "failed" || run === undefined || run.closed !== null) {
+      await db.transaction(settled);
+      return true;
+    }
+    if ((await db.$count(knowledgeSitePages, waiting(id))) > 0) return false;
+    const read = await db.$count(knowledgeStatePages, eq(knowledgeStatePages.state, id));
+    // Without a page there is nothing to use, and nobody shall replace what is there by it.
+    const [status, reason] = read === 0 ? (["failed", "reader"] as const) : (["complete"] as const);
+    await entrance.end(id, status, reason, endingOf(id, run.start, settled));
+    return true;
+  },
+});
+
+/** At the end, also at one that a limit makes, the tree is known and the list has done its work. */
+const endingOf = (state: string, start: string, settled?: Within): Ending => ({
+  arrange: (pages) => parentsByAddress(start, pages),
+  async within(tx) {
+    await tx.delete(knowledgeSitePages).where(eq(knowledgeSitePages.state, state));
+    await settled?.(tx);
+  },
+});
+
+const stateOf = ({ subject }: KnowledgeJobRow) => subject as string;
+
+const waiting = (state: string) =>
+  and(eq(knowledgeSitePages.state, state), eq(knowledgeSitePages.isDone, false));
+
+/** What the store of pictures says, in the words the container knows. */
+const LOST: Readonly<
+  Record<string, Extract<Exclude<TakenPicture, "ended">["answer"], { lost: string }>["lost"]>
+> = {
+  "picture-type": "type",
+  "picture-animated": "animated",
+  "picture-too-large": "dimensions",
+  "picture-unreadable": "broken",
+  "picture-refused": "refused",
+};
+
+/**
+ * What the entrance gets of a step, and what changes on the list; `undefined` when the container says something about a page it was not asked for, or that does not
+ * belong to the site.
+ */
+async function stepOf(
+  db: Database,
+  state: string,
+  start: string,
+  { pages, unread, found }: SiteBatch,
+) {
+  const listed = [...pages, ...unread].map((one) => pageKey(one.listed));
+  if (new Set(listed).size < listed.length) return undefined;
+  const rows = new Map(
+    listed.length === 0
+      ? []
+      : (
+          await db
+            .select({
+              key: knowledgeSitePages.key,
+              place: knowledgeSitePages.place,
+              isDone: knowledgeSitePages.isDone,
+            })
+            .from(knowledgeSitePages)
+            .where(
+              and(eq(knowledgeSitePages.state, state), inArray(knowledgeSitePages.key, listed)),
+            )
+        ).map((row) => [row.key, row] as const),
+  );
+  if (rows.size < listed.length) return undefined;
+  for (const { page } of pages) {
+    const { reference, original, parent, pageId } = page;
+    if (
+      original.kind !== "web" ||
+      original.url !== reference ||
+      parent !== null ||
+      pageId !== undefined
+    )
+      return undefined;
+    if (normalized(reference) !== reference || !isPageOfSite(start, reference)) return undefined;
+  }
+  // Two addresses of the list may lead to one page, and one that was read may be on the list under its own.
+  const keys = [...pages.map(({ page }) => page.reference), ...unread.map((one) => one.listed)].map(
+    pageKey,
+  );
+  const there = new Set(
+    keys.length === 0
+      ? []
+      : (
+          await db
+            .select({ key: knowledgeStatePages.key })
+            .from(knowledgeStatePages)
+            .where(
+              and(eq(knowledgeStatePages.state, state), inArray(knowledgeStatePages.key, keys)),
+            )
+        ).map(({ key }) => key),
+  );
+  const isNew = (reference: string) => {
+    const key = pageKey(reference);
+    if (there.has(key)) return false;
+    there.add(key);
+    return true;
+  };
+  return {
+    batch: {
+      pages: pages.flatMap(({ listed: address, page }) =>
+        isNew(page.reference)
+          ? [{ ...page, position: Math.min(10_000_000, rows.get(pageKey(address))?.place ?? 0) }]
+          : [],
+      ),
+      stays: [],
+      unread: unread.flatMap(({ listed: address, code }) =>
+        isNew(address) ? [{ reference: address, code }] : [],
+      ),
+    },
+    done: [...new Set([...listed, ...keys])],
+    found: found.flatMap((address) => {
+      const one = normalized(address);
+      return one !== undefined && isPageOfSite(start, one) ? [one] : [];
+    }),
+  };
+}
+
+/** An address as `URL` writes it, without the place on its page. */
+function normalized(address: string): string | undefined {
+  if (!URL.canParse(address)) return undefined;
+  const url = new URL(address);
+  url.hash = "";
+  return url.href;
+}
+
+async function list(tx: Database, state: string, addresses: readonly string[]): Promise<void> {
+  const all = [...new Set(addresses)];
+  if (all.length === 0) return;
+  if ((await tx.$count(knowledgeSitePages, eq(knowledgeSitePages.state, state))) >= MOST_LISTED)
+    return;
+  for (let at = 0; at < all.length; at += 1000)
+    await tx
+      .insert(knowledgeSitePages)
+      .values(
+        all.slice(at, at + 1000).map((address) => ({ state, key: pageKey(address), address })),
+      )
+      .onConflictDoNothing();
+}
+
+// ------------------------------------------------------------------------------------------------- what a person does
+
+export interface KnowledgeSitesDeps {
+  readonly db: Database;
+  readonly entrance: Pick<KnowledgeEntrance, "open">;
+  readonly jobs: Pick<KnowledgeJobs, "add" | "stop">;
+  readonly hosts: readonly KnowledgeHost[];
+  readonly isConnected: () => Promise<boolean>;
+  readonly recordAudit: RecordAudit;
+  readonly now?: () => Date;
+}
+
+const notFound = () => new ApiProblem("not_found", "No such knowledge source, look or reading");
+
+export class KnowledgeSites {
+  private readonly deps: KnowledgeSitesDeps;
+  private readonly db: Database;
+  private readonly now: () => Date;
+
+  constructor(deps: KnowledgeSitesDeps) {
+    this.deps = deps;
+    this.db = deps.db;
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  /** @throws ApiProblem `not_found`, also for a source of files */
+  async of(source: string): Promise<KnowledgeSiteResponse> {
+    await this.requireWiki(source);
+    const state = await openState(this.db, source);
+    return {
+      hosts: [...this.deps.hosts],
+      container: await this.deps.isConnected(),
+      progress: state === undefined ? null : await this.progress(state),
+    };
+  }
+
+  /** @throws ApiProblem `not_found`; `knowledge_no_container`; `knowledge_host_not_allowed` */
+  async look(
+    { userId }: Principal,
+    source: string,
+    { start, pictures }: LookAtKnowledgeSiteRequest,
+  ): Promise<KnowledgeSiteLook> {
+    await this.requireWiki(source);
+    const address = await this.requireReadable(start);
+    const parameters = { start: address, pictures, source };
+    const id = await this.deps.jobs.add({ kind: "site-look", parameters, createdBy: userId });
+    return { id, start: address, pictures, status: "waiting", looked: null, closed: null };
+  }
+
+  /** @throws ApiProblem `not_found` */
+  async lookOf(source: string, look: string): Promise<KnowledgeSiteLook> {
+    return lookFrom(await this.lookRow(source, look));
+  }
+
+  /**
+   * Opens a new state and lets the container fill it.
+   *
+   * @throws ApiProblem `not_found`; `conflict` for a look that is too old or was no yes; `knowledge_answers_missing`; `knowledge_state_open`;
+   *   `knowledge_site_busy`; and as {@link look}
+   */
+  async start(
+    principal: Principal,
+    transport: Transport,
+    source: string,
+    look: string,
+  ): Promise<KnowledgeSiteResponse> {
+    const row = await this.lookRow(source, look);
+    const { looked, start, pictures } = lookFrom(row);
+    const age = this.now().getTime() - (row.endedAt?.getTime() ?? 0);
+    if (looked === null || looked.onlyQueries || age > LOOK_LIVES_MS)
+      throw new ApiProblem("conflict", "This look does not allow a start");
+    await this.requireReadable(start);
+    await this.busy(() =>
+      this.deps.entrance.open(
+        source,
+        { kind: "person", userId: principal.userId },
+        { uploaded: false },
+        async (tx, state) => {
+          await tx.insert(knowledgeSites).values({
+            ...{ state, start, pictures, startedAt: this.now() },
+            pause: Math.ceil(looked.pause),
+          });
+          await list(tx, state, [start]);
+          await this.audit(tx, principal, transport, source);
+          await this.deps.jobs.add({
+            ...{ kind: "site", subject: state, createdBy: principal.userId, tx },
+            parameters: { start, pictures, hasRead: false },
+          });
+        },
+      ),
+    );
+    return this.of(source);
+  }
+
+  /** @throws ApiProblem `not_found` when nothing is being read */
+  async pause(source: string): Promise<KnowledgeSiteResponse> {
+    const state = await this.requireReading(source);
+    await this.db
+      .update(knowledgeSites)
+      .set({ byPerson: true })
+      .where(eq(knowledgeSites.state, state.id));
+    await this.deps.jobs.stop(state.id);
+    return this.of(source);
+  }
+
+  /** @throws ApiProblem `not_found`; `knowledge_site_busy`; and as {@link look} */
+  async goOn(
+    principal: Principal,
+    transport: Transport,
+    source: string,
+  ): Promise<KnowledgeSiteResponse> {
+    const state = await this.requireReading(source);
+    const progress = await this.progress(state);
+    if (progress === null) throw notFound();
+    if (progress.status === "reading") return this.of(source);
+    await this.requireReadable(progress.start);
+    const { start, pictures } = progress;
+    await this.busy(() =>
+      this.db.transaction(async (tx) => {
+        await tx
+          .update(knowledgeSites)
+          .set({ byPerson: false, closed: null })
+          .where(eq(knowledgeSites.state, state.id));
+        await this.audit(tx, principal, transport, source);
+        await this.deps.jobs.add({
+          ...{ kind: "site", subject: state.id, createdBy: principal.userId, tx },
+          parameters: { start, pictures, hasRead: state.pages > 0 },
+        });
+      }),
+    );
+    return this.of(source);
+  }
+
+  // ----------------------------------------------------------------------------------------------------------------
+
+  private async progress({ id, status }: StateRow): Promise<KnowledgeSiteProgress | null> {
+    const [site] = await this.db.select().from(knowledgeSites).where(eq(knowledgeSites.state, id));
+    if (site === undefined || status !== "filling") return null;
+    const isReading =
+      (await this.db.$count(
+        knowledgeJobs,
+        and(eq(knowledgeJobs.subject, id), inArray(knowledgeJobs.status, ["waiting", "running"])),
+      )) > 0;
+    return {
+      start: site.start,
+      pictures: site.pictures,
+      status: isReading ? "reading" : "paused",
+      byPerson: site.byPerson,
+      closed: isReading ? null : site.closed,
+      left: await this.db.$count(knowledgeSitePages, waiting(id)),
+      pause: site.pause,
+      startedAt: site.startedAt.toISOString(),
+    };
+  }
+
+  private async requireWiki(id: string): Promise<void> {
+    const [found] = await this.db
+      .select({ one: count() })
+      .from(knowledgeSources)
+      .where(
+        and(
+          eq(knowledgeSources.id, id),
+          eq(knowledgeSources.kind, "wiki"),
+          isNull(knowledgeSources.deletedAt),
+        ),
+      );
+    if (found?.one !== 1) throw notFound();
+  }
+
+  /** The open state of a source, when it is the reading of a site that fills it. */
+  private async requireReading(source: string): Promise<StateRow> {
+    await this.requireWiki(source);
+    const state = await openState(this.db, source);
+    if (state?.status !== "filling" || (await this.progress(state)) === null) throw notFound();
+    return state;
+  }
+
+  /** The address as it is asked for. The container checks its own list again. */
+  private async requireReadable(start: string): Promise<string> {
+    const address = normalized(start);
+    const url = address === undefined ? undefined : new URL(address);
+    const host = url === undefined ? undefined : knowledgeHostOf(url);
+    if (
+      address === undefined ||
+      host === undefined ||
+      !this.deps.hosts.includes(host) ||
+      address.includes("?") ||
+      `${url?.username}${url?.password}` !== "" ||
+      // Letters of other alphabets are longer once they are written as an address.
+      address.length > KNOWLEDGE_BATCH_LIMITS.reference
+    )
+      throw new ApiProblem(
+        "knowledge_host_not_allowed",
+        "The install may not read from this address",
+      );
+    if (!(await this.deps.isConnected()))
+      throw new ApiProblem("knowledge_no_container", "The knowledge container is not connected");
+    return address;
+  }
+
+  private async lookRow(source: string, look: string): Promise<KnowledgeJobRow> {
+    const [row] = await this.db
+      .select()
+      .from(knowledgeJobs)
+      .where(
+        and(
+          eq(knowledgeJobs.id, look),
+          eq(knowledgeJobs.kind, "site-look"),
+          sql`${knowledgeJobs.parameters}->>'source' = ${source}`,
+        ),
+      );
+    if (row === undefined) throw notFound();
+    return row;
+  }
+
+  /** One site at a time in the whole install: the database says so, whoever is faster. */
+  private async busy<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (findErrorCode(error, UNIQUE_VIOLATION) === undefined) throw error;
+      throw new ApiProblem("knowledge_site_busy", "Another site is being read");
+    }
+  }
+
+  private async audit(
+    tx: Database,
+    principal: Principal,
+    transport: Transport,
+    id: string,
+  ): Promise<void> {
+    const [source] = await tx
+      .select({ element: knowledgeSources.element, name: knowledgeSources.name })
+      .from(knowledgeSources)
+      .where(eq(knowledgeSources.id, id));
+    if (source === undefined) throw notFound();
+    const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
+    await this.deps.recordAudit(
+      { type: "knowledge-source", actor, action: "read-site", source: id, ...source },
+      tx,
+    );
+  }
+}
+
+function lookFrom(row: KnowledgeJobRow): KnowledgeSiteLook {
+  const { start, pictures } = lookParameters(row);
+  const about = { id: row.id, start, pictures, looked: null, closed: null };
+  if (row.status === "waiting" || row.status === "running") return { ...about, status: "waiting" };
+  const found = row.status === "done" ? SiteLookBatch.safeParse(row.kept) : undefined;
+  if (found?.success !== true) return { ...about, status: "failed" };
+  if ("closed" in found.data) return { ...about, status: "closed", closed: found.data };
+  return { ...about, status: "looked", looked: KnowledgeSiteLooked.parse(found.data) };
+}

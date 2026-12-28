@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 export class Pace {
   readonly #wait: (ms: number, signal: AbortSignal) => Promise<unknown>;
   readonly #now: () => number;
+  readonly #least: number;
   #pauseMs: number;
   #next = 0;
   #started = Number.NEGATIVE_INFINITY;
@@ -14,14 +15,15 @@ export class Pace {
     readonly now?: () => number;
     readonly wait?: (ms: number, signal: AbortSignal) => Promise<unknown>;
   }) {
+    this.#least = options.pauseMs;
     this.#pauseMs = options.pauseMs;
     this.#now = options.now ?? (() => performance.now());
     this.#wait = options.wait ?? ((ms, signal) => sleep(ms, undefined, { signal }));
   }
 
-  /** The site asks for a longer pause, from the last request on; a shorter one is never taken. */
-  atLeast(pauseMs: number): void {
-    this.#pauseMs = Math.max(this.#pauseMs, pauseMs);
+  /** The pause the site asks for, from the last request on; never a shorter one than our own. */
+  askedFor(pauseMs: number): void {
+    this.#pauseMs = Math.max(this.#least, pauseMs);
     this.#next = Math.max(this.#next, this.#started + this.#pauseMs);
   }
 

@@ -8,6 +8,7 @@ import {
 import { fileJob } from "./jobs/file";
 import type { JobContext } from "./jobs/job";
 import { selfTest } from "./jobs/self-test";
+import { readSite, type SiteTools, siteLook } from "./jobs/site";
 import { errorName, type Log } from "./log";
 import { NotRead } from "./reading/read-file";
 import { type Held, Refused, type ServerClient, Unavailable } from "./server-client";
@@ -27,10 +28,15 @@ export const PAUSES: Pauses = { refused: 20_000, first: 1_000, longest: 15_000 }
 
 export interface LaneOptions {
   readonly lane: KnowledgeLane;
-  readonly client: Pick<ServerClient, "wait" | "renew" | "input" | "picture" | "batch" | "end">;
+  readonly client: Pick<
+    ServerClient,
+    "wait" | "renew" | "next" | "input" | "picture" | "batch" | "end"
+  >;
   readonly log: Log;
   /** Ends the loop. */
   readonly signal: AbortSignal;
+  /** What a job needs to read a site on the internet. */
+  readonly site: SiteTools;
   /** Says within how many milliseconds the next sign of life comes (`health.ts`). */
   readonly alive: (withinMs: number) => void;
   readonly pauses?: Pauses;
@@ -162,12 +168,13 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
         sent.set(content, answer);
         return answer;
       },
+      nextStep: () => send(() => client.next(held, signal)),
       async batch(batch) {
         await send(() => client.batch(held, number, batch, signal));
         number += 1;
       },
     };
-    await work(offer, context);
+    await work(offer, context, options.site);
     await send(() => client.end(held, { outcome: "done" }, signal));
     log.info(about, "job done");
   } catch (error) {
@@ -206,12 +213,16 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
   }
 }
 
-function work(offer: KnowledgeJobOffer, context: JobContext): Promise<void> {
+function work(offer: KnowledgeJobOffer, context: JobContext, site: SiteTools): Promise<void> {
   switch (offer.job.kind) {
     case "self-test":
       return selfTest(offer.job.parameters, context);
     case "file":
       return fileJob(offer.job.parameters, context);
+    case "site-look":
+      return siteLook(offer.job.parameters, context, site);
+    case "site":
+      return readSite(offer.job.parameters, context, site);
   }
 }
 

@@ -34,6 +34,8 @@ import {
   useKnowledgeWrites,
 } from "./knowledge-data";
 import { originalText } from "./original";
+import { siteQuery } from "./site-data";
+import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
 import { languageName, SourceDialog } from "./source-dialog";
 
 /** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
@@ -281,6 +283,11 @@ function SourceCard(props: {
             </div>
           ))}
       </dl>
+      {edits &&
+        details.kind === "wiki" &&
+        !details.ended &&
+        unanswered === 0 &&
+        maintenance?.open === null && <ReadSite source={source} />}
       {failed && (
         <DialogNote role="alert" className="mt-3">
           {t("knowledge.error.changed")}
@@ -388,6 +395,9 @@ function PreparedState(props: {
       : (open.preparedBy ?? t("knowledge.state.someone"));
   const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
   const done = open.status !== "filling";
+  const isSite = !done && source.details?.kind === "wiki";
+  const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
+  const isPaused = isSite && site.data?.progress?.status === "paused";
   const number = new Intl.NumberFormat(locale);
   return (
     <div
@@ -395,13 +405,14 @@ function PreparedState(props: {
       data-knowledge-state={open.status}
     >
       <p className="m-0 font-semibold">
-        {t(`knowledge.state.${open.status}`, {
+        {t(isPaused ? "knowledge.state.paused" : `knowledge.state.${open.status}`, {
           by,
           date: formatDate(locale, open.since),
         })}
       </p>
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
       {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
+      {isSite && <SiteProgress source={source} />}
       {isError && state === undefined && (
         <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
       )}
@@ -453,6 +464,7 @@ function PreparedState(props: {
               {t("knowledge.state.use")}
             </Button>
           )}
+          {isSite && <SiteButton source={source} />}
           <Button className="min-h-9" onClick={() => props.onAsk("refuse", seen)}>
             {t("knowledge.state.refuse")}
           </Button>

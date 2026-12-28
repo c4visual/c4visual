@@ -59,7 +59,7 @@ import {
   type SourceRow,
   type StateRow,
 } from "./rows.ts";
-import { settle } from "./tree.ts";
+import { reparent, settle } from "./tree.ts";
 
 // The one entrance for content from outside (ADR-0053 §2): a prepared new state of one source, filled in batches by a person's upload, a
 // schedule or a later agent, and used as a whole or refused. The one writer of states, pages and `live_state`. Whatever comes in is foreign
@@ -91,6 +91,14 @@ export type BatchAnswer =
  * whoever locks the row of a job must not ask for theirs after it.
  */
 export type Within = (tx: Database) => Promise<void>;
+/** What belongs to the end of a state, whoever ends it: a limit does it in the middle of a batch. */
+export interface Ending {
+  readonly within?: Within;
+  /** Says where each page stands, for a reader that knows it only once all of them are there. */
+  readonly arrange?: (
+    pages: readonly { readonly key: string; readonly reference: string }[],
+  ) => ReadonlyMap<string, string | null>;
+}
 
 /** What failed this time only: a page of a wiki keeps the text it has. Whatever else was not read is gone. */
 const FAILED_THIS_TIME: ReadonlySet<KnowledgeUnread["code"]> = new Set([
@@ -221,6 +229,7 @@ export class KnowledgeEntrance {
       /** Both questions of ADR-0053 §6, answered for these very files. Without them those of the source hold. */
       readonly answers?: KnowledgeFileAnswers;
     },
+    within?: (tx: Database, state: string) => Promise<void>,
   ): Promise<string> {
     return this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
@@ -257,6 +266,7 @@ export class KnowledgeEntrance {
         })
         .returning({ id: knowledgeStates.id });
       if (state === undefined) throw new Error("the state was not created");
+      await within?.(tx, state.id);
       return state.id;
     });
   }
@@ -265,7 +275,7 @@ export class KnowledgeEntrance {
    * Stores a picture for pages of a later batch: cleaned by the store, which gives it its address. One the store does not take is
    * lost, and the page comes without it. `limit`: the state is full and has ended.
    */
-  async addPicture(stateId: string, file: Uint8Array): Promise<PictureAnswer> {
+  async addPicture(stateId: string, file: Uint8Array, ending?: Ending): Promise<PictureAnswer> {
     const state = await this.filling(stateId);
     if (state === undefined) throw notFound();
     const by = state.preparedBy === null ? null : { userId: state.preparedBy };
@@ -290,7 +300,12 @@ export class KnowledgeEntrance {
     } catch (error) {
       const isFull = error instanceof ApiProblem && error.code === "picture_store_full";
       if (isFull || error instanceof TooManyPictures) {
-        await this.end(stateId, "stopped", isFull ? "limit-all-pictures" : "limit-pictures");
+        await this.end(
+          stateId,
+          "stopped",
+          isFull ? "limit-all-pictures" : "limit-pictures",
+          ending,
+        );
         return { limit: true };
       }
       if (!(error instanceof ApiProblem)) throw error;
@@ -309,6 +324,7 @@ export class KnowledgeEntrance {
     number: number,
     input: unknown,
     within?: Within,
+    ending?: Ending,
   ): Promise<BatchAnswer> {
     const parsed = KnowledgeBatch.safeParse(input);
     if (!parsed.success) return { refused: { code: "schema" } };
@@ -337,7 +353,7 @@ export class KnowledgeEntrance {
       else pages.push({ input, pictures: page.pictures, index });
     }
     if (before.slowPages + slow.length >= SLOW_PAGES_MAX) {
-      await this.end(stateId, "failed", "slow-pages");
+      await this.end(stateId, "failed", "slow-pages", ending);
       return { refused: { code: "slow-pages" } };
     }
     if (problem !== undefined) {
@@ -357,7 +373,7 @@ export class KnowledgeEntrance {
       const { refusal } = error;
       const { code } = refusal;
       if (code === "limit-pages" || code === "limit-text" || code === "limit-pictures")
-        await this.end(stateId, "stopped", code);
+        await this.end(stateId, "stopped", code, ending);
       return { refused: refusal };
     }
   }
@@ -640,7 +656,7 @@ export class KnowledgeEntrance {
     stateId: string,
     status: "complete" | "stopped" | "failed",
     reason?: KnowledgeEndReason,
-    within?: Within,
+    { within, arrange }: Ending = {},
   ): Promise<void> {
     const shownNoMore = await this.db.transaction(async (tx) => {
       const state = await lockState(tx, stateId);
@@ -649,6 +665,8 @@ export class KnowledgeEntrance {
         return [];
       }
       const now = this.now();
+      if (arrange !== undefined)
+        await reparent(tx, stateId, arrange(await addressesOf(tx, stateId)));
       const isDictionary = state.dictionary !== null;
       const dictionary =
         isDictionary && status !== "failed" ? await closeReport(tx, state) : state.dictionary;
@@ -955,6 +973,13 @@ function lostCodeOf(error: ApiProblem): LostCode | undefined {
       return "picture-unreadable";
   }
 }
+
+const addressesOf = (tx: Database, state: string) =>
+  tx
+    .select({ key: knowledgeStatePages.key, reference: knowledgePages.reference })
+    .from(knowledgeStatePages)
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+    .where(eq(knowledgeStatePages.state, state));
 
 /** How many pages of `base` the state does not have. */
 async function goneOf(tx: Database, base: string, state: string): Promise<number> {

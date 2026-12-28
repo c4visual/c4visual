@@ -50,7 +50,7 @@ function process(
     db,
     log: { info() {}, warn() {}, error() {} },
     now: () => new Date(clock.now),
-    handlers: { "self-test": handler, file: handler },
+    handlers: { "self-test": handler, file: handler, "site-look": handler, site: handler },
   });
 }
 
@@ -242,7 +242,7 @@ describe("one of the two is updated after the other", () => {
         db,
         log,
         now,
-        handlers: { "self-test": handler, file: handler },
+        handlers: { "self-test": handler, file: handler, "site-look": handler, site: handler },
         isUpdating: () => isUpdating,
       });
       if (!passesInput) await updated.watch();
