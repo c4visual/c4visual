@@ -1,6 +1,6 @@
 # AI assistant
 
-<p class="lead">Decide whether to switch on the interview assistant and the value stream review, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
+<p class="lead">Decide whether to switch on the interview assistant, the value stream review and drafts of documents, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
 
 The interview assistant lets a department describe its work in a chat instead of writing
 architecture files. An AI model (Anthropic's Claude) asks questions and drafts the department's
@@ -14,9 +14,13 @@ for a report on one value stream of the process map, with its strengths, weaknes
 ([below](#value-stream-review)). The report is a text for people to read; it changes nothing and
 does not set the value stream's maturity score, which C4visual computes by fixed rules.
 
-The assistant is **off** after the install.
+**Drafts of documents** have a switch of their own below the main one: a KeyUser or Expert uploads files and gets a draft of a work
+instruction, a test case or a guide, or a revision of the one that is there ([below](#drafts-of-documents)). It opens in the
+editor; the person corrects and saves it, and the AI saves nothing.
 
-The switch and the key cover the interview assistant and the value stream review only: an MCP client that people connect to
+The assistant is **off** after the install, and drafts of documents are off too, also after an upgrade of an install that uses the assistant.
+
+The switches and the key cover these uses only: an MCP client that people connect to
 C4visual (Claude Code, Claude Desktop, VS Code) runs on their own AI provider, neither this switch
 nor this key allows or stops it, and what it reads within its person's rights may go to that
 provider ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
@@ -65,7 +69,7 @@ has accepted the data notice: once when they choose Begin („Interview beginnen
 opens the conversation with a short greeting, what the department excerpt already holds and its
 first question (no answers or notes yet), and then each time they explicitly send an answer (Send,
 or Ctrl/Command + Enter). Begin stays disabled until the person ticks „I have read the notice and
-want to begin the interview“. Two other occasions send requests: an admin's „Check connection“
+want to begin the interview“. Three other occasions send requests: a person who has a document drafted ([Drafts of documents](#drafts-of-documents)); an admin's „Check connection“
 ([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
 sentence, nothing of your company; and a value stream review that an Expert or admin starts, or
 that an admin's weekly schedule starts, which carries that value stream's model context
@@ -102,7 +106,7 @@ Each request carries:
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
-Not sent: other departments' files, the API key, user accounts, the texts and pictures of documents and who
+Not sent with an interview: other departments' files, the API key, user accounts, the texts and pictures of documents and who
 approved them, the reports of readers, and anything outside the department and the catalog summary.
 
 Documents are work instructions, test cases and guides to systems. The name of one, its address in another system and the step it belongs to
@@ -244,6 +248,45 @@ admins who keep „Activity on my proposals“ on: the value stream's name, its 
 the previous review, and a link that opens the review on the process map, never the review's text. A review skipped for
 the budget mails those of them who are admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
 the assistant off pauses every schedule; the setting stays.
+
+## Drafts of documents
+
+Turn it on under **Administration · AI assistant** with „Draft documents with AI“ („Dokumente mit KI entwerfen“). It works only while the main switch is on
+and a key is configured. While it is off, no page offers a draft and writing documents works as before.
+
+Whoever may write a document may ask for a draft of it, on `main` and in a scenario: KeyUsers for their own department, Experts and admins everywhere,
+guides to systems only Experts and admins. Only from a login session, never with an API token or over MCP.
+
+**What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note
+hold no personal or customer data they may not pass on. Then one request (and the token count before it, with the same content) carries:
+
+- the uploaded files with their names: the text and the pictures of a Word file, a PDF file as it is, and pictures (PNG, JPEG, WebP) without place, device
+  and other details;
+- the person's note;
+- for a revision the present text, with the descriptions of its pictures but not the pictures;
+- the process the document is about: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, and
+  the names of its predecessors and follow-ups; or the system, module or interface with its description and lifecycle;
+- for a revision what changed there since the text was approved;
+- C4visual's fixed instructions.
+
+Not sent: other documents, comments, reports of readers, findings, user accounts and who approved what.
+
+C4visual does not read PDF files: a protected or incomplete one is refused at the upload, everything else is found by Anthropic, and the person gets a plain
+message. A Word file is sent as the text C4visual reads, so without its author, its comments and its tracked changes; a PDF file may hold such details.
+
+**What comes back** is a text and a list of places where the AI sees the files and the model apart. The call has no tools: whatever a file says, it can neither
+change anything in C4visual nor open an address. What no source says stands in the text as „Open: …“. The page asks the person to check numbers, transaction
+codes and names, and the dialog for saving counts the open points. The person who saves is the author, and the department approves the text like any other.
+The review page and the versions of a document show „Drafted with AI“ („Mit KI entworfen“), for that version of the text only.
+
+**What is kept.** Files, note and draft stand in the database, and only the person who uploaded them sees them. They are deleted when the text is saved or the
+draft is discarded, and after 24 hours at the latest. A backup taken meanwhile holds them until it is rotated out. The audit log records who asked for a
+draft for which document or place, never a file's name, the note or a text.
+
+**Limits.** Up to five files per draft; PDF files and pictures together up to 20 MB; a Word file up to your upload limit; up to 50 pictures are sent. One person
+makes one draft at a time, the whole install three. „Per draft · tokens“ (300,000) and „Monthly limit of drafts · tokens“ (10,000,000) are yours to change; the
+install's monthly limit stays above them. A PDF page counts about 2,000 to 4,500 tokens, so about 50 dense pages or 120 slides fit into one draft. A draft that is
+discarded while it is being made counts what it read and at most what it can have written; the rest goes back to the limits.
 
 ## Project briefing and focus
 

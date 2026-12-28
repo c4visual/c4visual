@@ -10,6 +10,7 @@ import {
   type DocumentTargetChange,
   describedTarget,
   type ElementKey,
+  type JourneyStep,
   type ModelElement,
   type OrgKey,
   type Process,
@@ -179,9 +180,19 @@ function stepsOf(
   process: Process,
   described: ReadonlySet<string>,
   name: (key: ElementKey) => string | undefined,
-  names: (keys: readonly ElementKey[]) => string[],
+  names: (keys?: readonly ElementKey[]) => string[],
 ): Pick<DraftProcess, "steps" | "stepsLeftOut"> {
-  const { steps } = processJourney(compiled.model, process, sequenceOf(compiled, process.key));
+  const sequence = sequenceOf(compiled, process.key);
+  const drawn = sequence?.tasks ?? {};
+  const linked = processJourney(compiled.model, process, sequence).steps;
+  // Tasks that are only drawn belong to the process as well; a step takes its name from the drawing.
+  const only = Object.keys(drawn).filter((id) => !linked.some((step) => step.id === id));
+  const order = new Map((sequence?.order ?? []).map((id, index) => [id, index]));
+  const place = (id: string) => order.get(id) ?? order.size;
+  const steps: (Pick<JourneyStep, "id"> & Partial<JourneyStep>)[] = [
+    ...linked,
+    ...only.map((id) => ({ id })),
+  ].sort((a, b) => place(a.id) - place(b.id));
   // The first ones, but room is kept for each step the text is about.
   const others = DOCUMENT_DRAFT_MAX_STEPS - steps.filter(({ id }) => described.has(id)).length;
   let kept = 0;
@@ -190,7 +201,7 @@ function stepsOf(
     steps: shown.map((step) =>
       compact<DraftStep>({
         id: step.id,
-        name: step.name ?? step.id,
+        name: step.name || drawn[step.id] || step.id,
         described: described.has(step.id) ? true : undefined,
         performedBy: step.performer === undefined ? undefined : name(step.performer),
         system: step.element === undefined ? undefined : name(step.element),

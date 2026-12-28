@@ -1354,7 +1354,7 @@ everywhere, on `main`, in scenarios and in one's own open proposal.
   stored.
 - **Pictures** are pasted, dropped or chosen. Each is shown first and asks for a short description; only then is it sent
   to the store. The dialog reminds of names and customer data.
-- **Three beginnings** over an empty text, headings only: „Arbeitsanweisung“, „Testfall“, „Bekannter Fehler“. A test case
+- **Three beginnings** over an empty text, headings only: „Arbeitsanweisung“, „Testfall“, „Bekannter Fehler“; where it is switched on also the way to a draft by the AI. A test case
   without a filled table of steps and expected results gets a hint; it stops nobody from saving.
 - **„Speichern …“** sends text and „Angaben“ as one change: a Key-User of the department chooses „Speichern und freigeben“ or
   „Als Vorschlag speichern“ (#570), an Expert saves or proposes, on a proposal it is one more version of it. The first makes a
@@ -1363,6 +1363,22 @@ everywhere, on `main`, in scenarios and in one's own open proposal.
 - **What is not saved** stays as a draft in this browser and is back when the page opens again. When somebody else changed
   the text meanwhile, both whole texts stand beside each other and the person decides which one counts.
 - **After a Rückfrage** on a proposal about one document, „Vorschlag ändern“ leads its author to this page.
+
+## A draft by the AI
+
+*The old instructions, the training slides and three screenshots are there. Who writes the new text?* „Mit KI entwerfen“ and „Mit KI überarbeiten“
+(`/r/<ref>/instructions/draft`, #577), for whoever may write the document, on `main` and in scenarios, only while an admin has switched it on
+([Drafts of documents](../operate/ai-assistant.md#drafts-of-documents)).
+
+- **The ways in:** beside a process, a step or a system; „Aus Dateien entwerfen lassen“ beside the three beginnings of an empty text; for a
+  revision on the document's page, in the rail beside a process and on each row of „Betroffene Dokumente“.
+- **The page** asks what it is about, takes up to five files and shows the pictures the text may use, with a box each. A revision needs no file.
+- **„Was an Anthropic gesendet wird“** names the parts of this very request. Nothing starts before the person has ticked it; another file or note is confirmed anew.
+- **It takes a few minutes.** The page may be left: „Ihre Entwürfe“ on top lists what is ready, for 24 hours at the latest. A draft that did not come says why.
+- **The result** opens unsaved on the writing page, a revision with its changes marked („Änderungen“ beside „Text“ and „Markdown“). „Entwurf der KI“ above it says what to
+  check, counts the open points, lists where the AI sees files and model apart (somebody has to find out who is right) and offers the pictures the text does not show.
+- **Saving** is the same as for every text. The dialog says how many points are still open and stops nobody. „Mit KI entworfen“ stands on the review page and beside
+  this version in „Fassungen“.
 
 ## The page of a document
 

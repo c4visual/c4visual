@@ -7,6 +7,7 @@ import {
   documentDraftContext,
   documentDraftJson,
 } from "../src";
+import { readDemoCompany } from "./helpers";
 
 // What the AI reads of the model for one document (#577): names, not keys, the same bytes for the same version.
 
@@ -137,6 +138,43 @@ describe("documentDraftContext", () => {
     expect(process?.steps).toHaveLength(DOCUMENT_DRAFT_MAX_STEPS);
     expect(process?.steps.at(-1)).toMatchObject({ id: last, described: true });
     expect(process?.stepsLeftOut).toBe(22);
+  });
+
+  test("a task that is only drawn is a step as well, at its place in the drawing", async () => {
+    const compiled = await compile(filesWith());
+    const [process] =
+      documentDraftContext(
+        {
+          ...compiled,
+          stepSequences: {
+            "process:p2p": {
+              order: ["bestellen", "ablegen", "pruefen"],
+              tasks: { ablegen: "Beleg ablegen" },
+            },
+          },
+        },
+        place({ target: "process:p2p", step: "ablegen" }),
+      ).processes ?? [];
+    expect(process?.steps.map(({ id, name, described }) => [id, name, described])).toEqual([
+      ["bestellen", "Bestellen", undefined],
+      ["ablegen", "Beleg ablegen", true],
+      ["pruefen", "Bedarf prüfen", undefined],
+    ]);
+  });
+
+  test("a step without a name of its own is called as it is drawn", async () => {
+    const compiled = await compile(readDemoCompany());
+    const unnamed = Object.values(compiled.model.elements).flatMap((element) =>
+      element.kind !== "process"
+        ? []
+        : (
+            documentDraftContext(compiled, {
+              department: element.department,
+              describes: [{ target: element.key }],
+            }).processes ?? []
+          ).flatMap(({ steps }) => steps.filter(({ id, name }) => id === name)),
+    );
+    expect(unnamed).toEqual([]);
   });
 
   test("another department's process and what is not there are left out", async () => {
