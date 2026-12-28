@@ -53,6 +53,8 @@ export function OperationDialog(props: {
   readonly compiled: Compiled;
   /** The change, or `undefined` while what it needs is not filled in. */
   readonly operation: EditOperation | undefined;
+  /** The fields are filled in and say what is there already; otherwise something is missing in them. */
+  readonly unchanged?: boolean;
   readonly title: string;
   readonly description: string;
   /** The heading over the change in words. */
@@ -214,7 +216,9 @@ export function OperationDialog(props: {
                 state,
                 shownTitle,
                 props.operation === undefined
-                  ? "edit.submit.fillFields"
+                  ? props.unchanged === true
+                    ? "edit.submit.changeFirst"
+                    : "edit.submit.fillFields"
                   : asked.length > 0 && answer === undefined
                     ? "edit.submit.answerDocuments"
                     : undefined,

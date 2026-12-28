@@ -584,6 +584,9 @@ beside them.
   list shows each process's status, filters by it and its count line names how many are
   approved. The scenario diff and the proposal review show a change as one line („Status:
   Entwurf → Abgestimmt“).
+- **Who answers for a process** (#727): below the name the process page says „Fachlich verantwortlich:“ with the role or function
+  (`business_owner`), or „nicht angegeben“ outside Management mode. Who may change the process here states it in a dialog that asks for a role
+  and no person's name and suggests those other processes name; a KeyUser sends a proposal for the own department.
 - **Without a value stream:** an explanation, and for Experts and admins „Order-to-Cash als
   Vorlage übernehmen“.
 - **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;

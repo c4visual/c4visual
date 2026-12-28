@@ -211,6 +211,18 @@ describe("FieldLine: the save dialog's sentence", () => {
     expect(line(status, { element: SYSTEM }).text).toContain("review_status");
   });
 
+  test("who answers for a process reads as in its form (#727)", () => {
+    const path = ["properties", "business_owner"];
+    const owner: FieldChange = {
+      type: "value",
+      path,
+      before: "Vertrieb",
+      after: "Vertriebsleitung",
+    };
+    expect(line(owner).text).toBe("Fachlich verantwortlich: Vertrieb → Vertriebsleitung");
+    expect(row(owner, "keyuser").text).not.toContain("business_owner");
+  });
+
   test("a whole new or removed step, or a changed record, is named by its label alone", () => {
     const added: FieldChange = {
       type: "value",

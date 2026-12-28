@@ -10,6 +10,7 @@ import {
   portfolioFields,
   portfolioValue,
   portfolioValueOrder,
+  processOwner,
   WELL_KNOWN_PROPERTIES,
   WELL_KNOWN_PROPERTY_KEYS,
   wellKnownProperty,
@@ -326,4 +327,13 @@ describe("date-relative findings (C4V-VAL-008, C4V-VAL-009)", () => {
     expect(() => portfolioDateFindings(ended, "14.11.2026")).toThrow(RangeError);
     expect(() => portfolioDateFindings(ended, "")).toThrow(RangeError);
   });
+});
+
+test("who answers for a process: a text that says something, else nobody", () => {
+  expect(processOwner({ properties: { business_owner: " Leitung Einkauf " } })).toBe(
+    "Leitung Einkauf",
+  );
+  expect(processOwner({ properties: { business_owner: "  " } })).toBeUndefined();
+  expect(processOwner({ properties: {} })).toBeUndefined();
+  expect(wellKnownProperty("business_owner", "process")?.type).toBe("text");
 });

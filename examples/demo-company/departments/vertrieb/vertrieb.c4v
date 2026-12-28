@@ -41,7 +41,7 @@ department vertrieb "Vertrieb" {
     notTriggers o2c
     bpmn "processes/anfrage-klaeren.bpmn"
     capabilities kundenbetreuung, angebotserstellung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Vertriebsleitung" }
 
     lane Lane_Innendienst { role innendienst }
     lane Lane_Angebotswesen { role angebotswesen.angebotsingenieur }
@@ -85,7 +85,7 @@ department vertrieb "Vertrieb" {
       faktura
     bpmn "processes/order-to-cash.bpmn"
     capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Vertriebsleitung" }
 
     lane Lane_Innendienst { role innendienst }
     lane Lane_Angebot { role angebotswesen.kalkulator }

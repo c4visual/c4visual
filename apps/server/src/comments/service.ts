@@ -17,7 +17,7 @@ import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { keyRenamedSince } from "../model/renamed-since.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
-import { processFingerprint } from "./fingerprint.ts";
+import { formerFingerprint, processFingerprint } from "./fingerprint.ts";
 
 // Comments on processes and their steps (ADR-0044): app data in PostgreSQL, never in git, anchored
 // by the process key and optionally a step id. This service is their one writer: it checks who
@@ -44,11 +44,17 @@ export interface ProcessCommentServiceDeps {
   readonly now?: () => Date;
 }
 
+/** `now` is what a new comment keeps; a comment of an earlier release may have `former`. */
+interface Fingerprints {
+  readonly now: string;
+  readonly former: string;
+}
+
 /** `main` as the comments read it: its head, its model and what was computed on it so far. */
 interface MainState {
   readonly commit: string;
   readonly model: CompanyModel;
-  readonly fingerprints: Map<string, Promise<string>>;
+  readonly fingerprints: Map<string, Promise<Fingerprints>>;
   /** The flow node ids of the processes' BPMN files, by process key. */
   readonly flowNodes: Map<string, Promise<ReadonlySet<string>>>;
 }
@@ -136,13 +142,14 @@ export class ProcessCommentService {
     }
   }
 
-  /** The fingerprint of a process on `main`'s head, computed once per head. */
-  private fingerprintOn(state: MainState, process: Process): Promise<string> {
+  /** The fingerprints of a process on `main`'s head, computed once per head. */
+  private fingerprintsOn(state: MainState, process: Process): Promise<Fingerprints> {
     let found = state.fingerprints.get(process.key);
     if (found === undefined) {
-      found = this.bpmnText(state.commit, process).then((bpmn) =>
-        processFingerprint(process, bpmn),
-      );
+      found = this.bpmnText(state.commit, process).then((bpmn) => ({
+        now: processFingerprint(process, bpmn),
+        former: formerFingerprint(process, bpmn),
+      }));
       state.fingerprints.set(process.key, found);
     }
     return found;
@@ -246,7 +253,7 @@ export class ProcessCommentService {
           body: input.body,
           author: principal.userId,
           commit: now.commit,
-          fingerprint: await this.fingerprintOn(now, anchor),
+          fingerprint: (await this.fingerprintsOn(now, anchor)).now,
           createdAt: this.now(),
         })
         .returning({ id: elementComments.id });
@@ -630,7 +637,7 @@ export class ProcessCommentService {
       state !== null &&
       process !== undefined &&
       row.commit !== state.commit &&
-      (await this.fingerprintOn(state, process)) !== row.fingerprint;
+      !Object.values(await this.fingerprintsOn(state, process)).includes(row.fingerprint);
     const admin = principal.role === "admin";
     const replies: ProcessCommentReply[] = record.replies.map((reply) => ({
       id: idOf(reply.row.id),

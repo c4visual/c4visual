@@ -1302,30 +1302,30 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
         : [maturity.valueStream, maturity.reason],
     );
 
-  test("main: Maschinenauftrag 8.4 (8.2 without its target), Aftermarket-Auftrag 7.9", () => {
+  test("main: Maschinenauftrag 8.6 (8.5 without its target), Aftermarket-Auftrag 8.0", () => {
     expect(scores(main)).toEqual([
       [
         "valueStream:maschinenauftrag",
-        8.4,
+        8.6,
         {
           coverage: 0.902,
           flow: 0.934,
           systemSupport: 0.914,
           data: 0.608,
-          steering: 0.1,
+          steering: 0.419,
           consistency: 1,
           targetFit: 0.949,
         },
       ],
       [
         "valueStream:aftermarket",
-        7.9,
+        8,
         {
           coverage: 0.778,
           flow: 0.939,
           systemSupport: 0.926,
           data: 0.55,
-          steering: 0.1,
+          steering: 0.211,
           consistency: 1,
         },
       ],
@@ -1360,11 +1360,11 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
       { criterion: "handoversWithoutMedienbruch", met: 31, total: 35 },
       { criterion: "systemsNotLocal", met: 54, total: 61 },
     ]);
-    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.4, 7.9]);
-    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.4, 7.9]);
+    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.6, 8]);
+    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.6, 8]);
   });
 
-  test("the Maschinenauftrag's target (spec 1.4): six steps miss it, the score without it is 8.2", async () => {
+  test("the Maschinenauftrag's target (spec 1.4): six steps miss it, the score without it is 8.5", async () => {
     const fit = valueStreamMaturities(main.model, main)
       .flatMap((maturity) => (maturity.assessable ? maturity.dimensions : []))
       .find((entry) => entry.dimension === "targetFit");
@@ -1388,13 +1388,13 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
     const result = await compile(new Map([...(refs.get("main") ?? []), [path, untargeted]]));
     expect(scores(result)[0]).toEqual([
       "valueStream:maschinenauftrag",
-      8.2,
+      8.5,
       {
         coverage: 0.902,
         flow: 0.934,
         systemSupport: 0.914,
         data: 0.608,
-        steering: 0.1,
+        steering: 0.419,
         consistency: 1,
       },
     ]);

@@ -349,6 +349,8 @@
   with `inert` and Esc, the browser's own exit), `test/findings.test.tsx` (the capability map's
   frame and its palette), `e2e/views.spec.ts` (at 1920×1080: KPI cards hidden, the sidebar
   covered, every card on screen below the readable zoom, the legend, Esc).
+- **Who answers for a process (#727):** `process-owner.tsx`, a line in the header and its dialog (`OperationDialog` with one `setProperty`). It follows
+  `editPanelAccess`, never shows a button on an archived process, nor to a KeyUser on an interview's proposal.
 - **The process page presents its BPMN diagram (#393):** `ProcessJourneyPage` is wrapped in
   `PresentationFrame`; the Flow pane's actions hold `PresentButton` after „Systemnamen anzeigen“
   (`SystemNamesToggle`), only once the process's `.bpmn` is loaded (never for the step list).

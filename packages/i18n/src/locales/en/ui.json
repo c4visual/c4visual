@@ -3064,6 +3064,7 @@
       "appending": "Adding …",
       "approve": "Save and approve",
       "approving": "Approving …",
+      "changeFirst": "Change something first",
       "commit": "Save",
       "committing": "Saving …",
       "fillFields": "Fill in all fields first",
@@ -3269,6 +3270,8 @@
       "setProcessStage": "Place process {{process}} on the stage {{stage}}",
       "setProcessStage_removed": "Take process {{process}} off the value stream {{valueStream}}",
       "setProperty": "Set the property “{{key}}” of {{element}} to “{{value}}”",
+      "setProperty_processOwner": "“{{value}}” is responsible for {{element}} from now on",
+      "setProperty_processOwner_removed": "Remove who is responsible for {{element}}",
       "setProperty_removed": "Remove the property “{{key}}” of {{element}}",
       "setReportField": "Change the report {{report}}",
       "setReportField_aliases": "Set the other names of {{report}} to {{aliases}}",
@@ -5418,6 +5421,17 @@
       "totals": "In processes",
       "withoutItCell_one": "{{process}}: {{count}} step without IT",
       "withoutItCell_other": "{{process}}: {{count}} steps without IT"
+    },
+    "processOwner": {
+      "add": "State it",
+      "change": "Change",
+      "changes": "Change",
+      "description": "For {{process}}. Whoever reads this knows whom to turn to with questions and changes.",
+      "field": "Role or function",
+      "hint": "A role or function, such as “Head of Purchasing”, not a person's name: it would stay in the history for good. Empty removes it.",
+      "label": "Responsible:",
+      "none": "not stated",
+      "title": "Who is responsible?"
     },
     "processes": {
       "approved": "{{count}} of them approved",

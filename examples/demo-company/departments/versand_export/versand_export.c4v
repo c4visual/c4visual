@@ -22,7 +22,7 @@ department versand_export "Versand und Export" {
     triggers faktura
     bpmn "processes/auftragsversand.bpmn"
     capabilities versandabwicklung, exportabwicklung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Versand und Export" }
 
     lane Lane_Versand { role versand }
     lane Lane_Export { role exportsachbearbeiter }

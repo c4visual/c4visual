@@ -26,7 +26,7 @@ department finanzen "Finanzen" {
     stage aftermarket.faktura
     bpmn "processes/mahnwesen.bpmn"
     capabilities forderungsmanagement, zahlungsverkehr
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Finanzen" }
 
     lane Lane_Debitoren { role debitorenbuchhalter }
     lane Lane_Innendienst { role vertrieb.innendienst }
