@@ -1,5 +1,6 @@
 /** The search of the knowledge base (#665, #666): what is asked, when, and what of the answer the open version may show. */
 import {
+  KNOWLEDGE_HITS_MAX,
   KNOWLEDGE_QUERY_LENGTH_MAX,
   type KnowledgeLayer,
   type KnowledgeSearchResponse,
@@ -117,14 +118,16 @@ export function useKnowledgeEverywhere(
   currentRef: string,
   compiled: Compiled | undefined,
   typed: string,
-  limit: number,
+  /** Hits of each layer to show. */
+  shown: number,
 ) {
   const { audience } = useAudience();
   const text = useSettledSearch(typed);
   const isAsked = compiled !== undefined && hasKnowledgeSources(currentRef);
   const { data, pending } = useKnowledgeSearch(text, {
     layers: audience === "expert" ? EVERYWHERE_EXPERT : EVERYWHERE,
-    limit,
+    // The server does not know the open version: hits of a system it lacks take places, which are left out here.
+    limit: KNOWLEDGE_HITS_MAX,
     enabled: isAsked,
   });
   const isCurrent = !pending && text === searchTextOf(typed);
@@ -132,12 +135,18 @@ export function useKnowledgeEverywhere(
     compiled === undefined || data === undefined || !isCurrent
       ? undefined
       : hitsHere(compiled, data);
-  // The best hits may all be of a system this version does not have, and others still have something.
+  // Even then the best hits may all be of a system this version does not have, and others still have something.
   const isFound =
     here !== undefined &&
     here.systems.length + here.tables.hits.length + here.pages.hits.length > 0;
   return {
     pending: isAsked && isSearchable(typed) && !isCurrent,
-    found: isFound ? here : undefined,
+    found: isFound
+      ? {
+          ...here,
+          tables: { ...here.tables, hits: here.tables.hits.slice(0, shown) },
+          pages: { ...here.pages, hits: here.pages.hits.slice(0, shown) },
+        }
+      : undefined,
   };
 }

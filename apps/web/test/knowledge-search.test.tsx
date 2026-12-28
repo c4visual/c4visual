@@ -282,7 +282,7 @@ test("„Anleitungen“ names the systems first, and the way there brings the wo
   expect(screen.queryByRole("region", { name: "Wissen zu Systemen" })).toBeNull();
   await type("freigabe", /./);
   const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
-  expect(asked[0]).toEqual({ queries: ["freigabe"], layers: ["pages"], limit: 8 });
+  expect(asked[0]).toEqual({ queries: ["freigabe"], layers: ["pages"], limit: 50 });
   expect(within(group).queryByText("Fremd")).toBeNull();
   await user.click(within(group).getByRole("link", { name: "ERP" }));
   const field = await screen.findByRole("searchbox", { name: "In allem Wissen zu ERP suchen" });
@@ -411,7 +411,7 @@ test("the palette lists the systems, then the pages, below everything found in t
   expect(items).toHaveLength(2);
   expect(items[0]?.textContent).toBe("Wissen zu ERP");
   expect(items[1]?.textContent).toContain("Nicht freigegeben · ERP · Handbuch Einkauf");
-  expect(asked[0]).toEqual({ queries: ["freigabe"], layers: ["pages"], limit: 4 });
+  expect(asked[0]).toEqual({ queries: ["freigabe"], layers: ["pages"], limit: 50 });
   await user.click(items[0] as HTMLElement);
   const field = await screen.findByRole("searchbox", { name: "In allem Wissen zu ERP suchen" });
   expect((field as HTMLInputElement).value).toBe("freigabe");
@@ -478,3 +478,40 @@ test("a dialog of the section stays with what was typed when the field appears",
   expect(document.body.contains(name)).toBe(true);
   expect((name as HTMLInputElement).value).toBe("Mein Handbuch");
 });
+
+const PILOT = new Map([
+  ...FILES,
+  ["catalog/pilot.c4v", 'system pilot "Pilot-MES" {\n  category mes\n}\n'] as const,
+]);
+
+test.each([
+  ["scenario/soll", PILOT, ["Anlauf"]],
+  ["main", FILES, ["Bestellungen"]],
+] as const)(
+  "on %s a manual of a system only in the scenario is found only where the system is",
+  async (ref, files, titles) => {
+    const inScenario = await compile(files, [documentFileOf("catalog/erpguide.md", "# ERP\n")]);
+    const others = "123456789"
+      .split("")
+      .map((one) =>
+        page({ element: "element:pilot", key: one.repeat(32), title: "Anlauf", lifecycle: null }),
+      );
+    const { user } = await renderApp({
+      url: `/r/${encodeURIComponent(ref)}/instructions`,
+      session: session({ role: "viewer" }),
+      refs: [...REFS, refInfo("scenario/soll", "scenario")],
+      preferences: { audience: "keyuser" },
+      workspace: { result: inScenario, files, commit: "3".repeat(40) },
+      routes: ({ url }: ApiRequest) =>
+        url === "/api/v1/knowledge/search"
+          ? json(200, answer({ pages: { hits: [...others, page()], more: true } }))
+          : undefined,
+    });
+    await user.click(await screen.findByRole("searchbox"));
+    await user.paste("freigabe");
+    const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
+    const links = within(group).getAllByRole("link");
+    expect([...new Set(links.map(({ textContent }) => textContent))]).toEqual(titles);
+    expect(links).toHaveLength(ref === "main" ? 1 : 8);
+  },
+);
