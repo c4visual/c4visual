@@ -8,12 +8,13 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 |---|---|
 | `open.ts` | Tells by the content whether it is a PDF file; refuses a damaged, encrypted, too long one, and one that forbids copying its text until a person has confirmed the right to do so |
 | `drawing.ts` | One pass over what the page draws: each piece of text with its place, colour and tag, pictures, lines, curves |
+| `covers.ts` | What lies over a letter or over the picture of the page: whether a person can still see it |
 | `shape.ts` | Filled paths and clips as they are, holes and round corners included, not only the box around them |
 | `blocks.ts` | Pieces to words and lines; a cut word becomes whole, the hyphen of a code stays |
 | `tags.ts` | Headings, lists and tables as the file itself names them |
 | `layout.ts` | The same from positions, for files without tags: columns, what may be a table, paragraphs |
-| `grid.ts` | Tables whose cells drawn lines close; whether a first row is written as a head |
-| `cells.ts` | Tables without such lines, only when all of it is certain |
+| `grid.ts` | Tables without tags, only those whose every cell drawn lines close; whether a first row is written as a head |
+| `cells.ts` | The texts of a line, cut at its gaps |
 | `pictures.ts` | A part of a page as PNG, put together from everything drawn there |
 | `write.ts` | Blocks to Markdown, by the writer of the Word files |
 | `read.ts` | `readPdf`: titles and chapters, repeated headers, scans, what is lost |
@@ -24,31 +25,32 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
   mark, never as something certain. The measure is `wrong` without a mark, which has to be 0.
 - **A value never stands beside a name it does not belong to.** The burden of proof is on the table: one doubt anywhere, and all of its lines stay as they are printed, in a block of
   code with each text at its own place, so that a missing value leaves a gap; they count as `table-printed`. With tags, which do not name merged cells, each text has to
-  stand above or below the others of its column (`placedIn`, `isInPlace`). Without tags there are two ways, and no third one:
-  - **Drawn lines close every cell** (`gridsOf`). A row that may hold several (`hasHiddenRows`) is a doubt: lines around a group of rows look like those around one, and a missing value leaves
-    no trace. So a cell with several lines is one text only when its words say that they go on (`isOneText`), and the values of a row have to stand level.
-  - **Without them** (`certainTable`): a head written as one, every line with its first column, even steps or a line drawn between all rows, and columns that are proven. Only
-    a text **above or below** another one proves that both stand in one column. Being near does not: a number at the right edge of its column is closer to the next head.
-    Lines drawn between groups of rows do not make one row of a group.
-- **Two columns below one head stay two** (`splitBelowHead`, `partsBelowHead`), the second one with "(2)" behind the head: "yes" on the left and "no" on the right would both be an x. Browsers do not tag an empty cell, so tags do not tell. Counts as doubtful.
+  stand above or below the others of its column (`placedIn`, `isInPlace`). Without tags there is one way (`gridsOf`): **drawn lines close every cell on all four sides**, no cell
+  spans rows or columns, and each holds one line, or several whose words prove that they go on (`isOneText`: a hyphen, a comma, "und"; a small first letter alone proves nothing).
+  Lines around a group of rows look like those around one, and a missing value leaves no trace. Everything else is printed. Four reviews found a new way each time in which a table
+  without such lines came out wrong; whoever wants more tables back has to bring a proof, not another case.
+- **Two columns below one head stay two**, with tags only (`partsBelowHead`), the second one with "(2)" behind the head: "yes" on the left and "no" on the right would both be an x. Browsers do not tag an empty cell, so tags do not tell. Counts as doubtful. A text over both ("entfällt") is a cell over two columns: printed.
 - **A head is one only when the file writes it so** (`isProven`: bold, larger, another colour or ground, for all of it). Else a table closed by lines gets an empty head, and one without is printed.
   Whether an embedded font is bold says its name alone, and pdf.js hands that out only with `fontExtraProperties`.
 - **A gap without a sign for a space** is told apart from a space by whether the file writes such signs at all (`Run.signed`): most do, TeX and Ghostscript do not. Several spaces in a row are a gap.
 - Loosen none of this without the random tables of `examples/knowledge-material/measure/random-tables.ts`: they found what no written sample had shown. A small fixed set is
   `test/pdf-random-tables.test.ts`. And read the results as well: `sheets-plain.pdf` was wrong when both said nothing.
-- **A cell over several rows or columns is repeated only when the drawn lines prove it:** the tags do not say so, and an empty cell looks the same.
+- **A table with a cell over several rows or columns is printed,** with tags as well: they do not say so, and an empty cell looks the same.
 - **A table that goes on on the next page keeps its head,** which the file calls decoration there (`headAbove`). A table inside a cell comes as its text, row by row,
   and counts as `table-simplified`.
 - **A raised or lowered figure stays one** (`withScripts`): 10⁵ is not 105, and the sign of a footnote is no digit.
-- **Texts beside each other never become one sentence,** and two sides are columns only when nothing speaks for rows (`readingOf`). In a list of faults and remedies, read column by column, a remedy stands beside the wrong fault. What tells, measured on
-  530 such lists and 400 pages in two columns: the columns of a page are equally wide (99 % of the pages, 19 % of the lists), and the shorter side of a list has holes. Rows stay in their lines from edge to edge; columns with a weaker sign are read as columns and get the mark.
+- **Texts beside each other never become one sentence,** and two sides are read one after the other only when both are running text (`areRunningText`): most lines fill their column, none
+  begins with a bullet or a number, both are equally wide, and nothing speaks for rows. In a list of faults and remedies, read column by column, a remedy stands beside the wrong fault.
+  Everything else stays in its lines from edge to edge and gets the mark.
   `gutter` and `areColumns` find where they may part, for each part of the page anew (`sectionsOf`). What goes across them ends the columns above it.
-- **Text nobody sees is left out and counted,** letter by letter: drawn as invisible, hardly different from its ground, beside the page or cut away, too small or
-  squeezed, below something drawn later (a name below a black bar), on a layer that is off, a sign of a font that stands for a whole sentence. The ground is
-  two small maps, not a comparison of each text with each shape. **Not known:** the colour of a picture or pattern (text on it counts as seen), a soft
-  mask of the graphics state, and a font that calls its signs by other letters than it draws.
-- **What a bar covers comes out neither as text nor in a picture.** Everything opaque that is drawn over a picture is painted onto it as well (`bars`), and a slanted edge cuts it. Only letters drawn as invisible, or below the picture of the page, are a scanner's (`recognised`),
-  and none of a word that a bar touches, in whatever order the file draws them. A small picture on another one counts as a bar.
+- **Text nobody sees is left out and counted:** drawn as invisible, hardly different from its ground, beside the page or cut away, too small or
+  squeezed, on a layer that is off, a sign of a font that stands for a whole sentence, and below something drawn later. **For that the burden of proof is on the letter** (`covers.ts`): it counts as
+  seen only when nothing drawn later touches it, but for a closed list of what leaves it readable: something that lets more than half of the light through (several of them add up), a light
+  colour that is multiplied (a text marker), a thin line that touches less than a fifth of the letter, and other letters of an ordinary font beside it. Whatever else is there hides with its box, the width of a stroke included: curves,
+  gradients, patterns, stencils, pictures, notes without an appearance of their own. When one letter of a word is covered, the whole word is left out. A page with more shapes than can be worked out in time hides more, never less.
+  **Not known:** a soft mask of the graphics state, and a font that calls its signs by other letters than it draws.
+- **What is covered comes out neither as text nor in a picture.** Whatever is drawn over a picture and is not on that list is painted onto it (`bars`), and a slanted edge cuts it. A picture is the scan of a page only when it covers most of it, or is a strip of
+  such a one, and has more than one colour; any other one laid over it is a cover. Text is a scanner's (`recognised`) only where it lies wholly below the scan, or is drawn as invisible, and nothing touches it.
 - **A scanned page** (pictures over more than half of it, fewer than 20 letters) comes as one picture with at most 150 dots per inch. What a scanner has recognised
   comes behind it as plain paragraphs in its own order and counts as `recognised-text`.
 - **Repeated headers** are texts at the edge that stand at the same place on most of the four pages before and behind; a number in them counts as the same when it
@@ -57,10 +59,12 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **Memory does not grow with the pages:** at most nine are held, without their pixels. The sizes that make a heading come from forty pages spread over the file.
 - **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
 
-Measured on 2026-12-28, after the third review. **Random files with a known truth** (`random-tables.ts`, and the generators of the reviewer): 1,500 tables without tags, 450 with them, 800 pages in columns, 6,000 lists of faults and 680 lists of parts over several pages. None is wrong without a mark; about one list of faults in 150 is read in columns, with the mark. **What it costs:** more tables stay printed (73 of 600 without tags come as tables, 225 of 300 with them), and of invented pages in two columns with many short paragraphs and headings about half get
-the mark, a quarter of all stay in their lines. Of the 20 pages of the MES manuals and 2,260 pages of the large ones none has it, of the 99 pages of the other samples 9.
+Measured on 2026-12-29, after the fourth review. **Random files with a known truth** (`random-tables.ts`, and the generators of the reviewer), about 10,000: tables with tags and without, pages in columns, lists of faults,
+lists of parts over several pages. None is wrong without a mark. **Hidden text:** 294 files with something drawn over a name; a second reader (MuPDF) says that nobody sees it in 291 of them, and in none of these it comes out, neither as text nor in the picture. On 379 pages of
+manuals and samples no visible letter is lost for it. **What it costs:** of 900 random tables without tags 45 come as tables, of 400 with them 247; the rest is printed. Of invented pages in two columns with many short paragraphs and headings somewhat more than half stay in their lines, with the mark.
+None of the 20 pages of the MES manuals and of 2,260 pages of the large ones has the mark, of the 99 pages of the other samples 14, all of them in two columns. In the MES manuals two tables of each language (the reasons for a stop, the key figures) are printed because of a cell over several rows or columns.
 On the 33 files of #658's second and third set 40 of 165 rows are tables, none wrong: most of their heads are not written as heads.
-A container with 1 GB and 2 processors reads 2,000 pages in 17 s with a peak of 312 MB; 260 pages with a large picture each (90 MB) took 54 s and 290 MB before the last changes.
+Before the fourth review a container with 1 GB and 2 processors read 2,000 pages in 17 s with a peak of 312 MB; 260 pages with a large picture each (90 MB) took 54 s and 290 MB. The rules of the fourth review add nothing to the first on the machine they were written on, and a fifth to the second.
 On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
 Files made with python-pptx, openpyxl and by hand, turned into PDF by LibreOffice, came right with tags and without: a Word file (merged and nested tables, a table
 over three pages, footnotes, a text box, two columns), slides (boxes drawn in an odd order, lists beside each other, a table, notes below the slide), sheets
