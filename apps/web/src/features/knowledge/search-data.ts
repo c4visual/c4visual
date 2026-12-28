@@ -121,10 +121,11 @@ export function useKnowledgeEverywhere(
 ) {
   const { audience } = useAudience();
   const text = useSettledSearch(typed);
+  const isAsked = compiled !== undefined && hasKnowledgeSources(currentRef);
   const { data, pending } = useKnowledgeSearch(text, {
     layers: audience === "expert" ? EVERYWHERE_EXPERT : EVERYWHERE,
     limit,
-    enabled: compiled !== undefined && hasKnowledgeSources(currentRef),
+    enabled: isAsked,
   });
   const isCurrent = !pending && text === searchTextOf(typed);
   const here =
@@ -136,7 +137,7 @@ export function useKnowledgeEverywhere(
     here !== undefined &&
     here.systems.length + here.tables.hits.length + here.pages.hits.length > 0;
   return {
-    pending: isSearchable(typed) && hasKnowledgeSources(currentRef) && !isCurrent,
+    pending: isAsked && isSearchable(typed) && !isCurrent,
     found: isFound ? here : undefined,
   };
 }

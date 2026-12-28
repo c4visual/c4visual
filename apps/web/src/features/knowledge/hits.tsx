@@ -60,16 +60,18 @@ export function PageHit(props: {
   });
   return (
     <li className={ITEM} data-knowledge-hit={hit.key}>
-      <Link
-        to="/r/$ref/e/knowledge/$source/$page"
-        params={{ ref: currentRef, source: hit.source, page: hit.key }}
-        search={hit.heading > 0 ? { at: hit.heading } : {}}
-        className={`${LINK_LOOK} break-words font-semibold`}
-        lang={lang}
-      >
-        {hit.title}
-      </Link>
-      <Chip className="ml-2 inline-block whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Link
+          to="/r/$ref/e/knowledge/$source/$page"
+          params={{ ref: currentRef, source: hit.source, page: hit.key }}
+          search={hit.heading > 0 ? { at: hit.heading } : {}}
+          className={`${LINK_LOOK} break-words font-semibold`}
+          lang={lang}
+        >
+          {hit.title}
+        </Link>
+        <Chip className="whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
+      </div>
       <span className={LINE}>{placeText(t, hit)}</span>
       <span className={LINE}>
         {[
@@ -105,14 +107,16 @@ export function TableHit(props: {
   const number = new Intl.NumberFormat(locale);
   return (
     <li className={ITEM} data-knowledge-hit={table.key}>
-      <Link
-        to="/r/$ref/e/knowledge/$source/tables/$table"
-        params={{ ref: props.currentRef, source: hit.source, table: table.key }}
-        className={`${LINK_LOOK} font-mono [overflow-wrap:anywhere]`}
-      >
-        {tableName(table)}
-      </Link>
-      <Chip className="ml-2 inline-block whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Link
+          to="/r/$ref/e/knowledge/$source/tables/$table"
+          params={{ ref: props.currentRef, source: hit.source, table: table.key }}
+          className={`${LINK_LOOK} font-mono [overflow-wrap:anywhere]`}
+        >
+          {tableName(table)}
+        </Link>
+        <Chip className="whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
+      </div>
       <span className={LINE}>
         {[
           hit.sourceName,
