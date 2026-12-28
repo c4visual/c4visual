@@ -13,8 +13,9 @@ public repository `c4visual/c4visual`, which publishes `ghcr.io/c4visual/c4visua
 
 After this workflow is on `main`, and after its source review and normal CI, run **Release → Run
 workflow** on the release candidate commit. Manual dispatch is always a dry run, even with an
-existing `v*` tag selected. There is no publish input. It never runs registry login, a push,
-release creation, a signing command or an OIDC identity-token request.
+existing `v*` tag selected. There is no publish input. It never logs in at ghcr.io, creates a release,
+signs or requests an OIDC identity token, and it pushes only to a throwaway registry inside its own job
+([What the dry run covers](#what-the-dry-run-covers-of-the-publisher)).
 
 The workflow keeps `release-preparation` for seven days:
 
@@ -38,6 +39,7 @@ The workflow keeps `release-preparation` for seven days:
   smoke test (`docker-smoke --no-build`), and the release's own `.vsix` through the check in a real
   VS Code. CI tested its own builds of the same commit; the release builds again, with that hour's
   Debian updates. The arm64 image is scanned here and started by the **Images** workflow only;
+- the publisher's comparison files (`remote-index-*.json`) of its rehearsal;
 - `c4visual.mjs`, its notices and npm inventory; the `.vsix` and its inventory (also inside the
   package), the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
 
@@ -54,7 +56,7 @@ version comment (Dependabot's `github-actions` entry keeps both current), the pr
 emulator image (`tonistiigi/binfmt`) and BuildKit (`moby/buildkit`, which writes the SBOM and
 provenance) by version and digest, bumped by hand since Dependabot does not read action inputs,
 and so is BuildKit's SBOM scanner (`docker/buildkit-syft-scanner`), whose list the signature covers;
-Skopeo and Trivy by the digests of their Dockerfiles (`scripts/base-images.test.mjs`). The
+Skopeo, Trivy and the dry run's registry by the digests of their Dockerfiles (`scripts/base-images.test.mjs`). The
 Dockerfiles name no frontend image (`# syntax=`), so that BuildKit's own built-in Dockerfile
 frontend builds the image.
 Skopeo uses its `-immutable` tag (`v<version>-immutable`): quay.io re-pushes the plain version tag
@@ -64,10 +66,42 @@ copy the index digest into `ci-images/skopeo/Dockerfile` and run `scripts/base-i
 Dependabot's `docker` entry covers `/ci-images/skopeo` weekly. `release.yml` keeps no build-cache prune
 of its own: a self-hosted runner's `job-completed.sh` trims the cache after every job.
 
-A passing focused test is source evidence. It does not replace a real green dry-run workflow,
-and no dry run reaches the publisher's write steps (they were rehearsed once with a release
-candidate, [Done with the first release](#done-with-the-first-release)). If the dry run fails, fix the demonstrated failure and rehearse the new commit; do not publish a
+A passing focused test is source evidence. It does not replace a real green dry-run workflow. If the dry
+run fails, fix the demonstrated failure and rehearse the new commit; do not publish a
 partial result, suppress the finding or increase a budget to make it pass.
+
+### What the dry run covers of the publisher
+
+The steps that publish are [`scripts/publish-release.mjs`](../../scripts/publish-release.mjs): `publish` and
+`latest` are the jobs of those names, `rehearse` is the dry run's step, `cleanup` removes a run's containers.
+`rehearse` calls the same functions as the two jobs, with the archive the run has just built.
+
+The dry run executes:
+
+- the copy by digest and its comparison, in the same Skopeo container, and that no version tag exists yet;
+- the version tag and its comparison;
+- `latest`, over two stand-in images: it moves up, stays on a second run and refuses to go down;
+- the removal of the containers and the tool image.
+
+These steps run for the first time on the tag. A fault in the tagged commit itself cannot be repaired by a
+re-run, which runs the same code:
+
+| Only on the tag | What is out when it fails | Repair |
+|---|---|---|
+| Login at ghcr.io, the token's rights on the package, the checks for an existing release and version tag | nothing | re-run the failed job; a fault in the commit: the next patch version |
+| `cosign sign`, `cosign sign-blob` | the image by its digest, without a tag | the same |
+| `gh release create` with the assets | the signed image with its version tag | by hand from the signed assets ([Failed or withdrawn release](#failed-or-withdrawn-release)) |
+| The question for GitHub's latest release, `latest` on ghcr.io | the complete release; `latest` names the version before | re-run the job `latest` alone; a fault in the commit: with a login that may write the package, `docker buildx imagetools create --tag ghcr.io/c4visual/c4visual:latest ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, or leave it to the next patch version |
+| The Marketplace upload | the complete release | re-run the job `extension` alone |
+
+What no dry run reaches is held by `scripts/publish-release.test.mjs`: the exact arguments, and after a failure at
+each command what is out and what a re-run does. A change to one of those commands is proven by the next tag only,
+so merge it early in a milestone.
+
+**Why a dry run cannot write to ghcr.io:** its job has `contents: read` and `actions: read` only, and the step gets
+no token. The registry is the official `registry` image (`ci-images/registry`, ADR-0016), started on a free port
+of 127.0.0.1. The script refuses any other address, every command but `docker`, and every command that
+names ghcr.io. Plain HTTP is for that address only.
 
 ## Ordered release-day checklist
 
@@ -156,7 +190,7 @@ partial result, suppress the finding or increase a budget to make it pass.
    `latest` moves the image tag `latest` to the same digest
    ([The image tag latest](#the-image-tag-latest)), and the job `extension` publishes the `.vsix` on the Visual Studio Marketplace (see
    [The VS Code extension on the Marketplace](#the-vs-code-extension-on-the-marketplace)); there
-   is no Open VSX or npm publication. The dry run exercises none of these external writes.
+   is no Open VSX or npm publication.
 
    Then check, as an anonymous visitor, that the version tag lists both architectures and that its
    image downloads:
@@ -216,7 +250,7 @@ A record, nothing to repeat:
 - **Public repository:** the prerequisites were a green run of every workflow job on hosted
   runners, private vulnerability reporting, fork-workflow approval and the owner's account privacy
   setting.
-- **Release candidate:** the manual dry run cannot reach the publisher, so its write steps (GHCR
+- **Release candidate:** the manual dry run could not reach the publisher then, so its write steps (GHCR
   token and absence probe, Skopeo login and copy, Cosign keyless signing, `gh release create
   --verify-tag`) first ran against the real services with the prerelease `v0.1.0-rc.1`. Its tag,
   image and prerelease stay; they are never deleted, moved or reused.
@@ -356,8 +390,11 @@ transaction, so stop, inspect the exact digest and report what was written befor
   most an untagged image under its digest, perhaps with a signature, and no version tag or
   release. The absence checks still pass, so re-run the failed publishing job once the cause is
   gone; it copies the same digest again (no change) and signs it again.
-- **After the version tag** (only `gh release create` failed): a rerun is refused, since the tag
-  now exists. Download the run's `release-publication` artifact. It holds the folder `assets/`
+- **After the version tag** (the comparison of the tag or `gh release create` failed): a rerun is refused,
+  since the tag now exists. If the comparison failed, look at the digest that
+  `docker buildx imagetools inspect ghcr.io/c4visual/c4visual:<VERSION>` shows: when it is not the one in
+  `IMAGE-DIGEST`, the version is bad, so create no release and publish the next patch version. Otherwise
+  download the run's `release-publication` artifact. It holds the folder `assets/`
   (the release assets, `SHA256SUMS`, its signature bundle and `RELEASE-NOTES.md`) and, beside it,
   `remote-index-publication-copy.json` and `remote-index-publication-tag.json`, the publisher's
   registry checks, which are not release assets. Run every command inside `assets/`: `cd assets`,
