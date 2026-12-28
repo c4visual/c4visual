@@ -100,13 +100,13 @@ test("a page of a file is told by its text: under a new name, and never the one 
   ]);
   const state = (await w.call(w.expert, "GET", `${id}/state`)).json;
   // Both places are named: what stands there now has another text, or none, and a person has to look.
-  const place = (file: string, page: number) => ({
-    key: pageKey(`${file}#${page}`),
+  const place = async (file: string, page: number) => ({
+    key: await w.addressOf(id, `${file}#${page}`, true),
     original: { kind: "file", file, page },
   });
   expect(state).toMatchObject({
     pages: 3,
-    report: { removed: 1, samePlace: 1, samePlaces: [place("a.pdf", 2)] },
+    report: { removed: 1, samePlace: 1, samePlaces: [await place("a.pdf", 2)] },
   });
   await w.use(id);
   expect((await w.titles(id)).sort()).toEqual(["Seite a.pdf#2", "Seite b.pdf#1", "Seite b.pdf#3"]);
@@ -297,11 +297,12 @@ test("one changed word does not bring a page back unnoticed: its place is named 
   expect(await report()).toMatchObject({ samePlace: 0 });
   await remove(w, id, "a.pdf#2");
   // The third went along: its place is named as well.
-  const both = [2, 3].map((at) => pageKey(`a.pdf#${at}`)).sort();
-  expect((await report()).samePlaces.map(({ key }: { key: string }) => key)).toEqual(both);
+  const both = await Promise.all([2, 3].map((at) => w.addressOf(id, `a.pdf#${at}`, true)));
+  const named = (await report()).samePlaces.map(({ key }: { key: string }) => key);
+  expect(named.sort()).toEqual(both.sort());
 
   // Taken out where it is prepared. Nothing names it any more, and it does not come again.
-  const out = `${id}/pages/${pageKey("a.pdf#2")}?prepared=true`;
+  const out = `${id}/pages/${await w.addressOf(id, "a.pdf#2", true)}?prepared=true`;
   expect((await w.call(w.viewer, "DELETE", out)).status).toBe(403);
   expect((await w.call(w.expert, "DELETE", out)).status).toBe(204);
   expect(await report()).toMatchObject({ removed: 1, samePlace: 1 });

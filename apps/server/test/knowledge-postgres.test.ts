@@ -104,9 +104,9 @@ async function seeded(db: Database) {
         '{"kind":"web","url":"https://wiki.example.com"}', '[]', '{}', 'f' || n
       from generate_series(1, ${PAGES - 1}::int) n returning id, substr(reference, 2)::int as n
     )
-    insert into knowledge_state_pages (state, key, page, parent, below, position, read_at)
-    select ${first}, left(encode(sha256(('p' || n)::bytea), 'hex'), 32), id, up, up, n, now()
-    from made, lateral (select case when n >= 100
+    insert into knowledge_state_pages (state, key, address, page, parent, below, position, read_at)
+    select ${first}, place, place, id, up, up, n, now()
+    from made, lateral (select left(encode(sha256(('p' || n)::bytea), 'hex'), 32) as place) placed, lateral (select case when n >= 100
       then left(encode(sha256(('p' || n % 100)::bytea), 'hex'), 32) end as up) parent`);
   await db.execute(sql`update knowledge_states set pages = ${PAGES} where id = ${first}`);
   await entrance.end(first, "complete");
@@ -115,8 +115,8 @@ async function seeded(db: Database) {
   await db.execute(sql`analyze`);
   const second = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
   await db.execute(sql`
-    insert into knowledge_state_pages (state, key, page, parent, below, position, read_at)
-    select ${second}, key, page, parent, below, position, now() from knowledge_state_pages
+    insert into knowledge_state_pages (state, key, address, page, parent, below, position, read_at)
+    select ${second}, key, address, page, parent, below, position, now() from knowledge_state_pages
     where state = ${first} and position >= ${THROUGH}`);
   await db.execute(
     sql`update knowledge_states set pages = ${PAGES - THROUGH} where id = ${second}`,
@@ -212,7 +212,7 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     let took = 0;
     const [, ...stored] = await Promise.all([
       w.entrance
-        .removePage(expert, "rest", w.id, { key: pageKey("p300"), prepared: false })
+        .removePage(expert, "rest", w.id, { address: pageKey("p300"), prepared: false })
         .then(() => {
           took = performance.now() - start;
         }),
@@ -269,8 +269,8 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
       select ${liveState}, unnest(pictures) from knowledge_pages where reference = 'p400'`);
     // A state on its way out has the page as well.
     const copy = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
-    await db.execute(sql`insert into knowledge_state_pages (state, key, page, position, read_at)
-      select ${copy}, key, page, position, now() from knowledge_state_pages where state = ${liveState}`);
+    await db.execute(sql`insert into knowledge_state_pages (state, key, address, page, position, read_at)
+      select ${copy}, key, address, page, position, now() from knowledge_state_pages where state = ${liveState}`);
     await db.execute(sql`update knowledge_states set status = 'gone' where id = ${copy}`);
     // Another source of the system, whose states are locked by both.
     const [first] = await db.select().from(knowledgeSources);
@@ -280,7 +280,7 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     const start = performance.now();
     await Promise.all([
       entrance
-        .removePage(expert, "rest", id, { key: pageKey("p400"), prepared: false })
+        .removePage(expert, "rest", id, { address: pageKey("p400"), prepared: false })
         .then(() => {
           expect(performance.now() - start).toBeLessThan(4000);
         }),

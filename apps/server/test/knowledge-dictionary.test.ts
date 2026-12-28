@@ -207,7 +207,7 @@ test("a system has one dictionary, a module none, and no other source becomes on
   );
   const wiki = await w.source();
   const facts = { ...w.FACTS, name: "Wiki", kind: "dictionary" };
-  expect((await w.call(w.expert, "PUT", wiki.id, facts)).json.code).toBe("bad_request");
+  expect((await w.call(w.expert, "PUT", wiki.id, facts)).json.code).toBe("conflict");
   // After it is deleted, there is room for another.
   expect((await w.call(w.expert, "DELETE", w.id)).status).toBe(204);
   await w.source("Zweite", "element:erp", "dictionary");

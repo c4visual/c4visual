@@ -305,7 +305,7 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
       p AS (INSERT INTO knowledge_pages(source,reference,title,text,bytes,original,lost,pictures,fingerprint)
         VALUES ('${id}','smoke','${title}','Smoke',5,'{"kind":"web","url":"https://wiki.example.com/smoke"}','[]','{}','smoke') RETURNING id),
       i AS (INSERT INTO knowledge_state_pictures(state,hash) SELECT id,'${"ab".repeat(32)}' FROM s)
-      INSERT INTO knowledge_state_pages(state,key,page,position,read_at) SELECT s.id,'${key}',p.id,0,now() FROM s,p;`);
+      INSERT INTO knowledge_state_pages(state,key,address,page,position,read_at) SELECT s.id,'${key}','${key}',p.id,0,now() FROM s,p;`);
     if (status === "live")
       await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
   }

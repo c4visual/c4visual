@@ -33,9 +33,11 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
+import { compareEdition, newAddress, writeAddresses } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
+  contentHashOf,
   nameRemoved,
   removedFrom,
   removedPages,
@@ -125,7 +127,7 @@ const EMPTY_REPORT: KnowledgeReport = {
   samePlaces: [],
 };
 
-/** A page's address in its source, made of its reference. */
+/** A page's place in one state, made of its reference. Its address, which people use, is another thing (`addresses.ts`). */
 export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
@@ -466,6 +468,7 @@ export class KnowledgeEntrance {
             await tx
               .select({
                 key: knowledgeStatePages.key,
+                address: knowledgeStatePages.address,
                 page: knowledgeStatePages.page,
                 parent: knowledgeStatePages.parent,
                 position: knowledgeStatePages.position,
@@ -497,8 +500,9 @@ export class KnowledgeEntrance {
       page: number,
       place: { readonly parent: string | null; readonly position: number },
       readAt: Date,
+      address = newAddress(state, isWiki, key),
     ) => {
-      places.push({ state: stateId, key, page, ...place, below: place.parent, readAt });
+      places.push({ state: stateId, key, address, page, ...place, below: place.parent, readAt });
     };
 
     const sent = [...new Set(pages.flatMap((page) => page.pictures))];
@@ -559,7 +563,14 @@ export class KnowledgeEntrance {
       report.same++;
       bytes += old.bytes;
       for (const hash of old.pictures) brought.add(hash);
-      put(key, old.page, place === undefined ? old : placeOf(place), now);
+      // Found unchanged in its wiki today; a file nobody brought in again stays as old as it is.
+      put(
+        key,
+        old.page,
+        place === undefined ? old : placeOf(place),
+        isWiki ? now : old.readAt,
+        old.address,
+      );
     }
     for (const { reference, code, page: known } of unread) {
       const key = pageKey(reference);
@@ -644,13 +655,13 @@ export class KnowledgeEntrance {
       if (status !== "failed" && !isDictionary) await settle(tx, stateId);
       // Pictures come before their page, and the page may have been left out.
       const { hashes, bytes } = await dropUnshown(tx, stateId);
-      const gone = state.base === null || isDictionary ? 0 : await goneOf(tx, state.base, stateId);
+      const counts = status === "failed" || isDictionary ? {} : await this.compare(tx, state);
       await tx
         .update(knowledgeStates)
         .set({
           status,
           reason: reason ?? null,
-          report: { ...state.report, gone },
+          report: { ...state.report, ...counts },
           dictionary,
           pictureBytes: state.pictureBytes - bytes,
           changedAt: now,
@@ -661,6 +672,19 @@ export class KnowledgeEntrance {
       return hashes;
     });
     await this.dropPictures(shownNoMore);
+  }
+
+  /** What a state is against the one in use. Pages of files get back the address they had: that needs every page of a file. */
+  private async compare(tx: Database, { id, base, source }: StateRow) {
+    if (base === null) return { gone: 0 };
+    const [of] = await tx
+      .select({ kind: knowledgeSources.kind })
+      .from(knowledgeSources)
+      .where(eq(knowledgeSources.id, source));
+    if (of?.kind === "wiki") return { gone: await goneOf(tx, base, id) };
+    const { addresses, counts } = await compareEdition(tx, { id, base });
+    await writeAddresses(tx, id, addresses);
+    return counts;
   }
 
   /**
@@ -744,7 +768,7 @@ export class KnowledgeEntrance {
     principal: Principal,
     transport: Transport,
     sourceId: string,
-    { key, prepared }: { readonly key: string; readonly prepared: boolean },
+    { address, prepared }: { readonly address: string; readonly prepared: boolean },
   ): Promise<void> {
     const shownNoMore = await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
@@ -758,6 +782,7 @@ export class KnowledgeEntrance {
       await lockRoot(tx, root, "exclusive");
       const [page] = await tx
         .select({
+          key: knowledgeStatePages.key,
           reference: knowledgePages.reference,
           pageId: knowledgePages.pageId,
           textHash: knowledgePages.textHash,
@@ -765,9 +790,9 @@ export class KnowledgeEntrance {
         })
         .from(knowledgeStatePages)
         .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
-        .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.key, key)));
+        .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.address, address)));
       if (page === undefined) throw notFound();
-      const { original, ...known } = page;
+      const { key, original, ...known } = page;
       const wiki = source.kind === "wiki" ? wikiOf(original) : null;
       const row = { ...known, root, wiki, removedAt: this.now() };
       await tx.insert(knowledgeRemovedPages).values(row);
@@ -888,6 +913,7 @@ function pageRow(
     reference,
     pageId: pageId ?? null,
     textHash: textHashOf(text),
+    contentHash: contentHashOf(text),
     bytes: Buffer.byteLength(text),
     pictures: [...shown],
     fingerprint: createHash("sha256").update(JSON.stringify(content)).digest("hex"),

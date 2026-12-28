@@ -291,8 +291,12 @@
     "sha256": "8e9aef7e1a2d1d1a6bb252054196a90e60c4466fc9694d6b492aabba8b909ab0",
     "when": 1798477757068
   },
-  "0073_knowledge_tables": {
+  "0073_knowledge_addresses": {
+    "sha256": "34018c8f1b1635fcda1e9550b178f4b29075fdb701a03a98cafcb80c74e17967",
+    "when": 1798480659828
+  },
+  "0074_knowledge_tables": {
     "sha256": "3a92356a1c71647eafe377ad8cc650bf7ba39b25c5887fb30c411d393d9f3130",
-    "when": 1798479176941
+    "when": 1798482349303
   }
 }
