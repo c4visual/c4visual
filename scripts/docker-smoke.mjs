@@ -1919,6 +1919,11 @@ async function checkMails({ tables, pending }) {
 async function checkUpgraded(before, knowledgeImage) {
   const { cookie, proposals, interview, pending } = before;
   await checkWithoutKnowledge(cookie, "upgrade");
+  const own = ["network", "ls", "--quiet", "--filter", `name=${stack.project}_knowledge-out`];
+  check(
+    words(await run("docker", own)).length === 0,
+    "upgrade: nor the network of its way to the internet",
+  );
   const refs = await request("GET", "/api/v1/refs", { cookie });
   check(
     refs.status === 200 &&
