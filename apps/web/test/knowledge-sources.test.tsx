@@ -187,6 +187,39 @@ test("a reader sees what is there and nothing to press; without a source nothing
   expect(within(region).queryAllByRole("button")).toEqual([]);
 });
 
+test("the name of a source leads to its pages once it has some, a prepared state and its places to theirs", async () => {
+  const pages = `/r/main/e/knowledge/${ID}`;
+  const reader = await open(server([forReaders(source())]), "viewer");
+  const name = { name: "Hersteller-Wiki" };
+  expect(
+    within(await panel())
+      .getByRole("link", name)
+      .getAttribute("href"),
+  ).toBe(pages);
+  reader.unmount();
+  const prepared: Over = {
+    live: null,
+    open: {
+      id: STATE,
+      status: "complete",
+      reason: null,
+      preparedBy: "Eva Beispiel",
+      preparedKind: "person",
+      since: AT,
+      changedAt: AT,
+      visible: true,
+    },
+  };
+  await open(server([source(prepared)]));
+  const region = within(await panel());
+  expect(region.queryByRole("link", name)).toBeNull();
+  const look = await region.findByRole("link", { name: "Vorbereitete Seiten ansehen" });
+  expect(look.getAttribute("href")).toBe(`${pages}?prepared=true`);
+  expect(region.getByRole("link", { name: "handbuch.pdf, Seite 12" }).getAttribute("href")).toBe(
+    `${pages}/${"a".repeat(32)}?prepared=true`,
+  );
+});
+
 test("without a source readers see nothing, and an Expert that new content waits for the container", async () => {
   const reader = await open(server([]), "viewer");
   expect(screen.queryByRole("region", { name: "Wissensquellen" })).toBeNull();

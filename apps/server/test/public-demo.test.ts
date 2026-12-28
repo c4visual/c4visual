@@ -808,6 +808,7 @@ const VISITOR_READS = [
   // ADR-0053: the visitor reads what a viewer reads; the demo has no source yet.
   "knowledgePage",
   "knowledgePicture",
+  "knowledgeSource",
   "knowledgeSources",
   "knowledgeTree",
   "listColourProfiles",

@@ -23,6 +23,19 @@ export function pictureUrl(hash: string): string {
   return `/api/v1/pictures/${hash}`;
 }
 
+/** A picture a text names: where it is served, or why it cannot be shown. */
+export const DocumentPicture = z.object({
+  hash: PictureHash,
+  state: z.enum(["stored", "removed", "missing"]),
+  /** The rest is there for a stored one only. */
+  url: z.string().optional(),
+  type: PictureType.optional(),
+  width: z.int().positive().optional(),
+  height: z.int().positive().optional(),
+});
+
+export type DocumentPicture = z.infer<typeof DocumentPicture>;
+
 /** The longest side and the most pixels of a picture: what a browser can still draw. */
 export const PICTURE_MAX_SIDE = 16_384;
 export const PICTURE_MAX_PIXELS = 100_000_000;
