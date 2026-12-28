@@ -187,7 +187,10 @@ function StatusPanel(props: {
 }
 
 /** The last self-test: when, and whether everything came back. A screen reader hears the result when it is there. */
-function SelfTest(props: { readonly job: KnowledgeJobStatus | null; readonly running: boolean }) {
+function SelfTest(props: {
+  readonly job: KnowledgeJobStatus | null;
+  readonly open: KnowledgeJobStatus | undefined;
+}) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { job } = props;

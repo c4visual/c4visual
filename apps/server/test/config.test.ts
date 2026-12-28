@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { hashPassword } from "../src/auth/password.ts";
 import { ConfigError, configErrorReport, loadConfig, UPLOAD_MAX_MB_LIMIT } from "../src/config.ts";
@@ -777,7 +780,9 @@ describe("the knowledge container's credential", () => {
   const TOKEN = "knowledge-credential-0123456789abcdef";
 
   test("comes from the variable or the file; empty means that there is no container", () => {
-    const file = join(mkdtempSync(join(tmpdir(), "c4v-knowledge-token-")), "token");
+    const folder = mkdtempSync(join(tmpdir(), "c4v-knowledge-token-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const file = join(folder, "token");
     writeFileSync(file, `${TOKEN}\n`);
     expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: TOKEN }).knowledge.token).toBe(TOKEN);
     expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN_FILE: file }).knowledge.token).toBe(TOKEN);
