@@ -266,6 +266,8 @@ number, a transaction code or the words of an error message.
 - *Several words* narrow the search. When no document has them all, C4visual says so and shows those with most of them.
 - Your **Department** and your **Role** narrow the results too. Guides to systems stay in, since they explain the error
   messages.
+- When a system has manuals or a wiki, **Knowledge about systems** follows below: what others wrote, never approved. Choose
+  a system there to [search everything about it](../model/knowledge-sources.md#search-it).
 
 Words inside pictures are not found, and of a document that lies in another system only the name. What you search for is
 neither stored nor logged.
@@ -548,6 +550,7 @@ Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, 
 | **Account** | Your API tokens; admins also find the **Administration** pages here |
 | **Findings** | Every kind of finding, by its code (`MD-003`) or a word of its name, with how many this version has. Opens the list with the explanation |
 | **In instructions** | Last: documents that hold your words in their text, with the passage. They appear a moment after the rest |
+| **Knowledge about systems** | Below them, when a system has [knowledge sources](../model/knowledge-sources.md#search-it): the systems first, then tables in **Expert** mode and pages of manuals and wikis |
 
 Each element says what it is and, where useful, its department or endpoints, such as
 *Interface · CRM → ERP*. A process opens its journey, master data its map, a KPI or report its

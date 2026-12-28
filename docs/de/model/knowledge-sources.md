@@ -123,7 +123,24 @@ heißt das nicht, dass er in der Datenbank fehlt: Die Liste muss nicht vollstän
 
 Stimmt auf einer Seite etwas nicht, wählen Sie **Stimmt nicht oder fehlt?**. Der Hinweis geht zum System, Titel und Adresse der Seite stehen schon darin.
 
-<!-- #668: the search (#665): how it orders what it finds, and what it does not find -->
+## Darin suchen
+
+Auf der Seite eines Systems oder Moduls steht oben in **Wissen** ein Suchfeld für alles, was es dazu gibt. Die Treffer stehen in der Reihenfolge, in der Sie ihnen trauen können:
+
+1. **Dokumente des Unternehmens**, immer in der Version, die Sie geöffnet haben.
+2. **Tabellen und Spalten**, nur im Modus **Expert**.
+3. **Wissensquellen**. An jedem Treffer steht „Nicht freigegeben“, dazu die Quelle, das Kapitel und die Seite oder Folie, die Version und wann er gelesen oder eingelesen wurde.
+
+Ein Treffer öffnet die Seite bei dem Kapitel mit der Fundstelle. Gibt es zu denselben Wörtern etwas in anderen Systemen, stehen diese darunter, und ein Klick sucht dort.
+
+**Anleitungen** und die Suche mit Strg+K haben unter ihren eigenen Treffern die Gruppe **Wissen zu Systemen**. Sie nennt zuerst die Systeme: Die Suche in einem System findet die richtige Seite viel öfter als die über alles.
+
+- **Verglichen werden Wörter, nicht die Bedeutung.** Die Suche kennt ihre Formen (`Bestellung`, `Bestellungen`), und Kürzel wie `BST-FREI` zählen am meisten. Ein deutsches Wort findet kaum eine englische Seite. Suchen Sie in einer Quelle in anderer Sprache mit einem Wort dieser Sprache.
+- **Was nur in einem Bild steht**, findet sie nicht, und auch nicht, was nicht gelesen wurde. Die Seite sagt es.
+- **Nach einem neuen Stand** wird die Suche einen Moment vorbereitet. Solange sagt sie, dass Treffer fehlen können; sie erscheinen von selbst.
+- **Wird nichts gefunden**, können Sie gleich dort melden, was fehlt.
+
+C4visual speichert nicht, wonach Sie suchen, und es steht in keiner Adresse und keinem Protokoll.
 
 ## Ordnung halten
 

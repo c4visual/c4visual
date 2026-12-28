@@ -98,6 +98,16 @@ test("an Expert has a wiki read and uses it", async ({ page }) => {
     await use(page);
     await update(page, id, name);
 
+    // The search of the system finds the page by a code in it, and opens it.
+    await page
+      .getByRole("searchbox", { name: t("knowledge.search.label", { name: "ERP" }) })
+      .fill("ORD-REL");
+    const hit = page.locator("[data-knowledge-results] li").filter({ hasText: name });
+    await expect(hit).toContainText(t("knowledge.notApproved"));
+    await hit.getByRole("link", { name: "Releasing an order", exact: true }).click();
+    await expect(page.getByRole("article")).toContainText("ORD-REL");
+    expect(page.url()).not.toContain("ORD-REL");
+
     // From a step to a page below another one, which has its picture, and on by a link in its text.
     await fromStep(page);
     await page.getByRole("link", { name, exact: true }).click();

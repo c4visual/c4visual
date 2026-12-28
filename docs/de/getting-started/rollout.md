@@ -88,6 +88,11 @@ Gruppe darin übereinstimmt, was das aktuelle Modell abbildet. Zeigen Sie der Ge
 Fragen. Weitere Änderungen können über Vorschläge und Szenarien folgen, ohne diese Ausgangsbasis zu
 verlieren.
 
+## Erst einen Prozess zu Ende bringen
+
+Beginnen Sie mit einem Wertstrom, und öffnen Sie das Abzeichen mit dem Reifegrad über seiner Karte: **Was hilft als Nächstes?** nennt drei Schritte, wer sie tut und wofür
+sie gut sind ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)). Bringen Sie erst einen Prozess so weit, dass man sich darauf verlassen kann, bevor Sie mit allen anfangen.
+
 ## Die Prozesse entlang der Wertströme durchgehen
 
 Sobald die Prozesse der Fachbereiche erfasst sind, besprechen Sie, wie sie zusammenhängen. Ein

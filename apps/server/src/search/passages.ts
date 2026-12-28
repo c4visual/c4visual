@@ -20,7 +20,8 @@ export interface Passage {
   readonly text: string;
 }
 
-const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*)$/;
+/** One blank and then everything: with `[ \t]+` a line of nothing but tabs takes the square of its length. */
+const HEADING = /^ {0,3}(#{1,6})[ \t](.*)$/s;
 /** Under one line of text it makes a heading of it. */
 const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;

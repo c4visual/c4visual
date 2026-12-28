@@ -10,7 +10,7 @@ import {
   type DictionaryTableResponse,
   type KnowledgeSource,
 } from "@c4visual/api-contract";
-import type { CompanyModel } from "@c4visual/model";
+import type { CompanyModel, ElementKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useCanGoBack } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -36,6 +36,8 @@ import {
   dictionaryDifferencesQuery,
   dictionarySearchQuery,
   dictionaryTableQuery,
+  tableName,
+  visitorDictionaryQuery,
 } from "./dictionary-data";
 import { type KnowledgeReading, useKnowledgeRights } from "./knowledge-data";
 import { useLifecycleWord } from "./lifecycle";
@@ -44,14 +46,6 @@ const CARD = "min-w-0 rounded-xl border border-border bg-surface";
 const HEAD = "px-3 py-2 text-left font-semibold text-text-muted text-xs first:pl-[18px]";
 const CELL = "px-3 py-2 align-top first:pl-[18px]";
 const DELAY_MS = 300;
-
-/** The three names as somebody would write them in a query. */
-export const tableName = ({
-  database,
-  schema,
-  name,
-}: Pick<DictionaryHit, "database" | "schema" | "name">) =>
-  [database, schema, name].filter((part) => part !== null).join(".");
 
 export function DictionaryPage(props: {
   readonly currentRef: string;
@@ -69,7 +63,6 @@ export function DictionaryPage(props: {
   const model = useCompiled(currentRef).data?.model;
   const { maintains } = useKnowledgeRights(currentRef);
   const isExpert = audience === "expert";
-  // A visitor of the public demo may not call the search (ADR-0037): no field that could only fail.
   const isVisitor = useSession().data?.publicDemo === true;
   const lang = source.details?.language ?? undefined;
   const live = source.details?.live ?? null;
@@ -117,10 +110,6 @@ export function DictionaryPage(props: {
         <div className={CARD}>
           <PanelMessage>{t("knowledge.tables.expertOnly")}</PanelMessage>
         </div>
-      ) : table === undefined && isVisitor ? (
-        <div className={CARD}>
-          <PanelMessage>{t("knowledge.tables.visitor")}</PanelMessage>
-        </div>
       ) : table === undefined ? (
         <>
           <Search
@@ -129,6 +118,11 @@ export function DictionaryPage(props: {
             lang={lang}
             text={text}
             onText={setText}
+            visitor={
+              isVisitor && uploadedAt !== undefined
+                ? { element: source.element, uploadedAt }
+                : undefined
+            }
           />
           {maintains && (
             <Differences currentRef={currentRef} reading={reading} model={model} locale={locale} />
@@ -283,15 +277,25 @@ function Search(props: {
   readonly lang: string | undefined;
   readonly text: string;
   readonly onText: (text: string) => void;
+  /** Of the public demo: what the search needs that they may call. */
+  readonly visitor: { readonly element: ElementKey; readonly uploadedAt: string } | undefined;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const id = useId();
-  const { currentRef, reading, text } = props;
+  const { currentRef, reading, text, visitor } = props;
   const asked = useSettled(text.trim(), DELAY_MS);
-  const { data, isError, isPlaceholderData, refetch } = useQuery(
-    dictionarySearchQuery(reading, asked),
+  const own = useQuery({
+    ...dictionarySearchQuery(reading, asked),
+    enabled: visitor === undefined,
+  });
+  const theirs = useQuery(
+    visitorDictionaryQuery(reading, visitor?.element ?? "", visitor?.uploadedAt ?? "", asked),
   );
+  const { data, isError, isPlaceholderData, refetch } = visitor === undefined ? own : theirs;
+  const isCut = visitor !== undefined && theirs.data?.isCut === true;
+  // They get no first tables by name: the search they may call gives nothing without a word.
+  const isWaiting = visitor !== undefined && (asked === "" || text.trim() === "");
   // What stands there is still the answer to something else.
   const isSearching = isPlaceholderData || asked !== text.trim();
   const field = useRef<HTMLInputElement>(null);
@@ -319,10 +323,16 @@ function Search(props: {
         <p role="status" className="m-0 text-[13px] text-text-muted">
           {data !== undefined &&
             !isSearching &&
-            t("knowledge.tables.count", { count: data.total, number: number.format(data.total) })}
+            !isWaiting &&
+            t(isCut ? "knowledge.tables.first" : "knowledge.tables.count", {
+              count: data.total,
+              number: number.format(data.total),
+            })}
         </p>
       </div>
-      {isError && data === undefined ? (
+      {isWaiting ? (
+        <PanelMessage>{t("knowledge.tables.visitor")}</PanelMessage>
+      ) : isError && data === undefined ? (
         <PanelMessage
           action={<Button onClick={() => void refetch()}>{t("knowledge.page.retry")}</Button>}
         >

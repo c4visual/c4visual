@@ -126,6 +126,7 @@ src/
   `analysis/semantic-joins.ts`, the join rules, the fragments or their caps.
 - [What depends on a system](notes/system-dependents.md): read before changing
   `analysis/system-dependents.ts`, the move marks or the Berichtswesen tile's counts.
+- [What helps a value stream next](notes/value-stream-next-steps.md): `valueStreamNextSteps`, its rules or checks.
 - [Value stream maturity](notes/value-stream-maturity.md): read before changing
   `analysis/value-stream-maturity.ts`, its dimensions, weights, criteria or loss reasons.
 - [Well-known properties (spec §5, ADR-0009 update 2026-11-14)](notes/well-known-properties.md):

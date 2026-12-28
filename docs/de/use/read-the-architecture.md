@@ -283,6 +283,8 @@ Sie kennen das Wort auf dem Bildschirm, aber nicht den Namen der Anleitung? *Tip
 - *Mehrere Wörter* grenzen die Suche ein. Enthält kein Dokument alle, sagt C4visual das und zeigt die mit den meisten.
 - Auch Ihre **Abteilung** und Ihre **Rolle** grenzen die Treffer ein. Anleitungen zu Systemen bleiben dabei, denn sie
   erklären die Fehlermeldungen.
+- Hat ein System Handbücher oder ein Wiki, folgt darunter **Wissen zu Systemen**: was andere geschrieben haben, nie
+  freigegeben. Wählen Sie dort ein System, um [alles dazu zu durchsuchen](../model/knowledge-sources.md#darin-suchen).
 
 Wörter in Bildern werden nicht gefunden, und von einem Dokument in einem anderen System nur der Name. Wonach Sie
 suchen, wird weder gespeichert noch protokolliert.
@@ -582,6 +584,7 @@ drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 | **Konto** | Ihre API-Tokens; Admins finden hier auch die Seiten der **Administration** |
 | **Befunde** | Jede Art von Befund, nach ihrem Code (`MD-003`) oder einem Wort ihres Namens, mit der Zahl in dieser Version. Öffnet die Liste mit der Erklärung |
 | **In Anleitungen** | Zuletzt: Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |
+| **Wissen zu Systemen** | Darunter, wenn ein System [Wissensquellen](../model/knowledge-sources.md#darin-suchen) hat: zuerst die Systeme, dann Tabellen im Modus **Expert** und Seiten aus Handbüchern und Wikis |
 
 Jedes Element sagt, was es ist, und wo es hilft seine Abteilung oder seine Endpunkte, etwa
 *Schnittstelle · CRM → ERP*. Ein Prozess öffnet seinen Ablauf, Stammdaten ihre Karte, eine
