@@ -262,6 +262,13 @@ export interface CommitMergeFilesRequest {
   readonly beforeRefUpdate?: ((commit: string) => Promise<void>) | undefined;
 }
 
+/** Keys the app renamed in a commit onto `ref`. */
+export interface ScenarioRename {
+  readonly ref: string;
+  readonly commit: string;
+  readonly renamedKeys: RenamedKeys;
+}
+
 /**
  * Told after a commit moved `main` with renamed keys (ADR-0044): an editor save or edit with
  * `renamedKeys`, or a proposal merge whose commits renamed keys. App data anchored by element key
@@ -451,6 +458,7 @@ export class ModelService {
   private readonly verifiedCommits: VerifiedCommits | undefined;
   /** {@link onKeysRenamedOnMain}'s listeners, called in registration order. */
   private readonly renameListeners: KeysRenamedListener[] = [];
+  private readonly scenarioRenames: ((renamed: ScenarioRename) => Promise<void> | void)[] = [];
   /**
    * The commits {@link onVerifiedDemo} found descending from the verified roots of `demo`, for
    * that answer of `verifiedCommits`; starts over with another.
@@ -1253,18 +1261,26 @@ export class ModelService {
     this.renameListeners.push(listener);
   }
 
-  /** Tells the rename listeners about a write onto `main` that renamed keys; failures are logged. */
+  /**
+   * The same for a write onto a scenario: for app data that hangs on a key no other version has. The listener has to look at that itself.
+   */
+  onKeysRenamedInScenario(listener: (renamed: ScenarioRename) => Promise<void> | void): void {
+    this.scenarioRenames.push(listener);
+  }
+
+  /** Tells the rename listeners about a write onto `main` or a scenario that renamed keys; failures are logged. */
   private async keysRenamed(
     ref: string,
     commit: string,
     renamedKeys: RenamedKeys | undefined,
   ): Promise<void> {
-    if (ref !== "main" || renamedKeys === undefined || Object.keys(renamedKeys).length === 0) {
-      return;
-    }
-    for (const listener of this.renameListeners) {
+    if (renamedKeys === undefined || Object.keys(renamedKeys).length === 0) return;
+    const kind = refKind(ref);
+    const listeners: readonly ((renamed: ScenarioRename) => Promise<void> | void)[] =
+      kind === "main" ? this.renameListeners : kind === "scenario" ? this.scenarioRenames : [];
+    for (const listener of listeners) {
       try {
-        await listener({ commit, renamedKeys });
+        await listener({ ref, commit, renamedKeys });
       } catch (error) {
         this.log.error({ err: error, ref, commit }, "renamed keys not followed");
       }

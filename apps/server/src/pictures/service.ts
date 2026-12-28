@@ -5,6 +5,7 @@ import {
   PICTURE_PAGE_SIZE,
   PICTURE_USES_SHOWN,
   type PictureAction,
+  type PicturePurpose,
   type PictureStoreFullDetails,
   type PicturesQuery,
   type PicturesResponse,
@@ -18,7 +19,7 @@ import {
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
-import { type PICTURE_PURPOSES, pictures, pictureTotals, users } from "../db/schema.ts";
+import { pictures, pictureTotals, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { RecordAudit } from "../write/audit.ts";
@@ -26,8 +27,6 @@ import { type CleanPicture, cleanPicture, InvalidPicture } from "./clean.ts";
 
 // The store of the texts' pictures (ADR-0049 §6): app data in PostgreSQL, never in git. This service is
 // its one writer. Which texts name a picture is read from git each time, so no list can be wrong.
-
-export type PicturePurpose = (typeof PICTURE_PURPOSES)[number];
 
 /** Where failures and writes are logged. Hashes and sizes only. */
 interface PictureLog {
@@ -290,10 +289,7 @@ export class PictureService {
   }
 
   /** One page of a list of the pictures of `purpose` for an admin, newest first, and how full its part is. */
-  async list(
-    query: PicturesQuery,
-    purpose: PicturePurpose = "document",
-  ): Promise<PicturesResponse> {
+  async list({ purpose = "document", ...query }: PicturesQuery): Promise<PicturesResponse> {
     const [rows, total] = await Promise.all([
       this.db
         .select({
@@ -362,8 +358,7 @@ export class PictureService {
   async remove(
     principal: Principal,
     transport: Transport,
-    request: RemovePicturesRequest,
-    purpose: PicturePurpose = "document",
+    { purpose = "document", ...request }: RemovePicturesRequest,
   ): Promise<RemovePicturesResponse> {
     const hashes = [...new Set(request.hashes)];
     const forGood = request.mode === "for-good";

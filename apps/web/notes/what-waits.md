@@ -11,6 +11,8 @@
   texts of that state as well.
 - **A report** leads to `?rail=instructions` on a process page: its rail is collapsed in most browsers, and the reports stand at its foot. Whether only the step is gone
   decides the place, never the model of the list's version.
+- **A knowledge source without a system** (#660) is settled in the row itself (`features/knowledge/homeless-source.tsx`): moved to a system or module of the open version,
+  or deleted. The buttons stay busy until the row is gone.
 - In Management mode a KeyUser of the department gets one line with a button (`WaitingHiddenNote`), since the weekly mail leads there.
 - The page shows one department, the number and the mail count all of the viewer: `OtherDepartment` names the others.
 - Several buttons read the same, so each one's accessible name ends with its entry.

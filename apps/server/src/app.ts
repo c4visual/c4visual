@@ -74,6 +74,7 @@ import { DocumentConfirmations } from "./documents/confirmations.ts";
 import { DocumentSearch } from "./documents/search.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
+import { KnowledgeAnchors } from "./knowledge/anchors.ts";
 import { KnowledgeEntrance } from "./knowledge/entrance.ts";
 import { PageChecker } from "./knowledge/page-checker.ts";
 import { KnowledgeSourceService } from "./knowledge/sources.ts";
@@ -799,9 +800,13 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     checker: pageChecker,
     limits: config.knowledge,
     recordAudit,
+    log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("knowledgeEntrance", entrance);
+  const knowledgeAnchors = new KnowledgeAnchors({ db, models });
+  models.onKeysRenamedOnMain((renamed) => knowledgeAnchors.followOnMain(renamed));
+  models.onKeysRenamedInScenario((renamed) => knowledgeAnchors.followInScenario(renamed));
   const knowledgeTidy = new KnowledgeTidy({
     db,
     pictures,
@@ -842,6 +847,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     proposals,
     reports: readerReports,
     texts,
+    knowledge: knowledgeAnchors,
     log: app.log,
   });
   app.decorate("waiting", waiting);

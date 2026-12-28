@@ -1,7 +1,7 @@
 // The picture store of documents (ADR-0049 §6): upload, delivery, removal, unused pictures and the
 // archive of a version's documents.
 import { execFileSync } from "node:child_process";
-import { type PictureListKind, ROUTES } from "@c4visual/api-contract";
+import { type PictureListKind, type PicturePurpose, ROUTES } from "@c4visual/api-contract";
 import { inflateZipEntry, readZipDirectory } from "@c4visual/import";
 import { GitWorkspace } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
@@ -10,7 +10,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import type { Principal } from "../src/auth/permissions.ts";
 import { auditEvents, pictures } from "../src/db/schema.ts";
-import { type PicturePurpose, PictureService } from "../src/pictures/service.ts";
+import { PictureService } from "../src/pictures/service.ts";
 import { registerPictureRoutes } from "../src/routes/pictures.ts";
 import * as files from "./fixtures/pictures.ts";
 import { login, sessionFor, type TestServer, useTestServer } from "./helpers.ts";
@@ -575,11 +575,14 @@ describe("two purposes", () => {
       add: (data: string, purpose?: PicturePurpose) =>
         store.add(person, Buffer.from(data, "base64"), purpose),
       listed: async (list: PictureListKind, purpose?: PicturePurpose) => {
-        const { pictures: rows, store: part } = await store.list({ list }, purpose);
+        const { pictures: rows, store: part } = await store.list({
+          list,
+          ...(purpose && { purpose }),
+        });
         return { hashes: rows.map(({ hash }) => hash), part };
       },
       remove: (mode: "for-good" | "unused", hashes: string[], purpose?: PicturePurpose) =>
-        store.remove(person, "rest", { mode, hashes }, purpose),
+        store.remove(person, "rest", { mode, hashes, ...(purpose && { purpose }) }),
       allow: (hash: string, purpose?: PicturePurpose) => store.allow(person, "rest", hash, purpose),
     };
   }

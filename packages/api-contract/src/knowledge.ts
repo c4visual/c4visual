@@ -88,6 +88,8 @@ const place = {
 /** A new or changed page. */
 export const KnowledgePageInput = z.strictObject({
   reference: KnowledgeReference,
+  /** The number a MediaWiki gives a page for good: with it a page that was moved is told from a new one. */
+  pageId: z.int().positive().optional(),
   ...place,
   title: line(KNOWLEDGE_BATCH_LIMITS.title),
   /**
@@ -251,12 +253,23 @@ export const KnowledgeReport = z.object({
   same: count,
   /** Known once the state is complete. */
   gone: count,
+  /** Pages an Expert took out for good, which came again and were left out. */
+  removed: count.default(0),
   /** How often something was lost, by code. */
   lost: z.partialRecord(z.enum(KNOWLEDGE_LOST_CODES), count),
   /** How many pages were not read, by code. */
   unread: z.partialRecord(z.enum(KNOWLEDGE_UNREAD_CODES), count),
   /** The first of them, for a person to look at. */
   unreadExamples: z.array(KnowledgeUnread.omit({ page: true })).max(KNOWLEDGE_REPORT_EXAMPLES),
+  /**
+   * New or changed pages where an Expert once took one out for good that had another text: only the place is the same, so a person looks and decides. The first
+   * of them by key and original, never with a title.
+   */
+  samePlace: count.default(0),
+  samePlaces: z
+    .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
+    .max(KNOWLEDGE_REPORT_EXAMPLES)
+    .default([]),
 });
 
 export type KnowledgeReport = z.infer<typeof KnowledgeReport>;
@@ -484,8 +497,19 @@ export const KNOWLEDGE_ACTIONS = [
   "ai-no",
   "use",
   "refuse",
+  "move",
+  "remove-page",
 ] as const;
 
 export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);
 
 export type KnowledgeAction = z.infer<typeof KnowledgeAction>;
+
+/** Body of `moveKnowledgeSource`: the system or module it is about from now on, as `ref` has it; `from`: the one the person saw it at. */
+export const MoveKnowledgeSourceRequest = z.strictObject({
+  ref: RefName,
+  from: ElementKeySchema,
+  element: ElementKeySchema,
+});
+
+export type MoveKnowledgeSourceRequest = z.infer<typeof MoveKnowledgeSourceRequest>;

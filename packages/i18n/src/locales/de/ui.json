@@ -625,7 +625,9 @@
         "knowledgeChange": "hat die Angaben der Wissensquelle „{{name}}“ zu {{element}} geändert",
         "knowledgeCreate": "hat die Wissensquelle „{{name}}“ zu {{element}} angelegt",
         "knowledgeDelete": "hat die Wissensquelle „{{name}}“ zu {{element}} gelöscht",
+        "knowledgeMove": "hat die Wissensquelle „{{name}}“ zu {{element}} verschoben",
         "knowledgeRefuse": "hat einen neuen Stand der Wissensquelle „{{name}}“ zu {{element}} verworfen",
+        "knowledgeRemovePage": "hat eine Seite der Wissensquelle „{{name}}“ zu {{element}} endgültig entfernt",
         "knowledgeUse": "verwendet einen neuen Stand der Wissensquelle „{{name}}“ zu {{element}}",
         "localAccountCreated": "hat das lokale Konto {{person}} (<code>{{username}}</code>) angelegt",
         "localAccountDeleted": "hat das lokale Konto <code>{{username}}</code> gelöscht",
@@ -1100,6 +1102,28 @@
         "uses_one": "{{count}} Datei nennt es heute:",
         "uses_other": "{{count}} Dateien nennen es heute:"
       },
+      "knowledge": {
+        "forGood": {
+          "description": "Es verschwindet aus jeder Wissensquelle; dort steht dann „Bild entfernt“. Dasselbe Bild kommt erst wieder herein, wenn ein Admin es erlaubt. Das lässt sich nicht rückgängig machen.",
+          "uses_one": "{{count}} Wissensquelle zeigt es heute:",
+          "uses_other": "{{count}} Wissensquellen zeigen es heute:"
+        },
+        "lead": {
+          "all": "Alle gespeicherten Bilder von Wissensquellen, das zuletzt gespeicherte zuerst.",
+          "removed": "Ihr Inhalt ist weg. Eine Seite, die eines noch nennt, zeigt „Bild entfernt“.",
+          "unused": "Keine Wissensquelle zeigt sie, weder im verwendeten noch in einem vorbereiteten Stand, und sie wurden zuletzt vor mindestens {{days}} Tagen gespeichert."
+        },
+        "moreUses_one": "und {{count}} weitere Wissensquelle",
+        "moreUses_other": "und {{count}} weitere Wissensquellen",
+        "noUse": "Keine Wissensquelle zeigt es heute.",
+        "refuseUpload": {
+          "description": "Sein Inhalt ist bereits gelöscht. Ab jetzt kommt dasselbe Bild mit keiner Wissensquelle mehr herein, bis ein Admin es erlaubt."
+        },
+        "subtitle": "Die Bilder der Wissensquellen liegen in der Datenbank. Löschen Sie eines, das nie hätte hereinkommen dürfen.",
+        "tidy": {
+          "description": "Das gibt {{size}} frei. Dasselbe Bild kann mit einem neuen Stand wiederkommen. Das Löschen lässt sich nicht rückgängig machen."
+        }
+      },
       "lead": {
         "all": "Alle gespeicherten Bilder, das zuletzt hochgeladene zuerst.",
         "removed": "Ihr Inhalt ist weg. Ein Dokument, das eines noch nennt, zeigt „Bild entfernt“.",
@@ -1123,6 +1147,11 @@
         "next": "Weiter",
         "previous": "Zurück"
       },
+      "purpose": {
+        "document": "Dokumente",
+        "knowledge": "Wissensquellen"
+      },
+      "purposes": "Bilder wovon",
       "refuse": "Hochladen sperren",
       "refuseNamed": "Hochladen des Bildes {{hash}} sperren",
       "refuseUpload": {
@@ -6652,8 +6681,10 @@
     "error": {
       "changed": "Der vorbereitete Stand ist nicht mehr der, den Sie gesehen haben, oder jemand anderes hat schon entschieden. Es wurde nichts geändert.",
       "delete": "Die Wissensquelle konnte nicht gelöscht werden. Bitte versuchen Sie es noch einmal.",
+      "full": "Dort gibt es schon so viele Wissensquellen, wie ein System haben kann. Bitte wählen Sie ein anderes System oder Modul.",
       "gone": "Diese Wissensquelle gibt es nicht mehr: Jemand anderes hat sie gelöscht. Ihre Eingaben stehen noch hier.",
       "load": "Die Wissensquellen konnten nicht geladen werden.",
+      "move": "Die Wissensquelle konnte nicht verschoben werden. Vielleicht hat jemand anderes sie schon verschoben oder gelöscht. Bitte versuchen Sie es noch einmal.",
       "save": "Nicht alles wurde gespeichert. Bitte versuchen Sie es noch einmal; was schon gespeichert ist, bleibt."
     },
     "field": {
@@ -6661,6 +6692,7 @@
       "basis": "Grundlage der Kopie",
       "basisText": "Welche genau?",
       "basisTextHelp": "Zum Beispiel „CC BY 4.0“ oder der Vertrag mit Datum. Das sehen nur Experten und Admins.",
+      "element": "System oder Modul",
       "ended": "Das Original gibt es nicht mehr",
       "kind": "Art",
       "language": "Sprache",
@@ -6679,9 +6711,19 @@
     },
     "live_one": "{{number}} Seite, in Verwendung seit {{date}}.",
     "live_other": "{{number}} Seiten, in Verwendung seit {{date}}.",
+    "move": "Verschieben",
+    "moveNamed": "Wissensquelle „{{name}}“ verschieben",
+    "moveText": "Die Wissensquelle hängt danach am gewählten System oder Modul, mit ihren Seiten. In jeder Version, die es hat, ist sie dort zu sehen. Seiten, die dort endgültig entfernt wurden, kommen nicht mit.",
+    "moveTitle": "„{{name}}“ verschieben?",
     "none": "Noch keine Wissensquelle. Hier können Handbücher oder das Wiki des Herstellers stehen.",
     "notApproved": "Nicht freigegeben",
     "notHere": "Nicht in dieser Version",
+    "place": {
+      "more_one": "und eine weitere Stelle",
+      "more_other": "und {{number}} weitere Stellen",
+      "page": "{{file}}, Seite {{page}}",
+      "slide": "{{file}}, Folie {{slide}}"
+    },
     "publisher": {
       "other": "Jemand anderes",
       "own": "Das eigene Unternehmen",
@@ -6710,7 +6752,11 @@
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "refuse": "Neuen Stand verwerfen",
       "refuseText": "Was vorbereitet wurde, wird gelöscht. Der verwendete Stand bleibt.",
+      "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
+      "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
+      "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
+      "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "dem Zeitplan",
       "soFar": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
       "someone": "jemandem, dessen Konto es nicht mehr gibt",
@@ -9625,6 +9671,7 @@
     "kind": {
       "approval": "Zur Freigabe",
       "changed": "Schritt geändert, Text prüfen",
+      "knowledge": "Wissensquellen ohne System",
       "question": "Offene Rückfragen",
       "report": "Hinweise von Lesern",
       "revised": "Zusammen mit dem Schritt geändert"
@@ -9633,13 +9680,16 @@
       "changed": "Schritt oder System geändert, Text prüfen",
       "revised": "Zusammen mit Schritt oder System geändert"
     },
+    "knowledge": {
+      "gone": "Ihr System oder Modul gibt es weder auf main noch in einem Szenario."
+    },
     "loading": "Wird geladen …",
     "navLabel": "{{label}}, {{count}} zu erledigen",
     "otherDepartment_one": "In Ihrer Abteilung <open>{{name}}</open> wartet ein Eintrag.",
     "otherDepartment_other": "In Ihrer Abteilung <open>{{name}}</open> warten {{count}} Einträge.",
     "page": {
       "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
-      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, und Vorschläge zu Dokumenten, deren Konflikt Sie lösen",
+      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, deren System es nicht mehr gibt",
       "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
     },
     "question": {

@@ -19,9 +19,17 @@ import { ReaderReportDay, ReportableRef } from "./reader-reports";
 /**
  * In the order of the list. `approval`: a proposal with documents to approve; `question`: one with an open Rückfrage; `report`: what
  * readers reported about one place (ADR-0052); `changed`: a text whose step changed since somebody stood behind it;
- * `revised`: a text an Expert took over together with a change of its step. Append only.
+ * `revised`: a text an Expert took over together with a change of its step; `knowledge`: a knowledge source whose system or
+ * module no open version has any more (#660), for the Experts, not counted in the weekly mail. Append only.
  */
-export const WAITING_KINDS = ["approval", "question", "report", "changed", "revised"] as const;
+export const WAITING_KINDS = [
+  "approval",
+  "question",
+  "report",
+  "changed",
+  "revised",
+  "knowledge",
+] as const;
 
 export const WaitingKind = z.enum(WAITING_KINDS);
 
@@ -103,6 +111,14 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     changed: z.boolean(),
     /** What `confirmDocument` has to be sent for „Gilt weiterhin“; `null` when the caller may not say so, and when `changed`. */
     confirm: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal("knowledge"),
+    ...entry,
+    /** The source, its name, and the key it hangs on: to be moved to another system or deleted. */
+    source: z.uuid(),
+    name: z.string(),
+    element: ElementKeySchema,
   }),
 ]);
 

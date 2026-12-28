@@ -13,6 +13,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
+import { refreshWaiting } from "../waiting/queries";
 
 const KEY = ["knowledge-sources"] as const;
 
@@ -101,6 +102,8 @@ export async function saveSource(
 export function useKnowledgeWrites() {
   const client = useQueryClient();
   const onSettled = () => client.invalidateQueries({ queryKey: KEY });
+  /** „Zu erledigen“ lists a source without a system; busy until its row is gone. */
+  const onPlaceSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({
     mutationFn: (input: SaveSource & { readonly onStep: (stored: KnowledgeSource) => void }) =>
       saveSource(input, input.onStep),
@@ -108,7 +111,7 @@ export function useKnowledgeWrites() {
   });
   const remove = useMutation({
     mutationFn: (id: string) => callApi(ROUTES.deleteKnowledgeSource, { params: { id } }),
-    onSettled,
+    onSettled: onPlaceSettled,
   });
   const use = useMutation({
     mutationFn: (input: { readonly source: string; readonly state: KnowledgeStateResponse }) =>
@@ -122,6 +125,19 @@ export function useKnowledgeWrites() {
       }),
     onSettled,
   });
+  const move = useMutation({
+    mutationFn: (input: {
+      readonly source: string;
+      readonly ref: string;
+      readonly from: ElementKey;
+      readonly element: ElementKey;
+    }) =>
+      callApi(ROUTES.moveKnowledgeSource, {
+        params: { id: input.source },
+        body: { ref: input.ref, from: input.from, element: input.element },
+      }),
+    onSettled: onPlaceSettled,
+  });
   const refuse = useMutation({
     mutationFn: (input: { readonly source: string; readonly state: string }) =>
       callApi(ROUTES.refuseKnowledgeState, {
@@ -130,5 +146,5 @@ export function useKnowledgeWrites() {
       }),
     onSettled,
   });
-  return { save, remove, use, refuse };
+  return { save, remove, move, use, refuse };
 }

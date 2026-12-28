@@ -751,6 +751,9 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
    Expert confirmed.
 5. **Zusammen mit dem Schritt geändert:** texts an Expert took over in the very commit that changed their step, with „Gilt weiterhin“. When the
    step has changed once more since, the entry says so and leads to the document, where it can be confirmed.
+6. **Wissensquellen ohne System**, only in the list of the Experts at „Prüfung“: knowledge sources whose system or module neither `main` nor a scenario
+   has any more, with „Verschieben“ to another system or module and „Löschen“. They belong to no version, so every one lists them, and the weekly
+   mail does not count them.
 
 - An entry goes once it is settled. More than five of a kind fold behind „Alle n anzeigen“.
 - **All other taken-over texts are only a number**, with a link for each list of „Anleitungen“ and state, the filter set. They are
@@ -1264,7 +1267,9 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   whether excerpts may go to an AI, and since when how many pages are in use. On what basis the company keeps a copy only Experts and admins see. Readers see the panel once there is a source; Experts and admins always, with
   the sentence that new content waits for the knowledge container while it is not connected. They add up to 20 sources („Wissensquelle anlegen“), where the dialog asks the two questions with
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
-  was not read; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
+  was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
+- **A knowledge source follows its system.** Renamed in the app on `main`, or in a scenario while no other open version has the system, the source goes along. One whose
+  system or module is neither on `main` nor in a scenario any more waits for the Experts under [Zu erledigen](#zu-erledigen).
 
 ## Instructions beside the diagram
 
