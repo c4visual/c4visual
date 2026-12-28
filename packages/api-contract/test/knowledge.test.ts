@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { KnowledgeBatch } from "../src/index";
+import { KnowledgeBatch, KnowledgeSource, KnowledgeSourceFacts } from "../src/index";
 
 const HASH = "ab".repeat(32);
 const page = {
@@ -37,6 +37,25 @@ test("a batch holds new pages, those that stay and those that were not read", ()
       unread: [{ reference: "c", code: "too-slow" }],
     }),
   ).toBe(true);
+});
+
+test("an answer may have a field this version does not know, a request may not", () => {
+  const facts = {
+    kind: "wiki",
+    publisher: "vendor",
+    version: null,
+    language: null,
+    licence: null,
+    rightsHolder: null,
+    responsible: null,
+    ended: false,
+  };
+  const id = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0001";
+  const details = { ...facts, live: null, maintenance: null, later: 1 };
+  const answer = { id, element: "element:erp", name: "Wiki", ai: false, details };
+  expect(KnowledgeSource.safeParse(answer).success).toBe(true);
+  expect(KnowledgeSourceFacts.safeParse({ ...facts, name: "Wiki" }).success).toBe(true);
+  expect(KnowledgeSourceFacts.safeParse({ ...facts, name: "Wiki", later: 1 }).success).toBe(false);
 });
 
 test.each([

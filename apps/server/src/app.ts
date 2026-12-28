@@ -1325,6 +1325,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerKnowledgeRoutes(app, {
+    container: async () => (await knowledgePresence.state()).state === "connected",
     entrance,
     sources: new KnowledgeSourceService({
       db,
@@ -1333,6 +1334,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         if (compiled === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
         return compiled.result.model;
       },
+      hasRef: async (ref) => (await models.resolve(ref)) !== null,
       pictures,
       recordAudit,
       ...(deps.now ? { now: deps.now } : {}),

@@ -2,6 +2,7 @@ import type { AuditEntry, AuditEventsResponse, AuditUser, UserRole } from "@c4vi
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { formatDateTime } from "../src/features/account/api-tokens";
+import { ADMIN_TABS_IN_GERMAN } from "./admin-tabs";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
   type ApiRequest,
@@ -412,22 +413,7 @@ describe("audit log page", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual([
-      "Rollen-Zuordnung",
-      "Direkte Rollen",
-      "Lokale Konten",
-      "Personen",
-      "Protokoll",
-      "API-Tokens",
-      "KI-Assistent",
-      "Spiegelung",
-      "E-Mail",
-      "Farben",
-      "Arbeitsanweisungen",
-      "Bilder",
-      "Hinweise",
-      "Wissens-Container",
-    ]);
+    ).toEqual(ADMIN_TABS_IN_GERMAN);
     expect(within(tabs).getByRole("link", { name: "Protokoll" }).getAttribute("aria-current")).toBe(
       "page",
     );

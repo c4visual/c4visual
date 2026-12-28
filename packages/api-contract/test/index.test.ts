@@ -478,6 +478,7 @@ test("the package exports exactly the documented runtime API", () => {
     "KnowledgeJobStatus",
     "KnowledgeLane",
     "KnowledgeLost",
+    "KnowledgeMaintenance",
     "KnowledgeOpenState",
     "KnowledgeOriginal",
     "KnowledgePage",
