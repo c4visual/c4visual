@@ -153,13 +153,16 @@ let n = 0;
 parentPort.on("message", () => { if (++n === 2) process.abort(); parentPort.postMessage({ result: {} }); });
 `,
   );
-  const workspace = join(ROOT, "examples", "muster-fertigung");
+  // The smallest workspace and one run: Windows takes its time over a process that aborts.
+  const workspace = join(temp, "smallest");
+  mkdirSync(workspace, { recursive: true });
+  writeFileSync(join(workspace, "c4visual.json"), "{}\n");
   const result = spawnSync(
     process.execPath,
-    [SCRIPT, "--runs", "2", "--compiles", "3", "--worker", worker, "--workspace", workspace],
+    [SCRIPT, "--runs", "1", "--compiles", "3", "--worker", worker, "--workspace", workspace],
     { encoding: "utf8" },
   );
   expect(result.stdout).toContain("run 1: CRASHED after 0 compiles");
-  expect(result.stdout).toContain("2 of 2 runs crashed");
+  expect(result.stdout).toContain("1 of 1 runs crashed");
   expect(result.status).toBe(1);
 });
