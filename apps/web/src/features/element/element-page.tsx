@@ -18,6 +18,7 @@ import { SystemDataSourcesButton } from "../catalog/system-tables";
 import { AiDraftLink } from "../documents/ai-draft-links";
 import { SystemStepDocuments } from "../documents/system-step-documents";
 import { WriteDocumentButton } from "../documents/write-document-button";
+import { KnowledgeSourcesPanel } from "../knowledge/knowledge-sources-panel";
 import { OpenReportsLine } from "../reader-reports/open-reports";
 import { ReportButton } from "../reader-reports/report-button";
 import { ReportsPanel } from "../reader-reports/report-cards";
@@ -168,6 +169,14 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
                   compiled={compiled.data}
                   system={element.key}
                   currentRef={props.currentRef}
+                />
+              )}
+              {(element.kind === "system" || element.kind === "module") && (
+                <KnowledgeSourcesPanel
+                  key={element.key}
+                  currentRef={props.currentRef}
+                  model={compiled.data.model}
+                  element={element.key}
                 />
               )}
               {element.kind === "system" && (

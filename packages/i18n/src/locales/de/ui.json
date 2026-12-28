@@ -6546,6 +6546,118 @@
       "stepPerformer": "Den Schritt {{step}} übernimmt jetzt {{performer}}."
     }
   },
+  "knowledge": {
+    "add": "Wissensquelle anlegen",
+    "ai": {
+      "no": "Nein",
+      "yes": "Ja"
+    },
+    "answerNamed": "Offene Fragen zur Wissensquelle „{{name}}“ beantworten",
+    "answer_one": "Frage beantworten",
+    "answer_other": "Fragen beantworten",
+    "basis": {
+      "consent": "Schriftliche Zustimmung",
+      "contract": "Vertrag",
+      "licence": "Lizenz",
+      "own": "Eigenes Dokument"
+    },
+    "cancel": "Abbrechen",
+    "choose": "Bitte wählen",
+    "delete": "Löschen",
+    "deleteNamed": "Wissensquelle „{{name}}“ löschen",
+    "deleteText": "Ab sofort kann niemand mehr ihre Seiten lesen. Das lässt sich nicht rückgängig machen. Sicherungen von vorher enthalten sie noch.",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "dialog": {
+      "ai": "Dürfen Auszüge an eine KI gehen?",
+      "aiHelp": "„Ja“ gilt für die KI von C4visual und für die KI-Programme von Personen, die mit C4visual verbunden sind. Was ein KI-Programm gelesen hat, ist draußen und lässt sich nicht zurückholen, wenn aus dem Ja später ein Nein wird.",
+      "basis": "Auf welcher Grundlage darf das Unternehmen eine Kopie aufbewahren?",
+      "edit": "Wissensquelle bearbeiten",
+      "everyone": "Alle, die sich anmelden, können die Seiten dieser Quelle lesen.",
+      "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Nichts davon gilt als freigegeben.",
+      "noAdvice": "C4visual gibt keine Rechtsberatung. Achten Sie auf Verträge, Geheimhaltung, vorbehaltene Rechte und personenbezogene Daten.",
+      "required": "Bitte ausfüllen",
+      "source": "Angaben"
+    },
+    "edit": "Bearbeiten",
+    "editNamed": "Wissensquelle „{{name}}“ bearbeiten",
+    "empty": "Noch kein Inhalt.",
+    "ended": "Gibt es nicht mehr",
+    "error": {
+      "changed": "Der vorbereitete Stand ist nicht mehr der, den Sie gesehen haben, oder jemand anderes hat schon entschieden. Es wurde nichts geändert.",
+      "delete": "Die Wissensquelle konnte nicht gelöscht werden. Bitte versuchen Sie es noch einmal.",
+      "gone": "Diese Wissensquelle gibt es nicht mehr: Jemand anderes hat sie gelöscht. Ihre Eingaben stehen noch hier.",
+      "load": "Die Wissensquellen konnten nicht geladen werden.",
+      "save": "Nicht alles wurde gespeichert. Bitte versuchen Sie es noch einmal; was schon gespeichert ist, bleibt."
+    },
+    "field": {
+      "ai": "Auszüge an eine KI",
+      "basis": "Grundlage der Kopie",
+      "basisText": "Welche genau?",
+      "basisTextHelp": "Zum Beispiel „CC BY 4.0“ oder der Vertrag mit Datum. Das sehen nur Experten und Admins.",
+      "ended": "Das Original gibt es nicht mehr",
+      "kind": "Art",
+      "language": "Sprache",
+      "licence": "Lizenz oder Bedingungen",
+      "name": "Name",
+      "publisher": "Herausgeber",
+      "responsible": "Zuständig im Unternehmen",
+      "rightsHolder": "Rechteinhaber",
+      "version": "Beschriebene Version"
+    },
+    "hint": "Nicht in C4visual freigegeben",
+    "incomplete": "Unvollständig: Das Lesen kam nicht bis zum Ende.",
+    "kind": {
+      "files": "Dateien",
+      "wiki": "Wiki"
+    },
+    "live_one": "{{number}} Seite, in Verwendung seit {{date}}.",
+    "live_other": "{{number}} Seiten, in Verwendung seit {{date}}.",
+    "none": "Noch keine Wissensquelle. Hier können Handbücher oder das Wiki des Herstellers stehen.",
+    "notApproved": "Nicht freigegeben",
+    "notHere": "Nicht in dieser Version",
+    "publisher": {
+      "other": "Jemand anderes",
+      "own": "Das eigene Unternehmen",
+      "vendor": "Hersteller des Systems"
+    },
+    "questions_one": "Bevor Inhalt dazukommt, ist noch eine Frage zu beantworten.",
+    "questions_other": "Bevor Inhalt dazukommt, sind zwei Fragen zu beantworten.",
+    "reason": {
+      "limit-all-pictures": "Angehalten: Die Bilder aller Wissensquellen zusammen sind an der Grenze. Es hilft, eine Quelle zu löschen, die niemand braucht. Hat ein Admin die Grenze niedriger eingestellt, kann er sie erhöhen.",
+      "limit-pages": "Angehalten: Die Quelle hat mehr Seiten, als erlaubt sind. Es hilft, nur einen Teil davon einzubringen.",
+      "limit-pictures": "Angehalten: Die Bilder dieser Quelle sind an der Grenze. Es hilft, nur einen Teil davon einzubringen.",
+      "limit-text": "Angehalten: Die Texte aller Wissensquellen zusammen sind an der Grenze. Es hilft, eine Quelle zu löschen, die niemand braucht. Hat ein Admin die Grenze niedriger eingestellt, kann er sie erhöhen.",
+      "reader": "Angehalten: Das Lesen ist mehrmals gescheitert.",
+      "slow-pages": "Abgebrochen: Zu viele Seiten ließen sich nicht in vertretbarer Zeit prüfen.",
+      "stopped": "Angehalten."
+    },
+    "responsible": {
+      "department": "Abteilungen",
+      "role": "Rollen"
+    },
+    "save": "Speichern",
+    "state": {
+      "complete": "Neuer Stand, vorbereitet von {{by}} am {{date}}",
+      "filling": "Ein neuer Stand wird gerade vorbereitet, von {{by}} seit {{date}}",
+      "hidden": "Nur diese Person sieht, was darin steht. Verwerfen können Sie ihn trotzdem.",
+      "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
+      "refuse": "Neuen Stand verwerfen",
+      "refuseText": "Was vorbereitet wurde, wird gelöscht. Der verwendete Stand bleibt.",
+      "report": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
+      "schedule": "dem Zeitplan",
+      "soFar": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
+      "someone": "jemandem, dessen Konto es nicht mehr gibt",
+      "stopped": "Neuer Stand, unvollständig vorbereitet von {{by}} am {{date}}",
+      "unread_one": "{{number}} Seite wurde nicht gelesen.",
+      "unread_other": "{{number}} Seiten wurden nicht gelesen.",
+      "use": "Neuen Stand verwenden",
+      "useText": "Ab sofort zeigt „{{name}}“ diesen Stand, und der bisherige wird gelöscht."
+    },
+    "title": "Wissensquellen",
+    "unanswered": "Noch nicht beantwortet",
+    "unknown": "Unbekannt",
+    "waits": "Neuer Inhalt kommt über den Wissens-Container. Bis er eingerichtet ist, lassen sich Quellen nur benennen."
+  },
   "mail": {
     "approval": "{{actor}} hat den Vorschlag eingereicht. Er ändert nur Dokumente Ihrer Abteilung und wartet auf Ihre Freigabe.",
     "event": {

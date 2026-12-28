@@ -69,6 +69,7 @@ async function seeded(db: Database) {
   const sources = new KnowledgeSourceService({
     db,
     model: undefined as never,
+    hasRef: async () => true,
     pictures: undefined as never,
     recordAudit,
   });

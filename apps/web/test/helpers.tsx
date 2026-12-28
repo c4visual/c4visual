@@ -340,6 +340,12 @@ export function mockApi(fixture: ApiFixture = {}) {
     const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
     const answer = await fixture.routes?.({ method, url, body });
     if (answer !== undefined) return answer;
+    // No knowledge source, unless a test brings some (`routes` answers first).
+    if (method === "GET" && url.startsWith("/api/v1/knowledge/sources?")) {
+      return current === null
+        ? apiErrorResponse(401, "unauthenticated")
+        : json(200, { sources: [] });
+    }
     if (method === "GET" && url === "/api/v1/scenarios/archived")
       return json(200, { archives: [] });
     if (method === "GET" && fixture.workspace !== undefined) {

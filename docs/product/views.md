@@ -1259,6 +1259,12 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
 - It is no finding and blocks nothing.
 - **On the page of a system or a module**, „Anleitungen zu den Schritten in diesem System“ lists the documents of the steps that
   run in it, by process, below the documents about it; archived processes are left out.
+- **Below them „Wissensquellen“** (#660, [ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)): documentation about the system that others wrote, each source
+  with „Nicht freigegeben“, its publisher, holder of the rights, licence, version, language, who answers for it,
+  whether excerpts may go to an AI, and since when how many pages are in use. On what basis the company keeps a copy only Experts and admins see. Readers see the panel once there is a source; Experts and admins always, with
+  the sentence that new content waits for the knowledge container. They add up to 20 sources („Wissensquelle anlegen“), where the dialog asks the two questions with
+  „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
+  was not read; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
 
 ## Instructions beside the diagram
 

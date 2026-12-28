@@ -1,0 +1,394 @@
+// „Wissensquellen“ on the page of a system (#660): who sees them, naming one with its two questions, and the decision on a prepared state.
+import type {
+  KnowledgeMaintenance,
+  KnowledgeSource,
+  KnowledgeStateResponse,
+} from "@c4visual/api-contract";
+import { type CompileResult, compile } from "@c4visual/engine";
+import { screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, expect, test } from "vitest";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  json,
+  REFS,
+  refInfo,
+  renderApp,
+  session,
+} from "./helpers";
+import { queriesSettled } from "./settle";
+
+const COMMIT = "2".repeat(40);
+const SYSTEM = "/r/main/e/element%3Aerp";
+const ID = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0001";
+const STATE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
+const AT = "2026-11-03T08:00:00.000Z";
+
+const FILES = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  ["catalog/catalog.c4v", 'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n}\n'],
+  ["departments/it/it.c4v", 'department it "IT" {\n}\n'],
+]);
+let result: CompileResult;
+beforeAll(async () => {
+  result = await compile(FILES);
+});
+
+type Details = NonNullable<KnowledgeSource["details"]>;
+type Over = Partial<Omit<Details, "maintenance">> & Partial<KnowledgeMaintenance>;
+
+/** A source as those who maintain sources get it. */
+const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource => ({
+  id: ID,
+  element: "element:erp",
+  name: "Hersteller-Wiki",
+  ai: false,
+  details: {
+    kind: "wiki",
+    publisher: "vendor",
+    version: "24",
+    language: "en",
+    licence: "CC BY 4.0",
+    rightsHolder: "Beispiel AG",
+    responsible: "org:it",
+    ended: false,
+    live: { state: STATE, pages: 1200, since: AT, incomplete: false },
+    maintenance: {
+      basis:
+        basis === undefined
+          ? { basis: "licence", text: "CC BY 4.0", by: "Eva Beispiel", at: AT }
+          : basis,
+      aiAnswer: aiAnswer === undefined ? { by: "Eva Beispiel", at: AT } : aiAnswer,
+      open: open ?? null,
+    },
+    ...over,
+  },
+});
+
+/** The same as the server gives it to everybody else. */
+const forReaders = (one: KnowledgeSource): KnowledgeSource => ({
+  ...one,
+  details: one.details && { ...one.details, maintenance: null },
+});
+
+/** The server's part: `asked` holds every write. */
+function server(
+  first: KnowledgeSource[],
+  options: { failing?: string; status?: 404 | 409 | 500; after?: KnowledgeSource[] } = {},
+) {
+  let sources = first;
+  let { failing } = options;
+  const asked: { method: string; url: string; body: unknown }[] = [];
+  const routes = ({ method, url, body }: ApiRequest): Response | undefined => {
+    if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
+    if (method === "GET" && url.includes("?")) return json(200, { sources });
+    if (method === "GET") {
+      const open = sources[0]?.details?.maintenance?.open;
+      if (open == null) return apiErrorResponse(404, "not_found");
+      const state: KnowledgeStateResponse = {
+        ...open,
+        pages: 1300,
+        live: STATE,
+        report: {
+          added: 120,
+          changed: 30,
+          same: 1150,
+          gone: 20,
+          lost: {},
+          unread: { "too-slow": 2, forbidden: 1 },
+          unreadExamples: [],
+        },
+      };
+      return json(200, state);
+    }
+    const path = url.replace("/api/v1/knowledge/sources", "");
+    asked.push({ method, url: path, body });
+    if (failing !== undefined && path.endsWith(failing)) {
+      failing = undefined;
+      sources = options.after ?? sources;
+      if (options.status === 409) return apiErrorResponse(409, "knowledge_state_changed");
+      if (options.status === 404) return apiErrorResponse(404, "not_found");
+      return apiErrorResponse(500, "internal_error");
+    }
+    if (method === "DELETE" || path.endsWith("/refuse")) {
+      sources = method === "DELETE" ? [] : [source()];
+      return new Response(null, { status: 204 });
+    }
+    if (method === "POST" && path === "") {
+      const { name } = body as { name: string };
+      const made = source({ basis: null, aiAnswer: null, live: null });
+      sources = [
+        { ...made, name, details: made.details && { ...made.details, ...(body as object) } },
+      ];
+    } else if (path.endsWith("/use")) sources = [source()];
+    else {
+      const [one] = sources;
+      const { ai } = body as { ai?: boolean };
+      const answer = { ...(body as object), by: "Eva Beispiel", at: AT };
+      const next = path.endsWith("/basis")
+        ? { basis: answer }
+        : path.endsWith("/ai")
+          ? { aiAnswer: answer }
+          : (body as object);
+      if (one?.details) {
+        const isAnswer = path.endsWith("/basis") || path.endsWith("/ai");
+        const maintenance = { ...one.details.maintenance, ...(isAnswer ? next : {}) };
+        const details = { ...one.details, ...(isAnswer ? {} : next), maintenance };
+        sources = [{ ...one, ai: ai ?? one.ai, details } as KnowledgeSource];
+      }
+    }
+    return json(method === "POST" && path === "" ? 201 : 200, sources[0]);
+  };
+  return { routes, asked };
+}
+
+async function open(
+  api: ReturnType<typeof server>,
+  role: "viewer" | "keyuser" | "expert" = "expert",
+  url = SYSTEM,
+  who: Parameters<typeof renderApp>[0] = {},
+) {
+  const app = await renderApp({
+    url,
+    session: session({ role }),
+    refs: [...REFS, refInfo("snapshot/alt", "snapshot"), refInfo("proposal/7", "proposal")],
+    routes: api.routes,
+    workspace: { result, files: FILES, commit: COMMIT },
+    ...who,
+  });
+  await queriesSettled(app.queryClient);
+  return app;
+}
+const panel = () => screen.findByRole("region", { name: "Wissensquellen" });
+
+test("a reader sees what is there and nothing to press; without a source nothing at all", async () => {
+  await open(server([forReaders(source({ ended: true }))]), "viewer");
+  const region = await panel();
+  expect(region.textContent).toContain("Nicht freigegeben");
+  expect(region.textContent).toContain("Gibt es nicht mehr");
+  expect(region.textContent).toContain("1.200 Seiten, in Verwendung seit");
+  expect(region.textContent).toContain("CC BY 4.0");
+  // The server keeps the basis back, and the panel does not call it unanswered.
+  expect(region.textContent).not.toContain("Grundlage der Kopie");
+  expect(region.textContent).not.toContain("Noch nicht beantwortet");
+  expect(region.textContent).not.toContain("Wissens-Container");
+  expect(within(region).queryAllByRole("button")).toEqual([]);
+});
+
+test("without a source readers see nothing, and an Expert that new content waits for the container", async () => {
+  const reader = await open(server([]), "viewer");
+  expect(screen.queryByRole("region", { name: "Wissensquellen" })).toBeNull();
+  reader.unmount();
+  await open(server([]));
+  expect((await panel()).textContent).toContain("Neuer Inhalt kommt über den Wissens-Container");
+});
+
+test("naming a source asks both questions, and trying again goes on where it failed", async () => {
+  const api = server([], { failing: "/basis" });
+  const { user } = await open(api);
+  await user.click(within(await panel()).getByRole("button", { name: "Wissensquelle anlegen" }));
+  const dialog = await screen.findByRole("dialog", { name: "Wissensquelle anlegen" });
+  const form = within(dialog);
+  expect(form.getByRole<HTMLInputElement>("radio", { name: "Nein" }).checked).toBe(true);
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  // Name, basis and its text are missing: nothing is sent.
+  expect(form.getAllByText("Bitte ausfüllen")).toHaveLength(3);
+  expect(document.activeElement).toBe(form.getByLabelText("Name"));
+  expect(api.asked).toEqual([]);
+  await user.click(form.getByLabelText("Name"));
+  await user.paste("Handbuch");
+  await user.selectOptions(form.getByLabelText("Grundlage der Kopie"), "contract");
+  await user.click(form.getByLabelText("Welche genau?"));
+  await user.paste("Vertrag 4711");
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  expect((await form.findByRole("alert")).textContent).toContain("Nicht alles wurde gespeichert");
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Named once, and the "no" is sent as an answer.
+  expect(api.asked.map(({ method, url }) => `${method} ${url}`)).toEqual([
+    "POST ",
+    `PUT /${ID}/basis`,
+    `PUT /${ID}/basis`,
+    `PUT /${ID}/ai`,
+  ]);
+  expect(api.asked[0]?.body).toMatchObject({
+    ref: "main",
+    element: "element:erp",
+    name: "Handbuch",
+  });
+  expect(api.asked[2]?.body).toEqual({ basis: "contract", text: "Vertrag 4711" });
+  expect(api.asked[3]?.body).toEqual({ ai: false });
+});
+
+test("an answer that did not change is not given again", async () => {
+  const api = server([source()]);
+  const { user } = await open(api);
+  await user.click(
+    await screen.findByRole("button", { name: "Wissensquelle „Hersteller-Wiki“ bearbeiten" }),
+  );
+  const form = within(await screen.findByRole("dialog"));
+  await user.click(form.getByRole("radio", { name: "Ja" }));
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.asked).toEqual([{ method: "PUT", url: `/${ID}/ai`, body: { ai: true } }]);
+});
+
+const prepared = (over: object = {}) =>
+  source({
+    open: {
+      id: STATE,
+      status: "complete",
+      reason: null,
+      preparedBy: "Eva Beispiel",
+      preparedKind: "person",
+      since: AT,
+      changedAt: AT,
+      visible: true,
+      ...over,
+    },
+  });
+
+test("a prepared state says what it changes, and is used as it was looked at", async () => {
+  const api = server([prepared()]);
+  const { user } = await open(api);
+  const region = await panel();
+  await waitFor(() =>
+    expect(region.textContent).toContain("1.300 Seiten: 120 neu, 30 geändert, 20 fallen weg."),
+  );
+  expect(region.textContent).toContain("vorbereitet von Eva Beispiel");
+  expect(region.textContent).toContain("3 Seiten wurden nicht gelesen.");
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getByRole("button", { name: "Neuen Stand verwenden" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.asked).toEqual([
+    {
+      method: "POST",
+      url: `/${ID}/state/use`,
+      body: { state: STATE, changedAt: AT, live: STATE },
+    },
+  ]);
+});
+
+test("somebody else's upload can be refused only, and a full install says what helps", async () => {
+  const api = server([prepared({ visible: false, status: "stopped", reason: "limit-text" })]);
+  const { user } = await open(api);
+  const region = await panel();
+  expect(region.textContent).toContain("Nur diese Person sieht, was darin steht.");
+  expect(region.textContent).toContain("eine Quelle zu löschen, die niemand braucht");
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwerfen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getByRole("button", { name: "Neuen Stand verwerfen" }));
+  await waitFor(() => expect(region.textContent).not.toContain("vorbereitet"));
+  expect(api.asked[0]?.url).toBe(`/${ID}/state/refuse`);
+});
+
+test("deleting asks first, and the focus stays on the panel", async () => {
+  const api = server([source()]);
+  const { user } = await open(api);
+  await user.click(
+    await screen.findByRole("button", { name: "Wissensquelle „Hersteller-Wiki“ löschen" }),
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(api.asked).toEqual([]);
+  await user.click(dialog.getByRole("button", { name: "Löschen" }));
+  await waitFor(async () =>
+    expect((await panel()).textContent).toContain("Noch keine Wissensquelle"),
+  );
+  expect(api.asked).toEqual([{ method: "DELETE", url: `/${ID}`, body: undefined }]);
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Wissensquelle anlegen" }),
+  );
+});
+
+test.each([
+  ["somebody decided already", [source()]],
+  ["the state changed meanwhile", [prepared({ changedAt: "2026-11-03T09:00:00.000Z" })]],
+])("when %s, the question goes and the card says why", async (_, after) => {
+  const api = server([prepared()], { failing: "/use", status: 409, after });
+  const { user } = await open(api);
+  const region = await panel();
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  await user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Neuen Stand verwenden",
+    }),
+  );
+  expect((await within(region).findByRole("alert")).textContent).toContain(
+    "Es wurde nichts geändert.",
+  );
+  // No dialog that a second press would answer for another state.
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(api.asked).toHaveLength(1);
+});
+
+test("after a decision the focus stays on the panel", async () => {
+  const { user } = await open(server([prepared()]));
+  const region = await panel();
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwerfen" }));
+  await user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Neuen Stand verwerfen",
+    }),
+  );
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      within(region).getByRole("button", { name: "Wissensquelle anlegen" }),
+    ),
+  );
+});
+
+test("when somebody else deletes the source, what was typed stays", async () => {
+  const api = server([source()], { failing: "/ai", status: 404, after: [] });
+  const { user } = await open(api);
+  await user.click(
+    await screen.findByRole("button", { name: "Wissensquelle „Hersteller-Wiki“ bearbeiten" }),
+  );
+  const form = within(await screen.findByRole("dialog"));
+  await user.click(form.getByRole("radio", { name: "Ja" }));
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  expect((await form.findByRole("alert")).textContent).toContain("gibt es nicht mehr");
+  expect(form.getByRole<HTMLInputElement>("radio", { name: "Ja" }).checked).toBe(true);
+});
+
+test("a department this version does not have shows no technical key", async () => {
+  await open(server([source({ responsible: "org:gibtsnicht" })]));
+  const { textContent } = await panel();
+  expect(textContent).toContain("Nicht in dieser Version");
+  expect(textContent).not.toContain("org:");
+});
+
+test.each([
+  ["a KeyUser", "keyuser", SYSTEM, {}],
+  ["an Expert in Management mode", "expert", SYSTEM, { preferences: { audience: "management" } }],
+  ["an Expert on a snapshot", "expert", SYSTEM.replace("main", "snapshot%2Falt"), {}],
+  ["an Expert on a proposal", "expert", SYSTEM.replace("main", "proposal%2F7"), {}],
+] as const)("%s reads the sources and changes nothing", async (_, role, url, who) => {
+  await open(server([prepared()]), role, url, who);
+  const region = await panel();
+  expect(region.textContent).toContain("Hersteller-Wiki");
+  expect(within(region).queryAllByRole("button")).toEqual([]);
+});
+
+test("open questions stand out for those who can answer them, and lead into the dialog", async () => {
+  const unanswered = source({ basis: null, aiAnswer: null, live: null });
+  const { user, unmount } = await open(server([unanswered]));
+  const region = await panel();
+  expect(region.textContent).toContain("sind zwei Fragen zu beantworten");
+  await user.click(
+    within(region).getByRole("button", {
+      name: "Offene Fragen zur Wissensquelle „Hersteller-Wiki“ beantworten",
+    }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Wissensquelle bearbeiten" });
+  // That everyone can read it is said before the questions, not below them.
+  const text = dialog.textContent ?? "";
+  expect(text.indexOf("Alle, die sich anmelden")).toBeGreaterThan(-1);
+  expect(text.indexOf("Alle, die sich anmelden")).toBeLessThan(
+    text.indexOf("Auf welcher Grundlage"),
+  );
+  unmount();
+  await open(server([forReaders(unanswered)]), "viewer");
+  expect((await panel()).textContent).not.toContain("Fragen zu beantworten");
+});
