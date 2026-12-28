@@ -146,7 +146,8 @@ export async function storeTables(
   return { tables: rows.length, columns, report };
 }
 
-function rowOf(source: string, { columns, ...names }: DictionaryTable) {
+/** A table as it is stored; its fingerprint tells whether two have the same columns. */
+export function rowOf(source: string, { columns, ...names }: DictionaryTable) {
   const { database, schema, name } = names;
   return {
     source,

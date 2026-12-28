@@ -1247,7 +1247,7 @@ Beschreibung. Nur `get_proposal` nennt Personen, wie bei jedem Vorschlag: wer ei
 ### Wissen zu den Systemen
 
 Neben den eigenen Dokumenten des Unternehmens steht, was andere geschrieben haben: Handbücher eines Herstellers, ein Wiki und das Datenlexikon, die hochgeladene Liste aller Tabellen und Spalten
-eines Systems ([Wissensquellen](../operate/customization.md#wissensquellen)). Ein MCP-Client darf eine Quelle nur lesen, wenn ein Experte „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet
+eines Systems ([Wissen über Ihre Systeme](knowledge-sources.md)). Ein MCP-Client darf eine Quelle nur lesen, wenn ein Experte „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet
 hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen und dass sie für ihn nicht freigegeben ist, sonst nichts.
 
 - `list_knowledge_sources` oder `get_element` nennen die Quellen eines Systems. Eine Quelle zählt dort, wo die gelesene Version ihr System enthält; das Handbuch eines neuen ERP findet sich also in dem Szenario, das es einführt.

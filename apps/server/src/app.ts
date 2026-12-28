@@ -62,6 +62,7 @@ import { ProcessCommentService } from "./comments/service.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
+import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
 import {
   PublicDemoCommits,
@@ -94,7 +95,8 @@ import {
   KnowledgeJobs,
   type KnowledgeJobsOptions,
 } from "./knowledge-jobs/service.ts";
-import { KnowledgeSites } from "./knowledge-jobs/sites.ts";
+import { KNOWLEDGE_UPDATES_INTERVAL_MS, SiteUpdates } from "./knowledge-jobs/site-updates.ts";
+import { KnowledgeSites, type OnSiteRest } from "./knowledge-jobs/sites.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
@@ -208,6 +210,7 @@ declare module "fastify" {
     readonly wordImports: WordImportService;
     /** The one entrance for content from outside (knowledge/entrance.ts, ADR-0053). */
     readonly knowledgeEntrance: KnowledgeEntrance;
+    readonly knowledgeUpdates: SiteUpdates;
     /** Drafts of documents by the AI (#577); tests wait for its calls. */
     readonly documentDrafts: DocumentDraftService;
     readonly draftRuns: DraftRuns;
@@ -925,14 +928,45 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     now: deps.now ?? (() => new Date()),
     log: app.log,
   });
+  const onSiteRest: OnSiteRest = (state, how) => siteUpdates.onRest(state, how);
   const knowledgeJobs = new KnowledgeJobs({
     db,
     log: app.log,
     isUpdating: () => knowledgePresence.isUpdating,
     ...(deps.now ? { now: deps.now } : {}),
-    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance),
+    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance, onSiteRest),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
+  const isKnowledgeConnected = async () => (await knowledgePresence.state()).state === "connected";
+  // Reading a site into a source (#662), and reading it again (#663).
+  const knowledgeSites = new KnowledgeSites({
+    db,
+    entrance,
+    jobs: knowledgeJobs,
+    hosts: config.knowledgeContainer.hosts,
+    mostPages: config.knowledge.pages,
+    isConnected: isKnowledgeConnected,
+    recordAudit,
+    onRest: onSiteRest,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const siteUpdates = new SiteUpdates({
+    db,
+    sites: knowledgeSites,
+    entrance,
+    hosts: config.knowledgeContainer.hosts,
+    isConnected: isKnowledgeConnected,
+    recordAudit,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("knowledgeUpdates", siteUpdates);
+  const knowledgeUpdateLook = schedule({
+    job: () => siteUpdates.run(),
+    intervalMs: KNOWLEDGE_UPDATES_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "knowledge: looking for updates failed"),
+  });
+  app.addHook("onClose", () => knowledgeUpdateLook.stop());
   // Files on their way into the container.
   const knowledgeFiles = new FilePassages({
     jobs: knowledgeJobs,
@@ -1366,7 +1400,6 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
-  const isKnowledgeConnected = async () => (await knowledgePresence.state()).state === "connected";
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
   const knowledgeSourceService = new KnowledgeSourceService({
     db,
@@ -1388,16 +1421,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     stopFilling: (state) => knowledgeJobs.stop(state),
     index: passageIndex,
     search: knowledgeSearch,
-    sites: new KnowledgeSites({
-      db,
-      entrance,
-      jobs: knowledgeJobs,
-      hosts: config.knowledgeContainer.hosts,
-      mostPages: config.knowledge.pages,
-      isConnected: isKnowledgeConnected,
-      recordAudit,
-      ...(deps.now ? { now: deps.now } : {}),
-    }),
+    sites: knowledgeSites,
+    updates: siteUpdates,
     sources: knowledgeSourceService,
   });
   registerDocumentRoutes(app, {
@@ -1447,6 +1472,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
+    knowledge: { sources: knowledgeSourceService, entrance },
     publicDemoCommits,
     recordAudit,
     quickStartLogins: config.quickStartLogins,
@@ -1632,7 +1658,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       );
       // Nor on a database with another install's proposals, comments, AI reports or pictures, which
       // a visitor would read (#420).
-      await requireNoForeignAppData(db, await readDemoPictures(config.demoDir));
+      await requireNoForeignAppData(
+        db,
+        await readDemoPictures(config.demoDir),
+        await readDemoKnowledge(config.demoDir),
+      );
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(
@@ -1673,6 +1703,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // Not waited for: a large source may be on its way out.
     void knowledgeUpkeep.run();
     knowledgeUpkeep.start();
+    // Without the container nothing can be read, and what is due says so.
+    if (config.knowledgeContainer.token !== null) knowledgeUpdateLook.start();
     await budgetExpiry.run();
     budgetExpiry.start();
     // Finish canonical interview content before generic proposal reconciliation/retention.

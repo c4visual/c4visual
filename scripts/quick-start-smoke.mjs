@@ -179,6 +179,25 @@ export async function quickStartSmoke(options) {
       ready,
       "after the demo load each login signs in with its printed password, in its role",
     );
+    // From the files in the image, without a knowledge container (#668).
+    const ask = async (path, body) => {
+      const answer = await fetch(`${base}/api/v1/knowledge/sources${path}`, {
+        ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+        headers: { cookie, "content-type": "application/json" },
+      });
+      return answer.json();
+    };
+    const { sources = [] } = await ask("?ref=main&element=element:erp");
+    const of = (kind) => sources.find(({ details }) => details?.kind === kind)?.id;
+    const { pages = [] } = await ask(`/${of("wiki")}/pages`);
+    const page = await ask(`/${of("wiki")}/pages/${pages[0]?.key}`);
+    const found = await ask(`/${of("dictionary")}/tables/search`, { text: "LIEFERANT" });
+    check(
+      sources.length === 3 &&
+        page.title === pages[0]?.title &&
+        found.tables?.[0]?.match === "table",
+      "the demo company brings the pages and the list of tables of its ERP",
+    );
 
     // A second start (after `down`, which keeps the volumes) keeps the secrets.
     await compose(["down"]);

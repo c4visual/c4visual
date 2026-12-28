@@ -8,7 +8,8 @@ company data. For a look on one machine, the [quick start](../getting-started/qu
 enough: one file, the demo company and a login per role, without a checkout.
 
 In each of them the demo company brings its documents along: work instructions, two test cases and a guide to its ERP, nine of them with
-text and pictures. Loading it puts the pictures into the database.
+text and pictures. For its ERP it also has [knowledge sources](customization.md#knowledge-sources): the invented wiki of the vendor and the list of all tables. Loading it puts
+pictures, pages and tables into the database, without the knowledge container. The read-only demo beside real data has no knowledge sources.
 
 ## A dedicated seeded demo from a checkout
 

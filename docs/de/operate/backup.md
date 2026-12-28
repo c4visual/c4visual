@@ -85,6 +85,8 @@ printf '%s\n' "$PAIR"
   nicht wieder einspielen.
 - **Der Dump enthält auch die Wissensquellen** mit Seiten, Bildern und den Listen der Tabellen und Spalten, bis zu den
   [Grenzen, die dafür gelten](customization.md#wissensquellen). Was ein Experte löscht, bleibt in den Dumps von vorher.
+  Eine Wiederherstellung bringt sie ohne den Wissens-Container zurück; aus dem Repository allein lassen sie sich nicht wiederherstellen. Zur
+  Orientierung: Eine Liste mit 1.000.000 Spalten belegt in der Datenbank etwa 120 MB.
   Auch der Index ihrer Suche steht darin, etwa viermal so groß wie ihre Texte. Wer das sparen will, ergänzt `pg_dump` um
   `--exclude-table-data='public.search_*'`: Nach einer Wiederherstellung baut der Server den Index selbst neu auf, bei 20.000 Seiten in etwa zwei Minuten.
 - **Ein Dump, der entsteht, während jemand Word-Dateien einbringt, enthält diese Dateien**, wie sie sind, mit

@@ -19,7 +19,7 @@ function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's
 the kind out: it can wait.
 
 **A knowledge source to look after** (#663, kind `update`) stands there too, once for each source: `sourcesToUpdate` (`knowledge/updates.ts`) names those whose update
-`failed`, whose new state waits for a decision (`decide`), or whose last update is longer ago than the source allows (`outdated`), in that order. The time counts from
+`failed`, whose reading came to a stop (`halted`), whose new state waits for a decision (`decide`; not in the minutes in which an update settles itself), whose update is `due` for more than a day, or whose last update is longer ago than the source allows (`outdated`), in that order. The time counts from
 the last update, not from the edition as on its pages: an old manual that is still the newest gives nobody anything to do. Left out are what a person uploaded (only
 that person can look into it), `outdated` and `failed` for a source that has ended, and a source without a system, which has its own entry. `version` names
 one that has the system, the open one first (`KnowledgeAnchors.look`), `null` until that is known. A failed one goes with the next attempt, or when an Expert has seen it

@@ -170,6 +170,12 @@ export const PARTS: readonly Part[] = [
         german: true,
       },
       {
+        path: "model/knowledge-sources",
+        en: "Knowledge about your systems",
+        de: "Wissen über Ihre Systeme",
+        german: true,
+      },
+      {
         path: "model/expert-tools",
         en: "Editor, git, VS Code and MCP",
         de: "Editor, Git, VS Code und MCP",
@@ -208,6 +214,12 @@ export const PARTS: readonly Part[] = [
         path: "operate/knowledge-container",
         en: "The knowledge container",
         de: "Der Wissens-Container",
+        german: true,
+      },
+      {
+        path: "operate/helpdesk-assistant",
+        en: "A helpdesk assistant of your own",
+        de: "Ein eigener Helpdesk-Assistent",
         german: true,
       },
       { path: "operate/security", en: "Security", de: "Sicherheit", german: true },

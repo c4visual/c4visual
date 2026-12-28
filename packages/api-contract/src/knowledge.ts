@@ -555,6 +555,8 @@ export const UseKnowledgeStateRequest = z.strictObject({
   state: z.uuid(),
   changedAt: IsoDateTime,
   live: z.uuid().nullable(),
+  /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`). It holds from the moment the state is in use. */
+  basis: KnowledgeBasisRequest.optional(),
 });
 
 export type UseKnowledgeStateRequest = z.infer<typeof UseKnowledgeStateRequest>;
@@ -576,6 +578,8 @@ export const KNOWLEDGE_ACTIONS = [
   "move",
   "remove-page",
   "read-site",
+  "update-site",
+  "schedule",
 ] as const;
 
 export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);

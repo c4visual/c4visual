@@ -580,7 +580,7 @@ reads without renaming a column (capitals do not matter):
 #### All tables and columns of a system
 
 The sheet above maps the few tables the model describes. So that every field can be looked up, an Expert brings the whole
-list in as a [knowledge source](../operate/customization.md#knowledge-sources) of the system: on its page „Wissensquelle anlegen“ with the kind
+list in as a [knowledge source](knowledge-sources.md#the-list-of-tables-and-columns) of the system: on its page „Wissensquelle anlegen“ with the kind
 „Data dictionary“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
 
 - **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx` and `.xls` with at most 200,000 columns, `.ods` with at most 50,000. The headers are those of the sheet above;

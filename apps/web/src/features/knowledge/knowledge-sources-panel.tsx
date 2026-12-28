@@ -36,6 +36,7 @@ import {
 import { originalText } from "./original";
 import { siteQuery } from "./site-data";
 import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
+import { HeldUpdate, SiteUpdates, UseWithBasis, updatesQuery } from "./site-updates";
 import { languageName, SourceDialog } from "./source-dialog";
 
 /** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
@@ -300,6 +301,7 @@ function SourceCard(props: {
         !details.ended &&
         unanswered === 0 &&
         maintenance?.open === null && <ReadSite source={source} />}
+      {edits && details.kind === "wiki" && live !== null && <SiteUpdates source={source} />}
       {failed && (
         <DialogNote role="alert" className="mt-3">
           {t("knowledge.error.changed")}
@@ -314,7 +316,7 @@ function SourceCard(props: {
           asking={asking?.of === seenAs(maintenance.open) ? asking.what : undefined}
           onAsk={ask}
           onClose={() => setAsking(undefined)}
-          onUse={(state) => use.mutate({ source: source.id, state }, decided)}
+          onUse={(state, basis) => use.mutate({ source: source.id, state, basis }, decided)}
           onRefuse={(state) => refuse.mutate({ source: source.id, state }, decided)}
           busy={use.isPending || refuse.isPending}
         />
@@ -380,6 +382,8 @@ function SamePlaces(props: {
   );
 }
 
+type UsedBasis = Parameters<ReturnType<typeof useKnowledgeWrites>["use"]["mutate"]>[0]["basis"];
+
 /** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
 function PreparedState(props: {
   readonly currentRef: string;
@@ -389,7 +393,7 @@ function PreparedState(props: {
   readonly asking: Question | undefined;
   readonly onAsk: (what: Question, of: string) => void;
   readonly onClose: () => void;
-  readonly onUse: (state: KnowledgeStateResponse) => void;
+  readonly onUse: (state: KnowledgeStateResponse, basis?: UsedBasis) => void;
   readonly onRefuse: (state: string) => void;
   readonly busy: boolean;
 }) {
@@ -404,11 +408,20 @@ function PreparedState(props: {
   const by =
     open.preparedKind === "schedule"
       ? t("knowledge.state.schedule")
-      : (open.preparedBy ?? t("knowledge.state.someone"));
+      : open.preparedBy === null
+        ? t("knowledge.state.someone")
+        : t("knowledge.state.person", { name: open.preparedBy });
   const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
   const done = open.status !== "filling";
   const isSite = !done && source.details?.kind === "wiki";
   const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
+  const updates = useQuery({
+    ...updatesQuery(source.id),
+    enabled: done && source.details?.kind === "wiki",
+  });
+  const held = updates.data?.held;
+  // Only then it is known which question comes before the use.
+  const isAsked = source.details?.kind !== "wiki" || updates.data !== undefined;
   const isPaused = isSite && site.data?.progress?.status === "paused";
   const number = new Intl.NumberFormat(locale);
   return (
@@ -425,7 +438,8 @@ function PreparedState(props: {
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
       {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
       {isSite && <SiteProgress source={source} />}
-      {isError && state === undefined && (
+      {done && <HeldUpdate held={held} />}
+      {((isError && state === undefined) || (updates.isError && !isAsked)) && (
         <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
       )}
       {state !== undefined && state.dictionary !== null && (
@@ -471,7 +485,7 @@ function PreparedState(props: {
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {done && state !== undefined && (
+          {done && state !== undefined && isAsked && (
             <Button className="min-h-9" onClick={() => props.onAsk("use", seen)}>
               {t("knowledge.state.use")}
             </Button>
@@ -485,7 +499,17 @@ function PreparedState(props: {
       {done && state !== undefined && state.dictionary !== null && (
         <DictionaryDetails report={state.dictionary} />
       )}
-      {asking === "use" && state !== undefined && (
+      {asking === "use" && state !== undefined && held?.for.includes("licence") && (
+        <UseWithBasis
+          name={source.name}
+          busy={busy}
+          onUse={(basis) => props.onUse(state, basis)}
+          onClose={props.onClose}
+        >
+          <HeldUpdate held={held} />
+        </UseWithBasis>
+      )}
+      {asking === "use" && state !== undefined && held?.for.includes("licence") !== true && (
         <Confirm
           title={t("knowledge.state.use")}
           text={t("knowledge.state.useText", { name: source.name })}

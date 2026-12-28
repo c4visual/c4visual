@@ -1,5 +1,5 @@
 {
-  "id": "485c478d-378b-42dd-a6bc-c860dec309ed",
+  "id": "e14dc567-0c62-47af-917a-8377bb0e419e",
   "prevId": "84ea5e0d-4131-45f4-b35a-19cdda5dcf55",
   "version": "7",
   "dialect": "postgresql",
@@ -3976,6 +3976,19 @@
           "notNull": true,
           "default": false
         },
+        "is_update": {
+          "name": "is_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "held_for": {
+          "name": "held_for",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "by_person": {
           "name": "by_person",
           "type": "boolean",
@@ -4154,6 +4167,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "update_every": {
+          "name": "update_every",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "update_due_at": {
+          "name": "update_due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "update_halted_at": {
+          "name": "update_halted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4215,6 +4246,10 @@
         "knowledge_sources_publisher_check": {
           "name": "knowledge_sources_publisher_check",
           "value": "\"knowledge_sources\".\"publisher\" in ('vendor', 'own', 'other')"
+        },
+        "knowledge_sources_update_check": {
+          "name": "knowledge_sources_update_check",
+          "value": "(\"knowledge_sources\".\"update_every\" is null and \"knowledge_sources\".\"update_due_at\" is null) or (\"knowledge_sources\".\"update_every\" in ('weekly', 'monthly') and \"knowledge_sources\".\"update_due_at\" is not null)"
         },
         "knowledge_sources_basis_check": {
           "name": "knowledge_sources_basis_check",
@@ -7039,221 +7074,6 @@
         "role_mappings_department_check": {
           "name": "role_mappings_department_check",
           "value": "(\"role_mappings\".\"department\" is not null) = (\"role_mappings\".\"role\" = 'keyuser')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.search_passages": {
-      "name": "search_passages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "search_passages_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "page": {
-          "name": "page",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document": {
-          "name": "document",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "format": {
-          "name": "format",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "heading": {
-          "name": "heading",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "length": {
-          "name": "length",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "terms": {
-          "name": "terms",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "times": {
-          "name": "times",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "search_passages_terms_idx": {
-          "name": "search_passages_terms_idx",
-          "columns": [
-            {
-              "expression": "terms",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
-        },
-        "search_passages_page_idx": {
-          "name": "search_passages_page_idx",
-          "columns": [
-            {
-              "expression": "page",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "search_passages_document_idx": {
-          "name": "search_passages_document_idx",
-          "columns": [
-            {
-              "expression": "document",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "search_passages_page_knowledge_pages_id_fk": {
-          "name": "search_passages_page_knowledge_pages_id_fk",
-          "tableFrom": "search_passages",
-          "tableTo": "knowledge_pages",
-          "columnsFrom": ["page"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "search_passages_owner_check": {
-          "name": "search_passages_owner_check",
-          "value": "(\"search_passages\".\"page\" is null) <> (\"search_passages\".\"document\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.search_terms": {
-      "name": "search_terms",
-      "schema": "",
-      "columns": {
-        "term": {
-          "name": "term",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "passages": {
-          "name": "passages",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.search_totals": {
-      "name": "search_totals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "passages": {
-          "name": "passages",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "words": {
-          "name": "words",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "search_totals_one_row": {
-          "name": "search_totals_one_row",
-          "value": "\"search_totals\".\"id\" = 1"
         }
       },
       "isRLSEnabled": false

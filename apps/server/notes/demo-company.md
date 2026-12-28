@@ -27,6 +27,8 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
   (`PictureService.addCleaned`, all or none), for `loadDemoRefs` too: a full store refuses with
   `picture_store_full` while nothing is written, and one an admin removed for good stays removed. A layer
   without the folder has none. Pinned in `test/demo-pictures.test.ts`, `test/demo.test.ts` and `test/demo-refs.test.ts`.
+- **Its knowledge sources (#668):** `demo/demo-knowledge.ts` brings `knowledge/*.json` in after the refs, in the route, through `KnowledgeSourceService` and the entrance: the systems have to be on `main`, and a load runs only once, so a source
+  that fails is taken away again and logged and never fails the load. `holdsOnlyDemoKnowledge` compares the database with the files for the public demo. `demo/*` refs get none. Pinned in `test/demo-knowledge.test.ts` and `test/demo.test.ts`.
 - **Every step checked before the first write** (`checkDemoSteps`): the steps are played
   in memory on the empty repository the load found. The chain (a commit onto a ref that exists
   by then, `main` may be empty; a snapshot's or scenario's source with a commit by then; no

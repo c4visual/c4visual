@@ -6,6 +6,7 @@ import { hasRole } from "../auth/roles.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
+import type { SiteUpdates } from "../knowledge-jobs/site-updates.ts";
 import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
 import type { KnowledgeSearch } from "../search/knowledge-search.ts";
 import type { PassageIndex } from "../search/passage-index.ts";
@@ -30,11 +31,12 @@ export function registerKnowledgeRoutes(
     readonly sites: KnowledgeSites;
     readonly search: KnowledgeSearch;
     readonly index: PassageIndex;
+    readonly updates: SiteUpdates;
     /** Ends a job that still fills a state that is refused or deleted. */
     readonly stopFilling: (state: string) => Promise<void>;
   },
 ): void {
-  const { sources, entrance, sites } = deps;
+  const { sources, entrance, sites, updates } = deps;
 
   addContractRoute(app, API.knowledgeSources, async ({ query }, request) => {
     const principal = principalOf(request);
@@ -199,5 +201,15 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.continueKnowledgeSite, ({ params }, request) =>
     sites.goOn(principalOf(request), transportOf(request), params.id),
+  );
+
+  addContractRoute(app, API.knowledgeUpdates, ({ params }) => updates.of(params.id));
+
+  addContractRoute(app, API.scheduleKnowledgeUpdates, ({ params, body }, request) =>
+    updates.schedule(principalOf(request), transportOf(request), params.id, body.every),
+  );
+
+  addContractRoute(app, API.startKnowledgeUpdate, ({ params, body }, request) =>
+    updates.start(principalOf(request), transportOf(request), params.id, body.all),
   );
 }

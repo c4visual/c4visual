@@ -629,6 +629,8 @@
         "knowledgeReadSite": "liest eine Website in die Wissensquelle „{{name}}“ zu {{element}}",
         "knowledgeRefuse": "hat einen neuen Stand der Wissensquelle „{{name}}“ zu {{element}} verworfen",
         "knowledgeRemovePage": "hat eine Seite der Wissensquelle „{{name}}“ zu {{element}} endgültig entfernt",
+        "knowledgeSchedule": "hat den Zeitplan der Wissensquelle „{{name}}“ zu {{element}} geändert",
+        "knowledgeUpdateSite": "liest die Website der Wissensquelle „{{name}}“ zu {{element}} noch einmal",
         "knowledgeUse": "verwendet einen neuen Stand der Wissensquelle „{{name}}“ zu {{element}}",
         "localAccountCreated": "hat das lokale Konto {{person}} (<code>{{username}}</code>) angelegt",
         "localAccountDeleted": "hat das lokale Konto <code>{{username}}</code> gelöscht",
@@ -7040,12 +7042,13 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
-      "complete": "Neuer Stand, vorbereitet von {{by}} am {{date}}",
-      "filling": "Ein neuer Stand wird gerade vorbereitet, von {{by}} seit {{date}}",
+      "complete": "Neuer Stand, vorbereitet {{by}} am {{date}}",
+      "filling": "Ein neuer Stand wird gerade vorbereitet, {{by}} seit {{date}}",
       "hidden": "Nur diese Person sieht, was darin steht. Verwerfen können Sie ihn trotzdem.",
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "look": "Vorbereitete Seiten ansehen",
-      "paused": "Neuer Stand, angehalten, von {{by}} seit {{date}}",
+      "paused": "Neuer Stand, angehalten, {{by}} seit {{date}}",
+      "person": "von {{name}}",
       "refuse": "Neuen Stand verwerfen",
       "refuseText": "Was vorbereitet wurde, wird gelöscht.",
       "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
@@ -7053,12 +7056,12 @@
       "report": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
-      "schedule": "dem Zeitplan",
+      "schedule": "vom Zeitplan",
       "seen": "Hinweis schließen",
       "seenNamed": "Hinweis schließen: {{name}}",
       "soFar": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
-      "someone": "jemandem, dessen Konto es nicht mehr gibt",
-      "stopped": "Neuer Stand, unvollständig vorbereitet von {{by}} am {{date}}",
+      "someone": "von jemandem, dessen Konto es nicht mehr gibt",
+      "stopped": "Neuer Stand, unvollständig vorbereitet {{by}} am {{date}}",
       "unread_one": "{{number}} Seite wurde nicht gelesen.",
       "unread_other": "{{number}} Seiten wurden nicht gelesen.",
       "use": "Neuen Stand verwenden",
@@ -7067,6 +7070,36 @@
     "title": "Wissensquellen",
     "unanswered": "Noch nicht beantwortet",
     "unknown": "Unbekannt",
+    "updates": {
+      "all": "Alles neu lesen",
+      "allNamed": "„{{name}}“ ganz neu lesen",
+      "byItself": "Eine fertige Aktualisierung wird von selbst verwendet. Fehlen viele Seiten oder nennt die Website eine andere Lizenz, entscheiden Sie.",
+      "due": "Die Aktualisierung vom {{date}} steht an.",
+      "every": "Automatisch aktualisieren",
+      "halted": "Seit {{date}} ist keine Aktualisierung zu Ende gekommen.",
+      "held": "Diese Aktualisierung wurde nicht von selbst verwendet:",
+      "hold": {
+        "ended": "Inzwischen ist angegeben, dass es das Original nicht mehr gibt.",
+        "fewer-pages": "Sie hat weniger als halb so viele Seiten wie bisher.",
+        "licence": "Die Website nennt jetzt eine andere Lizenz. Bisher: {{before}}. Jetzt: {{now}}.",
+        "same-place": "Wo früher eine Seite endgültig entfernt wurde, steht jetzt ein anderer Text."
+      },
+      "monthly": "Monatlich",
+      "never": "Nie",
+      "next": "Nächste Aktualisierung am {{date}}.",
+      "noLicence": "keine",
+      "noMore": "Diese Quelle lässt sich nicht noch einmal von ihrer Website lesen.",
+      "now": "Jetzt aktualisieren",
+      "nowNamed": "„{{name}}“ jetzt aktualisieren",
+      "waits": {
+        "busy": "Sie beginnt, sobald die andere Website gelesen ist, die gerade an der Reihe ist.",
+        "container": "Sie beginnt, sobald der Wissens-Container verbunden ist.",
+        "host": "Sie beginnt erst, wenn ein Admin den Host dieser Website wieder erlaubt.",
+        "look": "Sie beginnt in der nächsten Minute.",
+        "state": "Sie beginnt, sobald über den vorbereiteten Stand entschieden ist."
+      },
+      "weekly": "Wöchentlich"
+    },
     "waits": "Neuer Inhalt kommt über den Wissens-Container. Bis er eingerichtet ist, lassen sich Quellen nur benennen."
   },
   "mail": {
@@ -10044,8 +10077,10 @@
     },
     "update": {
       "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
+      "due": "Die Aktualisierung vom {{date}} steht noch aus.",
       "elsewhere": "Zu finden in {{ref}}.",
       "failed": "Die Aktualisierung vom {{date}} ist gescheitert.",
+      "halted": "Die Website wurde seit {{date}} nicht zu Ende gelesen.",
       "outdated": "Zuletzt aktualisiert am {{date}}, möglicherweise veraltet."
     }
   },

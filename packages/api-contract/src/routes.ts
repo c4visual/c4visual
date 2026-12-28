@@ -194,6 +194,11 @@ import {
   StartKnowledgeSiteRequest,
 } from "./knowledge-site";
 import {
+  KnowledgeUpdates,
+  ScheduleKnowledgeUpdatesRequest,
+  StartKnowledgeUpdateRequest,
+} from "./knowledge-updates";
+import {
   ChangePasswordRequest,
   CreateLocalAccountRequest,
   LocalAccount,
@@ -3054,6 +3059,47 @@ export const ROUTES = {
     response: KnowledgeSiteResponse,
     errors: [
       "not_found",
+      "knowledge_no_container",
+      "knowledge_host_not_allowed",
+      "knowledge_site_busy",
+    ],
+  },
+  /** Reading a site again (#663): the schedule, what it waits for, and why a finished update did not go live by itself. */
+  knowledgeUpdates: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/updates",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeUpdates,
+    errors: ["not_found"],
+  },
+  /** `conflict`: what is in use was not read from a site, or the original does not exist any more. */
+  scheduleKnowledgeUpdates: {
+    method: "PUT",
+    path: "/api/v1/knowledge/sources/:id/updates",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: ScheduleKnowledgeUpdatesRequest },
+    response: KnowledgeUpdates,
+    errors: ["not_found", "conflict"],
+  },
+  /** „Jetzt aktualisieren“. As `startKnowledgeSite`, without a look: the site is read as the state in use was. */
+  startKnowledgeUpdate: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/updates/start",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: StartKnowledgeUpdateRequest },
+    response: KnowledgeUpdates,
+    errors: [
+      "not_found",
+      "conflict",
+      "knowledge_answers_missing",
+      "knowledge_state_open",
       "knowledge_no_container",
       "knowledge_host_not_allowed",
       "knowledge_site_busy",
