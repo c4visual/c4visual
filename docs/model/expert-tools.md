@@ -621,7 +621,8 @@ do not determine is a comment that says why), the columns with their business na
 and code list, the date columns, and per KPI its aggregate expression and `WHERE` fragment, or
 *not derivable* when a date column or a filter's column is missing. The data warehouse's tables
 come first („For analytics prefer the data warehouse“); a schema without a dialect gives the
-column pairs and no SQL text. Its id is `physical:<fact key>@<system key>`. It is exactly what the MCP tool
+column pairs and no SQL text. Its id is `physical:<fact key>@<system key>`. When there are documents, one last chunk, `documents`, lists
+them by name, kind and what they belong to, without their texts and without saying whether they are approved. The pack is exactly what the MCP tool
 [`get_context_pack`](#the-tools) returns: the same commit and language give the same bytes. It
 holds no records, samples or counts, and names no user, time or path.
 
@@ -1053,6 +1054,7 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   `comment_on_proposal` are not offered (`c4visual diff`
   compares two revisions on the command line). Change the files yourself, check them with
   `validate_dsl` or `c4visual validate`, and commit and push with git.
+- Locally nobody knows whether a document is approved or whether readers reported something: `get_document` returns the text and says `unknown` for both.
 - The process runs as you and reads what you can read: there are no roles here.
 
 ### The tools
@@ -1070,10 +1072,10 @@ there instead of guessing them.
 | Tool | Answers |
 |---|---|
 | `list_refs` | The refs: `main`, scenarios, proposals, snapshots; a snapshot with when, by whom and why it was taken |
-| `search_elements` | Elements by words in key, name, other names (aliases: the other name Umsatz finds the KPI Nettoumsatz), description or tags; schemas, tables and columns also by their physical name, qualified too (`RECHNUNGSPOS.NETTO`), and a table by its dbt model; filter by kind or department, or local elements only |
-| `get_element` | One element: its fields, its source file and line, its parts, interfaces, users, steps and findings; for a KPI the reports that show it, for data and fields the KPIs that use them; for a process the steps that call it (`calls`, spec 1.5); for a schema, table or column its qualified physical name (as written and as its SQL dialect writes it), dialect and system, a table's columns, role (source, fact, dimension or other warehouse table), what it stores and its loads, a column's field, lineage and the foreign keys that point to it |
+| `search_elements` | Elements by words in key, name, other names (aliases: the other name Umsatz finds the KPI Nettoumsatz), description or tags; schemas, tables and columns also by their physical name, qualified too (`RECHNUNGSPOS.NETTO`), and a table by its dbt model; documents by their name (the words in their texts are found by the app's search); filter by kind or department, or local elements only |
+| `get_element` | One element: its fields, its source file and line, its parts, interfaces, users, steps and findings; for a KPI the reports that show it, for data and fields the KPIs that use them; for a process the steps that call it (`calls`, spec 1.5); for a schema, table or column its qualified physical name (as written and as its SQL dialect writes it), dialect and system, a table's columns, role (source, fact, dimension or other warehouse table), what it stores and its loads, a column's field, lineage and the foreign keys that point to it; for a process, a system, a module, an interface or a document the documents with their state ([below](#the-documents-of-a-step)) |
 | `list_diagnostics` | Findings, filtered by severity, code, target, department or file |
-| `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the process a step calls (`calls`, spec 1.5) with its department (a step's data is not checked against the called process), the handovers and Medienbrüche, and its hand-offs: its stage on each value stream, its follow-ups, predecessors and hand-off hints, and its review status (`get_element` names them for a process too) |
+| `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the process a step calls (`calls`, spec 1.5) with its department (a step's data is not checked against the called process), the handovers and Medienbrüche, and its hand-offs: its stage on each value stream, its follow-ups, predecessors and hand-off hints, and its review status (`get_element` names them for a process too); and its documents, those of each step too, with their state ([below](#the-documents-of-a-step)) |
 | `get_process_map` | A value stream's process map as data: its stages, the departments with the processes on each stage, the management and support processes, the processes on no value stream, the follow-ups and hand-off hints between them, the value stream's target per stage (spec 1.4) and each process's review status; narrowed to a department with `area` |
 | `get_value_stream_maturity` | A value stream's maturity score from 1.0 to 10.0, computed by fixed rules: its six dimensions (a seventh, Target fit, when the value stream states a target) with weight, score and counts, and the elements that lost points, each with a reason ([the maturity score](value-streams.md#the-maturity-score)); with `ref` a snapshot's or scenario's score to compare |
 | `get_masterdata_lineage` | Stammdaten: the objects, or one object with its groups, leading systems, consumers and gaps |
@@ -1084,9 +1086,10 @@ there instead of guessing them.
 | `explain_measure` | One KPI: its definition, owner, unit, direction, target, additivity, other names, caveats and example questions; how it is computed (the fact, the time field, the breakdowns, the filter or the formula); where its number comes from (field, leading system or origin system, the steps that write it), down to the source and data warehouse columns and tables that store it with their lineage, the fact's joins for its time field and breakdowns, and the reports that show it |
 | `get_data_object` | One Stammdaten object or transaction data: its attribute groups with leading system, maintaining departments and consumers, its fields with type, unit, key, references, code list and meaning, its grain, header and snapshot, the KPIs over it, and the tables and, per field, the columns that store it with the lineage of the data warehouse columns |
 | `get_fact` | One fact (transaction data with fields): its grain and key fields, header and lines, snapshot, the dimensions it can be broken down by with their roles, its date fields, the steps that write it, the KPIs over it, and the tables that store it with their joins per role |
-| `get_context_pack` | The AI context pack: the whole business data model as one text, a header (company, currency, start of the fiscal year, language, commit, the list of chunks) and one chunk per Stammdaten object, fact and KPI, then one physical chunk per fact and system that stores it (the SQL to read it); the whole pack or one chunk (`header`, an element key such as `measure:nettoumsatz` or a physical chunk's id such as `physical:data:rechnungsposition@element:erp`), as Markdown (default) or JSON, in German or English (`locale`). The same commit and language give the same bytes; it holds no records, samples or counts |
+| `get_context_pack` | The AI context pack: the whole business data model as one text, a header (company, currency, start of the fiscal year, language, commit, the list of chunks) and one chunk per Stammdaten object, fact and KPI, then one physical chunk per fact and system that stores it (the SQL to read it), and last, only when there are any, the list of documents by name, kind and place (`documents`), without their texts or state; the whole pack or one chunk (`header`, an element key such as `measure:nettoumsatz` or a physical chunk's id such as `physical:data:rechnungsposition@element:erp`), as Markdown (default) or JSON, in German or English (`locale`). The same commit and language give the same bytes; it holds no records, samples or counts |
 | `get_join_path` | How a fact's table joins its dimension tables in the physical databases: per table that holds the fact, in its source systems and the data warehouse, and per role (or one role, dimension or system). Each join is the SQL `ON …` text in the schema's dialect with the validity condition of a historized dimension, or for a schema without a dialect the column pairs and no SQL text; a join the files do not determine says why (`blocked`), never a guess. Only join predicates, never a whole query |
 | `find_source` | Where a field is stored: the source systems' columns (the leading system's first), the data warehouse columns and the lineage between them (`loadsFrom`); a foreign key to a surrogate (`references`) is never one of them |
+| `get_document` | One document: its text, in parts when it is long, its kind and department, whether it is approved and since when, the version of the text, what it describes and what of that has changed since, how many reports of readers are open, and the address of its page ([below](#the-documents-of-a-step)) |
 | `list_proposals` | Proposals: open by default, yours, with a Rückfrage, by target or department (server only) |
 | `get_proposal` | One proposal with its history, the review comments and the files it changes (server only) |
 | `compare_refs` | What a scenario, proposal or snapshot changes against another ref (`main` by default): the elements (schemas, tables and columns included) added, removed and changed field by field, the value scales that differ, and the findings it brings or resolves; from the branch point (`fork`, the default) or as they are (`direct`) (server only) |
@@ -1094,6 +1097,33 @@ there instead of guessing them.
 | `get_value_stream_report` | A value stream's AI review report: the latest by default, or one by its id (`report`): the overall comment, the strengths, weaknesses and ideas with dimension, severity (low, medium, high), the elements each names and the other value streams it also affects, the commit and date it judged, its language and model and the rule-based score of that commit ([the AI review report](value-streams.md#the-ai-review-report)). Reads only; no tool starts a report (server only) |
 | `propose_change` | Creates a proposal, or adds a commit to one (server only, scope „Propose“) |
 | `comment_on_proposal` | Adds a comment to an open proposal, for example to answer a Rückfrage (server only, scope „Propose“) |
+
+### The documents of a step
+
+*How do I post a delivery that is short?* An MCP client finds the instruction of the step and says how far it can be relied on:
+
+1. `search_elements` finds the process, `get_process_journey` names its documents and those of each step.
+2. `get_document` gives the text of one. For the guides to the system a step runs on, `get_element` with that system or module; for a
+   step that another process describes (`calls`), `get_process_journey` with that process.
+
+Each document comes with its state in the version that was read, as its page shows it:
+
+| State | Means |
+|---|---|
+| `approved` | The department that owns it has approved the text; for a guide to a system, IT |
+| `taken-over` | In use, but its department has not approved it |
+| `proposed` | Only a proposal has this text |
+| `elsewhere` | Kept in another system: the answer gives its address, no text |
+| `no-text` | Its file is missing or cannot be read (`list_diagnostics` says which) |
+| `unknown` | Not known here: a local folder or clone has neither approvals nor reports |
+
+`changed` says that something the document describes is no longer what it was when the text was approved, and `get_document` says
+what: the system of the step before and now, for example. The tools ask the client to tell you when a text is not approved, when its step has
+changed and when reports of readers are open. Whether it does is up to the client, so ask it.
+
+The client cannot report a mistake itself. It gives you the address of the document's page or of the process page, where you report it
+([Say that something is wrong or missing](../use/read-the-architecture.md#say-that-something-is-wrong-or-missing)). No answer names who wrote, approved or confirmed a document, and none holds the text of a report, a
+picture or an uploaded Word file: a picture stands in the text as its description.
 
 ### KPIs and the data model
 

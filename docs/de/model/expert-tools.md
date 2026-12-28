@@ -703,7 +703,8 @@ die Spalten mit fachlichem Namen, Typ, Einheit und Codeliste, die Datumsspalten,
 Aggregatausdruck und ihr `WHERE`-Fragment, oder nicht ableitbar, wenn eine Datumsspalte oder die
 Spalte eines Filters fehlt. Die Tabellen des Data Warehouse stehen zuerst (mit dem Hinweis, für
 Auswertungen das DWH zu bevorzugen); ein Schema ohne Dialekt liefert die Spaltenpaare und keinen
-SQL-Text. Seine ID ist `physical:<fact key>@<system key>`. Es ist genau das, was das MCP-Werkzeug
+SQL-Text. Seine ID ist `physical:<fact key>@<system key>`. Gibt es Dokumente, führt ein letzter Abschnitt, `documents`, sie mit Name,
+Art und dem auf, wozu sie gehören, ohne ihre Texte und ohne zu sagen, ob sie freigegeben sind. Das Paket ist genau das, was das MCP-Werkzeug
 [`get_context_pack`](#die-werkzeuge) zurückgibt: Derselbe Commit und dieselbe Sprache ergeben dieselben
 Bytes. Es enthält keine Datensätze, Stichproben oder Anzahlen und nennt keinen Benutzer, keine Zeit
 und keinen Pfad.
@@ -1162,6 +1163,7 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   `comment_on_proposal` werden nicht angeboten
   (`c4visual diff` vergleicht zwei Revisionen auf der Kommandozeile). Ändern Sie die Dateien selbst,
   prüfen Sie sie mit `validate_dsl` oder `c4visual validate`, und committen und pushen Sie mit Git.
+- Lokal ist nicht bekannt, ob ein Dokument freigegeben ist und ob Leser etwas gemeldet haben: `get_document` liefert den Text und sagt zu beidem `unknown`.
 - Der Prozess läuft als Sie und liest, was Sie lesen können: Hier gibt es keine Rollen.
 
 ### Die Werkzeuge
@@ -1181,10 +1183,10 @@ sie zu raten.
 | Werkzeug | Antwortet mit |
 |---|---|
 | `list_refs` | Den Ständen: `main`, Szenarien, Vorschläge, Snapshots; ein Snapshot mit wann, von wem und warum er angelegt wurde |
-| `search_elements` | Elementen nach Wörtern in Schlüssel, Name, anderen Namen (Aliasse: der andere Name Umsatz findet die Kennzahl Nettoumsatz), Beschreibung oder Tags; Schemas, Tabellen und Spalten auch nach ihrem physischen Namen, auch qualifiziert (`RECHNUNGSPOS.NETTO`), und eine Tabelle nach ihrem dbt-Modell; gefiltert nach Art oder Abteilung, oder nur lokale Elemente |
-| `get_element` | Einem Element: seinen Feldern, seiner Quelldatei und Zeile, seinen Teilen, Schnittstellen, Nutzern, Schritten und Befunden; bei einer Kennzahl den Berichten, die sie zeigen, bei Daten und Feldern den Kennzahlen, die sie verwenden; bei einem Prozess den Schritten, die ihn aufrufen (`calls`, Spec 1.5); bei einem Schema, einer Tabelle oder einer Spalte ihrem qualifizierten physischen Namen (wie geschrieben und wie ihr SQL-Dialekt ihn schreibt), Dialekt und System, den Spalten einer Tabelle, ihrer Rolle (Quelle, Fakt, Dimension oder andere Tabelle des Data Warehouse), was sie speichert, und ihren Ladestrecken, dem Feld, der Herkunft und den Fremdschlüsseln, die auf eine Spalte zeigen |
+| `search_elements` | Elementen nach Wörtern in Schlüssel, Name, anderen Namen (Aliasse: der andere Name Umsatz findet die Kennzahl Nettoumsatz), Beschreibung oder Tags; Schemas, Tabellen und Spalten auch nach ihrem physischen Namen, auch qualifiziert (`RECHNUNGSPOS.NETTO`), und eine Tabelle nach ihrem dbt-Modell; Dokumente nach ihrem Namen (die Wörter in ihren Texten findet die Suche der App); gefiltert nach Art oder Abteilung, oder nur lokale Elemente |
+| `get_element` | Einem Element: seinen Feldern, seiner Quelldatei und Zeile, seinen Teilen, Schnittstellen, Nutzern, Schritten und Befunden; bei einer Kennzahl den Berichten, die sie zeigen, bei Daten und Feldern den Kennzahlen, die sie verwenden; bei einem Prozess den Schritten, die ihn aufrufen (`calls`, Spec 1.5); bei einem Schema, einer Tabelle oder einer Spalte ihrem qualifizierten physischen Namen (wie geschrieben und wie ihr SQL-Dialekt ihn schreibt), Dialekt und System, den Spalten einer Tabelle, ihrer Rolle (Quelle, Fakt, Dimension oder andere Tabelle des Data Warehouse), was sie speichert, und ihren Ladestrecken, dem Feld, der Herkunft und den Fremdschlüsseln, die auf eine Spalte zeigen; bei einem Prozess, einem System, einem Modul, einer Schnittstelle oder einem Dokument den Dokumenten mit ihrem Stand ([unten](#die-dokumente-eines-schritts)) |
 | `list_diagnostics` | Befunden, gefiltert nach Schweregrad, Code, Ziel, Abteilung oder Datei |
-| `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, dem verknüpften Prozess eines Schritts (`calls`, Spec 1.5) mit seiner Abteilung (die Daten eines Schritts werden nicht mit dem verknüpften Prozess abgeglichen), den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabehinweisen und seinem Status (`get_element` nennt sie bei einem Prozess ebenso) |
+| `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, dem verknüpften Prozess eines Schritts (`calls`, Spec 1.5) mit seiner Abteilung (die Daten eines Schritts werden nicht mit dem verknüpften Prozess abgeglichen), den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabehinweisen und seinem Status (`get_element` nennt sie bei einem Prozess ebenso); und seinen Dokumenten, auch denen jedes Schritts, mit ihrem Stand ([unten](#die-dokumente-eines-schritts)) |
 | `get_process_map` | Der Prozesslandkarte eines Wertstroms als Daten: seinen Abschnitten, den Abteilungen mit den Prozessen je Abschnitt, den Management- und Unterstützungsprozessen, den Prozessen ohne Wertstrom, den Nachfolgern und Übergabehinweisen zwischen ihnen, dem Zielbild je Abschnitt (Spec 1.4) und dem Status der Prozesse; mit `area` auf eine Abteilung eingegrenzt |
 | `get_value_stream_maturity` | Dem Reifegrad eines Wertstroms von 1,0 bis 10,0, nach festen Regeln berechnet: seinen sechs Dimensionen (einer siebten, dem Zielbild, wenn der Wertstrom eines nennt) mit Gewicht, Wert und Zählungen und den Elementen, die Punkte gekostet haben, je mit Grund ([der Reifegrad](value-streams.md#der-reifegrad)); mit `ref` den Wert eines Snapshots oder Szenarios zum Vergleich |
 | `get_masterdata_lineage` | Stammdaten: den Objekten, oder einem Objekt mit seinen Gruppen, führenden Systemen, Konsumenten und Lücken |
@@ -1195,9 +1197,10 @@ sie zu raten.
 | `explain_measure` | Einer Kennzahl: ihrer Definition, ihrem Eigentümer, ihrer Einheit, Richtung, ihrem Ziel, ihrer Additivität, ihren anderen Namen, Vorbehalten und Beispielfragen; wie sie berechnet wird (der Fakt, das Zeitfeld, die Aufgliederungen, der Filter oder die Formel); woher ihre Zahl kommt (Feld, führendes System oder Ursprungssystem, die Schritte, die sie schreiben), bis zu den Spalten und Tabellen der Quellen und des Data Warehouse, die sie speichern, mit ihrer Herkunft, den Verknüpfungen des Fakts für sein Zeitfeld und seine Aufgliederungen und den Berichten, die sie zeigen |
 | `get_data_object` | Einem Stammdaten-Objekt oder Bewegungsdaten: ihren Datengruppen mit führendem System, pflegenden Abteilungen und Konsumenten, ihren Feldern mit Typ, Einheit, Schlüssel, Verweisen, Codeliste und Bedeutung, ihrer Körnung, ihrem Kopf und Stichtag, den Kennzahlen darüber, und den Tabellen und, je Feld, den Spalten, die sie speichern, mit der Herkunft der Spalten des Data Warehouse |
 | `get_fact` | Einem Fakt (Bewegungsdaten mit Feldern): seiner Körnung und seinen Schlüsselfeldern, Kopf und Positionen, Stichtag, den Dimensionen, nach denen er sich aufgliedern lässt, mit ihren Rollen, seinen Datumsfeldern, den Schritten, die ihn schreiben, den Kennzahlen darüber, und den Tabellen, die ihn speichern, mit ihren Verknüpfungen je Rolle |
-| `get_context_pack` | Dem KI-Kontextpaket: dem ganzen fachlichen Datenmodell als ein Text, einem Kopf (Unternehmen, Währung, Beginn des Geschäftsjahrs, Sprache, Commit, die Liste der Abschnitte) und einem Abschnitt je Stammdaten-Objekt, Fakt und Kennzahl, dann einem physischen Abschnitt je Fakt und System, das ihn speichert (das SQL, um ihn zu lesen); dem ganzen Paket oder einem Abschnitt (`header`, ein Elementschlüssel wie `measure:nettoumsatz` oder die ID eines physischen Abschnitts wie `physical:data:rechnungsposition@element:erp`), als Markdown (Vorgabe) oder JSON, auf Deutsch oder Englisch (`locale`). Derselbe Commit und dieselbe Sprache ergeben dieselben Bytes; es enthält keine Datensätze, Stichproben oder Anzahlen |
+| `get_context_pack` | Dem KI-Kontextpaket: dem ganzen fachlichen Datenmodell als ein Text, einem Kopf (Unternehmen, Währung, Beginn des Geschäftsjahrs, Sprache, Commit, die Liste der Abschnitte) und einem Abschnitt je Stammdaten-Objekt, Fakt und Kennzahl, dann einem physischen Abschnitt je Fakt und System, das ihn speichert (das SQL, um ihn zu lesen), und zuletzt, nur wenn es welche gibt, der Liste der Dokumente mit Name, Art und Ort (`documents`), ohne ihre Texte und ihren Stand; dem ganzen Paket oder einem Abschnitt (`header`, ein Elementschlüssel wie `measure:nettoumsatz` oder die ID eines physischen Abschnitts wie `physical:data:rechnungsposition@element:erp`), als Markdown (Vorgabe) oder JSON, auf Deutsch oder Englisch (`locale`). Derselbe Commit und dieselbe Sprache ergeben dieselben Bytes; es enthält keine Datensätze, Stichproben oder Anzahlen |
 | `get_join_path` | Wie die Tabelle eines Fakts sich in den physischen Datenbanken mit ihren Dimensionstabellen verknüpft: je Tabelle, die den Fakt hält, in ihren Quellsystemen und im Data Warehouse, und je Rolle (oder eine Rolle, Dimension oder ein System). Jede Verknüpfung ist der SQL-Text `ON …` im Dialekt des Schemas mit der Gültigkeitsbedingung einer historisierten Dimension, oder bei einem Schema ohne Dialekt die Spaltenpaare und kein SQL-Text; eine Verknüpfung, die die Dateien nicht bestimmen, sagt, warum (`blocked`), nie eine Vermutung. Nur Verknüpfungsbedingungen, nie eine ganze Abfrage |
 | `find_source` | Wo ein Feld gespeichert ist: den Spalten der Quellsysteme (die des führenden Systems zuerst), den Spalten des Data Warehouse und der Herkunft zwischen ihnen (`loadsFrom`); ein Fremdschlüssel auf ein Surrogat (`references`) gehört nie dazu |
+| `get_document` | Einem Dokument: seinem Text, bei langen Texten in Teilen, seiner Art und Abteilung, ob und seit wann es freigegeben ist, dem Stand des Textes, was es beschreibt und was sich davon seither geändert hat, wie viele Hinweise von Lesern offen sind, und der Adresse seiner Seite ([unten](#die-dokumente-eines-schritts)) |
 | `list_proposals` | Vorschlägen: standardmäßig den offenen, Ihren, denen mit einer Rückfrage, nach Ziel oder Abteilung (nur Server) |
 | `get_proposal` | Einem Vorschlag mit seinem Verlauf, den Prüfkommentaren und den Dateien, die er ändert (nur Server) |
 | `compare_refs` | Was ein Szenario, ein Vorschlag oder ein Snapshot gegenüber einem anderen Stand (standardmäßig `main`) ändert: die hinzugefügten, entfernten und Feld für Feld geänderten Elemente (Schemas, Tabellen und Spalten eingeschlossen), die Werteskalen, die sich unterscheiden, und die Befunde, die es bringt oder behebt; ab dem Abzweigpunkt (`fork`, die Vorgabe) oder so, wie sie sind (`direct`) (nur Server) |
@@ -1205,6 +1208,33 @@ sie zu raten.
 | `get_value_stream_report` | Dem KI-Bewertungsbericht eines Wertstroms: standardmäßig dem neuesten, oder einem über seine ID (`report`): dem Gesamtkommentar, den Stärken, Schwächen und Ideen mit Dimension, Schweregrad (niedrig, mittel, hoch), den Elementen, die jeder nennt, und den anderen Wertströmen, die er auch betrifft, dem Commit und Datum, das er bewertet hat, seiner Sprache und seinem Modell und dem regelbasierten Reifegrad dieses Commits ([der KI-Bewertungsbericht](value-streams.md#der-ki-bewertungsbericht)). Liest nur; kein Werkzeug startet einen Bericht (nur Server) |
 | `propose_change` | Legt einen Vorschlag an oder fügt einem einen Commit hinzu (nur Server, Bereich „Vorschlagen“) |
 | `comment_on_proposal` | Fügt einem offenen Vorschlag einen Kommentar hinzu, etwa um eine Rückfrage zu beantworten (nur Server, Bereich „Vorschlagen“) |
+
+### Die Dokumente eines Schritts
+
+*Wie buche ich eine Lieferung mit Mindermenge?* Ein MCP-Client findet die Anleitung des Schritts und sagt, wie weit man sich auf sie verlassen kann:
+
+1. `search_elements` findet den Prozess, `get_process_journey` nennt seine Dokumente und die jedes Schritts.
+2. `get_document` liefert den Text eines Dokuments. Die Anleitungen zum System, auf dem ein Schritt läuft, nennt `get_element` mit diesem
+   System oder Modul; die eines Schritts, den ein anderer Prozess beschreibt (`calls`), `get_process_journey` mit diesem Prozess.
+
+Zu jedem Dokument gehört sein Stand in der gelesenen Version, so wie seine Seite ihn zeigt:
+
+| Stand | Bedeutet |
+|---|---|
+| `approved` | Freigegeben von der Abteilung, der es gehört; eine Systemanleitung von der IT |
+| `taken-over` | Übernommen: in Gebrauch, aber von der Abteilung nicht freigegeben |
+| `proposed` | Nur ein Vorschlag enthält diesen Text |
+| `elsewhere` | Liegt in einem anderen System: Die Antwort nennt die Adresse, keinen Text |
+| `no-text` | Seine Datei fehlt oder ist nicht lesbar (`list_diagnostics` sagt, welche) |
+| `unknown` | Hier nicht bekannt: Ein lokaler Ordner oder Klon kennt weder Freigaben noch Hinweise |
+
+`changed` sagt, dass etwas, das das Dokument beschreibt, nicht mehr so ist wie bei der Freigabe des Textes, und `get_document` sagt, was:
+zum Beispiel das System des Schritts vorher und jetzt. Die Werkzeuge verlangen vom Client, Ihnen zu sagen, wenn ein Text nicht freigegeben ist, wenn
+sich sein Schritt geändert hat und wenn Hinweise von Lesern offen sind. Ob er es tut, liegt am Client: Fragen Sie ihn danach.
+
+Einen Fehler melden kann der Client nicht. Er nennt Ihnen die Adresse der Seite des Dokuments oder des Prozesses, und Sie melden ihn dort
+([Sagen, dass etwas nicht stimmt oder fehlt](../use/read-the-architecture.md#sagen-dass-etwas-nicht-stimmt-oder-fehlt)). Keine Antwort nennt, wer ein Dokument geschrieben, freigegeben oder bestätigt hat, und keine
+enthält den Text eines Hinweises, ein Bild oder eine hochgeladene Word-Datei: Ein Bild steht im Text als seine Beschreibung.
 
 ### Kennzahlen und das Datenmodell
 

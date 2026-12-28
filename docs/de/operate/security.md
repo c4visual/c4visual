@@ -142,10 +142,12 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   und darf das Gelesene an seinen eigenen KI-Anbieter weitergeben; der Mirror macht die Landkarte
   allen zugänglich, die das externe Repository lesen können.
 - **Die Texte von Dokumenten gehen auf denselben Wegen hinaus,** mit einem Klon, dem Mirror und einem
-  MCP-Client (`list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
+  MCP-Client (`get_document`, `list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
   freier Text: Sie können alles enthalten, was jemand hineingeschrieben hat, auch Namen und Beispiele
   aus echten Aufträgen. Die Zusage oben, *nie Geschäftsdatensätze, Stichproben oder Zeilenzahlen*, gilt
-  für das Modell und nicht für sie.
+  für das Modell und nicht für sie. Zu einem Text liest ein MCP-Client auch, ob und wann er freigegeben wurde, was sich an seinem Schritt
+  seither geändert hat, und wie viele Hinweise von Lesern offen sind, mit dem Tag des letzten. Er liest nicht, wer ihn geschrieben,
+  freigegeben oder bestätigt hat, und weder den Text eines Hinweises noch ein Bild oder ein hochgeladenes Original.
 
 ## Was wo gespeichert ist
 
@@ -438,7 +440,7 @@ und Kennzahl: ihre Namen und anderen Namen, Bedeutungen, Gruppen und führenden 
 ihren Codelisten, Körnung, Dimensionen, die Schritte, die sie schreiben, Kennzahldefinitionen und die
 Berichte, die sie zeigen; und je Fakt und System, das ihn speichert, die physischen Namen seiner
 Tabellen und Spalten mit Datentypen und Schlüsseln und das SQL, das C4visual daraus ableitet (das
-`FROM`, die Join-Bedingungen sowie Aggregat und Filter jeder Kennzahl), nie eine ganze Abfrage. Es
+`FROM`, die Join-Bedingungen sowie Aggregat und Filter jeder Kennzahl), nie eine ganze Abfrage; und einen Teil, der die Dokumente mit Name, Art und dem aufführt, wozu sie gehören, nie ihre Texte. Es
 enthält **keine Datensätze**, keine Stichproben, Zählungen oder Befunde und keinen Benutzernamen,
 keinen Zeitpunkt und keine Adresse der Installation. Es verlässt die Installation nur, wenn eine
 Person es herunterlädt („Exportieren“ → „KI-Kontextpaket“ eines Experten in einer Ansicht, im Browser

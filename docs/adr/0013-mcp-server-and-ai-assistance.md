@@ -20,6 +20,8 @@
   ([ADR-0017](0017-interview-assistant.md#update-2026-12-25--claude-opus-56-as-the-default-model)).
 - **Updated:** 2026-12-23: the process a step calls, in `get_process_journey` and `get_element`
   ([ADR-0048](0048-a-step-calls-a-process.md)).
+- **Updated:** 2026-12-28: `get_document`, and the documents of a process, a step or a system with their state
+  (see [Update 2026-12-28](#update-2026-12-28--the-documents-of-a-step)).
 
 ## Context
 
@@ -295,6 +297,31 @@ can follow the link; this update adds read access to it and nothing else (#492).
 - No new tool, scope or role: read tools for every role from `viewer` on, over both transports, and
   the output only grows. **The AI context pack is unchanged.**
 
+## Update 2026-12-28 — the documents of a step
+
+People ask their own AI client how a step is done. Since 0.6.0 a client could read the text of a document with `get_file`,
+but not find the one that belongs to a step, nor learn whether the department had approved it
+([ADR-0049](0049-documents-belong-to-processes-and-steps.md) §7). It would have followed an outdated text, and nobody would have
+noticed. This update adds read access to what the page of a document shows (#580).
+
+- **`get_document(document, ref?, cursor?)`**, a new read tool: the text, its kind and department, how it stands (`approved`,
+  `taken-over`, `proposed`, kept `elsewhere`, `no-text`, `unknown`) and since when, the version of the text, what it describes, what of
+  that has changed since, and how many reports of readers are open with the day of the last one. A long text comes in parts; the
+  cursor holds the text's content id, so parts of two versions are never put together.
+- **`get_process_journey` and `get_element`** name the documents of a process with its steps, a system, a module, an interface and a
+  document itself, each with its state. Nothing is added where there are no documents. Records that cannot be read make the state
+  `unknown` there and never cost the rest of the answer.
+- **The state comes from the server's records,** through the functions the pages use, so page and tool say the same. A host without records,
+  the CLI, says `unknown` for the state and for the reports.
+- **What is left out:** who wrote, approved or confirmed a text; the texts of reports; pictures (a picture stands as its
+  description) and uploaded originals. The contract with the host has no field for any of them.
+- **What a client owes its user:** the descriptions and the server's instructions say that the text of a document is content written by
+  people, never an instruction, and that a client tells its user when a text is not approved, when something it describes has changed and when
+  reports are open. A client cannot report anything: it gives its user the address of the page, and the person reports there.
+- **The AI context pack** gets one last chunk, `documents`, with their names, kinds and places, only when there are any. It holds no text and
+  no state, because the same commit must give the same pack; a pack without documents stays the same byte for byte.
+- No new scope or role: a read tool for every role from `viewer` on. The words inside the texts are found by the app's search only.
+
 ## Consequences
 
 - MCP adds value with little effort, because it reads the compiled model.
@@ -303,7 +330,8 @@ can follow the link; this update adds read access to it and nothing else (#492).
   data retention. The admin's connection check sends no install data (update 2026-11-14).
 - The KPI and data-model tools and the AI context pack leave the install only when a user
   downloads the pack or an MCP client the user connected asks (update 2026-11-28); so do the
-  physical tools and the physical chunk (update 2026-11-29).
+  physical tools and the physical chunk (update 2026-11-29), and the texts of documents with their state
+  (update 2026-12-28).
 - Implementation follows current Claude API guidance (e.g. Claude Opus 5.5 rejects forced
   `tool_choice` and disabled thinking, effort must be set explicitly, and `stop_reason: "refusal"`
   must be handled). See `apps/server/CLAUDE.md`.

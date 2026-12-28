@@ -6,6 +6,8 @@
   step), [ADR-0044](0044-comments-on-processes-are-app-data.md) (app data anchored by key),
   [ADR-0051](0051-departments-approve-their-own-documents.md) (§4, whether a department has a KeyUser) and
   [ADR-0037](0037-public-read-only-demo.md) (the public demo refuses foreign app data)
+- **Updated:** 2026-12-28, an AI client learns that reports are open
+  ([below](#update-2026-12-28-an-ai-client-learns-that-reports-are-open))
 
 ## Context
 
@@ -76,7 +78,9 @@ tables stay as they were. The dialog promises „Ihr Name wird nicht gespeichert
   without the text. To anyone else a report does not exist (`not_found`).
 - An admin can enter a text and a link „Wo gibt es Hilfe?“, which the dialog shows. A link opens only `http`, `https` and `mailto`.
 - **The public demo** neither shows nor takes reports and does not start on a database that holds some.
-- Reports are never sent to an AI provider and are not in the context pack or in MCP.
+- Reports are never sent to an AI provider by C4visual and are not in the context pack. Over MCP a client reads what every reader sees at
+  a document, how many are open and the day of the last one, never their text
+  ([update 2026-12-28](#update-2026-12-28-an-ai-client-learns-that-reports-are-open)).
 
 ### 5. Reports outlive their version
 
@@ -109,6 +113,14 @@ author that may be missing, and one forgotten join would show the text to everyo
 - One migration that only adds: `reader_reports`, `reader_report_help` and two audit event types. The deletion for good does not
   reach backups.
 - #573 builds the department's list on the same routes.
+
+## Update 2026-12-28: an AI client learns that reports are open
+
+Section 4 said that reports are not in MCP at all. Since #580 an AI client can read the text of a document
+([ADR-0013](0013-mcp-server-and-ai-assistance.md#update-2026-12-28--the-documents-of-a-step)), and without a hint it would
+pass on a text that readers have already called wrong. So `get_document` says how many reports are open for the document and the day of the last one: what
+every reader sees on its page, and no more. No tool gives the text, the kind or the place of a report, and none takes one: a report still
+needs a login session, so the client gives its user the address of the page.
 
 ## Alternatives considered
 

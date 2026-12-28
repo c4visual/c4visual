@@ -128,9 +128,11 @@ it does for every extension; VS Code's own policies control that
   and may pass what it reads to its own AI provider; the mirror exposes the map to everyone who
   can read the external repository.
 - **The texts of documents leave the same way,** with a clone, the mirror and an MCP client
-  (`list_files`, `get_file`). Work instructions, test cases and system guides are free text: they can
+  (`get_document`, `list_files`, `get_file`). Work instructions, test cases and system guides are free text: they can
   hold whatever people wrote, names and examples from real orders included. The promise above,
-  *never business records, samples or row counts*, is about the model and does not cover them.
+  *never business records, samples or row counts*, is about the model and does not cover them. With a text an MCP client also reads
+  whether and when it was approved, what of its step has changed since, and how many reports of readers are open with the day of the last one. It does not
+  read who wrote, approved or confirmed it, the text of a report, a picture or an uploaded original.
 
 ## What is stored where
 
@@ -398,7 +400,7 @@ groups and leading systems, fields with their code lists, grain, dimensions, the
 write them, KPI definitions and the reports that show them; and, per fact and system that stores
 it, the physical names of its tables and columns with datatypes and keys and the SQL C4visual
 derives from them (the `FROM`, the join predicates and each KPI's aggregate and filter), never a
-whole query. It holds **no data records**, no
+whole query; and one part that lists the documents by name, kind and what they belong to, never their texts. It holds **no data records**, no
 samples, counts or findings, and no user name, time or install address. It leaves the install
 only when a person downloads it (an Expert's „Export“ → „AI context pack“ in a view, built in the
 browser from the model that person already reads) or an MCP client the person connected asks

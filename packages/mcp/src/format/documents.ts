@@ -17,11 +17,14 @@ import * as out from "../tools/output";
 import type { ToolCall } from "../tools/tool";
 
 /** `McpDocumentState`, and what stands in its place where there is no text here or no record. */
-export const documentState = z
-  .enum(["approved", "taken-over", "proposed", "elsewhere", "no-text", "unknown"])
-  .describe(
-    "approved: by the department that owns it (IT for a guide to a system); taken-over: in use, not approved by it; proposed: only a proposal has this text; elsewhere: kept in another system, at `url`; no-text: its file is missing or unreadable; unknown: this host has no records, or could not read them.",
-  );
+export const documentState = z.enum([
+  "approved",
+  "taken-over",
+  "proposed",
+  "elsewhere",
+  "no-text",
+  "unknown",
+]);
 
 export const documentKind = z.enum(DOCUMENT_KINDS);
 
@@ -38,7 +41,9 @@ export const DocumentsOutputSchema = z
         .optional()
         .describe("Ids of the steps it describes; absent: the element as a whole."),
       whole: out.flag.describe("Beside `steps`: it describes the whole process too."),
-      state: documentState,
+      state: documentState.describe(
+        "approved: by its department; every other state is something to tell your user (get_document explains them).",
+      ),
       changed: out.flag.describe("Something it describes has changed since (get_document: what)."),
       url: z.string().optional().describe("Where it is kept, for `elsewhere`."),
       page: appPage.describe("Its page in the app, where a person reads it and reports a mistake."),
