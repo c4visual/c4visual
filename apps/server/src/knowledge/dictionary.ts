@@ -1,27 +1,30 @@
 import { createHash } from "node:crypto";
 import {
   DICTIONARY_EXAMPLES,
-  DICTIONARY_HITS,
-  DICTIONARY_MATCHES,
+  DICTIONARY_PART_LENGTH,
   type DictionaryBatch,
   type DictionaryColumn,
-  type DictionaryHit,
   type DictionaryReport,
   type DictionaryTable,
 } from "@c4visual/api-contract";
 import { cleanForeignText } from "@c4visual/markdown";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { knowledgeStateTables, knowledgeTables } from "../db/schema.ts";
+import { knowledgeStateTables, knowledgeTables, knowledgeTerms } from "../db/schema.ts";
 import type { StateRow } from "./rows.ts";
 
 // The tables of a dictionary (#664): how a batch of them is stored and compared with the state in use. `entrance.ts` is the only caller.
 
 /** Tables whose old columns stand in memory at once: each may have 3 MB of them. */
-const COMPARED = 16;
+export const COMPARED = 16;
+/** Letters of a word of a description that is looked for: a longer one is no word. */
+const WORD_MAX = 64;
 
 /** A name as the search compares it. Whether a database tells upper and lower case apart, a list does not say. */
 export const foldName = (name: string) => name.normalize("NFC").toLowerCase();
+
+/** The words of a folded text: letters, digits and what stands inside a name. */
+export const wordsOf = (folded: string): string[] => folded.match(/[\p{L}\p{N}_]+/gu) ?? [];
 
 const sha256 = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -137,6 +140,7 @@ export async function storeTables(
           .values(fresh)
           .returning({ key: knowledgeTables.key, id: knowledgeTables.id });
   const stored = new Map(made.map(({ key, id }) => [key, id]));
+  await addTerms(tx, state.source, fresh);
   await tx.insert(knowledgeStateTables).values(
     keys.map((key) => ({
       state: state.id,
@@ -164,6 +168,9 @@ function rowOf(source: string, { columns, ...names }: DictionaryTable) {
     foldedKeys: [
       ...new Set(columns.filter(({ key }) => key === true).map((column) => foldName(column.name))),
     ],
+    foldedWords: [
+      ...new Set(columns.flatMap(({ description }) => wordsOf(foldName(description ?? "")))),
+    ].filter((word) => word.length >= DICTIONARY_PART_LENGTH && word.length <= WORD_MAX),
     // Not of the JSON as the database gives it back, which orders the fields its own way.
     fingerprint: sha256(columns.map(factsOf)),
   };
@@ -238,48 +245,36 @@ export async function closeReport(tx: Database, state: StateRow): Promise<Dictio
   return report;
 }
 
-/** Hits for a name in a state: exact names first, a key before other columns, then the names of tables that contain it. */
-export async function findTables(
-  db: Database,
-  state: string,
-  text: string | undefined,
-): Promise<{ readonly tables: DictionaryHit[]; readonly total: number }> {
-  const name = foldName(text ?? "");
-  const rank =
-    text === undefined
-      ? sql<number | null>`null::int`
-      : sql<number>`case when ${knowledgeTables.foldedName} = ${name} then 0 when ${name} = any(${knowledgeTables.foldedKeys}) then 1 when ${knowledgeTables.foldedColumns} @> array[${name}]::text[] then 2 else 3 end`;
-  const found = and(
-    eq(knowledgeStateTables.state, state),
-    text === undefined
-      ? undefined
-      : sql`(${knowledgeTables.foldedColumns} @> array[${name}]::text[] or strpos(${knowledgeTables.foldedName}, ${name}) > 0)`,
+/** One at a time for a source: nobody takes a name away that the other is just bringing in again. */
+const lockTerms = (tx: Database, source: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:knowledge-terms ${source}`}, 0))`,
   );
-  const rows = await db
-    .select({
-      key: knowledgeTables.key,
-      database: knowledgeTables.database,
-      schema: knowledgeTables.schema,
-      name: knowledgeTables.name,
-      columns: knowledgeTables.columnCount,
-      rank,
-      total: sql<number>`count(*) over ()`.mapWith(Number),
-    })
-    .from(knowledgeStateTables)
-    .innerJoin(knowledgeTables, eq(knowledgeTables.id, knowledgeStateTables.table))
-    .where(found)
-    .orderBy(
-      sql`${rank} nulls first`,
-      ...(text === undefined ? [] : [sql`length(${knowledgeTables.foldedName})`]),
-      knowledgeTables.foldedName,
-      knowledgeTables.key,
-    )
-    .limit(DICTIONARY_HITS);
-  return {
-    tables: rows.map(({ rank, total: _, ...hit }) => ({
-      ...hit,
-      match: rank === null ? null : (DICTIONARY_MATCHES[rank] ?? null),
-    })),
-    total: rows[0]?.total ?? 0,
-  };
+
+/** The names and words of new tables, as far as the dictionary does not have them. */
+async function addTerms(
+  tx: Database,
+  source: string,
+  rows: readonly { readonly foldedColumns: string[]; readonly foldedWords: string[] }[],
+): Promise<void> {
+  const terms = new Set(rows.flatMap((row) => [...row.foldedColumns, ...row.foldedWords]));
+  if (terms.size === 0) return;
+  await lockTerms(tx, source);
+  await tx.execute(
+    sql`insert into ${knowledgeTerms} (source, term) select ${source}, unnest(${sql.param([...terms])}::text[]) on conflict do nothing`,
+  );
+}
+
+/** Lets go of names and words that no table of the source has any more. */
+export async function dropTerms(db: Database, source: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockTerms(tx, source);
+    await tx.execute(
+      // `except` and not `not in`: that one looks through all names again for each of them once they do not fit into its memory.
+      sql`delete from ${knowledgeTerms} t using (
+          select ${knowledgeTerms.term} as term from ${knowledgeTerms} where ${knowledgeTerms.source} = ${source} except
+          select unnest(${knowledgeTables.foldedColumns} || ${knowledgeTables.foldedWords}) from ${knowledgeTables} where ${knowledgeTables.source} = ${source}
+        ) gone where t.source = ${source} and t.term = gone.term`,
+    );
+  });
 }

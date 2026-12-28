@@ -39,7 +39,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { findTables } from "./dictionary.ts";
+import { findTables } from "./dictionary-search.ts";
 import { openStateOf, seesState } from "./entrance.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
@@ -497,7 +497,7 @@ export class KnowledgeSourceService {
   ): Promise<DictionarySearchResponse> {
     const { state } = await this.readable(reader, id, prepared !== undefined);
     return {
-      ...(await findTables(this.db, state.id, text)),
+      ...(await findTables(this.db, { source: id, state: state.id }, text)),
       uploadedAt: state.createdAt.toISOString(),
     };
   }

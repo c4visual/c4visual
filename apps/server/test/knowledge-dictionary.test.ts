@@ -1,7 +1,7 @@
 // The data dictionary of a system (#664): storing, comparing, using and finding tables. Every name is invented.
 import type { DictionaryColumn, DictionaryTable } from "@c4visual/api-contract";
 import { expect, test } from "vitest";
-import { knowledgeStateTables, knowledgeTables } from "../src/db/schema.ts";
+import { knowledgeStateTables, knowledgeTables, knowledgeTerms } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
@@ -108,27 +108,92 @@ test("the preview says what is new, changed and gone, and a table keeps its addr
   expect(await w.server.db.$count(knowledgeStateTables)).toBe(3);
 });
 
-test("exact names come first: tables, then keys, then other columns, then parts of a table's name", async () => {
+const matches = ({ tables }: { tables: { name: string; match: string }[] }) =>
+  tables.map(({ name, match }) => [name, match]);
+
+test("whole names come first, then beginnings, then parts, then words of a description", async () => {
   const w = await world();
   await w.fill([
+    table("PARTNER", [column("X", { description: "Art der Kundengruppe" })]),
+    table("GROSSKUNDE", [column("X")]),
     table("KUNDENLISTE", [column("X")]),
     table("AUFTRAG", [column("Kunde")]),
     table("ADRESSE", [column("KUNDE", { key: true })]),
     table("Kunde", [column("NR", { key: true })]),
     table("ARTIKEL", [column("KUNDENNUMMER")]),
+    table("RABATT", [column("S_KUNDE_NR")]),
+    table("LAGER", [column("PLATZ")]),
   ]);
   await w.use(w.id);
-  const { tables, total } = await w.find("kunde");
-  expect(tables.map((hit: { name: string; match: string }) => [hit.name, hit.match])).toEqual([
+  const all = await w.find("kunde");
+  expect(matches(all)).toEqual([
     ["Kunde", "table"],
     ["ADRESSE", "key"],
     ["AUFTRAG", "column"],
-    ["KUNDENLISTE", "part"],
+    ["KUNDENLISTE", "begins"],
+    ["ARTIKEL", "begins"],
+    ["GROSSKUNDE", "part"],
+    ["RABATT", "part"],
+    ["PARTNER", "words"],
   ]);
-  expect(total).toBe(4);
-  expect((await w.find("%")).total).toBe(0);
-  const all = await w.call(w.viewer, "POST", `${w.id}/tables/search`, {});
-  expect(all.json.tables[0]).toMatchObject({ name: "ADRESSE", match: null });
+  expect(all.total).toBe(8);
+  expect(all.tables[6].found).toEqual([{ name: "S_KUNDE_NR", description: null }]);
+  expect(all.tables[7].found).toEqual([{ name: "X", description: "Art der Kundengruppe" }]);
+  // Below three letters whole names only.
+  expect(matches(await w.find("nr"))).toEqual([["Kunde", "key"]]);
+  const first = await w.call(w.viewer, "POST", `${w.id}/tables/search`, {});
+  expect(first.json.tables[0]).toMatchObject({ name: "ADRESSE", match: null, found: [] });
+});
+
+test("several words all have to be in a table, and a name with a space is one name, too", async () => {
+  const w = await world();
+  await w.fill([
+    table("PREIS", [column("KUNDE"), column("WERT", { description: "Rabatt in Prozent" })]),
+    table("KUNDE", [column("NR")]),
+    table("STAFFEL", [column("RABATT")]),
+    table("LISTE", [column("Kunden Rabatt")]),
+  ]);
+  await w.use(w.id);
+  expect(matches(await w.find("Rabatt Kunde"))).toEqual([
+    ["LISTE", "part"],
+    ["PREIS", "words"],
+  ]);
+  expect(matches(await w.find("kunden rabatt"))).toEqual([["LISTE", "column"]]);
+});
+
+test("umlauts are letters like others, and signs mean nothing but themselves", async () => {
+  const w = await world();
+  await w.fill([
+    table("Maße", [column("GRÖSSE", { description: "Größe in mm, 100 % genau" })]),
+    table("A_B", [column("X")]),
+    table("AXB", [column("X")]),
+  ]);
+  await w.use(w.id);
+  expect(matches(await w.find("größe"))).toEqual([["Maße", "words"]]);
+  expect(matches(await w.find("MASSE"))).toEqual([]);
+  expect(matches(await w.find("a_b"))).toEqual([["A_B", "table"]]);
+  for (const text of ["%", "%%%", "'; drop table", "\\", "{a,b}", '"'])
+    expect((await w.find(text)).total, text).toBe(0);
+});
+
+test("names that no table has any more leave the vocabulary, those of the list in use stay", async () => {
+  const w = await world();
+  const terms = async () =>
+    (await w.server.db.select().from(knowledgeTerms)).map(({ term }) => term).sort();
+  await w.fill([
+    table("A", [column("ALT", { description: "Altes Feld" })]),
+    table("B", [column("BLEIBT")]),
+  ]);
+  await w.use(w.id);
+  await w.fill([table("B", [column("BLEIBT")]), table("C", [column("NEU")])]);
+  await w.use(w.id);
+  expect(await terms()).toEqual(["alt", "altes", "bleibt", "feld", "neu"]);
+  const tidy = new KnowledgeTidy({ db: w.server.db, pictures: { drop: async () => {} } } as never);
+  await tidy.run();
+  expect(await terms()).toEqual(["bleibt", "neu"]);
+  await w.call(w.expert, "DELETE", w.id);
+  await tidy.run();
+  expect(await terms()).toEqual([]);
 });
 
 test("a batch is stored once and refused as a whole", async () => {

@@ -1111,13 +1111,31 @@ export const knowledgeTables = pgTable(
     foldedName: text("folded_name").notNull(),
     foldedColumns: text("folded_columns").array().notNull(),
     foldedKeys: text("folded_keys").array().notNull(),
+    /** The words of the descriptions of its columns, each once. */
+    foldedWords: text("folded_words").array().notNull().default([]),
     /** The SHA-256 of the columns: a table with another one has changed. */
     fingerprint: text("fingerprint").notNull(),
   },
   (table) => [
     index("knowledge_tables_source_idx").on(table.source),
     index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
+    index("knowledge_tables_words_idx").using("gin", table.foldedWords),
   ],
+);
+
+/**
+ * Every name of a column and every word of a description in the tables of a dictionary, once: what somebody typed is looked for here first, since an index over
+ * names finds whole ones only. Of the source and not of a state, so an entry may be left of a list that is gone; it finds no table then.
+ */
+export const knowledgeTerms = pgTable(
+  "knowledge_terms",
+  {
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: "cascade" }),
+    term: text("term").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.term] })],
 );
 
 /** The tables of a state. */

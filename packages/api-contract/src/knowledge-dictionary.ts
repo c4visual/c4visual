@@ -166,7 +166,10 @@ export const DictionaryTableKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a
 
 export type DictionaryTableKey = z.infer<typeof DictionaryTableKey>;
 
-/** `text`: a name, upper and lower case alike. Without it the tables in the order of their names. */
+/**
+ * `text`: a name, a part of one, or words, upper and lower case alike. Several words all have to be in a table, each in whatever place. Without it the tables in the
+ * order of their names.
+ */
 export const DictionarySearchRequest = z.strictObject({
   text: z.string().trim().min(1).max(DICTIONARY_LIMITS.name).optional(),
   /** In the open list instead of the one in use. */
@@ -179,16 +182,26 @@ export type DictionarySearchRequest = z.infer<typeof DictionarySearchRequest>;
 export const DICTIONARY_HITS = 50;
 
 /**
- * Why a table is a hit, the best first: `table` (it has the name), `key` and `column` (a key column or another one has it), `part` (the name of the table
- * contains the text).
+ * Why a table is a hit, the best first: `table` (it has the name), `key` and `column` (a key column or another one has it), `begins` and `part` (its name or that
+ * of a column begins with the text or contains it), `words` (the description of a column has a word with it). Of several words the weakest counts.
  */
-export const DICTIONARY_MATCHES = ["table", "key", "column", "part"] as const;
+export const DICTIONARY_MATCHES = ["table", "key", "column", "begins", "part", "words"] as const;
+
+/** From so many letters on a text is also looked for inside names and words. */
+export const DICTIONARY_PART_LENGTH = 3;
+
+/** Columns a hit names, to show why it is one. */
+export const DICTIONARY_FOUND = 3;
 
 export const DictionaryHit = z.object({
   key: DictionaryTableKey,
   ...named,
   columns: count,
   match: z.enum(DICTIONARY_MATCHES).nullable(),
+  /** The first columns that have the text in their name or description. */
+  found: z
+    .array(z.object({ name: z.string(), description: z.string().nullable() }))
+    .max(DICTIONARY_FOUND),
 });
 
 export type DictionaryHit = z.infer<typeof DictionaryHit>;
