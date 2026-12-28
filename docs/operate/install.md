@@ -726,7 +726,7 @@ Check it from another machine. It must answer 404, and `docker compose logs c4vi
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://c4visual.example.com/internal/knowledge/jobs/wait
 ```
 
-**Large files for the container.** Once files can be uploaded for it, they go through the proxy and the server to the container, up to 100 MB each. C4visual stores
+**Large files for the container.** Files for knowledge sources go through the proxy and the server to the container, up to 100 MB each. C4visual stores
 such a file nowhere, but a proxy may:
 
 - **nginx** refuses it with 413 at the example's limit, and with a higher limit alone it collects the whole file on its own disk first. Set

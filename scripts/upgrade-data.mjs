@@ -316,7 +316,21 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
     VALUES ('element:erp','smoke-removed','wiki.example.com','${"cd".repeat(32)}',now());`);
   // What the app counts along with each page: two of five bytes.
   await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
-  return { id, key, dictionary: await seedDictionary({ request, sql }, cookie, userId) };
+  return {
+    ...{ id, key, dictionary: await seedDictionary({ request, sql }, cookie, userId) },
+    confirmed: await seedConfirmation({ request, sql }, cookie, { id, userId }),
+  };
+}
+
+/** Who used which files on what answers (#661); `false` from a release without it. */
+async function seedConfirmation({ request, sql }, cookie, { id, userId }) {
+  const files = await request("GET", `/api/v1/knowledge/sources/${id}/files`, { cookie });
+  if (files.status !== 200) return false;
+  const answers = { basis: "licence", text: "CC BY 4.0", ai: false, rightsHolder: "Smoke AG" };
+  const used = [{ name: "smoke.pdf", version: null, edition: null, copyConfirmed: true }];
+  await sql(`INSERT INTO knowledge_confirmations(source,by,by_name,at,answers,files)
+    VALUES ('${id}','${userId}','Smoke',now(),'${JSON.stringify(answers)}','${JSON.stringify(used)}');`);
+  return true;
 }
 
 /** A dictionary of one table in use (#664), and its id; `null` from a release without them. */
@@ -365,7 +379,12 @@ async function seedDictionary({ request, sql }, cookie, userId) {
 }
 
 /** What {@link seedKnowledge} left: readers see the state in use, and the prepared one still waits. */
-export async function checkKnowledge({ request, check }, cookie, { id, key, dictionary }, label) {
+export async function checkKnowledge(
+  { request, check },
+  cookie,
+  { id, key, dictionary, confirmed },
+  label,
+) {
   const at = `/api/v1/knowledge/sources/${id}`;
   const page = await request("GET", `${at}/pages/${key}`, { cookie });
   const open = await request("GET", `${at}/state`, { cookie });
@@ -373,6 +392,13 @@ export async function checkKnowledge({ request, check }, cookie, { id, key, dict
     page.json?.title === "Smoke in use" && open.json?.status === "complete",
     `${label}: a knowledge source shows its page, and a prepared state still waits`,
   );
+  if (confirmed) {
+    const files = await request("GET", `${at}/files`, { cookie });
+    check(
+      files.json?.confirmed?.files[0]?.name === "smoke.pdf",
+      `${label}: who confirmed the files of a source is still known`,
+    );
+  }
   if (!dictionary) return;
   const found = await request("POST", `/api/v1/knowledge/sources/${dictionary}/tables/search`, {
     cookie,

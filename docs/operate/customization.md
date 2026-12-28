@@ -185,6 +185,11 @@ Seven limits hold for the sources. For the first four each default is also the h
   one that nobody needs makes room about a minute later. The database and each dump of it grow with the sources, so plan the disk and
   the backups for them.
 
+**What comes out of a PDF file.** Headings, lists, tables and pictures come from the marks the file has, otherwise from where the text stands. A table that is not certain stays as it is printed, line by line.
+A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
+files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
+the names of their rows.
+
 ### Git pushes
 
 `C4V_GIT_MAX_PUSH_MB` (1 to 10240, default 100) caps the size of one git push. git refuses a

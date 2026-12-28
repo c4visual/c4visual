@@ -199,6 +199,11 @@ Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellu
   Quellen schafft es nach etwa einer Minute Platz, eine Quelle zu löschen, die niemand mehr braucht. Die Datenbank und jeder Dump wachsen
   mit den Quellen; planen Sie Speicherplatz und Sicherungen dafür ein.
 
+**Was aus einer PDF-Datei wird.** Überschriften, Listen, Tabellen und Bilder kommen aus den Angaben in der Datei, sonst aus der Anordnung des Textes. Eine Tabelle, die nicht eindeutig ist, bleibt Zeile für Zeile so stehen, wie
+sie gedruckt ist. Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
+Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+
 ### Git-Pushs
 
 `C4V_GIT_MAX_PUSH_MB` (1 bis 10240, Voreinstellung 100) begrenzt die Größe eines Git-Pushs. Git

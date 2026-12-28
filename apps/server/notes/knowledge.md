@@ -41,6 +41,18 @@ One source can be read by its id (`knowledgeSource`): the address of a page in t
 **Persons** as for approvals: the account's id, `null` once the account is gone, beside the name of that day, which stays. So it can still be said
 who answered on what basis a copy is kept.
 
+**The files of an upload** (`files.ts`, #661): one prepared state with a row for each file (`knowledge_state_files`), one of which is read at a time.
+
+- **A file is there as a whole or not at all.** `begin` remembers what the state counted before it (`before`); when its job fails, its pages, its pictures and what it brought into the report go in the transaction that ends the job. Leaving out is the same step
+  (`takeAway`), with what the file itself had counted (`report`). A limit of the install ends the file, not the state (`"stays-open"`).
+- **The state stays `filling` until somebody uses it.** `use` completes it in its own transaction (`complete`), so until then everything can be corrected, and „seen“ refuses whoever looked at something older. The numbers before that are `compareEdition`, which only reads.
+- **Nothing is changed while a file is being read** (`conflict`): the row's `before` would no longer be true.
+- **Title, version and day of the edition stand on the pages.** A correction makes new rows for them (`renamePages`), never changes one: the state in use may share it. The database keeps `original` in an order of its own, so the fingerprint is made of the parts in
+  the order they were sent.
+- **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by the next file.
+- **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
+- What the container says is not believed: pages count on from 1, and at the end their number has to be the one the reader gives.
+
 **What a source hangs on** (`anchors.ts`): the key of a system or module, in whichever open version has it (`main` and the scenarios; a snapshot stays for ever and a
 proposal is no version yet, so neither counts). It follows a rename made in the app on `main`, together with `responsible` and the pages taken out for good. One in a scenario is followed only
 when no other open version has the key; otherwise the merge brings it. A push tells nobody of a rename. A source whose key is nowhere is `homeless` and waits for the Experts
