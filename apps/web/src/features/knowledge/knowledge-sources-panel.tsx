@@ -15,8 +15,8 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
-import { formatIsoDate } from "../portfolio/portfolio";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { findElement } from "../views/text";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
@@ -223,7 +223,7 @@ function SourceCard(props: {
           : t("knowledge.live", {
               count: live.pages,
               number: number.format(live.pages),
-              date: formatIsoDate(live.since.slice(0, 10), locale),
+              date: formatDate(locale, live.since),
             })}
         {live?.incomplete === true && ` ${t("knowledge.incomplete")}`}
       </p>
@@ -360,7 +360,7 @@ function PreparedState(props: {
       <p className="m-0 font-semibold">
         {t(`knowledge.state.${open.status}`, {
           by,
-          date: formatIsoDate(open.since.slice(0, 10), locale),
+          date: formatDate(locale, open.since),
         })}
       </p>
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}

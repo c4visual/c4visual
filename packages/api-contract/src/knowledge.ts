@@ -458,6 +458,8 @@ export const KnowledgePage = z.object({
   unread: z.enum(KNOWLEDGE_UNREAD_CODES).nullable(),
   /** The pages above it, the top one first. */
   above: z.array(z.object({ key: KnowledgePageKey, title: z.string() })),
+  /** How many pages stand right below it. */
+  children: count,
   original: KnowledgeOriginal,
   version: z.string().nullable(),
   date: z.string().nullable(),

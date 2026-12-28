@@ -23,6 +23,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
 import { refDisplayKind } from "../../lib/refs";
 import { cn } from "../../lib/utils";
+import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { MarkdownView, type PageLink, useMarkdownTree } from "../documents/document-markdown";
 import { HeaderButtonIcon } from "../element/element-rail";
@@ -35,13 +36,16 @@ import {
   type KnowledgeReading,
   knowledgePageQuery,
   knowledgeSourceQuery,
+  useFreshTree,
   useKnowledgeRights,
   useKnowledgeWrites,
 } from "./knowledge-data";
 import { KnowledgeTree, type PageOnTheWay } from "./knowledge-tree";
 import { originalText } from "./original";
 
-const isGone = (error: unknown) => error instanceof ApiRequestError && error.code === "not_found";
+/** Not there, or an address that was cut off and can never be: trying again helps neither. */
+const isGone = (error: unknown) =>
+  error instanceof ApiRequestError && ["not_found", "bad_request"].includes(error.code);
 
 const CARD = "min-w-0 rounded-xl border border-border bg-surface";
 
@@ -67,8 +71,10 @@ export function KnowledgeReaderPage(props: {
     // The tree keeps its mark until the next page is there; the text does not stay.
     placeholderData: keepPreviousData,
   });
-  /** Taken out a moment ago: said where the page was, since the tree shows no trace of it. */
-  const [removed, setRemoved] = useState(false);
+  useFreshTree(props.source, key !== undefined && isGone(page.error));
+  /** The page taken out a moment ago: said on the page of the source until another one is opened. */
+  const [removed, setRemoved] = useState<string>();
+  if (removed !== undefined && key !== undefined && key !== removed) setRemoved(undefined);
 
   if (isDemo || isGone(source.error))
     return <Nothing currentRef={currentRef}>{t("knowledge.page.sourceGone")}</Nothing>;
@@ -94,7 +100,10 @@ export function KnowledgeReaderPage(props: {
   const way: PageOnTheWay[] =
     key === undefined || page.data === undefined || isGone(page.error)
       ? []
-      : [...page.data.above, { key: page.data.key, title: page.data.title }];
+      : [
+          ...page.data.above.map((one) => ({ ...one, children: 1 })),
+          { key: page.data.key, title: page.data.title, children: page.data.children },
+        ];
   return (
     <Reader
       currentRef={currentRef}
@@ -104,8 +113,8 @@ export function KnowledgeReaderPage(props: {
       pageKey={key}
       way={way}
       page={shown}
-      removed={key === undefined && removed}
-      onRemoved={() => setRemoved(true)}
+      removed={key === undefined && removed !== undefined}
+      onRemoved={setRemoved}
     >
       {!hasPages ? (
         <PanelMessage>{t("knowledge.empty")}</PanelMessage>
@@ -203,7 +212,7 @@ function Reader(props: {
   readonly way: readonly PageOnTheWay[];
   readonly page: KnowledgePage | undefined;
   readonly removed: boolean;
-  readonly onRemoved: () => void;
+  readonly onRemoved: (page: string) => void;
   /** What stands in the card while there is no page. */
   readonly children: ReactNode;
 }) {
@@ -220,19 +229,22 @@ function Reader(props: {
     readonly at: string | undefined;
     readonly open: boolean;
   }>();
-  const showsTree = chosen?.at === pageKey ? chosen?.open === true : pageKey === undefined;
+  const showsTree =
+    chosen !== undefined && chosen.at === pageKey ? chosen.open : pageKey === undefined;
   const treeId = useId();
   const text = useRef<HTMLElement>(null);
   // A link in the text goes with the text, one in the tree with the tree on a phone: whoever pressed it goes on in the new page.
-  const last = useRef(page?.key);
+  const last = useRef(pageKey);
   useEffect(() => {
+    if (pageKey === undefined) last.current = undefined;
     if (page === undefined || page.key === last.current) return;
-    const isFirst = last.current === undefined;
     last.current = page.key;
     const { activeElement } = document;
-    if (!isFirst && (activeElement === null || activeElement === document.body))
+    // A browser takes the focus from what is hidden only with its next picture.
+    const isHidden = activeElement?.checkVisibility?.() === false;
+    if (activeElement === null || activeElement === document.body || isHidden)
       text.current?.focus({ preventScroll: true });
-  }, [page]);
+  }, [page, pageKey]);
   const kind = refDisplayKind(currentRef);
   const original = page?.original.kind === "web" ? safeHref(page.original.url) : undefined;
   return (
@@ -275,6 +287,7 @@ function Reader(props: {
                 <RemovePage
                   currentRef={currentRef}
                   reading={reading}
+                  kind={source.details?.kind}
                   page={page}
                   onRemoved={props.onRemoved}
                 />
@@ -325,7 +338,7 @@ function Reader(props: {
           className={cn(CARD, "flex-1 outline-none")}
           data-knowledge-page={page?.key}
         >
-          <About source={source} page={page} model={model} />
+          <About source={source} prepared={reading.prepared} page={page} model={model} />
           {page === undefined ? (
             <div role="status" className="sm:px-1.5">
               {props.children}
@@ -423,6 +436,7 @@ function Trail(props: {
 /** What ADR-0053 §7 asks of every page, in words: whose it is, how far it can be trusted, and what is missing. */
 function About(props: {
   readonly source: KnowledgeSource;
+  readonly prepared: boolean;
   readonly page: KnowledgePage | undefined;
   readonly model: CompanyModel | undefined;
 }) {
@@ -435,25 +449,40 @@ function About(props: {
   const found = model && findElement(model, source.element);
   const element = found?.kind === "system" || found?.kind === "module" ? found : undefined;
   const system = model && element && findElement(model, systemOf(model, element.key));
-  const lifecycle = model && system && portfolioValue(model, system, "lifecycle");
+  /** The word for a lifecycle; `undefined` when it says none. */
+  const lifecycleOf = (one: typeof system) => {
+    const value = model && one && portfolioValue(model, one, "lifecycle");
+    return value === undefined
+      ? undefined
+      : portfolioWord(pt, model as CompanyModel, "lifecycle", value);
+  };
+  const ofModule = element?.kind === "module" ? lifecycleOf(element) : undefined;
   const names =
     element === undefined
       ? t("knowledge.notHere")
       : system === undefined || system.key === element.key
         ? element.name
         : `${system.name} · ${element.name}`;
+  const open = details.maintenance?.open;
+  // Of what is read here: a prepared state beside a complete one can be incomplete, and the other way round.
+  const isIncomplete = props.prepared ? open?.status === "stopped" : details.live?.incomplete;
+  const state =
+    props.prepared && open?.status === "filling"
+      ? t("knowledge.page.filling")
+      : isIncomplete === true
+        ? t("knowledge.incomplete")
+        : undefined;
   const isExcerpt = page !== undefined && (details.kind === "wiki" || page.lost.length > 0);
   const facts: [string, string][] = [
     ...(model === undefined
       ? []
       : ([
           [t("knowledge.field.element"), names],
-          [
-            t("knowledge.page.lifecycle"),
-            lifecycle === undefined
-              ? t("knowledge.unknown")
-              : portfolioWord(pt, model, "lifecycle", lifecycle),
-          ],
+          [t("knowledge.page.lifecycle"), lifecycleOf(system) ?? t("knowledge.unknown")],
+          // A module can be on its way out before its system is.
+          ...(ofModule === undefined
+            ? []
+            : ([[t("knowledge.page.lifecycleOfModule"), ofModule]] satisfies [string, string][])),
         ] satisfies [string, string][])),
     [t("knowledge.page.source"), source.name],
     [t("knowledge.field.publisher"), t(`knowledge.publisher.${details.publisher}`)],
@@ -469,7 +498,7 @@ function About(props: {
   ];
   function dateText(): string {
     if (page === undefined) return "";
-    const read = formatIsoDate(page.readAt.slice(0, 10), locale);
+    const read = formatDate(locale, page.readAt);
     const day = page.date === null ? undefined : formatIsoDate(page.date, locale);
     // Never „Stand“: an old manual brought in today is not of today (ADR-0053 §7).
     if (details?.kind === "wiki")
@@ -496,7 +525,7 @@ function About(props: {
         </p>
       )}
       {details.ended && <p className="m-0 mt-1">{t("knowledge.page.ended")}</p>}
-      {details.live?.incomplete === true && <p className="m-0 mt-1">{t("knowledge.incomplete")}</p>}
+      {state !== undefined && <p className="m-0 mt-1">{state}</p>}
       <dl className="m-0 mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
@@ -589,8 +618,9 @@ function Removed() {
 function RemovePage(props: {
   readonly currentRef: string;
   readonly reading: KnowledgeReading;
+  readonly kind: "files" | "wiki" | undefined;
   readonly page: KnowledgePage;
-  readonly onRemoved: () => void;
+  readonly onRemoved: (page: string) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -598,21 +628,20 @@ function RemovePage(props: {
   const [asking, setAsking] = useState(false);
   const { currentRef, reading, page } = props;
   const remove = () =>
-    removePage.mutate(
-      { reading, page: page.key },
-      {
-        onSuccess: () => {
-          props.onRemoved();
-          void navigate({
-            to: "/r/$ref/e/knowledge/$source",
-            params: { ref: currentRef, source: reading.source },
-            search: reading.prepared ? { prepared: true } : {},
-            // Back must not lead to a page that is gone.
-            replace: true,
-          });
-        },
+    removePage.mutate({
+      reading,
+      page: page.key,
+      onRemoved: () => {
+        props.onRemoved(page.key);
+        void navigate({
+          to: "/r/$ref/e/knowledge/$source",
+          params: { ref: currentRef, source: reading.source },
+          search: reading.prepared ? { prepared: true } : {},
+          // Back must not lead to a page that is gone.
+          replace: true,
+        });
       },
-    );
+    });
   return (
     <>
       <Button
@@ -627,7 +656,9 @@ function RemovePage(props: {
       {asking && (
         <Confirm
           title={t("knowledge.page.removeTitle", { title: page.title })}
-          text={t("knowledge.page.removeText")}
+          text={t(
+            props.kind === "files" ? "knowledge.page.removeTextFile" : "knowledge.page.removeText",
+          )}
           action={t("knowledge.page.remove")}
           error={removePage.isError && t("knowledge.page.removeError")}
           busy={removePage.isPending}

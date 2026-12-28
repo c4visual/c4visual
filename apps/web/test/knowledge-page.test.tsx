@@ -28,7 +28,7 @@ const FILES = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
   [
     "catalog/catalog.c4v",
-    'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n  properties {\n    lifecycle "phase_out"\n  }\n  module einkauf "Einkauf" {}\n}\n',
+    'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n  properties {\n    lifecycle "phase_out"\n  }\n  module einkauf "Einkauf" {\n    properties {\n      lifecycle "end_of_life"\n    }\n  }\n  module lager "Lager" {}\n}\n',
   ],
 ]);
 let result: CompileResult;
@@ -64,6 +64,7 @@ const page = (digit: string, over: Partial<KnowledgePage> = {}): KnowledgePage =
   text: `Text of ${digit}`,
   unread: null,
   above: [],
+  children: 0,
   original: { kind: "web", url: `https://wiki.example.com/${digit}` },
   version: null,
   date: null,
@@ -90,8 +91,10 @@ function server(options: {
   const one = "source" in options ? options.source : source();
   const levels = options.levels ?? { top: [[row("a")]] };
   const asked: string[] = [];
+  /** While set, the tree waits for it: a slow answer after a page is gone. */
+  const slow: { tree?: Promise<void> } = {};
   const failing = new Set<string>();
-  const routes = ({ method, url }: ApiRequest): Response | undefined => {
+  const routes = async ({ method, url }: ApiRequest): Promise<Response | undefined> => {
     if (!url.startsWith(API)) return undefined;
     asked.push(`${method} ${url.replace(API, "")}`);
     const { pathname, searchParams } = new URL(url, "http://localhost");
@@ -99,6 +102,7 @@ function server(options: {
     if (failing.delete(`${method} ${path}`)) return apiErrorResponse(400, "bad_request");
     if (path === "") return one === undefined ? apiErrorResponse(404, "not_found") : json(200, one);
     if (path === "/pages") {
+      await slow.tree;
       const parts = levels[searchParams.get("parent")?.[0] ?? "top"] ?? [[]];
       const part = Number(searchParams.get("after") ?? 0);
       const next = part + 1 < parts.length ? String(part + 1) : null;
@@ -110,7 +114,10 @@ function server(options: {
     pages = pages.filter((some) => some !== found);
     return new Response(null, { status: 204 });
   };
-  return { routes, asked, failing };
+  const take = (digit: string) => {
+    pages = pages.filter((some) => some.key !== key(digit));
+  };
+  return { routes, asked, failing, slow, take };
 }
 
 async function open(
@@ -189,8 +196,9 @@ test("a page of a file names its edition and its place, and is no excerpt while 
     }),
   );
   expect(fact("System oder Modul")).toBe("ERP · Einkauf");
-  // A module has no lifecycle of its own.
+  // Each has its own: the module goes before its system does.
   expect(fact("Lebenszyklus des Systems")).toBe("Auslaufend");
+  expect(fact("Lebenszyklus des Moduls")).toBe("Abgekündigt");
   expect(fact("Rechteinhaber")).toBe("Unbekannt");
   expect(fact("Lizenz oder Bedingungen")).toBe("Unbekannt");
   expect(fact("Beschriebene Version")).toBe("7.2");
@@ -345,11 +353,59 @@ test("the button for phones shows the tree, and the page chosen in it hides it a
   expect(show.getAttribute("aria-expanded")).toBe("false");
 });
 
+test("a page that stands apart in the tree opens what is below it", async () => {
+  const api = server({
+    pages: [page("d", { children: 1 })],
+    levels: { top: [[row("a")], [row("d", 1)]], d: [[row("e")]] },
+  });
+  await open(api, at("d"));
+  expect(await within(tree()).findByRole("link", { name: "Page e" })).toBeDefined();
+});
+
+test("without a page the tree is there on a phone, too", async () => {
+  const { user } = await open(server({}), HOME);
+  const hide = within(tree()).getByRole("button", { name: "Inhaltsverzeichnis ausblenden" });
+  expect(hide.getAttribute("aria-expanded")).toBe("true");
+  await user.click(hide);
+  expect(hide.getAttribute("aria-expanded")).toBe("false");
+});
+
 test("from the tree a keyboard reaches the text in one step", async () => {
   const { user } = await open(server({}));
   within(tree()).getByRole("button", { name: "Zum Text der Seite" }).focus();
   await user.keyboard("{Enter}");
   expect(document.activeElement).toBe(article());
+});
+
+test("the question about a page of a file does not promise that nothing comes back", async () => {
+  await open(server({ source: source({ kind: "files" }) }), at("a"), {
+    session: session({ role: "expert" }),
+    preferences: { audience: "expert" },
+  });
+  screen.getByRole("button", { name: "Seite endgültig entfernen" }).click();
+  const text = (await screen.findByRole("dialog")).textContent;
+  expect(text).toContain("jede Seite mit demselben Text");
+  expect(text).toContain("nennt der vorbereitete Stand die Stelle");
+  expect(text).not.toContain("Kein neuer Stand");
+});
+
+test("a page somebody else took out meanwhile leaves the tree, too, with its title", async () => {
+  const levels: Record<string, KnowledgeTreePage[][]> = { top: [[row("a"), row("b")]] };
+  const api = server({ pages: [page("a"), page("b")], levels });
+  const { user } = await open(api);
+  api.take("b");
+  levels.top = [[row("a")]];
+  await user.click(within(tree()).getByRole("link", { name: "Page b" }));
+  await reads("Diese Seite gibt es in der Wissensquelle nicht mehr.");
+  await waitFor(() => expect(within(tree()).queryByRole("link", { name: "Page b" })).toBeNull());
+});
+
+test("an address that was cut off is one of no page", async () => {
+  const api = server({});
+  api.failing.add("GET /pages/abc");
+  await open(api, `${HOME}/abc`);
+  await reads("Diese Seite gibt es in der Wissensquelle nicht mehr.");
+  expect(screen.queryByRole("button", { name: "Erneut versuchen" })).toBeNull();
 });
 
 test("a page that is gone leads to its source, and a source that is gone says so", async () => {
@@ -371,6 +427,16 @@ test("the demo company shows no source of the install and asks for none", async 
   await open(api, at("a", "demo/main"));
   expect(screen.getByText(/^Diese Wissensquelle gibt es hier nicht/)).toBeDefined();
   expect(api.asked).toEqual([]);
+});
+
+test.each([
+  ["stopped", "Unvollständig: Das Lesen kam nicht bis zum Ende."],
+  ["filling", "Dieser Stand wird gerade noch vorbereitet"],
+] as const)("a prepared state that is %s says so", async (status, text) => {
+  const prepared = preparedFor(true);
+  const maintenance = prepared?.open ? { ...prepared, open: { ...prepared.open, status } } : null;
+  await open(server({ source: source({ maintenance }) }), `${at("a")}?prepared=true`);
+  expect(about().textContent).toContain(text);
 });
 
 test("a source without pages says so and shows no tree", async () => {
@@ -416,11 +482,18 @@ test.each([
 });
 
 test("a prepared state is marked, asks for its own pages, and its links stay in it", async () => {
-  const api = server({ source: source({ live: null, maintenance: preparedFor(true) }) });
+  const api = server({
+    source: source({
+      live: { state: STATE, pages: 5, since: AT, incomplete: true },
+      maintenance: preparedFor(true),
+    }),
+  });
   await open(api, `${at("a")}?prepared=true`, { session: session({ role: "expert" }) });
   expect(screen.getByText(/^Dieser Stand ist nur vorbereitet/)).toBeDefined();
   expect(api.asked).toContain(`GET /pages/${key("a")}?prepared=true`);
   expect(api.asked).toContain("GET /pages?prepared=true");
+  // Of the prepared state, not of the one in use.
+  expect(about().textContent).not.toContain("Unvollständig");
   expect(within(tree()).getByRole("link", { name: "Page a" }).getAttribute("href")).toContain(
     "prepared=true",
   );
@@ -441,7 +514,10 @@ test.each([
 });
 
 test("taking a page out for good asks first, says when it failed, and leaves for the source", async () => {
-  const api = server({});
+  const api = server({
+    pages: [page("a"), page("b")],
+    levels: { top: [[row("a"), row("b")]] },
+  });
   const { user, router } = await open(api, at("a"), {
     session: session({ role: "expert" }),
     preferences: { audience: "expert" },
@@ -454,9 +530,24 @@ test("taking a page out for good asks first, says when it failed, and leaves for
   ).toBeDefined();
   await user.click(dialog.getByRole("button", { name: "Seite endgültig entfernen" }));
   expect((await dialog.findByRole("alert")).textContent).toContain("konnte nicht entfernt werden");
+  // The page is known to be gone long before the tree is there again.
+  const tree = Promise.withResolvers<void>();
+  api.slow.tree = tree.promise;
   await user.click(dialog.getByRole("button", { name: "Seite endgültig entfernen" }));
   const note = await screen.findByText("Die Seite wurde endgültig entfernt.");
   expect(router.state.location.pathname).toBe(HOME);
   await waitFor(() => expect(document.activeElement?.contains(note)).toBe(true));
   expect(screen.queryByText("Text of a")).toBeNull();
+  tree.resolve();
+  // It was about that moment: after another page it does not come back.
+  await user.click(
+    await within(document.querySelector("nav[data-knowledge-tree]") as HTMLElement).findByRole(
+      "link",
+      { name: "Page b" },
+    ),
+  );
+  await reads("Text of b");
+  await user.click(screen.getByRole("link", { name: "Hersteller-Wiki" }));
+  await reads("Wählen Sie eine Seite im Inhaltsverzeichnis.");
+  expect(screen.queryByText("Die Seite wurde endgültig entfernt.")).toBeNull();
 });

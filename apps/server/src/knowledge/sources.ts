@@ -410,6 +410,7 @@ export class KnowledgeSourceService {
       text: page.text,
       unread: page.unread,
       above: await this.above(state.id, place.below),
+      children: place.children,
       original: page.original,
       version: page.version,
       date: page.date,

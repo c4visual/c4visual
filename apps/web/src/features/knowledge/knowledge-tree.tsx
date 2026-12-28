@@ -16,6 +16,8 @@ import { type KnowledgeReading, knowledgeLevelQuery } from "./knowledge-data";
 export interface PageOnTheWay {
   readonly key: string;
   readonly title: string;
+  /** Whether pages stand below it. */
+  readonly children: number;
 }
 
 interface Tree {
@@ -107,13 +109,7 @@ function Level(props: {
         </li>
       )}
       {apart !== undefined && (
-        <Entry
-          key={`apart ${apart.key}`}
-          tree={tree}
-          // Something stands below it when it is only on the way; of the page itself the page tells.
-          page={{ ...apart, children: depth < tree.way.length - 1 ? 1 : 0 }}
-          depth={depth}
-        />
+        <Entry key={`apart ${apart.key}`} tree={tree} page={apart} depth={depth} />
       )}
     </ul>
   );

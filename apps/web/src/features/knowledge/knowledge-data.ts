@@ -15,6 +15,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
@@ -147,6 +148,21 @@ export async function saveSource(
   }
 }
 
+interface RemovePageInput {
+  readonly reading: KnowledgeReading;
+  readonly page: string;
+  /** Runs before anything is loaded again. */
+  readonly onRemoved: () => void;
+}
+
+/** Loads the tree of a source again: a page in it is gone, and its title may be what had to go. */
+export function useFreshTree(source: string, isStale: boolean) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (isStale) void client.invalidateQueries({ queryKey: [...KEY, "level", source] });
+  }, [client, source, isStale]);
+}
+
 /** Each loads the lists again, also after a refusal: somebody else may have been faster. */
 export function useKnowledgeWrites() {
   const client = useQueryClient();
@@ -196,17 +212,13 @@ export function useKnowledgeWrites() {
     onSettled,
   });
   const removePage = useMutation({
-    mutationFn: ({
-      reading,
-      page,
-    }: {
-      readonly reading: KnowledgeReading;
-      readonly page: string;
-    }) =>
+    mutationFn: ({ reading, page }: RemovePageInput) =>
       callApi(ROUTES.removeKnowledgePage, {
         params: { id: reading.source, page },
         query: which(reading),
       }),
+    // Here and not beside `mutate`: that one is dropped when the button goes, and the page may be loaded again as gone first.
+    onSuccess: (_, { onRemoved }) => onRemoved(),
     onSettled,
   });
   return { save, remove, move, use, refuse, removePage };

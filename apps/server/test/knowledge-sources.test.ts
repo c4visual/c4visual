@@ -111,7 +111,7 @@ test("with 'no' a token learns the name and nothing else; a change holds with th
     details: null,
   });
   const read = await w.call(w.viewer, "GET", `${id}/pages/${pageKey("a")}`);
-  expect(read.json.links).toEqual([pageKey("b")]);
+  expect(read.json).toMatchObject({ links: [pageKey("b")], above: [], children: 0 });
   const [picture] = read.json.pictures;
   expect(picture).toMatchObject({
     hash: added.hash,
