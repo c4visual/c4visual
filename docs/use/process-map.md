@@ -103,6 +103,41 @@ department that owns this step links it to that process, also when it is not the
 - In **Management** mode the map shows no hints, only what the departments declared. Switch to
   **Key user** or **Expert** at the top to see them.
 
+## See what helps next
+
+A click on the maturity badge opens the panel below the map. At its top, **What helps next?** names at most three steps that bring one process
+after the other to the point where people can rely on it. Each says what to do, which department or whether IT does it, and what it is good for.
+
+![What helps next: three steps for the Maschinenauftrag, each with a button and Put aside](../img/process-map-next-steps-en.png "Three steps, each for another process. The button leads to where it is done.")
+
+A process is there when it meets six points. **Where the processes stand** shows them for every process, in the order of the flow:
+
+| Point | Met when |
+|---|---|
+| **Described** | It has a diagram or steps |
+| **Responsible** | It says who answers for it ([Say who answers for a process](keep-your-department-current.md#say-who-answers-for-a-process)) |
+| **Approved** | Its review status is **Approved** |
+| **Has an instruction** | An instruction describes it, one of its steps, or a process that one of its steps calls |
+| **Instruction approved** | The department that owns the instruction has approved its text |
+| **Still right** | No step has changed since, and no reader's report is open. A report counts for every process, also where the rest does not apply |
+
+A point **does not apply** where nobody can judge it here: an instruction that lies in another system, a department that is never told about missing instructions,
+a process without an instruction for **Still right**, or a company with its own words for the review status. It is **not known** when the state could not be loaded or a text cannot be read. Neither counts as open.
+
+**Why the steps come in this order**
+
+1. *What was right and is no longer:* a changed step, a reader's report, a process that needs rework. People may be working by it right now.
+2. *What is nearly done:* the process with the fewest open points, and of two alike the earlier in the flow. One that people can rely on helps more than five half done.
+3. *A stage without a process.*
+
+**What is it about just now?** changes only the order within these rules. **A system is being replaced** puts the processes with a step in that system
+first, **Knowledge sits with single people** those with a step of a role of only one person. The choice stands in the address, so a link shows others the same.
+
+**Put aside** hides a step for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes. Whoever may not
+do a step reads who can. **Management** mode and snapshots show the steps and the table without buttons.
+
+The steps are no grade: there is no figure for a department or the company, and the maturity score below stays as it is.
+
 ## Read the maturity score
 
 The badge at the start of the row above the map, such as **Maturity 8.6 / 10**, is the value
@@ -112,7 +147,7 @@ value stream without stages or without a placed core process shows **Maturity: n
 yet**. [Value streams and hand-offs](../model/value-streams.md#the-maturity-score) explains
 every rule.
 
-A click on the badge opens the panel below the map:
+Below the next steps the panel shows the score:
 
 | Part | Shows |
 |---|---|
@@ -126,7 +161,7 @@ also see what costs points.
 
 In the demo company the Maschinenauftrag scores 8.6: complete in **Consistency**, high in
 **Coverage**, **Flow continuity** and **Target fit**, low in **Steering**, since no process has a
-lifecycle yet and one names nobody who answers for it.
+lifecycle yet and two name nobody who answers for them.
 
 **Target fit** counts the steps that run in a system the value stream's target expects. Its
 weight is a share: beside it each dimension counts a little less (**Weight 17 %** instead of 20 %).

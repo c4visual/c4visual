@@ -586,6 +586,7 @@ not be renamed or narrowed without updating this table.
 | 23 | Word files | `writes/word-import.spec.ts`: "ten Word files become proposals of a scenario and are accepted together", "on a phone the page never scrolls sideways" |
 | 25 | Warnings about missing work instructions | `writes/instruction-warnings.spec.ts`: "an admin switches a department's warning off; the process page still says what is missing" (one save, Vertrieb's finding on `main` goes and comes back, 390 px without sideways scrolling) |
 | 27 | A wiki as a knowledge source | `writes/knowledge-site.spec.ts`: an Expert looks at an invented wiki, is told no for a forbidden page, has the rest read by the knowledge container and uses it; an invented MediaWiki over its interface, with a redirect that leads inside and a picture above its licence |
+| 28 | What helps a value stream next | `demo-case/next-steps.spec.ts` (same stack, on a scenario of its own): the three steps of the Maschinenauftrag, one of them done, the next in its place, one put aside |
 | 26 | Purchasing revises with the AI | `demo-case/ai-drafts.spec.ts` (same stack; the `--demo` stack has the stand-in AI, off until this spec turns it on): in a copy of the demo's scenario a Key-User has the instruction and the test case at „Bestellung anlegen“ revised for the new ERP, settles the open points, approves both, and has a further test case drafted for an exception; then all three and the process's test cases are ready |
 
 ### Proposal operation summaries

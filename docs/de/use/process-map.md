@@ -109,6 +109,41 @@ Antworten lässt den Hinweis verschwinden.
 - Im Modus **Management** zeigt die Karte keine Hinweise, nur, was die Abteilungen eingetragen
   haben. Wechseln Sie oben zu **Key-User** oder **Expert**, um sie zu sehen.
 
+## Sehen, was als Nächstes hilft
+
+Ein Klick auf das Abzeichen mit dem Reifegrad öffnet das Panel unter der Karte. Ganz oben nennt **Was hilft als Nächstes?** höchstens drei Schritte, die einen Prozess
+nach dem anderen so weit bringen, dass man sich darauf verlassen kann. Jeder sagt, was zu tun ist, welche Abteilung oder ob die IT es tut und wofür es gut ist.
+
+![Was hilft als Nächstes: drei Schritte für den Maschinenauftrag, jeder mit seiner Schaltfläche und dem Link zum Zurückstellen](../../img/process-map-next-steps-de.png "Drei Schritte, jeder für einen anderen Prozess. Die Schaltfläche führt dorthin, wo er getan wird.")
+
+So weit ist ein Prozess, wenn er sechs Punkte erfüllt. **Wo die Prozesse stehen** zeigt sie für jeden Prozess, in der Reihenfolge des Ablaufs:
+
+| Punkt | Erfüllt, wenn |
+|---|---|
+| **Beschrieben** | Er hat ein Diagramm oder Schritte |
+| **Zuständig** | Er sagt, wer für ihn verantwortlich ist ([Angeben, wer für einen Prozess verantwortlich ist](keep-your-department-current.md#angeben-wer-für-einen-prozess-verantwortlich-ist)) |
+| **Abgestimmt** | Sein Status ist **Abgestimmt** |
+| **Anleitung vorhanden** | Eine Anleitung beschreibt ihn, einen seiner Schritte oder einen Prozess, mit dem ein Schritt verknüpft ist |
+| **Anleitung freigegeben** | Die Abteilung, der die Anleitung gehört, hat ihren Text freigegeben |
+| **Passt noch** | Seitdem ist kein Schritt ein anderer, und kein Hinweis eines Lesers ist offen. Ein Hinweis zählt bei jedem Prozess, auch wo der Rest entfällt |
+
+Ein Punkt **entfällt**, wo er sich hier nicht beurteilen lässt: bei einer Anleitung, die in einem anderen System liegt, in einer Abteilung, die nie auf fehlende
+Anleitungen hingewiesen wird, bei **Passt noch** ohne Anleitung oder wenn das Unternehmen eigene Wörter für den Status hat. Er ist **nicht bekannt**, wenn sich der Stand nicht laden ließ oder ein Text nicht lesbar ist. Beides zählt nicht als offen.
+
+**Warum die Schritte in dieser Reihenfolge kommen**
+
+1. *Was gestimmt hat und nicht mehr stimmt:* ein geänderter Schritt, ein Hinweis eines Lesers, ein Prozess mit dem Status **Überarbeitung nötig**. Danach arbeitet vielleicht gerade jemand.
+2. *Was fast fertig ist:* der Prozess mit den wenigsten offenen Punkten, bei zwei gleichen der frühere im Ablauf. Einer, auf den man sich verlassen kann, hilft mehr als fünf halbe.
+3. *Ein Abschnitt ohne Prozess.*
+
+**Worum geht es gerade?** ändert nur die Reihenfolge innerhalb dieser Regeln. **Ein System wird abgelöst** stellt die Prozesse mit einem Schritt in diesem System
+nach vorn, **Wissen steckt bei Einzelnen** die mit einem Schritt einer Rolle, die nur eine Person hat. Die Wahl steht in der Adresse, ein Link zeigt anderen also dasselbe.
+
+**Zurückstellen** blendet einen Schritt für Sie aus, in diesem Browser und für diesen Wertstrom, und der nächste rückt nach. Er kommt wieder, wenn sich etwas daran ändert. Wer einen Schritt
+nicht tun darf, liest, wer es kann. Der Modus **Management** und Snapshots zeigen die Schritte und die Tabelle ohne Schaltflächen.
+
+Die Schritte sind keine Note: Es gibt keine Zahl für eine Abteilung oder das Unternehmen, und der Reifegrad darunter bleibt, wie er ist.
+
 ## Den Reifegrad lesen
 
 Das Abzeichen am Anfang der Zeile über der Karte, etwa **Reifegrad 8,6 / 10**, ist der Reifegrad
@@ -118,7 +153,7 @@ Wertstrom ohne Abschnitte oder ohne zugeordneten Kernprozess zeigt **Reifegrad: 
 bewertbar**. [Wertströme und Übergaben](../model/value-streams.md#der-reifegrad) erklärt jede
 Regel.
 
-Ein Klick auf das Abzeichen öffnet das Panel unter der Karte:
+Unter den nächsten Schritten zeigt das Panel den Reifegrad:
 
 | Teil | Zeigt |
 |---|---|
@@ -132,7 +167,7 @@ sehen auch, was Punkte kostet.
 
 Im Beispielunternehmen hat der Maschinenauftrag 8,6: vollständig bei der **Konsistenz**, hoch bei
 **Abdeckung**, **Durchgängigkeit** und **Zielbild**, niedrig bei der **Steuerung**, weil noch kein
-Prozess einen Lebenszyklus hat und einer nicht sagt, wer für ihn verantwortlich ist.
+Prozess einen Lebenszyklus hat und zwei nicht sagen, wer für sie verantwortlich ist.
 
 Das **Zielbild** zählt die Schritte, die in einem System laufen, das das Zielbild des Wertstroms
 erwartet. Sein Gewicht ist ein Anteil: Neben ihm zählt jede Dimension etwas weniger (**Gewicht 17 %**

@@ -136,7 +136,7 @@ Maschinenauftrag: maturity 8.6 / 10
   Flow continuity: 93 % (weight 17 %)
   System support: 91 % (weight 17 %)
   Data: 61 % (weight 13 %)
-  Steering: 42 % (weight 9 %)
+  Steering: 40 % (weight 9 %)
   Consistency: 100 % (weight 13 %)
   Target fit: 95 % (weight 13 %)
 ```

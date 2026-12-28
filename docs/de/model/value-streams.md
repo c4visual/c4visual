@@ -315,7 +315,7 @@ Der Reifegrad ist kein Befund: Er fügt keine Meldung hinzu und ändert keine. I
 Beispielunternehmen hat der Maschinenauftrag 8,6 (8,5 ohne sein Zielbild: 111 von 117 Schritten
 laufen dort, wo das Zielbild es sagt, Zielbild 95 %) und der Aftermarket-Auftrag, der kein
 Zielbild nennt, 8,0; beide verlieren
-am meisten bei der Steuerung (noch kein Prozess hat einen Lebenszyklus, und die meisten des Aftermarket-Auftrags haben keine Verantwortlichen) und bei
+am meisten bei der Steuerung (noch kein Prozess hat einen Lebenszyklus, und zwei des Maschinenauftrags und die meisten des Aftermarket-Auftrags haben keine Verantwortlichen) und bei
 den Daten (die meisten Felder haben keine Beschreibung), der Aftermarket-Auftrag auch bei der
 Abdeckung (mehrere seiner Prozesse sind noch nicht abgestimmt).
 
