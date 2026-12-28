@@ -1,6 +1,6 @@
 // What the image runs: the bundles in processes of their own.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, inject, onTestFinished, test } from "vitest";
@@ -97,4 +97,18 @@ test("a loop that does not come back in time is named", () => {
   expect(pulse.problem()).toBe("stands still: wiki");
   pulse.alive("wiki", 100);
   expect(pulse.problem()).toBeNull();
+});
+
+test("the image's notices and list of components cover both programs, and nothing else is left behind", () => {
+  const files = readdirSync(inject("dist")).filter((name) => name !== "prober.mjs");
+  expect(files.sort()).toEqual([
+    "THIRD-PARTY-NOTICES.txt",
+    "c4visual-knowledge.cdx.json",
+    "health.mjs",
+    "knowledge.mjs",
+    "reader.mjs",
+  ]);
+  const notices = readFileSync(join(inject("dist"), "THIRD-PARTY-NOTICES.txt"), "utf8");
+  expect(notices).toContain("knowledge.mjs and reader.mjs");
+  expect(notices).toMatch(/^ {2}zod \d/m);
 });

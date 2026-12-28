@@ -310,6 +310,7 @@ describe("route token scopes (ADR-0024)", () => {
       "revokePendingInterviewInvitation",
       "revokeUserApiTokens",
       "saveWordImport",
+      "sendKnowledgeFile",
       "sendTestMail",
       "setDefaultColourProfile",
       "setInstructionWarnings",

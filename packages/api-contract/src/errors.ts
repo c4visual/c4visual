@@ -63,6 +63,8 @@ export const API_ERROR_CODES = [
   "knowledge_answers_missing",
   "knowledge_sources_full",
   "knowledge_not_for_ai",
+  "knowledge_no_container",
+  "knowledge_busy",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -311,6 +313,10 @@ export const API_ERROR_STATUS = {
   knowledge_sources_full: 409,
   /** The answer to „Dürfen Auszüge an eine KI gehen?“ is no, and the request came with an API token (ADR-0053 §6). */
   knowledge_not_for_ai: 403,
+  /** No file can be read: the knowledge container is not set up, not connected, or of another version. */
+  knowledge_no_container: 409,
+  /** Another file is on its way or being read; there is one place in the whole install. The page waits and asks again. */
+  knowledge_busy: 409,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

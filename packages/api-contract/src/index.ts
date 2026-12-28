@@ -558,6 +558,8 @@ export {
   KnowledgeTreeQuery,
   KnowledgeTreeResponse,
   KnowledgeUnread,
+  KnowledgeUploadParams,
+  KnowledgeUploadResponse,
   KnowledgeWhichQuery,
   knowledgePictureUrl,
   MoveKnowledgeSourceRequest,

@@ -301,6 +301,17 @@ export const KnowledgeSourceFacts = z.strictObject({
 
 export type KnowledgeSourceFacts = z.infer<typeof KnowledgeSourceFacts>;
 
+/** The place a file was promised, by the small request before it. */
+export const KnowledgeUploadParams = z.strictObject({ place: z.uuid() });
+
+/**
+ * The container has the file's last byte and reads it as a job. `lost`: it did not arrive whole, nothing of it is kept, and the page that still
+ * has it may send it again, with a new place.
+ */
+export const KnowledgeUploadResponse = z.object({ job: z.uuid(), lost: z.boolean() });
+
+export type KnowledgeUploadResponse = z.infer<typeof KnowledgeUploadResponse>;
+
 /** Body of `createKnowledgeSource`: `ref` is the version that has the system or module. */
 export const CreateKnowledgeSourceRequest = KnowledgeSourceFacts.extend({
   ref: RefName,
