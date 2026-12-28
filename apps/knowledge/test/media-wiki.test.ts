@@ -1,7 +1,15 @@
 // The interface of a MediaWiki (#662) on an invented one: its facts, its list, its articles, and everything it may answer instead.
 import { describe, expect, test } from "vitest";
 import { WebClient } from "../src/web/client";
-import { articleAddress, articlesOf, MediaWiki, maybeArticles } from "../src/web/media-wiki";
+import {
+  articleAddress,
+  articlesOf,
+  fileNameIn,
+  isPartOfFile,
+  MediaWiki,
+  maybeArticles,
+  signOf,
+} from "../src/web/media-wiki";
 import { Pace } from "../src/web/pace";
 import { Site } from "../src/web/site";
 import { API, type InventedMediaWiki, inventedMediaWiki } from "./invented-media-wiki";
@@ -73,6 +81,7 @@ describe("what the wiki is", () => {
       articles: `${HOST}/wiki/$1`,
       language: "de",
       licence: { name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
+      stores: [`${HOST}/images`, `${HOST}/images/thumb`],
       nameSpaces: [
         { id: 0, name: "", isContent: true },
         { id: 4, name: "Hilfewiki", isContent: false },
@@ -293,4 +302,157 @@ test("a path with an umlaut is written as in an address; half a sign ends no rea
   const { facts } = await (await world({ articlePath: "/größe/$1" })).wiki();
   expect(facts.articles).toBe(`${HOST}/gr%C3%B6%C3%9Fe/$1`);
   expect(articleAddress(facts.articles, "A\ud800B")).toBe(`${HOST}/gr%C3%B6%C3%9Fe/A%EF%BF%BDB`);
+});
+
+test("the name of a file in the address of a picture", () => {
+  const of = (path: string) => fileNameIn(HOST + path);
+  expect(of("/images/a/ab/Maske_1.png")).toBe("Maske_1.png");
+  expect(of("/images/thumb/a/ab/Ma%C3%9Fe.svg/300px-Ma%C3%9Fe.svg.png")).toBe("Maße.svg");
+  expect(of("/w/thumb.php?f=Maske_1.png&width=300")).toBe("Maske_1.png");
+  expect(of("/w/thumb.php?f=100%25.png&width=300")).toBe("100%.png");
+  // An old state of a file has another name than the file whose licence is known.
+  expect(of("/images/thumb/archive/a/ab/2020!Maske_1.png/300px-Maske_1.png")).toBe(
+    "2020!Maske_1.png",
+  );
+  expect(of("/images/%E0%A4%A")).toBeUndefined();
+  expect(of("/")).toBeUndefined();
+});
+
+describe("the pictures of an article", () => {
+  const filesOf = async (about: Record<string, unknown> | undefined, instead?: Instead) => {
+    const files = [{ name: "Maske_1.png", ...(about === undefined ? {} : { about }) }];
+    const articles = [{ id: 1, title: "Hauptseite", files: ["Maske_1.png"] }];
+    const w = await world({ articles, files }, instead);
+    return (await w.wiki()).files(1, `${HOST}/wiki/Hauptseite`);
+  };
+
+  test.each([
+    ["its short name", { LicenseShortName: "CC BY 4.0", UsageTerms: "Lang" }, "CC BY 4.0", true],
+    ["marks of HTML in it", { LicenseShortName: "<b>CC</b>\n BY" }, "CC BY", true],
+    ["only an address", { LicenseUrl: "https://l.example/" }, "https://l.example/", true],
+    ["nothing at all", undefined, null, true],
+    ["something odd", { LicenseShortName: ["x"], NonFree: null }, null, true],
+    ["marked as not free", { LicenseShortName: "Logo", NonFree: "true" }, "Logo", false],
+    ["marked with a number", { NonFree: 1 }, null, false],
+    ["said to be free", { LicenseShortName: "CC0", NonFree: "" }, "CC0", true],
+    ["a name that says it", { LicenseShortName: "Fair use" }, "Fair use", false],
+    [
+      "terms that say it",
+      { LicenseShortName: "Foto", UsageTerms: "All rights reserved" },
+      "Foto",
+      false,
+    ],
+    ["the same in German", { LicenseShortName: "Nicht frei" }, "Nicht frei", false],
+    ["only signs nobody sees", { LicenseShortName: "\u200b \u202e" }, null, true],
+  ])("the licence: %s", async (_, about, licence, isFree) => {
+    const { files, isWhole } = await filesOf(about);
+    expect(isWhole).toBe(true);
+    expect(files.get("Maske_1.png")).toEqual({
+      ...{ licence, isFree, filePage: `${HOST}/wiki/Datei:Maske_1.png` },
+      original: `${HOST}/images/a/ab/Maske_1.png`,
+      address: `${HOST}/images/thumb/a/ab/Maske_1.png/1280px-Maske_1.png`,
+    });
+  });
+
+  test.each<[string, unknown, boolean]>([
+    ["beside something odd", { NonFree: { value: "true" }, X: "y", LicenseUrl: {} }, false],
+    ["without its wrapping", { NonFree: "true" }, false],
+    ["that is an object", { NonFree: { value: { toString: 1, valueOf: 1 } } }, false],
+    ["that says nothing", { NonFree: {} }, false],
+    ["in a list", [{ name: "NonFree", value: "true" }], false],
+    ["that is none", { NonFree: { value: "false" }, X: 3 }, true],
+  ])("a mark does not get lost: one %s", async (_, extmetadata, isFree) => {
+    const info = { url: `${HOST}/images/a/ab/A.png`, extmetadata };
+    const { files } = await filesOf({}, (url) =>
+      isAbout(url, "generator", "images")
+        ? say({ query: { pages: [{ title: "Datei:A.png", imageinfo: [info] }] } })
+        : undefined,
+    );
+    expect(files.get("A.png")).toMatchObject({ licence: null, isFree });
+  });
+
+  test("a name and a password never get into the link below a picture", async () => {
+    const info = { url: `${HOST}/a.png`, descriptionurl: "https://eva:geheim@x.example/A" };
+    const { files } = await filesOf({}, (url) =>
+      isAbout(url, "generator", "images")
+        ? say({ query: { pages: [{ title: "Datei:A.png", imageinfo: [info] }] } })
+        : undefined,
+    );
+    expect(files.get("A.png")?.filePage).toBe("https://x.example/A");
+  });
+
+  test("a licence as long as an answer may be takes no time", async () => {
+    const before = performance.now();
+    const { files } = await filesOf({ LicenseShortName: "<".repeat(2_000_000) });
+    expect(files.get("Maske_1.png")?.licence).toBe("<".repeat(100));
+    expect(performance.now() - before).toBeLessThan(1000);
+  });
+
+  test("a list that does not come is not whole, and a program as page of the file is no link", async () => {
+    const isAsked = (url: string) => isAbout(url, "generator", "images");
+    const broken = await filesOf({}, (url) => (isAsked(url) ? { status: 500 } : undefined));
+    expect(broken).toEqual({ files: new Map(), isWhole: false });
+    const info = {
+      thumburl: "javascript:x",
+      url: "https://x.example/a.png",
+      descriptionurl: "javascript:alert(1)",
+    };
+    const odd = await filesOf({}, (url) =>
+      isAsked(url)
+        ? say({
+            query: {
+              pages: [
+                { title: "Datei:A.png", imageinfo: [{ ...info, thumburl: 3 }] },
+                { title: "Datei:B.png", imageinfo: [info] },
+              ],
+            },
+          })
+        : undefined,
+    );
+    expect([...odd.files]).toEqual([
+      [
+        "A.png",
+        {
+          licence: null,
+          isFree: true,
+          address: "https://x.example/a.png",
+          original: "https://x.example/a.png",
+          filePage: `${HOST}/wiki/Datei:A.png`,
+        },
+      ],
+    ]);
+  });
+});
+
+test("a small sign keeps its own address only in the folder of its file", () => {
+  const original = `${HOST}/images/a/ab/Haken.svg`;
+  const of = (address: string) => signOf(address, { original });
+  const sign = `${HOST}/images/thumb/a/ab/Haken.svg/20px-Haken.svg.png`;
+  expect(of(sign)).toBe(sign);
+  for (const other of [
+    `${HOST}/images/thumb/a/ab/Haken.svg/300px-Haken.svg.png`,
+    `${HOST}/images/thumb/b/bc/Haken.svg/20px-Haken.svg.png`,
+    "https://x.example/images/thumb/a/ab/Haken.svg/20px-Haken.svg.png",
+    `${sign}?x=1`,
+    original,
+  ])
+    expect(of(other), other).toBeUndefined();
+});
+
+test("another page or language of a file is a part of it", () => {
+  const of = (path: string) => isPartOfFile(HOST + path);
+  for (const path of [
+    "page3-300px-A.pdf.jpg",
+    "lossy-page12-300px-A.tif.jpg",
+    "langde-300px-A.svg.png",
+  ])
+    expect(of(`/images/thumb/a/ab/A/${path}`), path).toBe(true);
+  expect(of("/w/thumb.php?f=A.pdf&page=3")).toBe(true);
+  for (const path of [
+    "page1-300px-A.pdf.jpg",
+    "300px-page3-300px.png",
+    "lossy-page1-300px-A.tif.jpg",
+  ])
+    expect(of(`/images/thumb/a/ab/A/${path}`), path).toBe(false);
+  expect(of("/images/a/ab/page3.png")).toBe(false);
 });

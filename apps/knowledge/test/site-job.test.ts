@@ -1,17 +1,12 @@
 // Reading an invented wiki (#662): the look before the start, and page by page with this file in the place of the server.
+
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { isPageOfSite, type SiteBatch } from "@c4visual/api-contract";
+import { isPageOfSite, SiteLookBatch } from "@c4visual/api-contract";
 import { describe, expect, inject, test } from "vitest";
-import type { JobContext } from "../src/jobs/job";
-import { readSite, type SiteTools, siteLook } from "../src/jobs/site";
-import { type HtmlAbout, readHtmlPage, type SitePage } from "../src/reading/html-page";
-import { htmlReader } from "../src/reading/html-reader";
-import { Refused } from "../src/server-client";
+import { type HtmlAbout, readHtmlPage } from "../src/reading/html-page";
 import { webAccess } from "../src/web/access";
-import { WebClient } from "../src/web/client";
 import { Pace } from "../src/web/pace";
-import { PageUnread } from "../src/web/site";
 import { type Answer, inventedSite } from "./invented-site";
 import { HOST, html, START, world } from "./site-world";
 
@@ -30,7 +25,14 @@ describe("the look before the start", () => {
       "/doku/": html("Wiki", '<a rel="license" href="https://cc.example/by">CC</a>'),
     });
     expect(await w.look()).toEqual({
-      ...{ title: "Wiki", pages: 2, onlyQueries: false, pause: 1, reservations: true },
+      ...{
+        title: "Wiki",
+        pages: 2,
+        onlyQueries: false,
+        pause: 1,
+        reservations: true,
+        pictureHosts: [],
+      },
       licences: ["https://cc.example/by"],
       mediaWiki: null,
     });
@@ -246,6 +248,20 @@ describe("what the review found (#662)", () => {
     await w.read({ pictures: true });
     expect(w.paths().filter((path) => path.endsWith(".png"))).toHaveLength(3);
     expect(w.pagesRead()[0]?.lost).toEqual([{ code: "picture-missing", count: 9 }]);
+  });
+
+  test("the look names hosts of pictures as they are, but none that is allowed and none that is no host", async () => {
+    const pictures = [
+      "https://my_bucket.example.org/a.png",
+      "http://wiki.example.com/b.png",
+      "https://a!b.example.org/c.png",
+    ];
+    const w = await world({
+      "/doku/": html("Start", pictures.map((one) => `<img src="${one}">`).join("")),
+    });
+    const looked = await w.look();
+    expect(looked).toMatchObject({ pictureHosts: ["my_bucket.example.org"] });
+    expect(SiteLookBatch.safeParse(looked).success).toBe(true);
   });
 
   test("the map is on the list before the first page is stored", async () => {
