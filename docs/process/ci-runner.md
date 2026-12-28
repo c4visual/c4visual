@@ -102,7 +102,9 @@ one machine took 9 to 15 minutes for the same tests and was stopped at the limit
 - **A red check:** open the failed half, and re-run only the failed jobs. One half's failure does not stop the other.
 - **The turbo cache** keeps the halves apart, because the arguments after `--` are part of a task's hash.
 - **Cost:** a second install, PostgreSQL and test setup, and a few seconds for the check, which queues for a runner after the
-  halves. A run asks for one runner more; the public repository gets at most 20 jobs at once.
+  halves. It does so in a cancelled run too, and the next run of the pull request starts only after it: with no
+  runner free, a second push waits that much longer. (Skipping the check there would count as passed when somebody
+  cancels a run by hand.) A run asks for one runner more; the public repository gets at most 20 jobs at once.
 
 `scripts/ci.test.mjs` holds these rules: it lists both halves with Vitest and compares them with the files on disk, and
 compares turbo's two hashes. `pnpm test` on your machine runs the whole suite as before.
