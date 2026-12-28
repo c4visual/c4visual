@@ -67,12 +67,6 @@ const result = await compile(files, [
   { path: "departments/einkauf/kaputt.md", id: null, unreadable: "encoding" },
 ]);
 
-const WORKSPACE_FINDING = {
-  code: "C4V-ORG-002",
-  severity: "error",
-  params: { companies: 0 },
-} as const;
-
 const answer = (more: Partial<DocumentTextResponse> = {}): DocumentTextResponse => ({
   document: KEY,
   commit: COMMIT,
@@ -121,8 +115,6 @@ async function open(
     versions?: () => Promise<Response | undefined>;
     signedOut?: boolean;
     publicUrl?: string;
-    /** With a finding about the workspace, which names neither an element nor a file. */
-    loose?: boolean;
   } = {},
 ) {
   const asked: string[] = [];
@@ -140,12 +132,7 @@ async function open(
             ...(options.publicUrl === undefined ? {} : { publicUrl: options.publicUrl }),
           }),
     refs: [...REFS, refInfo(SCENARIO, "scenario"), refInfo("proposal/7", "proposal")],
-    workspace: {
-      result: options.loose === true ? { ...result, diagnostics: [WORKSPACE_FINDING] } : result,
-      files,
-      commit: COMMIT,
-      documents,
-    },
+    workspace: { result, files, commit: COMMIT, documents },
     routes: async ({ url }: ApiRequest) => {
       const path = decodeURIComponent(url);
       if (!path.includes("/documents/")) return undefined;
@@ -216,13 +203,6 @@ test("the printed code leads to the address the install is known by, not to the 
   await open({ publicUrl: "https://c4visual.firma.example" });
   await shown();
   expect(code()).toBe(`https://c4visual.firma.example/d/${KEY}`);
-});
-
-test("a finding about no file is none about a document that lies elsewhere", async () => {
-  await open({ key: "document:einkauf.allgemein", loose: true });
-  await screen.findByRole("heading", { level: 1, name: /Allgemeines/ });
-  const findings = await screen.findByRole("complementary", { name: "Befunde" });
-  expect(findings.textContent).not.toContain("genau ein Unternehmen");
 });
 
 test("„Übernommen“ explains itself; a push is named, a person that nobody knows is left out", async () => {

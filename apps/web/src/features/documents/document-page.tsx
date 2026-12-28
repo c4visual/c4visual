@@ -155,7 +155,7 @@ function DocumentDetails(props: {
         // A text that cannot be read is a finding about its file (C4V-DOC-005).
         ({ target, source }) =>
           target === document.key ||
-          (target === undefined && document.file !== undefined && source?.file === document.file),
+          (target === undefined && source?.file === document.file),
       ),
     [compiled.diagnostics, document],
   );

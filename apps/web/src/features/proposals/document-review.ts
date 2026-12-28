@@ -81,10 +81,8 @@ export function textPlaces(
   readonly after: { readonly commit: string; readonly key: DocumentKey } | undefined;
 } {
   const key = entry.key as DocumentKey;
-  // Texts are never merged line by line here (ADR-0049 §5): the proposal's own is what a merge brings. Of a merge made
-  // outside the app the proposal does not name the commit; its own text is then the nearest that can be shown.
-  const merge = review.compared === "merged" ? mergeCommit(proposal) : undefined;
-  const to = merge ?? review.head;
+  // Texts are never merged line by line (ADR-0049 §5): the proposal's own is what a merge brings.
+  const to = review.compared === "merged" ? mergeCommit(proposal) : review.head;
   return {
     before:
       change === "added" || review.from === null
@@ -93,7 +91,7 @@ export function textPlaces(
     after:
       change === "removed" || to === undefined
         ? undefined
-        : { commit: to, key: merge === undefined ? ownKey(change, entry, own) : key },
+        : { commit: to, key: review.compared === "merged" ? key : ownKey(change, entry, own) },
   };
 }
 
