@@ -23,6 +23,9 @@ test.each([
   ["annotations", "\uFFF9a\uFFFAb\uFFFB", "ab"],
   ["controls", "a\0b\x07c\x1B[31md\x7F\x9F", "abc[31md"],
   ["ends that part words", "a\vb\fc\x85d\u2028e\u2029f", "a b c d e f"],
+  ["a selector behind a digit", "4711\uFE0F 4711\uFE0E #\uFE0F", "4711 4711 #"],
+  ["joiners behind a mark that nobody sees", "a\u17B4\u200C\u17B4\u200D", "a"],
+  ["halves that would become a tag", "a\uDB40\u200B\uDC41b", "a\uFFFD\uFFFDb"],
   ["half a character", "a\uD83Db", "a\uFFFDb"],
 ])("takes out: %s", (_, text, clean) => {
   expect(codes(cleanForeignText(text))).toBe(codes(clean));
@@ -68,8 +71,11 @@ test("a clean text stays as it is, whatever stood side by side", () => {
     "\u200C",
     "\u200D",
     "\u200B",
+    "\u17B4",
+    "\u20E3",
+    "\uDC41",
     "\v",
-    "\uD83D",
+    "\uDB40",
   ];
   for (let at = 0; at < signs.length ** 4; at++) {
     let text = "";

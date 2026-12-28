@@ -24,7 +24,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 
 - **What is not in the subset stays the text it is written as,** in the company's documents and in foreign ones. HTML and
   definitions of link targets are text, so `checkMarkdown` does not name them.
-- `sideEffects: false` in the manifest keeps the cleaning, which the web does not use, out of its bundle.
+- The web does not use the cleaning and must not carry it: `sideEffects: false` in the manifest, and `read` gets it handed in.
 - **No limit on time in here.** Some texts of 64 KB keep every parser of Markdown busy for minutes. Whoever parses a text
   of somebody else does it where it can be ended: the web in a worker (`parse-markdown.ts`), the server never on
   its main thread.
@@ -52,7 +52,7 @@ instructions for an AI, make two names look the same or turn a line around.
 - a joiner or non-joiner (U+200C, U+200D) right behind a letter or mark of a script that needs it (Arabic, Persian, the
   scripts of India, Sinhala, Khmer, Myanmar);
 - a joiner between two emoji (a family, a profession), and the sign that says "as emoji" or "as text" (U+FE0F, U+FE0E)
-  behind an emoji.
+  behind an emoji; behind a digit, `#` or `*` only in a key such as 1️⃣.
 
 **What is lost, on purpose:** the flags of England, Scotland and Wales become a black flag (they are written with tags); rare forms of a Chinese
 or Japanese character become the usual one; a line that mixes writing directions may put a sign at its edge elsewhere; hints where a long word

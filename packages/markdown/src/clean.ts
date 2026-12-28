@@ -30,12 +30,13 @@ const UNSEEN = String.raw`[\p{Default_Ignorable_Code_Point}\u{FFF9}-\u{FFFB}\p{C
 const NEEDED = [
   // A line feed, a carriage return and a tab are the layout of a text.
   String.raw`[\t\n\r]`,
-  // A joiner behind a letter of a script that needs it.
-  String.raw`(?<=[${JOINING.map((script) => String.raw`\p{Script_Extensions=${script}}`).join("")}])(?<=[\p{L}\p{M}])[\u{200C}\u{200D}]`,
+  // A joiner behind a letter of a script that needs it; two marks of Khmer are letters nobody sees.
+  String.raw`(?<=[${JOINING.map((script) => String.raw`\p{Script_Extensions=${script}}`).join("")}])(?<=[\p{L}\p{M}])(?<!${UNSEEN})[\u{200C}\u{200D}]`,
   // An emoji made of several, such as a family.
   String.raw`(?<=\p{Extended_Pictographic}[\u{FE0F}\p{Emoji_Modifier}]?)\u{200D}(?=\p{Extended_Pictographic})`,
-  // Whether a sign is drawn as an emoji or as text.
-  String.raw`(?<=\p{Emoji})[\u{FE0E}\u{FE0F}]`,
+  // Whether a sign is drawn as an emoji or as text. Digits, # and * count as emoji: they need it in a key (1️⃣) only.
+  String.raw`(?<=\p{Emoji})(?<![0-9#*])[\u{FE0E}\u{FE0F}]`,
+  String.raw`(?<=[0-9#*])\u{FE0F}(?=\u{20E3})`,
 ].join("|");
 
 /** Controls that part words: PowerPoint's line in a line, the end of a page, and Unicode's own ends of lines. */
@@ -50,10 +51,10 @@ const SEEN_OR_NEEDED = new RegExp(`(?=${UNSEEN})(?:(${NEEDED})|.)`, "gsu");
 export function cleanForeignText(text: string): string {
   return (
     text
+      // Half a character cannot be stored as UTF-8. First, so that two halves never become one here.
+      .toWellFormed()
       // A space, not an end of a line: it cannot tear a table or a list apart.
       .replace(PARTING, " ")
       .replace(SEEN_OR_NEEDED, (_, needed: string | undefined) => needed ?? "")
-      // Half a character cannot be stored as UTF-8.
-      .toWellFormed()
   );
 }

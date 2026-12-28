@@ -57,7 +57,7 @@ export function checkMarkdown(
   if (unseen !== undefined) add("unseen", unseen);
   let tree: Block[];
   try {
-    tree = read(text, add);
+    tree = read(text, { found: add, isUnseen });
   } catch (error) {
     // The parser puts the description of a picture together by recursion.
     if (!(error instanceof RangeError)) throw error;
@@ -68,6 +68,8 @@ export function checkMarkdown(
   add("parts");
   return answer(null);
 }
+
+const isUnseen = (text: string) => cleanForeignText(text) !== text;
 
 /** The line of the first character that the cleaning would change. */
 function lineOfUnseen(text: string): number | undefined {
@@ -109,8 +111,14 @@ export function parseMarkdown(text: string): Block[] {
   return read(text);
 }
 
-/** Tells `outside` what it leaves as it is written, and what the parser made of a reference that no reader sees. */
-function read(text: string, outside?: (problem: SubsetProblem, line?: number) => void): Block[] {
+/** Asked about a foreign text only. Handed in, so that the cleaning stays out of a bundle that only reads. */
+interface ForeignText {
+  found(problem: SubsetProblem, line?: number): void;
+  isUnseen(text: string): boolean;
+}
+
+/** Tells `foreign` what it leaves as it is written, and what the parser made of a reference that no reader sees. */
+function read(text: string, foreign?: ForeignText): Block[] {
   const source = text.replace(/^\uFEFF+/, "");
   const root = fromMarkdown(source, {
     // Without these constructs HTML and definitions of link targets are the characters they are written with.
@@ -125,12 +133,12 @@ function read(text: string, outside?: (problem: SubsetProblem, line?: number) =>
   const written = ({ position }: RootContent) =>
     source.slice(position?.start.offset ?? 0, position?.end.offset ?? 0);
   const plain = (node: RootContent, problem: SubsetProblem): Inline => {
-    outside?.(problem, node.position?.start.line);
+    foreign?.found(problem, node.position?.start.line);
     return { kind: "text", text: written(node) };
   };
   const look = (node: RootContent, ...texts: readonly (string | null | undefined)[]) => {
-    if (outside !== undefined && texts.some((part) => part && cleanForeignText(part) !== part))
-      outside("unseen", node.position?.start.line);
+    if (foreign !== undefined && texts.some((part) => part && foreign.isUnseen(part)))
+      foreign.found("unseen", node.position?.start.line);
   };
 
   const inlines = (nodes: readonly PhrasingContent[], depth: number, inLink = false): Inline[] =>
