@@ -128,7 +128,7 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack |
 | `apps/cli` | The `c4visual` command line, on a folder or a git ref | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract, context-pack |
 | `apps/knowledge` | The optional second container (ADR-0053): does the server's jobs, reads foreign files | api-contract |
-| `apps/docs` | The documentation site (VitePress), also the help under `/help` | diagram-ui (theme CSS only) |
+| `apps/docs` | The documentation site (VitePress), also `/help` | diagram-ui (theme CSS only) |
 | `apps/vscode` | VS Code extension: language server and preview | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 
 No cycles. Internal deps are declared as `workspace:*` in each `package.json`. **`model`, `dsl`,
