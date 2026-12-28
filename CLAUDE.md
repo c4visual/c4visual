@@ -44,7 +44,7 @@ only the decision: read the ADR before changing what it covers.
 
 | ADR | Decision |
 |---|---|
-| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one single-instance install per company: Docker image, PostgreSQL, git volume, plus an optional knowledge container; also on Kubernetes |
+| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one single-instance install per company: Docker image, PostgreSQL, git volume; also on Kubernetes |
 | [0002](docs/adr/0002-own-dsl-with-langium.md) | Own DSL built with Langium, English keywords. Minor spec versions only add; a breaking change needs a new major |
 | [0003](docs/adr/0003-catalog-departments-local-elements.md) | `catalog/` is IT's, `departments/<id>/` the department's; shadow IT is `local` |
 | [0004](docs/adr/0004-app-managed-git-repository.md) | An app-managed git repository is the source of truth; branches are scenarios and proposals, tags snapshots |
@@ -93,10 +93,11 @@ only the decision: read the ADR before changing what it covers.
 | [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension, without vsce |
 | [0048](docs/adr/0048-a-step-calls-a-process.md) | A step may call one process (`calls`), never a follow-up; the step keeps its own links |
 | [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: instructions, test cases and system guides as Markdown in git, never merged by lines, no compile input; pictures and approvals are app data |
-| [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions (C4V-DOC-006) is set in `c4visual.json`; default: departments that have one |
+| [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions is set in `c4visual.json`; default: departments that have one |
 | [0051](docs/adr/0051-departments-approve-their-own-documents.md) | A KeyUser merges, declines and asks back on a proposal of nothing but the own department's documents, decided from the merge result, session only |
 | [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: no person, no time, only the day |
-| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Knowledge about the systems: outside documentation and a data dictionary as app data, never approved, never in git or the compile; an optional second container reads it |
+| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Knowledge about the systems: outside documentation and a data dictionary as app data, never approved, never in git or the compile; an optional container reads it |
+| [0054](docs/adr/0054-eigen-inside-onnx-runtime.md) | MPL-2.0: Eigen in ONNX only |
 
 ## Architecture map
 

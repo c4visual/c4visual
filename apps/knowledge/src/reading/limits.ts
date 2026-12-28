@@ -9,17 +9,21 @@ const WITHOUT_LIMIT = 1024 * MIB;
 const SHARE = 0.6;
 
 /** The most memory a process that reads a file may use, from the container's own limit. */
-export function readingMemory(
+export const readingMemory = (read?: (file: string) => string): number =>
+  Math.floor((containerMemory(read) ?? WITHOUT_LIMIT) * SHARE);
+
+/** What the container may use, `null` without a limit. */
+export function containerMemory(
   read: (file: string) => string = (file) => readFileSync(file, "utf8"),
-): number {
+): number | null {
   for (const file of LIMIT_FILES) {
     try {
       const limit = Number(read(file).trim());
       // v1 writes a huge number for "none", v2 the word "max".
-      if (Number.isFinite(limit) && limit > 0 && limit < 2 ** 50) return Math.floor(limit * SHARE);
+      if (Number.isFinite(limit) && limit > 0 && limit < 2 ** 50) return limit;
     } catch {
       // The other one, or no container at all.
     }
   }
-  return Math.floor(WITHOUT_LIMIT * SHARE);
+  return null;
 }

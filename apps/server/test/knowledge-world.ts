@@ -67,6 +67,8 @@ export async function knowledgeWorld(
     readonly hosts?: readonly string[];
     readonly limits?: Partial<KnowledgeConfig>;
     readonly now?: () => Date;
+    /** Whether the search also goes by meaning. */
+    readonly meaning?: boolean;
     /** Files of the model beside the system, on `main`. */
     readonly files?: Readonly<Record<string, string>>;
   } = {},
@@ -84,6 +86,7 @@ export async function knowledgeWorld(
         fileBytes: MB,
         ...options.limits,
       },
+      ...(options.meaning === undefined ? {} : { searchByMeaning: options.meaning }),
       ...(options.container === undefined
         ? {}
         : {

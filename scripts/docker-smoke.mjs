@@ -12,7 +12,8 @@
 // hooks, third-party notices, the demo company's files below /app/demo), a PostgreSQL restart under
 // the running server (503 meanwhile, then the first signed-in request), git over HTTP with an API
 // token (clone, push one commit to main through the hooks of the read-only container, fetch it),
-// the optional knowledge container, switched on (scripts/knowledge-smoke.mjs),
+// the optional knowledge container, switched on (scripts/knowledge-smoke.mjs), a search by meaning through it, and its search
+// model by itself, which has to reach nobody (scripts/search-model-smoke.mjs),
 // change proposals (one open with a comment, one declined with its archived head),
 // default-off/keyless AI, real deterministic interview consent/submit plus a paused draft (no
 // provider calls), and the backup and restore of docs/operate/backup.md (git bundle with the
@@ -57,6 +58,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
 import { checkKnowledge as checkKnowledgeContainer, knowledgeImageOf } from "./knowledge-smoke.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
+import { checkSearchModel } from "./search-model-smoke.mjs";
 import {
   checkAppData,
   checkKnowledge,
@@ -1577,6 +1579,32 @@ async function findsDocument(cookie, label) {
   );
 }
 
+/** An English question without a word of the German text finds it, computed in the real container and compared in the server. */
+async function findsByMeaning(cookie) {
+  const url = "/api/v1/knowledge/search";
+  const body = {
+    queries: ["A purchase order is stuck and the supplier never got it, what can I do?"],
+  };
+  const end = Date.now() + 90_000;
+  let seen;
+  // The index is made at the first search or by its sweep, the numbers after it.
+  do {
+    const index = await request("GET", "/api/v1/admin/knowledge-index", { cookie });
+    const found = await request("POST", url, { cookie, body });
+    seen = {
+      ...index.json,
+      by: found.json?.by,
+      first: found.json?.documents?.hits?.[0]?.document,
+    };
+    if (seen.by === "meaning" && seen.passages > 0 && seen.vectors === seen.passages) break;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  } while (Date.now() < end);
+  check(
+    seen.meaning === "on" && seen.first === "document:edi_stoerungen",
+    `knowledge: a question in the other language finds the document by its meaning (${JSON.stringify(seen)})`,
+  );
+}
+
 /** What a reader reports in an example without documents, that of a release before 0.6.0. */
 const OLD_ELEMENT = "element:erp";
 
@@ -2294,6 +2322,11 @@ async function main(options) {
     await checkDemoFiles();
     await checkKnowledgeContainer(stack, {
       log: (line) => check(true, `knowledge container: ${line}`),
+    });
+    await findsByMeaning(cookie);
+    await checkSearchModel(knowledgeImage, {
+      name: `${stack.project}-search-model`,
+      log: (line) => check(true, `search model: ${line}`),
     });
     await checkDatabaseRestart(cookie);
     const { pushed } = await gitPush(cookie, uploaded);

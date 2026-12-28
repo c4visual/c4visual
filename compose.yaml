@@ -52,6 +52,7 @@ services:
       C4V_KNOWLEDGE_FILE_MAX_MB: ${C4V_KNOWLEDGE_FILE_MAX_MB:-}
       C4V_KNOWLEDGE_DICTIONARY_MAX_MB: ${C4V_KNOWLEDGE_DICTIONARY_MAX_MB:-}
       C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS: ${C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS:-}
+      C4V_KNOWLEDGE_MEANING: ${C4V_KNOWLEDGE_MEANING:-}
       C4V_COMPILE_WORKERS: ${C4V_COMPILE_WORKERS:-}
       C4V_COMPILE_WORKER_MEMORY_MB: ${C4V_COMPILE_WORKER_MEMORY_MB:-}
       C4V_COMPILE_CACHE_KEEP: ${C4V_COMPILE_CACHE_KEEP:-}
@@ -164,8 +165,8 @@ services:
       - knowledge
       - knowledge-out
     # A file from outside may be made to use up everything it can get.
-    mem_limit: ${C4V_KNOWLEDGE_MEMORY:-1g}
-    memswap_limit: ${C4V_KNOWLEDGE_MEMORY:-1g}
+    mem_limit: ${C4V_KNOWLEDGE_MEMORY:-2g}
+    memswap_limit: ${C4V_KNOWLEDGE_MEMORY:-2g}
     cpus: ${C4V_KNOWLEDGE_CPUS:-2}
     pids_limit: 256
     read_only: true

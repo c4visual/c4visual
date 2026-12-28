@@ -85,6 +85,8 @@ export const DEMO_SETTINGS = {
 export function knowledgeSettings(project) {
   return {
     COMPOSE_PROFILES: "knowledge",
+    // This container has no search model (scripts/docker-smoke.mjs tries the real one), and a search shall not wait for it.
+    C4V_KNOWLEDGE_MEANING: "false",
     // Named as Compose names what it builds for one project, so `stack.remove` takes it, too.
     C4V_KNOWLEDGE_IMAGE: `${project}-knowledge`,
     C4V_KNOWLEDGE_TOKEN: randomBytes(32).toString("base64url"),

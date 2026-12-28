@@ -18,6 +18,8 @@ export const KNOWLEDGE_JOBS_PATHS = {
   picture: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/pictures`,
   batch: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/batches/:number`,
   end: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/end`,
+  /** No job: the texts the search by meaning needs numbers for (`KnowledgeTextsRequest`). */
+  texts: `${KNOWLEDGE_JOBS_PREFIX}/texts/next`,
 } as const;
 
 /** Beside `authorization: Bearer <credential>`: the version on every request, the lease on those of a job. */

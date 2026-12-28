@@ -97,7 +97,7 @@ spec:
               memory: 256Mi
             limits:
               cpu: "2"
-              memory: 1Gi
+              memory: 2Gi
       volumes:
         # In memory and inside the memory limit, as compose.yaml's tmpfs.
         - name: tmp

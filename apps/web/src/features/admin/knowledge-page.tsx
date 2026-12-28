@@ -180,6 +180,12 @@ function SearchPanel() {
           passages,
         })}
       </p>
+      <p>
+        {t(`admin.knowledge.search.meaning.${index.meaning}`, {
+          passages,
+          vectors: index.vectors.toLocaleString(locale),
+        })}
+      </p>
       <p className="text-text-2">{t("admin.knowledge.search.hint")}</p>
       {rebuild.isError && (
         <p role="alert" className="text-error-text">

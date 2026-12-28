@@ -322,5 +322,9 @@
   "0080_search_passages": {
     "sha256": "935d4fef7d4bc1f37c728121cc28a3d0a5d852fd1676a27b42045cc387f76a1f",
     "when": 1798494807056
+  },
+  "0081_search_vectors": {
+    "sha256": "9ae4453e37d437819a867aa5f31d322a0b0d8b14fbc24fb19a11c5d2e506783e",
+    "when": 1798494978378
   }
 }

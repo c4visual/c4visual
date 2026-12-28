@@ -61,6 +61,7 @@ async function run(options: {
   await runLane({
     lane: "other",
     site: undefined as never,
+    alone: (work) => work(),
     client: new ServerClient({ serverUrl: server.url, token: TOKEN, version: "1.2.3" }),
     log: createLog((line) => lines.push(line)),
     signal: stop.signal,

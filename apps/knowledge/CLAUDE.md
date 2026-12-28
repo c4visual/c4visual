@@ -26,6 +26,7 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   permission switch, readable is its own program file, no SQLite (which writes files past the switch), a limit on its own working time, whole memory (60 % of the container's) and
   output. What it hands out is foreign input again. A new reader goes into `readers.ts`, and its packages into the notices of the image
   (`vite.config.ts`).
+- **The search model runs in a process of its own, too** (`src/meaning/`, [its note](notes/search-model.md)): it needs native code, so it never shares a process with a reader, and it never runs while a file is read.
 - **A list of tables and columns is never held whole** (`dictionary.ts`, `packed-text.ts`): it is read twice, first to count the rows of each table, then to hand each out with its last row. A CSV is packed while it arrives, so 3,000,000
   columns take 190 MB. A workbook has to be unpacked in memory and ends at 200,000, an `.ods` at 50,000.
 - **The permission switch holds back neither the network nor signals** in Node 24. `closed-off.ts` takes both away in JavaScript, which stops a reader
@@ -59,6 +60,7 @@ src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try a
 src/lane.ts          one loop: wait, work, renew, end
 src/jobs/            one file per kind of job (site.ts: the look at a site and its reading, media-wiki.ts: over the interface of a wiki); job.ts is what a job may do
 src/reading/         a file from outside in a process of its own: read-file.ts (the parent), reader-process.ts (`reader.mjs`)
+src/meaning/         the search model: loop.ts (texts and their numbers), model.ts (the parent), model-process.ts (`model.mjs`)
 src/web/             a site on the internet: client.ts (the one way out), connection.ts, site.ts (what it forbids)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)
 vite.config.ts       the bundles, notices and list of components (ADR-0033)

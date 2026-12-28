@@ -294,6 +294,23 @@ test("fails when the named codicon font is missing, and covers no other CC-BY pa
   expect(result.stdout).not.toContain("allowed by exception: monaco-editor");
 });
 
+test("fails when the library with Eigen in it is another file than the one looked at (ADR-0054)", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "c4v-licenses-"));
+  workspaces.push(dir);
+  const folder = path.join(dir, "onnxruntime-node");
+  for (const arch of ["x64", "arm64"]) {
+    const native = path.join(folder, "bin", "napi-v6", "linux", arch);
+    mkdirSync(native, { recursive: true });
+    writeFileSync(path.join(native, "libonnxruntime.so.1"), "a new version");
+  }
+  const file = writeList(dir, [["onnxruntime-node", "1.99.0", "MIT", folder]]);
+
+  const result = checkLicenses(dir, [file]);
+
+  expect(result.status).toBe(1);
+  expect(result.stderr.match(/\(MPL-2\.0\): another file than the one looked at/g)).toHaveLength(2);
+});
+
 test("bpmn-js passes only with the bpmn.io license text in its LICENSE", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "c4v-licenses-"));
   workspaces.push(dir);

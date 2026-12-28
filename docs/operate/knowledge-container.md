@@ -12,6 +12,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 |---|---|
 | Bring in a vendor's wiki, manuals or a [list of tables](../model/knowledge-sources.md) | Yes |
 | Read, look up and delete what was brought in before | No |
+| Find an English page with a German question ([search by meaning](#search-by-meaning)) | Yes |
 | Show the [demo company](demo.md) | No |
 
 **Why a container of its own:** documentation from outside is the most dangerous input C4visual gets, and reading it needs memory. So this container holds no key to anything else: no database password, no
@@ -21,13 +22,11 @@ repository, no AI key, no volume and no open port. It asks the server for work a
 
 | | |
 |---|---|
-| Memory | 1 GB for reading files and pages, on top of what the server and the database have |
+| Memory | 2 GB, or 1 GB for reading files and pages alone, without the [search by meaning](#search-by-meaning), on top of what the server and the database have |
 | Processors | Up to 2, only while it works |
-| Disk | None for itself but its image. What it brings in lies in the database, so the database and each backup grow ([Knowledge sources](customization.md#knowledge-sources)) |
-| Machine | The one C4visual runs on. The images are there for x86-64 (amd64) and arm64. |
+| Disk | About 620 MB for its image, 330 of it the search model, which stays the same when you upgrade. What it brings in lies in the database, so the database and each backup grow ([Knowledge sources](customization.md#knowledge-sources)) |
+| Machine | The one C4visual runs on. The images are there for x86-64 (amd64) and arm64. The search by meaning was measured on amd64 only: how fast it is on arm64 nobody knows yet. |
 | Work | One value to generate, a rule at the reverse proxy, a firewall rule. Later both containers are upgraded together |
-
-<!-- #668: search (#665): what the search by meaning brings and its switch; memory "1 GB for reading alone, 2 GB with the search by meaning"; machine "measured on amd64 only: on arm64 nobody knows yet how fast it is" -->
 
 **Which way is yours:**
 
@@ -164,7 +163,7 @@ For trying it out on Windows or macOS, as [Docker Desktop in general](install.md
 
 <!-- #668: Docker Desktop, tried with the rc -->
 
-1. **Give Docker Desktop enough memory:** what C4visual has now and 1 GB more ([Sizing](#sizing)). With WSL 2, Windows sets the limit; elsewhere it stands in Docker Desktop under *Settings* · *Resources*.
+1. **Give Docker Desktop enough memory:** what C4visual has now and 2 GB more ([Sizing](#sizing)). With WSL 2, Windows sets the limit; elsewhere it stands in Docker Desktop under *Settings* · *Resources*.
 2. **Create the credential.** Windows has no `openssl` of its own; the image of C4visual can do it. In PowerShell or a terminal, in that folder:
 
    ```sh
@@ -195,13 +194,26 @@ program may not reach, the container does not reach either. Bring in only files 
 
 | Setting in `.env` | Default | What it limits |
 |---|---|---|
-| `C4V_KNOWLEDGE_MEMORY` | `1g` | Memory, the 64 MB of its `/tmp` included. One large file is read at a time: a PDF with 2,000 pages took 400 MB and ten seconds in our measurement |
+| `C4V_KNOWLEDGE_MEMORY` | `2g` | Memory, the 64 MB of its `/tmp` included. The search model takes 0.8 GB while it works. One large file is read at a time: a PDF with 2,000 pages took 400 MB and ten seconds in our measurement |
 | `C4V_KNOWLEDGE_CPUS` | `2` | Processors. Not more than the host has, or Docker does not start the container |
 
 - **Too little memory** ends the reading of one file, not the container: the job is tried again and ends with its reason after three failures without
   progress. Files that need more than the limit need a higher limit.
 - It may use as many as 256 processes. Its root file system is read-only and it keeps nothing between jobs, so it needs no disk but its image.
-- Add its memory to the host's: with a [minimum install](install.md#sizing) of 2 GB, plan 3 GB.
+- Add its memory to the host's: with a [minimum install](install.md#sizing) of 2 GB, plan 4 GB.
+- **For reading alone 1 GB is enough** (`C4V_KNOWLEDGE_MEMORY=1g`). Below 1.5 GB the container does not start the search model, and the search goes by words.
+
+## Search by meaning
+
+The search in the knowledge base always works by words. With the container it also works by meaning, so that a German question finds an English page. A small model
+does that, which is part of the image: it compares texts, writes nothing, and **no question and no text leaves the install** for it. The main switch for AI has nothing to do with it.
+
+- **It begins by itself.** New texts are worked through in the background, about 12 passages a second on our machine with 2 processors: 200 pages in two minutes, 20,000 pages in 3 to 4
+  hours. Until then the search finds the rest by words. While the container reads a file, the search goes by words, too.
+- **What the container gets for it:** the texts of all published documents and knowledge sources and every question, a few at a time. It keeps none of them ([What it sees](security.md#the-knowledge-container)).
+- **How far it is** stands under Administration · „Knowledge container“, in the part „Search“ („Suche“).
+- **What it needs:** the model starts with the first text and ends after ten minutes without work. From the first search on the server keeps the numbers in its memory: about 50 MB for 200,000 passages.
+- **Switch it off** with `C4V_KNOWLEDGE_MEANING=false` in `.env` and `docker compose up -d`. What was computed stays in the database and is used again when you switch it on.
 
 ## Read a wiki on the internet
 
@@ -501,7 +513,7 @@ docker network connect c4visual_knowledge c4visual
 docker create --name c4visual-knowledge --restart unless-stopped --init \
   --network c4visual_knowledge \
   --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges:true \
-  --memory 1g --memory-swap 1g --cpus 2 --pids-limit 256 \
+  --memory 2g --memory-swap 2g --cpus 2 --pids-limit 256 \
   --env C4V_KNOWLEDGE_SERVER_URL=http://c4visual:3000 \
   --env C4V_KNOWLEDGE_TOKEN=<the generated value> \
   ghcr.io/c4visual/c4visual-knowledge:<version>
