@@ -137,7 +137,7 @@ A result opens the page at the chapter with the passage. When other systems have
 
 **Instructions** and the search with Ctrl+K have a group **Knowledge about systems** below their own results. It names the systems first: a search inside one system finds the right page much more often than one over everything.
 
-- **It compares words, not meaning.** It knows their forms („order“, „orders“), and codes such as `ORD-REL` count most. A German word finds hardly any English page. Search a source in another language with a word of that language.
+- **It compares words, not meaning.** It knows their forms (`order`, `orders`), and codes such as `ORD-REL` count most. A German word finds hardly any English page. Search a source in another language with a word of that language.
 - **It does not see what a page has only in a picture**, or what was not read. The page says so.
 - **After a new state** the search is prepared for a moment. Until then it says that results may be missing, and they appear by themselves.
 - **When nothing is found**, you can report what is missing right there.

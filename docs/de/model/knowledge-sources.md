@@ -135,7 +135,7 @@ Ein Treffer öffnet die Seite bei dem Kapitel mit der Fundstelle. Gibt es zu den
 
 **Anleitungen** und die Suche mit Strg+K haben unter ihren eigenen Treffern die Gruppe **Wissen zu Systemen**. Sie nennt zuerst die Systeme: Die Suche in einem System findet die richtige Seite viel öfter als die über alles.
 
-- **Verglichen werden Wörter, nicht die Bedeutung.** Die Suche kennt ihre Formen („Bestellung“, „Bestellungen“), und Kürzel wie `BST-FREI` zählen am meisten. Ein deutsches Wort findet kaum eine englische Seite. Suchen Sie in einer Quelle in anderer Sprache mit einem Wort dieser Sprache.
+- **Verglichen werden Wörter, nicht die Bedeutung.** Die Suche kennt ihre Formen (`Bestellung`, `Bestellungen`), und Kürzel wie `BST-FREI` zählen am meisten. Ein deutsches Wort findet kaum eine englische Seite. Suchen Sie in einer Quelle in anderer Sprache mit einem Wort dieser Sprache.
 - **Was nur in einem Bild steht**, findet sie nicht, und auch nicht, was nicht gelesen wurde. Die Seite sagt es.
 - **Nach einem neuen Stand** wird die Suche einen Moment vorbereitet. Solange sagt sie, dass Treffer fehlen können; sie erscheinen von selbst.
 - **Wird nichts gefunden**, können Sie gleich dort melden, was fehlt.
