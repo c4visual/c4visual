@@ -70,6 +70,8 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | `C4V_KNOWLEDGE_PICTURES_MAX_MB` | `3000` | What the pictures of all knowledge sources may take together in the database, in MB (1–3000), apart from the pictures of documents. |
 | `C4V_KNOWLEDGE_FILE_MAX_MB` | `100` | The largest file somebody may bring into a knowledge source, in MB (1–200). The reverse proxy must allow request bodies of this size. The highest value is reckoned, not measured: a file has to fit into a part of `C4V_KNOWLEDGE_MEMORY`, so raise that with it. |
 | `C4V_KNOWLEDGE_FILES_MAX` | `200` | The most files somebody may bring into a knowledge source at once (1–1000). Each is sent and read on its own, one after the other. |
+| `C4V_KNOWLEDGE_ZIP_MAX_FILES` | `50000` | The most files in one zip of web pages (1–200000), checked before anything is unpacked. |
+| `C4V_KNOWLEDGE_ZIP_MAX_MB` | `1024` | What a zip, PowerPoint or Word file may hold once it is unpacked, in MB (1–4096). |
 | `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` | `100` | The largest file with the tables and columns of a system, in MB as it is sent (1–250). The reverse proxy must allow request bodies of this size. A CSV packed with gzip is about a sixth to a tenth of the plain one. |
 | `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | `1000000` | The most columns one such list may have (1–3000000). One with more is refused as a whole. A workbook ends at 200,000 (`.xlsx`, `.xls`) or 50,000 (`.ods`), whatever is set here. |
 | `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |

@@ -100,7 +100,7 @@ export async function readPages(
     if (entry !== undefined && page === undefined) count(lost, "unreadable-text");
     for (const one of page?.lost ?? []) count(lost, one.code, one.count);
     const name = path.replace(/\/$/, "").split("/").at(-1) as string;
-    const text = page?.text ?? "";
+    const text = page?.text.trim() ?? "";
     await options.page({
       ...{ number: index + 1, kind: "entry", path, above, text, lost },
       title: titleOf(page?.title ?? name, KNOWLEDGE_BATCH_LIMITS.title),
@@ -160,6 +160,18 @@ function finder(paths: Iterable<string>): (address: string) => string | undefine
 /** Facts before the text, as many programs that make sites want them. */
 const FACTS = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 
+/** HTML inside Markdown goes on as it stands: the reader of HTML drops a script, and GitHub's filter would write it out as text. */
+const AS_IT_IS: ReturnType<typeof gfmHtml> = {
+  exit: {
+    htmlFlowData(token) {
+      this.raw(this.sliceSerialize(token));
+    },
+    htmlTextData(token) {
+      this.raw(this.sliceSerialize(token));
+    },
+  },
+};
+
 function htmlOf(bytes: Uint8Array): Uint8Array {
   let text: string;
   try {
@@ -172,7 +184,7 @@ function htmlOf(bytes: Uint8Array): Uint8Array {
   const html = micromark(facts === null ? text : text.slice(facts[0].length), {
     allowDangerousHtml: true,
     extensions: [gfm()],
-    htmlExtensions: [gfmHtml()],
+    htmlExtensions: [gfmHtml(), AS_IT_IS],
   });
   const head =
     title === undefined

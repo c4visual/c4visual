@@ -153,32 +153,56 @@ interface Placed {
   readonly place: Place | undefined;
 }
 
-/**
- * From top to bottom where a strip across the slide parts the shapes, else from left to right where an upright one does: two columns are read one after the
- * other. What overlaps everything keeps the order of the file.
- */
+const side = ({ place }: Placed, at: 0 | 1 | 2 | 3) => (place as Place)[at];
+
+/** The shapes in groups that a straight line across the slide (`x`: from top to bottom) parts from each other. */
+function parted(shapes: readonly Placed[], along: "x" | "y"): Placed[][] {
+  const [from, to] = along === "x" ? ([0, 2] as const) : ([1, 3] as const);
+  const parts: Placed[][] = [];
+  let end = Number.NEGATIVE_INFINITY;
+  for (const one of [...shapes].sort((a, b) => side(a, from) - side(b, from))) {
+    if (parts.length === 0 || side(one, from) >= end) parts.push([one]);
+    else parts.at(-1)?.push(one);
+    end = Math.max(end, side(one, to));
+  }
+  return parts;
+}
+
+/** Columns about equally wide: each has a text of its own. A narrow one beside a wide one names what stands in it, line by line. */
+function columnsOf(shapes: readonly Placed[]): Placed[][] | undefined {
+  const parts = parted(shapes, "x");
+  const wide = parts.map(
+    (part) =>
+      Math.max(...part.map((one) => side(one, 2))) - Math.min(...part.map((one) => side(one, 0))),
+  );
+  return parts.length > 1 && Math.min(...wide) >= 0.7 * Math.max(...wide) ? parts : undefined;
+}
+
+/** From top to bottom, and columns one after the other. What overlaps keeps to its upper left corner. */
 function inOrder(shapes: readonly Placed[], depth = 0): readonly Placed[] {
   if (shapes.length < 2 || depth > 20 || shapes.some(({ place }) => place === undefined))
     return shapes;
-  for (const [from, to] of [
-    [1, 3],
-    [0, 2],
-  ] as const) {
-    const at = (one: Placed, side: 0 | 1 | 2 | 3) => (one.place as Place)[side];
-    const parts: Placed[][] = [];
-    let end = Number.NEGATIVE_INFINITY;
-    for (const one of [...shapes].sort((a, b) => at(a, from) - at(b, from))) {
-      if (parts.length === 0 || at(one, from) >= end) parts.push([one]);
-      else parts.at(-1)?.push(one);
-      end = Math.max(end, at(one, to));
-    }
-    if (parts.length > 1) return parts.flatMap((part) => inOrder(part, depth + 1));
+  const next = (part: readonly Placed[]) => inOrder(part, depth + 1);
+  const rows = parted(shapes, "y");
+  if (rows.length === 1) {
+    const parts = parted(shapes, "x");
+    if (parts.length > 1) return parts.flatMap(next);
+    return [...shapes].sort((a, b) => side(a, 1) - side(b, 1) || side(a, 0) - side(b, 0));
   }
-  return [...shapes].sort(
-    (a, b) =>
-      (a.place as Place)[1] - (b.place as Place)[1] ||
-      (a.place as Place)[0] - (b.place as Place)[0],
-  );
+  const all: Placed[] = [];
+  for (let at = 0; at < rows.length; ) {
+    // As many rows as stand in the same columns.
+    let columns = columnsOf(rows[at] as Placed[]);
+    let end = at + 1;
+    for (; columns !== undefined && end < rows.length; end++) {
+      const more = columnsOf(rows.slice(at, end + 1).flat());
+      if (more?.length !== columns.length) break;
+      columns = more;
+    }
+    all.push(...(columns === undefined ? next(rows[at] as Placed[]) : columns.flatMap(next)));
+    at = end;
+  }
+  return all;
 }
 
 interface Layout {

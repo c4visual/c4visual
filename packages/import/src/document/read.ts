@@ -4,7 +4,6 @@ import { PdfRefused } from "../pdf/open";
 import { readPdf } from "../pdf/read";
 import { readSlides } from "../slides/read";
 import { readChapters } from "../word/chapters";
-import { wordPackage } from "../word/package";
 import { openZip } from "../zip-pages/open";
 import { readPages } from "../zip-pages/read";
 import { openOffice, refuseCompound } from "./office";
@@ -33,7 +32,7 @@ export async function readDocument(data: Uint8Array, options: DocumentOptions): 
   const entries = openZip(data, files);
   const office = openOffice(data, { unpackedBytes, xmlBytes: XML_BYTES });
   if (office === undefined) return readPages(data, entries, options);
-  if (office.kind === "word") return readChapters(wordPackage(office), options);
+  if (office.kind === "word") return readChapters(office, options);
   if (office.kind === "slides") return readSlides(office, options);
   throw new DocumentRefused("type");
 }

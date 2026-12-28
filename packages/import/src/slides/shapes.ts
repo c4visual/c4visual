@@ -60,7 +60,7 @@ interface OpenShape {
   alt: string;
   isHidden: boolean;
   lost: LostCode[];
-  /** The numbers of its lists by level. */
+  /** The last number of its lists by level. */
   readonly numbers: (number | undefined)[];
 }
 
@@ -162,13 +162,11 @@ export function readShapes(
       shape.blocks.push(plain);
       return;
     }
-    shape.numbers.length = Math.max(shape.numbers.length, level + 1);
-    let number: number | undefined;
-    if (kind === "number") {
-      number = (shape.numbers[level] ?? (bullet?.start ?? 1) - 1) + 1;
-      shape.numbers[level] = number;
-    } else shape.numbers[level] = undefined;
-    shape.numbers.length = level + 1;
+    const number =
+      kind === "number" ? (shape.numbers[level] ?? (bullet?.start ?? 1) - 1) + 1 : undefined;
+    // What stands deeper begins anew below the next one.
+    shape.numbers.length = level;
+    shape.numbers[level] = number;
     const list = `${shapes.length}.${open.length}`;
     shape.blocks.push({ ...plain, list: { list, level, number, plain: true } });
   };

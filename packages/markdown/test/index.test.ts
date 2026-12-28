@@ -9,7 +9,10 @@ test("the package exports exactly the documented runtime API", () => {
     "cleanForeignText",
     "hasContent",
     "picturesIn",
+    "picturesOf",
+    "renamePictures",
     "safeHref",
+    "withoutPictures",
   ]);
   expect(Object.keys(parse).sort()).toEqual([
     "MAX_PARTS",
@@ -36,6 +39,6 @@ function loads(entry: string) {
 }
 
 test("the main entry loads no parser: a page that draws a tree must stay small", () => {
-  expect(loads("index")).toEqual({ files: ["clean", "index", "tree"], packages: [] });
+  expect(loads("index")).toEqual({ files: ["clean", "index", "pictures", "tree"], packages: [] });
   expect(loads("parse").packages).toContain("mdast-util-from-markdown");
 });

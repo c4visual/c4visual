@@ -155,10 +155,7 @@ test("files are chosen with both answers, and go one after the other", async () 
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
   await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
-  await user.upload(dialog.getByLabelText("PDF-Dateien wählen"), [
-    pdf("kurz.pdf"),
-    pdf("lang24.pdf"),
-  ]);
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("kurz.pdf"), pdf("lang24.pdf")]);
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   await waitFor(() => expect(asked).toHaveLength(5));
   expect(asked.map(({ method, url }) => `${method} ${url.replace(list, "")}`)).toEqual([
@@ -175,11 +172,40 @@ test("files are chosen with both answers, and go one after the other", async () 
   expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
 });
 
+test("files in use stay unless somebody unticks them or chooses a new one of the same name", async () => {
+  const one = (name: string, more: object = {}) => ({
+    ...{ name, title: name, version: null, edition: null, restricted: false },
+    ...more,
+  });
+  const { user, region, asked } = await open(null, {
+    inUse: [one("a.pdf", { version: "3" }), one("b.pdf", { restricted: true }), one("c.pdf")],
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT, files: [] },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neue Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const ticks = within(dialog.getByRole("group", { name: "Diese Dateien bleiben" }));
+  await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
+  // With all of them and no new one nothing would change.
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
+  expect(ticks.getByRole("checkbox", { name: /b\.pdf.*Kopieren nicht erlaubt/ })).toBeTruthy();
+  await user.click(ticks.getByRole("checkbox", { name: /c\.pdf/ }));
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("a.pdf")]);
+  const replaced = ticks.getByRole<HTMLInputElement>("checkbox", { name: /a\.pdf.*ersetzt/ });
+  expect([replaced.checked, replaced.disabled]).toEqual([false, true]);
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  await waitFor(() => expect(asked[0]?.body).toMatchObject({ stay: ["b.pdf"] }));
+  expect(asked[0]?.body).toMatchObject({ files: [{ name: "a.pdf" }] });
+});
+
 test("two files of one name are refused before anything is sent", async () => {
   const { user, region, asked } = await open(null);
   await user.click(await within(region).findByRole("button", { name: "Dateien einbringen" }));
   const dialog = within(await screen.findByRole("dialog"));
-  await user.upload(dialog.getByLabelText("PDF-Dateien wählen"), [pdf("a.pdf"), pdf("a.pdf")]);
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("a.pdf"), pdf("a.pdf")]);
   expect(dialog.getByText(/Zwei Dateien haben denselben Namen/)).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   expect(asked).toEqual([]);
@@ -197,6 +223,9 @@ test("each file says what was read, what is missing and why it was not", async (
     file("scan.pdf", { status: "no-text", pages: 2, textless: 2 }),
     file("kaputt.pdf", { status: "failed", reason: "damaged", pages: 0, page: null }),
     file("spaeter.pdf", waiting),
+    file("alt.doc", { status: "failed", reason: "old-word", pages: 0, page: null }),
+    file("altes-wiki.zip", { lost: [{ code: "documents-inside", count: 2 }] }),
+    file("preise-2026.pdf", { status: "kept", pages: 7 }),
   ]);
   const text = (name: string) => row(name).getByText(name).closest("li")?.textContent;
   expect(text("handbuch.pdf")).toContain(
@@ -211,6 +240,9 @@ test("each file says what was read, what is missing and why it was not", async (
     row("kaputt.pdf").getByLabelText(/berichtigte Datei mit dem Namen „kaputt.pdf“/),
   ).toBeTruthy();
   expect(row("kaputt.pdf").queryByRole("button", { name: /noch einmal/ })).toBeNull();
+  expect(text("alt.doc")).toContain("speichern Sie sie als .docx");
+  expect(text("altes-wiki.zip")).toContain("2 andere Dateien in der Zip-Datei nicht gelesen");
+  expect(text("preise-2026.pdf")).toContain("Bleibt, wie sie istTitel: preise-20267 Seiten");
   // Its bytes were with a page that is closed by now.
   expect(text("spaeter.pdf")).toContain("Noch nicht gesendet");
   expect(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/)).toBeTruthy();

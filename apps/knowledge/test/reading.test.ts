@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { zipSync } from "fflate";
 import { afterAll, describe, expect, inject, test } from "vitest";
 import { hostilePdf } from "../../../examples/knowledge-material/make/hostile-pdf.mjs";
 import { readingMemory } from "../src/reading/limits";
@@ -59,10 +60,10 @@ test("the probe says how long the file is and its SHA-256", async () => {
 });
 
 /** The parts of a sample file, read as in the image. */
-async function readSample(name: string): Promise<Record<string, unknown>[]> {
-  const file = readFileSync(
-    new URL(`../../../examples/knowledge-material/${name}`, import.meta.url),
-  );
+const readSample = (name: string) =>
+  readHere(readFileSync(new URL(`../../../examples/knowledge-material/${name}`, import.meta.url)));
+
+async function readHere(file: Buffer): Promise<Record<string, unknown>[]> {
   const parts: Record<string, unknown>[] = [];
   const parameters = {
     ...{ reader: "document", bytes: file.length, name: "handbuch", copyAllowed: false },
@@ -93,6 +94,29 @@ test("a PDF file is read behind the closed door: its pages, the picture of the s
     },
   });
   expect(parts.at(-1)).toEqual({ total: 10 });
+});
+
+test("a deck, a Word file and a zip are read behind the same door", async () => {
+  const slides = await readSample("crm-slides/crm-grundlagen-de.pptx");
+  expect(slides.map((part) => Object.keys(part)[0])).toEqual([
+    ...Array.from({ length: 7 }, () => "page"),
+    ...["picture", "page", "total"],
+  ]);
+  const word = readFileSync(
+    new URL("../../../packages/import/test/fixtures/word.docx", import.meta.url),
+  );
+  expect((await readHere(word)).map((part) => Object.keys(part)[0])).toEqual([
+    ...["lost", "page", "page", "picture", "page", "total"],
+  ]);
+  const zip = zipSync({
+    "a.html": Buffer.from('<title>A</title><p><a href="b.md">weiter</a></p>'),
+    "b.md": Buffer.from("# B\n\nText"),
+  });
+  expect(await readHere(Buffer.from(zip))).toMatchObject([
+    { page: { kind: "entry", path: "a.html", title: "A" } },
+    { page: { kind: "entry", path: "b.md", title: "B", text: "Text" } },
+    { total: 2 },
+  ]);
 });
 
 test("a file with a password says so and nothing else", async () => {

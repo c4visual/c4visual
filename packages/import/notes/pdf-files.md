@@ -1,6 +1,6 @@
 # PDF files (#661)
 
-`readPdf(file, options)` (`src/pdf/`, entry `@c4visual/import/pdf`) reads a PDF file from outside page by page into the closed Markdown subset, with its
+`readPdf(file, options)` (`src/pdf/`, called by [`readDocument`](documents.md)) reads a PDF file from outside page by page into the closed Markdown subset, with its
 pictures and with what is lost. It stands on `unpdf` (pdf.js without a native part), chosen in #658, which gives letters with positions and no
 more. **The file is hostile: call this only in a process that can be ended** (`apps/knowledge/src/reading/`).
 

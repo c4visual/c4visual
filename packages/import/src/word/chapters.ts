@@ -1,4 +1,5 @@
 import { KNOWLEDGE_BATCH_LIMITS, type WordLostKind } from "@c4visual/api-contract";
+import type { OfficePackage } from "../document/office";
 import {
   count,
   type DocumentOptions,
@@ -12,7 +13,7 @@ import { type DocumentProblem, DocumentRefused } from "../document/refused";
 import type { Block, Inline, Paragraph } from "./blocks";
 import { WordFileError, type WordFileProblem } from "./errors";
 import { writeMarkdown } from "./markdown";
-import type { WordPackage } from "./package";
+import { wordPackage } from "./package";
 import { readWordBlocks } from "./read";
 
 // A Word file as pages of a source (#661), one for each chapter; `read.ts` reads one as a document of a department.
@@ -48,7 +49,7 @@ const PROBLEMS: Readonly<Partial<Record<WordFileProblem, DocumentProblem>>> = {
 const TEXT_BYTES = 64 * 1024 * 1024;
 
 /** Hands out the chapters of a Word file and answers how many there are. */
-export async function readChapters(file: WordPackage, options: DocumentOptions): Promise<number> {
+export async function readChapters(file: OfficePackage, options: DocumentOptions): Promise<number> {
   const all = new Pictures(options);
   const { blocks, pictures, lost } = blocksOf(file, options);
   const chapters = chaptersOf(blocks);
@@ -81,11 +82,11 @@ export async function readChapters(file: WordPackage, options: DocumentOptions):
   return chapters.length;
 }
 
-function blocksOf(file: WordPackage, { pictureBytes }: DocumentOptions) {
+function blocksOf(file: OfficePackage, { pictureBytes }: DocumentOptions) {
   let number = 0;
   try {
     return readWordBlocks(
-      file,
+      wordPackage(file),
       { maxPictureBytes: pictureBytes, maxTextBytes: TEXT_BYTES },
       // Its bytes are read again when its chapter goes out: all of them at once would fill the memory.
       (_, part) => ({ address: `picture:${++number}`, part }),

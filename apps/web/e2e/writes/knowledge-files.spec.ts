@@ -1,5 +1,5 @@
-// PDF files into a knowledge source (#661) with the stack's knowledge container: an Expert names a source for the ERP, brings two invented files in, one of
-// them protected by a password, looks at what was read, corrects it and uses the new state, and a Viewer reads it. The files are those of
+// Files into a knowledge source (#661) with the stack's knowledge container: an Expert names a source for the ERP, brings a manual, a slide deck and a file
+// protected by a password in, looks at what was read, corrects it and uses the new state, and a Viewer reads it. The files are those of
 // examples/knowledge-material.
 import { fileURLToPath } from "node:url";
 import { KnowledgeSourcesResponse } from "@c4visual/api-contract";
@@ -17,6 +17,7 @@ const ERP = "/r/main/e/element%3Aerp";
 const material = (path: string) =>
   fileURLToPath(new URL(`../../../../examples/knowledge-material/${path}`, import.meta.url));
 const MANUAL = "mes-manual-de.pdf";
+const DECK = "crm-grundlagen-de.pptx";
 const LOCKED = "09-encrypted.pdf";
 
 const card = (page: Page) => page.locator("[data-knowledge-source]").filter({ hasText: NAME });
@@ -31,7 +32,7 @@ test.afterAll(async ({ playwright }) => {
   });
 });
 
-test("an Expert brings two files in, looks at them and uses the new state", async ({ page }) => {
+test("an Expert brings three files in, looks at them and uses the new state", async ({ page }) => {
   await signIn(page, "expert");
   await page.goto(ERP);
   await page.getByRole("button", { name: t("knowledge.add") }).click();
@@ -52,7 +53,11 @@ test("an Expert brings two files in, looks at them and uses the new state", asyn
   const dialog = page.getByRole("dialog");
   await dialog
     .getByLabel(t("knowledge.files.choose"))
-    .setInputFiles([material(`mes-manual/${MANUAL}`), material(`pdf-samples/${LOCKED}`)]);
+    .setInputFiles([
+      material(`mes-manual/${MANUAL}`),
+      material(`crm-slides/${DECK}`),
+      material(`pdf-samples/${LOCKED}`),
+    ]);
   await dialog.getByLabel(t("knowledge.files.rightsHolder")).fill("Beispiel MES GmbH");
   await dialog.getByRole("button", { name: t("knowledge.files.send") }).click();
   await expect(dialog).toBeHidden();
@@ -62,6 +67,10 @@ test("an Expert brings two files in, looks at them and uses the new state", asyn
   });
   await expect(row(page, MANUAL)).toContainText(
     t("knowledge.files.textless", { count: 1, number: "1", all: "10" }),
+  );
+  await expect(row(page, DECK)).toHaveAttribute("data-knowledge-file", "read", { timeout: 60_000 });
+  await expect(row(page, DECK)).toContainText(
+    t("knowledge.page.lost.hidden-slide", { count: 1, number: "1" }),
   );
   await expect(row(page, LOCKED)).toContainText(t("knowledge.files.reason.encrypted"), {
     timeout: 60_000,
@@ -97,4 +106,9 @@ test("a Viewer reads the pages, and finds the way to the original in them", asyn
     page.getByRole("heading", { name: /Störungen und Stillstände/ }).first(),
   ).toBeVisible();
   await expect(page.getByText(t("knowledge.place.page", { file: MANUAL, page: 4 }))).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: /crm-grundlagen-de/ }).click();
+  await page.getByRole("link", { name: "Wenn der Abgleich hakt" }).click();
+  await expect(page.getByRole("cell", { name: "CRM-E15" })).toBeVisible();
+  await expect(page.getByText(t("knowledge.place.slide", { file: DECK, slide: 6 }))).toBeVisible();
 });

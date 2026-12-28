@@ -33,7 +33,7 @@ Three kinds of setting, three places:
 | Language | Each person (app); `--lang` (command line); the display language (VS Code) | The browser's language, else the workspace's (`defaultLocale`), else German | [Languages](#languages) |
 | Upload limits | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 files | [Uploads](#uploads) |
 | Limits for pictures | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | 10 MB each, 2000 MB together | [Pictures of documents](#pictures-of-documents) |
-| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together; 100 MB per file; 100 MB and 1,000,000 columns per list of tables | [Knowledge sources](#knowledge-sources) |
+| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together; 100 MB per file; 50,000 files and 1024 MB per zip; 100 MB and 1,000,000 columns per list of tables | [Knowledge sources](#knowledge-sources) |
 | Git push limit | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git pushes](#git-pushes) |
 | Compiling | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus one (1 to 4), no memory limit, 100 rows, 7 days | [Compiling](#compiling) |
 | Session lifetime | `C4V_SESSION_TTL_HOURS` | 12 hours | [Sessions](#sessions) |
@@ -167,7 +167,7 @@ the site first: how many pages its map names, how long that takes, which licence
 everything in its folder, without addresses that have a question mark. It goes on in the background; the card of the source shows how many pages are left, with „Stop reading“ („Lesen anhalten“) and
 „Go on reading“ („Weiterlesen“). The result is a prepared state, which only Experts and admins see until one of them uses it.
 
-Seven limits hold for the sources. For the first four each default is also the highest value.
+These limits hold for the sources. For the first four each default is also the highest value.
 
 - `C4V_KNOWLEDGE_MAX_PAGES` (1 to 20000, default 20000) and `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 to 1000, default 1000): what one
   source may hold. A new state that is prepared counts for itself, beside the one in use.
@@ -177,6 +177,8 @@ Seven limits hold for the sources. For the first four each default is also the h
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 to 200, default 100): the largest file somebody may bring in. The reverse proxy must let a request of this size
   through. A file is read in a part of the knowledge container's memory: with files over 100 MB, raise `C4V_KNOWLEDGE_MEMORY`, too.
 - `C4V_KNOWLEDGE_FILES_MAX` (1 to 1000, default 200): how many files may be brought in at once. They are read one after the other.
+- `C4V_KNOWLEDGE_ZIP_MAX_FILES` (1 to 200000, default 50000) and `C4V_KNOWLEDGE_ZIP_MAX_MB` (1 to 4096, default 1024): what one zip of web pages may hold, by
+  number and unpacked. It is checked before anything is unpacked. The second one holds for PowerPoint and Word files, too, which are zips inside.
 - `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 to 250, default 100) and `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 to 3000000, default 1000000): the file with
   [all tables and columns of a system](../model/import.md#all-tables-and-columns-of-a-system) and what it may hold. A list with more columns is refused
   as a whole. Its tables count for none of the limits above. The reverse proxy must let the file through; packed with gzip it is much smaller. A list of 1,000,000
@@ -189,6 +191,14 @@ Seven limits hold for the sources. For the first four each default is also the h
 A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
 files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
 the names of their rows.
+
+**What comes out of the other files.**
+
+- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. Charts, drawings and formulas are missing, and the app says how many.
+- *Word* (`.docx`): one page per main chapter. Text boxes, footnotes and formulas are missing and counted, hidden text too.
+- *Zip* with HTML or Markdown pages and their pictures, such as a wiki saved as files: the folders become the table of contents, and links between the pages work. PDF, PowerPoint and Word files in it are not read; the app gives their number, and you choose them directly.
+
+Older formats (`.ppt`, `.doc`, `.chm`) and files with macros are refused, and the app says how to save them.
 
 ### Git pushes
 
