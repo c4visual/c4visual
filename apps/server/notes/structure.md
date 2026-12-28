@@ -124,3 +124,5 @@ scoped participant metadata and the concrete provider/history coordinator.
 Public streaming and the confirmed submission/recovery live in their own modules. The value
 stream reports (ADR-0045) are `value-stream-report.ts` and their weekly schedule
 `value-stream-report-schedule.ts` (#398: ValueStreamReportScheduler, nextRunAt, the hourly timer).
+The drafts of documents (#577) are `document-draft.ts` (service), `document-draft-request.ts` (request and answer, pure) and
+`draft-files.ts` (what a file is).

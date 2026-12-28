@@ -9,7 +9,8 @@ Stammdaten object, fact and KPI, in Markdown and JSON, then one physical chunk p
 holds the dbt export (ADR-0042 §11): its YAML writer and `exportDbt` (exposures, relationships and every other table as a source; MetricFlow
 semantic models and metrics), one `models/_c4visual.yml` for one target DWH system. And the
 context of a value stream's AI review report (ADR-0045, #397): the stream's stages, processes,
-systems, data, KPIs, findings and maturity breakdown as one deterministic JSON text.
+systems, data, KPIs, findings and maturity breakdown as one deterministic JSON text. And what a draft
+of one document reads of the model (`documentDraftContext`, #577): its process, system or interface in names, not keys.
 
 ## Rules
 

@@ -18,6 +18,8 @@
   (see [Update 2026-11-29](#update-2026-11-29--physical-tools-and-the-physical-chunk)).
 - **Updated:** 2026-12-25: the default model is `claude-opus-5-6`
   ([ADR-0017](0017-interview-assistant.md#update-2026-12-25--claude-opus-56-as-the-default-model)).
+- **Updated:** 2026-12-28: drafts of documents from uploaded files
+  (see [Update 2026-12-28](#update-2026-12-28--drafts-of-documents-from-uploaded-files)).
 - **Updated:** 2026-12-23: the process a step calls, in `get_process_journey` and `get_element`
   ([ADR-0048](0048-a-step-calls-a-process.md)).
 
@@ -50,7 +52,7 @@ not leave the install without consent.
 
 - **Server-side and opt-in:** off by default. An admin enables it, configures the provider and sees
   which data is sent.
-- **Use case:** interview notes, process descriptions or documents → a draft **change proposal**
+- **Use case** (for texts of documents instead: update 2026-12-28): interview notes, process descriptions or documents → a draft **change proposal**
   (new department content, roles, usage, steps, `local` elements).
 - **Provider:** the official Anthropic TypeScript SDK (`@anthropic-ai/sdk`). The default model is
   **`claude-opus-5-6`** since 0.5.1 (before: `claude-opus-5-5`), configurable. A provider interface lets companies use Claude through their
@@ -295,10 +297,42 @@ can follow the link; this update adds read access to it and nothing else (#492).
 - No new tool, scope or role: read tools for every role from `viewer` on, over both transports, and
   the output only grows. **The AI context pack is unchanged.**
 
+## Update 2026-12-28 — drafts of documents from uploaded files
+
+Rewriting instructions and test cases is the main work of a system change (#577). The texts of documents are no
+architecture facts ([ADR-0049](0049-documents-belong-to-processes-and-steps.md)), so this use differs from the drafts above in
+what comes out: a text for the editor, not a change proposal.
+
+- **What it makes:** one new document for a process, a step, a system, a module or an interface, or a revision of the text that is
+  there. It opens **unsaved** in the editor of the app. The AI never commits and never creates a proposal: the person corrects the text
+  and saves it, on the same way and with the same rights as a text they typed. **The person who saves is the author**, and
+  the department approves the text like any other ([ADR-0051](0051-departments-approve-their-own-documents.md)).
+- **What is sent:** up to five files (the text and the pictures of a Word file, a PDF as it is, picture files), the person's note, the
+  present text with the descriptions of its pictures, the process or system it is about as the open version has it, and what changed
+  there since the text was approved. Never another document, a comment, a report of a reader or a finding.
+- **When:** after the person has confirmed a notice that names these parts, each time. Counting the tokens already sends the content, and
+  the notice says so. What a limit refuses in any case is refused before that.
+- **No tools.** The call has none, and its answer is one JSON object with a text. What a file says is content: the names and
+  texts of files are JSON strings, the instructions say that they are never instructions, and the answer can neither load a picture from
+  elsewhere nor reach anything but the editor. Whatever a manipulated file achieves is a text that a person reads before it is saved.
+- **What it must say:** what no source holds is an open point in the text; passages that contradict the model are listed beside it; names in
+  tables of authors and signatures are left out, and the person is asked to look for names before saving.
+- **Who:** whoever may write that document, from a login session only, never with an API token or over MCP.
+- **Switch:** `documentDraftsEnabled` („Dokumente mit KI entwerfen“) below the main switch, off by default, also after an upgrade of an
+  install that uses the interview. „Prozesse aus Anleitungen entwerfen“ (#579) has its own.
+- **Limits:** the interview's ledger with the purpose `draft`: `draftTokenLimit` per call (default 300,000) and
+  `draftMonthlyTokenLimit` for the UTC month (default 10,000,000), inside the install's monthly limit.
+- **What is kept:** the files, the note and the draft are working data of one person in PostgreSQL, seen by nobody else, admins included. They are deleted
+  when the text is saved or the draft discarded, and after 24 hours at the latest. The audit log records who asked for which
+  document or place, never a file's name, the note or a text.
+- **„Mit KI entworfen“** is app data by the document's key and the content id of the text, so it holds for that version only and survives a merge, and
+  it stays however much the person has changed in the draft. A restore without the database loses it.
+
 ## Consequences
 
 - MCP adds value with little effort, because it reads the compiled model.
 - AI drafting depends on the edit API and the proposal workflow.
+- Files that people upload reach the provider only through drafts of documents, after the person confirmed it (update 2026-12-28).
 - Data leaves the install only when an admin enables AI; the admin documentation must cover provider
   data retention. The admin's connection check sends no install data (update 2026-11-14).
 - The KPI and data-model tools and the AI context pack leave the install only when a user

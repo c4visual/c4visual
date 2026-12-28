@@ -1395,6 +1395,18 @@ async function readWordFile(cookie, label) {
   await discardWordImport(cookie, id, label);
 }
 
+/** Marks the work instruction's text as one that came from an AI draft; `null` from a release before 0.6.2. */
+async function markAiText(cookie) {
+  const { text } = (await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie })).json;
+  const marked = await request("POST", "/api/v1/document-ai-texts", {
+    cookie,
+    body: { texts: [{ document: DOCUMENT, text }] },
+  });
+  if (marked.status === 404) return null;
+  check(marked.status === 204, "documents: a text from an AI draft is marked");
+  return true;
+}
+
 /** Reads the Word file and leaves its import open; `null` from a release before 0.6.0, without the route. */
 async function startWordImport(cookie, label) {
   const url = "/api/v1/word-imports";
@@ -1604,6 +1616,7 @@ async function fillRelease(publicUrl) {
   const picture = await storePicture(cookie);
   const document = await documentApproval(cookie);
   const confirmation = document === null ? null : await confirmDocument(cookie);
+  const aiText = document === null ? null : await markAiText(cookie);
   const reports = await reportAsReader(cookie, pushed, document);
   const wordImport = await startWordImport(cookie, "import");
   const appData = await seedAppData(api, {
@@ -1626,6 +1639,7 @@ async function fillRelease(publicUrl) {
     "pictures of documents": picture,
     "documents and their approvals": document,
     "confirmations of documents": confirmation,
+    "marks of texts from an AI draft": aiText,
     "reports of readers": reports,
     "place that says where readers find help": help,
     "Word imports": wordImport,
@@ -1646,6 +1660,7 @@ async function fillRelease(publicUrl) {
     picture,
     document,
     confirmation,
+    aiText,
     reports,
     wordImport,
     appData,
@@ -1861,6 +1876,11 @@ async function checkUpgraded(before) {
         : isDeepStrictEqual(confirmed, before.confirmation),
       "upgrade: a text says whether its step changed since its approval",
     );
+  }
+  if (before.document !== null) {
+    if (before.aiText === null) await markAiText(cookie);
+    const shown = await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie });
+    check(shown.json.aiDraft === true, "upgrade: the text says that it came from an AI draft");
   }
   if (before.wordImport !== null) await discardWordImport(cookie, before.wordImport, "upgrade");
   await startWordImport(cookie, "upgrade");

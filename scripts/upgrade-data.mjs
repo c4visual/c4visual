@@ -19,6 +19,9 @@ export const UNSEEDED_TABLES = {
   work_summary_mails: "what the weekly mail saw last; without it the next Monday only takes note",
   document_change_origins: "derived from git, may be truncated at any time",
   proposal_document_checks: "derived from git, may be truncated at any time",
+  document_drafts: "one person's draft of at most 24 hours; the AI makes it anew",
+  document_draft_files: "the files of such a draft",
+  document_draft_pictures: "the pictures of its files",
 };
 
 /**
