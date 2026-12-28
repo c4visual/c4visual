@@ -29,7 +29,7 @@ import { HomelessSourceActions } from "../knowledge/homeless-source";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { When } from "../proposals/proposal-line-text";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
-import { dslPath, nameOf } from "../views/text";
+import { dslPath, findElement, nameOf } from "../views/text";
 import { Chip } from "../views/ui/panel";
 import { useWaitingCount, waitingQuery } from "./queries";
 
@@ -176,7 +176,7 @@ function Group(props: {
 function idOf(entry: WaitingEntry): string {
   if ("proposal" in entry) return `${entry.kind} ${entry.proposal}`;
   if ("document" in entry) return `${entry.kind} ${entry.document}`;
-  if (entry.kind === "knowledge") return `${entry.kind} ${entry.source}`;
+  if ("source" in entry) return `${entry.kind} ${entry.source}`;
   return `${entry.at} ${entry.element} ${entry.step ?? ""}`;
 }
 
@@ -209,6 +209,8 @@ function Row(props: {
       return <RevisedRow entry={entry} {...shared} />;
     case "knowledge":
       return <KnowledgeRow entry={entry} {...shared} />;
+    case "update":
+      return <UpdateRow entry={entry} {...shared} />;
   }
 }
 
@@ -231,6 +233,55 @@ function KnowledgeRow({ entry, ...shared }: Shared & { readonly entry: Of<"knowl
           <span className="font-mono text-xs">{dslPath(entry.element)}</span>
         </>
       )}
+    </Line>
+  );
+}
+
+/** A knowledge source to look after. It is settled on the page of its system, in this version or in one that has it; until that is known the row leads to its pages. */
+function UpdateRow({ entry, ...shared }: Shared & { readonly entry: Of<"update"> }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { currentRef, model } = shared;
+  const { source, name, element, version, why, since } = entry;
+  const system = model && findElement(model, element);
+  const label = (
+    <>
+      {t("waiting.action.look")}
+      <span className="sr-only">: {name}</span>
+    </>
+  );
+  return (
+    <Line
+      name={name}
+      department={undefined}
+      action={
+        <Button asChild className="min-h-9">
+          {version === null ? (
+            <Link
+              to="/r/$ref/e/knowledge/$source"
+              params={{ ref: currentRef, source }}
+              search={why === "decide" ? { prepared: true } : {}}
+              className="no-underline"
+            >
+              {label}
+            </Link>
+          ) : (
+            <Link
+              to="/r/$ref/e/$key"
+              params={{ ref: version, key: element }}
+              className="no-underline"
+            >
+              {label}
+            </Link>
+          )}
+        </Button>
+      }
+    >
+      {system !== undefined && `${system.name} · `}
+      {t(`waiting.update.${why}`, { date: formatDate(locale, since) })}
+      {version !== null &&
+        version !== currentRef &&
+        ` · ${t("waiting.update.elsewhere", { ref: version })}`}
     </Line>
   );
 }

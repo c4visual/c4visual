@@ -13,7 +13,7 @@ import {
 import type { WaitingForPerson, WaitingPerson } from "../waiting/service.ts";
 import { deliverAll, isDue, MAIL_BATCH, type MailDelivery, type WaitingMail } from "./delivery.ts";
 import { isMailAddress } from "./recipients.ts";
-import { renderSummary } from "./texts.ts";
+import { isMailed, renderSummary } from "./texts.ts";
 
 // The weekly summary (#573, ADR-0036 update 2026-12-27): on Monday morning whoever has something new under „Zu erledigen“ gets one
 // mail with the numbers. The first Monday a person is known only takes note, so an upgrade, mail switched on or a new role
@@ -204,7 +204,7 @@ function summaryMail(
         recipient: recipient.displayName,
         counts: WAITING_KINDS.flatMap((kind) => {
           const count = found.counts.get(kind) ?? 0;
-          return kind === "knowledge" || count === 0 ? [] : [{ kind, count }];
+          return !isMailed(kind) || count === 0 ? [] : [{ kind, count }];
         }),
         url: `${baseUrl}/r/${ref}/${found.open.experts ? "review/waiting" : "my-area"}`,
         settingsUrl: `${baseUrl}/account/notifications`,

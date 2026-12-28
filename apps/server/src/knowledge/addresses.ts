@@ -139,3 +139,23 @@ export async function writeAddresses(
       );
   }
 }
+
+/** Since when an address leads nowhere: those of the state in use that `next`, which replaces it, does not have. One that is there again is forgotten. */
+export async function rememberGone(
+  tx: Database,
+  live: string,
+  next: string,
+  now: Date,
+): Promise<void> {
+  await tx.execute(sql`
+    insert into knowledge_gone_pages (source, address, gone_at)
+    select s.source, p.address, ${now.toISOString()}::timestamptz
+    from knowledge_state_pages p join knowledge_states s on s.id = p.state
+    where p.state = ${live} and not exists (
+      select 1 from knowledge_state_pages n where n.state = ${next} and n.address = p.address)
+    on conflict (source, address) do update set gone_at = excluded.gone_at`);
+  await tx.execute(sql`
+    delete from knowledge_gone_pages g using knowledge_states s
+    where s.id = ${next} and g.source = s.source and exists (
+      select 1 from knowledge_state_pages n where n.state = ${next} and n.address = g.address)`);
+}

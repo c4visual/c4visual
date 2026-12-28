@@ -1,5 +1,5 @@
 {
-  "id": "710231fe-b210-4f76-894e-25f42c44ae8a",
+  "id": "67fe3ddd-971d-425a-b798-b0aa90e3efe3",
   "prevId": "d2c3b473-8fcd-4cc7-806e-0a27a81305b5",
   "version": "7",
   "dialect": "postgresql",
@@ -3226,107 +3226,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.knowledge_confirmations": {
-      "name": "knowledge_confirmations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "knowledge_confirmations_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "source": {
-          "name": "source",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "by": {
-          "name": "by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "by_name": {
-          "name": "by_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answers": {
-          "name": "answers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "files": {
-          "name": "files",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "knowledge_confirmations_source_idx": {
-          "name": "knowledge_confirmations_source_idx",
-          "columns": [
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "knowledge_confirmations_source_knowledge_sources_id_fk": {
-          "name": "knowledge_confirmations_source_knowledge_sources_id_fk",
-          "tableFrom": "knowledge_confirmations",
-          "tableTo": "knowledge_sources",
-          "columnsFrom": ["source"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "knowledge_confirmations_by_users_id_fk": {
-          "name": "knowledge_confirmations_by_users_id_fk",
-          "tableFrom": "knowledge_confirmations",
-          "tableTo": "users",
-          "columnsFrom": ["by"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.knowledge_container": {
       "name": "knowledge_container",
       "schema": "",
@@ -3361,6 +3260,52 @@
           "value": "\"knowledge_container\".\"id\" = 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.knowledge_gone_pages": {
+      "name": "knowledge_gone_pages",
+      "schema": "",
+      "columns": {
+        "source": {
+          "name": "source",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gone_at": {
+          "name": "gone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "knowledge_gone_pages_source_knowledge_sources_id_fk": {
+          "name": "knowledge_gone_pages_source_knowledge_sources_id_fk",
+          "tableFrom": "knowledge_gone_pages",
+          "tableTo": "knowledge_sources",
+          "columnsFrom": ["source"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "knowledge_gone_pages_source_address_pk": {
+          "name": "knowledge_gone_pages_source_address_pk",
+          "columns": ["source", "address"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.knowledge_jobs": {
@@ -4103,6 +4048,13 @@
           "notNull": true,
           "default": false
         },
+        "outdated_months": {
+          "name": "outdated_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 12
+        },
         "basis": {
           "name": "basis",
           "type": "text",
@@ -4229,183 +4181,6 @@
         "knowledge_sources_basis_check": {
           "name": "knowledge_sources_basis_check",
           "value": "(\"knowledge_sources\".\"basis\" is null and \"knowledge_sources\".\"basis_text\" is null and \"knowledge_sources\".\"basis_at\" is null) or (\"knowledge_sources\".\"basis\" in ('licence', 'contract', 'consent', 'own', 'own-database') and \"knowledge_sources\".\"basis_text\" <> '' and \"knowledge_sources\".\"basis_at\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.knowledge_state_files": {
-      "name": "knowledge_state_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "state": {
-          "name": "state",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "edition": {
-          "name": "edition",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pictures": {
-          "name": "pictures",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "restricted": {
-          "name": "restricted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "copy_confirmed": {
-          "name": "copy_confirmed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "pages": {
-          "name": "pages",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "total": {
-          "name": "total",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "textless": {
-          "name": "textless",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tables": {
-          "name": "tables",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "picture_count": {
-          "name": "picture_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "before": {
-          "name": "before",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "report": {
-          "name": "report",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "knowledge_state_files_name_idx": {
-          "name": "knowledge_state_files_name_idx",
-          "columns": [
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "knowledge_state_files_state_knowledge_states_id_fk": {
-          "name": "knowledge_state_files_state_knowledge_states_id_fk",
-          "tableFrom": "knowledge_state_files",
-          "tableTo": "knowledge_states",
-          "columnsFrom": ["state"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "knowledge_state_files_status_check": {
-          "name": "knowledge_state_files_status_check",
-          "value": "\"knowledge_state_files\".\"status\" in ('waiting', 'reading', 'read', 'failed', 'left-out')"
         }
       },
       "isRLSEnabled": false

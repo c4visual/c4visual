@@ -303,8 +303,16 @@
     "sha256": "09c4f97a2eeb25831b97ec3828a286fe6a90b4010bf51686c42253a1939d7032",
     "when": 1798483816015
   },
-  "0076_knowledge_files": {
-    "when": 1798487056457,
+  "0076_knowledge_gone_pages": {
+    "sha256": "f465a8c35c8ee30d18261847c0314edb100d4918e1580c828f44c35f54901d7a",
+    "when": 1798486189620
+  },
+  "0077_knowledge_texts": {
+    "when": 1798488402902,
+    "sha256": "0b6d86440b2b7992daeec674df3877f85395523cb7ef1c4da90c589be43a1e44"
+  },
+  "0078_knowledge_files": {
+    "when": 1798490273737,
     "sha256": "f0fc35961dce52b14e51015ea0f5fc5422ae7ce5483379470408985eabe8b836"
   }
 }

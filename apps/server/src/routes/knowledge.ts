@@ -147,6 +147,14 @@ export function registerKnowledgeRoutes(
   addContractRoute(app, API.dictionaryTable, ({ params, query }, request) =>
     sources.table({ principal: principalOf(request) }, params.id, params.table, {
       prepared: query.prepared !== undefined,
+      ref: query.ref,
+    }),
+  );
+
+  addContractRoute(app, API.dictionaryDifferences, ({ params, query }, request) =>
+    sources.differences({ principal: principalOf(request) }, params.id, {
+      prepared: query.prepared !== undefined,
+      ref: query.ref,
     }),
   );
 

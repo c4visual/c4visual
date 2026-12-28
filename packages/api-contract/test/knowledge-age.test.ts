@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isPossiblyOutdated, knowledgeDateWords } from "../src";
+import { isPossiblyOutdated, knowledgeDateWords, outdatedFrom } from "../src";
 
 const NOW = new Date("2026-12-28T09:00:00.000Z");
 const today = NOW.toISOString();
@@ -31,4 +31,15 @@ test("which words a day gets", () => {
   expect(knowledgeDateWords("files", { date: "2014-05-01" })).toBe("edition");
   expect(knowledgeDateWords("wiki", { date: null })).toBe("lastRead");
   expect(knowledgeDateWords("wiki", { date: "2014-05-01" })).toBe("lastReadOf");
+});
+
+test("at the end of a month that is too short the time is over on its last day", () => {
+  const from = (day: string, months: number) =>
+    outdatedFrom(new Date(`${day}T09:00:00.000Z`), months)
+      .toISOString()
+      .slice(0, 10);
+  expect(from("2026-08-31", 6)).toBe("2027-02-28");
+  expect(from("2026-11-30", 3)).toBe("2027-02-28");
+  expect(from("2024-02-29", 12)).toBe("2025-02-28");
+  expect(from("2026-08-31", 12)).toBe("2027-08-31");
 });

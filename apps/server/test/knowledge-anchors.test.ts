@@ -48,7 +48,7 @@ describe("the rules, on versions that only have a list of systems", () => {
       Object.fromEntries(
         (await db.select().from(knowledgeSources)).map(({ name, element }) => [name, element]),
       );
-    const homeless = async () => (await anchors.homeless()).map(({ name }) => name);
+    const homeless = async () => (await anchors.look()).homeless.map(({ name }) => name);
     return { db, anchors, looked, broken, unread, versions, add, at, homeless };
   }
 
@@ -132,7 +132,12 @@ describe("the rules, on versions that only have a list of systems", () => {
     r.broken.add("scenario/neu");
     await expect(r.homeless()).rejects.toThrow("not readable");
     r.broken.clear();
-    const all = await r.anchors.homeless();
+    const { homeless: all, versions } = await r.anchors.look();
+    expect([...versions]).toEqual([
+      ["element:erp", ["main"]],
+      ["element:crm", []],
+      ["element:wms", []],
+    ]);
     expect(all.map(({ name }) => name)).toEqual(["crm", "wms"]);
     // Settled since that look.
     await r.db.delete(knowledgeSources).where(eq(knowledgeSources.name, "crm"));
