@@ -240,6 +240,7 @@ describe("route token scopes (ADR-0024)", () => {
       "identitySession",
       "interviewBriefing",
       "interviewBriefingVersion",
+      "interviewDocumentChoices",
       "interviewDraftPreview",
       "interviewParticipation",
       "interviewProposal",
