@@ -531,6 +531,40 @@ test("a file in use can stay without being sent again: with its pages, its pictu
   expect((await w.list()).confirmed?.files).toHaveLength(3);
 });
 
+test("only pages that nobody has any more are remembered as gone: none of a file that stays or is replaced", async () => {
+  const w = await world();
+  // A title that only says the number of its page would prove nothing (#663).
+  const two = (one: string, other: string) => [
+    page(1, { title: "Anmelden", text: one }),
+    page(2, { title: "Buchen", text: other }),
+  ];
+  await w.open(["a.pdf", "b.pdf", "c.pdf"].map((name) => w.file(name)));
+  for (const name of ["a.pdf", "b.pdf", "c.pdf"])
+    await w.read(name, two(`${name} eins`, `${name} zwei`));
+  await w.use(w.id);
+  const keysOf = async (at: number) => {
+    const top = (await w.tree())[at]?.key as string;
+    return [top, ...(await w.tree(`?parent=${top}`)).map(({ key }) => key)];
+  };
+  const [a, b, c] = [await keysOf(0), await keysOf(1), await keysOf(2)];
+  const gone = async () =>
+    (
+      await w.server.db.execute(sql`select address from knowledge_gone_pages order by address`)
+    ).rows.map(({ address }) => address);
+  // The new edition of b has another text on both pages, c is not chosen again.
+  await w.open([w.file("b.pdf")], w.expert, { stay: ["a.pdf"] });
+  await w.read("b.pdf", two("ganz neu", "auch neu"));
+  await w.use(w.id);
+  expect([await keysOf(0), await keysOf(1)]).toEqual([a, b]);
+  expect(await gone()).toEqual([...c].sort());
+  // Brought in once more it is not gone any longer.
+  await w.open([w.file("c.pdf")], w.expert, { stay: ["a.pdf", "b.pdf"] });
+  await w.read("c.pdf", [page(1, { text: "c.pdf eins" })]);
+  await w.use(w.id);
+  expect([await keysOf(0), await keysOf(1)]).toEqual([a, b]);
+  expect((await gone()).filter((address) => [...a, ...b].includes(address as string))).toEqual([]);
+});
+
 test("a file that stays can still be left out, and taking one away needs no new file", async () => {
   const w = await world();
   await w.open([w.file("a.pdf"), w.file("b.pdf")]);

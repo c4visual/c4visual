@@ -717,6 +717,47 @@ export function useFilesQuestion(
   });
 }
 
+/**
+ * That the new answers hold for the files that stay, too, when they were confirmed with other ones. The answers are those of the source, so there is one set for
+ * all of its files.
+ */
+export function AnswersChange(props: {
+  readonly source: KnowledgeSource;
+  readonly files: KnowledgeFilesResponse | undefined;
+}) {
+  const { t } = useTranslation();
+  const { open, confirmed } = props.files ?? {};
+  const details = props.source.details;
+  if (open == null || confirmed == null || !open.files.some(({ status }) => status === "kept"))
+    return null;
+  // Somebody may have changed an answer of the source since, and a „Nein“ on AI holds for it at once.
+  const { answers } = open;
+  const was = confirmed.answers;
+  const now = details?.maintenance?.basis ?? was;
+  const { basis, text } = was.basis !== answers.basis || was.text !== answers.text ? was : now;
+  const holder =
+    was.rightsHolder !== answers.rightsHolder
+      ? was.rightsHolder
+      : (details?.rightsHolder ?? was.rightsHolder);
+  const ai = was.ai !== answers.ai ? was.ai : props.source.ai;
+  const isSame =
+    basis === answers.basis &&
+    text === answers.text &&
+    holder === answers.rightsHolder &&
+    ai === answers.ai;
+  if (isSame) return null;
+  return (
+    <DialogNote data-knowledge-answers-change="">
+      {t("knowledge.files.answersChange", {
+        before: t("knowledge.files.answersBefore", {
+          ...{ basis: t(`knowledge.basis.${basis}`), text, holder },
+          ai: t(ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+        }),
+      })}
+    </DialogNote>
+  );
+}
+
 /** Who confirmed the files in use, for those who maintain sources. */
 export function ConfirmedFiles(props: { readonly source: string }) {
   const { t } = useTranslation();

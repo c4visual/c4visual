@@ -6,7 +6,7 @@ import type {
   KnowledgeSource,
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
 import { type ApiRequest, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
@@ -317,6 +317,30 @@ test("the decision says for which files which answers are confirmed", async () =
   );
   await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
   await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE, changedAt: AT, live: null }));
+});
+
+test("a file that stays was confirmed with other answers: the question names them before the new ones hold for it", async () => {
+  const was = (answers: object) => ({
+    ...{ by: "Eva Beispiel", at: AT, files: [] },
+    answers: {
+      ...({ basis: "contract", text: "Wartungsvertrag 12", ai: false } as const),
+      ...{ rightsHolder: "Beispiel ERP AG", ...answers },
+    },
+  });
+  const ask = async (files: KnowledgeFile[], answers: object) => {
+    const { user, region } = await open(files, { confirmed: was(answers) });
+    await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+    const dialog = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
+    const { textContent } = dialog;
+    cleanup();
+    return textContent;
+  };
+  const kept = file("a.pdf", { status: "kept" });
+  expect(await ask([kept, file("bb.pdf")], { ai: true, text: "Wartungsvertrag 9" })).toContain(
+    "Bestätigt waren die Dateien, die bleiben, mit anderen Antworten: Vertrag (Wartungsvertrag 9), Rechte bei Beispiel ERP AG, Auszüge an eine KI: Ja.",
+  );
+  // Without a file that stays there is nothing to say.
+  expect(await ask([file("bb.pdf")], { ai: true })).not.toContain("Bestätigt waren");
 });
 
 test("while a file is being read nothing can be decided or changed", async () => {

@@ -6785,6 +6785,8 @@
     "files": {
       "again": "Read once more",
       "againNamed": "Read “{{name}}” once more",
+      "answersBefore": "{{basis}} ({{text}}), rights held by {{holder}}, excerpts to an AI: {{ai}}",
+      "answersChange": "The files that stay were confirmed with other answers: {{before}}. With the new state the new answers hold for them, too.",
       "answersHold": "These details and answers hold for exactly these files once the new state is used. A no on AI holds at once.",
       "bringIn": "Bring in files",
       "choose": "Choose files",

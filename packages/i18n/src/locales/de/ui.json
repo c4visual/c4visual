@@ -6785,6 +6785,8 @@
     "files": {
       "again": "Noch einmal einlesen",
       "againNamed": "„{{name}}“ noch einmal einlesen",
+      "answersBefore": "{{basis}} ({{text}}), Rechte bei {{holder}}, Auszüge an eine KI: {{ai}}",
+      "answersChange": "Bestätigt waren die Dateien, die bleiben, mit anderen Antworten: {{before}}. Mit dem neuen Stand gelten die neuen Antworten auch für sie.",
       "answersHold": "Diese Angaben und Antworten gelten für genau diese Dateien, sobald der neue Stand verwendet wird. Ein Nein bei der KI gilt sofort.",
       "bringIn": "Dateien einbringen",
       "choose": "Dateien wählen",

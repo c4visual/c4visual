@@ -23,7 +23,7 @@
 - **Files** (`files.tsx`, `file-queue.ts`, #661): the dialog opens the prepared state, and the queue sends the files one after the other. **The queue lives outside React,** one for each source: somebody may read on in the app while it works, and only closing the tab ends it
   (`beforeunload` asks). It holds the `File` objects, which nobody else has, so everything that sends a file again first asks whether this page still has it, and else lets the person choose it. It asks the server for the state of the files between two of them and
   never believes its own memory. The list of sources and that of the files are loaded apart; `useSameAge` loads the older one again, and „Neuen Stand verwenden“ waits until both speak of the same moment.
-  Files in use (`inUse`) are ticked to stay (`stay` in the request); one that is chosen anew loses its tick by its name. When nothing is chosen and all stay, there is nothing to do and the dialog says so.
+  Files in use (`inUse`) are ticked to stay (`stay` in the request); one that is chosen anew loses its tick by its name. When nothing is chosen and all stay, there is nothing to do and the dialog says so. The answers are those of the source, so new ones hold for the files that stay, too: when they differ from those these were confirmed with, the question before using the state names the old ones (`AnswersChange`).
 - **A failed reload keeps the list** and the dialog somebody is writing in.
 - Tests: `test/knowledge-sources.test.tsx`, `test/knowledge-site.test.tsx`, `test/knowledge-dictionary.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
 
