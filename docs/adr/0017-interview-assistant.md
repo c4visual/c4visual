@@ -887,7 +887,7 @@ The data notice said that conversation and draft are deleted once the proposal i
 points were kept with the proposal all the same. The owner decided to keep them and to say so, the same everywhere:
 
 - **An interview that was sent:** the conversation and the working draft are deleted a configurable time after the proposal is
-  merged, declined or withdrawn (default 90 days). The summary of the changes and the open points stay with the proposal without a
+  merged or declined (default 90 days). The summary of the changes and the open points stay with the proposal without a
   time limit.
 - **An interview that was not sent** (cancelled, expired, not continued): everything is deleted a configurable time after its end
   (default 30 days), summary and open points included.
