@@ -261,7 +261,7 @@ guides to systems only Experts and admins. Only from a login session, never with
 **What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note
 hold no personal or customer data they may not pass on. Then one request (and the token count before it, with the same content) carries:
 
-- the uploaded files with their names: the text of a Word file with the pictures the person left ticked, a PDF file as it is, and ticked pictures (PNG, JPEG,
+- the uploaded files with their names: the text of a Word file with the pictures the person left ticked, a PDF file always whole, with every picture in it, and ticked pictures (PNG, JPEG,
   WebP), without place, device and other details. A picture that is not ticked stays here, with its description;
 - the person's note;
 - for a revision the present text, with the descriptions of its pictures but not the pictures;
@@ -286,7 +286,7 @@ draft for which document or place, never a file's name, the note or a text.
 
 **Limits.** Up to five files per draft; PDF files and pictures together up to 20 MB; a Word file up to your upload limit; up to 50 pictures are sent. One person
 makes one draft at a time, the whole install three. „Per draft · tokens“ (300,000) and „Monthly limit of drafts · tokens“ (10,000,000) are yours to change; the
-install's monthly limit stays above them. A PDF page counts about 2,000 to 4,500 tokens, so about 50 dense pages or 120 slides fit into one draft. A draft that is
+install's monthly limit stays above them. Estimated from the provider's figures, not measured: a PDF page counts about 2,000 to 4,500 tokens, so about 50 dense pages or 120 slides fit into one draft. A draft that is
 discarded while it is being made counts what it read and at most what it can have written; the rest goes back to the limits.
 
 ## Project briefing and focus

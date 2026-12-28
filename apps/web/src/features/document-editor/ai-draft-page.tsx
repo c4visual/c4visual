@@ -553,6 +553,7 @@ function DraftForm(props: {
               : "documents.aiDraft.notice.filesTicked",
           ),
         ]),
+    ...(files.some(({ type }) => type === "pdf") ? [t("documents.aiDraft.notice.pdf")] : []),
     ...(note.trim() === "" ? [] : [t("documents.aiDraft.notice.note")]),
     ...(revises ? [t("documents.aiDraft.notice.text")] : []),
     ...(isAbout((key) => key.startsWith("process:"))

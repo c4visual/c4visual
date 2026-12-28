@@ -2098,6 +2098,7 @@
         "kept": "Anthropic keeps requests for a time of its own.",
         "leftOut": "Not sent:",
         "note": "your note",
+        "pdf": "a PDF file always whole, with every picture in it",
         "process": "the process with its steps, roles, systems and data",
         "text": "the present text of the document with the descriptions of its pictures",
         "title": "What is sent to Anthropic"
@@ -2126,7 +2127,7 @@
         "help": "The ticked pictures go to the AI, and the draft may show them. Untick those with names or customer data on them: they are not sent.",
         "notSent": "too large or one too many for the AI, but it can be inserted",
         "of": "Picture {{number}} from {{file}}",
-        "pdf": "Pictures inside a PDF file cannot be used. Upload a screenshot instead.",
+        "pdf": "A PDF file always goes to the AI whole, with every picture in it. If it shows names or customer data, take the file out. The draft cannot show pictures from a PDF file: upload a screenshot instead.",
         "title": "Pictures for the draft"
       },
       "revise": "Revise with AI",

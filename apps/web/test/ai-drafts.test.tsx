@@ -289,6 +289,23 @@ describe("asking for a draft", () => {
     expect(screen.getByText("Bestätigen Sie, was gesendet wird")).toBeTruthy();
   });
 
+  test("a PDF is said to go whole, in the notice and beside the files", async () => {
+    const pdf = { ...WORD, id: ID, name: "schulung.pdf", type: "pdf" as const, pictures: [] };
+    const { routes } = server({ draft: draftOf({ files: [WORD, pdf] }) });
+    await open(`${NEW}&draft=${ID}`, routes);
+    await screen.findByText("schulung.pdf");
+    const named = [...document.querySelectorAll("[data-ai-sent] li")].map(
+      (item) => item.textContent,
+    );
+    expect(named.slice(0, 2)).toEqual([
+      "die Dateien oben mit ihren Namen, von den Bildern nur die angehakten",
+      "eine PDF-Datei immer ganz, mit allen Bildern darin",
+    ]);
+    expect(screen.getByText(/geht immer ganz an die KI/).textContent).toContain(
+      "nehmen Sie die Datei heraus",
+    );
+  });
+
   test("another file or another note is confirmed anew", async () => {
     const { routes } = server({ draft: draftOf({ files: [WORD] }) });
     const { user } = await open(`${NEW}&draft=${ID}`, routes);

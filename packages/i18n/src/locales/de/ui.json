@@ -2098,6 +2098,7 @@
         "kept": "Anthropic bewahrt Anfragen eine Zeit lang selbst auf.",
         "leftOut": "Nicht gesendet wird:",
         "note": "Ihr Hinweis",
+        "pdf": "eine PDF-Datei immer ganz, mit allen Bildern darin",
         "process": "der Prozess mit seinen Schritten, Rollen, Systemen und Daten",
         "text": "der jetzige Text des Dokuments mit den Beschreibungen seiner Bilder",
         "title": "Was an Anthropic gesendet wird"
@@ -2126,7 +2127,7 @@
         "help": "Angehakte Bilder gehen an die KI, und der Entwurf darf sie zeigen. Nehmen Sie Bilder heraus, auf denen Namen oder Kundendaten stehen: Sie werden nicht gesendet.",
         "notSent": "zu groß oder zu viele für die KI, lässt sich aber einfügen",
         "of": "Bild {{number}} aus {{file}}",
-        "pdf": "Bilder aus einer PDF-Datei lassen sich nicht übernehmen. Laden Sie dafür einen Screenshot hoch.",
+        "pdf": "Eine PDF-Datei geht immer ganz an die KI, mit allen Bildern darin. Stehen darauf Namen oder Kundendaten, nehmen Sie die Datei heraus. Der Entwurf kann Bilder aus einer PDF-Datei nicht zeigen: Laden Sie dafür einen Screenshot hoch.",
         "title": "Bilder für den Entwurf"
       },
       "revise": "Mit KI überarbeiten",

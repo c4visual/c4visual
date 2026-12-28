@@ -291,7 +291,7 @@ Systemanleitungen nur Experten und Admins. Nur aus einer Anmeldesitzung, nie mit
 **Was gesendet wird.** Eine Datei hochzuladen sendet nichts an Anthropic. Die Seite nennt, was hinausgeht, und die Person bestätigt jedes Mal, dass die Dateien und
 der Hinweis keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
 
-- die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei, wie sie ist,
+- die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei immer ganz, mit allen Bildern darin,
   und angehakte Bilder (PNG, JPEG, WebP), ohne Ort, Gerät und andere Angaben. Ein Bild ohne Haken bleibt hier, samt seiner Beschreibung;
 - den Hinweis der Person;
 - bei einer Überarbeitung den jetzigen Text mit den Beschreibungen seiner Bilder, aber ohne die Bilder;
@@ -317,7 +317,7 @@ wer für welches Dokument oder welche Stelle einen Entwurf angefordert hat, nie 
 
 **Grenzen.** Bis zu fünf Dateien je Entwurf; PDF-Dateien und Bilder zusammen bis 20 MB; eine Word-Datei bis zu Ihrer Upload-Grenze; bis zu 50 Bilder werden gesendet. Eine
 Person lässt einen Entwurf zur Zeit erstellen, die ganze Installation drei. „Grenze je Entwurf · Tokens“ (300.000) und „Monatsgrenze Entwürfe · Tokens“ (10.000.000)
-können Sie ändern; die Monatsgrenze der Installation steht darüber. Eine PDF-Seite zählt etwa 2.000 bis 4.500 Tokens, also passen etwa 50 dichte Seiten oder 120 Folien in
+können Sie ändern; die Monatsgrenze der Installation steht darüber. Aus den Angaben des Anbieters geschätzt, nicht gemessen: Eine PDF-Seite zählt etwa 2.000 bis 4.500 Tokens, also passen etwa 50 dichte Seiten oder 120 Folien in
 einen Entwurf. Wird ein Entwurf verworfen, während er entsteht, zählt, was er gelesen hat, und höchstens, was er geschrieben haben kann; der Rest geht an die Grenzen zurück.
 
 ## Projektbriefing und Schwerpunkt
