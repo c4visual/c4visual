@@ -7,8 +7,10 @@ import { readFileSync } from "node:fs";
 const source = (name) => readFileSync(new URL(`../make/${name}`, import.meta.url), "utf8");
 const plain = (html) =>
   html
-    .replace(/<br>/g, " ")
-    .replace(/<[^>]+>/g, "")
+    .replaceAll("<br>", " ")
+    // The texts between the tags of our own pages.
+    .split(/<[^>]*>/)
+    .join("")
     .replaceAll("&gt;", ">")
     .replaceAll("&lt;", "<")
     .replaceAll("&amp;", "&")
