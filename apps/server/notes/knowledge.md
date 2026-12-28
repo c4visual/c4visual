@@ -72,8 +72,9 @@ before the state.
 hundreds of thousands of pages.
 
 **A new edition of a file** (`editions.ts`, #663, pure and **not wired in yet**: that follows #661). `matchEdition` says which new page is which old one: by its text where that stands alone, by its title below the same page,
-by its place where as many pages are left on both sides between two neighbours that are found. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's. Nothing is guessed: what
-is not found is new, and its old page is gone. `addressesOf` gives a page the key it had, so a link to it stays right, and never gives an old key to another page. For whoever wires it in:
+by its place where as many pages are left on both sides between two neighbours that are found, unless a title says otherwise. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
+**Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
+ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. `addressesOf` gives a page the key it had, so a link to it stays right, and never gives an old key to another page. For whoever wires it in:
 
 - **Then the key is no longer the hash of the reference.** `inUse`, `stays` and `duplicate` look pages up by `pageKey(reference)`; they have to use the reference beside the key, which `knowledge_state_pages` does not have yet.
 - **`page:` links in texts** name the key made of the reference. They have to be translated when a page is read, never in the stored text: the text is compared and hashed.

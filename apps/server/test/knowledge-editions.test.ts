@@ -149,6 +149,139 @@ test("a chapter with another name is found by its place, and its pages by their 
   expect(match.added).toEqual(["n6"]);
 });
 
+/** A book from an outline: „Einkauf: Anlegen, Ändern“ is a chapter with two pages below it; ' behind a title: its text changed. */
+const book = (side: string, outline: readonly string[]): EditionPage[] =>
+  outline.flatMap((line) => {
+    const [chapter = "", rest] = line.split(": ");
+    const page = (written: string, parent: string | null) => ({
+      key: `${side} ${parent ?? ""}/${written.replace("'", "")}`,
+      parent,
+      title: written.replace("'", ""),
+      textHash: `${parent === null ? chapter : ""}${written}`,
+    });
+    const top = page(chapter, null);
+    return [top, ...(rest?.split(", ") ?? []).map((one) => page(one, top.key))];
+  });
+const title = (key: string | undefined) => key?.split("/").at(-1);
+const pairs = ({ partners }: EditionMatch) =>
+  Object.fromEntries([...partners].map(([now, before]) => [title(now), title(before)]));
+
+test("what a title says goes before what a place says", () => {
+  const old = book("o", ["Anfang: eins, zwei, drei", "Einkauf: Anlegen, Ändern, Löschen", "Ende"]);
+  // The chapter has another name, one page is new and one is gone: as many pages as before, each one place further.
+  const now = book("n", [
+    "Anfang: eins, zwei, drei",
+    "Beschaffung: Überblick, Anlegen', Ändern'",
+    "Ende",
+  ]);
+  expect(pairs(matchEdition(old, now))).toMatchObject({
+    Beschaffung: "Einkauf",
+    Anlegen: "Anlegen",
+    Ändern: "Ändern",
+  });
+});
+
+test("a page that moved to another chapter with another text leaves its address to nobody", () => {
+  const old = book("o", ["A: a1, Anlegen, a2", "B: b1, b2"]);
+  const now = book("n", ["A: a1, Etwas anderes, a2", "B: b1, Anlegen', b2"]);
+  const match = matchEdition(old, now);
+  expect(pairs(match)).not.toHaveProperty("Etwas anderes");
+  expect(match.gone.map(title)).toEqual(["Anlegen"]);
+});
+
+test("a page that moved away leaves its place to nobody", () => {
+  const old = edition("o", texts(["a", "m", "b"]));
+  const match = matchEdition(old, edition("n", texts(["a", "x", "b", "m"])));
+  expect(match.partners.get("n4")).toBe("o2");
+  expect(match.added).toEqual(["n2"]);
+});
+
+test("one page that two manuals share says nothing about all the others", () => {
+  const manual = (side: string, name: string) =>
+    edition(
+      side,
+      ["1", "2", "leer", "4", "5", "6"].map((at) => ({
+        text: at === "leer" ? at : `${name} ${at}`,
+        title: at === "leer" ? "Leer" : `${name}, Teil ${at}x`,
+      })),
+    );
+  expect(counts(matchEdition(manual("o", "Presse"), manual("n", "Lager")))).toEqual([1, 0, 5, 5]);
+});
+
+test("pages with one text keep their address beside a page that is found", () => {
+  const old = edition("o", texts(["A", "Leer", "Leer", "Z"]));
+  const match = matchEdition(old, edition("n", texts(["A", "Leer", "Leer", "Neu", "Z"])));
+  expect(counts(match)).toEqual([4, 0, 1, 0]);
+  expect(match.added).toEqual(["n4"]);
+});
+
+test("two pages with one title below one page are nobody's partner by it, and no old page gets two", () => {
+  const old = book("o", ["A: Überblick, x", "B"]);
+  const now: EditionPage[] = [
+    ...book("n", ["A: Überblick', y, z"]),
+    { key: "zweite", parent: "n /A", title: "Überblick", textHash: "zwei" },
+    ...book("n", ["B"]),
+  ];
+  const { partners } = matchEdition(old, now);
+  expect(partners.has("zweite")).toBe(false);
+  expect(new Set(partners.values()).size).toBe(partners.size);
+});
+
+test("a title is read without regard to case, spaces and how an umlaut is written", () => {
+  const old = edition("o", [
+    { text: "a", title: "Über  Aufträge " },
+    { text: "z", title: "Z" },
+  ]);
+  const now = edition("n", [
+    { text: "b", title: "U\u0308ber aufträge" },
+    { text: "neu", title: "Neu" },
+    { text: "z", title: "Z" },
+  ]);
+  expect(matchEdition(old, now).partners.get("n1")).toBe("o1");
+});
+
+test("a number that only ends like the page's own is part of the title", () => {
+  // „Meldung 4711“ on page 11 and on page 1 of the next edition.
+  const one = (key: string, number: number, textHash: string) => ({
+    key,
+    parent: null,
+    title: "Meldung 4711",
+    number,
+    textHash,
+  });
+  const other = (key: string, count: number) => edition(key, texts(names(count)));
+  const match = matchEdition(
+    [...other("o", 3), one("alt", 11, "a")],
+    [one("neu", 1, "b"), ...other("n", 3)],
+  );
+  expect(match.partners.get("neu")).toBe("alt");
+});
+
+test("a book in which every chapter has another name is found level by level", () => {
+  const deep = (side: string, change: string): EditionPage[] => {
+    const pages: EditionPage[] = [
+      { key: `${side}a`, parent: null, title: "Anfang", textHash: "a" },
+    ];
+    for (let level = 0; level < 6; level++) {
+      const parent = level === 0 ? null : `${side}${level - 1}`;
+      pages.push({
+        key: `${side}${level}`,
+        parent,
+        title: `Ebene ${change}`,
+        textHash: `${level}${change}`,
+      });
+      pages.push({
+        key: `${side}${level}x`,
+        parent: `${side}${level}`,
+        title: "Fest",
+        textHash: `fest ${level}`,
+      });
+    }
+    return pages;
+  };
+  expect(counts(matchEdition(deep("o", "alt"), deep("n", "neu")))).toEqual([7, 6, 0, 0]);
+});
+
 test("another title or another text is a change, another page number in the title is none", () => {
   const old = edition("o", [
     { text: "a", title: "Kapitel 3, Seite 1" },
@@ -178,6 +311,24 @@ test("an old address never leads to another page", () => {
   const addresses = addressesOf(now, partners, taken, (key) => `anders-${key}`);
   expect([...addresses.values()]).toEqual(["anders-p1", "p1", "p3", "p4", "anders-p5"]);
   expect(new Set(addresses.values()).size).toBe(now.length);
+});
+
+test("from edition to edition no address is given twice", () => {
+  const another = (key: string) => `x${key}`;
+  let state = edition("p", texts(["a", "b"]));
+  const ever = new Map(state.map(({ key, textHash }) => [key, textHash]));
+  for (const text of ["Erste", "Zweite", "Dritte"]) {
+    const now = edition("p", texts([text, ...state.map(({ textHash }) => textHash as string)]));
+    const { partners } = matchEdition(state, now);
+    const addresses = addressesOf(now, partners, new Set(ever.keys()), another);
+    expect(new Set(addresses.values()).size).toBe(now.length);
+    state = now.map((page) => ({ ...page, key: addresses.get(page.key) as string }));
+    for (const { key, textHash } of state) {
+      expect(ever.get(key) ?? textHash).toBe(textHash);
+      ever.set(key, textHash);
+    }
+  }
+  expect(ever.size).toBe(5);
 });
 
 test("20,000 pages, also when every one needs its place, take no time worth naming", () => {

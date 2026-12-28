@@ -472,7 +472,8 @@ export class KnowledgeEntrance {
       report.same++;
       bytes += old.bytes;
       for (const hash of old.pictures) brought.add(hash);
-      put(key, old.page, place === undefined ? old : placeOf(place), now);
+      // Found unchanged in its wiki today; a file nobody brought in again stays as old as it is.
+      put(key, old.page, place === undefined ? old : placeOf(place), isWiki ? now : old.readAt);
     }
     for (const { reference, code, page: known } of unread) {
       const key = pageKey(reference);
