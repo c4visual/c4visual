@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AiDataNotice, INTERVIEW_NOTICE_VERSION, InterviewBudgetState } from "./ai-settings";
 import { OperationSummarySchema } from "./edit-summaries";
-import { InterviewInvitation } from "./interviews";
+import { INTERVIEW_DOCUMENT_LIMITS, InterviewInvitation } from "./interviews";
 import { CommitId, DocumentKeySchema, IsoDateTime } from "./primitives";
 import { ProcessDraftOpenPointSchema, ProcessDraftSummarySchema } from "./process-draft-summary";
 
@@ -22,6 +22,11 @@ export const BeginInterviewRequest = z.strictObject({
    * begin that leaves it out keeps what was chosen.
    */
   mailNotifications: z.boolean().optional(),
+  /**
+   * Which of the invitation's documents the assistant reads (#579): the person may leave some out, or all
+   * of them, before the first begin. Left out: every one. Ignored once the interview has begun.
+   */
+  documents: z.array(DocumentKeySchema).max(INTERVIEW_DOCUMENT_LIMITS.documents).optional(),
 });
 export const AcquireInterviewWriterRequest = z.strictObject({
   takeover: z.boolean(),

@@ -164,11 +164,11 @@ process they describe and puts each instruction at its step. Your admin must hav
    be chosen, because its text is not here.
 3. **Continue to the interview** takes a key user to the own interview. Experts and admins read **Continue to the
    invitation**: the instructions are filled in, and they choose whom to ask.
-4. The start page lists the instructions under **The assistant reads these instructions**. Read the data notice: this
-   time the complete texts go to the AI provider.
+4. The start page lists the instructions under **The assistant reads these instructions**. Clear the tick of one it
+   should not read. Read the data notice: this time the complete texts go to the AI provider, with any names in them.
 5. The assistant first says which process the texts describe. Say whether that is right. After this first answer it
    drafts the process and asks only about what the texts leave open or say differently: the order, who does a step, in
-   which system, with which data, and the exceptions.
+   which system, with which data, and the exceptions. A test case only fills gaps: its expected results are no steps.
 
 Under **Instructions**, beside the draft and in the summary, you see where each one goes. To change it, say so in the
 conversation, for example *The checklist belongs to the whole process* or *Leave the old instruction out*. When a step

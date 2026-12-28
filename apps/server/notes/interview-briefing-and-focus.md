@@ -287,6 +287,8 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   the first call from the session's accepted base (`readInterviewDocuments`, through `ModelService.readBlobs` by content id).
   Sizes are those of the text as it is sent (`documentTextForInterview`: a picture as its description). A document that is
   gone, linked or without a text since the invitation is `found: false`, one that no longer fits `tooLong`: both are told.
+  Before the interview begins `interviewParticipation` adds the `bytes` of each (`interviewDocumentSizes`), and the first
+  `begin` may name fewer documents, never others: `interviews.documents` then holds those.
 - **The switch.** `processDraftsEnabled` is checked in `createInvitation`, `createPendingInvitation` and in the session
   store's `available` (begin, resume, claim, every turn check); `assertLive` reads it with every event. The review path does not
   use `available`, so checking and sending work without it.

@@ -174,11 +174,13 @@ eingeschaltet haben.
    in einem anderen System liegt, lässt sich nicht wählen, weil ihr Text hier fehlt.
 3. **Weiter zum Interview** führt Key-User in das eigene Interview. Experten und Administratoren lesen **Weiter zur
    Einladung**: Die Anleitungen sind eingetragen, und sie wählen, wen sie fragen.
-4. Die Startseite nennt die Anleitungen unter **Diese Anleitungen liest der Assistent**. Lesen Sie den Datenhinweis:
-   Diesmal gehen die vollständigen Texte an den KI-Anbieter.
+4. Die Startseite nennt die Anleitungen unter **Diese Anleitungen liest der Assistent**. Nehmen Sie das Häkchen weg, wenn
+   er eine nicht lesen soll. Lesen Sie den Datenhinweis: Diesmal gehen die vollständigen Texte an den KI-Anbieter, mit
+   den Namen, die darin stehen.
 5. Der Assistent sagt zuerst, welchen Ablauf die Texte beschreiben. Sagen Sie, ob das stimmt. Nach dieser ersten Antwort
    entwirft er den Prozess und fragt nur nach dem, was die Texte offen lassen oder verschieden sagen: die Reihenfolge,
-   wer einen Schritt ausführt, in welchem System, mit welchen Daten, und die Ausnahmen.
+   wer einen Schritt ausführt, in welchem System, mit welchen Daten, und die Ausnahmen. Ein Testfall füllt nur Lücken:
+   Seine erwarteten Ergebnisse sind keine Schritte.
 
 Unter **Anleitungen** sehen Sie neben dem Entwurf und in der Zusammenfassung, wohin jede gehört. Stimmt etwas nicht, sagen
 Sie es im Gespräch, etwa *Die Checkliste gehört zum ganzen Prozess* oder *Lass die alte Anweisung weg*. Fällt ein Schritt

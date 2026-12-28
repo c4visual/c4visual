@@ -1,5 +1,5 @@
 import type { InterviewInvitation, InterviewSessionResponse } from "@c4visual/api-contract";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { participantKey } from "../src/features/interviews/participant-queries";
 import { sessionQuery } from "../src/lib/api";
@@ -1020,9 +1020,38 @@ test("an interview from documents names them before it begins, and the notice th
   expect(
     screen.getByText(/bei einem Interview zu Anleitungen: die vollständigen Texte/),
   ).toBeTruthy();
+  // An older server sends no sizes: the names only, no choice.
+  expect(within(heading.parentElement as HTMLElement).queryByRole("checkbox")).toBeNull();
   cleanup();
   await setup({ url: "/interviews", rows: [{ ...ROW, documents }] });
   expect(await screen.findByText("Interview zu 2 Anleitungen")).toBeTruthy();
+});
+
+test("the person leaves a document out before the interview begins; texts that grew too long wait for it (#579)", async () => {
+  const documents = [
+    { document: "document:vertrieb.a" as const, name: "Auftrag anlegen", bytes: 60_000 },
+    { document: "document:vertrieb.b" as const, name: "Auftrag freigeben", bytes: 60_000 },
+    { document: "document:vertrieb.weg" as const, name: null, bytes: null },
+  ];
+  const app = await setup({ row: { ...ROW, documents } });
+  const begin = await screen.findByRole("button", { name: "Interview beginnen" });
+  const box = (name: RegExp) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+  await app.user.click(box(/Ich habe die Hinweise gelesen/));
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Die Texte sind seit der Einladung gewachsen und zusammen zu lang (120 von 100 KB). Lassen Sie eine Anleitung weg, gekürzt wird nichts.",
+  );
+  expect(begin).toHaveProperty("disabled", true);
+  const gone = box(/Eine Anleitung, die es nicht mehr gibt/);
+  expect([gone.checked, gone.disabled]).toEqual([false, true]);
+  await app.user.click(box(/Auftrag anlegen/));
+  expect(screen.queryByRole("alert")).toBeNull();
+  await app.user.click(begin);
+  await waitFor(() =>
+    expect(app.actions.find(({ url }) => url.endsWith("/begin"))?.body).toMatchObject({
+      noticeVersion: "8",
+      documents: ["document:vertrieb.b"],
+    }),
+  );
 });
 
 test("a process main no longer has promises no walk through it (#426)", async () => {

@@ -9,7 +9,11 @@ import {
 import { type CompanyModel, type DocumentKey, isArchivedProcess } from "@c4visual/model";
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { interviewDocumentChoices, requireInterviewDocuments } from "../ai/interview-documents.ts";
+import {
+  interviewDocumentChoices,
+  interviewDocumentSizes,
+  requireInterviewDocuments,
+} from "../ai/interview-documents.ts";
 import { createInvitation, invitationOut, listInvitations } from "../ai/invitations.ts";
 import { participationDepartmentNames, participationMetadata } from "../ai/participation.ts";
 import {
@@ -285,7 +289,22 @@ export function registerInterviewRoutes(
         deps.cancelSession,
         params.id,
       );
-      if (page.items.length === 0) throw new ApiProblem("not_found", "No such interview");
+      const [listed] = page.items;
+      if (listed === undefined) throw new ApiProblem("not_found", "No such interview");
+      // Before it begins the person sees what would be read, and may leave documents out (#579).
+      const compiled =
+        listed.status === "invited" && listed.documents !== undefined
+          ? await models.getCompiled("main")
+          : null;
+      const sizes =
+        compiled === null || listed.documents === undefined
+          ? undefined
+          : await interviewDocumentSizes(
+              models,
+              compiled.result.model,
+              listed.department,
+              listed.documents.map(({ document }) => document),
+            );
       const [item] = await participationMetadata(db, names, page.items, now, {
         userId: auth.userId,
         loginSessionHash: auth.sessionHash,
@@ -293,7 +312,15 @@ export function registerInterviewRoutes(
       if ((await livePrincipalOf(request, db, undefined, now)) === null)
         throw new ApiProblem("unauthenticated", "Login session ended");
       if (!item) throw new ApiProblem("not_found", "No such interview");
-      return item;
+      return sizes === undefined || item.documents === undefined
+        ? item
+        : {
+            ...item,
+            documents: item.documents.map((entry) => ({
+              ...entry,
+              bytes: sizes.get(entry.document) ?? null,
+            })),
+          };
     },
     { transport: "interview" },
   );

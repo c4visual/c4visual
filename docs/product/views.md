@@ -1213,7 +1213,8 @@ reply, admins always.
   dialog takes documents of one department (work instructions and test cases), shows their size, at most ten and 100 KB, and
   names why one cannot be chosen (it lies in another system, its text is missing). „Weiter zum Interview“ starts the KeyUser's own
   interview, „Weiter zur Einladung“ opens the invite dialog with the documents filled in. An open interview of the person about
-  something else is named with a link. The interview's start page lists the documents; beside the draft and in the summary
+  something else is named with a link. The interview's start page lists the documents, and the person may leave
+  some out before it begins; one that can no longer be read says so, and texts that grew over the limit hold „Interview beginnen“ back. Beside the draft and in the summary
   „Anleitungen“ says where each goes, also „bleibt ohne Prozess“.
 - **The command palette** lists the same hits last, „In Anleitungen“, once they arrive; the other results neither
   wait for them nor move.

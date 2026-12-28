@@ -85,6 +85,6 @@ document the server does not list cannot be chosen, and the dialog says why. A K
 `startOwnInterview` with the keys; 409 `open_interview` names the open one. An Expert or admin goes to the invite dialog
 through `invite-link.ts` with `inviteDocuments` (a list of keys): it lists them instead of the process select, and another
 department clears them. `interview-documents.tsx` shows them in the lists (`DocumentsLine`), on the start page
-(`ParticipantDocuments`) and with their places beside the draft and in the summary (`InterviewDocumentPlaces`, from the preview's
+(`ParticipantDocuments`, with `useDocumentChoice` a tick per document until it begins) and with their places beside the draft and in the summary (`InterviewDocumentPlaces`, from the preview's
 `documents`). Points of the kind `document` read through `interviewPointText`. Tests: `test/process-from-documents.test.tsx`,
 `test/interview-participant.test.tsx`.

@@ -819,11 +819,22 @@ export class InterviewSessionStore {
    * session that accepted an older notice accepts the current one here; only the notice
    * version and its acceptance time change.
    */
-  async begin(id: string, userId: string, noticeVersion: string, pinnedMain: string | null) {
+  async begin(
+    id: string,
+    userId: string,
+    noticeVersion: string,
+    pinnedMain: string | null,
+    /** Those of the invitation's documents the person wants read (#579); left out: all. First begin only. */
+    documents?: readonly string[],
+  ) {
     if (noticeVersion !== INTERVIEW_NOTICE_VERSION) throw conflict("notice_changed");
     return this.lockedLean(id, userId, async (lock) => {
       const { tx, now, policy, interview, session } = lock;
-      available(policy, this.options.keyConfigured, interview);
+      const read =
+        documents === undefined || interview.status !== "invited"
+          ? interview.documents
+          : interview.documents.filter((document) => documents.includes(document));
+      available(policy, this.options.keyConfigured, { documents: read });
       if (session && mutable(interview.status)) {
         if (session.noticeVersion === noticeVersion) return { interview, session };
         const [accepted] = await tx
@@ -853,7 +864,12 @@ export class InterviewSessionStore {
         .returning(leanSessionColumns);
       const [active] = await tx
         .update(interviews)
-        .set({ status: "active", updatedAt: now, expiresAt: deadline.expiresAt })
+        .set({
+          status: "active",
+          updatedAt: now,
+          expiresAt: deadline.expiresAt,
+          documents: read,
+        })
         .where(eq(interviews.id, id))
         .returning();
       if (!created || !active) throw new Error("Session start returned no row");

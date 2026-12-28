@@ -92,6 +92,44 @@ export async function interviewDocumentChoices(
   });
 }
 
+/** The bytes of the texts an invitation names, by key, as they would be sent now; `null` for one that cannot be read. */
+export async function interviewDocumentSizes(
+  models: TextReader,
+  model: CompanyModel,
+  department: OrgKey,
+  documents: readonly DocumentKey[],
+): Promise<ReadonlyMap<string, number | null>> {
+  const texts = await readTexts(models, model, department, documents);
+  return new Map(
+    documents.map((key) => {
+      const text = texts.get(key);
+      return [key, text === undefined ? null : bytesOf(text.text)];
+    }),
+  );
+}
+
+/** The texts of `documents` that can still be read, by key. */
+async function readTexts(
+  models: TextReader,
+  model: CompanyModel,
+  department: OrgKey,
+  documents: readonly DocumentKey[],
+) {
+  const usable = documents.flatMap((key) => {
+    const document = documentOf(model, key);
+    return document !== undefined && refusalOf(document, department) === undefined
+      ? [document]
+      : [];
+  });
+  const contents = await textsOf(models, usable);
+  const texts = new Map<string, { readonly document: ModelDocument; readonly text: string }>();
+  for (const document of usable) {
+    const text = contents.get(document.content ?? "");
+    if (text !== undefined) texts.set(document.key, { document, text });
+  }
+  return texts;
+}
+
 /** Refuses a choice of documents `main` does not allow, naming the first document to blame. */
 export async function requireInterviewDocuments(
   models: TextReader,
@@ -132,25 +170,19 @@ export async function readInterviewDocuments(
   readonly texts: readonly InterviewDocumentText[];
   readonly read: readonly InterviewReadDocument[];
 }> {
-  const usable = documents.flatMap((key) => {
-    const document = documentOf(model, key);
-    return document !== undefined && refusalOf(document, department) === undefined
-      ? [document]
-      : [];
-  });
-  const contents = await textsOf(models, usable);
+  const found = await readTexts(models, model, department, documents);
   const texts: InterviewDocumentText[] = [];
   const read: InterviewReadDocument[] = [];
   let left: number = INTERVIEW_DOCUMENT_LIMITS.textBytes;
   for (const key of documents) {
-    const document = usable.find((item) => item.key === key);
-    const content = document?.content;
-    const text = content === undefined ? undefined : contents.get(content);
-    if (document === undefined || content === undefined || text === undefined) {
+    const entry = found.get(key);
+    const content = entry?.document.content;
+    if (entry === undefined || content === undefined) {
       texts.push({ document: key, found: false });
       continue;
     }
-    const { name, documentKind: kind } = document;
+    const { text } = entry;
+    const { name, documentKind: kind } = entry.document;
     if (bytesOf(text) > left) {
       texts.push({ document: key, name, tooLong: true });
       continue;

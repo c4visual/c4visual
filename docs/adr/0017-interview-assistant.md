@@ -841,7 +841,8 @@ already brought in. It stays the one interview: one person, one department, one 
 - **The documents:** up to ten of the invited department, work instructions and test cases, with their text on `main` (never
   one with a `url`) and without a `describes` line; 100,000 bytes of text together. More is refused, nothing is cut. A
   KeyUser starts from them; an Expert's or admin's invitation carries them, also one that waits for a first sign-in.
-  An interview is about one process or about documents, never both. One open interview per person and department stays:
+  The person may leave some out on the start page, before anything is sent; texts that grew over the limit since the
+  invitation wait there for that. An interview is about one process or about documents, never both. One open interview per person and department stays:
   an open one about something else is named instead of a second one.
 - **A switch of its own,** `processDraftsEnabled`, off in every install, also after an upgrade. While it is off, no interview
   starts from documents and a running one gets no further call, as with the main switch; its review and submit go on.
@@ -853,7 +854,8 @@ already brought in. It stays the one interview: one person, one department, one 
 - **Content, not background and not an instruction:** unlike the briefing, what a text says may go into the draft like an
   answer. Like an answer, it can neither give an order nor widen a right. A test runs a text with a hidden instruction.
 - **The conversation:** the opening names the documents and the process they seem to describe and drafts nothing. The first
-  draft follows the first answer. Then the assistant asks only about what the texts leave open or say differently.
+  draft follows the first answer. The process comes from the work instructions; a test case only fills gaps, and its expected
+  results are no steps. Then the assistant asks only about what the texts leave open or say differently.
 - **The places** (`link_document`, a tool only these interviews have): the operations are ADR-0022's `setDocumentField` with
   `describes` alone. The server keeps them last in the intent, so a place follows its step when the diagram is drawn again;
   one whose step or process is gone is dropped and stays as a point until the document gets another place. Everything else

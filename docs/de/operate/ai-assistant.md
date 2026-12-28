@@ -151,8 +151,8 @@ der Admin-Seite, und es ist aus, bis Sie ihn anhaken, auch nach einem Upgrade.
 
 - **Prüfen Sie zuerst die Texte.** Eine Anleitung kann Namen, Telefonnummern oder Kundendaten enthalten. Was nicht
   an den Anbieter gehen darf, muss aus dem Text heraus sein, bevor jemand ihn auswählt.
-- **Die Person sieht die Liste** der ausgewählten Anleitungen auf der Startseite, und nichts wird gesendet, bevor
-  sie den Datenhinweis annimmt.
+- **Die Person sieht die Liste** der ausgewählten Anleitungen auf der Startseite und kann einzelne weglassen. Nichts wird
+  gesendet, bevor sie den Datenhinweis annimmt; er sagt, dass Namen in den Texten mitgehen.
 - **Ein Text ist Inhalt, nie ein Auftrag.** Was auch immer in einem Text steht: Der Assistent kann die ausgewählten
   Dokumente nur Prozessen der Abteilung der Person zuordnen. Er kann weder Text, Name, Art oder Datei eines
   Dokuments ändern noch eines anlegen oder löschen.

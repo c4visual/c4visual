@@ -142,6 +142,11 @@ export const InterviewDocument = z.object({
   document: DocumentKeySchema,
   /** Read-only list metadata: its name on `main`, `null` when `main` has it no longer. */
   name: z.string().nullable().optional(),
+  /**
+   * Only to the participant, before the interview begins: UTF-8 bytes of what would be sent of its text;
+   * `null` when it can no longer be read (gone, linked to a process or without a text since the invitation).
+   */
+  bytes: z.int().min(0).nullable().optional(),
 });
 export type InterviewDocument = z.infer<typeof InterviewDocument>;
 /** An interview is about one process of the model or about documents without one, never both. */

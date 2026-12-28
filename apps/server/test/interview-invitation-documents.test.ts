@@ -214,3 +214,33 @@ test("while the switch is off nobody starts from documents; an ordinary intervie
   expect(started).toMatchObject({ status: 200, body: { created: true } });
   expect(started.body.invitation).not.toHaveProperty("documents");
 });
+
+test("before the interview begins the person sees what would be read and leaves some out", async () => {
+  const { server, keyuser, own } = await setup();
+  const started = await own([key("a"), key("b"), key("half")]);
+  const id = started.body.invitation.id;
+  const page = await server.app.inject({
+    method: "GET",
+    url: `/api/v1/interviews/${id}/participation`,
+    headers: { cookie: keyuser.cookie },
+  });
+  expect(page.json().documents).toEqual([
+    { document: key("a"), name: "Text a", bytes: 23 },
+    { document: key("b"), name: "Text b", bytes: 4 },
+    { document: key("half"), name: "Text half", bytes: 50_000 },
+  ]);
+  const begin = async (documents?: readonly string[]) => {
+    const response = await server.app.inject({
+      method: "POST",
+      url: `/api/v1/interviews/${id}/begin`,
+      headers: { cookie: keyuser.cookie },
+      payload: { noticeVersion: "8", ...(documents === undefined ? {} : { documents }) },
+    });
+    return { status: response.statusCode, body: response.json() };
+  };
+  // Only fewer: a document the invitation does not name is never read.
+  const begun = { status: 200, body: { invitation: { documents: [{ document: key("b") }] } } };
+  expect(await begin([key("b"), key("rest")])).toMatchObject(begun);
+  // Once begun the choice stands.
+  expect(await begin([key("a")])).toMatchObject(begun);
+});

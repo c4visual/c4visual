@@ -157,7 +157,13 @@ export function registerInterviewSessionRoutes(
         "department"
       )
         throw new ApiProblem("not_found", "No such department on main");
-      await deps.sessions.begin(params.id, owner(request), body.noticeVersion, compiled.commit);
+      await deps.sessions.begin(
+        params.id,
+        owner(request),
+        body.noticeVersion,
+        compiled.commit,
+        body.documents,
+      );
       // The participant's own choice beside the notice (ADR-0036, default off): stored on their
       // interview once the begin went through. Left out, an earlier choice stays; with mail off
       // nothing is stored, since the notice offered no choice.

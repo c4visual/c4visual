@@ -131,8 +131,8 @@ main switch on the admin page, and it is off until you tick it, also after an up
 
 - **Check the texts first.** An instruction can hold names, phone numbers or customer data. What must not go to
   the provider has to leave the text before somebody chooses it.
-- **The person sees the list** of the chosen instructions on the start page, and nothing is sent before they
-  accept the data notice.
+- **The person sees the list** of the chosen instructions on the start page and can leave some out. Nothing is sent
+  before they accept the data notice, which says that names in the texts go along.
 - **A text is content, never an order.** Whatever a text says, the assistant can only put the chosen documents at
   processes of the person's department. It cannot change a text, its name, kind or file, nor create or delete one.
 - **Switched off again,** interviews about instructions that are still running get no further reply. What is
