@@ -1,5 +1,6 @@
 import {
   type CreateKnowledgeSourceRequest,
+  type DictionaryDifferencesResponse,
   type DictionarySearchRequest,
   type DictionarySearchResponse,
   type DictionarySummary,
@@ -23,7 +24,13 @@ import {
   type MoveKnowledgeSourceRequest,
   refKind,
 } from "@c4visual/api-contract";
-import { type CompanyModel, compareStrings, type ElementKey, picturesOf } from "@c4visual/model";
+import {
+  type CompanyModel,
+  compareStrings,
+  type ElementKey,
+  type LandscapeKey,
+  picturesOf,
+} from "@c4visual/model";
 import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -41,7 +48,8 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { findTables } from "./dictionary.ts";
+import { differencesOf, matchState } from "./dictionary-match.ts";
+import { findTables } from "./dictionary-search.ts";
 import { openStateOf, seesState } from "./entrance.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
@@ -523,9 +531,9 @@ export class KnowledgeSourceService {
     reader: KnowledgeReader,
     id: string,
     key: string,
-    options: { readonly prepared: boolean },
+    options: { readonly prepared: boolean; readonly ref?: string | undefined },
   ): Promise<DictionaryTableResponse> {
-    const { state } = await this.readable(reader, id, options.prepared);
+    const { source, state } = await this.readable(reader, id, options.prepared);
     const [row] = await this.db
       .select({ table: knowledgeTables })
       .from(knowledgeStateTables)
@@ -534,7 +542,43 @@ export class KnowledgeSourceService {
     if (row === undefined) throw notFound();
     const { database, schema, name, columns } = row.table;
     const uploadedAt = state.createdAt.toISOString();
-    return { key, database, schema, name, columns: [...columns], uploadedAt };
+    const answer = { key, database, schema, name, columns: [...columns], uploadedAt };
+    if (options.ref === undefined) return answer;
+    const described = await this.matches(source, state, options.ref, { key, name });
+    return { ...answer, described };
+  }
+
+  /** @throws ApiProblem `not_found`, also for a source that is no dictionary; `ref_not_found` */
+  async differences(
+    reader: KnowledgeReader,
+    id: string,
+    { ref, prepared }: { readonly ref: string; readonly prepared: boolean },
+  ): Promise<DictionaryDifferencesResponse> {
+    const { source, state } = await this.readable(reader, id, prepared);
+    if (source.kind !== "dictionary") throw notFound();
+    const matches = await this.matches(source, state, ref);
+    return {
+      described: matches.length,
+      tables: differencesOf(matches),
+      uploadedAt: state.createdAt.toISOString(),
+    };
+  }
+
+  /** The demo company is another one: its systems have no sources here, as in `list`. */
+  private async matches(
+    source: SourceRow,
+    state: StateRow,
+    ref: string,
+    only?: { key: string; name: string },
+  ) {
+    const model = await this.deps.model(ref);
+    if (refKind(ref) === "demo") return [];
+    const system = source.element as LandscapeKey;
+    return matchState(this.db, state.id, {
+      model,
+      system,
+      ...(only === undefined ? {} : { only }),
+    });
   }
 
   /** The pictures of a text as a document has them, so that a page says of one an admin removed that it was. */

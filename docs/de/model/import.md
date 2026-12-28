@@ -627,6 +627,9 @@ die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) 
 - **Die Abfragen unten ohne ihren letzten Filter:** Lassen Sie die Zeile `AND … TABLE_NAME IN (…)` weg, dann kommen alle Tabellen des Schemas heraus. Mehrere Schemas oder Datenbanken fügen Sie in einer Datei zusammen.
 - **Die Liste muss nicht vollständig sein.** Die Tabellen der genutzten Module und alle eigenen reichen. Die Zahl der Zeilen kann bei der Auswahl helfen; eingelesen wird sie nie.
 - **Eine neue Liste ersetzt die alte** als Ganzes, nach einer Vorschau auf Neues, Geändertes und Wegfallendes.
+- **Das Modell wird mit der Liste verglichen,** über die Namen von Datenbank, Schema, Tabelle und Spalte, so wie der Dialekt des Schemas sie liest. Abweichen können
+  Datentyp und Schlüssel; genannt werden beide Werte. Zwei Namen, die das Handbuch der Datenbank selbst denselben Typ nennt, etwa `int` und `integer`, sind keine
+  Abweichung, eine andere Länge ist eine. Eine Tabelle, die nicht in der Liste steht, muss in der Datenbank nicht fehlen.
 
 #### Filterabfragen
 

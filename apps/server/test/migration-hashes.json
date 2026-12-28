@@ -306,5 +306,9 @@
   "0076_knowledge_gone_pages": {
     "sha256": "f465a8c35c8ee30d18261847c0314edb100d4918e1580c828f44c35f54901d7a",
     "when": 1798486189620
+  },
+  "0077_knowledge_texts": {
+    "when": 1798488402902,
+    "sha256": "0b6d86440b2b7992daeec674df3877f85395523cb7ef1c4da90c589be43a1e44"
   }
 }
