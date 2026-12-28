@@ -2,10 +2,11 @@
 // not marked.
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { type Block, hasContent, type Inline } from "@c4visual/markdown";
+import { parseMarkdown } from "@c4visual/markdown/parse";
 import { describe, expect, test } from "vitest";
 import { differingBlocks } from "../src/features/documents/differing-blocks";
-import { type Block, type Inline, parseMarkdown } from "../src/features/documents/markdown-tree";
-import { hasContent, saysTheSame } from "../src/features/documents/same-text";
+import { saysTheSame } from "../src/features/documents/same-text";
 import {
   type BlockDifference,
   type LineDifference,

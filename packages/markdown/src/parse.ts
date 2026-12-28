@@ -3,67 +3,15 @@ import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTaskListItemFromMarkdown } from "mdast-util-gfm-task-list-item";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTaskListItem } from "micromark-extension-gfm-task-list-item";
-import { hasContent } from "./same-text";
+import { cleanForeignText } from "./clean";
+import { type Block, hasContent, type Inline, safeHref } from "./tree";
 
-// A document's text as a tree of what a page may show (ADR-0049 §5): a closed subset of Markdown, read by the
-// same parser the Word reader's output is tested with. Whatever is not in the subset stays the text it is
-// written as. No DOM, so it runs in the worker. `title` and `info` are never shown: they are here so that the editor
-// writes them back (`write-markdown.ts`).
+// A text as a tree of the closed subset (`tree.ts`), read by the same parser the Word reader's output is tested with.
+// Whatever is not in the subset stays the text it is written as.
 
-export type Inline =
-  | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "strong" | "emphasis"; readonly children: readonly Inline[] }
-  | { readonly kind: "code"; readonly text: string }
-  | { readonly kind: "break" }
-  | {
-      readonly kind: "link";
-      readonly href: string;
-      readonly title?: string;
-      readonly children: readonly Inline[];
-    }
-  | {
-      readonly kind: "picture";
-      readonly hash: string;
-      readonly alt: string;
-      readonly title?: string;
-    };
-
-export interface ListItem {
-  /** For an entry of a task list: whether it is ticked. */
-  readonly checked?: boolean;
-  readonly blocks: readonly Block[];
-}
-
-export type Align = "left" | "center" | "right" | null;
-
-export type Block =
-  | { readonly kind: "heading"; readonly level: number; readonly children: readonly Inline[] }
-  | { readonly kind: "paragraph"; readonly children: readonly Inline[] }
-  | {
-      readonly kind: "list";
-      readonly ordered: boolean;
-      readonly start: number;
-      /** Its entries stand close together, without space between their paragraphs. */
-      readonly tight: boolean;
-      readonly items: readonly ListItem[];
-    }
-  | {
-      readonly kind: "table";
-      readonly align: readonly Align[];
-      readonly head: readonly (readonly Inline[])[];
-      readonly rows: readonly (readonly (readonly Inline[])[])[];
-    }
-  | { readonly kind: "quote"; readonly blocks: readonly Block[] }
-  | { readonly kind: "code"; readonly text: string; readonly info?: CodeInfo }
-  | { readonly kind: "rule" };
-
-/** What stands behind the first fence of a code block. */
-export interface CodeInfo {
-  readonly lang: string;
-  readonly meta?: string;
-}
-
-type RootContent = ReturnType<typeof fromMarkdown>["children"][number];
+/** The parser's own tree, for the writer in apps/web. */
+export type MarkdownRoot = ReturnType<typeof fromMarkdown>;
+type RootContent = MarkdownRoot["children"][number];
 type PhrasingContent = Extract<RootContent, { type: "paragraph" }>["children"][number];
 
 /** How deep lists, quotes and marks may nest: what lies deeper is shown as it is written. */
@@ -77,32 +25,76 @@ export const MAX_PARTS = 50_000;
 
 const PICTURE = /^picture:([0-9a-f]{64})$/i;
 
-/** The address of a link that may be opened, else `undefined`: `http`, `https` and `mailto` only. */
-export function safeHref(address: string): string | undefined {
-  let url: URL;
+/**
+ * What of a text is not in the subset: an address that may not be opened (`link`), a picture that is none of the store
+ * (`picture`), nesting deeper than a page shows (`depth`), a character no reader sees, also one written as `&#8203;`
+ * (`unseen`), more parts than allowed (`parts`), anything else (`other`).
+ */
+export type SubsetProblem = "link" | "picture" | "depth" | "unseen" | "parts" | "other";
+
+/**
+ * A problem and the line it first stands in, counted from 1; that of a link or picture, also for what stands in its title or
+ * description, is where it starts. Without one when it is about the whole text.
+ */
+export interface SubsetFinding {
+  readonly code: SubsetProblem;
+  readonly line?: number;
+}
+
+/**
+ * The tree of a text from outside, and what of it is not in the subset, each problem once: nothing for a text that may
+ * be stored. HTML and definitions of link targets are no problem, because they are text here. Give it a cleaned text
+ * (`cleanForeignText`). No limit on time: some short texts keep every parser busy for minutes, so call it where
+ * it can be ended.
+ */
+export function checkMarkdown(
+  text: string,
+  { maxParts }: { readonly maxParts: number },
+): { readonly tree: Block[] | null; readonly problems: readonly SubsetFinding[] } {
+  const found = new Map<SubsetProblem, SubsetFinding>();
+  const add = (code: SubsetProblem, line?: number) => {
+    if (!found.has(code)) found.set(code, line === undefined ? { code } : { code, line });
+  };
+  const answer = (tree: Block[] | null) => ({ tree, problems: [...found.values()] });
+  const unseen = lineOfUnseen(text);
+  if (unseen !== undefined) add("unseen", unseen);
+  let tree: Block[];
   try {
-    // An address without a protocol is none here: a text does not know where it is shown.
-    url = new URL(address);
-  } catch {
-    return undefined;
+    tree = read(text, { found: add, lineOfUnseen });
+  } catch (error) {
+    // The parser puts the description of a picture together by recursion.
+    if (!(error instanceof RangeError)) throw error;
+    add("depth");
+    return answer(null);
   }
-  return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : undefined;
+  if (countParts(tree, maxParts) <= maxParts) return answer(tree);
+  add("parts");
+  return answer(null);
+}
+
+/** The line of the first character that the cleaning would change. */
+function lineOfUnseen(text: string): number | undefined {
+  const clean = cleanForeignText(text);
+  if (clean === text) return undefined;
+  let at = 0;
+  while (text[at] === clean[at]) at++;
+  return text.slice(0, at).split(/\r\n?|\n/).length;
 }
 
 /** The tree of a text, or `null` when it has more than {@link MAX_PARTS} parts. */
 export function readMarkdown(text: string): Block[] | null {
   const tree = parseMarkdown(text);
-  return countParts(tree) > MAX_PARTS ? null : tree;
+  return countParts(tree, MAX_PARTS) > MAX_PARTS ? null : tree;
 }
 
-/** The parts of a tree; stops counting at more than {@link MAX_PARTS}. */
-function countParts(tree: readonly Block[]): number {
+/** The parts of a tree; stops counting at more than `most`. */
+function countParts(tree: readonly Block[], most: number): number {
   let parts = 0;
   const open: (Block | Inline)[] = [...tree];
   const add = (nodes: readonly (Block | Inline)[]) => {
     for (const node of nodes) open.push(node);
   };
-  for (let node = open.pop(); node !== undefined && parts <= MAX_PARTS; node = open.pop()) {
+  for (let node = open.pop(); node !== undefined && parts <= most; node = open.pop()) {
     parts++;
     if (node.kind === "list") for (const item of node.items) add(item.blocks);
     else if (node.kind === "quote") add(node.blocks);
@@ -117,6 +109,17 @@ function countParts(tree: readonly Block[]): number {
 }
 
 export function parseMarkdown(text: string): Block[] {
+  return read(text);
+}
+
+/** Asked about a foreign text only. Handed in, so that the cleaning stays out of a bundle that only reads. */
+interface ForeignText {
+  found(problem: SubsetProblem, line?: number): void;
+  lineOfUnseen(text: string): number | undefined;
+}
+
+/** Tells `foreign` what it leaves as it is written, and what the parser made of a reference that no reader sees. */
+function read(text: string, foreign?: ForeignText): Block[] {
   const source = text.replace(/^\uFEFF+/, "");
   const root = fromMarkdown(source, {
     // Without these constructs HTML and definitions of link targets are the characters they are written with.
@@ -130,12 +133,25 @@ export function parseMarkdown(text: string): Block[] {
 
   const written = ({ position }: RootContent) =>
     source.slice(position?.start.offset ?? 0, position?.end.offset ?? 0);
-  const plain = (node: RootContent): Inline => ({ kind: "text", text: written(node) });
+  const plain = (node: RootContent, problem: SubsetProblem): Inline => {
+    foreign?.found(problem, node.position?.start.line);
+    return { kind: "text", text: written(node) };
+  };
+  const look = (node: RootContent, ...texts: readonly (string | null | undefined)[]) => {
+    for (const part of texts) {
+      const line = part ? foreign?.lineOfUnseen(part) : undefined;
+      if (line === undefined) continue;
+      // The text of a paragraph goes over several lines of the file, everything else has the line it starts in.
+      const start = node.position?.start.line ?? 1;
+      foreign?.found("unseen", node.type === "text" ? start + line - 1 : start);
+    }
+  };
 
   const inlines = (nodes: readonly PhrasingContent[], depth: number, inLink = false): Inline[] =>
     nodes.map((node): Inline => {
       switch (node.type) {
         case "text":
+          look(node, node.value);
           return { kind: "text", text: node.value };
         case "inlineCode":
           return { kind: "code", text: node.value };
@@ -144,12 +160,14 @@ export function parseMarkdown(text: string): Block[] {
         case "strong":
         case "emphasis":
           return depth >= MAX_DEPTH
-            ? plain(node)
+            ? plain(node, "depth")
             : { kind: node.type, children: inlines(node.children, depth + 1, inLink) };
         case "link": {
           const href = safeHref(node.url);
           // An address in a link's label: one text cannot lead to two places.
-          if (href === undefined || inLink || depth >= MAX_DEPTH) return plain(node);
+          if (href === undefined || inLink) return plain(node, "link");
+          if (depth >= MAX_DEPTH) return plain(node, "depth");
+          look(node, node.title);
           const label = inlines(node.children, depth + 1, true);
           return {
             kind: "link",
@@ -161,8 +179,9 @@ export function parseMarkdown(text: string): Block[] {
         }
         case "image": {
           const hash = PICTURE.exec(node.url)?.[1];
+          look(node, node.alt, node.title);
           return hash === undefined
-            ? plain(node)
+            ? plain(node, "picture")
             : {
                 kind: "picture",
                 hash: hash.toLowerCase(),
@@ -171,19 +190,23 @@ export function parseMarkdown(text: string): Block[] {
               };
         }
         default:
-          return plain(node);
+          return plain(node, "other");
       }
     });
 
   const blocks = (nodes: readonly RootContent[], depth: number): Block[] =>
     nodes.map((node): Block => {
-      const asWritten = (): Block => ({ kind: "paragraph", children: [plain(node)] });
+      const asWritten = (problem: SubsetProblem): Block => ({
+        kind: "paragraph",
+        children: [plain(node, problem)],
+      });
       switch (node.type) {
         case "heading":
           return { kind: "heading", level: node.depth, children: inlines(node.children, depth) };
         case "paragraph":
           return { kind: "paragraph", children: inlines(node.children, depth) };
         case "code":
+          look(node, node.lang, node.meta);
           return {
             kind: "code",
             text: node.value,
@@ -195,11 +218,11 @@ export function parseMarkdown(text: string): Block[] {
           return { kind: "rule" };
         case "blockquote":
           return depth >= MAX_DEPTH
-            ? asWritten()
+            ? asWritten("depth")
             : { kind: "quote", blocks: blocks(node.children, depth + 1) };
         case "list":
           return depth >= MAX_DEPTH
-            ? asWritten()
+            ? asWritten("depth")
             : {
                 kind: "list",
                 ordered: node.ordered === true,
@@ -217,31 +240,9 @@ export function parseMarkdown(text: string): Block[] {
           return { kind: "table", align: node.align ?? [], head: head ?? [], rows };
         }
         default:
-          return asWritten();
+          return asWritten("other");
       }
     });
 
   return blocks(root.children, 0);
-}
-
-/** The addresses of the pictures a tree shows, each once. */
-export function picturesIn(tree: readonly Block[]): string[] {
-  const hashes = new Set<string>();
-  const inline = (nodes: readonly Inline[]) => {
-    for (const node of nodes) {
-      if (node.kind === "picture") hashes.add(node.hash);
-      else if ("children" in node) inline(node.children);
-    }
-  };
-  const visit = (nodes: readonly Block[]) => {
-    for (const node of nodes) {
-      if (node.kind === "quote") visit(node.blocks);
-      else if (node.kind === "list") for (const item of node.items) visit(item.blocks);
-      else if (node.kind === "table")
-        for (const row of [node.head, ...node.rows]) row.forEach(inline);
-      else if ("children" in node) inline(node.children);
-    }
-  };
-  visit(tree);
-  return [...hashes];
 }
