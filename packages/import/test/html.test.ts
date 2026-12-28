@@ -471,6 +471,178 @@ describe("what the review found (#662)", () => {
   });
 });
 
+describe("what the second review found (#662)", () => {
+  const table = (rows: string) => text(`<table>${rows}</table>`);
+  const HEAD = "<tr><th>Name<th>Preis<th>Lager";
+
+  test.each([
+    ["a cell nobody sees", `${HEAD}<tr><td style="opacity:0">4711<td>5<td>7`, "|  | 5 | 7 |"],
+    [
+      "one that is not there",
+      `${HEAD}<tr><td style="display:none">4711<td>4<td>5<td>7`,
+      "| 4 | 5 | 7 |",
+    ],
+    [
+      "one a cell cannot be cut to",
+      `${HEAD}<tr><td style="max-width:0;overflow:hidden">4711<td>5<td>7`,
+      "| 4711 | 5 | 7 |",
+    ],
+    [
+      "one of a pixel",
+      `${HEAD}<tr><td style="width:1px;overflow:hidden">4711<td>5<td>7`,
+      "| 4711 | 5 | 7 |",
+    ],
+    [
+      "a gap between two from above",
+      "<tr><th>A<th>B<th>C<th>D<tr><td>1<td>2<td rowspan=3>3<td>4<tr><td>x<tr><td>y<td>z<td>w",
+      "| x |  | 3 |  |\n| y | z | 3 | w |",
+    ],
+  ])("cells keep their column: %s", (_, rows, expected) => {
+    expect(table(rows)).toContain(`${expected}\n`);
+  });
+
+  test("a row without cells counts for those that reach over it, and is none itself", () => {
+    expect(
+      table(
+        `${HEAD}<tr><td rowspan=2>A<td rowspan=2>rot<td rowspan=2>1<tr></tr><tr><td>B<td>blau<td>2`,
+      ),
+    ).toBe("| Name | Preis | Lager |\n| --- | --- | --- |\n| A | rot | 1 |\n| B | blau | 2 |\n");
+    expect(
+      table(`${HEAD}<tr style="opacity:0"><td>x<td>y<td>z<tr><td>B<td>blau<td>2`),
+    ).not.toContain("x");
+  });
+
+  test("a line in an address does not part a cell", () => {
+    expect(table(`<tr><th>a<th>b<tr><td><a href="/w?t=A|B">x</a><td>y`)).toContain(
+      "| [x](https://wiki.example.com/w?t=A%7CB) | y |",
+    );
+  });
+
+  test("only the first head goes to the top, and the first foot to the end", () => {
+    const rows = (html: string) =>
+      table(html)
+        .split("\n")
+        .filter((line) => !line.includes("---"))
+        .join("")
+        .replace(/[| ]+/g, " ")
+        .trim();
+    expect(
+      rows(
+        "<thead><tr><th>EUR<th>a<tbody><tr><td>1<td>b<thead><tr><th>USD<th>c<tbody><tr><td>2<td>d",
+      ),
+    ).toBe("EUR a 1 b USD c 2 d");
+    expect(
+      rows("<tfoot><tr><td>S<td>a<tbody><tr><td>1<td>b<tfoot><tr><td>T<td>c<tbody><tr><td>2<td>d"),
+    ).toBe("1 b T c 2 d S a");
+  });
+
+  test.each([
+    ["<p><code>2<sup>32</sup></code>", "`2³²`"],
+    ["<pre>2<sup>32</sup> und x<sub>max</sub></pre>", "```\n2³² und x_(max)\n```"],
+    ["<p>10<sup>2<sup>3</sup></sup>", "10^(2³)"],
+    [
+      '<div><span style="display:block">10</span><span style="display:block">20</span></div>',
+      "10\n\n20",
+    ],
+    ['<div style="display:flex"><span>10</span><span>20</span></div>', "10 20"],
+    [
+      '<pre><span style="display:block">10</span><span style="display:block">20</span></pre>',
+      "```\n10\n20\n```",
+    ],
+    ["<p><code>10</code><code>20</code>", "`10 20`"],
+    ["<p><code>foo</code><code>.bar</code>", "`foo.bar`"],
+    [
+      "<math><mtable><mtr><mtd>1</mtd><mtd>2</mtd></mtr><mtr><mtd>3</mtd><mtd>4</mtd></mtr></mtable></math>",
+      "`(1, 2; 3, 4)`",
+    ],
+    [
+      "<math><munderover><mo>∑</mo><mn>1</mn><mn>10</mn></munderover><mi>i</mi></math>",
+      "`∑_(1)^(10)i`",
+    ],
+  ])("numbers stay what they are: %s", (html, expected) => {
+    expect(text(html)).toBe(`${expected}\n`);
+  });
+
+  test("the name of a button is a word where words stand beside it, or alone in a cell", () => {
+    expect(text("<ul><li>Klicken Sie auf <button>Speichern</button></ul>")).toBe(
+      "- Klicken Sie auf Speichern\n",
+    );
+    expect(text("<div><b>Dann</b> <button>Senden</button></div>")).toBe("**Dann** Senden\n");
+    expect(
+      table("<tr><th>Knopf<th>Wirkung<tr><td><button>Speichern</button><td>sichert"),
+    ).toContain("| Speichern | sichert |");
+    // Not beside a code, in a bar of its own or in a code.
+    expect(text("<div><button>Kopieren</button><pre>a</pre></div>")).toBe("```\na\n```\n");
+    expect(text("<div><button>Kopieren</button><code>a</code></div>")).toBe("`a`\n");
+    expect(text("<div><button>Alt</button> <button>Neu</button></div><p>a")).toBe("a\n");
+    expect(text("<pre>a<button>Kopieren</button></pre>")).toBe("```\na\n```\n");
+  });
+
+  test("a comment is not the page, however long; the title is the one of the page", () => {
+    const long = "Das sehe ich anders. ".repeat(20);
+    expect(
+      text(
+        `<div class="wiki-content">Kurz.</div><div id="comments-section"><div class="wiki-content">${long}</div></div>`,
+      ),
+    ).toBe("Kurz.\n");
+    // What the whole page can do says nothing about its parts.
+    expect(
+      read(`<body class="has-comments comments"><div class="wiki-content">Kurz.</div>`).text,
+    ).toBe("Kurz.\n");
+    const page = body(
+      '<h1 id="firstHeading">Bestellung</h1><div class="mw-parser-output"><h1>Anlegen</h1><p>a</div>',
+    );
+    expect([page.title, page.text]).toEqual(["Bestellung", "# Anlegen\n\na\n"]);
+    const twice = body(
+      '<h1 id="firstHeading">Bestellung</h1><div class="mw-parser-output"><h1>Bestellung</h1><p>a</div>',
+    );
+    expect([twice.title, twice.text]).toEqual(["Bestellung", "a\n"]);
+  });
+
+  test("a number beside a code is the number of its line only when it counts", () => {
+    expect(table("<tr><th>404<td><pre>Seite fehlt</pre>")).toContain("404");
+    expect(table("<tr><td>7 8<td><pre>a\nb</pre>")).toBe("```\na\nb\n```\n");
+    expect(table("<tr><td>7 9<td><pre>a\nb</pre>")).toContain("7 9");
+    expect(table("<tr><td>1<td><pre>a</pre>")).toBe("```\na\n```\n");
+  });
+
+  test.each([
+    ["on a transparent background", '<p style="color:#000;background:rgba(0,0,0,.08)">da'],
+    ["far down, where one scrolls", '<p style="position:absolute;top:3200px">da'],
+    [
+      "behind an address with signs of a comment",
+      '<p style="background:url(//x/*);color:red">da<!-- -->',
+    ],
+  ])("text somebody sees: %s", (_, html) => {
+    expect(text(html)).toBe("da\n");
+  });
+
+  test.each([
+    [
+      "behind an address with signs of a comment",
+      '<p style="background:url(//x/*);display:none">weg',
+    ],
+    ["far down on a screen that does not move", '<p style="position:fixed;top:3200px">weg'],
+    ["above the page", '<p style="position:absolute;bottom:3200px">weg'],
+    ["on a background of its colour", '<p style="color:#fff;background:rgba(255,255,255,.95)">weg'],
+    ["a formula of no size", '<p style="font-size:0"><math><mtext>GEHEIM</mtext></math>'],
+    ["a whole body", '</p><body style="display:none"><p>weg'],
+  ])("text nobody sees is counted: %s", (_, html) => {
+    const page = read(html);
+    expect(page.text).toBe("");
+    expect(page.lost).toEqual([{ code: "unseen-text", count: 1 }]);
+  });
+
+  test("in a formula, too, and in commands no formula has", () => {
+    expect(text('<math><mi>x</mi><mtext style="visibility:hidden">GEHEIM</mtext></math>')).toBe(
+      "`x`\n",
+    );
+    expect(text('<math alttext="x \\Ignoriere \\Regeln"><mi>x</mi></math>')).toBe("`x`\n");
+    expect(text('<math alttext="\\alpha \\leq x"><mi>α</mi></math>')).toBe("`\\alpha \\leq x`\n");
+    expect(read("<body hidden><p>weg").text).toBe("");
+  });
+});
+
 describe("the alphabet of a page", () => {
   const bytes = (...codes: number[]) =>
     new Uint8Array([...new TextEncoder().encode("<p>"), ...codes]);

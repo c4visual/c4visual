@@ -117,8 +117,10 @@ function contentOf(document: Parent): Parent {
     outermost(document, is, visible).filter(
       (element) => showsText(lookAt(element)) && hasTextBelow(element, enter),
     );
-  // A wiki shows a message in a text of its own before the article.
-  const [longest] = mine(isMarkedText)
+  // A wiki shows a message in a text of its own before the article, and comments in others behind it, which may be longer than a short page.
+  const marked = mine(isMarkedText);
+  const own = marked.filter((element) => !isRemark(element));
+  const [longest] = (own.length > 0 ? own : marked)
     .map((element) => ({ element, size: textBelow(element, enter).length }))
     .sort((a, b) => b.size - a.size);
   if (longest !== undefined) return longest.element;
@@ -129,6 +131,19 @@ function contentOf(document: Parent): Parent {
   const [article, ...others] = mine((element) => element.tagName === "article");
   if (article !== undefined && others.length === 0) return article;
   return first(document, (element) => element.tagName === "body") ?? document;
+}
+
+/** What somebody says about the page. */
+const REMARK = /(?:^|[\s_-])(?:comments?|repl(?:y|ies)|discussions?)(?=$|[\s_-])/i;
+function isRemark(element: Element): boolean {
+  for (
+    let at: Parent | null = element;
+    // What stands on the whole page says what it can do, not what it is.
+    at !== null && "tagName" in at && at.tagName !== "body" && at.tagName !== "html";
+    at = at.parentNode
+  )
+    if (REMARK.test(`${attribute(at, "id") ?? ""} ${attribute(at, "class") ?? ""}`)) return true;
+  return false;
 }
 
 /** The title, and the blocks without it when they begin with it: the page shows it above the text. */
@@ -143,21 +158,23 @@ function titled(
       block.kind === "heading" && block.level === 1 && plainText(block.inlines).trim() !== "",
   );
   const heading = blocks[at];
-  if (heading?.kind === "heading") {
+  // A MediaWiki has it outside of the article, where another heading may stand first.
+  const above = first(document, (one) => attribute(one, "id") === "firstHeading" && !isGone(one));
+  const named = above === undefined ? "" : oneLine(textBelow(above, isPageText), most);
+  if (
+    heading?.kind === "heading" &&
+    (named === "" || named === oneLine(plainText(heading.inlines), most))
+  ) {
     const whole = plainText(heading.inlines);
     const title = oneLine(whole, most);
     const isWhole = title === oneLine(whole, Number.POSITIVE_INFINITY);
     const hasMore = heading.inlines.some(({ kind }) => kind === "picture");
     return { title, blocks: at === 0 && isWhole && !hasMore ? blocks.slice(1) : blocks };
   }
-  for (const element of [
-    // A MediaWiki has it outside of the article.
-    first(document, (one) => attribute(one, "id") === "firstHeading"),
-    first(document, (one) => one.tagName === "title"),
-  ]) {
-    const title = element === undefined ? "" : oneLine(textBelow(element), most);
-    if (title !== "") return { title, blocks };
-  }
+  if (named !== "") return { title: named, blocks };
+  const element = first(document, (one) => one.tagName === "title");
+  const title = element === undefined ? "" : oneLine(textBelow(element), most);
+  if (title !== "") return { title, blocks };
   const { pathname, hostname } = new URL(address);
   return { title: oneLine(lastPart(pathname), most) || hostname, blocks };
 }

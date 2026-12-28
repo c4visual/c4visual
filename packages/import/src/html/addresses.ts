@@ -19,11 +19,11 @@ export function absolute(href: string | undefined, base: string): string | undef
 /** Without the place on the page it leads to. */
 export const pageOf = (address: string) => address.split("#", 1)[0] as string;
 
-/** An address as it stands between the brackets of a link: no sign in it that Markdown reads as the end, an escape or a name of a character. */
+/** An address as it stands between the brackets of a link: no sign in it that Markdown reads as the end, an escape, a name of a character or the end of a cell. */
 const written = (address: string) =>
   address
     .replace(
-      /[()<>\\\s]/g,
+      /[()<>\\|\s]/g,
       (sign) => `%${sign.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
     )
     .replace(/&(?=[a-z#])/gi, "&amp;");

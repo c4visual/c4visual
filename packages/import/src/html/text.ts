@@ -11,6 +11,7 @@ import {
   isText,
   type Node,
   type Parent,
+  textBelow,
 } from "./dom";
 import { formulaOf } from "./formulas";
 import { HtmlRefused } from "./refused";
@@ -66,15 +67,17 @@ class Blocks {
   readonly blocks: Block[] = [];
   private inlines: Inline[] = [];
 
-  add(inline: Inline, between = ""): void {
+  add(inline: Inline, isKey = false): void {
     const last = this.inlines.at(-1);
-    // Two codes side by side would be read as one with the marks between them in it.
-    if (inline.kind === "code" && last?.kind === "code")
+    // Two codes side by side would be read as one with the marks between them in it. Two keys are two keys, `Strg` `C`, and two numbers two numbers.
+    if (inline.kind === "code" && last?.kind === "code") {
+      const isApart =
+        isKey || (/[\p{L}\p{N}]$/u.test(last.text) && /^[\p{L}\p{N}]/u.test(inline.text));
       this.inlines[this.inlines.length - 1] = {
         kind: "code",
-        text: last.text + between + inline.text,
+        text: `${last.text}${isApart ? " " : ""}${inline.text}`,
       };
-    else this.inlines.push(inline);
+    } else this.inlines.push(inline);
   }
 
   /** Ends the line under way. */
@@ -106,6 +109,7 @@ interface SpanningCell {
 export class TextReader {
   readonly lost = new Map<HtmlLostCode, number>();
   private readonly base: string;
+  private readonly withWords = new WeakMap<Parent, boolean>();
   private size = 0;
   private cells = 0;
 
@@ -116,6 +120,11 @@ export class TextReader {
   /** @throws HtmlRefused */
   read(root: Parent): Block[] {
     const into = new Blocks();
+    // Also what is chosen because there is nothing else, the whole body.
+    if (isInGone(root)) {
+      if (hasTextBelow(root, isPageText)) this.count("unseen-text");
+      return [];
+    }
     this.children(root, into, lookAt(root));
     into.end();
     return into.blocks;
@@ -135,7 +144,11 @@ export class TextReader {
   // ------------------------------------------------------------------------------------------------- elements
 
   private children(parent: Parent, into: Blocks, look: Look): void {
-    for (const node of parent.childNodes) this.node(node, into, look);
+    const isRow = isRowOfBoxes(parent);
+    for (const node of parent.childNodes) {
+      this.node(node, into, look);
+      if (isRow) into.add(SPACE);
+    }
   }
 
   private node(node: Node, into: Blocks, look: Look): void {
@@ -144,8 +157,35 @@ export class TextReader {
       return;
     }
     if (!isElement(node) || this.isLeftOut(node, look)) return;
+    if (node.tagName === "button" && !look.isInWords && !this.isWord(node)) return;
     const inner = this.enter(node, look);
-    if (inner !== undefined) this.element(node, into, inner);
+    if (inner === undefined) return;
+    const isLine = styleOf(node).isLine && !BLOCKS.has(node.tagName);
+    if (isLine) into.end();
+    this.element(node, into, inner);
+    if (isLine) into.end();
+  }
+
+  /** Whether the name of a button is a word of the text: it stands alone in a cell, or in a line with words. Beside a code it copies that. */
+  private isWord({ parentNode }: Element): boolean {
+    if (parentNode === null) return false;
+    const known = this.withWords.get(parentNode);
+    if (known !== undefined) return known;
+    const isIt =
+      ("tagName" in parentNode && /^t[dh]$/.test(parentNode.tagName)) ||
+      parentNode.childNodes.some((node) =>
+        isText(node)
+          ? /\p{L}/u.test(node.value)
+          : isElement(node) &&
+            node.tagName !== "button" &&
+            !BLOCKS.has(node.tagName) &&
+            !CODE.has(node.tagName) &&
+            isPageText(node) &&
+            !isGone(node) &&
+            /\p{L}/u.test(textBelow(node, isPageText)),
+      );
+    this.withWords.set(parentNode, isIt);
+    return isIt;
   }
 
   /** Whether somebody sees this text. If not, it is counted, once for each place that hides some. */
@@ -169,7 +209,6 @@ export class TextReader {
       if (look.isVisible && !isGone(element) && !isIcon(element)) this.count(lost);
       return true;
     }
-    if (tagName === "button" && !look.isInWords) return true;
     return isDropped(element) || (!look.isInText && isFrame(element));
   }
 
@@ -213,16 +252,15 @@ export class TextReader {
       )
         this.say(attribute(element, "checked") === undefined ? "☐ " : "☑ ", into, look);
     } else if (isFormula(element)) {
-      const text = look.isVisible ? formulaOf(element) : "";
-      if (text === "") return;
+      const { text, isPicture } = formulaOf(element);
+      if (text === "" || !(isPicture ? look.isVisible : this.isSeen(text, look))) return;
       this.count("formula");
       into.add({ kind: "code", text: this.taken(text) });
     } else if (tagName === "sup" || tagName === "sub") this.shifted(element, into, look);
     else if (tagName === "a") this.link(element, into, look);
     else if (CODE.has(tagName) && look.link === undefined) {
       const text = this.written(element, look).replace(/\s+/g, " ").trim();
-      // Two keys are two keys: `Strg` `C`.
-      if (text !== "") into.add({ kind: "code", text }, tagName === "kbd" ? " " : "");
+      if (text !== "") into.add({ kind: "code", text }, tagName === "kbd");
     } else if (tagName === "q") {
       if (showsText(look)) this.say("“", into, look);
       this.children(element, into, look);
@@ -278,11 +316,7 @@ export class TextReader {
     const href = attribute(element, "href")?.trim();
     const { link: _, ...plain } = look;
     // The sign beside a heading that leads to itself.
-    if (
-      look.isInHeading &&
-      href?.includes("#") &&
-      /^\s*[¶#§🔗]\s*$/u.test(this.seenText(element, look))
-    )
+    if (look.isInHeading && href?.includes("#") && /^\s*[¶#§🔗]\s*$/u.test(seenText(element, look)))
       return;
     // A name on the page, or a place on this page: the text says it all.
     if (!href || href.startsWith("#")) {
@@ -317,25 +351,13 @@ export class TextReader {
 
   /** Signs above and below the line. "10³" written as "103" would be another number. */
   private shifted(element: Element, into: Blocks, look: Look): void {
-    const text = this.seenText(element, look).replace(/\s+/g, " ").trim();
-    const signs = element.tagName === "sup" ? RAISED : LOWERED;
+    const text = oneSpace(seenText(element, look));
     const isNote =
       /^\[?\d{1,4}\]?$/.test(text) &&
       [...elementsBelow(element)].some(({ tagName }) => tagName === "a");
-    const own = [...text].map((sign) => (Object.hasOwn(signs, sign) ? signs[sign] : undefined));
-    if (text === "" || ORDINAL.test(text) || /^\[.*\]$/.test(text))
-      this.children(element, into, look);
-    else if (isNote) this.say(this.taken(`[${text}]`), into, look);
-    else if (!own.includes(undefined)) this.say(own.join(""), into, look);
-    else this.say(this.taken(`${element.tagName === "sup" ? "^" : "_"}(${text})`), into, look);
-  }
-
-  /** What is seen of the text below `parent`, on one line. */
-  private seenText(parent: Parent, look: Look): string {
-    let text = "";
-    for (const [node, inner] of textsIn(parent, look))
-      if (node !== null && isText(node) && showsText(inner)) text += node.value;
-    return text;
+    const moved = shiftedText(text, element.tagName);
+    if (moved === text) this.children(element, into, look);
+    else this.say(this.taken(isNote ? `[${text}]` : moved), into, look);
   }
 
   /** The lines of a code; what is not seen or embedded in it is counted, as elsewhere. */
@@ -346,12 +368,17 @@ export class TextReader {
       if (!isAtStart) parts.push("\n");
       isAtStart = true;
     };
-    const open: ([Node, Look] | null)[] = element.childNodes
+    /** What is still to be read; `null` ends a line, a space parts two boxes. */
+    const open: ([Node, Look] | " " | null)[] = element.childNodes
       .map((node): [Node, Look] => [node, look])
       .reverse();
     for (let next = open.pop(); next !== undefined; next = open.pop()) {
       if (next === null) {
         endLine();
+        continue;
+      }
+      if (next === " ") {
+        parts.push(next);
         continue;
       }
       const [node, around] = next;
@@ -362,20 +389,35 @@ export class TextReader {
         continue;
       }
       if (!isElement(node) || this.isLeftOut(node, around)) continue;
+      if (node.tagName === "button" && !around.isInWords) continue;
       const inner = this.enter(node, around);
       if (inner === undefined) continue;
+      if (node.tagName === "sup" || node.tagName === "sub") {
+        const text = oneSpace(seenText(node, inner));
+        const moved = shiftedText(text, node.tagName);
+        if (moved !== text) {
+          parts.push(this.taken(moved));
+          isAtStart = false;
+          continue;
+        }
+      }
       if (node.tagName === "br") {
         parts.push("\n");
         isAtStart = true;
       }
       // Each line may be an element of its own.
-      const isLine = BLOCKS.has(node.tagName) && node.tagName !== "td" && node.tagName !== "th";
+      const isLine =
+        (BLOCKS.has(node.tagName) && node.tagName !== "td" && node.tagName !== "th") ||
+        styleOf(node).isLine;
       if (isLine) {
         endLine();
         open.push(null);
       }
-      for (let at = node.childNodes.length - 1; at >= 0; at--)
+      const isRow = isRowOfBoxes(node);
+      for (let at = node.childNodes.length - 1; at >= 0; at--) {
+        if (isRow) open.push(" ");
         open.push([node.childNodes[at] as Node, inner]);
+      }
     }
     return parts.join("");
   }
@@ -428,6 +470,12 @@ export class TextReader {
 
   private table(element: Element, into: Blocks, look: Look): void {
     const [heads, rows, feet]: [Row[], Row[], Row[]] = [[], [], []];
+    /** Only the first head stands on top and the first foot at the end; others stay in their place. */
+    const [head, foot] = ["thead", "tfoot"].map((name) =>
+      element.childNodes.find(
+        (node) => isElement(node) && node.tagName === name && !styleOf(node).isRemoved,
+      ),
+    );
     const visit = (parent: Parent, to: Row[], around: Look) => {
       for (const node of parent.childNodes) {
         if (!isElement(node)) continue;
@@ -439,14 +487,16 @@ export class TextReader {
         }
         if (!["thead", "tbody", "tfoot", "tr"].includes(tagName)) continue;
         const inner = this.enter(node, around);
-        if (inner === undefined) continue;
-        if (tagName !== "tr")
-          visit(node, tagName === "thead" ? heads : tagName === "tfoot" ? feet : to, inner);
+        // A row without a cell to be seen still counts for those that reach down over it.
+        if (inner === undefined) {
+          if (tagName === "tr" && !styleOf(node).isRemoved) to.push({ cells: [], group: parent });
+        } else if (tagName !== "tr")
+          visit(node, node === head ? heads : node === foot ? feet : to, inner);
         else {
           const cells = node.childNodes.flatMap((one) =>
             isElement(one) ? this.cell(one, inner) : [],
           );
-          if (cells.length > 0) to.push({ cells, group: parent });
+          to.push({ cells, group: parent });
         }
       }
     };
@@ -456,7 +506,8 @@ export class TextReader {
     if (cells.every(({ cell }) => cell.length === 0)) return;
     const role = attribute(element, "role");
     const isPlain = all.every(
-      (row) => row.cells.length === 1 && row.cells[0]?.across === 1 && row.cells[0].down === 1,
+      ({ cells: [cell, ...more] }) =>
+        more.length === 0 && (cell === undefined || (cell.across === 1 && cell.down === 1)),
     );
     // A table that only arranges the page is none to a reader.
     const isLayout =
@@ -489,14 +540,16 @@ export class TextReader {
   private cell(element: Element, look: Look): SpanningCell[] {
     if (element.tagName !== "td" && element.tagName !== "th") return [];
     const inner = this.enter(element, look);
-    if (inner === undefined) return [];
+    // One that nobody sees keeps its place, or the ones behind it would stand under another head.
+    if (inner === undefined && styleOf(element).isRemoved) return [];
     const span = (name: string, most: number) => {
       const said = Number.parseInt(attribute(element, name) ?? "1", 10);
       return Number.isNaN(said) || said < 0 ? 1 : Math.min(said, most);
     };
     return [
       {
-        cell: this.inside(element, { ...inner, bold: false, italic: false }),
+        cell:
+          inner === undefined ? [] : this.inside(element, { ...inner, bold: false, italic: false }),
         across: Math.max(1, span("colspan", 1000)),
         down: span("rowspan", 65_534),
         isHead: element.tagName === "th",
@@ -516,24 +569,25 @@ export class TextReader {
       group = row.group;
       const line: Cell[] = [];
       const next: typeof above = new Map();
-      const fill = () => {
-        for (let over = above.get(line.length); over !== undefined; over = above.get(line.length)) {
-          if (over.left > 1) next.set(line.length, { cell: over.cell, left: over.left - 1 });
-          line.push(over.cell);
-        }
-      };
+      let column = 0;
       for (const { cell, across, down } of row.cells) {
-        fill();
-        for (let at = 0; at < across; at++) {
+        while (above.has(column)) column++;
+        for (let at = 0; at < across; at++, column++) {
           // `0` says to the end of the group.
-          if (down !== 1)
-            next.set(line.length, { cell, left: down === 0 ? rows.length : down - 1 });
-          line.push(cell);
+          if (down !== 1) next.set(column, { cell, left: down === 0 ? rows.length : down - 1 });
+          line[column] = cell;
         }
       }
-      fill();
-      grid.push(line);
+      for (const [at, { cell, left }] of above) {
+        // Where a cell of this row reaches into one from above, this row's is taken.
+        if (line[at] !== undefined) continue;
+        if (left > 1) next.set(at, { cell, left: left - 1 });
+        line[at] = cell;
+      }
       above = next;
+      if (row.cells.length === 0) continue;
+      for (let at = 0; at < line.length; at++) line[at] ??= EMPTY;
+      grid.push(line);
       columns = Math.max(columns, line.length);
       if (this.cells + columns * grid.length > MAX_PARTS) throw new HtmlRefused("parts");
     }
@@ -542,19 +596,67 @@ export class TextReader {
   }
 }
 
+const SPACE: Inline = { kind: "text", text: " ", bold: false, italic: false };
+const EMPTY: Cell = [];
+
+const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
+
+const isRowOfBoxes = (parent: Parent) => "tagName" in parent && styleOf(parent).isRow;
+
+/** Whether `root` or something around it is not there at all for somebody who looks at the page. */
+function isInGone(root: Parent): boolean {
+  for (let at: Parent | null = root; at !== null && "tagName" in at; at = at.parentNode)
+    if (isGone(at)) return true;
+  return false;
+}
+
+/** What is seen of the text below `parent`, with signs above and below the line in it. */
+function seenText(parent: Parent, look: Inherited): string {
+  let text = "";
+  for (const node of parent.childNodes) {
+    if (isText(node)) {
+      if (showsText(look)) text += node.value;
+      continue;
+    }
+    if (!isElement(node) || !isPageText(node) || isGone(node)) continue;
+    const inner = seenText(node, below(look, node));
+    const { tagName } = node;
+    text += tagName === "sup" || tagName === "sub" ? shiftedText(oneSpace(inner), tagName) : inner;
+  }
+  return text;
+}
+
+/** `text` above or below the line, in letters of its own or as `^(…)`; what is no power or index stays as it is. */
+function shiftedText(text: string, tagName: string): string {
+  if (text === "" || ORDINAL.test(text) || /^\[.*\]$/.test(text)) return text;
+  const signs = tagName === "sup" ? RAISED : LOWERED;
+  const own = [...text].map((sign) => (Object.hasOwn(signs, sign) ? signs[sign] : undefined));
+  return own.includes(undefined) ? `${tagName === "sup" ? "^" : "_"}(${text})` : own.join("");
+}
+
 /** The cells of a table that is a code with the numbers of its lines beside it: only the code. */
 function withoutNumbers(cells: readonly SpanningCell[]): readonly SpanningCell[] {
   const [numbers, code, ...more] = cells;
   if (numbers === undefined || code === undefined || more.length > 0) return cells;
-  const isNumbers = numbers.cell.every((block) => {
-    const text =
-      block.kind === "code"
-        ? block.text
-        : "inlines" in block
-          ? block.inlines.map((one) => ("text" in one ? one.text : " ")).join("")
-          : "x";
-    return /^[\d\s]*$/.test(text);
-  });
+  const text = (cell: Cell) =>
+    cell
+      .map((block) =>
+        block.kind === "code"
+          ? block.text
+          : "inlines" in block
+            ? block.inlines.map((one) => ("text" in one ? one.text : " ")).join("")
+            : "x",
+      )
+      .join("\n");
+  const said = text(numbers.cell).trim();
+  const counted = said === "" ? [] : said.split(/\s+/).map(Number);
+  const lines = text(code.cell).split("\n").length;
+  // They count its lines: one alone is a number of the text, 404 for example, unless it is the first.
+  const isNumbers =
+    counted.every(
+      (number, at) => Number.isInteger(number) && number === (counted[0] as number) + at,
+    ) &&
+    (counted.length === 0 || (counted.length === 1 ? counted[0] === 1 : counted.length >= lines));
   return isNumbers && code.cell.some(({ kind }) => kind === "code") ? [code] : cells;
 }
 
@@ -580,19 +682,6 @@ export function lookAt(root: Parent): Look {
       isInText: look.isInText || isTextOfPage(element),
     };
   return look;
-}
-
-/** Every text below `parent` that belongs to the page, and how it looks there. */
-function* textsIn<L extends Inherited>(parent: Parent, look: L): Generator<[Node, L]> {
-  const open: [Node, L][] = parent.childNodes.map((node): [Node, L] => [node, look]).reverse();
-  for (let next = open.pop(); next !== undefined; next = open.pop()) {
-    const [node, around] = next;
-    yield next;
-    if (!isElement(node) || !isPageText(node) || isGone(node)) continue;
-    const inner = { ...around, ...below(around, node) };
-    for (let at = node.childNodes.length - 1; at >= 0; at--)
-      open.push([node.childNodes[at] as Node, inner]);
-  }
 }
 
 /** The elements somebody can see, menus too. */

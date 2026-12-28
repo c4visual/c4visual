@@ -20,7 +20,13 @@ export const showsText = (look: Inherited) =>
 interface OwnStyle {
   /** Neither this element nor anything in it is seen. */
   readonly isGone: boolean;
+  /** Gone, and its place too: a cell of a table that is gone in another way leaves an empty one behind. */
+  readonly isRemoved: boolean;
   readonly isStruck: boolean;
+  /** By its own `display` it stands on a line of its own, whatever element it is. */
+  readonly isLine: boolean;
+  /** Its children stand beside each other as boxes, with or without a space between them in the page. */
+  readonly isRow: boolean;
   readonly inherited: Partial<Inherited>;
 }
 
@@ -61,7 +67,10 @@ function read(element: Element): OwnStyle {
   if (isHidden || (isClosed && display === undefined)) return GONE;
   if (style.size === 0) return PLAIN;
   return {
-    isGone: display === "none" || isOffThePage(style),
+    isGone: display === "none" || isOffThePage(style, /^t[dh]$/.test(element.tagName)),
+    isRemoved: display === "none",
+    isLine: /^(?:block|flex|grid|table|table-row|list-item|flow-root)\b/.test(display ?? ""),
+    isRow: /^(?:inline-|block |inline )?(?:flex|grid)$/.test(display ?? ""),
     isStruck: /\bline-through\b/.test(
       `${style.get("text-decoration") ?? ""} ${style.get("text-decoration-line") ?? ""}`,
     ),
@@ -71,8 +80,11 @@ function read(element: Element): OwnStyle {
 
 type Style = ReadonlyMap<string, string>;
 const NONE: Style = new Map();
-const GONE: OwnStyle = { isGone: true, isStruck: false, inherited: {} };
-const PLAIN: OwnStyle = { isGone: false, isStruck: false, inherited: {} };
+const PLAIN: OwnStyle = {
+  ...{ isGone: false, isRemoved: false, isStruck: false, isLine: false, isRow: false },
+  inherited: {},
+};
+const GONE: OwnStyle = { ...PLAIN, isGone: true, isRemoved: true };
 
 function inheritedOf(style: Style): Partial<Inherited> {
   const own: { -readonly [Name in keyof Inherited]?: Inherited[Name] } = {};
@@ -104,7 +116,7 @@ function inheritedOf(style: Style): Partial<Inherited> {
 
 const isFar = (pixels: number) => pixels < AWAY || pixels >= FAR;
 
-function isOffThePage(style: Style): boolean {
+function isOffThePage(style: Style, isCell: boolean): boolean {
   const pixels = (name: string) => lengthOf(style.get(name));
   if (style.get("content-visibility") === "hidden") return true;
   if ((partOf(style.get("opacity")) ?? 1) <= FAINT) return true;
@@ -125,22 +137,24 @@ function isOffThePage(style: Style): boolean {
   ])
     if (!text.endsWith("%") && isFar(lengthOf(text) ?? 0)) return true;
   const position = style.get("position");
-  const places = [
-    pixels("left"),
-    pixels("top"),
-    pixels("right"),
-    pixels("bottom"),
-    ...split(style.get("inset"), " ").map(lengthOf),
-  ];
-  if (position !== undefined && position !== "static" && places.some((place) => isFar(place ?? 0)))
-    return true;
+  if (position !== undefined && position !== "static") {
+    const [top = 0, right = top, bottom = top, left = right] = split(style.get("inset"), " ").map(
+      (text) => lengthOf(text) ?? 0,
+    );
+    if (isFar(pixels("left") ?? left) || isFar(pixels("right") ?? right)) return true;
+    // Down is where one scrolls, but for what stays in its place on the screen.
+    const [down, up] = [pixels("top") ?? top, pixels("bottom") ?? bottom];
+    if (down < AWAY || up >= FAR || (position === "fixed" && (down >= FAR || up < AWAY)))
+      return true;
+  }
   const [marginTop, , , marginLeft] = sides(style, "margin");
   const [paddingTop, , , paddingLeft] = sides(style, "padding");
   if ((marginTop ?? 0) + (paddingTop ?? 0) < AWAY || (marginLeft ?? 0) + (paddingLeft ?? 0) < AWAY)
     return true;
   if (isCutAway(style)) return true;
   const overflow = `${style.get("overflow") ?? ""} ${style.get("overflow-x") ?? ""} ${style.get("overflow-y") ?? ""}`;
-  if (!/\b(?:hidden|clip)\b/.test(overflow)) return false;
+  // A cell is as wide and high as its text, whatever it says.
+  if (isCell || !/\b(?:hidden|clip)\b/.test(overflow)) return false;
   return ["width", "height"].some((name) => {
     const least = pixels(`min-${name}`) ?? (style.has(`min-${name}`) ? 100 : 0);
     const most = Math.min(pixels(name) ?? 100, pixels(`max-${name}`) ?? 100);
@@ -194,6 +208,15 @@ function lengthOf(text: string | undefined): number | undefined {
   if (unit === "") return value === 0 ? 0 : undefined;
   const factor = PIXELS[unit];
   return factor === undefined ? undefined : value * factor;
+}
+
+/** Where the address in `url(` ends that begins at `at`. */
+function closingOf(text: string, at: number): number {
+  for (let place = at + 1; place < text.length; place++) {
+    if (text[place] === "\\") place++;
+    else if (text[place] === ")") return place;
+  }
+  return text.length;
 }
 
 /** A number, or a percentage as a part of one. */
@@ -267,8 +290,11 @@ function colorOf(text: string | undefined): Color | undefined {
   return { parts: name === "hsl" ? [-1, ...parts] : parts, alpha: partOf(fourth) ?? 1 };
 }
 
+/** What shines through a background is not known here, so a transparent one hides no text. */
+const SOLID = 0.9;
+
 const isSame = (one: Color, other: Color) =>
-  other.alpha > FAINT &&
+  other.alpha >= SOLID &&
   one.parts.length === other.parts.length &&
   one.parts.every((part, at) => Math.abs(part - (other.parts[at] as number)) <= 3);
 
@@ -329,6 +355,15 @@ function declarations(text: string): Style {
     } else if (sign === "/" && text[at + 1] === "*") {
       const close = text.indexOf("*/", at + 2);
       at = close < 0 ? text.length : close + 1;
+    } else if (sign === "(" && /(?:^|[^\w-])url$/i.test(part.slice(-4))) {
+      // In an address without quotes nothing else begins, no comment either.
+      if (/^\s*["']/.test(text.slice(at + 1, at + 50))) {
+        depth++;
+        part += sign;
+      } else {
+        part += "(\u0001)";
+        at = closingOf(text, at);
+      }
     } else if (sign === "(" || sign === "[" || sign === "{") {
       depth++;
       part += sign;

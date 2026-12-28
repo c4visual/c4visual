@@ -8,14 +8,20 @@ import {
   type Node,
   textBelow,
 } from "./dom";
-import { isGone } from "./style";
+import { below, type Inherited, isGone, SEEN, showsText } from "./style";
 
 // A formula as the line of text it comes from (TeX), when it says the same as what is seen; else what is seen, on one line.
 
 const MOST = 2000;
 
+export interface Formula {
+  readonly text: string;
+  /** It is only a picture, which letters of no size do not hide. */
+  readonly isPicture: boolean;
+}
+
 /** The text of a formula, without what is not to be seen in it. */
-export function formulaOf(element: Element): string {
+export function formulaOf(element: Element): Formula {
   const math =
     element.tagName === "math"
       ? element
@@ -23,11 +29,12 @@ export function formulaOf(element: Element): string {
   if (math === undefined) {
     const picture = [...elementsBelow(element)].find(({ tagName }) => tagName === "img");
     const alt = picture === undefined ? undefined : attribute(picture, "alt");
-    return oneLine(
-      alt === undefined || alt === "" ? textBelow(element, (one) => !isGone(one)) : bare(alt),
-    );
+    return alt === undefined || alt === ""
+      ? { text: oneLine(textBelow(element, (one) => !isGone(one))), isPicture: false }
+      : { text: oneLine(bare(alt)), isPicture: true };
   }
-  const seen = oneLine(math.childNodes.map(written).join(""));
+  const look = below(SEEN, math);
+  const seen = oneLine(math.childNodes.map((node) => written(node, look)).join(""));
   const source = [...elementsBelow(math)].find(
     (one) => one.tagName === "annotation" && attribute(one, "encoding") === "application/x-tex",
   );
@@ -36,10 +43,11 @@ export function formulaOf(element: Element): string {
     attribute(math, "alttext"),
   ]) {
     const tex = text === undefined ? "" : oneLine(bare(text));
-    if (tex !== "" && (seen === "" ? !/\p{L}{4}/u.test(words(tex)) : isSameFormula(tex, seen)))
-      return tex;
+    if (tex === "" || !isKnown(tex)) continue;
+    if (seen === "" ? !/\p{L}{4}/u.test(words(tex)) : isSameFormula(tex, seen))
+      return { text: tex, isPicture: false };
   }
-  return seen;
+  return { text: seen, isPicture: false };
 }
 
 /** Nobody sees the source of a formula: a word in it that is not in the formula was put there for somebody else. */
@@ -47,6 +55,28 @@ function isSameFormula(tex: string, seen: string): boolean {
   const all = seen.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   return (words(tex).match(/\p{L}{4,}/gu) ?? []).every((word) => all.includes(word.toLowerCase()));
 }
+
+/** A command can carry a word as well as a text can: only those of formulas are taken. */
+const isKnown = (tex: string) =>
+  (tex.match(/\\[A-Za-z]{4,}/g) ?? []).every((command) => COMMANDS.has(command.slice(1)));
+
+const COMMANDS = new Set(
+  (
+    "alpha beta gamma delta epsilon varepsilon zeta theta vartheta iota kappa varkappa lambda sigma varsigma upsilon varphi omega varpi varrho digamma " +
+    "Gamma Delta Theta Lambda Sigma Upsilon Omega frac dfrac tfrac cfrac sqrt binom dbinom tbinom prod coprod iint iiint oint bigcup bigcap bigvee bigwedge bigoplus bigotimes " +
+    "begin left right middle bigl bigr Bigl Bigr biggl biggr Biggl Biggr bigg Bigg text textbf textit textrm textsf texttt mathrm mathbf mathit mathsf mathtt mathbb mathcal mathfrak mathscr " +
+    "boldsymbol operatorname mbox hbox displaystyle textstyle scriptstyle scriptscriptstyle limits nolimits overline underline overbrace underbrace overset underset stackrel widehat widetilde " +
+    "vec ddot dddot acute grave breve check mathring tilde overrightarrow overleftarrow quad qquad hspace vspace phantom hphantom vphantom color textcolor " +
+    "times cdot cdots ldots dots vdots ddots circ bullet star oplus ominus otimes oslash odot wedge setminus smallsetminus amalg " +
+    "leq geq neq approx equiv simeq cong propto asymp doteq prec succ preceq succeq subset supset subseteq supseteq subsetneq supsetneq notin parallel perp models vdash dashv " +
+    "leqslant geqslant lesssim gtrsim gg nmid mid rightarrow leftarrow leftrightarrow Rightarrow Leftarrow Leftrightarrow longrightarrow longleftarrow Longrightarrow Longleftarrow longleftrightarrow Longleftrightarrow " +
+    "mapsto longmapsto hookrightarrow hookleftarrow uparrow downarrow updownarrow rightharpoonup rightleftharpoons nearrow searrow swarrow nwarrow implies impliedby " +
+    "infty partial nabla forall exists nexists emptyset varnothing aleph hbar ell Re Im prime backprime angle triangle square blacksquare diamond clubsuit heartsuit spadesuit diamondsuit " +
+    "arccos arcsin arctan cosh coth sinh tanh limsup liminf sup inf min max gcd deg det dim hom ker arg exp log " +
+    "langle rangle lceil rceil lfloor rfloor lvert rvert lVert rVert lbrace rbrace lbrack rbrack hline cline multicolumn tag label notag nonumber intertext substack matrix pmatrix bmatrix vmatrix cases aligned " +
+    "because therefore checkmark dagger ddagger colon degree textdegree euro pounds"
+  ).split(" "),
+);
 
 const words = (tex: string) => tex.replace(/\\(?:begin|end)\s*\{[^{}]*\}|\\[A-Za-z]+/g, " ");
 
@@ -60,19 +90,33 @@ const oneLine = (text: string) =>
   cleanForeignText(cleanForeignText(text).replace(/\s+/g, " ").trim().slice(0, MOST));
 
 /** What MathML shows, so that `10³` does not become `103`. */
-function written(node: Node): string {
-  if (isText(node)) return node.value;
+function written(node: Node, around: Inherited): string {
+  if (isText(node)) return showsText(around) ? node.value : "";
   if (!isElement(node) || isGone(node) || node.tagName.startsWith("annotation")) return "";
+  const look = below(around, node);
   const parts = node.childNodes
     .filter((one) => isElement(one) || (isText(one) && one.value.trim() !== ""))
-    .map(written);
+    .map((one) => written(one, look));
   const [first = "", second = "", third = ""] = parts;
   switch (node.tagName) {
+    case "mtable":
+      return `(${parts.join("; ")})`;
+    case "mtr":
+    case "mlabeledtr":
+      return parts.join(", ");
+    case "mmultiscripts":
+      return parts.filter((part) => part !== "").join(" ");
+    case "mover":
+      // A sign above a letter goes with it, a limit does not.
+      return /[\p{L}\p{N}]/u.test(second) ? `${first}^(${second})` : `${first}${second}`;
+    case "munder":
+      return /[\p{L}\p{N}]/u.test(second) ? `${first}_(${second})` : `${first}${second}`;
     case "msup":
       return `${first}^(${second})`;
     case "msub":
       return `${first}_(${second})`;
     case "msubsup":
+    case "munderover":
       return `${first}_(${second})^(${third})`;
     case "mfrac":
       return `(${first})/(${second})`;

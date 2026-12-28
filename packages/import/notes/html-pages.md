@@ -7,15 +7,19 @@ outside into the closed Markdown subset; it knows no network and follows nothing
   again with their hashes. A picture without one is left out. `link` says what a link is written as: the address, or `page:<key>` of another page of the source. Addresses are put into the
   tree and never into the finished text: what a picture leaves behind there can become a list, a heading or another link.
 - **Which part is the text** (`read.ts`): what a MediaWiki, DokuWiki, Confluence or Docusaurus marks as such, else `main`, else the only `article`, else the page without its menus, head, foot and margin. One without a
-  text, or one nobody sees, says nothing.
+  text, or one nobody sees, says nothing. Of several marked ones the longest is the page, but never a comment while there is another.
 - **The tree is closed** (`tree.ts`): an element that `rules.ts` does not name gives its text, never a node. Programs, styles, forms, menus and what is embedded are left out; what is lost is counted with the codes of
   `KNOWLEDGE_LOST_CODES`.
 - **Text nobody sees** (`style.ts`): by `hidden` or by its own style, also when an element around it says so. `visibility`, size, colour and indent are inherited, and an element below can take them back. **What a style
   sheet hides or paints over is not known here and comes through.** Text a style hides counts once for each place that hides some.
-- **A formula** is written as its source (TeX) only when that has no word the formula does not show: nobody sees the source.
+- **Numbers stay what they are:** signs above and below the line, also in code and in each other, elements that a style puts on lines or in boxes of their own, two codes side by side, the rows of a matrix.
+- **A formula** is written as its source (TeX) only when that has no word and no unknown command that the formula does not show: nobody sees the source.
 - **Refused as a whole** (`HtmlRefused`): nesting deeper than browsers show, more parts than a page can draw, too much text. The text goes through the server's own check (`checkMarkdown`) before it leaves, so
   that a page the server would refuse costs itself and not its batch.
+- **A cell keeps its column.** One that nobody sees leaves an empty one, a row without cells counts for those that reach over it, and only the first `thead` and `tfoot` move. Beside a code only numbers that count its lines go.
+- **The name of a button** is a word where words stand beside it, or alone in a cell; beside a code it is none.
 - **Merged cells repeat their value** while it is short; the grid is counted before it is made, and a cell is written once, because a few bytes can ask for millions of cells.
 - Escaping, bold and italic come from the Word reader's writer (`word/markdown.ts`).
 
-Tests: `test/html.test.ts`, with 400 random pages that must lose no word, and the pages a review found.
+Tests: `test/html.test.ts`, with 400 random pages that must lose no word, and the pages two reviews found. Known and left for later: more ways to hide by style (`transform:scale(0.001)`, `clip-path` on one side, `oklch` without colour), labels of tabs, pictures in `pre`. A paragraph of nothing but `a<b>b</b>`
+takes the Markdown parser 18 s at 175 KB: the time limit of the caller has to catch it.
