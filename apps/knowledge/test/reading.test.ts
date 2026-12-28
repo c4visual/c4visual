@@ -1,7 +1,7 @@
 // One file, one closed-off process (#661 "Every file is treated as hostile"): what it reaches, what ends it, and that whatever it
 // does the program itself goes on. The programs run as built (test/bundle.setup.ts).
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -56,6 +56,43 @@ test("the probe says how long the file is and its SHA-256", async () => {
   const file = randomBytes(3 * MIB);
   const sha256 = createHash("sha256").update(file).digest("hex");
   expect(await read(file)).toEqual([{ bytes: file.length, sha256 }]);
+});
+
+/** The parts of a sample file, read as in the image. */
+async function readSample(name: string): Promise<Record<string, unknown>[]> {
+  const file = readFileSync(
+    new URL(`../../../examples/knowledge-material/${name}`, import.meta.url),
+  );
+  const parts: Record<string, unknown>[] = [];
+  const parameters = { reader: "pdf", bytes: file.length, copyAllowed: false, pictures: true };
+  await readFileApart({
+    ...{ file: Readable.from([file]), parameters, signal: new AbortController().signal },
+    part: async (part) => void parts.push(part as Record<string, unknown>),
+    limits: { ...LIMITS, part: 4 * MIB },
+    program: join(inject("dist"), "reader.mjs"),
+  });
+  return parts;
+}
+
+test("a PDF file is read behind the closed door: its pages, the picture of the scan before its page, and how many there are", async () => {
+  const parts = await readSample("mes-manual/mes-manual-de.pdf");
+  expect(parts.map((part) => Object.keys(part)[0])).toEqual([
+    ...Array.from({ length: 8 }, () => "page"),
+    ...["picture", "page", "page", "total"],
+  ]);
+  const name = String(parts[8]?.picture);
+  expect(parts[9]).toMatchObject({
+    page: {
+      number: 9,
+      text: `![](picture:${name})`,
+      lost: expect.arrayContaining([{ code: "scanned", count: 1 }]),
+    },
+  });
+  expect(parts.at(-1)).toEqual({ total: 10 });
+});
+
+test("a file with a password says so and nothing else", async () => {
+  expect(await readSample("pdf-samples/09-encrypted.pdf")).toEqual([{ problem: "encrypted" }]);
 });
 
 test("a process that reads reaches nothing: no secret, file, process, thread, signal or network", async () => {

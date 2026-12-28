@@ -3,7 +3,8 @@
 The spreadsheet import ([ADR-0032](../../docs/adr/0032-spreadsheet-import.md)): reads `.xlsx`,
 `.xls`, `.ods` and `.csv` files, turns their rows into edit operations on a model, plans them with a caller's
 `applyOperations`, and writes the import template. `apps/server` (the import routes) and `apps/cli` (`c4visual import`) run the same code
-(ADR-0032 update 2026-11-14). `src/word/` reads Word files into Markdown ([notes/word-files.md](notes/word-files.md)).
+(ADR-0032 update 2026-11-14). `src/word/` reads Word files into Markdown ([notes/word-files.md](notes/word-files.md)), `src/pdf/` PDF files
+([notes/pdf-files.md](notes/pdf-files.md)), entry `@c4visual/import/pdf`, for the knowledge container only.
 
 **Not isomorphic** and not one of the isomorphic packages of the root CLAUDE.md: it depends on
 `fflate` and `saxen` and is type-checked with Node types. The web app never imports it; the

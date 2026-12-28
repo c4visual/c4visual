@@ -111,4 +111,10 @@ test("the image's notices and list of components cover both programs, and nothin
   const notices = readFileSync(join(inject("dist"), "THIRD-PARTY-NOTICES.txt"), "utf8");
   expect(notices).toContain("knowledge.mjs and reader.mjs");
   expect(notices).toMatch(/^ {2}zod \d/m);
+  // Only the reading process has it, with the code it has bundled itself.
+  expect(notices).toMatch(/^ {2}unpdf \d/m);
+  expect(notices).toContain("dist/licenses/LICENSE_PDFJS");
+  expect(readFileSync(join(inject("dist"), "c4visual-knowledge.cdx.json"), "utf8")).toContain(
+    "unpdf",
+  );
 });
