@@ -3,7 +3,10 @@
 // file beside it (expected.json).
 //   plain   Chromium, serif, table without lines, headings hardly larger than the text
 //   narrow  Chromium, small type, two narrow columns, grey table head, page numbers and a running title
-//   (the third style is LibreOffice's: `second-set.sh` turns the same pages into <name>-writer.pdf)
+//   writer  the same pages for LibreOffice, as <name>-writer.html; the image of pdf-samples/Dockerfile makes the PDF files:
+//           docker run --rm --network none --tmpfs /tmp:exec,mode=1777 -e HOME=/tmp -v <folder>:/files c4v-658-tools sh -c
+//             'cd /tmp && cp /files/*-writer.html . && soffice --headless --infilter="HTML (StarWriter)" --convert-to
+//             pdf:writer_web_pdf_Export *-writer.html && cp *-writer.pdf /files/'
 // Run: node examples/knowledge-material/make/second-set.mjs <folder>
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

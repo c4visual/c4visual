@@ -1,6 +1,6 @@
 # Navigation und Transaktionscodes
 
-Jede Maske hat einen Transaktionscode aus vier Buchstaben und zwei Ziffern. Man gibt ihn oben links in das Suchfeld ein und drückt die Eingabetaste.
+Jede Maske hat einen Transaktionscode aus vier Buchstaben und zwei Ziffern, neuere Masken und Zusatzpakete hängen noch einen Buchstaben an. Man gibt ihn oben links in das Suchfeld ein und drückt die Eingabetaste.
 
 ## Aufbau der Codes
 

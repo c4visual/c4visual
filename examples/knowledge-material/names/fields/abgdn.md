@@ -1,4 +1,4 @@
-# ABGRD: Abgangsgrund
+# ABGDN: Abgangsgrund
 
 Das Feld sagt, warum Ware das Lager verlassen hat. Es steht in jeder Bewegungstabelle und in allen Archivtabellen dazu.
 

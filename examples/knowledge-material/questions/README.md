@@ -27,6 +27,7 @@ How they came about, in the order of the commits:
 | `none` | 10 | the material has no answer | recorded |
 
 `page` is the page that answers: a file below this folder's parent, behind `#` the page of a PDF file, the slide, or
-the table of the dictionary. `also` names a second page that says the same (the manual in the other language) and
-counts as found, too. `questionEn` is the same question as an AI client would pass it on in English; it is used by the
+the table of the dictionary. `also` names a second page that answers as well and counts as
+found, too. In the group `german` only German pages count, on purpose: the English manual says the same, but the target is
+about finding the German page. `questionEn` is the same question as an AI client would pass it on in English; it is used by the
 one candidate that measures this, never by the others.

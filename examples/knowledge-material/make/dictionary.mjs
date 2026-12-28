@@ -178,28 +178,34 @@ export function dictionary() {
 
 const quoted = (text) => (/[",]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
 
-if (process.argv[1]?.endsWith("dictionary.mjs")) {
-  const tables = dictionary();
+const HEAD =
+  "TABLE_CATALOG,TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,DATA_TYPE,IS_NULLABLE,IS_KEY,COLUMN_COMMENT";
+
+/** The file's text. */
+export function dictionaryCsv(tables = dictionary()) {
   const rows = tables.flatMap((table) =>
-    table.columns.map((column, index) =>
+    table.columns.map(({ name, type, key, text }, index) =>
       [
         "ERPDB",
         "dbo",
         table.name,
-        column.name,
+        name,
         index + 1,
-        column.type,
-        column.key ? "NO" : "YES",
-        column.key ? "YES" : "NO",
-        column.text,
+        type,
+        key ? "NO" : "YES",
+        key ? "YES" : "NO",
+        text,
       ]
         .map((cell) => quoted(String(cell)))
         .join(","),
     ),
   );
-  const header =
-    "TABLE_CATALOG,TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,DATA_TYPE,IS_NULLABLE,IS_KEY,COLUMN_COMMENT";
+  return `${[HEAD, ...rows].join("\n")}\n`;
+}
+
+if (process.argv[1]?.endsWith("dictionary.mjs")) {
+  const text = dictionaryCsv();
   mkdirSync(here("../erp-dictionary/"), { recursive: true });
-  writeFileSync(here("../erp-dictionary/erp-dictionary.csv"), `${[header, ...rows].join("\n")}\n`);
-  console.log(`${tables.length} tables, ${rows.length} columns`);
+  writeFileSync(here("../erp-dictionary/erp-dictionary.csv"), text);
+  console.log(`${text.split("\n").length - 2} columns`);
 }

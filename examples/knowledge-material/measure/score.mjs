@@ -1,6 +1,8 @@
-// Compares what a reader got out of a PDF file with expected.mjs. The rules stood before the first run:
+// Compares what a reader got out of a PDF file with expected.mjs. The rules stood before the first run; the
+// count of the places of a code came after a review, because one whole code hid the broken ones:
 //
-//   codes      a code counts when it stands in the text exactly as in the original, on one line
+//   codes      every place counts where a code stands in the original: it has to stand in the text as often,
+//              each time whole and on one line
 //   order      the share of the texts that stand in the order a person reads them
 //   headings   a line with # that is one of the headings; `wrong` counts lines with # that are none
 //   rows       a row of a table counts when one row of a Markdown table holds all its cells, in order
@@ -59,12 +61,19 @@ export function score(pages, expected) {
   const found = expected.headings.filter((heading) => headings.includes(heading));
   const wrong = headings.filter((heading) => !expected.headings.includes(heading));
   const rows = expected.rows.filter(holds);
-  const codes = expected.codes.filter((code) => text.includes(code));
+  const whole = lines.map(clean);
+  const times = (code) => {
+    const wanted = expected.times?.[code] ?? 1;
+    const there = whole.reduce((sum, line) => sum + line.split(code).length - 1, 0);
+    return [Math.min(there, wanted), wanted];
+  };
+  const codes = expected.codes.map((code) => [code, ...times(code)]);
+  const total = (at) => codes.reduce((sum, one) => sum + one[at], 0);
   const places = expected.order.map((one) => text.indexOf(one)).filter((at) => at >= 0);
   const enough = (part, whole) => part >= 0.8 * whole;
   return {
-    codes: [codes.length, expected.codes.length],
-    brokenCodes: expected.codes.filter((code) => !text.includes(code)),
+    codes: [total(1), total(2)],
+    brokenCodes: codes.filter((one) => one[1] < one[2]).map(([code]) => code),
     order: [rising(places), expected.order.length],
     headings: [found.length, expected.headings.length],
     wrongHeadings: wrong,

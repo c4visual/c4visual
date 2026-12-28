@@ -77,8 +77,22 @@ async function work() {
     const answer = await read(job.folder, job.file, job.reader, job.turn);
     const { result, ...how } = answer;
     const expected = expectations[job.file];
+    const recognised = result && job.reader === "liteparse-ocr" && expected?.sheet !== undefined;
     const scored =
-      result && expected && Array.isArray(result.pages) ? score(result.pages, expected) : undefined;
+      result && expected && Array.isArray(result.pages)
+        ? score(
+            // What text recognition finds on the scanned page is compared with the sheet behind it.
+            recognised
+              ? result.pages.filter((_, at) => !expected.scanned.includes(at + 1))
+              : result.pages,
+            expected,
+          )
+        : undefined;
+    if (recognised)
+      scored.sheet = score(
+        result.pages.filter((_, at) => expected.scanned.includes(at + 1)),
+        expected.sheet,
+      );
     if (scored) {
       scored.scannedRight =
         JSON.stringify(result.scanned) === JSON.stringify(expected.scanned ?? []);
@@ -103,7 +117,7 @@ async function work() {
 }
 await Promise.all(Array.from({ length: Number(values.parallel) }, work));
 results.sort((a, b) => (a.reader + a.file < b.reader + b.file ? -1 : 1));
-const label = `${values.reader.replaceAll(",", "+")}-${values.memory}${values.files}${values.repeat > 1 ? "-times" : ""}`;
+const label = `${values.reader.replaceAll(",", "+")}-${values.memory}${values.files}${values.repeat > 1 ? "-times" : ""}${values.quiet ? "-quiet" : ""}${values.folder ? `-${path.basename(folders[0])}` : ""}`;
 writeFileSync(path.join(values.out, `${label}.json`), `${JSON.stringify(results, null, 1)}\n`);
 for (const one of results) {
   const s = one.score;
@@ -114,7 +128,7 @@ for (const one of results) {
     `${one.ms ?? "-"} ms`.padStart(9),
     `${one.containerPeakMb ?? "-"} MB`.padStart(8),
     s
-      ? `codes ${of(s.codes)} order ${of(s.order)} headings ${of(s.headings)}+${s.wrongHeadings.length} rows ${of(s.rows)} scans ${s.scannedRight ? "ok" : JSON.stringify(one.scanned)} hidden ${JSON.stringify(s.hiddenShown)} ${s.usable ? "USABLE" : ""}`
+      ? `codes ${of(s.codes)} order ${of(s.order)} headings ${of(s.headings)}+${s.wrongHeadings.length} rows ${of(s.rows)} scans ${s.scannedRight ? "ok" : JSON.stringify(one.scanned)} hidden ${JSON.stringify(s.hiddenShown)}${s.sheet ? ` sheet: codes ${of(s.sheet.codes)} rows ${of(s.sheet.rows)}` : ""} ${s.usable ? "USABLE" : ""}`
       : `${one.signal ?? ""} ${one.late ? "too late" : ""} ${one.containerEnded ?? ""} ${(one.error ?? "").split("\n").find((line) => /Error|rror:/.test(line)) ?? ""} ${one.pages ?? ""}`,
   );
 }

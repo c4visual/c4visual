@@ -10,7 +10,7 @@ A new supplier starts with the status *in review*. Nobody can order from it unti
 2. Any buyer with the role `EK_BUYER` opens `LIFR30` and sets the release. No second person is needed in the standard.
 3. One release is valid for **all plants**. The release per plant is an option in the settings (*Purchasing → Settings → Release per plant*).
 
-In the standard an order for a supplier in review is not lost: it is parked automatically and continues by itself on the evening of the day the supplier is released.
+In the standard an order for a supplier in review is not lost: when the buyer leaves the screen it is parked automatically, and it continues by itself on the evening of the day the supplier is released.
 
 ## Take a release back
 

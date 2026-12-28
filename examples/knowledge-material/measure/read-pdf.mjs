@@ -66,7 +66,7 @@ if (reader === "unpdf") {
     maxPages: 10_000,
     ocrEnabled: reader === "liteparse-ocr",
     ocrBackend: "tesseract",
-    ocrLanguage: file.includes("-en") ? "eng" : "deu",
+    ocrLanguage: /-en\.pdf$/.test(file) ? "eng" : "deu+eng",
     tessdataPath: "/tessdata",
     numWorkers: 1,
   });

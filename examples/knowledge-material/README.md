@@ -6,8 +6,9 @@ measure how well such documents can be read and found ([#658](https://github.com
 stories take the demo's sources and their tests from it.
 
 **Everything is invented:** vendors, products, screens, message numbers, transaction codes, tables. Nothing comes from a real
-vendor, product, company or person. It is not part of the C4visual image (`.dockerignore`) and no workspace.
-`scripts/knowledge-material.test.mjs` keeps the numbers below, the metadata and the fonts.
+vendor, product, company or person. Only the shape of the cryptic names (short German abbreviations, `__c`, a message as
+class and number) follows real systems. It is not part of the C4visual image (`.dockerignore`) and no workspace.
+`scripts/knowledge-material.test.mjs` keeps the main numbers below, the metadata and the fonts.
 
 > **`pdf-samples/10-HOSTILE-unpacks-to-4-GB.pdf` is hostile on purpose.** It is 7 KB small and holds one page that unpacks to
 > 4 GB. It contains no script, no link and no exploit, and it does nothing as long as nobody opens it: cloning,
@@ -34,6 +35,8 @@ How it fits the demo company:
   column that differs** on purpose: `RUECKMELDUNG.AUSSCHUSSGRUND` is `NCHAR(4)`, the model says `NCHAR(2)`.
 - `erp-wiki/en/purchasing/error-ek-2140.md` explains the message `EK-2140` that the demo's guide „ERP: bekannte
   Fehlermeldungen“ names.
+- `names/` describes a second, larger installation with add-on packages and a company's own programs. Its tables and fields are
+  not in the dictionary; `make/large.mjs` generates a database that has them.
 - `erp-wiki/en/purchasing/supplier-release.md` describes the standard differently from that guide: any buyer releases a supplier,
   for all plants, and the order is parked. In the demo company the head of purchasing releases it per plant, and the
   order is not saved. The company's own document wins.

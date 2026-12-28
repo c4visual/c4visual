@@ -257,6 +257,8 @@ def build(deck):
                 data = "<Relationship ".join(part for part in parts if "thumbnail" not in part).encode()
                 if not data.rstrip().endswith(b"</Relationships>"):
                     data += b"</Relationships>"
+            if name == "docProps/app.xml":
+                data = data.replace(b"Microsoft Macintosh PowerPoint", b"python-pptx")
             target.writestr(zipfile.ZipInfo(name, (2026, 2, 2, 8, 0, 0)), data, zipfile.ZIP_DEFLATED)
     print(deck["file"], (OUT / deck["file"]).stat().st_size, "bytes,", len(show.slides), "slides")
 

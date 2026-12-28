@@ -11,7 +11,8 @@
     "group": "code",
     "question": "Kollegin meinte, ich soll mal LIFR30 aufrufen. Was macht das und darf ich das überhaupt?",
     "questionEn": "A colleague said I should open LIFR30. What does it do, and am I even allowed to use it?",
-    "page": "erp-wiki/en/purchasing/supplier-release.md"
+    "page": "erp-wiki/en/purchasing/supplier-release.md",
+    "also": ["names/transactions/lifr30n.md"]
   },
   {
     "id": "C03",
@@ -82,8 +83,8 @@
   {
     "id": "C12",
     "group": "code",
-    "question": "Bin in der Konfiguration über erp.retry.max gestolpert, was bewirkt der Wert und kann ich den hochsetzen?",
-    "questionEn": "I came across erp.retry.max in the configuration. What does the value do, and can I increase it?",
+    "question": "Bin in der Konfiguration über erp.retry.max gestolpert, was bewirkt der Wert eigentlich?",
+    "questionEn": "I came across erp.retry.max in the configuration. What does the value actually do?",
     "page": "mes-manual/mes-manual-de.pdf#6",
     "also": ["mes-manual/mes-manual-en.pdf#6"]
   },
@@ -176,7 +177,8 @@
     "group": "german",
     "question": "gestern Abend heimgegangen ohne mich am Terminal abzumelden, läuft meine Zeit jetzt immer noch?",
     "questionEn": "went home last night without signing off at the terminal, is my time still running now?",
-    "page": "mes-manual/mes-manual-de.pdf#5"
+    "page": "mes-manual/mes-manual-de.pdf#5",
+    "also": ["mes-manual/mes-manual-de.pdf#7"]
   },
   {
     "id": "G11",
@@ -211,7 +213,8 @@
     "group": "german",
     "question": "Das Terminal nimmt meine PIN plötzlich nicht mehr, gestern ging sie noch",
     "questionEn": "The terminal suddenly doesn't take my PIN any more, it still worked yesterday",
-    "page": "mes-manual/mes-manual-de.pdf#2"
+    "page": "mes-manual/mes-manual-de.pdf#2",
+    "also": ["mes-manual/mes-manual-de.pdf#7"]
   },
   {
     "id": "G16",
@@ -253,7 +256,8 @@
     "group": "english",
     "question": "Der Lieferant schickt die letzten paar Teile nicht mehr, aber die Zeile steht bei mir ewig bei den überfälligen Sachen. Wie krieg ich die weg?",
     "questionEn": "The supplier isn't going to send the last few parts any more, but the line stays among my overdue items for ever. How do I get rid of it?",
-    "page": "erp-wiki/en/purchasing/change-a-purchase-order.md"
+    "page": "erp-wiki/en/purchasing/change-a-purchase-order.md",
+    "also": ["erp-wiki/en/inventory/over-and-under-delivery.md"]
   },
   {
     "id": "E02",
@@ -426,16 +430,16 @@
   {
     "id": "K01",
     "group": "names",
-    "question": "Was steuert eigentlich das Feld DSPKZ? Das steckt in zig Tabellen und überall stehen andere Werte drin.",
-    "questionEn": "What does the field DSPKZ actually control? It is in dozens of tables and there are different values in it everywhere.",
-    "page": "names/fields/dspkz.md"
+    "question": "Was steuert eigentlich das Feld DPKZN? Das steckt in zig Tabellen und überall stehen andere Werte drin.",
+    "questionEn": "What does the field DPKZN actually control? It is in dozens of tables and there are different values in it everywhere.",
+    "page": "names/fields/dpkzn.md"
   },
   {
     "id": "K02",
     "group": "names",
-    "question": "Bei manchen Lagerbewegungen steht in ABGRD gar nichts drin. Ist das ein Fehler oder hat das was zu bedeuten?",
-    "questionEn": "For some stock movements there is nothing at all in ABGRD. Is that an error or does it mean something?",
-    "page": "names/fields/abgrd.md"
+    "question": "Bei manchen Lagerbewegungen steht in ABGDN gar nichts drin. Ist das ein Fehler oder hat das was zu bedeuten?",
+    "questionEn": "For some stock movements there is nothing at all in ABGDN. Is that an error or does it mean something?",
+    "page": "names/fields/abgdn.md"
   },
   {
     "id": "K03",
@@ -454,9 +458,9 @@
   {
     "id": "K05",
     "group": "names",
-    "question": "Ich kann in der Auftragszeile den Preis nicht ändern, das Feld ist zu. Bei PABKZ steht ein X, liegt es daran?",
-    "questionEn": "I can't change the price in the order line, the field is locked. There is an X in PABKZ, is that the reason?",
-    "page": "names/fields/pabkz.md"
+    "question": "Ich kann in der Auftragszeile den Preis nicht ändern, das Feld ist zu. Bei PVKZN steht ein X, liegt es daran?",
+    "questionEn": "I can't change the price in the order line, the field is locked. There is an X in PVKZN, is that the reason?",
+    "page": "names/fields/pvkzn.md"
   },
   {
     "id": "K06",
@@ -489,16 +493,16 @@
   {
     "id": "K10",
     "group": "names",
-    "question": "Will Ware ausbuchen und jedes Mal bricht es mit M4 318 ab. Was will das Ding von mir?",
-    "questionEn": "I want to book goods out and every time it stops with M4 318. What does this thing want from me?",
-    "page": "names/messages/m4-318.md"
+    "question": "Will Ware ausbuchen und jedes Mal bricht es mit Q9 318 ab. Was will das Ding von mir?",
+    "questionEn": "I want to book goods out and every time it stops with Q9 318. What does this thing want from me?",
+    "page": "names/messages/q9-318.md"
   },
   {
     "id": "K11",
     "group": "names",
-    "question": "Der Scanner im Lager meldet L2 047, dabei ist die Palette gerade mal halb voll. Was soll das?",
-    "questionEn": "The scanner in the warehouse reports L2 047, yet the pallet is only just half full. What is that about?",
-    "page": "names/messages/l2-047.md"
+    "question": "Der Scanner im Lager meldet H8 047, dabei ist die Palette gerade mal halb voll. Was soll das?",
+    "questionEn": "The scanner in the warehouse reports H8 047, yet the pallet is only just half full. What is that about?",
+    "page": "names/messages/h8-047.md"
   },
   {
     "id": "K12",

@@ -74,7 +74,7 @@ tr {
   display: block;
 }
 /* The table of messages goes on over a second page and repeats its header. The German one breaks
-   MES-214 after the hyphen, as narrow columns do; the English one does not. */
+   each number after the hyphen, as narrow columns do; the English one does not. */
 .messages tr:nth-child(15) {
   break-before: page;
 }

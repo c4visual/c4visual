@@ -1,6 +1,6 @@
 // Prints the MES manuals of mes-manual/ from make/mes-manual/: headings that become the outline,
 // a running header and footer, tables with merged cells, a table over two pages, a page in two
-// columns, and page 7 as a picture like a photocopy on a scanner, without any text behind it.
+// columns, and page 9 (chapter 7) as a picture like a photocopy on a scanner, without any text behind it.
 // Run: node examples/knowledge-material/make/mes-manual.mjs [--browser <path of a Chromium>]
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

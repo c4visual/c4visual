@@ -1,7 +1,7 @@
 // An own reader for PowerPoint files on the building blocks of packages/import (its zip package within
 // limits, its XML parser, its relationships). A trial for #658, no product code.
 // Run: node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/measure/read-slides.ts [<file.pptx> …]
-// Without a file it reads the two decks of crm-slides/ and says what is right.
+// Prints what it finds; without a file it reads the two decks of crm-slides/.
 
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -51,7 +51,8 @@ function shapesOf(xml: string, part: string): { shapes: Shape[]; hidden: boolean
   let level = 0;
   let inText = false;
   let row: string[] | undefined;
-  let merged = false;
+  let above: string[] = [];
+  let merged = "";
   let span = 1;
   let cell = "";
   // The position of a group is the position of what it holds: enough to tell above from below.
@@ -75,7 +76,7 @@ function shapesOf(xml: string, part: string): { shapes: Shape[]; hidden: boolean
       } else if (name === "a:tr") row = [];
       else if (name === "a:tc") {
         const { hMerge, vMerge, gridSpan } = attrs();
-        merged = hMerge === "1" || vMerge === "1";
+        merged = vMerge === "1" ? "above" : hMerge === "1" ? "left" : "";
         span = Number(gridSpan ?? 1);
         cell = "";
       } else if (name === "a:p") {
@@ -94,11 +95,13 @@ function shapesOf(xml: string, part: string): { shapes: Shape[]; hidden: boolean
         if (row) cell += (cell === "" ? "" : " ") + text.trim();
         else if (text.trim() !== "") shape?.lines.push(`${"  ".repeat(level)}${text.trim()}`);
         text = undefined;
-      } else if (name === "a:tc" && row && !merged)
-        // A merged cell repeats its value.
-        for (let at = 0; at < span; at++) row.push(cell);
-      else if (name === "a:tr" && row) {
+      } else if (name === "a:tc" && row) {
+        // A merged cell repeats its value, to the right and downwards.
+        if (merged === "above") row.push(above[row.length] ?? "");
+        else if (merged === "") for (let at = 0; at < span; at++) row.push(cell);
+      } else if (name === "a:tr" && row) {
         shape?.rows.push(row);
+        above = row;
         row = undefined;
       } else if (["p:sp", "p:pic", "p:graphicFrame"].includes(name) && shape) {
         shapes.push(shape);

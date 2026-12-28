@@ -15,7 +15,7 @@ The system looks for a valid release of the supplier for the plant in the order 
 
 1. Open **Purchasing → Supplier → Display** and look at the tab *Release*. It lists plant, status and end date.
 2. Ask a person with the right to [release suppliers](supplier-release.md) to add the missing plant.
-3. Go back to the order and save again. You do not have to enter it a second time.
+3. Go back to the order and save again. If you have left the screen in the meantime, the order has been [parked](supplier-release.md) and continues by itself.
 
 ## Technical details
 

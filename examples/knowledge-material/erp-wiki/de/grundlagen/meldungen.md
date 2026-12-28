@@ -1,6 +1,6 @@
 # Aufbau der Meldungsnummern
 
-Eine Meldung besteht aus zwei Buchstaben für den Bereich und vier Ziffern.
+Eine Meldung besteht aus zwei Buchstaben für den Bereich und vier Ziffern. Zusatzpakete zählen anders, zum Beispiel mit einer Klasse und drei Ziffern.
 
 | Kürzel | Bereich |
 |---|---|

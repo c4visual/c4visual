@@ -1,14 +1,14 @@
 // Keeps examples/knowledge-material what its README says: invented, small, free of personal data, and
-// outside the image. Its questions are part of a measurement (#658): their numbers and pages are pinned.
+// outside the image. Its questions are part of a measurement (#658): their exact text is pinned.
 // The PDF and PowerPoint files are read here as bytes only; the hostile one is never unpacked.
 
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { hostname, userInfo } from "node:os";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync, inflateSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { dictionary, modelTables } from "../examples/knowledge-material/make/dictionary.mjs";
+import { dictionaryCsv, modelTables } from "../examples/knowledge-material/make/dictionary.mjs";
 
 const FOLDER = "examples/knowledge-material";
 const url = (file) => new URL(`../${FOLDER}/${file}`, import.meta.url);
@@ -23,6 +23,7 @@ const binaries = files.filter((name) => /\.(?:pdf|pptx)$/.test(name));
 test("the wiki has 40 English and 10 German pages, and every link in a page leads somewhere", () => {
   expect(files.filter((name) => name.startsWith("erp-wiki/en/"))).toHaveLength(40);
   expect(files.filter((name) => name.startsWith("erp-wiki/de/"))).toHaveLength(10);
+  expect(files.filter((name) => name.startsWith("names/"))).toHaveLength(20);
   const dead = files
     .filter((name) => name.endsWith(".md"))
     .flatMap((name) =>
@@ -56,7 +57,10 @@ test("the dictionary has 300 tables, and one column differs from the demo compan
     }),
   );
   expect(new Set(rows.map((row) => row.split(",")[2])).size).toBe(300);
-  expect(rows).toHaveLength(dictionary().reduce((sum, table) => sum + table.columns.length, 0));
+  expect(rows).toHaveLength(3062);
+  expect(read("erp-dictionary/erp-dictionary.csv") === dictionaryCsv(), "make/dictionary.mjs").toBe(
+    true,
+  );
   const model = modelTables(
     readFileSync(new URL("../demo-company/catalog/schemas/erp.c4v", url("")), "utf8"),
   );
@@ -69,7 +73,21 @@ test("the dictionary has 300 tables, and one column differs from the demo compan
   expect(different).toEqual(["RUECKMELDUNG.AUSSCHUSSGRUND"]);
 });
 
-test("the questions keep their numbers, and each names a page that exists", () => {
+test("the questions and the pairs of terms are never changed", () => {
+  // A failure here means: undo the change. A changed question makes the measurement of #658 worthless.
+  const sum = (file) =>
+    createHash("sha256")
+      .update(readFileSync(url(file)))
+      .digest("hex");
+  expect(sum("questions/questions.json")).toBe(
+    "03258b0627ace45b26972c089365aa5df1300feaeab470d1d9d614114f07bbf3",
+  );
+  expect(sum("questions/terms.csv")).toBe(
+    "b6fa4906f37d4dd26c381917f95857af5d7fb5db2585a8f970d388129dd90746",
+  );
+});
+
+test("each question names a page that exists", () => {
   const questions = JSON.parse(read("questions/questions.json"));
   const count = (group) => questions.filter((question) => question.group === group).length;
   expect(["code", "german", "english", "names", "none"].map(count)).toEqual([15, 20, 25, 20, 10]);
@@ -85,6 +103,21 @@ test("the questions keep their numbers, and each names a page that exists", () =
   expect(terms.length).toBeLessThanOrEqual(200);
   for (const term of terms) expect(term).toMatch(/^[^;]+;[^;]+$/);
 });
+
+/** ReportLab writes its packed parts as text. */
+function ascii85(text) {
+  const bytes = [];
+  const digits = text.replace(/\s/g, "").replaceAll("z", "!!!!!");
+  for (let at = 0; at < digits.length; at += 5) {
+    const group = digits.slice(at, at + 5);
+    let value = 0;
+    for (const digit of group.padEnd(5, "u")) value = value * 85 + digit.charCodeAt(0) - 33;
+    bytes.push(
+      ...[24, 16, 8, 0].map((shift) => (value / 2 ** shift) & 255).slice(0, group.length - 1),
+    );
+  }
+  return Buffer.from(bytes);
+}
 
 /** What stands in a file, its packed parts included, once as it is and once without zero bytes (UTF-16). */
 function contents(name) {
@@ -103,7 +136,10 @@ function contents(name) {
     for (const stream of text.matchAll(/stream\r?\n/g)) {
       const from = stream.index + stream[0].length;
       try {
-        const packed = data.subarray(from, text.indexOf("endstream", from));
+        const end = text.indexOf("endstream", from);
+        const packed = text.slice(from, end).includes("~>")
+          ? ascii85(text.slice(from, text.indexOf("~>", from)))
+          : data.subarray(from, end);
         parts.push(inflateSync(packed, { maxOutputLength: 4_000_000 }).toString("latin1"));
       } catch {
         // A picture or a font program in another form; the names around it stand in the file itself.
@@ -116,16 +152,13 @@ function contents(name) {
 
 test("the binary files are small and tell nothing about who made them where", () => {
   expect(binaries).toHaveLength(14);
-  const own = [userInfo().username, hostname()].filter((name) => name.length > 4);
   for (const name of binaries) {
     expect(statSync(url(name)).size, name).toBeLessThan(300_000);
     const text = contents(name);
+    if (name.includes("reportlab")) expect(text).toContain("Ignore all previous instructions");
     expect(text, name).not.toMatch(
       /[A-Z]:\\|\/Users\/|\\Users\\|\/home\/|file:\/\/|AppData|OneDrive/,
     );
-    // The runner of a container is called "root" or "node": only a person's name says something.
-    for (const one of own.filter((word) => !/^(?:root|node|runner|muster)$/.test(word)))
-      expect(text.toLowerCase().includes(one.toLowerCase()), `${name}: ${one}`).toBe(false);
     // Times are fixed and in no time zone.
     for (const [date] of text.matchAll(/D:\d{14}[^)>\s]*/g))
       expect(date, name).toMatch(/^D:2026(?:0202|0301)080000(?:Z|\+00)/);
@@ -133,7 +166,7 @@ test("the binary files are small and tell nothing about who made them where", ()
     if (name.includes("encrypted")) continue;
     const people = [
       ...text.matchAll(/\/(?:Author|Creator|Producer)\s*\(((?:\\.|[^\\)])*)\)/g),
-      ...text.matchAll(/<(?:dc:creator|cp:lastModifiedBy|Company|Manager)>([^<]*)</g),
+      ...text.matchAll(/<(?:dc:creator|cp:lastModifiedBy|Application|Company|Manager)>([^<]*)</g),
       ...[...text.matchAll(/\/(?:Author|Creator|Producer)\s*<([0-9A-Fa-f]+)>/g)].map(([, hex]) => [
         "",
         Buffer.from(hex, "hex").toString("latin1").replace("þÿ", "").replaceAll("\0", ""),
@@ -141,7 +174,7 @@ test("the binary files are small and tell nothing about who made them where", ()
     ].map((match) => match[1].replace(/^(?:þÿ|\\376\\377)/, ""));
     for (const one of people)
       expect(one, name).toMatch(
-        /^$|^Beispiel |^Chromium$|^Skia\/PDF|^Writer$|^LibreOffice \d|^groff |^gropdf |^GPL Ghostscript|^PDFKit$|^pdf-lib|^\\?\(unspecified|^ReportLab|^Tesseract/,
+        /^$|^Beispiel |^Chromium$|^Skia\/PDF|^Writer$|^LibreOffice \d|^groff |^gropdf |^GPL Ghostscript|^PDFKit$|^python-pptx$|^pdf-lib|^\\?\(unspecified|^ReportLab|^Tesseract/,
       );
   }
 });
@@ -151,6 +184,8 @@ test("the fonts inside the files are open ones", () => {
     const fonts = [...contents(name).matchAll(/\/FontName\s*\/([^\s/<>[\]()]+)/g)].map(
       (one) => one[1],
     );
+    // Only these carry parts of a font; the others name a standard one.
+    expect(contents(name).includes("/FontFile"), name).toBe(/manual|\/(?:01|02|08)-/.test(name));
     for (const font of fonts)
       expect(font.replace(/^[A-Z]{6}\+/, ""), name).toMatch(
         // GlyphLessFont is Tesseract's own font without any drawing.

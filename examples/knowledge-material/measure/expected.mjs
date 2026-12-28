@@ -21,12 +21,17 @@ function fromHtml(html, codes) {
   const body = html
     .replace(/^[\s\S]*?<body>/, "")
     .replace(/<section class="cover">.*?<\/section>/s, "");
+  const found = plain(body.replace(/<\/(?:td|th|p|li|h\d)>/g, " ")).match(codes);
   return {
     headings: all(body, /<h[12]>(.*?)<\/h[12]>/gs),
     rows: [...body.matchAll(/<tr>(.*?)<\/tr>/gs)].map((row) =>
       all(row[1].replace(/<td rowspan[^>]*>.*?<\/td>/gs, ""), /<t[hd][^>]*>(.*?)<\/t[hd]>/gs),
     ),
-    codes: [...new Set(body.match(codes))],
+    codes: [...new Set(found)],
+    /** How often each code stands there. */
+    times: Object.fromEntries(
+      [...new Set(found)].map((code) => [code, found.filter((one) => one === code).length]),
+    ),
     order: [...body.matchAll(/<(h[12]|p|li)>(.*?)<\/\1>/gs)].map((one) => beginning(plain(one[2]))),
   };
 }

@@ -1,4 +1,4 @@
-# PABKZ: flag for price agreements
+# PVKZN: flag for price agreements
 
 `X` means that the price of the line comes from an agreement and must not be changed by hand. `R` means that the agreement has ended, but the price was kept because the order is older. Blank: no agreement.
 

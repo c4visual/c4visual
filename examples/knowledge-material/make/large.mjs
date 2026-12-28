@@ -42,11 +42,11 @@ const COMMON = [
   ["GEAEN", "DATE", "Geändert am", 0.55],
   ["ERSTV", "NVARCHAR(12)", "Angelegt von", 0.5],
   ["WERK", "NCHAR(4)", "Werk", 0.3],
-  ["DSPKZ", "NCHAR(1)", "Dispokennzeichen", 0.09],
-  ["ABGRD", "NCHAR(2)", "Abgangsgrund", 0.06],
+  ["DPKZN", "NCHAR(1)", "Dispokennzeichen", 0.09],
+  ["ABGDN", "NCHAR(2)", "Abgangsgrund", 0.06],
   ["LZEIN", "NCHAR(1)", "Einheit der Lieferzeit", 0.06],
   ["VRSTS", "NCHAR(2)", "Versandstatus", 0.05],
-  ["PABKZ", "NCHAR(1)", "Kennzeichen Preisabsprache", 0.05],
+  ["PVKZN", "NCHAR(1)", "Kennzeichen Preisabsprache", 0.05],
   ["STAT_KZ", "NCHAR(1)", "Status", 0.12],
 ];
 const TYPES = [
