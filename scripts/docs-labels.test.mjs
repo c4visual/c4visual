@@ -19,6 +19,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { withoutEntries } from "./diagnostics-page.mjs";
 
 const url = (file) => new URL(`../${file}`, import.meta.url);
 const read = (file) => readFileSync(url(file), "utf8");
@@ -218,11 +219,7 @@ describe("UI labels quoted in the guides", () => {
   });
 
   test.each(GUIDES)("every label %s quotes exists in its i18n resources", (file) => {
-    // The entries of the diagnostic codes come from the resources: their „…“ hold what a finding names.
-    const text = read(file).replace(/<!-- codes: [\s\S]*?<!-- \/codes -->/g, (entries) =>
-      entries.replace(/[^\n]/g, ""),
-    );
-    const unknown = quotedLabels(text)
+    const unknown = quotedLabels(withoutEntries(read(file)))
       .filter(({ label }) => !isKnown(file, label))
       .map(({ line, label }) => `${file}:${line} „${label}“`);
     expect(unknown).toEqual([]);

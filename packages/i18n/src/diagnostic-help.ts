@@ -18,7 +18,10 @@ export interface DiagnosticHelp {
   readonly fix: readonly string[];
 }
 
-/** The severity of each code (spec §15): a code has one, whatever the finding. */
+/**
+ * The severity of each code in the table of spec §15. A finding has its own: C4V-SRC-003 is an info when the system
+ * receives the data through an interface.
+ */
 export const diagnosticSeverity: Readonly<Record<DiagnosticCode, "error" | "warning" | "info">> = {
   "C4V-CAP-001": "info",
   "C4V-DOC-001": "error",
@@ -134,5 +137,5 @@ export const diagnosticSeverity: Readonly<Record<DiagnosticCode, "error" | "warn
 };
 
 export const diagnosticHelp: Readonly<
-  Record<Locale, Readonly<Partial<Record<DiagnosticCode, DiagnosticHelp>>>>
+  Record<Locale, Readonly<Record<DiagnosticCode, DiagnosticHelp>>>
 > = { de, en };

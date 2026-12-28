@@ -40,7 +40,8 @@ const WORDS = {
 const plain = (text) => text.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 /** A message with "…" where the app puts the names of the model. */
-export const messageText = (message) => plain(message.replace(/\{\{[^}]*\}\}/g, "…"));
+export const messageText = (message) =>
+  plain(message.replace(/\{\{[^}]*\}\}/g, "…").replaceAll("….", "…"));
 
 /** The table and the entries of one area (`MD`) in one language. */
 export function areaEntries(area, locale) {
@@ -79,6 +80,13 @@ export function areaEntries(area, locale) {
 }
 
 const AREA = /(<!-- codes: ([A-Z]+)[^\n]*-->\n)[\s\S]*?(\n<!-- \/codes -->)/g;
+
+/**
+ * A page without its written entries, its lines kept: what the guides' tests read, since the „…“ of an entry
+ * hold what a finding names and not the app's labels.
+ */
+export const withoutEntries = (text) =>
+  text.replace(AREA, (entries) => entries.replace(/[^\n]/g, ""));
 
 /** The areas a page has marks for, in its order. */
 export const areasOf = (text) => [...text.matchAll(AREA)].map(([, , area]) => area);
