@@ -54,3 +54,10 @@ test("the page numbers the lines as the search does", () => {
         expect(named[heading - 1]?.replace(/[`*]/g, "").trim()).toBe(path.at(-1));
   }
 });
+
+// A time that grows with the square of the length does not come to its end here.
+test("a long line of tabs costs no more than its length", () => {
+  expect(passagesOf("Titel", `#${"\t".repeat(500_000)}\rx`)).toEqual([
+    { path: ["Titel", "x"], heading: 1, text: "" },
+  ]);
+});

@@ -1,6 +1,7 @@
 /** Under one line of text it makes a heading of it. */
 const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
-const HEADING = /^ {0,3}#{1,6}[ \t]+(.*)$/;
+/** One blank and then everything: with `[ \t]+` a line of nothing but tabs takes the square of its length. */
+const HEADING = /^ {0,3}#{1,6}[ \t](.*)$/s;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 /**
@@ -25,7 +26,7 @@ export function numberedHeadings(text: string): string[] {
     }
     const marked = HEADING.exec(line);
     if (marked !== null) {
-      headings.push(marked[1] ?? "");
+      headings.push((marked[1] ?? "").trim());
       block = [];
     } else if (block.length === 1 && UNDERLINE.test(line)) {
       headings.push(block.pop() ?? "");
