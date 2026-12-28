@@ -84,6 +84,10 @@ export class ServerClient {
     return KnowledgePictureAnswer.parse(await read(response));
   }
 
+  async next(held: Held, signal: AbortSignal): Promise<unknown> {
+    return read(await this.#send(path("next", held), {}, signal, { held }));
+  }
+
   async batch(held: Held, number: number, batch: object, signal: AbortSignal): Promise<void> {
     const url = path("batch", held).replace(":number", String(number));
     await read(await this.#send(url, batch, signal, { held }));
@@ -136,7 +140,7 @@ export class ServerClient {
   }
 }
 
-const path = (name: "renew" | "input" | "picture" | "batch" | "end", held: Held) =>
+const path = (name: "renew" | "next" | "input" | "picture" | "batch" | "end", held: Held) =>
   KNOWLEDGE_JOBS_PATHS[name].replace(":id", held.id);
 
 /** The body of an answer; a connection that ends inside it counts as none. */

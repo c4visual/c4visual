@@ -5,12 +5,14 @@ import { hasRole } from "../auth/roles.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
+import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { sendPicture } from "./pictures.ts";
 
 /**
  * Knowledge sources (ADR-0053). The roles come from the contract; what a token gets, and who sees a prepared state, decides
- * `KnowledgeSourceService`. No route brings content in: the bytes of a file go through `knowledge-uploads.ts`.
+ * `KnowledgeSourceService`. No route brings content in: it comes through the jobs of the knowledge container, and the bytes of a file go through
+ * `knowledge-uploads.ts`.
  */
 export function registerKnowledgeRoutes(
   app: FastifyInstance,
@@ -22,9 +24,12 @@ export function registerKnowledgeRoutes(
     readonly dictionaryBytes: number;
     /** Whether the knowledge container is connected. */
     readonly container: () => Promise<boolean>;
+    readonly sites: KnowledgeSites;
+    /** Ends a job that still fills a state that is refused or deleted. */
+    readonly stopFilling: (state: string) => Promise<void>;
   },
 ): void {
-  const { sources, entrance } = deps;
+  const { sources, entrance, sites } = deps;
 
   addContractRoute(app, API.knowledgeSources, async ({ query }, request) => {
     const principal = principalOf(request);
@@ -49,7 +54,8 @@ export function registerKnowledgeRoutes(
   );
 
   addContractRoute(app, API.deleteKnowledgeSource, async ({ params }, request) => {
-    await sources.delete(principalOf(request), transportOf(request), params.id);
+    const states = await sources.delete(principalOf(request), transportOf(request), params.id);
+    for (const state of states) await deps.stopFilling(state);
     return undefined;
   });
 
@@ -134,6 +140,27 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.refuseKnowledgeState, async ({ params, body }, request) => {
     await entrance.refuse(principalOf(request), transportOf(request), params.id, body.state);
+    await deps.stopFilling(body.state);
     return undefined;
   });
+
+  addContractRoute(app, API.knowledgeSite, ({ params }) => sites.of(params.id));
+
+  addContractRoute(app, API.lookAtKnowledgeSite, ({ params, body }, request) =>
+    sites.look(principalOf(request), params.id, body),
+  );
+
+  addContractRoute(app, API.knowledgeSiteLook, ({ params }) =>
+    sites.lookOf(params.id, params.look),
+  );
+
+  addContractRoute(app, API.startKnowledgeSite, ({ params, body }, request) =>
+    sites.start(principalOf(request), transportOf(request), params.id, body.look),
+  );
+
+  addContractRoute(app, API.pauseKnowledgeSite, ({ params }) => sites.pause(params.id));
+
+  addContractRoute(app, API.continueKnowledgeSite, ({ params }, request) =>
+    sites.goOn(principalOf(request), transportOf(request), params.id),
+  );
 }

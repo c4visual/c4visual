@@ -233,7 +233,8 @@ test(".env.example explains every key of the ConfigMap and the Secret, and only 
   // The image, its build identity and the published port belong to Compose alone.
   const composeOnly = ["C4V_IMAGE", "C4V_VERSION", "C4V_BIND_ADDRESS", "C4V_HTTP_PORT"];
   // So do the switch and the settings of the optional knowledge container (ADR-0053).
-  const container = /^(?:COMPOSE_PROFILES|C4V_KNOWLEDGE_(?:TOKEN|TOKEN_FILE|IMAGE|MEMORY|CPUS))$/;
+  const container =
+    /^(?:COMPOSE_PROFILES|C4V_KNOWLEDGE_(?:TOKEN|TOKEN_FILE|IMAGE|MEMORY|CPUS|CONTACT|PROXY))$/;
   const others = example.filter((name) => !container.test(name));
   expect(others.filter((name) => !keys.includes(name)).sort()).toEqual([...composeOnly].sort());
   expect(keys.filter((name) => !example.includes(name))).toEqual([]);
@@ -394,11 +395,13 @@ describe("the optional knowledge container", () => {
     expect(deployment).toMatch(/^ {12}limits:\n {14}cpu: "2"\n {14}memory: 1Gi$/m);
   });
 
-  test("gets the server's address and its one key of the Secret, nothing else", () => {
-    const env = deployment.slice(
-      deployment.indexOf("          env:\n"),
-      deployment.indexOf("          securityContext:\n"),
-    );
+  test("gets the server's address, its credential and what it may read on the internet, nothing else", () => {
+    const env = deployment
+      .slice(
+        deployment.indexOf("          env:\n"),
+        deployment.indexOf("          securityContext:\n"),
+      )
+      .replace(/^ *#.*\n/gm, "");
     expect(env).toBe(
       [
         "          env:",
@@ -409,6 +412,18 @@ describe("the optional knowledge container", () => {
         "                secretKeyRef:",
         "                  name: c4visual-secrets",
         "                  key: C4V_KNOWLEDGE_TOKEN",
+        ...[
+          ["HOSTS", "configMapKeyRef", "c4visual-config"],
+          ["CONTACT", "configMapKeyRef", "c4visual-config"],
+          ["PROXY", "secretKeyRef", "c4visual-secrets"],
+        ].flatMap(([name, kind, from]) => [
+          `            - name: C4V_KNOWLEDGE_${name}`,
+          "              valueFrom:",
+          `                ${kind}:`,
+          `                  name: ${from}`,
+          `                  key: C4V_KNOWLEDGE_${name}`,
+          "                  optional: true",
+        ]),
         "",
       ].join("\n"),
     );

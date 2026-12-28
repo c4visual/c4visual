@@ -39,6 +39,8 @@ the write paths to their specs and tests: a new one adds its row.
   With OIDC configured, the local admin signs in on `/login?method=local`. The mock's image
   (`node:24-trixie-slim`, tag only) follows the major of the Dockerfile's digest-pinned `base`:
   bump both together (`scripts/base-images.test.mjs`).
+- **The knowledge container** (`e2e/compose.knowledge.yaml`, `knowledgeSettings`): the suite's stack has it, the others do not. `scripts/e2e.mjs` bundles the real program with a start file
+  that hands over an invented wiki in code (`apps/knowledge/test/e2e`); `writes/knowledge-site.spec.ts` reads it. The real image is `pnpm docker-smoke`'s.
 - **Against another server:** `pnpm --filter @c4visual/web e2e` with `C4V_E2E_BASE_URL` (its
   `C4V_PUBLIC_URL`; default `http://127.0.0.1:3000`), `C4V_E2E_ADMIN_USERNAME` and
   `C4V_E2E_ADMIN_PASSWORD` (`e2e/support/env.ts`). The setup uploads to `main`, so the repository
@@ -583,6 +585,7 @@ not be renamed or narrowed without updating this table.
 | 21 | Pictures of documents | `writes/pictures.spec.ts`: "an admin sees a picture, deletes it for good and allows it again"; the download of a version's documents in "an Expert downloads the documents of a version as one archive" |
 | 23 | Word files | `writes/word-import.spec.ts`: "ten Word files become proposals of a scenario and are accepted together", "on a phone the page never scrolls sideways" |
 | 25 | Warnings about missing work instructions | `writes/instruction-warnings.spec.ts`: "an admin switches a department's warning off; the process page still says what is missing" (one save, Vertrieb's finding on `main` goes and comes back, 390 px without sideways scrolling) |
+| 27 | A wiki as a knowledge source | `writes/knowledge-site.spec.ts`: an Expert looks at an invented wiki, is told no for a forbidden page, has the rest read by the knowledge container and uses it |
 | 26 | Purchasing revises with the AI | `demo-case/ai-drafts.spec.ts` (same stack; the `--demo` stack has the stand-in AI, off until this spec turns it on): in a copy of the demo's scenario a Key-User has the instruction and the test case at „Bestellung anlegen“ revised for the new ERP, settles the open points, approves both, and has a further test case drafted for an exception; then all three and the process's test cases are ready |
 
 ### Proposal operation summaries

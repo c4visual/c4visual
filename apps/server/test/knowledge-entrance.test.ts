@@ -195,8 +195,10 @@ test("what a job writes about itself holds with the batch or not at all", async 
       stored: true,
     });
   expect(written).toBe(1);
-  await expect(w.entrance.end(state, "complete", undefined, crash)).rejects.toThrow("stops");
-  await w.entrance.end(state, "complete", undefined, write);
+  await expect(w.entrance.end(state, "complete", undefined, { within: crash })).rejects.toThrow(
+    "stops",
+  );
+  await w.entrance.end(state, "complete", undefined, { within: write });
   expect(written).toBe(2);
   expect((await w.call(w.expert, "GET", `${id}/state`)).json).toMatchObject({
     status: "complete",

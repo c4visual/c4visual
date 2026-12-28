@@ -13,7 +13,8 @@
   "dependencies": {
     "@c4visual/api-contract": "workspace:*",
     "@c4visual/import": "workspace:*",
-    "@c4visual/markdown": "workspace:*"
+    "@c4visual/markdown": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

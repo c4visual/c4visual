@@ -63,6 +63,8 @@ export async function knowledgeWorld(
   startServer: ReturnType<typeof useTestServer>,
   options: {
     /** The credential of a knowledge container. */ readonly container?: string;
+    /** What the container may read on the internet. */
+    readonly hosts?: readonly string[];
     readonly limits?: Partial<KnowledgeConfig>;
     readonly now?: () => Date;
   } = {},
@@ -82,7 +84,9 @@ export async function knowledgeWorld(
       },
       ...(options.container === undefined
         ? {}
-        : { knowledgeContainer: { token: options.container } }),
+        : {
+            knowledgeContainer: { token: options.container, hosts: options.hosts ?? [] },
+          }),
     },
     deps: { pageChecker: checker, ...(options.now ? { now: options.now } : {}) },
   });
