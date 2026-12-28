@@ -75,14 +75,15 @@ export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
 /** What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. */
 export const KNOWLEDGE_FILE_READERS = ["probe"] as const;
 
-/** A file somebody uploads, on its way through the server into a process of its own in the container. */
-export const FileJobParameters = z.strictObject({
-  bytes: z
-    .int()
-    .positive()
-    .max(1024 ** 3),
-  reader: z.enum(KNOWLEDGE_FILE_READERS),
-});
+const fileBytes = z
+  .int()
+  .positive()
+  .max(1024 ** 3);
+
+/** A file somebody uploads, on its way through the server into a process of its own in the container. Each reader may have fields of its own. */
+export const FileJobParameters = z.discriminatedUnion("reader", [
+  z.strictObject({ reader: z.literal("probe"), bytes: fileBytes }),
+]);
 
 export type FileJobParameters = z.infer<typeof FileJobParameters>;
 

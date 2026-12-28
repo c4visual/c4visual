@@ -89,7 +89,7 @@ function readManifest(dir) {
   }
 }
 
-/** Where a package puts the licenses of the code it has bundled itself, as unpdf those of pdf.js and its decoders. */
+/** Where a package puts the licenses of the code it has bundled itself. */
 const LICENSE_FOLDERS = ["licenses", "dist/licenses"];
 
 const isFile = (file) => statSync(file).isFile();

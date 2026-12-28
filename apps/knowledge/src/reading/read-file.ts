@@ -4,6 +4,7 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { KNOWLEDGE_BATCH_BYTES } from "@c4visual/api-contract";
+import { Clock } from "./clock";
 import { readingMemory } from "./limits";
 
 /** Why nothing or not everything was read. */
@@ -21,8 +22,10 @@ export class NotRead extends Error {
 export interface ReadingLimits {
   /** Bytes of the whole process, not only of its JavaScript. */
   readonly memory: number;
-  /** Milliseconds from the last byte of the file on. */
+  /** Milliseconds from the last byte of the file, or the last part, to the next one. */
   readonly time: number;
+  /** Milliseconds for all of it. Both count its own work only, not how long the server takes for a part. */
+  readonly whole: number;
   /** Bytes it may hand out. */
   readonly output: number;
   /** Bytes of one part: it stands in the memory of the program itself, which must not be the one that runs out. */
@@ -34,7 +37,9 @@ export interface ReadingLimits {
 export const readingLimits = (): ReadingLimits => ({
   memory: readingMemory(),
   time: 5 * 60_000,
-  output: 512 * 1024 * 1024,
+  whole: 30 * 60_000,
+  // Pictures of a whole source as text; each part goes on at once.
+  output: 2 * 1024 ** 3,
   part: KNOWLEDGE_BATCH_BYTES,
   lookMs: 50,
 });
@@ -51,15 +56,16 @@ const PROGRAM = fileURLToPath(new URL("./reader.mjs", import.meta.url));
  */
 export async function readFileApart(options: {
   readonly file: Readable;
-  readonly bytes: number;
-  readonly reader: string;
+  /** The reader, the length of the file and what else the reader has to know. */
+  readonly parameters: { readonly reader: string; readonly bytes: number };
   readonly part: (value: unknown) => Promise<void>;
   readonly signal: AbortSignal;
   readonly limits?: ReadingLimits;
   /** Tests bring a program of their own. */
   readonly program?: string;
 }): Promise<void> {
-  const { signal, bytes } = options;
+  const { signal } = options;
+  const { bytes } = options.parameters;
   const limits = options.limits ?? readingLimits();
   const program = options.program ?? PROGRAM;
   signal.throwIfAborted();
@@ -76,8 +82,7 @@ export async function readFileApart(options: {
       "--disable-proto=delete",
       `--max-old-space-size=${Math.max(64, Math.floor((limits.memory * 0.75) / 2 ** 20))}`,
       program,
-      options.reader,
-      String(bytes),
+      JSON.stringify(options.parameters),
     ],
     // What it says on its error output may quote the file, so nobody reads it.
     { env: {}, stdio: ["pipe", "pipe", "ignore"], windowsHide: true },
@@ -102,18 +107,20 @@ export async function readFileApart(options: {
       : setInterval(() => {
           if (memoryOf(child.pid) > limits.memory) end("file-too-large");
         }, limits.lookMs);
-  let clock: NodeJS.Timeout | undefined;
+  const clock = new Clock(limits, () => end("file-too-slow"));
   try {
     const sent = send(options.file, child.stdin, bytes).then(
-      () => {
-        clock = setTimeout(() => end("file-too-slow"), limits.time);
-      },
+      () => clock.go(),
       // The file broke off, or the process has ended, which says more: its end is waited for below.
       (error: unknown) => {
         if (error instanceof NotRead) end(error.reason);
       },
     );
-    const isWhole = await receive(child.stdout, limits, options.part).catch((error) => {
+    const isWhole = await receive(child.stdout, limits, async (value) => {
+      clock.stop();
+      await options.part(value);
+      clock.go();
+    }).catch((error) => {
       end("error");
       throw error;
     });
@@ -128,7 +135,7 @@ export async function readFileApart(options: {
     if (code !== 0 || !isWhole) throw new NotRead("error");
   } finally {
     clearInterval(look);
-    clearTimeout(clock);
+    clock.end();
     signal.removeEventListener("abort", stopped);
     child.kill("SIGKILL");
     options.file.destroy();
