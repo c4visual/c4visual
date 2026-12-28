@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { isSameType } from "../../src/analysis/dictionary-match";
 import {
   type CompanyModel,
   describedTables,
@@ -117,6 +116,14 @@ describe("what a matched table says about its columns", () => {
     ]);
   });
 
+  test("a synonym of the schema's dialect is no other type", () => {
+    const of = erp({ dialect: "postgres" });
+    const types = (type: string) =>
+      matchDictionary(of, ERP, [listed("dbo.KOPF", [cell("NR", type)])])[0]?.columns[1]?.type;
+    expect(types("nvarchar(10)")).toBeUndefined();
+    expect(types("varchar(10)")).toEqual({ model: "NVARCHAR(10)", list: "varchar(10)" });
+  });
+
   test("a list that does not say anything about type or key says nothing against them", () => {
     expect(columns(cell("NR"), cell("DATUM"))).toEqual([
       { column: "schema:s.kopf.datum", found: ["DATUM"] },
@@ -130,17 +137,4 @@ describe("what a matched table says about its columns", () => {
       found: ["NR", "Nr"],
     });
   });
-});
-
-test.each([
-  ["NVARCHAR(10)", "nvarchar (10)", true],
-  ["NVARCHAR(10)", "nvarchar", true],
-  ["DECIMAL(10, 2)", "decimal(10,2)", true],
-  ["DECIMAL(10,2)", "decimal(12,2)", false],
-  ["timestamp(6) with time zone", "TIMESTAMP WITH TIME ZONE", true],
-  ["timestamp(6) with time zone", "timestamp(6)", false],
-  ["int", "integer", false],
-])("%s and %s are the same type: %s", (one, other, isSame) => {
-  expect(isSameType(one, other)).toBe(isSame);
-  expect(isSameType(other, one)).toBe(isSame);
 });

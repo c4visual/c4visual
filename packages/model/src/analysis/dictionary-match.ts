@@ -6,6 +6,7 @@
 import { foldIdentifier, schemaDialect } from "../dialect";
 import type { LandscapeKey, SchemaKey } from "../keys";
 import { type CompanyModel, elementsOfKind } from "../model";
+import { isSameType } from "../type-synonyms";
 import type { PhysicalColumn, PhysicalSchema, PhysicalTable } from "../types/schema";
 import type { SqlDialect } from "../types/values";
 import { systemOf } from "./system-of";
@@ -107,7 +108,7 @@ function matchColumns(
     const { type, key } = only;
     return {
       ...match,
-      ...(datatype !== undefined && type !== null && !isSameType(datatype, type)
+      ...(datatype !== undefined && type !== null && !isSameType(datatype, type, dialect)
         ? { type: { model: datatype, list: type } }
         : {}),
       ...(key !== null && key !== keyColumn ? { key: { model: keyColumn, list: key } } : {}),
@@ -117,24 +118,6 @@ function matchColumns(
 
 const sameName = (one: string, other: string, dialect: SqlDialect | undefined) =>
   foldIdentifier(one, dialect) === foldIdentifier(other, dialect);
-
-/**
- * Whether two types are written alike, upper and lower case and spaces aside. Many lists give a type without its length, and that says nothing against one
- * that has it. Two names for one type (`int`, `integer`) are different here: which are the same depends on the database, and nobody guesses.
- */
-export function isSameType(one: string, other: string): boolean {
-  const [a, b] = [typeParts(one), typeParts(other)];
-  return a.name === b.name && (a.length === "" || b.length === "" || a.length === b.length);
-}
-
-function typeParts(type: string): { readonly name: string; readonly length: string } {
-  const text = type.toUpperCase().replace(/\s+/g, "");
-  const open = text.indexOf("(");
-  const close = text.indexOf(")", open);
-  if (open < 0 || close < 0) return { name: text, length: "" };
-  // `timestamp(6) with time zone`: the length stands inside the name.
-  return { name: text.slice(0, open) + text.slice(close + 1), length: text.slice(open + 1, close) };
-}
 
 function schemaOf(model: CompanyModel, key: SchemaKey): PhysicalSchema | undefined {
   const element = model.elements[key];
