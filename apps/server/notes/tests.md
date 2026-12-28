@@ -165,7 +165,9 @@
   `confirmedTest(name, fn)` for a test that starts from the accepted role's explicit consent,
   arranged once for the file), `test/interview-drafts.test.ts` (an owner, and an Expert owner,
   who hold the writer lease), `test/interview-agent-fixture.ts` and
-  `test/interview-workflow-fixture.ts` (the owner who holds the lease). A case of two gated
+  `test/interview-workflow-fixture.ts` (the owner who holds the lease; `useAgentState(work)` keeps what a
+  file's tests go on from, such as a first answer or a merged proposal:
+  `test/interview-agent-documents.test.ts`). A case of two gated
   writes is two tests: the Expert's amendment and the merge in `test/interview-review.test.ts`,
   the write gate and the submit of in `test/interview-drafts.test.ts`.
 

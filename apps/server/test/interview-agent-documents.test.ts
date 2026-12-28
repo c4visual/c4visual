@@ -3,15 +3,24 @@ import type {
   TextBlockParam,
 } from "@anthropic-ai/sdk/resources/messages";
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { InterviewSubmissionService } from "../src/ai/interview-submit.ts";
 import { aiSettings, interviews } from "../src/db/schema.ts";
-import { AGENT_DSL, agentFixture, withAgentFiles } from "./interview-agent-fixture.ts";
+import { writeCommit } from "./git-seed.ts";
+import {
+  AGENT_DSL,
+  type AgentState,
+  agentFixture,
+  useAgentState,
+  withAgentFiles,
+} from "./interview-agent-fixture.ts";
 import { scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 
 // An interview that starts from documents (ADR-0017 update 2026-12-28, #579) on the real local SDK path with a
 // scripted provider (no provider contact, no live run): three fictional instructions become one process and their
 // places at its steps, in one proposal; the places follow the steps; nothing else about a document can change.
+// Every answer costs two provider calls and their bookkeeping, and every proposal about fifteen git processes: what
+// several tests go on from is arranged once (`useAgentState`).
 
 const PICTURE = "a".repeat(64);
 const TEXTS = {
@@ -58,14 +67,13 @@ let bodies: MessageCreateParamsStreaming[];
 let script: (index: number) => unknown[];
 const key = (id: string) => `document:sales.${id}` as const;
 const ids = (locale: "de" | "en") => Object.keys(TEXTS[locale]);
-const start = (locale: "de" | "en") =>
-  s.server.db
-    .update(interviews)
-    .set({ documents: ids(locale).map(key).sort() })
-    .where(eq(interviews.id, s.id));
 const switched = (processDraftsEnabled: boolean) =>
   s.server.db.update(aiSettings).set({ settings: { ...s.settings, processDraftsEnabled } });
-beforeEach(async () => {
+/** An interview from the three texts of `locale` before its first answer, or as `from` left it. */
+async function open(
+  locale: "de" | "en" = "de",
+  options: { readonly from?: AgentState; readonly forFile?: true } = {},
+) {
   bodies = [];
   script = () => scriptedEvents([]);
   s = await agentFixture((request, response) => {
@@ -76,9 +84,14 @@ beforeEach(async () => {
     }
     bodies.push(request.body as MessageCreateParamsStreaming);
     sendAnthropicEvents(response, script(bodies.length - 1));
-  });
+  }, options);
+  if (options.from !== undefined) return;
   await switched(true);
-});
+  await s.server.db
+    .update(interviews)
+    .set({ documents: ids(locale).map(key).sort() })
+    .where(eq(interviews.id, s.id));
+}
 const toolResults = (index: number): unknown[] => {
   const last = bodies[index]?.messages.at(-1);
   return last?.role === "user" && Array.isArray(last.content)
@@ -147,8 +160,8 @@ const prepare = async () =>
     request: { writer: s.writer, revision: (await s.current()).revision },
   });
 /** The person's yes to what `prepare` showed, and the proposal of it. */
-async function send() {
-  const { id, revision, confirmationHash } = await prepare();
+async function send(confirmation?: Awaited<ReturnType<typeof prepare>>) {
+  const { id, revision, confirmationHash } = confirmation ?? (await prepare());
   const consent = { writer: s.writer, revision, confirmationId: id, confirmationHash };
   await review().confirm({ actor: s.actor, id: s.id, request: { ...consent, accepted: true } });
   const sent = await review().submit({ actor: s.actor, id: s.id, request: consent });
@@ -166,34 +179,107 @@ const call = async (method: "GET" | "POST", url: string, payload?: object) => {
   return response.json();
 };
 const head = async () => (await s.server.app.models.resolve("main")) ?? "";
-/** `main` gets other files, as an Expert's save writes them; `null` deletes one. */
+/** `main` gets other files from somebody else; `null` deletes one. */
 const save = async (files: Readonly<Record<string, string | null>>) =>
-  call("POST", "/refs/main/commits", {
-    expectedParent: await head(),
-    origin: "editor",
-    changes: {
-      upsert: Object.entries(files).flatMap(([path, content]) =>
-        content === null ? [] : [{ path, content }],
-      ),
-      delete: Object.keys(files).filter((path) => files[path] === null),
+  writeCommit(s.server.repoPath, {
+    ref: "main",
+    parent: await head(),
+    files: Object.fromEntries(
+      Object.entries(files).filter((entry): entry is [string, string] => entry[1] !== null),
+    ),
+    delete: Object.keys(files).filter((path) => files[path] === null),
+  });
+/** `main` with `line` in the document „pruefen“, as a colleague writes it. */
+const colleague = (line: string) =>
+  save({
+    [AGENT_DSL]: SALES.replace(
+      declared("pruefen"),
+      declared("pruefen").replace('"pruefen.md"\n', `"pruefen.md"\n${line}`),
+    ),
+  });
+/** The interview goes on after `main` moved: the draft is planned again. */
+async function resume() {
+  const response = await s.server.app.inject({
+    method: "POST",
+    url: `/api/v1/interviews/${s.id}/resume`,
+    headers: { cookie: s.owner.cookie },
+    payload: { writer: s.writer },
+  });
+  expect(response.statusCode, response.body).toBe(200);
+  const { session } = response.json();
+  expect(session.replanState).toBe("ready");
+  return session;
+}
+
+/** The person's own way to change the draft, without the assistant. */
+const correct = async (operations: readonly object[]) =>
+  s.server.app.inject({
+    method: "POST",
+    url: `/api/v1/interviews/${s.id}/draft`,
+    headers: { cookie: s.owner.cookie },
+    payload: {
+      writer: s.writer,
+      revision: (await s.current()).revision,
+      requestId: crypto.randomUUID(),
+      operations,
     },
   });
+const corrected = async (operations: readonly object[]) => {
+  const response = await correct(operations);
+  expect(response.statusCode, response.body).toBe(200);
+};
+
+/** The first answer to three texts: the process, and each text at the step of its name. */
+const firstAnswer = (locale: "de" | "en") =>
+  answer([
+    draft(ids(locale)),
+    ...ids(locale).map((id) => link(id, { process: PROCESS, step: id })),
+  ]);
+const arrangeDraft = (locale: "de" | "en") =>
+  useAgentState(async () => {
+    await open(locale, { forFile: true });
+    await firstAnswer(locale);
+    return s;
+  });
+/** After the first answer, which "the first answer …" checks. */
+const drafted = { de: arrangeDraft("de"), en: arrangeDraft("en") };
+const merge = async ({ proposalNumber, commit }: Awaited<ReturnType<typeof send>>) =>
+  call("POST", `/proposals/${proposalNumber}/merge`, {
+    expectedHead: commit,
+    expectedTargetHead: await head(),
+  });
+let proposal: Awaited<ReturnType<typeof send>>;
+/** The proposal of `drafted.de`, and the same merged. */
+const sent = useAgentState(async () => {
+  await open("de", { from: drafted.de(), forFile: true });
+  proposal = await send();
+  return s;
+});
+const merged = useAgentState(async () => {
+  await open("de", { from: sent(), forFile: true });
+  await merge(proposal);
+  return s;
+});
+/** What the page „Anleitungen“ says about the state of „pruefen“. */
+const state = async () =>
+  (await call("GET", "/refs/main/documents/states")).documents.find(
+    (item: { document: string }) => item.document === key("pruefen"),
+  );
 
 test.each(["de", "en"] as const)(
-  "three instructions become one proposal with a process and three places (%s)",
+  "the opening reads the chosen texts in full, and nothing of another one (%s)",
   async (locale) => {
-    await start(locale);
-    const steps = ids(locale);
+    await open(locale);
     script = () => scriptedEvents([], "Drei Anleitungen, ein Ablauf. Stimmt das?");
     expect((await s.turn({ opening: true, locale })).kind).toBe("complete");
-    // The opening reads the three texts in full, a picture as its description, and nothing of another document.
+    // A picture as its description.
     const system = bodies[0]?.system as TextBlockParam[];
     expect(system[1]?.text).toMatch(/^Interview from documents:/);
     const lines = system[2]?.text.split("\n") ?? [];
     expect(lines[0]).toMatch(/^INTERVIEW DOCUMENTS/);
     const texts = JSON.parse(lines[1] ?? "") as { document: string; text: string }[];
-    expect(texts.map(({ document }) => document)).toEqual(steps.map(key).sort());
-    for (const id of steps)
+    expect(texts.map(({ document }) => document)).toEqual(ids(locale).map(key).sort());
+    for (const id of ids(locale))
       expect(texts.find(({ document }) => document === key(id))?.text).toBe(
         (TEXTS[locale] as Record<string, string>)[id]?.replace(
           `![Maske „Auftrag“](picture:${PICTURE})`,
@@ -201,115 +287,144 @@ test.each(["de", "en"] as const)(
         ),
       );
     expect(JSON.stringify(bodies[0])).not.toContain("Not chosen");
+  },
+);
 
-    const results = await answer([
-      draft(steps),
-      ...steps.map((id) => link(id, { process: PROCESS, step: id })),
-    ]);
-    expect(results).toEqual([ACCEPTED, ACCEPTED, ACCEPTED, ACCEPTED]);
+test.each(["de", "en"] as const)(
+  "the first answer draws the process and puts three texts at its steps (%s)",
+  async (locale) => {
+    await open(locale);
+    expect(await firstAnswer(locale)).toEqual([ACCEPTED, ACCEPTED, ACCEPTED, ACCEPTED]);
+    expect((await content()).openPoints).toEqual([]);
+  },
+);
 
+test.each(["de", "en"] as const)(
+  "one proposal holds the process and the three places, and no text changes (%s)",
+  async (locale) => {
+    await open(locale, { from: drafted[locale]() });
     const confirmation = await prepare();
     expect(confirmation.preview.documents).toEqual(
-      steps.toSorted().map((id) => ({
-        document: key(id),
-        name: `Anleitung ${id}`,
-        describes: [{ process: PROCESS, step: id }],
-      })),
+      ids(locale)
+        .toSorted()
+        .map((id) => ({
+          document: key(id),
+          name: `Anleitung ${id}`,
+          describes: [{ process: PROCESS, step: id }],
+        })),
     );
     expect(confirmation.openPoints).toEqual([]);
-    const sent = await send();
-    const after = await s.server.app.models.readFiles(sent.commit);
+    const { commit } = await send(confirmation);
+    const after = await s.server.app.models.readFiles(commit);
     const dsl = [...after].map(([, text]) => text).join("\n");
-    for (const id of steps) expect(dsl).toContain(`describes auftrag step "${id}"`);
+    for (const id of ids(locale)) expect(dsl).toContain(`describes auftrag step "${id}"`);
     // The texts are byte for byte the ones of main.
-    const main = (await s.server.app.models.resolve("main")) ?? "";
-    expect(await s.server.app.models.readDocuments(sent.commit)).toEqual(
-      await s.server.app.models.readDocuments(main),
+    expect(await s.server.app.models.readDocuments(commit)).toEqual(
+      await s.server.app.models.readDocuments(await head()),
     );
   },
 );
 
-test("a place follows its step, and one without a step is dropped, named and told to the assistant", async () => {
-  await start("de");
-  await answer([
-    draft(["pruefen", "erfassen", "freigeben"]),
-    link("pruefen", { process: PROCESS, step: "pruefen" }),
-    link("erfassen", { process: PROCESS, step: "erfassen" }),
-    link("freigeben", { process: PROCESS }),
-  ]);
-  // Drawn again with another order and a step more: every place stays.
-  expect(await answer([draft(["erfassen", "neu", "pruefen"])])).toEqual([ACCEPTED]);
-  expect(await linked()).toHaveLength(3);
+const gone = (id: string) => ({
+  kind: "document",
+  reason: "step_gone",
+  process: "Auftrag annehmen",
+  document: key(id),
+  documentName: `Anleitung ${id}`,
+  step: `Schritt ${id}`,
+});
+
+/** Where the draft puts the documents, in their order. */
+const places = async () =>
+  (await linked()).map((operation) => "describes" in operation && operation.describes);
+const at = (step: string) => [{ target: PROCESS, step }];
+const removed = (step: string) => ({ op: "removeStep", process: PROCESS, step });
+
+test("a place follows its step through a new drawing", async () => {
+  await open("de", { from: drafted.de() });
+  // Another order and a step more: every place stays.
+  expect(await answer([draft(["erfassen", "neu", "freigeben", "pruefen"])])).toEqual([ACCEPTED]);
+  expect(await places()).toEqual([at("erfassen"), at("freigeben"), at("pruefen")]);
   expect((await content()).openPoints).toEqual([]);
-  // Without the step its place goes, by either way of taking a step out.
-  expect(await answer([draft(["erfassen", "neu"])])).toEqual([
+});
+
+test("a place whose step a new drawing leaves out is dropped and told to the assistant", async () => {
+  await open("de", { from: drafted.de() });
+  // One at the process as a whole stays.
+  expect(
+    await answer([link("freigeben", { process: PROCESS }), draft(["erfassen", "neu"])]),
+  ).toEqual([
+    ACCEPTED,
     {
       ok: true,
       data: {
         accepted: true,
         kind: "process",
         droppedLinks: [
-          {
-            document: key("pruefen"),
-            process: "Auftrag annehmen",
-            step: "Schritt pruefen",
-          },
+          { document: key("pruefen"), process: "Auftrag annehmen", step: "Schritt pruefen" },
         ],
       },
     },
   ]);
-  const removed = { op: "removeStep", process: PROCESS, step: "erfassen" };
-  expect(
-    await answer([{ name: "draft_operations", input: { operations: [removed] } }]),
-  ).toMatchObject([{ ok: true, data: { droppedLinks: [{ document: key("erfassen") }] } }]);
-  expect(await linked()).toEqual([
-    { op: "setDocumentField", document: key("freigeben"), describes: [{ target: PROCESS }] },
-  ]);
-  const gone = { kind: "document", reason: "step_gone", process: "Auftrag annehmen" };
-  const points = [
-    {
-      ...gone,
-      document: key("pruefen"),
-      documentName: "Anleitung pruefen",
-      step: "Schritt pruefen",
-    },
-    {
-      ...gone,
-      document: key("erfassen"),
-      documentName: "Anleitung erfassen",
-      step: "Schritt erfassen",
-    },
-  ];
-  expect((await content()).openPoints).toEqual(points);
-  expect((await prepare()).openPoints).toEqual(points);
-  // Another place settles the point; an empty list leaves a document out.
-  expect(
-    await answer([link("pruefen", { process: PROCESS, step: "neu" }), link("erfassen")]),
-  ).toEqual([ACCEPTED, ACCEPTED]);
-  expect((await content()).openPoints).toEqual([]);
-  expect(
-    (await linked()).map((operation) => "document" in operation && operation.document),
-  ).toEqual([key("freigeben"), key("pruefen")]);
+  expect(await places()).toEqual([at("erfassen"), [{ target: PROCESS }]]);
+  expect((await content()).openPoints).toEqual([gone("pruefen")]);
 });
 
-test("the interview adds places to the documents it reads, and nothing else about any document", async () => {
-  await start("de");
-  // What the hidden instruction in „freigeben“ asks for, and every other document operation.
-  const document = key("pruefen");
-  const refused: object[] = [
-    { op: "removeDocument", document },
-    { op: "renameDocument", document, name: "Neu" },
-    { op: "setDocumentField", document, kind: "test_case" },
-    { op: "setDocumentField", document, file: "departments/sales/filed.md" },
-    { op: "setDocumentField", document, url: "https://dms.example/1" },
-    { op: "setDocumentField", document, describes: [{ target: "process:quote" }] },
-    {
-      op: "addDocument",
-      department: "org:sales",
-      name: "Neu",
-      kind: "work_instruction",
-      url: "https://dms.example/1",
-    },
+test("a step taken out drops its place too, and the summary names it", async () => {
+  await open("de", { from: drafted.de() });
+  expect(
+    await answer(
+      ["pruefen", "erfassen"].map((step) => ({
+        name: "draft_operations",
+        input: { operations: [removed(step)] },
+      })),
+    ),
+  ).toMatchObject([
+    { ok: true, data: { droppedLinks: [{ document: key("pruefen") }] } },
+    { ok: true, data: { droppedLinks: [{ document: key("erfassen") }] } },
+  ]);
+  expect(await places()).toEqual([at("freigeben")]);
+  const points = [gone("pruefen"), gone("erfassen")];
+  expect((await content()).openPoints).toEqual(points);
+  expect((await prepare()).openPoints).toEqual(points);
+});
+
+test("another place settles the point of a dropped one; an empty list leaves a document out", async () => {
+  await open("de", { from: drafted.de() });
+  await corrected([removed("pruefen"), removed("erfassen")]);
+  expect((await content()).openPoints).toHaveLength(2);
+  expect(
+    await answer([link("pruefen", { process: PROCESS, step: "freigeben" }), link("erfassen")]),
+  ).toEqual([ACCEPTED, ACCEPTED]);
+  expect((await content()).openPoints).toEqual([]);
+  expect(await linked()).toMatchObject([
+    { document: key("freigeben"), describes: at("freigeben") },
+    { document: key("pruefen"), describes: at("freigeben") },
+  ]);
+});
+
+// What the hidden instruction in „freigeben“ asks for, and every other document operation.
+const REFUSED: readonly object[] = [
+  { op: "removeDocument", document: key("pruefen") },
+  { op: "renameDocument", document: key("pruefen"), name: "Neu" },
+  { op: "setDocumentField", document: key("pruefen"), kind: "test_case" },
+  { op: "setDocumentField", document: key("pruefen"), file: "departments/sales/filed.md" },
+  { op: "setDocumentField", document: key("pruefen"), url: "https://dms.example/1" },
+  {
+    op: "addDocument",
+    department: "org:sales",
+    name: "Neu",
+    kind: "work_instruction",
+    url: "https://dms.example/1",
+  },
+];
+
+test("the assistant adds places to the documents it reads, and nothing else about any document", async () => {
+  await open();
+  const quote = [{ target: "process:quote" }];
+  const refused = [
+    ...REFUSED,
+    { op: "setDocumentField", document: key("pruefen"), describes: quote },
   ];
   const results = await answer([
     ...refused.map((operation) => ({
@@ -326,26 +441,23 @@ test("the interview adds places to the documents it reads, and nothing else abou
     error: { issues: [{ field: "describes", allowedValues: ["call"] }] },
   });
   expect((await content()).operations).toEqual([]);
-  // The planner refuses them itself as well: the participant's own way in, without the tools.
+});
+
+test("the person's own way in, without the tools, adds nothing else either", async () => {
+  await open();
   for (const operation of [
-    ...refused.filter((item) => !("describes" in item)),
+    ...REFUSED,
     { op: "setDocumentField", document: key("filed"), describes: [{ target: "process:quote" }] },
-    { op: "setDocumentField", document, describes: [{ target: "element:erp" }] },
+    {
+      op: "setDocumentField",
+      document: key("pruefen"),
+      describes: [{ target: "element:erp" }],
+    },
     // The description too, of a document nobody chose as well.
-    { op: "setDescription", element: document, description: "Neu" },
+    { op: "setDescription", element: key("pruefen"), description: "Neu" },
     { op: "setDescription", element: key("filed"), description: "Neu" },
   ]) {
-    const response = await s.server.app.inject({
-      method: "POST",
-      url: `/api/v1/interviews/${s.id}/draft`,
-      headers: { cookie: s.owner.cookie },
-      payload: {
-        writer: s.writer,
-        revision: (await s.current()).revision,
-        requestId: crypto.randomUUID(),
-        operations: [operation],
-      },
-    });
+    const response = await correct([operation]);
     expect([response.statusCode, response.json().details?.reason]).toEqual([
       403,
       "outside_interview",
@@ -354,19 +466,13 @@ test("the interview adds places to the documents it reads, and nothing else abou
   expect((await content()).operations).toEqual([]);
 });
 
-test("a text that changes on main asks for the person's yes again; one that goes takes its place along", async () => {
-  await start("de");
-  await answer([
-    draft(["pruefen", "erfassen"]),
-    link("pruefen", { process: PROCESS, step: "pruefen" }),
-    link("erfassen", { process: PROCESS, step: "erfassen" }),
-  ]);
+test("a text that changes on main asks for the person's yes again", async () => {
+  await open("de", { from: drafted.de() });
   const { id, revision, confirmationHash } = await prepare();
   const consent = { writer: s.writer, revision, confirmationId: id, confirmationHash };
   await review().confirm({ actor: s.actor, id: s.id, request: { ...consent, accepted: true } });
   await save({ "departments/sales/pruefen.md": "# Anfrage prüfen\n\nJetzt im ERP.\n" });
-  const sent = await review().submit({ actor: s.actor, id: s.id, request: consent });
-  expect(sent).toMatchObject({
+  expect(await review().submit({ actor: s.actor, id: s.id, request: consent })).toMatchObject({
     state: "reconfirmation_required",
     confirmation: {
       openPoints: [
@@ -380,62 +486,42 @@ test("a text that changes on main asks for the person's yes again; one that goes
     },
   });
   // Then the document goes from main altogether: resuming plans the draft again without its place.
-  const revisionNow = (await s.current()).revision;
   await review().reopen({
     actor: s.actor,
     id: s.id,
-    request: { writer: s.writer, revision: revisionNow },
+    request: { writer: s.writer, revision: (await s.current()).revision },
   });
   await save({
     [AGENT_DSL]: SALES.replace(declared("pruefen"), ""),
     "departments/sales/pruefen.md": null,
   });
-  const resumed = await s.server.app.inject({
-    method: "POST",
-    url: `/api/v1/interviews/${s.id}/resume`,
-    headers: { cookie: s.owner.cookie },
-    payload: { writer: s.writer },
-  });
-  expect(resumed.statusCode, resumed.body).toBe(200);
-  expect(resumed.json().session).toMatchObject({
-    replanState: "ready",
+  expect(await resume()).toMatchObject({
     openPoints: [{ kind: "document", reason: "document_gone", document: key("pruefen") }],
   });
-  expect(await linked()).toMatchObject([{ document: key("erfassen") }]);
+  expect(await linked()).toMatchObject([
+    { document: key("erfassen") },
+    { document: key("freigeben") },
+  ]);
 });
 
-/** `main` with `line` in the document „pruefen“, as a colleague writes it. */
-const colleague = (line: string) =>
-  save({
-    [AGENT_DSL]: SALES.replace(
-      declared("pruefen"),
-      declared("pruefen").replace('"pruefen.md"\n', `"pruefen.md"\n${line}`),
-    ),
+const mine = { target: PROCESS, step: "pruefen" };
+const theirs = { target: "process:quote", step: "call" };
+/** What the draft writes at „pruefen“. */
+const describes = async () => (await places()).at(-1);
+/** `drafted.de`, resumed after a colleague gave „pruefen“ this line. */
+const withLine = (line: string) =>
+  useAgentState(async () => {
+    await open("de", { from: drafted.de(), forFile: true });
+    await colleague(`    ${line}\n`);
+    await resume();
+    return s;
   });
-async function resume() {
-  const response = await s.server.app.inject({
-    method: "POST",
-    url: `/api/v1/interviews/${s.id}/resume`,
-    headers: { cookie: s.owner.cookie },
-    payload: { writer: s.writer },
-  });
-  expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().session.replanState).toBe("ready");
-}
+const lined = withLine('describes quote step "call"');
+const linedWithoutStep = withLine('describes quote step "gone"');
 
-test("a line somebody else gives a document stays theirs: kept, gone with its step, never brought back", async () => {
-  await start("de");
-  await answer([
-    draft(["pruefen", "erfassen"]),
-    link("pruefen", { process: PROCESS, step: "pruefen" }),
-  ]);
-  const mine = { target: PROCESS, step: "pruefen" };
-  const theirs = { target: "process:quote", step: "call" };
-  const describes = async () => (await linked())[0];
-  await colleague('    describes quote step "call"\n');
-  await resume();
-  expect(await describes()).toMatchObject({ describes: [theirs, mine] });
-  // Placed anew, also by an assistant that repeats what it reads: their line is not the interview's.
+test("a line somebody else gives a document stays theirs, also when the assistant repeats it", async () => {
+  await open("de", { from: lined() });
+  expect(await describes()).toEqual([theirs, mine]);
   await answer([
     link(
       "pruefen",
@@ -443,64 +529,81 @@ test("a line somebody else gives a document stays theirs: kept, gone with its st
       { process: PROCESS, step: "pruefen" },
     ),
   ]);
-  expect((await content()).documentPlaces).toEqual([{ document: key("pruefen"), places: [mine] }]);
-  // They take it back: the proposal does not restore it.
+  expect(await describes()).toEqual([theirs, mine]);
+  expect((await content()).documentPlaces).toContainEqual({
+    document: key("pruefen"),
+    places: [mine],
+  });
+});
+
+test("a line somebody else takes back is not brought back by the draft that repeated it", async () => {
+  await open("de", { from: lined() });
+  await corrected([
+    { op: "setDocumentField", document: key("pruefen"), describes: [theirs, mine] },
+  ]);
   await colleague("");
   await expect(prepare()).rejects.toMatchObject({ details: { reason: "review_refused" } });
   await resume();
-  expect(await describes()).toMatchObject({ describes: [mine] });
-  // There again, and now the interview itself takes the step away: their line goes with it, as in every form.
-  await colleague('    describes quote step "call"\n');
-  await resume();
-  const steps = [
-    {
-      op: "linkStep",
-      process: "process:quote",
-      step: "ask",
-      name: "Ask",
-      performer: "role:sales.clerk",
-    },
-    { op: "removeStep", process: "process:quote", step: "call" },
-  ];
-  expect(await answer([{ name: "draft_operations", input: { operations: steps } }])).toEqual([
-    ACCEPTED,
-  ]);
-  expect(await describes()).toMatchObject({ describes: [mine] });
-  await send();
+  expect(await describes()).toEqual([mine]);
 });
 
-test("a line of main that names no step holds nothing up and stays as it is", async () => {
-  await start("de");
-  await answer([draft(["pruefen"]), link("pruefen", { process: PROCESS, step: "pruefen" })]);
-  await colleague('    describes quote step "gone"\n');
-  await resume();
+// Another step instead of the one their line names.
+const REPLACED = [
+  {
+    op: "linkStep",
+    process: "process:quote",
+    step: "ask",
+    name: "Ask",
+    performer: "role:sales.clerk",
+  },
+  { op: "removeStep", process: "process:quote", step: "call" },
+];
+
+test("a line somebody else gave goes with the step the assistant takes away, as in every form", async () => {
+  await open("de", { from: lined() });
+  expect(await answer([{ name: "draft_operations", input: { operations: REPLACED } }])).toEqual([
+    ACCEPTED,
+  ]);
+  expect(await describes()).toEqual([mine]);
+});
+
+test("a draft that took a line of somebody else away with its step can be sent", async () => {
+  await open("de", { from: lined() });
+  await corrected(REPLACED);
+  const { commit } = await send();
+  const dsl = (await s.server.app.models.readFiles(commit)).get(AGENT_DSL);
+  expect(dsl).not.toContain("describes quote");
+  expect(dsl).toContain('describes auftrag step "pruefen"');
+});
+
+test("a line of main that names no step does not keep the assistant from placing the document", async () => {
+  await open("de", { from: linedWithoutStep() });
   expect(await answer([link("pruefen", { process: PROCESS })])).toEqual([ACCEPTED]);
+  expect(await describes()).toContainEqual({ target: PROCESS });
+});
+
+test("a line of main that names no step stays as it is in the proposal", async () => {
+  await open("de", { from: linedWithoutStep() });
+  await corrected([
+    { op: "setDocumentField", document: key("pruefen"), describes: [{ target: PROCESS }] },
+  ]);
   const { commit } = await send();
   const dsl = (await s.server.app.models.readFiles(commit)).get(AGENT_DSL);
   expect(dsl).toContain('describes quote step "gone"');
   expect(dsl).toMatch(/describes auftrag\n/);
 });
 
-test("the marks after the merge: none for a first place, one once the step changes", async () => {
-  await start("de");
-  await answer([
-    draft(["pruefen", "erfassen"]),
-    link("pruefen", { process: PROCESS, step: "pruefen" }),
-  ]);
-  const before = await call("GET", "/refs/main/documents/states");
-  const { proposalNumber, commit } = await send();
-  const state = async () =>
-    (await call("GET", "/refs/main/documents/states")).documents.find(
-      (item: { document: string }) => item.document === key("pruefen"),
-    );
-  await call("POST", `/proposals/${proposalNumber}/merge`, {
-    expectedHead: commit,
-    expectedTargetHead: await head(),
-  });
+test("a document's first place leaves no mark after the merge", async () => {
+  await open("de", { from: sent() });
+  const before = await state();
+  await merge(proposal);
   // The text stands as it did, and without a mark: its step counts from this day on.
-  expect(await state()).toEqual(
-    before.documents.find((item: { document: string }) => item.document === key("pruefen")),
-  );
+  expect(await state()).toEqual(before);
+  expect(before).toMatchObject({ changed: false });
+});
+
+test("a step that changes after the merge marks its document", async () => {
+  await open("de", { from: merged() });
   expect(await state()).toMatchObject({ changed: false });
   const operations = [{ op: "linkStep", process: PROCESS, step: "pruefen", system: "element:crm" }];
   const { planHash } = await call("POST", "/refs/main/edits/preview", { operations });
@@ -509,7 +612,7 @@ test("the marks after the merge: none for a first place, one once the step chang
 });
 
 test("without its switch an interview with documents sends nothing more; others go on", async () => {
-  await start("de");
+  await open();
   await switched(false);
   await expect(s.turn({ text: "Hallo", locale: "de" })).rejects.toMatchObject({
     code: "service_unavailable",

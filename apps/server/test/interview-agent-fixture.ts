@@ -142,14 +142,49 @@ beforeAll(async () => {
   await startServer.recycle();
 });
 
+/** Where an interview stands: the rows of every table and the repository, for {@link agentFixture} to go on from. */
+export interface AgentState {
+  readonly rows: string;
+  readonly repoPath: string;
+}
+/**
+ * The state `work` leaves, arranged once per file in a `beforeAll` of its own: for tests that go on
+ * from the same answer or proposal. `work` calls {@link agentFixture} with `forFile`.
+ */
+export function useAgentState(
+  work: () => Promise<Awaited<ReturnType<typeof agentFixture>>>,
+): () => AgentState {
+  let state: AgentState | undefined;
+  beforeAll(async () => {
+    const { server, repo } = await work();
+    state = { rows: await snapshotTables(server.client), repoPath: repo.repoPath };
+    await startServer.recycle();
+    for (const provider of providers.splice(0)) await provider.close();
+  });
+  return () => {
+    if (!state) throw new Error("useAgentState(): call inside a test or a later hook");
+    return state;
+  };
+}
+
 export async function agentFixture(
   script: Parameters<typeof scriptedAnthropic>[0],
-  options: { readonly withPeer?: boolean; readonly providerTimeoutMs?: number } = {},
+  options: {
+    readonly withPeer?: boolean;
+    readonly providerTimeoutMs?: number;
+    /** Go on from this state instead of an interview without an answer. */
+    readonly from?: AgentState;
+    /** Keep the repository for the file's tests: for the `work` of {@link useAgentState}. */
+    readonly forFile?: boolean;
+  } = {},
 ) {
   if (!arranged) throw new Error("agentFixture(): call inside a test");
   const provider = await scriptedAnthropic(script);
   providers.push(provider);
-  const repo = await seeded().copy();
+  const repo = await seeded().copy({
+    ...(options.from === undefined ? {} : { from: options.from.repoPath }),
+    ...(options.forFile === undefined ? {} : { forFile: options.forFile }),
+  });
   let now = AGENT_START;
   const server = await startServer({
     config: {
@@ -196,7 +231,7 @@ export async function agentFixture(
   // Both startups revoke the sessions of test-provider logins: restored after them.
   await server.app.ready();
   await peer?.app.ready();
-  await restoreTables(server.client, arranged.rows);
+  await restoreTables(server.client, (options.from ?? arranged).rows);
   const { id, writer, admin, owner, token } = arranged.ids;
   const settings = { ...defaultAiSettings("claude-opus-5-5"), enabled: true };
   const actor: InterviewDraftActor = {
