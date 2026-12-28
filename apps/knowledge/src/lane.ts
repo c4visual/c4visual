@@ -14,14 +14,16 @@ import { type Held, Refused, type ServerClient, Unavailable } from "./server-cli
 
 /** Pauses in milliseconds. */
 export interface Pauses {
-  /** After the server refused the credential or the version, which only a person changes. */
+  /**
+   * After the server refused the credential or the version: short enough that whoever has just set the one or updated the other sees it work.
+   */
   readonly refused: number;
   /** After the first failure to reach the server; it doubles up to `longest`. */
   readonly first: number;
   readonly longest: number;
 }
 
-export const PAUSES: Pauses = { refused: 60_000, first: 1_000, longest: 15_000 };
+export const PAUSES: Pauses = { refused: 20_000, first: 1_000, longest: 15_000 };
 
 export interface LaneOptions {
   readonly lane: KnowledgeLane;
@@ -43,7 +45,7 @@ export async function runLane(options: LaneOptions): Promise<void> {
   const { lane, client, log, signal, alive } = options;
   const pauses = options.pauses ?? PAUSES;
   let pause = pauses.first;
-  /** What was wrong last: the log says it once, not every minute. */
+  /** What was wrong last: the log says it once, not each time. */
   let trouble: string | null = null;
 
   const say = (what: string | null, write?: () => void) => {

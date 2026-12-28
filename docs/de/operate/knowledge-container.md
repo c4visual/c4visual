@@ -1,0 +1,424 @@
+# Der Wissens-Container
+
+<p class="lead">Ein optionaler zweiter Container, der Dateien und Wiki-Seiten für das Wissen über Ihre Systeme liest: einschalten, dimensionieren, aus dem Firmennetz heraushalten und zusammen mit dem Server aktualisieren.</p>
+
+Dokumentation über ein System (das Wiki eines Herstellers, ein Handbuch als PDF) ist die gefährlichste Eingabe, die C4visual bekommt, und sie zu lesen braucht
+Speicher. Deshalb macht das ein eigener Container. Er hat keinen Schlüssel zu irgendetwas anderem: kein Datenbankpasswort, kein Repository, keinen KI-Schlüssel,
+kein Volume und keinen offenen Port. Er fragt den Server nach Aufträgen und gibt Seiten zurück, die der Server wie jede andere fremde Eingabe prüft
+([ADR-0053](../../adr/0053-knowledge-base-about-the-systems.md)).
+
+**Für den Betrieb von C4visual brauchen Sie ihn nicht.** Nach der Installation ist er aus. Ohne ihn wird kein zweites Image geladen, es läuft kein zweiter Container, und eine
+Aktualisierung verlangt nichts von Ihnen. Wissen, das schon da ist, bleibt lesbar und wird über seine Wörter gefunden; nur neue Inhalte warten.
+
+## Einschalten
+
+Sie brauchen C4visual 0.6.3 oder neuer und etwa 1 GB freien Speicher ([Dimensionierung](#dimensionierung)).
+
+1. **Erzeugen Sie seine Zugangsdaten**, einen Wert mit mindestens 32 Zeichen, und tragen Sie ihn mit dem Schalter in `.env` ein:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+   ```ini
+   COMPOSE_PROFILES=knowledge
+   C4V_KNOWLEDGE_TOKEN=<der erzeugte Wert>
+   ```
+
+   Dieser Wert ist das Einzige, was beide Container gemeinsam haben. Damit darf der Container nach Aufträgen fragen, und er öffnet sonst nichts: keine Seite, keine andere
+   Route, keine Daten. Keine Sitzung und kein API-Token öffnet die Routen des Containers.
+
+2. **Laden und starten:**
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+3. **Schließen Sie seine Routen am Reverse Proxy**, damit sie nur innerhalb des Hosts antworten:
+   [Die Routen des Wissens-Containers](install.md#die-routen-des-wissens-containers).
+
+4. **Halten Sie ihn aus dem Firmennetz heraus**, mit der [Firewall-Regel](#die-firewall-regel) weiter unten. Docker allein tut das nicht.
+
+5. **Prüfen Sie es:** „Administration“ · „Wissens-Container“ zeigt den Zustand „Verbunden“ mit der Version und dem letzten Kontakt. „Selbsttest starten“ schickt einen kleinen Auftrag
+   über den ganzen Weg.
+
+Ein leeres `C4V_KNOWLEDGE_TOKEN` zählt als nicht gesetzt. Läuft der Container ohne Zugangsdaten, sagen beide Seiten, was fehlt: sein Log und die Seite in der Administration.
+
+**Die Zugangsdaten aus einer Datei:** Setzen Sie stattdessen `C4V_KNOWLEDGE_TOKEN_FILE`, und binden Sie die Datei in `compose.override.yaml` schreibgeschützt in beide Dienste ein.
+Setzen Sie nur eine der beiden Variablen; mit beiden verweigert der Server den Start.
+
+```yaml
+services:
+  c4visual:
+    volumes:
+      - /etc/c4visual/knowledge-token:/run/secrets/knowledge-token:ro
+  knowledge:
+    volumes:
+      - /etc/c4visual/knowledge-token:/run/secrets/knowledge-token:ro
+```
+
+mit `C4V_KNOWLEDGE_TOKEN_FILE=/run/secrets/knowledge-token` in `.env`. Der Benutzer `node` des Images (uid 1000) muss sie lesen können.
+
+## Die Zugangsdaten wechseln
+
+Tragen Sie einen neuen Wert in `.env` (oder in die Datei) ein, und starten Sie beide neu:
+
+```sh
+docker compose up -d --force-recreate c4visual knowledge
+```
+
+Der alte Wert gilt sofort nicht mehr. Ein laufender Auftrag geht beim letzten gespeicherten Teil weiter; einer, der eine hochgeladene Datei liest, fragt noch einmal nach der Datei,
+weil C4visual sie nicht aufbewahrt.
+
+## Ausschalten
+
+Entfernen Sie `COMPOSE_PROFILES=knowledge` aus `.env`, und beenden Sie **danach** seinen Container, denn Compose lässt den Container eines ausgeschalteten Profils, wie er ist:
+
+```sh
+docker compose --profile knowledge rm --stop --force knowledge
+docker compose up -d
+```
+
+Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Die Seite sagt dann, dass der Container nicht erreichbar ist. Ohne Zugangsdaten sagt sie, dass er nicht
+eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Docker-Netze `c4visual_knowledge` und `c4visual_knowledge-out` bleiben übrig und tun nichts.
+
+## Dimensionierung
+
+| Einstellung in `.env` | Standard | Was sie begrenzt |
+|---|---|---|
+| `C4V_KNOWLEDGE_MEMORY` | `1g` | Speicher, einschließlich der 64 MB für sein `/tmp`. Er liest eine große Datei zur Zeit: Ein PDF mit 2.000 Seiten brauchte in unserer Messung 400 MB und zehn Sekunden |
+| `C4V_KNOWLEDGE_CPUS` | `2` | Prozessoren. Nicht mehr, als der Host hat, sonst startet Docker den Container nicht |
+
+- **Zu wenig Speicher** beendet das Lesen einer Datei, nicht den Container: Der Auftrag wird noch einmal versucht und endet nach drei Fehlschlägen ohne Fortschritt mit ihrem
+  Grund. Dateien, die mehr als die Grenze brauchen, brauchen eine höhere Grenze.
+- Er darf bis zu 256 Prozesse haben. Sein Root-Dateisystem ist schreibgeschützt, und er behält zwischen den Aufträgen nichts; Platz braucht nur sein Image.
+- Rechnen Sie seinen Speicher zu dem des Hosts dazu: bei einer [Mindestinstallation](install.md#dimensionierung) mit 2 GB also 3 GB.
+
+## Eigene Compose-Datei oder eigene Netze
+
+Eine Aktualisierung braucht die neuen Teile von `compose.yaml` nicht. Wenn Sie eine eigene Compose-Datei pflegen, funktioniert ohne sie alles wie bisher. Für den Container übernehmen
+Sie aus der `compose.yaml` des Release: den Dienst `knowledge`; die Netze `knowledge` (mit `internal: true`) und `knowledge-out`; und für den Dienst `c4visual` die Variablen
+`C4V_KNOWLEDGE_TOKEN` und `C4V_KNOWLEDGE_TOKEN_FILE` sowie die Zeilen `networks: [default, knowledge]`.
+
+Nennt eine `compose.override.yaml` Netze für `c4visual`, ergänzt Compose die beiden des Servers, `default` und `knowledge`, um Ihre. Der Server erreicht weiterhin alles, was er erreicht hat. Ist er
+aber in mehr als einem gewöhnlichen Netz, wählt Docker, über welches sein veröffentlichter Port hereinkommt. Prüfen Sie deshalb nach der Aktualisierung `remoteAddress` im Log, und nennen Sie, wenn
+`C4V_TRUST_PROXY` gesetzt ist, das Gateway, das dort wirklich steht, oder machen Sie Ihr anderes Netz `internal`, wenn niemand darüber hinaus muss.
+
+Was immer Sie ändern: `C4V_TRUST_PROXY` nennt nur Ihren Reverse Proxy, nie einen weiten Bereich, in dem eines der Netze des Containers liegt. Sonst könnte der Container Client-Adressen
+erfinden.
+
+## Hosts ohne Internet
+
+Für hochgeladene Dateien braucht der Container kein Internet. Bringen Sie die Images so auf den Host wie die anderen:
+
+```sh
+docker pull ghcr.io/c4visual/c4visual:<version>
+docker pull ghcr.io/c4visual/c4visual-knowledge:<version>
+docker pull postgres:17@sha256:<Digest aus compose.yaml>
+docker tag postgres:17@sha256:<Digest aus compose.yaml> postgres:17-c4visual
+docker save --output c4visual-<version>.tar ghcr.io/c4visual/c4visual:<version> \
+  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17-c4visual
+# auf dem Host ohne Internet:
+docker load --input c4visual-<version>.tar
+```
+
+Ein Digest übersteht den Weg über eine Datei nicht immer, deshalb bekommt PostgreSQL einen eigenen Tag. Nennen Sie ihn in `compose.override.yaml` auf diesem Host:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17-c4visual
+```
+
+Eine eigene Registry geht auch: Nennen Sie deren Images mit `C4V_IMAGE` und `C4V_KNOWLEDGE_IMAGE` in `.env`.
+
+## Beide zusammen aktualisieren
+
+Beide Images tragen dieselbe Version, und der Server gibt einem Container mit einer anderen Version keine Aufträge: Die Seite in der Administration nennt beide Versionen.
+`docker compose pull` und `docker compose up -d` aus [Aktualisieren](install.md#aktualisieren) nehmen beide mit.
+
+Wenn `.env` das Image des Servers nennt (`C4V_IMAGE`), zum Beispiel mit einem Digest, nennen Sie dort auch dieses, und ändern Sie bei jeder Aktualisierung beide Zeilen:
+
+```ini
+C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<IMAGE-DIGEST des Release>
+C4V_KNOWLEDGE_IMAGE=ghcr.io/c4visual/c4visual-knowledge:<version>@sha256:<KNOWLEDGE-IMAGE-DIGEST des Release>
+```
+
+Es ist signiert wie das Image des Servers; [Das Image prüfen](install.md#das-image-prüfen) geht mit seinem Namen anstelle des Servers. Seine npm-Pakete und ihre Lizenzen liegen in `/app` des
+Images und bei den Dateien des Release (`c4visual-knowledge-image-…`).
+
+## Beide aus dem Quellcode bauen
+
+Wie in [Das Image aus dem Quellcode bauen](install.md#das-image-aus-dem-quellcode-bauen), mit einer Datei mehr. In `.env`:
+
+```ini
+C4V_IMAGE=c4visual:local
+C4V_KNOWLEDGE_IMAGE=c4visual-knowledge:local
+```
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml -f compose.build.knowledge.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+```
+
+Bauen Sie immer beide aus demselben Checkout: Ein anderer Commit zählt als andere Version.
+
+## Die Firewall-Regel
+
+**Was Docker tut und was nicht.** Der Container teilt ein internes Netz mit dem Server und hat ein zweites, `knowledge-out`, als Weg ins Internet. PostgreSQL erreicht er nicht, weder über den Namen noch über die Adresse. Alles andere, was der Host erreicht,
+erreicht er auch: das Internet, aber ebenso die Rechner Ihres Firmennetzes und Dienste auf dem Host selbst. C4visual lehnt private Adressen ab, doch das bindet nur Code, der
+noch gehorcht. Eine schädliche Datei, die den Container übernommen hat, täte das nicht. Die Regel unten gilt für den Container selbst.
+
+Mit ihr erreicht der Container nur noch:
+
+- den Server, über ihr gemeinsames Netz;
+- die DNS-Server, die Sie nennen, und die, die Docker für ihn fragt;
+- Port 443 auf öffentlichen Adressen;
+- einen Proxy oder einen anderen Port, den Sie nennen.
+
+Das übrige Firmennetz, der Host und die Metadaten-Adresse der Cloud bleiben zu. **Was die Regel nicht verhindert:** Ein übernommener Container kann das, woran er arbeitet, weiterhin an einen Server im
+Internet schicken, über Port 443 oder in den Namen, nach denen er fragt.
+
+**Ausprobiert auf** Ubuntu 26.04 mit Docker Engine 29 und dem üblichen Firewall-Backend (iptables), auf einem Host mit einem Rechner in einem privaten Netz daneben: Vor der Regel erreichte der Container
+diesen Rechner und den Host, danach keinen von beiden; Server, Namen und Port 443 gingen weiter, auch nach einem Neustart von Docker, einem Neustart des Hosts und mit einem neu angelegten
+Netz. Für den Server ändert die Regel nichts: Er erreicht Ihren Identitätsanbieter oder Mailserver im Firmennetz weiterhin. Nicht ausprobiert: Docker ohne root-Rechte, Docker Desktop,
+`firewalld` und das experimentelle nftables-Backend von Docker, das keine Kette `DOCKER-USER` hat.
+
+1. **Geben Sie den Bridges beider Netze feste Namen**, die die Regel verwenden kann. In `compose.override.yaml`:
+
+   ```yaml
+   networks:
+     knowledge:
+       driver_opts:
+         com.docker.network.bridge.name: c4v-knowledge
+     knowledge-out:
+       driver_opts:
+         com.docker.network.bridge.name: c4v-know-out
+   ```
+
+   Gibt es die Netze schon, müssen sie neu angelegt werden. Die App ist einen Moment weg, Daten werden nicht angefasst:
+
+   ```sh
+   docker compose down
+   docker compose up -d
+   ```
+
+2. **Speichern Sie die Regel** als `/usr/local/sbin/c4visual-knowledge-firewall`, mit Ihren DNS-Servern darin. Welche Docker fragt, sagt der Container selbst, in der Zeile `ExtServers`:
+
+   ```sh
+   docker compose exec knowledge cat /etc/resolv.conf
+   ```
+
+   Einer in der Form `host(127.0.0.53)` braucht keinen Eintrag, weil Docker ihn vom Host aus fragt. Gehören Ihrem Unternehmen öffentliche Adressen, ergänzen Sie sie in `CLOSED`.
+
+   ```sh
+   #!/bin/sh
+   # What the knowledge container of C4visual may reach. Run it again after a change: it replaces its own rules.
+   set -eu
+
+   # Your DNS servers, separated by spaces.
+   DNS="192.0.2.53"
+   # Only when needed: a proxy or another port, for example "10.1.2.3:3128".
+   ALLOWED=""
+   # Never reachable. Add the public addresses that belong to your company.
+   CLOSED="0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12
+     192.0.0.0/24 192.168.0.0/16 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4"
+
+   # The network with the server, and the container's own way out.
+   BRIDGES="c4v-knowledge c4v-know-out"
+   CHAIN=C4V-KNOWLEDGE
+
+   # The chain is replaced in one step, so there is no moment without rules.
+   {
+     echo "*filter"
+     echo ":$CHAIN - [0:0]"
+     echo "-A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
+     for bridge in $BRIDGES; do
+       echo "-A $CHAIN -i $bridge -o $bridge -j RETURN"
+     done
+     for server in $DNS; do
+       echo "-A $CHAIN -d $server -p udp --dport 53 -j RETURN"
+       echo "-A $CHAIN -d $server -p tcp --dport 53 -j RETURN"
+     done
+     for target in $ALLOWED; do
+       echo "-A $CHAIN -d ${target%:*} -p tcp --dport ${target##*:} -j RETURN"
+     done
+     echo "-A $CHAIN -m addrtype --dst-type LOCAL -j REJECT"
+     for range in $CLOSED; do
+       echo "-A $CHAIN -d $range -j REJECT"
+     done
+     echo "-A $CHAIN -p tcp --dport 443 -j RETURN"
+     echo "-A $CHAIN -j REJECT"
+     echo "COMMIT"
+   } | iptables-restore --wait --noflush
+
+   # To other machines (Docker's chain for your rules) and to this host itself.
+   iptables --wait -N DOCKER-USER 2>/dev/null || true
+   for bridge in $BRIDGES; do
+     for chain in DOCKER-USER INPUT; do
+       iptables --wait -C "$chain" -i "$bridge" -j "$CHAIN" 2>/dev/null ||
+         iptables --wait -I "$chain" -i "$bridge" -j "$CHAIN"
+     done
+   done
+
+   # The networks have no IPv6. Should somebody switch it on, nothing leaves over it.
+   ip6tables --wait -N DOCKER-USER 2>/dev/null || true
+   for bridge in $BRIDGES; do
+     ip6tables --wait -C DOCKER-USER -i "$bridge" ! -o "$bridge" -j REJECT 2>/dev/null ||
+       ip6tables --wait -I DOCKER-USER -i "$bridge" ! -o "$bridge" -j REJECT
+     ip6tables --wait -C INPUT -i "$bridge" -j REJECT 2>/dev/null ||
+       ip6tables --wait -I INPUT -i "$bridge" -j REJECT
+   done
+   ```
+
+3. **Lassen Sie sie bei jedem Start des Hosts vor Docker laufen.** Speichern Sie dies als `/etc/systemd/system/c4visual-knowledge-firewall.service`:
+
+   ```ini
+   [Unit]
+   Description=What the knowledge container of C4visual may reach
+   After=network-pre.target
+   Before=docker.service
+
+   [Service]
+   Type=oneshot
+   RemainAfterExit=yes
+   ExecStart=/usr/local/sbin/c4visual-knowledge-firewall
+
+   [Install]
+   WantedBy=docker.service
+   ```
+
+   ```sh
+   sudo chmod 755 /usr/local/sbin/c4visual-knowledge-firewall
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now c4visual-knowledge-firewall.service
+   ```
+
+   Nachdem Sie das Skript geändert haben, und nachdem ein anderes Werkzeug seine eigenen Firewall-Regeln neu geladen hat (zum Beispiel `ufw reload`), führen Sie
+   `sudo systemctl restart c4visual-knowledge-firewall.service` aus.
+
+4. **Prüfen Sie es aus dem Container heraus.** Die erste Zeile muss `closed` melden, für einen Rechner Ihres Firmennetzes, den der Host selbst erreicht, hier ein Intranet-Server unter
+   `10.1.2.3`; die anderen müssen `open` melden:
+
+   ```sh
+   reach() { docker compose exec -T knowledge node -e 'const s = require("node:net").connect({ host: process.argv[1], port: Number(process.argv[2]) });
+     const end = (text) => { console.log(process.argv[1], text); process.exit(); };
+     s.on("connect", () => end("open")); s.on("error", () => end("closed")); setTimeout(() => end("closed"), 4000)' "$1" "$2"; }
+   reach 10.1.2.3 443
+   reach c4visual 3000
+   reach github.com 443
+   ```
+
+Auch der Selbsttest aus Schritt 5 oben muss danach noch gut ausgehen.
+
+## Zwei einzelne Container, ohne Compose
+
+Für Container-Plattformen wie Unraid, die einzelne Container starten. Dieser Container braucht zwei einfache Variablen: die Adresse des Servers und die Zugangsdaten. Die Zugangsdaten braucht auch der
+Server.
+
+| Variable | An welchem Container | Wert |
+|---|---|---|
+| `C4V_KNOWLEDGE_TOKEN` | an beiden | derselbe erzeugte Wert |
+| `C4V_KNOWLEDGE_SERVER_URL` | am Wissens-Container | der Server, wie dieser Container ihn sieht, zum Beispiel `http://c4visual:3000` |
+
+Legen Sie ein Docker-Netz an, und nehmen Sie beide Container hinein, damit der Name `c4visual` funktioniert; PostgreSQL bleibt draußen: Der Server ist dann in zwei Netzen. Legen Sie es mit
+`--internal` an: Sonst kann der veröffentlichte Port des Servers darüber hereinkommen, und `C4V_TRUST_PROXY` passt nicht mehr. Der Wissens-Container bekommt ein zweites Netz als Weg ins Internet. Die
+Grenzen aus `compose.yaml` setzt dort niemand für Sie, setzen Sie sie also von Hand:
+
+```sh
+docker network create --internal --opt com.docker.network.bridge.name=c4v-knowledge c4visual_knowledge
+docker network create --opt com.docker.network.bridge.name=c4v-know-out c4visual_knowledge-out
+docker network connect c4visual_knowledge c4visual
+docker create --name c4visual-knowledge --restart unless-stopped --init \
+  --network c4visual_knowledge \
+  --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges:true \
+  --memory 1g --memory-swap 1g --cpus 2 --pids-limit 256 \
+  --env C4V_KNOWLEDGE_SERVER_URL=http://c4visual:3000 \
+  --env C4V_KNOWLEDGE_TOKEN=<der erzeugte Wert> \
+  ghcr.io/c4visual/c4visual-knowledge:<version>
+docker network connect c4visual_knowledge-out c4visual-knowledge
+docker start c4visual-knowledge
+```
+
+Auf Unraid gehören die Optionen ab `--init` in *Extra Parameters* der Vorlage (ohne `--network`, `--env` und das Image, die eigene Felder haben). Es wird kein Port und kein Pfad zugeordnet.
+Die beiden Netze tragen die Namen, nach denen [die Firewall-Regel](#die-firewall-regel) sucht. Auf einer Plattform ohne systemd, wie Unraid, passt Schritt 3 dort nicht:
+Lassen Sie das Skript beim eigenen Start der Plattform laufen, vor ihren Containern. Das haben wir nicht ausprobiert.
+
+**Aktualisieren Sie beide zusammen,** auch wenn ein Werkzeug die Aktualisierungen einzeln anbietet. Dazwischen zeigt die Seite in der Administration „Verschiedene Versionen“ mit
+beiden Nummern. Das ist normal, und es geht nichts verloren: Die Aufträge warten, bis beide gleich sind, danach gehen sie weiter.
+
+## Kubernetes
+
+Die [Referenzmanifeste](install.md#kubernetes) enthalten ihn als optionale kustomize-Komponente. In Ihrem Overlay:
+
+```yaml
+resources:
+  - https://github.com/c4visual/c4visual//deploy/kubernetes/base?ref=v<version>
+components:
+  - https://github.com/c4visual/c4visual//deploy/kubernetes/components/knowledge?ref=v<version>
+images:
+  - name: ghcr.io/c4visual/c4visual
+    digest: sha256:<digest>       # das IMAGE-DIGEST des Release
+  - name: ghcr.io/c4visual/c4visual-knowledge
+    digest: sha256:<digest>       # das KNOWLEDGE-IMAGE-DIGEST des Release
+```
+
+Ergänzen Sie im Secret `c4visual-secrets` den Schlüssel `C4V_KNOWLEDGE_TOKEN`, wenden Sie das Overlay an, und starten Sie den Server neu, weil er das Secret nur beim Start liest:
+
+```sh
+kubectl apply -k .
+kubectl --namespace c4visual rollout restart deployment/c4visual
+kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
+```
+
+Hat der Container gerade noch den alten Server gefragt, kann es bis zu einer Minute dauern, bis die Seite ihn als verbunden zeigt.
+
+Es ist ein Deployment `c4visual-knowledge` mit einem Pod und ohne Service. Der Pod erfüllt den Pod Security Standard `restricted`, hat kein Token eines Service-Accounts und
+bekommt genau diesen einen Schlüssel des Secrets. Die Zahl der Prozesse lässt sich am Pod nicht begrenzen; das ist `podPidsLimit` im kubelet der Knoten.
+
+**Seine NetworkPolicy** lässt nichts hinein und hinaus nur das DNS des Clusters, den Server und Port 443 auf öffentlichen Adressen (also auch die API des Clusters, wo sie eine öffentliche Adresse hat; der Pod hat kein Token dafür). Sie wirkt nur, wo das Netzwerk-Plugin des Clusters Policies
+durchsetzt: Prüfen Sie das mit einer Verbindung, die scheitern muss, zum Beispiel zu PostgreSQL:
+
+```sh
+kubectl --namespace c4visual exec deployment/c4visual-knowledge -- node -e 'require("node:net").connect(5432, "c4visual-postgres").on("connect", () => { console.log("NOT enforced"); process.exit(); }).on("error", (e) => console.log("closed", e.code)).setTimeout(4000, () => { console.log("closed"); process.exit(); })'
+```
+
+Policies ergänzen sich; was er sonst noch erreichen darf, gehört also in eine eigene Policy neben dieser. Für einen Proxy unter `10.1.2.3`, Port 3128:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c4visual-knowledge-proxy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: c4visual
+      app.kubernetes.io/component: knowledge
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.1.2.3/32
+      ports:
+        - port: 3128
+          protocol: TCP
+```
+
+Ein Cluster, dessen DNS nicht als Pods mit dem Label `k8s-app: kube-dns` läuft (ein DNS-Cache auf jedem Knoten, OpenShift), braucht eine solche Policy auch für Port 53. Die öffentlichen Adressen
+Ihres eigenen Unternehmens kennt die Policy nicht: Schließen Sie sie an Ihrer Firewall.
+
+**Getestet:** Der CI-Job `kubernetes` schaltet die Komponente in seinem kind-Cluster ein und prüft, dass der Container unter `restricted` läuft, den Server und Port 443 außen erreicht und weder
+PostgreSQL noch die API des Clusters noch Port 80.
+
+## Wenn es nicht klappt
+
+| Die Seite sagt | Was zu tun ist |
+|---|---|
+| Nicht eingerichtet | Dem Server fehlen die Zugangsdaten: Setzen Sie `C4V_KNOWLEDGE_TOKEN`, und starten Sie ihn neu. Ein Container, der ohne die richtigen Zugangsdaten fragt, wird dort ebenfalls genannt |
+| Noch nicht gemeldet, nicht erreichbar | `docker compose ps` und `docker compose logs knowledge`. Steht `COMPOSE_PROFILES=knowledge` noch in `.env`? Auch eine Firewall-Regel zwischen beiden zeigt sich hier |
+| Verschiedene Versionen | Bringen Sie beide auf dieselbe Version ([oben](#beide-zusammen-aktualisieren)) |
+
+Der Server hängt nicht vom Container ab: `/api/v1/health` bleibt ohne ihn `ok`. Die eigene Zustandsprüfung des Containers schlägt fehl, wenn seine Arbeit stillsteht oder er keine Zugangsdaten hat, nicht, wenn
+der Server weg ist.

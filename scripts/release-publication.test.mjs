@@ -1,10 +1,12 @@
 // All credentials and responses here are fictional; no test contacts GitHub or a registry.
+import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import {
   assertGitHubReleaseAbsent,
   assertRegistryVersionAbsent,
+  requireFirstStableVersion,
+  requireFreeRegistryVersion,
   requireNoGitHubRelease,
-  requireNoRegistryVersion,
 } from "./release-publication.mjs";
 
 const token = "fictional-job-token";
@@ -13,6 +15,10 @@ const missingManifest = {
   status: 404,
   body: { errors: [{ code: "MANIFEST_UNKNOWN", message: "manifest unknown" }] },
 };
+
+const DIGEST = `sha256:${"d".repeat(64)}`;
+const requireFree = (repo, imageTag, actor, jobToken, fetcher, digest = DIGEST) =>
+  requireFreeRegistryVersion({ repo, imageTag, digest }, actor, jobToken, fetcher);
 
 function sequence(...responses) {
   const calls = [];
@@ -96,12 +102,12 @@ test("existing registry tags are refused; authenticated specific 404 permits onl
   const auth = { status: 200, body: { token: "fictional-registry-token" } };
   const existing = sequence(auth, { status: 200, body: { schemaVersion: 2 } });
   await expect(
-    requireNoRegistryVersion("Fixture/Repo", "1.2.3", "fixture", token, existing.fetcher),
+    requireFree("Fixture/Repo", "1.2.3", "fixture", token, existing.fetcher),
   ).rejects.toThrow(/already exists/);
   const missing = sequence(auth, missingManifest);
   await expect(
-    requireNoRegistryVersion("Fixture/Repo", "1.2.3_001", "fixture", token, missing.fetcher),
-  ).resolves.toEqual({ registryVersionAbsent: true });
+    requireFree("Fixture/Repo", "1.2.3_001", "fixture", token, missing.fetcher),
+  ).resolves.toBe("absent");
   expect(missing.calls).toHaveLength(2);
   const request = new URL(missing.calls[0].url);
   expect(request.origin).toBe("https://ghcr.io");
@@ -112,14 +118,74 @@ test("existing registry tags are refused; authenticated specific 404 permits onl
   );
 });
 
+test("a version tag is accepted only when it names exactly this run's index", async () => {
+  const auth = { status: 200, body: { token: "fictional-registry-token" } };
+  const raw = '{"schemaVersion":2,"manifests":[]}';
+  const digest = `sha256:${createHash("sha256").update(raw).digest("hex")}`;
+  const type = "application/vnd.oci.image.index.v1+json";
+  const check = (reply, expected) =>
+    requireFree("fixture/repo", "1.2.3", "fixture", token, sequence(auth, reply).fetcher, expected);
+  await expect(check({ status: 200, raw, type }, digest)).resolves.toBe("same");
+  await expect(check({ status: 200, raw: `${raw} `, type }, digest)).rejects.toThrow(
+    /never replace a published image/,
+  );
+  // The bytes count, under an answer that says so: no other status, and no digest that is none.
+  await expect(check({ status: 206, raw, type }, digest)).rejects.toThrow(/HTTP 206/);
+  await expect(check({ status: 200, raw, type }, undefined)).rejects.toThrow(/already exists/);
+});
+
+test("a first latest needs a registry that names no latest and no other stable version", async () => {
+  const auth = { status: 200, body: { token: "fictional-registry-token" } };
+  const tags = (...names) => ({
+    status: 200,
+    body: { name: "fixture/repo-knowledge", tags: names },
+  });
+  const image = { repo: "Fixture/Repo-knowledge", version: "1.2.3" };
+  const ask = (...replies) => {
+    const mock = sequence(auth, ...replies);
+    return {
+      mock,
+      answer: requireFirstStableVersion(image, "fixture", token, mock.fetcher),
+    };
+  };
+  const signature = `sha256-${"a".repeat(64)}`;
+  const { mock, answer } = ask(missingManifest, tags(signature, "1.2.3-rc.1", "1.2.3"));
+  await expect(answer).resolves.toBeUndefined();
+  expect(mock.calls.map(({ url }) => url).slice(1)).toEqual([
+    "https://ghcr.io/v2/fixture/repo-knowledge/manifests/latest",
+    "https://ghcr.io/v2/fixture/repo-knowledge/tags/list?n=1000",
+  ]);
+  expect(new URL(mock.calls[0].url).searchParams.get("scope")).toBe(
+    "repository:fixture/repo-knowledge:pull,push",
+  );
+  for (const [latest, listed, message] of [
+    [{ status: 200, body: { schemaVersion: 2 } }, tags("1.2.3"), /has a tag latest already/],
+    [{ status: 403, body: missingManifest.body }, tags("1.2.3"), /HTTP 403/],
+    [missingManifest, tags("1.2.2", "1.2.3"), /not its only stable version \(1\.2\.2, 1\.2\.3\)/],
+    [missingManifest, tags("1.2.3-rc.1"), /not its only stable version \(none\)/],
+    [missingManifest, { status: 404, body: missingManifest.body }, /not fully listed/],
+    [missingManifest, { status: 200, body: {} }, /not fully listed/],
+    // A second page could hold another version.
+    [
+      missingManifest,
+      {
+        ...tags("1.2.3"),
+        link: '</v2/fixture/repo-knowledge/tags/list?last=1.2.3&n=1000>; rel="next"',
+      },
+      /not fully listed/,
+    ],
+  ])
+    await expect(ask(latest, listed).answer).rejects.toThrow(message);
+});
+
 test("standard access_token replies are accepted only without conflicting token fields", async () => {
   const mock = sequence(
     { status: 200, body: { access_token: "fictional-registry-token" } },
     missingManifest,
   );
-  await expect(
-    requireNoRegistryVersion("fixture/repo", "1.2.3", "fixture", token, mock.fetcher),
-  ).resolves.toEqual({ registryVersionAbsent: true });
+  await expect(requireFree("fixture/repo", "1.2.3", "fixture", token, mock.fetcher)).resolves.toBe(
+    "absent",
+  );
   expect(mock.calls).toHaveLength(2);
 });
 
@@ -133,7 +199,7 @@ test("registry auth failures never fall back to anonymous or infer absence", asy
   ]) {
     const mock = sequence(response);
     await expect(
-      requireNoRegistryVersion("fixture/repo", "1.2.3", "fixture", token, mock.fetcher),
+      requireFree("fixture/repo", "1.2.3", "fixture", token, mock.fetcher),
     ).rejects.toThrow(/authorization/);
     expect(mock.calls).toHaveLength(1);
   }
@@ -154,7 +220,7 @@ test("network failures, redirects, malformed JSON/content types and unknown resp
   }
   const registry = sequence(new Error("fictional offline"));
   await expect(
-    requireNoRegistryVersion("fixture/repo", "1.2.3", "fixture", token, registry.fetcher),
+    requireFree("fixture/repo", "1.2.3", "fixture", token, registry.fetcher),
   ).rejects.toThrow(/probe failed/);
   expect(registry.calls).toHaveLength(1);
 });
@@ -170,7 +236,7 @@ test("invalid repository/identity inputs request no credential or network operat
     requireNoGitHubRelease("fixture/repo", "v1.2.3", undefined, fetcher),
   ).rejects.toThrow();
   await expect(
-    requireNoRegistryVersion("fixture/repo", "1.2.3/other", "fixture", token, fetcher),
+    requireFree("fixture/repo", "1.2.3/other", "fixture", token, fetcher),
   ).rejects.toThrow();
   expect(calls).toBe(0);
 });

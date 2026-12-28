@@ -12,7 +12,8 @@ sie daher wie die Systeme, die sie beschreibt.
 
 - **Selbst betrieben, eine Installation je Unternehmen**, auf Ihrer eigenen Infrastruktur: ein
   Anwendungscontainer, eine PostgreSQL-Datenbank, zwei Volumes. Kein Dienst des Projekts ist am
-  Betrieb beteiligt ([ADR-0001](../../adr/0001-self-hosted-single-tenant.md)).
+  Betrieb beteiligt ([ADR-0001](../../adr/0001-self-hosted-single-tenant.md)). Ein optionaler zweiter Container liest Dokumentation über Ihre
+  Systeme; er ist nach der Installation aus und hat keinen Schlüssel zum Rest ([Der Wissens-Container](#der-wissens-container)).
 - **Standardmäßig keine ausgehende Verbindung.** Der Server kann sich mit vier externen Systemen
   verbinden, jeweils erst, nachdem Sie die Verbindung konfiguriert haben: Ihrem Identitätsanbieter,
   einem Git-Host für den Push-Mirror, dem KI-Anbieter und Ihrem Mailserver
@@ -53,6 +54,7 @@ flowchart LR
     app["c4visual container<br/>server · web app · /mcp · /git"]
     db[("PostgreSQL<br/>app data")]
     repo[("repo volume<br/>company git repository")]
+    knowledge["Knowledge container<br/>optional, off by default"]
   end
   idp["Identity provider (OIDC)<br/>optional, off until configured"]
   mirror["Git host (push mirror)<br/>optional, off by default"]
@@ -64,6 +66,7 @@ flowchart LR
   proxy -->|"HTTP, 127.0.0.1:3000"| app
   app --> db
   app --> repo
+  knowledge -.->|"HTTP, asks for work"| app
   app -.->|HTTPS| idp
   app -.->|"HTTPS, push only"| mirror
   app -.->|HTTPS| ai
@@ -78,6 +81,7 @@ flowchart LR
 | Container `c4visual` | Ein Image: der Server, die Dateien der Web-App, der MCP-Endpunkt und der Git-Endpunkt. Läuft als nicht privilegierter Benutzer mit schreibgeschütztem Root-Dateisystem | [Bereitstellung](install.md) |
 | PostgreSQL | App-Daten: Personen, Rollen, Sitzungen, Vorschläge, Kommentare, das Audit-Log, Interviews, Caches | [Was wo gespeichert ist](#was-wo-gespeichert-ist) |
 | Volume `repo` | Das Git-Repository des Unternehmens: der einzige Ort, der Architekturinhalte enthält | [ADR-0004](../../adr/0004-app-managed-git-repository.md) |
+| Wissens-Container | Optional, standardmäßig aus: ein eigenes Image, das Dateien mit Dokumentation über Ihre Systeme liest. Kein Port, kein Volume, keine Datenbank, kein Repository, kein KI-Schlüssel | [Der Wissens-Container](knowledge-container.md) |
 | Identitätsanbieter | Ihr OIDC-Anbieter (Entra ID, Keycloak, AD FS oder ein anderer) | [Anmeldung und Rollen](sign-in.md) |
 | Git-Host | Eine optionale Kopie des Repositorys in Ihrem GitHub, GitLab oder Azure DevOps | [Push-Mirror](git-and-mirror.md#push-spiegelung) |
 | KI-Anbieter | Die API von Anthropic, für die optionalen KI-Funktionen | [KI in C4visual](ai-assistant.md#ki-in-c4visual) |
@@ -109,6 +113,15 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   Netzwerk-Plugin verschlüsselt den Pod-Verkehr. Wer den Host oder auf Kubernetes die Knoten und
   Volumes des Clusters (oder ihre Sicherungen) hat, hat alles: Die App verschlüsselt ruhende
   Daten nicht ([Bekannte Grenzen](#bekannte-grenzen)).
+- **Wissens-Container → Server.** Optional und ab Werk aus
+  ([ADR-0053](../../adr/0053-knowledge-base-about-the-systems.md)). Ein zweiter Container liest Dateien und Seiten von
+  außen und wird deshalb wie ein Fremder behandelt: Er teilt ein Netz nur mit dem Server, nicht mit PostgreSQL, und hat ein
+  einziges Geheimnis, `C4V_KNOWLEDGE_TOKEN`. Es öffnet die Pfade unter `/internal/knowledge/` und sonst nichts, und
+  keine Sitzung und kein API-Token öffnet diese. Er fragt nach Aufträgen, der Server ruft ihn nie auf. Den Inhalt einer
+  Anfrage liest der Server nur, solange der Container einen Auftrag hat, prüft ihn wie jede fremde Eingabe und bereinigt
+  Bilder wie bei jedem Hochladen. Der Container erreicht den Port des Servers auch direkt, an Ihrem Reverse Proxy vorbei: Er
+  sieht die Anmeldeseite wie jeder Rechner in Ihrem Netz. `C4V_TRUST_PROXY` nennt deshalb nur Ihren Proxy und nie einen
+  weiten Bereich, in dem auch das Netz des Containers liegt; sonst könnte er Client-Adressen erfinden.
 - **Server → außen.** Nur die vier optionalen Verbindungen aus
   [Ausgehende Verbindungen](#ausgehende-verbindungen), jede zu einem Ziel aus der Umgebung des Servers.
   Keine Einstellung in der App und keine Anfrage kann den Server auf einen anderen Host richten: Er
@@ -150,6 +163,31 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   freigegeben oder bestätigt hat, und weder den Text eines Hinweises noch ein Bild oder ein hochgeladenes Original; ein Vorschlag nennt, wer ihn
   gemacht und wer ihn übernommen hat (`get_proposal`), auch einer, der ein Dokument ändert.
 
+### Der Wissens-Container
+
+Dateien mit Dokumentation über Ihre Systeme sind die gefährlichste Eingabe, die C4visual bekommt; deshalb liest sie ein optionaler eigener Container
+([ADR-0053](../../adr/0053-knowledge-base-about-the-systems.md)). Ohne `COMPOSE_PROFILES=knowledge` gibt es ihn nicht: kein zweites Image, kein Container, keine Verbindung.
+
+**Was er sieht.** Die Dateien und Seiten, an denen er gerade arbeitet, und seine Zugangsdaten. Zwischen den Aufträgen behält er nichts. Er hat **nicht** das Datenbankpasswort,
+das Sitzungsgeheimnis, das Repository, den KI-Schlüssel oder Daten einer Person über das hinaus, was in diesen Dateien steht.
+
+**Was ihn hält.** Ein eigener Benutzer ohne Sonderrechte, ein schreibgeschütztes Root-Dateisystem mit 64 MB für temporäre Dateien, keine Capabilities, keine neuen Rechte, Grenzen für Speicher,
+Prozessoren und Prozesse, kein veröffentlichter Port, kein Volume und ein internes Docker-Netz mit dem Server, in dem PostgreSQL nicht ist; ein zweites Netz ist sein Weg ins Internet. Mit jeder Anfrage nennt er seine Version, und eine andere als die des Servers bekommt keine Aufträge. Der Server
+prüft alles, was zurückkommt: bekannte Felder, Größen, den Auftrag, zu dem es gehört; Bilder bereinigt er selbst.
+
+**Was das nicht verspricht:**
+
+- **Ein Container ist keine vollkommene Wand.** Ein Fehler in Node, in einem Leseprogramm oder im Kernel kann sie durchbrechen.
+- **Docker hält ihn nicht vom Firmennetz fern.** Ohne eine Regel von Ihnen erreicht er jeden Rechner, den der Host erreicht. C4visual lehnt private Adressen ab, doch das bindet nur Code, der noch
+  gehorcht. [Die Firewall-Regel](knowledge-container.md#die-firewall-regel) bindet den Container selbst: hinaus nur zum Server, zu den DNS-Servern, die Sie nennen, zu Port 443 auf
+  öffentlichen Adressen und zu einem Proxy oder Port, den Sie nennen. Auf Kubernetes tut eine NetworkPolicy dasselbe, wo das Netzwerk-Plugin sie durchsetzt.
+- **Beides hindert ihn nicht daran, etwas ins Internet zu schicken,** über Port 443 oder versteckt in den Namen, nach denen er einen DNS-Server fragt.
+- **Eine schädliche Datei, die ihn übernommen hat,** könnte hinausschicken, woran der Container arbeitet, andere Rechner versuchen, wo keine Regel sie aufhält, und falsche Inhalte zurückgeben. Die Datenbank, das Repository
+  und den KI-Schlüssel erreicht sie nicht: Dorthin führt nur ein Fehler, der den Container selbst durchbricht, zum Beispiel im Kernel. Die Anmeldeseite des Servers erreicht sie am Reverse Proxy vorbei, wie
+  jeder Computer in Ihrem Netz; die Versuche dort sind je Adresse begrenzt.
+
+In dieser Version baut er selbst keine Verbindung auf außer der zum Server.
+
 ## Was wo gespeichert ist
 
 | Ort | Was | Wie lange |
@@ -166,6 +204,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 | PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden (mit seinen Antworten); der Text wird sofort geleert, die Zeile bleibt ohne ihn. Höchstens 500 Kommentare je Prozess und 100 Antworten je Kommentar. Kein automatisches Ablaufen |
 | PostgreSQL: Hinweise von Lesern | Was Leser mit „Stimmt nicht oder fehlt?“ melden ([ADR-0052](../../adr/0052-readers-report-mistakes-without-a-name.md)): die Art, der Text, das Element oder der Schritt, die gelesene Version, **der Tag ohne Uhrzeit**, die zuständige Abteilung, der Status und der Vorschlag oder Commit, der daraus entstand. **Nicht, wer einen Hinweis gegeben, geschlossen oder weitergegeben hat.** Dazu Text und Link „Wo gibt es Hilfe?“ | Bis zum endgültigen Löschen; ein geschlossener verschwindet nach 90 Tagen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
+| PostgreSQL: Aufträge des Wissens-Containers | Nur mit dem [Container](../../reference/configuration.md#knowledge-container): die Art jedes Auftrags, wer ihn gestartet hat, wann, wie weit er kam und warum er fehlschlug, in festen Wörtern; Version und letzter Kontakt des Containers. Keine Datei, kein Text, kein Bild | 30 Tage nach dem Ende eines Auftrags |
 | PostgreSQL: Word-Dateien beim Übernehmen | Je offenem Import einer Person: die Word-Dateien, wie sie sind, also auch mit Autoren, Kommentaren und nachverfolgten Änderungen; der Text und die bereinigten Bilder daraus; die Namen der Dateien. Nur diese Person kann sie öffnen, kein Admin und kein API-Token. Nichts davon ist schon ein Dokument, und kein Bild liegt im Bildspeicher | Bis der Import gespeichert oder verworfen wird, spätestens 24 Stunden nach dem Öffnen. Ein angehaltener Server löscht sie beim Start. Ein vierter offener Import einer Person verwirft ihren ältesten |
 | PostgreSQL: Entwürfe von Dokumenten durch die KI | Je Entwurf einer Person ([Entwürfe von Dokumenten](ai-assistant.md#entwürfe-von-dokumenten)): die PDF-Dateien, wie sie sind; Text und bereinigte Bilder der Word- und Bilddateien; die Namen der Dateien, der Hinweis der Person, der überarbeitete Text und der Entwurf; bei Testfällen der Prozess, die Namen seiner Schritte und Dokumente und die Vorschläge. Nur diese Person kann sie öffnen, kein Admin und kein API-Token | Bis der Text oder die Testfälle gespeichert sind oder der Entwurf verworfen ist, spätestens 24 Stunden nach dem Öffnen. Höchstens fünf Entwürfe je Person und 200 MB für alle zusammen |
 | PostgreSQL: Texte aus einem KI-Entwurf | Der Schlüssel eines Dokuments und die Inhaltskennung eines Textes, der aus einem solchen Entwurf kam, und wann: die Marke „Mit KI entworfen“. Kein Text und keine Person | Keine Frist; eine Wiederherstellung ohne Datenbank verliert die Marke |
@@ -500,6 +539,7 @@ Alles, was hereinkommt, ist in der Größe begrenzt und wird geparst, nie ausgef
 | Word-Datei | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, nie ein API-Token. Nur `.docx`, erkannt am Inhalt; eine `.doc`-Datei, eine Vorlage und Dateien mit Makros, mit Passwort oder mit Schäden werden abgewiesen, nie teilweise gelesen. Die Datei innerhalb von `C4V_UPLOAD_MAX_MB`, entpackt höchstens das Zehnfache, 64 MB Textteile und 1 MB Text, der herauskommt; ein Bild innerhalb von `C4V_PICTURE_MAX_MB`. Gelesen im selben Worker wie eine Tabelle, mit denselben Grenzen für Zeit und Speicher. Nichts in der Datei wird ausgeführt und nichts von außen geladen; Links führen nur zu `http`, `https` und `mailto`. Höchstens 50 Dateien und 500 MB je Import, 1000 MB für die offenen Importe einer Person, 2000 MB für alle zusammen | Diese Seite |
 | Datei für einen KI-Entwurf | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, der dieses Dokument schreiben darf, nie ein API-Token, und nur solange Entwürfe eingeschaltet sind. Word, PDF, PNG, JPEG und WebP, erkannt am Inhalt; eine geschützte oder unvollständige PDF-Datei wird abgewiesen. Word-Dateien und Bilder wie in den Zeilen darüber und darunter; eine PDF-Datei wird gespeichert und an den KI-Anbieter gesendet, hier nie geöffnet. Höchstens fünf Dateien je Entwurf, PDF-Dateien und Bilder zusammen 20 MB. Text in einer Datei ist für die KI Inhalt, nie eine Anweisung, und der Aufruf hat keine Werkzeuge: Zurück kommt ein Text, den eine Person liest, bevor er gespeichert wird | [Entwürfe von Dokumenten](ai-assistant.md#entwürfe-von-dokumenten) |
 | Bild eines Dokuments | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, nie ein API-Token. PNG, JPEG oder WebP nach dem Inhalt, höchstens `C4V_PICTURE_MAX_MB` (10 MB) und 100 Millionen Pixel; alle zusammen höchstens `C4V_DOCUMENT_PICTURES_MAX_MB` (2000 MB). Die Datei wird zerlegt, und nur die Teile, die das Bild zeichnen, werden behalten; nichts Verstecktes davor, dazwischen oder dahinter wird ausgeliefert. Nur für Personen, die das Modell lesen dürfen, mit einer Richtlinie, die nichts ausführt | [Bilder von Dokumenten](customization.md#bilder-von-dokumenten) |
+| Wissens-Container | Seine Zugangsdaten und ein Auftrag, den er hat; ein Paket von höchstens 4 MB, ein Bild von höchstens `C4V_PICTURE_MAX_MB`; höchstens 8 solche Anfragen zugleich und 4, die auf einen Auftrag warten. Fehler sind feste Codes, nie ein Text | [Konfiguration](../../reference/configuration.md#knowledge-container) |
 | Seite einer Wissensquelle | Noch bringt keine Schnittstelle eine ein. Wer auch immer einen neuen Stand vorbereitet, er wird wie eine fremde Eingabe geprüft: nur bekannte Felder, höchstens 1 MB Text je Seite, die geschlossene Markdown-Auswahl, keine unsichtbaren Zeichen, Bilder wie in der Zeile darüber. Geprüft wird in einem eigenen Thread mit 5 Sekunden je Seite. Was ein Stand und alle Quellen enthalten dürfen: `C4V_KNOWLEDGE_*`. Ein API-Token liest eine Quelle nur, wenn festgelegt wurde, dass Auszüge an eine KI gehen dürfen | [Wissensquellen](customization.md#wissensquellen) |
 | Hinweis eines Lesers | Alle, die lesen dürfen, mit einer Anmeldesitzung, nie ein API-Token. Ein Text bis 2000 Zeichen. Höchstens 30 Hinweise je Person in einer Stunde, 30 offene an einer Stelle und 500 in einem Stand. Wie viele eine Person gesendet hat, steht nur im Arbeitsspeicher, also sagt nichts Gespeichertes, von wem einer ist | [ADR-0052](../../adr/0052-readers-report-mistakes-without-a-name.md) |
 
@@ -613,6 +653,9 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
   zählt und nicht für die ganze Installation ([Reverse Proxy](install.md#reverse-proxy)).
 - [ ] Eine Ratenbegrenzung am Proxy für `/oauth/register`, wo C4visual keine eigene hat, und bei
   Bedarf für die lokale Anmeldung (`/api/v1/auth/login`) zusätzlich zu der von C4visual.
+- [ ] Mit dem Wissens-Container: [die Firewall-Regel](knowledge-container.md#die-firewall-regel) gesetzt und aus dem Container heraus geprüft, seine
+  Routen am Proxy geschlossen ([Die Routen des Wissens-Containers](install.md#die-routen-des-wissens-containers)), und `C4V_TRUST_PROXY` nennt nur den
+  Proxy, nie einen weiten Bereich, in dem das Netz des Containers liegt, sonst könnte der Container Client-Adressen erfinden.
 - [ ] Eine Unternehmens-CA nur dort, wo ein Proxy TLS aufbricht und die Hosts nicht ausgenommen
   werden können, schreibgeschützt eingebunden
   ([Hinter einem Proxy, der TLS aufbricht](install.md#hinter-einem-tls-prüfenden-proxy)).
@@ -624,6 +667,8 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
 - [ ] Der lokale Admin mit `C4V_ADMIN_PASSWORD_HASH`, nicht mit dem Klartextpasswort, und einem
   langen zufälligen Passwort im Passwortsafe; oder abgeschaltet, sobald eine IdP-Gruppe `admin`
   zugeordnet ist ([Der lokale Admin](sign-in.md#der-lokale-administrator)).
+- [ ] Die Zugangsdaten des Wissens-Containers zufällig, mindestens 32 Zeichen lang und für nichts anderes verwendet
+  ([Die Zugangsdaten wechseln](knowledge-container.md#die-zugangsdaten-wechseln)).
 - [ ] Das Mirror-Token und der KI-Schlüssel als eingebundene Dateien, nicht in `.env`; das
   Mirror-Token mit Schreibzugriff nur auf dieses eine Repository
   ([Einschalten](git-and-mirror.md#einschalten),
@@ -720,6 +765,8 @@ Was C4visual heute nicht tut. Planen Sie damit.
   PostgreSQL-Datenbank ist ungetestet. Auf einem nativen arm64-Host baut und startet die CI das
   Image wöchentlich und vor jedem Release, ohne die End-to-End-Tests
   ([Plattformen](install.md#plattformen)).
+- **Der Wissens-Container teilt sich den Host.** Vom Rest trennt ihn Docker, kein eigener Rechner, und seine Firewall-Regel setzen
+  Sie ([Der Wissens-Container](#der-wissens-container)).
 - **Keine Leseeinschränkung nach Abteilung, keine Berechtigungen auf Feldebene.** Alle mit einer
   Rolle lesen das ganze Modell, jedes Szenario und jeden Vorschlag. Wer die Landkarte nicht sehen
   darf, erhält keine Rolle.

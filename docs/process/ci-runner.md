@@ -285,8 +285,10 @@ checked against its SHA-256, the node image by digest), loads the image into it 
 base with an overlay of throwaway secrets in a namespace under the Pod Security Standard
 `restricted`. It reaches the server through a NodePort that kind publishes on `127.0.0.1` and
 checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
-over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
-node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
+over `/git` with an API token, a restart and a second clone. Then it adds the optional component of the
+knowledge container (ADR-0053) to the running install and checks from inside what its NetworkPolicy, which kind
+enforces, lets it reach; `kubectl` is the one inside the kind
+node (`docker exec`). The script deletes the cluster and the images, passed or failed; the job's
 last step deletes them again after a cancelled run and trims the build cache to 15 GB. Locally
 `--render-only` stops after the render and the validation; `--cluster`, `--image` and `--port` keep
 parallel runs apart ([workflow.md](workflow.md#3-work)).
@@ -315,17 +317,17 @@ green on its commit (`REQUIRED_CI`, [release.md](release.md)).
 ## The weekly image scan
 
 `.github/workflows/images.yml` runs every Monday at 04:17 UTC and by hand ("Run workflow" on
-`main`). It rebuilds the image without the layer cache, then runs Trivy
+`main`). It rebuilds both images, the server's and the knowledge container's, without the layer cache of their own stages, then runs Trivy
 (`ci-images/trivy/Dockerfile`, pinned by digest) as a container in the runner's Docker daemon, which
 it reaches through the daemon's socket (on the archive's runners through `127.0.0.1:2375`). A HIGH
-or CRITICAL finding with a fix fails the run; compose.yaml's PostgreSQL image is reported only. Both
+or CRITICAL finding with a fix in either fails the run; compose.yaml's PostgreSQL image is reported only. The
 reports are kept for 30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that
 fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
 
-**The job `arm64`** of the same workflow builds the image on GitHub's native arm64 runner
+**The job `arm64`** of the same workflow builds both images on GitHub's native arm64 runner
 (`ubuntu-24.04-arm`, free for public repositories, so only on `c4visual/c4visual`) and runs
 `scripts/docker-smoke.mjs` on it: `compose.yaml` with its health, sign-in, upload, git, backup and
-restore checks, then the quick start. `release.yml` only builds the arm64 image, under emulation. A
+restore checks, then the quick start. `release.yml` only builds the arm64 images, under emulation. A
 release needs both jobs green on its commit (`REQUIRED_IMAGES` in `scripts/release.mjs`). It costs
 no pull request any time.
 

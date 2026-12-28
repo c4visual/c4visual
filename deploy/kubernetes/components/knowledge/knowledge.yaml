@@ -1,0 +1,158 @@
+# The knowledge container, as compose.yaml's `knowledge` service: it asks the server for jobs, so nothing
+# ever connects to it and it has no Service. No volume, no database, no repository, no AI key.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: c4visual-knowledge
+  labels:
+    app.kubernetes.io/name: c4visual
+    app.kubernetes.io/component: knowledge
+    app.kubernetes.io/part-of: c4visual
+spec:
+  # Exactly one: the server knows one knowledge container.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: c4visual
+      app.kubernetes.io/component: knowledge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: c4visual
+        app.kubernetes.io/component: knowledge
+        app.kubernetes.io/part-of: c4visual
+    spec:
+      # No access to the cluster's API, and no list of its Services in the environment.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # compose.yaml's `init: true`: the pod's pause process reaps the process each file is read in.
+      shareProcessNamespace: true
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        # The image's user `node`.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: knowledge
+          # Always the server's version: the server gives another one no job. A release moves both tags
+          # (scripts/version.test.mjs); pin the digest KNOWLEDGE-IMAGE-DIGEST of the release in your
+          # overlay (`images:`) beside the server's.
+          image: ghcr.io/c4visual/c4visual-knowledge:0.6.2
+          env:
+            - name: C4V_KNOWLEDGE_SERVER_URL
+              value: http://c4visual:3000
+            - name: C4V_KNOWLEDGE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: c4visual-secrets
+                  key: C4V_KNOWLEDGE_TOKEN
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # The image's HEALTHCHECK: it fails when the container's own work stands still or it has no
+          # credential, never because the server is away.
+          livenessProbe:
+            exec:
+              command: ["node", "health.mjs"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # compose.yaml's limits. The number of processes is limited by the node (`podPidsLimit` of its
+          # kubelet), not here.
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+      volumes:
+        # In memory and inside the memory limit, as compose.yaml's tmpfs.
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+---
+# What the container may reach, where the cluster's network plugin enforces policies: the cluster's DNS, the
+# server, and port 443 on public addresses. Nothing may connect to it. Not PostgreSQL, not the company network,
+# and not the cluster's API unless that has a public address, as on many managed clusters (the pod has no token for it). Another port or a proxy: a policy of your own beside this one, since policies add up
+# (docs/operate/knowledge-container.md, "Kubernetes").
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: c4visual-knowledge
+  labels:
+    app.kubernetes.io/name: c4visual
+    app.kubernetes.io/component: knowledge
+    app.kubernetes.io/part-of: c4visual
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: c4visual
+      app.kubernetes.io/component: knowledge
+  policyTypes:
+    - Ingress
+    - Egress
+  # No `ingress` rule: nothing gets in.
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: c4visual
+              app.kubernetes.io/component: server
+      ports:
+        - port: 3000
+          protocol: TCP
+    - to:
+        # Every address but the private, shared, local, test, multicast and reserved ones.
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.0.2.0/24
+              - 192.88.99.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 198.51.100.0/24
+              - 203.0.113.0/24
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+        # Global unicast without the transition ranges, which can carry a private IPv4 address.
+        - ipBlock:
+            cidr: 2000::/3
+            except:
+              - 2001::/23
+              - 2001:db8::/32
+              - 2002::/16
+              - 3fff::/20
+      ports:
+        - port: 443
+          protocol: TCP

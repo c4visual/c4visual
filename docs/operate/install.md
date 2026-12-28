@@ -13,6 +13,7 @@ configuring anything, take the [quick start](../getting-started/quick-start.md).
 |---|---|
 | `c4visual` service | One image: the API server, the web app, the MCP endpoint (`/mcp`) and the git endpoint (`/git/c4visual.git`), plus `git` (2.38 or newer; the server refuses to start with an older one). Node 24 on Debian, runs as the unprivileged user `node` (uid 1000) with a read-only root file system. Listens on port 3000; health check on `/api/v1/health` |
 | `postgres` service | PostgreSQL 17: users, role assignments and mappings, sessions, API tokens, proposals, the audit log, caches |
+| `knowledge` service | Optional, off by default: a second image that reads documentation about your systems for the knowledge base ([The knowledge container](knowledge-container.md)). An install that does not switch it on neither pulls nor starts it |
 | `repo` volume | `/data/repo`, the company repository (bare git): **the source of truth** for all architecture content |
 | `postgres` volume | The database files |
 | Reverse proxy (yours) | TLS termination (Caddy, nginx, IIS with ARR, Traefik), forwards to `127.0.0.1:3000`; see [Reverse proxy](#reverse-proxy) |
@@ -289,7 +290,8 @@ cosign verify \
 It prints the verified signature with the image's digest, the same as the release's asset
 `IMAGE-DIGEST`. To run exactly that digest, name it in `.env`:
 `C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<digest>`. A release tag is never moved
-or reused.
+or reused. The image of the [knowledge container](knowledge-container.md) is checked the same way under its name,
+`ghcr.io/c4visual/c4visual-knowledge`; its digest is the asset `KNOWLEDGE-IMAGE-DIGEST`.
 
 The tag `latest` is the one that moves: it names the newest stable release, never a release
 candidate. It is for container platforms that find an update by watching one tag, such as Unraid. For a
@@ -683,6 +685,57 @@ in a `location`, see above); a second `content-security-policy` or an `x-frame-o
 from a hardening snippet at the proxy. In PowerShell, call `curl.exe -sI ...` (plain `curl` is
 an alias of `Invoke-WebRequest` in Windows PowerShell 5.1).
 
+### The knowledge container's routes
+
+Only with the optional [knowledge container](knowledge-container.md). It asks the server for work below `/internal/knowledge/`, inside the host, and
+never through the proxy. Those routes open to its credential only; closing them at the proxy keeps everybody else from even trying. Add to the
+example you use:
+
+**Caddy**, before `reverse_proxy`:
+
+```caddy
+	respond /internal/* 404
+```
+
+**Traefik**, the router's rule in `c4visual.yml`:
+
+```yaml
+      rule: Host(`c4visual.example.com`) && !PathPrefix(`/internal/`)
+```
+
+**nginx**, beside the other `location` blocks:
+
+```nginx
+  location /internal/ {
+    return 404;
+  }
+```
+
+**IIS**, as the first rule in `web.config` (untested on a real IIS server, like the example):
+
+```xml
+           <rule name="Knowledge container" stopProcessing="true">
+             <match url="^internal/" />
+             <action type="CustomResponse" statusCode="404" statusReason="Not Found" statusDescription="Not Found" />
+           </rule>
+```
+
+Check it from another machine. It must answer 404, and `docker compose logs c4visual` shows no request:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://c4visual.example.com/internal/knowledge/jobs/wait
+```
+
+**Large files for the container.** Once files can be uploaded for it, they go through the proxy and the server to the container, up to 100 MB each. C4visual stores
+such a file nowhere, but a proxy may:
+
+- **nginx** refuses it with 413 at the example's limit, and with a higher limit alone it collects the whole file on its own disk first. Set
+  `client_max_body_size 110m;` for the server, and add `proxy_request_buffering off;` to `location /`, as `location /git/` has it.
+- **Caddy and Traefik** pass it on as it arrives with the examples above.
+- **IIS:** the example's limit of 128 MB is enough. We have not checked whether IIS puts the file on its disk for a moment.
+
+Tried with a file of 100 MB through nginx, Caddy and Traefik.
+
 ## MCP sign-in
 
 MCP clients such as Claude, Claude Code and VS Code connect to `<C4V_PUBLIC_URL>/mcp` with the
@@ -867,6 +920,7 @@ bundle, resources) that names the base of the release it runs. There is no Helm 
 | Service `c4visual-postgres` | Headless: the server reaches the database as `c4visual-postgres:5432` |
 | NetworkPolicy `c4visual-postgres` | Only the server's pod reaches PostgreSQL (where the cluster's network plugin enforces policies) |
 | ConfigMap `c4visual-config` | Every non-secret variable of `compose.yaml`, empty ([`config.env`](../../deploy/kubernetes/base/config.env)); empty counts as unset, as in `.env` |
+| Component `knowledge` | **Optional, not in the base:** the knowledge container as a Deployment without a Service, with a NetworkPolicy of its own ([The knowledge container](knowledge-container.md#kubernetes)) |
 | Secret `c4visual-secrets` | **Not in the base.** You create it; [`secret.example.yaml`](../../deploy/kubernetes/base/secret.example.yaml) names its keys: `POSTGRES_PASSWORD`, `C4V_SESSION_SECRET`, the local admin's password or hash, and the secrets of OIDC, the mirror, mail and the AI provider |
 
 The base has no namespace, no ingress (installs differ; an example follows) and no
@@ -1169,7 +1223,8 @@ PostgreSQL major changes the StatefulSet's image and needs the dump and restore 
 ## Upgrade
 
 On Kubernetes, the steps are those of [Upgrade on Kubernetes](#upgrade-on-kubernetes); read the
-release notes the same way.
+release notes the same way. With the [knowledge container](knowledge-container.md#upgrade-both-together) switched on, the steps below take
+both images; without it there is nothing to do for it.
 
 Before you upgrade, read the new release's entry in the [changelog](changelog.md): it names the
 steps an upgrade needs, such as a setting to change before the new version starts. From the
