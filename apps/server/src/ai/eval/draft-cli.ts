@@ -98,7 +98,6 @@ export async function draftCaseInput(
               hash: createHash("sha256").update(content).digest("hex"),
               type: "image/png",
               content,
-              chosen: true,
             };
           }),
         );

@@ -2003,7 +2003,7 @@
       "discard": {
         "confirm": "Discard",
         "keep": "Keep",
-        "text": "The draft and the uploaded files are deleted.",
+        "text": "The draft, the uploaded files and your changes to it are deleted.",
         "title": "Discard the draft?"
       },
       "errors": {
@@ -2060,11 +2060,12 @@
       "list": {
         "discard": "Discard",
         "discardNamed": "Discard draft: {{name}}",
-        "help": "Only you can see them. They are deleted after 24 hours at the latest.",
+        "help": "Only you can see them. The server deletes them after 24 hours at the latest. What you have already changed stays in this browser.",
         "in": "in {{ref}}",
         "open": "Open",
         "openNamed": "Open draft: {{name}}",
         "state": {
+          "browser": "only in this browser now",
           "failed": "not made",
           "open": "not sent yet",
           "ready": "ready",
@@ -2092,6 +2093,7 @@
         "count": "Counting the tokens already sends this content.",
         "element": "the system or interface with its name and description",
         "files": "the files above with their names",
+        "filesTicked": "the files above with their names, of the pictures only the ticked ones",
         "guide": "More in the guide",
         "kept": "Anthropic keeps requests for a time of its own.",
         "leftOut": "Not sent:",
@@ -2121,8 +2123,8 @@
         "unplaced": "Pictures the text does not show"
       },
       "pictures": {
-        "help": "The draft may show the ticked pictures. Untick those with names or customer data on them.",
-        "notSent": "too large for the AI, but it can be inserted",
+        "help": "The ticked pictures go to the AI, and the draft may show them. Untick those with names or customer data on them: they are not sent.",
+        "notSent": "too large or one too many for the AI, but it can be inserted",
         "of": "Picture {{number}} from {{file}}",
         "pdf": "Pictures inside a PDF file cannot be used. Upload a screenshot instead.",
         "title": "Pictures for the draft"

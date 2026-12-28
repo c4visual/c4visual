@@ -124,10 +124,43 @@ export type DocumentDraftFullDetails = z.infer<typeof DocumentDraftFullDetails>;
 
 /** A picture of an uploaded file that may go into the text. */
 export const DocumentDraftPicture = UploadedPicture.extend({
-  /** `false`: too large for the provider or beyond `pictures`, so the AI does not see it; it can still be inserted. */
-  sent: z.boolean(),
+  /** The person's choice of the last start; `true` before the first one. One that is not chosen is never sent. */
+  chosen: z.boolean(),
 });
 export type DocumentDraftPicture = z.infer<typeof DocumentDraftPicture>;
+
+/**
+ * The pictures of a draft that the provider gets: of those that are `chosen`, in their order, as many as its limits and
+ * those of one request take. The server sends by it and the page says by it which ones the AI does not see.
+ */
+export function draftPicturesSent(
+  files: readonly {
+    readonly type: (typeof DOCUMENT_DRAFT_FILE_TYPES)[number];
+    readonly bytes: number;
+    readonly pictures: readonly Pick<UploadedPicture, "hash" | "width" | "height" | "bytes">[];
+  }[],
+  chosen: (hash: string) => boolean,
+  limits: Readonly<Record<"pictures" | "sentBytes", number>> = DOCUMENT_DRAFT_LIMITS,
+): Set<string> {
+  const pdfs = files.filter(({ type }) => type === "pdf");
+  const { pictureBytes, pictureSide, manyPictures, manySide } = DOCUMENT_DRAFT_LIMITS;
+  const pick = (side: number) => {
+    let bytes = pdfs.reduce((sum, file) => sum + file.bytes, 0);
+    const sent = new Set<string>();
+    for (const picture of files.flatMap(({ pictures }) => pictures)) {
+      const { hash } = picture;
+      if (!chosen(hash) || sent.has(hash) || sent.size === limits.pictures) continue;
+      if (picture.bytes > pictureBytes || Math.max(picture.width, picture.height) > side) continue;
+      if (bytes + picture.bytes > limits.sentBytes) continue;
+      bytes += picture.bytes;
+      sent.add(hash);
+    }
+    return sent;
+  };
+  const sent = pick(pictureSide);
+  // With many blocks in one request the provider takes smaller pictures only.
+  return sent.size + pdfs.length > manyPictures ? pick(manySide) : sent;
+}
 
 export const DOCUMENT_DRAFT_FILE_TYPES = ["word", "pdf", "picture"] as const;
 
@@ -149,7 +182,7 @@ export type DocumentDraftFile = z.infer<typeof DocumentDraftFile>;
  */
 export const StartDocumentDraftRequest = z.strictObject({
   note: z.string().max(DOCUMENT_DRAFT_LIMITS.note),
-  /** The pictures the text may show. */
+  /** The pictures that are sent and that the text may show. The others stay here. */
   pictures: z.array(PictureHash).max(2000),
   /** The language of a new text; a revision keeps the one it is written in. */
   locale: UiLocale,

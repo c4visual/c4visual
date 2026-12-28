@@ -86,8 +86,14 @@ export function registerDocumentDraftRoutes(
     return undefined;
   });
 
-  addContractRoute(app, API.markAiTexts, async ({ body }) => {
-    await drafts.mark(body.texts);
-    return undefined;
-  });
+  addContractRoute(
+    app,
+    API.markAiTexts,
+    async ({ body }, request) => {
+      await drafts.mark(principalOf(request), body.texts);
+      return undefined;
+    },
+    // The texts of a save, as the save takes them.
+    { bodyLimit: uploads.maxBytes * 2 + BODY_OVERHEAD },
+  );
 }

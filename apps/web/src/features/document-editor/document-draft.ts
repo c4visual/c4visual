@@ -26,6 +26,7 @@ const Draft = z.object({
   /** The text the work started from; `null` for a new document or one in another system. */
   base: z.string().nullable(),
   text: z.string(),
+  document: z.string().optional(),
 });
 
 export interface DocumentDraft {
@@ -33,6 +34,8 @@ export interface DocumentDraft {
   readonly value: DocumentValue;
   readonly base: string | null;
   readonly text: string;
+  /** Of a draft by the AI (#577): the document it revises, since its slot does not say it. */
+  readonly document?: string | undefined;
 }
 
 const SLOT = "document ";
@@ -47,6 +50,30 @@ function documentOf(slot: string, currentRef: string): string | undefined {
   if (!slot.startsWith(SLOT)) return undefined;
   const [ref, page, key] = JSON.parse(slot.slice(SLOT.length)) as string[];
   return ref === currentRef && page === "edit" ? key : undefined;
+}
+
+/** What is written on a draft of the AI is kept apart: it never takes the place of what the person began by hand. */
+export const aiDraftSlot = (currentRef: string, id: string) => draftSlot(currentRef, ["ai", id]);
+
+/** A text of the AI that was changed in this browser. */
+export interface KeptAiDraft extends FoundDraft {
+  /** Of the draft on the server, which may be gone. */
+  readonly id: string;
+  readonly currentRef: string;
+  readonly slot: string;
+}
+
+/** What this browser keeps of the user's drafts by the AI, the newest first. */
+export async function keptAiDrafts(drafts: Drafts, user: string): Promise<KeptAiDraft[]> {
+  const found = ((await drafts.list(user)) ?? []).flatMap((stored): KeptAiDraft[] => {
+    if (!stored.ref.startsWith(SLOT)) return [];
+    const [currentRef, page, id] = JSON.parse(stored.ref.slice(SLOT.length)) as string[];
+    const draft = foundIn(stored);
+    return page !== "ai" || currentRef === undefined || id === undefined || draft === null
+      ? []
+      : [{ ...draft, id, currentRef, slot: stored.ref }];
+  });
+  return found.sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : 0));
 }
 
 export interface FoundDraft {

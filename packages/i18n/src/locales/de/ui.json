@@ -2003,7 +2003,7 @@
       "discard": {
         "confirm": "Verwerfen",
         "keep": "Behalten",
-        "text": "Der Entwurf und die hochgeladenen Dateien werden gelöscht.",
+        "text": "Der Entwurf, die hochgeladenen Dateien und Ihre Änderungen daran werden gelöscht.",
         "title": "Entwurf verwerfen?"
       },
       "errors": {
@@ -2060,11 +2060,12 @@
       "list": {
         "discard": "Verwerfen",
         "discardNamed": "Entwurf verwerfen: {{name}}",
-        "help": "Nur Sie sehen sie. Nach spätestens 24 Stunden werden sie gelöscht.",
+        "help": "Nur Sie sehen sie. Nach spätestens 24 Stunden löscht der Server sie. Was Sie schon geändert haben, bleibt in diesem Browser.",
         "in": "in {{ref}}",
         "open": "Öffnen",
         "openNamed": "Entwurf öffnen: {{name}}",
         "state": {
+          "browser": "nur noch in diesem Browser",
           "failed": "nicht entstanden",
           "open": "noch nicht gesendet",
           "ready": "fertig",
@@ -2092,6 +2093,7 @@
         "count": "Schon das Zählen der Tokens sendet diese Inhalte.",
         "element": "das System oder die Schnittstelle mit Name und Beschreibung",
         "files": "die Dateien oben mit ihren Namen",
+        "filesTicked": "die Dateien oben mit ihren Namen, von den Bildern nur die angehakten",
         "guide": "Mehr dazu in der Anleitung",
         "kept": "Anthropic bewahrt Anfragen eine Zeit lang selbst auf.",
         "leftOut": "Nicht gesendet wird:",
@@ -2121,8 +2123,8 @@
         "unplaced": "Bilder, die der Text nicht zeigt"
       },
       "pictures": {
-        "help": "Angehakte Bilder darf der Entwurf zeigen. Nehmen Sie Bilder heraus, auf denen Namen oder Kundendaten stehen.",
-        "notSent": "zu groß für die KI, lässt sich aber einfügen",
+        "help": "Angehakte Bilder gehen an die KI, und der Entwurf darf sie zeigen. Nehmen Sie Bilder heraus, auf denen Namen oder Kundendaten stehen: Sie werden nicht gesendet.",
+        "notSent": "zu groß oder zu viele für die KI, lässt sich aber einfügen",
         "of": "Bild {{number}} aus {{file}}",
         "pdf": "Bilder aus einer PDF-Datei lassen sich nicht übernehmen. Laden Sie dafür einen Screenshot hoch.",
         "title": "Bilder für den Entwurf"

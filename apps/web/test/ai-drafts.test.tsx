@@ -1,8 +1,12 @@
 // Drafts of documents by the AI (#577) in the app: where they are offered, what the notice names, that nothing starts before it
 // is confirmed, and what happens on the writing page until the text is saved. The server's side: `document-drafts.test.ts` there.
-import type { DocumentDraft, DocumentDraftSubject } from "@c4visual/api-contract";
-import { type CompileResult, compile } from "@c4visual/engine";
-import { documentFileOf } from "@c4visual/model";
+import type {
+  DocumentDraft,
+  DocumentDraftSubject,
+  PreviewEditsRequest,
+} from "@c4visual/api-contract";
+import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
+import { diff, documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { guardDrafts, memoryDraftAdapter } from "../src/lib/drafts";
@@ -67,7 +71,7 @@ const picture = (hash: string) => ({
   width: 20,
   height: 10,
   bytes: 100,
-  sent: true,
+  chosen: true,
 });
 const draftOf = (change: Partial<DocumentDraft> = {}): DocumentDraft => ({
   id: ID,
@@ -98,6 +102,29 @@ const RESULT = {
   unplaced: [TWO],
 };
 
+/** The plan of a new document, as the server makes it. */
+async function planned({ operations, extraChanges }: PreviewEditsRequest): Promise<Response> {
+  const applied = await applyOperations(FILES, operations, {
+    documents: [documentFileOf(SCAN, STORED)],
+    extraChanges: { upsert: extraChanges?.upsert ?? [], delete: [] },
+  });
+  if (!applied.ok) throw new Error(JSON.stringify(applied));
+  return json(200, {
+    baseCommit: COMMIT,
+    planHash: applied.planHash,
+    files: [...applied.files.keys()].map((path) => ({ path, change: "modified" as const })),
+    changes: diff(result.model, applied.result.model, {}),
+    renamedKeys: {},
+    introduced: [...applied.introduced],
+    resolved: [...applied.resolved],
+    names: {},
+    parents: {},
+    steps: {},
+    summaries: [...applied.summaries],
+    canSubmit: true,
+  });
+}
+
 /** The server: one draft that the requests change, and everything that was sent. */
 function server(
   options: {
@@ -115,7 +142,7 @@ function server(
     draft = { ...(draft ?? draftOf()), ...change };
     return draft;
   };
-  const routes = (request: ApiRequest): Response | undefined => {
+  const routes = (request: ApiRequest): Response | Promise<Response> | undefined => {
     const { method, url, body } = request;
     const own = options.answer?.(request);
     if (own !== undefined) return own;
@@ -137,6 +164,7 @@ function server(
         },
       });
     }
+    if (url.endsWith("/edits/preview")) return planned(body as PreviewEditsRequest);
     if (method !== "GET") sent.push({ method, url, body });
     const base = "/api/v1/document-drafts";
     if (url === base && method === "GET")
@@ -224,7 +252,7 @@ describe("asking for a draft", () => {
       (item) => item.textContent,
     );
     expect(named).toEqual([
-      "die Dateien oben mit ihren Namen",
+      "die Dateien oben mit ihren Namen, von den Bildern nur die angehakten",
       "Ihr Hinweis",
       "der Prozess mit seinen Schritten, Rollen, Systemen und Daten",
     ]);
@@ -236,6 +264,29 @@ describe("asking for a draft", () => {
       url: `/api/v1/document-drafts/${ID}/start`,
       body: { note: "Kurz", pictures: [ONE], locale: "de", confirmed: true },
     });
+  });
+
+  test("a second try starts with the pictures of the first one; without a ticked one a picture file is nothing", async () => {
+    const file = { ...WORD, name: "maske.png", type: "picture" as const, lost: [] };
+    const { routes } = server({
+      draft: draftOf({
+        state: "failed",
+        files: [{ ...file, pictures: [{ ...picture(ONE), chosen: false }] }],
+        failure: { reason: "provider" },
+      }),
+    });
+    const { user } = await open(`${NEW}&draft=${ID}`, routes);
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: "Bild 1 aus maske.png",
+    });
+    expect(box.checked).toBe(false);
+    expect(screen.getByText("Laden Sie mindestens eine Datei hoch")).toBeTruthy();
+    const confirm = screen.getByRole<HTMLInputElement>("checkbox", { name: CONFIRM });
+    await user.click(confirm);
+    await user.click(box);
+    // One more picture would be sent than was confirmed.
+    expect(confirm.checked).toBe(false);
+    expect(screen.getByText("Bestätigen Sie, was gesendet wird")).toBeTruthy();
   });
 
   test("another file or another note is confirmed anew", async () => {
@@ -358,7 +409,7 @@ describe("where it is offered", () => {
 describe("the draft on the writing page", () => {
   const ready = draftOf({ state: "ready", files: [WORD], result: RESULT });
 
-  test("a new document: checked, saved with its pictures and its mark, and then gone", async () => {
+  test("a new document: checked, and a picture put into its text", async () => {
     const { sent, routes } = server({ draft: ready });
     const { user, router } = await open(`${NEW}&draft=${ID}`, routes);
     await waitFor(() => expect(currentPath(router)).toBe("/r/main/instructions/new"));
@@ -378,6 +429,56 @@ describe("the draft on the writing page", () => {
       expect(panel.queryByRole("button", { name: "Bild 1 einfügen" })).toBeNull(),
     );
   });
+
+  const saveIt = async (user: Awaited<ReturnType<typeof open>>["user"]) => {
+    await screen.findByRole("region", { name: "Entwurf der KI" });
+    const save = screen.getAllByRole<HTMLButtonElement>("button", { name: "Speichern …" })[0];
+    await waitFor(() => expect(save?.disabled).toBe(false));
+    await user.click(save as HTMLButtonElement);
+    const dialog = within(await screen.findByRole("dialog", { name: "Dokument speichern" }));
+    const send = await dialog.findByRole<HTMLButtonElement>("button", {
+      name: "Als Vorschlag speichern",
+    });
+    await waitFor(() => expect(send.disabled).toBe(false));
+    await user.click(send);
+  };
+  const calls = (sent: ReturnType<typeof server>["sent"]) =>
+    sent.map(({ method, url }) => `${method} ${url}`);
+
+  test("saved: first the pictures the text shows, then its mark, then the text; only then the draft goes", async () => {
+    const { sent, routes } = server({ draft: ready });
+    const { user } = await open(`${NEW}&draft=${ID}`, routes);
+    await saveIt(user);
+    await waitFor(() => expect(sent.some(({ method }) => method === "DELETE")).toBe(true));
+    expect(calls(sent)).toEqual([
+      `POST /api/v1/document-drafts/${ID}/pictures`,
+      "POST /api/v1/document-ai-texts",
+      "POST /api/v1/proposals",
+      `DELETE /api/v1/document-drafts/${ID}`,
+    ]);
+    expect(sent[0]?.body).toEqual({ pictures: [ONE] });
+  });
+
+  test.each([`/api/v1/document-drafts/${ID}/pictures`, "/api/v1/document-ai-texts"])(
+    "nothing is saved and nothing deleted when %s fails",
+    async (failing) => {
+      let asked = false;
+      const { sent, routes } = server({
+        draft: ready,
+        answer: ({ url }) => {
+          if (url !== failing) return undefined;
+          asked = true;
+          return apiErrorResponse(503, "service_unavailable");
+        },
+      });
+      const { user } = await open(`${NEW}&draft=${ID}`, routes);
+      await saveIt(user);
+      await waitFor(() => expect(asked).toBe(true));
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(calls(sent)).not.toContain("POST /api/v1/proposals");
+      expect(sent.some(({ method }) => method === "DELETE")).toBe(false);
+    },
+  );
 
   test("a revision shows its changes first; before the save its text is marked, afterwards the draft is deleted", async () => {
     const revised = "## Schritte\n\n1. Neuen Scanner nehmen.\n\nOffen: Ladestation\n";
@@ -442,6 +543,56 @@ describe("the draft on the writing page", () => {
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe(
       "Ware buchen",
     );
+  });
+
+  test("what was changed is found again on the page of the drafts, and discarded there", async () => {
+    const adapter = memoryDraftAdapter();
+    const drafts = guardDrafts(() => adapter);
+    const page = await open(
+      `/r/main/instructions/new?process=process%3Aannehmen&step=buchen&draft=${ID}`,
+      server({ draft: ready }).routes,
+      { drafts },
+    );
+    await screen.findByRole("region", { name: "Entwurf der KI" });
+    await waitFor(() => expect(adapter.size()).toBe(1));
+    page.unmount();
+    // The server has deleted it by now.
+    const { user } = await open(NEW, server().routes, { drafts });
+    const link = await screen.findByRole("link", { name: "Entwurf öffnen: Ware buchen" });
+    expect(screen.getByText("nur noch in diesem Browser")).toBeTruthy();
+    const href = decodeURIComponent(link.getAttribute("href") ?? "");
+    expect(href).toContain("/r/main/instructions/new?");
+    expect(href).toContain("process:annehmen");
+    expect(href).toContain("step=buchen");
+    expect(href).toContain(ID);
+    await user.click(screen.getByRole("button", { name: "Entwurf verwerfen: Ware buchen" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Verwerfen" }),
+    );
+    await waitFor(() => expect(adapter.size()).toBe(0));
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Entwurf öffnen: Ware buchen" })).toBeNull(),
+    );
+  });
+
+  test("a server that does not answer is no deleted draft: the page waits, and tries again", async () => {
+    let down = true;
+    const { routes } = server({
+      draft: ready,
+      answer: ({ url }) =>
+        down && url === `/api/v1/document-drafts/${ID}`
+          ? apiErrorResponse(503, "service_unavailable")
+          : undefined,
+    });
+    const { user } = await open(
+      `/r/main/instructions/new?process=process%3Aannehmen&step=buchen&draft=${ID}`,
+      routes,
+    );
+    const again = await button("Noch einmal versuchen");
+    expect(screen.queryByText(/gibt es nicht mehr/)).toBeNull();
+    down = false;
+    await user.click(again);
+    expect(await screen.findByRole("region", { name: "Entwurf der KI" })).toBeTruthy();
   });
 
   test("a draft that is gone and nothing in this browser: the page says so", async () => {

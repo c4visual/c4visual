@@ -30,17 +30,15 @@ export interface DraftRequestFile {
   readonly content?: Uint8Array | undefined;
   /** Of a Word file; it names its pictures by their hash. */
   readonly markdown?: string | undefined;
-  /** Its pictures in their order, each picture of the draft once. */
+  /** Those of its pictures the person chose, in their order. Another one is neither sent nor named. */
   readonly pictures: readonly DraftRequestPicture[];
 }
 
 export interface DraftRequestPicture {
   readonly hash: string;
   readonly type: string;
-  /** Left out: the AI does not see it. */
+  /** Left out: beyond the limits, so the AI knows it by its place in the text only. */
   readonly content?: Uint8Array | undefined;
-  /** The person wants to see it in the text. */
-  readonly chosen: boolean;
 }
 
 export interface DraftRequestInput {
@@ -128,9 +126,12 @@ export const DOCUMENT_DRAFT_SCHEMA = {
 const base64 = (content: Uint8Array) =>
   Buffer.from(content.buffer, content.byteOffset, content.byteLength).toString("base64");
 
-/** The text with short names for its pictures; one without a name loses its address and keeps its description. */
+/** The text with short names for its pictures, without those that have none: also their descriptions are not sent. */
 const named = (text: string, names: ReadonlyMap<string, string>) =>
-  replacePictures(text, ({ hash, alt }) => `![${alt}](picture:${names.get(hash) ?? "none"})`);
+  replacePictures(text, ({ hash, alt }) => {
+    const name = names.get(hash);
+    return name === undefined ? "" : `![${alt}](picture:${name})`;
+  });
 
 /** The request of one draft. Names and texts of files are JSON strings, so none of them can end its own block. */
 export function documentDraftRequest(
@@ -169,11 +170,6 @@ export function documentDraftRequest(
     }
     return blocks;
   });
-  const chosen = new Set(
-    input.files.flatMap(({ pictures }) =>
-      pictures.filter((one) => one.chosen).map(({ hash }) => hash),
-    ),
-  );
   const request = {
     kind: input.kind,
     ...(input.revises === undefined
@@ -183,7 +179,7 @@ export function documentDraftRequest(
           presentText: named(input.revises.text, names.kept),
         }),
     model: JSON.parse(documentDraftJson(input.context)) as unknown,
-    pictures: [...names.files].flatMap(([hash, name]) => (chosen.has(hash) ? [name] : [])),
+    pictures: [...names.files.values()],
     note: input.note,
   };
   content.push({
@@ -220,6 +216,59 @@ function line(value: unknown, max: number): string {
 }
 
 /**
+ * The text with the addresses of its pictures for their short names, and without every other picture, whatever its
+ * address. The answer may be what a file asked for, so each step is linear in its length.
+ */
+function withKnownPictures(text: string, allowed: ReadonlyMap<string, string>): string {
+  const known = new Set(allowed.values());
+  const kept: string[] = [];
+  const marked = replacePictures(
+    text
+      // An address of the store is nothing the AI was told.
+      .replaceAll(/picture:[0-9a-f]{64}/gi, "picture:none")
+      .replaceAll(/(\]\(\s{0,20}<?)picture:([pk]\d{1,5})(?=[\s)>])/g, (as, before, short) => {
+        const hash = allowed.get(short);
+        return hash === undefined ? as : `${before}picture:${hash}`;
+      }),
+    // The text holds no NUL, so these cannot be mistaken.
+    ({ hash, alt }) =>
+      known.has(hash) ? `\u0000${kept.push(`![${alt}](picture:${hash})`) - 1}\u0000` : "",
+  );
+  return withoutPictures(marked)
+    .split("\u0000")
+    .map((part, index) => (index % 2 === 0 ? part : kept[Number(part)]))
+    .join("");
+}
+
+/** What follows the closing bracket of any picture: an address without spaces, or in angle brackets, and a title. */
+const ANY_TARGET = /\]\(\s{0,20}(?:<[^<>\n]{0,2000}>|[^()\s<>]{0,2000})(?:\s[^()]{0,2000})?\)/y;
+
+function withoutPictures(text: string): string {
+  /** Where each picture ends, by its start. */
+  const ends = new Map<number, number>();
+  const open: number[] = [];
+  for (let at = 0; at < text.length; at++) {
+    const character = text[at];
+    if (character === "\\") at++;
+    else if (character === "[") open.push(at);
+    else if (character === "]") {
+      const start = open.pop();
+      if (start === undefined || text[start - 1] !== "!") continue;
+      ANY_TARGET.lastIndex = at;
+      if (ANY_TARGET.test(text)) ends.set(start - 1, ANY_TARGET.lastIndex);
+    }
+  }
+  let result = "";
+  let copied = 0;
+  for (const [start, end] of [...ends].sort(([a], [b]) => a - b)) {
+    if (start < copied) continue;
+    result += text.slice(copied, start);
+    copied = end;
+  }
+  return result + text.slice(copied);
+}
+
+/**
  * The draft of an answer, or `undefined` for one that is none. Of the pictures only those the person chose and those of
  * the text that is revised stay; whatever else the answer names as a picture is taken out.
  */
@@ -237,29 +286,11 @@ export function documentDraftResult(
   const { name, markdown, contradictions } = parsed as Record<string, unknown>;
   if (typeof markdown !== "string") return undefined;
   const names = draftPictureNames(input);
-  const chosen = [
-    ...new Set(
-      input.files.flatMap(({ pictures }) =>
-        pictures.filter((picture) => picture.chosen).map(({ hash }) => hash),
-      ),
-    ),
-  ];
+  const chosen = [...names.files.keys()];
   const allowed = new Map(
-    [
-      ...chosen.map((hash) => [names.files.get(hash), hash] as const),
-      ...[...names.kept].map(([hash, short]) => [short, hash] as const),
-    ].flatMap(([short, hash]) => (short === undefined ? [] : [[short, hash] as const])),
+    [...names.files, ...names.kept].map(([hash, short]) => [short, hash] as const),
   );
-  const text = `${storedText(markdown.replaceAll("\u0000", ""))
-    // Every picture, whatever its address: only the known short names become addresses of pictures.
-    .replaceAll(
-      /!\[((?:[^\]\\]|\\.){0,2000})\]\(([^()\s]{0,2000})[^()]{0,2000}\)/g,
-      (_, alt: string, address: string) => {
-        const hash = address.startsWith("picture:") ? allowed.get(address.slice(8)) : undefined;
-        return hash === undefined ? "" : `![${alt}](picture:${hash})`;
-      },
-    )
-    .trim()}\n`;
+  const text = `${withKnownPictures(storedText(markdown.replaceAll("\u0000", "")), allowed).trim()}\n`;
   if (text.trim() === "" || textBytes(text) > MAX_DOCUMENT_BYTES) return undefined;
   const used = new Set(picturesOf(text));
   const kept: DocumentDraftContradiction[] = [];

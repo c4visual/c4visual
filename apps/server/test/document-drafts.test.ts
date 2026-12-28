@@ -253,7 +253,7 @@ describe("a draft for a step", () => {
       type: "word",
       name: "alt.docx",
       lost: [],
-      pictures: [{ sent: true }],
+      pictures: [{ chosen: true }],
     });
     const hash = file.pictures[0]?.hash as string;
     expect(provider.requests).toEqual([]);
@@ -328,7 +328,6 @@ describe("a draft for a step", () => {
       id,
       wordFile({ body: p(attack) + p(drawing("maske")), links: WORD.links, parts: WORD.parts }),
     );
-    // The picture is not chosen: the AI sees it, but the text may not show it.
     const draft = await made(server, cookie, id);
     const sent = sentOf(provider);
     expect(sent.tools).toBeUndefined();
@@ -364,6 +363,41 @@ describe("a draft for a step", () => {
       type: "document",
       source: { type: "base64", media_type: "application/pdf", data: PDF.toString("base64") },
     });
+  });
+
+  test("a picture that is not chosen stays here: neither it nor its description or its file's name is sent", async () => {
+    let fails = true;
+    const { server, provider, cookie } = await world({
+      generation: (response, body) => {
+        answer(ANSWER, fails ? "refusal" : "end_turn")(response, body);
+        fails = false;
+      },
+    });
+    const id = await opened(server, cookie);
+    const word = await added(server, cookie, id, wordFile(WORD));
+    await added(server, cookie, id, Buffer.from(files.jpeg, "base64"), "kunde-mustermann.jpg");
+    const failed = await made(server, cookie, id);
+    const { messages } = sentOf(provider);
+    expect(messages[0]?.content.map(({ type }) => type)).toEqual(["text", "text"]);
+    expect(JSON.stringify(messages)).not.toMatch(/Maske|mustermann|picture:p/);
+    expect(requestOf(sentOf(provider)).pictures).toEqual([]);
+    // A second try starts with the same choice.
+    const chosen = (draft: DocumentDraft) =>
+      draft.files.flatMap(({ pictures: shown }) => shown.map((one) => one.chosen));
+    expect(chosen(failed)).toEqual([false, false]);
+    const again = await made(server, cookie, id, { pictures: [word.pictures[0]?.hash] });
+    expect(chosen(again)).toEqual([true, false]);
+    expect(
+      sentOf(provider).messages[0]?.content.filter(({ type }) => type === "image"),
+    ).toHaveLength(1);
+  });
+
+  test("a new document from nothing but pictures that are not chosen is refused", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie);
+    await added(server, cookie, id, Buffer.from(files.png, "base64"), "a.png");
+    expect((await start(server, cookie, id)).json().code).toBe("invalid_edit");
+    expect(provider.requests).toEqual([]);
   });
 });
 
@@ -581,6 +615,24 @@ describe("a draft that does not come", () => {
     expect(ended?.chargedTokens).toBeLessThan(ended?.reservedTokens ?? 0);
   });
 
+  test("discarded while its request is put together, nothing is sent", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie, REVISION);
+    let ready = (_: Record<string, unknown>) => {};
+    server.app.draftRuns.run(id, {
+      sendsFiles: false,
+      request: () =>
+        new Promise((resolve) => {
+          ready = resolve;
+        }),
+      parse: () => undefined,
+    });
+    expect((await call(server, cookie, "DELETE", `${URL}/${id}`)).statusCode).toBe(204);
+    ready({ model: MODEL, max_tokens: 16_000, messages: [{ role: "user", content: "x" }] });
+    await server.app.draftRuns.settled();
+    expect(provider.requests).toEqual([]);
+  });
+
   test("one at a time for a person, a few for the install", async () => {
     let arrived = () => {};
     const { server, cookie } = await world({
@@ -675,14 +727,14 @@ describe("the files", () => {
   test("a picture beyond the limit of what is sent can still be shown, but the AI does not see it", async () => {
     const { server, provider, cookie } = await world({ limits: { pictures: 1 } });
     const id = await opened(server, cookie);
-    await added(server, cookie, id, Buffer.from(files.png, "base64"), "a.png");
-    expect(
-      (await added(server, cookie, id, Buffer.from(files.webp, "base64"), "b.webp")).pictures,
-    ).toMatchObject([{ sent: false }]);
-    await made(server, cookie, id);
+    const first = await added(server, cookie, id, Buffer.from(files.png, "base64"), "a.png");
+    const second = await added(server, cookie, id, Buffer.from(files.webp, "base64"), "b.webp");
+    const hashes = [first, second].map((file) => file.pictures[0]?.hash as string);
+    await made(server, cookie, id, { pictures: hashes });
     expect(
       sentOf(provider).messages[0]?.content.filter(({ type }) => type === "image"),
     ).toHaveLength(1);
+    expect(requestOf(sentOf(provider)).pictures).toEqual(["p1", "p2"]);
   });
 });
 
@@ -745,6 +797,21 @@ describe("the mark „Mit KI entworfen“", () => {
     expect((await shown(server, cookie, "/versions")).versions).toMatchObject([{ aiDraft: true }]);
     // Twice is once.
     expect((await mark(server, cookie, document, text)).statusCode).toBe(204);
+  });
+
+  test("only of a document the person may write", async () => {
+    const { server, cookie } = await world();
+    const refused = async (key: string) => (await mark(server, cookie, key, text)).statusCode;
+    expect(await refused("document:vertrieb.anleitung")).toBe(403);
+    expect(await refused("document:anleitung")).toBe(403);
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    expect((await mark(server, expert.cookie, "document:anleitung", text)).statusCode).toBe(204);
+  });
+
+  test("of a text as large as a document may be", async () => {
+    const { server, cookie } = await world();
+    const large = `${'"\n'.repeat(500_000)}\n`;
+    expect((await mark(server, cookie, document, large)).statusCode).toBe(204);
   });
 
   test("follows a document that was renamed", async () => {

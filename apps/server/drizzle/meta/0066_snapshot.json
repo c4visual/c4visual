@@ -1,5 +1,5 @@
 {
-  "id": "12f80f50-2db5-4d51-a628-523189267e7d",
+  "id": "e2f9260f-3540-4f1a-b04d-7d8532ad82dd",
   "prevId": "1cd33f8b-7140-4d1b-a94e-45316518aa9a",
   "version": "7",
   "dialect": "postgresql",
@@ -1460,6 +1460,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "chosen": {
+          "name": "chosen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "content": {
           "name": "content",

@@ -33,8 +33,6 @@ export const documentDraftQuery = (id: string) =>
   queryOptions({
     queryKey: documentDraftKey(id),
     queryFn: ({ signal }) => callApi(ROUTES.documentDraft, { params: { id }, signal }),
-    // Gone is an answer, not a failure to try again.
-    retry: (count, error) => !isDraftGone(error) && count < 2,
     refetchInterval: ({ state }) => (state.data?.state === "running" ? POLL_MS : false),
   });
 

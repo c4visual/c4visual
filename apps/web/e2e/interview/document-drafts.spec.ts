@@ -157,8 +157,9 @@ test("a Key-User gets an instruction from a Word file, checks and saves it", asy
   await send.click();
   await expect(saving(page).getByText(t("edit.sent.proposal"), { exact: true })).toBeVisible();
   // Nothing of the draft is left on the server; the picture is in the store with the text.
-  const drafts = await page.request.get("/api/v1/document-drafts");
-  await expect.poll(async () => (await drafts.json()).drafts).toEqual([]);
+  await expect
+    .poll(async () => (await (await page.request.get("/api/v1/document-drafts")).json()).drafts)
+    .toEqual([]);
 });
 
 test("whoever approves sees where the text came from", async ({ page }) => {
@@ -200,7 +201,7 @@ test("an Expert revises a text without a file and sees what changed", async ({ p
   await expect(commit).toBeEnabled();
   await commit.click();
   await saving(page)
-    .getByRole("button", { name: t("edit.sent.close"), exact: true })
+    .getByRole("button", { name: t("proposals.local.promote.close"), exact: true })
     .click();
   // Saved directly, the mark stands beside this version only.
   await expect(page.getByText(REVISED)).toBeVisible();

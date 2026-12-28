@@ -291,8 +291,8 @@ Systemanleitungen nur Experten und Admins. Nur aus einer Anmeldesitzung, nie mit
 **Was gesendet wird.** Eine Datei hochzuladen sendet nichts an Anthropic. Die Seite nennt, was hinausgeht, und die Person bestätigt jedes Mal, dass die Dateien und
 der Hinweis keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
 
-- die hochgeladenen Dateien mit ihren Namen: Text und Bilder einer Word-Datei, eine PDF-Datei, wie sie ist, und Bilder (PNG, JPEG, WebP) ohne Ort, Gerät und
-  andere Angaben;
+- die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei, wie sie ist,
+  und angehakte Bilder (PNG, JPEG, WebP), ohne Ort, Gerät und andere Angaben. Ein Bild ohne Haken bleibt hier, samt seiner Beschreibung;
 - den Hinweis der Person;
 - bei einer Überarbeitung den jetzigen Text mit den Beschreibungen seiner Bilder, aber ohne die Bilder;
 - den Prozess, um den es geht: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und
@@ -312,7 +312,7 @@ die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum S
 den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
 
 **Was aufbewahrt wird.** Dateien, Hinweis und Entwurf stehen in der Datenbank, und nur die Person, die sie hochgeladen hat, sieht sie. Sie werden gelöscht, wenn der Text
-gespeichert oder der Entwurf verworfen wird, spätestens nach 24 Stunden. Eine Sicherung aus dieser Zeit enthält sie, bis sie selbst gelöscht wird. Das Protokoll hält fest,
+gespeichert oder der Entwurf verworfen wird, spätestens nach 24 Stunden. Was die Person an einem Entwurf geändert hat, bleibt in ihrem Browser, bis sie speichert, verwirft oder sich abmeldet. Eine Sicherung aus dieser Zeit enthält sie, bis sie selbst gelöscht wird. Das Protokoll hält fest,
 wer für welches Dokument oder welche Stelle einen Entwurf angefordert hat, nie den Namen einer Datei, den Hinweis oder einen Text.
 
 **Grenzen.** Bis zu fünf Dateien je Entwurf; PDF-Dateien und Bilder zusammen bis 20 MB; eine Word-Datei bis zu Ihrer Upload-Grenze; bis zu 50 Bilder werden gesendet. Eine

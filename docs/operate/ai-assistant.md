@@ -261,8 +261,8 @@ guides to systems only Experts and admins. Only from a login session, never with
 **What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note
 hold no personal or customer data they may not pass on. Then one request (and the token count before it, with the same content) carries:
 
-- the uploaded files with their names: the text and the pictures of a Word file, a PDF file as it is, and pictures (PNG, JPEG, WebP) without place, device
-  and other details;
+- the uploaded files with their names: the text of a Word file with the pictures the person left ticked, a PDF file as it is, and ticked pictures (PNG, JPEG,
+  WebP), without place, device and other details. A picture that is not ticked stays here, with its description;
 - the person's note;
 - for a revision the present text, with the descriptions of its pictures but not the pictures;
 - the process the document is about: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, and
@@ -281,7 +281,7 @@ codes and names, and the dialog for saving counts the open points. The person wh
 The review page and the versions of a document show „Drafted with AI“ („Mit KI entworfen“), for that version of the text only.
 
 **What is kept.** Files, note and draft stand in the database, and only the person who uploaded them sees them. They are deleted when the text is saved or the
-draft is discarded, and after 24 hours at the latest. A backup taken meanwhile holds them until it is rotated out. The audit log records who asked for a
+draft is discarded, and after 24 hours at the latest. What the person has changed in a draft stays in their browser until they save, discard or sign out. A backup taken meanwhile holds them until it is rotated out. The audit log records who asked for a
 draft for which document or place, never a file's name, the note or a text.
 
 **Limits.** Up to five files per draft; PDF files and pictures together up to 20 MB; a Word file up to your upload limit; up to 50 pictures are sent. One person

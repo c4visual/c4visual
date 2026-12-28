@@ -262,6 +262,7 @@ export {
   DocumentDraftSubject,
   DocumentDraftSummary,
   DocumentDraftsResponse,
+  draftPicturesSent,
   INVALID_DRAFT_FILE_REASONS,
   InvalidDraftFileDetails,
   InvalidDraftFileReason,

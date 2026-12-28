@@ -11,6 +11,7 @@ import {
   type DocumentDraftSubject,
   type DocumentDraftSummary,
   type DocumentDraftsResponse,
+  draftPicturesSent,
   type InvalidDraftFileDetails,
   type PayloadTooLargeDetails,
   type StartDocumentDraftRequest,
@@ -103,7 +104,7 @@ type FileRow = Pick<
 >;
 type PictureRow = Pick<
   typeof documentDraftPictures.$inferSelect,
-  "hash" | "type" | "width" | "height" | "bytes"
+  "hash" | "type" | "width" | "height" | "bytes" | "chosen"
 >;
 
 const notFound = () => new ApiProblem("document_draft_not_found", "No such draft");
@@ -113,6 +114,7 @@ const pictureColumns = {
   width: documentDraftPictures.width,
   height: documentDraftPictures.height,
   bytes: documentDraftPictures.bytes,
+  chosen: documentDraftPictures.chosen,
 };
 const fileColumns = {
   id: documentDraftFiles.id,
@@ -336,10 +338,16 @@ export class DocumentDraftService {
 
   // -------------------------------------------------------------------------------- the mark
 
-  /** Remembers that these texts came from a draft, by the content id they have once they are saved. */
+  /**
+   * Remembers that these texts came from a draft, by the content id they have once they are saved. Only of documents the
+   * person may write: the mark stays with the text.
+   */
   async mark(
-    texts: readonly { readonly document: string; readonly text: string }[],
+    person: Principal,
+    texts: readonly { readonly document: DocumentKey; readonly text: string }[],
   ): Promise<void> {
+    for (const { document } of texts)
+      this.requireAllowed(person, "main", { department: departmentOf(document) });
     const at = this.now();
     await this.db
       .insert(documentAiTexts)
@@ -373,7 +381,9 @@ export class DocumentDraftService {
     this.requireAllowed(person, ref, place);
     const { document } = place;
     const [files, pictures] = await this.contents(id);
-    if (document === undefined && files.length === 0)
+    const chosen = new Set(body.pictures);
+    const sendsFiles = files.some((file) => isSent(file, chosen));
+    if (document === undefined && !sendsFiles)
       throw new ApiProblem("invalid_edit", "A new document needs at least one file");
     // The count request sends the content too, so what cannot fit in any case is refused before it.
     const blocked = await blockedBudget(this.db, settings, "draft", this.now());
@@ -388,7 +398,6 @@ export class DocumentDraftService {
       const { standing } = await this.deps.approvals.approvalAt(ref, compiled.commit, document);
       changes = standing?.changes ?? [];
     }
-    const started = await this.deps.runs.begin(row, { note: body.note, base });
     const input: Omit<DraftRequestInput, "files"> = {
       locale: body.locale,
       kind: place.kind,
@@ -396,6 +405,17 @@ export class DocumentDraftService {
       context: documentDraftContext(compiled.result, place, changes),
       note: body.note.trim(),
     };
+    const started = await this.deps.runs.begin(row, { note: body.note, base });
+    // At once: a draft that is discarded from here on ends its call.
+    let sent: DraftRequestInput | undefined;
+    this.deps.runs.run(id, {
+      sendsFiles,
+      request: async () => {
+        sent = { ...input, files: await this.toSend(id, chosen) };
+        return documentDraftRequest(settings, sent);
+      },
+      parse: (answer) => (sent === undefined ? undefined : documentDraftResult(answer, sent)),
+    });
     await recordAuditSafely(
       this.deps.recordAudit,
       {
@@ -408,26 +428,38 @@ export class DocumentDraftService {
       },
       this.deps.log,
     );
-    const chosen = new Set(body.pictures);
-    let sent: DraftRequestInput | undefined;
-    this.deps.runs.run(id, {
-      sendsFiles: files.length > 0,
-      request: async () => {
-        sent = { ...input, files: await this.toSend(id, chosen) };
-        return documentDraftRequest(settings, sent);
-      },
-      parse: (answer) => (sent === undefined ? undefined : documentDraftResult(answer, sent)),
-    });
-    return this.whole(started, files, pictures);
+    return this.whole(
+      started,
+      files,
+      pictures.map((picture) => ({ ...picture, chosen: chosen.has(picture.hash) })),
+    );
   }
 
-  /** The files with what the provider gets of each. */
+  /** The files with what the provider gets of each: nothing of a picture that is not chosen, and no file of only that. */
   private async toSend(
     id: string,
     chosen: ReadonlySet<string>,
   ): Promise<DraftRequestInput["files"]> {
-    const [files, pictures] = await this.contents(id);
-    const sent = this.sentOf(files, pictures);
+    // Remembered, so that a second try starts with the same choice.
+    await this.db
+      .update(documentDraftPictures)
+      .set({
+        chosen:
+          chosen.size === 0
+            ? false
+            : sql<boolean>`${inArray(documentDraftPictures.hash, [...chosen])}`,
+      })
+      .where(eq(documentDraftPictures.draft, id));
+    const [all, pictures] = await this.contents(id);
+    const files = all.filter((file) => isSent(file, chosen));
+    const known = new Map(pictures.map((picture) => [picture.hash, picture]));
+    const picturesIn = ({ markdown }: FileRow) =>
+      picturesOf(markdown).flatMap((hash) => known.get(hash) ?? []);
+    const sent = draftPicturesSent(
+      files.map((file) => ({ ...file, pictures: picturesIn(file) })),
+      (hash) => chosen.has(hash),
+      this.limits,
+    );
     const pdfs = new Map(
       (
         await this.db
@@ -451,43 +483,15 @@ export class DocumentDraftService {
               )
           ).map((row) => [row.hash, row.content] as const),
     );
-    const known = new Map(pictures.map((picture) => [picture.hash, picture]));
     return files.map((file) => ({
       name: file.name,
       type: file.type,
       content: pdfs.get(file.id) ?? undefined,
       ...(file.type === "word" ? { markdown: file.markdown } : {}),
-      pictures: picturesOf(file.markdown).flatMap((hash) => {
-        const picture = known.get(hash);
-        return picture === undefined
-          ? []
-          : [{ hash, type: picture.type, content: contents.get(hash), chosen: chosen.has(hash) }];
-      }),
+      pictures: picturesIn(file)
+        .filter(({ hash }) => chosen.has(hash))
+        .map(({ hash, type }) => ({ hash, type, content: contents.get(hash) })),
     }));
-  }
-
-  /** The pictures the provider gets: in their order, within its limits and those of one request. */
-  private sentOf(files: readonly FileRow[], pictures: readonly PictureRow[]): Set<string> {
-    const known = new Map(pictures.map((picture) => [picture.hash, picture]));
-    const pdfs = files.filter(({ type }) => type === "pdf");
-    const { pictureBytes, pictureSide, manyPictures, manySide } = DOCUMENT_DRAFT_LIMITS;
-    const pick = (side: number) => {
-      let bytes = pdfs.reduce((sum, file) => sum + file.bytes, 0);
-      const sent = new Set<string>();
-      for (const hash of files.flatMap(({ markdown }) => picturesOf(markdown))) {
-        const picture = known.get(hash);
-        if (picture === undefined || sent.has(hash) || sent.size === this.limits.pictures) continue;
-        if (picture.bytes > pictureBytes || Math.max(picture.width, picture.height) > side)
-          continue;
-        if (bytes + picture.bytes > this.limits.sentBytes) continue;
-        bytes += picture.bytes;
-        sent.add(hash);
-      }
-      return sent;
-    };
-    const sent = pick(pictureSide);
-    // With many blocks in one request the provider takes smaller pictures only.
-    return sent.size + pdfs.length > manyPictures ? pick(manySide) : sent;
   }
 
   // -------------------------------------------------------------------------------- reading
@@ -513,7 +517,11 @@ export class DocumentDraftService {
   }
 
   /** Whoever may write the document may ask for a draft of it. */
-  private requireAllowed(person: Principal, ref: string, { department }: Place): void {
+  private requireAllowed(
+    person: Principal,
+    ref: string,
+    { department }: Pick<Place, "department">,
+  ): void {
     const allowed = authorizeChange(person, {
       action: "propose",
       target: ref,
@@ -563,13 +571,9 @@ export class DocumentDraftService {
 
   private filesOf(files: readonly FileRow[], pictures: readonly PictureRow[]): DocumentDraftFile[] {
     const known = new Map(pictures.map((picture) => [picture.hash, picture]));
-    const sent = this.sentOf(files, pictures);
     return files.map(({ markdown, ...file }) => ({
       ...file,
-      pictures: picturesOf(markdown).flatMap((hash) => {
-        const picture = known.get(hash);
-        return picture === undefined ? [] : [{ ...picture, sent: sent.has(hash) }];
-      }),
+      pictures: picturesOf(markdown).flatMap((hash) => known.get(hash) ?? []),
     }));
   }
 
@@ -597,7 +601,9 @@ export class DocumentDraftService {
     readonly markdown: string;
     readonly content?: Uint8Array;
     readonly lost: WordLost[];
-    readonly pictures: readonly (Omit<PictureRow, "bytes"> & { readonly content: Uint8Array })[];
+    readonly pictures: readonly (Omit<PictureRow, "bytes" | "chosen"> & {
+      readonly content: Uint8Array;
+    })[];
   }> {
     let found: DraftFileContent;
     try {
@@ -651,6 +657,16 @@ export class DocumentDraftService {
     }
   }
 }
+
+/** A picture file that is not chosen stays here, with its name. */
+const isSent = ({ type, markdown }: FileRow, chosen: ReadonlySet<string>) =>
+  type !== "picture" || picturesOf(markdown).some((hash) => chosen.has(hash));
+
+/** Whose a document is, by its key: `document:<department>.<id>`, or the catalog's `document:<id>`. */
+const departmentOf = (key: DocumentKey): OrgKey | undefined => {
+  const [department, id] = key.slice("document:".length).split(".");
+  return id === undefined ? undefined : `org:${department}`;
+};
 
 const summaryOf = (row: DraftRow): DocumentDraftSummary => ({
   id: row.id,

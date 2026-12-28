@@ -307,7 +307,7 @@ what comes out: a text for the editor, not a change proposal.
   there. It opens **unsaved** in the editor of the app. The AI never commits and never creates a proposal: the person corrects the text
   and saves it, on the same way and with the same rights as a text they typed. **The person who saves is the author**, and
   the department approves the text like any other ([ADR-0051](0051-departments-approve-their-own-documents.md)).
-- **What is sent:** up to five files (the text and the pictures of a Word file, a PDF as it is, picture files), the person's note, the
+- **What is sent:** up to five files (the text of a Word file, a PDF as it is, and the pictures of both Word and picture files that the person left ticked), the person's note, the
   present text with the descriptions of its pictures, the process or system it is about as the open version has it, and what changed
   there since the text was approved. Never another document, a comment, a report of a reader or a finding.
 - **When:** after the person has confirmed a notice that names these parts, each time. Counting the tokens already sends the content, and

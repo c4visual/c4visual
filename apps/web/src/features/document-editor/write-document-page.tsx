@@ -71,7 +71,13 @@ import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Panel, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { departmentChoices } from "../word-import/rows";
-import { documentDraftQuery, draftPictureUrl, picturesOfDraft } from "./ai-draft-data";
+import {
+  documentDraftQuery,
+  draftPictureUrl,
+  draftProblem,
+  isDraftGone,
+  picturesOfDraft,
+} from "./ai-draft-data";
 import { useDiscardDraft } from "./ai-draft-discard";
 import { AiDraftPanel } from "./ai-draft-panel";
 import { besideQuery, pathsOf } from "./beside";
@@ -90,6 +96,7 @@ import {
   valueOfDocument,
 } from "./document-change";
 import {
+  aiDraftSlot,
   type DocumentDraft,
   draftSlot,
   type FoundDraft,
@@ -147,16 +154,16 @@ export function WriteDocumentPage(props: PageProps) {
   const document = opened.current;
   const drafts = useDrafts();
   const user = held.session?.user.id;
-  // What is written on a draft of the AI is kept apart: it never takes the place of what the person began by hand.
   const { aiDraft } = props;
-  const slot = draftSlot(
-    currentRef,
+  const slot =
     aiDraft !== undefined
-      ? ["ai", aiDraft]
-      : documentKey === undefined
-        ? ["new", start.system, start.process, start.step]
-        : ["edit", documentKey],
-  );
+      ? aiDraftSlot(currentRef, aiDraft)
+      : draftSlot(
+          currentRef,
+          documentKey === undefined
+            ? ["new", start.system, start.process, start.step]
+            : ["edit", documentKey],
+        );
   const ai = useQuery({
     ...documentDraftQuery(aiDraft ?? ""),
     enabled: aiDraft !== undefined,
@@ -264,6 +271,24 @@ export function WriteDocumentPage(props: PageProps) {
       </Panel>
     </>
   );
+  // Nobody knows yet whether the server still has it: opened now, its pictures and its notes would be missing.
+  if (started.current === undefined && ai.isError && !isDraftGone(ai.error))
+    return (
+      <>
+        {header()}
+        <Panel>
+          <PanelMessage
+            action={
+              <Button disabled={ai.isFetching} onClick={() => void ai.refetch()}>
+                {t("documents.aiDraft.again")}
+              </Button>
+            }
+          >
+            {draftProblem(t, ai.error)}
+          </PanelMessage>
+        </Panel>
+      </>
+    );
   if (
     compiled.data === undefined ||
     (started.current === undefined &&
@@ -548,7 +573,13 @@ function Writer(
   // ----------------------------------------------------------------------------- draft and leaving
   const [draftNote, setDraftNote] = useState(found !== null && !byAi);
   const draft: DocumentDraft | undefined = dirty
-    ? { seed, value, base: base.stored, text }
+    ? {
+        seed,
+        value,
+        base: base.stored,
+        text,
+        ...(byAi && document !== undefined ? { document: document.key } : {}),
+      }
     : undefined;
   const keep = useKeptDraft({
     drafts,
@@ -760,7 +791,8 @@ function Writer(
   const [details, setDetails] = useState(document === undefined || !writes || valueChanged);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens
   useEffect(() => {
-    if (document === undefined && found === null) nameField.current?.focus();
+    // A draft of the AI is read from the top.
+    if (document === undefined && found === null && !byAi) nameField.current?.focus();
   }, []);
   const pictures = useMemo(
     () =>

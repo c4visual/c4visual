@@ -1131,6 +1131,8 @@ export const documentDraftPictures = pgTable(
     width: integer("width").notNull(),
     height: integer("height").notNull(),
     bytes: integer("bytes").notNull(),
+    /** The person's choice of the last start: only a chosen one is sent, and only that one may stand in the text. */
+    chosen: boolean("chosen").notNull().default(true),
     content: bytea("content").notNull(),
   },
   (table) => [

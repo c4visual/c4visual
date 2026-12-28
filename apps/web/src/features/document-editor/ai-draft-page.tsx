@@ -7,6 +7,7 @@ import {
   type DocumentDraft,
   type DocumentDraftSubject,
   type DocumentDraftSummary,
+  draftPicturesSent,
   DOCUMENT_DRAFT_LIMITS as LIMITS,
   ROUTES,
   refKind,
@@ -22,7 +23,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { FileUpIcon, XIcon } from "lucide-react";
-import { type ReactNode, useId, useMemo, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
@@ -53,9 +54,10 @@ import {
   subjectName,
   tooLarge,
 } from "./ai-draft-data";
-import { DiscardDialog, useDiscardDraft } from "./ai-draft-discard";
+import { DiscardDialog, useDiscardDraft, useKeptAiDrafts } from "./ai-draft-discard";
 import { AiNotice } from "./ai-notice";
 import { catalogChoices } from "./details-form";
+import type { KeptAiDraft } from "./document-draft";
 
 const ACCEPT =
   ".docx,.pdf,.png,.jpg,.jpeg,.webp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,image/png,image/jpeg,image/webp";
@@ -85,6 +87,7 @@ export function AiDraftPage(props: {
   const kind = refKind(currentRef);
   const draft = useQuery({ ...documentDraftQuery(draftId ?? ""), enabled: draftId !== undefined });
   const drafts = useQuery({ ...documentDraftsQuery, enabled: offers });
+  const kept = useKeptAiDrafts();
   const subject = draft.data?.subject;
   const document =
     subject !== undefined && "document" in subject ? subject.document : start.document;
@@ -137,13 +140,22 @@ export function AiDraftPage(props: {
       </>
     );
   if (draft.data?.state === "ready") return <OpenDraft draft={draft.data} />;
-  const others = (drafts.data?.drafts ?? []).filter(({ id }) => id !== draftId);
+  const onServer = drafts.data?.drafts ?? [];
+  const others = onServer.filter(({ id }) => id !== draftId);
+  const known = new Set(onServer.map(({ id }) => id));
+  // Without the server's list nobody knows which ones only this browser has.
+  const keptHere = drafts.isSuccess ? (kept.data ?? []).filter(({ id }) => !known.has(id)) : [];
   return (
     <>
       {header}
       <div className="flex flex-col gap-4">
-        {others.length > 0 && (
-          <OwnDrafts drafts={others} compiled={compiled.data} currentRef={currentRef} />
+        {others.length + keptHere.length > 0 && (
+          <OwnDrafts
+            drafts={others}
+            kept={keptHere}
+            compiled={compiled.data}
+            currentRef={currentRef}
+          />
         )}
         {draft.data?.state === "running" ? (
           <Running draft={draft.data} onStopped={() => props.onDraft(undefined)} />
@@ -209,11 +221,12 @@ function Running(props: { readonly draft: DocumentDraft; readonly onStopped: () 
 
 function OwnDrafts(props: {
   readonly drafts: readonly DocumentDraftSummary[];
+  /** Of these the server has deleted the draft; what the person changed is still here. */
+  readonly kept: readonly KeptAiDraft[];
   readonly compiled: Compiled;
   readonly currentRef: string;
 }) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const discard = useDiscardDraft();
   const [asked, setAsked] = useState<string>();
   return (
@@ -222,41 +235,47 @@ function OwnDrafts(props: {
         {props.drafts.map((draft) => {
           const name = subjectName(props.compiled, draft.subject);
           return (
-            <li
+            <DraftRow
               key={draft.id}
-              data-own-draft={draft.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 border-border border-b px-[18px] py-3 text-sm last:border-b-0"
-            >
-              <span className="min-w-0 flex-[1_1_260px] break-words">
-                <span className="font-semibold">{name}</span>{" "}
-                <span className="text-text-muted">
-                  {draft.ref !== props.currentRef &&
-                    `${t("documents.aiDraft.list.in", { ref: refDisplayName(draft.ref) })} · `}
-                  {fullTime(new Date(draft.createdAt), locale)}
-                </span>
-              </span>
-              <Chip tone={draft.state === "ready" ? "ok" : "neutral"}>
-                {t(`documents.aiDraft.list.state.${draft.state}`)}
-              </Chip>
-              <Button asChild className="min-h-9">
+              id={draft.id}
+              name={name}
+              currentRef={props.currentRef}
+              draftRef={draft.ref}
+              time={draft.createdAt}
+              state={draft.state}
+              onDiscard={() => setAsked(draft.id)}
+              open={(label, shown) => (
                 <Link
                   to="/r/$ref/instructions/draft"
                   params={{ ref: draft.ref }}
                   search={{ draft: draft.id }}
-                  aria-label={t("documents.aiDraft.list.openNamed", { name })}
+                  aria-label={label}
                   className="no-underline"
                 >
-                  {t("documents.aiDraft.list.open")}
+                  {shown}
                 </Link>
-              </Button>
-              <Button
-                className="min-h-9"
-                aria-label={t("documents.aiDraft.list.discardNamed", { name })}
-                onClick={() => setAsked(draft.id)}
-              >
-                {t("documents.aiDraft.list.discard")}
-              </Button>
-            </li>
+              )}
+            />
+          );
+        })}
+        {props.kept.map((found) => {
+          const { id, draft } = found;
+          const name =
+            draft.document === undefined
+              ? draft.value.name || t("documents.write.title")
+              : nameOf(props.compiled.model, draft.document) || draft.value.name;
+          return (
+            <DraftRow
+              key={id}
+              id={id}
+              name={name}
+              currentRef={props.currentRef}
+              draftRef={found.currentRef}
+              time={found.savedAt}
+              state="browser"
+              onDiscard={() => setAsked(id)}
+              open={(label, shown) => <OpenKept found={found} label={label} shown={shown} />}
+            />
           );
         })}
       </ul>
@@ -270,6 +289,98 @@ function OwnDrafts(props: {
         onKeep={() => setAsked(undefined)}
       />
     </Panel>
+  );
+}
+
+function DraftRow(props: {
+  readonly id: string;
+  readonly name: string;
+  readonly currentRef: string;
+  readonly draftRef: string;
+  readonly time: string;
+  readonly state: DocumentDraftSummary["state"] | "browser";
+  /** The link to it, by its accessible name and what it shows. */
+  readonly open: (label: string, shown: string) => ReactElement;
+  readonly onDiscard: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { name, state, draftRef } = props;
+  return (
+    <li
+      data-own-draft={props.id}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-border border-b px-[18px] py-3 text-sm last:border-b-0"
+    >
+      <span className="min-w-0 flex-[1_1_260px] break-words">
+        <span className="font-semibold">{name}</span>{" "}
+        <span className="text-text-muted">
+          {draftRef !== props.currentRef &&
+            `${t("documents.aiDraft.list.in", { ref: refDisplayName(draftRef) })} · `}
+          {fullTime(new Date(props.time), locale)}
+        </span>
+      </span>
+      <Chip tone={state === "ready" ? "ok" : "neutral"}>
+        {t(`documents.aiDraft.list.state.${state}`)}
+      </Chip>
+      <Button asChild className="min-h-9">
+        {props.open(
+          t("documents.aiDraft.list.openNamed", { name }),
+          t("documents.aiDraft.list.open"),
+        )}
+      </Button>
+      <Button
+        className="min-h-9"
+        aria-label={t("documents.aiDraft.list.discardNamed", { name })}
+        onClick={props.onDiscard}
+      >
+        {t("documents.aiDraft.list.discard")}
+      </Button>
+    </li>
+  );
+}
+
+/** To the writing page, which opens with what this browser kept. */
+function OpenKept({
+  found,
+  label,
+  shown,
+  ...slot
+}: {
+  readonly found: KeptAiDraft;
+  readonly label: string;
+  readonly shown: string;
+}) {
+  const { currentRef: ref, draft, id } = found;
+  const [first] = draft.value.targets;
+  return draft.document === undefined ? (
+    <Link
+      {...slot}
+      to="/r/$ref/instructions/new"
+      params={{ ref }}
+      search={{
+        ...(first === undefined || first.target === ""
+          ? {}
+          : placeSearch({
+              kind: draft.value.kind,
+              target: first.target,
+              ...(first.step === "" ? {} : { step: first.step }),
+            })),
+        draft: id,
+      }}
+      aria-label={label}
+    >
+      {shown}
+    </Link>
+  ) : (
+    <Link
+      {...slot}
+      to="/r/$ref/e/documents/$key/edit"
+      params={{ ref, key: draft.document }}
+      search={{ draft: id }}
+      aria-label={label}
+    >
+      {shown}
+    </Link>
   );
 }
 
@@ -303,13 +414,24 @@ function DraftForm(props: {
         : "system_guide",
   }));
   const [note, setNote] = useState(draft?.note ?? "");
-  const [without, setWithout] = useState<ReadonlySet<string>>(new Set());
+  // After a start that failed, the choice of that start.
+  const [without, setWithout] = useState<ReadonlySet<string>>(
+    () => new Set(draft === undefined ? [] : hashesLeftOut(draft)),
+  );
   const [confirmed, setConfirmed] = useState(false);
   const [reading, setReading] = useState<string>();
   const [problems, setProblems] = useState<readonly string[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const files = draft?.files ?? [];
   const pictures = useMemo(() => (draft === undefined ? [] : picturesOfDraft(draft)), [draft]);
+  const sentPictures = useMemo(
+    () => draftPicturesSent(draft?.files ?? [], (hash) => !without.has(hash)),
+    [draft, without],
+  );
+  // A picture file that is not ticked stays here altogether.
+  const sendsFile = files.some(
+    (file) => file.type !== "picture" || file.pictures.some(({ hash }) => !without.has(hash)),
+  );
   const subject: DocumentDraftSubject | undefined =
     draft?.subject ??
     (start.document !== undefined
@@ -408,7 +530,7 @@ function DraftForm(props: {
   const missing =
     subject === undefined
       ? "place"
-      : !revises && files.length === 0
+      : !revises && !sendsFile
         ? "file"
         : reading !== undefined
           ? "uploading"
@@ -422,7 +544,15 @@ function DraftForm(props: {
   const isAbout = (test: (key: string) => boolean) =>
     describes.some((key) => key !== "" && test(key));
   const sent = [
-    ...(files.length > 0 ? [t("documents.aiDraft.notice.files")] : []),
+    ...(!sendsFile
+      ? []
+      : [
+          t(
+            pictures.length === 0
+              ? "documents.aiDraft.notice.files"
+              : "documents.aiDraft.notice.filesTicked",
+          ),
+        ]),
     ...(note.trim() === "" ? [] : [t("documents.aiDraft.notice.note")]),
     ...(revises ? [t("documents.aiDraft.notice.text")] : []),
     ...(isAbout((key) => key.startsWith("process:"))
@@ -482,11 +612,9 @@ function DraftForm(props: {
               <li
                 key={file.id}
                 data-draft-file={file.type}
-                className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2 text-sm"
+                className="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-sm"
               >
-                <Chip className="mt-0.5 shrink-0">
-                  {t(`documents.aiDraft.files.type.${file.type}`)}
-                </Chip>
+                <Chip className="shrink-0">{t(`documents.aiDraft.files.type.${file.type}`)}</Chip>
                 <span className="min-w-0 flex-1 break-words">
                   {file.name}
                   {file.lost.length > 0 && (
@@ -558,7 +686,7 @@ function DraftForm(props: {
         >
           <p className="m-0 text-[13px] text-text-2">{t("documents.aiDraft.pictures.help")}</p>
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0">
-            {pictures.map(({ hash, file, number, sent: isSent }) => (
+            {pictures.map(({ hash, file, number }) => (
               <li key={hash} data-draft-picture={hash}>
                 <label className="flex h-full cursor-pointer flex-col gap-2 rounded-lg border border-border p-2 text-[13px]">
                   <span className="flex h-24 items-center justify-center rounded bg-surface-subtle">
@@ -580,11 +708,15 @@ function DraftForm(props: {
                         if (event.currentTarget.checked) next.delete(hash);
                         else next.add(hash);
                         setWithout(next);
+                        // What is sent has changed, so it is confirmed anew.
+                        setConfirmed(false);
                       }}
                     />
                     <span className="min-w-0 break-words">
                       {t("documents.aiDraft.pictures.of", { number, file })}
-                      {!isSent && ` (${t("documents.aiDraft.pictures.notSent")})`}
+                      {!without.has(hash) &&
+                        !sentPictures.has(hash) &&
+                        ` (${t("documents.aiDraft.pictures.notSent")})`}
                     </span>
                   </span>
                 </label>
@@ -644,6 +776,9 @@ function DraftForm(props: {
     </form>
   );
 }
+
+const hashesLeftOut = (draft: DocumentDraft) =>
+  picturesOfDraft(draft).flatMap(({ hash, chosen }) => (chosen ? [] : [hash]));
 
 /** The process with its step, or the system, and the kind of the document; fixed once a file is there. */
 function About(props: {

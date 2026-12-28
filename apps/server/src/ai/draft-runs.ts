@@ -195,6 +195,9 @@ export class DraftRuns {
     const { anthropic, now } = this.deps;
     if (anthropic === null) return { failure: { reason: "disabled" } };
     const signal = AbortSignal.any([this.deps.signal, discarded]);
+    const asked = await request();
+    // Discarded, or the server closes, while the request was put together: nothing is sent.
+    if (signal.aborted) return { failure: { reason: "interrupted" } };
     let counting: InterviewAnthropicProblem | undefined;
     let input = 0;
     const outcome = await runBudgetedCall<InterviewAnthropicResult>(this.deps.db, {
@@ -202,7 +205,7 @@ export class DraftRuns {
       // Each start is a draft of its own for the limit: a second try is not refused for what the first one used.
       interviewId: randomUUID(),
       purpose: "draft",
-      request: await request(),
+      request: asked,
       count: async (body) => {
         try {
           input = await anthropic.countTokens(body, signal);

@@ -26,6 +26,7 @@ CREATE TABLE "document_draft_pictures" (
 	"width" integer NOT NULL,
 	"height" integer NOT NULL,
 	"bytes" integer NOT NULL,
+	"chosen" boolean DEFAULT true NOT NULL,
 	"content" "bytea" NOT NULL,
 	CONSTRAINT "document_draft_pictures_draft_hash_pk" PRIMARY KEY("draft","hash"),
 	CONSTRAINT "document_draft_pictures_type_check" CHECK ("document_draft_pictures"."type" in ('image/png', 'image/jpeg', 'image/webp'))

@@ -3132,7 +3132,7 @@ export const ROUTES = {
     status: 204,
     request: { body: MarkAiTextsRequest },
     response: NoContent,
-    errors: [],
+    errors: ["forbidden"],
   },
   // Comments on processes and steps (ADR-0044): app data, every reading role reads and writes
   // them, so the role is `viewer`; resolving (Experts, admins, the process department's KeyUsers)
