@@ -38,24 +38,27 @@ exists only in a scenario works too), and for a token or AI client only those wi
 for the server's own use: a client may learn the name of a source, not that it had a hit. **Nothing may depend on whether a word stands in a source the reader may not see:** parts of a code are
 always looked for, not only when the whole code stands nowhere. What remains: how rare a word is counts over everything, so a closed source can change the order of two open pages.
 
-**The GIN index has `fastupdate` off.** With it, new entries wait in a list that every search reads through until a vacuum: right after filling, a question took
-1.3 s instead of 0.4 s.
+**The index has to be used.** PostgreSQL takes the comparison of two lists of words (`&&`) for as cheap as that of two numbers and would rather read all passages, which takes seconds. So the
+candidates are found in a step of their own (`found`), with `enable_seqscan` off for this transaction. And `fastupdate` is off: with it, new entries wait in a list that every
+search reads through until a vacuum, and right after filling a question took 1.3 s instead of 0.4 s. A list that takes over 5 s ends with 503.
 
 **One at a time,** in a line of its own beside that of „Anleitungen“; the visitors of a public demo queue by address.
 
 ## Measured
 
-PostgreSQL 17 with 2 processors and 2 GB, the server's own code, 22,644 pages (107 of ours among real ones) in 159,989 passages; the questions of #658
-(118 without the two about dictionaries, and the 40 last ones). The scripts are those of `examples/knowledge-material/measure/`, the way through this code was tried by hand.
+PostgreSQL 17 with 2 processors and 2 GB, the server's own code, 22,644 pages (107 of ours among real ones) in 167,312 passages; the questions of #658
+(118 without the two about dictionaries, and the 40 last ones).
 
 | | Time in the middle / 95 of 100 | Right page first / among the first 10 / 50 |
 |---|---|---|
-| One question inside a system | 31 / 270 ms; the 40: 72 / 377 ms | 48 / 57 / 59 of 118; 5 / 7 / 15 of 40 |
-| One question over everything | the 40: 221 / 438 ms | 1 / 5 / 9 of 40 |
-| A question and four short searches, inside a system | 203 / 685 ms; 255 / 693 ms | 56 / 93 / 109; 10 / 34 / 39 |
-| The same over everything | the 40: 619 / 915 ms | 12 / 29 / 37 |
+| One question inside a system | 38 / 95 ms; the 40: 47 / 87 ms | 48 / 56 / 59 of 118; 5 / 7 / 15 of 40 |
+| One question over everything | 115 / 339 ms; 104 / 265 ms | 32 / 47 / 54; 1 / 5 / 9 |
+| A question and four short searches, inside a system | 193 / 372 ms; 184 / 281 ms | 52 / 95 / 108; 9 / 34 / 39 |
+| The same over everything | 0.6 / 1.1 s; 0.6 / 1.3 s | 55 / 79 / 95; 11 / 28 / 37 |
 
 As good as the measurement of #658 (48 / 59 / 62 and 6 / 8 / 15), which did not look inside other words. **Words alone find hardly any English page for a German
 question;** that is what the second part is for.
 
-- Making the index: 100 s, 0.6 ms for each passage. Disk: 261 MB for the passages (46 MB of it their indexes), 28 MB for the words, beside 64 MB for the pages.
+- Making the index: 109 s, 0.65 ms for each passage. Disk: 266 MB for the passages (43 MB of it their indexes), 25 MB for the words, beside 64 MB for the pages.
+- Pages of 1 MB made to harm (one endless heading above 1,000 sections, headings alone, a table of 100,000 rows, one word): 0.1 to 1.5 s each, the main thread never held
+  for more than 0.3 s.
