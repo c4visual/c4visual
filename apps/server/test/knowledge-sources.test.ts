@@ -111,7 +111,11 @@ test("with 'no' a token learns the name and nothing else; a change holds with th
     details: null,
   });
   const read = await w.call(w.viewer, "GET", `${id}/pages/${pageKey("a")}`);
-  expect(read.json).toMatchObject({ links: [pageKey("b")], above: [], children: 0 });
+  expect(read.json).toMatchObject({
+    links: [{ page: pageKey("b"), key: pageKey("b") }],
+    above: [],
+    children: 0,
+  });
   const [picture] = read.json.pictures;
   expect(picture).toMatchObject({
     hash: added.hash,
@@ -171,6 +175,35 @@ test("a page says of a picture an admin removed for good that it was removed", a
   expect(removed.status).toBe(200);
   const read = await w.call(w.viewer, "GET", `${id}/pages/${pageKey("a")}`);
   expect(read.json.pictures).toEqual([{ hash: added.hash, state: "removed" }]);
+});
+
+test("a manual of 2014 brought in today may be out of date at once, a page without an edition not yet", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const original = { kind: "file" as const, file: "handbuch.pdf", page: 1 };
+  await w.prepare(id, [
+    batch([page("a", { original, date: "2014-05-01" }), page("b", { original })]),
+  ]);
+  await w.use(id);
+  const outdated = async (reference: string) =>
+    (await w.call(w.viewer, "GET", `${id}/pages/${pageKey(reference)}`)).json.outdated;
+  expect([await outdated("a"), await outdated("b")]).toEqual([true, false]);
+});
+
+test("a file nobody brought in again keeps the day it was brought in, a page of a wiki gets the day it was found unchanged", async () => {
+  let now = new Date("2026-01-10T09:00:00.000Z");
+  const w = await knowledgeWorld(startServer, { now: () => now });
+  const readAt = async (kind: "files" | "wiki") => {
+    now = new Date("2026-01-10T09:00:00.000Z");
+    const { id } = await w.source(kind, "element:erp", kind);
+    await w.prepare(id, [batch([page("a")])]);
+    await w.use(id);
+    now = new Date("2026-03-10T09:00:00.000Z");
+    await w.prepare(id, [batch([page("b")], { stays: [{ reference: "a" }] })]);
+    await w.use(id);
+    return (await w.call(w.viewer, "GET", `${id}/pages/${pageKey("a")}`)).json.readAt.slice(0, 10);
+  };
+  expect([await readAt("files"), await readAt("wiki")]).toEqual(["2026-01-10", "2026-03-10"]);
 });
 
 test("readers see what is in use only, and the demo company nothing", async () => {

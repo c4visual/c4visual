@@ -7,6 +7,7 @@ import {
   type KnowledgeLost,
   type KnowledgePage,
   type KnowledgeSource,
+  knowledgeDateWords,
   refKind,
 } from "@c4visual/api-contract";
 import { safeHref } from "@c4visual/markdown";
@@ -501,17 +502,10 @@ function About(props: {
           [t("knowledge.page.original"), originalText(t, page.original)],
         ];
   function dateText(): string {
-    if (page === undefined) return "";
+    if (page === undefined || details === null) return "";
     const read = formatDate(locale, page.readAt);
-    const day = page.date === null ? undefined : formatIsoDate(page.date, locale);
-    // Never „Stand“: an old manual brought in today is not of today (ADR-0053 §7).
-    if (details?.kind === "wiki")
-      return day === undefined
-        ? t("knowledge.page.lastRead", { read })
-        : t("knowledge.page.lastReadOf", { read, day });
-    return day === undefined
-      ? t("knowledge.page.editionUnknown", { read })
-      : t("knowledge.page.edition", { read, day });
+    const day = page.date === null ? "" : formatIsoDate(page.date, locale);
+    return t(`knowledge.date.${knowledgeDateWords(details.kind, page)}`, { read, day });
   }
   return (
     <div
@@ -528,6 +522,7 @@ function About(props: {
           {page.lost.length > 0 && <Lost lost={page.lost} />}
         </p>
       )}
+      {page?.outdated === true && <p className="m-0 mt-1">{t("knowledge.date.outdated")}</p>}
       {details.ended && <p className="m-0 mt-1">{t("knowledge.page.ended")}</p>}
       {state !== undefined && <p className="m-0 mt-1">{state}</p>}
       {/* From a tablet on one grid with all of them, these two last, and no button. */}
@@ -593,9 +588,10 @@ function PageText(props: {
   const tree = useMarkdownTree(page.text, true);
   const { links } = page;
   const PageLinkHere = useCallback<PageLink>(
-    ({ page: to, children }) =>
-      // A page the source does not have leads nowhere, so its link is only text.
-      links.includes(to) ? (
+    ({ page: written, children }) => {
+      // The text names a place, the answer the address of the page there. One the source does not have leads nowhere, so its link is only text.
+      const to = links.find((link) => link.page === written)?.key;
+      return to !== undefined ? (
         <Link
           to="/r/$ref/e/knowledge/$source/$page"
           params={{ ref: currentRef, source: reading.source, page: to }}
@@ -606,7 +602,8 @@ function PageText(props: {
         </Link>
       ) : (
         children
-      ),
+      );
+    },
     [links, currentRef, reading],
   );
   const isScan = page.lost.some(({ code }) => code === "scanned");

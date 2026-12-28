@@ -86,7 +86,7 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.removeKnowledgePage, async ({ params, query }, request) => {
     await entrance.removePage(principalOf(request), transportOf(request), params.id, {
-      key: params.page,
+      address: params.page,
       prepared: query.prepared !== undefined,
     });
     return undefined;

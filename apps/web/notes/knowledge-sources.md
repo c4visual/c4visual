@@ -24,10 +24,10 @@
 - **The address holds the ids of source and page and no system,** so it survives an update, a rename and a move. That is why the page asks `knowledgeSource` by id and not the
   list of an element. **Never put the system into it:** AI clients and reports of readers will carry it (#667).
 - **The route of the source draws the page too;** the one of the page renders nothing. So the tree stays as it was opened from page to page.
-- **Foreign text:** `MarkdownView` of the documents, never HTML. `page:` links are read only here (`pageLinks` of the worker) and become links only for a page in `links`, else their label stays as text.
+- **Foreign text:** `MarkdownView` of the documents, never HTML. `page:` links are read only here (`pageLinks` of the worker) and become links only for a place in `links`, which says the address of the page there, else their label stays as text.
   Pictures come with the address the server gives, below the source; `GET /pictures/:hash` does not know them.
 - **The band above the text** says what ADR-0053 §7 asks for, in words. A new kind of loss or of an unread page (`KNOWLEDGE_LOST_CODES`, `KNOWLEDGE_UNREAD_CODES`) needs its text in `knowledge.page.lost` or `.unreadReason`; the
-  types ask for it. Never „Stand“ for a date.
+  types ask for it. Never „Stand“ for a date: the words are in `knowledge.date`, and `knowledgeDateWords` says which; the server says whether a page is `outdated`.
 - **The tree** loads a level when it is opened, 200 pages at a time. A page that is not among those loaded stands below them on its own (`apart`), instead of loading up to it. It moves its own scroll box, never the
   window. Nested lists with buttons, as the catalog tree, and a way past it for the keyboard.
 - **A page that is gone meanwhile does not stay on the screen** from the cache: somebody may have taken it out for a name or a secret. The tree is loaded again then, too, and the note after taking one out names no title. What follows on taking one out hangs on the mutation itself (`onRemoved`), not beside `mutate`: TanStack drops that once the button is gone.

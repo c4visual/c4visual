@@ -290,5 +290,9 @@
   "0072_knowledge_file_jobs": {
     "sha256": "8e9aef7e1a2d1d1a6bb252054196a90e60c4466fc9694d6b492aabba8b909ab0",
     "when": 1798477757068
+  },
+  "0073_knowledge_addresses": {
+    "sha256": "34018c8f1b1635fcda1e9550b178f4b29075fdb701a03a98cafcb80c74e17967",
+    "when": 1798480659828
   }
 }

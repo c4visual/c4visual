@@ -92,12 +92,12 @@ test("of files nothing is carried over: a page that was not read has no text, an
     ),
   ]);
   await w.use(id);
-  const read = async (key: string) =>
-    (await w.call(w.viewer, "GET", `${id}/pages/${pageKey(key)}`)).json;
+  const read = async (reference: string) =>
+    (await w.call(w.viewer, "GET", `${id}/pages/${await w.addressOf(id, reference)}`)).json;
   expect(await read("s2")).toMatchObject({ text: "", unread: "unreadable", original: original(2) });
   expect(await read("s3")).toMatchObject({ text: "", unread: "too-slow", original: original(3) });
   expect(await read("s1")).toMatchObject({ text: "neue Ausgabe", unread: null });
-  expect((await read("ganze-datei.pdf")).code).toBe("not_found");
+  expect(await w.titles(id)).toHaveLength(3);
 });
 
 test("a batch is stored once, in its order, and refused as a whole", async () => {

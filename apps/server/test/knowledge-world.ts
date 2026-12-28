@@ -1,9 +1,11 @@
 import type { KnowledgeBatch, KnowledgePageInput, KnowledgeSource } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
+import { and, eq, inArray } from "drizzle-orm";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import type { KnowledgeConfig } from "../src/config.ts";
+import { knowledgeStatePages, knowledgeStates } from "../src/db/schema.ts";
 import { type CheckedPage, checkPage, type PageTexts } from "../src/knowledge/check-page.ts";
-import type { Preparer } from "../src/knowledge/entrance.ts";
+import { type Preparer, pageKey } from "../src/knowledge/entrance.ts";
 import { sessionFor, type useTestServer } from "./helpers.ts";
 
 // An install with one system, and pages handed in without a container: the tests of knowledge sources (ADR-0053).
@@ -161,9 +163,41 @@ export async function knowledgeWorld(
       live: json.live,
     });
   };
+  /** The address of the page with this reference, in the state in use or the prepared one. */
+  const addressOf = async (id: string, reference: string, prepared = false): Promise<string> => {
+    const [row] = await server.db
+      .select({ address: knowledgeStatePages.address })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeStatePages.state))
+      .where(
+        and(
+          eq(knowledgeStates.source, id),
+          prepared
+            ? inArray(knowledgeStates.status, ["filling", "complete", "stopped"])
+            : eq(knowledgeStates.status, "live"),
+          eq(knowledgeStatePages.key, pageKey(reference)),
+        ),
+      );
+    if (row === undefined) throw new Error(`no page ${reference}`);
+    return row.address;
+  };
   const titles = async (id: string, query = "") =>
     (await call(viewer, "GET", `${id}/pages${query}`)).json.pages.map(
       ({ title }: { title: string }) => title,
     );
-  return { server, expert, viewer, call, token, entrance, source, by, prepare, use, titles, FACTS };
+  return {
+    server,
+    expert,
+    viewer,
+    call,
+    token,
+    entrance,
+    source,
+    by,
+    prepare,
+    use,
+    addressOf,
+    titles,
+    FACTS,
+  };
 }

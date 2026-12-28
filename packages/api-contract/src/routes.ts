@@ -2753,6 +2753,7 @@ export const ROUTES = {
     response: KnowledgeSource,
     errors: ["ref_not_found", "element_not_found", "knowledge_sources_full"],
   },
+  /** Changes what is said of a source. Its kind only while it has no content (`conflict`). */
   updateKnowledgeSource: {
     method: "PUT",
     path: "/api/v1/knowledge/sources/:id",
@@ -2761,7 +2762,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeSourceParams, body: KnowledgeSourceFacts },
     response: KnowledgeSource,
-    errors: ["not_found"],
+    errors: ["not_found", "conflict"],
   },
   /** Deletes a source with everything in it: nobody reads it from then on. */
   deleteKnowledgeSource: {

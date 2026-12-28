@@ -43,16 +43,19 @@ export function wikiOf(original: KnowledgeOriginal): string | null {
   return new URL(original.url).host;
 }
 
+/** The targets of links between pages carry the name of the file or the page's place in it. */
+const withoutTargets = (text: string) => text.replace(/\]\(page:[^)\s]*/g, "](page:");
+
+/** Tells whether a page says the same as before, to the letter: `textHashOf` finds it, and „5 mW“ is „5 MW“ to that one. */
+export const contentHashOf = (text: string) =>
+  createHash("sha256").update(withoutTargets(text)).digest("hex");
+
 /**
  * What tells a text again under another name and from another reader: without spaces, line ends and case, and without the targets of links between
  * pages, which carry the file's name. The names of pictures are in it, so a page that is only a picture is told by that. `null`: nothing to tell it by.
  */
 export function textHashOf(text: string): string | null {
-  const bare = text
-    .replace(/\]\(page:[^)\s]*/g, "](page:")
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/\s+/g, "");
+  const bare = withoutTargets(text).normalize("NFC").toLowerCase().replace(/\s+/g, "");
   return bare === "" ? null : createHash("sha256").update(bare).digest("hex");
 }
 

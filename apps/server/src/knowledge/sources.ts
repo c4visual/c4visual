@@ -1,6 +1,7 @@
 import {
   type CreateKnowledgeSourceRequest,
   type DocumentPicture,
+  isPossiblyOutdated,
   KNOWLEDGE_LEVEL_SIZE,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
@@ -113,7 +114,19 @@ export class KnowledgeSourceService {
     id: string,
     facts: KnowledgeSourceFacts,
   ): Promise<KnowledgeSource> {
-    return this.change(principal, transport, id, "change", async () => facts);
+    return this.change(principal, transport, id, "change", async (tx) => {
+      const source = await lockSource(tx, id);
+      // How pages are named and compared hangs on the kind: with content of one kind it cannot become the other.
+      if (source !== undefined && source.kind !== facts.kind) {
+        const states = and(
+          eq(knowledgeStates.source, id),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
+        );
+        if ((await tx.$count(knowledgeStates, states)) > 0)
+          throw new ApiProblem("conflict", "A source with content keeps its kind");
+      }
+      return facts;
+    });
   }
 
   setBasis(
@@ -348,7 +361,7 @@ export class KnowledgeSourceService {
     return {
       ...openStateOf(state, reader.principal),
       pages: state.pages,
-      report: state.report,
+      report: await this.addressed(state),
       live: source.liveState,
     };
   }
@@ -364,6 +377,7 @@ export class KnowledgeSourceService {
     const rows = await this.db
       .select({
         key: knowledgeStatePages.key,
+        address: knowledgeStatePages.address,
         position: knowledgeStatePages.position,
         children: knowledgeStatePages.children,
         title: knowledgePages.title,
@@ -375,7 +389,7 @@ export class KnowledgeSourceService {
           eq(knowledgeStatePages.state, state.id),
           parent === undefined
             ? isNull(knowledgeStatePages.below)
-            : eq(knowledgeStatePages.below, parent),
+            : eq(knowledgeStatePages.below, this.placeAt(state.id, parent)),
           last &&
             sql`(${knowledgeStatePages.position}, ${knowledgeStatePages.key}) > (${last.position}, ${last.key})`,
         ),
@@ -385,7 +399,7 @@ export class KnowledgeSourceService {
     const pages = rows.slice(0, KNOWLEDGE_LEVEL_SIZE);
     const end = pages.at(-1);
     return {
-      pages: pages.map(({ key, title, children }) => ({ key, title, children })),
+      pages: pages.map(({ address, title, children }) => ({ key: address, title, children })),
       next: rows.length > pages.length && end !== undefined ? `${end.position}-${end.key}` : null,
     };
   }
@@ -396,14 +410,15 @@ export class KnowledgeSourceService {
     key: string,
     options: { readonly prepared: boolean },
   ): Promise<KnowledgePage> {
-    const { state } = await this.readable(reader, id, options.prepared);
+    const { source, state } = await this.readable(reader, id, options.prepared);
     const [row] = await this.db
       .select()
       .from(knowledgeStatePages)
       .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
-      .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.key, key)));
+      .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.address, key)));
     if (row === undefined) throw notFound();
     const { knowledge_pages: page, knowledge_state_pages: place } = row;
+    const dated = { date: page.date, readAt: place.readAt.toISOString() };
     return {
       key,
       title: page.title,
@@ -413,8 +428,8 @@ export class KnowledgeSourceService {
       children: place.children,
       original: page.original,
       version: page.version,
-      date: page.date,
-      readAt: place.readAt.toISOString(),
+      ...dated,
+      outdated: isPossiblyOutdated(source.kind, dated, this.now()),
       lost: [...page.lost],
       links: await this.linked(state.id, page.text),
       pictures: await this.shown(id, page.text, options.prepared),
@@ -489,31 +504,59 @@ export class KnowledgeSourceService {
     return { source, state };
   }
 
-  /** Which of the pages a text links to the state has. */
-  private async linked(state: string, text: string): Promise<string[]> {
-    const keys = [
-      ...new Set([...text.matchAll(/page:([0-9a-f]{32})/g)].map(([, key]) => key as string)),
-    ];
-    if (keys.length === 0) return [];
-    const rows = await this.db
+  /** The place of the page with this address; a query, so that it is asked with the level below it. */
+  private placeAt(state: string, address: string) {
+    return this.db
       .select({ key: knowledgeStatePages.key })
+      .from(knowledgeStatePages)
+      .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.address, address)));
+  }
+
+  /** The addresses of the pages at these places, as far as the state has them. */
+  private async addressesOf(state: string, keys: readonly string[]): Promise<Map<string, string>> {
+    if (keys.length === 0) return new Map();
+    const rows = await this.db
+      .select({ key: knowledgeStatePages.key, address: knowledgeStatePages.address })
       .from(knowledgeStatePages)
       .where(and(eq(knowledgeStatePages.state, state), inArray(knowledgeStatePages.key, keys)))
       .orderBy(asc(knowledgeStatePages.key));
-    return rows.map(({ key }) => key);
+    return new Map(rows.map(({ key, address }) => [key, address]));
+  }
+
+  /** Where the links of a text lead in this state. The text stays as it was sent: it is compared with that of the next one. */
+  private async linked(state: string, text: string): Promise<KnowledgePage["links"]> {
+    const places = new Set(
+      [...text.matchAll(/page:([0-9a-f]{32})/g)].map(([, key]) => key as string),
+    );
+    const found = await this.addressesOf(state, [...places]);
+    return [...found].map(([page, key]) => ({ page, key }));
+  }
+
+  /** The report with the addresses of the pages it names, for a person to open them. */
+  private async addressed({ id, report }: StateRow): Promise<StateRow["report"]> {
+    const places = report.samePlaces ?? [];
+    const found = await this.addressesOf(
+      id,
+      places.map(({ key }) => key),
+    );
+    const samePlaces = places.map((place) => ({
+      ...place,
+      key: found.get(place.key) ?? place.key,
+    }));
+    return { ...report, samePlaces };
   }
 
   private async above(state: string, below: string | null): Promise<KnowledgePage["above"]> {
     if (below === null) return [];
     const { rows } = (await this.db.execute(sql`
       with recursive up as (
-        select key, below, page, 1 as depth from knowledge_state_pages where state = ${state} and key = ${below}
+        select key, address, below, page, 1 as depth from knowledge_state_pages where state = ${state} and key = ${below}
         union all
-        select p.key, p.below, p.page, up.depth + 1
+        select p.key, p.address, p.below, p.page, up.depth + 1
         from knowledge_state_pages p join up on p.key = up.below
         where p.state = ${state} and up.depth < 50
       )
-      select up.key, k.title from up join knowledge_pages k on k.id = up.page order by up.depth desc`)) as unknown as {
+      select up.address as key, k.title from up join knowledge_pages k on k.id = up.page order by up.depth desc`)) as unknown as {
       rows: { key: string; title: string }[];
     };
     return rows.map(({ key, title }) => ({ key, title }));
