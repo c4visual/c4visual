@@ -13,6 +13,8 @@ import { elementName, type KnowledgeFound } from "./search-data";
 
 /** At most this many systems: the way to „Wissen“ of one, with the same words in its field. */
 const SYSTEMS = 3;
+/** One name brings many tables, and the pages stand below them. */
+const TABLES = 2;
 
 /** „Wissen zu Systemen“ in the palette (#666), below the documents: the systems first, then tables in Expert mode, then pages from outside. */
 export function KnowledgeCommandGroup(props: {
@@ -26,7 +28,7 @@ export function KnowledgeCommandGroup(props: {
   const navigate = useNavigate();
   const { currentRef, compiled, found, run } = props;
   const systems = found.systems.slice(0, SYSTEMS);
-  const tables = found.tables.hits;
+  const tables = found.tables.hits.slice(0, TABLES);
   const icon = <BookOpenIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />;
   const hint = (element: ElementKey, place: string) =>
     [t("knowledge.notApproved"), elementName(compiled, element), place].join(" · ");

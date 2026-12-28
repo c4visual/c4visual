@@ -69,7 +69,7 @@ export function PageHit(props: {
       >
         {hit.title}
       </Link>
-      <Chip className="ml-2">{t("knowledge.notApproved")}</Chip>
+      <Chip className="ml-2 inline-block whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
       <span className={LINE}>{placeText(t, hit)}</span>
       <span className={LINE}>
         {[
@@ -112,7 +112,7 @@ export function TableHit(props: {
       >
         {tableName(table)}
       </Link>
-      <Chip className="ml-2">{t("knowledge.notApproved")}</Chip>
+      <Chip className="ml-2 inline-block whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
       <span className={LINE}>
         {[
           hit.sourceName,
