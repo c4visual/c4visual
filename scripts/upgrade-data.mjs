@@ -37,10 +37,18 @@ export const FILLED_AT_START = [
   "proposal_mail_duties",
   "pushed_merges",
   "work_summary_mails",
+  "picture_totals",
+  "knowledge_totals",
 ];
 
 /** The tables whose rows are a cache: another version makes them anew. */
-export const CACHES = ["compiled_models", "document_texts", ...Object.keys(UNSEEDED_TABLES)];
+export const CACHES = [
+  "compiled_models",
+  "document_texts",
+  "picture_totals",
+  "knowledge_totals",
+  ...Object.keys(UNSEEDED_TABLES),
+];
 
 /** The columns that say when something was used last, or what a mail round saw and tried. */
 const USE_COLUMNS = {
@@ -242,4 +250,73 @@ export async function checkAppData(api, cookie, seeded) {
     "upgrade: the comment on a process and its reply are shown",
   );
   await refreshMcpClient(api, seeded.mcp, "upgrade: ");
+}
+
+/**
+ * A knowledge source with a state in use and a prepared one (ADR-0053), each with a page and a picture; `null` from a release without them. The
+ * states come in through the database: no route brings content in.
+ */
+export async function seedKnowledge({ request, sql, check }, cookie, userId) {
+  const facts = { kind: "wiki", publisher: "vendor", version: "24", language: "en" };
+  const made = await request("POST", "/api/v1/knowledge/sources", {
+    cookie,
+    body: {
+      ...{ ...facts, licence: "CC BY 4.0", rightsHolder: null, responsible: null, ended: false },
+      ...{ ref: "main", element: "element:erp", name: "Smoke Wiki" },
+    },
+  });
+  if (made.status === 404) return null;
+  const { id } = made.json;
+  const basis = { basis: "licence", text: "CC BY 4.0" };
+  const answered = await request("PUT", `/api/v1/knowledge/sources/${id}/basis`, {
+    cookie,
+    body: basis,
+  });
+  const ai = await request("PUT", `/api/v1/knowledge/sources/${id}/ai`, {
+    cookie,
+    body: { ai: false },
+  });
+  check(
+    made.status === 201 && answered.status === 200 && ai.status === 200,
+    "a knowledge source is named and answered for",
+  );
+  const report = {
+    added: 1,
+    changed: 0,
+    same: 0,
+    gone: 0,
+    lost: {},
+    unread: {},
+    unreadExamples: [],
+  };
+  const key = "0123456789abcdef".repeat(2);
+  for (const [status, title] of [
+    ["live", "Smoke in use"],
+    ["complete", "Smoke prepared"],
+  ]) {
+    const state = randomUUID();
+    await sql(`WITH s AS (INSERT INTO knowledge_states(id,source,status,prepared_kind,prepared_by,uploaded,last_batch,pages,
+        bytes,report,created_at,changed_at,ended_at,used_at) VALUES ('${state}','${id}','${status}','person','${userId}',false,1,1,5,
+        '${JSON.stringify(report)}',now(),now(),now(),${status === "live" ? "now()" : "null"}) RETURNING id),
+      p AS (INSERT INTO knowledge_pages(source,reference,title,text,bytes,original,lost,pictures,fingerprint)
+        VALUES ('${id}','smoke','${title}','Smoke',5,'{"kind":"web","url":"https://wiki.example.com/smoke"}','[]','{}','smoke') RETURNING id),
+      i AS (INSERT INTO knowledge_state_pictures(state,hash) SELECT id,'${"ab".repeat(32)}' FROM s)
+      INSERT INTO knowledge_state_pages(state,key,page,position,read_at) SELECT s.id,'${key}',p.id,0,now() FROM s,p;`);
+    if (status === "live")
+      await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
+  }
+  // What the app counts along with each page: two of five bytes.
+  await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
+  return { id, key };
+}
+
+/** What {@link seedKnowledge} left: readers see the state in use, and the prepared one still waits. */
+export async function checkKnowledge({ request, check }, cookie, { id, key }, label) {
+  const at = `/api/v1/knowledge/sources/${id}`;
+  const page = await request("GET", `${at}/pages/${key}`, { cookie });
+  const open = await request("GET", `${at}/state`, { cookie });
+  check(
+    page.json?.title === "Smoke in use" && open.json?.status === "complete",
+    `${label}: a knowledge source shows its page, and a prepared state still waits`,
+  );
 }

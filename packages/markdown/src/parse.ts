@@ -49,7 +49,7 @@ export interface SubsetFinding {
  */
 export function checkMarkdown(
   text: string,
-  { maxParts }: { readonly maxParts: number },
+  { maxParts, ...options }: ReadOptions & { readonly maxParts: number },
 ): { readonly tree: Block[] | null; readonly problems: readonly SubsetFinding[] } {
   const found = new Map<SubsetProblem, SubsetFinding>();
   const add = (code: SubsetProblem, line?: number) => {
@@ -60,7 +60,7 @@ export function checkMarkdown(
   if (unseen !== undefined) add("unseen", unseen);
   let tree: Block[];
   try {
-    tree = read(text, { found: add, lineOfUnseen });
+    tree = read(text, options, { found: add, lineOfUnseen });
   } catch (error) {
     // The parser puts the description of a picture together by recursion.
     if (!(error instanceof RangeError)) throw error;
@@ -81,9 +81,20 @@ function lineOfUnseen(text: string): number | undefined {
   return text.slice(0, at).split(/\r\n?|\n/).length;
 }
 
+/** What a caller may allow beyond the subset of documents. */
+export interface ReadOptions {
+  /**
+   * Links to other pages of the same source, `page:<key>` with 32 hexadecimal digits (#660). Never for a document: there it stays
+   * the text it is written as.
+   */
+  readonly pageLinks?: boolean;
+}
+
+const PAGE_LINK = /^page:[0-9a-f]{32}$/;
+
 /** The tree of a text, or `null` when it has more than {@link MAX_PARTS} parts. */
-export function readMarkdown(text: string): Block[] | null {
-  const tree = parseMarkdown(text);
+export function readMarkdown(text: string, options: ReadOptions = {}): Block[] | null {
+  const tree = parseMarkdown(text, options);
   return countParts(tree, MAX_PARTS) > MAX_PARTS ? null : tree;
 }
 
@@ -108,8 +119,8 @@ function countParts(tree: readonly Block[], most: number): number {
   return parts;
 }
 
-export function parseMarkdown(text: string): Block[] {
-  return read(text);
+export function parseMarkdown(text: string, options: ReadOptions = {}): Block[] {
+  return read(text, options);
 }
 
 /** Asked about a foreign text only. Handed in, so that the cleaning stays out of a bundle that only reads. */
@@ -119,7 +130,7 @@ interface ForeignText {
 }
 
 /** Tells `foreign` what it leaves as it is written, and what the parser made of a reference that no reader sees. */
-function read(text: string, foreign?: ForeignText): Block[] {
+function read(text: string, { pageLinks }: ReadOptions, foreign?: ForeignText): Block[] {
   const source = text.replace(/^\uFEFF+/, "");
   const root = fromMarkdown(source, {
     // Without these constructs HTML and definitions of link targets are the characters they are written with.
@@ -163,7 +174,7 @@ function read(text: string, foreign?: ForeignText): Block[] {
             ? plain(node, "depth")
             : { kind: node.type, children: inlines(node.children, depth + 1, inLink) };
         case "link": {
-          const href = safeHref(node.url);
+          const href = pageLinks && PAGE_LINK.test(node.url) ? node.url : safeHref(node.url);
           // An address in a link's label: one text cannot lead to two places.
           if (href === undefined || inLink) return plain(node, "link");
           if (depth >= MAX_DEPTH) return plain(node, "depth");

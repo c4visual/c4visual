@@ -5,6 +5,7 @@ import type {
   ColourProfileId,
   DocumentApprovalState,
   InterviewBriefingAction,
+  KnowledgeAction,
   LocalAccountAction,
   MailKind,
   Origin,
@@ -281,6 +282,19 @@ export interface PictureEvent {
 }
 
 /**
+ * An Expert named, changed or deleted a knowledge source, answered one of its two questions, or used or refused a prepared
+ * state (ADR-0053): the source by its id and the name it had. Never a page's title or text, nor the text of an answer.
+ */
+export interface KnowledgeSourceEvent {
+  readonly type: "knowledge-source";
+  readonly actor: AuditActor;
+  readonly action: KnowledgeAction;
+  readonly source: string;
+  readonly element: string;
+  readonly name: string;
+}
+
+/**
  * An admin saved, changed, deleted or made the company default a colour profile (ADR-0039):
  * the action, the profile's id (`standard` for the built-in one made the default) and its name.
  * Never its colours.
@@ -435,6 +449,7 @@ export interface DocumentDraftEvent {
 
 export type AuditEvent =
   | DocumentDraftEvent
+  | KnowledgeSourceEvent
   | DocumentConfirmationEvent
   | ValueStreamReportEvent
   | ValueStreamReportScheduleEvent

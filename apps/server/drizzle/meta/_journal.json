@@ -484,6 +484,13 @@
       "when": 1798453761301,
       "tag": "0068_interview_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798466930705,
+      "tag": "0069_knowledge_sources",
+      "breakpoints": true
     }
   ]
 }

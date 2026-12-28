@@ -19,6 +19,8 @@ import { afterEach, describe, expect, inject, test } from "vitest";
 import { importFixture } from "../../../packages/import/test/import-fixtures.ts";
 import { verifyPassword } from "../src/auth/password.ts";
 import { defaultGitHooks, HOOK_SCRIPT_FILE } from "../src/git/receive.ts";
+import { checkPage } from "../src/knowledge/check-page.ts";
+import { PAGE_WORKER_BUNDLE, PageChecker } from "../src/knowledge/page-checker.ts";
 import { COMPILE_WORKER_BUNDLE, CompilePool } from "../src/model/compile-pool.ts";
 import { IMPORT_WORKER_BUNDLE, ImportReader } from "../src/write/import-reader.ts";
 import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
@@ -29,6 +31,7 @@ import {
   HASH_PASSWORD_FILE,
   IMPORT_WORKER_FILE,
   MIGRATIONS_DIR,
+  PAGE_WORKER_FILE,
 } from "../vite.config.ts";
 import { EXAMPLE_DIR, readTree } from "./model-fixtures.ts";
 
@@ -115,7 +118,7 @@ async function closedPort(): Promise<number> {
 }
 
 describe("bundle", () => {
-  test("dist holds the four bundles, the migrations and the copied git hook script", async () => {
+  test("dist holds the five bundles, the migrations and the copied git hook script", async () => {
     // No quick start script any more: the server creates the quick start's logins itself.
     expect((await readdir(bundleDir)).sort()).toEqual(
       [
@@ -125,12 +128,14 @@ describe("bundle", () => {
         HASH_PASSWORD_FILE,
         IMPORT_WORKER_FILE,
         MIGRATIONS_DIR,
+        PAGE_WORKER_FILE,
       ].sort(),
     );
     // The server starts the compile worker by this name (src/model/compile-pool.ts).
     expect(COMPILE_WORKER_BUNDLE).toBe(COMPILE_WORKER_FILE);
     // And the import worker by this one (src/write/import-reader.ts).
     expect(IMPORT_WORKER_BUNDLE).toBe(IMPORT_WORKER_FILE);
+    expect(PAGE_WORKER_BUNDLE).toBe(PAGE_WORKER_FILE);
     const copied = await readdir(join(bundleDir, MIGRATIONS_DIR), { recursive: true });
     const source = await readdir(MIGRATIONS_SOURCE, { recursive: true });
     expect(copied.sort()).toEqual(source.sort());
@@ -151,7 +156,13 @@ describe("bundle", () => {
 
   test("each bundle is one ES module that imports only Node built-ins", async () => {
     const builtins = new Set(builtinModules);
-    for (const file of [BUNDLE_FILE, HASH_PASSWORD_FILE, COMPILE_WORKER_FILE, IMPORT_WORKER_FILE]) {
+    for (const file of [
+      BUNDLE_FILE,
+      HASH_PASSWORD_FILE,
+      COMPILE_WORKER_FILE,
+      IMPORT_WORKER_FILE,
+      PAGE_WORKER_FILE,
+    ]) {
       const specifiers = importsOf(await readFile(join(bundleDir, file), "utf8"));
       expect(specifiers.length).toBeGreaterThan(0);
       for (const specifier of specifiers) {
@@ -219,6 +230,18 @@ describe("bundle", () => {
       );
     } finally {
       await reader.close();
+    }
+  });
+
+  test("page-worker.mjs checks a page as the sources do", async () => {
+    const checker = new PageChecker({
+      workerUrl: pathToFileURL(join(bundleDir, PAGE_WORKER_FILE)),
+    });
+    try {
+      const page = { text: "# Titel\n\n[x](javascript:1)" };
+      expect(await checker.check([page])).toEqual([checkPage(page)]);
+    } finally {
+      await checker.close();
     }
   });
 

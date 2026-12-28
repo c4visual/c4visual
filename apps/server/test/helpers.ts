@@ -58,6 +58,12 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     repoPath: join(tmpdir(), "c4v-test-unused-repo"),
     upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
     pictures: { maxBytes: 10 * 1024 * 1024, maxTotalBytes: 2000 * 1024 * 1024 },
+    knowledge: {
+      pages: 20_000,
+      textBytes: 250 * 1024 * 1024,
+      pictureBytes: 1000 * 1024 * 1024,
+      allPictureBytes: 3000 * 1024 * 1024,
+    },
     compileWorkers: 1,
     compileWorkerMemoryMb: null,
     compileCache: { keepNewest: 100, maxAgeDays: 7 },

@@ -274,5 +274,9 @@
   "0068_interview_documents": {
     "sha256": "e0fec147f47f69d584a73bf7e3b15bffa82d508f7c1b159256a4b9742f460b33",
     "when": 1798453761301
+  },
+  "0069_knowledge_sources": {
+    "sha256": "e37391c6dd4e9e54ebfbe27d16beb05fef2f6a2cdf39687004cb74ea277f67bb",
+    "when": 1798466930705
   }
 }
