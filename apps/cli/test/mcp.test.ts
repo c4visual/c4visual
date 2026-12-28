@@ -224,6 +224,24 @@ describe("c4visual mcp (in-process stdio)", () => {
     expect(called.json.steps).toEqual([
       { process: "process:p2p", step: "wareneingang", uses: ["calls"] },
     ]);
+    // The instruction of a step (#580): its text is here; whether it is approved or readers reported something, only the server knows.
+    const steps = await callTool(client, "get_process_journey", { process: "ware_annehmen" });
+    expect(steps.json.documents).toEqual([
+      {
+        document: "document:logistik.lieferung_annehmen",
+        kind: "work_instruction",
+        steps: ["annehmen"],
+        state: "unknown",
+      },
+      { document: "document:logistik.wareneingang_testen", kind: "test_case", state: "unknown" },
+    ]);
+    expect(steps.json).not.toHaveProperty("page");
+    const document = await callTool(client, "get_document", {
+      document: "logistik.lieferung_annehmen",
+    });
+    expect(document.json).toMatchObject({ state: "unknown", openReports: "unknown" });
+    expect(document.json.text.length).toBeGreaterThan(20);
+    for (const field of ["page", "at", "version"]) expect(document.json).not.toHaveProperty(field);
 
     await client.close();
     expect(await exit).toBe(0);

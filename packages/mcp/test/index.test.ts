@@ -27,6 +27,7 @@ test("the package exports exactly the documented runtime API", () => {
       "GetCapabilityCoverageOutputSchema",
       "GetContextPackOutputSchema",
       "GetDataObjectOutputSchema",
+      "GetDocumentOutputSchema",
       "GetElementOutputSchema",
       "GetFactOutputSchema",
       "GetFileOutputSchema",
@@ -78,13 +79,14 @@ test("the write tools are propose_change and comment_on_proposal", () => {
   expect([...mcp.WRITE_TOOL_NAMES]).toEqual(["propose_change", "comment_on_proposal"]);
 });
 
-test("the read tools are the eight of ADR-0013 plus list_files and get_file, the KPI and data-model tools, get_context_pack and the physical tools get_join_path and find_source", () => {
+test("the read tools are the eight of ADR-0013 plus list_files and get_file, the KPI and data-model tools, get_context_pack, the physical tools get_join_path and find_source, and get_document", () => {
   expect([...mcp.READ_TOOL_NAMES].sort()).toEqual([
     "explain_measure",
     "find_source",
     "get_capability_coverage",
     "get_context_pack",
     "get_data_object",
+    "get_document",
     "get_element",
     "get_fact",
     "get_file",

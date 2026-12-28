@@ -50,6 +50,7 @@ import { DEFAULT_LOCALE, localeFromAcceptLanguage } from "../locale.ts";
 import { type CompareDependencies, compareRefModels } from "../model/compare.ts";
 import type { ModelService, OverlayCompile } from "../model/model-service.ts";
 import type { ProposalService } from "../proposals/proposal-service.ts";
+import { type McpDocuments, mcpDocuments, refPageUrl } from "./documents.ts";
 
 /** German is the reference language and the fallback (ADR-0011), as in the web app. */
 export const MCP_DEFAULT_LOCALE: Locale = DEFAULT_LOCALE;
@@ -113,8 +114,7 @@ export const MCP_ORIGIN = "mcp";
  * web app's router does: `scenario%2Ferp-2027`).
  */
 export function proposalReviewUrl(publicUrl: string, target: string, number: number): string {
-  const base = publicUrl.replace(/\/+$/, "");
-  return `${base}/r/${encodeURIComponent(target)}/review/proposals/${number}`;
+  return `${refPageUrl(publicUrl, target)}/review/proposals/${number}`;
 }
 
 /** Turns `ApiProblem` `invalid_changes` reasons into the refusal codes of `propose_change`. */
@@ -292,6 +292,11 @@ export interface ServerMcpContextOptions {
    * `valueStreamReport`, so the tool is not listed.
    */
   readonly reports?: Pick<ValueStreamReportService, "latest" | "report"> | undefined;
+  /**
+   * The records about documents and the addresses of their pages ({@link mcpDocuments}); absent: the
+   * tools answer the state `unknown`.
+   */
+  readonly documents?: McpDocuments | undefined;
 }
 
 /** `ApiProblem`s that mean "no proposal you may read": the tools answer `not_found`. */
@@ -509,6 +514,7 @@ export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
       if (unreadable !== "encoding" && unreadable !== "size") return { ref, commit, content };
       return { ref, commit, content, unreadable };
     },
+    ...(options.documents === undefined ? {} : mcpDocuments(options.documents)),
     ...(propose === undefined ? {} : { propose }),
     ...(processComments === undefined
       ? {}

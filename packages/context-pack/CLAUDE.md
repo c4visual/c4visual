@@ -4,7 +4,7 @@ The AI context pack ([ADR-0013 update 2026-11-28](../../docs/adr/0013-mcp-server
 "Context pack"): a compiled model and a locale become the
 company's business data model as one deterministic text, a header chunk and one chunk per
 Stammdaten object, fact and KPI, in Markdown and JSON, then one physical chunk per fact and system
-(the FROM, JOIN lines, columns and KPI SQL for the stored tables). MCP serves it (`get_context_pack` in
+(the FROM, JOIN lines, columns and KPI SQL for the stored tables), and last the list of documents, only when there are any. MCP serves it (`get_context_pack` in
 `packages/mcp`); the CLI writes it and the web downloads it client-side. It also
 holds the dbt export (ADR-0042 §11): its YAML writer and `exportDbt` (exposures, relationships and every other table as a source; MetricFlow
 semantic models and metrics), one `models/_c4visual.yml` for one target DWH system. And the
@@ -21,7 +21,7 @@ drafting test cases (#578): a process with its branches, what surrounds it and t
   `scripts/architecture.test.mjs` checks `src`; `tsconfig.json` leaves out the Node types.
   `@c4visual/engine` is a devDependency (the tests compile the example), `yaml` too (ISC, the YAML 1.1 reader of `test/yaml.test.ts`).
 - **Deterministic (invariant 2):** the same model, commit and locale give byte-identical
-  Markdown and JSON. Chunks by kind (header, Stammdaten, facts, KPIs, physical), then by key; every list in
+  Markdown and JSON. Chunks by kind (header, Stammdaten, facts, KPIs, physical, documents), then by key; every list in
   the model's order. The pack names no time, user, ref name or install address; the commit only
   when the caller passes one (absent for a folder or a working copy).
 - **From the derived model, never from views:** facts, dimensions, additivity and origins
@@ -63,7 +63,8 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
 | `DBT_EXPORT_PATH`, `DBT_SUPPORTED_RANGE`, `DBT_DEFAULT_PREFIX` | `"models/_c4visual.yml"`, `">=1.12.0, <1.13.0"`, `"c4v_"` |
 | `valueStreamReviewContext(compiled, valueStream, { locale })`, `valueStreamReviewJson(context)`, `valueStreamReviewKeys(context)` | A value stream's review context (ADR-0045): stages, the placed core processes (steps with the process each calls, lanes, follow-ups, open hints, Medienbrüche, the other value streams each stands on), the systems, interfaces, data and KPIs they use, the departments, the stream's findings (messages in the locale) and the maturity breakdown, with a `names` map of every key; its compact JSON (what the provider reads, byte-identical per compile and locale); the keys a report point may name. `undefined` for an unknown stream. Caps `VALUE_STREAM_REVIEW_LIMITS` ([review context](notes/value-stream-review.md)) |
 | `testCaseContext(compiled, process, { locale, texts, branches?, textLimit? })`, `testCaseContextJson(context)`, `testCaseDocuments(model, process)` | What the AI reads to draft test cases of a process (#578), its compact JSON, and the documents it names, so the caller knows which texts to load. Limits `TEST_CASE_CONTEXT_LIMITS` ([test case context](notes/test-cases.md)) |
-| `CONTEXT_PACK_FORMAT`, `CONTEXT_PACK_HEADER_ID`, `CONTEXT_PACK_CHUNK_KINDS` | `1`, `"header"`, `["header", "masterData", "fact", "measure", "physical"]` |
+| `CONTEXT_PACK_FORMAT`, `CONTEXT_PACK_HEADER_ID`, `CONTEXT_PACK_CHUNK_KINDS` | `1`, `"header"`, `["header", "masterData", "fact", "measure", "physical", "documents"]` |
+| `CONTEXT_PACK_DOCUMENTS_ID` | `"documents"`, the id of the one chunk that lists the documents |
 | `physicalChunkId(fact, system)`, `PHYSICAL_CHUNK_PREFIX` | A physical chunk's id, `physical:<fact key>@<system key>`; `"physical:"` |
 | `MAX_PHYSICAL_TABLES`, `MAX_PHYSICAL_JOINS`, `MAX_PHYSICAL_COLUMNS`, `MAX_PHYSICAL_MEASURES` | The caps per physical chunk: 8 tables, 32 JOIN lines and 64 columns per table, 32 KPIs per table ([physical chunks](notes/physical.md)) |
 | `ContextPack`, `ContextPackChunk`, `ContextPackOptions`, `DbtExportOptions`, `MetricFlowSkip`, `MetricFlowSkipReason`, `ContextPackData`, `HeaderData`, `MasterDataData`, `FactData`, `MeasureData`, `PhysicalData`, `PhysicalTableData`, `YamlValue`, `YamlEntry`, `YamlMapping`, … | Types |
@@ -76,6 +77,7 @@ src/
   pack.ts       contextPack, the Markdown and JSON texts, chunk lookup
   data.ts       the chunks' locale-independent data from the derived model
   physical.ts   the physical chunks' data: tables, aliased joins, columns, KPI SQL, the caps
+  documents.ts  the documents chunk: names, kinds and places, never a text or a state
   names.ts      the names map of a chunk
   markdown.ts   one chunk's Markdown and title in a locale
   physical-markdown.ts  a physical chunk's Markdown: the SQL block or the column pairs
@@ -88,7 +90,7 @@ src/
   value-stream-review.ts  the context of a value stream's AI review report (ADR-0045)
   test-cases.ts the context for drafting test cases of a process (#578)
   context-elements.ts  what both contexts share: system, interface and data entries, the names map
-test/           index, isomorphic, pack (determinism, de/en, no records, Markdown safety), physical
+test/           index, isomorphic, pack (determinism, de/en, no records, Markdown safety), documents, physical
                 (the join paths' fragments, history, no dialect, skip cases, caps), physical-markdown
                 (the SQL block's comments and fence, linear time), render, yaml
                 (the hazard table, read back with a YAML 1.1 reader), dbt (golden bytes, the

@@ -15,7 +15,15 @@ import type {
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
-import type { Diagnostic, DocumentProblem, FileSet } from "@c4visual/model";
+import type {
+  Diagnostic,
+  DocumentKey,
+  DocumentProblem,
+  DocumentTargetChange,
+  ElementKey,
+  FileSet,
+  ModelDocument,
+} from "@c4visual/model";
 import type { McpErrorCode, McpMessage } from "./errors";
 
 /**
@@ -391,6 +399,38 @@ export interface McpProcessComments {
   readonly comments: readonly McpProcessComment[];
 }
 
+/**
+ * How the text of a document stands in a version (ADR-0049 §7): `approved` by the department that owns it, `taken-over`
+ * without that, `proposed` by a proposal and let in by nobody.
+ */
+export type McpDocumentState = "approved" | "taken-over" | "proposed";
+
+/** One text of a version in short, for the lists of documents. */
+export interface McpDocumentStanding {
+  readonly state: McpDocumentState;
+  /** Something the document describes has changed since. */
+  readonly changed: boolean;
+}
+
+/**
+ * What the host's records say about one document in a version, for `get_document`. **Never the name of a person and never the
+ * text of a report** (ADR-0013 update 2026-12-28, ADR-0052): this type has no field for either.
+ */
+export interface McpDocumentRecord {
+  /** Absent for a document without a text here (a `url`, a file that is missing or cannot be read). */
+  readonly state?: McpDocumentState;
+  /** When the text was approved or taken over, ISO 8601. */
+  readonly at?: string;
+  /** When somebody said last that the text still holds, after that. */
+  readonly confirmedAt?: string;
+  /** The commit the text came with, and its date. */
+  readonly version?: { readonly commit: string; readonly at: string };
+  /** What the text describes that is different since; empty: nothing. */
+  readonly changes: readonly DocumentTargetChange[];
+  /** The open reports of readers about the document; absent for a version that takes none. */
+  readonly reports?: { readonly count: number; readonly latest?: string };
+}
+
 export type McpCompareRefused =
   | { readonly refused: "unknown_ref"; readonly ref: string }
   | { readonly refused: "unrelated_histories" };
@@ -502,6 +542,21 @@ export interface McpContext {
   valueStreamReport?(
     query: { readonly valueStream: string } | { readonly report: string },
   ): Promise<ValueStreamReport | undefined>;
+  /**
+   * How every document with a text stands in the version `ref`, compiled at `commit`, by key. Optional, together with
+   * `documentRecord`: a host without records (the CLI) has neither, and the tools answer the state `unknown`.
+   */
+  documentStates?(
+    ref: string,
+    commit: string,
+  ): Promise<ReadonlyMap<DocumentKey, McpDocumentStanding>>;
+  /** What the host's records say about `document`, an element of the version `ref` at `commit`. */
+  documentRecord?(ref: string, commit: string, document: ModelDocument): Promise<McpDocumentRecord>;
+  /**
+   * The address of the app's page of a document or a process (at `step`) in the version `ref`: where a person reads it and reports a
+   * mistake. Optional: a host without an app (the CLI) has none, and the answers leave it out.
+   */
+  appPage?(ref: string, key: ElementKey, step?: string): string;
   /** Receives unexpected errors of a tool call, for logging. Optional. */
   onError?(error: unknown, tool: string): void;
 }

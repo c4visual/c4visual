@@ -22,6 +22,7 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
 | `explain_measure` | `measure` | `measure`, `department`, `description?`, `unit?`, `unitPath?`, `direction?`, `target?`, `additivity?`, `aliases?`, `caveats?`, `questions?`, `from?`, `aggregation?`, `overTime?`, `fact?`, `time?`, `fiscalYearStart?`, `by?: { path, dimension? }`, `where?: { path, operator, values }`, `formula?`, `operands?`, `facts?`, `origin? { field?, data?, group?, leading?, origin?, writtenBy? }`, `reports?`, `diagnostics?` |
 | `get_data_object` | `data` (object, group or transaction data) | `object`, `kind`, `focus?`, `description?`, `aliases?`, `caveats?`, `businessKey?`, `owner?`, `groups?: { data, implicit?, leading, maintainedBy, consumers }`, `consumers?`, `origin?`, `grain?`, `partOf?`, `snapshot?`, `fact?`, `fields?`, `measures?`, `diagnostics?` |
 | `get_fact` | `fact` (transaction data with fields) | `fact`, `grain?`, `keyFields`, `degenerateDimensions?`, `header?`, `lines?`, `snapshot?`, `origin?`, `fields`, `dimensions: { dimension, roles, conformed? }`, `timeRoles?`, `fiscalYearStart?`, `relatedFacts?`, `writtenBy?`, `measures?`, `headersTruncated?` (a `partOf` chain deeper than `MAX_FACT_HEADERS`), `diagnostics?` |
+| `get_document` | `document`, `cursor?` | `document`, `kind?`, `department?`, `state`, `at?`, `confirmedAt?`, `version?`, `describes: { target, step?, changed?, page? }`, `changes?`, `openReports?` (`"unknown"` or `{ count, latest? }`), `page?`, `url?`, `length?`, `text?`, `nextCursor?` |
 | `list_proposals` | `status?` (default `["open"]`), `target?`, `department?` (id or org key), `mine?`, `changesRequested?`, `limit` (20, ≤ 100), `cursor?` | `proposals: ProposalOutput & { unread? }`, `nextCursor?`, `names` (no `ref`) |
 | `get_proposal` | `proposal` (number) | `ProposalOutput`, `base`, `description?`, `files?: { path, change }`, `events`, `comments`, `names` (no `ref`) |
 | `compare_refs` | `head`, `base?` (default `defaultRef`), `mode` (`fork` (default) or `direct`) | `mode`, `base`/`head` `{ ref, commit }`, `mergeBase?`, `from`, `fromCommittedAt`, `changeCount`, `baseCommitsSinceFork?`, `diff` (the `ModelDiff`), `diagnosticsDelta { introduced, resolved }`, `names`, `steps?` (no `ref`) |
@@ -278,3 +279,18 @@ states, author (part of the name), `mine` (`ctx.userId`), since/until (the UTC d
 `perProcess` and `perStage` count all matches, the page holds `limit` of them (`paginate`).
 `processStatus` is `removed` or `archived`. No write tool: comments are written on the process
 page.
+
+## Documents (#580)
+
+- **`format/documents.ts`** is the one list of an element's documents, for `get_process_journey` and `get_element` (`documents?`, and
+  `page?` of the process beside it). Each document stands once, with the `steps` it describes; `steps[].documents` names the keys only. Without
+  a document nothing is asked of the host and the answer is byte for byte the one of before (`test/get-document.test.ts`).
+- **`state`** is always there and always one word: the host's (`approved`, `taken-over`, `proposed`), or `elsewhere` and `no-text` from the
+  model, or `unknown`. A host without `documentStates` and `documentRecord` (the CLI) answers `unknown`, also for `openReports`. In the two older tools a
+  failing `documentStates` is `unknown` as well, logged through `onError`; in `get_document` it is `internal_error`: never a text that hides that its state is
+  missing.
+- **No person, no report text:** `McpDocumentRecord` has no field for either. Never widen it to a type of `api-contract`, which has both.
+- **The text** is read at the compiled commit, with each picture as `![description]` (`replacePictures`). Parts are at most
+  `DOCUMENT_PART_LENGTH` characters, cut after a line, and the cursor is `<content id>.<offset>`: after a change of the text it is `invalid_cursor`.
+- **What a client owes its user** stands in `DOCUMENT_STATE_NOTE`, in `get_document`'s description and in `SERVER_INSTRUCTIONS`; `test/server.test.ts`
+  holds the three together.

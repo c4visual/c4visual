@@ -1278,6 +1278,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     publicUrl: config.publicUrl,
     valueStreamReports,
+    approvals,
+    readerReports,
   });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {

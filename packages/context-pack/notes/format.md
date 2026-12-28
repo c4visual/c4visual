@@ -1,7 +1,7 @@
 # Format of the context pack
 
 What each chunk holds and how it reads. The chunks come by kind (header, Stammdaten, facts, KPIs,
-then the physical chunks), each kind by key. Readers: MCP `get_context_pack` (the text byte for
+then the physical chunks, then the documents), each kind by key. Readers: MCP `get_context_pack` (the text byte for
 byte), the CLI's `c4visual export context` and the web's download, and every AI
 client that splits the pack into chunks. Following ADR-0013 (update 2026-11-28),
 ADR-0040 §7 and §9 and the rule "Context pack".
@@ -15,6 +15,7 @@ ADR-0040 §7 and §9 and the rule "Context pack".
 | `fact` | `data:<id>` | every fact of `semanticModel` (transaction data with fields; one without fields has no chunk) | `description`, `aliases`, `caveats`, `grain`, `keyFields`, `degenerateDimensions`, `header`, `lines`, `snapshot`, `origin`, `fields`, `dimensions` (roles grouped by dimension, `conformed`), `timeRoles`, `relatedFacts`, `writtenBy` (with the step's display name), `measures` |
 | `measure` | `measure:<id>` | every measure of `semanticModel` | what `explain_measure` answers without `fiscalYearStart` (it is in the header) and without diagnostics: definition, owner department, unit or `unitPath`, direction, target, additivity, aliases, caveats, questions, `from`, aggregation, `overTime`, fact, `time`, `by` (with the dimension), `where`, `formula` (`formulaText`), operands, facts (formula only), `origin`, `reports` |
 | `physical` | `physical:<fact key>@<system key>` | per fact of `semanticModel` and system whose tables hold it | `fact`, `system`, `grain`, `keyFields`, `currency`, `fiscalYearStart`, `caveats`, `dwh` (the fact's DWH tables, every system), `tables`: per table its role, dialect, dbt model, loads, caveats, `from` (aliased tables with columns), `joins` (header joins and role paths with their `ON` text), `timeColumns`, `measures` (aggregate expression, date column, WHERE); see [physical chunks](physical.md) |
+| `documents` | `documents` | every `document`, in one chunk; none without one | per document its key, `kind`, `department` (absent in the catalog) and `describes` (`target`, `step`, the step's `name`). Its title is the company's name. Never a text, a file, a content id or an address, and nothing of what the app records (approved, changed, reports): that is no part of a commit |
 
 A field (`fields`): `field`, `group`, `type`, `keyField`, `unit` or `unitField`, `references`,
 `values` (code and label as declared), `description`, `aliases`, `caveats`; by key. Every chunk but

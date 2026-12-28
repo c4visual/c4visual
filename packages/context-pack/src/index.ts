@@ -32,6 +32,12 @@ export {
   exportDbt,
   isDbtPrefix,
 } from "./dbt";
+export {
+  CONTEXT_PACK_DOCUMENTS_ID,
+  type DocumentEntryData,
+  type DocumentPlaceData,
+  type DocumentsData,
+} from "./documents";
 export type { MetricFlowSkip, MetricFlowSkipReason } from "./metricflow";
 export {
   type ContextPack,

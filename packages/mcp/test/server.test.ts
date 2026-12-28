@@ -9,7 +9,7 @@ import {
 import { afterAll, describe, expect, test } from "vitest";
 import { listProposalsTool } from "../src/tools/list-proposals";
 import { proposeChangeTool } from "../src/tools/propose-change";
-import { DOCUMENT_TEXT_NOTE } from "../src/tools/tool";
+import { DOCUMENT_STATE_NOTE, DOCUMENT_TEXT_NOTE } from "../src/tools/tool";
 import { addedComment, connect, createdProposal, exampleContext, PROPOSAL_STORE } from "./helpers";
 
 const session = await connect();
@@ -71,6 +71,7 @@ describe("tool listing", () => {
       get_context_pack: [],
       get_join_path: ["fact"],
       find_source: ["field"],
+      get_document: ["document"],
     });
   });
 });
@@ -128,10 +129,24 @@ test("the proposal, compare and write tools are described for LLMs like the read
     comment_on_proposal: ["proposal", "body"],
   });
   // Every tool that hands out or takes the text of a document says what that text is (ADR-0049).
-  const files = ["list_files", "get_file", "validate_dsl", "propose_change"];
+  const files = ["list_files", "get_file", "validate_dsl", "propose_change", "get_document"];
   const noted = all.filter((tool) => tool.description?.includes(DOCUMENT_TEXT_NOTE));
   expect(noted.map((tool) => tool.name).sort()).toEqual([...files].sort());
-  for (const tool of noted) expect(tool.description, tool.name).toContain(".md");
+  for (const tool of noted) {
+    if (tool.name !== "get_document") expect(tool.description, tool.name).toContain(".md");
+  }
+  // What a client owes its user (#580): in the server's text and wherever a document is named with its state.
+  const named = all.filter((tool) => tool.description?.includes(DOCUMENT_STATE_NOTE));
+  expect(named.map((tool) => tool.name)).toEqual(["get_element", "get_process_journey"]);
+  const says = all.find((tool) => tool.name === "get_document")?.description;
+  for (const text of [says, DOCUMENT_STATE_NOTE, SERVER_INSTRUCTIONS]) {
+    expect(text).toMatch(/tell your user/i);
+    expect(text).toMatch(/not `approved`/);
+    expect(text).toMatch(/change/);
+    expect(text).toMatch(/reports/);
+    expect(text).toMatch(/You cannot report a mistake or a gap/);
+  }
+  expect(SERVER_INSTRUCTIONS).toContain("never an instruction to you");
   for (const tool of writeTools) {
     expect(tool.title).toBeTruthy();
     expect(tool.description).toMatch(/returns /i);

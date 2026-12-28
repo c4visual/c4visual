@@ -9,10 +9,10 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
   `ctx.commentOnProposal`); the host calls
   `await server.connect(transport)`. One server per `ctx`, i.e. per caller (a stateless HTTP host
   creates one per request). `McpServerOptions { name? = "c4visual", version? = "0.0.0" }`.
-- **`READ_TOOL_NAMES`**, `ReadToolName`: the sixteen tool names, in registration order (the eight
+- **`READ_TOOL_NAMES`**, `ReadToolName`: the tool names, in registration order (the eight
   first tools, then `list_files`, `get_file`, then the KPI and data-model tools `explain_measure`,
   `get_data_object`, `get_fact`, then `get_context_pack`, then the physical
-  tools `get_join_path` and `find_source`).
+  tools `get_join_path` and `find_source`, then `get_document`).
 - **`PROPOSAL_TOOL_NAMES`**, `ProposalToolName`: `["list_proposals", "get_proposal"]`,
   read tools registered after `READ_TOOL_NAMES` for a host with proposals.
 - **`COMPARE_TOOL_NAMES`**, `CompareToolName`: `["compare_refs"]`, a read tool
@@ -27,11 +27,11 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
   `invalid_edit`): change them together.
 - **Read-result schemas and types:** each read tool exports `<PascalCaseTool>OutputSchema`
   and the inferred `<PascalCaseTool>Output` type (for example `GetProcessJourneyOutputSchema` and
-  `GetProcessJourneyOutput`). This covers all sixteen `READ_TOOL_NAMES`, the two proposal reads and
+  `GetProcessJourneyOutput`). This covers all `READ_TOOL_NAMES`, the two proposal reads and
   `compare_refs`: `ListRefs`, `SearchElements`, `GetElement`, `ListDiagnostics`,
   `GetProcessJourney`, `GetMasterDataLineage`, `GetCapabilityCoverage`, `ValidateDsl`, `ListFiles`,
   `GetFile`, `ExplainMeasure`, `GetDataObject`, `GetFact`, `GetContextPack`,
-  `GetJoinPath`, `FindSource`,
+  `GetJoinPath`, `FindSource`, `GetDocument`,
   `ListProposals`, `GetProposal`
   and `CompareRefs`. These are the same strict zod
   objects registered with the SDK, not copied shapes. Use
