@@ -97,17 +97,25 @@ export function lineOfCell(cell: HTMLElement, schema: Schema): Fragment | null {
   return line;
 }
 
+/** The cell of a table that has a single one. It looks no further than the second: it is asked for each cell of a table. */
+export function onlyCell(table: HTMLTableElement): HTMLTableCellElement | undefined {
+  let only: HTMLTableCellElement | undefined;
+  for (const row of table.rows)
+    for (const cell of row.cells) {
+      if (only !== undefined) return undefined;
+      only = cell;
+    }
+  return only;
+}
+
 /**
  * A frame around a text, or the table that lays out a mail: one cell with more than a paragraph in it. As in the reader of
  * Word files it is no table, and what stands in it stays as it is.
  */
 export function isFrame(part: HTMLElement, schema: Schema): boolean {
   const table = part.closest("table");
-  const cells = [...(table?.querySelectorAll<HTMLElement>("td, th") ?? [])].filter(
-    (cell) => cell.closest("table") === table,
-  );
-  const [only] = cells;
-  return cells.length === 1 && only !== undefined && lineOfCell(only, schema) !== null;
+  const only = table === null ? undefined : onlyCell(table);
+  return only !== undefined && lineOfCell(only, schema) !== null;
 }
 
 /** The HTML of a clipboard that goes into a cell, with the marks of Word's lists as they are written there. */
