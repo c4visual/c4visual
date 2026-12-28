@@ -142,12 +142,21 @@ test("an upload nobody decided on goes after a day, everything else after 30 day
   w.later(3 * 24);
   await w.tidy([long]).run();
   expect(await w.counts()).toMatchObject({ states: 1 });
-  // No job holds it any more: it has failed, and says so until it is as old as the others.
-  await w.tidy().run();
-  expect(await w.counts()).toMatchObject({ states: 1, places: 0 });
-  w.later(31 * 24);
   await w.tidy().run();
   expect(await w.counts()).toMatchObject({ states: 0 });
+});
+
+test("files come in one after the other, and between them no job holds the state: it stays open", async () => {
+  const w = await tidyWorld();
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const state = await w.entrance.open(id, w.by(), { uploaded: true });
+  w.later(23);
+  await w.tidy().run();
+  const known = { kind: "file" as const, file: "handbuch.pdf", page: 1 };
+  expect(await w.entrance.addBatch(state, 1, batch([page("a", { original: known })]))).toEqual({
+    stored: true,
+    status: "filling",
+  });
 });
 
 test("a picture stays while another source or a document has it", async () => {

@@ -142,14 +142,15 @@ export class KnowledgeTidy {
     const held = [...((await this.deps.held?.()) ?? [])];
     const isHeld =
       held.length === 0 ? undefined : sql`${knowledgeStates.id} = any(${sql.param(held)}::uuid[])`;
-    // An upload whose job never came to be, because the server stopped in between: it must not bar the next one for a day.
+    // A list whose job never came to be, because the server stopped in between: it must not bar the next one for a day. Only of a
+    // dictionary, which has exactly one job: files come in one after the other, and between them a person works on the state.
     await this.db
       .update(knowledgeStates)
       .set({ status: "failed", reason: "reader", endedAt: new Date(now) })
       .where(
         and(
           eq(knowledgeStates.status, "filling"),
-          eq(knowledgeStates.uploaded, true),
+          isNotNull(knowledgeStates.dictionary),
           lt(knowledgeStates.changedAt, new Date(now - ORPHANED_MS)),
           isHeld && not(isHeld),
         ),

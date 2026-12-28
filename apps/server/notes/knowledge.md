@@ -70,7 +70,7 @@ source is locked `for no key update`, never `for update`: the foreign key of eac
 PGlite has one connection and shows no deadlock.
 
 **Tidying up** (`tidy.ts`, every minute): what is `gone` leaves the database in batches of 1,000 with a pause between them, found by its status, so a restart
-goes on. Of a state that failed only its row stays, for the reason. An upload without a job (the server stopped in between) fails after 10 minutes. Uploads nobody decided on go after a day, everything else after 30; a state that a job still holds (`held`, #659) never. Pictures go first and what
+goes on. Of a state that failed only its row stays, for the reason. A list of a dictionary without a job (the server stopped in between) fails after 10 minutes; a state of files is often without one, between two files and while a person works on it. Uploads nobody decided on go after a day, everything else after 30; a state that a job still holds (`held`, #659) never. Pictures go first and what
 names them after, so a stop in between forgets none; once an hour it looks for pictures no state names.
 
 **No statistics of a new state:** PostgreSQL takes one for a single row until it has looked at the table, and a join of its pages with each other then lasts
