@@ -21,6 +21,7 @@ import {
   type Diagnostic,
   type DocumentKey,
   type DocumentList,
+  type DocumentTarget,
   type FileSet,
   fieldHolderDepartments,
   fieldOperationDepartments,
@@ -47,19 +48,19 @@ import type { CompilePool, SessionAdmission } from "../model/compile-pool.ts";
 import { maintainedByOfPlan } from "../write/maintained-by.ts";
 import { modelReviewStatusChanges } from "../write/review-status-log.ts";
 import {
-  addsLine,
+  addsOnly,
   changedTextPoints,
-  type DocumentLink,
   droppedLinePoint,
-  dropsBaseLine,
   isDocumentLink,
   isDocumentPoint,
   isDroppedLine,
   missingPart,
+  ownPlaces,
+  placesOperation,
   previewDocuments,
-  withBaseLines,
 } from "./interview-document-links.ts";
 import type {
+  InterviewDocumentPlaces,
   InterviewProcessBinding,
   InterviewSessionContent,
   InterviewSessionOpenPoint,
@@ -85,6 +86,10 @@ export const ownDraftPath = (path: string, department: OrgKey) =>
   (path.endsWith(".c4v") || path.endsWith(".bpmn"));
 const refuse = (reason: string) =>
   new ApiProblem("conflict", "Draft cannot be safely replayed", { reason });
+/** Whether an operation names a document as what it changes, whatever its kind. */
+function namesDocument(operation: InterviewOperation): boolean {
+  return Object.values(operation).some((value) => isElementKey(value, "document"));
+}
 /** The `reason` of an operation the interview may not plan: see {@link outsideInterview}. */
 export const OUTSIDE_INTERVIEW = "outside_interview";
 /**
@@ -363,9 +368,8 @@ export function interviewFieldTarget(
       : fieldOperationDepartments(model, operation);
   return departments.includes(department.slice(4));
 }
-/** Where a document goes in this plan; `at`: asked for by this request, at that place of its operations. */
-interface PlacedDocument {
-  readonly link: DocumentLink;
+/** Where the interview puts a document; `at`: asked for by this request, at that place of its operations. */
+interface PlacedDocument extends InterviewDocumentPlaces {
   readonly at?: number;
 }
 /** Match the existing interview tools' reference scope for the manual API too. Text is never
@@ -617,8 +621,7 @@ export class InterviewDraftPlanner {
     const stored = operations.length;
     const links = new Map<string, PlacedDocument>();
     if (!input.singleTask) {
-      for (const operation of operations)
-        if (isDocumentLink(operation)) links.set(operation.document, { link: operation });
+      for (const place of content.documentPlaces ?? []) links.set(place.document, place);
       operations = operations.filter((operation) => !isDocumentLink(operation));
     }
     verifyOperations();
@@ -626,11 +629,18 @@ export class InterviewDraftPlanner {
       const given = withoutAnswers(asDraftProcesses(input.change.operations));
       const places = operations.map((_, index) => index);
       for (const [index, operation] of given.entries()) {
+        // Nothing else about a document either, such as its description: only the forms change that.
+        if (!isDocumentLink(operation) && namesDocument(operation))
+          throw outside(DOCUMENTS_OUTSIDE, stored + index);
         // Checked before it replaces what the draft had for the document.
         if (isDocumentOperationKind(operation.op))
           scopedOperation(operation, baseCompiled.model, department, stored + index, chosen);
         if (isDocumentLink(operation))
-          links.set(operation.document, { link: operation, at: stored + index });
+          links.set(operation.document, {
+            document: operation.document,
+            places: ownPlaces(baseCompiled.model, operation.document, operation.describes),
+            at: stored + index,
+          });
         else {
           operations.push(operation);
           places.push(stored + index);
@@ -773,31 +783,31 @@ export class InterviewDraftPlanner {
         a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
       );
     }
-    /** The lines dropped by this plan, and the documents that got a place of their own by it. */
+    /** The places this plan drops, named for the person. */
     const dropped: InterviewDocumentPoint[] = [];
     const processOperations = operations;
     const processPlaces = positions ?? operations.map((_, index) => index);
-    const withLinks = (kept: readonly PlacedDocument[]) => {
-      operations = [...processOperations, ...kept.map(({ link }) => link)];
+    /** The places as the last operations, beside the lines the documents have in `model`. */
+    const place = (model: CompanyModel) => {
+      const kept = placed.filter(
+        ({ document, places }) => ownPlaces(baseCompiled.model, document, places).length > 0,
+      );
+      operations = [...processOperations, ...kept.map((entry) => placesOperation(model, entry))];
       positions = [
         ...processPlaces,
         ...kept.map(({ at }, index) => at ?? processOperations.length + index),
       ];
     };
-    /** Drops the lines `gone` finds without their process or step; one just asked for is refused instead. */
-    const settle = (
-      current: readonly PlacedDocument[],
-      gone: (link: DocumentLink) => readonly ReturnType<typeof missingPart>[],
-    ): PlacedDocument[] =>
-      current.flatMap(({ link, at }) => {
-        const missing = gone(link);
-        const document = read.find((item) => item.document === link.document);
-        for (const [index, reason] of missing.entries()) {
-          const target = link.describes[index];
-          if (reason === undefined || target === undefined || document === undefined) continue;
-          if (at !== undefined)
+    /** Drops the places `gone` finds without their process or step; one just asked for is refused instead. */
+    const settle = (gone: (place: DocumentTarget) => ReturnType<typeof missingPart>) => {
+      placed = placed.flatMap((entry) => {
+        const document = read.find((item) => item.document === entry.document);
+        const places = entry.places.filter((target) => {
+          const reason = gone(target);
+          if (reason === undefined || document === undefined) return true;
+          if (entry.at !== undefined)
             throw new ApiProblem("invalid_edit", "The document's process or step is not there", {
-              index: at,
+              index: entry.at,
               reason: "not_found",
               params: {
                 element: target.target,
@@ -810,48 +820,30 @@ export class InterviewDraftPlanner {
               baseCompiled.model,
             ]),
           );
-        }
-        const kept: DocumentLink = {
-          ...link,
-          describes: link.describes.filter((_, index) => missing[index] === undefined),
-        };
-        return addsLine(baseCompiled.model, kept)
-          ? [{ link: kept, ...(at === undefined ? {} : { at }) }]
-          : [];
+          return false;
+        });
+        return places.length === 0 && entry.at === undefined ? [] : [{ ...entry, places }];
       });
+    };
     let placed: readonly PlacedDocument[] = [];
     if (!input.singleTask) {
-      const known = [...links.values()]
-        // A document `main` no longer has is told below (`changedTextPoints`), its lines go with it.
+      placed = [...links.values()]
+        // A document `main` no longer has is told below (`changedTextPoints`), its places go with it.
         .filter(
-          ({ link, at }) =>
-            at !== undefined || baseCompiled.model.elements[link.document]?.kind === "document",
+          ({ document, at }) =>
+            at !== undefined || baseCompiled.model.elements[document]?.kind === "document",
         )
-        .map(({ link, at }) => ({
-          link: withBaseLines(baseCompiled.model, link),
-          ...(at === undefined ? {} : { at }),
-        }))
-        .filter(({ link }) => addsLine(baseCompiled.model, link))
-        .sort((a, b) => (a.link.document < b.link.document ? -1 : 1));
+        .sort((a, b) => (a.document < b.document ? -1 : 1));
       // A process that went to another department on `main` meanwhile is gone for this interview.
-      placed = settle(known, ({ describes }) =>
-        describes.map(({ target }) => {
-          const process = baseCompiled.model.elements[target];
-          return process !== undefined &&
-            (process.kind !== "process" || process.department !== department)
-            ? "process_gone"
-            : undefined;
-        }),
-      );
-      withLinks(placed);
-    } else
-      for (const [index, operation] of operations.entries())
-        if (isDocumentLink(operation) && dropsBaseLine(baseCompiled.model, operation))
-          throw new ApiProblem("invalid_edit", "The document got another place on main", {
-            index,
-            reason: "unsupported_operation",
-            params: { op: operation.op },
-          });
+      settle(({ target }) => {
+        const process = baseCompiled.model.elements[target];
+        return process !== undefined &&
+          (process.kind !== "process" || process.department !== department)
+          ? "process_gone"
+          : undefined;
+      });
+      place(baseCompiled.model);
+    }
     verifyOperations();
     const extras: FileChanges = { upsert: artifacts, delete: [] };
     if (artifacts.length) {
@@ -870,27 +862,39 @@ export class InterviewDraftPlanner {
         ),
       );
     let result = replay?.applied ?? (await apply());
-    const goneIn = (compiled: CompileResult) => (link: DocumentLink) =>
-      link.describes.map((target) => missingPart(compiled, department, target));
-    const lost = (compiled: CompileResult) =>
-      operations.some(
-        (operation) => isDocumentLink(operation) && goneIn(compiled)(operation).some(Boolean),
-      );
     if (input.singleTask) {
-      if (result.ok && lost(result.result)) throw refuse("document_place_gone");
-    } else if (
-      placed.length > 0 &&
-      (result.ok ? lost(result.result) : result.index >= processOperations.length)
-    ) {
-      // A line without its step, seldom: the processes alone say which, then the rest is planned again.
-      if (!result.ok) {
-        withLinks([]);
+      if (result.ok)
+        for (const [index, operation] of operations.entries())
+          if (
+            isDocumentLink(operation) &&
+            !addsOnly(
+              operation,
+              baseCompiled,
+              result.result,
+              department,
+              "verifyStored" in input ? undefined : (content.documentPlaces ?? []),
+            )
+          )
+            throw new ApiProblem("invalid_edit", "The document got another place on main", {
+              index,
+              reason: "unsupported_operation",
+              params: { op: operation.op },
+            });
+    } else if (placed.length > 0) {
+      const lost = (compiled: CompileResult) =>
+        placed.some(({ places }) =>
+          places.some((target) => missingPart(compiled, department, target) !== undefined),
+        );
+      if (result.ok ? lost(result.result) : result.index >= processOperations.length) {
+        // Seldom: a step a document names is gone. The processes alone say which, and which lines of `main`
+        // went with a step the draft takes away; then the rest is planned again.
+        operations = processOperations;
+        positions = processPlaces;
+        const { result: compiled } = appliedOrThrow(await apply(), placeOf);
+        settle((target) => missingPart(compiled, department, target));
+        place(compiled.model);
         result = await apply();
       }
-      const { result: compiled } = appliedOrThrow(result, placeOf);
-      placed = settle(placed, goneIn(compiled));
-      withLinks(placed);
-      result = await apply();
     }
     const applied = appliedOrThrow(result, placeOf);
     // With the answer "it stays" for each document that lost its last line (ADR-0049 §3): stored in the intent, so it
@@ -1074,7 +1078,7 @@ export class InterviewDraftPlanner {
     // What the documents have to say: a dropped line until its document gets another place, and a text `main`
     // changed since the conversation read it.
     const replaced = new Set(
-      [...links.values()].flatMap(({ link, at }) => (at === undefined ? [] : [link.document])),
+      [...links.values()].flatMap(({ document, at }) => (at === undefined ? [] : [document])),
     );
     const documentPoints: InterviewDocumentPoint[] = [
       ...content.openPoints
@@ -1128,6 +1132,13 @@ export class InterviewDraftPlanner {
         generatedBpmn: artifacts,
         summaries: applied.summaries,
         openPoints,
+        ...(input.singleTask || content.documents === undefined
+          ? {}
+          : {
+              documentPlaces: placed
+                .filter(({ places }) => places.length > 0)
+                .map(({ document, places }) => ({ document, places })),
+            }),
         planHash: applied.planHash,
         draft: { preview, processes: bindings, processSummaries },
       },

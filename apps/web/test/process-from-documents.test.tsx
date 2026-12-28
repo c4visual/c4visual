@@ -3,7 +3,7 @@
 import type { InterviewDraftPreview, Session } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { expect, test } from "vitest";
 import { interviewPreviewNames } from "../src/features/interviews/draft-names";
@@ -189,6 +189,25 @@ test.each([
   await open(person as Session, { url: `/r/${ref}/instructions` });
   expect(await screen.findByRole("link", { name: "Text a" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Prozess daraus entwerfen" })).toBeNull();
+});
+
+test("an invite link whose instructions main lost says so and leads back to the choice", async () => {
+  const link = (ids: readonly string[]) =>
+    `/r/main/review/interviews?inviteDepartment=org%3Alager&inviteDocuments=${encodeURIComponent(JSON.stringify(ids.map((id) => `document:lager.${id}`)))}`;
+  const noteOf = async () => {
+    const invite = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+    return invite.querySelector<HTMLElement>("[data-invite-documents-gone]");
+  };
+  await open(EXPERT, { url: link(["a", "weg"]) });
+  const some = await noteOf();
+  expect(some?.textContent).toContain("Die Einladung gilt den genannten.");
+  expect(some?.querySelector("a")?.getAttribute("href")).toBe("/r/main/instructions");
+  cleanup();
+  await open(EXPERT, { url: link(["weg"]) });
+  expect((await noteOf())?.textContent).toContain("Die Einladung gilt der ganzen Abteilung");
+  cleanup();
+  await open(EXPERT, { url: link(["a"]) });
+  expect(await noteOf()).toBeNull();
 });
 
 test("the invite link takes a list of document keys, and nothing else", () => {

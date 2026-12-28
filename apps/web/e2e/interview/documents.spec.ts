@@ -81,12 +81,12 @@ async function settings(change: object) {
   expect(result.status(), await result.text()).toBe(200);
 }
 /** Switches the page to the other language as a person does; nothing on it is loaded again. */
-async function language(to: "de" | "en") {
-  await page.getByRole("button", { name: /^(DE \/ EN|EN \/ DE) – / }).click();
-  await expect(page.locator("html")).toHaveAttribute("lang", to);
+async function language(to: "de" | "en", on: Page = page) {
+  await on.getByRole("button", { name: /^(DE \/ EN|EN \/ DE) – / }).click();
+  await expect(on.locator("html")).toHaveAttribute("lang", to);
 }
-const shot = (name: string, fullPage = true) =>
-  page.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage });
+const shot = (name: string, fullPage = true, on: Page = page) =>
+  on.screenshot({ path: test.info().outputPath(`${name}.png`), fullPage });
 /** The page as it stands in German, then in English, and back. */
 async function both(name: string) {
   await shot(`${name}-de`);
@@ -122,6 +122,36 @@ test("three instructions without a process stand on main", async () => {
     },
   });
   expect(saved.ok(), await saved.text()).toBe(true);
+});
+
+test("an admin has the switch, and the invitation takes the chosen instructions along", async ({
+  page: expert,
+}) => {
+  await expert.setViewportSize(SHOT);
+  for (const [to, text] of [
+    ["de", t],
+    ["en", tEn],
+  ] as const) {
+    if (to === "en") {
+      await expert.goto("/");
+      await language("en", expert);
+    }
+    await expert.goto("/admin/ai-settings");
+    const box = expert.getByRole("checkbox", {
+      name: text("admin.aiSettings.uses.processDraftsEnabled.label"),
+      exact: true,
+    });
+    await expect(box).toBeChecked();
+    await shot(`06-schalter-${to}`, false, expert);
+    await expert.goto("/r/main/instructions");
+    await expert.getByRole("button", { name: text("interview.documents.action") }).click();
+    const dialog = expert.getByRole("dialog", { name: text("interview.documents.title") });
+    await dialog.getByRole("checkbox", { name: nameOf("melden") }).check();
+    await dialog.getByRole("button", { name: text("interview.documents.toInvitation") }).click();
+    const invite = expert.getByRole("dialog", { name: text("interview.invitations.inviteTitle") });
+    await expect(invite.getByText(nameOf("melden"), { exact: true })).toBeVisible();
+    await shot(`07-einladung-${to}`, false, expert);
+  }
 });
 
 test("a KeyUser chooses them on the page „Anleitungen“ and comes to the own interview", async () => {

@@ -331,6 +331,9 @@ test("the interview adds places to the documents it reads, and nothing else abou
     ...refused.filter((item) => !("describes" in item)),
     { op: "setDocumentField", document: key("filed"), describes: [{ target: "process:quote" }] },
     { op: "setDocumentField", document, describes: [{ target: "element:erp" }] },
+    // The description too, of a document nobody chose as well.
+    { op: "setDescription", element: document, description: "Neu" },
+    { op: "setDescription", element: key("filed"), description: "Neu" },
   ]) {
     const response = await s.server.app.inject({
       method: "POST",
@@ -399,6 +402,83 @@ test("a text that changes on main asks for the person's yes again; one that goes
     openPoints: [{ kind: "document", reason: "document_gone", document: key("pruefen") }],
   });
   expect(await linked()).toMatchObject([{ document: key("erfassen") }]);
+});
+
+/** `main` with `line` in the document „pruefen“, as a colleague writes it. */
+const colleague = (line: string) =>
+  save({
+    [AGENT_DSL]: SALES.replace(
+      declared("pruefen"),
+      declared("pruefen").replace('"pruefen.md"\n', `"pruefen.md"\n${line}`),
+    ),
+  });
+async function resume() {
+  const response = await s.server.app.inject({
+    method: "POST",
+    url: `/api/v1/interviews/${s.id}/resume`,
+    headers: { cookie: s.owner.cookie },
+    payload: { writer: s.writer },
+  });
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json().session.replanState).toBe("ready");
+}
+
+test("a line somebody else gives a document stays theirs: kept, gone with its step, never brought back", async () => {
+  await start("de");
+  await answer([
+    draft(["pruefen", "erfassen"]),
+    link("pruefen", { process: PROCESS, step: "pruefen" }),
+  ]);
+  const mine = { target: PROCESS, step: "pruefen" };
+  const theirs = { target: "process:quote", step: "call" };
+  const describes = async () => (await linked())[0];
+  await colleague('    describes quote step "call"\n');
+  await resume();
+  expect(await describes()).toMatchObject({ describes: [theirs, mine] });
+  // Placed anew, also by an assistant that repeats what it reads: their line is not the interview's.
+  await answer([
+    link(
+      "pruefen",
+      { process: "process:quote", step: "call" },
+      { process: PROCESS, step: "pruefen" },
+    ),
+  ]);
+  expect((await content()).documentPlaces).toEqual([{ document: key("pruefen"), places: [mine] }]);
+  // They take it back: the proposal does not restore it.
+  await colleague("");
+  await expect(prepare()).rejects.toMatchObject({ details: { reason: "review_refused" } });
+  await resume();
+  expect(await describes()).toMatchObject({ describes: [mine] });
+  // There again, and now the interview itself takes the step away: their line goes with it, as in every form.
+  await colleague('    describes quote step "call"\n');
+  await resume();
+  const steps = [
+    {
+      op: "linkStep",
+      process: "process:quote",
+      step: "ask",
+      name: "Ask",
+      performer: "role:sales.clerk",
+    },
+    { op: "removeStep", process: "process:quote", step: "call" },
+  ];
+  expect(await answer([{ name: "draft_operations", input: { operations: steps } }])).toEqual([
+    ACCEPTED,
+  ]);
+  expect(await describes()).toMatchObject({ describes: [mine] });
+  await send();
+});
+
+test("a line of main that names no step holds nothing up and stays as it is", async () => {
+  await start("de");
+  await answer([draft(["pruefen"]), link("pruefen", { process: PROCESS, step: "pruefen" })]);
+  await colleague('    describes quote step "gone"\n');
+  await resume();
+  expect(await answer([link("pruefen", { process: PROCESS })])).toEqual([ACCEPTED]);
+  const { commit } = await send();
+  const dsl = (await s.server.app.models.readFiles(commit)).get(AGENT_DSL);
+  expect(dsl).toContain('describes quote step "gone"');
+  expect(dsl).toMatch(/describes auftrag\n/);
 });
 
 test("the marks after the merge: none for a first place, one once the step changes", async () => {

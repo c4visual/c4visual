@@ -7,6 +7,7 @@ import {
   type PendingInterviewInvitation,
 } from "@c4visual/api-contract";
 import type { DocumentKey } from "@c4visual/model";
+import { Link } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
@@ -83,6 +84,8 @@ export function InviteDialog(props: {
   readonly initialProcess?: string | undefined;
   /** The documents chosen on the page „Anleitungen“ (#579): then no process is offered. */
   readonly initialDocuments?: readonly InterviewDocumentChoice[] | undefined;
+  /** How many of the chosen documents main no longer has: said, never left out silently. */
+  readonly missingDocuments?: number | undefined;
 }) {
   const { t } = useTranslation();
   const content = useContentLocale();
@@ -172,6 +175,11 @@ export function InviteDialog(props: {
   const failure = known.isError ? known.error : pending.isError ? pending.error : null;
   const processRefusal = processRefusalOf(failure);
   const documentRefusal = documentRefusalOf(failure);
+  const chooseAgain = (
+    <Link to="/r/$ref/instructions" params={{ ref: "main" }}>
+      {t("interview.documents.chooseAgain")}
+    </Link>
+  );
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
       <DialogContent
@@ -400,6 +408,18 @@ export function InviteDialog(props: {
                 }}
               />
             </div>
+            {(props.missingDocuments ?? 0) > 0 && (
+              <DialogNote role="status">
+                <span data-invite-documents-gone="">
+                  {t(
+                    documents.length > 0
+                      ? "interview.invitations.documentsSomeGone"
+                      : "interview.invitations.documentsAllGone",
+                  )}{" "}
+                  {chooseAgain}
+                </span>
+              </DialogNote>
+            )}
             {processGone && (
               <DialogNote role="status">
                 <span data-invite-process-gone="">
@@ -426,7 +446,9 @@ export function InviteDialog(props: {
                   documentRefusal !== null
                     ? documentRefusal === "documents_disabled"
                       ? "interview.documents.disabled"
-                      : "interview.documents.changed"
+                      : documentRefusal === "documents_too_long"
+                        ? "interview.documents.tooLong"
+                        : "interview.documents.changed"
                     : pendingConflict?.reason === "pending_exists"
                       ? "interview.invitations.error.pendingExists"
                       : processRefusal === "process_archived"
@@ -434,7 +456,10 @@ export function InviteDialog(props: {
                         : processRefusal === "process_not_in_department"
                           ? "interview.invitations.error.processNotInDepartment"
                           : invitationProblem(failure),
-                )}
+                )}{" "}
+                {documentRefusal !== null &&
+                  documentRefusal !== "documents_disabled" &&
+                  chooseAgain}
                 <Button
                   onClick={() => {
                     props.onRetryUsers();

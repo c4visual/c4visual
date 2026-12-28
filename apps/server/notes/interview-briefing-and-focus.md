@@ -296,10 +296,11 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   block and `currentDepartment.documents` in the user message. Without them the request is what it was; the last test of
   `interview-agent-documents.test.ts` holds that.
 - **The places (`ai/interview-document-links.ts`).** `setDocumentField` with `describes`, one per document, always the last
-  operations of the intent. A plan with a change takes them off, applies the change and puts them back: with the lines `main`
-  has (`withBaseLines`), without those whose step or process is gone. It plans once when every line still fits; a lost one
-  costs one or two more. A confirmed intent (`singleTask`) is never rearranged: one that no longer fits is refused, and the
-  replan of a resume settles it. `placeOf` maps an operation's place in the plan back to the one the caller counts.
+  operations of the intent. The interview's own places are kept apart in `content.documentPlaces`; the operation is made anew
+  with every plan from them and the lines `main` has at that moment (`placesOperation`), so a line somebody else writes or
+  removes meanwhile stays theirs, also a dead one (C4V-DOC-004). Only own places are dropped with their step or process. It
+  plans once when all fit; a lost one costs two more. A confirmed intent (`singleTask`) is never rearranged: `addsOnly` refuses
+  one that would take away a line of `main` or bring one back, and the replan of a resume settles it. `placeOf` maps an operation's place in the plan back to the one the caller counts.
 - **Points of the kind `document`** (`INTERVIEW_DOCUMENT_POINTS`) are part of `openPoints` and so of the result hash: that is what
   asks for a new consent when a text changed on `main`. `step_gone` and `process_gone` stay until the document gets another
   place, the other two are made anew by each plan. Within a turn the tools answer `droppedLinks`.

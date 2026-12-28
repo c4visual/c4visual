@@ -765,9 +765,11 @@ Within this ADR's scope, for the interview from documents
 
 - **One operation is open there:** `setDocumentField` with `describes` and no other field, on a document whose text the
   interview read, for processes of its own department and their steps. `addDocument`, `renameDocument`, `removeDocument`, the
-  fields `kind`, `file` and `url`, any other document and any other target are refused with `outside_interview`, and so is a
-  document declared or changed in free text. Every other interview has no document operation, as before.
-- **It only adds.** The lines `main` has are kept in the list; an operation that would take one away is refused.
+  fields `kind`, `file` and `url`, any other document and any other target are refused with `outside_interview`, and so are a
+  document declared or changed in free text and any other operation that names a document, such as `setDescription`. Every other interview has no document operation, as before.
+- **It only adds.** The interview keeps its own places apart from the lines `main` has, and the operation is made of both with every
+  plan. So a line somebody else adds or removes meanwhile stays theirs; it goes only with a step the draft itself removes, as in every
+  form. A confirmed operation that would take away a line of `main` or bring one back is refused and planned again.
 - **They are planned last,** one per document, after every operation on processes. So the order in which the assistant sends
   them does not matter, and a redrawn process keeps its documents. A line whose step or process the draft no longer has is
   dropped before planning and named in an open point of the kind `document`; one just asked for is refused instead.

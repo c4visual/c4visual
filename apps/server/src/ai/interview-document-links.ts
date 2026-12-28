@@ -9,13 +9,18 @@ import type {
   ProcessKey,
   SetDocumentField,
 } from "@c4visual/model";
-import type { InterviewReadDocument, InterviewSessionOpenPoint } from "./session-types.ts";
+import type {
+  InterviewDocumentPlaces,
+  InterviewReadDocument,
+  InterviewSessionOpenPoint,
+} from "./session-types.ts";
 
 /**
  * Where an interview puts the documents it reads (ADR-0017 and ADR-0022, updates 2026-12-28): one
  * `setDocumentField` with `describes` per document, always the last operations of the intent. They are
  * planned after every process is as the draft wants it, so a link follows its step through a redraw, and one
- * whose step or process is gone is dropped with a point that says so. Pure functions; the planner
+ * whose step or process is gone is dropped with a point that says so. The session keeps the interview's own places apart
+ * (`InterviewDocumentPlaces`), since the operation also names the lines `main` has. Pure functions; the planner
  * (`interview-draft-plan.ts`) applies the operations.
  */
 export type DocumentLink = SetDocumentField & { readonly describes: readonly DocumentTarget[] };
@@ -26,7 +31,7 @@ export function isDocumentLink(operation: InterviewOperation): operation is Docu
   return operation.op === "setDocumentField" && operation.describes !== undefined;
 }
 
-export const sameTarget = (a: DocumentTarget, b: DocumentTarget) =>
+const sameTarget = (a: DocumentTarget, b: DocumentTarget) =>
   a.target === b.target && a.step === b.step;
 
 function describedBy(model: CompanyModel, document: DocumentKey): readonly DocumentTarget[] {
@@ -34,30 +39,64 @@ function describedBy(model: CompanyModel, document: DocumentKey): readonly Docum
   return element?.kind === "document" ? element.describes : [];
 }
 
-/** `wanted` with the lines `main` gives the document already: the interview only ever adds some. */
-export function withBaseLines(base: CompanyModel, link: DocumentLink): DocumentLink {
-  const lines = describedBy(base, link.document);
+const plain = ({ target, step }: DocumentTarget): DocumentTarget => ({
+  target,
+  ...(step === undefined ? {} : { step }),
+});
+
+const has = (lines: readonly DocumentTarget[], line: DocumentTarget) =>
+  lines.some((other) => sameTarget(other, line));
+
+/** Of `places` those `main` does not say already: a line somebody else wrote is never the interview's own. */
+export function ownPlaces(
+  base: CompanyModel,
+  document: DocumentKey,
+  places: readonly DocumentTarget[],
+): DocumentTarget[] {
+  const lines = describedBy(base, document);
+  return places.filter((place) => !has(lines, place)).map(plain);
+}
+
+/**
+ * The operation that adds the interview's `places` to the lines the document has in `model`: `main`, or the draft
+ * without places, where a removed step took its lines along. Those lines stay as they are written.
+ */
+export function placesOperation(
+  model: CompanyModel,
+  { document, places }: InterviewDocumentPlaces,
+): DocumentLink {
   return {
     op: "setDocumentField",
-    document: link.document,
-    describes: [
-      ...lines.map(({ target, step }) => ({ target, ...(step === undefined ? {} : { step }) })),
-      ...link.describes.filter((target) => !lines.some((line) => sameTarget(line, target))),
-    ],
+    document,
+    describes: [...describedBy(model, document).map(plain), ...places],
   };
 }
 
-/** Whether `link` would take away a line `main` gives the document. */
-export function dropsBaseLine(base: CompanyModel, link: DocumentLink): boolean {
-  return describedBy(base, link.document).some(
-    (line) => !link.describes.some((target) => sameTarget(line, target)),
+/**
+ * Whether a confirmed `link` still only adds the interview's own `places` on `base`, seen on the draft it gives. A
+ * line of `main` may only be missing because the draft itself takes its step away, and no line may be there that
+ * `main` has no longer and the interview never asked for. `places` is unknown while a stored consent is verified on its
+ * own base, where nothing can have moved.
+ */
+export function addsOnly(
+  link: DocumentLink,
+  base: Compiled,
+  draft: Compiled,
+  department: OrgKey,
+  places: readonly InterviewDocumentPlaces[] | undefined,
+): boolean {
+  const lines = describedBy(base.model, link.document);
+  const own = places?.find(({ document }) => document === link.document)?.places ?? [];
+  return (
+    lines.every(
+      (line) =>
+        has(link.describes, line) ||
+        (missingPart(draft, department, line) !== undefined &&
+          missingPart(base, department, line) === undefined),
+    ) &&
+    (places === undefined ||
+      link.describes.every((target) => has(lines, target) || has(own, target)))
   );
-}
-
-/** Whether `link` says anything `main` does not say already. */
-export function addsLine(base: CompanyModel, link: DocumentLink): boolean {
-  const lines = describedBy(base, link.document);
-  return link.describes.some((target) => !lines.some((line) => sameTarget(line, target)));
 }
 
 /** What `target` lacks in the drafted model: the process, or its step (a drawn task counts as one). */

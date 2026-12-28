@@ -63,6 +63,8 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
     readonly department?: string | undefined;
     readonly process?: string | undefined;
     readonly documents?: readonly InterviewDocumentChoice[] | undefined;
+    /** How many documents the link names: more than `documents` when main lost some. */
+    readonly chosen?: number | undefined;
   }>({});
   const [revoking, setRevoking] = useState<InterviewInvitation>();
   const [created, setCreated] = useState<InterviewInvitationResponse>();
@@ -120,6 +122,8 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
   // then leaves the address, so a reload or Back does not open it again.
   useEffect(() => {
     if (!hasLink || !allowed || session?.aiAvailable !== true || main.isPending) return;
+    // The chosen documents are read from main: without it the page offers a retry, and the link waits.
+    if (linked.inviteDocuments !== undefined && main.data === undefined) return;
     setOpening({
       department: linkedDepartment,
       process: linked.inviteProcess,
@@ -129,6 +133,7 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
           ? [{ key, name: document.name }]
           : [];
       }),
+      chosen: linked.inviteDocuments?.length,
     });
     setInviting(true);
     void navigate({
@@ -434,6 +439,7 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
           initialDepartment={opening.department}
           initialProcess={opening.process}
           initialDocuments={opening.documents}
+          missingDocuments={(opening.chosen ?? 0) - (opening.documents?.length ?? 0)}
           departmentsPending={main.isPending || main.isError}
           departmentsError={main.error}
           onRetryDepartments={() => void main.refetch()}
