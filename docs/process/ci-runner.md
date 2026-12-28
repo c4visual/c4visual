@@ -285,8 +285,10 @@ checked against its SHA-256, the node image by digest), loads the image into it 
 base with an overlay of throwaway secrets in a namespace under the Pod Security Standard
 `restricted`. It reaches the server through a NodePort that kind publishes on `127.0.0.1` and
 checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
-over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
-node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
+over `/git` with an API token, a restart and a second clone. Then it adds the optional component of the
+knowledge container (ADR-0053) to the running install and checks from inside what its NetworkPolicy, which kind
+enforces, lets it reach; `kubectl` is the one inside the kind
+node (`docker exec`). The script deletes the cluster and the images, passed or failed; the job's
 last step deletes them again after a cancelled run and trims the build cache to 15 GB. Locally
 `--render-only` stops after the render and the validation; `--cluster`, `--image` and `--port` keep
 parallel runs apart ([workflow.md](workflow.md#3-work)).

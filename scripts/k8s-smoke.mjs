@@ -2,8 +2,8 @@
 // optional component of the knowledge container (deploy/kubernetes/components/knowledge, ADR-0053),
 // checked by CI's job `kubernetes` and locally:
 //
-//   pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--knowledge-image <tag>] [--no-build]
-//                  [--keep] [--keep-image] [--render-only]
+//   pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--no-build] [--keep]
+//                  [--keep-image] [--render-only]
 //
 // 1. Renders the base with kustomize and validates it, with the Secret template
 //    (secret.example.yaml), against the JSON schemas of the kind node's Kubernetes version with
@@ -25,7 +25,7 @@
 //    there. Last it adds the component to the running install, as an install would: the container runs
 //    under the same standard with its one key of the Secret, and its NetworkPolicy, which kind enforces,
 //    lets it reach the server and port 443 outside, not PostgreSQL, the cluster's API or port 80, and
-//    lets nothing in.
+//    lets nothing in. The server sees it connected, and a self-test job goes there and back.
 // 4. Deletes the cluster and the images it built, passed or failed, unless --keep (cluster and
 //    image stay) or --keep-image (the image stays).
 //
@@ -47,6 +47,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStack, ROOT, removeImage, run } from "./compose-stack.mjs";
+import { knowledgeImageOf } from "./knowledge-smoke.mjs";
 
 /**
  * kind, its release binaries' SHA-256 (the digests of the release's assets `kind-<os>-<arch>`)
@@ -81,12 +82,8 @@ export const TOOL_DIRS = { kustomize: "ci-images/kustomize", kubeconform: "ci-im
 /** The optional component of the knowledge container, below deploy/kubernetes. */
 export const KNOWLEDGE_COMPONENT = "components/knowledge";
 
-export const DEFAULTS = {
-  cluster: "c4visual-k8s",
-  port: 3990,
-  image: "c4visual:k8s-smoke",
-  knowledgeImage: "c4visual-knowledge:k8s-smoke",
-};
+// The knowledge container's image is named after the server's (`knowledgeImageOf`).
+export const DEFAULTS = { cluster: "c4visual-k8s", port: 3990, image: "c4visual:k8s-smoke" };
 /** The namespace of the smoke overlay, and the NodePort kind publishes on 127.0.0.1:<port>. */
 export const NAMESPACE = "c4visual-smoke";
 export const NODE_PORT = 30080;
@@ -107,14 +104,13 @@ export function parseArgs(argv) {
     if (arg === "--cluster") options.cluster = argv[++i];
     else if (arg === "--port") options.port = Number(argv[++i]);
     else if (arg === "--image") options.image = argv[++i];
-    else if (arg === "--knowledge-image") options.knowledgeImage = argv[++i];
     else if (arg === "--no-build") options.build = false;
     else if (arg === "--keep") options.keep = true;
     else if (arg === "--keep-image") options.keepImage = true;
     else if (arg === "--render-only") options.renderOnly = true;
     else
       throw new Error(
-        `unknown argument ${arg}; usage: pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--knowledge-image <tag>] [--no-build] [--keep] [--keep-image] [--render-only]`,
+        `unknown argument ${arg}; usage: pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--no-build] [--keep] [--keep-image] [--render-only]`,
       );
   }
   if (typeof options.cluster !== "string" || !CLUSTER_NAME.test(options.cluster)) {
@@ -123,13 +119,8 @@ export function parseArgs(argv) {
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
     throw new Error("--port needs a port number");
   }
-  for (const [name, image] of [
-    ["--image", options.image],
-    ["--knowledge-image", options.knowledgeImage],
-  ]) {
-    if (typeof image !== "string" || !IMAGE_TAG.test(image)) {
-      throw new Error(`${name} needs a local image name with a tag, such as c4visual:k8s-mine`);
-    }
+  if (typeof options.image !== "string" || !IMAGE_TAG.test(options.image)) {
+    throw new Error("--image needs a local image name with a tag, such as c4visual:k8s-mine");
   }
   return options;
 }
@@ -402,8 +393,28 @@ const CONNECT = `
   socket.on("error", (error) => done(error.code));
   setTimeout(() => done("timeout"), 4000);`;
 
-/** What the knowledge container holds and reaches. kind's own network plugin enforces the policies. */
-async function checkKnowledge(kubectl) {
+/**
+ * The knowledge container is connected, does a job, and holds and reaches no more than it should. kind's own
+ * network plugin enforces the policies.
+ */
+async function checkKnowledge(kubectl, port, cookie) {
+  const page = "/api/v1/admin/knowledge-container";
+  const state = async (ready, what) => {
+    let answer;
+    for (let tries = 0; tries < 30; tries++) {
+      answer = await request(port, "GET", page, { cookie });
+      if (answer.status === 200 && ready(answer.json)) return check(true, what);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    throw new Error(`check failed: ${what} (${answer.status} ${answer.text.slice(0, 300)})`);
+  };
+  await state(
+    (json) => json.state === "connected" && json.version === json.serverVersion,
+    "the knowledge container is connected, with the server's version",
+  );
+  const started = await request(port, "POST", `${page}/self-test`, { cookie });
+  check(started.status === 200, "its self-test starts");
+  await state((json) => json.selfTest?.status === "done", "the self-test went there and back");
   const inside = async (workload, command) =>
     (
       await kubectl(["exec", `deployment/${workload}`, "--namespace", NAMESPACE, "--", ...command])
@@ -450,7 +461,8 @@ async function checkKnowledge(kubectl) {
 }
 
 async function main(options) {
-  const { cluster, port, image, knowledgeImage } = options;
+  const { cluster, port, image } = options;
+  const knowledgeImage = knowledgeImageOf(image);
   const work = mkdtempSync(path.join(tmpdir(), `${cluster}-`));
   // kind writes the cluster's context into this file, never the user's ~/.kube/config: their
   // kubectl keeps its current context during and after the run (#431).
@@ -486,8 +498,14 @@ async function main(options) {
 
     // 2. The image of this checkout and a cluster with it.
     if (options.build) {
-      console.log(`Building ${image} ...`);
-      const stack = createStack({ project: cluster, image, port, version: "k8s-smoke" });
+      console.log(`Building ${image} and ${knowledgeImage} ...`);
+      const stack = createStack({
+        project: cluster,
+        image,
+        knowledgeImage,
+        port,
+        version: "k8s-smoke",
+      });
       try {
         await stack.build({ echo: true, detailLines: 5 });
       } finally {
@@ -614,7 +632,7 @@ async function main(options) {
       await kubectl(["rollout", "status", workload, "--namespace", NAMESPACE, "--timeout", "300s"]);
     check(true, 'the knowledge container runs under the "restricted" Pod Security Standard');
     await waitHealthy(port, 120);
-    await checkKnowledge(kubectl);
+    await checkKnowledge(kubectl, port, cookie);
     console.log("Kubernetes smoke test passed.");
   } catch (error) {
     failed = true;

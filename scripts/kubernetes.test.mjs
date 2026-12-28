@@ -267,7 +267,6 @@ test("defaults: cluster c4visual-k8s, port 3990, image c4visual:k8s-smoke, build
     cluster: "c4visual-k8s",
     port: 3990,
     image: "c4visual:k8s-smoke",
-    knowledgeImage: "c4visual-knowledge:k8s-smoke",
     build: true,
     keep: false,
     keepImage: false,
@@ -277,11 +276,7 @@ test("defaults: cluster c4visual-k8s, port 3990, image c4visual:k8s-smoke, build
     cluster: "c4visual-k8s",
     port: 3990,
     image: "c4visual:k8s-smoke",
-    knowledgeImage: "c4visual-knowledge:k8s-smoke",
   });
-  expect(parseArgs(["--knowledge-image", "c4visual-knowledge:mine"]).knowledgeImage).toBe(
-    "c4visual-knowledge:mine",
-  );
   expect(
     parseArgs(["--cluster", "c4visual-k8s-382", "--port", "3991", "--image", "c4visual:k8s-382"]),
   ).toMatchObject({ cluster: "c4visual-k8s-382", port: 3991, image: "c4visual:k8s-382" });
@@ -296,7 +291,6 @@ test("defaults: cluster c4visual-k8s, port 3990, image c4visual:k8s-smoke, build
     ["--port", "0"],
     ["--image", "no-tag"],
     ["--image", "-x:1"],
-    ["--knowledge-image", "no-tag"],
     ["--unknown"],
   ]) {
     expect(() => parseArgs(argv), argv.join(" ")).toThrow();
