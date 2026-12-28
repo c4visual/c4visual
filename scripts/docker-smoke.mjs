@@ -55,7 +55,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
-import { checkKnowledge, knowledgeImageOf } from "./knowledge-smoke.mjs";
+import { checkKnowledge as checkKnowledgeContainer, knowledgeImageOf } from "./knowledge-smoke.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
 import {
   checkAppData,
@@ -2285,7 +2285,9 @@ async function main(options) {
     await checkMcp(cookie);
     await checkContainer();
     await checkDemoFiles();
-    await checkKnowledge(stack, { log: (line) => check(true, `knowledge container: ${line}`) });
+    await checkKnowledgeContainer(stack, {
+      log: (line) => check(true, `knowledge container: ${line}`),
+    });
     await checkDatabaseRestart(cookie);
     const { pushed } = await gitPush(cookie, uploaded);
     const proposals = await createProposals(cookie, pushed);
