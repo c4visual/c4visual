@@ -56,5 +56,9 @@ export function unmarkedTexts(root: HTMLElement, known: readonly string[]): stri
 
 /** The German names of the diagnostic codes: texts of `@c4visual/i18n` that are no resource, so nothing marks them. */
 export const CODE_NAMES: ReadonlySet<string> = new Set(
-  Object.values(diagnosticHelp.de).map(({ name }) => name),
+  // Also the two pieces of the button: its last word stands with the question mark.
+  Object.values(diagnosticHelp.de).flatMap(({ name }) => {
+    const lastWord = name.lastIndexOf(" ") + 1;
+    return [name, name.slice(0, lastWord).trim(), name.slice(lastWord)];
+  }),
 );

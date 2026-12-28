@@ -138,7 +138,7 @@ describe("diagnostics list", () => {
     expect(medienbruch).toEqual([
       "Warnung",
       // The name of the code, which opens the explanation, then the message.
-      "Medienbruch: Daten von Hand übergeben ErklärungMedienbruch im Prozess „o2c“: „angebot“ geht von „crm“ (Schritt „Task_Angebot“) an „erp“ (Schritt „Task_Auftrag“), aber keine Schnittstelle überträgt die Daten. Sie werden von Hand übergeben.",
+      "Medienbruch: Daten von Hand übergebenMedienbruch im Prozess „o2c“: „angebot“ geht von „crm“ (Schritt „Task_Angebot“) an „erp“ (Schritt „Task_Auftrag“), aber keine Schnittstelle überträgt die Daten. Sie werden von Hand übergeben.",
       // The source stands below the element.
       "o2cdepartments/vertrieb/vertrieb.c4v:34",
       "C4V-PR-003",

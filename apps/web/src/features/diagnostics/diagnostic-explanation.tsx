@@ -35,22 +35,26 @@ export function FindingName(props: {
   const { audience } = useAudience();
   const name = useDiagnosticHelp()?.[locale][props.code as DiagnosticCode]?.name;
   if (name === undefined || audience === "management") return null;
+  const lastWord = name.lastIndexOf(" ") + 1;
   return (
     <button
       type="button"
+      aria-label={`${name} ${t("review.diagnostics.explanation.label")}`}
       aria-expanded={props.expanded}
       aria-controls={props.expanded ? props.controls : undefined}
       onClick={(event) => props.onToggle(event.currentTarget)}
-      className="mb-0.5 block min-h-6 cursor-pointer border-0 bg-transparent py-0 pr-5 pl-0 text-left font-semibold text-accent hover:underline"
+      className="mb-0.5 block min-h-6 cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-accent hover:underline"
     >
-      {`${name} `}
-      {/* It takes no room in the line but stands in the button's padding, so it never wraps alone. */}
-      <CircleQuestionMarkIcon
-        aria-hidden="true"
-        className="-mr-4 mb-0.5 inline-block size-4 align-middle"
-        strokeWidth={1.8}
-      />
-      <span className="sr-only">{t("review.diagnostics.explanation.label")}</span>
+      {name.slice(0, lastWord)}
+      {/* One piece, so the question mark never stands alone in a line. */}
+      <span className="whitespace-nowrap">
+        {name.slice(lastWord)}
+        <CircleQuestionMarkIcon
+          aria-hidden="true"
+          className="mb-0.5 ml-1.5 inline-block size-4 align-middle"
+          strokeWidth={1.8}
+        />
+      </span>
     </button>
   );
 }
