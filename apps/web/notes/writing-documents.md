@@ -71,8 +71,8 @@ the CSP).
 - **The page makes the draft on the server** with the first file or the start, not by being opened. `made` keeps the form (and what it says about a refused file) when the
   address gets the draft's id. Whatever changes what is sent takes the confirmation back.
 - **`AiNotice`** (`ai-notice.tsx`) is shared with the test cases (#578): what is sent and left out from the caller, the rest always.
-- **On the writing page** the draft has a slot of its own in this browser (`["ai", id]`), so it never takes the place of what the person began by hand, and the text and its mark
-  survive a reload and the 24 hours; „Ihre Entwürfe“ lists it („nur noch in diesem Browser“) once the server has deleted the draft, and discarding removes both. A draft that
+- **On the writing page** the draft has a slot of its own in this browser (`["ai", id]`), so it never takes the place of what the person began by hand. It is written with the first change, not by opening the page: a second tab that only shows it
+  would overwrite the first one. The changed text and its mark survive a reload and the 24 hours; „Ihre Entwürfe“ lists it („nur noch in diesem Browser“) once the server has deleted the draft, and discarding removes both. A draft that
   could not be loaded is not a deleted one: the page offers to try again and opens nothing, since its pictures would be lost with the save. `base` is the text the AI revised: a change since then ends in the known question. „Änderungen“ shows `TextDifference` for a revision.
 - **Before each save** (`SaveDocumentDialog`'s `before`) the draft's pictures go into the store and `markAiTexts` gets exactly the text that is saved; an error there saves nothing.
   Afterwards the draft is deleted.

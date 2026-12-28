@@ -194,6 +194,11 @@ export function useKeptDraft(options: {
   readonly draft: DocumentDraft | undefined;
   /** The page started with a stored draft. */
   readonly stored: boolean;
+  /**
+   * What the page opened with is kept elsewhere (a draft of the AI), so only a change is written: else a second tab that
+   * only shows it would take the place of what the first one wrote.
+   */
+  readonly onlyChanges?: boolean | undefined;
 }): {
   readonly kept: boolean;
   readonly replaced: boolean;
@@ -233,8 +238,12 @@ export function useKeptDraft(options: {
       });
   }, [drafts, user, slot]);
   const content = draft === undefined ? "" : JSON.stringify(draft);
+  const untouched = useRef<string | undefined>(options.onlyChanges === true ? content : undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `content` stands for `draft`
   useEffect(() => {
+    if (untouched.current === content) return;
+    // From here on every state counts, also the first one again.
+    untouched.current = undefined;
     pending.current = { draft };
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, WRITE_DELAY);

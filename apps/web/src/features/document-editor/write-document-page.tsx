@@ -593,6 +593,7 @@ function Writer(
     slot: props.slot,
     draft,
     stored: found !== null,
+    onlyChanges: byAi,
   });
   const leave = useLeaveGuard(dirty, keep.stop);
   const kept = keep.kept && leave.request?.signOut !== true;

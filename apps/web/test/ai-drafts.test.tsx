@@ -548,18 +548,48 @@ describe("the draft on the writing page", () => {
     const first = server({ draft: ready });
     const url = `/r/main/instructions/new?process=process%3Aannehmen&step=buchen&draft=${ID}`;
     const page = await open(url, first.routes, { drafts });
-    await screen.findByRole("region", { name: "Entwurf der KI" });
-    await waitFor(async () => {
-      const user = session({ role: "keyuser" }).user.id;
-      expect((await drafts.list(user))?.length).toBe(1);
-    });
+    await page.user.type(await screen.findByRole("textbox", { name: "Name" }), " 2");
+    await waitFor(() => expect(adapter.size()).toBe(1));
     page.unmount();
     await open(url, server().routes, { drafts });
     const panel = within(await screen.findByRole("region", { name: "Entwurf der KI" }));
     expect(panel.getByText(/Die Dateien des Entwurfs sind gelöscht/)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe(
-      "Ware buchen",
+      "Ware buchen 2",
     );
+  });
+
+  test("a tab that only shows the draft writes nothing over what another tab corrected", async () => {
+    const adapter = memoryDraftAdapter();
+    const guarded = guardDrafts(() => adapter);
+    let writes = 0;
+    const drafts: typeof guarded = {
+      ...guarded,
+      replace: (...args) => {
+        writes += 1;
+        return guarded.replace(...args);
+      },
+    };
+    const url = `/r/main/instructions/new?process=process%3Aannehmen&step=buchen&draft=${ID}`;
+    const page = await open(url, server({ draft: ready }).routes, { drafts });
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    // Going away writes what waits: here nothing does.
+    globalThis.dispatchEvent(new Event("pagehide"));
+    expect(writes).toBe(0);
+    await page.user.type(name, " 2");
+    globalThis.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(adapter.size()).toBe(1));
+    const before = writes;
+    page.unmount();
+    // Opened again with the correction: it is there already.
+    const again = await open(url, server({ draft: ready }).routes, { drafts });
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe(
+        "Ware buchen 2",
+      ),
+    );
+    again.unmount();
+    expect(writes).toBe(before);
   });
 
   test("what was changed is found again on the page of the drafts, and discarded there", async () => {
@@ -570,25 +600,25 @@ describe("the draft on the writing page", () => {
       server({ draft: ready }).routes,
       { drafts },
     );
-    await screen.findByRole("region", { name: "Entwurf der KI" });
+    await page.user.type(await screen.findByRole("textbox", { name: "Name" }), " 2");
     await waitFor(() => expect(adapter.size()).toBe(1));
     page.unmount();
     // The server has deleted it by now.
     const { user } = await open(NEW, server().routes, { drafts });
-    const link = await screen.findByRole("link", { name: "Entwurf öffnen: Ware buchen" });
+    const link = await screen.findByRole("link", { name: "Entwurf öffnen: Ware buchen 2" });
     expect(screen.getByText("nur noch in diesem Browser")).toBeTruthy();
     const href = decodeURIComponent(link.getAttribute("href") ?? "");
     expect(href).toContain("/r/main/instructions/new?");
     expect(href).toContain("process:annehmen");
     expect(href).toContain("step=buchen");
     expect(href).toContain(ID);
-    await user.click(screen.getByRole("button", { name: "Entwurf verwerfen: Ware buchen" }));
+    await user.click(screen.getByRole("button", { name: "Entwurf verwerfen: Ware buchen 2" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Verwerfen" }),
     );
     await waitFor(() => expect(adapter.size()).toBe(0));
     await waitFor(() =>
-      expect(screen.queryByRole("link", { name: "Entwurf öffnen: Ware buchen" })).toBeNull(),
+      expect(screen.queryByRole("link", { name: "Entwurf öffnen: Ware buchen 2" })).toBeNull(),
     );
   });
 
