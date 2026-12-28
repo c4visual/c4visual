@@ -8,7 +8,7 @@ import {
 } from "@c4visual/model";
 import { z } from "zod";
 import { AuditTransport } from "./audit";
-import { PictureHash, PictureType } from "./pictures";
+import { DocumentPicture } from "./pictures";
 import {
   CommitId,
   DocumentKeySchema,
@@ -139,19 +139,6 @@ export const DocumentStanding = z.object({
 });
 
 export type DocumentStanding = z.infer<typeof DocumentStanding>;
-
-/** A picture a text names: where it is served, or why it cannot be shown. */
-export const DocumentPicture = z.object({
-  hash: PictureHash,
-  state: z.enum(["stored", "removed", "missing"]),
-  /** The rest is there for a stored one only. */
-  url: z.string().optional(),
-  type: PictureType.optional(),
-  width: z.int().positive().optional(),
-  height: z.int().positive().optional(),
-});
-
-export type DocumentPicture = z.infer<typeof DocumentPicture>;
 
 /**
  * Answer of `documentText`: the text of a document at a ref or commit. `text` is `null` for a document

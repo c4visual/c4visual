@@ -262,8 +262,11 @@ export class PictureService {
     return { state: "stored", type: row.type, content: row.content };
   }
 
-  /** The type of each of `hashes` that is stored for documents, and which were removed; the others are unknown. */
-  async describe(hashes: readonly string[]): Promise<Map<string, PictureDescription>> {
+  /** The type of each of `hashes` that is stored for `purpose`, and which were removed; the others are unknown. */
+  async describe(
+    hashes: readonly string[],
+    purpose: PicturePurpose | "any" = "document",
+  ): Promise<Map<string, PictureDescription>> {
     const found = new Map<string, PictureDescription>();
     for (let at = 0; at < hashes.length; at += 1000) {
       const rows = await this.db
@@ -279,7 +282,7 @@ export class PictureService {
         .where(
           and(
             inArray(pictures.hash, hashes.slice(at, at + 1000)),
-            eq(pictures.purpose, "document"),
+            purpose === "any" ? undefined : eq(pictures.purpose, purpose),
           ),
         );
       for (const { hash, removedAt, ...picture } of rows)

@@ -76,10 +76,12 @@ import { Route as RRefReviewWaitingRouteImport } from "./../routes/r.$ref.review
 import { Route as RRefEDataSourcesIndexRouteImport } from "./../routes/r.$ref.e.data-sources.index";
 import { Route as RRefEDataSourcesKeyRouteImport } from "./../routes/r.$ref.e.data-sources.$key";
 import { Route as RRefEDocumentsKeyRouteImport } from "./../routes/r.$ref.e.documents.$key";
+import { Route as RRefEKnowledgeSourceRouteImport } from "./../routes/r.$ref.e.knowledge.$source";
 import { Route as RRefKpisKeyLineageRouteImport } from "./../routes/r.$ref.kpis.$key_.lineage";
 import { Route as RRefProcessIdEditRouteImport } from "./../routes/r.$ref.process.$id_.edit";
 import { Route as RRefReviewProposalsNumberRouteImport } from "./../routes/r.$ref.review.proposals.$number";
 import { Route as RRefEDocumentsKeyEditRouteImport } from "./../routes/r.$ref.e.documents.$key_.edit";
+import { Route as RRefEKnowledgeSourcePageRouteImport } from "./../routes/r.$ref.e.knowledge.$source.$page";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -419,6 +421,11 @@ const RRefEDocumentsKeyRoute = RRefEDocumentsKeyRouteImport.update({
   path: "/e/documents/$key",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefEKnowledgeSourceRoute = RRefEKnowledgeSourceRouteImport.update({
+  id: "/e/knowledge/$source",
+  path: "/e/knowledge/$source",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefKpisKeyLineageRoute = RRefKpisKeyLineageRouteImport.update({
   id: "/kpis/$key_/lineage",
   path: "/kpis/$key/lineage",
@@ -440,6 +447,12 @@ const RRefEDocumentsKeyEditRoute = RRefEDocumentsKeyEditRouteImport.update({
   path: "/e/documents/$key/edit",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefEKnowledgeSourcePageRoute =
+  RRefEKnowledgeSourcePageRouteImport.update({
+    id: "/$page",
+    path: "/$page",
+    getParentRoute: () => RRefEKnowledgeSourceRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -508,11 +521,13 @@ export interface FileRoutesByFullPath {
   "/r/$ref/review/": typeof RRefReviewIndexRoute;
   "/r/$ref/e/data-sources/$key": typeof RRefEDataSourcesKeyRoute;
   "/r/$ref/e/documents/$key": typeof RRefEDocumentsKeyRoute;
+  "/r/$ref/e/knowledge/$source": typeof RRefEKnowledgeSourceRouteWithChildren;
   "/r/$ref/kpis/$key/lineage": typeof RRefKpisKeyLineageRoute;
   "/r/$ref/process/$id/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
   "/r/$ref/e/data-sources/": typeof RRefEDataSourcesIndexRoute;
   "/r/$ref/e/documents/$key/edit": typeof RRefEDocumentsKeyEditRoute;
+  "/r/$ref/e/knowledge/$source/$page": typeof RRefEKnowledgeSourcePageRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -576,11 +591,13 @@ export interface FileRoutesByTo {
   "/r/$ref/review": typeof RRefReviewIndexRoute;
   "/r/$ref/e/data-sources/$key": typeof RRefEDataSourcesKeyRoute;
   "/r/$ref/e/documents/$key": typeof RRefEDocumentsKeyRoute;
+  "/r/$ref/e/knowledge/$source": typeof RRefEKnowledgeSourceRouteWithChildren;
   "/r/$ref/kpis/$key/lineage": typeof RRefKpisKeyLineageRoute;
   "/r/$ref/process/$id/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
   "/r/$ref/e/data-sources": typeof RRefEDataSourcesIndexRoute;
   "/r/$ref/e/documents/$key/edit": typeof RRefEDocumentsKeyEditRoute;
+  "/r/$ref/e/knowledge/$source/$page": typeof RRefEKnowledgeSourcePageRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -650,11 +667,13 @@ export interface FileRoutesById {
   "/r/$ref/review/": typeof RRefReviewIndexRoute;
   "/r/$ref/e/data-sources/$key": typeof RRefEDataSourcesKeyRoute;
   "/r/$ref/e/documents/$key": typeof RRefEDocumentsKeyRoute;
+  "/r/$ref/e/knowledge/$source": typeof RRefEKnowledgeSourceRouteWithChildren;
   "/r/$ref/kpis/$key_/lineage": typeof RRefKpisKeyLineageRoute;
   "/r/$ref/process/$id_/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
   "/r/$ref/e/data-sources/": typeof RRefEDataSourcesIndexRoute;
   "/r/$ref/e/documents/$key_/edit": typeof RRefEDocumentsKeyEditRoute;
+  "/r/$ref/e/knowledge/$source/$page": typeof RRefEKnowledgeSourcePageRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -725,11 +744,13 @@ export interface FileRouteTypes {
     | "/r/$ref/review/"
     | "/r/$ref/e/data-sources/$key"
     | "/r/$ref/e/documents/$key"
+    | "/r/$ref/e/knowledge/$source"
     | "/r/$ref/kpis/$key/lineage"
     | "/r/$ref/process/$id/edit"
     | "/r/$ref/review/proposals/$number"
     | "/r/$ref/e/data-sources/"
-    | "/r/$ref/e/documents/$key/edit";
+    | "/r/$ref/e/documents/$key/edit"
+    | "/r/$ref/e/knowledge/$source/$page";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -793,11 +814,13 @@ export interface FileRouteTypes {
     | "/r/$ref/review"
     | "/r/$ref/e/data-sources/$key"
     | "/r/$ref/e/documents/$key"
+    | "/r/$ref/e/knowledge/$source"
     | "/r/$ref/kpis/$key/lineage"
     | "/r/$ref/process/$id/edit"
     | "/r/$ref/review/proposals/$number"
     | "/r/$ref/e/data-sources"
-    | "/r/$ref/e/documents/$key/edit";
+    | "/r/$ref/e/documents/$key/edit"
+    | "/r/$ref/e/knowledge/$source/$page";
   id:
     | "__root__"
     | "/"
@@ -866,11 +889,13 @@ export interface FileRouteTypes {
     | "/r/$ref/review/"
     | "/r/$ref/e/data-sources/$key"
     | "/r/$ref/e/documents/$key"
+    | "/r/$ref/e/knowledge/$source"
     | "/r/$ref/kpis/$key_/lineage"
     | "/r/$ref/process/$id_/edit"
     | "/r/$ref/review/proposals/$number"
     | "/r/$ref/e/data-sources/"
-    | "/r/$ref/e/documents/$key_/edit";
+    | "/r/$ref/e/documents/$key_/edit"
+    | "/r/$ref/e/knowledge/$source/$page";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1355,6 +1380,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefEDocumentsKeyRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/e/knowledge/$source": {
+      id: "/r/$ref/e/knowledge/$source";
+      path: "/e/knowledge/$source";
+      fullPath: "/r/$ref/e/knowledge/$source";
+      preLoaderRoute: typeof RRefEKnowledgeSourceRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/kpis/$key_/lineage": {
       id: "/r/$ref/kpis/$key_/lineage";
       path: "/kpis/$key/lineage";
@@ -1382,6 +1414,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/r/$ref/e/documents/$key/edit";
       preLoaderRoute: typeof RRefEDocumentsKeyEditRouteImport;
       parentRoute: typeof RRefRoute;
+    };
+    "/r/$ref/e/knowledge/$source/$page": {
+      id: "/r/$ref/e/knowledge/$source/$page";
+      path: "/$page";
+      fullPath: "/r/$ref/e/knowledge/$source/$page";
+      preLoaderRoute: typeof RRefEKnowledgeSourcePageRouteImport;
+      parentRoute: typeof RRefEKnowledgeSourceRoute;
     };
   }
 }
@@ -1473,6 +1512,17 @@ const InterviewsRouteWithChildren = InterviewsRoute._addFileChildren(
   InterviewsRouteChildren,
 );
 
+interface RRefEKnowledgeSourceRouteChildren {
+  RRefEKnowledgeSourcePageRoute: typeof RRefEKnowledgeSourcePageRoute;
+}
+
+const RRefEKnowledgeSourceRouteChildren: RRefEKnowledgeSourceRouteChildren = {
+  RRefEKnowledgeSourcePageRoute: RRefEKnowledgeSourcePageRoute,
+};
+
+const RRefEKnowledgeSourceRouteWithChildren =
+  RRefEKnowledgeSourceRoute._addFileChildren(RRefEKnowledgeSourceRouteChildren);
+
 interface RRefRouteChildren {
   RRefCapabilitiesRoute: typeof RRefCapabilitiesRoute;
   RRefDiagnosticsRoute: typeof RRefDiagnosticsRoute;
@@ -1507,6 +1557,7 @@ interface RRefRouteChildren {
   RRefReviewIndexRoute: typeof RRefReviewIndexRoute;
   RRefEDataSourcesKeyRoute: typeof RRefEDataSourcesKeyRoute;
   RRefEDocumentsKeyRoute: typeof RRefEDocumentsKeyRoute;
+  RRefEKnowledgeSourceRoute: typeof RRefEKnowledgeSourceRouteWithChildren;
   RRefKpisKeyLineageRoute: typeof RRefKpisKeyLineageRoute;
   RRefProcessIdEditRoute: typeof RRefProcessIdEditRoute;
   RRefReviewProposalsNumberRoute: typeof RRefReviewProposalsNumberRoute;
@@ -1548,6 +1599,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefReviewIndexRoute: RRefReviewIndexRoute,
   RRefEDataSourcesKeyRoute: RRefEDataSourcesKeyRoute,
   RRefEDocumentsKeyRoute: RRefEDocumentsKeyRoute,
+  RRefEKnowledgeSourceRoute: RRefEKnowledgeSourceRouteWithChildren,
   RRefKpisKeyLineageRoute: RRefKpisKeyLineageRoute,
   RRefProcessIdEditRoute: RRefProcessIdEditRoute,
   RRefReviewProposalsNumberRoute: RRefReviewProposalsNumberRoute,

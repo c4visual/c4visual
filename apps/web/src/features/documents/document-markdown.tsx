@@ -1,6 +1,7 @@
 import type { DocumentPicture } from "@c4visual/api-contract";
 import { type Align, type Block, hasContent, type Inline, type ListItem } from "@c4visual/markdown";
 import {
+  type ComponentType,
   createContext,
   Fragment,
   type ReactNode,
@@ -37,6 +38,9 @@ import {
 } from "./document-look";
 import { parseInWorker } from "./parse-markdown";
 
+/** A link from one page of a knowledge source to another (`page:<key>`): `children` is its label. */
+export type PageLink = ComponentType<{ readonly page: string; readonly children: ReactNode }>;
+
 type StoredPicture = DocumentPicture & { readonly url: string };
 
 /** What the parts of one text share. */
@@ -44,6 +48,8 @@ interface Shown {
   readonly dense: boolean;
   readonly pictures: ReadonlyMap<string, DocumentPicture>;
   readonly enlarge: (picture: StoredPicture, alt: string) => void;
+  /** Without one a text has no pages to link to, as every document. */
+  readonly PageLink?: PageLink | undefined;
 }
 
 const ShownContext = createContext<Shown>({
@@ -68,7 +74,7 @@ export const isNotLoaded = (tree: TextTree): tree is NotLoaded => tree != null &
 export const blocksOf = (tree: TextTree): readonly Block[] | undefined =>
   tree == null || isNotLoaded(tree) ? undefined : tree;
 
-export function useMarkdownTree(text: string): TextTree {
+export function useMarkdownTree(text: string, pageLinks = false): TextTree {
   const [read, setRead] = useState<{
     text: string;
     tree: Block[] | null | "not-loaded";
@@ -77,13 +83,13 @@ export function useMarkdownTree(text: string): TextTree {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void parseInWorker(text, controller.signal)
+    void parseInWorker(text, controller.signal, pageLinks)
       .catch((): "not-loaded" => "not-loaded")
       .then((tree) => {
         if (!controller.signal.aborted) setRead({ text, tree, attempt });
       });
     return () => controller.abort();
-  }, [text, attempt]);
+  }, [text, attempt, pageLinks]);
   const tree = read?.text === text ? read.tree : undefined;
   const trying = read?.attempt !== attempt;
   return useMemo(
@@ -136,6 +142,7 @@ export function MarkdownView({
   headingLevel = 2,
   marked,
   dense = false,
+  PageLink,
 }: {
   readonly text: string;
   readonly tree: TextTree;
@@ -143,6 +150,7 @@ export function MarkdownView({
   readonly headingLevel?: number;
   readonly marked?: ReadonlySet<string>;
   readonly dense?: boolean;
+  readonly PageLink?: PageLink;
 }) {
   const { t } = useTranslation();
   if (tree === undefined) {
@@ -177,7 +185,7 @@ export function MarkdownView({
     );
   }
   return (
-    <TextFrame pictures={pictures} dense={dense}>
+    <TextFrame pictures={pictures} dense={dense} PageLink={PageLink}>
       {marked === undefined ? (
         <Blocks blocks={tree} heading={headingLevel} />
       ) : (
@@ -200,10 +208,12 @@ export function MarkdownView({
 export function TextFrame({
   pictures,
   dense = false,
+  PageLink,
   children,
 }: {
   readonly pictures: readonly DocumentPicture[];
   readonly dense?: boolean;
+  readonly PageLink?: PageLink | undefined;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -212,6 +222,7 @@ export function TextFrame({
     dense,
     pictures: new Map(pictures.map((picture) => [picture.hash, picture])),
     enlarge: (picture, alt) => setLarge({ picture, alt }),
+    PageLink,
   };
   return (
     <ShownContext value={shown}>
@@ -584,6 +595,15 @@ function InlineView({ node, inLink }: { readonly node: Inline; readonly inLink: 
 
 function LinkView({ node }: { readonly node: Extract<Inline, { kind: "link" }> }) {
   const { t } = useTranslation();
+  const { PageLink } = useContext(ShownContext);
+  if (node.href.startsWith("page:")) {
+    const label = hasContent(node.children) ? (
+      <Inlines nodes={node.children} inLink />
+    ) : (
+      t("knowledge.page.otherPage")
+    );
+    return PageLink ? <PageLink page={node.href.slice("page:".length)}>{label}</PageLink> : label;
+  }
   const mail = node.href.startsWith("mailto:");
   return (
     <a

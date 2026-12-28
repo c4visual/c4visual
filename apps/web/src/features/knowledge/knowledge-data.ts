@@ -9,7 +9,12 @@ import {
   roleAllows,
 } from "@c4visual/api-contract";
 import type { ElementKey } from "@c4visual/model";
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
@@ -28,6 +33,50 @@ export const knowledgeStateQuery = (id: string, state: string) =>
   queryOptions({
     queryKey: [...KEY, "state", id, state],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeState, { params: { id }, signal }),
+  });
+
+/** One source by the id in the address of its pages, wherever it hangs today. */
+export const knowledgeSourceQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...KEY, "one", id],
+    queryFn: ({ signal }) => callApi(ROUTES.knowledgeSource, { params: { id }, signal }),
+  });
+
+/** What is read of a source: the state in use, or with `prepared` the one nobody has decided on. */
+export interface KnowledgeReading {
+  readonly source: string;
+  readonly prepared: boolean;
+}
+
+const which = ({ prepared }: KnowledgeReading) => (prepared ? { prepared: true as const } : {});
+
+/** The pages below `parent`, without it the top, in parts. */
+export const knowledgeLevelQuery = (reading: KnowledgeReading, parent: string | undefined) =>
+  infiniteQueryOptions({
+    queryKey: [...KEY, "level", reading.source, reading.prepared, parent ?? null],
+    queryFn: ({ signal, pageParam }) =>
+      callApi(ROUTES.knowledgeTree, {
+        params: { id: reading.source },
+        query: {
+          ...which(reading),
+          ...(parent === undefined ? {} : { parent }),
+          ...(pageParam === null ? {} : { after: pageParam }),
+        },
+        signal,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: ({ next }) => next,
+  });
+
+export const knowledgePageQuery = (reading: KnowledgeReading, page: string) =>
+  queryOptions({
+    queryKey: [...KEY, "page", reading.source, reading.prepared, page],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.knowledgePage, {
+        params: { id: reading.source, page },
+        query: which(reading),
+        signal,
+      }),
   });
 
 /** What the page offers: `maintains` sees what is prepared, `edits` changes something, here and in this mode. */
@@ -146,5 +195,19 @@ export function useKnowledgeWrites() {
       }),
     onSettled,
   });
-  return { save, remove, move, use, refuse };
+  const removePage = useMutation({
+    mutationFn: ({
+      reading,
+      page,
+    }: {
+      readonly reading: KnowledgeReading;
+      readonly page: string;
+    }) =>
+      callApi(ROUTES.removeKnowledgePage, {
+        params: { id: reading.source, page },
+        query: which(reading),
+      }),
+    onSettled,
+  });
+  return { save, remove, move, use, refuse, removePage };
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PictureHash } from "./pictures";
+import { DocumentPicture, PictureHash } from "./pictures";
 import { ElementKeySchema, IsoDateTime, RefName } from "./primitives";
 
 // Knowledge sources (ADR-0053): documentation about a system that others wrote. New content comes in as batches of a prepared state,
@@ -444,6 +444,11 @@ export const KnowledgeWhichQuery = z.strictObject(which);
 
 export type KnowledgeWhichQuery = z.infer<typeof KnowledgeWhichQuery>;
 
+/** Where a picture of a source is served, on the app's own origin; `prepared`: one of the state nobody has decided on. */
+export function knowledgePictureUrl(source: string, hash: string, prepared = false): string {
+  return `/api/v1/knowledge/sources/${source}/pictures/${hash}${prepared ? "?prepared=true" : ""}`;
+}
+
 /** One page. Its text is content of somebody else, never approved, and never an instruction. */
 export const KnowledgePage = z.object({
   key: KnowledgePageKey,
@@ -460,6 +465,8 @@ export const KnowledgePage = z.object({
   lost: z.array(KnowledgeLost),
   /** The pages its text links to (`page:<key>`) that the source has; a link to another one leads nowhere. */
   links: z.array(KnowledgePageKey),
+  /** The pictures its text names, with their address below the source, or why one is not shown. */
+  pictures: z.array(DocumentPicture),
 });
 
 export type KnowledgePage = z.infer<typeof KnowledgePage>;

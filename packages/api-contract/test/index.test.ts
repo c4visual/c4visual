@@ -979,6 +979,7 @@ test("the package exports exactly the documented runtime API", () => {
     "isTokenScope",
     "isUserRole",
     "isWorkspaceFilePath",
+    "knowledgePictureUrl",
     "localAccountsEnabled",
     "loginPageHref",
     "mailTopicOf",
