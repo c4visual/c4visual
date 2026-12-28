@@ -3,7 +3,7 @@
  * „Offen:“ or „Open:“. The drafts of the AI mark so what no source says; a person may do the same. Counted from the text
  * as it is now, so a point that was settled counts no more.
  */
-import type { Block, Inline } from "./markdown-tree";
+import type { Block, Inline } from "@c4visual/markdown";
 
 const OPEN = /^(?:offen|open)\s*:/i;
 

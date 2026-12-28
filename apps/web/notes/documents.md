@@ -4,7 +4,7 @@
 address in the printed QR code. **`/d/$key?scenario=` never changes**: the sheets hang in the hall. It has no
 content of its own, asks `documentLink` where the document is today, and sends there.
 
-**Markdown.** `markdown-tree.ts` reads a text with `mdast-util-from-markdown` (micromark, which the Word reader's output is
+**Markdown.** `@c4visual/markdown/parse` reads a text with `mdast-util-from-markdown` (micromark, which the Word reader's output is
 tested with) into a tree of the closed subset; `document-markdown.tsx` draws the tree. No HTML string anywhere, no
 `dangerouslySetInnerHTML`. Whatever is not in the subset becomes the text it is written as, taken from the source by its
 place: HTML and link definitions are switched off in the parser, links pass `safeHref`, and only `picture:<hash>` is a

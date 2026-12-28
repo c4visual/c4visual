@@ -5,7 +5,7 @@
 which must not import the page: ProseMirror loads with the page only (its chunk is 94 KiB gzip), and the bundle guard
 refuses it in the initial download.
 
-**One tree.** What the page draws (`documents/markdown-tree.ts`) is what the editor holds and what is written:
+**One tree.** What the page draws (`Block` of `@c4visual/markdown`) is what the editor holds and what is written:
 
 ```
 text ──readMarkdown──► Block[] ──docOf──► ProseMirror document ──treeOf──► Block[] ──writeMarkdown──► text
