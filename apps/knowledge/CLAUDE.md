@@ -22,6 +22,8 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   ([its side](../server/notes/knowledge-jobs.md)).
 - **It never imports `apps/server`,** and gets no variable, mount or route that leads to the company's data.
 - **A job gets a `JobContext` and nothing else:** no address, credential or other job. It keeps nothing between two jobs.
+- **To the internet there is one way** (`src/web/`, [notes/reading-a-site.md](notes/reading-a-site.md)): allowed hosts, checked addresses, and what a site
+  forbids. Never a second one.
 - **Nothing foreign in the log:** codes, numbers and names of errors only. An error's message may quote a file.
 - **A server that is away is no failure:** the same batch is sent again until the server takes it or takes the job back.
   Only `lease-lost` drops a job.
@@ -39,6 +41,7 @@ src/config.ts        the variables, the build's version
 src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try again)
 src/lane.ts          one loop: wait, work, renew, end
 src/jobs/            one file per kind of job; job.ts is what a job may do
+src/web/             a site on the internet: client.ts (the one way out), connection.ts, site.ts (what it forbids)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)
 vite.config.ts       the bundles, notices and list of components (ADR-0033)
 ```

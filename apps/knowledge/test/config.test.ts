@@ -23,7 +23,35 @@ test("needs the server's address and the credential, nothing else", () => {
     serverUrl: "http://c4visual:3000",
     token: TOKEN,
     version: packageJson.version,
+    web: { hosts: [], contact: null, proxy: null },
   });
+});
+
+test("the hosts of the internet are exact names; nothing else starts", () => {
+  const web = (env: Record<string, string>) => loadConfig({ ...base, ...env }).web;
+  expect(web({ C4V_KNOWLEDGE_HOSTS: "Wiki.Example.com, bilder.example.com:8443" }).hosts).toEqual([
+    "wiki.example.com:443",
+    "bilder.example.com:8443",
+  ]);
+  for (const entry of [
+    "*.example.com",
+    "192.0.2.1",
+    "https://a.example",
+    "a.example/x",
+    "[::1]",
+    "0x7f.1",
+    "localhost",
+  ])
+    expect(problems({ ...base, C4V_KNOWLEDGE_HOSTS: entry })[0], entry).toMatch(
+      /^C4V_KNOWLEDGE_HOSTS: .*exact name/,
+    );
+  expect(web({ C4V_KNOWLEDGE_CONTACT: "it@example.com" }).contact).toBe("it@example.com");
+  expect(problems({ ...base, C4V_KNOWLEDGE_CONTACT: "a\r\nX: b" })[0]).toMatch(/CONTACT/);
+  expect(web({ C4V_KNOWLEDGE_PROXY: "http://proxy:3128" }).proxy?.host).toBe("proxy:3128");
+  expect(problems({ ...base, C4V_KNOWLEDGE_PROXY: "http://u:100%@proxy:1" })[0]).toMatch(/%25/);
+  const secret = problems({ ...base, C4V_KNOWLEDGE_PROXY: "ftp://u:geheim@proxy" });
+  expect(secret[0]).toMatch(/PROXY/);
+  expect(secret.join()).not.toContain("geheim");
 });
 
 test("reads the credential from a file", () => {
