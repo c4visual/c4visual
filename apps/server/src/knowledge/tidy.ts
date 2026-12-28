@@ -7,6 +7,8 @@ import {
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
+  knowledgeStateTables,
+  knowledgeTables,
   knowledgeTotals,
 } from "../db/schema.ts";
 import type { PictureService, PictureUses } from "../pictures/service.ts";
@@ -172,6 +174,42 @@ export class KnowledgeTidy {
           .returning({ bytes: knowledgePages.bytes });
         const bytes = deleted.reduce((sum, page) => sum + page.bytes, 0);
         if (bytes > 0) await addToTexts(tx, -bytes);
+        return gone.length;
+      });
+      if (rows === 0) break;
+      await this.deps.rest?.();
+    }
+    for (;;) {
+      if (this.stopped) return false;
+      const rows = await this.db.transaction(async (tx) => {
+        const gone = await tx
+          .delete(knowledgeStateTables)
+          .where(
+            and(
+              eq(knowledgeStateTables.state, state),
+              sql`${knowledgeStateTables.key} = any(array(${tx
+                .select({ key: knowledgeStateTables.key })
+                .from(knowledgeStateTables)
+                .where(eq(knowledgeStateTables.state, state))
+                .limit(BATCH)}))`,
+            ),
+          )
+          .returning({ table: knowledgeStateTables.table });
+        if (gone.length > 0)
+          await tx.delete(knowledgeTables).where(
+            and(
+              inArray(
+                knowledgeTables.id,
+                gone.map(({ table }) => table),
+              ),
+              notExists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(knowledgeStateTables)
+                  .where(eq(knowledgeStateTables.table, knowledgeTables.id)),
+              ),
+            ),
+          );
         return gone.length;
       });
       if (rows === 0) break;

@@ -47,6 +47,8 @@ describe("loadConfig", () => {
         textBytes: 250 * 1024 * 1024,
         pictureBytes: 1000 * 1024 * 1024,
         allPictureBytes: 3000 * 1024 * 1024,
+        dictionaryBytes: 50 * 1024 * 1024,
+        dictionaryColumns: 300_000,
       },
       compileWorkers: defaultCompileWorkers(),
       compileWorkerMemoryMb: null,
@@ -108,6 +110,8 @@ describe("loadConfig", () => {
       textBytes: 7 * MB,
       pictureBytes: 1000 * MB,
       allPictureBytes: 3000 * MB,
+      dictionaryBytes: 50 * MB,
+      dictionaryColumns: 300_000,
     });
     for (const [name, value] of [
       ["C4V_KNOWLEDGE_MAX_PAGES", "20001"],

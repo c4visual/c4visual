@@ -168,6 +168,12 @@ import {
 } from "./knowledge";
 import { KnowledgeContainerResponse } from "./knowledge-container";
 import {
+  DictionarySearchQuery,
+  DictionarySearchResponse,
+  DictionaryTableParams,
+  DictionaryTableResponse,
+} from "./knowledge-dictionary";
+import {
   ChangePasswordRequest,
   CreateLocalAccountRequest,
   LocalAccount,
@@ -2798,6 +2804,27 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
     response: KnowledgePage,
+    errors: ["not_found", "knowledge_not_for_ai"],
+  },
+  /** Tables of a dictionary by name. */
+  dictionaryTables: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/tables",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: KnowledgeSourceParams, query: DictionarySearchQuery },
+    response: DictionarySearchResponse,
+    errors: ["not_found", "knowledge_not_for_ai"],
+  },
+  dictionaryTable: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/tables/:table",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DictionaryTableParams, query: KnowledgeWhichQuery },
+    response: DictionaryTableResponse,
     errors: ["not_found", "knowledge_not_for_ai"],
   },
   /** A picture a page of the source shows. `picture` does not know it, so an answer on AI cannot be passed by. */

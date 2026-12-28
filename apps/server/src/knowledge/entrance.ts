@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import {
+  DictionaryBatch,
+  KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_BATCH_LIMITS,
   KNOWLEDGE_REPORT_EXAMPLES,
   KnowledgeBatch,
@@ -31,6 +33,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
+import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import type { PageChecker } from "./page-checker.ts";
 
 // The one entrance for content from outside (ADR-0053 §2): a prepared new state of one source, filled in batches by a person's upload, a
@@ -46,6 +49,8 @@ export interface KnowledgeLimits {
   readonly pictureBytes: number;
   /** Bytes of the texts of all sources together. */
   readonly textBytes: number;
+  /** Columns of one dictionary. */
+  readonly dictionaryColumns: number;
 }
 
 /** So many pages that take too long end a state: a hostile file must not hold the checker for hours. */
@@ -190,6 +195,7 @@ export class KnowledgeEntrance {
           uploaded: options.uploaded,
           base: source.liveState,
           report: EMPTY_REPORT,
+          dictionary: source.kind === "dictionary" ? emptyDictionaryReport() : null,
           createdAt: now,
           changedAt: now,
         })
@@ -300,6 +306,50 @@ export class KnowledgeEntrance {
     }
   }
 
+  /**
+   * {@link addBatch} for a dictionary: tables, or what the reader left out. A list that cannot be used, and one with more columns than this
+   * install allows, ends the state as failed: half a list would look like a whole one. `ended`: that has happened.
+   */
+  async addTables(
+    stateId: string,
+    number: number,
+    input: unknown,
+    within?: Within,
+  ): Promise<"stored" | "refused" | "ended"> {
+    const parsed = DictionaryBatch.safeParse(input);
+    if (!parsed.success) return "refused";
+    const batch = parsed.data;
+    if (Buffer.byteLength(JSON.stringify(batch)) > KNOWLEDGE_BATCH_BYTES || !isSeen(batch))
+      return "refused";
+    const answer = await this.db.transaction(async (tx) => {
+      const state = await lockState(tx, stateId);
+      if (state === undefined) throw notFound();
+      if (number <= state.lastBatch) return "stored";
+      if (state.status !== "filling") return "ended";
+      if (number !== state.lastBatch + 1 || state.dictionary === null) return "refused";
+      if ("problem" in batch) return `list-${batch.problem}` as const;
+      let { pages, columns, dictionary } = state;
+      if ("tables" in batch) {
+        const coming = batch.tables.reduce((sum, table) => sum + table.columns.length, 0);
+        if (columns + coming > this.deps.limits.dictionaryColumns) return "limit-columns";
+        const stored = await storeTables(tx, state, batch.tables);
+        if (stored === "duplicate") return "refused";
+        pages += stored.tables;
+        columns += stored.columns;
+        dictionary = stored.report;
+      } else dictionary = { ...dictionary, ...batch };
+      await tx
+        .update(knowledgeStates)
+        .set({ pages, columns, dictionary, lastBatch: number, changedAt: this.now() })
+        .where(eq(knowledgeStates.id, stateId));
+      await within?.(tx);
+      return "stored";
+    });
+    if (answer === "stored" || answer === "refused" || answer === "ended") return answer;
+    await this.end(stateId, "failed", answer);
+    return "ended";
+  }
+
   private async countSlow(stateId: string, pages: number): Promise<void> {
     await this.db
       .update(knowledgeStates)
@@ -320,6 +370,7 @@ export class KnowledgeEntrance {
     if (state !== undefined && number <= state.lastBatch)
       return { status: state.status, isNew: false };
     if (state?.status !== "filling") throw new Refused({ code: "closed" });
+    if (state.dictionary !== null) throw new Refused({ code: "schema" });
     if (state.lastBatch !== number - 1) throw new Refused({ code: "gap" });
     const now = this.now();
     const unread = [...batch.unread, ...slow];
@@ -502,14 +553,18 @@ export class KnowledgeEntrance {
       const state = await lockState(tx, stateId);
       if (state?.status !== "filling") return within?.(tx);
       const now = this.now();
-      if (status !== "failed") await settle(tx, stateId);
-      const gone = state.base === null ? 0 : await goneOf(tx, state.base, stateId);
+      const isDictionary = state.dictionary !== null;
+      const dictionary =
+        isDictionary && status !== "failed" ? await closeReport(tx, state) : state.dictionary;
+      if (status !== "failed" && !isDictionary) await settle(tx, stateId);
+      const gone = state.base === null || isDictionary ? 0 : await goneOf(tx, state.base, stateId);
       await tx
         .update(knowledgeStates)
         .set({
           status,
           reason: reason ?? null,
           report: { ...state.report, gone },
+          dictionary,
           changedAt: now,
           endedAt: now,
         })

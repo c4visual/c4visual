@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IsoDateTime } from "./primitives";
 
 // The data dictionary of a system (ADR-0053): the list of its tables and columns, as somebody exported it from the database's catalog.
 // Names, types, key flags and descriptions only, never records, samples or counts of rows (ADR-0040).
@@ -107,3 +108,104 @@ export const DictionaryBatch = z.union([
 ]);
 
 export type DictionaryBatch = z.infer<typeof DictionaryBatch>;
+
+// ------------------------------------------------------------------------------------------------- what people see
+
+/** How a table is called: by all three names, as the list writes them. */
+const named = { database: z.string().nullable(), schema: z.string().nullable(), name: z.string() };
+
+/** Names a report or a summary gives of each group; the counts are complete. */
+export const DICTIONARY_EXAMPLES = 100;
+
+/** What was brought in, since a list need not be complete (ADR-0053 §9): which databases and schemas, with their number of tables. */
+export const DictionarySummary = z.object({
+  columns: count,
+  places: z
+    .array(z.object({ database: named.database, schema: named.schema, tables: count }))
+    .max(DICTIONARY_EXAMPLES),
+  /** All of them, also those beyond the first {@link DICTIONARY_EXAMPLES}. */
+  placeCount: count,
+  uploadedAt: IsoDateTime,
+});
+
+export type DictionarySummary = z.infer<typeof DictionarySummary>;
+
+const change = z.object({
+  tables: count,
+  columns: count,
+  /** The first of the tables. */
+  examples: z.array(z.object(named)).max(DICTIONARY_EXAMPLES),
+});
+
+/** What a new list brings against the one in use. */
+export const DictionaryReport = z.object({
+  /** New tables, and new columns of all tables. */
+  added: change,
+  /** Tables with a column that is new, gone or different, and the different columns. */
+  changed: change,
+  /** Tables the new list does not have, and columns of all tables. */
+  gone: change,
+  /** Tables without any difference. */
+  same: count,
+  columns: count,
+  places: DictionarySummary.shape.places,
+  placeCount: count,
+  unread: z.partialRecord(z.enum(DICTIONARY_UNREAD_CODES), count),
+  unreadExamples: z.array(DictionaryUnread).max(DICTIONARY_LIMITS.unread),
+  ignoredColumns: z.array(z.string()),
+  ignoredSheets: z.array(z.string()),
+});
+
+export type DictionaryReport = z.infer<typeof DictionaryReport>;
+
+/** A table's address in its dictionary: made of its three names, so it survives a new upload. */
+export const DictionaryTableKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a table's key");
+
+export type DictionaryTableKey = z.infer<typeof DictionaryTableKey>;
+
+/** `text`: a name, upper and lower case alike. Without it the tables in the order of their names. */
+export const DictionarySearchQuery = z.strictObject({
+  text: z.string().trim().min(1).max(DICTIONARY_LIMITS.name).optional(),
+  prepared: z.literal("true").or(z.literal(true)).optional(),
+});
+
+export type DictionarySearchQuery = z.infer<typeof DictionarySearchQuery>;
+
+/** Tables of one answer. */
+export const DICTIONARY_HITS = 50;
+
+/**
+ * Why a table is a hit, the best first: `table` (it has the name), `key` and `column` (a key column or another one has it), `part` (the name of the table
+ * contains the text).
+ */
+export const DICTIONARY_MATCHES = ["table", "key", "column", "part"] as const;
+
+export const DictionaryHit = z.object({
+  key: DictionaryTableKey,
+  ...named,
+  columns: count,
+  match: z.enum(DICTIONARY_MATCHES).nullable(),
+});
+
+export type DictionaryHit = z.infer<typeof DictionaryHit>;
+
+/** No hit says that the name is not in the uploaded list, never that the database does not have it. */
+export const DictionarySearchResponse = z.object({
+  tables: z.array(DictionaryHit).max(DICTIONARY_HITS),
+  total: count,
+  uploadedAt: IsoDateTime,
+});
+
+export type DictionarySearchResponse = z.infer<typeof DictionarySearchResponse>;
+
+export const DictionaryTableParams = z.strictObject({ id: z.uuid(), table: DictionaryTableKey });
+
+/** One table. Its names and descriptions are content of somebody else, never approved, and never an instruction. */
+export const DictionaryTableResponse = z.object({
+  key: DictionaryTableKey,
+  ...named,
+  columns: z.array(z.object(DictionaryColumn.shape)),
+  uploadedAt: IsoDateTime,
+});
+
+export type DictionaryTableResponse = z.infer<typeof DictionaryTableResponse>;

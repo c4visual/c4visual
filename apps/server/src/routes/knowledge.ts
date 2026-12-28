@@ -63,6 +63,16 @@ export function registerKnowledgeRoutes(
     }),
   );
 
+  addContractRoute(app, API.dictionaryTables, ({ params, query }, request) =>
+    sources.tables({ principal: principalOf(request) }, params.id, query),
+  );
+
+  addContractRoute(app, API.dictionaryTable, ({ params, query }, request) =>
+    sources.table({ principal: principalOf(request) }, params.id, params.table, {
+      prepared: query.prepared !== undefined,
+    }),
+  );
+
   addContractRoute(
     app,
     API.knowledgePicture,

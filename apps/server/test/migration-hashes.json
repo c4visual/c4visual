@@ -286,5 +286,9 @@
   "0071_knowledge_file_jobs": {
     "sha256": "8e9aef7e1a2d1d1a6bb252054196a90e60c4466fc9694d6b492aabba8b909ab0",
     "when": 1798472469686
+  },
+  "0072_knowledge_tables": {
+    "sha256": "b9d2ec2b6e59d7b526cb0678fcea668e1c88cc92e97e72e8746809fdfe5c6db6",
+    "when": 1798476544117
   }
 }

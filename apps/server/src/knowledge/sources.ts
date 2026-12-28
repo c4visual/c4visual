@@ -1,5 +1,9 @@
 import {
   type CreateKnowledgeSourceRequest,
+  type DictionarySearchQuery,
+  type DictionarySearchResponse,
+  type DictionarySummary,
+  type DictionaryTableResponse,
   KNOWLEDGE_LEVEL_SIZE,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
@@ -15,7 +19,7 @@ import {
   refKind,
 } from "@c4visual/api-contract";
 import { type CompanyModel, compareStrings, type ElementKey } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -25,10 +29,13 @@ import {
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
+  knowledgeStateTables,
+  knowledgeTables,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
+import { findTables } from "./dictionary.ts";
 import { nameOf, openStateOf, type SourceRow, type StateRow, seesState } from "./entrance.ts";
 
 // Knowledge sources (ADR-0053): who may read what of them, and what a person says about them. Their content comes in through
@@ -82,7 +89,9 @@ export class KnowledgeSourceService {
   ): Promise<KnowledgeSource> {
     const model = await this.deps.model(ref);
     const found = Object.hasOwn(model.elements, element) ? model.elements[element] : undefined;
-    if (found?.kind !== "system" && found?.kind !== "module")
+    // The database belongs to the system; its modules and containers are in the same list.
+    const isDictionary = facts.kind === "dictionary";
+    if (found?.kind !== "system" && (found?.kind !== "module" || isDictionary))
       throw new ApiProblem("element_not_found", `No system or module ${element} at ${ref}`);
     const row = await this.db.transaction(async (tx) => {
       // Two at once must not pass the limit together.
@@ -91,9 +100,13 @@ export class KnowledgeSourceService {
       );
       const there = await tx.$count(
         knowledgeSources,
-        and(eq(knowledgeSources.element, element), isNull(knowledgeSources.deletedAt)),
+        and(
+          eq(knowledgeSources.element, element),
+          isNull(knowledgeSources.deletedAt),
+          (isDictionary ? eq : ne)(knowledgeSources.kind, "dictionary"),
+        ),
       );
-      if (there >= KNOWLEDGE_SOURCES_MAX)
+      if (there >= (isDictionary ? 1 : KNOWLEDGE_SOURCES_MAX))
         throw new ApiProblem(
           "knowledge_sources_full",
           "The system has as many sources as it may have",
@@ -106,7 +119,7 @@ export class KnowledgeSourceService {
       await this.record(tx, principal, transport, "create", created);
       return created;
     });
-    return this.view(row, undefined, undefined, { principal });
+    return this.view(row, undefined, undefined, undefined, { principal });
   }
 
   update(
@@ -115,7 +128,16 @@ export class KnowledgeSourceService {
     id: string,
     facts: KnowledgeSourceFacts,
   ): Promise<KnowledgeSource> {
-    return this.change(principal, transport, id, "change", async () => facts);
+    return this.change(principal, transport, id, "change", async (tx) => {
+      // What came in is stored in another way, so neither becomes the other.
+      const [row] = await tx.select().from(knowledgeSources).where(present(id)).for("update");
+      if (row !== undefined && (row.kind === "dictionary") !== (facts.kind === "dictionary"))
+        throw new ApiProblem(
+          "bad_request",
+          "A dictionary stays one, and no other source becomes one",
+        );
+      return facts;
+    });
   }
 
   setBasis(
@@ -234,14 +256,16 @@ export class KnowledgeSourceService {
             knowledgeStates.source,
             rows.map(({ id }) => id),
           ),
-          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "failed", "live"]),
         ),
       );
     return rows
       .map((row) => {
         const live = states.find(({ id }) => id === row.liveState);
-        const open = states.find(({ source, status }) => source === row.id && status !== "live");
-        return this.view(row, live, open, reader);
+        const own = states.filter(({ source, status }) => source === row.id && status !== "live");
+        const open = own.find(({ status }) => status !== "failed");
+        const failed = own.find(({ status }) => status === "failed");
+        return this.view(row, live, open, failed, reader);
       })
       .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
   }
@@ -250,6 +274,7 @@ export class KnowledgeSourceService {
     row: SourceRow,
     live: StateRow | undefined,
     open: StateRow | undefined,
+    failed: StateRow | undefined,
     reader: KnowledgeReader,
   ): KnowledgeSource {
     const { id, name, ai } = row;
@@ -277,8 +302,9 @@ export class KnowledgeSourceService {
                 pages: live.pages,
                 since: (live.usedAt ?? live.changedAt).toISOString(),
                 incomplete: live.reason !== null,
+                dictionary: summaryOf(live),
               },
-        maintenance: maintains(reader) ? maintenanceOf(row, open, reader) : null,
+        maintenance: maintains(reader) ? maintenanceOf(row, open, failed, reader) : null,
       },
     };
   }
@@ -290,6 +316,7 @@ export class KnowledgeSourceService {
       ...openStateOf(state, reader.principal),
       pages: state.pages,
       report: state.report,
+      dictionary: state.dictionary,
       live: source.liveState,
     };
   }
@@ -358,6 +385,37 @@ export class KnowledgeSourceService {
       lost: [...page.lost],
       links: await this.linked(state.id, page.text),
     };
+  }
+
+  /** Tables of a dictionary by name, the best hits first, or the first ones of the list. */
+  async tables(
+    reader: KnowledgeReader,
+    id: string,
+    { text, prepared }: DictionarySearchQuery,
+  ): Promise<DictionarySearchResponse> {
+    const { state } = await this.readable(reader, id, prepared !== undefined);
+    return {
+      ...(await findTables(this.db, state.id, text)),
+      uploadedAt: state.createdAt.toISOString(),
+    };
+  }
+
+  async table(
+    reader: KnowledgeReader,
+    id: string,
+    key: string,
+    options: { readonly prepared: boolean },
+  ): Promise<DictionaryTableResponse> {
+    const { state } = await this.readable(reader, id, options.prepared);
+    const [row] = await this.db
+      .select({ table: knowledgeTables })
+      .from(knowledgeStateTables)
+      .innerJoin(knowledgeTables, eq(knowledgeTables.id, knowledgeStateTables.table))
+      .where(and(eq(knowledgeStateTables.state, state.id), eq(knowledgeStateTables.key, key)));
+    if (row === undefined) throw notFound();
+    const { database, schema, name, columns } = row.table;
+    const uploadedAt = state.createdAt.toISOString();
+    return { key, database, schema, name, columns: [...columns], uploadedAt };
   }
 
   /** A picture that a page of the source shows. The answer on AI holds for it as for the page. */
@@ -449,6 +507,7 @@ export class KnowledgeSourceService {
 const maintenanceOf = (
   row: SourceRow,
   open: StateRow | undefined,
+  failed: StateRow | undefined,
   { principal }: KnowledgeReader,
 ): KnowledgeMaintenance => ({
   basis:
@@ -462,7 +521,19 @@ const maintenanceOf = (
         },
   aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
   open: open === undefined ? null : openStateOf(open, principal),
+  failed:
+    failed === undefined ? null : { reason: failed.reason, at: failed.changedAt.toISOString() },
 });
+
+const summaryOf = ({ dictionary, columns, createdAt }: StateRow): DictionarySummary | null =>
+  dictionary === null
+    ? null
+    : {
+        columns,
+        places: [...dictionary.places],
+        placeCount: dictionary.placeCount,
+        uploadedAt: createdAt.toISOString(),
+      };
 
 const present = (id: string) =>
   and(eq(knowledgeSources.id, id), isNull(knowledgeSources.deletedAt));

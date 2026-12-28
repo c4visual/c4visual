@@ -354,14 +354,20 @@ export interface KnowledgeConfig {
   readonly pictureBytes: number;
   /** Bytes of the pictures of all sources together (`C4V_KNOWLEDGE_PICTURES_MAX_MB`). */
   readonly allPictureBytes: number;
+  /** Bytes of the file of a dictionary (`C4V_KNOWLEDGE_DICTIONARY_MAX_MB`). */
+  readonly dictionaryBytes: number;
+  /** Columns of one dictionary (`C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS`). */
+  readonly dictionaryColumns: number;
 }
 
-/** The highest value of each limit of {@link KnowledgeConfig}, pages and MB, and its default: more is not measured (#658). */
+/** The highest value of each limit of {@link KnowledgeConfig}, pages, MB and columns: more is not measured (#658). */
 export const KNOWLEDGE_MAX = {
   pages: 20_000,
   textMb: 250,
   sourcePicturesMb: 1000,
   picturesMb: 3000,
+  dictionaryMb: 200,
+  dictionaryColumns: 3_000_000,
 } as const;
 
 /** Limits of the picture store (ADR-0049 §6). */
@@ -667,6 +673,21 @@ const envSchema = z
       .min(1, `must be between 1 and ${KNOWLEDGE_MAX.picturesMb}`)
       .max(KNOWLEDGE_MAX.picturesMb, `must be between 1 and ${KNOWLEDGE_MAX.picturesMb}`)
       .default(3000),
+    C4V_KNOWLEDGE_DICTIONARY_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryMb}`)
+      .max(KNOWLEDGE_MAX.dictionaryMb, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryMb}`)
+      .default(50),
+    C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`)
+      .max(
+        KNOWLEDGE_MAX.dictionaryColumns,
+        `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`,
+      )
+      .default(300_000),
     C4V_COMPILE_WORKERS: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -1043,6 +1064,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       textBytes: parsed.C4V_KNOWLEDGE_TEXT_MAX_MB * MEGABYTE,
       pictureBytes: parsed.C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB * MEGABYTE,
       allPictureBytes: parsed.C4V_KNOWLEDGE_PICTURES_MAX_MB * MEGABYTE,
+      dictionaryBytes: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_MB * MEGABYTE,
+      dictionaryColumns: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS,
     },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),
     compileWorkerMemoryMb: parsed.C4V_COMPILE_WORKER_MEMORY_MB ?? null,

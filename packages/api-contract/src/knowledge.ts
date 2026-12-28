@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DictionaryReport, DictionarySummary } from "./knowledge-dictionary";
 import { PictureHash } from "./pictures";
 import { ElementKeySchema, IsoDateTime, RefName } from "./primitives";
 
@@ -208,14 +209,14 @@ export type KnowledgeBatchRefusal = z.infer<typeof KnowledgeBatchRefusal>;
 
 // ------------------------------------------------------------------------------------------ sources and their states
 
-/** A set of files, or a wiki that is read from its address. */
-export const KNOWLEDGE_SOURCE_KINDS = ["files", "wiki"] as const;
+/** A set of files, a wiki that is read from its address, or the list of tables and columns of a system: one for each system, never of a module. */
+export const KNOWLEDGE_SOURCE_KINDS = ["files", "wiki", "dictionary"] as const;
 
 /** Who published it: the vendor of the system, the company itself, or somebody else. */
 export const KNOWLEDGE_PUBLISHERS = ["vendor", "own", "other"] as const;
 
-/** On what basis the company may keep a copy. */
-export const KNOWLEDGE_BASES = ["licence", "contract", "consent", "own"] as const;
+/** On what basis the company may keep a copy; `own-database` is for a dictionary: an extract of the company's own database. */
+export const KNOWLEDGE_BASES = ["licence", "contract", "consent", "own", "own-database"] as const;
 
 /** Who prepared a state. Neither gives the right to put it into use. */
 export const KNOWLEDGE_PREPARERS = ["person", "schedule"] as const;
@@ -223,7 +224,8 @@ export const KNOWLEDGE_PREPARERS = ["person", "schedule"] as const;
 /**
  * Why a state ended without being complete: `stopped` (by a person), a setting of the install (`limit-pages` and `limit-pictures`: of
  * one source, `limit-text` and `limit-all-pictures`: of all sources together, so deleting another one helps), `slow-pages` (too many
- * pages took too long to check), `reader` (the reader gave up).
+ * pages took too long to check), `reader` (the reader gave up), `limit-columns` (of one dictionary). `list-*`: why nothing of an uploaded list
+ * could be used, see `DICTIONARY_PROBLEMS`.
  */
 export const KNOWLEDGE_END_REASONS = [
   "stopped",
@@ -233,6 +235,12 @@ export const KNOWLEDGE_END_REASONS = [
   "limit-all-pictures",
   "slow-pages",
   "reader",
+  "limit-columns",
+  "list-format",
+  "list-encrypted",
+  "list-headers",
+  "list-empty",
+  "list-too-large",
 ] as const;
 
 export const KnowledgeEndReason = z.enum(KNOWLEDGE_END_REASONS);
@@ -342,6 +350,8 @@ export const KnowledgeMaintenance = z.object({
     .nullable(),
   aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
   open: KnowledgeOpenState.nullable(),
+  /** The last attempt, when it failed and nothing was prepared since. */
+  failed: z.object({ reason: KnowledgeEndReason.nullable(), at: IsoDateTime }).nullable(),
 });
 
 export type KnowledgeMaintenance = z.infer<typeof KnowledgeMaintenance>;
@@ -364,6 +374,8 @@ export const KnowledgeSource = z.object({
           since: IsoDateTime,
           /** It was used although reading had not come to its end. */
           incomplete: z.boolean(),
+          /** Of a dictionary, whose tables `pages` counts. */
+          dictionary: DictionarySummary.nullable(),
         })
         .nullable(),
       /** `null` for everybody who only reads, and for every API token. */
@@ -455,6 +467,8 @@ export type KnowledgePage = z.infer<typeof KnowledgePage>;
 export const KnowledgeStateResponse = KnowledgeOpenState.extend({
   pages: count,
   report: KnowledgeReport,
+  /** Instead of `report`, of a dictionary. */
+  dictionary: DictionaryReport.nullable(),
   /** The state in use, which this one would replace. */
   live: z.uuid().nullable(),
 });
