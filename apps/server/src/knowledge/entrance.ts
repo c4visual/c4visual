@@ -22,26 +22,45 @@ import type { Database } from "../db/client.ts";
 import {
   KNOWLEDGE_OPEN_STATUSES,
   knowledgePages,
+  knowledgeRemovedPages,
   knowledgeSources,
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
-  knowledgeTotals,
   pictures,
-  users,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import type { PageChecker } from "./page-checker.ts";
+import {
+  nameRemoved,
+  removedFrom,
+  removedPages,
+  takeOut,
+  textHashOf,
+  wikiOf,
+  withPlaces,
+} from "./removed.ts";
+import {
+  addToTexts,
+  dropUnshown,
+  lockRoot,
+  lockSource,
+  lockState,
+  lockStates,
+  nameOf,
+  openState,
+  rootOf,
+  type SourceRow,
+  type StateRow,
+} from "./rows.ts";
+import { settle } from "./tree.ts";
 
 // The one entrance for content from outside (ADR-0053 §2): a prepared new state of one source, filled in batches by a person's upload, a
 // schedule or a later agent, and used as a whole or refused. The one writer of states, pages and `live_state`. Whatever comes in is foreign
 // input, also what our own reader sends.
-
-export type SourceRow = typeof knowledgeSources.$inferSelect;
-export type StateRow = typeof knowledgeStates.$inferSelect;
 
 export interface KnowledgeLimits {
   /** Pages and bytes of pictures of one state. */
@@ -65,8 +84,8 @@ export type BatchAnswer =
   | { readonly refused: KnowledgeBatchRefusal };
 
 /**
- * What a job writes about itself in the same transaction, so that both hold or neither. It runs last, with the state's row locked: whoever locks
- * the row of a job must not ask for the state's after it.
+ * What a job writes about itself in the same transaction, so that both hold or neither. It runs last, with the rows of the source and the state locked:
+ * whoever locks the row of a job must not ask for theirs after it.
  */
 export type Within = (tx: Database) => Promise<void>;
 
@@ -88,6 +107,7 @@ export interface KnowledgeEntranceDeps {
   readonly checker: Pick<PageChecker, "check">;
   readonly limits: KnowledgeLimits;
   readonly recordAudit: RecordAudit;
+  readonly log?: { error(object: object, message: string): void };
   readonly now?: () => Date;
 }
 
@@ -96,9 +116,12 @@ const EMPTY_REPORT: KnowledgeReport = {
   changed: 0,
   same: 0,
   gone: 0,
+  removed: 0,
   lost: {},
   unread: {},
   unreadExamples: [],
+  samePlace: 0,
+  samePlaces: [],
 };
 
 /** A page's address in its source, made of its reference. */
@@ -170,6 +193,7 @@ export class KnowledgeEntrance {
   ): Promise<string> {
     return this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
+      if (source === undefined) throw notFound();
       requireAnswers(source);
       const open = await openState(tx, sourceId);
       if (open !== undefined)
@@ -370,6 +394,15 @@ export class KnowledgeEntrance {
     pages: readonly { input: KnowledgePageInput; pictures: readonly string[]; index: number }[],
     slow: readonly KnowledgeUnread[],
   ): Promise<{ readonly status: StateRow["status"]; readonly isNew: boolean }> {
+    // The source, its system, the state: in this order, as everybody. The source keeps its element until the batch is stored.
+    const [source] = await tx
+      .select({ kind: knowledgeSources.kind, element: knowledgeSources.element })
+      .from(knowledgeSources)
+      .innerJoin(knowledgeStates, eq(knowledgeStates.source, knowledgeSources.id))
+      .where(eq(knowledgeStates.id, stateId))
+      .for("share", { of: knowledgeSources });
+    const root = rootOf(source?.element ?? "");
+    await lockRoot(tx, root, "shared");
     const state = await lockState(tx, stateId);
     // Sent once more while the first was still being checked, and that one is stored by now.
     if (state !== undefined && number <= state.lastBatch)
@@ -379,11 +412,8 @@ export class KnowledgeEntrance {
     if (state.lastBatch !== number - 1) throw new Refused({ code: "gap" });
     const now = this.now();
     const unread = [...batch.unread, ...slow];
-    const [source] = await tx
-      .select({ kind: knowledgeSources.kind })
-      .from(knowledgeSources)
-      .where(eq(knowledgeSources.id, state.source));
     const isWiki = source?.kind === "wiki";
+    const removed = await removedFrom(tx, root);
     for (const { input, index } of pages)
       if (isWiki && !isSafeAddress(input.original))
         throw new Refused({ code: "original", page: index });
@@ -463,6 +493,10 @@ export class KnowledgeEntrance {
       row: ReturnType<typeof pageRow>;
     }[] = [];
     for (const { input, pictures: shown, index } of pages) {
+      if (removed.has(input, isWiki)) {
+        report.removed++;
+        continue;
+      }
       const key = pageKey(input.reference);
       const row = pageRow(state.source, input, shown);
       const old = inUse.get(key);
@@ -479,26 +513,39 @@ export class KnowledgeEntrance {
         throw new Refused({ code: "unknown-picture", page: index });
       if (old === undefined) report.added++;
       else report.changed++;
+      if (removed.hadAt(input.reference))
+        Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
       fresh.push({ key, input, row });
     }
     for (const { reference, place } of batch.stays) {
       const key = pageKey(reference);
       const old = inUse.get(key);
-      if (old === undefined) throw new Refused({ code: "unknown-reference" });
+      if (old === undefined) {
+        // Taken out since the reader looked at what is in use: only this page is left out.
+        if (!removed.names(reference)) throw new Refused({ code: "unknown-reference" });
+        report.removed++;
+        continue;
+      }
       report.same++;
       bytes += old.bytes;
       for (const hash of old.pictures) brought.add(hash);
       put(key, old.page, place === undefined ? old : placeOf(place), now);
     }
     for (const { reference, code, page: known } of unread) {
+      const key = pageKey(reference);
+      if (isWiki && !inUse.has(key) && removed.names(reference)) {
+        report.removed++;
+        continue;
+      }
       report.unread = { ...report.unread, [code]: (report.unread[code] ?? 0) + 1 };
       if (report.unreadExamples.length < KNOWLEDGE_REPORT_EXAMPLES)
         report.unreadExamples = [...report.unreadExamples, { reference, code }];
-      const key = pageKey(reference);
       if (!isWiki) {
         // Never the text of an older edition under the name of the new one.
         if (known === undefined) continue;
         const { title, original, ...at } = known;
+        if (removed.hadAt(reference))
+          Object.assign(report, withPlaces(report, [{ key, original }]));
         fresh.push({
           key,
           input: { reference, ...at },
@@ -554,14 +601,19 @@ export class KnowledgeEntrance {
     reason?: KnowledgeEndReason,
     within?: Within,
   ): Promise<void> {
-    await this.db.transaction(async (tx) => {
+    const shownNoMore = await this.db.transaction(async (tx) => {
       const state = await lockState(tx, stateId);
-      if (state?.status !== "filling") return within?.(tx);
+      if (state?.status !== "filling") {
+        await within?.(tx);
+        return [];
+      }
       const now = this.now();
       const isDictionary = state.dictionary !== null;
       const dictionary =
         isDictionary && status !== "failed" ? await closeReport(tx, state) : state.dictionary;
       if (status !== "failed" && !isDictionary) await settle(tx, stateId);
+      // Pictures come before their page, and the page may have been left out.
+      const { hashes, bytes } = await dropUnshown(tx, stateId);
       const gone = state.base === null || isDictionary ? 0 : await goneOf(tx, state.base, stateId);
       await tx
         .update(knowledgeStates)
@@ -570,12 +622,15 @@ export class KnowledgeEntrance {
           reason: reason ?? null,
           report: { ...state.report, gone },
           dictionary,
+          pictureBytes: state.pictureBytes - bytes,
           changedAt: now,
           endedAt: now,
         })
         .where(eq(knowledgeStates.id, stateId));
       await within?.(tx);
+      return hashes;
     });
+    await this.dropPictures(shownNoMore);
   }
 
   /**
@@ -592,7 +647,10 @@ export class KnowledgeEntrance {
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
-      const state = await openState(tx, sourceId, { lock: true });
+      if (source === undefined) throw notFound();
+      // The one in use as well, always in the same order.
+      await lockStates(tx, { source: sourceId });
+      const state = await openState(tx, sourceId);
       if (state === undefined || state.id !== seen.state) throw changed();
       if (!seesState(state, principal)) throw notFound();
       if (
@@ -629,6 +687,7 @@ export class KnowledgeEntrance {
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
+      if (source === undefined) throw notFound();
       const state = await openState(tx, sourceId, { lock: true });
       if (state === undefined || state.id !== stateId) throw changed();
       await tx
@@ -639,11 +698,73 @@ export class KnowledgeEntrance {
     });
   }
 
+  /**
+   * Takes a page out for good, with everything like it in all sources of the system and its modules, also in a state that is prepared. What stays is
+   * what tells it again. In one step for everybody who reads; its pictures go right after, unless another page or a document shows them.
+   * `prepared`: a page of the open state, for whoever may look into it.
+   *
+   * @throws ApiProblem `not_found`
+   */
+  async removePage(
+    principal: Principal,
+    transport: Transport,
+    sourceId: string,
+    { key, prepared }: { readonly key: string; readonly prepared: boolean },
+  ): Promise<void> {
+    const shownNoMore = await this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, sourceId);
+      if (source === undefined) throw notFound();
+      const open = prepared ? await openState(tx, sourceId) : undefined;
+      if (open !== undefined && !seesState(open, principal)) throw notFound();
+      const state = prepared ? open?.id : source.liveState;
+      if (state == null) throw notFound();
+      const root = rootOf(source.element);
+      // No batch below this system is stored meanwhile: it would not know of this page.
+      await lockRoot(tx, root, "exclusive");
+      const [page] = await tx
+        .select({
+          reference: knowledgePages.reference,
+          pageId: knowledgePages.pageId,
+          textHash: knowledgePages.textHash,
+          original: knowledgePages.original,
+        })
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.key, key)));
+      if (page === undefined) throw notFound();
+      const { original, ...known } = page;
+      const wiki = source.kind === "wiki" ? wikiOf(original) : null;
+      const row = { ...known, root, wiki, removedAt: this.now() };
+      await tx.insert(knowledgeRemovedPages).values(row);
+      const shownNoMore = await takeOut(tx, {
+        states: await lockStates(tx, { root }),
+        removed: removedPages([row]),
+        also: { state, key },
+        now: this.now(),
+        // What went along with it is named, too: a reader may still say that such a page stays.
+        onReferences: (references) => nameRemoved(tx, root, references, this.now()),
+      });
+      await this.record(tx, principal, transport, "remove-page", source);
+      return shownNoMore;
+    });
+    await this.dropPictures(shownNoMore);
+  }
+
+  /** What failed here the tidying up finds later: what the person asked for is done by now. */
+  private async dropPictures(hashes: readonly string[]): Promise<void> {
+    try {
+      for (let at = 0; at < hashes.length; at += 1000)
+        await this.deps.pictures.drop(hashes.slice(at, at + 1000), "knowledge");
+    } catch (error) {
+      this.deps.log?.error({ err: error }, "knowledge: pictures nobody shows not deleted yet");
+    }
+  }
+
   private record(
     tx: Database,
     principal: Principal,
     transport: Transport,
-    action: "use" | "refuse",
+    action: "use" | "refuse" | "remove-page",
     { id, element, name }: SourceRow,
   ): Promise<void> {
     const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
@@ -708,26 +829,13 @@ const placeOf = ({ parent, position }: { parent: string | null; position: number
 const isSafeAddress = (original: KnowledgePageInput["original"]) =>
   original.kind === "web" && original.url.toLowerCase().startsWith("https:");
 
-/** Adds to the bytes of the texts of all sources and answers them. */
-export async function addToTexts(tx: Database, bytes: number): Promise<number> {
-  const [total] = await tx
-    .insert(knowledgeTotals)
-    .values({ textBytes: bytes })
-    .onConflictDoUpdate({
-      target: knowledgeTotals.id,
-      set: { textBytes: sql`${knowledgeTotals.textBytes} + ${bytes}` },
-    })
-    .returning({ textBytes: knowledgeTotals.textBytes });
-  return total?.textBytes ?? 0;
-}
-
 function pageRow(
   source: string,
   input: Omit<KnowledgePageInput, "parent" | "position">,
   shown: readonly string[],
   unread: KnowledgeUnread["code"] | null = null,
 ) {
-  const { reference, title, text, original, version, date, revision } = input;
+  const { reference, pageId, title, text, original, version, date, revision } = input;
   const lost = [...input.lost].sort((a, b) => (a.code < b.code ? -1 : 1));
   const content = {
     title,
@@ -743,6 +851,8 @@ function pageRow(
     ...content,
     source,
     reference,
+    pageId: pageId ?? null,
+    textHash: textHashOf(text),
     bytes: Buffer.byteLength(text),
     pictures: [...shown],
     fingerprint: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
@@ -785,82 +895,6 @@ function lostCodeOf(error: ApiProblem): LostCode | undefined {
   }
 }
 
-// ------------------------------------------------------------------------------------------------------ the tree
-
-/** A page of a tree as it was sent, and as it stands. */
-interface Placed {
-  readonly key: string;
-  readonly parent: string | null;
-  readonly below: string | null;
-  readonly children: number;
-}
-
-/**
- * The pages of a tree whose place or number of pages below is another one than written: each stands below the page it names, or at the top when
- * that one is missing or stands below it itself. Foreign input can say anything, and a page nobody can reach would be lost without a word.
- */
-export function misplaced(pages: readonly Placed[]): Omit<Placed, "parent">[] {
-  const parents = new Map(pages.map(({ key, parent }) => [key, parent]));
-  const below = new Map<string, string | null>();
-  for (const { key } of pages) {
-    // Up to a page whose place is known, the top, or one of this way again: then the last step closes a ring and is left out.
-    const way = new Set<string>();
-    for (let at: string | null = key; at !== null && !below.has(at); ) {
-      way.add(at);
-      const up: string | null = parents.get(at) ?? null;
-      const isPossible: boolean = up !== null && parents.has(up) && !way.has(up);
-      if (!isPossible) below.set(at, null);
-      at = isPossible ? up : null;
-    }
-    for (const step of way) if (!below.has(step)) below.set(step, parents.get(step) ?? null);
-  }
-  const children = new Map<string, number>();
-  for (const up of below.values()) if (up !== null) children.set(up, (children.get(up) ?? 0) + 1);
-  return pages.flatMap((page) => {
-    const place = { below: below.get(page.key) ?? null, children: children.get(page.key) ?? 0 };
-    return place.below === page.below && place.children === page.children
-      ? []
-      : [{ key: page.key, ...place }];
-  });
-}
-
-/**
- * Puts the tree of a state right ({@link misplaced}). Worked out here and not in SQL: the database has no statistics of a new state, takes it for
- * one row, and a join of its pages with each other then lasts minutes.
- */
-async function settle(tx: Database, state: string): Promise<void> {
-  const pages = await tx
-    .select({
-      key: knowledgeStatePages.key,
-      parent: knowledgeStatePages.parent,
-      below: knowledgeStatePages.below,
-      children: knowledgeStatePages.children,
-    })
-    .from(knowledgeStatePages)
-    .where(eq(knowledgeStatePages.state, state))
-    .orderBy(knowledgeStatePages.key);
-  const wrong = misplaced(pages);
-  for (let at = 0; at < wrong.length; at += 1000) {
-    const part = wrong.slice(at, at + 1000);
-    const keys = sql.param(part.map(({ key }) => key));
-    const places = sql.param(part.map(({ below }) => below));
-    const counts = sql.param(part.map(({ children }) => children));
-    const index = sql`array_position(${keys}::text[], ${knowledgeStatePages.key})`;
-    await tx
-      .update(knowledgeStatePages)
-      .set({
-        below: sql`(${places}::text[])[${index}]`,
-        children: sql`(${counts}::int[])[${index}]`,
-      })
-      .where(
-        and(
-          eq(knowledgeStatePages.state, state),
-          sql`${knowledgeStatePages.key} = any(${keys}::text[])`,
-        ),
-      );
-  }
-}
-
 /** How many pages of `base` the state does not have. */
 async function goneOf(tx: Database, base: string, state: string): Promise<number> {
   const [row] = await tx
@@ -873,52 +907,4 @@ async function goneOf(tx: Database, base: string, state: string): Promise<number
       ),
     );
   return row?.count ?? 0;
-}
-
-// ---------------------------------------------------------------------------------------------------------- rows
-
-/** Always the source before its state, so that two never wait for each other. */
-async function lockSource(tx: Database, id: string): Promise<SourceRow> {
-  const [source] = await tx
-    .select()
-    .from(knowledgeSources)
-    .where(and(eq(knowledgeSources.id, id), isNull(knowledgeSources.deletedAt)))
-    .for("update");
-  if (source === undefined) throw notFound();
-  return source;
-}
-
-async function lockState(tx: Database, id: string): Promise<StateRow | undefined> {
-  const [state] = await tx
-    .select()
-    .from(knowledgeStates)
-    .where(eq(knowledgeStates.id, id))
-    .for("update");
-  return state;
-}
-
-export async function openState(
-  db: Database,
-  source: string,
-  options: { readonly lock?: boolean } = {},
-): Promise<StateRow | undefined> {
-  const query = db
-    .select()
-    .from(knowledgeStates)
-    .where(
-      and(
-        eq(knowledgeStates.source, source),
-        inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
-      ),
-    );
-  const [state] = await (options.lock ? query.for("update") : query);
-  return state;
-}
-
-export async function nameOf(db: Database, userId: string): Promise<string | null> {
-  const [user] = await db
-    .select({ name: users.displayName })
-    .from(users)
-    .where(eq(users.id, userId));
-  return user?.name ?? null;
 }

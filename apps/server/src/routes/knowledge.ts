@@ -107,6 +107,18 @@ export function registerKnowledgeRoutes(
     { compress: false },
   );
 
+  addContractRoute(app, API.moveKnowledgeSource, ({ params, body }, request) =>
+    sources.move(principalOf(request), transportOf(request), params.id, body),
+  );
+
+  addContractRoute(app, API.removeKnowledgePage, async ({ params, query }, request) => {
+    await entrance.removePage(principalOf(request), transportOf(request), params.id, {
+      key: params.page,
+      prepared: query.prepared !== undefined,
+    });
+    return undefined;
+  });
+
   addContractRoute(app, API.knowledgeState, ({ params }, request) =>
     sources.openState({ principal: principalOf(request) }, params.id),
   );

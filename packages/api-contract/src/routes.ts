@@ -166,6 +166,7 @@ import {
   KnowledgeUploadParams,
   KnowledgeUploadResponse,
   KnowledgeWhichQuery,
+  MoveKnowledgeSourceRequest,
   PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
@@ -199,6 +200,7 @@ import {
   DocumentArchiveQuery,
   PictureFile,
   PictureParams,
+  PicturePurposeQuery,
   PicturesQuery,
   PicturesResponse,
   PictureUpload,
@@ -2842,6 +2844,37 @@ export const ROUTES = {
     response: PictureFile,
     errors: ["not_found", "knowledge_not_for_ai", "picture_not_found", "picture_removed"],
   },
+  /** Hangs a source on another system or module, for one whose own is gone. */
+  moveKnowledgeSource: {
+    method: "PUT",
+    path: "/api/v1/knowledge/sources/:id/element",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: MoveKnowledgeSourceRequest },
+    response: KnowledgeSource,
+    errors: [
+      "not_found",
+      "ref_not_found",
+      "element_not_found",
+      "knowledge_sources_full",
+      "conflict",
+    ],
+  },
+  /**
+   * Takes a page out for good, everywhere below its system: nothing brings it in again. Only what tells it again stays (for a wiki its reference
+   * and page number, for all a fingerprint of its text). `prepared`: a page of the state nobody has decided on.
+   */
+  removeKnowledgePage: {
+    method: "DELETE",
+    path: "/api/v1/knowledge/sources/:id/pages/:page",
+    role: "expert",
+    tokenScope: "none",
+    status: 204,
+    request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
+    response: NoContent,
+    errors: ["not_found"],
+  },
   /** The prepared state with its report. */
   knowledgeState: {
     method: "GET",
@@ -2948,6 +2981,17 @@ export const ROUTES = {
     response: PicturesResponse,
     errors: [],
   },
+  /** A picture of `listPictures`, whatever it was stored for: an admin has to see what they delete. */
+  adminPicture: {
+    method: "GET",
+    path: "/api/v1/admin/pictures/:hash",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    request: { params: PictureParams },
+    response: PictureFile,
+    errors: ["picture_not_found", "picture_removed"],
+  },
   /** Removes pictures for good, or tidies up unused ones. Audited per picture (`picture`). */
   removePictures: {
     method: "POST",
@@ -2966,7 +3010,7 @@ export const ROUTES = {
     role: "admin",
     tokenScope: "none",
     status: 204,
-    request: { params: PictureParams },
+    request: { params: PictureParams, query: PicturePurposeQuery },
     response: NoContent,
     errors: ["picture_not_found"],
   },

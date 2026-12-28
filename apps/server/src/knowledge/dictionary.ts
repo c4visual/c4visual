@@ -13,7 +13,7 @@ import { cleanForeignText } from "@c4visual/markdown";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgeStateTables, knowledgeTables } from "../db/schema.ts";
-import type { StateRow } from "./entrance.ts";
+import type { StateRow } from "./rows.ts";
 
 // The tables of a dictionary (#664): how a batch of them is stored and compared with the state in use. `entrance.ts` is the only caller.
 

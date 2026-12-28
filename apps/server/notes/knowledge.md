@@ -17,7 +17,7 @@ verwenden“, never „übernehmen“, which belongs to documents and proposals.
 - **`within`** of `addBatch` and `end` writes what a job says about itself in the same transaction. In `addBatch` it runs only when the batch is stored now; in
   `end` always, also when the state has ended before, so it must bear repetition. When the entrance ends a state by itself (a limit, slow
   pages), nothing is written for the job: it calls `end` with `within` then, also when it only hears `closed` after a restart. It runs with the
-  state's row locked: whoever locks the row of a job must not ask for the state's after it.
+  rows of the source and the state locked: whoever locks the row of a job must not ask for theirs after it.
 - **The server refuses whatever its own cleaning would change** (`cleanForeignText`), in texts and in every short one beside them, so that places in a text mean the same on both sides.
 - **The tree is what the sender says, as far as it is possible** (`settle`): a page whose parent is missing, or that stands below itself, comes to the
   top. `parent` keeps what was sent, `below` is where it stands.
@@ -40,9 +40,28 @@ Pictures have a route below their source for the same reason ([pictures.md](pict
 **Persons** as for approvals: the account's id, `null` once the account is gone, beside the name of that day, which stays. So it can still be said
 who answered on what basis a copy is kept.
 
+**What a source hangs on** (`anchors.ts`): the key of a system or module, in whichever open version has it (`main` and the scenarios; a snapshot stays for ever and a
+proposal is no version yet, so neither counts). It follows a rename made in the app on `main`, together with `responsible` and the pages taken out for good. One in a scenario is followed only
+when no other open version has the key; otherwise the merge brings it. A push tells nobody of a rename. A source whose key is nowhere is `homeless` and waits for the Experts
+([what-waits.md](what-waits.md)), who `move` or delete it. While a version has a file that is not read to its end (`C4V-SYN-…`, `C4V-FILE-005`), nobody is told that a system is gone, and no source follows a
+scenario.
+
+**A page taken out for good** (`removePage`, `removed.ts`, `knowledge_removed_pages`) goes at once from every source of the system and its modules, prepared states included, and
+nothing brings it in again there. What stays is its reference, for a wiki the page number, and a hash of its text (`textHashOf`: without spaces, line ends and case, and without the targets of
+links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, address and number only within the same wiki (`wiki`, its host): another one has a page 42, too. One of a file is told by
+its text only: in the next edition another page has its place. A batch leaves such a page out and counts it (`removed`), it is not refused, also when it says that the page stays; so pages that went
+along are written down by name, which bars nothing. **Where only the place fits** (`hadAt`: one of a file, or one that went along), the page comes in and the report names the place (`samePlaces`, its key and
+original, never a title), because one changed word must not bring back unnoticed what somebody took out for a name or a secret. What is in use as it is, somebody has decided on: not named again.
+`prepared` takes a page out of the state nobody has decided on. `end` lets go of pictures no page shows: they come before their page, and that may have been left out. A source that is moved takes along what was
+taken out below its old system, and leaves behind what was taken out below the new one.
+
+**Locks**, always in this order (`rows.ts`): the source, its system (`lockRoot`: batches beside each other, taking a page out alone), its states by their id, pages by theirs, the running totals. The
+source is locked `for no key update`, never `for update`: the foreign key of each new page looks at its row, and the two would wait for each other. `knowledge-postgres.test.ts` holds this;
+PGlite has one connection and shows no deadlock.
+
 **Tidying up** (`tidy.ts`, every minute): what is `gone` leaves the database in batches of 1,000 with a pause between them, found by its status, so a restart
 goes on. Uploads nobody decided on go after a day, everything else after 30; a state that a job still holds (`held`, #659) never. Pictures go first and what
-names them after, so a stop in between forgets none.
+names them after, so a stop in between forgets none; once an hour it looks for pictures no state names.
 
 **No statistics of a new state:** PostgreSQL takes one for a single row until it has looked at the table, and a join of its pages with each other then lasts
 minutes. So the tree is worked out in memory (`misplaced`) and only what changes is written. `knowledge-postgres.test.ts` holds it, with statistics from

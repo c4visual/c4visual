@@ -625,7 +625,9 @@
         "knowledgeChange": "changed the details of the knowledge source “{{name}}” for {{element}}",
         "knowledgeCreate": "added the knowledge source “{{name}}” for {{element}}",
         "knowledgeDelete": "deleted the knowledge source “{{name}}” for {{element}}",
+        "knowledgeMove": "moved the knowledge source “{{name}}” to {{element}}",
         "knowledgeRefuse": "refused a new state of the knowledge source “{{name}}” for {{element}}",
+        "knowledgeRemovePage": "removed a page of the knowledge source “{{name}}” for {{element}} for good",
         "knowledgeUse": "put a new state of the knowledge source “{{name}}” for {{element}} into use",
         "localAccountCreated": "created the local account {{person}} (<code>{{username}}</code>)",
         "localAccountDeleted": "deleted the local account <code>{{username}}</code>",
@@ -1103,6 +1105,28 @@
         "uses_one": "{{count}} file names it today:",
         "uses_other": "{{count}} files name it today:"
       },
+      "knowledge": {
+        "forGood": {
+          "description": "It disappears from every knowledge source, which then shows “Picture removed”. The same picture cannot come in again until an admin allows it. This cannot be undone.",
+          "uses_one": "{{count}} knowledge source shows it today:",
+          "uses_other": "{{count}} knowledge sources show it today:"
+        },
+        "lead": {
+          "all": "Every stored picture of knowledge sources, the last stored first.",
+          "removed": "Their content is gone. A page that still names one shows “Picture removed”.",
+          "unused": "No knowledge source shows them, neither in the state in use nor in a prepared one, and they were last stored at least {{days}} days ago."
+        },
+        "moreUses_one": "and {{count}} more knowledge source",
+        "moreUses_other": "and {{count}} more knowledge sources",
+        "noUse": "No knowledge source shows it today.",
+        "refuseUpload": {
+          "description": "Its content is already deleted. From now on the same picture does not come in with any knowledge source until an admin allows it."
+        },
+        "subtitle": "The pictures of knowledge sources are kept in the database. Delete one that should never have come in.",
+        "tidy": {
+          "description": "That frees {{size}}. The same picture can come back with a new state. This cannot be undone."
+        }
+      },
       "lead": {
         "all": "Every stored picture, the last uploaded first.",
         "removed": "Their content is gone. A document that still names one shows “Picture removed”.",
@@ -1126,6 +1150,11 @@
         "next": "Next",
         "previous": "Previous"
       },
+      "purpose": {
+        "document": "Documents",
+        "knowledge": "Knowledge sources"
+      },
+      "purposes": "Pictures of what",
       "refuse": "Refuse upload",
       "refuseNamed": "Refuse the upload of the picture {{hash}}",
       "refuseUpload": {
@@ -6629,7 +6658,8 @@
       "consent": "Written consent",
       "contract": "Contract",
       "licence": "Licence",
-      "own": "Own document"
+      "own": "Own document",
+      "own-database": "Extract of our own database"
     },
     "cancel": "Cancel",
     "choose": "Please choose",
@@ -6648,6 +6678,63 @@
       "required": "Please fill in",
       "source": "Details"
     },
+    "dictionary": {
+      "added": "New",
+      "basisTextHelp": "For example “Extract of the ERP database of 3 November 2026”. Only Experts and admins see this.",
+      "bringIn": "Bring in a list",
+      "changed": "Changed",
+      "choose": "File with tables and columns",
+      "columns": "Columns",
+      "contract": "The contract with the vendor can also cover names and descriptions of tables. If in doubt, look there.",
+      "deleteText": "From now on nobody can look anything up in it. This cannot be undone. Backups from before still hold the list.",
+      "error": {
+        "busy": "Another file is being read just now. Please try again in a few minutes.",
+        "lost": "Three times the file did not arrive as a whole. Please check the connection and try again.",
+        "noContainer": "The knowledge container is not connected at the moment. Without it no file can be read.",
+        "open": "There is a new list for this system already. Please decide on that one first.",
+        "other": "The file could not be sent. Please try again.",
+        "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front.",
+        "tooLarge": "The file is too large: {{size}} MB are allowed. A CSV file packed with gzip (.csv.gz) is much smaller."
+      },
+      "file": "File",
+      "fileHelp": "CSV, also packed as .csv.gz, or .xlsx, .xls and .ods with at most 300,000 columns. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
+      "gone": "Gone",
+      "help": "All tables and columns of this system's database, so that every field can be looked up. Names, types, keys and descriptions only, no data.",
+      "holds": "{{tables}} tables with {{columns}} columns.",
+      "ignoredColumns": "Columns of the file that were not kept: {{names}}",
+      "ignoredSheets": "Sheets that were not read: {{names}}",
+      "live_one": "{{tables}} table with {{columns}} columns, uploaded on {{date}}.",
+      "live_other": "{{tables}} tables with {{columns}} columns, uploaded on {{date}}.",
+      "more_one": "and {{number}} more",
+      "more_other": "and {{number}} more",
+      "name": "Tables and columns",
+      "noFile": "Please choose a file.",
+      "notWhole": "The list need not be complete: the tables of the modules in use and all your own ones are enough. The page then says which databases and schemas are in it.",
+      "places": "Brought in: {{places}}",
+      "replace": "Bring in a new list",
+      "row": "Row {{row}}: {{why}}",
+      "send": "Bring in",
+      "sending": "The file is being sent. Please keep this page open until then.",
+      "sheetRow": "Sheet “{{sheet}}”, row {{row}}: {{why}}",
+      "soFar": "{{tables}} tables with {{columns}} columns so far.",
+      "tables": "Tables",
+      "unnamed": "not named",
+      "unread_one": "{{number}} row was not kept",
+      "unread_other": "{{number}} rows were not kept",
+      "which": {
+        "added": "New tables",
+        "changed": "Changed tables",
+        "gone": "Tables that go"
+      },
+      "why": {
+        "no-column": "no column given",
+        "no-table": "no table given",
+        "too-long": "a text is too long",
+        "too-many": "more columns or text than one table may have",
+        "twice": "the table has this column already",
+        "unseen": "a name contains invisible characters"
+      }
+    },
     "edit": "Edit",
     "editNamed": "Edit the knowledge source “{{name}}”",
     "empty": "No content yet.",
@@ -6655,15 +6742,19 @@
     "error": {
       "changed": "The prepared state is no longer the one you saw, or somebody else has already decided. Nothing was changed.",
       "delete": "The knowledge source could not be deleted. Please try again.",
+      "full": "There are already as many knowledge sources as a system can have. Please choose another system or module.",
       "gone": "This knowledge source no longer exists: somebody else deleted it. What you typed is still here.",
       "load": "The knowledge sources could not be loaded.",
+      "move": "The knowledge source could not be moved. Somebody else may have moved or deleted it already. Please try again.",
       "save": "Not everything was saved. Please try again; what is saved already stays."
     },
+    "failed": "The last attempt on {{date}} failed.",
     "field": {
       "ai": "Excerpts to an AI",
       "basis": "Basis of the copy",
       "basisText": "Which one exactly?",
       "basisTextHelp": "For example “CC BY 4.0” or the contract with its date. Only Experts and admins see this.",
+      "element": "System or module",
       "ended": "The original no longer exists",
       "kind": "Kind",
       "language": "Language",
@@ -6677,14 +6768,25 @@
     "hint": "Not approved in C4visual",
     "incomplete": "Incomplete: reading did not come to its end.",
     "kind": {
+      "dictionary": "Database schema",
       "files": "Files",
       "wiki": "Wiki"
     },
     "live_one": "{{number}} page, in use since {{date}}.",
     "live_other": "{{number}} pages, in use since {{date}}.",
+    "move": "Move",
+    "moveNamed": "Move the knowledge source “{{name}}”",
+    "moveText": "The knowledge source then belongs to the system or module you choose, with its pages. Every version that has it shows the source there. Pages that were removed for good there do not come along.",
+    "moveTitle": "Move “{{name}}”?",
     "none": "No knowledge source yet. Manuals or the vendor's wiki can stand here.",
     "notApproved": "Not approved",
     "notHere": "Not in this version",
+    "place": {
+      "more_one": "and one more place",
+      "more_other": "and {{number}} more places",
+      "page": "{{file}}, page {{page}}",
+      "slide": "{{file}}, slide {{slide}}"
+    },
     "publisher": {
       "other": "Somebody else",
       "own": "The company itself",
@@ -6694,9 +6796,17 @@
     "questions_other": "Before content comes in, two questions have to be answered.",
     "reason": {
       "limit-all-pictures": "Stopped: the pictures of all knowledge sources together are at the limit. Deleting a source nobody needs helps. When an admin has set the limit lower, they can raise it.",
+      "limit-columns": "The list has more columns than allowed. Exporting only the tables of the modules in use and your own ones helps. An admin can raise the limit.",
       "limit-pages": "Stopped: the source has more pages than allowed. Bringing in only a part of it helps.",
       "limit-pictures": "Stopped: the pictures of this source are at the limit. Bringing in only a part of it helps.",
       "limit-text": "Stopped: the texts of all knowledge sources together are at the limit. Deleting a source nobody needs helps. When an admin has set the limit lower, they can raise it.",
+      "list-cut-off": "The file did not arrive as a whole. Please bring it in once more.",
+      "list-empty": "Below the headers of the file no row has a table and a column.",
+      "list-encrypted": "The file is protected with a password. Please save it without one.",
+      "list-format": "The file is damaged, or neither CSV nor a spreadsheet (.xlsx, .xls, .ods).",
+      "list-headers": "The file lacks the headers for table and column, for example TABLE_NAME and COLUMN_NAME or “Table” and “Column”.",
+      "list-too-large": "The file is too large to read. Lists with more than 300,000 columns work as CSV only: please save it that way.",
+      "list-too-slow": "Reading took too long. As CSV it is faster.",
       "reader": "Stopped: reading failed several times.",
       "slow-pages": "Ended: too many pages could not be checked in a reasonable time.",
       "stopped": "Stopped."
@@ -6713,7 +6823,11 @@
       "loadError": "What changes could not be loaded. Please reload the page.",
       "refuse": "Refuse the new state",
       "refuseText": "What was prepared is deleted. The state in use stays.",
+      "removed_one": "{{number}} page was removed for good earlier and stays out.",
+      "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
+      "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
+      "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "the schedule",
       "soFar": "{{pages}} pages so far: {{added}} new, {{changed}} changed.",
       "someone": "somebody whose account no longer exists",
@@ -9628,6 +9742,7 @@
     "kind": {
       "approval": "To approve",
       "changed": "Step changed, check the text",
+      "knowledge": "Knowledge sources without a system",
       "question": "Requested changes",
       "report": "Reports from readers",
       "revised": "Changed together with the step"
@@ -9636,13 +9751,16 @@
       "changed": "Step or system changed, check the text",
       "revised": "Changed together with the step or system"
     },
+    "knowledge": {
+      "gone": "Its system or module is neither on main nor in a scenario."
+    },
     "loading": "Loading …",
     "navLabel": "{{label}}, {{count}} to do",
     "otherDepartment_one": "One item waits in your department <open>{{name}}</open>.",
     "otherDepartment_other": "{{count}} items wait in your department <open>{{name}}</open>.",
     "page": {
       "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
-      "subtitle": "Documents about systems and of departments without a key user, and document proposals whose conflict you resolve",
+      "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources whose system no longer exists",
       "version": "Nothing is approved in this version. Open main or a scenario."
     },
     "question": {

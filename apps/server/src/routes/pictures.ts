@@ -53,8 +53,25 @@ export function registerPictureRoutes(
     pictures.remove(principalOf(request), transportOf(request), body),
   );
 
-  addContractRoute(app, API.allowPicture, async ({ params }, request) => {
-    await pictures.allow(principalOf(request), transportOf(request), params.hash);
+  addContractRoute(
+    app,
+    API.adminPicture,
+    ({ params }, request, reply) =>
+      sendPicture(request, reply, params.hash, async (content) =>
+        content
+          ? pictures.read(params.hash, "any")
+          : { state: await pictures.stateOf(params.hash, "any") },
+      ),
+    { compress: false },
+  );
+
+  addContractRoute(app, API.allowPicture, async ({ params, query }, request) => {
+    await pictures.allow(
+      principalOf(request),
+      transportOf(request),
+      params.hash,
+      query.purpose ?? "document",
+    );
     return undefined;
   });
 

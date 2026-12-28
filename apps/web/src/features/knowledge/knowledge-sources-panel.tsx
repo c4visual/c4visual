@@ -13,12 +13,13 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { findElement } from "../views/text";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import { Confirm } from "./confirm";
+import { DictionaryChanges, DictionaryInUse, DictionaryUploadDialog } from "./dictionary";
 import {
   knowledgeSourcesQuery,
   knowledgeStateQuery,
@@ -43,6 +44,9 @@ export function KnowledgeSourcesPanel(props: {
   /** Held here and not in the card: when somebody else deletes the source, what was typed stays to be seen. */
   const [editing, setEditing] = useState<KnowledgeSource | "new">();
   const add = useRef<HTMLButtonElement>(null);
+  const others = sources.filter(({ details }) => details?.kind !== "dictionary").length;
+  const takesDictionary =
+    others === sources.length && findElement(model, element)?.kind === "system";
   const prepared = sources.filter(
     ({ details }) => details?.maintenance != null && details.maintenance.open !== null,
   ).length;
@@ -66,7 +70,7 @@ export function KnowledgeSourcesPanel(props: {
       className="print:hidden"
       data-knowledge-sources=""
       actions={
-        edits && sources.length < MAX ? (
+        edits && (others < MAX || takesDictionary) ? (
           <Button ref={add} onClick={() => setEditing("new")}>
             {t("knowledge.add")}
           </Button>
@@ -83,6 +87,7 @@ export function KnowledgeSourcesPanel(props: {
               model={model}
               source={source}
               edits={edits}
+              container={data.container === true}
               onEdit={() => setEditing(source)}
             />
           ))}
@@ -99,6 +104,7 @@ export function KnowledgeSourcesPanel(props: {
           model={model}
           element={element}
           source={editing === "new" ? undefined : editing}
+          takesDictionary={takesDictionary}
           onClose={() => setEditing(undefined)}
         />
       )}
@@ -112,6 +118,8 @@ function SourceCard(props: {
   readonly model: CompanyModel;
   readonly source: KnowledgeSource;
   readonly edits: boolean;
+  /** Whether new content can come in now. */
+  readonly container: boolean;
   readonly onEdit: () => void;
 }) {
   const { t } = useTranslation();
@@ -120,6 +128,7 @@ function SourceCard(props: {
   const { details } = source;
   /** The question that is asked, and the prepared state it is about: when that is another one meanwhile, nobody is asked any more. */
   const [asking, setAsking] = useState<{ readonly what: Question; readonly of?: string }>();
+  const [bringing, setBringing] = useState(false);
   const { remove, use, refuse } = useKnowledgeWrites();
   const failed = use.isError || refuse.isError;
   /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
@@ -201,15 +210,32 @@ function SourceCard(props: {
         )}
       </div>
       <p className="m-0 mt-1 text-[13px] text-text-2">
-        {live === null
-          ? t("knowledge.empty")
-          : t("knowledge.live", {
-              count: live.pages,
-              number: number.format(live.pages),
-              date: formatIsoDate(live.since.slice(0, 10), locale),
-            })}
+        {live === null ? (
+          t("knowledge.empty")
+        ) : live.dictionary !== null ? (
+          <DictionaryInUse tables={live.pages} summary={live.dictionary} />
+        ) : (
+          t("knowledge.live", {
+            count: live.pages,
+            number: number.format(live.pages),
+            date: formatIsoDate(live.since.slice(0, 10), locale),
+          })
+        )}
         {live?.incomplete === true && ` ${t("knowledge.incomplete")}`}
       </p>
+      {details.kind === "dictionary" && edits && props.container && maintenance?.open === null && (
+        <Button className="mt-2 min-h-9" onClick={() => setBringing(true)}>
+          {t(live === null ? "knowledge.dictionary.bringIn" : "knowledge.dictionary.replace")}
+        </Button>
+      )}
+      {maintenance?.failed != null && maintenance.open === null && (
+        <DialogNote className="mt-2">
+          {t("knowledge.failed", {
+            date: formatIsoDate(maintenance.failed.at.slice(0, 10), locale),
+          })}{" "}
+          {maintenance.failed.reason !== null && t(`knowledge.reason.${maintenance.failed.reason}`)}
+        </DialogNote>
+      )}
       {edits && unanswered > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]">
           <span>{t("knowledge.questions", { count: unanswered })}</span>
@@ -250,10 +276,15 @@ function SourceCard(props: {
           busy={use.isPending || refuse.isPending}
         />
       )}
+      {bringing && <DictionaryUploadDialog source={source} onClose={() => setBringing(false)} />}
       {asking?.what === "delete" && (
         <Confirm
           title={t("knowledge.deleteTitle", { name: source.name })}
-          text={t("knowledge.deleteText")}
+          text={t(
+            details.kind === "dictionary"
+              ? "knowledge.dictionary.deleteText"
+              : "knowledge.deleteText",
+          )}
           action={t("knowledge.delete")}
           error={remove.isError}
           busy={remove.isPending}
@@ -267,6 +298,41 @@ function SourceCard(props: {
 
 /** A prepared state as somebody looked at it: another time of change is another one. */
 const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
+
+/** Where a page was once taken out for good and another text stands now: named before anybody uses the state, because one changed word is enough for that. */
+function SamePlaces(props: {
+  readonly count: number;
+  readonly places: KnowledgeStateResponse["report"]["samePlaces"];
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { count, places } = props;
+  const number = new Intl.NumberFormat(locale);
+  const more = count - places.length;
+  return (
+    <DialogNote className="mt-2">
+      <p className="m-0">
+        {t("knowledge.state.samePlace", { count, number: number.format(count) })}
+      </p>
+      <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
+        {places.map(({ key, original }) => (
+          <li key={key} className="break-words">
+            {original.kind === "web"
+              ? original.url
+              : original.page !== undefined
+                ? t("knowledge.place.page", { file: original.file, page: original.page })
+                : original.slide !== undefined
+                  ? t("knowledge.place.slide", { file: original.file, slide: original.slide })
+                  : original.file}
+          </li>
+        ))}
+        {more > 0 && (
+          <li>{t("knowledge.place.more", { count: more, number: number.format(more) })}</li>
+        )}
+      </ul>
+    </DialogNote>
+  );
+}
 
 /** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
 function PreparedState(props: {
@@ -311,7 +377,10 @@ function PreparedState(props: {
       {isError && state === undefined && (
         <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
       )}
-      {state !== undefined && (
+      {state !== undefined && state.dictionary !== null && (
+        <DictionaryChanges report={state.dictionary} tables={state.pages} done={done} />
+      )}
+      {state !== undefined && state.dictionary === null && (
         <p className="m-0 mt-1">
           {/* What is gone is known at the end only. */}
           {t(done ? "knowledge.state.report" : "knowledge.state.soFar", {
@@ -322,7 +391,15 @@ function PreparedState(props: {
           })}
           {unread > 0 &&
             ` ${t("knowledge.state.unread", { count: unread, number: number.format(unread) })}`}
+          {state.report.removed > 0 &&
+            ` ${t("knowledge.state.removed", {
+              count: state.report.removed,
+              number: number.format(state.report.removed),
+            })}`}
         </p>
+      )}
+      {state !== undefined && state.report.samePlace > 0 && (
+        <SamePlaces count={state.report.samePlace} places={state.report.samePlaces} />
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -357,39 +434,5 @@ function PreparedState(props: {
         />
       )}
     </div>
-  );
-}
-
-/** A question before something that cannot be taken back. After a success the card or the state goes, and the dialog with it. */
-function Confirm(props: {
-  readonly title: string;
-  readonly text: string;
-  readonly action: string;
-  readonly error?: boolean;
-  readonly busy: boolean;
-  readonly onConfirm: () => void;
-  readonly onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Dialog open onOpenChange={(open) => !open && !props.busy && props.onClose()}>
-      <DialogContent className="w-[480px]">
-        <div className="flex flex-col gap-3 px-[18px] py-4">
-          <DialogTitle>{props.title}</DialogTitle>
-          <DialogDescription>{props.text}</DialogDescription>
-          {props.error === true && (
-            <DialogNote role="alert">{t("knowledge.error.delete")}</DialogNote>
-          )}
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-          <Button onClick={props.onClose} disabled={props.busy}>
-            {t("knowledge.cancel")}
-          </Button>
-          <Button variant="primary" onClick={props.onConfirm} disabled={props.busy}>
-            {props.action}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

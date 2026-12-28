@@ -47,8 +47,8 @@ describe("loadConfig", () => {
         textBytes: 250 * 1024 * 1024,
         pictureBytes: 1000 * 1024 * 1024,
         allPictureBytes: 3000 * 1024 * 1024,
-        dictionaryBytes: 50 * 1024 * 1024,
-        dictionaryColumns: 300_000,
+        dictionaryBytes: 100 * 1024 * 1024,
+        dictionaryColumns: 1_000_000,
         fileBytes: 100 * 1024 * 1024,
       },
       compileWorkers: defaultCompileWorkers(),
@@ -111,8 +111,8 @@ describe("loadConfig", () => {
       textBytes: 7 * MB,
       pictureBytes: 1000 * MB,
       allPictureBytes: 3000 * MB,
-      dictionaryBytes: 50 * MB,
-      dictionaryColumns: 300_000,
+      dictionaryBytes: 100 * MB,
+      dictionaryColumns: 1_000_000,
       fileBytes: 100 * MB,
     });
     expect(knowledge({ C4V_KNOWLEDGE_FILE_MAX_MB: "200" }).fileBytes).toBe(200 * MB);

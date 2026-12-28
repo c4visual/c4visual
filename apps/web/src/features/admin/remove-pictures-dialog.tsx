@@ -5,7 +5,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { pictureSize, useRemovePictures } from "./pictures";
+import { type PicturesSearch, pictureSize, textsOf, useRemovePictures } from "./pictures";
 
 /** One picture for good, or the unused ones of the page. */
 export type RemovePicturesTarget =
@@ -19,6 +19,7 @@ export type RemovePicturesTarget =
  */
 export function RemovePicturesDialog(props: {
   readonly target: RemovePicturesTarget | undefined;
+  readonly purpose: PicturesSearch["purpose"];
   readonly onClose: () => void;
   readonly onRemoved: (target: RemovePicturesTarget, answer: RemovePicturesResponse) => void;
   /** Where the focus goes when the row that opened the dialog is gone. */
@@ -28,7 +29,8 @@ export function RemovePicturesDialog(props: {
   const { locale } = useLocale();
   const opener = useRef<Element | null>(null);
   const remove = useRemovePictures();
-  const { target } = props;
+  const { target, purpose } = props;
+  const own = textsOf(purpose);
   const close = () => {
     // The request is on its way: the dialog stays until it can say what came of it.
     if (remove.isPending) return;
@@ -37,7 +39,11 @@ export function RemovePicturesDialog(props: {
   };
   const confirm = (chosen: RemovePicturesTarget) =>
     remove.mutate(
-      { mode: chosen.mode, hashes: chosen.pictures.map(({ hash }) => hash) },
+      {
+        mode: chosen.mode,
+        hashes: chosen.pictures.map(({ hash }) => hash),
+        ...(purpose === undefined ? {} : { purpose }),
+      },
       {
         onSuccess: (answer) => {
           remove.reset();
@@ -72,8 +78,8 @@ export function RemovePicturesDialog(props: {
               </DialogTitle>
               <DialogDescription>
                 {forGood !== undefined
-                  ? t(`admin.pictures.${texts}.description`)
-                  : t("admin.pictures.tidy.description", {
+                  ? t(`${own}.${texts}.description`)
+                  : t(`${own}.tidy.description`, {
                       size: pictureSize(
                         locale,
                         target.pictures.reduce((sum, { bytes }) => sum + bytes, 0),
@@ -82,8 +88,10 @@ export function RemovePicturesDialog(props: {
               </DialogDescription>
               {forGood !== undefined && forGood.useCount > 0 && (
                 <div className="text-sm">
-                  <p>{t("admin.pictures.forGood.uses", { count: forGood.useCount })}</p>
-                  <ul className="m-0 mt-1 list-none p-0 font-mono text-text-2 text-xs">
+                  <p>{t(`${own}.forGood.uses`, { count: forGood.useCount })}</p>
+                  <ul
+                    className={`m-0 mt-1 list-none p-0 text-text-2 text-xs ${purpose === undefined ? "font-mono" : ""}`}
+                  >
                     {forGood.uses.map((path) => (
                       <li key={path} className="break-all">
                         {path}

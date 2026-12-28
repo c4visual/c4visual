@@ -44,6 +44,7 @@ import {
   MAIL_KINDS,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
+  PICTURE_PURPOSES,
   PICTURE_TYPES,
   PROCESS_COMMENT_KINDS,
   PROCESS_COMMENT_STATES,
@@ -801,9 +802,6 @@ export const readerReportHelp = pgTable(
 /** PostgreSQL's `bytea`; the drivers give a `Buffer` or, in tests, a `Uint8Array`. */
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 
-/** What the pictures of the store belong to; each has a total of its own (ADR-0049). */
-export const PICTURE_PURPOSES = ["document", "knowledge"] as const;
-
 /**
  * The pictures of texts (ADR-0049 §6), once per content: `hash` is the SHA-256 of the stored bytes,
  * from which place, device and the like were removed (`pictures/clean.ts`). A text names a picture by
@@ -995,6 +993,8 @@ export const knowledgePages = pgTable(
       .notNull()
       .references(() => knowledgeSources.id),
     reference: text("reference").notNull(),
+    /** The number a MediaWiki gives it for good. */
+    pageId: bigint("page_id", { mode: "number" }),
     title: text("title").notNull(),
     text: text("text").notNull(),
     bytes: integer("bytes").notNull(),
@@ -1009,8 +1009,32 @@ export const knowledgePages = pgTable(
     pictures: text("pictures").array().notNull(),
     /** The SHA-256 of everything above: a page with another one has changed. */
     fingerprint: text("fingerprint").notNull(),
+    /** The SHA-256 of the text alone, spaces aside: finds the page under another name. `null` without a text. */
+    textHash: text("text_hash"),
   },
-  (table) => [index("knowledge_pages_source_idx").on(table.source)],
+  (table) => [
+    index("knowledge_pages_source_idx").on(table.source),
+    index("knowledge_pages_text_hash_idx").on(table.textHash),
+  ],
+);
+
+/**
+ * Pages an Expert took out for good, below one system (`root`): nothing brings them in again for it and its modules. No title, no text and no person; the
+ * audit log says who. `wiki`: the host of the wiki in which its address and number mean something; `null` for a page of a file, which has its place in the
+ * next edition, too, where it is another one, so only its text finds it, and for a page that went along with one of the same text.
+ */
+export const knowledgeRemovedPages = pgTable(
+  "knowledge_removed_pages",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    root: text("root").notNull(),
+    reference: text("reference").notNull(),
+    wiki: text("wiki"),
+    pageId: bigint("page_id", { mode: "number" }),
+    textHash: text("text_hash"),
+    removedAt: timestamptz("removed_at").notNull(),
+  },
+  (table) => [index("knowledge_removed_pages_root_idx").on(table.root)],
 );
 
 /**

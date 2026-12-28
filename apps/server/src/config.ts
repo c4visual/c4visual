@@ -371,7 +371,7 @@ export const KNOWLEDGE_MAX = {
   textMb: 250,
   sourcePicturesMb: 1000,
   picturesMb: 3000,
-  dictionaryMb: 200,
+  dictionaryMb: 250,
   dictionaryColumns: 3_000_000,
   fileMb: 200,
 } as const;
@@ -684,7 +684,7 @@ const envSchema = z
       .int("must be a whole number")
       .min(1, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryMb}`)
       .max(KNOWLEDGE_MAX.dictionaryMb, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryMb}`)
-      .default(50),
+      .default(100),
     C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -693,7 +693,7 @@ const envSchema = z
         KNOWLEDGE_MAX.dictionaryColumns,
         `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`,
       )
-      .default(300_000),
+      .default(1_000_000),
     C4V_KNOWLEDGE_FILE_MAX_MB: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")

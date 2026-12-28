@@ -13,14 +13,24 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
+import { refreshWaiting } from "../waiting/queries";
 
 const KEY = ["knowledge-sources"] as const;
+
+const FILLING_MS = 3000;
 
 /** Every version shows what is stored today; the ref only tells the demo company, which has none. */
 export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
   queryOptions({
     queryKey: [...KEY, "list", ref, element],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSources, { query: { ref, element }, signal }),
+    // While something comes in, its numbers grow and its end shows without a reload.
+    refetchInterval: ({ state }) =>
+      state.data?.sources.some(
+        ({ details }) => details?.maintenance?.open?.status === "filling",
+      ) === true
+        ? FILLING_MS
+        : false,
   });
 
 export const knowledgeStateQuery = (id: string, state: string) =>
@@ -97,10 +107,46 @@ export async function saveSource(
   }
 }
 
+/** The file broke off on its way, and so did every new try. */
+export class FileLost extends Error {}
+
+const TRIES = 3;
+
+/**
+ * Brings the file of a dictionary in. It passes through the server and nobody keeps it, so a file that broke off is sent once more from here, where it
+ * still is.
+ */
+export async function sendDictionary(input: {
+  readonly source: string;
+  readonly file: Blob;
+  readonly answers: KnowledgeAnswers;
+}): Promise<void> {
+  const { source, file, answers } = input;
+  for (let tried = 0; tried < TRIES; tried++) {
+    const { place } = await callApi(ROUTES.placeDictionaryFile, {
+      params: { id: source },
+      body: { ...answers, bytes: file.size },
+    });
+    const { lost } = await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file });
+    if (!lost) return;
+  }
+  throw new FileLost();
+}
+
+export function useDictionaryUpload() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: sendDictionary,
+    onSettled: () => client.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 /** Each loads the lists again, also after a refusal: somebody else may have been faster. */
 export function useKnowledgeWrites() {
   const client = useQueryClient();
   const onSettled = () => client.invalidateQueries({ queryKey: KEY });
+  /** „Zu erledigen“ lists a source without a system; busy until its row is gone. */
+  const onPlaceSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({
     mutationFn: (input: SaveSource & { readonly onStep: (stored: KnowledgeSource) => void }) =>
       saveSource(input, input.onStep),
@@ -108,7 +154,7 @@ export function useKnowledgeWrites() {
   });
   const remove = useMutation({
     mutationFn: (id: string) => callApi(ROUTES.deleteKnowledgeSource, { params: { id } }),
-    onSettled,
+    onSettled: onPlaceSettled,
   });
   const use = useMutation({
     mutationFn: (input: { readonly source: string; readonly state: KnowledgeStateResponse }) =>
@@ -122,6 +168,19 @@ export function useKnowledgeWrites() {
       }),
     onSettled,
   });
+  const move = useMutation({
+    mutationFn: (input: {
+      readonly source: string;
+      readonly ref: string;
+      readonly from: ElementKey;
+      readonly element: ElementKey;
+    }) =>
+      callApi(ROUTES.moveKnowledgeSource, {
+        params: { id: input.source },
+        body: { ref: input.ref, from: input.from, element: input.element },
+      }),
+    onSettled: onPlaceSettled,
+  });
   const refuse = useMutation({
     mutationFn: (input: { readonly source: string; readonly state: string }) =>
       callApi(ROUTES.refuseKnowledgeState, {
@@ -130,5 +189,5 @@ export function useKnowledgeWrites() {
       }),
     onSettled,
   });
-  return { save, remove, use, refuse };
+  return { save, remove, move, use, refuse };
 }

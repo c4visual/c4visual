@@ -16,6 +16,7 @@ import {
   type KnowledgeStateResponse,
   type KnowledgeTreeQuery,
   type KnowledgeTreeResponse,
+  type MoveKnowledgeSourceRequest,
   refKind,
 } from "@c4visual/api-contract";
 import { type CompanyModel, compareStrings, type ElementKey } from "@c4visual/model";
@@ -36,7 +37,17 @@ import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { findTables } from "./dictionary.ts";
-import { nameOf, openStateOf, type SourceRow, type StateRow, seesState } from "./entrance.ts";
+import { openStateOf, seesState } from "./entrance.ts";
+import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
+import {
+  lockRoot,
+  lockSource,
+  lockStates,
+  nameOf,
+  rootOf,
+  type SourceRow,
+  type StateRow,
+} from "./rows.ts";
 
 // Knowledge sources (ADR-0053): who may read what of them, and what a person says about them. Their content comes in through
 // `entrance.ts` alone.
@@ -46,7 +57,7 @@ export interface KnowledgeSourceServiceDeps {
   /** The model of a version; `ref_not_found` when there is none. */
   readonly model: (ref: string) => Promise<CompanyModel>;
   readonly hasRef: (ref: string) => Promise<boolean>;
-  readonly pictures: Pick<PictureService, "read" | "stateOf">;
+  readonly pictures: Pick<PictureService, "read" | "stateOf" | "drop">;
   readonly recordAudit: RecordAudit;
   readonly now?: () => Date;
 }
@@ -87,30 +98,9 @@ export class KnowledgeSourceService {
     transport: Transport,
     { ref, element, ...facts }: CreateKnowledgeSourceRequest,
   ): Promise<KnowledgeSource> {
-    const model = await this.deps.model(ref);
-    const found = Object.hasOwn(model.elements, element) ? model.elements[element] : undefined;
-    // The database belongs to the system; its modules and containers are in the same list.
-    const isDictionary = facts.kind === "dictionary";
-    if (found?.kind !== "system" && (found?.kind !== "module" || isDictionary))
-      throw new ApiProblem("element_not_found", `No system or module ${element} at ${ref}`);
+    await this.requireElement(ref, element, facts.kind);
     const row = await this.db.transaction(async (tx) => {
-      // Two at once must not pass the limit together.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:knowledge ${element}`}, 0))`,
-      );
-      const there = await tx.$count(
-        knowledgeSources,
-        and(
-          eq(knowledgeSources.element, element),
-          isNull(knowledgeSources.deletedAt),
-          (isDictionary ? eq : ne)(knowledgeSources.kind, "dictionary"),
-        ),
-      );
-      if (there >= (isDictionary ? 1 : KNOWLEDGE_SOURCES_MAX))
-        throw new ApiProblem(
-          "knowledge_sources_full",
-          "The system has as many sources as it may have",
-        );
+      await this.requireRoom(tx, element, facts.kind);
       const [created] = await tx
         .insert(knowledgeSources)
         .values({ ...facts, element, createdAt: this.now() })
@@ -203,12 +193,86 @@ export class KnowledgeSourceService {
         .where(present(id))
         .returning();
       if (row === undefined) throw notFound();
+      await lockStates(tx, { source: id });
       await tx
         .update(knowledgeStates)
         .set({ status: "gone" })
         .where(eq(knowledgeStates.source, id));
       await this.record(tx, principal, transport, "delete", row);
     });
+  }
+
+  /**
+   * Hangs a source on another system or module, for one whose own is gone. What was taken out for good below the old system is so below the new one as
+   * well, and pages taken out there do not come along: nothing brings them in again.
+   *
+   * @throws ApiProblem `not_found`; `conflict` when it hangs elsewhere by now; and as {@link create}
+   */
+  async move(
+    principal: Principal,
+    transport: Transport,
+    id: string,
+    { ref, from, element }: MoveKnowledgeSourceRequest,
+  ): Promise<KnowledgeSource> {
+    const [row] = await this.db.select().from(knowledgeSources).where(present(id));
+    if (row === undefined) throw notFound();
+    // Never inside the transaction: the model has reads of its own. The kind of a source stays.
+    await this.requireElement(ref, element, row.kind);
+    const shownNoMore = await this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, id);
+      if (source === undefined) throw notFound();
+      if (source.element !== from)
+        throw new ApiProblem("conflict", "The source belongs to another system by now");
+      await this.requireRoom(tx, element, source.kind);
+      const roots = [rootOf(from), rootOf(element)] as const;
+      for (const root of [...new Set(roots)].sort()) await lockRoot(tx, root, "exclusive");
+      await copyRemoved(tx, ...roots);
+      const pictures = await takeOut(tx, {
+        states: await lockStates(tx, { source: id }),
+        removed: await removedFrom(tx, roots[1]),
+        now: this.now(),
+      });
+      await tx.update(knowledgeSources).set({ element }).where(eq(knowledgeSources.id, id));
+      await this.record(tx, principal, transport, "move", { ...source, element });
+      return pictures;
+    });
+    // A stop before this loses nothing: the tidying up finds them.
+    for (let at = 0; at < shownNoMore.length; at += 1000)
+      await this.deps.pictures.drop(shownNoMore.slice(at, at + 1000), "knowledge");
+    return this.one({ principal }, id);
+  }
+
+  private async requireElement(
+    ref: string,
+    element: ElementKey,
+    kind: SourceRow["kind"],
+  ): Promise<void> {
+    const model = await this.deps.model(ref);
+    const found = Object.hasOwn(model.elements, element) ? model.elements[element] : undefined;
+    // The database belongs to the system; its modules and containers are in the same list.
+    if (found?.kind !== "system" && (found?.kind !== "module" || kind === "dictionary"))
+      throw new ApiProblem("element_not_found", `No system or module ${element} at ${ref}`);
+  }
+
+  /** One dictionary, and beside it `KNOWLEDGE_SOURCES_MAX` of the others. */
+  private async requireRoom(tx: Database, element: string, kind: SourceRow["kind"]): Promise<void> {
+    // Two at once must not pass the limit together.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:knowledge ${element}`}, 0))`,
+    );
+    const there = await tx.$count(
+      knowledgeSources,
+      and(
+        eq(knowledgeSources.element, element),
+        isNull(knowledgeSources.deletedAt),
+        (kind === "dictionary" ? eq : ne)(knowledgeSources.kind, "dictionary"),
+      ),
+    );
+    if (there >= (kind === "dictionary" ? 1 : KNOWLEDGE_SOURCES_MAX))
+      throw new ApiProblem(
+        "knowledge_sources_full",
+        "The system has as many sources as it may have",
+      );
   }
 
   private async change(

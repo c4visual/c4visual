@@ -1,7 +1,7 @@
 // 20,000 pages of a knowledge source on a real PostgreSQL (#660): brought in, replaced and deleted, while a view stays fast. Skipped
 // unless C4V_TEST_DATABASE_URL points at a server (see postgres.test.ts).
 import { randomBytes } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Principal } from "../src/auth/permissions.ts";
@@ -61,7 +61,7 @@ async function seeded(db: Database) {
   const recordAudit = async () => {};
   const entrance = new KnowledgeEntrance({
     db,
-    pictures: undefined as never,
+    pictures: { drop: async () => {} } as never,
     checker: { check: async (pages) => pages.map(() => ({ pictures: [] })) },
     limits: { pages: PAGES, textBytes: 2 ** 30, pictureBytes: 0, dictionaryColumns: 1000 },
     recordAudit,
@@ -202,6 +202,102 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     expect(await whileReading(tidy.run())).toBeLessThan(1000);
     expect(await db.$count(knowledgeStatePages)).toBe(PAGES);
     expect(await db.$count(knowledgePages)).toBe(PAGES);
+  });
+
+  test("a page taken out for good goes at once, also while batches come in, and none brings it back", async () => {
+    const w = its();
+    const state = await w.entrance.open(w.id, { kind: "schedule" }, { uploaded: false });
+    const start = performance.now();
+    let took = 0;
+    const [, ...stored] = await Promise.all([
+      w.entrance
+        .removePage(expert, "rest", w.id, { key: pageKey("p300"), prepared: false })
+        .then(() => {
+          took = performance.now() - start;
+        }),
+      (async () => {
+        const answers = [];
+        for (let number = 1; number <= 5; number++) {
+          const pages = [page(`neu${number}`), ...(number === 5 ? [page("p300")] : [])];
+          answers.push(await w.entrance.addBatch(state, number, batch(pages)));
+        }
+        return answers;
+      })(),
+    ]);
+    expect(stored.flat()).toEqual(Array(5).fill({ stored: true, status: "filling" }));
+    expect(took).toBeLessThan(4000);
+    await w.entrance.end(state, "complete");
+    const { report, pages } = await w.sources.openState(reader, w.id);
+    expect([report.removed, pages]).toEqual([1, 5]);
+    await expect(
+      w.sources.page(reader, w.id, pageKey("p300"), { prepared: false }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await w.entrance.refuse(expert, "rest", w.id, state);
+  });
+
+  test("a state is refused while a batch comes in: neither waits for the other for ever", async () => {
+    const { id, entrance } = its();
+    for (let round = 0; round < 6; round++) {
+      const state = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
+      const pages = Array.from({ length: 100 }, (_, at) => page(`r${round}-${at}`));
+      const [answer] = await Promise.all([
+        entrance.addBatch(state, 1, batch(pages)),
+        // At another moment of the batch each time.
+        new Promise((resolve) => setTimeout(resolve, 4 * round)).then(() =>
+          entrance.refuse(expert, "rest", id, state),
+        ),
+      ]);
+      expect([{ stored: true, status: "filling" }, { refused: { code: "closed" } }]).toContainEqual(
+        answer,
+      );
+    }
+  });
+
+  test("a page with many pictures is taken out in one pass, beside the tidying up and the use of another source", async () => {
+    const { db, id, entrance, sources, tidy } = its();
+    const names = (from: number, to: number) => sql`(
+      select array_agg(encode(sha256(('b' || n)::bytea), 'hex')) from generate_series(${from}::int, ${to}::int) n)`;
+    await db.execute(
+      sql`update knowledge_pages set pictures = ${names(1, 5000)} where reference = 'p400'`,
+    );
+    await db.execute(
+      sql`update knowledge_pages set pictures = ${names(4001, 5000)} where reference = 'p500'`,
+    );
+    const { liveState } = (await db.select().from(knowledgeSources))[0] as { liveState: string };
+    await db.execute(sql`insert into knowledge_state_pictures (state, hash)
+      select ${liveState}, unnest(pictures) from knowledge_pages where reference = 'p400'`);
+    // A state on its way out has the page as well.
+    const copy = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
+    await db.execute(sql`insert into knowledge_state_pages (state, key, page, position, read_at)
+      select ${copy}, key, page, position, now() from knowledge_state_pages where state = ${liveState}`);
+    await db.execute(sql`update knowledge_states set status = 'gone' where id = ${copy}`);
+    // Another source of the system, whose states are locked by both.
+    const [first] = await db.select().from(knowledgeSources);
+    const { id: _, liveState: __, ...facts } = first as NonNullable<typeof first>;
+    const [other] = await db.insert(knowledgeSources).values(facts).returning();
+    const otherId = (other as { id: string }).id;
+    const start = performance.now();
+    await Promise.all([
+      entrance
+        .removePage(expert, "rest", id, { key: pageKey("p400"), prepared: false })
+        .then(() => {
+          expect(performance.now() - start).toBeLessThan(4000);
+        }),
+      tidy.run(),
+      (async () => {
+        for (let round = 0; round < 4; round++) {
+          const state = await entrance.open(otherId, { kind: "schedule" }, { uploaded: false });
+          await entrance.addBatch(state, 1, batch([page(`o${round}`)]));
+          await entrance.end(state, "complete");
+          const { changedAt, live } = await sources.openState(reader, otherId);
+          await entrance.use(expert, "rest", otherId, { state, changedAt, live });
+        }
+      })(),
+    ]);
+    expect(await db.$count(knowledgePages, eq(knowledgePages.reference, "p400"))).toBe(0);
+    expect(await db.$count(knowledgeStatePictures)).toBe(1000);
+    await sources.delete(expert, "rest", otherId);
+    await db.execute(sql`delete from knowledge_state_pictures`);
   });
 
   test("a deleted source is gone at once, and its rows after it", async () => {

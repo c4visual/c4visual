@@ -25,6 +25,7 @@ import { refDisplayName } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
 import { formatDate } from "../account/api-tokens";
 import { refreshStandings } from "../documents/document-standing";
+import { HomelessSourceActions } from "../knowledge/homeless-source";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { When } from "../proposals/proposal-line-text";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
@@ -175,6 +176,7 @@ function Group(props: {
 function idOf(entry: WaitingEntry): string {
   if ("proposal" in entry) return `${entry.kind} ${entry.proposal}`;
   if ("document" in entry) return `${entry.kind} ${entry.document}`;
+  if (entry.kind === "knowledge") return `${entry.kind} ${entry.source}`;
   return `${entry.at} ${entry.element} ${entry.step ?? ""}`;
 }
 
@@ -205,7 +207,32 @@ function Row(props: {
       return <ChangedRow entry={entry} {...shared} />;
     case "revised":
       return <RevisedRow entry={entry} {...shared} />;
+    case "knowledge":
+      return <KnowledgeRow entry={entry} {...shared} />;
   }
+}
+
+/** Belongs to no version: every one shows it, and it goes to a system of the one that is open. */
+function KnowledgeRow({ entry, ...shared }: Shared & { readonly entry: Of<"knowledge"> }) {
+  const { t } = useTranslation();
+  const { audience } = useAudience();
+  return (
+    <Line
+      name={entry.name}
+      department={undefined}
+      action={
+        <HomelessSourceActions entry={entry} currentRef={shared.currentRef} model={shared.model} />
+      }
+    >
+      {t("waiting.knowledge.gone")}
+      {audience === "expert" && (
+        <>
+          {" · "}
+          <span className="font-mono text-xs">{dslPath(entry.element)}</span>
+        </>
+      )}
+    </Line>
+  );
 }
 
 interface Shared {

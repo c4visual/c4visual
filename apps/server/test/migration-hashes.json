@@ -283,12 +283,12 @@
     "sha256": "d75e514159ebaab34f21a5f3192ff68be76095e95a4716f770bf357131f13836",
     "when": 1798472058042
   },
-  "0071_knowledge_file_jobs": {
-    "sha256": "8e9aef7e1a2d1d1a6bb252054196a90e60c4466fc9694d6b492aabba8b909ab0",
-    "when": 1798472469686
+  "0071_knowledge_removed_pages": {
+    "sha256": "2adce101feb000b1cc1755c91444399f93b8e69f1f32eb2cf34ab87eab388cc2",
+    "when": 1798475241494
   },
   "0072_knowledge_tables": {
-    "sha256": "b9d2ec2b6e59d7b526cb0678fcea668e1c88cc92e97e72e8746809fdfe5c6db6",
-    "when": 1798476544117
+    "sha256": "bcb5207b6be9df8297bdad9c43c964beb023f87148887f387474ef4449ac0c41",
+    "when": 1798477419689
   }
 }

@@ -43,6 +43,8 @@ beforeAll(async () => {
 });
 
 const AT = "2026-11-12T09:00:00.000Z";
+const FIRST = "11111111-1111-4111-8111-111111111111";
+const SECOND = "22222222-2222-4222-8222-222222222222";
 const approval = (proposal: number, conflict = false): WaitingEntry => ({
   kind: "approval",
   ref: "main",
@@ -385,6 +387,63 @@ describe("Prüfung", () => {
     expect(screen.getByRole("button", { name: "Zu erledigen", pressed: true })).toBeTruthy();
     // No department of theirs, so no number.
     expect(given.asked.some((url) => url.endsWith("/count"))).toBe(false);
+  });
+
+  test("a knowledge source without a system is moved to one of the open version, or deleted", async () => {
+    const user = userEvent.setup();
+    const homeless = (source: string, name: string): WaitingEntry => ({
+      ...{ kind: "knowledge", ref: null, department: null },
+      ...{ source, name, element: "element:altes_erp" },
+    });
+    const given = server({
+      answer: { entries: [homeless(FIRST, "Handbuch"), homeless(SECOND, "Wiki")] },
+    });
+    const writes: [string, string, unknown][] = [];
+    let full = true;
+    await open("/r/main/review/waiting", session({ role: "expert", departments: [] }), {
+      ...given,
+      routes: async (request) => {
+        const { method, url, body } = request;
+        if (!url.startsWith("/api/v1/knowledge/sources/")) return given.routes(request);
+        writes.push([method, url, body]);
+        if (method === "DELETE") return new Response(null, { status: 204 });
+        const answer = full
+          ? apiErrorResponse(409, "knowledge_sources_full")
+          : json(200, { id: FIRST, element: "element:erp", name: "x", ai: false, details: null });
+        full = false;
+        return answer;
+      },
+    });
+    const list = await panel();
+    expect(await list.findByText("Wissensquellen ohne System")).toBeTruthy();
+    expect(list.getAllByText(/weder auf main noch in einem Szenario/)).toHaveLength(2);
+    const move = await list.findByRole("button", { name: "Wissensquelle „Handbuch“ verschieben" });
+    await waitFor(() => expect(move.hasAttribute("disabled")).toBe(false));
+    await user.click(move);
+    const dialog = within(await screen.findByRole("dialog", { name: "„Handbuch“ verschieben?" }));
+    await user.click(dialog.getByRole("button", { name: "Verschieben" }));
+    expect(dialog.getByText("Bitte ausfüllen")).toBeTruthy();
+    const select = dialog.getByRole("combobox", { name: "System oder Modul" });
+    expect(document.activeElement).toBe(select);
+    await user.selectOptions(select, "ERP");
+    await user.click(dialog.getByRole("button", { name: "Verschieben" }));
+    expect((await dialog.findByRole("alert")).textContent).toContain("so viele Wissensquellen");
+    await user.click(dialog.getByRole("button", { name: "Verschieben" }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    const sent = { ref: "main", from: "element:altes_erp", element: "element:erp" };
+    expect(writes[1]).toEqual(["PUT", `/api/v1/knowledge/sources/${FIRST}/element`, sent]);
+    await waitFor(() => expect(dialog.queryByRole("alert")).toBeNull());
+    await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+
+    await user.click(list.getByRole("button", { name: "Wissensquelle „Wiki“ löschen" }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "„Wiki“ löschen?" })).getByRole("button", {
+        name: "Löschen",
+      }),
+    );
+    await waitFor(() =>
+      expect(writes[2]?.slice(0, 2)).toEqual(["DELETE", `/api/v1/knowledge/sources/${SECOND}`]),
+    );
   });
 
   test("a KeyUser is sent to Mein Bereich", async () => {

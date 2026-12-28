@@ -13,5 +13,6 @@
 - **A prepared state** is used with what the person saw (`changedAt`, `live`); after a 409 the list is loaded again and the question goes, since
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
+- **A source whose system is gone** has no page to stand on: `homeless-source.tsx` moves or deletes it in [„Zu erledigen“](what-waits.md).
 - **A failed reload keeps the list** and the dialog somebody is writing in.
 - Tests: `test/knowledge-sources.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { misplaced } from "../src/knowledge/entrance.ts";
+import { misplaced } from "../src/knowledge/tree.ts";
 
 /** Pages by what they name as their parent, as they are written before the tree is settled. */
 const tree = (parents: Record<string, string | null>) =>

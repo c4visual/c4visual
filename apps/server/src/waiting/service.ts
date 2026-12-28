@@ -10,7 +10,7 @@ import {
   type WaitingResponse,
   type WaitingScope,
 } from "@c4visual/api-contract";
-import { compareStrings, type OrgKey } from "@c4visual/model";
+import { compareStrings, type ElementKey, type OrgKey } from "@c4visual/model";
 import {
   type DepartmentKeyUsers,
   departmentKeyUsers,
@@ -21,6 +21,7 @@ import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { wordOf } from "../documents/confirmations.ts";
 import { ApiProblem } from "../errors.ts";
+import type { HomelessSource, KnowledgeAnchors } from "../knowledge/anchors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { approverOf } from "../proposals/approval-answers.ts";
 import type { OpenForApproval, ProposalService } from "../proposals/proposal-service.ts";
@@ -42,6 +43,8 @@ export interface WaitingServiceDeps {
   readonly proposals: Pick<ProposalService, "openForApproval">;
   readonly reports: Pick<ReaderReportService, "waiting">;
   readonly texts: VersionTexts;
+  /** The knowledge sources without a system (#660). */
+  readonly knowledge: Pick<KnowledgeAnchors, "homeless" | "still">;
   readonly log: { error(object: object, message: string): void };
 }
 
@@ -55,6 +58,8 @@ interface Snapshot {
   /** `current`: as they are now, not as last looked up. */
   readonly reports: { readonly open: readonly WaitingReport[]; readonly current: boolean };
   readonly texts: Awaited<ReturnType<VersionTexts["read"]>>;
+  /** `current`: not still being looked up. */
+  readonly homeless: { readonly open: readonly HomelessSource[]; readonly current: boolean };
   /** The departments (ids) with a KeyUser, and who that is. */
   readonly staffed: DepartmentKeyUsers;
 }
@@ -87,8 +92,32 @@ export class WaitingService {
   /** The reports as last looked up: a slow moment must not make entries come and go. */
   private lastReports: readonly WaitingReport[] = [];
 
+  /** The sources without a system as last looked up, and a look that outlived its request. */
+  private lastHomeless: readonly HomelessSource[] = [];
+  private lateHomeless: Promise<unknown> | undefined;
+
   constructor(deps: WaitingServiceDeps) {
     this.deps = deps;
+  }
+
+  /** As last known while a version is read for the first time, or cannot be read: a list must not wait for that, nor say that a system is gone. */
+  private async homeless(): Promise<Snapshot["homeless"]> {
+    this.lateHomeless ??= this.deps.knowledge
+      .homeless()
+      .then(
+        (found) => {
+          this.lastHomeless = found;
+        },
+        (error: unknown) => {
+          this.deps.log.error({ err: error }, "knowledge sources without a system not looked up");
+        },
+      )
+      .finally(() => {
+        this.lateHomeless = undefined;
+      });
+    const looking = this.lateHomeless.then(() => true);
+    const current = (await within(looking, TEXTS_WAIT_MS)) === true;
+    return { open: await this.deps.knowledge.still(this.lastHomeless), current };
   }
 
   /** @throws ApiProblem `ref_not_found`; `forbidden` for a list the person has no part in */
@@ -124,7 +153,7 @@ export class WaitingService {
         };
         return line.proposals + line.reports + line.changed === 0 ? [] : [line];
       }),
-      complete: isComplete(all),
+      complete: isComplete(all) && (scope !== "experts" || all.homeless.current),
     };
   }
 
@@ -189,13 +218,14 @@ export class WaitingService {
         (a, b) =>
           Number(b.ref === "main") - Number(a.ref === "main") || compareStrings(a.ref, b.ref),
       );
-    const [waiting, reported, standing, staffed] = await Promise.all([
+    const [waiting, reported, standing, staffed, homeless] = await Promise.all([
       proposals.openForApproval(),
       this.openReports(),
       texts.read(versions, open),
       departmentKeyUsers(db),
+      this.homeless(),
     ]);
-    return { versions, proposals: waiting, reports: reported, texts: standing, staffed };
+    return { versions, proposals: waiting, reports: reported, texts: standing, staffed, homeless };
   }
 }
 
@@ -281,11 +311,26 @@ function foundIn(
     ...proposalsIn(all, ref, scope),
     ...reportsIn(all, ref, scope),
     ...textsIn(all, ref, scope, person),
+    ...(scope === "experts" ? homelessIn(all) : []),
   ];
   return found.sort(
     (a, b) => WAITING_KINDS.indexOf(a.entry.kind) - WAITING_KINDS.indexOf(b.entry.kind),
   );
 }
+
+/** They belong to no version, so each version shows them. */
+const homelessIn = ({ homeless }: Snapshot): Found[] =>
+  homeless.open.map(({ id, name, element }) => ({
+    entry: {
+      kind: "knowledge",
+      ref: null,
+      department: null,
+      source: id,
+      name,
+      element: element as ElementKey,
+    },
+    ids: [],
+  }));
 
 function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
   return all.proposals.flatMap(({ row, author, answer, aboutDocuments, question }): Found[] => {
@@ -418,6 +463,8 @@ function forPerson(all: Snapshot, person: WaitingPerson): WaitingForPerson {
   for (const { ref } of all.versions) {
     for (const scope of scopes) {
       for (const { entry, ids: mine } of foundIn(all, ref, scope, person)) {
+        // Belongs to no version, and can wait: not in the mail (#660).
+        if (entry.kind === "knowledge") continue;
         // A conflict stands in the list of the department and in the one of the Experts.
         const first = mine.filter((id) => !ids.has(id));
         if (first.length === 0) continue;
