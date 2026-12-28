@@ -65,6 +65,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       allPictureBytes: 3000 * 1024 * 1024,
       dictionaryBytes: 50 * 1024 * 1024,
       dictionaryColumns: 300_000,
+      fileBytes: 100 * 1024 * 1024,
     },
     compileWorkers: 1,
     compileWorkerMemoryMb: null,

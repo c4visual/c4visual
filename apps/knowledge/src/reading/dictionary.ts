@@ -38,10 +38,7 @@ const TABLE_BYTES = 3 * 1024 * 1024;
  * The rows of one table may stand anywhere, and millions of them do not fit into memory. So the file is read twice: first the rows of each
  * table are counted, then each table is handed out with its last row. Lists come sorted by table, so few are ever open.
  */
-export async function readDictionary(
-  file: Buffer,
-  out: (part: DictionaryBatch) => void,
-): Promise<void> {
+export function readDictionary(file: Buffer, out: (part: DictionaryBatch) => void): void {
   let list: RowFile;
   const rows = new Map<string, number>();
   let hasHeaders = false;

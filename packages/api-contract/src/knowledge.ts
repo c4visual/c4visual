@@ -225,7 +225,7 @@ export const KNOWLEDGE_PREPARERS = ["person", "schedule"] as const;
  * Why a state ended without being complete: `stopped` (by a person), a setting of the install (`limit-pages` and `limit-pictures`: of
  * one source, `limit-text` and `limit-all-pictures`: of all sources together, so deleting another one helps), `slow-pages` (too many
  * pages took too long to check), `reader` (the reader gave up), `limit-columns` (of one dictionary). `list-*`: why nothing of an uploaded list
- * could be used, see `DICTIONARY_PROBLEMS`.
+ * could be used, see `DICTIONARY_PROBLEMS`; reading took too long, or the file did not arrive whole.
  */
 export const KNOWLEDGE_END_REASONS = [
   "stopped",
@@ -241,6 +241,8 @@ export const KNOWLEDGE_END_REASONS = [
   "list-headers",
   "list-empty",
   "list-too-large",
+  "list-too-slow",
+  "list-cut-off",
 ] as const;
 
 export const KnowledgeEndReason = z.enum(KNOWLEDGE_END_REASONS);
@@ -399,6 +401,33 @@ export const KnowledgeSourcesResponse = z.object({
 export type KnowledgeSourcesResponse = z.infer<typeof KnowledgeSourcesResponse>;
 
 export const KnowledgeSourceParams = z.strictObject({ id: z.uuid() });
+
+/**
+ * Body of `placeDictionaryFile`: how long the file is, and both answers again. Whoever uploads confirms them for this very file; the page suggests the
+ * last ones.
+ */
+export const PlaceDictionaryFileRequest = KnowledgeBasisRequest.extend({
+  ai: z.boolean(),
+  bytes: z.int().positive(),
+});
+
+export type PlaceDictionaryFileRequest = z.infer<typeof PlaceDictionaryFileRequest>;
+
+/** The place for the file, for this person and half a minute (`sendKnowledgeFile`). */
+export const KnowledgeFilePlace = z.object({ place: z.uuid() });
+
+export type KnowledgeFilePlace = z.infer<typeof KnowledgeFilePlace>;
+
+/** The place a file was promised, by the small request before it. */
+export const KnowledgeUploadParams = z.strictObject({ place: z.uuid() });
+
+/**
+ * The container has the file's last byte and reads it as a job. `lost`: it did not arrive whole, nothing of it is kept, and the page that still
+ * has it may send it again, with a new place.
+ */
+export const KnowledgeUploadResponse = z.object({ job: z.uuid(), lost: z.boolean() });
+
+export type KnowledgeUploadResponse = z.infer<typeof KnowledgeUploadResponse>;
 
 /** A page's address in its source: made of its reference, so it stays the same from reading to reading. */
 export const KnowledgePageKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a page's key");

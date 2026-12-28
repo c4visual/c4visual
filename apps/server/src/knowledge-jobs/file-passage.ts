@@ -2,10 +2,9 @@ import type { Readable } from "node:stream";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { FileJobParameters, KnowledgeContainerState } from "@c4visual/api-contract";
+import { ApiProblem } from "../errors.ts";
 import type { KnowledgeJobs } from "./service.ts";
 
-/** Bytes of one file. #661 makes it a setting. */
-export const KNOWLEDGE_FILE_MAX_BYTES = 100 * 1024 * 1024;
 /** How long a promised place is kept for a file that does not come. */
 export const FILE_PLACE_MS = 30_000;
 /** How long the container may take to ask for the file. */
@@ -20,11 +19,22 @@ const PROGRESS_MS = 15_000;
 /** Why there is no place for a file. */
 export type NoPlace = "no-container" | "busy" | "too-large";
 
-interface Passage {
-  readonly bytes: number;
-  readonly reader: FileJobParameters["reader"];
-  readonly subject: string | undefined;
+/** Who has a file and for what. */
+export interface FilePlace {
+  /** What the container learns about the file, its exact length included. */
+  readonly parameters: FileJobParameters;
+  /** Bytes this upload allows. */
+  readonly maxBytes: number;
+  /**
+   * The prepared state the file fills: its id, or what opens one when the file begins to come. What that throws is the answer of the
+   * upload, and no job begins.
+   */
+  readonly subject?: string | (() => Promise<string>);
+  /** The person, whose place nobody else can use. */
   readonly by: string | null;
+}
+
+interface Passage extends FilePlace {
   /** The job's id, once the file has begun to come; `null` when there is no job after all. */
   job?: Promise<string | null>;
   /** Gives the container the file; `undefined` until the file is here and after it was fetched. */
@@ -37,8 +47,6 @@ interface Passage {
 export interface FilePassagesOptions {
   readonly jobs: KnowledgeJobs;
   readonly state: () => Promise<{ readonly state: KnowledgeContainerState }>;
-  /** Bytes of one file. */
-  readonly maxBytes: number;
   readonly closing: AbortSignal;
   /** Tests shorten the waits. */
   readonly times?: {
@@ -75,22 +83,11 @@ export class FilePassages {
     options.closing.addEventListener("abort", () => this.#passage?.at.cut.abort(), { once: true });
   }
 
-  /** A place for a file of exactly `bytes`, kept for a short time, or why there is none. */
-  async place(file: {
-    readonly bytes: number;
-    readonly reader: FileJobParameters["reader"];
-    readonly subject?: string;
-    readonly by: string | null;
-  }): Promise<{ readonly place: string } | { readonly none: NoPlace }> {
-    if (file.bytes > this.#options.maxBytes) return { none: "too-large" };
+  /** A place for one file, kept for a short time, or why there is none. */
+  async place(file: FilePlace): Promise<{ readonly place: string } | { readonly none: NoPlace }> {
+    if (file.parameters.bytes > file.maxBytes) return { none: "too-large" };
     if (this.#passage !== null || this.#options.closing.aborted) return { none: "busy" };
-    const at: Passage = {
-      bytes: file.bytes,
-      reader: file.reader,
-      subject: file.subject,
-      by: file.by,
-      cut: new AbortController(),
-    };
+    const at: Passage = { ...file, cut: new AbortController() };
     // Taken before anything is awaited: two requests at once must not both get it.
     const passage = { id: crypto.randomUUID(), at };
     this.#passage = passage;
@@ -117,7 +114,7 @@ export class FilePassages {
 
   /**
    * Passes `file` to the container and answers once the container has its last byte; reading goes on as the job. `lost`: it did
-   * not arrive whole, and the job has ended with that. `null`: there is no such place (any more).
+   * not arrive whole, and the job has ended with that. `null`: there is no such place (any more), and `file` was not touched.
    */
   async send(
     place: string,
@@ -157,10 +154,11 @@ export class FilePassages {
     file.once("error", stop);
     let job = "";
     try {
+      const subject = typeof at.subject === "function" ? await at.subject() : at.subject;
       job = await jobs.add({
         kind: "file",
-        parameters: { bytes: at.bytes, reader: at.reader },
-        ...(at.subject === undefined ? {} : { subject: at.subject }),
+        parameters: at.parameters,
+        ...(subject === undefined ? {} : { subject }),
         createdBy: at.by,
       });
       named.resolve(job);
@@ -226,10 +224,11 @@ export class FilePassages {
           progress = performance.now();
           void this.#options.jobs.progressed(job).catch(() => {});
         }
-        if (bytes > at.bytes) done(new Error("longer than promised"));
+        if (bytes > at.parameters.bytes) done(new Error("longer than promised"));
         else done(null, chunk);
       },
-      flush: (done) => done(bytes === at.bytes ? null : new Error("shorter than promised")),
+      flush: (done) =>
+        done(bytes === at.parameters.bytes ? null : new Error("shorter than promised")),
       destroy: (error, done) => {
         clearTimeout(timer);
         done(error);
@@ -242,5 +241,25 @@ export class FilePassages {
     if (this.#passage?.id !== id) return;
     clearTimeout(this.#passage.at.timer);
     this.#passage = null;
+  }
+}
+
+/**
+ * A place for a file somebody uploads, for the small request before it.
+ *
+ * @throws ApiProblem `knowledge_no_container`; `knowledge_busy`; `payload_too_large` with the limit in bytes
+ */
+export async function requirePlace(files: FilePassages, file: FilePlace): Promise<string> {
+  const answer = await files.place(file);
+  if ("place" in answer) return answer.place;
+  switch (answer.none) {
+    case "no-container":
+      throw new ApiProblem("knowledge_no_container", "The knowledge container is not connected");
+    case "busy":
+      throw new ApiProblem("knowledge_busy", "Another file is on its way or being read");
+    case "too-large":
+      throw new ApiProblem("payload_too_large", "The file is too large", {
+        maxBytes: file.maxBytes,
+      });
   }
 }

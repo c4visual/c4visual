@@ -169,6 +169,31 @@ export class KnowledgeSourceService {
     }));
   }
 
+  /**
+   * Whether a new list may be uploaded for this dictionary now.
+   *
+   * @throws ApiProblem `not_found`, also for a source of another kind; `knowledge_state_open` with who prepared the open one
+   */
+  async requireRoomForList(principal: Principal, id: string): Promise<void> {
+    const [row] = await this.db.select().from(knowledgeSources).where(present(id));
+    if (row?.kind !== "dictionary") throw notFound();
+    const [open] = await this.db
+      .select()
+      .from(knowledgeStates)
+      .where(
+        and(
+          eq(knowledgeStates.source, id),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
+        ),
+      );
+    if (open !== undefined)
+      throw new ApiProblem(
+        "knowledge_state_open",
+        "The dictionary has a prepared list nobody has decided on",
+        openStateOf(open, principal),
+      );
+  }
+
   /** From this moment nobody reads it; its rows and pictures go in batches (`tidy.ts`). */
   async delete(principal: Principal, transport: Transport, id: string): Promise<void> {
     await this.db.transaction(async (tx) => {

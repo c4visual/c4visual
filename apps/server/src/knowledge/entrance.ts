@@ -323,9 +323,9 @@ export class KnowledgeEntrance {
       return "refused";
     const answer = await this.db.transaction(async (tx) => {
       const state = await lockState(tx, stateId);
-      if (state === undefined) throw notFound();
-      if (number <= state.lastBatch) return "stored";
-      if (state.status !== "filling") return "ended";
+      if (state !== undefined && number <= state.lastBatch) return "stored";
+      // Its source was deleted meanwhile, or somebody refused it.
+      if (state?.status !== "filling") return "ended";
       if (number !== state.lastBatch + 1 || state.dictionary === null) return "refused";
       if ("problem" in batch) return `list-${batch.problem}` as const;
       let { pages, columns, dictionary } = state;
@@ -348,6 +348,11 @@ export class KnowledgeEntrance {
     if (answer === "stored" || answer === "refused" || answer === "ended") return answer;
     await this.end(stateId, "failed", answer);
     return "ended";
+  }
+
+  /** Whether anything has come into the state of a dictionary: an empty list is none. */
+  async holdsTables(stateId: string): Promise<boolean> {
+    return ((await this.state(stateId))?.pages ?? 0) > 0;
   }
 
   private async countSlow(stateId: string, pages: number): Promise<void> {

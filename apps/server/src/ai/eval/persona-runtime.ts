@@ -111,6 +111,7 @@ export async function createPersonaRuntime(input: {
         textBytes: 0,
         pictureBytes: 0,
         allPictureBytes: 0,
+        fileBytes: 0,
         dictionaryBytes: 0,
         dictionaryColumns: 0,
       },

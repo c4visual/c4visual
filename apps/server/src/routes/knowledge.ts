@@ -4,18 +4,22 @@ import { principalOf, transportOf } from "../auth/access.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
+import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { sendPicture } from "./pictures.ts";
 
 /**
  * Knowledge sources (ADR-0053). The roles come from the contract; what a token gets, and who sees a prepared state, decides
- * `KnowledgeSourceService`. No route brings content in.
+ * `KnowledgeSourceService`. No route brings content in: the bytes of a file go through `knowledge-uploads.ts`.
  */
 export function registerKnowledgeRoutes(
   app: FastifyInstance,
   deps: {
     readonly sources: KnowledgeSourceService;
     readonly entrance: KnowledgeEntrance;
+    readonly files: FilePassages;
+    /** Bytes of the file of a dictionary. */
+    readonly dictionaryBytes: number;
     /** Whether the knowledge container is connected. */
     readonly container: () => Promise<boolean>;
   },
@@ -62,6 +66,23 @@ export function registerKnowledgeRoutes(
       prepared: query.prepared !== undefined,
     }),
   );
+
+  addContractRoute(app, API.placeDictionaryFile, async ({ params: { id }, body }, request) => {
+    const principal = principalOf(request);
+    const { bytes, ai, ...basis } = body;
+    await sources.requireRoomForList(principal, id);
+    const { userId } = principal;
+    const place = await requirePlace(deps.files, {
+      parameters: { bytes, reader: "dictionary" },
+      maxBytes: deps.dictionaryBytes,
+      by: userId,
+      subject: () => entrance.open(id, { kind: "person", userId }, { uploaded: true }),
+    });
+    // Confirmed for this very file, so each upload says who did it and when.
+    await sources.setBasis(principal, transportOf(request), id, basis);
+    await sources.setAi(principal, transportOf(request), id, ai);
+    return { place };
+  });
 
   addContractRoute(app, API.dictionaryTables, ({ params, query }, request) =>
     sources.tables({ principal: principalOf(request) }, params.id, query),

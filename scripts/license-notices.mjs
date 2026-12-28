@@ -89,10 +89,18 @@ function readManifest(dir) {
   }
 }
 
-/** The license and notice files of a package folder, in a stable order. */
+/** Where a package puts the licenses of the code it has bundled itself, as unpdf those of pdf.js and its decoders. */
+const LICENSE_FOLDERS = ["licenses", "dist/licenses"];
+
+const isFile = (file) => statSync(file).isFile();
+
+/** The license and notice files of a package folder and all files of its {@link LICENSE_FOLDERS}, in a stable order. */
 function noticeFiles(dir) {
-  return readdirSync(dir)
-    .filter((name) => NOTICE_FILE.test(name) && statSync(path.join(dir, name)).isFile())
+  const inFolders = LICENSE_FOLDERS.filter(
+    (folder) => statSync(path.join(dir, folder), { throwIfNoEntry: false })?.isDirectory() === true,
+  ).flatMap((folder) => readdirSync(path.join(dir, folder)).map((name) => `${folder}/${name}`));
+  return [...readdirSync(dir).filter((name) => NOTICE_FILE.test(name)), ...inFolders]
+    .filter((name) => isFile(path.join(dir, name)))
     .sort((a, b) => compareStrings(a.toLowerCase(), b.toLowerCase()) || compareStrings(a, b))
     .map((name) => ({ name, text: readText(path.join(dir, name)) }));
 }

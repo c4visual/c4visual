@@ -49,6 +49,7 @@ describe("loadConfig", () => {
         allPictureBytes: 3000 * 1024 * 1024,
         dictionaryBytes: 50 * 1024 * 1024,
         dictionaryColumns: 300_000,
+        fileBytes: 100 * 1024 * 1024,
       },
       compileWorkers: defaultCompileWorkers(),
       compileWorkerMemoryMb: null,
@@ -101,7 +102,7 @@ describe("loadConfig", () => {
       expect(() => pictures({ [name]: value }), `${name}=${value}`).toThrow(name);
   });
 
-  test("reads the limits of knowledge sources; the default is the highest value", () => {
+  test("reads the limits of knowledge sources; the default is the highest value, but for a file", () => {
     const knowledge = (env: Record<string, string>) =>
       loadConfig({ ...REQUIRED, ...env }).knowledge;
     const MB = 1024 * 1024;
@@ -112,12 +113,15 @@ describe("loadConfig", () => {
       allPictureBytes: 3000 * MB,
       dictionaryBytes: 50 * MB,
       dictionaryColumns: 300_000,
+      fileBytes: 100 * MB,
     });
+    expect(knowledge({ C4V_KNOWLEDGE_FILE_MAX_MB: "200" }).fileBytes).toBe(200 * MB);
     for (const [name, value] of [
       ["C4V_KNOWLEDGE_MAX_PAGES", "20001"],
       ["C4V_KNOWLEDGE_TEXT_MAX_MB", "0"],
       ["C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB", "1001"],
       ["C4V_KNOWLEDGE_PICTURES_MAX_MB", "viel"],
+      ["C4V_KNOWLEDGE_FILE_MAX_MB", "201"],
     ] as const)
       expect(() => knowledge({ [name]: value }), `${name}=${value}`).toThrow(name);
   });

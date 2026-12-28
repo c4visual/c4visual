@@ -68,6 +68,7 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | `C4V_KNOWLEDGE_TEXT_MAX_MB` | `250` | What the texts of all knowledge sources may take together, in MB (1–250), a new state that is being prepared included. |
 | `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` | `1000` | What the pictures of one state of a source may take together, in MB (1–1000). |
 | `C4V_KNOWLEDGE_PICTURES_MAX_MB` | `3000` | What the pictures of all knowledge sources may take together in the database, in MB (1–3000), apart from the pictures of documents. |
+| `C4V_KNOWLEDGE_FILE_MAX_MB` | `100` | The largest file somebody may bring into a knowledge source, in MB (1–200). The reverse proxy must allow request bodies of this size. The highest value is reckoned, not measured: a file has to fit into a part of `C4V_KNOWLEDGE_MEMORY`, so raise that with it. |
 | `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |
 | `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory, with room for the import worker beside them ([Sizing](../operate/install.md#sizing)). |
 | `C4V_COMPILE_CACHE_KEEP` | `100` | How many compiled versions the cache in PostgreSQL keeps (0–100000). Versions that branches and tags point to are always kept. |

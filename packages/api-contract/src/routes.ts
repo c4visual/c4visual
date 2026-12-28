@@ -151,6 +151,7 @@ import {
   CreateKnowledgeSourceRequest,
   KnowledgeAiRequest,
   KnowledgeBasisRequest,
+  KnowledgeFilePlace,
   KnowledgePage,
   KnowledgePageParams,
   KnowledgePictureParams,
@@ -162,7 +163,10 @@ import {
   KnowledgeStateResponse,
   KnowledgeTreeQuery,
   KnowledgeTreeResponse,
+  KnowledgeUploadParams,
+  KnowledgeUploadResponse,
   KnowledgeWhichQuery,
+  PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
@@ -2869,6 +2873,41 @@ export const ROUTES = {
     request: { params: KnowledgeSourceParams, body: RefuseKnowledgeStateRequest },
     response: NoContent,
     errors: ["not_found", "knowledge_state_changed"],
+  },
+  /**
+   * A place for the file of a dictionary. It answers at once what a large upload would hear late or never: no container, busy, too large, or
+   * a prepared list nobody has decided on. A login session only.
+   */
+  placeDictionaryFile: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/dictionary",
+    role: "expert",
+    tokenScope: "none",
+    status: 201,
+    request: { params: KnowledgeSourceParams, body: PlaceDictionaryFileRequest },
+    response: KnowledgeFilePlace,
+    errors: [
+      "not_found",
+      "knowledge_state_open",
+      "knowledge_no_container",
+      "knowledge_busy",
+      "payload_too_large",
+    ],
+  },
+  /**
+   * The bytes of one file (`application/octet-stream`), whatever it is for: it passes through the server into the knowledge container and is
+   * kept nowhere. The small request before it said how long the file is and got the place, for this person and half a minute;
+   * `not_found` without one. Answers when the container has the last byte; reading goes on as the job.
+   */
+  sendKnowledgeFile: {
+    method: "PUT",
+    path: "/api/v1/knowledge/uploads/:place",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeUploadParams },
+    response: KnowledgeUploadResponse,
+    errors: ["not_found", "knowledge_state_open", "knowledge_answers_missing"],
   },
   // The pictures of documents (ADR-0049 §6), stored outside git once per content.
   /**

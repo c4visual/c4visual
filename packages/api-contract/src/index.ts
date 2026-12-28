@@ -537,6 +537,7 @@ export {
   KnowledgeBatch,
   KnowledgeBatchRefusal,
   KnowledgeEndReason,
+  KnowledgeFilePlace,
   KnowledgeLost,
   KnowledgeMaintenance,
   KnowledgeOpenState,
@@ -559,7 +560,10 @@ export {
   KnowledgeTreeQuery,
   KnowledgeTreeResponse,
   KnowledgeUnread,
+  KnowledgeUploadParams,
+  KnowledgeUploadResponse,
   KnowledgeWhichQuery,
+  PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";

@@ -358,9 +358,14 @@ export interface KnowledgeConfig {
   readonly dictionaryBytes: number;
   /** Columns of one dictionary (`C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS`). */
   readonly dictionaryColumns: number;
+  /** Bytes of one file (`C4V_KNOWLEDGE_FILE_MAX_MB`). */
+  readonly fileBytes: number;
 }
 
-/** The highest value of each limit of {@link KnowledgeConfig}, pages, MB and columns: more is not measured (#658). */
+/**
+ * The highest value of each limit of {@link KnowledgeConfig}, pages and MB, and its default but for the file: more is not measured (#658). A file
+ * has to fit into the memory of the process that reads it, which is a part of the container's.
+ */
 export const KNOWLEDGE_MAX = {
   pages: 20_000,
   textMb: 250,
@@ -368,6 +373,7 @@ export const KNOWLEDGE_MAX = {
   picturesMb: 3000,
   dictionaryMb: 200,
   dictionaryColumns: 3_000_000,
+  fileMb: 200,
 } as const;
 
 /** Limits of the picture store (ADR-0049 §6). */
@@ -688,6 +694,12 @@ const envSchema = z
         `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`,
       )
       .default(300_000),
+    C4V_KNOWLEDGE_FILE_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.fileMb}`)
+      .max(KNOWLEDGE_MAX.fileMb, `must be between 1 and ${KNOWLEDGE_MAX.fileMb}`)
+      .default(100),
     C4V_COMPILE_WORKERS: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -1066,6 +1078,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       allPictureBytes: parsed.C4V_KNOWLEDGE_PICTURES_MAX_MB * MEGABYTE,
       dictionaryBytes: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_MB * MEGABYTE,
       dictionaryColumns: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS,
+      fileBytes: parsed.C4V_KNOWLEDGE_FILE_MAX_MB * MEGABYTE,
     },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),
     compileWorkerMemoryMb: parsed.C4V_COMPILE_WORKER_MEMORY_MB ?? null,

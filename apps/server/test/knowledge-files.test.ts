@@ -10,7 +10,7 @@ import {
 } from "@c4visual/api-contract";
 import { expect, test, vi } from "vitest";
 import { knowledgeJobs } from "../src/db/schema.ts";
-import { FilePassages, KNOWLEDGE_FILE_MAX_BYTES } from "../src/knowledge-jobs/file-passage.ts";
+import { FilePassages } from "../src/knowledge-jobs/file-passage.ts";
 import { buildInfo } from "../src/version.ts";
 import { type TestServer, useInflight, useTestServer } from "./helpers.ts";
 import { eventually } from "./waiting.ts";
@@ -19,6 +19,13 @@ const startServer = useTestServer({ warm: true });
 const track = useInflight();
 const TOKEN = "knowledge-test-credential-0123456789";
 const KIB = 1024;
+const MAX = 100 * KIB * KIB;
+
+/** A file for the reader `probe`. */
+const probe = (bytes: number, by: string | null = null, maxBytes = MAX) => ({
+  parameters: { bytes, reader: "probe" as const },
+  ...{ maxBytes, by },
+});
 
 /** A server that listens, with a container that has asked once. */
 async function connected() {
@@ -46,7 +53,7 @@ async function connected() {
   };
   const files = server.app.knowledgeFiles;
   const place = async (bytes: number, by: string | null = null) => {
-    const answer = await files.place({ bytes, reader: "probe", by });
+    const answer = await files.place(probe(bytes, by));
     if (!("place" in answer)) throw new Error(`no place: ${answer.none}`);
     return answer.place;
   };
@@ -87,8 +94,8 @@ test("a file passes through once; the upload ends with its last byte, the job wh
 
 test("a place is asked for first, and there is one in the whole install", async () => {
   const { server, files, take, place } = await connected();
-  const ask = (bytes: number) => files.place({ bytes, reader: "probe", by: null });
-  expect(await ask(KNOWLEDGE_FILE_MAX_BYTES + 1)).toEqual({ none: "too-large" });
+  const ask = (bytes: number) => files.place(probe(bytes));
+  expect(await ask(MAX + 1)).toEqual({ none: "too-large" });
   const both = await Promise.all([ask(4), ask(4)]);
   expect(both.filter((answer) => "place" in answer)).toHaveLength(1);
   expect(both.filter((answer) => "none" in answer)).toEqual([{ none: "busy" }]);
@@ -110,7 +117,7 @@ test("a place is asked for first, and there is one in the whole install", async 
 test("without a container there is no place", async () => {
   const server = await startServer({ config: { knowledgeContainer: { token: TOKEN } } });
   await server.app.ready();
-  expect(await server.app.knowledgeFiles.place({ bytes: 1, reader: "probe", by: null })).toEqual({
+  expect(await server.app.knowledgeFiles.place(probe(1))).toEqual({
     none: "no-container",
   });
 });
@@ -218,12 +225,11 @@ test("nobody waits for ever: a place, a fetch and a silent sender have their tim
   const files = new FilePassages({
     jobs: server.app.knowledgeJobs,
     state: async () => ({ state: "connected" }),
-    maxBytes: 100,
     closing: new AbortController().signal,
     times: { place: 40, fetch: 40, idle: 40 },
   });
   const place = async () => {
-    const answer = await files.place({ bytes: 4, reader: "probe", by: null });
+    const answer = await files.place(probe(4));
     return "place" in answer ? answer.place : null;
   };
   const unused = await place();
@@ -242,10 +248,9 @@ test("nobody waits for ever: a place, a fetch and a silent sender have their tim
   const slow = new FilePassages({
     jobs: server.app.knowledgeJobs,
     state: async () => ({ state: "connected" }),
-    maxBytes: 100,
     closing: new AbortController().signal,
   });
-  const early = await slow.place({ bytes: 4, reader: "probe", by: null });
+  const early = await slow.place(probe(4));
   const left = new Readable({ read() {} });
   left.destroy();
   const started = performance.now();
@@ -269,14 +274,13 @@ test("neither a sender who drips nor a container that stops at the last byte kee
   const files = new FilePassages({
     jobs: server.app.knowledgeJobs,
     state: async () => ({ state: "connected" }),
-    maxBytes: 1000,
     closing: new AbortController().signal,
     times: { idle: 60, rate: 1000 },
   });
   const add = vi.spyOn(server.app.knowledgeJobs, "add");
   const passes = async (file: Readable, receiver: Parameters<FilePassages["fetch"]>[1]) => {
     add.mockClear();
-    const answer = await files.place({ bytes: 1000, reader: "probe", by: null });
+    const answer = await files.place(probe(1000));
     if (!("place" in answer)) throw new Error(answer.none);
     const sent = track(files.send(answer.place, null, file));
     await eventually(() => add.mock.settledResults[0]?.type === "fulfilled");
@@ -303,5 +307,5 @@ test("neither a sender who drips nor a container that stops at the last byte kee
   );
   await expect(stuck.fetched).rejects.toThrow("cut");
   expect((await stuck.sent)?.lost).toBe(true);
-  expect(await files.place({ bytes: 1, reader: "probe", by: null })).toHaveProperty("place");
+  expect(await files.place(probe(1))).toHaveProperty("place");
 });
