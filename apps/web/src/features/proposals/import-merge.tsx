@@ -262,6 +262,8 @@ const REASONS = {
   merge_conflict: "proposals.import.reason.conflict",
   compile_errors: "proposals.import.reason.errors",
   ref_changed: "proposals.import.reason.targetChanged",
+  ref_not_found: "proposals.import.reason.targetGone",
+  forbidden: "proposals.import.reason.forbidden",
 } as const;
 
 function reasonOf({ code, details }: ApiError) {

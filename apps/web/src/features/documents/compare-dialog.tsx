@@ -7,8 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { DEFAULT_REF } from "../../lib/refs";
 import { differingBlocks } from "./differing-blocks";
-import { MarkdownView, useMarkdownTree } from "./document-markdown";
-import type { Block } from "./markdown-tree";
+import { blocksOf, MarkdownView, type TextTree, useMarkdownTrees } from "./document-markdown";
 import { documentTextQuery } from "./queries";
 
 /**
@@ -78,19 +77,19 @@ export interface Side {
 
 /** Two whole texts beside each other, below each other on a phone, with what only one of them has marked. */
 export function TextSides({ left, right }: { readonly left: Side; readonly right: Side }) {
-  const before = useMarkdownTree(left.text);
-  const after = useMarkdownTree(right.text);
+  const [before, after] = useMarkdownTrees(left.text, right.text);
   return <BothSides left={{ ...left, tree: before }} right={{ ...right, tree: after }} />;
 }
 
 /** A side whose text was read already, as `useMarkdownTree` says it. */
-type ReadSide = Side & { readonly tree: readonly Block[] | null | undefined };
+type ReadSide = Side & { readonly tree: TextTree };
 
 /** {@link TextSides} of texts that were read already. */
 export function BothSides({ left, right }: { readonly left: ReadSide; readonly right: ReadSide }) {
-  const [before, after] = [left.tree, right.tree];
+  const [before, after] = [blocksOf(left.tree), blocksOf(right.tree)];
   const marks = useMemo(
-    () => (before == null || after == null ? undefined : differingBlocks(before, after)),
+    () =>
+      before === undefined || after === undefined ? undefined : differingBlocks(before, after),
     [before, after],
   );
   const sides = [

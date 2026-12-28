@@ -169,6 +169,54 @@ test.each([
     "de",
     "/help/de/use/scenarios#welche-anleitungen-betroffen-sind",
   ],
+  ["/admin/pictures", "en", "/help/operate/documents#pictures-and-their-limits"],
+  ["/admin/pictures", "de", "/help/de/operate/documents#bilder-und-ihre-grenzen"],
+  ["/r/main/instructions", "en", "/help/use/read-the-architecture#read-and-print-an-instruction"],
+  [
+    "/r/main/instructions",
+    "de",
+    "/help/de/use/read-the-architecture#eine-anleitung-lesen-und-drucken",
+  ],
+  [
+    "/r/main/e/documents/document%3Alager.scan",
+    "en",
+    "/help/use/read-the-architecture#read-and-print-an-instruction",
+  ],
+  [
+    "/r/main/e/documents/document%3Alager.scan",
+    "de",
+    "/help/de/use/read-the-architecture#eine-anleitung-lesen-und-drucken",
+  ],
+  [
+    "/r/main/instructions/new",
+    "en",
+    "/help/use/keep-your-department-current#write-or-correct-an-instruction",
+  ],
+  [
+    "/r/main/instructions/new",
+    "de",
+    "/help/de/use/keep-your-department-current#eine-anleitung-schreiben-oder-korrigieren",
+  ],
+  [
+    "/r/main/e/documents/document%3Alager.scan/edit",
+    "en",
+    "/help/use/keep-your-department-current#write-or-correct-an-instruction",
+  ],
+  [
+    "/r/main/e/documents/document%3Alager.scan/edit",
+    "de",
+    "/help/de/use/keep-your-department-current#eine-anleitung-schreiben-oder-korrigieren",
+  ],
+  [
+    "/r/main/instructions/import",
+    "en",
+    "/help/use/keep-your-department-current#bring-in-word-files",
+  ],
+  [
+    "/r/main/instructions/import",
+    "de",
+    "/help/de/use/keep-your-department-current#word-dateien-einbringen",
+  ],
 ] as const)("the guide of %s opens in the reader's language (%s)", (page, locale, href) => {
   const help = pageGuide(page, { audience: "expert", locale, role: "admin" });
   expect(help.href).toBe(href);

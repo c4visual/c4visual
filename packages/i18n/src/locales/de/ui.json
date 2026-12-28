@@ -2199,6 +2199,8 @@
       "done": "Erledigt",
       "loading": "Text wird geladen …",
       "newTab": "(öffnet in neuem Tab)",
+      "notLoaded": "Ein Teil von C4visual wurde nicht geladen. Deshalb steht der Text hier so, wie er geschrieben ist.",
+      "notLoadedRetry": "Versuchen Sie es noch einmal. Bleibt es dabei, laden Sie die Seite neu.",
       "open": "Offen",
       "table": "Tabelle"
     },
@@ -2366,6 +2368,7 @@
           "failed": "Das Freigeben hat nicht geklappt. Öffnen Sie den Vorschlag und versuchen Sie es dort noch einmal.",
           "moved": "{{ref}} hat sich gerade geändert. Sehen Sie sich den Vorschlag auf dem neuen Stand an und geben Sie ihn dort frei.",
           "rights": "Ihre Rechte haben sich geändert. Jemand anderes muss ihn freigeben.",
+          "targetGone": "Ihr Text ist als Vorschlag #{{number}} gespeichert. {{ref}} gibt es inzwischen nicht mehr, deshalb lässt er sich nicht freigeben.",
           "unknown": "Beim Freigeben ist etwas schiefgegangen. Ob der Text schon gilt, zeigt die Seite des Vorschlags #{{number}}."
         },
         "title": "Dokument speichern",
@@ -6997,9 +7000,11 @@
         "conflict": "Er steht im Konflikt mit {{target}}. Aktualisieren Sie ihn zuerst.",
         "errors": "Er brächte neue Fehler in das Modell.",
         "failed": "Das hat nicht geklappt. Versuchen Sie es auf seiner Seite noch einmal.",
+        "forbidden": "Dafür fehlen Ihnen die Rechte.",
         "mixed": "Er enthält mehr als Dokumente. Übernehmen Sie ihn auf seiner Seite.",
         "nothing": "{{target}} enthält ihn schon.",
-        "targetChanged": "{{target}} wird gerade von anderen geändert. Versuchen Sie es noch einmal."
+        "targetChanged": "{{target}} wird gerade von anderen geändert. Versuchen Sie es noch einmal.",
+        "targetGone": "{{target}} gibt es nicht mehr."
       },
       "refused": "Offen geblieben:",
       "take_one": "{{count}} Vorschlag übernehmen",
