@@ -269,6 +269,14 @@ import {
 } from "./scenarios";
 import { CreateSnapshotRequest } from "./snapshots";
 import {
+  StartTestCaseDraftRequest,
+  TestCaseDraft,
+  TestCaseDraftBasis,
+  TestCaseDraftIdParams,
+  TestCaseDraftParams,
+  TestCaseDraftQuery,
+} from "./test-case-drafts";
+import {
   CommitUploadRequest,
   CommitUploadResponse,
   ProposeUploadParams,
@@ -2790,6 +2798,67 @@ export const ROUTES = {
     request: { params: DocumentLinkParams, query: DocumentLinkQuery },
     response: DocumentLinkResponse,
     errors: [],
+  },
+  /**
+   * „Testfälle entwerfen“ (#578): what the test cases of a process leave open, by the rule, and the documents a draft would send.
+   * It sends nothing. Whoever may write the department's documents on `main` or in the scenario, session only.
+   * `ai_unavailable`: drafts are switched off.
+   */
+  testCaseDraftBasis: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/processes/:process/test-case-draft",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: TestCaseDraftParams, query: TestCaseDraftQuery },
+    response: TestCaseDraftBasis,
+    errors: ["ref_not_found", "element_not_found", "ai_unavailable"],
+  },
+  /**
+   * Asks the AI for test cases, in the background: `testCaseDraft` tells how far it is. It changes nothing. `ref_changed`: the
+   * version is no longer at `commit`, so the texts may be others than the notice named, and nothing was sent. `conflict`: it is
+   * being made, or proposals for the process wait already. `invalid_edit`: a process without steps.
+   */
+  startTestCaseDraft: {
+    method: "POST",
+    path: "/api/v1/refs/:ref/processes/:process/test-case-draft",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: TestCaseDraftParams, body: StartTestCaseDraftRequest },
+    response: TestCaseDraft,
+    errors: [
+      "ref_not_found",
+      "element_not_found",
+      "ref_changed",
+      "conflict",
+      "invalid_edit",
+      "document_draft_full",
+      "ai_unavailable",
+      "ai_budget_exhausted",
+    ],
+  },
+  /** One draft of test cases, of the caller only. */
+  testCaseDraft: {
+    method: "GET",
+    path: "/api/v1/test-case-drafts/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: TestCaseDraftIdParams },
+    response: TestCaseDraft,
+    errors: ["document_draft_not_found"],
+  },
+  /** Deletes a draft of test cases, once they are saved or nobody wants them; a running call ends. */
+  discardTestCaseDraft: {
+    method: "DELETE",
+    path: "/api/v1/test-case-drafts/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: TestCaseDraftIdParams },
+    response: NoContent,
+    errors: ["document_draft_not_found"],
   },
   /**
    * Finds documents of a version by their names and the words of their texts (#566). It only reads; `POST`, because

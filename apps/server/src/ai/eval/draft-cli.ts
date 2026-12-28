@@ -16,6 +16,7 @@ import {
 } from "../document-draft-request.ts";
 import { InterviewAnthropic } from "../interview-anthropic.ts";
 import { DRAFT_CASES, type DraftCase } from "./draft-cases.ts";
+import { TEST_CASE_MEASUREMENTS, testCaseMeasurement } from "./test-case-measurement.ts";
 
 const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
 const COMPANY = join(ROOT, "examples/demo-company");
@@ -41,10 +42,20 @@ async function readTally(file: string): Promise<Tally> {
   }
 }
 
-export const DRAFT_HELP = `pnpm eval-drafts --estimate
-pnpm eval-drafts --ack-api-cost --key-env EXPLICIT_ENV_NAME --max-dollars N --out DIRECTORY
+/** One request that is measured, and how its answer is judged. */
+export interface MeasuredCase {
+  readonly id: string;
+  readonly request: Record<string, unknown>;
+  /** What is sent beside the text, for the estimate. */
+  readonly beside: string;
+  /** What the answer lacks, and what a person reads of it; no text for an answer nobody can use. */
+  readonly read: (answer: string) => { readonly problems: string[]; readonly text?: string };
+}
 
-Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
+export const DRAFT_HELP = `pnpm eval-drafts [--test-cases] --estimate
+pnpm eval-drafts [--test-cases] --ack-api-cost --key-env EXPLICIT_ENV_NAME --max-dollars N --out DIRECTORY
+
+Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. With --test-cases instead ${TEST_CASE_MEASUREMENTS.length} processes of the demo company, for each of which test cases are drafted (#578). --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
 
 /** The request of one case, on the demo company's model. */
 export async function draftCaseInput(
@@ -181,23 +192,38 @@ export async function executeDraftCli(
   const files = await demoCompany();
   const compiled = await compile(files);
   const settings = { model, effort: "medium", maxOutputTokens: MAX_OUTPUT_TOKENS } as const;
-  const cases = await Promise.all(
-    DRAFT_CASES.map(async (one) => {
-      const input = await draftCaseInput(one, compiled, files);
-      return {
-        one,
-        input,
-        request: freezeBudgetRequest(documentDraftRequest(settings, input)).request,
-      };
-    }),
+  const measured: readonly MeasuredCase[] = await Promise.all(
+    args.includes("--test-cases")
+      ? TEST_CASE_MEASUREMENTS.map((one) => testCaseMeasurement(one, compiled, files, settings))
+      : DRAFT_CASES.map(async (one): Promise<MeasuredCase> => {
+          const input = await draftCaseInput(one, compiled, files);
+          const pictures = input.files.reduce((sum, file) => sum + file.pictures.length, 0);
+          return {
+            id: one.id,
+            request: documentDraftRequest(settings, input),
+            beside: `, ${pictures} pictures, ${input.files.filter((file) => file.type === "pdf").length} PDF`,
+            read: (answer) => {
+              const result = documentDraftResult(answer, input);
+              return {
+                problems: draftCaseProblems(one, result),
+                ...(result === undefined
+                  ? {}
+                  : {
+                      text: `# ${result.name || one.revises?.name}\n\n${result.markdown}\n---\n\n${JSON.stringify({ contradictions: result.contradictions, unplaced: result.unplaced.length }, null, 2)}\n`,
+                    }),
+              };
+            },
+          };
+        }),
   );
+  const cases = measured.map((one) => ({
+    one,
+    request: freezeBudgetRequest(one.request).request,
+  }));
   if (estimate) {
-    for (const { one, input, request } of cases) {
+    for (const { one, request } of cases) {
       const text = JSON.stringify(request, (key, item) => (key === "data" ? "" : item)).length;
-      const pictures = input.files.reduce((sum, file) => sum + file.pictures.length, 0);
-      print(
-        `${one.id}: ${text} characters of text, ${pictures} pictures, ${input.files.filter((file) => file.type === "pdf").length} PDF`,
-      );
+      print(`${one.id}: ${text} characters of text${one.beside}`);
     }
     return 0;
   }
@@ -245,7 +271,7 @@ export async function executeDraftCli(
   let unknown = false;
   const total = { input: 0, output: 0 };
   // One after the other: the limits of a small account, and a clear order of the output.
-  for (const [index, { one, input, request }] of open.entries()) {
+  for (const [index, { one, request }] of open.entries()) {
     // The upper bound is noted before the request, so that a crash counts as all of it; the cost takes its place.
     const entry = { at, case: one.id, dollars: bounds[index] ?? 0 };
     booked.push(entry);
@@ -254,8 +280,8 @@ export async function executeDraftCli(
     const answer = (message?.content ?? [])
       .flatMap((block) => (block.type === "text" ? [block.text] : []))
       .join("");
-    const result = documentDraftResult(answer, input);
-    const problems = problem === undefined ? draftCaseProblems(one, result) : [problem];
+    const { problems: found, text } = one.read(answer);
+    const problems = problem === undefined ? found : [problem];
     failed ||= problems.length > 0;
     const sent =
       (usage?.inputTokens ?? 0) +
@@ -271,10 +297,10 @@ export async function executeDraftCli(
     print(
       `${one.id}: ${problems.length === 0 ? "ok" : problems.join(", ")} · ${sent} in, ${usage?.outputTokens ?? 0} out`,
     );
-    if (result !== undefined)
+    if (text !== undefined)
       await writeFile(
         join(directory, `${one.id}.md`),
-        `<!-- ${one.id} · ${model} · ${at} · ${sent} in, ${usage?.outputTokens ?? 0} out -->\n\n# ${result.name || one.revises?.name}\n\n${result.markdown}\n---\n\n${JSON.stringify({ contradictions: result.contradictions, unplaced: result.unplaced.length }, null, 2)}\n`,
+        `<!-- ${one.id} · ${model} · ${at} · ${sent} in, ${usage?.outputTokens ?? 0} out -->\n\n${text}`,
       );
   }
   const cost = dollars(total.input, total.output);

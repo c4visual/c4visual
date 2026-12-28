@@ -24,6 +24,7 @@ import { proposalQuery } from "../proposals/queries";
 import { useRefCompare } from "../scenarios/change-overlay";
 import { ComparePicker, comparisonProblem } from "../scenarios/comparison-panel";
 import { type Comparison, FORK_CHOICE } from "../scenarios/scenarios";
+import { TestCasesLink } from "../test-cases/test-cases-link";
 import { type Compiled, useCompiled } from "../views/compiled";
 import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, type ChipTone, PanelMessage } from "../views/ui/panel";
@@ -43,6 +44,7 @@ import {
   stateHelp,
   stateText,
   testCasesText,
+  untestedStepsText,
 } from "./affected-documents";
 import { AiReviseLink } from "./ai-draft-links";
 import { CompareDialog } from "./compare-dialog";
@@ -642,7 +644,15 @@ function Processes(props: {
     const { compare } = new Intl.Collator(i18n.language, { numeric: true });
     return props.processes.toSorted((a, b) => compare(a.name, b.name));
   }, [props.processes, i18n.language]);
-  if (processes.length === 0) return null;
+  const rows = useMemo(
+    () =>
+      processes.map((process) => ({
+        process,
+        untested: untestedStepsText(pt, props.compiled, process),
+      })),
+    [processes, pt, props.compiled],
+  );
+  if (rows.length === 0) return null;
   const title = t("documents.affected.processes.title");
   return (
     <Panel
@@ -672,7 +682,7 @@ function Processes(props: {
             </tr>
           </thead>
           <tbody>
-            {processes.map((process) => (
+            {rows.map(({ process, untested }) => (
               <tr
                 key={process.process}
                 data-affected-process={process.process}
@@ -694,7 +704,21 @@ function Processes(props: {
                 <td className={cn(CELL, MIDDLE)}>
                   {t(`documents.affected.processes.${process.change}`)}
                 </td>
-                <td className={cn(CELL, MIDDLE)}>{testCasesText(pt, process)}</td>
+                <td className={cn(CELL, MIDDLE)}>
+                  {testCasesText(pt, process)}
+                  {untested !== undefined && (
+                    <span className="block text-text-muted" data-untested-steps="">
+                      {untested}
+                    </span>
+                  )}
+                  <TestCasesLink
+                    currentRef={props.currentRef}
+                    compiled={props.compiled}
+                    process={process.process}
+                    named
+                    className="block"
+                  />
+                </td>
                 <td className={cn(CELL, LAST)}>{reviewStatusText(t, process.reviewStatus)}</td>
               </tr>
             ))}

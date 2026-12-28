@@ -1947,6 +1947,8 @@
         "testsPart_other": "{{count}} test cases, {{ready}} of them ready",
         "testsReady_one": "{{count}} test case, ready",
         "testsReady_other": "{{count}} test cases, all ready",
+        "testsUncovered_one": "{{count}} step without a test case",
+        "testsUncovered_other": "{{count}} steps without a test case",
         "title": "Changed processes",
         "uncovered": "Work instruction now missing"
       },
@@ -2470,6 +2472,8 @@
       "noRows": "No step has been filled in yet in this test case's table.",
       "noTable": "This test case still lacks the table with the steps and their expected results.",
       "notAllowed": "You cannot write documents here. A department's documents are written by its key users, documents about systems by experts, on main, in a scenario or in an open proposal of your own.",
+      "openPointsIn_one": "{{count}} point is still open, in {{names}}.",
+      "openPointsIn_other": "{{count}} points are still open, in {{names}}.",
       "openPoints_one": "{{count}} point is still open.",
       "openPoints_other": "{{count}} points are still open.",
       "picture": {
@@ -2496,6 +2500,7 @@
         "title": "Insert picture",
         "uploading": "Inserting …"
       },
+      "quoted": "“{{name}}”",
       "reason": {
         "changed": "First decide which text counts",
         "ended": "No longer possible here",
@@ -8724,6 +8729,92 @@
       "label": "Theme",
       "light": "Light theme",
       "system": "System setting"
+    }
+  },
+  "testCases": {
+    "branchTo": "on to “{{to}}”",
+    "branchUnnamed": "branch without a name",
+    "discard": {
+      "action": "Discard proposals",
+      "help": "The proposals and your corrections are deleted. After that you can have new ones made.",
+      "title": "Discard the proposals?"
+    },
+    "failed": {
+      "budget_draft": "The process and its texts are too long together for one draft. Your administrators can raise the limit.",
+      "max_tokens": "There would have been too many test cases. Try again.",
+      "refusal": "The AI refused this request. Check what the texts say."
+    },
+    "kind": {
+      "branch": "Branch",
+      "exception": "Exception",
+      "normal": "Normal case"
+    },
+    "notice": {
+      "confirm": "These texts hold no personal or customer data that I may not pass on.",
+      "document": "the text of “{{name}}”",
+      "missing": {
+        "elsewhere": "kept in another system",
+        "size": "too long, the texts do not fit together",
+        "unreadable": "cannot be read"
+      },
+      "process": "the process with its steps, branches, roles, systems, data and interfaces, and the names of linked processes",
+      "text": "Text of “{{name}}”"
+    },
+    "open": "Open: {{question}}",
+    "openResult": "clarify the expected result",
+    "page": {
+      "action": "Draft test cases",
+      "noSteps": "This process has no steps yet. Draw or describe it first.",
+      "notAllowed": "You cannot draft test cases here. The department's key users and the experts do that, on main or in a scenario.",
+      "off": "Drafts with AI are switched off.",
+      "subtitle": "The AI proposes test cases. You choose, correct and save.",
+      "title": "Draft test cases: {{process}}"
+    },
+    "pick": {
+      "all": "Select all",
+      "editNone": "Edit test cases",
+      "edit_one": "Edit {{count}} test case",
+      "edit_other": "Edit {{count}} test cases",
+      "help": "Choose what you keep. You correct the text in the next step.",
+      "none": "The AI proposed no further test case.",
+      "openResults_one": "{{count}} result open",
+      "openResults_other": "{{count}} results open",
+      "sources": "Results from: {{names}}",
+      "title": "Proposed test cases",
+      "way": "Path: {{way}}"
+    },
+    "run": {
+      "changed": "The process has changed meanwhile. Read again what is sent.",
+      "failed": "No test cases were made.",
+      "help": "This can take some minutes. You can leave the page: the proposals wait here for up to 24 hours.",
+      "needs": "Confirm what is sent",
+      "others": "Proposals also wait for you for:",
+      "running": "Drafting test cases …",
+      "start": "Propose test cases"
+    },
+    "state": {
+      "covered": "Every step has a test case.",
+      "help": "C4visual tells this from what the test cases describe, without AI.",
+      "step": "{{step}} ({{branch}})",
+      "title": "What is still open",
+      "unchecked": "Not checked: {{branches}}. These branches have no step of their own.",
+      "unknown": "The branches are not known because the diagram cannot be read.",
+      "untested": "Without a test case: {{open}} of {{steps}} steps",
+      "whole": "For the process as a whole: {{names}}. This does not count for single steps."
+    },
+    "write": {
+      "back": "Back to the selection",
+      "cases": "Chosen test cases",
+      "intro": "Check every text before you save it: numbers, transaction codes, names of fields. The AI can be wrong.",
+      "missingName": "Give every test case a name",
+      "missingText": "One test case has no text",
+      "remove": "Remove",
+      "save": "Save …",
+      "sources": "Where the results come from",
+      "sourcesNone": "No result comes from a text. All are open.",
+      "title_one": "{{count}} test case for “{{process}}”",
+      "title_other": "{{count}} test cases for “{{process}}”",
+      "unnamed": "Without a name"
     }
   },
   "time": {

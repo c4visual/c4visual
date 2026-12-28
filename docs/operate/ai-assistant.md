@@ -15,7 +15,7 @@ for a report on one value stream of the process map, with its strengths, weaknes
 does not set the value stream's maturity score, which C4visual computes by fixed rules.
 
 **Drafts of documents** have a switch of their own below the main one: a KeyUser or Expert uploads files and gets a draft of a work
-instruction, a test case or a guide, or a revision of the one that is there ([below](#drafts-of-documents)). It opens in the
+instruction, a test case or a guide, or a revision of the one that is there, or has test cases proposed for a process ([below](#drafts-of-documents)). It opens in the
 editor; the person corrects and saves it, and the AI saves nothing.
 
 The assistant is **off** after the install, and drafts of documents are off too, also after an upgrade of an install that uses the assistant.
@@ -74,7 +74,7 @@ want to begin the interview“. Three other occasions send requests: an admin's 
 sentence, nothing of your company; and a value stream review that an Expert or admin starts, or
 that an admin's weekly schedule starts, which carries that value stream's model context
 ([Value stream review](#value-stream-review)), as does a draft proposal an Expert or admin makes
-from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)); and a person who has a document drafted, after
+from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)); and a person who has a document or test cases drafted, after
 they confirmed what goes out ([Drafts of documents](#drafts-of-documents)).
 The rest of this section is about interviews.
 
@@ -288,6 +288,26 @@ draft for which document or place, never a file's name, the note or a text.
 makes one draft at a time, the whole install three. „Per draft · tokens“ (300,000) and „Monthly limit of drafts · tokens“ (10,000,000) are yours to change; the
 install's monthly limit stays above them. Estimated from the provider's figures, not measured: a PDF page counts about 2,000 to 4,500 tokens, so about 50 dense pages or 120 slides fit into one draft. A draft that is
 discarded while it is being made counts what it read and at most what it can have written; the rest goes back to the limits.
+
+### Test cases from a process
+
+With the same switch, whoever may write a department's documents can have test cases proposed for one of its processes („Draft test cases“, „Testfälle entwerfen“). The page first shows,
+without AI, which steps no test case describes. The person confirms what goes out, chooses from the proposals, corrects the texts and saves them together; the AI saves nothing.
+
+**What is sent**, in one request and the token count before it:
+
+- the process: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, its branches, and which steps no test case describes yet;
+- the texts of its work instructions, of the guides to the systems and interfaces it uses, and of the test cases it has, with the descriptions of their pictures but not the pictures;
+- C4visual's fixed instructions.
+
+The page names every document whose text goes out, and every one whose text does not: kept in another system, unreadable, or too long. All texts together may have 120,000 characters; one that does
+not fit is left out whole. Instructions go first, then the guides, then the test cases. No file and no note is sent.
+
+**What comes back** is a list of at most 12 test cases. An expected result is taken over only when it names a text that was sent; every other one stands in the test case as an open
+point. The page names the documents the results come from.
+
+**What is kept.** The proposals wait in the database for the person who asked, until they are saved or discarded, and for 24 hours at the latest. Once the person has picked some, their browser keeps the proposals with the corrections until
+they are saved or discarded or the person signs out. Limits, audit log and the mark „Drafted with AI“ are those above.
 
 ## Project briefing and focus
 

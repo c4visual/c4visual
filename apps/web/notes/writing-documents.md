@@ -88,6 +88,20 @@ the CSP).
   could not be loaded is not a deleted one: the page offers to try again and opens nothing, since its pictures would be lost with the save. `base` is the text the AI revised: a change since then ends in the known question. „Änderungen“ shows `TextDifference` for a revision.
 - **Before each save** (`SaveDocumentDialog`'s `before`) the draft's pictures go into the store and `markAiTexts` gets exactly the text that is saved; an error there saves nothing.
   Afterwards the draft is deleted.
-- **`openPoints`** (`documents/open-points.ts`) counts what begins with „Offen:“ or „Open:“, in the panel and, for every text, in the save dialog.
+- **`openPoints`** (`documents/open-points.ts`) counts what begins with „Offen:“ or „Open:“, in the panel and, for every text, in the save dialog; with several test cases it also says in which (`openIn`), and the title counts them (`DocumentChange.title`).
 
 Tests: `ai-drafts.test.tsx`, `open-points.test.ts`, `e2e/interview/document-drafts.spec.ts` (with `--interview-mock`).
+
+## Drafted test cases (#578)
+
+`/r/$ref/instructions/test-cases?process=` (`features/test-cases/`). The server's side: `ai/test-case-drafts.ts` ([document-drafts.md](../../server/notes/document-drafts.md)).
+
+- **What holds the work** (`written.ts`): the server's draft until something is picked, then `TestCaseWork` in this browser's draft slot `["test-cases", process]`: the answer, what is
+  picked, and each corrected text as the editor's JSON. Read back as untrusted; with a text that cannot be read the page is back at the list, from where it starts again from the template. Work that is there stays usable when the switch is off by now.
+- **Only a tab somebody worked in writes** (`touched`). The others follow what it stores (`drafts.watch`): a tab that only shows the answer would otherwise put it over the corrections.
+- **The text comes from the app** (`cases.ts`, `caseTree`): the headings and the table of `templates.ts` filled with the answer's data. An open result reads „Offen: <question>“, so `openPoints` counts it.
+- **Several documents, one save:** `newTestCases` gives each an id and a file that no other takes, `DocumentChange.more` takes the further texts, and `before` marks all of them with one `markAiTexts`.
+- **The notice** (`noticeOf` in `data.ts`) is made of `sentDocuments` over the same answer whose `commit` the start sends: the server refuses another one (`ref_changed`). The page keeps the confirmed commit, not a tick, so a list that changed is confirmed anew.
+- **„3 Schritte ohne Testfall“** (`untestedStepsText` in `documents/affected-documents.ts`) is the same rule without the AI and without the branches, which only the server reads from the drawing.
+
+Tests: `test-cases-rules.test.ts`, `test-cases-page.test.tsx`, `e2e/interview/test-cases.spec.ts` (with `--interview-mock`).

@@ -337,6 +337,10 @@ describe("route table", () => {
       // #399: drafting spends the report budget and proposing from a draft is the AI's
       // proposal, so both need an Expert's session; reading a draft is Expert-only too.
       createValueStreamIdeaDraft: "none",
+      testCaseDraftBasis: "none",
+      startTestCaseDraft: "none",
+      testCaseDraft: "none",
+      discardTestCaseDraft: "none",
       valueStreamIdeaDraft: "read",
       createValueStreamDraftProposal: "none",
       valueStreamReportSchedules: "none",

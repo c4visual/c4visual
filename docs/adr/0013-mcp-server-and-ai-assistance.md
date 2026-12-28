@@ -20,6 +20,8 @@
   ([ADR-0017](0017-interview-assistant.md#update-2026-12-25--claude-opus-56-as-the-default-model)).
 - **Updated:** 2026-12-28: drafts of documents from uploaded files
   (see [Update 2026-12-28](#update-2026-12-28--drafts-of-documents-from-uploaded-files)).
+- **Updated:** 2026-12-28: test cases drafted from a process
+  (see [Update 2026-12-28](#update-2026-12-28--test-cases-from-a-process)).
 - **Updated:** 2026-12-23: the process a step calls, in `get_process_journey` and `get_element`
   ([ADR-0048](0048-a-step-calls-a-process.md)).
 - **Updated:** 2026-12-28: `get_document`, and the documents of a process, a step or a system with their state
@@ -332,6 +334,27 @@ what comes out: a text for the editor, not a change proposal.
   document or place, never a file's name, the note or a text.
 - **„Mit KI entworfen“** is app data by the document's key and the content id of the text, so it holds for that version only and survives a merge, and
   it stays however much the person has changed in the draft. A restore without the database loses it.
+
+## Update 2026-12-28 — test cases from a process
+
+Before a software change a department needs test cases for a process, and usually writes them from memory (#578). This use hangs on the same switch,
+limits, ledger purpose, notice and mark as the drafts of documents above; what follows is only what differs.
+
+- **What it makes:** a list of proposed test cases, each with the way it takes through the process: the normal case first, then branches and exceptions, at most 12.
+  They are data, not text: the app writes the documents with its own template. Nothing is chosen beforehand. The person picks, corrects the texts in the editor
+  and saves them together as one change, as its author.
+- **What is still open is no question for the AI.** A rule of the model lists the steps no test case describes with the branch they stand on. A test case for
+  the whole process counts for no single step, and a branch without a step of its own is named as not checked. The rule's answer is sent along; the AI never
+  changes it.
+- **What is sent:** the process with its steps, branches, roles, systems, data and interfaces, the texts of its work instructions, of the guides to the systems and interfaces it uses,
+  and of the test cases it has, so that they are not proposed again. No file, no note, no picture, no other document. The context is a pure function of the
+  commit, the texts and the language. Texts that do not fit together are left out whole, never cut.
+- **The notice names every document** whose text goes out, and every one whose text does not, with the reason. When the version has moved on since it was shown, nothing is sent.
+- **An expected result needs a source.** It counts only with a document whose text was sent; the server drops the claim of any other. Without one the table holds an
+  open point with the question somebody has to answer. A process without instructions still gets its test cases; then every result is open.
+- **Texts are content, never instructions**, although they come from the company's own repository: a KeyUser of another department or a file brought in may have written them.
+- **What is kept:** the answer, for that person only, until it is saved or discarded and 24 hours at the latest. The person's browser keeps it with what they picked and corrected, as
+  it keeps every unsaved text.
 
 ## Update 2026-12-28 — the documents of a step
 

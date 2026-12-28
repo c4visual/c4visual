@@ -12,6 +12,7 @@ context of a value stream's AI review report (ADR-0045, #397): the stream's stag
 systems, data, KPIs, findings and maturity breakdown as one deterministic JSON text. The context for
 drafting test cases (#578): a process with its branches, what surrounds it and the texts about it. And what a draft
 of one document reads of the model (`documentDraftContext`, #577): its process, system or interface in names, not keys.
+And the context for drafting test cases (`testCaseContext`, #578): a process with its branches, what surrounds it and the texts about it.
 
 ## Rules
 

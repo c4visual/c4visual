@@ -27,6 +27,7 @@ import {
 import { InterviewSessionStore } from "./ai/session-store.ts";
 import type { InterviewReplan } from "./ai/session-types.ts";
 import { aiUses, readAiSettings } from "./ai/settings.ts";
+import { TestCaseDraftService } from "./ai/test-case-drafts.ts";
 import { ValueStreamDraftService } from "./ai/value-stream-draft.ts";
 import {
   followValueStreamRenames,
@@ -84,7 +85,7 @@ import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
 import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
-import type { DiagramNodesFunction } from "./model/diagram-nodes.ts";
+import type { DiagramBranchesFunction, DiagramNodesFunction } from "./model/diagram-nodes.ts";
 import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";
 import {
@@ -144,6 +145,7 @@ import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
 import { registerScenarioRoutes } from "./routes/scenarios.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
+import { registerTestCaseDraftRoutes } from "./routes/test-case-drafts.ts";
 import { registerUploadRoutes } from "./routes/uploads.ts";
 import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.ts";
 import { registerWaitingRoutes } from "./routes/waiting.ts";
@@ -272,6 +274,7 @@ export interface AppDependencies {
   readonly compareDiagrams?: CompareDiagramsFunction;
   /** Internal worker port for the flow nodes of one BPMN file; injectable in tests. */
   readonly diagramNodes?: DiagramNodesFunction;
+  readonly diagramBranches?: DiagramBranchesFunction;
   /**
    * Reads an imported spreadsheet. Default: an `ImportReader` that the app closes. Tests read in
    * their own thread: every read of the reader loads the import into a new one.
@@ -640,6 +643,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     applyOperations,
     compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
     diagramNodes: deps.diagramNodes ?? (compilePool ?? interviewPool).diagramNodes,
+    diagramBranches: deps.diagramBranches ?? (compilePool ?? interviewPool).diagramBranches,
     recordAudit,
     recordAppCommit,
     directCommits,
@@ -1313,6 +1317,19 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   app.decorate("documentDrafts", documentDrafts);
   app.decorate("draftRuns", draftRuns);
   registerDocumentDraftRoutes(app, { drafts: documentDrafts, uploads: config.upload });
+  registerTestCaseDraftRoutes(app, {
+    drafts: new TestCaseDraftService({
+      db,
+      models,
+      runs: draftRuns,
+      keyConfigured: ai.apiKey !== null,
+      recordAudit,
+      log: app.log,
+      defaultModel: ai.defaultModel,
+      ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  });
   app.addHook("onReady", () => draftRuns.endInterrupted());
   const documentDraftPrune = schedule({
     job: async () => {

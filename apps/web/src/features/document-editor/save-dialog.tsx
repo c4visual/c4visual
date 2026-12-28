@@ -46,10 +46,16 @@ export interface DocumentChange {
   /** The text to write, `base` the one it takes the place of; it goes into the document's file as it is by then. */
   readonly text: { readonly path: string; readonly content: string } | undefined;
   readonly base: string | null;
+  /** Further new documents that go with it, whose declarations are among the operations (#578). */
+  readonly more?: readonly { readonly path: string; readonly content: string }[];
+  /** The proposal's title as suggested; the one of the preview unless given. */
+  readonly title?: string | undefined;
   /** What it does to the text, in words; „Text von … ändern“ unless given. */
   readonly summary?: string;
   /** How many points the text to be saved leaves open (#577): said, never a reason not to save. */
   readonly openPoints?: number;
+  /** The documents with these points, where more than one is saved. */
+  readonly openIn?: readonly string[] | undefined;
   /** What the person should know before it goes out. */
   readonly note?: string | undefined;
 }
@@ -80,7 +86,7 @@ export function SaveDocumentDialog(props: {
   const { currentRef, compiled, change, approves, onChanged, onSaved } = props;
   const modes: EditSubmitModes =
     approves === undefined ? props.modes : { primary: "approve", alternative: "propose" };
-  const { operations, text, base, document } = change;
+  const { operations, text, more, base, document } = change;
   const alone = operations.length === 0;
   const context: EditContext = useMemo(
     () => ({ role: props.writer?.role ?? null, technical: audience === "expert" }),
@@ -91,8 +97,11 @@ export function SaveDocumentDialog(props: {
     () =>
       text === undefined
         ? undefined
-        : { upsert: [{ path: path ?? text.path, content: text.content }], delete: [] },
-    [text, path],
+        : {
+            upsert: [{ path: path ?? text.path, content: text.content }, ...(more ?? [])],
+            delete: [],
+          },
+    [text, path, more],
   );
   const { state, retry } = useEditPreview({
     ref: currentRef,
@@ -180,7 +189,9 @@ export function SaveDocumentDialog(props: {
   ];
   const suggested = alone
     ? proposalTitle(ofText, ofText)
-    : reviewProposalTitle(preview, currentRef, textOptions);
+    : change.title === undefined
+      ? reviewProposalTitle(preview, currentRef, textOptions)
+      : proposalTitle(change.title, change.title);
   const shownTitle = title ?? suggested;
   const busy = waiting || submit.submitting || save.isPending;
   const problemOf = (error: unknown) =>
@@ -292,7 +303,14 @@ export function SaveDocumentDialog(props: {
               {preview !== undefined && <Findings preview={preview} model={compiled.model} />}
               {(change.openPoints ?? 0) > 0 && (
                 <DialogNote>
-                  {t("documents.write.openPoints", { count: change.openPoints ?? 0 })}
+                  {change.openIn === undefined
+                    ? t("documents.write.openPoints", { count: change.openPoints ?? 0 })
+                    : t("documents.write.openPointsIn", {
+                        count: change.openPoints ?? 0,
+                        names: new Intl.ListFormat(locale, { type: "conjunction" }).format(
+                          change.openIn.map((name) => t("documents.write.quoted", { name })),
+                        ),
+                      })}
                 </DialogNote>
               )}
               {change.note !== undefined && <DialogNote>{change.note}</DialogNote>}

@@ -88,6 +88,7 @@ import {
   useChangeOverlay,
   useRefCompare,
 } from "../scenarios/change-overlay";
+import { TestCasesLink } from "../test-cases/test-cases-link";
 import { type Compiled, useCompiled, useWorkspaceFile } from "../views/compiled";
 import { PresentationFrame, PresentButton, usePresenting } from "../views/presentation";
 import { dslPath, enumLabel, findElement, nameOf, type Translate, usePlainT } from "../views/text";
@@ -926,6 +927,11 @@ function Journey(props: {
                             process={props.process.key}
                             step={instructionStep.chosen?.id}
                             inline
+                          />
+                          <TestCasesLink
+                            currentRef={currentRef}
+                            compiled={props.compiled}
+                            process={props.process.key}
                           />
                           <LinkDocumentButton
                             key={instructionStep.chosen?.id ?? ""}

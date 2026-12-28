@@ -772,7 +772,7 @@ describe("security and data-flow overview", () => {
 
   test("when the AI provider is contacted is the admin guide's account", () => {
     // The guide names the interview's occasions and three others (the admin's check, a value stream
-    // review with the drafts from its ideas, ADR-0045, and a draft of a document, #577; the security page counts the
+    // review with the drafts from its ideas, ADR-0045, and a draft of a document or of test cases, #577, #578; the security page counts the
     // drafts from ideas as a fourth); a further one, or another wording, is a reason to read the page's three places
     // again. Begin's opening reply is an interview request (2026-11-17).
     const guide = read("docs/operate/ai-assistant.md");
@@ -789,7 +789,7 @@ describe("security and data-flow overview", () => {
     expect(when).toContain("Three other occasions send requests: an admin's „Check connection“");
     expect(when).toContain("a value stream review that an Expert or admin starts");
     expect(when).toContain(
-      "a person who has a document drafted, after they confirmed what goes out",
+      "a person who has a document or test cases drafted, after they confirmed what goes out",
     );
     // A weekly schedule an admin sets starts a review too (#398, ADR-0045 update 2026-12-12).
     expect(when).toContain("or that an admin's weekly schedule starts");
@@ -798,7 +798,7 @@ describe("security and data-flow overview", () => {
     expect(opener).toContain("accepted the data notice and chosen Begin");
     expect(opener).toContain("each answer goes out when the person explicitly sends it");
     expect(opener).toContain(
-      "Four other occasions send requests: a draft of a document that a person has made after they confirmed what goes out",
+      "Four other occasions send requests: a draft of a document or of test cases that a person has made after they confirmed what goes out",
     );
     expect(when).toContain("a draft proposal an Expert or admin makes from one of its ideas");
     expect(opener).toContain("„Draft as proposal“ from one of a review's ideas");
@@ -811,7 +811,9 @@ describe("security and data-flow overview", () => {
     expect(row).toContain("„Create AI review“ for a value stream");
     expect(row).toContain("the weekly schedule an admin set for a value stream starts a review");
     expect(row).toContain("„Draft as proposal“ on one of a review's ideas");
-    expect(row).toContain("confirms what is sent and chooses „Create draft“");
+    expect(row).toContain(
+      "confirms what is sent and chooses „Create draft“ or „Propose test cases“",
+    );
     expect(squash(section("Audit log"))).toContain("each „Check connection“ of the AI provider");
     expect(squash(section("Audit log"))).toContain("each value stream review the AI made");
   });
