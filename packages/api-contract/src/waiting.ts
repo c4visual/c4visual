@@ -20,7 +20,8 @@ import { ReaderReportDay, ReportableRef } from "./reader-reports";
  * In the order of the list. `approval`: a proposal with documents to approve; `question`: one with an open Rückfrage; `report`: what
  * readers reported about one place (ADR-0052); `changed`: a text whose step changed since somebody stood behind it;
  * `revised`: a text an Expert took over together with a change of its step; `knowledge`: a knowledge source whose system or
- * module no open version has any more (#660), for the Experts, not counted in the weekly mail. Append only.
+ * module no open version has any more (#660); `update`: one whose update failed, whose new state waits for a decision, or whose last
+ * update is longer ago than it allows (#663). Both are for the Experts, belong to no version and are not counted in the weekly mail. Append only.
  */
 export const WAITING_KINDS = [
   "approval",
@@ -29,6 +30,7 @@ export const WAITING_KINDS = [
   "changed",
   "revised",
   "knowledge",
+  "update",
 ] as const;
 
 export const WaitingKind = z.enum(WAITING_KINDS);
@@ -64,6 +66,13 @@ const aboutProposal = {
 };
 
 const aboutText = { ...entry, document: DocumentKeySchema, name: z.string() };
+
+/** Why a knowledge source has to be looked after; of several the first. */
+export const KNOWLEDGE_UPDATE_REASONS = ["failed", "decide", "outdated"] as const;
+
+export const KnowledgeUpdateReason = z.enum(KNOWLEDGE_UPDATE_REASONS);
+
+export type KnowledgeUpdateReason = z.infer<typeof KnowledgeUpdateReason>;
 
 export const WaitingEntry = z.discriminatedUnion("kind", [
   z.object({
@@ -119,6 +128,17 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     source: z.uuid(),
     name: z.string(),
     element: ElementKeySchema,
+  }),
+  z.object({
+    kind: z.literal("update"),
+    ...entry,
+    source: z.uuid(),
+    name: z.string(),
+    /** The system or module it is about; the open version may not have it. */
+    element: ElementKeySchema,
+    why: KnowledgeUpdateReason,
+    /** When the update failed, the new state was ready, or the last update came into use. */
+    since: IsoDateTime,
   }),
 ]);
 

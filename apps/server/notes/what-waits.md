@@ -18,6 +18,11 @@ function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's
 ([knowledge.md](knowledge.md)); it reads versions, so a request waits `TEXTS_WAIT_MS` for it at most, then shows those last known that nobody has settled since (`still`), and says `complete: false` to the Experts. `elsewhere` and the weekly mail leave
 the kind out: it can wait.
 
+**A knowledge source to look after** (#663, kind `update`) stands there too, once for each source: `sourcesToUpdate` (`knowledge/updates.ts`) names those whose update
+`failed`, whose new state waits for a decision (`decide`), or whose last update is longer ago than the source allows (`outdated`), in that order. The time counts from
+the last update, not from the edition as on its pages: an old manual that is still the newest gives nobody anything to do. Left out are what a person uploaded (only
+that person can look into it), `outdated` for a source that has ended, and a source without a system, which has its own entry. `isMailed` (`mail/texts.ts`) keeps both kinds out of the mail.
+
 **It compiles nothing inside a request.** `VersionTexts` (`version-texts.ts`) looks at the open versions one after the other, behind the
 requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then has the older texts and `complete: false`; the client asks again.
 - What is kept counts for its head and `DocumentApprovals.recordsAt(head)`: an update of one branch does not make the others old. After a click on „Gilt weiterhin“
@@ -37,5 +42,5 @@ poll loads no model. No address names a place.
 
 **The ids of the mail** (`Found.ids`) leave the version of a text out, or a new scenario would make every text new.
 
-Tests: `waiting.test.ts` (what is listed and what makes it go, over REST), `waiting-versions.test.ts`, `waiting-speed.test.ts` (500 documents, 50 proposals,
+Tests: `knowledge-updates.test.ts` (sources to look after), `waiting.test.ts` (what is listed and what makes it go, over REST), `waiting-versions.test.ts`, `waiting-speed.test.ts` (500 documents, 50 proposals,
 four scenarios, with the answers about the proposals in the database, as an install has them).

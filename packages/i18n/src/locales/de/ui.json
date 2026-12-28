@@ -9779,7 +9779,8 @@
       "knowledge": "Wissensquellen ohne System",
       "question": "Offene Rückfragen",
       "report": "Hinweise von Lesern",
-      "revised": "Zusammen mit dem Schritt geändert"
+      "revised": "Zusammen mit dem Schritt geändert",
+      "update": "Wissensquellen: Aktualisierung"
     },
     "kindOfAny": {
       "changed": "Schritt oder System geändert, Text prüfen",
@@ -9794,7 +9795,7 @@
     "otherDepartment_other": "In Ihrer Abteilung <open>{{name}}</open> warten {{count}} Einträge.",
     "page": {
       "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
-      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, deren System es nicht mehr gibt",
+      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, die kein System mehr haben oder zu aktualisieren sind",
       "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
     },
     "question": {
@@ -9839,6 +9840,11 @@
         "systems": "Anleitungen zu Systemen",
         "tests": "Testfälle"
       }
+    },
+    "update": {
+      "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
+      "failed": "Die Aktualisierung vom {{date}} ist gescheitert.",
+      "outdated": "Zuletzt aktualisiert am {{date}}, möglicherweise veraltet."
     }
   },
   "wordImport": {

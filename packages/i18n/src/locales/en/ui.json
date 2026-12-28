@@ -9779,7 +9779,8 @@
       "knowledge": "Knowledge sources without a system",
       "question": "Requested changes",
       "report": "Reports from readers",
-      "revised": "Changed together with the step"
+      "revised": "Changed together with the step",
+      "update": "Knowledge sources: update"
     },
     "kindOfAny": {
       "changed": "Step or system changed, check the text",
@@ -9794,7 +9795,7 @@
     "otherDepartment_other": "{{count}} items wait in your department <open>{{name}}</open>.",
     "page": {
       "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
-      "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources whose system no longer exists",
+      "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources that have no system any more or need an update",
       "version": "Nothing is approved in this version. Open main or a scenario."
     },
     "question": {
@@ -9839,6 +9840,11 @@
         "systems": "System guides",
         "tests": "Test cases"
       }
+    },
+    "update": {
+      "decide": "A new state has been waiting for a decision since {{date}}.",
+      "failed": "The update of {{date}} failed.",
+      "outdated": "Last updated on {{date}}, possibly out of date."
     }
   },
   "wordImport": {

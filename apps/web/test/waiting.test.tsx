@@ -389,6 +389,39 @@ describe("Prüfung", () => {
     expect(given.asked.some((url) => url.endsWith("/count"))).toBe(false);
   });
 
+  test("a knowledge source to look after says why and since when, and leads to where it is settled", async () => {
+    const update = (source: string, name: string, change: object): WaitingEntry =>
+      ({
+        ...{ kind: "update", ref: null, department: null, source, name },
+        ...{ element: "element:erp", why: "failed", since: "2026-11-03T08:00:00.000Z" },
+        ...change,
+      }) as WaitingEntry;
+    const THIRD = SECOND.replace(/.$/, "9");
+    const FOURTH = SECOND.replace(/.$/, "8");
+    const given = server({
+      answer: {
+        entries: [
+          update(FIRST, "Wiki", {}),
+          update(SECOND, "Handbuch", { why: "decide" }),
+          update(THIRD, "Schulung", { why: "outdated", element: "element:gibtsnicht" }),
+          update(FOURTH, "Portal", { why: "decide", element: "element:gibtsnicht" }),
+        ],
+      },
+    });
+    await open("/r/main/review/waiting", session({ role: "expert", departments: [] }), given);
+    await screen.findByText("Wissensquellen: Aktualisierung");
+    const page = document.body.textContent;
+    expect(page).toContain("Die Aktualisierung vom 03.11.2026 ist gescheitert.");
+    expect(page).toContain("Seit 03.11.2026 wartet ein neuer Stand auf eine Entscheidung.");
+    expect(page).toContain("Zuletzt aktualisiert am 03.11.2026, möglicherweise veraltet.");
+    const target = (name: string) =>
+      screen.getByRole("link", { name: `Ansehen: ${name}` }).getAttribute("href");
+    expect(target("Wiki")).toBe("/r/main/e/element%3Aerp");
+    // This version does not have its system: its pages are there all the same.
+    expect(target("Schulung")).toBe(`/r/main/e/knowledge/${THIRD}`);
+    expect(target("Portal")).toBe(`/r/main/e/knowledge/${FOURTH}?prepared=true`);
+  });
+
   test("a knowledge source without a system is moved to one of the open version, or deleted", async () => {
     const user = userEvent.setup();
     const homeless = (source: string, name: string): WaitingEntry => ({

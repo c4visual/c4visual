@@ -1116,6 +1116,8 @@ export {
 } from "./value-stream-reports";
 export {
   DOCUMENT_LISTS,
+  KNOWLEDGE_UPDATE_REASONS,
+  KnowledgeUpdateReason,
   UnconfirmedPlace,
   WAITING_KINDS,
   WaitingCountResponse,
