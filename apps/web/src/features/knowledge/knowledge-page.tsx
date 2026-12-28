@@ -609,7 +609,9 @@ function PageText(props: {
       ),
     [links, currentRef, reading],
   );
-  const isScan = page.lost.some(({ code }) => code === "scanned");
+  const isLost = (code: KnowledgeLost["code"]) => page.lost.some((one) => one.code === code);
+  // What a scanner has read itself is found by the search, but not certain.
+  const scan = isLost("recognised-text") ? "recognised" : isLost("scanned") ? "scan" : undefined;
   if (page.unread !== null)
     return (
       <p className="m-0 text-sm">
@@ -619,7 +621,7 @@ function PageText(props: {
     );
   return (
     <>
-      {isScan && <p className="m-0 mb-4 text-sm">{t("knowledge.page.scan")}</p>}
+      {scan !== undefined && <p className="m-0 mb-4 text-sm">{t(`knowledge.page.${scan}`)}</p>}
       {page.text.trim() === "" ? (
         <p className="m-0 text-sm text-text-muted">{t("knowledge.page.noText")}</p>
       ) : (
