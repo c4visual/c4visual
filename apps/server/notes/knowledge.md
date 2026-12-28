@@ -1,7 +1,7 @@
 # Knowledge sources (ADR-0053, #660)
 
 `knowledge/` and `routes/knowledge.ts`: documentation about a system or module that others wrote. App data in PostgreSQL, never in git, the compile or
-an export. **No route brings content in yet**: that is for the jobs of the knowledge container (#659). Tests hand pages to
+an export. Content comes in through the jobs of the knowledge container (#659) only. Tests hand pages to
 `app.knowledgeEntrance`.
 
 **One entrance** (`entrance.ts`), whoever prepares: `open` a state, `addPicture`, `addBatch` with numbers from 1, `end`; then an Expert
@@ -54,6 +54,15 @@ along are written down by name, which bars nothing. **Where only the place fits*
 original, never a title), because one changed word must not bring back unnoticed what somebody took out for a name or a secret. What is in use as it is, somebody has decided on: not named again.
 `prepared` takes a page out of the state nobody has decided on. `end` lets go of pictures no page shows: they come before their page, and that may have been left out. A source that is moved takes along what was
 taken out below its old system, and leaves behind what was taken out below the new one.
+
+**A dictionary** (`dictionary.ts`, #664): the list of all tables and columns of a system, a source of the kind `dictionary`, one per system, never of a module. Answers, states, deletion, `readable` and `use` are those above; only
+the content differs: `knowledge_tables` with one row per database table (the columns as one value, their folded names with a GIN index) and `knowledge_state_tables`, as content and tree above. One row per column would be ten times the rows and
+twice the disk (#658).
+- `addTables` is its `addBatch`: same numbers, same `within`. Tables first, then one part with what the reader left out. Too many columns (`C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS`) or a file nobody can use ends the state as `failed`, never as
+  stopped: half a list would look like a whole one. The page learns why from `maintenance.failed`.
+- The key of a table is made of database, schema and name as written, so two that differ in upper and lower case are two tables, and the address survives a new upload. Only the search folds.
+- `placeDictionaryFile` answers before a byte is sent and confirms both answers for this very file; the bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
+- "Not in the uploaded list" is never "missing in the database" (ADR-0053 §9): the search has no word for it, the page and MCP must.
 
 **Locks**, always in this order (`rows.ts`): the source, its system (`lockRoot`: batches beside each other, taking a page out alone), its states by their id, pages by theirs, the running totals. The
 source is locked `for no key update`, never `for update`: the foreign key of each new page looks at its row, and the two would wait for each other. `knowledge-postgres.test.ts` holds this;

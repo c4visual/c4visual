@@ -14,5 +14,8 @@
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
 - **A source whose system is gone** has no page to stand on: `homeless-source.tsx` moves or deletes it in [„Zu erledigen“](what-waits.md).
+- **The data dictionary** (`dictionary.tsx`, #664): the kind „Datenbankschema“ is offered on a system without one. Its card has „Liste einlesen“ while the container is connected and nothing is prepared; the dialog
+  asks both questions again (`questions.tsx`, shared with the naming) with the last answers filled in, because they are confirmed for this very file. A file that broke off is sent up to three times from the page, which
+  still has it. While something is `filling` the list asks again every 3 s. The tables themselves are read with #666.
 - **A failed reload keeps the list** and the dialog somebody is writing in.
-- Tests: `test/knowledge-sources.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
+- Tests: `test/knowledge-sources.test.tsx`, `test/knowledge-dictionary.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.

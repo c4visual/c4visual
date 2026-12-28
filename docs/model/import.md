@@ -577,6 +577,19 @@ reads without renaming a column (capitals do not matter):
   same file adds. A department's import of local tools does not read it: schemas are the
   catalog's.
 
+#### All tables and columns of a system
+
+The sheet above maps the few tables the model describes. So that every field can be looked up, an Expert brings the whole
+list in as a [knowledge source](../operate/customization.md#knowledge-sources) of the system: on its page „Wissensquelle anlegen“ with the kind
+„Database schema“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
+
+- **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx`, `.xls` and `.ods` with at most 300,000 columns. The headers are those of the sheet above;
+  only the table and the column are needed. Database, schema, data type, key and description are kept too, everything else is ignored and named.
+- **Every row counts,** also without a key and without „Maps“.
+- **The queries below without their last filter:** leave out the line `AND … TABLE_NAME IN (…)`, and all tables of the schema come out. For several schemas or databases, put the results into one file.
+- **The list need not be complete.** The tables of the modules in use and all your own ones are enough. The number of rows may help you to choose them; it is never brought in.
+- **A new list replaces the old one** as a whole, after a preview of what is new, changed and gone.
+
 #### Filter queries
 
 Each query lists the columns of the named tables with the composed data type and the key flag
