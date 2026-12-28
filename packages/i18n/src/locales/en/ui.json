@@ -2016,7 +2016,7 @@
         "title": "Discard the draft?"
       },
       "errors": {
-        "changed": "This draft has changed meanwhile, for example in another tab. Look again at what is sent.",
+        "changed": "The draft, the text or the process has changed meanwhile. Look again at what is sent.",
         "failed": "That did not work. Try again.",
         "forbidden": "You may not write this document here.",
         "full_busy": "Drafts for others are being made right now. Try again in a few minutes.",
@@ -2100,6 +2100,9 @@
       "notice": {
         "changes": "what has changed there since the approval",
         "confirm": "The files and the note hold no personal or customer data that I may not pass on.",
+        "confirmText": "The present text holds no personal or customer data that I may not pass on.",
+        "confirmTextFiles": "The present text, the files and the note hold no personal or customer data that I may not pass on.",
+        "confirmTextNote": "The present text and the note hold no personal or customer data that I may not pass on.",
         "count": "Counting the tokens already sends this content.",
         "element": "the system or interface with its name and description",
         "files": "the files above with their names",

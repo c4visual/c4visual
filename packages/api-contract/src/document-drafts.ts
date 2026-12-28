@@ -4,7 +4,7 @@ import { DocumentKeySchema } from "./documents";
 import { DocumentTargetKeySchema, StepId } from "./edits";
 import { PictureHash, UploadedPicture } from "./pictures";
 import { UiLocale } from "./preferences";
-import { IsoDateTime, WritableRef } from "./primitives";
+import { CommitId, IsoDateTime, WritableRef } from "./primitives";
 import { DocumentDraftBlock } from "./value-stream-reports";
 import { InvalidWordFileReason, WordLost } from "./word-files";
 
@@ -179,10 +179,12 @@ export type DocumentDraftFile = z.infer<typeof DocumentDraftFile>;
 /**
  * Body of `startDocumentDraft`: from here on the files, the note, the document's text and the facts of the model go to
  * the provider. `confirmed`: the person has read what is sent and that nothing in it may not be shared. `files` and
- * `pictures` say what they read about: when the draft holds other files by now, or no such picture, the answer is
- * `conflict` and nothing is sent.
+ * `pictures` say what they read about, and `commit` in which version: when the draft holds other files by now, or no such
+ * picture, or the ref has moved, so that another text or process would go out, the answer is `conflict` and nothing is
+ * sent.
  */
 export const StartDocumentDraftRequest = z.strictObject({
+  commit: CommitId,
   /** All files of the draft, by their ids. */
   files: z.array(z.uuid()).max(DOCUMENT_DRAFT_LIMITS.files),
   note: z.string().max(DOCUMENT_DRAFT_LIMITS.note),

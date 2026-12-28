@@ -17,6 +17,7 @@ import {
 } from "../../../packages/import/test/word-fixtures.ts";
 import type { defaultAiSettings } from "../src/ai/defaults.ts";
 import type { DocumentDraftLimits } from "../src/ai/document-draft.ts";
+import { DraftRuns } from "../src/ai/draft-runs.ts";
 import { InterviewAnthropic } from "../src/ai/interview-anthropic.ts";
 import { readAiSettings } from "../src/ai/settings.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -183,6 +184,7 @@ const STEP: DocumentDraftSubject = {
 };
 const REVISION: DocumentDraftSubject = { document: "document:einkauf.anleitung" };
 const START = {
+  commit: "0".repeat(40),
   note: "",
   files: [] as string[],
   pictures: [] as string[],
@@ -216,13 +218,20 @@ async function added(...args: Parameters<typeof add>): Promise<DocumentDraftFile
   expect(response.statusCode, response.body).toBe(201);
   return ROUTES.addDocumentDraftFile.response.parse(response.json());
 }
-/** With the files the draft has now, as a page that has just loaded it. */
+async function commitOf(server: TestServer, cookie: string, ref: string): Promise<string> {
+  const { refs } = ROUTES.refs.response.parse(
+    (await call(server, cookie, "GET", ROUTES.refs.path)).json(),
+  );
+  return refs.find((one) => one.name === ref)?.commit ?? "0".repeat(40);
+}
+/** With the files the draft has now and the version as it is, as a page that has just loaded both. */
 async function start(server: TestServer, cookie: string, id: string, change: object = {}) {
   const shown = (
     await call(server, cookie, "GET", `${URL}/${id}`)
   ).json() as Partial<DocumentDraft>;
   const files = (shown.files ?? []).map((file) => file.id);
-  return call(server, cookie, "POST", `${URL}/${id}/start`, { ...START, files, ...change });
+  const commit = await commitOf(server, cookie, shown.ref ?? "main");
+  return call(server, cookie, "POST", `${URL}/${id}/start`, { ...START, commit, files, ...change });
 }
 /** Starts the draft and waits for its end. */
 async function made(
@@ -561,6 +570,18 @@ describe("nothing is sent", () => {
     expect((await made(server, cookie, id, { files: [second.id, first.id] })).state).toBe("ready");
   });
 
+  test("when the text or the process is another version's than the person confirmed", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie, REVISION, "scenario/neu");
+    const response = await start(server, cookie, id, {
+      commit: await commitOf(server, cookie, "main"),
+    });
+    expect([response.statusCode, response.json().code]).toEqual([409, "conflict"]);
+    expect(provider.requests).toEqual([]);
+    expect((await call(server, cookie, "GET", `${URL}/${id}`)).json().state).toBe("open");
+    expect((await made(server, cookie, id)).state).toBe("ready");
+  });
+
   test("when a confirmed picture is not in the draft", async () => {
     const { server, provider, cookie } = await world();
     const id = await opened(server, cookie);
@@ -676,6 +697,104 @@ describe("a draft that does not come", () => {
     ready({ model: MODEL, max_tokens: 16_000, messages: [{ role: "user", content: "x" }] });
     await server.app.draftRuns.settled();
     expect(provider.requests).toEqual([]);
+  });
+
+  test.each([
+    ["the main switch", { enabled: false }],
+    ["the switch of the drafts", { documentDraftsEnabled: false }],
+  ])(
+    "%s goes off: the running call ends, and the person can still discard the draft",
+    async (_, change) => {
+      let arrived = () => {};
+      const waiting = new Promise<void>((resolve) => {
+        arrived = resolve;
+      });
+      // Never answers.
+      const { server, cookie } = await world({ generation: () => arrived() });
+      const id = await opened(server, cookie, REVISION);
+      expect((await start(server, cookie, id)).statusCode).toBe(200);
+      await waiting;
+      const admin = await sessionFor(server, [{ role: "admin" }]);
+      const settings = { ...(await readAiSettings(server.db, MODEL)), ...change };
+      const saved = await server.app.inject({
+        method: "PUT",
+        url: ROUTES.updateAiSettings.path,
+        headers: { cookie: admin.cookie, "content-type": "application/json" },
+        payload: JSON.stringify(settings),
+      });
+      expect(saved.statusCode, saved.body).toBe(200);
+      await server.app.draftRuns.settled();
+      expect((await call(server, cookie, "GET", `${URL}/${id}`)).json()).toMatchObject({
+        state: "failed",
+        failure: { reason: "disabled" },
+      });
+      // What it read counts, and what it can have written; the rest of the reservation went back.
+      const [ended] = await server.db.select().from(aiBudgetCalls);
+      expect(ended).toMatchObject({ state: "settled", actualUsage: { inputTokens: 1200 } });
+      expect(ended?.chargedTokens).toBeLessThan(ended?.reservedTokens ?? 0);
+      expect((await call(server, cookie, "GET", URL)).json().drafts).toMatchObject([{ id }]);
+      expect((await call(server, cookie, "DELETE", `${URL}/${id}`)).statusCode).toBe(204);
+    },
+  );
+
+  test("one that reads as running without a call is interrupted, and holds no place of the others", async () => {
+    const { server, cookie } = await world({ limits: { runningInAll: 1 } });
+    const lost = await opened(server, cookie, REVISION);
+    const running = () =>
+      server.db.update(documentDrafts).set({ state: "running" }).where(eq(documentDrafts.id, lost));
+    // The install's only place and the person's own.
+    await running();
+    const other = await sessionFor(server, [{ role: "keyuser", department: "einkauf" }]);
+    const second = await opened(server, other.cookie, REVISION);
+    expect((await made(server, other.cookie, second)).state).toBe("ready");
+    await running();
+    const interrupted = { state: "failed", failure: { reason: "interrupted" } };
+    expect((await call(server, cookie, "GET", `${URL}/${lost}`)).json()).toMatchObject(interrupted);
+    await running();
+    await server.app.draftRuns.prune();
+    expect(
+      await server.db.select().from(documentDrafts).where(eq(documentDrafts.id, lost)),
+    ).toMatchObject([interrupted]);
+    expect((await made(server, cookie, lost)).state).toBe("ready");
+  });
+
+  test("the end of a call is stored again when the database did not take it", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie, REVISION);
+    await server.db.update(documentDrafts).set({ state: "running" });
+    let failures = 2;
+    const db = new Proxy(server.db, {
+      get(target, key) {
+        if (key !== "update") return Reflect.get(target, key).bind?.(target);
+        return (table: typeof documentDrafts) => {
+          if (table === documentDrafts && failures-- > 0) throw new Error("the connection is gone");
+          return target.update(table);
+        };
+      },
+    });
+    const errors: string[] = [];
+    const runs = new DraftRuns({
+      db,
+      anthropic: new InterviewAnthropic({ apiKey: KEY, fetch: provider.fetch }),
+      log: { error: (_, message) => errors.push(message), info: () => {} },
+      signal: new AbortController().signal,
+      retriesMs: [1, 1],
+    });
+    runs.run(id, {
+      sendsFiles: false,
+      request: async () => ({
+        model: MODEL,
+        max_tokens: 16_000,
+        stream: true,
+        messages: [{ role: "user", content: "x" }],
+      }),
+      parse: () => ({ name: "", markdown: "Text\n", contradictions: [], unplaced: [] }),
+    });
+    await runs.settled();
+    expect(errors).toHaveLength(2);
+    expect(await server.db.select().from(documentDrafts)).toMatchObject([
+      { state: "ready", result: { markdown: "Text\n" } },
+    ]);
   });
 
   test("one at a time for a person, a few for the install", async () => {
@@ -863,5 +982,14 @@ describe("the mark „Mit KI entworfen“", () => {
     const { server, cookie } = await world();
     await mark(server, cookie, "document:einkauf.frueher", text);
     expect((await shown(server, cookie)).aiDraft).toBe(true);
+  });
+
+  test("says nothing about another department's document with the same text", async () => {
+    const { server, cookie } = await world();
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    // Keys no version has: of another department and of the catalog.
+    await mark(server, expert.cookie, "document:vertrieb.frueher", text);
+    await mark(server, expert.cookie, "document:frueher", text);
+    expect((await shown(server, cookie)).aiDraft).toBe(false);
   });
 });

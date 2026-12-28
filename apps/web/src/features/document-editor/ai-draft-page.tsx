@@ -29,7 +29,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { callApi } from "../../lib/api";
+import { callApi, refQueryKey, useSession } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
 import { useOffersAiDrafts } from "../documents/ai-draft-links";
@@ -87,7 +87,10 @@ export function AiDraftPage(props: {
   const [made, setMade] = useState<string>();
   const kind = refKind(currentRef);
   const draft = useQuery({ ...documentDraftQuery(draftId ?? ""), enabled: draftId !== undefined });
-  const drafts = useQuery({ ...documentDraftsQuery, enabled: offers });
+  const inThisKind = kind === "main" || kind === "scenario";
+  // Also while drafts are switched off: files that wait can be deleted before their time is over.
+  const mayHave = useSession().data?.role !== "viewer";
+  const drafts = useQuery({ ...documentDraftsQuery, enabled: inThisKind && mayHave });
   const kept = useKeptAiDrafts();
   const subject = draft.data?.subject;
   const document =
@@ -117,8 +120,41 @@ export function AiDraftPage(props: {
       </Panel>
     </>
   );
-  if (kind !== "main" && kind !== "scenario") return message(t("documents.aiDraft.notHere"));
-  if (!offers) return message(t("documents.aiDraft.off"));
+  if (!inThisKind) return message(t("documents.aiDraft.notHere"));
+  // The version its text and process are confirmed in is the draft's own.
+  if (draft.data !== undefined && draft.data.ref !== currentRef)
+    return (
+      <Navigate
+        to="/r/$ref/instructions/draft"
+        params={{ ref: draft.data.ref }}
+        search={{ draft: draft.data.id }}
+        replace
+      />
+    );
+  const onServer = drafts.data?.drafts ?? [];
+  const known = new Set(onServer.map(({ id }) => id));
+  // Without the server's list nobody knows which ones only this browser has.
+  const keptHere = drafts.isSuccess ? (kept.data ?? []).filter(({ id }) => !known.has(id)) : [];
+  if (!offers && draft.data?.state !== "ready")
+    return (
+      <>
+        {header}
+        <div className="flex flex-col gap-4">
+          <Panel>
+            <PanelMessage>{t("documents.aiDraft.off")}</PanelMessage>
+          </Panel>
+          {compiled.data !== undefined && onServer.length + keptHere.length > 0 && (
+            <OwnDrafts
+              drafts={onServer}
+              kept={keptHere}
+              compiled={compiled.data}
+              currentRef={currentRef}
+              off
+            />
+          )}
+        </div>
+      </>
+    );
   if (draft.isError)
     return message(
       isDraftGone(draft.error) ? t("documents.aiDraft.errors.gone") : draftProblem(t, draft.error),
@@ -126,7 +162,7 @@ export function AiDraftPage(props: {
     );
   if (
     compiled.data === undefined ||
-    drafts.isPending ||
+    (mayHave && drafts.isPending) ||
     (draftId !== undefined && draft.data === undefined)
   )
     return (
@@ -141,11 +177,7 @@ export function AiDraftPage(props: {
       </>
     );
   if (draft.data?.state === "ready") return <OpenDraft draft={draft.data} />;
-  const onServer = drafts.data?.drafts ?? [];
   const others = onServer.filter(({ id }) => id !== draftId);
-  const known = new Set(onServer.map(({ id }) => id));
-  // Without the server's list nobody knows which ones only this browser has.
-  const keptHere = drafts.isSuccess ? (kept.data ?? []).filter(({ id }) => !known.has(id)) : [];
   return (
     <>
       {header}
@@ -226,6 +258,8 @@ function OwnDrafts(props: {
   readonly kept: readonly KeptAiDraft[];
   readonly compiled: Compiled;
   readonly currentRef: string;
+  /** Drafts are switched off: one that is not ready cannot go on and is only discarded. */
+  readonly off?: boolean;
 }) {
   const { t } = useTranslation();
   const discard = useDiscardDraft();
@@ -245,17 +279,21 @@ function OwnDrafts(props: {
               time={draft.createdAt}
               state={draft.state}
               onDiscard={() => setAsked(draft.id)}
-              open={(label, shown) => (
-                <Link
-                  to="/r/$ref/instructions/draft"
-                  params={{ ref: draft.ref }}
-                  search={{ draft: draft.id }}
-                  aria-label={label}
-                  className="no-underline"
-                >
-                  {shown}
-                </Link>
-              )}
+              open={
+                props.off === true && draft.state !== "ready"
+                  ? undefined
+                  : (label, shown) => (
+                      <Link
+                        to="/r/$ref/instructions/draft"
+                        params={{ ref: draft.ref }}
+                        search={{ draft: draft.id }}
+                        aria-label={label}
+                        className="no-underline"
+                      >
+                        {shown}
+                      </Link>
+                    )
+              }
             />
           );
         })}
@@ -301,7 +339,7 @@ function DraftRow(props: {
   readonly time: string;
   readonly state: DocumentDraftSummary["state"] | "browser";
   /** The link to it, by its accessible name and what it shows. */
-  readonly open: (label: string, shown: string) => ReactElement;
+  readonly open: ((label: string, shown: string) => ReactElement) | undefined;
   readonly onDiscard: () => void;
 }) {
   const { t } = useTranslation();
@@ -323,12 +361,14 @@ function DraftRow(props: {
       <Chip tone={state === "ready" ? "ok" : "neutral"}>
         {t(`documents.aiDraft.list.state.${state}`)}
       </Chip>
-      <Button asChild className="min-h-9">
-        {props.open(
-          t("documents.aiDraft.list.openNamed", { name }),
-          t("documents.aiDraft.list.open"),
-        )}
-      </Button>
+      {props.open !== undefined && (
+        <Button asChild className="min-h-9">
+          {props.open(
+            t("documents.aiDraft.list.openNamed", { name }),
+            t("documents.aiDraft.list.open"),
+          )}
+        </Button>
+      )}
       <Button
         className="min-h-9"
         aria-label={t("documents.aiDraft.list.discardNamed", { name })}
@@ -419,7 +459,11 @@ function DraftForm(props: {
   const [without, setWithout] = useState<ReadonlySet<string>>(
     () => new Set(draft === undefined ? [] : hashesLeftOut(draft)),
   );
-  const [confirmed, setConfirmed] = useState(false);
+  // The version whose text and process were confirmed: another one is confirmed anew.
+  const { commit } = compiled;
+  const [confirmedAt, setConfirmedAt] = useState<string>();
+  const confirmed = confirmedAt === commit;
+  const setConfirmed = (yes: boolean) => setConfirmedAt(yes ? commit : undefined);
   const [reading, setReading] = useState<string>();
   const [problems, setProblems] = useState<readonly string[]>([]);
   const picker = useRef<HTMLInputElement>(null);
@@ -511,6 +555,7 @@ function DraftForm(props: {
       return callApi(ROUTES.startDocumentDraft, {
         params: { id },
         body: {
+          commit,
           note,
           files: files.map((file) => file.id),
           pictures: pictures.map(({ hash }) => hash).filter((hash) => !without.has(hash)),
@@ -524,10 +569,13 @@ function DraftForm(props: {
       props.onDraft(started.id);
     },
     onError: async (error) => {
-      // Other files than this page showed, or it runs already: shown as it is now, and confirmed anew.
+      // Other files or another version than this page showed, or it runs already: shown as it is now, and confirmed anew.
       if (isConflict(error) && opened.current !== undefined) {
         setConfirmed(false);
-        await refresh(opened.current).catch(() => undefined);
+        await Promise.all([
+          refresh(opened.current).catch(() => undefined),
+          queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) }),
+        ]);
       }
       // Made, but not started: the next click goes on with it.
       if (opened.current !== undefined && draft === undefined) props.onDraft(opened.current);
@@ -756,7 +804,15 @@ function DraftForm(props: {
       </Panel>
       <AiNotice
         sent={sent}
-        confirm={t("documents.aiDraft.notice.confirm")}
+        confirm={t(
+          !revises
+            ? "documents.aiDraft.notice.confirm"
+            : sendsFile
+              ? "documents.aiDraft.notice.confirmTextFiles"
+              : note.trim() === ""
+                ? "documents.aiDraft.notice.confirmText"
+                : "documents.aiDraft.notice.confirmTextNote",
+        )}
         confirmed={confirmed}
         disabled={busy}
         onConfirm={setConfirmed}

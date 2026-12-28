@@ -12,12 +12,16 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
 - **`DraftRuns`** (`draft-runs.ts`) makes the call for a row and stores its end, also for the test cases of #578 (`use`): `begin` holds the limits (one running
   draft per person, three per install), `run` directly after it counts, calls and parses, `stop` ends the call of a draft that is gone. The provider tells the output only at the
   end, so `endedUsage` counts the whole input and more output than a model writes in that time; the rest of the reservation goes back.
+- **Switched off** (the main or the drafts' switch, `ai-settings.ts`): `switchedOff` ends every running call, counted like a discarded one, and the drafts read as `disabled`. Reading and
+  discarding the own drafts works without the switch.
+- **No row stays `running` without a call.** The end of a call is stored again a few times (`RETRIES_MS`). What reads as running without a call in this process (`isMade`) is
+  interrupted by `begin`, by whoever reads it (`endLost`) and by the prune, always under `DRAFTS_LOCK`. So `run` has to follow `begin` at once.
 - **Rights** are `authorizeChange` with `propose` on a path in the document's folder, at the opening, again at the start, and for each text that is marked.
 - **Files** (`draft-files.ts`) are told by their content. A ZIP or an old Office file goes to the Word reader of the imports (`ImportReader.readWord`) and is
   kept as text and pictures only. A PDF is kept and sent as it is: here only a marker for encryption in its trailer and a missing end are found. Everything else
   the provider finds, at the count request: `files_refused`, which is no failure for the admin's page. Pages are never counted, so „too long“ is the token
   limit after the count (`budget`).
-- **What is confirmed is what is sent:** the start names the files and pictures the notice showed; `begin` compares them in its transaction (`requireConfirmed`), after the row is
+- **What is confirmed is what is sent:** the start names the commit whose text and process the notice was about, and the files and pictures it showed; another commit is refused, and `begin` compares the files in its transaction (`requireConfirmed`), after the row is
   `running`, since from there on nothing joins the draft or leaves it. Anything else is `conflict`: the page loads the draft again and asks anew.
 - **What of the pictures is sent:** only those the person chose. Of another one neither the content nor the description goes out, nor the name of its picture file; the
   choice is stored with the start (`chosen`), so a second try begins with it. `draftPicturesSent` (`packages/api-contract`, the page asks it too) picks of the chosen ones: in
@@ -31,7 +35,7 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
 - **Each start is a draft of its own for the ledger** (a new accounting id), so a second try is not refused for what the first one used.
 - **Saving is the normal save.** Before it the web sends `keepDraftPictures` (pictures into the store) and `markAiTexts` (key and text). The mark is
   the text's git content id with the document's key, so nothing in the write path knows of it. `aiTextsAmong` answers for `documentText` and
-  `documentVersions`; a mark under a key that the version no longer has belongs to a renamed document. #578 uses the same route.
+  `documentVersions`; a mark under a key that the version no longer has belongs to a renamed document of the same department. #578 uses the same route.
 - **Gone after 24 hours at the latest:** a draft lives 23 hours, the prune runs every half hour and at startup.
 - **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs five fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
   sends nothing. A changed instruction, schema or context is measured again.

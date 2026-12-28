@@ -2,12 +2,13 @@
 // `document_drafts`, in the background, on the ledger as `draft`. What it answers or why it failed is stored in the row.
 
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   DOCUMENT_DRAFT_LIMITS,
   type DocumentDraftFailure,
   type DocumentDraftFullDetails,
 } from "@c4visual/api-contract";
-import { and, eq, gt, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { documentDrafts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
@@ -57,6 +58,8 @@ export interface DraftRunsDeps {
   readonly signal: AbortSignal;
   readonly limits?: { readonly running: number; readonly runningInAll: number };
   readonly now?: () => Date;
+  /** `RETRIES_MS`, which tests make short. */
+  readonly retriesMs?: readonly number[];
 }
 
 export interface DraftCall<T> {
@@ -68,6 +71,11 @@ export interface DraftCall<T> {
   readonly sendsFiles: boolean;
 }
 
+/** Why a call is ended whose draft stays: an admin switched the drafts off. */
+const SWITCHED_OFF = Symbol("switched off");
+/** The waits before the end of a draft is stored again, when the database did not take it. */
+const RETRIES_MS = [1_000, 5_000, 20_000] as const;
+
 export class DraftRuns {
   private readonly deps: DraftRunsDeps;
   private readonly limits: { readonly running: number; readonly runningInAll: number };
@@ -76,6 +84,8 @@ export class DraftRuns {
     string,
     { readonly abort: AbortController; done: Promise<void> }
   >();
+  /** Set running by {@link begin}, their call about to be made by {@link run}. */
+  private readonly starting = new Set<string>();
 
   constructor(deps: DraftRunsDeps) {
     this.deps = deps;
@@ -89,7 +99,7 @@ export class DraftRuns {
   /**
    * Sets a draft running, with what belongs to this start. One at a time for a person, a few for the install: interviews
    * share the provider's limits with them. `check` runs once it is set and before that is stored: from there on nothing
-   * joins the draft or leaves it, and what it throws leaves the draft as it was.
+   * joins the draft or leaves it, and what it throws leaves the draft as it was. {@link run} has to follow at once.
    *
    * @throws ApiProblem `conflict` when it runs already, `document_draft_full` (`running`, `busy`)
    */
@@ -98,8 +108,9 @@ export class DraftRuns {
     set: Partial<Pick<DraftRow, "note" | "base" | "subject">>,
     check?: (tx: Database) => Promise<void>,
   ): Promise<DraftRow> {
-    return this.deps.db.transaction(async (tx) => {
+    const begun = this.deps.db.transaction(async (tx) => {
       await tx.execute(DRAFTS_LOCK);
+      await this.interruptLost(tx);
       const others = await tx
         .select({ id: documentDrafts.id, createdBy: documentDrafts.createdBy })
         .from(documentDrafts)
@@ -118,8 +129,46 @@ export class DraftRuns {
         .returning();
       if (started === undefined) throw draftRunning();
       await check?.(tx);
+      // Before anybody else can read the row as running.
+      this.starting.add(row.id);
       return started;
     });
+    return begun.catch((error: unknown) => {
+      this.starting.delete(row.id);
+      throw error;
+    });
+  }
+
+  /**
+   * Whether one of `rows` reads as running although this process makes no call for it: its end could not be stored. Then
+   * it is interrupted now, so it can be started again and holds no place of the others; the caller reads anew.
+   */
+  async endLost(rows: readonly Pick<DraftRow, "id" | "state">[]): Promise<boolean> {
+    if (!rows.some(({ id, state }) => state === "running" && !this.isMade(id))) return false;
+    await this.deps.db.transaction(async (tx) => {
+      await tx.execute(DRAFTS_LOCK);
+      await this.interruptLost(tx);
+    });
+    return true;
+  }
+
+  private isMade(id: string): boolean {
+    return this.calls.has(id) || this.starting.has(id);
+  }
+
+  /** Under {@link DRAFTS_LOCK}: so no draft is set running between the look and the update. */
+  private async interruptLost(tx: Database): Promise<void> {
+    const running = await tx
+      .select({ id: documentDrafts.id })
+      .from(documentDrafts)
+      .where(eq(documentDrafts.state, "running"));
+    const lost = running.map(({ id }) => id).filter((id) => !this.isMade(id));
+    if (lost.length === 0) return;
+    await tx
+      .update(documentDrafts)
+      .set({ state: "failed", failure: { reason: "interrupted" } })
+      .where(and(inArray(documentDrafts.id, lost), eq(documentDrafts.state, "running")));
+    this.deps.log.info({ drafts: lost.length }, "drafts without a call ended");
   }
 
   /** Makes the call for a draft that {@link begin} set running; returns at once. */
@@ -127,11 +176,17 @@ export class DraftRuns {
     const abort = new AbortController();
     const done = this.work(id, call, abort.signal).finally(() => this.calls.delete(id));
     this.calls.set(id, { abort, done });
+    this.starting.delete(id);
   }
 
   /** Ends the call of a draft that is gone. What it used until now counts, the rest goes back to the limits. */
   stop(id: string): void {
     this.calls.get(id)?.abort.abort();
+  }
+
+  /** Ends every call when an admin switches the drafts off: counted like a discarded one, the draft reads as `disabled`. */
+  switchedOff(): void {
+    for (const { abort } of this.calls.values()) abort.abort(SWITCHED_OFF);
   }
 
   /** Waits for the calls of this process: before the database closes, and in tests. */
@@ -147,13 +202,17 @@ export class DraftRuns {
       .where(eq(documentDrafts.state, "running"));
   }
 
-  /** Deletes the drafts whose time is over, of every use; how many. */
+  /** Deletes the drafts whose time is over, of every use, and ends those without a call; how many it deleted. */
   async prune(): Promise<number> {
     const gone = await this.deps.db
       .delete(documentDrafts)
       .where(lte(documentDrafts.expiresAt, this.now()))
       .returning({ id: documentDrafts.id });
     for (const { id } of gone) this.stop(id);
+    await this.deps.db.transaction(async (tx) => {
+      await tx.execute(DRAFTS_LOCK);
+      await this.interruptLost(tx);
+    });
     return gone.length;
   }
 
@@ -171,23 +230,33 @@ export class DraftRuns {
       log.error({ err: error, draft: id }, "draft failed");
       ended = { failure: { reason: "provider" } };
     }
-    if (discarded.aborted) return;
-    try {
-      // A draft that was deleted meanwhile has no row any more.
-      await db
-        .update(documentDrafts)
-        .set(
-          "failure" in ended
-            ? { state: "failed", failure: ended.failure }
-            : { state: "ready", result: ended.result },
-        )
-        .where(and(eq(documentDrafts.id, id), eq(documentDrafts.state, "running")));
-      log.info(
-        { draft: id, ...("failure" in ended ? { failure: ended.failure.reason } : {}) },
-        "draft ended",
-      );
-    } catch (error) {
-      log.error({ err: error, draft: id }, "the end of a draft was not stored");
+    if (discarded.aborted) {
+      if (discarded.reason !== SWITCHED_OFF) return;
+      ended = { failure: { reason: "disabled" } };
+    }
+    for (let tries = 0; ; tries++) {
+      try {
+        // A draft that was deleted meanwhile has no row any more.
+        await db
+          .update(documentDrafts)
+          .set(
+            "failure" in ended
+              ? { state: "failed", failure: ended.failure }
+              : { state: "ready", result: ended.result },
+          )
+          .where(and(eq(documentDrafts.id, id), eq(documentDrafts.state, "running")));
+        log.info(
+          { draft: id, ...("failure" in ended ? { failure: ended.failure.reason } : {}) },
+          "draft ended",
+        );
+        return;
+      } catch (error) {
+        log.error({ err: error, draft: id }, "the end of a draft was not stored");
+      }
+      const wait = (this.deps.retriesMs ?? RETRIES_MS)[tries];
+      // The last one gives up: whoever reads the draft next, or the next prune, ends it.
+      if (wait === undefined || this.deps.signal.aborted) return;
+      await sleep(wait, undefined, { signal: this.deps.signal }).catch(() => undefined);
     }
   }
 

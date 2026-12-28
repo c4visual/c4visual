@@ -87,7 +87,9 @@ export class TestCaseDraftService {
     const settings = await this.settings();
     const { basis } = await this.read(person, place);
     // One that was made but not set running (the server stopped in between) says nothing.
-    const rows = (await this.ofPerson(person)).filter(({ state }) => state !== "open");
+    let all = await this.ofPerson(person);
+    if (await this.deps.runs.endLost(all)) all = await this.ofPerson(person);
+    const rows = all.filter(({ state }) => state !== "open");
     const own = rows.find((row) => isAt(row, place));
     return {
       ...basis,
@@ -227,17 +229,20 @@ export class TestCaseDraftService {
 
   /** The person's own draft; for everyone else, admins included, there is none. */
   private async find(person: Principal, id: string): Promise<TestCaseRow> {
-    const [row] = await this.db
-      .select()
-      .from(documentDrafts)
-      .where(
-        and(
-          eq(documentDrafts.id, id),
-          eq(documentDrafts.createdBy, person.userId),
-          eq(documentDrafts.use, "test_cases"),
-          gt(documentDrafts.expiresAt, this.now()),
-        ),
-      );
+    const read = () =>
+      this.db
+        .select()
+        .from(documentDrafts)
+        .where(
+          and(
+            eq(documentDrafts.id, id),
+            eq(documentDrafts.createdBy, person.userId),
+            eq(documentDrafts.use, "test_cases"),
+            gt(documentDrafts.expiresAt, this.now()),
+          ),
+        );
+    let [row] = await read();
+    if (row !== undefined && (await this.deps.runs.endLost([row]))) [row] = await read();
     if (row === undefined) throw notFound();
     return row as TestCaseRow;
   }

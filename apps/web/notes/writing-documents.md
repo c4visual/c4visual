@@ -88,7 +88,8 @@ the CSP).
 
 - **Offered** (`documents/ai-draft-links.tsx`, never importing the page) by `Session.aiUses.documentDrafts`, on `main` and scenarios, where the person may write that document.
 - **The page makes the draft on the server** with the first file or the start, not by being opened. `made` keeps the form (and what it says about a refused file) when the
-  address gets the draft's id. Whatever changes what is sent takes the confirmation back.
+  address gets the draft's id. Whatever changes what is sent takes the confirmation back, also another version of the ref: `confirmedAt` is a commit.
+  For a revision the sentence that is ticked names the present text. While drafts are switched off the page still lists the own ones, to be discarded.
 - **`AiNotice`** (`ai-notice.tsx`) is shared with the test cases (#578): what is sent and left out from the caller, the rest always.
 - **On the writing page** the draft has a slot of its own in this browser (`["ai", id]`), so it never takes the place of what the person began by hand. It is written with the first change, not by opening the page: a second tab that only shows it
   would overwrite the first one. The changed text and its mark survive a reload and the 24 hours; „Ihre Entwürfe“ lists it („nur noch in diesem Browser“) once the server has deleted the draft, and discarding removes both. A draft that
