@@ -629,6 +629,8 @@
         "knowledgeReadSite": "reads a site into the knowledge source “{{name}}” for {{element}}",
         "knowledgeRefuse": "refused a new state of the knowledge source “{{name}}” for {{element}}",
         "knowledgeRemovePage": "removed a page of the knowledge source “{{name}}” for {{element}} for good",
+        "knowledgeSchedule": "changed the schedule of the knowledge source “{{name}}” for {{element}}",
+        "knowledgeUpdateSite": "reads the site of the knowledge source “{{name}}” for {{element}} again",
         "knowledgeUse": "put a new state of the knowledge source “{{name}}” for {{element}} into use",
         "localAccountCreated": "created the local account {{person}} (<code>{{username}}</code>)",
         "localAccountDeleted": "deleted the local account <code>{{username}}</code>",
@@ -7024,12 +7026,13 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
-      "complete": "New state, prepared by {{by}} on {{date}}",
-      "filling": "A new state is being prepared, by {{by}} since {{date}}",
+      "complete": "New state, prepared {{by}} on {{date}}",
+      "filling": "A new state is being prepared, {{by}} since {{date}}",
       "hidden": "Only this person sees what is in it. You can refuse it all the same.",
       "loadError": "What changes could not be loaded. Please reload the page.",
       "look": "Look at the prepared pages",
-      "paused": "New state, stopped, by {{by}} since {{date}}",
+      "paused": "New state, stopped, {{by}} since {{date}}",
+      "person": "by {{name}}",
       "refuse": "Refuse the new state",
       "refuseText": "What was prepared is deleted.",
       "removed_one": "{{number}} page was removed for good earlier and stays out.",
@@ -7037,12 +7040,12 @@
       "report": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
-      "schedule": "the schedule",
+      "schedule": "by the schedule",
       "seen": "Dismiss",
       "seenNamed": "Dismiss: {{name}}",
       "soFar": "{{pages}} pages so far: {{added}} new, {{changed}} changed.",
-      "someone": "somebody whose account no longer exists",
-      "stopped": "New state, prepared incompletely by {{by}} on {{date}}",
+      "someone": "by somebody whose account no longer exists",
+      "stopped": "New state, prepared incompletely {{by}} on {{date}}",
       "unread_one": "{{number}} page was not read.",
       "unread_other": "{{number}} pages were not read.",
       "use": "Use the new state",
@@ -7051,6 +7054,36 @@
     "title": "Knowledge sources",
     "unanswered": "Not answered yet",
     "unknown": "Unknown",
+    "updates": {
+      "all": "Read everything again",
+      "allNamed": "Read all of “{{name}}” again",
+      "byItself": "A finished update is used by itself. If many pages are missing or the site names another licence, you decide.",
+      "due": "The update of {{date}} is due.",
+      "every": "Update by itself",
+      "halted": "No update has come to its end since {{date}}.",
+      "held": "This update was not used by itself:",
+      "hold": {
+        "ended": "Meanwhile somebody has said that the original does not exist any more.",
+        "fewer-pages": "It has fewer than half as many pages as before.",
+        "licence": "The site names another licence now. Before: {{before}}. Now: {{now}}.",
+        "same-place": "Where a page was once removed for good there is another text now."
+      },
+      "monthly": "Monthly",
+      "never": "Never",
+      "next": "Next update on {{date}}.",
+      "noLicence": "none",
+      "noMore": "This source cannot be read again from its site.",
+      "now": "Update now",
+      "nowNamed": "Update “{{name}}” now",
+      "waits": {
+        "busy": "It begins once the other site that is being read has been read.",
+        "container": "It begins once the knowledge container is connected.",
+        "host": "It begins only when an admin allows the host of this site again.",
+        "look": "It begins within the next minute.",
+        "state": "It begins once somebody has decided on the prepared state."
+      },
+      "weekly": "Weekly"
+    },
     "waits": "New content comes through the knowledge container. Until it is set up, sources can only be named."
   },
   "mail": {
@@ -10020,8 +10053,10 @@
     },
     "update": {
       "decide": "A new state has been waiting for a decision since {{date}}.",
+      "due": "The update of {{date}} is still to come.",
       "elsewhere": "Found in {{ref}}.",
       "failed": "The update of {{date}} failed.",
+      "halted": "The site has not been read to its end since {{date}}.",
       "outdated": "Last updated on {{date}}, possibly out of date."
     }
   },

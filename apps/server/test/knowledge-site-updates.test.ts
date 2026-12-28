@@ -1,0 +1,450 @@
+// Reading a site again, by a click or by a schedule (#663): when it begins, what it waits for, and when it goes live by itself.
+import { and, eq } from "drizzle-orm";
+import { describe, expect, test } from "vitest";
+import { knowledgeSites, knowledgeSources, knowledgeStates } from "../src/db/schema.ts";
+import { sessionFor, useTestServer } from "./helpers.ts";
+import { NOTHING, read, START, siteWorld } from "./knowledge-site-world.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+const DAY = 24 * 60 * 60_000;
+const ALL = ["", "a", "b", "c"];
+
+/** A wiki of four pages, read and in use. The clock stays in the past: a session of the tests ends an hour from the real time. */
+async function world(licence: string | null = "https://licence.example/by") {
+  const w = await siteWorld(startServer, { now: "2024-03-01T08:00:00Z" });
+  const updates = w.server.app.knowledgeUpdates;
+  type Run = Awaited<ReturnType<typeof w.take>>;
+  /** The container reads these pages of the site and ends. */
+  const readAll = async (
+    run: Run,
+    paths: readonly string[] = ALL,
+    of: { licence?: string | null; text?: string } = {},
+  ) => {
+    const named = of.licence === undefined ? licence : of.licence;
+    const page = (path: string) => read(START + path, { text: of.text ?? `Text von ${path}` });
+    await run.batch({
+      ...NOTHING,
+      licence: named === null ? null : { name: null, address: named },
+      pages: [page("")],
+      found: paths.slice(1).map((path) => START + path),
+    });
+    if (paths.length > 1) await run.batch({ ...NOTHING, pages: paths.slice(1).map(page) });
+    return run.end();
+  };
+  const at = (method: "GET" | "PUT" | "POST", body?: unknown, step = "", who = w.expert) =>
+    w.call(who, method, `${w.id}/updates${step}`, body);
+  const about = async () => (await at("GET")).json;
+  const every = (rhythm: "weekly" | "monthly" | null) => at("PUT", { every: rhythm });
+  const click = (all = false) => at("POST", { all }, "/start");
+  const states = async () =>
+    (
+      await w.server.db
+        .select({ status: knowledgeStates.status, by: knowledgeStates.preparedKind })
+        .from(knowledgeStates)
+        .where(eq(knowledgeStates.source, w.id))
+        .orderBy(knowledgeStates.createdAt)
+    ).map(({ status, by }) => `${status} ${by}`);
+  const live = async () =>
+    (await w.call(w.expert, "GET", w.id)).json.details.live as { state: string; pages: number };
+  const waiting = async () =>
+    (await w.call(w.expert, "GET", "/api/v1/refs/main/waiting?for=experts")).json.entries.map(
+      ({ why }: { why: string }) => why,
+    );
+  await readAll(await w.start());
+  await w.use(w.id);
+  /** Some time goes by, and the container is still there. */
+  const later = async (days: number) => {
+    w.later(days * DAY);
+    await w.connect();
+  };
+  /** As if the container had read all pages: for what comes after the end alone. */
+  const fill = async (state: string) => {
+    await w.server.db
+      .update(knowledgeSites)
+      .set({ licence: licence === null ? null : { name: null, address: licence } })
+      .where(eq(knowledgeSites.state, state));
+    const pages = ALL.map((path) => read(START + path).page);
+    await w.entrance.addBatch(state, 1, { pages, stays: [], unread: [] });
+  };
+  return {
+    ...w,
+    fill,
+    alone: w.later,
+    updates,
+    readAll,
+    at,
+    about,
+    every,
+    click,
+    states,
+    live,
+    waiting,
+    later,
+  };
+}
+
+describe("the schedule", () => {
+  test("is off until an Expert sets it, and begins on its day by itself what was read before", async () => {
+    const w = await world();
+    const off = { every: null, dueAt: null, waitsFor: null, haltedSince: null, held: null };
+    expect(await w.about()).toEqual({ canUpdate: true, byRevision: false, ...off });
+    expect((await w.at("PUT", { every: "weekly" }, "", w.viewer)).status).toBe(403);
+    expect((await w.at("PUT", { every: "daily" })).status).toBe(400);
+    expect((await w.every("weekly")).json.dueAt).toBe("2024-03-08T08:00:00.000Z");
+    // The same choice again does not move the day.
+    await w.later(3);
+    expect((await w.every("weekly")).json.dueAt).toBe("2024-03-08T08:00:00.000Z");
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person"]);
+
+    await w.later(4);
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person", "filling schedule"]);
+    const run = await w.take("wiki");
+    expect(run.job.job.parameters).toMatchObject({ start: START, hasRead: false });
+    expect((await w.about()).dueAt).toBe("2024-03-15T08:00:00.000Z");
+    const before = (await w.live()).state;
+    await w.readAll(run, [...ALL, "d"]);
+    expect(await w.states()).toEqual(["gone person", "live schedule"]);
+    const { state, pages } = await w.live();
+    expect([state === before, pages]).toEqual([false, 5]);
+
+    expect((await w.every(null)).json).toMatchObject(off);
+    await w.later(30);
+    await w.updates.run();
+    expect(await w.states()).toHaveLength(2);
+    const admin = await sessionFor(w.server, [{ role: "admin" }]);
+    const { events } = (await w.call(admin, "GET", "/api/v1/admin/audit?limit=50")).json;
+    const told = events
+      .filter(({ type }: { type: string }) => type === "knowledge-source")
+      .map((event: { knowledgeSource: { action: string }; actor: unknown }) => [
+        event.knowledgeSource.action,
+        event.actor === null ? "nobody" : "a person",
+      ])
+      .slice(0, 5);
+    expect(told).toEqual([
+      ["schedule", "a person"],
+      ["use", "nobody"],
+      ["update-site", "nobody"],
+      ["schedule", "a person"],
+      ["use", "a person"],
+    ]);
+  });
+
+  test("what is due waits for the container, and runs once afterwards, however long that took", async () => {
+    const w = await world();
+    await w.every("weekly");
+    w.alone(23 * DAY);
+    await w.updates.run();
+    expect(await w.about()).toMatchObject({ waitsFor: "container" });
+    expect(await w.states()).toEqual(["live person"]);
+    expect(await w.waiting()).toEqual(["due"]);
+    await w.connect();
+    expect(await w.about()).toMatchObject({ waitsFor: "look" });
+    await w.updates.run();
+    await w.readAll(await w.take("wiki"));
+    await w.updates.run();
+    expect(await w.states()).toEqual(["gone person", "live schedule"]);
+    // Three weeks were missed; the next one counts from today.
+    expect(await w.about()).toMatchObject({ waitsFor: null, dueAt: "2024-03-31T08:00:00.000Z" });
+    expect(await w.waiting()).toEqual([]);
+  });
+
+  test("it waits for a prepared state and for another site, the longest due first", async () => {
+    const w = await world();
+    await w.every("weekly");
+    const open = await w.entrance.open(w.id, w.by(), { uploaded: false });
+    await w.later(8);
+    await w.updates.run();
+    expect(await w.about()).toMatchObject({ waitsFor: "state" });
+    await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state: open });
+
+    // Two are due at once: the longer one goes first, the other after it.
+    const second = (await w.source("Zweites")).id;
+    const [first] = await w.server.db.select().from(knowledgeSites);
+    const other = await w.prepare(second, [{ pages: [read(START).page], stays: [], unread: [] }]);
+    if (first === undefined) throw new Error("no reading");
+    await w.server.db.insert(knowledgeSites).values({ ...first, state: other });
+    await w.use(second);
+    const dueAt = new Date("2024-03-02T00:00:00Z");
+    await w.server.db
+      .update(knowledgeSources)
+      .set({ updateEvery: "monthly", updateDueAt: dueAt })
+      .where(eq(knowledgeSources.id, second));
+    await w.updates.run();
+    expect(await w.about()).toMatchObject({ waitsFor: "busy" });
+    const reads = await w.take("wiki");
+    await w.readAll(reads, [""]);
+    await w.updates.run();
+    expect(await w.states()).toContain("filling schedule");
+    await w.readAll(await w.take("wiki"));
+    expect((await w.about()).waitsFor).toBeNull();
+  });
+
+  test("a host the admin does not allow any more is not asked", async () => {
+    const w = await world();
+    await w.every("weekly");
+    await w.server.db
+      .update(knowledgeSites)
+      .set({ start: "https://andere.example/" })
+      .where(eq(knowledgeSites.state, (await w.live()).state));
+    await w.later(8);
+    await w.updates.run();
+    expect(await w.about()).toMatchObject({ waitsFor: "host" });
+    expect((await w.click()).json.code).toBe("knowledge_host_not_allowed");
+  });
+
+  test("a source that has ended, or whose pages came in differently, has none", async () => {
+    const w = await world();
+    await w.every("monthly");
+    const facts = { ...w.FACTS, name: "Wiki" };
+    await w.call(w.expert, "PUT", w.id, { ...facts, ended: true });
+    await w.later(40);
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person"]);
+    expect(await w.about()).toMatchObject({ canUpdate: false });
+    expect([(await w.every("weekly")).json.code, (await w.click()).json.code]).toEqual([
+      "conflict",
+      "conflict",
+    ]);
+    const { id } = await w.source("Dateien", "element:erp", "files");
+    expect((await w.call(w.expert, "GET", `${id}/updates`)).status).toBe(404);
+  });
+
+  test("a reading that the site ended waits for an Expert, until the next day begins anew", async () => {
+    const w = await world();
+    await w.every("weekly");
+    await w.later(8);
+    await w.updates.run();
+    const run = await w.take("wiki");
+    await run.batch({ ...NOTHING, closed: { closed: "robots" } });
+    await run.end();
+    expect(await w.waiting()).toEqual(["halted"]);
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person", "filling schedule"]);
+    await w.later(8);
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person", "gone schedule", "filling schedule"]);
+    // The site said no, and an Expert has not seen to it: that stays to be read while the next attempt runs.
+    expect(await w.waiting()).toEqual(["halted"]);
+    expect((await w.about()).haltedSince).toBe("2024-03-09T08:00:00.000Z");
+    await w.readAll(await w.take("wiki"));
+    expect((await w.states()).at(-1)).toBe("live schedule");
+    expect([await w.waiting(), (await w.about()).haltedSince]).toEqual([[], null]);
+  });
+
+  test.each(["click", "schedule"])("what came to nothing goes with a: %s", async (act) => {
+    const w = await world();
+    await w.every("weekly");
+    await w.server.db
+      .update(knowledgeSources)
+      .set({ updateHaltedAt: new Date("2024-02-01T00:00:00Z") })
+      .where(eq(knowledgeSources.id, w.id));
+    expect(await w.waiting()).toEqual(["halted"]);
+    await (act === "click" ? w.click() : w.every(null));
+    expect(await w.waiting()).toEqual([]);
+  });
+
+  test("a reading that a person let go on stays theirs when it stops again", async () => {
+    const w = await world();
+    await w.every("weekly");
+    await w.later(8);
+    await w.updates.run();
+    const stop = async () => {
+      const run = await w.take("wiki");
+      await run.batch({ ...NOTHING, closed: { closed: "unreachable" } });
+      await run.end();
+    };
+    await stop();
+    expect((await w.site("POST", "/continue")).status).toBe(200);
+    await stop();
+    await w.later(8);
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person", "filling schedule"]);
+    expect(await w.about()).toMatchObject({ waitsFor: "state" });
+  });
+
+  test("asks a MediaWiki only for what has changed, but for „Alles neu lesen“", async () => {
+    const w = await world();
+    const mediaWiki = {
+      ...{ way: "interface" as const, interface: "https://wiki.example.com/api.php", home: null },
+      ...{ articles: "https://wiki.example.com/doku/$1", language: "de" },
+      ...{ nameSpaces: [0], languages: [] },
+    };
+    await w.server.db.update(knowledgeSites).set({ mediaWiki });
+    expect((await w.about()).byRevision).toBe(true);
+    const onlyChanged = async () => {
+      const state = await w.state();
+      const [row] = await w.server.db
+        .select({ onlyChanged: knowledgeSites.onlyChanged })
+        .from(knowledgeSites)
+        .where(eq(knowledgeSites.state, state.id));
+      await w.server.app.knowledgeJobs.endAll();
+      await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state: state.id });
+      return row?.onlyChanged;
+    };
+    expect((await w.click(true)).status).toBe(200);
+    expect(await onlyChanged()).toBe(false);
+    await w.click();
+    expect(await onlyChanged()).toBe(true);
+    await w.every("weekly");
+    await w.later(8);
+    await w.updates.run();
+    expect(await onlyChanged()).toBe(true);
+  });
+
+  test("a reading that a person has stopped stays theirs", async () => {
+    const w = await world();
+    await w.every("weekly");
+    await w.later(8);
+    await w.updates.run();
+    await w.site("POST", "/pause");
+    await w.later(8);
+    await w.updates.run();
+    expect(await w.about()).toMatchObject({ waitsFor: "state" });
+    expect((await w.states()).at(-1)).toBe("filling schedule");
+    expect(await w.waiting()).toEqual(["halted"]);
+  });
+});
+
+describe("a finished update", () => {
+  test("that an Expert started goes live by itself and moves the day of the schedule", async () => {
+    const w = await world();
+    await w.every("weekly");
+    await w.later(2);
+    expect((await w.at("POST", { all: false }, "/start", w.viewer)).status).toBe(403);
+    const started = await w.click();
+    expect([started.status, started.json.dueAt]).toEqual([200, "2024-03-10T08:00:00.000Z"]);
+    expect((await w.click()).json.code).toBe("knowledge_state_open");
+    await w.readAll(await w.take("wiki"), ["", "a"]);
+    // Half of the pages is not fewer than half.
+    expect(await w.states()).toEqual(["gone person", "live person"]);
+    expect((await w.live()).pages).toBe(2);
+  });
+
+  test("with fewer than half of the pages waits, and nothing in use has changed", async () => {
+    const w = await world();
+    await w.click();
+    const before = await w.live();
+    await w.readAll(await w.take("wiki"), [""]);
+    expect((await w.about()).held).toMatchObject({ for: ["fewer-pages"] });
+    expect(await w.live()).toEqual(before);
+    expect(await w.waiting()).toEqual(["decide"]);
+    // Looked at once: the next look leaves it alone, and an Expert may use it all the same.
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person", "complete person"]);
+    expect((await w.use(w.id)).status).toBe(200);
+    expect((await w.live()).pages).toBe(1);
+  });
+
+  test("under another licence asks for the basis again, and the answer holds from then on", async () => {
+    const w = await world();
+    await w.click();
+    await w.readAll(await w.take("wiki"), ALL, { licence: "https://licence.example/nc" });
+    expect((await w.about()).held).toEqual({
+      for: ["licence"],
+      licenceBefore: { name: null, address: "https://licence.example/by" },
+      licenceNow: { name: null, address: "https://licence.example/nc" },
+    });
+    expect((await w.use(w.id)).json.code).toBe("knowledge_answers_missing");
+    const { id: state, changedAt, live } = await w.state();
+    const basis = { basis: "consent", text: "Mail vom 1. März" };
+    const used = await w.call(w.expert, "POST", `${w.id}/state/use`, {
+      ...{ state, changedAt, live, basis },
+    });
+    expect(used.json.details.maintenance.basis).toMatchObject(basis);
+    // The next one compares with this licence. One that is named no more is another one, too.
+    await w.click();
+    await w.readAll(await w.take("wiki"), ALL, { licence: "https://licence.example/nc" });
+    expect((await w.states()).at(-1)).toBe("live person");
+    await w.click();
+    await w.readAll(await w.take("wiki"), ALL, { licence: null });
+    expect((await w.about()).held).toMatchObject({ for: ["licence"], licenceNow: null });
+  });
+
+  test("with new text where a page was once taken out for good waits", async () => {
+    const w = await world();
+    await w.click();
+    const { id, report } = await w.state();
+    await w.take("wiki");
+    await w.fill(id);
+    await w.entrance.end(id, "complete");
+    await w.server.db
+      .update(knowledgeStates)
+      .set({ report: { ...report, samePlace: 1 } })
+      .where(eq(knowledgeStates.id, id));
+    await w.updates.run();
+    expect((await w.about()).held.for).toEqual(["same-place"]);
+  });
+
+  test("that a limit ended asks for the basis as well when the licence is another one", async () => {
+    const w = await world();
+    await w.click();
+    const run = await w.take("wiki");
+    const licence = { name: null, address: "https://licence.example/nc" };
+    await run.batch({ ...NOTHING, licence, pages: [read(START)] });
+    const { id } = await w.state();
+    await w.entrance.end(id, "stopped", "limit-pages");
+    // Also before anybody has looked at it.
+    expect((await w.use(w.id)).json.code).toBe("knowledge_answers_missing");
+    await w.updates.run();
+    expect((await w.about()).held).toMatchObject({ for: ["fewer-pages", "licence"] });
+  });
+
+  test("whose site did not tell its licence is not taken for one that told the same", async () => {
+    const w = await world();
+    await w.click();
+    const run = await w.take("wiki");
+    const found = ["a", "b", "c"].map((path) => START + path);
+    await run.batch({ ...NOTHING, unread: [{ listed: START, code: "not-found" }], found });
+    await run.batch({ ...NOTHING, pages: found.map((address) => read(address)) });
+    await run.end();
+    expect((await w.about()).held).toMatchObject({ for: ["licence"], licenceNow: null });
+  });
+
+  test("of a source whose original does not exist any more takes nothing away by itself", async () => {
+    const w = await world();
+    await w.click();
+    await w.call(w.expert, "PUT", w.id, { ...w.FACTS, name: "Wiki", ended: true });
+    await w.readAll(await w.take("wiki"), ["", "a"]);
+    expect((await w.about()).held).toMatchObject({ for: ["ended"] });
+    expect((await w.live()).pages).toBe(4);
+  });
+
+  test("that a limit ended is incomplete and waits", async () => {
+    const w = await world();
+    await w.click();
+    const { id } = await w.state();
+    await w.take("wiki");
+    await w.entrance.end(id, "stopped", "limit-pages");
+    await w.updates.run();
+    expect(await w.states()).toEqual(["live person", "stopped person"]);
+    expect(await w.waiting()).toEqual(["decide"]);
+  });
+
+  test("whose end nobody heard is settled by the next look, and a first reading never goes live by itself", async () => {
+    const w = await world();
+    await w.click();
+    const { id } = await w.state();
+    await w.take("wiki");
+    await w.fill(id);
+    // As after a restart between the end and what follows it.
+    await w.entrance.end(id, "complete");
+    expect(await w.states()).toEqual(["live person", "complete person"]);
+    expect(await w.waiting()).toEqual([]);
+    await w.updates.run();
+    expect(await w.states()).toEqual(["gone person", "live person"]);
+
+    await w.server.app.knowledgeJobs.endAll();
+    await w.readAll(await w.start());
+    await w.updates.run();
+    expect((await w.states()).at(-1)).toBe("complete person");
+    const isUpdate = eq(knowledgeSites.isUpdate, true);
+    const [first] = await w.server.db
+      .select({ heldFor: knowledgeSites.heldFor })
+      .from(knowledgeSites)
+      .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSites.state))
+      .where(and(eq(knowledgeStates.status, "complete"), isUpdate));
+    expect(first).toBeUndefined();
+  });
+});

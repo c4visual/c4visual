@@ -34,6 +34,18 @@ async function wikiSource(page: Page, language: string) {
   return { id, name, dialog: page.getByRole("dialog") };
 }
 
+/** Reads what is in use again. Nothing speaks against the new state, so it takes the place of the old one by itself. */
+async function update(page: Page, id: string, name: string) {
+  const live = async () =>
+    KnowledgeSource.parse(await (await page.request.get(`${SOURCES}/${id}`)).json()).details?.live;
+  const before = await live();
+  await page
+    .getByRole("button", { name: t("knowledge.updates.nowNamed", { name }), exact: true })
+    .click();
+  await expect.poll(async () => (await live())?.state).not.toBe(before?.state);
+  expect((await live())?.pages).toBe(before?.pages);
+}
+
 /** Uses the state that has been read. */
 async function use(page: Page) {
   const state = page.locator('[data-knowledge-state="complete"]');
@@ -69,6 +81,7 @@ test("an Expert has a wiki read and uses it", async ({ page }) => {
     );
     await expect(state).toContainText(t("knowledge.state.unread", { count: 1, number: "1" }));
     await use(page);
+    await update(page, id, name);
 
     // From the source to a page below another one, which has its picture, and on by a link in its text.
     await page.getByRole("link", { name, exact: true }).click();
@@ -108,6 +121,7 @@ test("a MediaWiki over its interface: chosen, read and used", async ({ page }) =
       t("knowledge.state.report", { pages: "2", added: "2", changed: "0", gone: "0" }),
     );
     await use(page);
+    await update(page, id, name);
 
     await page.getByRole("link", { name, exact: true }).click();
     const tree = page.getByRole("navigation", { name: t("knowledge.page.tree.label") });

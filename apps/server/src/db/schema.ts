@@ -30,6 +30,7 @@ import {
   type InterviewProposalEvidenceRecord,
   KNOWLEDGE_BASES,
   KNOWLEDGE_END_REASONS,
+  KNOWLEDGE_HOLDS,
   KNOWLEDGE_JOB_KINDS,
   KNOWLEDGE_JOB_REASONS,
   KNOWLEDGE_JOB_STATUSES,
@@ -37,6 +38,7 @@ import {
   KNOWLEDGE_OUTDATED_MONTHS,
   KNOWLEDGE_PREPARERS,
   KNOWLEDGE_PUBLISHERS,
+  KNOWLEDGE_RHYTHMS,
   KNOWLEDGE_SOURCE_KINDS,
   KNOWLEDGE_UNREAD_CODES,
   type KnowledgeFileAnswers,
@@ -908,6 +910,11 @@ export const knowledgeSources = pgTable(
     aiAt: timestamptz("ai_at"),
     /** The state in use. No foreign key: states name their source, and the two would hold each other. */
     liveState: uuid("live_state"),
+    /** How often a site is read again by itself, and when the next time is; both or neither. */
+    updateEvery: text("update_every", { enum: KNOWLEDGE_RHYTHMS }),
+    updateDueAt: timestamptz("update_due_at"),
+    /** Since when updates of the schedule come to nothing; it goes when one is in use, or when a person acts. */
+    updateHaltedAt: timestamptz("update_halted_at"),
     createdAt: timestamptz("created_at").notNull(),
     /** Set when it is deleted: nobody reads it from then on, and its rows go in batches. */
     deletedAt: timestamptz("deleted_at"),
@@ -921,6 +928,10 @@ export const knowledgeSources = pgTable(
     check(
       "knowledge_sources_publisher_check",
       sql`${table.publisher} in (${sqlList(KNOWLEDGE_PUBLISHERS)})`,
+    ),
+    check(
+      "knowledge_sources_update_check",
+      sql`(${table.updateEvery} is null and ${table.updateDueAt} is null) or (${table.updateEvery} in (${sqlList(KNOWLEDGE_RHYTHMS)}) and ${table.updateDueAt} is not null)`,
     ),
     check(
       "knowledge_sources_basis_check",
@@ -1043,6 +1054,10 @@ export const knowledgeSites = pgTable("knowledge_sites", {
   isListed: boolean("is_listed").notNull().default(false),
   /** Articles whose revision is that of the state in use are not asked for again. */
   onlyChanged: boolean("only_changed").notNull().default(false),
+  /** It reads again what is in use, and goes live by itself unless something speaks against it (#663). */
+  isUpdate: boolean("is_update").notNull().default(false),
+  /** What does; `null` until that was looked at. */
+  heldFor: text("held_for", { enum: KNOWLEDGE_HOLDS }).array(),
   /** Somebody stopped it; otherwise it came to a stop by itself. */
   byPerson: boolean("by_person").notNull().default(false),
   /** What the site said that ended it. */

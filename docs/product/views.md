@@ -754,8 +754,8 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
 6. **Wissensquellen ohne System**, only in the list of the Experts at „Prüfung“: knowledge sources whose system or module neither `main` nor a scenario
    has any more, with „Verschieben“ to another system or module and „Löschen“. They belong to no version, so every one lists them, and the weekly
    mail does not count them.
-7. **Wissensquellen: Aktualisierung**, in the same list and also without the mail: sources whose update failed, whose new state waits for a decision, or whose last
-   update is longer ago than the source allows; each once, with the first of these reasons and its day. For an ended source only a new state is listed, and
+7. **Wissensquellen: Aktualisierung**, in the same list and also without the mail: sources whose update failed, whose reading came to a stop, whose new state waits for a decision,
+   whose due update could not begin for a day, or whose last update is longer ago than the source allows; each once, with the first of these reasons and its day. For an ended source only a new state is listed, and
    what a person uploaded is only theirs to look into. It leads to the page of the system, in another version when the open one does not have it. There a failed update says
    why, until an Expert closes the note or the next one begins.
 
@@ -1272,6 +1272,8 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   the sentence that new content waits for the knowledge container while it is not connected. They add up to 20 sources („Wissensquelle anlegen“), where the dialog asks the two questions with
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
   was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
+- **A site is read again** (#663) with „Jetzt aktualisieren“, for a MediaWiki also „Alles neu lesen“, or by itself every week or month („Automatisch aktualisieren“, „Nie“ until an Expert chooses). The card says when the next one is due, or what a due one waits for. A finished update is
+  used by itself, unless it is incomplete, has fewer than half of the pages, names another licence, has new text where a page was removed for good, or the original is said to exist no more: then the card says which, and for another licence „Neuen Stand verwenden“ asks for the basis again.
 - **A source of the kind „Wiki“ is filled from its address** (#662) with „Seiten aus dem Internet lesen“, once both questions are answered, the container is connected and a host is allowed; without a host the card names the setting.
   The dialog looks at the site first and says pages, time, pause, licence and what it could not check; a site that says no is not read, and the dialog names the reason and, where it helps, the zip. Of a MediaWiki whose interface is open the person chooses its areas („Bereiche des Wikis (Namensräume)“) and translations, each with its number of articles; the wiki's own content in its own language is chosen already, a translation never, also when it is the language of the source. Without
   the interface it says that the articles are read page by page. While it reads, the prepared state says
