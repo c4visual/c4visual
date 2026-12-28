@@ -17,8 +17,9 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 | `read.ts` | `readPdf`: titles and chapters, repeated headers, scans, what is lost |
 
 - **Tags first.** They count where they know nine tenths of the page's text and name a heading or a table; what they leave out comes behind. A tag's text is read in
-  the order the file writes it, because it may go on in the next column. What the file calls decoration is left out at the edges only.
-- **A value never stands beside a name it does not belong to.** A table is one only when every cell is certain: its column (`isCertain`), its row (`rowStarts`), and with
+  the order the file writes it, because it may go on in the next column. Only the boxes of a slide are put in order when the file names them backwards (`inReadingOrder`). What the file calls decoration is left out at the edges only.
+- **A value never stands beside a name it does not belong to.** A table is one only when every cell is certain: its column (`columnsByStrips`, or `columnsByEdges` where a text reaches
+  below the next column), its row (`rowStarts`), and with
   tags, which do not name merged cells, that each text stands above or below the others of its column (`placedIn`, `isInPlace`). Otherwise its lines stay as they
   are printed, in a block of code with each text at its own place, so that a missing value leaves a gap, and count as `table-printed`. Loosen this only with measurements on files the rules have not seen
   (`examples/knowledge-material/measure/`), and read the results as well: the scale there does not see lines of two columns that are mixed.
@@ -40,8 +41,10 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
 
 Measured on 2026-12-28 in a container with 1 GB and 2 processors: 2,000 pages in 10 s before the last checks were added, which cost about a quarter more; 260 pages with a large picture
-each (90 MB) in 54 s; both with a peak of 290 MB. On 33 files the rules had not seen (the second and third set of #658) no cell stood in a wrong row; 104 of
-165 rows were tables, most others stayed as printed. A review then found mistakes with small files made for it, which these sets do not have (`test/pdf-*.test.ts`); with
-its repairs it is 107 rows, but the rules have seen these files since. On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
-A Word file written by hand (merged and nested tables, a table over three pages, footnotes, a text box, two columns) came right through LibreOffice, with tags and without. **Not tried:**
-files saved by Microsoft Office itself, slides and sheets turned into PDF, scans stored as JBIG2 or JPEG 2000.
+each (90 MB) in 54 s; both with a peak of 290 MB. On 33 files the rules had not seen (the second and third set of #658) no cell stood in a wrong row; 104 of 165 rows were tables, most others stayed
+as printed. Since then the rules have seen these files, and small ones made to break them (`test/pdf-*.test.ts`): 123 rows, still none wrong.
+On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
+Files made with python-pptx, openpyxl and by hand, turned into PDF by LibreOffice, came right with tags and without: a Word file (merged and nested tables, a table
+over three pages, footnotes, a text box, two columns), slides (boxes drawn in an odd order, lists beside each other, a table, notes below the slide), sheets
+(a table over pages, numbers on the right). **A sheet split over the width of two pages stays split:** the second page has values without the names of
+their rows. **Not tried:** files saved by Microsoft Office itself, scans stored as JBIG2 or JPEG 2000.

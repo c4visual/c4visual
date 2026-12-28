@@ -60,8 +60,15 @@ export function blocksByTags(
   };
 
   const blocks: PdfBlock[] = [];
-  const add = (text: string, block: (text: string) => PdfBlock) => {
-    if (text !== "") blocks.push(block(text));
+  /** Where each block stands. */
+  const boxes = new Map<PdfBlock, Box>();
+  const put = (block: PdfBlock, pieces: readonly TextPiece[]) => {
+    blocks.push(block);
+    if (pieces.length > 0) boxes.set(block, boxOf(pieces));
+  };
+  const add = (pieces: readonly TextPiece[], block: (text: string) => PdfBlock) => {
+    const text = textOf(pieces);
+    if (text !== "") put(block(text), pieces);
   };
   /** The pictures met since the last block come behind it. */
   const placed = new Set<number>();
@@ -78,19 +85,19 @@ export function blocksByTags(
     const role = node.role ?? "";
     const heading = /^H([1-6])?$/.exec(role);
     if (heading !== null)
-      add(textOf(piecesOf(node)), (text) => ({
+      add(piecesOf(node), (text) => ({
         kind: "heading",
         level: Number(heading[1] ?? 2),
         text,
       }));
-    else if (role === "Table") blocks.push(...table(node, depth));
+    else if (role === "Table") table(node, depth);
     else if (role === "LI") item(node, depth);
     else {
       // Text of its own, and between it whole blocks: a box with a line of text and a table. In a paragraph these come behind it.
       let own: TextPiece[] = [];
       const inner: TagNode[] = [];
       const flush = () => {
-        add(textOf(own), (text) => itemOf(text) ?? { kind: "paragraph", text });
+        add(own, (text) => itemOf(text) ?? { kind: "paragraph", text });
         own = [];
       };
       for (const child of node.children ?? []) {
@@ -117,7 +124,7 @@ export function blocksByTags(
       else for (const child of one.children ?? []) collect(child, below + 1);
     };
     collect(node, depth);
-    add(textOf(own), (text) => itemOf(text) ?? { kind: "item", text });
+    add(own, (text) => itemOf(text) ?? { kind: "item", text });
     for (const list of lists) walk(list, depth + 1);
   };
 
@@ -159,15 +166,17 @@ export function blocksByTags(
         .map((cell) => cellOf(cell, depth + 1)),
     );
 
-  const table = (node: TagNode, depth: number): PdfBlock[] => {
+  const table = (node: TagNode, depth: number): void => {
     const rows = rowsOf(node, depth);
     const captions = inside(node, "Caption", 0).flatMap((caption) => piecesOf(caption));
     const caption = textOf(captions);
     const block = tableOf(rows, rules, blocks.length === 0 ? decoration : []);
-    return [
-      ...(caption === "" ? [] : [{ kind: "paragraph" as const, text: caption }]),
-      ...(block === undefined ? [] : [block]),
-    ];
+    if (caption !== "") put({ kind: "paragraph", text: caption }, captions);
+    if (block !== undefined)
+      put(
+        block,
+        rows.flat().flatMap(({ pieces: own }) => own),
+      );
   };
 
   for (const child of tree.children ?? []) walk(child, 0);
@@ -180,7 +189,67 @@ export function blocksByTags(
     return count;
   };
   if (letters(used) < KNOWN * letters(content)) return undefined;
-  return { blocks, rest: content.filter((piece) => !used.has(piece)), simplified };
+  return {
+    blocks: inReadingOrder(blocks, boxes),
+    rest: content.filter((piece) => !used.has(piece)),
+    simplified,
+  };
+}
+
+const boxOf = (pieces: readonly TextPiece[]): Box => [
+  Math.min(...pieces.map(({ x }) => x)),
+  Math.min(...pieces.map(({ y }) => y)),
+  Math.max(...pieces.map(({ end }) => end)),
+  Math.max(...pieces.map(({ y, size }) => y + 0.8 * size)),
+];
+
+/**
+ * The tags name the boxes of a slide in the order somebody drew them. Where one stands level with the one before and to its left, or above it in the same
+ * column, nobody reads them like that; then all are read by where they stand. The end of a column and the beginning of the next one is neither.
+ */
+function inReadingOrder(
+  blocks: readonly PdfBlock[],
+  boxes: ReadonlyMap<PdfBlock, Box>,
+): readonly PdfBlock[] {
+  const placed = blocks.flatMap((block) => {
+    const box = boxes.get(block);
+    return box === undefined ? [] : [{ block, box }];
+  });
+  const isBackwards = placed.some(({ box: next }, at) => {
+    const before = placed[at - 1]?.box;
+    if (before === undefined) return false;
+    const isLevel = Math.min(next[3], before[3]) - Math.max(next[1], before[1]) > 1;
+    const isInColumn = Math.min(next[2], before[2]) - Math.max(next[0], before[0]) > 1;
+    return (isLevel && next[2] <= before[0]) || (isInColumn && next[1] >= before[3]);
+  });
+  // A picture has no place among them here, so such a page keeps its order.
+  if (!isBackwards || placed.length < blocks.length) return blocks;
+  return byPlace(placed, 0).map(({ block }) => block);
+}
+
+interface PlacedBlock {
+  readonly block: PdfBlock;
+  readonly box: Box;
+}
+
+/** From top to bottom where a strip across parts them, else from left to right where an upright one does. */
+function byPlace(blocks: readonly PlacedBlock[], depth: number): readonly PlacedBlock[] {
+  if (blocks.length < 2 || depth > 20) return blocks;
+  for (const [from, to, sign] of [
+    [3, 1, -1],
+    [0, 2, 1],
+  ] as const) {
+    const sorted = [...blocks].sort((a, b) => sign * (a.box[from] - b.box[from]));
+    const parts: PlacedBlock[][] = [];
+    let end = Number.NEGATIVE_INFINITY;
+    for (const one of sorted) {
+      if (parts.length === 0 || sign * one.box[from] >= end) parts.push([one]);
+      else parts.at(-1)?.push(one);
+      end = Math.max(end, sign * one.box[to]);
+    }
+    if (parts.length > 1) return parts.flatMap((part) => byPlace(part, depth + 1));
+  }
+  return blocks;
 }
 
 const BLOCK =

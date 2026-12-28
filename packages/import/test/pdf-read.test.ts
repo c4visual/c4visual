@@ -452,6 +452,21 @@ test("a paragraph that goes on in the next column keeps its order", async () => 
   ).toBe("# Titel\n\nZuerst die Anlage ausschalten und dann den Deckel öffnen.");
 });
 
+test("boxes of a slide are read by where they stand, not in the order they were drawn", async () => {
+  expect(
+    await textWith(
+      ["Document", ["H1", 0], ["P", 1], ["P", 2], ["P", 3], ["P", 4]],
+      [
+        ["Ablauf", 20, 180],
+        ["3. Angebot", 140, 120],
+        ["1. Anfrage", 20, 120],
+        ["Danach warten", 20, 60],
+        ["2. Bedarf", 80, 120],
+      ],
+    ),
+  ).toBe("# Ablauf\n\n1. Anfrage\n2. Bedarf\n3. Angebot\n\nDanach warten");
+});
+
 test("a table inside a box with a text of its own stays a table", async () => {
   expect(
     await textWith(
@@ -467,8 +482,8 @@ test("a table inside a box with a text of its own stays a table", async () => {
   ).toBe("Werte:\n\n| Farbe | Folge |\n| --- | --- |\n| Rot | Halt |");
 });
 
-test("rows of a tagged table that contradict each other stay as they are printed", async () => {
-  // Three columns, but no row has all of them.
+test("rows of a tagged table that contradict each other are read by where they stand", async () => {
+  // Three columns, but no row has all of them, and the file knows of two only.
   const rows: Tag = ["Table", ["TR", ["TD", 0], ["TD", 1]], ["TR", ["TD", 2], ["TD", 3]]];
   const page = await textWith(rows, [
     ["Pumpe", 20, 160],
@@ -476,10 +491,51 @@ test("rows of a tagged table that contradict each other stay as they are printed
     ["Soll 10 bar", 20, 145],
     ["Ist 12 bar", 140, 145],
   ]);
-  // Three places, though the file knows of two only.
-  expect(page).toMatch(/^```\nPumpe +Freigabe\nSoll 10 bar +Ist 12 bar\n```$/);
-  const [, above = "", below = ""] = page?.split("\n") ?? [];
-  expect(below.indexOf("Ist")).toBeGreaterThan(above.indexOf("Freigabe") + 8);
+  expect(page).toBe(
+    "| Pumpe | Freigabe |  |\n| --- | --- | --- |\n| Soll 10 bar |  | Ist 12 bar |",
+  );
+});
+
+test("numbers that end below each other belong to the head at the left edge of their column", async () => {
+  // As a sheet writes it: heads on the left, numbers on the right of their column.
+  const right = (end: number, text: string): [number, string] => [
+    end - 8 * 0.556 * text.length,
+    text,
+  ];
+  const { text } = await only(
+    row(150, [10, "Gang"], [50, "Gut"], [100, "Ausschuss"], [150, "Notiz"]) +
+      row(140, [10, "AG-1"], right(94, "37"), right(144, "1")) +
+      row(130, [10, "AG-2"], right(94, "1702")) +
+      row(120, [10, "AG-3"], right(94, "148"), right(144, "14"), [150, "neu"]),
+  );
+  expect(text.split("\n").slice(0, 5)).toEqual([
+    "| Gang | Gut | Ausschuss | Notiz |",
+    "| --- | --- | --- | --- |",
+    "| AG-1 | 37 | 1 |  |",
+    "| AG-2 | 1702 |  |  |",
+    "| AG-3 | 148 | 14 | neu |",
+  ]);
+});
+
+test("two short lists beside each other are two lists, steps beside each other are steps", async () => {
+  const lists = await only(
+    line("\\225 Suche geht", 20, 150, 8) +
+      line("\\225 Angebot auch", 20, 138, 8) +
+      line("\\225 Feld entf\\344llt", 110, 150, 8) +
+      line("\\225 Export neu", 110, 138, 8),
+  );
+  expect(lists.text).toBe("- Suche geht\n- Angebot auch\n- Feld entfällt\n- Export neu");
+  const steps = await only(row(100, [10, "1. Fragen"], [70, "2. Schreiben"], [140, "3. Senden"]));
+  expect(steps.text).toBe("1. Fragen\n2. Schreiben\n3. Senden");
+});
+
+test("lines that end early stay lines of their own", async () => {
+  const { text } = await only(
+    line("Eine Zeile, die bis an den Rand geht", 20, 150, 8) +
+      line("Halle 4", 20, 141, 8) +
+      line("Tor 7", 20, 132, 8),
+  );
+  expect(text).toBe("Eine Zeile, die bis an den Rand geht Halle 4\n\nTor 7");
 });
 
 test("a value that is missing in a printed table leaves its place empty", async () => {
