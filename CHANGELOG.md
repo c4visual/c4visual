@@ -37,6 +37,97 @@ existing files.
 
 ## Unreleased
 
+## [0.6.2] - 2026-12-28
+
+### Upgrade notes
+
+- Database schema: migrates forward (backup first)
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none in the app. Reload pages of C4visual that were open during the upgrade; whoever has an interview open copies an answer that is not sent yet first. Reconnect AI clients that stay connected over MCP. If your install was renamed or moved, check that `C4V_PUBLIC_URL` names the address people use: it is now also the address in the code on printed documents. If you use AI interviews and your works agreement says that open points are deleted with the conversation, correct it (entry under „Fixed“). Before you turn on one of the new AI uses, tell your data protection officer and the works council; the table „AI in C4visual“ in the [admin guide](docs/operate/ai-assistant.md#ai-in-c4visual) is made for them
+
+### Added
+
+- **Draft or revise a document with AI.** A KeyUser or Expert uploads up to five files (Word, PDF, PNG, JPEG, WebP) and gets one draft of a
+  work instruction, a test case or a guide, or a revision of the text that is there, which needs no file. It opens unsaved in the
+  editor, a revision with its changes marked. The person corrects and saves it, and the department approves it like any other text.
+  What no source says is marked as an open point, and passages that contradict the model are listed. The AI never commits and
+  never makes a proposal. Files go to Anthropic only after the person has confirmed what is sent
+  ([Drafts of documents](docs/operate/ai-assistant.md#drafts-of-documents)) (#577).
+- **Test cases drafted from a process with AI.** Whoever may write a department's documents has test cases proposed for one of its
+  processes, from its steps and branches, its work instructions, the guides to its systems and the test cases it has. The page
+  first names every text that is sent. The person picks, corrects and saves the chosen ones together. A result that no text states
+  stands there as an open question (#578).
+- **A process from the instructions you already have.** On the page „Instructions“, „Draft a process from these“ takes up to ten
+  instructions and test cases of one department that belong to no process yet. The interview reads them, drafts the process
+  they describe, asks only about what they leave open, and puts each at its step: one proposal for the process and the links. An Expert can
+  invite somebody to such an interview. The assistant never changes, creates or deletes an instruction (#579).
+- **All three are off after the upgrade, also where the AI assistant is on already.** An admin turns them on under Administration →
+  AI assistant: „Draft documents with AI“ for documents and test cases, „Draft processes from instructions“ for the third. Saved AI settings
+  keep their values, and the new drafts have token limits of their own within the monthly limit.
+- **Your AI client reads the instruction of a step and says whether you can rely on it.** Over MCP, `get_process_journey` and
+  `get_element` now name the documents of a process, its steps, a system, a module and an interface, and the new tool
+  `get_document` returns the text with its state: approved or only taken over, since when, what of the step has changed since, and
+  how many reports of readers are open. Clients are asked to tell you first, before any advice, when a text is not approved, its step has
+  changed or reports are open. These answers do not name who wrote or approved a document, and hold no text of a report, no picture and no
+  original. With `c4visual mcp` on a folder the state is `unknown`. A client that was connected during
+  the upgrade may refuse the new answers, and does not see the new tool, until it connects again (#580).
+- **„Drafted with AI“** stands on the review page and beside the version of a text that came from such a draft, and the dialog for saving a
+  document says how many points its text still leaves open (#577).
+- „Changed processes“ on „Affected documents“ says how many steps of a process have no test case, without AI and only where the process has a
+  test case at all (#578).
+- The admin guide to the AI assistant starts with one table of every AI use: what is sent, what is kept and how long, who may use it, its
+  switch. New guides: [Have the AI draft instructions and test cases](docs/use/ai-drafts.md), and how to write a rule so that a new
+  colleague or an AI client comes to the right answer. They name the measured cost of a draft (#581, #583).
+- The AI context pack lists the documents by name, kind and place, when there are any: a last part of the new kind `documents`, without texts. A
+  script that compares packs sees this once (#580).
+
+### Changed
+
+- **Interviews show their data notice once more** (version 8), before the next answer of a running one. It names the texts of instructions,
+  which only an interview with chosen instructions sends, and says what stays with a sent proposal (#579).
+- **The code on a printed document leads to the install's own address** (`C4V_PUBLIC_URL`), also when somebody prints it from another
+  name or IP address of the server. Sheets that hang already keep working (#635).
+- The open Word imports of one person take at most 1000 MB of the 2000 MB for all, so nobody keeps the others out for a day (#635).
+- The steps that publish a release are a tested script now, and every dry run executes them against a throwaway registry (#647).
+
+### Fixed
+
+- **The guides and the data notice of an interview now say what stays of a sent interview.** The conversation and the working draft are deleted
+  after the period. The summary of the changes and the open points stay with the proposal without a time limit. What is kept has not
+  changed; until 0.6.1 the admin guide said that these are deleted too (#579, #581).
+- **An approval is not lost when the database or git fails for a moment.** The text read „Taken over“ until a key user chose „Still
+  valid“. The record is now tried again up to four times, and once more when the server stops (#635).
+- **A document's history stays the same when old audit events are deleted.** After a merge made with a git client and pushed, the list of
+  versions could say that it may be incomplete, and „since when“ could name the merge, once the push's event was older than
+  `C4V_AUDIT_RETENTION_DAYS` (365 days by default). C4visual now keeps where the branch stood before such a push: two commit ids, no
+  person and no time. The upgrade fills it from the audit events that are still there; what is deleted already cannot be filled in (#650).
+- **A page that was open during an upgrade no longer blames a text for a part of C4visual that did not load.** Reading pages and the editor
+  say what happened, show the text as it is written and offer another try. The text and its draft stay (#635).
+- **While the editor reads a text, „Discard draft“ and „Take the saved text“ wait.** Before, the older text could come back, or
+  „Save“ could save a text that was no longer shown (#635).
+- **A list copied from Word is a list in the editor.** Its entries came in as paragraphs with the bullet or the number as text in front.
+  They are now lists with their first number and their levels (#655).
+- **A pasted table keeps its columns.** A cell with several paragraphs or a list in it became several cells, and the columns of that row
+  shifted. A frame around a text, or the layout table of a mail, is no table any more: what stands in it comes in as it is (#680).
+- **Dates of approvals, confirmations and versions follow the reader's clock.** Shortly after midnight they named the day before, on the
+  page and on the printed sheet (#635).
+- **Pages say when something could not be loaded.** A new document that cannot be saved because the server did not answer says so and can ask
+  again. „Affected documents“ says when its list may be old. „Instructions“ no longer shows „0 documents“ while the states load (#635).
+- A merge that is refused because its target no longer exists, or because rights are missing, says so in the list of a Word import and after
+  „Save and approve“ (#635).
+- „Affected documents“ lists a document whose text was replaced by a link. The page of a document that is only a link no longer shows
+  findings of the whole workspace as its own (#635).
+- A merged proposal that the server found again after a restore shows the texts it brought, and its files can be compared again (#635).
+- A report of a reader no longer reads as one whose place is gone when git fails for a moment, and closed reports are deleted after 90 days
+  also when something else of the daily run fails (#635).
+- The import page for Word files names the right document when an open proposal adds one whose name was already taken (#635).
+- In the Markdown view, a change that only writes the same text in another form is no longer offered for saving. A test case whose table of
+  steps is still empty is no longer said to have none (#635).
+- A picture is found when its address is written in capitals or stands behind a heading with a lone backtick; one in indented code is no
+  longer counted. A film dropped on the text is refused at once (#635).
+- The help of Administration → „Pictures“ opens the section about pictures and their limits (#635).
+
 ## [0.6.1] - 2026-12-28
 
 ### Upgrade notes

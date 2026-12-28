@@ -154,7 +154,7 @@ Inspired by, not affiliated with, the C4 model by Simon Brown.
 
 ## Status
 
-> **Status:** version 0.6.1, released 2026-12-28
+> **Status:** version 0.6.2, released 2026-12-28
 > ([releases](https://github.com/c4visual/c4visual/releases), [changelog](CHANGELOG.md)). The
 > `.c4v` language is at version 1.7 with a compatibility promise: minor versions only add. The
 > [roadmap](docs/product/roadmap.md) records what is built.
