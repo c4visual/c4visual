@@ -8715,6 +8715,9 @@
           "warning": "Warnungen"
         }
       },
+      "findings_one": "{{count}} Befund",
+      "findings_other": "{{count}} Befunde",
+      "findings_zero": "Kein Befund",
       "heading": "Befunde",
       "loading": "Diagnosen werden geladen …",
       "refMissing": "Für diese Version gibt es noch keine Architekturdateien.",

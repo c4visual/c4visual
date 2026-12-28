@@ -48,6 +48,9 @@ beside them.
   label), tags and property values find an element below every name/path match, under "Weitere
   Elemente" last in the palette. While searching, "Medienbrüche" and "Schatten-IT" follow
   "Diagnosen" and open the diagnostics filtered by C4V-PR-003 / C4V-LOC-001 at the current ref.
+  Built: every diagnostic code is found by its number, a part of it (`MD-003`) or the words of its name in
+  either language, in the group „Befunde“ below the elements, with how many findings of it the version has,
+  also none. It opens the diagnostics filtered by the code, in Key-User mode with every department.
   Built: KPIs, reports and fields are listed too; an alias of a KPI, a report,
   Stammdaten, Bewegungsdaten or a field finds it as its name does (the rule "Search"), a field also by `<object>.<field>`; a KPI or report opens its page under
   Kennzahlen, a field its element page.

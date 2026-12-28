@@ -1,0 +1,111 @@
+{
+  "C4V-DOC-001": {
+    "fix": [
+      "Die Datei gibt es nicht: Prüfen Sie den Namen, auch Groß- und Kleinschreibung, oder legen Sie die Datei an.",
+      "Die Datei liegt am falschen Ort: Sie muss auf `.md` enden und im Ordner der eigenen Abteilung liegen, bei einem Dokument des Katalogs im Ordner `catalog`.",
+      "Es ist weder eine Datei noch eine Adresse genannt: Ergänzen Sie `file` für einen Text in C4visual oder `url` für einen Text in einem anderen System.",
+      "Beides ist genannt: Entfernen Sie eines davon.",
+      "Das Dokument wird nicht mehr gebraucht: Löschen Sie den Eintrag."
+    ],
+    "matters": "Wer die Anleitung braucht, findet sie womöglich nicht. Eine Änderung mit einem neuen Fehler wird nicht gespeichert.",
+    "means": "Das Dokument ist eingetragen, aber C4visual weiß nicht, wo sein Text steht. Den Grund nennt die Meldung.",
+    "name": "Dokument ohne gültigen Text"
+  },
+  "C4V-LOC-001": {
+    "fix": [
+      "Ein Experte prüft den Eintrag. Ist er neu und wird gebraucht, übernimmt er ihn in den Katalog.",
+      "Steht dasselbe schon im Katalog, ordnet er den Eintrag dort zu.",
+      "Nutzt die Abteilung es nicht mehr, wird der Eintrag entfernt.",
+      "Aus der Abteilung hilft eine kurze Beschreibung, wofür es gebraucht wird."
+    ],
+    "matters": "Was die IT nicht kennt, kann sie nicht sichern, schützen oder bei einer Umstellung berücksichtigen.",
+    "means": "Eine Abteilung hat ein Werkzeug, eine Schnittstelle oder Daten erfasst, die nicht im Katalog der IT stehen. Man nennt das auch Schatten-IT. Es ist kein Vorwurf: Die IT hat den Eintrag nur noch nicht geprüft.",
+    "name": "Lokales Element, noch nicht geprüft"
+  },
+  "C4V-MD-001": {
+    "fix": [
+      "Tragen Sie das System ein, in dem die Daten gepflegt werden und aus dem die anderen sie bekommen.",
+      "Werden sie in mehreren Systemen gepflegt, entscheiden Sie mit den Abteilungen, welches gilt.",
+      "Führt für einen Teil der Angaben ein anderes System, teilen Sie die Stammdaten in Datengruppen auf.",
+      "Entstehen die Daten bei jedem Vorgang neu, wie ein Auftrag, erfassen Sie sie als Bewegungsdaten."
+    ],
+    "matters": "Stehen in zwei Systemen verschiedene Angaben, kann niemand sagen, welche gilt. Eine Änderung mit einem neuen Fehler wird nicht gespeichert.",
+    "means": "Für diese Stammdaten oder eine ihrer Datengruppen ist nicht festgelegt, in welchem System sie maßgeblich gepflegt werden. Jede Datengruppe braucht genau ein führendes System.",
+    "name": "Stammdaten ohne führendes System"
+  },
+  "C4V-MD-003": {
+    "fix": [
+      "Es gibt eine Schnittstelle, aber sie nennt diese Daten nicht: Ergänzen Sie die Daten dort, und prüfen Sie ihre Richtung.",
+      "Die Schnittstelle fehlt im Modell: Erfassen Sie sie.",
+      "Jemand überträgt die Daten von Hand: Erfassen Sie das als manuelle Schnittstelle. Statt dieses Befunds weist dann ein anderer auf die Handarbeit hin.",
+      "Das System nutzt die Daten gar nicht: Entfernen Sie es bei den Stammdaten aus den Konsumenten."
+    ],
+    "matters": "Niemand kann sehen, wie die Daten in dieses System kommen. Gibt sie dort jemand von Hand ein, können sie veraltet oder falsch sein, ohne dass es auffällt.",
+    "means": "Bei diesen Stammdaten ist ein System eingetragen, das sie nutzt. Aber keine Schnittstelle bringt sie dorthin.",
+    "name": "Stammdaten ohne Schnittstelle"
+  },
+  "C4V-OT-001": {
+    "fix": [
+      "Führen Sie die Verbindung über ein System der Ebene 3.",
+      "Gibt es dieses System schon dazwischen, tragen Sie es an der Schnittstelle ein, und prüfen Sie seine Ebene. Ohne Angabe gelten nur MES und WMS als Ebene 3.",
+      "Ist bei der Anlage oder dem System eine falsche Ebene eingetragen, berichtigen Sie sie.",
+      "Ist die direkte Verbindung so gewollt, bleibt die Warnung stehen. Sie verhindert nichts."
+    ],
+    "matters": "Das Netz der Fertigung soll vom Büronetz getrennt sein. Über eine direkte Verbindung kann eine Störung oder ein Angriff leichter von der einen Seite auf die andere kommen.",
+    "means": "Eine Schnittstelle verbindet etwas aus der Fertigung, zum Beispiel eine Maschine, eine Steuerung oder ein Terminal, direkt mit einem Geschäftssystem wie dem ERP. Dazwischen steht kein System der Ebene 3, zum Beispiel ein MES.",
+    "name": "Fertigung umgeht die Zonengrenze"
+  },
+  "C4V-PR-003": {
+    "fix": [
+      "Es gibt eine automatische Schnittstelle: Erfassen Sie sie, oder ergänzen Sie dort diese Daten.",
+      "Die Daten werden wirklich von Hand übertragen: Erfassen Sie das als manuelle Schnittstelle. Der Befund bleibt und nennt sie, bis es eine automatische gibt.",
+      "An einem der Schritte steht das falsche System oder stehen die falschen Daten: Berichtigen Sie den Schritt.",
+      "Der Ablauf im Diagramm stimmt nicht: Berichtigen Sie das Diagramm."
+    ],
+    "matters": "Abtippen kostet Zeit, und dabei entstehen Fehler. Danach können in beiden Systemen verschiedene Angaben stehen.",
+    "means": "In diesem Prozess entstehen Daten in einem System, und ein anderer Schritt braucht sie in einem anderen System. Das Modell kennt keine automatische Schnittstelle, die sie dorthin bringt. Also überträgt sie jemand von Hand.",
+    "name": "Medienbruch: Daten von Hand übergeben"
+  },
+  "C4V-PR-004": {
+    "fix": [
+      "Verknüpfen Sie die Aufgabe, und geben Sie System und Daten an.",
+      "Wird sie ohne System erledigt, geben Sie an, dass sie von Hand geschieht.",
+      "Gibt es die Aufgabe nicht mehr, nehmen Sie sie aus dem Diagramm."
+    ],
+    "matters": "Diese Aufgaben fehlen in den Auswertungen. Einen Medienbruch kann C4visual dort nicht finden.",
+    "means": "Im Diagramm dieses Prozesses stehen Aufgaben, zu denen noch nicht erfasst ist, in welchem System sie erledigt werden und welche Daten sie brauchen.",
+    "name": "Aufgaben im Diagramm noch nicht verknüpft"
+  },
+  "C4V-REF-001": {
+    "fix": [
+      "Prüfen Sie die Schreibweise. Oft schlägt die Meldung den richtigen Namen vor.",
+      "Gehört das Gemeinte zu einem System oder zu einer anderen Abteilung, schreiben Sie den ganzen Pfad, zum Beispiel `erp.pps`.",
+      "Ist es noch nicht erfasst, legen Sie es zuerst an. Gemeinsame Systeme und Daten legt die IT im Katalog an.",
+      "Wurde es umbenannt oder gelöscht, ändern oder entfernen Sie den Verweis."
+    ],
+    "matters": "C4visual weiß nicht, was gemeint ist. Andere Prüfungen lassen den Verweis aus, und Probleme an dieser Stelle bleiben verborgen. Eine Änderung mit einem neuen Fehler wird nicht gespeichert.",
+    "means": "Ein Eintrag nennt etwas, zum Beispiel ein System, Daten oder eine Abteilung. Unter diesem Namen gibt es das hier nicht.",
+    "name": "Verweis auf etwas, das es nicht gibt"
+  },
+  "C4V-SRC-005": {
+    "fix": [
+      "Erfassen Sie die Schnittstelle vom liefernden zum ladenden System, mit diesen Daten.",
+      "Gibt es sie schon, ergänzen Sie dort die Daten, und prüfen Sie ihre Richtung.",
+      "Lädt die Tabelle in Wirklichkeit nicht von dort, berichtigen Sie, woraus sie lädt.",
+      "Enthält eine der beiden Tabellen diese Daten gar nicht, berichtigen Sie, was sie enthält."
+    ],
+    "matters": "Wer das liefernde System ändert, sieht nicht, dass jemand die Daten dort holt. Auch wie oft geladen wird, ist nicht bekannt.",
+    "means": "Eine Tabelle, meist im Data Warehouse, holt Daten aus der Tabelle eines anderen Systems. Das Modell kennt zwischen den beiden Systemen keine Schnittstelle, die diese Daten überträgt.",
+    "name": "Tabelle lädt ohne Schnittstelle"
+  },
+  "C4V-SYN-001": {
+    "fix": [
+      "Beginnen Sie mit dem ersten Fehler der Datei. Die folgenden verschwinden oft mit ihm.",
+      "Lesen Sie in der Meldung, was hier erwartet wird, und sehen Sie auch in die Zeile davor.",
+      "Ist die Angabe richtig geschrieben, gehört sie in einen anderen Block."
+    ],
+    "matters": "Was dort steht, kann in den Ansichten fehlen, und oft folgen daraus weitere Fehler. Eine Änderung mit einem neuen Fehler wird nicht gespeichert.",
+    "means": "An dieser Stelle kann C4visual die Datei nicht lesen. Entweder fehlt etwas, zum Beispiel eine Klammer oder ein Anführungszeichen, oder eine Angabe steht, wo sie nicht hingehört.",
+    "name": "Text unvollständig oder an falscher Stelle"
+  }
+}

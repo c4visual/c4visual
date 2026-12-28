@@ -8715,6 +8715,9 @@
           "warning": "Warnings"
         }
       },
+      "findings_one": "{{count}} finding",
+      "findings_other": "{{count}} findings",
+      "findings_zero": "No finding",
       "heading": "Findings",
       "loading": "Loading diagnostics …",
       "refMissing": "This version has no architecture files yet.",

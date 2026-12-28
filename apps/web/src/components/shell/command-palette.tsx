@@ -24,7 +24,10 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { DiagnosticAliasItems } from "../../features/diagnostics/diagnostic-command";
+import {
+  DiagnosticAliasItems,
+  DiagnosticCodeGroup,
+} from "../../features/diagnostics/diagnostic-command";
 import { DocumentCommandGroup } from "../../features/documents/document-command";
 import { ElementCommandGroup, paletteFilter } from "../../features/element/element-command";
 import { UploadCommandGroup } from "../../features/upload/upload-command";
@@ -64,7 +67,8 @@ const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as c
  * current ref ("Elemente": every kind, technical parts in Expert mode; also by a
  * description, vendor, category, tag or property value: "Weitere Elemente"), to a document by a
  * word of its text ("In Anleitungen", last, asked of the server) or to
- * the diagnostics filtered by Medienbrüche or shadow IT (after "Diagnosen"); on the
+ * the diagnostics filtered by Medienbrüche or shadow IT (after "Diagnosen") or by any code, found by its
+ * number or its name ("Befunde", below the elements); on the
  * editor page "Datei öffnen" with its key, Ctrl+P or ⌘ P (the editor's file search); open a
  * view, the editor (Expert mode, "Editor öffnen"), the diagnostics or one of the two tables of
  * "Architektur" ("Schnittstellen", "Prozesse × Systeme") at the current ref, start
@@ -428,6 +432,7 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
         {/* Last: the elements found only by a description, vendor, tag …. */}
         <ElementCommandGroup currentRef={currentRef} part="fullText" run={run} />
         {/* Below them: what the server finds in the texts of documents, once it is there. */}
+        <DiagnosticCodeGroup currentRef={currentRef} run={run} />
         <DocumentCommandGroup currentRef={currentRef} run={run} />
       </CommandList>
     </CommandDialog>

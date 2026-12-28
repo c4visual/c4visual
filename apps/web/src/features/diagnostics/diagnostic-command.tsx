@@ -2,8 +2,14 @@ import type { DiagnosticCode } from "@c4visual/model";
 import { useNavigate } from "@tanstack/react-router";
 import { useCommandState } from "cmdk";
 import { ListChecksIcon } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { CommandItem, CommandItemHint } from "../../components/ui/command";
+import { CommandGroup, CommandItem, CommandItemHint } from "../../components/ui/command";
+import { useLocale } from "../../i18n/use-locale";
+import { useAudience } from "../../preferences/audience-provider";
+import { chosenValue } from "../element/element-command";
+import { useCompiled } from "../views/compiled";
+import { findCodes, useDiagnosticHelp } from "./diagnostic-help";
 
 /**
  * The diagnostic search aliases of the command palette: the diagnostics list filtered by
@@ -59,4 +65,56 @@ export function DiagnosticAliasItems(props: {
       </CommandItem>
     );
   });
+}
+
+/**
+ * The palette's group "Befunde" (#739): every code the search finds by its number or its name in either language
+ * (`findCodes`), with how many findings of it this version has; a code without one is listed, too. Below
+ * the elements, and only while the search has text. Each opens the diagnostics filtered by the code. The
+ * number counts the whole version, so in Key-User mode the list opens with every department.
+ */
+export function DiagnosticCodeGroup(props: {
+  readonly currentRef: string;
+  readonly run: (action: () => void) => () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { audience } = useAudience();
+  const navigate = useNavigate();
+  const search = useCommandState((state) => state.search);
+  const help = useDiagnosticHelp();
+  const diagnostics = useCompiled(props.currentRef).data?.diagnostics;
+  const counts = useMemo(() => {
+    const byCode = new Map<string, number>();
+    for (const { code } of diagnostics ?? []) byCode.set(code, (byCode.get(code) ?? 0) + 1);
+    return byCode;
+  }, [diagnostics]);
+  const codes = useMemo(() => (help === undefined ? [] : findCodes(help, search)), [help, search]);
+  if (codes.length === 0) return null;
+  return (
+    <CommandGroup heading={t("review.diagnostics.heading")}>
+      {codes.map((code, index) => (
+        <CommandItem
+          key={code}
+          value={chosenValue(index, `diagnostic:${code}`)}
+          onSelect={props.run(() => {
+            void navigate({
+              to: "/r/$ref/diagnostics",
+              params: { ref: props.currentRef },
+              search: { code, ...(audience === "keyuser" ? { department: "all" } : {}) },
+            });
+          })}
+        >
+          <ListChecksIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+          <b>{help?.[locale][code]?.name}</b>
+          <span className="font-mono text-text-muted text-xs">{code}</span>
+          {diagnostics !== undefined && (
+            <CommandItemHint className="ml-auto">
+              {t("review.diagnostics.findings", { count: counts.get(code) ?? 0 })}
+            </CommandItemHint>
+          )}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
 }
