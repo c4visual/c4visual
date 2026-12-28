@@ -851,16 +851,17 @@ test("a page stands below the nearest folder that is a page, however that is wri
   });
 });
 
-test("an address with hundreds of folders costs no more than others", () => {
-  const deep = Array.from(
-    { length: 5000 },
-    (_, at) => `https://a.example/d/${at}/${"x/".repeat(480)}`,
+test("an address with hundreds of folders costs no more than others: fifty of them are looked at", () => {
+  // Without that limit five thousand such addresses took half a minute. No clock here: a busy machine says nothing about it.
+  const start = "https://a.example/d/";
+  const top = `${start}top`;
+  const below = (folders: number) => `${top}/${"x/".repeat(folders - 1)}page`;
+  const [near, far] = [below(50), below(51)];
+  const tree = parentsByAddress(
+    start,
+    [start, top, near, far, below(480)].map((reference) => ({ key: reference, reference })),
   );
-  const start = performance.now();
-  parentsByAddress(
-    "https://a.example/d/",
-    deep.map((reference) => ({ key: reference, reference })),
-  );
-  // Half a minute before there was a limit.
-  expect(performance.now() - start).toBeLessThan(3000);
+  expect(tree.get(near)).toBe(top);
+  expect(tree.get(far)).toBe(start);
+  expect(tree.get(below(480))).toBe(start);
 });

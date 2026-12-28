@@ -368,7 +368,7 @@ test("while the index is made, others search in what is there and are told so", 
   expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}, {}] } });
 });
 
-test("what people search for stands in no log line, also when the database fails", async () => {
+test("what people search for stands in no table and no log line, also when the database fails", async () => {
   const w = await world();
   await w.inUse("Handbuch", ERP);
   const word = "Geheimwortsuche";
@@ -379,6 +379,19 @@ test("what people search for stands in no log line, also when the database fails
   );
   expect((await w.call(w.viewer, "POST", SEARCH, { queries: [word.repeat(40)] })).status).toBe(400);
   const { db } = w.server;
+  // Nor in a row of any table.
+  const { rows: tables } = (await db.execute(
+    sql`select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`,
+  )) as unknown as { rows: { name: string }[] };
+  expect(tables.map(({ name }) => name)).toContain("search_terms");
+  const holding = sql.join(
+    tables.map(
+      ({ name }) =>
+        sql`select ${name} as name where exists (select 1 from ${sql.identifier(name)} as r where r::text ilike ${`%${word}%`})`,
+    ),
+    sql` union all `,
+  );
+  expect(((await db.execute(holding)) as unknown as { rows: unknown[] }).rows).toEqual([]);
   await db.execute(sql`alter table search_passages rename column times to gone`);
   expect((await w.call(w.viewer, "POST", SEARCH, { queries: [`Bestellung ${word}`] })).status).toBe(
     500,
