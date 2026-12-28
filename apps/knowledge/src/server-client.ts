@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+import type { ReadableStream } from "node:stream/web";
 import {
   type EndJobRequest,
   KNOWLEDGE_JOBS_PATHS,
@@ -66,6 +68,13 @@ export class ServerClient {
     await read(await this.#send(path("renew", held), {}, signal, { held }));
   }
 
+  /** The file that passes through for the job, once and without a time limit: the server ends one that stands still. */
+  async input(held: Held, signal: AbortSignal): Promise<Readable> {
+    const response = await this.#send(path("input", held), undefined, signal, { held });
+    if (response.body === null) throw new Unavailable("no body");
+    return Readable.fromWeb(response.body as ReadableStream);
+  }
+
   async picture(
     held: Held,
     bytes: Uint8Array,
@@ -86,7 +95,7 @@ export class ServerClient {
 
   async #send(
     url: string,
-    body: object | Uint8Array,
+    body: object | Uint8Array | undefined,
     signal: AbortSignal,
     options: { readonly held?: Held; readonly timeoutMs?: number },
   ): Promise<Response> {
@@ -95,17 +104,23 @@ export class ServerClient {
     let response: Response;
     try {
       response = await fetch(`${serverUrl}${url}`, {
-        method: "POST",
+        method: body === undefined ? "GET" : "POST",
         // The credential follows no redirect.
         redirect: "error",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs ?? ANSWER_MS)]),
+        // The time limit would hold for the body, too, which for a file may take long.
+        signal:
+          body === undefined
+            ? signal
+            : AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs ?? ANSWER_MS)]),
         headers: {
           ...(token === null ? {} : { authorization: `Bearer ${token}` }),
           [KNOWLEDGE_VERSION_HEADER]: version,
           ...(options.held === undefined ? {} : { [KNOWLEDGE_LEASE_HEADER]: options.held.lease }),
-          "content-type": raw ? "application/octet-stream" : "application/json",
+          ...(body === undefined
+            ? {}
+            : { "content-type": raw ? "application/octet-stream" : "application/json" }),
         },
-        body: raw ? new Uint8Array(body) : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: raw ? new Uint8Array(body) : JSON.stringify(body) }),
       });
     } catch (error) {
       signal.throwIfAborted();
@@ -121,7 +136,7 @@ export class ServerClient {
   }
 }
 
-const path = (name: "renew" | "picture" | "batch" | "end", held: Held) =>
+const path = (name: "renew" | "input" | "picture" | "batch" | "end", held: Held) =>
   KNOWLEDGE_JOBS_PATHS[name].replace(":id", held.id);
 
 /** The body of an answer; a connection that ends inside it counts as none. */

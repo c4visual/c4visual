@@ -22,6 +22,7 @@ const STATUS: Readonly<Record<KnowledgeRefusal["refused"], number>> = {
   busy: 429,
   closing: 503,
   "lease-lost": 409,
+  "no-input": 409,
   gap: 409,
   batch: 422,
   limit: 422,

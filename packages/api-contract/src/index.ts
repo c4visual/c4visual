@@ -582,8 +582,10 @@ export {
 export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,
+  FileJobParameters,
   KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_FAILURES,
+  KNOWLEDGE_FILE_READERS,
   KNOWLEDGE_JOB_KINDS,
   KNOWLEDGE_JOBS_PATHS,
   KNOWLEDGE_JOBS_PREFIX,
@@ -602,6 +604,7 @@ export {
   KnowledgePictureAnswer,
   KnowledgeRefusal,
   KnowledgeVersion,
+  ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,
   WaitForJobRequest,

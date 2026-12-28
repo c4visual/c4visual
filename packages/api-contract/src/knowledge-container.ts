@@ -31,7 +31,8 @@ export const KNOWLEDGE_JOB_STATUSES = ["waiting", "running", "done", "failed"] a
 
 /**
  * Why a job failed: `unreachable` (the container was gone three times without a new batch), `stalled` (it held the
- * job without progress), `refused` (the server did not take what it sent), `error` (the container gave up), `limit` (what it fills reached a limit of the install) and
+ * job without progress), `refused` (the server did not take what it sent), `error` (the container gave up), `limit` (what it fills reached a limit of the install),
+ * `file-too-large` and `file-too-slow` (reading the file took more memory or time than one file may take) and
  * `file-needed-again` (container or server stopped while a file passed through, which nobody keeps).
  */
 export const KNOWLEDGE_JOB_REASONS = [
@@ -40,6 +41,8 @@ export const KNOWLEDGE_JOB_REASONS = [
   "refused",
   "error",
   "limit",
+  "file-too-large",
+  "file-too-slow",
   "file-needed-again",
 ] as const;
 

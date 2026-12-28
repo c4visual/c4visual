@@ -1,5 +1,5 @@
 {
-  "id": "0393e83d-6cbd-41f0-8006-78779d57cd08",
+  "id": "5e56a349-7b3b-4661-bcc5-ee9348ad8821",
   "prevId": "306f38dd-f5b6-4e2e-807a-fe89f63dbdff",
   "version": "7",
   "dialect": "postgresql",
@@ -3480,7 +3480,7 @@
       "checkConstraints": {
         "knowledge_jobs_kind_check": {
           "name": "knowledge_jobs_kind_check",
-          "value": "\"knowledge_jobs\".\"kind\" in ('self-test')"
+          "value": "\"knowledge_jobs\".\"kind\" in ('self-test', 'file')"
         },
         "knowledge_jobs_lane_check": {
           "name": "knowledge_jobs_lane_check",
@@ -3492,7 +3492,7 @@
         },
         "knowledge_jobs_reason_check": {
           "name": "knowledge_jobs_reason_check",
-          "value": "\"knowledge_jobs\".\"reason\" is null or \"knowledge_jobs\".\"reason\" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-needed-again')"
+          "value": "\"knowledge_jobs\".\"reason\" is null or \"knowledge_jobs\".\"reason\" in ('unreachable', 'stalled', 'refused', 'error', 'limit', 'file-too-large', 'file-too-slow', 'file-needed-again')"
         },
         "knowledge_jobs_lease_check": {
           "name": "knowledge_jobs_lease_check",
@@ -3605,12 +3605,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "content_hash": {
-          "name": "content_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "text_hash": {
           "name": "text_hash",
@@ -3968,12 +3962,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "page": {
           "name": "page",
           "type": "bigint",
@@ -4057,27 +4045,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "knowledge_state_pages_address_idx": {
-          "name": "knowledge_state_pages_address_idx",
-          "columns": [
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "address",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -1,9 +1,12 @@
+import type { Readable } from "node:stream";
 import type { KnowledgePictureAnswer } from "@c4visual/api-contract";
 
 /** What a job may do: hand something to the server. It learns of no address, credential or other job. */
 export interface JobContext {
   /** The number of the first batch to send; the ones before are stored already. */
   readonly next: number;
+  /** The file that passes through, once. It fails when it breaks off. */
+  input(): Promise<Readable>;
   /** Sends a picture and answers its address, or why there is none. One that was sent before is not sent again. */
   picture(bytes: Uint8Array): Promise<KnowledgePictureAnswer>;
   /**

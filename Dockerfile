@@ -96,7 +96,8 @@ COPY --from=build /src/apps/knowledge/dist/ /src/LICENSE ./
 USER node
 # Whether its work goes on; it asks nobody, so a server that is away does not make it unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["node", "health.mjs"]
-CMD ["node", "knowledge.mjs"]
+# A process that reads a hostile file must not be able to open the debugger of the program and ask it for the credential.
+CMD ["node", "--disable-sigusr1", "knowledge.mjs"]
 
 
 FROM base AS runtime
