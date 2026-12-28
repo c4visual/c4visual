@@ -20,7 +20,12 @@ const read = async (html: Buffer): Promise<ReadPage> => {
     /<meta name="([^"]*)" content="([^"]*)"/g,
   ))
     meta[name.toLowerCase()] = [...(meta[name.toLowerCase()] ?? []), content];
-  return { text: text.replace(/<(script|noscript)[\s\S]*?<\/\1>|<[^>]*>/g, ""), head: { meta } };
+  // What stands between the marks, but for that of programs.
+  const words = text.split("<").map((part) => {
+    const isProgram = part.startsWith("script") || part.startsWith("noscript");
+    return isProgram ? "" : part.slice(part.indexOf(">") + 1);
+  });
+  return { text: words.join(""), head: { meta } };
 };
 
 async function world(pages: Record<string, Answer | (() => Answer)>) {

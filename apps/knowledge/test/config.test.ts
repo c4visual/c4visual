@@ -40,6 +40,11 @@ test("the hosts of the internet are exact names; nothing else starts", () => {
     "a.example/x",
     "[::1]",
     "0x7f.1",
+    "0x7f.0x1",
+    "a.example:0",
+    "a.example:70000",
+    "a..example",
+    "bücher.example",
     "localhost",
   ])
     expect(problems({ ...base, C4V_KNOWLEDGE_HOSTS: entry })[0], entry).toMatch(
