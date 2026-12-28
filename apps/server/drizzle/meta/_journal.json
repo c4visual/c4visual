@@ -540,13 +540,6 @@
       "when": 1798486189620,
       "tag": "0076_knowledge_gone_pages",
       "breakpoints": true
-    },
-    {
-      "idx": 77,
-      "version": "7",
-      "when": 1798490468184,
-      "tag": "0077_search_passages",
-      "breakpoints": true
     }
   ]
 }

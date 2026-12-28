@@ -26,7 +26,7 @@ async function world() {
     return KnowledgeSearchResponse.parse(answer.json);
   };
   const titles = async (...of: Parameters<typeof search>) =>
-    (await search(...of)).pages.map(({ title }) => title);
+    (await search(...of)).pages.hits.map(({ title }) => title);
   /** A source in use with these pages, by title and text. */
   const inUse = async (
     name: string,
@@ -61,7 +61,7 @@ test("finds a page by other forms of its words, by its codes and by parts of wor
   const w = await world();
   await w.inUse("Handbuch", ERP);
 
-  const [hit] = (await w.search("Warum ist der Lieferant bei EK-2140 gesperrt?")).pages;
+  const [hit] = (await w.search("Warum ist der Lieferant bei EK-2140 gesperrt?")).pages.hits;
   expect(hit).toMatchObject({
     title: "Bestellung freigeben",
     path: ["Bestellung freigeben", "Meldung EK-2140"],
@@ -99,7 +99,7 @@ test("a system with its modules, a module with its system, and how many hits eac
   await w.inUse("PPS", { C: "Lager planen" }, { element: "element:erp.pps" });
 
   const { pages, systems } = await w.search("Lager");
-  expect(pages).toHaveLength(3);
+  expect(pages.hits).toHaveLength(3);
   expect(systems).toEqual([
     { element: "element:erp", hits: 2 },
     { element: "element:erp.pps", hits: 1 },
@@ -108,7 +108,10 @@ test("a system with its modules, a module with its system, and how many hits eac
   expect(await w.titles("Lager", { element: "element:erp.pps" })).toHaveLength(3);
   expect(await w.titles("Lager", { element: "element:mes" })).toEqual([]);
   // Counted over the hits, not over what is shown of them.
-  expect(await w.search("Lager", { limit: 1 })).toMatchObject({ pages: [{}], systems });
+  expect(await w.search("Lager", { limit: 1 })).toMatchObject({
+    pages: { hits: [{}], more: true },
+    systems,
+  });
 });
 
 test("a token gets only what is open to an AI, however good the other hits are", async () => {
@@ -126,7 +129,7 @@ test("a token gets only what is open to an AI, however good the other hits are",
 
   expect(await w.titles("Lager", { limit: 20 })).not.toContain("Halle");
   const answer = await w.search("Lager", { limit: 20 }, token);
-  expect(answer.pages.map(({ title }) => title)).toEqual(["Halle"]);
+  expect(answer.pages.hits.map(({ title }) => title)).toEqual(["Halle"]);
   expect(answer.systems).toEqual([{ element: "element:erp", hits: 1 }]);
   expect(JSON.stringify(answer)).not.toContain("Geheim");
 
@@ -190,7 +193,7 @@ test("documents on main stand in their own layer, with where they stand and thei
   await w.inUse("Handbuch", { "ZKX-4711": "ZKX-4711 am Drucker, Drucker, Drucker" });
 
   const { documents, pages } = await w.search("Drucker ZKX-4711");
-  expect(documents).toEqual([
+  expect(documents.hits).toEqual([
     expect.objectContaining({
       document: "document:erp_hilfe",
       name: "Hilfe zum ERP",
@@ -199,15 +202,15 @@ test("documents on main stand in their own layer, with where they stand and thei
     }),
     expect.objectContaining({ document: "document:crm_hilfe" }),
   ]);
-  expect(pages).toHaveLength(1);
+  expect(pages.hits).toHaveLength(1);
   const near = await w.search("Drucker", { element: "element:erp.pps", layers: ["documents"] });
-  expect(near.documents.map(({ document }) => document)).toEqual(["document:erp_hilfe"]);
-  expect(near.pages).toEqual([]);
+  expect(near.documents.hits.map(({ document }) => document)).toEqual(["document:erp_hilfe"]);
+  expect(near.pages).toEqual({ hits: [], more: false });
 
   // What a commit changes is found by the next search, and the text before it no more.
   await commit({ "catalog/crm.md": "Der Plotter am Empfang.\n" });
-  expect((await w.search("Besuchsberichte")).documents).toEqual([]);
-  expect((await w.search("Plotter")).documents).toHaveLength(1);
+  expect((await w.search("Besuchsberichte")).documents.hits).toEqual([]);
+  expect((await w.search("Plotter")).documents.hits).toHaveLength(1);
 });
 
 test("a table of the dictionary by the code in a question or by the name somebody typed", async () => {
@@ -227,12 +230,14 @@ test("a table of the dictionary by the code in a question or by the name somebod
   await w.entrance.end(state, "complete");
   await w.use(id);
   for (const query of ["Was bedeutet STAT_KZ in meinem Auftrag, wenn da ein T steht?", "fauf"])
-    expect((await w.search(query)).tables, query).toEqual([
+    expect((await w.search(query)).tables.hits, query).toEqual([
       expect.objectContaining({ source: id, table: expect.objectContaining({ name: "FAUF" }) }),
     ]);
-  expect((await w.search("Was bedeutet das Kennzeichen in meinem Auftrag?")).tables).toEqual([]);
+  expect((await w.search("Was bedeutet das Kennzeichen in meinem Auftrag?")).tables.hits).toEqual(
+    [],
+  );
   // Closed to an AI like a page.
-  expect((await w.search("fauf", {}, await w.token())).tables).toEqual([]);
+  expect((await w.search("fauf", {}, await w.token())).tables.hits).toEqual([]);
 });
 
 test("several searches make one list, where a page many of them find stands in front", async () => {
@@ -272,9 +277,12 @@ test("while the index is made, others search in what is there and are told so", 
   await passageIndex.sweep();
   await w.inUse("Neu", { B: "Lager" });
   const filling = vi.spyOn(passageIndex, "fill").mockResolvedValueOnce(false);
-  expect(await w.search("Lager")).toMatchObject({ complete: false, pages: [{ title: "A" }] });
+  expect(await w.search("Lager")).toMatchObject({
+    complete: false,
+    pages: { hits: [{ title: "A" }] },
+  });
   filling.mockRestore();
-  expect(await w.search("Lager")).toMatchObject({ complete: true, pages: [{}, {}] });
+  expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}, {}] } });
 });
 
 test("what people search for stands in no log line, also when the database fails", async () => {

@@ -81,10 +81,10 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
       `wort${[...String(at)].map((digit) => "abcdefghij"[Number(digit)]).join("")}`;
     // Looks once whether every page has its passages.
     await ask(word(1));
-    const [code] = (await ask("ek-10011")).pages;
+    const [code] = (await ask("ek-10011")).pages.hits;
     expect(code?.title).toBe("Seite 1001");
-    expect((await ask([0, 1, 2].map(word).join(" "))).pages).toHaveLength(20);
+    expect((await ask([0, 1, 2].map(word).join(" "))).pages.hits).toHaveLength(20);
     const question = Array.from({ length: 25 }, (_, at) => word(at * at)).join(" ");
-    expect((await ask(`${question} ek-10011`)).pages[0]?.title).toBe("Seite 1001");
+    expect((await ask(`${question} ek-10011`)).pages.hits[0]?.title).toBe("Seite 1001");
   });
 });

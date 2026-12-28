@@ -34,6 +34,11 @@ export type KnowledgeSearchRequest = z.infer<typeof KnowledgeSearchRequest>;
 const place = {
   /** Where it stands: the title, and the headings above the passage. */
   path: z.array(z.string()),
+  /**
+   * The number of the heading the passage stands below, counted in the text of the page from 1; 0 before the first. A link can point at it, whatever part of a long
+   * section the passage is.
+   */
+  heading: z.int().min(0),
   /** The passage with the words found in it. */
   passage: z.array(DocumentSearchPiece),
 };
@@ -84,10 +89,14 @@ export const KnowledgePageHit = z.object({
 
 export type KnowledgePageHit = z.infer<typeof KnowledgePageHit>;
 
+/** The hits of one layer, the best ones first; `more`: there are others behind them. */
+const hitsOf = <Hit extends z.ZodType>(hit: Hit) =>
+  z.object({ hits: z.array(hit).max(KNOWLEDGE_HITS_MAX), more: z.boolean() });
+
 export const KnowledgeSearchResponse = z.object({
-  documents: z.array(KnowledgeDocumentHit).max(KNOWLEDGE_HITS_MAX),
-  tables: z.array(KnowledgeTableHit).max(KNOWLEDGE_HITS_MAX),
-  pages: z.array(KnowledgePageHit).max(KNOWLEDGE_HITS_MAX),
+  documents: hitsOf(KnowledgeDocumentHit),
+  tables: hitsOf(KnowledgeTableHit),
+  pages: hitsOf(KnowledgePageHit),
   /** The systems and modules of the best 100 pages, those with the most of them first: the first thing to narrow a search by. */
   systems: z.array(z.object({ element: ElementKeySchema, hits: z.int().positive() })),
   /** `false`: the index is still being made, and a page may be missing. */

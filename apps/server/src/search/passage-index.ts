@@ -1,4 +1,5 @@
-import { compareStrings, elementsOfKind } from "@c4visual/model";
+import { createHash } from "node:crypto";
+import { compareStrings, type DocumentKey, elementsOfKind } from "@c4visual/model";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { searchPassages } from "../db/schema.ts";
@@ -23,7 +24,8 @@ export const PASSAGE_START_DELAY_MS = 12_000;
 /** Texts, and characters of them, that are cut and written together. */
 const BATCH_TEXTS = 50;
 const BATCH_LENGTH = 500_000;
-/** Rows of one insert. */
+/** Passages of one transaction, and rows of one insert. */
+const BATCH_PASSAGES = 1000;
 const ROWS = 500;
 /** Words whose basic form is remembered. */
 const FORMS_MAX = 100_000;
@@ -54,8 +56,10 @@ export class PassageIndex {
   private readonly deps: PassageIndexDeps;
   private readonly db: Database;
   private readonly forms = new Map<string, WordForms>();
-  private filling: Promise<boolean> | undefined;
-  private stopped = false;
+  private working: Promise<boolean> | undefined;
+  private isClosing = false;
+  /** Somebody waits for the work to pause. */
+  private isWanted = false;
   private isFull = false;
   /** Runs {@link sweep} at once, when a timer has it. */
   private again: () => void = () => {};
@@ -72,39 +76,78 @@ export class PassageIndex {
    * at work gets `false` at once and searches in what is there, and so does one for whom it fails.
    */
   async fill(main: CompiledRef | null, budgetMs = Number.POSITIVE_INFINITY): Promise<boolean> {
-    if (this.filling !== undefined) return false;
+    if (this.working !== undefined) return false;
     const until = performance.now() + budgetMs;
-    this.filling = this.make(main, () => this.stopped || performance.now() > until);
-    try {
-      this.isFull = await this.filling;
-    } catch (error) {
-      this.isFull = false;
-      this.deps.log.error({ err: error }, "knowledge search: index not brought up to date");
-    } finally {
-      this.filling = undefined;
-    }
-    return this.isFull;
+    const isOver = () => this.isClosing || this.isWanted || performance.now() > until;
+    return this.alone(() => this.make(main, isOver));
   }
 
-  /** Everything that is missing, also what a search would not notice, and away with what no text on `main` needs. */
+  /** Everything that is missing, also what a search would not notice; what no text on `main` needs goes, and with it the words nobody has any more. */
   async sweep(): Promise<void> {
     const main = await this.deps.models().getCompiled("main");
+    if (this.working !== undefined) return;
     this.done = { commit: null, page: -1 };
-    if (!(await this.fill(main)) || main === null) return;
-    const contents = documentsOf(main).map(({ content }) => content);
-    await this.db.execute(sql`
-      delete from ${searchPassages} where document is not null and document <> all(${sql.param(contents)}::text[])`);
+    if (!(await this.fill(main))) return;
+    if (this.working !== undefined) return;
+    await this.alone(async () => {
+      if (main !== null)
+        await this.db.execute(sql`
+          delete from ${searchPassages} where document is not null and document <> all(${sql.param([...documentsOf(main).keys()])}::text[])`);
+      await this.recount();
+      return true;
+    });
   }
 
   /** Throws the index away and starts anew; until it is there, a search finds what there is and says so. */
   async rebuild(): Promise<void> {
-    this.stopped = true;
-    await this.filling?.catch(() => {});
-    this.stopped = false;
-    await this.db.execute(sql`truncate search_passages, search_terms, search_totals`);
-    this.done = { commit: null, page: -1 };
-    this.isFull = false;
+    this.isWanted = true;
+    try {
+      while (this.working !== undefined) await this.working.catch(() => {});
+      await this.alone(async () => {
+        // Deleted and not truncated: that would wait for a backup, and every search behind it.
+        await this.db.execute(sql`delete from ${searchPassages}`);
+        await this.recount();
+        this.done = { commit: null, page: -1 };
+        return false;
+      });
+    } finally {
+      this.isWanted = false;
+    }
     this.again();
+  }
+
+  /** Runs `work` as the only one; its answer says whether nothing is missing. An error is logged and means that something is. */
+  private async alone(work: () => Promise<boolean>): Promise<boolean> {
+    this.working = work();
+    try {
+      this.isFull = await this.working;
+    } catch (error) {
+      this.isFull = false;
+      this.deps.log.error({ err: error }, "knowledge search: index not brought up to date");
+    } finally {
+      this.working = undefined;
+    }
+    return this.isFull;
+  }
+
+  /**
+   * Counts the words anew when passages have gone since: with a page, without anybody telling. 160,000 passages take PostgreSQL a second, and searches read the old
+   * numbers meanwhile.
+   */
+  private async recount(): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const { rows } = (await tx.execute(sql`
+        select (select count(*) from ${searchPassages}) = coalesce((select passages from search_totals), 0) as same`)) as unknown as {
+        rows: { same: boolean }[];
+      };
+      if (rows[0]?.same === true) return;
+      await tx.execute(sql`delete from search_terms`);
+      await tx.execute(sql`delete from search_totals`);
+      await tx.execute(sql`
+        insert into search_terms select term, count(*) from ${searchPassages}, unnest(terms) as term group by term`);
+      await tx.execute(sql`
+        insert into search_totals (passages, words) select count(*), coalesce(sum(length), 0) from ${searchPassages}`);
+    });
   }
 
   /** Whether nothing was missing when somebody looked last. */
@@ -124,11 +167,12 @@ export class PassageIndex {
       onError: (error) =>
         this.deps.log.error({ err: error }, "knowledge search: index not brought up to date"),
     });
-    this.again = () => void sweep.run();
+    // Twice: a run that is just ending has looked already.
+    this.again = () => void sweep.run().then(() => (this.isClosing ? undefined : sweep.run()));
     return {
       ...sweep,
       stop: () => {
-        this.stopped = true;
+        this.isClosing = true;
         this.again = () => {};
         return sweep.stop();
       },
@@ -177,22 +221,24 @@ export class PassageIndex {
   }
 
   private async fillDocuments(main: CompiledRef, isOver: () => boolean): Promise<boolean> {
-    const files = new Map(documentsOf(main).map((one) => [one.content, one] as const));
+    const documents = documentsOf(main);
     const { rows } = (await this.db.execute(sql`
-      select content from unnest(${sql.param([...files.keys()])}::text[]) as content
-      where not exists (select 1 from ${searchPassages} p where p.document = content and p.format = ${PASSAGE_FORMAT})
-      order by content`)) as unknown as { rows: { content: string }[] };
+      select owner from unnest(${sql.param([...documents.keys()])}::text[]) as owner
+      where not exists (select 1 from ${searchPassages} p where p.document = owner and p.format = ${PASSAGE_FORMAT})
+      order by owner`)) as unknown as { rows: { owner: string }[] };
     const models = this.deps.models();
     for (let at = 0; at < rows.length; at += BATCH_TEXTS) {
       if (isOver()) return false;
-      const contents = rows.slice(at, at + BATCH_TEXTS).map(({ content }) => content);
-      const texts = await models.readBlobs(contents);
+      const some = rows.slice(at, at + BATCH_TEXTS).flatMap(({ owner }) => {
+        const found = documents.get(owner);
+        return found === undefined ? [] : [{ owner, ...found }];
+      });
+      const texts = await models.readBlobs(some.map(({ content }) => content));
       const owners: Owner[] = [];
-      for (const content of contents) {
-        const { file = "", name = "" } = files.get(content) ?? {};
+      for (const { owner, content, file, name } of some) {
         // The id is that of the text as the app stores it; a file with other line ends has another blob.
         const text = texts.get(content) ?? (await models.readFile(main.commit, file)) ?? "";
-        owners.push({ page: null, document: content, title: name, text });
+        owners.push({ page: null, document: owner, title: name, text });
       }
       await this.store(owners);
     }
@@ -238,88 +284,164 @@ export class PassageIndex {
     await write();
   }
 
+  /** Cuts texts and writes their passages. One that cannot be cut or stored gets one passage with its title, so it holds up no other. */
   private async store(owners: readonly Owner[]): Promise<void> {
-    const cut: {
-      readonly owner: Owner;
-      readonly number: number;
-      readonly passage: Passage;
-      readonly words: readonly string[];
-      readonly path: readonly string[];
-      readonly language: keyof WordForms;
-    }[] = [];
-    // PostgreSQL stores neither a NUL nor half a character.
-    const clean = (text: string) => text.replaceAll("\0", " ").toWellFormed();
+    let cut: Cut[] = [];
+    const write = async () => {
+      const some = cut;
+      cut = [];
+      if (some.length === 0) return;
+      try {
+        await this.write(some);
+      } catch (error) {
+        for (const one of some)
+          if (some.length > 1)
+            await this.write([one]).catch((reason) => this.writeTitle(one.owner, reason));
+          else await this.writeTitle(one.owner, error);
+      }
+    };
+    let passages = 0;
     for (const owner of owners) {
-      const text = clean(owner.text);
-      // Told by the whole text: a short passage may have no small word at all.
-      const language = isGerman(wordsOf(text)) ? "german" : "english";
-      const title = clean(owner.title);
-      for (const [number, passage] of passagesOf(title, text).entries())
-        cut.push({
-          owner,
-          number,
-          passage,
-          words: wordsOf(searchableText(passage.text).plain),
-          path: wordsOf(passage.path.join(" ")),
-          language,
-        });
+      const one = this.cut(owner);
+      if (passages + one.passages.length > BATCH_PASSAGES) {
+        await write();
+        passages = 0;
+      }
+      cut.push(one);
+      passages += one.passages.length;
       // Other requests get their turn between two texts.
       await new Promise((resolve) => setImmediate(resolve));
     }
-    const all = new Set<string>();
-    for (const { words, path } of cut)
-      for (const word of [...words, ...path])
-        for (const one of [word, ...(partsOf(word) ?? [])]) all.add(one);
-    const forms = await this.formsOf(all);
-    const having = new Map<string, number>();
-    let length = 0;
-    const rows = cut.map(({ owner, number, passage, words, path, language }) => {
-      const counted = countOf(words, path, (word) => forms.get(word)?.[language] ?? "");
-      length += counted.length;
-      for (const term of counted.terms) having.set(term, (having.get(term) ?? 0) + 1);
+    await write();
+  }
+
+  private cut(owner: Owner): Cut {
+    try {
+      // PostgreSQL stores neither a NUL nor half a character.
+      const clean = (text: string) => text.replaceAll("\0", " ").toWellFormed();
+      const text = clean(owner.text);
       return {
+        owner,
+        // Told by the whole text: a short passage may have no small word at all.
+        language: isGerman(wordsOf(text)) ? "german" : "english",
+        passages: passagesOf(clean(owner.title), text).map((passage) => ({
+          ...passage,
+          words: wordsOf(searchableText(passage.text).plain),
+          pathWords: wordsOf(passage.path.join(" ")),
+        })),
+      };
+    } catch (error) {
+      this.logFailed(owner, error);
+      return titleOnly(owner);
+    }
+  }
+
+  private async writeTitle(owner: Owner, error: unknown): Promise<void> {
+    this.logFailed(owner, error);
+    await this.write([titleOnly(owner)]);
+  }
+
+  private logFailed({ page, document }: Owner, error: unknown): void {
+    this.deps.log.error(
+      { err: error, page, document },
+      "knowledge search: a text is not searchable",
+    );
+  }
+
+  private async write(cut: readonly Cut[]): Promise<void> {
+    const all = new Set<string>();
+    for (const { passages } of cut)
+      for (const { words, pathWords } of passages)
+        for (const word of [...words, ...pathWords]) {
+          all.add(word);
+          for (const part of partsOf(word) ?? []) all.add(part);
+        }
+    const forms = await this.formsOf(all);
+    const rows = cut.flatMap(({ owner, language, passages }) =>
+      passages.map(({ path, heading, text, words, pathWords }, number) => ({
         page: owner.page,
         document: owner.document,
         format: PASSAGE_FORMAT,
         number,
-        path: [...passage.path],
-        text: passage.text,
-        ...counted,
-      };
-    });
+        path: [...path],
+        heading,
+        text,
+        ...countOf(words, pathWords, (word) => forms.get(word)?.[language] ?? ""),
+      })),
+    );
     await this.db.transaction(async (tx) => {
-      const pages = owners.flatMap(({ page }) => page ?? []);
-      const documents = owners.flatMap(({ document }) => document ?? []);
+      const pages = cut.flatMap(({ owner }) => owner.page ?? []);
+      const documents = cut.flatMap(({ owner }) => owner.document ?? []);
       // A page may have gone meanwhile; one that is there stays until this is written.
       const kept = (await tx.execute(sql`
         select id from knowledge_pages where id = any(${sql.param(pages)}::bigint[]) order by id for key share`)) as unknown as {
         rows: { id: string }[];
       };
       const there = new Set(kept.rows.map(({ id }) => Number(id)));
+      // Of an older format: the count that is wrong from here on the sweep puts right.
       await tx.execute(sql`
         delete from ${searchPassages} where page = any(${sql.param(pages)}::bigint[]) or document = any(${sql.param(documents)}::text[])`);
       const stored = rows.filter(({ page }) => page === null || there.has(page));
       for (let at = 0; at < stored.length; at += ROWS)
         await tx.insert(searchPassages).values(stored.slice(at, at + ROWS));
+      const having = new Map<string, number>();
+      let length = 0;
+      for (const row of stored) {
+        length += row.length;
+        for (const term of row.terms) having.set(term, (having.get(term) ?? 0) + 1);
+      }
       const terms = [...having].sort(([a], [b]) => compareStrings(a, b));
       await tx.execute(sql`
         insert into search_terms as t (term, passages)
         select * from unnest(${sql.param(terms.map(([term]) => term))}::text[], ${sql.param(terms.map(([, count]) => count))}::int[])
         on conflict (term) do update set passages = t.passages + excluded.passages`);
       await tx.execute(sql`
-        insert into search_totals as t (id, passages, words) values (1, ${rows.length}, ${length})
+        insert into search_totals as t (id, passages, words) values (1, ${stored.length}, ${length})
         on conflict (id) do update set passages = t.passages + excluded.passages, words = t.words + excluded.words`);
     });
   }
 }
 
-/** Each document on `main` with a text here, one for each text. */
-function documentsOf({ result }: CompiledRef): { content: string; file: string; name: string }[] {
-  const found = new Map<string, { content: string; file: string; name: string }>();
-  for (const { content, file, name } of elementsOfKind(result.model, "document"))
-    if (content !== undefined && file !== undefined && !found.has(content))
-      found.set(content, { content, file, name });
-  return [...found.values()];
+interface Cut {
+  readonly owner: Owner;
+  readonly language: keyof WordForms;
+  readonly passages: readonly (Passage & {
+    readonly words: readonly string[];
+    readonly pathWords: readonly string[];
+  })[];
+}
+
+const titleOnly = (owner: Owner): Cut => {
+  const path = [owner.title.replaceAll("\0", " ").toWellFormed().slice(0, 200)];
+  const pathWords = wordsOf(path.join(" "));
+  return {
+    owner,
+    language: "english",
+    passages: [{ path, heading: 0, text: "", words: [], pathWords }],
+  };
+};
+
+interface IndexedDocument {
+  readonly content: string;
+  readonly file: string;
+  readonly name: string;
+  readonly keys: DocumentKey[];
+}
+
+/**
+ * The documents on `main` with a text here, by what their passages hang on: the text and the name, since both are searched. A renamed document gets new
+ * passages, and two documents with one text and two names each have their own.
+ */
+export function documentsOf({ result }: CompiledRef): Map<string, IndexedDocument> {
+  const found = new Map<string, IndexedDocument>();
+  for (const { key, content, file, name } of elementsOfKind(result.model, "document")) {
+    if (content === undefined || file === undefined) continue;
+    const owner = `${content} ${createHash("sha256").update(name).digest("hex").slice(0, 16)}`;
+    const known = found.get(owner);
+    if (known === undefined) found.set(owner, { content, file, name, keys: [key as DocumentKey] });
+    else known.keys.push(key as DocumentKey);
+  }
+  return found;
 }
 
 function countOf(

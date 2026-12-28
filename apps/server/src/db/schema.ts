@@ -1274,13 +1274,15 @@ export const searchPassages = pgTable(
     page: bigint("page", { mode: "number" }).references(() => knowledgePages.id, {
       onDelete: "cascade",
     }),
-    /** Or the content id of a document's text. */
+    /** Or a document's text under one name: its content id and the hash of the name, since the name is searched, too. */
     document: text("document"),
     /** `PASSAGE_FORMAT` of the build that wrote it: one of another number is used until it is made again. */
     format: integer("format").notNull(),
     number: integer("number").notNull(),
     /** The title of the page and the headings above it. */
     path: text("path").array().notNull(),
+    /** The number of the heading it stands below, counted in the page's text from 1; 0 before the first. */
+    heading: integer("heading").notNull(),
     text: text("text").notNull(),
     /** How many words it has, those of its path twice. */
     length: integer("length").notNull(),
@@ -1300,7 +1302,7 @@ export const searchPassages = pgTable(
   ],
 );
 
-/** In how many passages each word stands, roughly: what is deleted is not taken off, since only how rare a word is matters. */
+/** In how many passages each word stands. The sweep counts anew once passages have gone, so no word of a deleted page stays. */
 export const searchTerms = pgTable("search_terms", {
   term: text("term").primaryKey(),
   passages: integer("passages").notNull(),
