@@ -88,6 +88,25 @@ export const PictureListKind = z.enum(PICTURE_LISTS);
 
 export type PictureListKind = z.infer<typeof PictureListKind>;
 
+/**
+ * What a picture was stored for: a document of the company, or a page of a knowledge source (ADR-0053). Each has a list, a total and a
+ * removal of its own; without a word it is the documents'.
+ */
+export const PICTURE_PURPOSES = ["document", "knowledge"] as const;
+
+export const PicturePurpose = z.enum(PICTURE_PURPOSES);
+
+export type PicturePurpose = z.infer<typeof PicturePurpose>;
+
+export const PicturePurposeQuery = z.strictObject({ purpose: PicturePurpose.optional() });
+
+export type PicturePurposeQuery = z.infer<typeof PicturePurposeQuery>;
+
+/** Where an admin looks at a picture of a list, whatever it was stored for. */
+export function adminPictureUrl(hash: string): string {
+  return `/api/v1/admin/pictures/${hash}`;
+}
+
 /** Pictures on one page of `listPictures`. */
 export const PICTURE_PAGE_SIZE = 50;
 
@@ -96,6 +115,7 @@ export const PICTURE_USES_SHOWN = 5;
 
 export const PicturesQuery = z.strictObject({
   list: PictureListKind,
+  purpose: PicturePurpose.optional(),
   /** Counted from 1. */
   page: z
     .string()
@@ -120,7 +140,7 @@ export const AdminPicture = z.object({
   uploadedBy: z.string().nullable(),
   /**
    * The files that name it in a current version (`main`, a scenario, an open proposal, a snapshot,
-   * the demo company), sorted, at most `PICTURE_USES_SHOWN`; `useCount` counts all of them.
+   * the demo company), or the names of the knowledge sources that show it, sorted, at most `PICTURE_USES_SHOWN`; `useCount` counts all of them.
    */
   uses: z.array(z.string()).max(PICTURE_USES_SHOWN),
   useCount: z.int().min(0),
@@ -162,6 +182,7 @@ export const REMOVE_PICTURES_MAX = PICTURE_PAGE_SIZE;
 export const RemovePicturesRequest = z.strictObject({
   hashes: z.array(PictureHash).min(1).max(REMOVE_PICTURES_MAX),
   mode: z.enum(["for-good", "unused"]),
+  purpose: PicturePurpose.optional(),
 });
 
 export type RemovePicturesRequest = z.infer<typeof RemovePicturesRequest>;

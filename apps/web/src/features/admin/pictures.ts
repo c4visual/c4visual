@@ -10,11 +10,13 @@ import { z } from "zod";
 import { callApi } from "../../lib/api";
 import { AUDIT_QUERY_KEY } from "./queries";
 
-// Administration · Bilder (ADR-0049 §6): the pictures of documents, which lie in the database.
+// Administration · Bilder (ADR-0049 §6): the pictures of documents and those of knowledge sources (#660), which lie in the database.
 
-/** The search of `/admin/pictures`: the list and its page. A value it does not know is left out. */
+/** The search of `/admin/pictures`: whose pictures, the list and its page. A value it does not know is left out. */
 const PicturesSearch = z.object({
   list: PicturesQuery.shape.list.optional().catch(undefined),
+  /** Without it the pictures of documents. */
+  purpose: z.literal("knowledge").optional().catch(undefined),
   page: z.int().min(2).max(999_999).optional().catch(undefined),
 });
 
@@ -24,19 +26,29 @@ export function parsePicturesSearch(search: Record<string, unknown>): PicturesSe
   return PicturesSearch.parse(search);
 }
 
+/** Where the texts lie that say what a picture belongs to. */
+export const textsOf = (purpose: PicturesSearch["purpose"]) =>
+  purpose === undefined ? "admin.pictures" : "admin.pictures.knowledge";
+
 /** The list the page opens with: what an admin has to do something about. */
 export const DEFAULT_PICTURE_LIST: PictureListKind = "unused";
 
 const PICTURES_KEY = ["admin", "pictures"] as const;
 
 export function picturesQuery(search: PicturesSearch) {
-  const query = { list: search.list ?? DEFAULT_PICTURE_LIST, page: search.page ?? 1 };
+  const query = {
+    list: search.list ?? DEFAULT_PICTURE_LIST,
+    page: search.page ?? 1,
+    ...(search.purpose === undefined ? {} : { purpose: search.purpose }),
+  };
   return queryOptions({
-    queryKey: [...PICTURES_KEY, query.list, query.page],
+    queryKey: [...PICTURES_KEY, query.list, query.page, search.purpose],
     queryFn: ({ signal }) => callApi(ROUTES.listPictures, { query, signal }),
     // The page before stays until the next one is there; another list never stands under this one's title.
     placeholderData: (previous, before) =>
-      before?.queryKey[2] === query.list ? previous : undefined,
+      before?.queryKey[2] === query.list && before.queryKey[4] === search.purpose
+        ? previous
+        : undefined,
   });
 }
 
@@ -63,7 +75,11 @@ export function useRemovePictures() {
 export function useAllowPicture() {
   const reload = useReload();
   return useMutation({
-    mutationFn: (hash: string) => callApi(ROUTES.allowPicture, { params: { hash } }),
+    mutationFn: (input: { readonly hash: string; readonly purpose: PicturesSearch["purpose"] }) =>
+      callApi(ROUTES.allowPicture, {
+        params: { hash: input.hash },
+        query: input.purpose === undefined ? {} : { purpose: input.purpose },
+      }),
     onSettled: reload,
   });
 }

@@ -33,15 +33,15 @@ picture that counts as unused, and the page says so. Any `.md` file counts, wher
 picture.
 
 **One shelf per purpose** (`PICTURE_PURPOSES`, `PictureShelf`): documents, and [knowledge sources](knowledge.md). Each has a total and a
-`PictureUses` of its own. Total, list, removing, allowing and delivery look at one purpose, and the routes of this note at
-`document`. A content has one row, so two things hold across them: a picture that any text shows is in use, and one removed for good is
+`PictureUses` of its own. Total, list, removing, allowing and delivery look at one purpose, the routes of this note at
+`document` unless an admin names another (`purpose`). A content has one row, so two things hold across them: a picture that any text shows is in use, and one removed for good is
 refused for every purpose. The documents come first: a picture stored for something else becomes theirs with the first upload for a document, under
 their limit, and a later upload for something else leaves it with them. So how much documents may store never depends on the other
 purposes. What follows from the one row: a picture removed for good under another purpose is allowed again there, not in the
 documents' list, and a document picture that was tidied up belongs to whatever stores it next.
 
 **A document that only names the address** of another purpose's picture, without an upload, shows none: `GET /pictures/:hash` answers
-`picture_not_found` for it, as for one that never was. Otherwise writing the address into a document would pass by the answer on AI of a
+`picture_not_found` for it, as for one that never was (an admin sees it at `GET /admin/pictures/:hash`, in a login session). Otherwise writing the address into a document would pass by the answer on AI of a
 knowledge source (ADR-0053 §6), whose pictures have a route of their own.
 
 **The totals run along** (`picture_totals`), in the transaction of every change and under the store's lock, so a rollback takes both back:

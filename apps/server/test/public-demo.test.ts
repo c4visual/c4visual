@@ -32,6 +32,7 @@ import {
   documentApprovals,
   documentConfirmations,
   elementComments,
+  knowledgeSources,
   pictures,
   proposals,
   readerReports,
@@ -446,6 +447,25 @@ describe("start-up", () => {
     );
     expect(error).toBeInstanceOf(PublicDemoRefusal);
     expect((error as Error).message).toContain("the database holds pictures of documents");
+  });
+
+  test("refuses a database that holds a knowledge source, also a deleted one (#660)", async () => {
+    const { shared } = demo();
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    const now = new Date();
+    await server.db.insert(knowledgeSources).values({
+      ...{ element: "element:erp", name: "Hilfe", kind: "wiki", publisher: "vendor" },
+      ...{ version: "24", language: "en", licence: "CC BY 4.0", createdAt: now, deletedAt: now },
+    });
+    const error = await server.app.ready().then(
+      () => null,
+      (failure: unknown) => failure,
+    );
+    expect(error).toBeInstanceOf(PublicDemoRefusal);
+    expect((error as Error).message).toContain("the database holds knowledge sources");
   });
 
   test("starts with the demo's own pictures, which a visitor sees", async () => {

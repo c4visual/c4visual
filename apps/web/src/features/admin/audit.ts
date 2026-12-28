@@ -314,6 +314,8 @@ const KNOWLEDGE_WHAT = {
   "ai-no": "knowledgeAiNo",
   use: "knowledgeUse",
   refuse: "knowledgeRefuse",
+  move: "knowledgeMove",
+  "remove-page": "knowledgeRemovePage",
 } as const satisfies Record<KnowledgeAction, string>;
 
 const PICTURE_WHAT = {

@@ -1,0 +1,332 @@
+// A page an Expert took out for good (ADR-0053 §7): gone at once, and nothing brings it in again for this system.
+import { eq } from "drizzle-orm";
+import { expect, test } from "vitest";
+import {
+  knowledgePages,
+  knowledgeRemovedPages,
+  knowledgeSources,
+  knowledgeStatePictures,
+  knowledgeStates,
+  knowledgeTotals,
+  pictures,
+} from "../src/db/schema.ts";
+import { pageKey } from "../src/knowledge/entrance.ts";
+import { textHashOf } from "../src/knowledge/removed.ts";
+import * as files from "./fixtures/pictures.ts";
+import { sessionFor, useTestServer } from "./helpers.ts";
+import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+
+const remove = (w: Awaited<ReturnType<typeof knowledgeWorld>>, id: string, reference: string) =>
+  w.call(w.expert, "DELETE", `${id}/pages/${pageKey(reference)}`);
+
+test("a page of a wiki does not come back, not under another address, number or in another source of the system", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  await w.prepare(id, [
+    batch([
+      page("alt", { pageId: 7, text: "Geheime  Zahlen" }),
+      page("kind", { parent: "alt" }),
+      page("b"),
+    ]),
+  ]);
+  await w.use(id);
+  // Prepared, and not looked at yet: it goes there too, and whoever looks has to look again.
+  await w.prepare(id, [
+    batch([page("neu", { pageId: 7, text: "anders" }), page("b", { text: "neuer Text" })]),
+  ]);
+  const looked = (await w.call(w.expert, "GET", `${id}/state`)).json;
+  const viewer = await w.call(w.viewer, "DELETE", `${id}/pages/${pageKey("alt")}`);
+  expect(viewer.status).toBe(403);
+  expect((await remove(w, id, "gibtsnicht")).json.code).toBe("not_found");
+  expect((await remove(w, id, "alt")).status).toBe(204);
+  // What was below it is still found.
+  expect((await w.titles(id)).sort()).toEqual(["Seite b", "Seite kind"]);
+  expect((await w.call(w.viewer, "GET", `${id}/pages/${pageKey("alt")}`)).status).toBe(404);
+  const now = (await w.call(w.expert, "GET", `${id}/state`)).json;
+  expect([looked.pages, now.pages]).toEqual([2, 1]);
+  const stale = { state: looked.id, changedAt: looked.changedAt, live: looked.live };
+  expect((await w.call(w.expert, "POST", `${id}/state/use`, stale)).status).toBe(409);
+  await w.call(w.expert, "POST", `${id}/state/refuse`, { state: now.id });
+
+  await w.prepare(id, [
+    batch(
+      [
+        page("alt", { text: "ganz anders" }),
+        page("verschoben", { pageId: 7, text: "auch anders" }),
+        page("kopie", { text: " geheime\nZahlen\n" }),
+      ],
+      {
+        stays: [{ reference: "b" }, { reference: "kind", place: { parent: "alt", position: 1 } }],
+      },
+    ),
+  ]);
+  const { report } = (await w.call(w.expert, "GET", `${id}/state`)).json;
+  expect(report).toMatchObject({ added: 0, removed: 3, same: 2 });
+  await w.use(id);
+  expect((await w.titles(id)).sort()).toEqual(["Seite b", "Seite kind"]);
+
+  // Another source of a module: the text again, and an address that is only like the other one's.
+  const module = await w.source("Handbuch", "element:erp.pps", "files");
+  const original = { kind: "file" as const, file: "handbuch.pdf", page: 1 };
+  await w.prepare(module.id, [
+    batch([page("alt", { original }), page("s2", { original, text: "Geheime Zahlen" })]),
+  ]);
+  await w.use(module.id);
+  expect(await w.titles(module.id)).toEqual(["Seite alt"]);
+});
+
+test("a page of a file is told by its text: under a new name, and never the one that has its place now", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const of = (file: string, at: number, text: string) =>
+    page(`${file}#${at}`, { original: { kind: "file", file, page: at }, text });
+  const linked = (file: string) => `Preise, siehe [oben](page:${pageKey(`${file}#1`)})`;
+  await w.prepare(id, [
+    batch([of("a.pdf", 1, "Vorwort"), of("a.pdf", 2, linked("a.pdf")), of("a.pdf", 3, "")]),
+  ]);
+  await w.use(id);
+  expect((await remove(w, id, "a.pdf#2")).status).toBe(204);
+  // One without a text has nothing to be told by again: only it goes.
+  expect((await remove(w, id, "a.pdf#3")).status).toBe(204);
+  await w.prepare(id, [
+    batch([
+      of("b.pdf", 1, "Vorwort"),
+      of("b.pdf", 2, linked("b.pdf")),
+      of("a.pdf", 2, "Neues Kapitel"),
+      of("b.pdf", 3, ""),
+    ]),
+  ]);
+  const state = (await w.call(w.expert, "GET", `${id}/state`)).json;
+  // Both places are named: what stands there now has another text, or none, and a person has to look.
+  const place = (file: string, page: number) => ({
+    key: pageKey(`${file}#${page}`),
+    original: { kind: "file", file, page },
+  });
+  expect(state).toMatchObject({
+    pages: 3,
+    report: { removed: 1, samePlace: 1, samePlaces: [place("a.pdf", 2)] },
+  });
+  await w.use(id);
+  expect((await w.titles(id)).sort()).toEqual(["Seite a.pdf#2", "Seite b.pdf#1", "Seite b.pdf#3"]);
+});
+
+test("a page that stays and was taken out meanwhile is left out alone; an unknown one still ends the batch", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  await w.prepare(id, [batch([page("a"), page("b")])]);
+  await w.use(id);
+  const state = await w.entrance.open(id, w.by(), { uploaded: false });
+  await remove(w, id, "a");
+  const stay = (reference: string) => ({ reference });
+  expect(await w.entrance.addBatch(state, 1, batch([], { stays: [stay("c")] }))).toEqual({
+    refused: { code: "unknown-reference" },
+  });
+  const both = batch([], {
+    stays: [stay("b")],
+    unread: [{ reference: "a", code: "unreadable" }],
+  });
+  expect(await w.entrance.addBatch(state, 1, both)).toMatchObject({ stored: true });
+  expect(await w.entrance.addBatch(state, 2, batch([], { stays: [stay("a")] }))).toMatchObject({
+    stored: true,
+  });
+  await w.entrance.end(state, "complete");
+  await w.use(id);
+  expect(await w.titles(id)).toEqual(["Seite b"]);
+});
+
+test("only what tells the page again stays: no title, no text, no picture nobody else shows", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { db } = w.server;
+  const { id } = await w.source();
+  const state = await w.entrance.open(id, w.by(), { uploaded: false });
+  const add = async (data: string) => {
+    const added = await w.entrance.addPicture(state, Buffer.from(data, "base64"));
+    if (!("hash" in added)) throw new Error("not stored");
+    return added.hash;
+  };
+  const [own, shared] = [await add(files.png), await add(files.jpeg)];
+  await w.entrance.addBatch(
+    state,
+    1,
+    batch([
+      page("a", { title: "Gehälter", text: `![x](picture:${own}) ![y](picture:${shared})` }),
+      page("b", { text: `![y](picture:${shared})` }),
+    ]),
+  );
+  await w.entrance.end(state, "complete");
+  await w.use(id);
+  const [before] = await db.select().from(knowledgeTotals);
+  await remove(w, id, "a");
+
+  const [row, ...others] = await db.select().from(knowledgeRemovedPages);
+  expect(others).toEqual([]);
+  expect(row).toMatchObject({ root: "element:erp", reference: "a", wiki: "wiki.example.com" });
+  expect(row?.textHash).toMatch(/^[0-9a-f]{64}$/);
+  expect(Object.keys(row ?? {}).sort()).toEqual(
+    ["id", "pageId", "reference", "removedAt", "root", "textHash", "wiki"].sort(),
+  );
+  expect((await db.select().from(knowledgePages)).map(({ title }) => title)).toEqual(["Seite b"]);
+  expect((await db.select().from(pictures)).map(({ hash }) => hash)).toEqual([shared]);
+  expect((await db.select().from(knowledgeStatePictures)).map(({ hash }) => hash)).toEqual([
+    shared,
+  ]);
+  const [after] = await db.select().from(knowledgeTotals);
+  expect(after?.textBytes).toBeLessThan(before?.textBytes ?? 0);
+
+  const admin = await sessionFor(w.server, [{ role: "admin" }]);
+  const audit = JSON.stringify((await w.call(admin, "GET", "/api/v1/admin/audit?limit=50")).json);
+  expect(audit).toContain('"remove-page"');
+  expect(audit).not.toContain("Gehälter");
+});
+
+test("a number or an address means something in its own wiki only", async () => {
+  const w = await knowledgeWorld(startServer);
+  const vendor = await w.source("Hersteller");
+  const own = await w.source("Eigenes", "element:erp.pps");
+  await w.prepare(vendor.id, [batch([page("Preise", { pageId: 42, text: "Liste" })])]);
+  await w.use(vendor.id);
+  const original = { kind: "web" as const, url: "https://intern.example.com/Preise" };
+  const ours = page("Preise", { pageId: 42, original, text: "Unsere Preise" });
+  await w.prepare(own.id, [batch([ours])]);
+  await w.use(own.id);
+  await remove(w, vendor.id, "Preise");
+  expect(await w.titles(own.id)).toEqual(["Seite Preise"]);
+  await w.prepare(own.id, [batch([{ ...ours, text: "Unsere neuen Preise" }])]);
+  await w.use(own.id);
+  expect(await w.titles(own.id)).toEqual(["Seite Preise"]);
+});
+
+test("a page that went along with another of the same text may still be told to stay", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  await w.prepare(id, [
+    batch([page("a", { text: "gleich" }), page("b", { text: "gleich" }), page("c")]),
+  ]);
+  await w.use(id);
+  const state = await w.entrance.open(id, w.by(), { uploaded: false });
+  await remove(w, id, "a");
+  expect(await w.titles(id)).toEqual(["Seite c"]);
+  const stays = [{ reference: "b" }, { reference: "c" }];
+  expect(await w.entrance.addBatch(state, 1, batch([], { stays }))).toMatchObject({ stored: true });
+  // By its name nothing is barred: with another text it is another page.
+  expect(await w.entrance.addBatch(state, 2, batch([page("b", { text: "neu" })]))).toMatchObject({
+    stored: true,
+  });
+  await w.entrance.end(state, "complete");
+  await w.use(id);
+  expect((await w.titles(id)).sort()).toEqual(["Seite b", "Seite c"]);
+});
+
+test("the pictures of a page that is left out do not come back with it", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { db } = w.server;
+  const { id } = await w.source();
+  const fill = async () => {
+    const state = await w.entrance.open(id, w.by(), { uploaded: false });
+    const added = await w.entrance.addPicture(state, Buffer.from(files.png, "base64"));
+    if (!("hash" in added)) throw new Error("not stored");
+    const text = `![Gehälter](picture:${added.hash})`;
+    await w.entrance.addBatch(state, 1, batch([page("a", { text }), page("b")]));
+    return state;
+  };
+  await w.entrance.end(await fill(), "complete");
+  await w.use(id);
+  // Also one that is being filled right now, whose count of bytes goes down again.
+  const filling = await fill();
+  await remove(w, id, "a");
+  const bytes = async () =>
+    (await db.select().from(knowledgeStates).where(eq(knowledgeStates.id, filling)))[0]
+      ?.pictureBytes;
+  expect(await bytes()).toBe(0);
+  expect(await db.$count(pictures)).toBe(0);
+  await w.call(w.expert, "POST", `${id}/state/refuse`, { state: filling });
+
+  await w.entrance.end(await fill(), "complete");
+  expect(await db.$count(knowledgeStatePictures)).toBe(0);
+  expect(await db.$count(pictures)).toBe(0);
+  const [state] = await db
+    .select()
+    .from(knowledgeStates)
+    .where(eq(knowledgeStates.status, "complete"));
+  expect(state).toMatchObject({ pages: 1, pictureBytes: 0, report: { removed: 1 } });
+});
+
+test("a source that moves takes along what was taken out, and leaves behind what was taken out there", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { db } = w.server;
+  const lost = await w.source("Alt");
+  const [there, other] = [await w.source("Dort"), await w.source("Bleibt")];
+  const all = [page("a"), page("b"), page("c")];
+  for (const { id } of [lost, there, other]) {
+    await w.prepare(id, [batch(all)]);
+    await w.use(id);
+  }
+  // As after a push that renamed the system.
+  const at = (id: string, element: string) =>
+    db.update(knowledgeSources).set({ element }).where(eq(knowledgeSources.id, id));
+  await at(lost.id, "element:alt");
+  await remove(w, lost.id, "a");
+  await remove(w, there.id, "b");
+  expect(await w.titles(lost.id)).toHaveLength(2);
+  const move = (from: string) =>
+    w.call(w.expert, "PUT", `${lost.id}/element`, {
+      ref: "main",
+      from,
+      element: "element:erp.pps",
+    });
+  expect((await move("element:erp")).json.code).toBe("conflict");
+  expect((await move("element:alt")).status).toBe(200);
+  expect(await w.titles(lost.id)).toEqual(["Seite c"]);
+  await w.prepare(lost.id, [batch(all)]);
+  await w.use(lost.id);
+  expect(await w.titles(lost.id)).toEqual(["Seite c"]);
+});
+
+test("one changed word does not bring a page back unnoticed: its place is named until somebody decides on it", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const of = (at: number, text: string) =>
+    page(`a.pdf#${at}`, { original: { kind: "file", file: "a.pdf", page: at }, text });
+  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json?.report;
+  await w.prepare(id, [batch([of(1, "Vorwort"), of(2, "Passwort: rot"), of(3, "Passwort: rot")])]);
+  await w.use(id);
+  // Prepared before the page is taken out, and after it.
+  await w.prepare(id, [batch([of(1, "Vorwort"), of(2, "Passwort: rot!"), of(3, "Ende")])]);
+  expect(await report()).toMatchObject({ samePlace: 0 });
+  await remove(w, id, "a.pdf#2");
+  // The third went along: its place is named as well.
+  const both = [2, 3].map((at) => pageKey(`a.pdf#${at}`)).sort();
+  expect((await report()).samePlaces.map(({ key }: { key: string }) => key)).toEqual(both);
+
+  // Taken out where it is prepared. Nothing names it any more, and it does not come again.
+  const out = `${id}/pages/${pageKey("a.pdf#2")}?prepared=true`;
+  expect((await w.call(w.viewer, "DELETE", out)).status).toBe(403);
+  expect((await w.call(w.expert, "DELETE", out)).status).toBe(204);
+  expect(await report()).toMatchObject({ removed: 1, samePlace: 1 });
+  await w.use(id);
+  expect((await w.titles(id)).sort()).toEqual(["Seite a.pdf#1", "Seite a.pdf#3"]);
+
+  await w.prepare(id, [batch([of(1, "Vorwort"), of(2, "passwort:\nrot !"), of(3, "Ende")])]);
+  // The third is in use as it is: somebody has decided on it.
+  expect(await report()).toMatchObject({ removed: 1, same: 2, samePlace: 0 });
+});
+
+test("what somebody uploaded, only that person takes apart", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  await w.prepare(id, [batch([page("a")])], true);
+  const other = await sessionFor(w.server, [{ role: "expert" }]);
+  const out = `${id}/pages/${pageKey("a")}?prepared=true`;
+  expect((await w.call(other, "DELETE", out)).json.code).toBe("not_found");
+  expect((await w.call(w.expert, "DELETE", out)).status).toBe(204);
+});
+
+test("a page that is only a picture is told by the picture", () => {
+  const [one, two] = ["a".repeat(64), "b".repeat(64)];
+  const hash = (picture: string) => textHashOf(`![Bild](picture:${picture})\n`);
+  expect(hash(one)).toBe(textHashOf(`\n![bild](picture:${one})`));
+  expect(hash(one)).not.toBe(hash(two));
+  expect(textHashOf(" \n")).toBeNull();
+});

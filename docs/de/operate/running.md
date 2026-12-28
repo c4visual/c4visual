@@ -356,7 +356,7 @@ Nach den Arten des Filters „Art“:
   Schlüssel des Prozesses (nie sein Name), alter und neuer Status, die Referenz, der Commit und
   der Kanal. Der „Statusverlauf“ auf der Prozessseite zeigt diese Änderungen allen, die den
   Prozess lesen dürfen ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
-- **„Bilder“:** jedes Bild eines Dokuments, das ein Admin endgültig gelöscht, aufgeräumt oder wieder erlaubt
+- **„Bilder“:** jedes Bild eines Dokuments oder einer Wissensquelle, das ein Admin endgültig gelöscht, aufgeräumt oder wieder erlaubt
   hat, mit dem Hash des Bildes, nie dem Bild ([In einem Bild eines Dokuments](#in-einem-bild-eines-dokuments)).
 - **„Dokumente“:** jedes Mal, wenn jemand mit „Gilt weiterhin“ gesagt hat, dass der Text eines Dokuments noch stimmt, mit
   dem Schlüssel des Dokuments und der Version, nie dem Text.
@@ -366,8 +366,8 @@ Nach den Arten des Filters „Art“:
 - **„Prozesskommentare“:** jeder gelöschte Kommentar an einem Prozess oder jede gelöschte
   Antwort: die Person, die ID des Kommentars, die der Antwort und der Prozess, nie der Text
   ([Kommentare an Prozessen](../../adr/0044-comments-on-processes-are-app-data.md)).
-- **„Wissensquellen“:** jede Quelle, die ein Experte angelegt, geändert oder gelöscht hat, jede Antwort auf ihre beiden Fragen und jeder neue
-  Stand, der verwendet oder verworfen wurde, mit dem Namen der Quelle und ihrem System, nie eine Seite.
+- **„Wissensquellen“:** jede Quelle, die ein Experte angelegt, geändert, zu einem anderen System verschoben oder gelöscht hat, jede Antwort auf ihre beiden Fragen, jeder
+  neue Stand, der verwendet oder verworfen wurde, und jede endgültig entfernte Seite, mit dem Namen der Quelle und ihrem System, nie welche Seite.
 - **„Hinweise von Lesern“:** jeder endgültig gelöschte Hinweis, mit der Person, die ihn gelöscht hat, und der Stelle, um die es
   ging, nie der Text; und jede Änderung von „Wo gibt es Hilfe?“. Dass jemand einen Hinweis gesendet hat, wird nicht
   festgehalten.
@@ -473,6 +473,9 @@ Bild mit den Dateien, die es nennen.
 
 „Ungenutzt“ auf derselben Seite dient dem Aufräumen: Bilder, die seit 30 Tagen niemand hochgeladen hat und
 die heute kein Dokument nennt. Sie zu löschen gibt Platz frei und sperrt nichts.
+
+Die Bilder der [Wissensquellen](customization.md#wissensquellen) haben dort eigene Listen: Wählen Sie oben „Wissensquellen“. Ein endgültig gelöschtes
+Bild wird bei beiden abgewiesen.
 
 ### In der Freigabe eines Dokuments
 

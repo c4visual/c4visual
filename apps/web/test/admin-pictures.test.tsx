@@ -249,6 +249,35 @@ describe("Administration · Bilder", () => {
     await screen.findByRole("button", { name: "Diese 2 ungenutzten Bilder löschen" });
   });
 
+  test("those of knowledge sources: their own list, names, preview and address", async () => {
+    const user = userEvent.setup();
+    const { requests, writes, router } = await open({ url: "/admin/pictures?list=all" });
+    await user.click(screen.getByRole("button", { name: "Wissensquellen" }));
+    await screen.findByText(/^Alle gespeicherten Bilder von Wissensquellen/);
+    expect(router.state.location.href).toBe("/admin/pictures?list=all&purpose=knowledge");
+    expect(requests.at(-1)?.url).toBe(`${URL}?list=all&page=1&purpose=knowledge`);
+    const image = within(row("c")).getByRole("img");
+    expect(image.getAttribute("src")).toBe(`${URL}/${hashOf("c")}`);
+    expect(within(row("a")).getByText("Keine Wissensquelle zeigt es heute.")).toBeTruthy();
+    await user.click(
+      within(row("c")).getByRole("button", { name: "Bild cccccccccccc endgültig löschen" }),
+    );
+    expect(await screen.findByText("7 Wissensquellen zeigen es heute:")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Endgültig löschen" }));
+    await screen.findByText("Das Bild cccccccccccc wurde endgültig gelöscht.");
+    expect(writes().map(({ body }) => body)).toEqual([
+      { mode: "for-good", hashes: [hashOf("c")], purpose: "knowledge" },
+    ]);
+    await user.click(screen.getByRole("button", { name: "Gelöscht" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Bild dddddddddddd wieder erlauben" }),
+    );
+    await screen.findByText(/^Das Bild dddddddddddd darf wieder/);
+    expect(writes().at(-1)?.url).toBe(`${URL}/${hashOf("d")}/allow?purpose=knowledge`);
+    await user.click(screen.getByRole("button", { name: "Dokumente" }));
+    await waitFor(() => expect(router.state.location.href).toBe("/admin/pictures?list=removed"));
+  });
+
   test("more than one page: the page is in the address", async () => {
     const user = userEvent.setup();
     const { requests, router } = await open({ total: 120 });

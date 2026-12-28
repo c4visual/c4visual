@@ -204,7 +204,7 @@ function summaryMail(
         recipient: recipient.displayName,
         counts: WAITING_KINDS.flatMap((kind) => {
           const count = found.counts.get(kind) ?? 0;
-          return count === 0 ? [] : [{ kind, count }];
+          return kind === "knowledge" || count === 0 ? [] : [{ kind, count }];
         }),
         url: `${baseUrl}/r/${ref}/${found.open.experts ? "review/waiting" : "my-area"}`,
         settingsUrl: `${baseUrl}/account/notifications`,

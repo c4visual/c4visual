@@ -193,3 +193,12 @@ test("the running total follows a rollback, and is put right when it is wrong", 
   expect(await w.db.select().from(knowledgeTotals)).toEqual([{ id: 1, textBytes: 0 }]);
   await w.store.add(owner, Buffer.from(files.webp, "base64"));
 });
+
+test("a picture no state names any more is found later, once an hour", async () => {
+  const w = await tidyWorld();
+  const { id } = await w.source();
+  await w.withPicture(id, files.png, 1);
+  await w.db.delete(knowledgeStatePictures);
+  await w.tidy().run();
+  expect((await w.counts()).pictures).toBe(0);
+});

@@ -13,12 +13,12 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { findElement } from "../views/text";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import { Confirm } from "./confirm";
 import {
   knowledgeSourcesQuery,
   knowledgeStateQuery,
@@ -268,6 +268,41 @@ function SourceCard(props: {
 /** A prepared state as somebody looked at it: another time of change is another one. */
 const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
 
+/** Where a page was once taken out for good and another text stands now: named before anybody uses the state, because one changed word is enough for that. */
+function SamePlaces(props: {
+  readonly count: number;
+  readonly places: KnowledgeStateResponse["report"]["samePlaces"];
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { count, places } = props;
+  const number = new Intl.NumberFormat(locale);
+  const more = count - places.length;
+  return (
+    <DialogNote className="mt-2">
+      <p className="m-0">
+        {t("knowledge.state.samePlace", { count, number: number.format(count) })}
+      </p>
+      <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
+        {places.map(({ key, original }) => (
+          <li key={key} className="break-words">
+            {original.kind === "web"
+              ? original.url
+              : original.page !== undefined
+                ? t("knowledge.place.page", { file: original.file, page: original.page })
+                : original.slide !== undefined
+                  ? t("knowledge.place.slide", { file: original.file, slide: original.slide })
+                  : original.file}
+          </li>
+        ))}
+        {more > 0 && (
+          <li>{t("knowledge.place.more", { count: more, number: number.format(more) })}</li>
+        )}
+      </ul>
+    </DialogNote>
+  );
+}
+
 /** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
 function PreparedState(props: {
   readonly source: KnowledgeSource;
@@ -322,7 +357,15 @@ function PreparedState(props: {
           })}
           {unread > 0 &&
             ` ${t("knowledge.state.unread", { count: unread, number: number.format(unread) })}`}
+          {state.report.removed > 0 &&
+            ` ${t("knowledge.state.removed", {
+              count: state.report.removed,
+              number: number.format(state.report.removed),
+            })}`}
         </p>
+      )}
+      {state !== undefined && state.report.samePlace > 0 && (
+        <SamePlaces count={state.report.samePlace} places={state.report.samePlaces} />
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -357,39 +400,5 @@ function PreparedState(props: {
         />
       )}
     </div>
-  );
-}
-
-/** A question before something that cannot be taken back. After a success the card or the state goes, and the dialog with it. */
-function Confirm(props: {
-  readonly title: string;
-  readonly text: string;
-  readonly action: string;
-  readonly error?: boolean;
-  readonly busy: boolean;
-  readonly onConfirm: () => void;
-  readonly onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Dialog open onOpenChange={(open) => !open && !props.busy && props.onClose()}>
-      <DialogContent className="w-[480px]">
-        <div className="flex flex-col gap-3 px-[18px] py-4">
-          <DialogTitle>{props.title}</DialogTitle>
-          <DialogDescription>{props.text}</DialogDescription>
-          {props.error === true && (
-            <DialogNote role="alert">{t("knowledge.error.delete")}</DialogNote>
-          )}
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-          <Button onClick={props.onClose} disabled={props.busy}>
-            {t("knowledge.cancel")}
-          </Button>
-          <Button variant="primary" onClick={props.onConfirm} disabled={props.busy}>
-            {props.action}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

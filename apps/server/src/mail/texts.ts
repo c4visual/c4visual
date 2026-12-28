@@ -238,13 +238,16 @@ export function renderImportMail(input: ImportMailInput): RenderedMail {
   };
 }
 
+/** A knowledge source without a system can wait (#660). */
+export type MailedKind = Exclude<WaitingKind, "knowledge">;
+
 /** The weekly summary of what waits (#573): the number of each kind, never a title, a text or a name. */
 export function renderSummary(input: {
   readonly locale: Locale;
   readonly product: string;
   readonly recipient: string | null;
   /** In the order of the list; at least one. */
-  readonly counts: readonly { readonly kind: WaitingKind; readonly count: number }[];
+  readonly counts: readonly { readonly kind: MailedKind; readonly count: number }[];
   readonly url: string;
   readonly settingsUrl: string;
 }): RenderedMail {
