@@ -6,6 +6,7 @@
 import {
   type KnowledgeLost,
   type KnowledgePage,
+  KnowledgePageGoneDetails,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   knowledgeDateWords,
@@ -47,7 +48,14 @@ import { originalText } from "./original";
 
 /** Not there, or an address that was cut off and can never be: trying again helps neither. */
 const isGone = (error: unknown) =>
-  error instanceof ApiRequestError && ["not_found", "bad_request"].includes(error.code);
+  error instanceof ApiRequestError &&
+  ["not_found", "bad_request", "knowledge_page_gone"].includes(error.code);
+
+/** The day an address stopped leading to a page; `undefined` for one that never did. */
+function goneSince(error: unknown): string | undefined {
+  if (!(error instanceof ApiRequestError) || error.code !== "knowledge_page_gone") return undefined;
+  return KnowledgePageGoneDetails.safeParse(error.details).data?.since;
+}
 
 const CARD = "min-w-0 rounded-xl border border-border bg-surface";
 
@@ -57,6 +65,7 @@ export function KnowledgeReaderPage(props: {
   readonly prepared: boolean;
 }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const { currentRef, prepared } = props;
   const key = useParams({ strict: false, select: (params) => params.page });
   // The demo company has none of the install's sources (ADR-0053 §8).
@@ -93,6 +102,7 @@ export function KnowledgeReaderPage(props: {
   // What was loaded before does not stay when the page is gone meanwhile: somebody may have taken it out for good.
   const isRead = key !== undefined && !page.isPlaceholderData && !isGone(page.error);
   const shown = isRead ? page.data : undefined;
+  const since = goneSince(page.error);
   if (!seesState)
     return (
       <Nothing currentRef={currentRef} source={props.source}>
@@ -130,7 +140,9 @@ export function KnowledgeReaderPage(props: {
             </SourceLink>
           }
         >
-          {t("knowledge.page.gone")}
+          {since === undefined
+            ? t("knowledge.page.gone")
+            : t("knowledge.page.goneSince", { day: formatDate(locale, since) })}
         </PanelMessage>
       ) : page.isError && shown === undefined ? (
         <PanelMessage
@@ -572,9 +584,13 @@ function Lost({ lost }: { readonly lost: readonly KnowledgeLost[] }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const number = new Intl.NumberFormat(locale);
-  const parts = lost.map(({ code, count }) =>
-    t(`knowledge.page.lost.${code}`, { count, number: number.format(count) }),
-  );
+  // An uncertain order has a sentence of its own above the text.
+  const parts = lost
+    .filter(({ code }) => code !== "layout-doubtful")
+    .map(({ code, count }) =>
+      t(`knowledge.page.lost.${code}`, { count, number: number.format(count) }),
+    );
+  if (parts.length === 0) return null;
   return <> {t("knowledge.page.lostList", { parts: parts.join(", ") })}</>;
 }
 
@@ -620,6 +636,11 @@ function PageText(props: {
   return (
     <>
       {scan !== undefined && <p className="m-0 mb-4 text-sm">{t(`knowledge.page.${scan}`)}</p>}
+      {isLost("layout-doubtful") && (
+        <p className="m-0 mb-4 text-sm">
+          {t("knowledge.page.doubtful", { place: originalText(t, page.original) })}
+        </p>
+      )}
       {page.text.trim() === "" ? (
         <p className="m-0 text-sm text-text-muted">{t("knowledge.page.noText")}</p>
       ) : (

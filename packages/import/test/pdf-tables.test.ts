@@ -129,3 +129,133 @@ test("sentences in two short columns are never mixed", async () => {
     "oeffnen und den Filter … Erst dann das Ventil 2",
   ]);
 });
+
+/** Lines drawn around a table and between its columns, and level ones at these heights. */
+const box = (levels: readonly number[], uprights: readonly number[]) => {
+  const [left, right] = [uprights[0] ?? 0, uprights.at(-1) ?? 0];
+  const [top, bottom] = [levels[0] ?? 0, levels.at(-1) ?? 0];
+  return [
+    ...levels.map((y) => `${left} ${y} m ${right} ${y} l S `),
+    ...uprights.map((x) => `${x} ${bottom} m ${x} ${top} l S `),
+  ].join("");
+};
+
+test.each([
+  ["a value is missing", ["MES-101", ""], ["MES-102", "7 bar"]],
+  ["both have a value", ["MES-101", "5 bar"], ["MES-102", "7 bar"]],
+  ["names in small letters", ["gvl01", "offen"], ["gvl02", "zu"]],
+  ["each has another one", ["MES-101", ""], ["", "7 bar"]],
+])("lines around a group of rows do not make one row of it: %s", async (_, one, two) => {
+  const rows = [one, two, ["MES-201", "9 bar"], ["MES-202", ""]];
+  const { text, lost } = await only(
+    box([190, 172, 146, 120], [15, 80, 150]) +
+      head(177, [20, "Code"], [85, "Druck"]) +
+      rows
+        .map(([code = "", value = ""], at) =>
+          row(
+            162 - 12 * at - (at > 1 ? 2 : 0),
+            ...(code === "" ? [] : [[20, code] as const]),
+            ...(value === "" ? [] : [[85, value] as const]),
+          ),
+        )
+        .join(""),
+  );
+  expect(lost).toEqual({ "table-printed": 1 });
+  const lines = text.split("\n");
+  for (const [code = "", value = ""] of rows)
+    if (code !== "")
+      expect(gaps(lines.find((line) => line.startsWith(code)) ?? "")).toBe(
+        value === "" ? code : `${code} … ${value}`,
+      );
+});
+
+test("a cell whose words say that they go on is one text, one that only may is not", async () => {
+  const drawn = (above: string, below: string) =>
+    only(
+      box([190, 172, 146, 128], [15, 60, 134]) +
+        head(177, [20, "Code"], [65, "Ursache"]) +
+        row(162, [20, "E1"], [65, above]) +
+        row(151, [65, below]) +
+        row(133, [20, "E2"], [65, "Not-Aus"]),
+    );
+  for (const [above, below] of [
+    ["Druck am Eingang", "ist zu niedrig"],
+    ["Klappe und der", "Motor klemmen"],
+    ["Sicherheits-", "ventil klemmt"],
+  ] as const)
+    expect((await drawn(above, below)).text).toContain("| E1 | ");
+  for (const [above, below] of [
+    ["Druck niedrig", "Motor klemmt"],
+    ["druck niedrig", "motor klemmt"],
+  ] as const)
+    expect((await drawn(above, below)).lost).toEqual({ "table-printed": 1 });
+});
+
+test("values of rows with two lines stay at the edge of each page", async () => {
+  const { pages } = await read(
+    [0, 1, 2, 3].map((page) =>
+      numbers
+        .slice(0, 7)
+        .map(
+          (at) =>
+            row(
+              192 - 30 * at,
+              [20, `P-${100 + 7 * page + at}`],
+              [70, "Dichtung"],
+              [130, "1"],
+              [160, "Stk"],
+            ) + row(182 - 30 * at, [70, "aus Gummi"]),
+        )
+        .join(""),
+    ),
+  );
+  for (const { text } of pages)
+    for (const value of ["Dichtung", "aus Gummi", " 1 ", "Stk", "P-1"])
+      expect(text.split(value)).toHaveLength(8);
+});
+
+test("two columns below one head stay two, the second one with its number", async () => {
+  const page = await only(
+    head(180, [20, "Pr\\374fung"], [95, "Ergebnis ja und nein"]) +
+      row(165, [20, "Druck"], [100, "x"]) +
+      row(150, [20, "Strom"], [160, "x"]) +
+      row(135, [20, "Zug"], [100, "x"]),
+  );
+  expect(page.text.split("\n")).toEqual([
+    "| Prüfung | Ergebnis ja und nein | Ergebnis ja und nein (2) |",
+    "| --- | --- | --- |",
+    "| Druck | x |  |",
+    "| Strom |  | x |",
+    "| Zug | x |  |",
+  ]);
+  expect(page.lost).toEqual({ "layout-doubtful": 1 });
+});
+
+const SENTENCES = [
+  "Der Terminal zeigt den Auftrag an der",
+  "Maschine und meldet jede Unterbrechung",
+  "sofort an die Leitung der Schicht weiter",
+];
+/** Lines of text, 7 points large, from the top of the page down. */
+const column = (x: number, tops: readonly number[], from = 180) =>
+  tops.map((y, at) => line(SENTENCES[at % 3] ?? "", x, from - y, 5)).join("");
+
+test("columns are read one after the other when nothing speaks for rows, and quietly", async () => {
+  const tops = Array.from({ length: 12 }, (_, at) => 8 * at);
+  const { text, lost } = await only(column(7, tops) + column(107, tops, 176));
+  expect(text.replace(/\s+/g, " ").match(/Der Terminal/g)).toHaveLength(8);
+  expect(text).not.toContain("```");
+  expect(lost).toEqual({});
+});
+
+test("a list of faults whose remedies leave holes stays in its lines, and the page says so", async () => {
+  // Each fault has three lines, each remedy one or two, and the second fault has none.
+  const faults = Array.from({ length: 15 }, (_, at) => 8 * at + 6 * Math.floor(at / 3));
+  const remedies = [0, 8, 60, 90, 98, 120];
+  const page = await only(column(7, faults) + column(107, remedies));
+  expect(page.lost).toEqual({ "layout-doubtful": 1, "table-printed": 1 });
+  const lines = page.text.split("\n").slice(1, -1);
+  // One line for each line of the page, and beside a remedy stands its fault.
+  expect(lines).toHaveLength(15);
+  expect(lines.flatMap((one, at) => (one.length > 60 ? [at] : []))).toEqual([0, 1, 6, 9, 10, 12]);
+});

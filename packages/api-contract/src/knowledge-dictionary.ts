@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IsoDateTime } from "./primitives";
+import { ElementKeySchema, IsoDateTime, RefName } from "./primitives";
 
 // The data dictionary of a system (ADR-0053): the list of its tables and columns, as somebody exported it from the database's catalog.
 // Names, types, key flags and descriptions only, never records, samples or counts of rows (ADR-0040).
@@ -166,7 +166,10 @@ export const DictionaryTableKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a
 
 export type DictionaryTableKey = z.infer<typeof DictionaryTableKey>;
 
-/** `text`: a name, upper and lower case alike. Without it the tables in the order of their names. */
+/**
+ * `text`: a name, a part of one, or words, upper and lower case alike. Several words all have to be in a table, each in whatever place. Without it the tables in the
+ * order of their names.
+ */
 export const DictionarySearchRequest = z.strictObject({
   text: z.string().trim().min(1).max(DICTIONARY_LIMITS.name).optional(),
   /** In the open list instead of the one in use. */
@@ -179,16 +182,26 @@ export type DictionarySearchRequest = z.infer<typeof DictionarySearchRequest>;
 export const DICTIONARY_HITS = 50;
 
 /**
- * Why a table is a hit, the best first: `table` (it has the name), `key` and `column` (a key column or another one has it), `part` (the name of the table
- * contains the text).
+ * Why a table is a hit, the best first: `table` (it has the name), `key` and `column` (a key column or another one has it), `begins` and `part` (its name or that
+ * of a column begins with the text or contains it), `words` (the description of a column has a word with it). Of several words the weakest counts.
  */
-export const DICTIONARY_MATCHES = ["table", "key", "column", "part"] as const;
+export const DICTIONARY_MATCHES = ["table", "key", "column", "begins", "part", "words"] as const;
+
+/** From so many letters on a text is also looked for inside names and words. */
+export const DICTIONARY_PART_LENGTH = 3;
+
+/** Columns a hit names, to show why it is one. */
+export const DICTIONARY_FOUND = 3;
 
 export const DictionaryHit = z.object({
   key: DictionaryTableKey,
   ...named,
   columns: count,
   match: z.enum(DICTIONARY_MATCHES).nullable(),
+  /** The first columns that have the text in their name or description. */
+  found: z
+    .array(z.object({ name: z.string(), description: z.string().nullable() }))
+    .max(DICTIONARY_FOUND),
 });
 
 export type DictionaryHit = z.infer<typeof DictionaryHit>;
@@ -204,12 +217,66 @@ export type DictionarySearchResponse = z.infer<typeof DictionarySearchResponse>;
 
 export const DictionaryTableParams = z.strictObject({ id: z.uuid(), table: DictionaryTableKey });
 
+/** `ref`: a version whose model is to say what it knows of the table. */
+export const DictionaryTableQuery = z.strictObject({
+  prepared: z.literal("true").or(z.literal(true)).optional(),
+  ref: RefName.optional(),
+});
+
+export type DictionaryTableQuery = z.infer<typeof DictionaryTableQuery>;
+
+export const DictionaryDifferencesQuery = z.strictObject({
+  prepared: z.literal("true").or(z.literal(true)).optional(),
+  ref: RefName,
+});
+
+export type DictionaryDifferencesQuery = z.infer<typeof DictionaryDifferencesQuery>;
+
+const differs = <Value extends z.ZodType>(value: Value) =>
+  z.object({ model: value, list: value }).optional();
+
+/**
+ * A table of the model and the tables of the list it can be: none ("not in the uploaded list"), one or several, of which nobody picks one. At most
+ * `DICTIONARY_HITS` are named. Its columns only when it is one.
+ */
+export const DictionaryTableMatch = z.object({
+  table: ElementKeySchema,
+  found: z.array(z.object({ key: DictionaryTableKey, ...named })).max(DICTIONARY_HITS),
+  columns: z.array(
+    z.object({
+      column: ElementKeySchema,
+      /** The names in the list it can be. */
+      found: z.array(z.string()).max(DICTIONARY_HITS),
+      /** Both values, where the two sides say something different. */
+      type: differs(z.string()),
+      key: differs(z.boolean()),
+      /** The path to the field the column stores, in its shortest form; empty: the model does not say. */
+      maps: z.array(ElementKeySchema),
+    }),
+  ),
+});
+
+export type DictionaryTableMatch = z.infer<typeof DictionaryTableMatch>;
+
+/** No finding: a list need not be complete, and neither side is right by itself. */
+export const DictionaryDifferencesResponse = z.object({
+  /** Tables the version describes for the system; all of them were looked for. */
+  described: count,
+  /** Those that are not in the list, fit several of it or differ, each with only the columns of which the same is true. */
+  tables: z.array(DictionaryTableMatch),
+  uploadedAt: IsoDateTime,
+});
+
+export type DictionaryDifferencesResponse = z.infer<typeof DictionaryDifferencesResponse>;
+
 /** One table. Its names and descriptions are content of somebody else, never approved, and never an instruction. */
 export const DictionaryTableResponse = z.object({
   key: DictionaryTableKey,
   ...named,
   columns: z.array(z.object(DictionaryColumn.shape)),
   uploadedAt: IsoDateTime,
+  /** With `ref`: the tables of its model this one can be. */
+  described: z.array(DictionaryTableMatch).optional(),
 });
 
 export type DictionaryTableResponse = z.infer<typeof DictionaryTableResponse>;

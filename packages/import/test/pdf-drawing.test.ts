@@ -22,7 +22,9 @@ async function drawing(page: string | PageContent, parts?: PdfParts): Promise<Pa
 }
 
 const seen = ({ texts }: PageDrawing) => texts.map(({ text }) => text).join("|");
-const unseen = (page: PageDrawing) => page.unseen.map(({ text }) => text).join("|");
+/** What nobody sees, and what a scanner may have recognised. */
+const unseen = (page: PageDrawing) =>
+  [...page.unseen, ...page.recognised].map(({ text }) => text).join("|");
 
 /** A picture of 2 by 2 pixels, three bytes each. */
 const picture = stream(
@@ -224,8 +226,8 @@ test.each(readdirSync(samples).filter((name) => name.endsWith(".pdf") && !name.s
     const layers = await pdf.getOptionalContentConfig();
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
-      const { texts, unseen: hidden } = await readDrawing(page as never, layers);
-      const all = [...texts, ...hidden];
+      const { texts, unseen: hidden, recognised } = await readDrawing(page as never, layers);
+      const all = [...texts, ...hidden, ...recognised];
       const items = (await page.getTextContent()).items.flatMap((item) =>
         "str" in item && item.str.trim() !== "" ? [item] : [],
       );

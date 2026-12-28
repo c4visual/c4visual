@@ -1,5 +1,9 @@
 /** Reading a site on the internet (#662): the queries and writes of a source's card and its dialog. */
-import { type LookAtKnowledgeSiteRequest, ROUTES } from "@c4visual/api-contract";
+import {
+  type LookAtKnowledgeSiteRequest,
+  ROUTES,
+  type StartKnowledgeSiteRequest,
+} from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
 import { KNOWLEDGE_KEY } from "./knowledge-data";
@@ -32,8 +36,8 @@ export function useSiteWrites(source: string) {
       callApi(ROUTES.lookAtKnowledgeSite, { params, body }),
   });
   const start = useMutation({
-    mutationFn: (one: string) =>
-      callApi(ROUTES.startKnowledgeSite, { params, body: { look: one } }),
+    mutationFn: (body: StartKnowledgeSiteRequest) =>
+      callApi(ROUTES.startKnowledgeSite, { params, body }),
     onSettled,
   });
   const pause = useMutation({

@@ -121,7 +121,7 @@ Wiki aus dessen Seiten füllen ([Wissensquellen](customization.md#wissensquellen
    [Hinter einem TLS-prüfenden Proxy](install.md#hinter-einem-tls-prüfenden-proxy). Das Zertifikat wird immer geprüft; keine Einstellung schaltet das ab.
 
 **So liest er:** eine Website zur Zeit in der ganzen Installation, eine Seite nach der anderen mit mindestens einer Sekunde dazwischen, länger, wenn die Website es verlangt; eine, die mehr als zwei Minuten verlangt, wird nicht gelesen. 10.000 Seiten dauern drei Stunden
-oder mehr. Es geht im Hintergrund weiter, übersteht Neustarts, und ein Experte kann es anhalten und weitergehen lassen. Er meldet sich nirgends an und sendet keine Cookies. **Hinaus gehen** die Adressen der Seiten,
+oder mehr. Es geht im Hintergrund weiter, übersteht Neustarts, und ein Experte kann es anhalten und weitergehen lassen. Ein MediaWiki fragt er über dessen Schnittstelle (`api.php`), wenn die `robots.txt` das erlaubt: erst nach der Liste der Artikel, dann nach einem nach dem anderen. Viele große Wikis verbieten es; sie liest er Seite für Seite. Nach einem Rechtevorbehalt sieht er zu Beginn jedes Laufs auf der Seite nach, die Sie nennen; einen, der nur an einem einzelnen Artikel steht, sieht er Seite für Seite, aber nicht über die Schnittstelle. Er meldet sich nirgends an und sendet keine Cookies. **Hinaus gehen** die Adressen der Seiten,
 der Name `C4visual` mit der Version und Ihre Kontaktadresse. Der Betreiber der Website sieht Ihre Adresse im Internet und was gelesen wird.
 
 **Was ihn aufhält und niemand übergehen kann:** ein Verbot in der `robots.txt` der Website; ein Rechtevorbehalt, den Maschinen lesen können (`tdmrep.json`, der Header oder das Meta-Tag `tdm-reservation` und

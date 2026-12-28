@@ -725,6 +725,42 @@ describe("what the check of the repairs found (#662)", () => {
   });
 });
 
+describe("a page of a MediaWiki", () => {
+  const page = (head: string) =>
+    read(`<head><meta name="generator" content="MediaWiki 1.43.0">${head}</head><body><p>a`).head;
+
+  test("says where its interface is, and which page it is", () => {
+    expect(
+      page(
+        '<script>document.documentElement.className="x";</script><script>RLCONF={"wgBreakFrames":!1,"wgNamespaceNumber":0,"wgPageName":"Bestellung_\\u201eneu\\u201c_\\"x\\"","wgArticleId":4711,"wgRevisionId":99,"wgPageContentLanguage":"pt-BR"};</script><link rel="EditURI" type="application/rsd+xml" href="//wiki.example.com/w/api.php?action=rsd">',
+      ).mediaWiki,
+    ).toEqual({
+      ...{ interface: "https://wiki.example.com/w/api.php", nameSpace: 0, pageId: 4711 },
+      ...{ revision: 99, language: "pt-br" },
+      pageName: 'Bestellung_„neu“_"x"',
+    });
+    // A special page has no number.
+    expect(
+      page(
+        '<script>RLCONF={"wgNamespaceNumber":-1,"wgPageName":"Spezial:Suche","wgArticleId":0}</script>',
+      ).mediaWiki,
+    ).toEqual({ pageName: "Spezial:Suche", nameSpace: -1 });
+  });
+
+  test("says nothing when it is none, and nothing that is broken or stands in the article", () => {
+    expect(read('<link rel="EditURI" href="/api.php"><p>a').head.mediaWiki).toBeUndefined();
+    expect(
+      page('<script>x={"wgPageName":"\\u12"}</script><link rel=EditURI href="javascript:x">')
+        .mediaWiki,
+    ).toEqual({});
+    expect(
+      read(
+        '<head><meta name="generator" content="MediaWiki 1"></head><body><script>x={"wgPageName":"Falsch"}</script>',
+      ).head.mediaWiki,
+    ).toEqual({});
+  });
+});
+
 describe("the alphabet of a page", () => {
   const bytes = (...codes: number[]) =>
     new Uint8Array([...new TextEncoder().encode("<p>"), ...codes]);

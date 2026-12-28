@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isPageOfSite } from "@c4visual/api-contract";
+import { isPageOfReading } from "@c4visual/api-contract";
 import { HtmlRefused, readHtml } from "@c4visual/import/html";
 import type { HtmlAbout } from "./html-page";
 import type { Reader } from "./readers";
@@ -10,7 +10,7 @@ const LEADS = 1000;
 /** One page of a site, in the closed-off process. */
 export const htmlReader: Reader<"html"> = async (file, out, { about }) => {
   const whole = await file.whole();
-  const { address, charset, start, pictures }: HtmlAbout = JSON.parse(
+  const { address, charset, pictures, links, ...reading }: HtmlAbout = JSON.parse(
     whole.toString("utf8", 0, about),
   );
   try {
@@ -20,7 +20,11 @@ export const htmlReader: Reader<"html"> = async (file, out, { about }) => {
       // Another page of the site is one of the source; whether it is there, the app sees when somebody reads.
       link: (to) => {
         const other = to.split("#", 1)[0] as string;
-        return isPageOfSite(start, other) ? `page:${keyOf(other)}` : to;
+        if (links !== undefined) {
+          const article = Object.hasOwn(links, other) ? links[other] : undefined;
+          return article === undefined ? to : `page:${keyOf(article)}`;
+        }
+        return isPageOfReading(reading, other) ? `page:${keyOf(other)}` : to;
       },
       pictures: new Map(Object.entries(pictures)),
     });

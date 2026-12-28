@@ -6686,6 +6686,8 @@
       "help": "Manuals, a wiki or files of your own about this system. None of it counts as approved.",
       "kindStays": "Stays as long as the source has content.",
       "noAdvice": "C4visual gives no legal advice. Mind contracts, confidentiality, reserved rights and personal data.",
+      "outdatedHelp": "From then on the pages say so. For files the edition counts, otherwise the last reading.",
+      "outdatedHelpDictionary": "From then on “To do” is a reminder to bring in a new list.",
       "required": "Please fill in",
       "source": "Details"
     },
@@ -6774,6 +6776,7 @@
       "language": "Language",
       "licence": "Licence or terms",
       "name": "Name",
+      "outdated": "Possibly out of date after",
       "publisher": "Published by",
       "responsible": "Responsible in the company",
       "rightsHolder": "Holder of the rights",
@@ -6788,6 +6791,8 @@
     },
     "live_one": "{{number}} page, in use since {{date}}.",
     "live_other": "{{number}} pages, in use since {{date}}.",
+    "months_one": "{{count}} month",
+    "months_other": "{{count}} months",
     "move": "Move",
     "moveNamed": "Move the knowledge source “{{name}}”",
     "moveText": "The knowledge source then belongs to the system or module you choose, with its pages. Every version that has it shows the source there. Pages that were removed for good there do not come along.",
@@ -6798,11 +6803,13 @@
     "page": {
       "choose": "Choose a page in the table of contents.",
       "date": "Date",
+      "doubtful": "The order of the text on this page is uncertain. Please look at the original: {{place}}.",
       "ended": "The original no longer exists.",
       "excerpt": "Excerpt, simplified.",
       "facts": "About the source",
       "filling": "This state is still being prepared; more pages may come.",
-      "gone": "The knowledge source no longer has this page. A new state came without it, or it was removed.",
+      "gone": "The knowledge source does not have this page.",
+      "goneSince": "The knowledge source has not had this page since {{day}}.",
       "lifecycle": "Lifecycle of the system",
       "lifecycleOfModule": "Lifecycle of the module",
       "loadError": "This could not be loaded.",
@@ -6818,6 +6825,8 @@
         "embedded-file_other": "{{number}} embedded files are missing",
         "formula_one": "{{number}} formula is missing",
         "formula_other": "{{number}} formulas are missing",
+        "layout-doubtful_one": "{{number}} page whose order is uncertain",
+        "layout-doubtful_other": "{{number}} pages whose order is uncertain",
         "link_one": "{{number}} link leads nowhere",
         "link_other": "{{number}} links lead nowhere",
         "picture-animated_one": "{{number}} animated picture is missing",
@@ -6933,9 +6942,13 @@
     "save": "Save",
     "site": {
       "address": "Address to read from",
-      "addressHelp": "This page is read, and everything in its folder. Allowed by an admin: {{hosts}}.",
+      "addressHelp": "This page is read, and everything in its folder; of a MediaWiki all articles. Allowed by an admin: {{hosts}}.",
       "allowed_one": "Reading is allowed, with a pause of one second between two pages",
       "allowed_other": "Reading is allowed, with a pause of {{number}} seconds between two pages",
+      "articlesLeast_one": "At least {{number}} article; the list was too long to look at all of it",
+      "articlesLeast_other": "At least {{number}} articles; the list was too long to look at all of it",
+      "articles_one": "{{number}} article by the wiki's own list",
+      "articles_other": "{{number}} articles by the wiki's own list",
       "asksAgain": "When you try again, the site is first asked once more whether it may be read.",
       "background": "Reading goes on in the background and survives restarts. After that you see the new state here and decide whether to use it.",
       "closed": {
@@ -6968,6 +6981,10 @@
       "help": "The knowledge container reads the pages below an address, one after the other. First it looks at what the site says about that.",
       "hours_one": "one hour",
       "hours_other": "{{count}} hours",
+      "languageOfSource": "For this source {{language}} is stated, and that is here as well.",
+      "languages": "Translations",
+      "languagesHelp": "The articles in {{language}} are read. Translations come along only when you choose them here.",
+      "languagesUnknown": "The articles in the language of the wiki are read. Others come along only when you choose them here.",
       "left_one": "{{number}} page is left on the list.",
       "left_other": "{{number}} pages are left on the list.",
       "left_zero": "No page is left on the list.",
@@ -6976,8 +6993,11 @@
       "look": "Look at the site",
       "lookFailed": "The knowledge container did not answer. Please try again.",
       "looking": "Looking at the site …",
+      "mainNameSpace": "Articles",
       "minutes_one": "one minute",
       "minutes_other": "{{count}} minutes",
+      "nameSpaces": "Areas of the wiki (name spaces)",
+      "nameSpacesNone": "Choose at least one area.",
       "noHosts": "Nothing is read from the internet while no host is allowed. An admin does that with the setting C4V_KNOWLEDGE_HOSTS.",
       "noQuery": "An address with a question mark cannot be read. Take a page without one, for example the start page.",
       "notAllowed": "This address is not allowed. It has to begin with https and belong to one of these hosts: {{hosts}}.",
@@ -6990,6 +7010,7 @@
       "paused": "Stopped: {{start}}.",
       "pictures": "Read the pictures of the pages, too",
       "picturesHelp": "Pictures can have rights of their own. Check first whether the company may copy them.",
+      "picturesNotYet": "From a MediaWiki that is read over its interface no pictures come along yet, because each can have a licence of its own.",
       "read": "Read pages from the internet",
       "readNamed": "Read pages from the internet into “{{name}}”",
       "reading": "Reading {{start}}.",
@@ -7004,9 +7025,14 @@
       "timeUnknown_one": "Not known. At most one page a second, so {{pages}} pages take at least {{duration}}.",
       "timeUnknown_other": "Not known. At most one page every {{pause}} seconds, so {{pages}} pages take at least {{duration}}.",
       "title": "Read pages from the internet: “{{name}}”",
+      "tooMany": "A source can hold at most {{most}} pages here. After that reading ends, and the state is incomplete. Better take a smaller folder.",
+      "tooManyArticles": "A source can hold at most {{most}} pages here. After that reading ends, and the state is incomplete. Better choose fewer areas or translations.",
       "tryAgain": "Try again",
       "way": "Way",
+      "wayInterface": "Over the interface of the wiki: first the list, then article by article",
       "wayPages": "Page by page, by the links and the map",
+      "wikiPages": "This is a MediaWiki whose interface is not open. Its articles are read, without talk pages and translations.",
+      "wikiPagesIn": "This is a MediaWiki whose interface is not open. Its articles in {{language}} are read, without talk pages and translations.",
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
@@ -7017,13 +7043,15 @@
       "look": "Look at the prepared pages",
       "paused": "New state, stopped, by {{by}} since {{date}}",
       "refuse": "Refuse the new state",
-      "refuseText": "What was prepared is deleted. The state in use stays.",
+      "refuseText": "What was prepared is deleted.",
       "removed_one": "{{number}} page was removed for good earlier and stays out.",
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "the schedule",
+      "seen": "Dismiss",
+      "seenNamed": "Dismiss: {{name}}",
       "soFar": "{{pages}} pages so far: {{added}} new, {{changed}} changed.",
       "someone": "somebody whose account no longer exists",
       "stopped": "New state, prepared incompletely by {{by}} on {{date}}",
@@ -9940,7 +9968,8 @@
       "knowledge": "Knowledge sources without a system",
       "question": "Requested changes",
       "report": "Reports from readers",
-      "revised": "Changed together with the step"
+      "revised": "Changed together with the step",
+      "update": "Knowledge sources: update"
     },
     "kindOfAny": {
       "changed": "Step or system changed, check the text",
@@ -9955,7 +9984,7 @@
     "otherDepartment_other": "{{count}} items wait in your department <open>{{name}}</open>.",
     "page": {
       "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
-      "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources whose system no longer exists",
+      "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources that have no system any more or need an update",
       "version": "Nothing is approved in this version. Open main or a scenario."
     },
     "question": {
@@ -10000,6 +10029,12 @@
         "systems": "System guides",
         "tests": "Test cases"
       }
+    },
+    "update": {
+      "decide": "A new state has been waiting for a decision since {{date}}.",
+      "elsewhere": "Found in {{ref}}.",
+      "failed": "The update of {{date}} failed.",
+      "outdated": "Last updated on {{date}}, possibly out of date."
     }
   },
   "wordImport": {

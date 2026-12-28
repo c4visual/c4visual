@@ -389,6 +389,48 @@ describe("Prüfung", () => {
     expect(given.asked.some((url) => url.endsWith("/count"))).toBe(false);
   });
 
+  test("a knowledge source to look after says why and since when, and leads to where it is settled", async () => {
+    const update = (source: string, name: string, change: object): WaitingEntry =>
+      ({
+        ...{ kind: "update", ref: null, department: null, source, name },
+        ...{
+          element: "element:erp",
+          version: "main",
+          why: "failed",
+          since: "2026-11-03T08:00:00.000Z",
+        },
+        ...change,
+      }) as WaitingEntry;
+    const THIRD = SECOND.replace(/.$/, "9");
+    const FOURTH = SECOND.replace(/.$/, "8");
+    const MES = "element:mes";
+    const given = server({
+      answer: {
+        entries: [
+          update(FIRST, "Wiki", {}),
+          update(SECOND, "Handbuch", { why: "decide" }),
+          update(THIRD, "Schulung", { why: "outdated", element: MES, version: "scenario/neu" }),
+          update(FOURTH, "Portal", { why: "decide", element: MES, version: null }),
+        ],
+      },
+    });
+    await open("/r/main/review/waiting", session({ role: "expert", departments: [] }), given);
+    await screen.findByText("Wissensquellen: Aktualisierung");
+    const page = document.body.textContent;
+    expect(page).toContain("Die Aktualisierung vom 03.11.2026 ist gescheitert.");
+    expect(page).toContain("Seit 03.11.2026 wartet ein neuer Stand auf eine Entscheidung.");
+    expect(page).toContain("Zuletzt aktualisiert am 03.11.2026, möglicherweise veraltet.");
+    const target = (name: string) =>
+      screen.getByRole("link", { name: `Ansehen: ${name}` }).getAttribute("href");
+    expect(target("Wiki")).toBe("/r/main/e/element%3Aerp");
+    // Its system is in another version only, and that is where the buttons are.
+    expect(page).toContain("möglicherweise veraltet. · Zu finden in scenario/neu.");
+    expect(page?.match(/Zu finden in/g)).toHaveLength(1);
+    expect(target("Schulung")).toBe("/r/scenario%2Fneu/e/element%3Ames");
+    // Not known yet: its pages are there all the same.
+    expect(target("Portal")).toBe(`/r/main/e/knowledge/${FOURTH}?prepared=true`);
+  });
+
   test("a knowledge source without a system is moved to one of the open version, or deleted", async () => {
     const user = userEvent.setup();
     const homeless = (source: string, name: string): WaitingEntry => ({

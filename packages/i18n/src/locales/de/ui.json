@@ -6686,6 +6686,8 @@
       "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Nichts davon gilt als freigegeben.",
       "kindStays": "Bleibt, solange die Quelle Inhalt hat.",
       "noAdvice": "C4visual gibt keine Rechtsberatung. Achten Sie auf Verträge, Geheimhaltung, vorbehaltene Rechte und personenbezogene Daten.",
+      "outdatedHelp": "Danach steht das als Hinweis auf den Seiten. Bei Dateien zählt die Ausgabe, sonst das letzte Einlesen.",
+      "outdatedHelpDictionary": "Danach erinnert „Zu erledigen“ daran, eine neue Liste einzubringen.",
       "required": "Bitte ausfüllen",
       "source": "Angaben"
     },
@@ -6774,6 +6776,7 @@
       "language": "Sprache",
       "licence": "Lizenz oder Bedingungen",
       "name": "Name",
+      "outdated": "Möglicherweise veraltet nach",
       "publisher": "Herausgeber",
       "responsible": "Zuständig im Unternehmen",
       "rightsHolder": "Rechteinhaber",
@@ -6788,6 +6791,8 @@
     },
     "live_one": "{{number}} Seite, in Verwendung seit {{date}}.",
     "live_other": "{{number}} Seiten, in Verwendung seit {{date}}.",
+    "months_one": "{{count}} Monat",
+    "months_other": "{{count}} Monaten",
     "move": "Verschieben",
     "moveNamed": "Wissensquelle „{{name}}“ verschieben",
     "moveText": "Die Wissensquelle hängt danach am gewählten System oder Modul, mit ihren Seiten. In jeder Version, die es hat, ist sie dort zu sehen. Seiten, die dort endgültig entfernt wurden, kommen nicht mit.",
@@ -6798,11 +6803,13 @@
     "page": {
       "choose": "Wählen Sie eine Seite im Inhaltsverzeichnis.",
       "date": "Datum",
+      "doubtful": "Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: {{place}}.",
       "ended": "Das Original gibt es nicht mehr.",
       "excerpt": "Auszug, vereinfacht.",
       "facts": "Angaben zur Quelle",
       "filling": "Dieser Stand wird gerade noch vorbereitet; es können Seiten dazukommen.",
-      "gone": "Diese Seite gibt es in der Wissensquelle nicht mehr. Sie ist mit einem neuen Stand weggefallen oder wurde entfernt.",
+      "gone": "Diese Seite gibt es in der Wissensquelle nicht.",
+      "goneSince": "Diese Seite gibt es seit dem {{day}} nicht mehr in der Wissensquelle.",
       "lifecycle": "Lebenszyklus des Systems",
       "lifecycleOfModule": "Lebenszyklus des Moduls",
       "loadError": "Das konnte nicht geladen werden.",
@@ -6818,6 +6825,8 @@
         "embedded-file_other": "{{number}} eingebettete Dateien fehlen",
         "formula_one": "{{number}} Formel fehlt",
         "formula_other": "{{number}} Formeln fehlen",
+        "layout-doubtful_one": "{{number}} Seite mit unsicherer Reihenfolge",
+        "layout-doubtful_other": "{{number}} Seiten mit unsicherer Reihenfolge",
         "link_one": "{{number}} Link ohne Ziel",
         "link_other": "{{number}} Links ohne Ziel",
         "picture-animated_one": "{{number}} animiertes Bild fehlt",
@@ -6933,9 +6942,13 @@
     "save": "Speichern",
     "site": {
       "address": "Adresse, unter der gelesen wird",
-      "addressHelp": "Gelesen wird diese Seite und alles, was in ihrem Ordner liegt. Vom Admin erlaubt: {{hosts}}.",
+      "addressHelp": "Gelesen wird diese Seite und alles, was in ihrem Ordner liegt, bei einem MediaWiki alle Artikel. Vom Admin erlaubt: {{hosts}}.",
       "allowed_one": "Lesen ist erlaubt, mit einer Sekunde Pause zwischen zwei Seiten",
       "allowed_other": "Lesen ist erlaubt, mit {{number}} Sekunden Pause zwischen zwei Seiten",
+      "articlesLeast_one": "Mindestens {{number}} Artikel, die Liste war zu lang, um sie ganz anzusehen",
+      "articlesLeast_other": "Mindestens {{number}} Artikel, die Liste war zu lang, um sie ganz anzusehen",
+      "articles_one": "{{number}} Artikel nach der Liste des Wikis",
+      "articles_other": "{{number}} Artikel nach der Liste des Wikis",
       "asksAgain": "Wenn Sie es noch einmal versuchen, wird die Website zuerst wieder gefragt, ob sie gelesen werden darf.",
       "background": "Das Lesen geht im Hintergrund weiter und übersteht Neustarts. Danach sehen Sie den neuen Stand hier und entscheiden, ob er verwendet wird.",
       "closed": {
@@ -6968,6 +6981,10 @@
       "help": "Der Wissens-Container liest die Seiten unter einer Adresse, eine nach der anderen. Zuerst sieht er nach, was die Website dazu sagt.",
       "hours_one": "eine Stunde",
       "hours_other": "{{count}} Stunden",
+      "languageOfSource": "Für diese Quelle ist {{language}} angegeben, und das gibt es hier auch.",
+      "languages": "Übersetzungen",
+      "languagesHelp": "Gelesen werden die Artikel auf {{language}}. Übersetzungen kommen nur mit, wenn Sie sie hier wählen.",
+      "languagesUnknown": "Gelesen werden die Artikel in der Sprache des Wikis. Andere kommen nur mit, wenn Sie sie hier wählen.",
       "left_one": "Noch {{number}} Seite auf der Liste.",
       "left_other": "Noch {{number}} Seiten auf der Liste.",
       "left_zero": "Auf der Liste steht keine Seite mehr.",
@@ -6976,8 +6993,11 @@
       "look": "Website ansehen",
       "lookFailed": "Der Wissens-Container hat nicht geantwortet. Bitte versuchen Sie es noch einmal.",
       "looking": "Die Website wird angesehen …",
+      "mainNameSpace": "Artikel",
       "minutes_one": "eine Minute",
       "minutes_other": "{{count}} Minuten",
+      "nameSpaces": "Bereiche des Wikis (Namensräume)",
+      "nameSpacesNone": "Wählen Sie mindestens einen Bereich.",
       "noHosts": "Aus dem Internet wird nichts gelesen, solange kein Host erlaubt ist. Das macht ein Admin mit der Einstellung C4V_KNOWLEDGE_HOSTS.",
       "noQuery": "Eine Adresse mit Fragezeichen lässt sich nicht lesen. Nehmen Sie eine Seite ohne Fragezeichen, zum Beispiel die Startseite.",
       "notAllowed": "Diese Adresse ist nicht erlaubt. Sie muss mit https beginnen und zu einem dieser Hosts gehören: {{hosts}}.",
@@ -6990,6 +7010,7 @@
       "paused": "Angehalten: {{start}}.",
       "pictures": "Auch die Bilder der Seiten lesen",
       "picturesHelp": "Bilder können eigene Rechte haben. Prüfen Sie vorher, ob das Unternehmen sie kopieren darf.",
+      "picturesNotYet": "Bei einem MediaWiki, das über seine Schnittstelle gelesen wird, kommen noch keine Bilder mit, weil jedes eine eigene Lizenz haben kann.",
       "read": "Seiten aus dem Internet lesen",
       "readNamed": "Seiten aus dem Internet in „{{name}}“ lesen",
       "reading": "Gelesen wird {{start}}.",
@@ -7004,9 +7025,14 @@
       "timeUnknown_one": "Nicht bekannt. Höchstens eine Seite pro Sekunde, {{pages}} Seiten dauern also mindestens {{duration}}.",
       "timeUnknown_other": "Nicht bekannt. Höchstens eine Seite alle {{pause}} Sekunden, {{pages}} Seiten dauern also mindestens {{duration}}.",
       "title": "Seiten aus dem Internet lesen: „{{name}}“",
+      "tooMany": "Eine Quelle kann hier höchstens {{most}} Seiten enthalten. Danach endet das Lesen, und der Stand ist unvollständig. Nehmen Sie besser einen kleineren Ordner.",
+      "tooManyArticles": "Eine Quelle kann hier höchstens {{most}} Seiten enthalten. Danach endet das Lesen, und der Stand ist unvollständig. Wählen Sie besser weniger Bereiche oder Übersetzungen.",
       "tryAgain": "Noch einmal versuchen",
       "way": "Weg",
+      "wayInterface": "Über die Schnittstelle des Wikis: erst die Liste, dann Artikel für Artikel",
       "wayPages": "Seite für Seite, über die Links und die Übersicht",
+      "wikiPages": "Das ist ein MediaWiki, dessen Schnittstelle nicht offen ist. Gelesen werden seine Artikel, ohne Diskussionen und Übersetzungen.",
+      "wikiPagesIn": "Das ist ein MediaWiki, dessen Schnittstelle nicht offen ist. Gelesen werden seine Artikel auf {{language}}, ohne Diskussionen und Übersetzungen.",
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
@@ -7017,13 +7043,15 @@
       "look": "Vorbereitete Seiten ansehen",
       "paused": "Neuer Stand, angehalten, von {{by}} seit {{date}}",
       "refuse": "Neuen Stand verwerfen",
-      "refuseText": "Was vorbereitet wurde, wird gelöscht. Der verwendete Stand bleibt.",
+      "refuseText": "Was vorbereitet wurde, wird gelöscht.",
       "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "dem Zeitplan",
+      "seen": "Hinweis schließen",
+      "seenNamed": "Hinweis schließen: {{name}}",
       "soFar": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
       "someone": "jemandem, dessen Konto es nicht mehr gibt",
       "stopped": "Neuer Stand, unvollständig vorbereitet von {{by}} am {{date}}",
@@ -9940,7 +9968,8 @@
       "knowledge": "Wissensquellen ohne System",
       "question": "Offene Rückfragen",
       "report": "Hinweise von Lesern",
-      "revised": "Zusammen mit dem Schritt geändert"
+      "revised": "Zusammen mit dem Schritt geändert",
+      "update": "Wissensquellen: Aktualisierung"
     },
     "kindOfAny": {
       "changed": "Schritt oder System geändert, Text prüfen",
@@ -9955,7 +9984,7 @@
     "otherDepartment_other": "In Ihrer Abteilung <open>{{name}}</open> warten {{count}} Einträge.",
     "page": {
       "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
-      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, deren System es nicht mehr gibt",
+      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, die kein System mehr haben oder zu aktualisieren sind",
       "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
     },
     "question": {
@@ -10000,6 +10029,12 @@
         "systems": "Anleitungen zu Systemen",
         "tests": "Testfälle"
       }
+    },
+    "update": {
+      "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
+      "elsewhere": "Zu finden in {{ref}}.",
+      "failed": "Die Aktualisierung vom {{date}} ist gescheitert.",
+      "outdated": "Zuletzt aktualisiert am {{date}}, möglicherweise veraltet."
     }
   },
   "wordImport": {

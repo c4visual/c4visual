@@ -173,9 +173,12 @@ import {
 } from "./knowledge";
 import { KnowledgeContainerResponse } from "./knowledge-container";
 import {
+  DictionaryDifferencesQuery,
+  DictionaryDifferencesResponse,
   DictionarySearchRequest,
   DictionarySearchResponse,
   DictionaryTableParams,
+  DictionaryTableQuery,
   DictionaryTableResponse,
 } from "./knowledge-dictionary";
 import {
@@ -2829,7 +2832,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
     response: KnowledgePage,
-    errors: ["not_found", "knowledge_not_for_ai"],
+    errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
   },
   /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
   searchDictionary: {
@@ -2848,9 +2851,20 @@ export const ROUTES = {
     role: "viewer",
     tokenScope: "read",
     status: 200,
-    request: { params: DictionaryTableParams, query: KnowledgeWhichQuery },
+    request: { params: DictionaryTableParams, query: DictionaryTableQuery },
     response: DictionaryTableResponse,
-    errors: ["not_found", "knowledge_not_for_ai"],
+    errors: ["not_found", "knowledge_not_for_ai", "ref_not_found"],
+  },
+  /** Where a version's model and the list say something different, for those who maintain the model. */
+  dictionaryDifferences: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/differences",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, query: DictionaryDifferencesQuery },
+    response: DictionaryDifferencesResponse,
+    errors: ["not_found", "ref_not_found"],
   },
   /** A picture a page of the source shows. `picture` does not know it, so an answer on AI cannot be passed by. */
   knowledgePicture: {

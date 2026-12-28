@@ -21,7 +21,8 @@ import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { wordOf } from "../documents/confirmations.ts";
 import { ApiProblem } from "../errors.ts";
-import type { HomelessSource, KnowledgeAnchors } from "../knowledge/anchors.ts";
+import type { HomelessSource, KnowledgeAnchors, KnowledgePlaces } from "../knowledge/anchors.ts";
+import type { SourceToUpdate } from "../knowledge/updates.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { approverOf } from "../proposals/approval-answers.ts";
 import type { OpenForApproval, ProposalService } from "../proposals/proposal-service.ts";
@@ -44,7 +45,9 @@ export interface WaitingServiceDeps {
   readonly reports: Pick<ReaderReportService, "waiting">;
   readonly texts: VersionTexts;
   /** The knowledge sources without a system (#660). */
-  readonly knowledge: Pick<KnowledgeAnchors, "homeless" | "still">;
+  readonly knowledge: Pick<KnowledgeAnchors, "look" | "still">;
+  /** The knowledge sources somebody has to update or decide on (#663). */
+  readonly updates: () => Promise<readonly SourceToUpdate[]>;
   readonly log: { error(object: object, message: string): void };
 }
 
@@ -59,7 +62,12 @@ interface Snapshot {
   readonly reports: { readonly open: readonly WaitingReport[]; readonly current: boolean };
   readonly texts: Awaited<ReturnType<VersionTexts["read"]>>;
   /** `current`: not still being looked up. */
-  readonly homeless: { readonly open: readonly HomelessSource[]; readonly current: boolean };
+  readonly homeless: {
+    readonly open: readonly HomelessSource[];
+    readonly versions: KnowledgePlaces["versions"];
+    readonly current: boolean;
+  };
+  readonly updates: readonly SourceToUpdate[];
   /** The departments (ids) with a KeyUser, and who that is. */
   readonly staffed: DepartmentKeyUsers;
 }
@@ -92,9 +100,9 @@ export class WaitingService {
   /** The reports as last looked up: a slow moment must not make entries come and go. */
   private lastReports: readonly WaitingReport[] = [];
 
-  /** The sources without a system as last looked up, and a look that outlived its request. */
-  private lastHomeless: readonly HomelessSource[] = [];
-  private lateHomeless: Promise<unknown> | undefined;
+  /** Where the systems of the sources are, as last looked up, and a look that outlived its request. */
+  private lastPlaces: KnowledgePlaces = { homeless: [], versions: new Map() };
+  private latePlaces: Promise<unknown> | undefined;
 
   constructor(deps: WaitingServiceDeps) {
     this.deps = deps;
@@ -102,22 +110,23 @@ export class WaitingService {
 
   /** As last known while a version is read for the first time, or cannot be read: a list must not wait for that, nor say that a system is gone. */
   private async homeless(): Promise<Snapshot["homeless"]> {
-    this.lateHomeless ??= this.deps.knowledge
-      .homeless()
+    this.latePlaces ??= this.deps.knowledge
+      .look()
       .then(
         (found) => {
-          this.lastHomeless = found;
+          this.lastPlaces = found;
         },
         (error: unknown) => {
           this.deps.log.error({ err: error }, "knowledge sources without a system not looked up");
         },
       )
       .finally(() => {
-        this.lateHomeless = undefined;
+        this.latePlaces = undefined;
       });
-    const looking = this.lateHomeless.then(() => true);
+    const looking = this.latePlaces.then(() => true);
     const current = (await within(looking, TEXTS_WAIT_MS)) === true;
-    return { open: await this.deps.knowledge.still(this.lastHomeless), current };
+    const { homeless, versions } = this.lastPlaces;
+    return { open: await this.deps.knowledge.still(homeless), versions, current };
   }
 
   /** @throws ApiProblem `ref_not_found`; `forbidden` for a list the person has no part in */
@@ -218,14 +227,18 @@ export class WaitingService {
         (a, b) =>
           Number(b.ref === "main") - Number(a.ref === "main") || compareStrings(a.ref, b.ref),
       );
-    const [waiting, reported, standing, staffed, homeless] = await Promise.all([
+    const [waiting, reported, standing, staffed, homeless, updates] = await Promise.all([
       proposals.openForApproval(),
       this.openReports(),
       texts.read(versions, open),
       departmentKeyUsers(db),
       this.homeless(),
+      this.deps.updates(),
     ]);
-    return { versions, proposals: waiting, reports: reported, texts: standing, staffed, homeless };
+    return {
+      ...{ versions, proposals: waiting, reports: reported, texts: standing, staffed },
+      ...{ homeless, updates },
+    };
   }
 }
 
@@ -311,7 +324,7 @@ function foundIn(
     ...proposalsIn(all, ref, scope),
     ...reportsIn(all, ref, scope),
     ...textsIn(all, ref, scope, person),
-    ...(scope === "experts" ? homelessIn(all) : []),
+    ...(scope === "experts" ? [...homelessIn(all), ...updatesIn(all, ref)] : []),
   ];
   return found.sort(
     (a, b) => WAITING_KINDS.indexOf(a.entry.kind) - WAITING_KINDS.indexOf(b.entry.kind),
@@ -332,6 +345,23 @@ const homelessIn = ({ homeless }: Snapshot): Found[] =>
     },
     ids: [],
   }));
+
+/** One entry for each source: without a system it has to be moved or deleted first. */
+const updatesIn = ({ updates, homeless }: Snapshot, ref: string): Found[] =>
+  updates
+    .filter((source) => !homeless.open.some(({ id }) => id === source.id))
+    .map(({ id, name, element, why, since }) => {
+      const versions = homeless.versions.get(element) ?? [];
+      const version = versions.includes(ref) ? ref : (versions[0] ?? null);
+      return {
+        entry: {
+          kind: "update",
+          ...{ ref: null, department: null, source: id, name, element, version, why },
+          since: since.toISOString(),
+        },
+        ids: [],
+      };
+    });
 
 function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
   return all.proposals.flatMap(({ row, author, answer, aboutDocuments, question }): Found[] => {

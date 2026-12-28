@@ -25,7 +25,7 @@ index, which would unpack it. So whoever needs it makes it in a temporary folder
 | `crm-slides/` | Two slide decks with notes, one per language, each with a hidden slide, a slide that is only a picture, merged cells and a text outside the slide | `make/crm_slides.py` (python-pptx) |
 | `names/` | 20 pages on short, cryptic and nearly equal names | written by hand |
 | `pdf-samples/` | Nine short PDF files from different programs, see below | see below |
-| `questions/` | 90 questions with the page that answers, and 200 pairs of terms. **Fixed: never change them** ([why](questions/README.md)) | written by hand |
+| `questions/` | 90, 40 and 40 questions with the page that answers, and 200 pairs of terms. **Fixed: never change them** ([why](questions/README.md)) | written by hand |
 | `make/` | What makes the files | |
 | `measure/` | What reads and compares them ([how](measure/README.md)) | |
 

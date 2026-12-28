@@ -20,13 +20,17 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 
 - **Tags first.** They count where they know nine tenths of the page's text and name a heading or a table; what they leave out comes behind. A tag's text is read in
   the order the file writes it, because it may go on in the next column. Only the boxes of a slide are put in order when the file names them backwards (`inReadingOrder`). What the file calls decoration is left out at the edges only.
+- **Where the page can be read in two ways, it says so** (`isDoubtful`, counted as `layout-doubtful`), and what belongs together in a line stays in it. This comes before every rule below: a shape nobody thought of has to end as printed lines or with the
+  mark, never as something certain. The measure is `wrong` without a mark, which has to be 0.
 - **A value never stands beside a name it does not belong to.** The burden of proof is on the table: one doubt anywhere, and all of its lines stay as they are printed, in a block of
   code with each text at its own place, so that a missing value leaves a gap; they count as `table-printed`. With tags, which do not name merged cells, each text has to
   stand above or below the others of its column (`placedIn`, `isInPlace`). Without tags there are two ways, and no third one:
-  - **Drawn lines close every cell** (`gridsOf`). A row that may hold several (`hasHiddenRows`) is a doubt.
+  - **Drawn lines close every cell** (`gridsOf`). A row that may hold several (`hasHiddenRows`) is a doubt: lines around a group of rows look like those around one, and a missing value leaves
+    no trace. So a cell with several lines is one text only when its words say that they go on (`isOneText`), and the values of a row have to stand level.
   - **Without them** (`certainTable`): a head written as one, every line with its first column, even steps or a line drawn between all rows, and columns that are proven. Only
     a text **above or below** another one proves that both stand in one column. Being near does not: a number at the right edge of its column is closer to the next head.
     Lines drawn between groups of rows do not make one row of a group.
+- **Two columns below one head stay two** (`splitBelowHead`, `partsBelowHead`), the second one with "(2)" behind the head: "yes" on the left and "no" on the right would both be an x. Browsers do not tag an empty cell, so tags do not tell. Counts as doubtful.
 - **A head is one only when the file writes it so** (`isProven`: bold, larger, another colour or ground, for all of it). Else a table closed by lines gets an empty head, and one without is printed.
   Whether an embedded font is bold says its name alone, and pdf.js hands that out only with `fontExtraProperties`.
 - **A gap without a sign for a space** is told apart from a space by whether the file writes such signs at all (`Run.signed`): most do, TeX and Ghostscript do not. Several spaces in a row are a gap.
@@ -36,23 +40,25 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **A table that goes on on the next page keeps its head,** which the file calls decoration there (`headAbove`). A table inside a cell comes as its text, row by row,
   and counts as `table-simplified`.
 - **A raised or lowered figure stays one** (`withScripts`): 10⁵ is not 105, and the sign of a footnote is no digit.
-- **Texts beside each other never become one sentence.** Columns are told from the cells of a table by whether their lines stand level, by being running text
-  (`wholeLines`), by texts on the right or in the middle (`isSetApart`), and for each part of the page anew (`sectionsOf`): a page may begin with a table and go on in columns. What goes across them ends the columns above it.
+- **Texts beside each other never become one sentence,** and two sides are columns only when nothing speaks for rows (`readingOf`). In a list of faults and remedies, read column by column, a remedy stands beside the wrong fault. What tells, measured on
+  530 such lists and 400 pages in two columns: the columns of a page are equally wide (99 % of the pages, 19 % of the lists), and the shorter side of a list has holes. Rows stay in their lines from edge to edge; columns with a weaker sign are read as columns and get the mark.
+  `gutter` and `areColumns` find where they may part, for each part of the page anew (`sectionsOf`). What goes across them ends the columns above it.
 - **Text nobody sees is left out and counted,** letter by letter: drawn as invisible, hardly different from its ground, beside the page or cut away, too small or
   squeezed, below something drawn later (a name below a black bar), on a layer that is off, a sign of a font that stands for a whole sentence. The ground is
   two small maps, not a comparison of each text with each shape. **Not known:** the colour of a picture or pattern (text on it counts as seen), a soft
   mask of the graphics state, and a font that calls its signs by other letters than it draws.
+- **What a bar covers comes out neither as text nor in a picture.** Everything opaque that is drawn over a picture is painted onto it as well (`bars`), and a slanted edge cuts it. Only letters drawn as invisible, or below the picture of the page, are a scanner's (`recognised`),
+  and none of a word that a bar touches, in whatever order the file draws them. A small picture on another one counts as a bar.
 - **A scanned page** (pictures over more than half of it, fewer than 20 letters) comes as one picture with at most 150 dots per inch. What a scanner has recognised
   comes behind it as plain paragraphs in its own order and counts as `recognised-text`.
 - **Repeated headers** are texts at the edge that stand at the same place on most of the four pages before and behind; a number in them counts as the same when it
   grows with the pages. Whatever else stands on that line stays. A header stands clearly apart from the text (`apartFromText`): the rows of a table at the edge of the
-  page do not, and a head that does is told by its columns (`isLikeHead`) or by the lines around it. What tags name is never a header.
+  page do not, and a head that does is told by its columns (`isLikeHead`) or by the lines around it. A line that stands as far from the next one as rows do, with two texts above or below theirs, is a row and stays (`rowsAtEdge`). What tags name is never a header.
 - **Memory does not grow with the pages:** at most nine are held, without their pixels. The sizes that make a heading come from forty pages spread over the file.
 - **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
 
-Measured on 2026-12-28. **Random tables with a known truth** (`random-tables.ts`, seeds 801 to 804 and 901 to 904, 5,000 files): no value in another row or below another head and no text
-missing; in one file two cells beside each other became one sentence. As tables came 486 of 2,500 without tags and 934 of 1,250 with them; the others stay as printed. Runs with other seeds before it
-showed what else is left, about one file in some thousand: a long table without any line whose first column holds long texts looks like two columns of text, and is read as such.
+Measured on 2026-12-28, after the third review. **Random files with a known truth** (`random-tables.ts`, and the generators of the reviewer): 1,500 tables without tags, 450 with them, 800 pages in columns, 6,000 lists of faults and 680 lists of parts over several pages. None is wrong without a mark; about one list of faults in 150 is read in columns, with the mark. **What it costs:** more tables stay printed (73 of 600 without tags come as tables, 225 of 300 with them), and of invented pages in two columns with many short paragraphs and headings about half get
+the mark, a quarter of all stay in their lines. Of the 20 pages of the MES manuals and 2,260 pages of the large ones none has it, of the 99 pages of the other samples 9.
 On the 33 files of #658's second and third set 40 of 165 rows are tables, none wrong: most of their heads are not written as heads.
 A container with 1 GB and 2 processors reads 2,000 pages in 17 s with a peak of 312 MB; 260 pages with a large picture each (90 MB) took 54 s and 290 MB before the last changes.
 On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.

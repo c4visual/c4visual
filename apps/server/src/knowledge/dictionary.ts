@@ -1,11 +1,8 @@
 import { createHash } from "node:crypto";
 import {
   DICTIONARY_EXAMPLES,
-  DICTIONARY_HITS,
-  DICTIONARY_MATCHES,
   type DictionaryBatch,
   type DictionaryColumn,
-  type DictionaryHit,
   type DictionaryReport,
   type DictionaryTable,
 } from "@c4visual/api-contract";
@@ -18,7 +15,7 @@ import type { StateRow } from "./rows.ts";
 // The tables of a dictionary (#664): how a batch of them is stored and compared with the state in use. `entrance.ts` is the only caller.
 
 /** Tables whose old columns stand in memory at once: each may have 3 MB of them. */
-const COMPARED = 16;
+export const COMPARED = 16;
 
 /** A name as the search compares it. Whether a database tells upper and lower case apart, a list does not say. */
 export const foldName = (name: string) => name.normalize("NFC").toLowerCase();
@@ -160,10 +157,13 @@ function rowOf(source: string, { columns, ...names }: DictionaryTable) {
     columns,
     columnCount: columns.length,
     foldedName: foldName(name),
-    foldedColumns: [...new Set(columns.map((column) => foldName(column.name)))],
+    foldedNames: `\n${[...new Set(columns.map((column) => foldName(column.name)))].join("\n")}\n`,
     foldedKeys: [
       ...new Set(columns.filter(({ key }) => key === true).map((column) => foldName(column.name))),
     ],
+    foldedTexts: columns
+      .flatMap(({ description }) => (description === null ? [] : [foldName(description)]))
+      .join("\n"),
     // Not of the JSON as the database gives it back, which orders the fields its own way.
     fingerprint: sha256(columns.map(factsOf)),
   };
@@ -236,50 +236,4 @@ export async function closeReport(tx: Database, state: StateRow): Promise<Dictio
   report.placeCount = places[0]?.all ?? 0;
   report.places = places.map(({ database, schema, tables }) => ({ database, schema, tables }));
   return report;
-}
-
-/** Hits for a name in a state: exact names first, a key before other columns, then the names of tables that contain it. */
-export async function findTables(
-  db: Database,
-  state: string,
-  text: string | undefined,
-): Promise<{ readonly tables: DictionaryHit[]; readonly total: number }> {
-  const name = foldName(text ?? "");
-  const rank =
-    text === undefined
-      ? sql<number | null>`null::int`
-      : sql<number>`case when ${knowledgeTables.foldedName} = ${name} then 0 when ${name} = any(${knowledgeTables.foldedKeys}) then 1 when ${knowledgeTables.foldedColumns} @> array[${name}]::text[] then 2 else 3 end`;
-  const found = and(
-    eq(knowledgeStateTables.state, state),
-    text === undefined
-      ? undefined
-      : sql`(${knowledgeTables.foldedColumns} @> array[${name}]::text[] or strpos(${knowledgeTables.foldedName}, ${name}) > 0)`,
-  );
-  const rows = await db
-    .select({
-      key: knowledgeTables.key,
-      database: knowledgeTables.database,
-      schema: knowledgeTables.schema,
-      name: knowledgeTables.name,
-      columns: knowledgeTables.columnCount,
-      rank,
-      total: sql<number>`count(*) over ()`.mapWith(Number),
-    })
-    .from(knowledgeStateTables)
-    .innerJoin(knowledgeTables, eq(knowledgeTables.id, knowledgeStateTables.table))
-    .where(found)
-    .orderBy(
-      sql`${rank} nulls first`,
-      ...(text === undefined ? [] : [sql`length(${knowledgeTables.foldedName})`]),
-      knowledgeTables.foldedName,
-      knowledgeTables.key,
-    )
-    .limit(DICTIONARY_HITS);
-  return {
-    tables: rows.map(({ rank, total: _, ...hit }) => ({
-      ...hit,
-      match: rank === null ? null : (DICTIONARY_MATCHES[rank] ?? null),
-    })),
-    total: rows[0]?.total ?? 0,
-  };
 }

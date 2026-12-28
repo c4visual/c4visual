@@ -1,5 +1,6 @@
 // The address of a page is given once and kept over the editions of its file, while its place changes with each (#663).
 import { expect, test } from "vitest";
+import { knowledgeGonePages } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
@@ -43,7 +44,7 @@ test("a page keeps its address over every edition, and an old one never leads to
   await w.use(id);
   expect((await read(a as string)).text).toBe("a");
   expect((await read(c as string)).text).toBe("c");
-  expect((await read(b as string)).code).toBe("not_found");
+  expect((await read(b as string)).code).toBe("knowledge_page_gone");
   const front = await w.addressOf(id, "h.pdf#1");
   expect([a, b, c]).not.toContain(front);
 
@@ -52,7 +53,41 @@ test("a page keeps its address over every edition, and an old one never leads to
   await w.use(id);
   expect((await read(a as string)).text).toBe("a");
   expect((await read(front)).text).toBe("Neu");
-  expect((await read(b as string)).code).toBe("not_found");
+  expect((await read(b as string)).code).toBe("knowledge_page_gone");
+});
+
+test("an old address says since when its page is gone, to whoever may read the source, and forgets it when the page is back", async () => {
+  let now = new Date("2026-01-10T09:00:00.000Z");
+  const w = await knowledgeWorld(startServer, { now: () => now });
+  const { id } = await w.source();
+  const get = async (reference: string, who: Parameters<typeof w.call>[0] = w.viewer, query = "") =>
+    (await w.call(who, "GET", `${id}/pages/${pageKey(reference)}${query}`)).json;
+  await w.prepare(id, [batch([page("a"), page("b"), page("c")])]);
+  await w.use(id);
+  now = new Date("2026-03-10T09:00:00.000Z");
+  await w.prepare(id, [batch([page("a"), page("c")])]);
+  // Not before it is used.
+  expect((await get("b")).title).toBe("Seite b");
+  expect((await get("b", w.expert, "?prepared=true")).code).toBe("not_found");
+  await w.use(id);
+  const gone = { code: "knowledge_page_gone", details: { since: now.toISOString() } };
+  expect(await get("b")).toMatchObject(gone);
+  expect((await get("nie")).code).toBe("not_found");
+  // With "no" on AI a token does not learn that there was a page.
+  expect((await get("b", await w.token())).code).toBe("knowledge_not_for_ai");
+
+  // Taken out for good: the same words, so nobody learns why.
+  now = new Date("2026-04-10T09:00:00.000Z");
+  expect((await w.call(w.expert, "DELETE", `${id}/pages/${pageKey("c")}`)).status).toBe(204);
+  expect(await get("c")).toMatchObject({ ...gone, details: { since: now.toISOString() } });
+
+  now = new Date("2026-05-10T09:00:00.000Z");
+  await w.prepare(id, [batch([page("a"), page("b")])]);
+  await w.use(id);
+  expect((await get("b")).title).toBe("Seite b");
+  // The day of the one that is still gone stays.
+  expect((await get("c")).details.since).toBe("2026-04-10T09:00:00.000Z");
+  expect(await w.server.db.$count(knowledgeGonePages)).toBe(1);
 });
 
 test("a link leads to the page that stands at its place in the same edition", async () => {

@@ -62,7 +62,7 @@ test("a table whose cells are not certain keeps its lines as they are printed", 
   expect(page).toMatchObject({ tables: 1, lost: { "table-printed": 1 } });
 });
 
-test("two columns are read one after the other, a table in one of them included", async () => {
+test("a table beside a column of text stays beside it, in doubt", async () => {
   const left = [
     "Der Terminal zeigt den Auftrag.",
     "Er steht links an der Maschine,",
@@ -84,9 +84,11 @@ test("two columns are read one after the other, a table in one of them included"
       .join("") +
     line("Weiter unten links.", 10, 130, 5.6) +
     line("Und noch ein Satz dazu.", 10, 110, 5.6);
-  const { text } = await only(draw);
-  expect(text.startsWith(left.join(" "))).toBe(true);
-  expect(text).toMatch(/^LA {2,}Lager$/m);
+  // Text on one side and short texts on the other may be rows as well: they stay beside each other, and the page says so.
+  const { text, lost } = await only(draw);
+  for (const one of left) expect(text).toContain(one);
+  expect(text).toMatch(/LA {2,}Lager$/m);
+  expect(lost).toEqual({ "layout-doubtful": 1, "table-printed": 1 });
 });
 
 test("rows below a head that stands apart are rows of their own", async () => {
@@ -648,6 +650,67 @@ test("a stamp printed on a scan does not hide that it is one", async () => {
   expect(pages[0]?.lost).toEqual({ scanned: 1, "recognised-text": 1 });
 });
 
+/** A page that is a picture, bright everywhere, with what is drawn over it. */
+const onScan = (draw: string) =>
+  read([`q 200 0 0 200 0 0 cm /A Do Q ${draw}`], {
+    objects: [image(200, 200, Buffer.alloc(40_000, 200), "/ColorSpace /DeviceGray")],
+    resources: "/XObject << /A 5 0 R >>",
+  });
+const RECOGNISED = `3 Tr ${line("Protokoll der Sitzung vom Montag", 10, 170, 8)}${line("Zeuge Max Mustermann aus Halle 4", 10, 130, 8)}0 Tr `;
+/** Over the name, not over the words beside it. */
+const BAR = "0 g 34 126 62 12 re f ";
+
+test.each([
+  ["drawn after the letters", RECOGNISED + BAR],
+  ["drawn before the letters", BAR + RECOGNISED],
+  ["a little too low", RECOGNISED + BAR.replace("126 62 12", "121 62 11")],
+  ["a little too short", RECOGNISED + BAR.replace("62 12", "58 12")],
+])(
+  "a name below a black bar on a scan comes out neither as text nor in the picture: %s",
+  async (_, draw) => {
+    const { pages, pictures } = await onScan(draw);
+    expect(pages[0]?.text).toContain("Protokoll der Sitzung vom Montag");
+    expect(pages[0]?.text).toContain("Halle 4");
+    expect(pages[0]?.text).not.toMatch(/Max|Muster|mann/);
+    expect(pages[0]?.lost).toMatchObject({ scanned: 1, "recognised-text": 1, "unseen-text": 1 });
+    const { width, height, lines } = look(pictures[0]);
+    const at = (x: number, y: number) =>
+      lines[Math.floor(((200 - y) / 200) * height)]?.[Math.floor((x / 200) * width)];
+    // In the middle of the bar and on the paper.
+    expect([at(60, 129), at(60, 100)]).toEqual([0, 200]);
+  },
+);
+
+test("covered text on a page with a large picture is no text of a scanner", async () => {
+  const secret = ["Max Mustermann, geboren 1.1.1970", "Gehalt 4711 Euro, Diagnose liegt vor"];
+  const { pages } = await onScan(
+    `${line("Protokoll der Sitzung", 10, 180, 8)}${line("Es gab keine Einwaende", 10, 170, 8)}${line("Ende der Seite 1", 10, 50, 8)}` +
+      `${secret.map((text, at) => line(text, 10, 130 - 10 * at, 8)).join("")}0 g 5 110 190 34 re f ${line("Neben der Seite", 10, 900, 8)}`,
+  );
+  expect(pages[0]?.text).toContain("Es gab keine Einwaende");
+  expect(pages[0]?.text).not.toMatch(/Muster|Gehalt|Neben/);
+  expect(pages[0]?.lost).toEqual({ "unseen-text": 3 });
+});
+
+test("a small picture laid over a scan hides what a scanner recognised there", async () => {
+  const { pages } = await onScan(`${RECOGNISED} q 62 0 0 12 34 126 cm /A Do Q`);
+  expect(pages[0]?.text).toContain("Protokoll der Sitzung");
+  expect(pages[0]?.text).not.toContain("Muster");
+});
+
+test("a picture shows no more than the page does where a slanted edge cuts it", async () => {
+  const { pictures } = await read(
+    ["q 20 20 m 180 20 l 20 180 l h W n 160 0 0 160 20 20 cm /A Do Q"],
+    {
+      objects: [image(160, 160, Buffer.alloc(25_600, 0), "/ColorSpace /DeviceGray")],
+      resources: "/XObject << /A 5 0 R >>",
+    },
+  );
+  const { width, height, lines } = look(pictures[0]);
+  expect(lines[Math.floor(0.9 * height)]?.[Math.floor(0.1 * width)]).toBe(0);
+  expect(lines[Math.floor(0.1 * height)]?.[Math.floor(0.9 * width)]).toBe(255);
+});
+
 test("without pictures a scan is still named, and a sign of a few points is no picture", async () => {
   const parts = {
     objects: [image(2, 2, Buffer.alloc(12, 9))],
@@ -683,4 +746,39 @@ test("an embedded font says by its name that it is bold: so the head of a printe
   expect(pages[0]?.text).toContain(
     "| Schnittstelle | Von | Nach | Verfahren | Takt | Meldung bei Fehler |\n| --- |",
   );
+});
+
+test("two tagged columns below one head stay two, and the page says that it is not certain", async () => {
+  const rows = [
+    ["Druck", 100],
+    ["Strom", 160],
+    ["Zug", 100],
+  ] as const;
+  const page = (
+    await readAll(
+      taggedWith(
+        [
+          "Table",
+          ["TR", ["TH", 0], ["TH", 1]],
+          ...rows.map((_, at): Tag => ["TR", ["TD", 2 + 2 * at], ["TD", 3 + 2 * at]]),
+        ],
+        [
+          ["Pr\\374fung", 20, 180],
+          ["Ergebnis ja und nein", 95, 180],
+          ...rows.flatMap(([name, x], at) => [
+            [name, 20, 165 - 15 * at] as const,
+            ["x", x, 165 - 15 * at] as const,
+          ]),
+        ],
+      ),
+    )
+  ).pages[0];
+  expect(page?.text.split("\n")).toEqual([
+    "| Prüfung | Ergebnis ja und nein | Ergebnis ja und nein (2) |",
+    "| --- | --- | --- |",
+    "| Druck | x |  |",
+    "| Strom |  | x |",
+    "| Zug | x |  |",
+  ]);
+  expect(page?.lost).toEqual({ "layout-doubtful": 1 });
 });

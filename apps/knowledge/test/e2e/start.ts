@@ -3,9 +3,18 @@
 import { createServer } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { runContainer } from "../../src/run";
-import { WIKI } from "./wiki";
+import { inventedMediaWiki } from "../invented-media-wiki";
+import { MEDIA_WIKI, WIKI } from "./wiki";
+
+const mediaWiki = inventedMediaWiki(MEDIA_WIKI);
 
 const site = createServer((request, response) => {
+  if (request.headers.host === MEDIA_WIKI.host) {
+    const { status = 200, headers, body = "" } = mediaWiki(request.url ?? "/") ?? { status: 404 };
+    response.writeHead(status, headers ?? { "content-type": "text/html; charset=utf-8" });
+    response.end(body);
+    return;
+  }
   const page = request.headers.host === "wiki.example.com" ? WIKI[request.url ?? ""] : undefined;
   response.writeHead(page === undefined ? 404 : 200, {
     "content-type": page?.type ?? "text/html; charset=utf-8",
