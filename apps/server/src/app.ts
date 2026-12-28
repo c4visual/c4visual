@@ -82,6 +82,14 @@ import {
   KnowledgeTidy,
   knowledgePictureUses,
 } from "./knowledge/tidy.ts";
+import { knowledgeGuard } from "./knowledge-jobs/guard.ts";
+import { ContainerPresence } from "./knowledge-jobs/presence.ts";
+import { Seldom } from "./knowledge-jobs/seldom.ts";
+import {
+  KNOWLEDGE_WATCH_MS,
+  KnowledgeJobs,
+  type KnowledgeJobsOptions,
+} from "./knowledge-jobs/service.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
@@ -142,6 +150,8 @@ import { registerInterviewStreamRoutes } from "./routes/interview-stream.ts";
 import { registerInterviewSubmissionRoutes } from "./routes/interview-submit.ts";
 import { registerInterviewRoutes } from "./routes/interviews.ts";
 import { registerKnowledgeRoutes } from "./routes/knowledge.ts";
+import { registerKnowledgeContainerRoutes } from "./routes/knowledge-container.ts";
+import { registerKnowledgeJobRoutes } from "./routes/knowledge-jobs.ts";
 import { registerLocalAccountRoutes } from "./routes/local-accounts.ts";
 import { registerMailRoutes } from "./routes/mail.ts";
 import { registerMcpRoutes } from "./routes/mcp.ts";
@@ -213,6 +223,8 @@ declare module "fastify" {
     readonly waiting: WaitingService;
     /** Finds words in documents (documents/search.ts, #566). */
     readonly documentSearch: DocumentSearch;
+    /** The jobs of the knowledge container (ADR-0053 §3). */
+    readonly knowledgeJobs: KnowledgeJobs;
   }
 }
 
@@ -388,6 +400,8 @@ export interface AppDependencies {
   readonly now?: () => Date;
   /** The public demo's request limits (ADR-0037). Default: the constants of auth/public-demo.ts. */
   readonly publicDemoLimits?: PublicDemoLimits;
+  /** The kinds of jobs of the knowledge container. Default: `KNOWLEDGE_JOB_HANDLERS`. */
+  readonly knowledgeHandlers?: KnowledgeJobsOptions["handlers"];
   /** git pushes (ADR-0024): C4visual's hooks and how long a hook waits for the server. */
   readonly gitPush?: {
     /** Default: `defaultGitHooks()`, next to the running module. */
@@ -791,6 +805,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   const knowledgeTidy = new KnowledgeTidy({
     db,
     pictures,
+    held: () => knowledgeJobs.heldSubjects(),
     rest: () => new Promise((resolve) => setTimeout(resolve, 20)),
     ...(deps.now ? { now: deps.now } : {}),
   });
@@ -867,6 +882,41 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   // Cookie parsing must be in place before the access-control hook runs.
   await app.register(fastifyCookie, { secret: config.session.secret });
   const grantSource = deps.grants ?? invitationGrantSource(db, deps.now);
+  // The knowledge container (ADR-0053 §3): it asks for jobs, and only its credential opens their routes.
+  const knowledgeClosing = new AbortController();
+  const knowledgePresence = new ContainerPresence({
+    db,
+    version: buildInfo().version,
+    configured: config.knowledgeContainer.token !== null,
+    now: deps.now ?? (() => new Date()),
+    log: app.log,
+  });
+  const knowledgeJobs = new KnowledgeJobs({
+    db,
+    log: app.log,
+    isUpdating: () => knowledgePresence.isUpdating,
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.knowledgeHandlers === undefined ? {} : { handlers: deps.knowledgeHandlers }),
+  });
+  app.decorate("knowledgeJobs", knowledgeJobs);
+  // Every few seconds, so a database that is away for an hour must not fill the log.
+  const watchErrors = new Seldom(60_000);
+  const knowledgeWatch = schedule({
+    job: () => {
+      knowledgePresence.watch();
+      return knowledgeJobs.watch();
+    },
+    intervalMs: KNOWLEDGE_WATCH_MS,
+    onError: (error) => {
+      if (watchErrors.may()) app.log.error({ err: error }, "knowledge jobs: watch failed");
+    },
+  });
+  // Before the server waits for its open requests: those of the container end at once.
+  app.addHook("preClose", async () => {
+    knowledgeClosing.abort();
+    knowledgeJobs.close();
+  });
+  app.addHook("onClose", () => knowledgeWatch.stop());
   registerAccessControl(app, {
     db,
     cookie,
@@ -876,6 +926,13 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // MCP sign-in (ADR-0034): `/mcp` takes OAuth access tokens and its 401s name the metadata.
     resourceMetadataUrl: config.mcpOAuth ? oauthServer(config.publicUrl).resourceMetadataUrl : null,
     publicDemo,
+    knowledge: knowledgeGuard({
+      token: config.knowledgeContainer.token,
+      version: buildInfo().version,
+      presence: knowledgePresence,
+      jobs: knowledgeJobs,
+      closing: knowledgeClosing.signal,
+    }),
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -1066,6 +1123,17 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerInterviewBriefingRoutes(app, { db, recordAudit });
   // Administration → "Spiegelung": the mirror's status and "Jetzt spiegeln".
   registerMirrorRoutes(app, { mirror, recordAudit });
+  // Administration → „Wissens-Container“, and what the container itself asks (ADR-0053 §3).
+  registerKnowledgeContainerRoutes(app, {
+    presence: knowledgePresence,
+    jobs: knowledgeJobs,
+    version: buildInfo().version,
+  });
+  registerKnowledgeJobRoutes(app, {
+    jobs: knowledgeJobs,
+    closing: knowledgeClosing.signal,
+    maxPictureBytes: config.pictures.maxBytes,
+  });
   // Administration → "E-Mail" and Konto → "Benachrichtigungen" (ADR-0036).
   registerMailRoutes(app, { mail, recordAudit });
   // A takeover or pause replaces only the writer: its turn and pool slot stop, while a read-only
@@ -1257,6 +1325,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerKnowledgeRoutes(app, {
+    container: async () => (await knowledgePresence.state()).state === "connected",
     entrance,
     sources: new KnowledgeSourceService({
       db,
@@ -1519,6 +1588,12 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     }
     // The startup push runs in the background; the status shows `running` until it ended.
     mirror.start();
+    // Before the first request: runs of the container that outlived a restart keep their jobs. Without a container
+    // nobody has any.
+    if (config.knowledgeContainer.token !== null) {
+      await knowledgeWatch.run();
+      knowledgeWatch.start();
+    } else await knowledgeJobs.endAll();
     // The first round runs in the background; it only sets the cursor on a first start.
     mail.start();
     await cachePrune.run();

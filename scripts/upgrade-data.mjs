@@ -22,6 +22,10 @@ export const UNSEEDED_TABLES = {
   document_drafts: "one person's draft of at most 24 hours; the AI makes it anew",
   document_draft_files: "the files of such a draft",
   document_draft_pictures: "the pictures of its files",
+  knowledge_jobs:
+    "work in progress of the optional knowledge container; an ended job is history of 30 days",
+  knowledge_container:
+    "when the knowledge container was last seen; written anew at its next request",
 };
 
 /**

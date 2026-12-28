@@ -87,8 +87,16 @@ services:
       C4V_OIDC_POST_LOGOUT_REDIRECT_URL: ${C4V_OIDC_POST_LOGOUT_REDIRECT_URL:-}
       C4V_OIDC_SCOPES: ${C4V_OIDC_SCOPES:-}
       C4V_OIDC_GROUPS_CLAIM: ${C4V_OIDC_GROUPS_CLAIM:-}
+      C4V_KNOWLEDGE_TOKEN: ${C4V_KNOWLEDGE_TOKEN:-}
+      C4V_KNOWLEDGE_TOKEN_FILE: ${C4V_KNOWLEDGE_TOKEN_FILE:-}
     ports:
       - "${C4V_BIND_ADDRESS:-127.0.0.1}:${C4V_HTTP_PORT:-3000}:3000"
+    # `default` reaches PostgreSQL. `knowledge` is shared with the knowledge container alone; without it, it is empty.
+    # The port has to come in through `default`, whose gateway C4V_TRUST_PROXY names. Of two ordinary networks Docker
+    # takes now one, now the other; through an internal one it never publishes a port.
+    networks:
+      - default
+      - knowledge
     volumes:
       - repo:/data/repo
     # Writable: the repository (/data/repo) and the /tmp tmpfs; everything else stays read-only.
@@ -128,6 +136,45 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
+
+  # Optional (ADR-0053): reads documentation about your systems, files and pages from outside. It runs only with
+  # COMPOSE_PROFILES=knowledge in .env; otherwise its image is not even pulled. It holds nothing but the credential
+  # with which it asks the server for work: no database, no repository, no AI key, no port, no volume.
+  knowledge:
+    profiles:
+      - knowledge
+    # Always of the server's version: the server gives another one no work.
+    image: ${C4V_KNOWLEDGE_IMAGE:-ghcr.io/c4visual/c4visual-knowledge:0.6.2}
+    logging:
+      driver: local
+    restart: unless-stopped
+    init: true
+    environment:
+      C4V_KNOWLEDGE_SERVER_URL: http://c4visual:3000
+      C4V_KNOWLEDGE_TOKEN: ${C4V_KNOWLEDGE_TOKEN:-}
+      C4V_KNOWLEDGE_TOKEN_FILE: ${C4V_KNOWLEDGE_TOKEN_FILE:-}
+    networks:
+      - knowledge
+      - knowledge-out
+    # A file from outside may be made to use up everything it can get.
+    mem_limit: ${C4V_KNOWLEDGE_MEMORY:-1g}
+    memswap_limit: ${C4V_KNOWLEDGE_MEMORY:-1g}
+    cpus: ${C4V_KNOWLEDGE_CPUS:-2}
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # The server and the knowledge container, nobody else, and no way out.
+  knowledge:
+    internal: true
+  # The knowledge container's own way to the internet. It exists only while the container is switched on.
+  knowledge-out:
 
 volumes:
   # The company repository (bare git): the source of truth. Back it up with `git bundle`.

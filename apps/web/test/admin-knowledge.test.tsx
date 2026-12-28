@@ -1,0 +1,193 @@
+import type { KnowledgeContainerResponse, KnowledgeJobStatus } from "@c4visual/api-contract";
+import { screen, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import { formatDateTime } from "../src/features/account/api-tokens";
+import {
+  KNOWLEDGE_BUSY_POLL_MS,
+  KNOWLEDGE_IDLE_POLL_MS,
+  knowledgePollInterval,
+} from "../src/features/admin/knowledge-query";
+import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
+import { queriesSettled } from "./settle";
+
+// Administration → „Wissens-Container“ (ADR-0053 §3): each state with what to do, the jobs, the self-test, de and en.
+
+const STATUS = "/api/v1/admin/knowledge-container";
+const SELF_TEST = `${STATUS}/self-test`;
+const AT = "2026-12-28T08:15:00.000Z";
+const LATER = "2026-12-28T08:16:00.000Z";
+
+const job = (overrides: Partial<KnowledgeJobStatus> = {}): KnowledgeJobStatus => ({
+  id: "11111111-1111-4111-8111-111111111111",
+  kind: "self-test",
+  status: "running",
+  reason: null,
+  createdAt: AT,
+  startedAt: AT,
+  endedAt: null,
+  batches: 1,
+  ...overrides,
+});
+
+const status = (
+  overrides: Partial<KnowledgeContainerResponse> = {},
+): KnowledgeContainerResponse => ({
+  state: "connected",
+  serverVersion: "0.6.3",
+  version: "0.6.3",
+  lastContactAt: AT,
+  refusedAt: null,
+  jobs: [],
+  selfTest: null,
+  ...overrides,
+});
+const OFF = status({ state: "off", version: null, lastContactAt: null });
+
+async function openPage(
+  initial: KnowledgeContainerResponse,
+  options: {
+    readonly locale?: "de" | "en";
+    readonly role?: "admin" | "expert";
+    readonly start?: () => Response;
+  } = {},
+) {
+  const requests: ApiRequest[] = [];
+  const rendered = await renderApp({
+    url: "/admin/knowledge-container",
+    session: session({ role: options.role ?? "admin" }),
+    ...(options.locale ? { locale: options.locale } : {}),
+    routes: (request) => {
+      if (request.url !== STATUS && request.url !== SELF_TEST) return undefined;
+      requests.push(request);
+      if (request.url === STATUS) return json(200, initial);
+      return options.start?.() ?? json(200, { ...initial, jobs: [job()] });
+    },
+  });
+  if (options.role !== "expert") await screen.findByRole("heading", { level: 2, name: "Status" });
+  await queriesSettled(rendered.queryClient);
+  return { ...rendered, requests };
+}
+
+function fact(label: string): HTMLElement {
+  const value = screen.getByText(label, { selector: "dt" }).nextElementSibling;
+  if (!(value instanceof HTMLElement)) throw new Error(`no value for ${label}`);
+  return value;
+}
+
+const note = (words: string | RegExp) =>
+  screen.getByText(words).closest("[role=status]")?.textContent ?? "";
+
+describe("Administration · Wissens-Container", () => {
+  test("not set up: says that nothing is missing and how to switch it on", async () => {
+    await openPage(OFF);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Wissens-Container");
+    const text = note("Es ist kein Wissens-Container eingerichtet.");
+    expect(text).toContain("C4visual arbeitet ohne ihn wie gewohnt.");
+    expect(text).toContain("COMPOSE_PROFILES=knowledge und C4V_KNOWLEDGE_TOKEN");
+    expect(within(fact("Zustand")).getByText("Nicht eingerichtet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Selbsttest starten" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Aufträge" })).toBeNull();
+  });
+
+  test("a container that asks while the server has no credential is told apart", async () => {
+    await openPage({ ...OFF, refusedAt: AT });
+    const text = note(/Jemand hat nach Aufträgen für einen Wissens-Container gefragt/);
+    expect(text).toContain(formatDateTime("de", AT));
+    expect(text).toContain("C4V_KNOWLEDGE_TOKEN (oder C4V_KNOWLEDGE_TOKEN_FILE) auf beiden Seiten");
+  });
+
+  test.each([
+    ["waiting", null, /hat sich noch nicht gemeldet/, "Noch nicht gemeldet"],
+    ["waiting", AT, /mit falschen Zugangsdaten/, "Noch nicht gemeldet"],
+    ["unreachable", null, /ist nicht erreichbar/, "Nicht erreichbar"],
+    ["unreachable", AT, /mit falschen Zugangsdaten/, "Nicht erreichbar"],
+  ] as const)("%s (refused: %s) says what to look at", async (state, refusedAt, words, chip) => {
+    await openPage(
+      status({ state, refusedAt, ...(state === "waiting" ? { lastContactAt: null } : {}) }),
+    );
+    expect(note(words)).not.toBe("");
+    expect(within(fact("Zustand")).getByText(chip)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Selbsttest starten" })).toBeNull();
+  });
+
+  test("different versions: no fault, but both numbers and what to do", async () => {
+    await openPage(status({ state: "version", version: "0.6.2" }));
+    const text = note(/haben gerade verschiedene Versionen/);
+    expect(text).toContain("Server 0.6.3, Container 0.6.2.");
+    expect(text).toContain("Aktualisieren Sie auch den anderen.");
+    expect(within(fact("Zustand")).getByText("Verschiedene Versionen")).toBeTruthy();
+  });
+
+  test("connected: no note, the jobs with their progress", async () => {
+    await openPage(
+      status({
+        jobs: [
+          job({ batches: 12 }),
+          job({ id: "22222222-2222-4222-8222-222222222222", status: "waiting", startedAt: null }),
+        ],
+      }),
+    );
+    expect(screen.queryByRole("link", { name: "Anleitung (Englisch)" })).toBeNull();
+    expect(screen.getByText("2 Aufträge")).toBeTruthy();
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    const at = formatDateTime("de", AT);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "AuftragZustandSeitPakete",
+      `Selbsttestläuft${at}12`,
+      `Selbsttestwartet${at}1`,
+    ]);
+  });
+
+  test("the self-test starts once, runs, and its result stays", async () => {
+    const { user, requests } = await openPage(
+      status({ selfTest: job({ status: "done", endedAt: LATER, batches: 3 }) }),
+    );
+    expect(fact("Letzter Selbsttest").textContent).toBe(
+      `Erfolgreich, ${formatDateTime("de", LATER)}`,
+    );
+    const button = screen.getByRole("button", { name: "Selbsttest starten" }) as HTMLButtonElement;
+    await user.click(button);
+    expect(await within(fact("Letzter Selbsttest")).findByText("Läuft …")).toBeTruthy();
+    expect(button.disabled).toBe(true);
+    expect(requests.filter((request) => request.method === "POST")).toHaveLength(1);
+  });
+
+  test("a self-test that waits for a container that is gone does not claim to run", async () => {
+    await openPage(status({ state: "unreachable", jobs: [job({ status: "waiting" })] }));
+    expect(fact("Letzter Selbsttest").textContent).toBe("Wartet …");
+  });
+
+  test("a failed self-test says why, in English too", async () => {
+    await openPage(
+      status({ selfTest: job({ status: "failed", reason: "unreachable", endedAt: LATER }) }),
+      { locale: "en" },
+    );
+    expect(fact("Last self-test").textContent).toBe(
+      `Failed, ${formatDateTime("en", LATER)}. The container could not be reached.`,
+    );
+  });
+
+  test("a start that finds no container any more says so and reads the status again", async () => {
+    const { user, requests } = await openPage(status(), {
+      start: () => apiErrorResponse(409, "conflict"),
+    });
+    await user.click(screen.getByRole("button", { name: "Selbsttest starten" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Der Wissens-Container ist gerade nicht verbunden.",
+    );
+    expect(requests.filter((request) => request.method === "GET").length).toBeGreaterThan(1);
+  });
+
+  test("anybody but an admin gets the note and nothing is asked", async () => {
+    const { requests } = await openPage(status(), { role: "expert" });
+    expect(screen.getByText(/Nur für Administratoren/)).toBeTruthy();
+    expect(requests).toEqual([]);
+  });
+
+  test("reads the status often while something is to do, rarely otherwise, never without a container", () => {
+    expect(knowledgePollInterval(status({ jobs: [job()] }))).toBe(KNOWLEDGE_BUSY_POLL_MS);
+    expect(knowledgePollInterval(status())).toBe(KNOWLEDGE_IDLE_POLL_MS);
+    expect(knowledgePollInterval(OFF)).toBe(false);
+    expect(knowledgePollInterval(undefined)).toBe(false);
+  });
+});

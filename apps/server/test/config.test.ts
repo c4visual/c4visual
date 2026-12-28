@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { hashPassword } from "../src/auth/password.ts";
 import { ConfigError, configErrorReport, loadConfig, UPLOAD_MAX_MB_LIMIT } from "../src/config.ts";
@@ -55,6 +58,7 @@ describe("loadConfig", () => {
       gitMaxPushBytes: 100 * 1024 * 1024,
       auditRetentionDays: 365,
       ai: { apiKey: null, defaultModel: "claude-opus-5-6" },
+      knowledgeContainer: { token: null },
       mirror: { url: null, token: null, username: "x-access-token", caFile: null, proxy: null },
       mail: { smtp: null, from: null },
       branding: { name: null, logo: null, accent: null },
@@ -795,4 +799,45 @@ test("an invalid admin hash gives the Docker operator and source developer usabl
   expect(issues).toContain("docker compose run --rm --no-deps c4visual node hash-password.mjs");
   expect(issues).toContain("pnpm --filter @c4visual/server hash-password");
   expect(issues).not.toContain("not-a-password-hash");
+});
+
+describe("the knowledge container's credential", () => {
+  const TOKEN = "knowledge-credential-0123456789abcdef";
+
+  test("comes from the variable or the file; empty means that there is no container", () => {
+    const folder = mkdtempSync(join(tmpdir(), "c4v-knowledge-token-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const file = join(folder, "token");
+    writeFileSync(file, `${TOKEN}\n`);
+    expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: TOKEN }).knowledgeContainer.token).toBe(
+      TOKEN,
+    );
+    expect(
+      loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN_FILE: file }).knowledgeContainer.token,
+    ).toBe(TOKEN);
+    expect(
+      loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: "" }).knowledgeContainer.token,
+    ).toBeNull();
+    writeFileSync(file, "too short");
+    expect(() => loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN_FILE: file })).toThrow(
+      "C4V_KNOWLEDGE_TOKEN_FILE: its content must be at least 32",
+    );
+    expect(() =>
+      loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: TOKEN, C4V_KNOWLEDGE_TOKEN_FILE: file }),
+    ).toThrow("configure only one");
+  });
+
+  test("a short one is refused without being repeated, and any in a public demo", () => {
+    let message = "";
+    try {
+      loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: "short-secret" });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain("C4V_KNOWLEDGE_TOKEN: must be at least 32 characters");
+    expect(message).not.toContain("short-secret");
+    expect(() =>
+      loadConfig({ ...REQUIRED, C4V_PUBLIC_DEMO: "true", C4V_KNOWLEDGE_TOKEN: TOKEN }),
+    ).toThrow("C4V_KNOWLEDGE_TOKEN: the knowledge container cannot run in a public demo");
+  });
 });

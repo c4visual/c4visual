@@ -88,7 +88,7 @@ export function KnowledgeSourcesPanel(props: {
           ))}
         </ul>
       )}
-      {maintains && (
+      {maintains && data.container !== true && (
         <p className="m-0 border-border border-t px-[18px] py-2.5 text-[13px] text-text-muted">
           {t("knowledge.waits")}
         </p>

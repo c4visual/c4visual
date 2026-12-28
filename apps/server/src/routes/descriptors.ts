@@ -6,6 +6,7 @@ import {
   type FileChangesLimits,
   fileListsTooLarge,
   hasFileLists,
+  KNOWLEDGE_JOBS_PATHS,
   type ParsedRequest,
   parseRequest,
   type RouteResponse,
@@ -66,7 +67,25 @@ export interface RouteDescriptor {
    * (auth/access.ts). It reads and sets no session cookie.
    */
   readonly crossOrigin?: true;
+  /**
+   * Only the knowledge container's credential opens the route (ADR-0053 §3): no session, no API token and no OAuth
+   * token is looked at. Exactly the routes below `KNOWLEDGE_JOBS_PREFIX` have it.
+   */
+  readonly credential?: "knowledge";
 }
+
+/**
+ * A route of the knowledge container. Its credential is checked in place of `role` and `tokenScope`; were that ever lost,
+ * they would leave the route to an admin's session instead of opening it to everybody.
+ */
+const knowledgeJobRoute = <const P extends string>(url: P) =>
+  ({
+    method: "POST",
+    url,
+    role: "admin",
+    tokenScope: "none",
+    credential: "knowledge",
+  }) as const;
 
 export const ROUTES = {
   // MCP over Streamable HTTP (ADR-0013), stateless: POST carries the JSON-RPC messages; GET (a
@@ -152,6 +171,12 @@ export const ROUTES = {
     tokenScope: "none",
     crossOrigin: true,
   },
+  // The jobs of the knowledge container (ADR-0053 §3, routes/knowledge-jobs.ts).
+  knowledgeJobWait: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.wait),
+  knowledgeJobRenew: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.renew),
+  knowledgeJobPicture: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.picture),
+  knowledgeJobBatch: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.batch),
+  knowledgeJobEnd: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.end),
   // The web app's hashed build output; the app shell itself needs no session (it shows the login).
   webAssets: { method: "GET", url: "/assets/*", role: "public", tokenScope: "none" },
   // The company logo (`BRAND_LOGO_PATH`): public like the branding, for the sign-in page.
@@ -176,7 +201,7 @@ export interface RouteOptions {
 
 /**
  * The access settings of a route (auth/access.ts): role, token scope, transport, grantAware,
- * crossOrigin.
+ * crossOrigin, credential.
  */
 function accessConfig(access: {
   readonly role: RouteRole;
@@ -184,6 +209,7 @@ function accessConfig(access: {
   readonly transport?: Transport | undefined;
   readonly grantAware?: boolean | undefined;
   readonly crossOrigin?: true | undefined;
+  readonly credential?: "knowledge" | undefined;
 }) {
   return {
     role: access.role,
@@ -191,6 +217,7 @@ function accessConfig(access: {
     ...(access.transport === undefined ? {} : { transport: access.transport }),
     ...(access.grantAware === true ? { grantAware: true } : {}),
     ...(access.crossOrigin === true ? { crossOrigin: true } : {}),
+    ...(access.credential === undefined ? {} : { credential: access.credential }),
   };
 }
 

@@ -1,9 +1,11 @@
 // Who reads and maintains knowledge sources (ADR-0053 §6, §8): roles, the answer on AI, pictures, audit.
 import { execFileSync } from "node:child_process";
+import { KNOWLEDGE_JOBS_PATHS, KNOWLEDGE_VERSION_HEADER } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { knowledgeSources, users } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
+import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
 import { login, sessionFor, useTestServer } from "./helpers.ts";
 import { batch, KNOWLEDGE_URL, knowledgeWorld, page } from "./knowledge-world.ts";
@@ -244,4 +246,24 @@ test("on what basis a copy is kept, and who answered, only those see who maintai
       aiAnswer: { by: "Eva Beispiel" },
     });
   }
+});
+
+test("whoever maintains sources learns whether the container is there, nobody else does", async () => {
+  const credential = "knowledge-test-credential-0123456789";
+  const w = await knowledgeWorld(startServer, { container: credential });
+  const seen = async (who: Parameters<typeof w.call>[0]) =>
+    (await w.call(who, "GET", LIST)).json.container;
+  expect(await seen(w.expert)).toBe(false);
+  await w.server.app.inject({
+    method: "POST",
+    url: KNOWLEDGE_JOBS_PATHS.wait,
+    headers: {
+      authorization: `Bearer ${credential}`,
+      [KNOWLEDGE_VERSION_HEADER]: buildInfo().version,
+    },
+    payload: { lane: "none" },
+  });
+  expect(await seen(w.expert)).toBe(true);
+  expect(await seen(w.viewer)).toBeUndefined();
+  expect(await seen(await w.token())).toBeUndefined();
 });

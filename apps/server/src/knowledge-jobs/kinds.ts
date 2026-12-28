@@ -1,0 +1,126 @@
+import { createHash } from "node:crypto";
+import {
+  type KNOWLEDGE_PICTURE_LOSSES,
+  type KnowledgeJobKind,
+  type KnowledgeJobOffer,
+  type KnowledgeLane,
+  type KnowledgePictureAnswer,
+  SelfTestBatch,
+  SelfTestParameters,
+} from "@c4visual/api-contract";
+import type { Database } from "../db/client.ts";
+import type { knowledgeJobs } from "../db/schema.ts";
+import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
+
+export type KnowledgeJobRow = typeof knowledgeJobs.$inferSelect;
+
+/**
+ * Counts what a handler stores, in the handler's own transaction and as its last step, so that content and job cannot
+ * drift apart. It throws when the job is not the run's any more, and the handler lets everything be undone.
+ */
+export type Within = (tx: Database) => Promise<void>;
+
+/** `ended`: what the job fills has reached a limit and takes nothing more, so trying again helps nobody. */
+export type TakenPicture =
+  { readonly answer: KnowledgePictureAnswer; readonly kept?: unknown } | "ended";
+export type TakenBatch = "stored" | "refused" | "ended";
+
+/**
+ * What the server does with what the container sends for one kind of job. Everything it gets is foreign input:
+ * a kind that does not know what it was sent refuses it, and the container never learns more than that.
+ *
+ * A handler opens its transactions itself, because checking may take seconds and holds no connection meanwhile. It locks
+ * what the job fills first and the job's row last, through {@link Within}: never the other way round.
+ */
+export interface KnowledgeJobHandler {
+  readonly lane: KnowledgeLane;
+  /** Its input is a file that passes through: never given out again. */
+  readonly passesInput: boolean;
+  /** How long it may wait for the container at most; absent: as long as it takes. */
+  readonly maxWaitMs?: number;
+  /**
+   * The most batches and the most pictures one run may send. A picture whose answer got lost is sent again and counts
+   * again, so the limit is not the exact number.
+   */
+  limits(job: KnowledgeJobRow): { readonly batches: number; readonly pictures: number };
+  /** What the container learns about the job. */
+  offer(job: KnowledgeJobRow): KnowledgeJobOffer["job"];
+  /** Cleans a picture and puts it where the job's batches may name it. */
+  addPicture(job: KnowledgeJobRow, bytes: Buffer): Promise<TakenPicture>;
+  /** Checks batch `number` and stores it together with `counted`, or not at all. */
+  addBatch(
+    job: KnowledgeJobRow,
+    number: number,
+    body: unknown,
+    counted: Within,
+  ): Promise<TakenBatch>;
+  /**
+   * Ends what the job filled, together with `settled`: read to its end, or failed for good. `false`: it is not complete.
+   * What has ended before stays as it is; `settled` runs all the same.
+   */
+  end(job: KnowledgeJobRow, how: "complete" | "failed", settled: Within): Promise<boolean>;
+}
+
+/** A cleaned picture's address, or why there is none (`pictures/clean.ts`). */
+export function cleanedPicture(
+  bytes: Buffer,
+):
+  | { readonly hash: string; readonly picture: ReturnType<typeof cleanPicture> }
+  | { readonly lost: (typeof KNOWLEDGE_PICTURE_LOSSES)[number] } {
+  try {
+    const picture = cleanPicture(bytes);
+    return { hash: createHash("sha256").update(picture.bytes).digest("hex"), picture };
+  } catch (error) {
+    if (error instanceof InvalidPicture) return { lost: error.reason };
+    throw error;
+  }
+}
+
+/** Batches of one self-test. */
+export const SELF_TEST_BATCHES = 3;
+
+/** What the container has to answer in batch `number` of a self-test. */
+export function selfTestAnswer(challenge: string, number: number): string {
+  return createHash("sha256").update(`${challenge}:${number}`).digest("hex");
+}
+
+/**
+ * The self-test (Administration → „Wissens-Container“): a job, a picture and some batches travel the whole way. The
+ * container proves with each batch that it got the job's random number, and with the last one that it got the
+ * address of the picture as the server cleaned it. Nothing of it is kept.
+ */
+export const selfTest = (db: Database): KnowledgeJobHandler => ({
+  lane: "other",
+  passesInput: false,
+  maxWaitMs: 5 * 60_000,
+  limits: (job) => ({ batches: SelfTestParameters.parse(job.parameters).batches, pictures: 5 }),
+  offer: (job) => ({ kind: "self-test", parameters: SelfTestParameters.parse(job.parameters) }),
+  async addPicture(_job, bytes) {
+    const cleaned = cleanedPicture(bytes);
+    if ("lost" in cleaned) return { answer: { lost: cleaned.lost } };
+    return { answer: { hash: cleaned.hash }, kept: { picture: cleaned.hash } };
+  },
+  async addBatch(job, number, body, counted) {
+    const parsed = SelfTestBatch.safeParse(body);
+    if (!parsed.success) return "refused";
+    const { challenge, batches } = SelfTestParameters.parse(job.parameters);
+    if (parsed.data.answer !== selfTestAnswer(challenge, number)) return "refused";
+    const sent = (job.kept as { readonly picture?: string } | null)?.picture ?? null;
+    // Only the last batch names the picture, and only the address the server gave.
+    const isLast = number === batches;
+    if (parsed.data.picture !== (isLast ? sent : null) || (isLast && sent === null))
+      return "refused";
+    await db.transaction(counted);
+    return "stored";
+  },
+  async end(job, how, settled) {
+    if (how === "complete" && job.lastBatch !== SelfTestParameters.parse(job.parameters).batches)
+      return false;
+    await db.transaction(settled);
+    return true;
+  },
+});
+
+export const knowledgeJobHandlers = (
+  db: Database,
+): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({ "self-test": selfTest(db) });

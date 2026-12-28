@@ -209,6 +209,8 @@ describe("route table", () => {
 
       updateAiSettings: "none",
       // Session only: the push mirror's status and "Jetzt spiegeln" (ADR-0031).
+      knowledgeContainer: "none",
+      startKnowledgeSelfTest: "none",
       mirrorStatus: "none",
       syncMirror: "none",
       // Session only: the notifications' status, the test mail and one's own address (ADR-0036).

@@ -378,7 +378,11 @@ export const KnowledgeSourcesQuery = z.strictObject({ ref: RefName, element: Ele
 
 export type KnowledgeSourcesQuery = z.infer<typeof KnowledgeSourcesQuery>;
 
-export const KnowledgeSourcesResponse = z.object({ sources: z.array(KnowledgeSource) });
+export const KnowledgeSourcesResponse = z.object({
+  sources: z.array(KnowledgeSource),
+  /** Whether the knowledge container is connected, so that new content can come in; for those who maintain sources only. */
+  container: z.boolean().optional(),
+});
 
 export type KnowledgeSourcesResponse = z.infer<typeof KnowledgeSourcesResponse>;
 

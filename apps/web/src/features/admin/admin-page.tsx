@@ -26,6 +26,7 @@ export const ADMIN_TABS = [
   { to: "/admin/work-instructions", label: "admin.tabs.workInstructions" },
   { to: "/admin/pictures", label: "admin.tabs.pictures" },
   { to: "/admin/reader-reports", label: "admin.tabs.readerReports" },
+  { to: "/admin/knowledge-container", label: "admin.tabs.knowledge" },
 ] as const satisfies readonly { readonly to: string; readonly label: string }[];
 
 /**

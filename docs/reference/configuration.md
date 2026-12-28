@@ -188,6 +188,22 @@ demo](../operate/public-demo.md).
 | `C4V_PUBLIC_DEMO_IMPRINT_URL` | – | The operator's Impressum (legal notice), linked from the demo's banner: an http(s) URL or a path starting with `/`. Only with `C4V_PUBLIC_DEMO=true`. |
 | `C4V_PUBLIC_DEMO_PRIVACY_URL` | – | The operator's privacy notice, linked from the demo's banner, like `C4V_PUBLIC_DEMO_IMPRINT_URL`. |
 
+## Knowledge container
+
+An optional second container reads documentation about your systems from outside
+([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)). Leave everything here empty without it: its image is
+then not pulled, nothing of it runs and nothing new leaves the install.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `COMPOSE_PROFILES` | empty | `knowledge` switches the container on. Docker Compose reads this variable itself. |
+| `C4V_KNOWLEDGE_TOKEN` | empty | The credential with which the container asks the server for work, the same for both: at least 32 characters. It opens nothing else. Without it the server gives no work, and both logs and the page **Administration → Knowledge container** say so. Refused in a [public demo](#public-demo). |
+| `C4V_KNOWLEDGE_TOKEN_FILE` | empty | Or the file inside both containers that holds it. |
+| `C4V_KNOWLEDGE_IMAGE` | `ghcr.io/c4visual/c4visual-knowledge:<version>` | The image, always of the server's version: another version gets no work. |
+| `C4V_KNOWLEDGE_MEMORY` | `1g` | The most memory the container may use. |
+| `C4V_KNOWLEDGE_CPUS` | `2` | The most processors it may use, not more than the host has. |
+| `C4V_KNOWLEDGE_SERVER_URL` | `http://c4visual:3000` | Read by the container alone: the server's address as the container reaches it. `compose.yaml` sets it; set it yourself where you start the two containers one by one. |
+
 ## Set by the image
 
 `compose.yaml` and the image set these; keep them as they are.

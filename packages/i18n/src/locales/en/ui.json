@@ -779,6 +779,72 @@
       "failed": "That did not work. Please try again."
     },
     "eyebrow": "Administration",
+    "knowledge": {
+      "fields": {
+        "lastContact": "Last contact",
+        "selfTest": "Last self-test",
+        "state": "State",
+        "version": "Version"
+      },
+      "guide": "Guide",
+      "hint": "The knowledge container reads files and pages from outside. It asks the server for jobs and has no access to the database, the repository or the AI key. Without it C4visual works as usual; only new content waits until it is there.",
+      "jobs": {
+        "batches": "Batches",
+        "count_one": "{{count}} job",
+        "count_other": "{{count}} jobs",
+        "empty": "Nothing to do right now.",
+        "kind": "Job",
+        "panel": "Jobs",
+        "running": "running",
+        "since": "Since",
+        "status": "State",
+        "waiting": "waiting"
+      },
+      "kind": {
+        "self-test": "Self-test"
+      },
+      "loadError": "The status could not be loaded.",
+      "loading": "Loading status …",
+      "never": "none yet",
+      "note": {
+        "off": "<b>No knowledge container is set up.</b> C4visual works without it as usual. To switch it on, set <code>{{profiles}}=knowledge</code> and <code>{{token}}</code> (or <code>{{tokenFile}}</code>) in the file .env and restart C4visual.",
+        "offButAsked": "<b>Somebody asked for jobs of a knowledge container</b> (last time {{asked}}), but none is set up here. If it is your container, set <code>{{token}}</code> (or <code>{{tokenFile}}</code>) to the same value on both sides and restart both.",
+        "refused": "<b>Somebody asked for jobs with wrong credentials</b> (last time {{asked}}). If it is your knowledge container, set <code>{{token}}</code> to the same value on both sides and restart both.",
+        "unreachable": "<b>The knowledge container cannot be reached</b>, since {{since}}. New content waits until it is back. Check that it is running, and look into its log.",
+        "version": "<b>The server and the knowledge container are of different versions right now</b>: server {{serverVersion}}, container {{version}}. That is normal during an update: update the other one, too. Until then the jobs wait, and then they go on.",
+        "waiting": "<b>The knowledge container has not been in touch yet.</b> The server is ready. Check that the container is running (<code>{{profiles}}=knowledge</code>), and look into its log."
+      },
+      "panel": "Status",
+      "reason": {
+        "error": "The container could not do the job.",
+        "fileNeededAgain": "The file is needed again.",
+        "limit": "A limit of this install was reached.",
+        "refused": "The server did not accept the result.",
+        "stalled": "The job did not get on.",
+        "unreachable": "The container could not be reached."
+      },
+      "retry": "Try again",
+      "selfTest": {
+        "done": "Successful, {{at}}",
+        "failed": "Failed, {{at}}. {{reason}}",
+        "none": "none yet",
+        "running": "Running …",
+        "waiting": "Waiting …"
+      },
+      "startError": "That did not work. Please try again.",
+      "startGone": "The knowledge container is not connected right now.",
+      "startSelfTest": "Start self-test",
+      "state": {
+        "connected": "Connected",
+        "off": "Not set up",
+        "unreachable": "Not reachable",
+        "version": "Different versions",
+        "waiting": "Not in touch yet"
+      },
+      "subtitle": "Whether the second container is there that reads documentation about your systems, and what it is working on. It is set up in the server's environment, not on this page.",
+      "title": "Knowledge container",
+      "unknown": "unknown"
+    },
     "localAccounts": {
       "action": {
         "delete": "Delete",
@@ -1173,6 +1239,7 @@
       "apiTokens": "API tokens",
       "audit": "Audit log",
       "colours": "Colours",
+      "knowledge": "Knowledge container",
       "label": "Administration",
       "localAccounts": "Local accounts",
       "mail": "Email",

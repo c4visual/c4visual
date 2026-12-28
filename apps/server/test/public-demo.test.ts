@@ -10,6 +10,7 @@ import {
   ROUTES as API,
   ApiError,
   AuthMethods,
+  KNOWLEDGE_JOBS_PREFIX,
   type RouteDescriptor,
   roleAllows,
   Session,
@@ -881,13 +882,18 @@ describe("what the visitor may call", () => {
       expect(answers.get(name), name).toEqual({ status: 200, code: undefined });
     }
 
-    // Everything else: 403 from access control; git takes no cookie at all (401, HTTP Basic).
+    // Everything else: 403 from access control; git takes no cookie at all (401, HTTP Basic), and the
+    // routes of the knowledge container only its credential (401 with a code of their own, ADR-0053).
     const refused = [...answers].filter(([name]) => !VISITOR_READS.includes(name));
     expect(refused.length).toBeGreaterThan(80);
     for (const [name, answer] of refused) {
-      const git = EVERY_ROUTE.find((route) => route.name === name)?.transport === "git";
+      const route = EVERY_ROUTE.find((candidate) => candidate.name === name);
       expect(answer, name).toEqual(
-        git ? { status: 401, code: "unauthenticated" } : { status: 403, code: "forbidden" },
+        route?.transport === "git"
+          ? { status: 401, code: "unauthenticated" }
+          : route?.path.startsWith(KNOWLEDGE_JOBS_PREFIX)
+            ? { status: 401, code: undefined }
+            : { status: 403, code: "forbidden" },
       );
     }
     for (const name of ["mcp", "createApiToken", "listApiTokens", "updateUserPreferences"]) {

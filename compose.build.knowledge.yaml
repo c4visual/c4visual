@@ -1,0 +1,16 @@
+# Builds the image of the knowledge container (ADR-0053) from this checkout instead of pulling the released one. A
+# file of its own, because compose.build.yaml is layered over the quick start, too, which has no such container.
+#
+#   with C4V_IMAGE=c4visual:local and C4V_KNOWLEDGE_IMAGE=c4visual-knowledge:local in .env, both of one checkout:
+#     docker compose -f compose.yaml -f compose.build.yaml -f compose.build.knowledge.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+#
+# scripts/compose-stack.mjs builds with it, too.
+services:
+  knowledge:
+    image: ${C4V_KNOWLEDGE_IMAGE:-c4visual-knowledge:local}
+    build:
+      context: .
+      target: knowledge
+      args:
+        # The same as the server's: the two compare their versions.
+        C4V_VERSION: ${C4V_VERSION:-dev}

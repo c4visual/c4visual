@@ -12,7 +12,13 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../app.ts";
 import { createSession } from "../../auth/sessions.ts";
-import { BRANDING_OFF, type Config, MAIL_OFF, MIRROR_OFF } from "../../config.ts";
+import {
+  BRANDING_OFF,
+  type Config,
+  KNOWLEDGE_CONTAINER_OFF,
+  MAIL_OFF,
+  MIRROR_OFF,
+} from "../../config.ts";
 import { MIGRATIONS_FOLDER } from "../../db/migrate.ts";
 import { aiBudgetCalls, interviewSessions, roleAssignments, users } from "../../db/schema.ts";
 import { InterviewAnthropic } from "../interview-anthropic.ts";
@@ -114,6 +120,7 @@ export async function createPersonaRuntime(input: {
       mirror: MIRROR_OFF,
       mail: MAIL_OFF,
       branding: BRANDING_OFF,
+      knowledgeContainer: KNOWLEDGE_CONTAINER_OFF,
       // A paid run is not cut short by an undeclared error code; it is logged.
       undeclaredErrors: "log",
       publicDemo: null,

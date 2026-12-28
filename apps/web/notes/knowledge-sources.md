@@ -4,7 +4,7 @@
 (`source-dialog.tsx`), queries and writes (`knowledge-data.ts`). The pages of a source come with #666, bringing content in with #661 and #662.
 
 - **Who sees it:** readers once there is a source, whoever maintains sources (Experts, admins) always, with the sentence that new content waits for the
-  container. Buttons only outside Management mode, on `main` and scenarios. A source hangs on the element's key, not on a version: every version shows
+  container while that is not connected (`container` of the answer). Buttons only outside Management mode, on `main` and scenarios. A source hangs on the element's key, not on a version: every version shows
   what is stored today.
 - **Never „übernehmen“ or „freigeben“:** a new state is „verwendet“ or „verworfen“, and every source says „Nicht freigegeben“ in words.
 - **Open questions** get a line of their own with the way into the dialog, because nothing can come in without the answers.

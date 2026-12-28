@@ -483,3 +483,37 @@ test("run: a child that exits 0 without reading its input still rejects", async 
   );
   expect(read.stdout.toString()).toBe(String(input.length));
 });
+
+test("knowledgeImage switches the second container on: built, started and removed with the first", async () => {
+  const calls = [];
+  const stack = createStack({
+    project: "c4visual-test",
+    image: "c4visual:test",
+    knowledgeImage: "c4visual-knowledge:test",
+    port: 3990,
+    runner: async (command, args) => {
+      calls.push([command, ...args].join(" "));
+      return { stdout: Buffer.from(command === "git" ? "a".repeat(40) : "") };
+    },
+  });
+  try {
+    const env = readFileSync(stack.envFile, "utf8");
+    expect(env).toContain(
+      "COMPOSE_PROFILES=knowledge\nC4V_KNOWLEDGE_IMAGE=c4visual-knowledge:test\n",
+    );
+    expect(env).toMatch(/^C4V_KNOWLEDGE_TOKEN=\S{40,}$/m);
+    await stack.build();
+    expect(calls.at(-1)).toContain(
+      "-f compose.yaml -f compose.build.yaml -f compose.build.knowledge.yaml ",
+    );
+    expect(calls.at(-1)).toMatch(/ c4visual knowledge$/);
+    await stack.remove({ image: true });
+    expect(calls.at(-1)).toBe("docker image rm c4visual:test c4visual-knowledge:test");
+  } finally {
+    stack.dispose();
+  }
+  // Without it nothing of the container is there.
+  const plain = createStack({ project: "c4visual-test", image: "c4visual:test", port: 3990 });
+  expect(readFileSync(plain.envFile, "utf8")).not.toContain("KNOWLEDGE");
+  plain.dispose();
+});

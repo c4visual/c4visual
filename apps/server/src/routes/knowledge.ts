@@ -1,6 +1,7 @@
 import { ROUTES as API } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
 import { principalOf, transportOf } from "../auth/access.ts";
+import { hasRole } from "../auth/roles.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { addContractRoute } from "./descriptors.ts";
@@ -12,13 +13,24 @@ import { sendPicture } from "./pictures.ts";
  */
 export function registerKnowledgeRoutes(
   app: FastifyInstance,
-  deps: { readonly sources: KnowledgeSourceService; readonly entrance: KnowledgeEntrance },
+  deps: {
+    readonly sources: KnowledgeSourceService;
+    readonly entrance: KnowledgeEntrance;
+    /** Whether the knowledge container is connected. */
+    readonly container: () => Promise<boolean>;
+  },
 ): void {
   const { sources, entrance } = deps;
 
-  addContractRoute(app, API.knowledgeSources, async ({ query }, request) => ({
-    sources: await sources.list({ principal: principalOf(request) }, query),
-  }));
+  addContractRoute(app, API.knowledgeSources, async ({ query }, request) => {
+    const principal = principalOf(request);
+    const maintains =
+      principal.tokenId === null && principal.role !== null && hasRole(principal.role, "expert");
+    return {
+      sources: await sources.list({ principal }, query),
+      ...(maintains ? { container: await deps.container() } : {}),
+    };
+  });
 
   addContractRoute(app, API.createKnowledgeSource, ({ body }, request) =>
     sources.create(principalOf(request), transportOf(request), body),

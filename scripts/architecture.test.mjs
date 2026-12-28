@@ -164,6 +164,7 @@ test("relative imports stay inside their package's sources", () => {
     "apps/docs/.vitepress/build.ts → apps/server/src/web/help.ts",
     "apps/docs/.vitepress/config.mts → apps/web/vite-plugins/font-license-guard.ts",
     "apps/docs/.vitepress/config.mts → apps/web/vite-plugins/same-origin-fonts.ts",
+    "apps/knowledge/src/config.ts → package.json",
     "apps/server/src/version.ts → package.json",
     "apps/web/src/lib/version.ts → package.json",
   ]);

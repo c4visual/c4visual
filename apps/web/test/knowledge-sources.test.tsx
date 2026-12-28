@@ -74,14 +74,20 @@ const forReaders = (one: KnowledgeSource): KnowledgeSource => ({
 /** The server's part: `asked` holds every write. */
 function server(
   first: KnowledgeSource[],
-  options: { failing?: string; status?: 404 | 409 | 500; after?: KnowledgeSource[] } = {},
+  options: {
+    failing?: string;
+    status?: 404 | 409 | 500;
+    after?: KnowledgeSource[];
+    container?: boolean;
+  } = {},
 ) {
   let sources = first;
   let { failing } = options;
   const asked: { method: string; url: string; body: unknown }[] = [];
   const routes = ({ method, url, body }: ApiRequest): Response | undefined => {
     if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
-    if (method === "GET" && url.includes("?")) return json(200, { sources });
+    if (method === "GET" && url.includes("?"))
+      return json(200, { sources, container: options.container ?? false });
     if (method === "GET") {
       const open = sources[0]?.details?.maintenance?.open;
       if (open == null) return apiErrorResponse(404, "not_found");
@@ -179,8 +185,11 @@ test("without a source readers see nothing, and an Expert that new content waits
   const reader = await open(server([]), "viewer");
   expect(screen.queryByRole("region", { name: "Wissensquellen" })).toBeNull();
   reader.unmount();
-  await open(server([]));
+  const expert = await open(server([]));
   expect((await panel()).textContent).toContain("Neuer Inhalt kommt über den Wissens-Container");
+  expert.unmount();
+  await open(server([], { container: true }));
+  expect((await panel()).textContent).not.toContain("Wissens-Container");
 });
 
 test("naming a source asks both questions, and trying again goes on where it failed", async () => {

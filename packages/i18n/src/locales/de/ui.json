@@ -779,6 +779,72 @@
       "failed": "Das hat nicht geklappt. Versuchen Sie es erneut."
     },
     "eyebrow": "Administration",
+    "knowledge": {
+      "fields": {
+        "lastContact": "Letzter Kontakt",
+        "selfTest": "Letzter Selbsttest",
+        "state": "Zustand",
+        "version": "Version"
+      },
+      "guide": "Anleitung",
+      "hint": "Der Wissens-Container liest Dateien und Seiten von außen. Er fragt den Server nach Aufträgen und hat keinen Zugriff auf Datenbank, Repository und KI-Schlüssel. Ohne ihn arbeitet C4visual wie gewohnt; nur neue Inhalte warten, bis er da ist.",
+      "jobs": {
+        "batches": "Pakete",
+        "count_one": "{{count}} Auftrag",
+        "count_other": "{{count}} Aufträge",
+        "empty": "Gerade ist nichts zu tun.",
+        "kind": "Auftrag",
+        "panel": "Aufträge",
+        "running": "läuft",
+        "since": "Seit",
+        "status": "Zustand",
+        "waiting": "wartet"
+      },
+      "kind": {
+        "self-test": "Selbsttest"
+      },
+      "loadError": "Der Status konnte nicht geladen werden.",
+      "loading": "Status wird geladen …",
+      "never": "noch keiner",
+      "note": {
+        "off": "<b>Es ist kein Wissens-Container eingerichtet.</b> C4visual arbeitet ohne ihn wie gewohnt. Um ihn einzuschalten, setzen Sie in der Datei .env <code>{{profiles}}=knowledge</code> und <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) und starten Sie C4visual neu.",
+        "offButAsked": "<b>Jemand hat nach Aufträgen für einen Wissens-Container gefragt</b> ({{asked}}), aber hier ist keiner eingerichtet. Ist es Ihr Container, setzen Sie <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
+        "refused": "<b>Jemand hat mit falschen Zugangsdaten nach Aufträgen gefragt</b> (zuletzt {{asked}}). Ist es Ihr Wissens-Container, setzen Sie <code>{{token}}</code> auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
+        "unreachable": "<b>Der Wissens-Container ist nicht erreichbar</b>, seit {{since}}. Neue Inhalte warten, bis er wieder da ist. Prüfen Sie, ob er läuft, und sehen Sie in sein Protokoll.",
+        "version": "<b>Der Server und der Wissens-Container haben gerade verschiedene Versionen</b>: Server {{serverVersion}}, Container {{version}}. Während einer Aktualisierung ist das normal: Aktualisieren Sie auch den anderen. Bis dahin warten die Aufträge, danach gehen sie weiter.",
+        "waiting": "<b>Der Wissens-Container hat sich noch nicht gemeldet.</b> Der Server ist bereit. Prüfen Sie, ob der Container läuft (<code>{{profiles}}=knowledge</code>), und sehen Sie in sein Protokoll."
+      },
+      "panel": "Status",
+      "reason": {
+        "error": "Der Container konnte den Auftrag nicht erledigen.",
+        "fileNeededAgain": "Die Datei wird noch einmal gebraucht.",
+        "limit": "Eine Grenze dieser Installation war erreicht.",
+        "refused": "Der Server hat das Ergebnis nicht angenommen.",
+        "stalled": "Der Auftrag kam nicht voran.",
+        "unreachable": "Der Container war nicht erreichbar."
+      },
+      "retry": "Erneut versuchen",
+      "selfTest": {
+        "done": "Erfolgreich, {{at}}",
+        "failed": "Fehlgeschlagen, {{at}}. {{reason}}",
+        "none": "noch keiner",
+        "running": "Läuft …",
+        "waiting": "Wartet …"
+      },
+      "startError": "Das hat nicht geklappt. Versuchen Sie es erneut.",
+      "startGone": "Der Wissens-Container ist gerade nicht verbunden.",
+      "startSelfTest": "Selbsttest starten",
+      "state": {
+        "connected": "Verbunden",
+        "off": "Nicht eingerichtet",
+        "unreachable": "Nicht erreichbar",
+        "version": "Verschiedene Versionen",
+        "waiting": "Noch nicht gemeldet"
+      },
+      "subtitle": "Ob der zweite Container da ist, der Dokumentation zu Ihren Systemen einliest, und woran er arbeitet. Eingerichtet wird er in der Umgebung des Servers, nicht auf dieser Seite.",
+      "title": "Wissens-Container",
+      "unknown": "unbekannt"
+    },
     "localAccounts": {
       "action": {
         "delete": "Löschen",
@@ -1173,6 +1239,7 @@
       "apiTokens": "API-Tokens",
       "audit": "Protokoll",
       "colours": "Farben",
+      "knowledge": "Wissens-Container",
       "label": "Administration",
       "localAccounts": "Lokale Konten",
       "mail": "E-Mail",

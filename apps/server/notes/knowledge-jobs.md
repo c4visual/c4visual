@@ -1,0 +1,50 @@
+# Jobs of the knowledge container (ADR-0053 §3)
+
+`knowledge-jobs/`, `routes/knowledge-jobs.ts` (what the container asks) and `routes/knowledge-container.ts` (what an
+admin sees). The container is `apps/knowledge`; the shapes are in `packages/api-contract/src/knowledge-jobs.ts`.
+
+**The container asks, the server never calls it.** A request for a job stays open for up to 25 s per lane (`wiki`,
+`other`); a new job wakes it. Everything else names a job and its lease.
+
+**Who may ask** (`guard.ts`, called by `auth/access.ts` before anything else). The routes below `/internal/knowledge` carry
+`credential: "knowledge"`; the server does not start when a route below the prefix lacks it or one elsewhere has it. No cookie,
+API token or OAuth token is looked at there, and the credential is an unknown token everywhere else. The order: credential,
+version, a place among the requests of the moment, the lease; only then is a body read. So the credential alone gets nothing
+expensive done.
+
+**Leases** (`service.ts`, the one writer of `knowledge_jobs`):
+
+- A run holds its job by the random `lease`. Only `watch()` takes it back, never the time by itself: `watch` knows whether
+  anybody could have renewed it. After a gap in its own looks (a start, a database that was away) every run gets a full new
+  lease, so a stop of the server is no failure of the container.
+- A lease that ran out, or a job given up, counts one failure; a new batch sets the count to 0; the third in a row ends the
+  job. A run that renews but sends nothing for 10 minutes loses the job (`stalled`), so nobody holds a lane for ever. One
+  picture too many is no progress. A slow reader therefore sends a batch by time as well as by size (every 5 minutes at the latest),
+  however few pages it holds; the renewal carries no counter, because the server could not check it. Without a credential on the server nobody looks after the jobs, so the start ends all open ones.
+- **A file that passes through** (`passesInput`) is kept nowhere, so its job is never given out again: a stop on either side
+  ends it with `file-needed-again`. At the start all of them end, the waiting ones, too.
+- A job given to a request that has gone meanwhile goes back without a failure.
+
+**A kind of job** is a `KnowledgeJobHandler` (`kinds.ts`). It gets foreign input and answers "stored", "refused" or
+"ended" (a limit is reached, so the job ends for good); the container learns a fixed code, never a reason in words. The
+handler opens its transactions itself, because a check may take seconds, and runs the function it is handed (`Within`) as
+the last step in them: that one counts the batch or ends the job, and throws when the run has lost it. So content and
+number cannot drift apart. **Lock order:** first what the job fills, then the job's row. The entrance of #660 has the same
+parameter (`within`). The same number again is answered as the first time. The row keeps parameters and a short memory
+(`kept`), never a text or picture. `KnowledgeJobs.heldSubjects()` names the prepared states that are still being filled. A job that ended with
+`limit` says little to people: the state it filled may still be used as an incomplete one, and the exact reason stands on that
+state, so a page shows the state's reason, not the job's.
+
+**Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
+reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.
+**While one of the two is updated** and the other not yet, the page says so without calling it a fault, no job is given out, and one
+whose lease runs out meanwhile waits again without counting a failure.
+Somebody who asks with a wrong credential, or while the server has none, is mentioned on the page for 10 minutes and only until
+the right one is seen; anybody who reaches the port can cause that. The log has one line when it begins and one with the number of
+requests when it is over. What a stranger or a container that was taken over can make
+the server log or write is held back by `Seldom`. A request counts as over with its answer or its connection (`whenOver`): Node
+emits no `close` for an answer that still waited behind another one on the same connection.
+
+**Shutdown:** `preClose` answers the waiting requests at once; without it `app.close()` would wait for them.
+
+The health route of the server knows nothing of the container. The self-test's picture is cleaned like every other one and not stored.

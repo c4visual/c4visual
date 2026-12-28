@@ -17,11 +17,10 @@ interfaces, capabilities and shop-floor (OT) assets. C4visual merges everything,
 (Medienbrüche, missing leading systems, shadow IT) and renders audience-specific views for
 **Management**, **KeyUsers** and **Experts**.
 
-It takes the C4 idea "one model, many views" with its own DSL (`.c4v`). Self-hosted, one install per
-company. MIT licensed.
+It takes the C4 idea "one model, many views" with its own DSL (`.c4v`). Self-hosted, MIT.
 
-**Status:** released; the root `package.json` carries the version, [CHANGELOG.md](CHANGELOG.md) what
-changed, the [roadmap](docs/product/roadmap.md) what comes next.
+**Status:** released; version in the root `package.json`, [changes](CHANGELOG.md),
+[roadmap](docs/product/roadmap.md).
 
 ## Read before changing things
 
@@ -127,14 +126,15 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl, engine, bpmn, context-pack, markdown |
 | `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack, markdown |
 | `apps/cli` | The `c4visual` command line, on a folder or a git ref | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract, context-pack |
-| `apps/docs` | The documentation site (VitePress), also the help under `/help` | diagram-ui (theme CSS only) |
+| `apps/knowledge` | The optional second container (ADR-0053): does the server's jobs, reads foreign files | api-contract |
+| `apps/docs` | The documentation site (VitePress), also `/help` | diagram-ui (theme CSS only) |
 | `apps/vscode` | VS Code extension: language server and preview | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 
 No cycles. Internal deps are `workspace:*`. **`model`, `dsl`,
 `bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack`, `markdown` are isomorphic**: no Node or DOM APIs, no
 IO, clock or randomness, so they run in browser workers, Node and VS Code.
-`scripts/architecture.test.mjs` reads the table and this list and checks every import: a new dependency
-changes the table in the same change.
+`scripts/architecture.test.mjs` checks every import against the table and this list: a new dependency
+changes the table.
 
 ## Core invariants (do not break)
 

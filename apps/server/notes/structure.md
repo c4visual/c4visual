@@ -87,6 +87,8 @@ src/
                 replayMaintainedBy, combineMaintainedBy), scenarios (createScenario,
                 archiveScenario; refreshScenario, previewScenarioRefresh,
                 scenarioConflicts on the refresh core)
+  knowledge-jobs/ jobs of the knowledge container: service (KnowledgeJobs, leases), kinds (what the server does
+                with each kind's input), guard (the credential), presence (last contact)
   word-imports/ Word files being brought in: service (WordImportService, its limits and prune),
                 propose (their change proposals)
   documents/    the documents' approvals, facts and search ([document-approvals.md](document-approvals.md),
