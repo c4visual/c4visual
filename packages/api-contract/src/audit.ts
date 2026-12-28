@@ -51,7 +51,8 @@ import { TokenScope } from "./scopes";
  * hash), documents somebody confirmed with „Gilt weiterhin“ (`document-confirmation`, #571: the document's key, the
  * ref, its head and how the text reads since; never the text or its name), reports of readers deleted for good
  * (`reader-report-delete`, ADR-0052: id, place and state, never the text; that somebody reports is never recorded)
- * and changes of the help shown to them (`reader-report-help`). One event per action except collapsed failed sign-ins.
+ * and changes of the help shown to them (`reader-report-help`) and drafts of documents the AI was asked for (`document-draft`, #577:
+ * the document or the place by key, the ref and its head; never a file's name, the note or a text). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -88,6 +89,7 @@ export const AUDIT_EVENT_TYPES = [
   "document-confirmation",
   "reader-report-delete",
   "reader-report-help",
+  "document-draft",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -476,6 +478,14 @@ export const AuditDocumentConfirmation = z.object({
 
 export type AuditDocumentConfirmation = z.infer<typeof AuditDocumentConfirmation>;
 
+/** What a `document-draft` event was about (#577): the document that is revised, or the place a new one is for. */
+export const AuditDocumentDraft = z.object({
+  element: ElementKeySchema,
+  step: ProcessStepId.nullable(),
+});
+
+export type AuditDocumentDraft = z.infer<typeof AuditDocumentDraft>;
+
 /** The report of a reader a `reader-report-delete` event deleted (ADR-0052): never its text. */
 export const AuditReaderReport = z.object({
   id: ReaderReportId,
@@ -563,6 +573,8 @@ export const AuditEntry = z.object({
   documentConfirmation: AuditDocumentConfirmation.nullable().optional(),
   /** Set on a `reader-report-delete` event only (ADR-0052); left out on every other event. */
   readerReport: AuditReaderReport.nullable().optional(),
+  /** Set on a `document-draft` event only (#577); left out on every other event. */
+  documentDraft: AuditDocumentDraft.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

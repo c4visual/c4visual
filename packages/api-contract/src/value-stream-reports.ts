@@ -151,6 +151,11 @@ export const VALUE_STREAM_REPORT_BLOCKS = ["report", "report_month", "month"] as
 export const ValueStreamReportBlock = z.enum(VALUE_STREAM_REPORT_BLOCKS);
 export type ValueStreamReportBlock = z.infer<typeof ValueStreamReportBlock>;
 
+/** The limits a draft of a document or of test cases can hit (#577, #578). */
+export const DOCUMENT_DRAFT_BLOCKS = ["draft", "draft_month", "month"] as const;
+export const DocumentDraftBlock = z.enum(DOCUMENT_DRAFT_BLOCKS);
+export type DocumentDraftBlock = z.infer<typeof DocumentDraftBlock>;
+
 export const ValueStreamReportsQuery = z.strictObject({
   /** `valueStream:<id>`. */
   valueStream: ElementKeySchema,

@@ -14,7 +14,8 @@ picture, shown by the `url` the server gave for the hash. `picturesIn` must find
 **A hostile text cannot hold up the page.** Some 64 KB texts keep every Markdown parser busy for minutes, and a 20 KB
 table can ask for millions of cells. So the text is read in `markdown.worker.ts`, which is ended after
 `PARSE_LIMIT_MS` (counted from its `ready`, not from the download), and a tree with more than `MAX_PARTS` parts is none:
-then the page shows the text as it is written. The parser's character names use the DOM in browsers;
+then the page shows the text as it is written. A worker that does not arrive (`WorkerNotLoaded`: a poor connection, a page that was open
+during an upgrade, whose files are gone) says nothing about the text: the page says so and offers another try (`NotLoaded`). The parser's character names use the DOM in browsers;
 `src/lib/character-references.ts` replaces them (alias in `vite.config.ts`).
 
 **Printing** is the page itself with `@media print` rules in `theme/index.css`, bound to `[data-document-page]`, so other

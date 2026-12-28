@@ -15,6 +15,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { useAudience } from "../../preferences/audience-provider";
 import { CatalogTreePanel } from "../catalog/catalog-tree-panel";
 import { SystemDataSourcesButton } from "../catalog/system-tables";
+import { AiDraftLink } from "../documents/ai-draft-links";
 import { SystemStepDocuments } from "../documents/system-step-documents";
 import { WriteDocumentButton } from "../documents/write-document-button";
 import { OpenReportsLine } from "../reader-reports/open-reports";
@@ -93,6 +94,13 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
             <>
               {reportable && (
                 <WriteDocumentButton
+                  currentRef={props.currentRef}
+                  compiled={compiled.data}
+                  about={element.key as DocumentTarget["target"]}
+                />
+              )}
+              {reportable && (
+                <AiDraftLink
                   currentRef={props.currentRef}
                   compiled={compiled.data}
                   about={element.key as DocumentTarget["target"]}

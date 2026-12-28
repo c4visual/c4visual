@@ -178,6 +178,7 @@ export type AuditWhat =
   | { readonly key: "commentDeleted"; readonly number: number; readonly title: string | null }
   /** Somebody said that a document's text still holds (#571): its key. */
   | { readonly key: "documentConfirmed"; readonly document: string }
+  | { readonly key: "documentDrafted"; readonly place: string }
   | {
       readonly key: "processCommentDeleted" | "processCommentReplyDeleted";
       /** The comment's process key (ADR-0044). */
@@ -499,6 +500,15 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
       return entry.documentConfirmation == null
         ? { key: "unknown" }
         : { key: "documentConfirmed", document: entry.documentConfirmation.document };
+    case "document-draft":
+      return entry.documentDraft == null
+        ? { key: "unknown" }
+        : {
+            key: "documentDrafted",
+            place: [entry.documentDraft.element, entry.documentDraft.step]
+              .filter((part) => part !== null)
+              .join(" · "),
+          };
     case "reader-report-help":
       return { key: "readerReportHelp" };
     case "reader-report-delete":

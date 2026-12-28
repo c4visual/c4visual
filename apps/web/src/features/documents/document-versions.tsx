@@ -72,6 +72,7 @@ export function DocumentVersions(props: {
                 <p className="flex flex-wrap items-center gap-2 font-semibold">
                   {date}
                   {index === 0 && <Chip>{t("documents.versions.current")}</Chip>}
+                  {version.aiDraft === true && <Chip>{t("documents.aiDraft.mark")}</Chip>}
                 </p>
                 <p className="text-text-2">
                   {approval !== null

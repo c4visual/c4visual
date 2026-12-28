@@ -40,6 +40,7 @@ import { useCompiled } from "../views/compiled";
 import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
+import { AiReviseLink } from "./ai-draft-links";
 import { CompareDialog } from "./compare-dialog";
 import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
@@ -186,6 +187,7 @@ function DocumentDetails(props: {
         {props.header(
           <>
             <EditDocumentButton currentRef={currentRef} document={document} />
+            <AiReviseLink currentRef={currentRef} document={document} />
             {url !== undefined && (
               <Button asChild variant="primary">
                 <a href={url} target="_blank" rel="noopener noreferrer" className="no-underline">

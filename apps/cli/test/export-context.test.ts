@@ -4,10 +4,10 @@ import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { contextPack, contextPackJson, contextPackMarkdown } from "@c4visual/context-pack";
 import { compile } from "@c4visual/engine";
-import { FolderWorkspace, GitWorkspace } from "@c4visual/workspace";
+import { FolderWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import { parseCommandLine } from "../src/args";
-import { importHistory } from "./git-fixture";
+import { importHistory, initRepository } from "./git-fixture";
 import { CLEAN_FILES, EXAMPLE, EXAMPLE_ARG, runCli, tempDir, tempWorkspace } from "./helpers";
 
 const example = new FolderWorkspace(EXAMPLE).readFiles().then(compile);
@@ -49,7 +49,7 @@ test("JSON and Markdown files in both languages are byte-identical to the packag
 
 test("a git ref's pack names that commit, as MCP's get_context_pack does", async () => {
   const dir = await tempDir();
-  const git = await GitWorkspace.init(join(dir, "company.git"));
+  const git = await initRepository(join(dir, "company.git"));
   const ids = await importHistory(git, {
     base: {
       branch: "main",

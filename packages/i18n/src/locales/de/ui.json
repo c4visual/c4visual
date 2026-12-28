@@ -612,6 +612,7 @@
         "colourProfileUpdated": "hat das Farbprofil „{{name}}“ geändert",
         "commentDeleted": "hat in Vorschlag {{proposal}} einen Kommentar gelöscht",
         "documentConfirmed": "hat das Dokument {{document}} bestätigt („Gilt weiterhin“)",
+        "documentDrafted": "hat für {{place}} einen Entwurf mit KI angefordert",
         "interviewCancelled": "hat das Interview von {{person}} für {{department}} abgebrochen",
         "interviewInvited": "hat {{person}} zu einem Interview für {{department}} eingeladen",
         "interviewProposalRevoked": "hat den Vorschlagszugriff aus dem Interview von {{person}} für {{department}} widerrufen",
@@ -1987,6 +1988,169 @@
       },
       "title": "Betroffene Dokumente"
     },
+    "aiDraft": {
+      "about": {
+        "choose": "Bitte wählen",
+        "fixed": "Steht fest, sobald eine Datei hochgeladen ist.",
+        "kind": "Art des Dokuments",
+        "place": "Prozess oder System",
+        "processes": "Prozesse",
+        "step": "Schritt",
+        "systems": "Systeme und Schnittstellen",
+        "title": "Worum geht es?",
+        "whole": "Ganzer Prozess"
+      },
+      "action": "Mit KI entwerfen",
+      "again": "Noch einmal versuchen",
+      "blocked": {
+        "draft": "Die Grenze je Entwurf ist zu klein für einen Entwurf. Wenden Sie sich an Ihre Administration.",
+        "draft_month": "Die Entwürfe haben ihre Monatsgrenze erreicht. Ab dem nächsten Monat geht es weiter, oder Ihre Administration erhöht die Grenze.",
+        "month": "Die KI-Funktionen haben ihre Monatsgrenze erreicht. Ab dem nächsten Monat geht es weiter, oder Ihre Administration erhöht die Grenze."
+      },
+      "discard": {
+        "confirm": "Verwerfen",
+        "keep": "Behalten",
+        "text": "Der Entwurf, die hochgeladenen Dateien und Ihre Änderungen daran werden gelöscht.",
+        "title": "Entwurf verwerfen?"
+      },
+      "errors": {
+        "changed": "Dieser Entwurf hat sich inzwischen geändert, zum Beispiel in einem anderen Tab. Sehen Sie noch einmal nach, was gesendet wird.",
+        "failed": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
+        "forbidden": "Sie dürfen dieses Dokument hier nicht schreiben.",
+        "full_busy": "Gerade werden Entwürfe für andere erstellt. Versuchen Sie es in ein paar Minuten noch einmal.",
+        "full_files": "Mehr als {{max}} Dateien passen nicht in einen Entwurf.",
+        "full_open": "Sie haben schon {{max}} Entwürfe. Speichern oder verwerfen Sie zuerst einen.",
+        "full_running": "Ein anderer Entwurf von Ihnen wird gerade erstellt. Warten Sie, bis er fertig ist.",
+        "full_sent_bytes": "{{name}} passt nicht mehr dazu: PDF und Bilder dürfen zusammen {{max}} MB haben.",
+        "full_total": "Gerade liegen zu viele Entwürfe auf dem Server. Versuchen Sie es später noch einmal.",
+        "gone": "Diesen Entwurf gibt es nicht mehr. Entwürfe werden nach spätestens 24 Stunden gelöscht.",
+        "goneSubject": "Den Prozess, den Schritt oder das Dokument gibt es in dieser Version nicht mehr.",
+        "off": "Entwürfe mit KI wurden inzwischen ausgeschaltet.",
+        "pdf_damaged": "{{name}} ist beschädigt oder nicht vollständig.",
+        "pdf_encrypted": "{{name}} ist geschützt. Speichern Sie die PDF-Datei ohne Schutz oder drucken Sie sie als neue PDF-Datei.",
+        "picture_animated": "{{name}} ist ein bewegtes Bild. Nehmen Sie ein einzelnes Bild.",
+        "picture_broken": "{{name}} lässt sich nicht lesen. Speichern Sie das Bild neu, zum Beispiel als PNG.",
+        "picture_dimensions": "{{name}} ist zu groß. Schneiden Sie den Ausschnitt zu, um den es geht.",
+        "session": "Ihre Sitzung ist beendet. Melden Sie sich in einem neuen Tab wieder an und versuchen Sie es dann noch einmal.",
+        "tooLarge": "{{name}} ist zu groß. Erlaubt sind {{max}} MB.",
+        "type": "{{name}}: Das ist keine Word-, PDF-, PNG-, JPEG- oder WebP-Datei.",
+        "word": "{{name}}: {{why}}"
+      },
+      "failed": {
+        "budget_draft": "Die Dateien sind zusammen zu lang für einen Entwurf. Nehmen Sie eine heraus oder teilen Sie sie auf.",
+        "budget_draft_month": "Dafür reicht die Monatsgrenze der Entwürfe nicht mehr.",
+        "budget_month": "Dafür reicht die Monatsgrenze der KI-Funktionen nicht mehr.",
+        "disabled": "Entwürfe mit KI wurden inzwischen ausgeschaltet.",
+        "files_refused": "Der Anbieter kann eine Datei nicht lesen: Sie ist geschützt, beschädigt oder zu lang. Speichern Sie sie neu oder teilen Sie sie auf.",
+        "interrupted": "Der Server wurde neu gestartet. Versuchen Sie es noch einmal.",
+        "invalid_response": "Die Antwort der KI war nicht brauchbar. Versuchen Sie es noch einmal.",
+        "label": "Es ist kein Entwurf entstanden.",
+        "max_tokens": "Der Text wäre zu lang geworden. Teilen Sie das Thema auf mehrere Dokumente auf.",
+        "provider": "Der Anbieter hat nicht geantwortet. Versuchen Sie es später noch einmal.",
+        "refusal": "Die KI hat diese Anfrage abgelehnt. Prüfen Sie die Dateien und den Hinweis."
+      },
+      "files": {
+        "choose": "Dateien wählen …",
+        "help": "Bis zu {{count}} Dateien: Word, PDF, PNG, JPEG oder WebP. PDF und Bilder zusammen bis {{max}} MB, eine Word-Datei bis {{word}} MB.",
+        "lost": "Nicht alles aus dieser Datei kommt mit: {{list}}.",
+        "optional": "Ohne Datei richtet sich die Überarbeitung nur nach dem Modell.",
+        "pages": "Eine lange PDF-Datei kann die Grenze je Entwurf überschreiten: etwa 50 dichte Seiten oder 120 Folien passen hinein.",
+        "remove": "{{name}} entfernen",
+        "title": "Dateien",
+        "type": {
+          "pdf": "PDF",
+          "picture": "Bild",
+          "word": "Word"
+        },
+        "uploading": "{{name}} wird gelesen …"
+      },
+      "fromFiles": "Aus Dateien entwerfen lassen",
+      "list": {
+        "discard": "Verwerfen",
+        "discardNamed": "Entwurf verwerfen: {{name}}",
+        "help": "Nur Sie sehen sie. Nach spätestens 24 Stunden löscht der Server sie. Was Sie schon geändert haben, bleibt in diesem Browser.",
+        "in": "in {{ref}}",
+        "open": "Öffnen",
+        "openNamed": "Entwurf öffnen: {{name}}",
+        "state": {
+          "browser": "nur noch in diesem Browser",
+          "failed": "nicht entstanden",
+          "open": "noch nicht gesendet",
+          "ready": "fertig",
+          "running": "wird erstellt"
+        },
+        "title": "Ihre Entwürfe"
+      },
+      "mark": "Mit KI entworfen",
+      "needs": {
+        "confirm": "Bestätigen Sie, was gesendet wird",
+        "file": "Laden Sie mindestens eine Datei hoch",
+        "place": "Wählen Sie zuerst, worum es geht",
+        "uploading": "Eine Datei wird noch gelesen"
+      },
+      "newDraft": "Neuen Entwurf beginnen",
+      "notHere": "Entwürfe mit KI gibt es auf main und in einem Szenario, nicht in einem Vorschlag oder einem früheren Stand.",
+      "note": {
+        "example": "Nur Lagerware, keine Dienstleistungen.",
+        "help": "Freiwillig: worauf es ankommt oder was wegbleiben soll.",
+        "title": "Hinweis an die KI"
+      },
+      "notice": {
+        "changes": "was sich daran seit der Freigabe geändert hat",
+        "confirm": "Die Dateien und der Hinweis enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
+        "count": "Schon das Zählen der Tokens sendet diese Inhalte.",
+        "element": "das System oder die Schnittstelle mit Name und Beschreibung",
+        "files": "die Dateien oben mit ihren Namen",
+        "filesTicked": "die Dateien oben mit ihren Namen, von den Bildern nur die angehakten",
+        "guide": "Mehr dazu in der Anleitung",
+        "kept": "Anthropic bewahrt Anfragen eine Zeit lang selbst auf.",
+        "leftOut": "Nicht gesendet wird:",
+        "note": "Ihr Hinweis",
+        "pdf": "eine PDF-Datei immer ganz, mit allen Bildern darin",
+        "process": "der Prozess mit seinen Schritten, Rollen, Systemen und Daten",
+        "text": "der jetzige Text des Dokuments mit den Beschreibungen seiner Bilder",
+        "title": "Was an Anthropic gesendet wird"
+      },
+      "off": "Entwürfe mit KI sind hier nicht eingeschaltet. Sie können Dokumente weiter selbst schreiben.",
+      "panel": {
+        "changes": "Änderungen",
+        "contradictions": "Widersprüche zum Modell",
+        "contradictionsHelp": "So sieht es die KI. Klären Sie, wer recht hat: die Datei oder das Modell.",
+        "discard": "Entwurf verwerfen",
+        "insert": "Einfügen",
+        "insertHint": "Ein Bild kommt dorthin, wo der Cursor im Text steht.",
+        "insertNamed": "Bild {{number}} einfügen",
+        "intro": "Prüfen Sie den Text, bevor Sie ihn speichern: Zahlen, Transaktionscodes, Namen von Feldern. Die KI kann sich irren.",
+        "model": "Im Modell steht",
+        "names": "Suchen Sie nach Namen von Personen und nehmen Sie sie heraus.",
+        "noOpen": "Im Text steht kein offener Punkt.",
+        "picturesGone": "Die Dateien des Entwurfs sind gelöscht. Bilder daraus lassen sich nicht mehr speichern: Nehmen Sie sie aus dem Text oder fügen Sie sie neu ein.",
+        "presentText": "Jetziger Text",
+        "says": "Dort steht",
+        "source": "Quelle",
+        "title": "Entwurf der KI",
+        "unplaced": "Bilder, die der Text nicht zeigt"
+      },
+      "pictures": {
+        "help": "Angehakte Bilder gehen an die KI, und der Entwurf darf sie zeigen. Nehmen Sie Bilder heraus, auf denen Namen oder Kundendaten stehen: Sie werden nicht gesendet.",
+        "notSent": "zu groß oder zu viele für die KI, lässt sich aber einfügen",
+        "of": "Bild {{number}} aus {{file}}",
+        "pdf": "Eine PDF-Datei geht immer ganz an die KI, mit allen Bildern darin. Stehen darauf Namen oder Kundendaten, nehmen Sie die Datei heraus. Der Entwurf kann Bilder aus einer PDF-Datei nicht zeigen: Laden Sie dafür einen Screenshot hoch.",
+        "title": "Bilder für den Entwurf"
+      },
+      "revise": "Mit KI überarbeiten",
+      "running": {
+        "help": "Das kann einige Minuten dauern. Sie können die Seite verlassen: Der Entwurf wartet unter „Ihre Entwürfe“ auf Sie.",
+        "stop": "Abbrechen",
+        "title": "Entwurf wird erstellt …"
+      },
+      "start": "Entwurf erstellen",
+      "starting": "Wird gesendet …",
+      "subtitle": "Die KI schreibt aus Ihren Dateien einen Entwurf. Sie prüfen, korrigieren und speichern ihn. Vorher ändert sich nichts.",
+      "subtitleRevise": "Die KI überarbeitet den Text nach dem heutigen Stand des Modells und nach Ihren Dateien. Sie prüfen, korrigieren und speichern ihn. Vorher ändert sich nichts.",
+      "title": "Mit KI entwerfen",
+      "titleRevise": "{{name}} mit KI überarbeiten"
+    },
     "approval": {
       "approved": "Freigegeben von {{person}} am {{date}}",
       "approvedOwn": "Text und Freigabe sind von derselben Person.",
@@ -2200,6 +2364,8 @@
       "done": "Erledigt",
       "loading": "Text wird geladen …",
       "newTab": "(öffnet in neuem Tab)",
+      "notLoaded": "Ein Teil von C4visual wurde nicht geladen. Deshalb steht der Text hier so, wie er geschrieben ist.",
+      "notLoadedRetry": "Versuchen Sie es noch einmal. Bleibt es dabei, laden Sie die Seite neu.",
       "open": "Offen",
       "table": "Tabelle"
     },
@@ -2305,6 +2471,8 @@
       "noRows": "In der Tabelle dieses Testfalls ist noch kein Schritt eingetragen.",
       "noTable": "Diesem Testfall fehlt noch die Tabelle mit den Schritten und dem erwarteten Ergebnis.",
       "notAllowed": "Sie können hier keine Dokumente schreiben. Dokumente einer Abteilung schreiben ihre Key-User, Dokumente zu Systemen die Experten, auf main, in einem Szenario oder in einem eigenen offenen Vorschlag.",
+      "openPoints_one": "{{count}} Punkt ist noch offen.",
+      "openPoints_other": "{{count}} Punkte sind noch offen.",
       "picture": {
         "apply": "Übernehmen",
         "describe": "Bild beschreiben",
@@ -2348,6 +2516,7 @@
       "save": {
         "approved": "Freigegeben",
         "approvedText": "Die Änderung gilt jetzt in {{ref}}. Vorschlag #{{number}} hält fest, dass Sie sie geschrieben und freigegeben haben.",
+        "draftPictures": "Die Bilder des Entwurfs sind auf dem Server gelöscht. Nehmen Sie sie aus dem Text oder fügen Sie sie neu ein, und speichern Sie dann.",
         "helpAppend": "Der Text und die Angaben kommen als weiterer Stand in diesen Vorschlag.",
         "helpApprove": "Als Key-User von {{department}} können Sie den Text gleich freigeben oder ihn als Vorschlag jemand anderem zeigen.",
         "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
@@ -2367,6 +2536,7 @@
           "failed": "Das Freigeben hat nicht geklappt. Öffnen Sie den Vorschlag und versuchen Sie es dort noch einmal.",
           "moved": "{{ref}} hat sich gerade geändert. Sehen Sie sich den Vorschlag auf dem neuen Stand an und geben Sie ihn dort frei.",
           "rights": "Ihre Rechte haben sich geändert. Jemand anderes muss ihn freigeben.",
+          "targetGone": "Ihr Text ist als Vorschlag #{{number}} gespeichert. {{ref}} gibt es inzwischen nicht mehr, deshalb lässt er sich nicht freigeben.",
           "unknown": "Beim Freigeben ist etwas schiefgegangen. Ob der Text schon gilt, zeigt die Seite des Vorschlags #{{number}}."
         },
         "title": "Dokument speichern",
@@ -7046,9 +7216,11 @@
         "conflict": "Er steht im Konflikt mit {{target}}. Aktualisieren Sie ihn zuerst.",
         "errors": "Er brächte neue Fehler in das Modell.",
         "failed": "Das hat nicht geklappt. Versuchen Sie es auf seiner Seite noch einmal.",
+        "forbidden": "Dafür fehlen Ihnen die Rechte.",
         "mixed": "Er enthält mehr als Dokumente. Übernehmen Sie ihn auf seiner Seite.",
         "nothing": "{{target}} enthält ihn schon.",
-        "targetChanged": "{{target}} wird gerade von anderen geändert. Versuchen Sie es noch einmal."
+        "targetChanged": "{{target}} wird gerade von anderen geändert. Versuchen Sie es noch einmal.",
+        "targetGone": "{{target}} gibt es nicht mehr."
       },
       "refused": "Offen geblieben:",
       "take_one": "{{count}} Vorschlag übernehmen",

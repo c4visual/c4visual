@@ -3,7 +3,7 @@
 // that comes of it.
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { editorPlugins } from "../src/features/document-editor/commands";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
 import { type Block, parseMarkdown } from "../src/features/documents/markdown-tree";
@@ -268,4 +268,140 @@ test("in the cell of a table an entry keeps its mark: a cell is one line", () =>
 test("an entry of a list goes through the same rules as any other text", () => {
   const evil = `<a href="javascript:alert(1)">Falle</a><img src="https://foreign.example/x.png" onerror="x()"><script>alert(1)</script><b>fett</b>`;
   expect(pasted(entry("1.", evil))).toBe("1. Falle**fett**\n");
+});
+
+describe("one cell of a table stays one cell (#680)", () => {
+  const HEAD = "| Schritt | Prüfen |\n| --- | --- |\n";
+  /** A table with `cell` as the last of its cells. */
+  const table = (cell: string) =>
+    `<table class=MsoTableGrid><tr><td><p class=MsoNormal>Schritt</p></td><td><p class=MsoNormal>Prüfen</p></td></tr>
+<tr><td><p class=MsoNormal>Scannen</p></td>${cell.startsWith("<td") ? cell : `<td width=302>${cell}</td>`}</tr></table>`;
+  /** An entry of a list as Word writes it. */
+  const entry = (mark: string, text: string) =>
+    `<p class=MsoListParagraph style='text-indent:-18.0pt;mso-list:l10 level1 lfo13'><![if !supportLists]><span
+  style='font-family:Symbol'><span style='mso-list:Ignore'>${mark}<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;
+  </span></span></span><![endif]>${text}<o:p></o:p></p>`;
+
+  test.each([
+    ["two paragraphs", "<p>Menge</p><p>Zustand</p>", "Menge Zustand"],
+    ["an empty line of Word", "<p>Menge</p><p><o:p>&nbsp;</o:p></p>", "Menge"],
+    ["text and a paragraph", "Menge<p>Zustand</p>", "Menge Zustand"],
+    [
+      "a line break beside a paragraph",
+      "<p>Menge<br>Farbe</p><p>Zustand</p>",
+      "Menge Farbe Zustand",
+    ],
+    ["bullets of Word", entry("·", "Menge") + entry("o", "Zustand"), "• Menge • Zustand"],
+    ["numbers of Word", entry("1.", "Menge") + entry("2.", "Zustand"), "1. Menge 2. Zustand"],
+    ["one entry of Word", entry("·", "Menge"), "• Menge"],
+    ["bullets", "<ul><li>Menge</li><li><p>Zustand</p></li></ul>", "• Menge • Zustand"],
+    [
+      "numbers from 4 on, with a list in an entry",
+      '<ol start="4"><li>Menge<ul><li>Stück</li></ul></li><li>Zustand</li></ol>',
+      "4. Menge • Stück 5. Zustand",
+    ],
+    ["a heading", "<h3>Menge</h3><p>genau</p>", "Menge genau"],
+    ["a heading alone", "<h3>Menge</h3>", "Menge"],
+    [
+      "a table",
+      "<p>Siehe</p><table><tr><td>a</td><td>b</td></tr><tr><td></td><td>d</td></tr></table>",
+      "Siehe a – b; d",
+    ],
+    [
+      "words that stand out, a link and a picture",
+      `<p><b>Menge</b> <i>genau</i></p><p><a href="https://a.example/l">Liste</a> <a href="javascript:x()">Falle</a></p><p><img data-picture="${HASH}" alt="Maske"></p>`,
+      `**Menge** *genau* [Liste](https://a.example/l) Falle ![Maske](picture:${HASH})`,
+    ],
+    [
+      "a cell that is bold as a whole",
+      '<td style="font-weight:700"><p>Menge</p><p>Zustand</p></td>',
+      "**Menge Zustand**",
+    ],
+  ])("%s", (_, cell, line) => {
+    expect(pasted(table(cell))).toBe(`${HEAD}| Scannen | ${line} |\n`);
+  });
+
+  /** Word's font around a mark: of a sign, or of the text. */
+  const marked = (mark: string, font: string) =>
+    entry(mark, "Tor zu").replace("font-family:Symbol", `font-family:${font}`);
+  test.each([
+    ["a.)", "Aptos", "a.)"],
+    ["A", "Aptos", "A"],
+    ["Schritt A:", "Aptos", "Schritt A:"],
+    ["1.1", "Aptos", "1.1"],
+    ["§ 4", "Aptos", "§ 4"],
+    ["–", "Aptos", "•"],
+    ["§", "Wingdings", "•"],
+    ["ü", "Wingdings", "•"],
+    ["o", '"Courier New"', "•"],
+  ])("Word's mark %s in %s reads %s", (mark, font, expected) => {
+    expect(pasted(table(marked(mark, font)))).toBe(`${HEAD}| Scannen | ${expected} Tor zu |\n`);
+  });
+
+  test("a frame around a text is no table, and a table in it stays one", () => {
+    const inner =
+      "<table><tr><td>Teil</td><td>Menge</td></tr><tr><td>4711</td><td>12</td></tr></table>";
+    const frame = (inside: string) => `<table><tbody><tr><td>${inside}</td></tr></tbody></table>`;
+    const kept = "| Teil | Menge |\n| --- | --- |\n| 4711 | 12 |\n";
+    expect(pasted(frame(`<p>Hallo,</p><p>Text.</p>${inner}<p>Gruß</p>`))).toBe(
+      `Hallo,\n\nText.\n\n${kept}\nGruß\n`,
+    );
+    expect(pasted(frame(inner))).toBe(kept);
+    expect(pasted(frame(frame(inner)))).toBe(kept);
+    expect(pasted(frame("<p><b>Hinweis</b></p><ul><li>a</li><li>b</li></ul>"))).toBe(
+      "**Hinweis**\n\n- a\n- b\n",
+    );
+    // Word's lists in it are lists, as beside it.
+    expect(pasted(frame(`<p>Hinweis</p>${entry("·", "a")}${entry("·", "b")}`))).toBe(
+      "Hinweis\n\n- a\n- b\n",
+    );
+    // With one line in it, it comes in as before.
+    expect(pasted(frame("<p>Hinweis</p>"))).toBe("| Hinweis |\n| --- |\n");
+  });
+
+  test("a merged cell keeps its place, beside and above others", () => {
+    const wide = `<table><tr><td colspan=2><p>Prüfen</p><p>am Tor</p></td><td>Wer</td></tr><tr><td>a</td><td>b</td><td>c</td></tr></table>`;
+    expect(pasted(wide)).toBe("| Prüfen am Tor |  | Wer |\n| --- | --- | --- |\n| a | b | c |\n");
+    const high = `<table><tr><td>Schritt</td><td>Prüfen</td></tr><tr><td rowspan=2><p>Ware</p><p>scannen</p></td><td>Menge</td></tr><tr><td>Zustand</td></tr></table>`;
+    expect(pasted(high)).toBe(`${HEAD}| Ware scannen | Menge |\n|  | Zustand |\n`);
+  });
+
+  test("a cell with one paragraph comes in as before", () => {
+    expect(pasted(table("<p>Menge<br>Farbe</p>"))).toBe(`${HEAD}| Scannen | Menge Farbe |\n`);
+    expect(pasted(table("<div><p>Menge</p></div>"))).toBe(`${HEAD}| Scannen | Menge |\n`);
+    expect(pasted(table('<td style="text-align:right"><p>7</p></td>'))).toBe(
+      `${HEAD}| Scannen | 7 |\n`,
+    );
+  });
+
+  test("tables in tables are read once on each level", () => {
+    // Read anew on each level, 40 of them would never end.
+    const nested = "<table><tr><td>a</td><td><p>x</p>".repeat(40) + "</td></tr></table>".repeat(40);
+    expect(pasted(nested)).toBe(`| a | x${" a – x".repeat(39)} |\n| --- | --- |\n`);
+  });
+
+  test("what is pasted into a cell is one line of the same form", () => {
+    const into = (html: string) => {
+      const [, , row] = pasted(
+        html,
+        parseMarkdown("| A | B |\n| --- | --- |\n| vor | |\n"),
+        "vor",
+      ).split("\n");
+      return row;
+    };
+    expect(into("<ol><li>eins</li><li>zwei</li></ol>")).toBe("| vor1. eins 2. zwei |  |");
+    expect(into("<p>eins</p><p>zwei</p>")).toBe("| voreins zwei |  |");
+    // The words of one entry, and what stands in one line, are only words.
+    expect(into("<ul><li>eins</li></ul>")).toBe("| voreins |  |");
+    expect(into("<span>&nbsp;und</span>")).toBe("| vor\u00a0und |  |");
+    expect(into("<ul><li>eins</li></ul><p></p>")).toBe("| voreins |  |");
+    expect(into(entry("·", "eins") + entry("·", "zwei"))).toBe("| vor• eins • zwei |  |");
+    // A table beside other text would cut this one in two.
+    const more = "<table><tr><td>a</td><td>b</td></tr></table>";
+    expect(into(`<p>x</p>${more}`)).toBe("| vorx a – b |  |");
+    expect(into(`<ul><li>x${more}</li></ul>`)).toBe("| vor• x a – b |  |");
+    expect(into("<hr>")).toBe("| vor |  |");
+    // Alone it fills the cells from this one on.
+    expect(into(more)).toBe("| a | b |");
+  });
 });

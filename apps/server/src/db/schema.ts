@@ -10,6 +10,12 @@ import {
   AUDIT_EVENT_TYPES,
   AUDIT_TRANSPORTS,
   DOCUMENT_APPROVAL_STATES,
+  DOCUMENT_DRAFT_FILE_TYPES,
+  DOCUMENT_DRAFT_STATES,
+  DOCUMENT_DRAFT_USES,
+  type DocumentDraftFailure,
+  type DocumentDraftResult,
+  type DocumentDraftSubject,
   type EditPreview,
   INTERVIEW_BRIEFING_ACTIONS,
   INTERVIEW_BRIEFING_MAX_BYTES,
@@ -1061,6 +1067,112 @@ export const wordImportPictures = pgTable(
   (table) => [
     primaryKey({ columns: [table.import, table.hash] }),
     check("word_import_pictures_type_check", sql`${table.type} in (${sqlList(PICTURE_TYPES)})`),
+  ],
+);
+
+/**
+ * Drafts the AI is asked for, of a document (#577) or of test cases (#578): working data of one person until the text is saved, the draft is
+ * discarded or its time is over. No text of it is a document yet.
+ */
+export const documentDrafts = pgTable(
+  "document_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamptz("created_at").notNull(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    use: text("use", { enum: DOCUMENT_DRAFT_USES }).notNull().default("document"),
+    /** `main` or a scenario. */
+    ref: text("ref").notNull(),
+    subject: jsonb("subject").$type<DocumentDraftSubject>().notNull(),
+    state: text("state", { enum: DOCUMENT_DRAFT_STATES }).notNull().default("open"),
+    note: text("note").notNull().default(""),
+    /** The text that is revised, as it was sent. */
+    base: text("base"),
+    failure: jsonb("failure").$type<DocumentDraftFailure>(),
+    result: jsonb("result").$type<DocumentDraftResult>(),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    index("document_drafts_created_by_idx").on(table.createdBy),
+    index("document_drafts_expires_at_idx").on(table.expiresAt),
+    check("document_drafts_use_check", sql`${table.use} in (${sqlList(DOCUMENT_DRAFT_USES)})`),
+    check(
+      "document_drafts_state_check",
+      sql`${table.state} in (${sqlList(DOCUMENT_DRAFT_STATES)})`,
+    ),
+  ],
+);
+
+/** One uploaded file of a draft. */
+export const documentDraftFiles = pgTable(
+  "document_draft_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    draft: uuid("draft")
+      .notNull()
+      .references(() => documentDrafts.id, { onDelete: "cascade" }),
+    /** The order in which they were added. */
+    position: bigint("position", { mode: "number" }).generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    type: text("type", { enum: DOCUMENT_DRAFT_FILE_TYPES }).notNull(),
+    bytes: integer("bytes").notNull(),
+    /** Of a PDF only: a Word file is kept as its text, a picture among the pictures. */
+    content: bytea("content"),
+    /** What names the file's pictures: the text of a Word file, or the one picture of a picture file. */
+    markdown: text("markdown").notNull(),
+    lost: jsonb("lost").$type<WordLost[]>().notNull(),
+  },
+  (table) => [
+    index("document_draft_files_draft_idx").on(table.draft, table.position),
+    check(
+      "document_draft_files_type_check",
+      sql`${table.type} in (${sqlList(DOCUMENT_DRAFT_FILE_TYPES)})`,
+    ),
+  ],
+);
+
+/** The pictures of a draft's files, as {@link wordImportPictures} keeps those of an import. */
+export const documentDraftPictures = pgTable(
+  "document_draft_pictures",
+  {
+    draft: uuid("draft")
+      .notNull()
+      .references(() => documentDrafts.id, { onDelete: "cascade" }),
+    hash: text("hash").notNull(),
+    type: text("type", { enum: PICTURE_TYPES }).notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    bytes: integer("bytes").notNull(),
+    /** The person's choice of the last start: only a chosen one is sent, and only that one may stand in the text. */
+    chosen: boolean("chosen").notNull().default(true),
+    content: bytea("content").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.draft, table.hash] }),
+    check("document_draft_pictures_type_check", sql`${table.type} in (${sqlList(PICTURE_TYPES)})`),
+  ],
+);
+
+/**
+ * Texts that came from a draft of the AI (#577), by the document's key when it was saved and git's content id: „Mit KI
+ * entworfen“ belongs to this version of the text only. Written before the save, so a text nobody saved may be here.
+ */
+export const documentAiTexts = pgTable(
+  "document_ai_texts",
+  {
+    document: text("document").notNull(),
+    content: text("content").notNull(),
+    at: timestamptz("at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.content, table.document] }),
+    check(
+      "document_ai_texts_content_check",
+      sql`${table.content} ~ '^[0-9a-f]{40}([0-9a-f]{24})?$'`,
+    ),
   ],
 );
 

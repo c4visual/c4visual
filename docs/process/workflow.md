@@ -121,8 +121,9 @@ lock:**
 4. Push and open a PR titled `<type>(<area>): <summary> (#<n>)` with `Closes #<n>`, using the PR
    template, as a **draft** (`gh pr create --draft`): CI skips drafts. When the work and any review
    round are done, mark it ready (`gh pr ready <n>`), which starts the one CI run. Merge
-   `origin/main` into the branch only for a conflict: the PR's run tests the merge with `main` as it
-   was when the run started, and the run on `main` after the merge tests the result. When another
+   `origin/main` into the branch only for a conflict: the PR's run tests the merge with a recent `main`, which
+   can be older than the run ([ci-runner.md](ci-runner.md#what-a-pull-request-runs-and-what-main-runs)),
+   and the run on `main` after the merge tests the result. When another
    merge since then touched the same screens or files, update the branch first
    (`gh pr update-branch <n>`; re-running the old run tests the old merge again). Wait for the checks with `gh pr checks <n> --watch` (one blocking
    command), not by polling. Label the issue `status:review`, remove `status:in-progress`.

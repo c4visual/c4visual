@@ -1398,6 +1398,24 @@ async function readWordFile(cookie, label) {
   await discardWordImport(cookie, id, label);
 }
 
+/** Marks the work instruction's text as one that came from an AI draft; `null` from a release before 0.6.2. */
+async function markAiText(cookie) {
+  const { text } = (await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie }))
+    .json;
+  const marked = await request("POST", "/api/v1/document-ai-texts", {
+    cookie,
+    body: { texts: [{ document: DOCUMENT, text }] },
+  });
+  if (marked.status === 404) return null;
+  check(marked.status === 204, "documents: a text from an AI draft is marked");
+  return true;
+}
+
+async function checkAiText(cookie, label) {
+  const shown = await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie });
+  check(shown.json.aiDraft === true, `${label}: the text says that it came from an AI draft`);
+}
+
 /** Reads the Word file and leaves its import open; `null` from a release before 0.6.0, without the route. */
 async function startWordImport(cookie, label) {
   const url = "/api/v1/word-imports";
@@ -1607,6 +1625,7 @@ async function fillRelease(publicUrl) {
   const picture = await storePicture(cookie);
   const document = await documentApproval(cookie);
   const confirmation = document === null ? null : await confirmDocument(cookie);
+  const aiText = document === null ? null : await markAiText(cookie);
   const reports = await reportAsReader(cookie, pushed, document);
   const wordImport = await startWordImport(cookie, "import");
   const appData = await seedAppData(api, {
@@ -1629,6 +1648,7 @@ async function fillRelease(publicUrl) {
     "pictures of documents": picture,
     "documents and their approvals": document,
     "confirmations of documents": confirmation,
+    "marks of texts from an AI draft": aiText,
     "reports of readers": reports,
     "place that says where readers find help": help,
     "Word imports": wordImport,
@@ -1649,6 +1669,7 @@ async function fillRelease(publicUrl) {
     picture,
     document,
     confirmation,
+    aiText,
     reports,
     wordImport,
     appData,
@@ -1865,6 +1886,10 @@ async function checkUpgraded(before) {
       "upgrade: a text says whether its step changed since its approval",
     );
   }
+  if (before.document !== null) {
+    if (before.aiText === null) await markAiText(cookie);
+    await checkAiText(cookie, "upgrade");
+  }
   if (before.wordImport !== null) await discardWordImport(cookie, before.wordImport, "upgrade");
   await startWordImport(cookie, "upgrade");
   const reports = before.reports ?? (await reportAsReader(cookie, before.main, before.document));
@@ -1900,7 +1925,7 @@ async function checkUpgraded(before) {
 /**
  * The warnings about missing work instructions as the notes of 0.6.1 promise them: none by the upgrade,
  * and those of a department once it has an instruction. An example without documents gets its first ones
- * here, approved, found and confirmed like the later examples' own.
+ * here, approved, found, marked as an AI draft's and confirmed like the later examples' own.
  */
 async function checkInstructions(before, main) {
   const { cookie } = before;
@@ -1916,6 +1941,8 @@ async function checkInstructions(before, main) {
     const { approval, basis } = await documentApproval(cookie);
     check(approval.person !== null && basis.length > 0, `${label}: the text has its approval`);
     await findsDocument(cookie, label);
+    await markAiText(cookie);
+    await checkAiText(cookie, label);
   }
   await commitToMain(cookie, head, SALES_INSTRUCTION);
   check(

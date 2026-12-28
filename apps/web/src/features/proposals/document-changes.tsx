@@ -16,6 +16,7 @@ import { documentTextQuery } from "../documents/queries";
 import { TextDifference } from "../documents/text-difference-view";
 import { useOtherRefSearch } from "../scenarios/ref-search";
 import { useCompiled } from "../views/compiled";
+import { Chip } from "../views/ui/panel";
 import { changesText, type DocumentChange, documentChanges, textPlaces } from "./document-review";
 import { mergeCommit, viewsRef } from "./proposal-review";
 import {
@@ -84,6 +85,7 @@ function ChangedText(props: {
   const text = changesText(change, review);
   return (
     <div className="mt-3 space-y-3" data-document-change={change.entry.key}>
+      {text && open && after !== undefined && <AiMark place={after} />}
       {text &&
         (open ? (
           <Texts before={before} after={after} />
@@ -168,6 +170,18 @@ function useText(place: Place | undefined) {
     // The text of a commit never changes.
     staleTime: Number.POSITIVE_INFINITY,
   });
+}
+
+/** „Mit KI entworfen“: for whoever approves the text (#577). */
+function AiMark({ place }: { readonly place: Place }) {
+  const { t } = useTranslation();
+  const { data } = useText(place);
+  if (data?.aiDraft !== true) return null;
+  return (
+    <p className="m-0">
+      <Chip>{t("documents.aiDraft.mark")}</Chip>
+    </p>
+  );
 }
 
 /** After the merge: who let the text in and who wrote it. */

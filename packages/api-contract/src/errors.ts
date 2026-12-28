@@ -55,6 +55,9 @@ export const API_ERROR_CODES = [
   "invalid_word_file",
   "word_import_not_found",
   "word_import_full",
+  "invalid_draft_file",
+  "document_draft_not_found",
+  "document_draft_full",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -250,7 +253,7 @@ export const API_ERROR_STATUS = {
   ai_unavailable: 409,
   /**
    * A token limit of the AI settings would be exceeded (ADR-0045: per value stream report, the
-   * reports' month, the install's month): refused before the request was sent for generation.
+   * reports' month; #577: per draft, the drafts' month; the install's month): refused before the request was sent for generation.
    * `details` is `AiBudgetExhaustedDetails` (`scope`).
    */
   ai_budget_exhausted: 409,
@@ -285,6 +288,14 @@ export const API_ERROR_STATUS = {
   word_import_not_found: 404,
   /** The import, or all of the install together, takes no more. `details` is `WordImportFullDetails`. */
   word_import_full: 409,
+  /**
+   * A file that no draft takes (#577): `details` is `InvalidDraftFileDetails`. Nothing of it was kept or sent.
+   */
+  invalid_draft_file: 422,
+  /** No such draft, file or picture of a draft: saved, discarded, over, or another person's. */
+  document_draft_not_found: 404,
+  /** This draft, this person or the install has as much as it may. `details` is `DocumentDraftFullDetails`. */
+  document_draft_full: 409,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

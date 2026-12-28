@@ -195,7 +195,7 @@ export class InterviewAnthropic {
     if (typeof key !== "string" || key.trim().length === 0)
       throw new InterviewAnthropicError("api_key_missing");
     const timeoutMs = options.timeoutMs ?? 60_000;
-    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000)
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300_000)
       throw new InterviewAnthropicError("invalid_request");
     this.timeoutMs = timeoutMs;
     const byteLimit = options.responseByteLimit ?? INTERVIEW_ANTHROPIC_RESPONSE_BYTES;

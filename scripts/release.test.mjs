@@ -160,8 +160,9 @@ function gates() {
 }
 test("the required CI jobs are ci.yml's, and none of them skips its checks on main or a tag", () => {
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  // A name that differs on a draft pull request only: the last text is that of every other run.
   const names = [...ci.matchAll(/^ {2}([a-z0-9-]+):\n {4}name: (.+)$/gm)].map(([, id, name]) => [
-    name,
+    /^\$\{\{ github\.event\.pull_request\.draft && '.+' \|\| '(.+)' \}\}$/.exec(name)?.[1] ?? name,
     id,
   ]);
   const ids = Object.fromEntries(names);

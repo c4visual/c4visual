@@ -25,6 +25,7 @@ import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { WordImportButton } from "../word-import/word-import-page";
+import { AiDraftLink } from "./ai-draft-links";
 import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
 import { StandingMark, useDocumentStates } from "./document-standing";
 import {
@@ -437,6 +438,12 @@ function GroupCard(props: {
       {group.key !== undefined && isElementKey(group.key, "process") && (
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
           <WriteDocumentButton
+            currentRef={currentRef}
+            compiled={props.compiled}
+            process={group.key}
+            inline
+          />
+          <AiDraftLink
             currentRef={currentRef}
             compiled={props.compiled}
             process={group.key}

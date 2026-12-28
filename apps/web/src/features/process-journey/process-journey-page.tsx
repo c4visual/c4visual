@@ -47,6 +47,7 @@ import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { AiDraftLink } from "../documents/ai-draft-links";
 import { LinkDocumentButton } from "../documents/link-document-dialog";
 import { type ProcessDocuments, processDocuments } from "../documents/process-documents";
 import {
@@ -913,6 +914,13 @@ function Journey(props: {
                       <>
                         <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-[18px] py-3 empty:hidden">
                           <WriteDocumentButton
+                            currentRef={currentRef}
+                            compiled={props.compiled}
+                            process={props.process.key}
+                            step={instructionStep.chosen?.id}
+                            inline
+                          />
+                          <AiDraftLink
                             currentRef={currentRef}
                             compiled={props.compiled}
                             process={props.process.key}

@@ -215,6 +215,8 @@ describe("the proposals of one Word import", () => {
       ["invalid_changes", { reason: "no-changes" }, /^#29 main enthält ihn schon/],
       ["invalid_changes", { reason: "path", path: "x" }, /^#30 Das hat nicht geklappt/],
       ["internal_error", undefined, /^#31 Das hat nicht geklappt/],
+      ["ref_not_found", undefined, /^#32 main gibt es nicht mehr/],
+      ["forbidden", { reason: "role" }, /^#33 Dafür fehlen Ihnen die Rechte/],
     ];
     const { user } = await app(
       () =>
