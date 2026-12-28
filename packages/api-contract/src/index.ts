@@ -543,6 +543,7 @@ export {
   KnowledgeOpenState,
   KnowledgeOriginal,
   KnowledgePage,
+  KnowledgePageGoneDetails,
   KnowledgePageInput,
   KnowledgePageKey,
   KnowledgePageParams,
@@ -573,6 +574,7 @@ export {
   isPossiblyOutdated,
   KNOWLEDGE_OUTDATED_MONTHS,
   knowledgeDateWords,
+  outdatedFrom,
 } from "./knowledge-age";
 export {
   KNOWLEDGE_CONTAINER_STATES,
@@ -1163,6 +1165,8 @@ export {
 } from "./value-stream-reports";
 export {
   DOCUMENT_LISTS,
+  KNOWLEDGE_UPDATE_REASONS,
+  KnowledgeUpdateReason,
   UnconfirmedPlace,
   WAITING_KINDS,
   WaitingCountResponse,

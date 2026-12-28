@@ -314,6 +314,9 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
   }
   await sql(`INSERT INTO knowledge_removed_pages(root,reference,wiki,text_hash,removed_at)
     VALUES ('element:erp','smoke-removed','wiki.example.com','${"cd".repeat(32)}',now());`);
+  await sql(
+    `INSERT INTO knowledge_gone_pages(source,address,gone_at) VALUES ('${id}','${"ef".repeat(16)}',now());`,
+  );
   // What the app counts along with each page: two of five bytes.
   await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
   return { id, key, dictionary: await seedDictionary({ request, sql }, cookie, userId) };

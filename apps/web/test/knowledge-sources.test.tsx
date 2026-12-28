@@ -52,6 +52,7 @@ const source = ({ basis, aiAnswer, open, failed, ...over }: Over = {}): Knowledg
     rightsHolder: "Beispiel AG",
     responsible: "org:it",
     ended: false,
+    outdatedMonths: 12,
     live: { state: STATE, pages: 1200, since: AT, incomplete: false, dictionary: null },
     maintenance: {
       basis:
@@ -222,6 +223,24 @@ test("the name of a source leads to its pages once it has some, a prepared state
   );
 });
 
+test("the time after which pages may be out of date is chosen per source", async () => {
+  const api = server([source({ outdatedMonths: 18 })]);
+  const { user } = await open(api);
+  await user.click(
+    within(await panel()).getByRole("button", {
+      name: "Wissensquelle „Hersteller-Wiki“ bearbeiten",
+    }),
+  );
+  const form = within(await screen.findByRole("dialog"));
+  const months = form.getByLabelText<HTMLSelectElement>("Möglicherweise veraltet nach");
+  // One that the dialog does not offer by itself stays what it is.
+  expect(months.selectedOptions[0]?.textContent).toBe("18 Monaten");
+  await user.selectOptions(months, "24");
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(api.asked).toHaveLength(1));
+  expect(api.asked[0]).toMatchObject({ method: "PUT", body: { outdatedMonths: 24, ended: false } });
+});
+
 test("a source with content keeps its kind", async () => {
   const { user, unmount } = await open(server([source()]));
   const edit = { name: "Wissensquelle „Hersteller-Wiki“ bearbeiten" };
@@ -356,6 +375,22 @@ test("somebody else's upload can be refused only, and a full install says what h
   await user.click(dialog.getByRole("button", { name: "Neuen Stand verwerfen" }));
   await waitFor(() => expect(region.textContent).not.toContain("vorbereitet"));
   expect(api.asked[0]?.url).toBe(`/${ID}/state/refuse`);
+});
+
+test("a failed update says why, and goes once somebody has seen it", async () => {
+  const api = server([source({ failed: { id: STATE, reason: "reader", at: AT } })]);
+  const { user } = await open(api);
+  const region = await panel();
+  expect(region.textContent).toContain("ist gescheitert.");
+  expect(region.textContent).toContain("Das Lesen ist mehrmals gescheitert.");
+  await user.click(
+    within(region).getByRole("button", { name: "Hinweis schließen: Hersteller-Wiki" }),
+  );
+  await waitFor(() => expect(region.textContent).not.toContain("gescheitert"));
+  expect(api.asked).toEqual([
+    { method: "POST", url: `/${ID}/state/refuse`, body: { state: STATE } },
+  ]);
+  expect(region.contains(document.activeElement)).toBe(true);
 });
 
 test("deleting asks first, and the focus stays on the panel", async () => {

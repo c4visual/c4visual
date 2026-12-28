@@ -13,6 +13,7 @@ import {
   type KnowledgeBasisRequest,
   type KnowledgeMaintenance,
   type KnowledgePage,
+  type KnowledgePageGoneDetails,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   type KnowledgeSourcesQuery,
@@ -35,6 +36,7 @@ import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
   KNOWLEDGE_OPEN_STATUSES,
+  knowledgeGonePages,
   knowledgePages,
   knowledgeSources,
   knowledgeStatePages,
@@ -403,6 +405,7 @@ export class KnowledgeSourceService {
         rightsHolder: row.rightsHolder,
         responsible: row.responsible as ElementKey | null,
         ended: row.ended,
+        outdatedMonths: row.outdatedMonths,
         live:
           live === undefined
             ? null
@@ -480,7 +483,7 @@ export class KnowledgeSourceService {
       .from(knowledgeStatePages)
       .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
       .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.address, key)));
-    if (row === undefined) throw notFound();
+    if (row === undefined) throw options.prepared ? notFound() : await this.goneOr404(id, key);
     const { knowledge_pages: page, knowledge_state_pages: place } = row;
     const dated = { date: page.date, readAt: place.readAt.toISOString() };
     return {
@@ -493,11 +496,22 @@ export class KnowledgeSourceService {
       original: page.original,
       version: page.version,
       ...dated,
-      outdated: isPossiblyOutdated(source.kind, dated, this.now()),
+      outdated: isPossiblyOutdated(source.kind, dated, this.now(), source.outdatedMonths),
       lost: [...page.lost],
       links: await this.linked(state.id, page.text),
       pictures: await this.shown(id, page.text, options.prepared),
     };
+  }
+
+  /** Whether an address without a page had one, and until when. */
+  private async goneOr404(source: string, address: string): Promise<ApiProblem> {
+    const [gone] = await this.db
+      .select({ since: knowledgeGonePages.goneAt })
+      .from(knowledgeGonePages)
+      .where(and(eq(knowledgeGonePages.source, source), eq(knowledgeGonePages.address, address)));
+    if (gone === undefined) return notFound();
+    const details: KnowledgePageGoneDetails = { since: gone.since.toISOString() };
+    return new ApiProblem("knowledge_page_gone", "The source has this page no more", details);
   }
 
   /** Tables of a dictionary by name, the best hits first, or the first ones of the list. */
@@ -694,7 +708,7 @@ export class KnowledgeSourceService {
   }
 }
 
-/** Both answers with who gave them, and a prepared state: for whoever maintains sources, nobody else. */
+/** Both answers with who gave them, and a prepared state or the update that failed: for whoever maintains sources, nobody else. */
 const maintenanceOf = (
   row: SourceRow,
   open: StateRow | undefined,
@@ -713,7 +727,13 @@ const maintenanceOf = (
   aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
   open: open === undefined ? null : openStateOf(open, principal),
   failed:
-    failed === undefined ? null : { reason: failed.reason, at: failed.changedAt.toISOString() },
+    failed === undefined
+      ? null
+      : {
+          id: failed.id,
+          reason: failed.reason,
+          at: (failed.endedAt ?? failed.changedAt).toISOString(),
+        },
 });
 
 const summaryOf = ({ dictionary, columns, createdAt }: StateRow): DictionarySummary | null =>

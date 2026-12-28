@@ -1,7 +1,7 @@
 // Who reads and maintains knowledge sources (ADR-0053 §6, §8): roles, the answer on AI, pictures, audit.
 import { execFileSync } from "node:child_process";
 import { KNOWLEDGE_JOBS_PATHS, KNOWLEDGE_VERSION_HEADER } from "@c4visual/api-contract";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { knowledgeSources, users } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
@@ -188,6 +188,16 @@ test("a manual of 2014 brought in today may be out of date at once, a page witho
   const outdated = async (reference: string) =>
     (await w.call(w.viewer, "GET", `${id}/pages/${pageKey(reference)}`)).json.outdated;
   expect([await outdated("a"), await outdated("b")]).toEqual([true, false]);
+  // Each source has a time of its own; without a word it is twelve months.
+  const facts = { ...w.FACTS, kind: "files", name: "Handbuch" };
+  expect((await w.call(w.expert, "PUT", id, facts)).json.details.outdatedMonths).toBe(12);
+  expect((await w.call(w.expert, "PUT", id, { ...facts, outdatedMonths: 121 })).status).toBe(400);
+  await w.server.db.execute(
+    sql`update knowledge_pages set date = now() - interval '20 months' where reference = 'a'`,
+  );
+  expect(await outdated("a")).toBe(true);
+  await w.call(w.expert, "PUT", id, { ...facts, outdatedMonths: 24 });
+  expect(await outdated("a")).toBe(false);
 });
 
 test("a file nobody brought in again keeps the day it was brought in, a page of a wiki gets the day it was found unchanged", async () => {

@@ -2832,7 +2832,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
     response: KnowledgePage,
-    errors: ["not_found", "knowledge_not_for_ai"],
+    errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
   },
   /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
   searchDictionary: {

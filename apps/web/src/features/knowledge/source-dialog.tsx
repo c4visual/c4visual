@@ -3,6 +3,7 @@
  * comes in, and the "no" on AI has to be an answer somebody gave.
  */
 import {
+  KNOWLEDGE_OUTDATED_MONTHS,
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
   type KnowledgeSource,
@@ -32,7 +33,11 @@ const NEW: KnowledgeSourceFacts = {
   rightsHolder: null,
   responsible: null,
   ended: false,
+  outdatedMonths: KNOWLEDGE_OUTDATED_MONTHS,
 };
+
+/** What the dialog offers; another number that is stored is offered, too. */
+const OUTDATED_CHOICES = [3, 6, 12, 24, 36, 60];
 
 export function SourceDialog(props: {
   readonly currentRef: string;
@@ -237,6 +242,32 @@ export function SourceDialog(props: {
                     ))}
                   </optgroup>
                 ))}
+              </select>
+            </Field>
+            <Field
+              id={`${id}-outdated`}
+              label={t("knowledge.field.outdated")}
+              help={t(
+                facts.kind === "dictionary"
+                  ? "knowledge.dialog.outdatedHelpDictionary"
+                  : "knowledge.dialog.outdatedHelp",
+              )}
+            >
+              <select
+                id={`${id}-outdated`}
+                value={facts.outdatedMonths}
+                disabled={busy}
+                aria-describedby={`${id}-outdated-help`}
+                onChange={(event) => set({ outdatedMonths: Number(event.currentTarget.value) })}
+                className={fieldClass(undefined, "min-h-10 px-2")}
+              >
+                {[...new Set([...OUTDATED_CHOICES, facts.outdatedMonths])]
+                  .sort((a, b) => a - b)
+                  .map((months) => (
+                    <option key={months} value={months}>
+                      {t("knowledge.months", { count: months })}
+                    </option>
+                  ))}
               </select>
             </Field>
             {props.source !== undefined && (

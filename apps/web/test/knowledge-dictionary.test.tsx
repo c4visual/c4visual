@@ -55,6 +55,7 @@ const dictionary = (
     rightsHolder: null,
     responsible: null,
     ended: false,
+    outdatedMonths: 12,
     live,
     maintenance: {
       basis: { basis: "own-database", text: "Auszug vom Juli", by: "Eva Beispiel", at: AT },
@@ -293,7 +294,7 @@ test("the preview says what changes, which rows were left out and what was ignor
 });
 
 test("a failed attempt says why until the next one, and without the container nothing can come in", async () => {
-  const failed = { reason: "list-headers" as const, at: AT };
+  const failed = { id: STATE, reason: "list-headers" as const, at: AT };
   const first = await open([dictionary({ failed })]);
   expect(first.region.textContent).toContain("Der letzte Versuch am 03.11.2026 ist gescheitert.");
   expect(first.region.textContent).toContain("fehlen die Überschriften für Tabelle und Spalte");
