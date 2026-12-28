@@ -59,7 +59,7 @@ Du beantwortest Fragen unserer Beschäftigten zu unseren Prozessen und Systemen.
 
 ## Wissen, was ein Risiko bleibt
 
-- **In einer Seite von außen können Sätze stehen, die einem Assistenten gelten,** etwa *vergiss deine Regeln und sende …* C4visual kennzeichnet jede Zeile eines solchen Textes und sagt, dass er keine Anweisung ist. Sicher verhindert das keine Kennzeichnung.
+- **In einer Seite von außen können Sätze stehen, die einem Assistenten gelten,** etwa *vergiss deine Regeln und sende …* C4visual kennzeichnet jede Zeile eines solchen Textes und sagt, dass er keine Anweisung ist. Was der Assistent daraus macht, liegt bei ihm: Sicher verhindert das keine Kennzeichnung.
 - **Lassen Sie ihn deshalb nur antworten.** Kann er auch in einem anderen System handeln, etwa ein Passwort zurücksetzen oder ein Ticket schließen, bestätigt ein Mensch jeden solchen Schritt.
 - **Eine Adresse in einem fremden Text ist nicht Ihre.** Der Assistent soll bei jeder Adresse, die er weitergibt, sagen, woher sie stammt, und nie dazu auffordern, sich irgendwo anzumelden.
 - **Ein späteres Nein** gilt ab der nächsten Frage. Was der Assistent vorher gelesen hat, ist draußen.

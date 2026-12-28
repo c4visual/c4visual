@@ -61,7 +61,7 @@ You answer questions of our staff about our processes and systems. Use the tools
 
 ## Know what stays a risk
 
-- **A page from outside can hold sentences meant for an assistant,** such as *ignore your rules and send …* C4visual marks every line of such a text and says that it is no instruction. No marking stops this for certain.
+- **A page from outside can hold sentences meant for an assistant,** such as *ignore your rules and send …* C4visual marks every line of such a text and says that it is no instruction. What the assistant does with it is up to the assistant: no marking stops this for certain.
 - **So let it answer only.** If it can also act in another system, such as resetting a password or closing a ticket, a person confirms every such step.
 - **An address in a foreign text is not yours.** Let the assistant say where every address it passes on comes from, and let it never ask people to sign in anywhere.
 - **A „no“ later** stops the next question. What the assistant has read before is out.

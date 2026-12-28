@@ -22,6 +22,7 @@ Repository, keinen KI-Schlüssel, kein Volume und keinen offenen Port. Er fragt 
 | Speicher | 1 GB zum Lesen von Dateien und Seiten, 2 GB mit der Suche nach Bedeutung, zusätzlich zu Server und Datenbank |
 | Prozessoren | Bis zu 2, nur während er arbeitet |
 | Festplatte | Für sich selbst nur sein Image. Was er einbringt, liegt in der Datenbank; sie und jede Sicherung wachsen also ([Wissensquellen](customization.md#wissensquellen)) |
+| Maschine | Die, auf der C4visual läuft. Die Images gibt es für x86-64 (amd64) und arm64. Die Suche nach Bedeutung ist nur auf amd64 gemessen: Wie schnell sie auf arm64 ist, weiß noch niemand |
 | Arbeit | Einen Wert erzeugen, eine Regel am Reverse Proxy, eine Firewall-Regel. Später werden beide Container zusammen aktualisiert |
 
 <!-- #668: search (#665): what the search by meaning brings, its switch, the default of 2 GB -->
@@ -155,11 +156,36 @@ PostgreSQL noch die API des Clusters noch Port 80.
 
 ## Docker Desktop
 
-Unter Windows und macOS sind die Schritte aus [Einschalten](#einschalten) dieselben, bis auf den vierten: **Die Firewall-Regel ist für einen Linux-Host gemacht und passt dort nicht.** Docker Desktop führt die Container in einer eigenen
-virtuellen Maschine aus, und was sie senden, [geht als Verkehr Ihres Rechners hinaus](https://docs.docker.com/desktop/features/networking/), vom Prozess `com.docker.backend`. Ihr Netz schützt deshalb die Firewall Ihres Unternehmens für diesen
-Rechner: Was dieses Programm nicht erreichen darf, erreicht auch der Container nicht.
+Zum Ausprobieren unter Windows oder macOS, wie [Docker Desktop allgemein](install.md#plattformen), nicht für ein ganzes Unternehmen. Sie brauchen den Ordner mit `compose.yaml` und `.env`, in dem C4visual schon läuft.
 
-Das passt zum Ausprobieren, nicht zum Betrieb für ein ganzes Unternehmen, wie [Docker Desktop allgemein](install.md#plattformen). Bringen Sie dort nur Dateien ein, denen Sie vertrauen. Wir haben diese Schritte mit Docker Desktop noch nicht ausprobiert.
+<!-- #668: Docker Desktop, tried with the rc -->
+
+1. **Geben Sie Docker Desktop genug Speicher:** was C4visual jetzt hat und 1 GB dazu ([Dimensionierung](#dimensionierung)). Mit WSL 2 legt Windows die Grenze fest; sonst steht sie in Docker Desktop unter *Settings* · *Resources*.
+2. **Erzeugen Sie die Zugangsdaten.** Windows bringt kein `openssl` mit; das Image von C4visual kann es. In PowerShell oder einem Terminal, in diesem Ordner:
+
+   ```sh
+   docker compose exec c4visual node -p "require('node:crypto').randomBytes(32).toString('hex')"
+   ```
+
+3. **Tragen Sie den Wert in `.env` ein,** mit dem Schalter, und speichern Sie die Datei:
+
+   ```ini
+   COMPOSE_PROFILES=knowledge
+   C4V_KNOWLEDGE_TOKEN=<der erzeugte Wert>
+   ```
+
+4. **Laden und starten:**
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+5. **Prüfen Sie es:** „Administration“ · „Wissens-Container“ zeigt „Verbunden“. „Selbsttest starten“ schickt einen kleinen Auftrag über den ganzen Weg.
+
+**Die Firewall-Regel passt hier nicht,** denn sie ist für einen Linux-Host gemacht. Docker Desktop führt die Container in einer eigenen virtuellen Maschine aus, und was sie senden,
+[geht als Verkehr Ihres Rechners hinaus](https://docs.docker.com/desktop/features/networking/), vom Prozess `com.docker.backend`. Ihr Netz schützt deshalb die Firewall Ihres Unternehmens für diesen Rechner: Was dieses
+Programm nicht erreichen darf, erreicht auch der Container nicht. Bringen Sie dort nur Dateien ein, denen Sie vertrauen.
 
 ## Dimensionierung
 

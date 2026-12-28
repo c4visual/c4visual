@@ -24,6 +24,7 @@ repository, no AI key, no volume and no open port. It asks the server for work a
 | Memory | 1 GB for reading files and pages, 2 GB with the search by meaning, on top of what the server and the database have |
 | Processors | Up to 2, only while it works |
 | Disk | None for itself but its image. What it brings in lies in the database, so the database and each backup grow ([Knowledge sources](customization.md#knowledge-sources)) |
+| Machine | The one C4visual runs on. The images are there for x86-64 (amd64) and arm64. The search by meaning was measured on amd64 only: on arm64 nobody knows yet how fast it is |
 | Work | One value to generate, a rule at the reverse proxy, a firewall rule. Later both containers are upgraded together |
 
 <!-- #668: search (#665): what the search by meaning brings, its switch, the default of 2 GB -->
@@ -158,11 +159,36 @@ outside, and reaches neither PostgreSQL nor the cluster's API nor port 80.
 
 ## Docker Desktop
 
-On Windows and macOS the steps of [Switch it on](#switch-it-on) are the same but for the fourth: **the firewall rule is made for a Linux host and does not fit there.** Docker Desktop runs the containers in a
-virtual machine of its own, and what they send [leaves as traffic of your computer](https://docs.docker.com/desktop/features/networking/), from the process `com.docker.backend`. So what protects your network is your company's own firewall for this
-computer: what this program may not reach, the container does not reach either.
+For trying it out on Windows or macOS, as [Docker Desktop in general](install.md#platforms), not for a whole company. You need the folder with `compose.yaml` and `.env` in which C4visual runs already.
 
-That suits trying it out, not running it for a whole company, as for [Docker Desktop in general](install.md#platforms). Bring in only files you trust there. We have not tried these steps on Docker Desktop yet.
+<!-- #668: Docker Desktop, tried with the rc -->
+
+1. **Give Docker Desktop enough memory:** what C4visual has now and 1 GB more ([Sizing](#sizing)). With WSL 2, Windows sets the limit; elsewhere it stands in Docker Desktop under *Settings* · *Resources*.
+2. **Create the credential.** Windows has no `openssl` of its own; the image of C4visual can do it. In PowerShell or a terminal, in that folder:
+
+   ```sh
+   docker compose exec c4visual node -p "require('node:crypto').randomBytes(32).toString('hex')"
+   ```
+
+3. **Put it into `.env`** with the switch, and save the file:
+
+   ```ini
+   COMPOSE_PROFILES=knowledge
+   C4V_KNOWLEDGE_TOKEN=<the generated value>
+   ```
+
+4. **Pull and start:**
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+5. **Check it:** Administration · „Knowledge container“ („Wissens-Container“) shows „Connected“ („Verbunden“). „Start self-test“ („Selbsttest starten“) sends a small job through the whole way.
+
+**The firewall rule does not fit here,** because it is made for a Linux host. Docker Desktop runs the containers in a virtual machine of its own, and what they send
+[leaves as traffic of your computer](https://docs.docker.com/desktop/features/networking/), from the process `com.docker.backend`. So what protects your network is your company's own firewall for this computer: what this
+program may not reach, the container does not reach either. Bring in only files you trust there.
 
 ## Sizing
 
