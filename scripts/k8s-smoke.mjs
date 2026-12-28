@@ -398,8 +398,7 @@ const CONNECT = `
  * network plugin enforces the policies.
  */
 async function checkKnowledge(kubectl, port, cookie) {
-  // The container may have connected to the server's old pod just before that went away: then no answer and no
-  // reset ever comes, and it asks anew when its own limit for a waiting request is over (35 s).
+  // A request that gets neither an answer nor a reset ends after 35 s, and the container asks anew.
   const PATIENCE_S = 50;
   const page = "/api/v1/admin/knowledge-container";
   const state = async (ready, what) => {
@@ -644,9 +643,12 @@ async function main(options) {
     secrets.C4V_KNOWLEDGE_TOKEN = randomBytes(32).toString("base64url");
     await apply({ knowledgeImage }, "the smoke overlay with the knowledge container");
     // A changed Secret reaches the server at its next start (secret.example.yaml).
-    await kubectl(["rollout", "restart", "deployment/c4visual", "--namespace", NAMESPACE]);
-    for (const workload of ["deployment/c4visual", "deployment/c4visual-knowledge"])
+    // The container may have asked the old server just before, which knows no credential yet: it asks again after
+    // a minute (docs/operate/knowledge-container.md), or at once in a new pod.
+    for (const workload of ["deployment/c4visual", "deployment/c4visual-knowledge"]) {
+      await kubectl(["rollout", "restart", workload, "--namespace", NAMESPACE]);
       await kubectl(["rollout", "status", workload, "--namespace", NAMESPACE, "--timeout", "300s"]);
+    }
     check(true, 'the knowledge container runs under the "restricted" Pod Security Standard');
     await waitHealthy(port, 120);
     await checkKnowledge(kubectl, port, cookie);
