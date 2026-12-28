@@ -12,7 +12,8 @@ run-name: Image checks on ${{ github.ref_name }}
 # - compose.yaml's PostgreSQL image, report only: the official image ships its own binaries (gosu)
 #   whose findings only a new digest of the image fixes.
 # The job `arm64` then starts what no other run starts: both images built on a native arm64 machine,
-# through the smoke test of compose.yaml and the quick start (scripts/docker-smoke.mjs). Only on the
+# through the smoke test of compose.yaml and the quick start (scripts/docker-smoke.mjs), then on the
+# volumes of the newest release. Only on the
 # public repository, where GitHub's arm64 runners are free. A release needs both jobs green on its
 # commit (scripts/release.mjs, REQUIRED_IMAGES).
 # Both reports are kept for 30 days as the artifact `trivy-reports`. It runs where the
@@ -103,4 +104,9 @@ jobs:
       - name: Build the image, start compose.yaml and check it
         run: |
           test "$(docker version --format '{{.Server.Arch}}')" = arm64
-          node scripts/docker-smoke.mjs
+          node scripts/docker-smoke.mjs --keep-image
+
+      # An install on arm64 that upgrades: the newest release's own arm64 image, filled, then the one built above on its volumes.
+      # The other starting releases are tested on x86-64 only (ci.yml, "Upgrade an install of each tested release").
+      - name: Upgrade an install of the newest release
+        run: node scripts/docker-smoke.mjs --upgrade-from previous --no-build
