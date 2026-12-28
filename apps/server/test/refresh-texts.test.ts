@@ -78,7 +78,7 @@ describe("conflict texts by blob id", () => {
     ]);
     // Symlinks are no texts; the merged tree's files are read with the stages.
     expect(conflictBlobs(MERGE, merged)).toEqual(
-      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "1", "6"].map(oid),
+      ["1", "2", "3", "4", "5", "6", "8", "8", "9", "0", "1", "6"].map(oid),
     );
     expect(conflictTexts(MERGE, { merged, blobs: BLOBS })).toEqual([
       {

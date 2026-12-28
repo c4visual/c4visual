@@ -4,6 +4,7 @@ import {
   type FileChanges,
   type FileChangesLimits,
   INTERVIEW_DRAFT_MAX_OPERATIONS,
+  type InterviewDocumentPoint,
   InterviewDraftPreview,
   InterviewOperationsSchema,
   ProcessDescriptionSchema,
@@ -18,6 +19,7 @@ import {
   allElements,
   type CompanyModel,
   type Diagnostic,
+  type DocumentKey,
   type DocumentList,
   type FileSet,
   fieldHolderDepartments,
@@ -44,6 +46,19 @@ import { ApiProblem } from "../errors.ts";
 import type { CompilePool, SessionAdmission } from "../model/compile-pool.ts";
 import { maintainedByOfPlan } from "../write/maintained-by.ts";
 import { modelReviewStatusChanges } from "../write/review-status-log.ts";
+import {
+  addsLine,
+  changedTextPoints,
+  type DocumentLink,
+  dropsBaseLine,
+  droppedLinePoint,
+  isDocumentLink,
+  isDocumentPoint,
+  isDroppedLine,
+  missingPart,
+  previewDocuments,
+  withBaseLines,
+} from "./interview-document-links.ts";
 import type {
   InterviewProcessBinding,
   InterviewSessionContent,
@@ -131,10 +146,13 @@ export function overlayDraft(base: FileSet, applied: AppliedOperations): FileSet
   for (const path of applied.deleted) files.delete(path);
   return files;
 }
-function appliedOrThrow(result: ApplyResult): AppliedOperations {
+function appliedOrThrow(
+  result: ApplyResult,
+  placeOf: (index: number) => number = (index) => index,
+): AppliedOperations {
   if (!result.ok)
     throw new ApiProblem("invalid_edit", "Draft operation was refused", {
-      index: result.index,
+      index: placeOf(result.index),
       ...result.failure,
     });
   return result;
@@ -345,6 +363,11 @@ export function interviewFieldTarget(
       : fieldOperationDepartments(model, operation);
   return departments.includes(department.slice(4));
 }
+/** Where a document goes in this plan; `at`: asked for by this request, at that place of its operations. */
+interface PlacedDocument {
+  readonly link: DocumentLink;
+  readonly at?: number;
+}
 /** Match the existing interview tools' reference scope for the manual API too. Text is never
  * interpreted as a key; only named reference fields of the strict operation vocabulary are read. */
 function scopedOperation(
@@ -352,6 +375,8 @@ function scopedOperation(
   model: CompanyModel,
   department: OrgKey,
   index: number,
+  /** The documents the interview reads (ADR-0017, 2026-12-28); none in every other interview. */
+  chosen: ReadonlySet<string>,
 ): void {
   if (operation.op === "promoteLocal" || operation.op === "mapLocal")
     throw outside("Catalog promotion and mapping belong to Expert review", index);
@@ -361,9 +386,24 @@ function scopedOperation(
     throw outside("Deleting a process belongs to the process page, not the interview", index);
   if (operation.op === "archiveProcess" || operation.op === "restoreProcess")
     throw outside("Archiving a process belongs to the process page, not the interview", index);
-  // The document operations (ADR-0022 update 2026-12-27) are the forms' until 0.6.2; an interview never deletes a
-  // document, it stays for the department when its step goes.
-  if (isDocumentOperationKind(operation.op)) throw outside(DOCUMENTS_OUTSIDE, index);
+  // One document operation is open (ADR-0022 update 2026-12-28): where a document the interview reads belongs,
+  // to processes of this department and their steps. Its text, name, kind and file stay, and none is ever made or
+  // deleted; a document stays for the department when its step goes.
+  if (isDocumentOperationKind(operation.op)) {
+    if (!isDocumentLink(operation) || !chosen.has(operation.document))
+      throw outside(DOCUMENTS_OUTSIDE, index);
+    if (operation.kind !== undefined || operation.file !== undefined || operation.url !== undefined)
+      throw outside(DOCUMENTS_OUTSIDE, index);
+    for (const { target } of operation.describes) {
+      const element = model.elements[target];
+      if (
+        !target.startsWith("process:") ||
+        (element !== undefined && (element.kind !== "process" || element.department !== department))
+      )
+        throw outside("A document belongs to processes of this department only", index);
+    }
+    return;
+  }
   if (operation.op === "removeStep" && operation.removeDocuments !== undefined)
     throw outside("An interview does not delete a document", index);
   // ADR-0017 update 2026-12-12 (#402): the interview marks its processes „Entwurf“ or „In
@@ -496,6 +536,11 @@ export class InterviewDraftPlanner {
     const documents = input.baseDocuments;
     const admission = input.admission ?? "refuse";
     let operations = [...content.operations];
+    const read = content.documents ?? [];
+    const chosen = new Set<string>(read.map(({ document }) => document));
+    /** Where an operation of the request stands in the stored intent followed by the request's operations. */
+    let positions: readonly number[] | undefined;
+    const placeOf = (index: number) => positions?.[index] ?? index;
     let bindings = validateBindings(content, original, base, department);
     let artifacts = [...content.generatedBpmn];
     const worker = async <T>(run: () => Promise<T>) => {
@@ -513,7 +558,8 @@ export class InterviewDraftPlanner {
         });
       if (operations.length > 0 && !InterviewOperationsSchema.safeParse(operations).success)
         throw refuse("invalid_stored_intent");
-      for (const [index, op] of operations.entries()) {
+      for (const [at, op] of operations.entries()) {
+        const index = placeOf(at);
         if (
           op.op === "writeDepartmentText" &&
           (!ownDraftPath(op.path, department) || !op.path.endsWith(".c4v"))
@@ -564,11 +610,34 @@ export class InterviewDraftPlanner {
     const verifyOperations = () => {
       verifyIntent();
       for (const [index, operation] of operations.entries())
-        scopedOperation(operation, baseCompiled.model, department, index);
+        scopedOperation(operation, baseCompiled.model, department, placeOf(index), chosen);
     };
+    // Where the documents belong is planned last, on the processes as the rest of the draft leaves them
+    // (`interview-document-links.ts`), so the change goes in before it. A confirmed intent replays as it is.
+    const stored = operations.length;
+    const links = new Map<string, PlacedDocument>();
+    if (!input.singleTask) {
+      for (const operation of operations)
+        if (isDocumentLink(operation)) links.set(operation.document, { link: operation });
+      operations = operations.filter((operation) => !isDocumentLink(operation));
+    }
     verifyOperations();
-    if (input.change && "operations" in input.change)
-      operations.push(...withoutAnswers(asDraftProcesses(input.change.operations)));
+    if (input.change && "operations" in input.change) {
+      const given = withoutAnswers(asDraftProcesses(input.change.operations));
+      const places = operations.map((_, index) => index);
+      for (const [index, operation] of given.entries()) {
+        // Checked before it replaces what the draft had for the document.
+        if (isDocumentOperationKind(operation.op))
+          scopedOperation(operation, baseCompiled.model, department, stored + index, chosen);
+        if (isDocumentLink(operation))
+          links.set(operation.document, { link: operation, at: stored + index });
+        else {
+          operations.push(operation);
+          places.push(stored + index);
+        }
+      }
+      positions = places;
+    }
     if (input.change && "description" in input.change) {
       const description = ProcessDescriptionSchema.parse(input.change.description);
       if (description.department !== department)
@@ -704,25 +773,126 @@ export class InterviewDraftPlanner {
         a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
       );
     }
+    /** The lines dropped by this plan, and the documents that got a place of their own by it. */
+    const dropped: InterviewDocumentPoint[] = [];
+    const processOperations = operations;
+    const processPlaces = positions ?? operations.map((_, index) => index);
+    const withLinks = (kept: readonly PlacedDocument[]) => {
+      operations = [...processOperations, ...kept.map(({ link }) => link)];
+      positions = [
+        ...processPlaces,
+        ...kept.map(({ at }, index) => at ?? processOperations.length + index),
+      ];
+    };
+    /** Drops the lines `gone` finds without their process or step; one just asked for is refused instead. */
+    const settle = (
+      current: readonly PlacedDocument[],
+      gone: (link: DocumentLink) => readonly ReturnType<typeof missingPart>[],
+    ): PlacedDocument[] =>
+      current.flatMap(({ link, at }) => {
+        const missing = gone(link);
+        const document = read.find((item) => item.document === link.document);
+        for (const [index, reason] of missing.entries()) {
+          const target = link.describes[index];
+          if (reason === undefined || target === undefined || document === undefined) continue;
+          if (at !== undefined)
+            throw new ApiProblem("invalid_edit", "The document's process or step is not there", {
+              index: at,
+              reason: "not_found",
+              params: {
+                element: target.target,
+                ...(target.step === undefined ? {} : { step: target.step }),
+              },
+            });
+          dropped.push(
+            droppedLinePoint(reason, document, target, [
+              content.draft?.preview,
+              baseCompiled.model,
+            ]),
+          );
+        }
+        const kept: DocumentLink = {
+          ...link,
+          describes: link.describes.filter((_, index) => missing[index] === undefined),
+        };
+        return addsLine(baseCompiled.model, kept)
+          ? [{ link: kept, ...(at === undefined ? {} : { at }) }]
+          : [];
+      });
+    let placed: readonly PlacedDocument[] = [];
+    if (!input.singleTask) {
+      const known = [...links.values()]
+        // A document `main` no longer has is told below (`changedTextPoints`), its lines go with it.
+        .filter(
+          ({ link, at }) =>
+            at !== undefined || baseCompiled.model.elements[link.document]?.kind === "document",
+        )
+        .map(({ link, at }) => ({
+          link: withBaseLines(baseCompiled.model, link),
+          ...(at === undefined ? {} : { at }),
+        }))
+        .filter(({ link }) => addsLine(baseCompiled.model, link))
+        .sort((a, b) => (a.link.document < b.link.document ? -1 : 1));
+      // A process that went to another department on `main` meanwhile is gone for this interview.
+      placed = settle(known, ({ describes }) =>
+        describes.map(({ target }) => {
+          const process = baseCompiled.model.elements[target];
+          return process !== undefined &&
+            (process.kind !== "process" || process.department !== department)
+            ? "process_gone"
+            : undefined;
+        }),
+      );
+      withLinks(placed);
+    } else
+      for (const [index, operation] of operations.entries())
+        if (isDocumentLink(operation) && dropsBaseLine(baseCompiled.model, operation))
+          throw new ApiProblem("invalid_edit", "The document got another place on main", {
+            index,
+            reason: "unsupported_operation",
+            params: { op: operation.op },
+          });
     verifyOperations();
     const extras: FileChanges = { upsert: artifacts, delete: [] };
     if (artifacts.length) {
       const problem = checkFileChanges(extras, this.limits);
       if (problem) throw new ApiProblem(problem.code, problem.message, problem.details);
     }
-    const applied = appliedOrThrow(
-      replay?.applied ??
-        (await worker(() =>
-          this.pool.applyInterviewOperations(
-            sessionId,
-            base,
-            operations,
-            { interview: { department }, documents, extraChanges: extras },
-            signal,
-            admission,
-          ),
-        )),
-    );
+    const apply = () =>
+      worker(() =>
+        this.pool.applyInterviewOperations(
+          sessionId,
+          base,
+          operations,
+          { interview: { department }, documents, extraChanges: extras },
+          signal,
+          admission,
+        ),
+      );
+    let result = replay?.applied ?? (await apply());
+    const goneIn = (compiled: CompileResult) => (link: DocumentLink) =>
+      link.describes.map((target) => missingPart(compiled, department, target));
+    const lost = (compiled: CompileResult) =>
+      operations.some(
+        (operation) => isDocumentLink(operation) && goneIn(compiled)(operation).some(Boolean),
+      );
+    if (input.singleTask) {
+      if (result.ok && lost(result.result)) throw refuse("document_place_gone");
+    } else if (
+      placed.length > 0 &&
+      (result.ok ? lost(result.result) : result.index >= processOperations.length)
+    ) {
+      // A line without its step, seldom: the processes alone say which, then the rest is planned again.
+      if (!result.ok) {
+        withLinks([]);
+        result = await apply();
+      }
+      const { result: compiled } = appliedOrThrow(result, placeOf);
+      placed = settle(placed, goneIn(compiled));
+      withLinks(placed);
+      result = await apply();
+    }
+    const applied = appliedOrThrow(result, placeOf);
     // With the answer "it stays" for each document that lost its last line (ADR-0049 §3): stored in the intent, so it
     // is confirmed, replayed and shown in the review by the document's name.
     operations = [...applied.operations];
@@ -785,7 +955,12 @@ export class InterviewDraftPlanner {
     for (const called of calledProcesses(applied.result.model, department))
       if (!known.has(called)) throw outside(CALLED_PROCESS);
     // Nor does it declare or change a document; a step that goes only takes lines away.
+    // The lines the interview adds to the documents it reads are the one exception, checked above.
     const stated = documentStatements(baseCompiled.model, department);
+    for (const operation of operations)
+      if (isDocumentLink(operation))
+        for (const { target, step } of operation.describes)
+          stated.add(JSON.stringify([operation.document, target, step]));
     for (const statement of documentStatements(applied.result.model, department))
       if (!stated.has(statement)) throw outside(DOCUMENTS_OUTSIDE);
     if ("verifyStored" in input) await input.verifyStored();
@@ -896,9 +1071,22 @@ export class InterviewDraftPlanner {
       previousOwned.set(hash, count - 1);
       return false;
     });
+    // What the documents have to say: a dropped line until its document gets another place, and a text `main`
+    // changed since the conversation read it.
+    const replaced = new Set(
+      [...links.values()].flatMap(({ link, at }) => (at === undefined ? [] : [link.document])),
+    );
+    const documentPoints: InterviewDocumentPoint[] = [
+      ...content.openPoints
+        .filter(isDroppedLine)
+        .filter(({ document }) => !replaced.has(document as DocumentKey)),
+      ...dropped,
+      ...changedTextPoints(baseCompiled.model, read),
+    ];
     const openPoints: InterviewSessionOpenPoint[] = [
-      ...unrelated,
+      ...unrelated.filter((point) => !isDocumentPoint(point)),
       ...processSummaries.flatMap((summary) => summary.openPoints),
+      ...new Map(documentPoints.map((point) => [draftIntentHash(point), point])).values(),
     ];
     const preview = compiledDraftPreview(
       input.baseCommit,
@@ -920,6 +1108,9 @@ export class InterviewDraftPlanner {
       "verifyStored" in input && content.draft?.preview.generated === undefined
         ? undefined
         : generatedProcesses(bindings),
+      content.documents === undefined
+        ? undefined
+        : previewDocuments(applied.result.model, content.documents),
     );
     if (Buffer.byteLength(JSON.stringify(preview), "utf8") > this.limits.maxBytes)
       throw new ApiProblem(
@@ -952,6 +1143,8 @@ export function compiledDraftPreview(
   findings?: InterviewDraftPreview["findings"],
   previousNames?: InterviewDraftPreview["previousNames"],
   generated?: InterviewDraftPreview["generated"],
+  /** Only for an interview that reads documents: they and what each is about. */
+  documents?: InterviewDraftPreview["documents"],
 ): InterviewDraftPreview {
   // A process whose diagram lies outside the department (one the base already had) shows no
   // step names and no step sequence: both may come from that diagram.
@@ -1095,6 +1288,7 @@ export function compiledDraftPreview(
     ...(findings === undefined ? {} : { findings }),
     ...(previousNames === undefined ? {} : { previousNames }),
     ...(generated === undefined ? {} : { generated }),
+    ...(documents === undefined ? {} : { documents }),
     bpmn,
   });
 }

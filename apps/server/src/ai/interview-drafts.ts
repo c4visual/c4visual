@@ -2,12 +2,14 @@ import {
   CorrectInterviewDraftRequest,
   EditFailureSchema,
   type FileChangesLimits,
+  type InterviewDocumentPoint,
   type InterviewDraftResponse,
   SetInterviewProcessRequest,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
 import type { InterviewDraftHost, InterviewDraftOutcome } from "@c4visual/mcp";
 import {
+  type DocumentKey,
   type DocumentList,
   type EditOperation,
   elementKey,
@@ -35,6 +37,7 @@ import {
   renameLaneLabels,
   roleReferences,
 } from "./interview-diagram-sync.ts";
+import { isDroppedLine } from "./interview-document-links.ts";
 import {
   draftIntentHash,
   InterviewDraftPlanner,
@@ -522,7 +525,7 @@ export class InterviewDraftService {
     change: AgentDraftChange,
     signal?: AbortSignal,
     known?: KnownPlan,
-  ): Promise<void> {
+  ): Promise<readonly InterviewDocumentPoint[]> {
     const fence = cursor.fence;
     const snapshot = await this.options.sessions.readTurn(fence);
     const department = elementKey("org", snapshot.interview.department);
@@ -547,6 +550,13 @@ export class InterviewDraftService {
       planned.content,
       actor.loginSessionHash,
     );
+    // The document lines this change dropped (their step or process is gone).
+    const before = new Set(
+      requireSession(snapshot).content.openPoints.map((point) => draftIntentHash(point)),
+    );
+    return planned.content.openPoints
+      .filter(isDroppedLine)
+      .filter((point) => !before.has(draftIntentHash(point)));
   }
   /**
    * A participant's correction that changes what a diagram the interview generated shows: planned
@@ -934,6 +944,8 @@ export class InterviewDraftService {
     readonly actor: InterviewDraftActor;
     readonly transcript: InterviewSessionContent["transcript"];
     readonly providerHistory: InterviewSessionContent["providerHistory"];
+    /** With the first call of an interview that reads documents: which texts those are. */
+    readonly documents?: InterviewSessionContent["documents"];
     readonly signal?: AbortSignal;
   }): Promise<void> {
     const { cursor, actor } = input;
@@ -947,6 +959,7 @@ export class InterviewDraftService {
         ...current,
         transcript: input.transcript,
         providerHistory: input.providerHistory,
+        ...(input.documents === undefined ? {} : { documents: input.documents }),
       }),
       actor.loginSessionHash,
     );
@@ -958,8 +971,10 @@ export class InterviewDraftService {
     readonly actor: InterviewDraftActor;
     readonly locale: Locale;
     readonly signal?: AbortSignal;
+    /** The documents the interview starts from: only with them the tools place documents. */
+    readonly documents?: readonly DocumentKey[];
   }): Promise<InterviewDraftHost> {
-    const { cursor, actor, locale, signal } = input;
+    const { cursor, actor, locale, signal, documents = [] } = input;
     const first = await this.options.sessions.probeTurn(cursor.fence);
     const department = elementKey("org", first.interview.department);
     await this.principal(actor, department, "propose");
@@ -968,8 +983,19 @@ export class InterviewDraftService {
     let known: KnownPlan | undefined;
     const outcome = async (change: AgentDraftChange): Promise<InterviewDraftOutcome> => {
       try {
-        await this.mutate(cursor, actor, change, signal, known);
-        return { ok: true };
+        const dropped = await this.mutate(cursor, actor, change, signal, known);
+        return {
+          ok: true,
+          ...(dropped.length === 0
+            ? {}
+            : {
+                droppedLinks: dropped.map(({ document, process, step }) => ({
+                  document,
+                  ...(process === undefined ? {} : { process }),
+                  ...(step === undefined ? {} : { step }),
+                })),
+              }),
+        };
       } catch (error) {
         if (error instanceof CompilePoolError) return { ok: false, code: "service_unavailable" };
         if (error instanceof DraftRefusalError)
@@ -1025,6 +1051,7 @@ export class InterviewDraftService {
     return {
       department,
       locale,
+      ...(documents.length === 0 ? {} : { documents }),
       authorize: async () => {
         try {
           await this.principal(actor, department, "propose");

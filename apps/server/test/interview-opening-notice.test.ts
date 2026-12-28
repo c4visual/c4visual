@@ -6,7 +6,7 @@ import { AI_DATA_NOTICE_FIELDS } from "@c4visual/api-contract";
 import { resources } from "@c4visual/i18n";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
-import { interviews } from "../src/db/schema.ts";
+import { aiSettings, interviews } from "../src/db/schema.ts";
 import { AGENT_DSL, agentFixture, withAgentFiles } from "./interview-agent-fixture.ts";
 import { scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 
@@ -26,7 +26,8 @@ withAgentFiles({
     "",
   ].join("\n"),
   [AGENT_DSL]:
-    'department sales "Sales" { role clerk "Clerk" {} process order "Order" { step erfassen "Erfassen" { system erp role other.secret } } }\n',
+    'department sales "Sales" { role clerk "Clerk" {} process order "Order" { step erfassen "Erfassen" { system erp role other.secret } } document anlegen "Anlegen" { kind work_instruction file "anlegen.md" } }\n',
+  "departments/sales/anlegen.md": "# Auftrag anlegen\n",
   "departments/other/other.c4v":
     'department other "Other" { description "OTHER_PRIVATE_DETAIL" role secret "Secret" {} measure umsatz "Umsatz" { description "OTHER_KPI_DEFINITION" aliases "Erlös" } process liefern "Liefern" { category core stage o2c.versand description "OTHER_PROCESS_DETAIL" step packen "OTHER_STEP_NAME" { system erp } } }',
 });
@@ -84,6 +85,10 @@ const NAMED: Readonly<Record<Exclude<Field, "answers" | "pasted-notes">, [string
     "for an interview about one process, that process with its steps, links, hand-offs and findings",
     "bei einem Interview zu einem Prozess dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden",
   ],
+  "chosen-documents": [
+    "for an interview about instructions, their complete texts",
+    "bei einem Interview zu Anleitungen deren vollständige Texte",
+  ],
 };
 
 /** The notice fields one opening request carries; throws on a part no field names. */
@@ -92,8 +97,10 @@ function sentFields(body: MessageCreateParamsStreaming): Set<Field> {
   const system = body.system as TextBlockParam[];
   // The fixed instructions (and the tools' descriptions) carry nothing of the install.
   expect(system[0]?.text).toMatch(/^You are C4visual's department interview assistant/);
-  expect(system.length).toBeLessThanOrEqual(2);
+  expect(system.length).toBeLessThanOrEqual(3);
   for (const block of system.slice(1)) {
+    // How to work from documents: fixed instructions too, only beside some.
+    if (block.text.startsWith("Interview from documents:")) continue;
     // Parts of a lead line and one JSON line each: what people of the company wrote, then a
     // process interview's process.
     const lines = block.text.split("\n");
@@ -104,6 +111,18 @@ function sentFields(body: MessageCreateParamsStreaming): Set<Field> {
       if (lead.startsWith("INTERVIEW PROCESS")) {
         expect(value.key).toBe("process:order");
         fields.add("process-context");
+        continue;
+      }
+      if (lead.startsWith("INTERVIEW DOCUMENTS")) {
+        expect(value).toEqual([
+          {
+            document: "document:sales.anlegen",
+            name: "Anlegen",
+            kind: "work_instruction",
+            text: "# Auftrag anlegen\n",
+          },
+        ]);
+        fields.add("chosen-documents");
         continue;
       }
       expect(lead).toMatch(/^INTERVIEW CONTEXT/);
@@ -120,7 +139,15 @@ function sentFields(body: MessageCreateParamsStreaming): Set<Field> {
   // No answer and no notes: the opening carries `interviewStart`, never `participantAnswer`.
   expect(Object.keys(sent).sort()).toEqual(["currentDepartment", "interviewStart", "locale"]);
   const department = sent.currentDepartment as Record<string, unknown>;
-  expect(Object.keys(department).sort()).toEqual([...EXCERPT, "catalog"].sort());
+  expect(
+    Object.keys(department)
+      .filter((key) => key !== "documents")
+      .sort(),
+  ).toEqual([...EXCERPT, "catalog"].sort());
+  if (department.documents !== undefined)
+    expect(department.documents).toEqual([
+      { document: "document:sales.anlegen", name: "Anlegen", describes: [] },
+    ]);
   const elements = department.elements as { key: string; provenance: { file: string } }[];
   for (const element of elements)
     expect(
@@ -174,8 +201,17 @@ test("the opening call sends exactly the notice's fields but answers and notes, 
   expect(saved.statusCode, saved.body).toBe(200);
   await s.server.db
     .update(interviews)
-    .set({ focusAreas: ["kpis-and-reports"], focusNote: "Berichte", process: "process:order" })
+    .set({
+      focusAreas: ["kpis-and-reports"],
+      focusNote: "Berichte",
+      process: "process:order",
+      // The contract takes a process or documents; here one request shows every field.
+      documents: ["document:sales.anlegen"],
+    })
     .where(eq(interviews.id, s.id));
+  await s.server.db
+    .update(aiSettings)
+    .set({ settings: { ...s.settings, processFromDocumentsEnabled: true } });
   expect((await s.turn({ opening: true, locale: "de" })).kind).toBe("complete");
   const generation = s.provider.requests.filter((request) => request.path === "/v1/messages");
   expect(generation).toHaveLength(1);

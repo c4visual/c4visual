@@ -7,7 +7,7 @@ import type { AiProviderFailure, AiSettings, InterviewStreamTool } from "@c4visu
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import { createInterviewDraftTools } from "@c4visual/mcp";
-import { type CompanyModel, elementKey } from "@c4visual/model";
+import { type CompanyModel, type DocumentKey, elementKey } from "@c4visual/model";
 import { z } from "zod";
 import { authorizeChange } from "../auth/permissions.ts";
 import { hashToken } from "../auth/sessions.ts";
@@ -15,6 +15,7 @@ import type { Database } from "../db/client.ts";
 import { ApiProblem } from "../errors.ts";
 import { CompilePoolError } from "../model/compile-pool.ts";
 import type { DiagramNodesFunction } from "../model/diagram-nodes.ts";
+import type { ModelService } from "../model/model-service.ts";
 import { readBriefingForInterview } from "./briefing.ts";
 import { runBudgetedCall } from "./budget.ts";
 import { freezeBudgetRequest } from "./budget-request.ts";
@@ -25,6 +26,7 @@ import {
   type InterviewAnthropicProblem,
   isProviderFailure,
 } from "./interview-anthropic.ts";
+import { documentsOf, readInterviewDocuments } from "./interview-documents.ts";
 import { draftIntentHash } from "./interview-draft-plan.ts";
 import type {
   InterviewDraftActor,
@@ -115,6 +117,11 @@ export interface InterviewAgentOptions {
    * (#426). Without it they go by id.
    */
   readonly diagramNodes?: (commit: string, path: string) => ReturnType<DiagramNodesFunction>;
+  /**
+   * The texts of blobs by their content ids (`ModelService.readBlobs`): the first call of an interview that
+   * starts from documents reads them there (ADR-0017, 2026-12-28).
+   */
+  readonly readBlobs?: ModelService["readBlobs"];
 }
 const TurnInput = z
   .strictObject({
@@ -275,6 +282,17 @@ export class InterviewAgent {
       return null;
     }
   }
+  /** The texts an interview starts from, on its accepted base; an interview without them never gets here. */
+  private async documentTexts(
+    documents: readonly DocumentKey[],
+    department: string,
+    compiled: () => Promise<CompileResult>,
+  ) {
+    const { readBlobs } = this.options;
+    if (readBlobs === undefined) throw new Error("No reader for the interview's documents");
+    const { model } = await compiled();
+    return readInterviewDocuments({ readBlobs }, model, elementKey("org", department), documents);
+  }
   private now(): Date {
     return this.options.now?.() ?? new Date();
   }
@@ -396,7 +414,14 @@ export class InterviewAgent {
       };
     };
     try {
-      const host = await this.options.drafts.bindTurn({ cursor, actor, locale, signal });
+      const documents = documentsOf(initial.interview);
+      const host = await this.options.drafts.bindTurn({
+        cursor,
+        actor,
+        locale,
+        signal,
+        documents,
+      });
       const tools = createInterviewDraftTools(host);
       // Revision is deliberately NOT a polling predicate: this same turn advances it during tools.
       // Every publication still uses the exact cursor revision under the canonical SQL lock.
@@ -428,6 +453,7 @@ export class InterviewAgent {
         const row = current.session;
         if (
           !current.policy.enabled ||
+          (documents.length > 0 && !current.policy.processFromDocumentsEnabled) ||
           current.interview.status !== "active" ||
           row.replanState !== "ready" ||
           row.generation !== cursor.fence.generation ||
@@ -477,6 +503,12 @@ export class InterviewAgent {
         baseCompile ??= compile(base);
         return baseCompile;
       };
+      // The first call of an interview that starts from documents reads their texts: they are frozen in the
+      // history's prefix, and which texts they were in the content, published with it.
+      const texts =
+        documents.length > 0 && snapshot.session.content.providerHistory.length === 0
+          ? await this.documentTexts(documents, initial.interview.department, compiledBase)
+          : undefined;
       let history = snapshot.session.content.providerHistory.length
         ? readInterviewHistory(snapshot.session.content.providerHistory)
         : startInterviewHistory(
@@ -497,6 +529,7 @@ export class InterviewAgent {
                 compiledBase,
                 locale,
               ),
+              ...(texts === undefined ? {} : { documents: texts.texts }),
             }),
           );
       let transcript = snapshot.session.content.transcript;
@@ -506,6 +539,7 @@ export class InterviewAgent {
           actor,
           transcript,
           providerHistory: history.records,
+          ...(texts === undefined ? {} : { documents: texts.read }),
           signal,
         });
       };

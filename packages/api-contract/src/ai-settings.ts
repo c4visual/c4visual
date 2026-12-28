@@ -46,6 +46,8 @@ const AI_SETTINGS_FIELDS = {
   reportTokenLimit: tokenLimit,
   /** Tokens all value stream reports of a UTC month may use together, within the monthly limit. */
   reportMonthlyTokenLimit: tokenLimit,
+  /** „Prozesse aus Anleitungen entwerfen“ (#579): an interview may start from documents. */
+  processFromDocumentsEnabled: z.boolean(),
 };
 const fitsLimits = (value: {
   readonly maxOutputTokens: number;
@@ -61,6 +63,7 @@ export const AiSettings = z
     ...AI_SETTINGS_FIELDS,
     reportTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
     reportMonthlyTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
+    processFromDocumentsEnabled: z.boolean().default(false),
   })
   .refine(fitsLimits, FITS_LIMITS);
 export type AiSettings = z.infer<typeof AiSettings>;
@@ -98,6 +101,7 @@ export const AI_DATA_NOTICE_FIELDS = [
   "value-streams",
   "other-department-processes",
   "process-context",
+  "chosen-documents",
 ] as const;
 /**
  * The data notice a participant accepts before an interview's first answer. A new version names
@@ -108,9 +112,9 @@ export const AI_DATA_NOTICE_FIELDS = [
  * report names a department it goes to; version 6: the value streams with their stages and other
  * departments' process names with their stages, so a process is placed and names its follow-ups;
  * version 7: the process of a process interview in full, its steps, links, hand-offs and findings;
- * ADR-0017).
+ * version 8: the texts of the documents an interview starts from; ADR-0017).
  */
-export const INTERVIEW_NOTICE_VERSION = "7";
+export const INTERVIEW_NOTICE_VERSION = "8";
 /** The UI translates these stable disclosure fields before consent; reading settings makes no provider call. */
 /**
  * An interview's token use against its limit (ADR-0017, 2026-11-17). `usedTokens` counts

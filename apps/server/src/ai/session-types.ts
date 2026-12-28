@@ -1,4 +1,4 @@
-import type { InterviewDraftPreview } from "@c4visual/api-contract";
+import type { InterviewDocumentPoint, InterviewDraftPreview } from "@c4visual/api-contract";
 import type {
   InterviewOperation,
   OperationSummary,
@@ -8,6 +8,7 @@ import type {
   ProcessKey,
 } from "@c4visual/model";
 import type { BudgetJson } from "./budget-request.ts";
+import type { InterviewReadDocument } from "./interview-documents.ts";
 
 export { SESSION_REPLAN_STATES, type SessionReplanState } from "@c4visual/api-contract";
 export const SESSION_TURN_STATES = ["claimed", "complete", "aborted", "failed"] as const;
@@ -34,6 +35,7 @@ export interface InterviewSessionMessage {
 }
 export type InterviewSessionOpenPoint =
   | ProcessDraftOpenPoint
+  | InterviewDocumentPoint
   | {
       readonly kind: "planner" | "compiler" | "replan";
       readonly operationIndex?: number;
@@ -66,6 +68,11 @@ export interface InterviewSessionContent {
    */
   readonly providerHistory: readonly BudgetJson[];
   readonly planHash: string | null;
+  /**
+   * The documents whose texts the conversation reads (ADR-0017, 2026-12-28), written with its first call
+   * and never changed: the interview may put exactly these at processes and steps. Absent: none.
+   */
+  readonly documents?: readonly InterviewReadDocument[];
   /** Optional for pre-draft sessions; opaque ownership bindings are never public DTO fields. */
   readonly draft?: InterviewDraftState;
 }

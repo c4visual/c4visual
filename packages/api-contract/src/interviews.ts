@@ -1,6 +1,6 @@
 import { isElementKey, type ProcessKey } from "@c4visual/model";
 import { z } from "zod";
-import { IsoDateTime } from "./primitives";
+import { DocumentKeySchema, IsoDateTime } from "./primitives";
 import { ProposalNumber, ProposalStatus } from "./proposals";
 import { DepartmentId } from "./role-mappings";
 
@@ -104,6 +104,55 @@ export const INTERVIEW_PROCESS_REFUSALS = [
 ] as const;
 export const InterviewProcessRefusal = z.enum(INTERVIEW_PROCESS_REFUSALS);
 export type InterviewProcessRefusal = z.infer<typeof InterviewProcessRefusal>;
+/**
+ * What an interview reads of the documents it starts from (ADR-0017, update 2026-12-28, #579): at most
+ * this many, and this many UTF-8 bytes of text together. Nothing is cut: more is refused.
+ */
+export const INTERVIEW_DOCUMENT_LIMITS = { documents: 10, textBytes: 100_000 } as const;
+/**
+ * The documents an interview drafts a process from: of the invited department, about no process, and
+ * with their text on `main`. Sorted, each once. Left out or `null`: an interview without documents.
+ */
+export const InterviewDocuments = z
+  .array(DocumentKeySchema)
+  .min(1)
+  .max(INTERVIEW_DOCUMENT_LIMITS.documents)
+  .refine((keys) => new Set(keys).size === keys.length, "each document at most once")
+  .transform((keys) => [...keys].sort());
+export type InterviewDocuments = z.infer<typeof InterviewDocuments>;
+/**
+ * Why the chosen documents were refused (`details.reason`; `details.document` names the first one to
+ * blame). 404 `not_found`: `main` has no such document of the department. 409 `conflict`: it has no text
+ * here (`url`, or a file that cannot be read), it is about a process already, the texts are too long
+ * together, or the person's open interview of the department reads other ones (`details.interviewId`).
+ * 503 `service_unavailable`: an admin has not switched this on.
+ */
+export const INTERVIEW_DOCUMENT_REFUSALS = [
+  "document_not_in_department",
+  "document_without_text",
+  "document_has_process",
+  "documents_too_long",
+  "open_interview",
+  "documents_disabled",
+] as const;
+export const InterviewDocumentRefusal = z.enum(INTERVIEW_DOCUMENT_REFUSALS);
+export type InterviewDocumentRefusal = z.infer<typeof InterviewDocumentRefusal>;
+/** A document an interview starts from, as lists show it. */
+export const InterviewDocument = z.object({
+  document: DocumentKeySchema,
+  /** Read-only list metadata: its name on `main`, `null` when `main` has it no longer. */
+  name: z.string().nullable().optional(),
+});
+export type InterviewDocument = z.infer<typeof InterviewDocument>;
+/** An interview is about one process of the model or about documents without one, never both. */
+const PROCESS_OR_DOCUMENTS = {
+  message: "Choose a process or documents, not both",
+  path: ["documents"],
+};
+const processOrDocuments = (value: {
+  readonly process?: unknown;
+  readonly documents?: unknown;
+}): boolean => value.process == null || value.documents == null;
 export const InterviewInvitation = z.object({
   id: z.uuid(),
   userId: z.uuid(),
@@ -125,6 +174,8 @@ export const InterviewInvitation = z.object({
    * left out without a process and on create responses.
    */
   processName: z.string().nullable().optional(),
+  /** The documents it starts from (ADR-0017, 2026-12-28); left out: none. */
+  documents: z.array(InterviewDocument).optional(),
   proposal: z
     .object({
       number: ProposalNumber,
@@ -136,18 +187,22 @@ export const InterviewInvitation = z.object({
     .optional(),
 });
 export type InterviewInvitation = z.infer<typeof InterviewInvitation>;
-export const CreateInterviewInvitationRequest = z.strictObject({
-  userId: z.uuid(),
-  department: DepartmentKey,
-  /** Left out or `null`: the general interview. */
-  focus: InterviewFocus.nullable().optional(),
-  /**
-   * A process interview (ADR-0017, 2026-12-12): a process of `department` on `main`, not
-   * archived (else 404 `not_found` with the reason of `INTERVIEW_PROCESS_REFUSALS`). Left out or
-   * `null`: the department interview.
-   */
-  process: InterviewProcess.nullable().optional(),
-});
+export const CreateInterviewInvitationRequest = z
+  .strictObject({
+    userId: z.uuid(),
+    department: DepartmentKey,
+    /** Left out or `null`: the general interview. */
+    focus: InterviewFocus.nullable().optional(),
+    /**
+     * A process interview (ADR-0017, 2026-12-12): a process of `department` on `main`, not
+     * archived (else 404 `not_found` with the reason of `INTERVIEW_PROCESS_REFUSALS`). Left out or
+     * `null`: the department interview.
+     */
+    process: InterviewProcess.nullable().optional(),
+    /** The documents to draft a process from, checked on `main` (`INTERVIEW_DOCUMENT_REFUSALS`). */
+    documents: InterviewDocuments.nullable().optional(),
+  })
+  .refine(processOrDocuments, PROCESS_OR_DOCUMENTS);
 export type CreateInterviewInvitationRequest = z.infer<typeof CreateInterviewInvitationRequest>;
 /** RFC 5321's limit for a forward path, and so for any address an invitation can wait for. */
 export const INTERVIEW_INVITE_EMAIL_MAX = 254;
@@ -182,16 +237,22 @@ export const PendingInterviewInvitation = z.object({
   process: InterviewProcess.nullable().optional(),
   /** Read-only list metadata: the process's name on `main`, `null` when it has none. */
   processName: z.string().nullable().optional(),
+  /** The documents it starts from; left out: none (ADR-0017, 2026-12-28). */
+  documents: z.array(InterviewDocument).optional(),
 });
 export type PendingInterviewInvitation = z.infer<typeof PendingInterviewInvitation>;
-export const CreatePendingInterviewInvitationRequest = z.strictObject({
-  email: InterviewInviteEmail,
-  department: DepartmentKey,
-  /** Left out or `null`: the general interview. */
-  focus: InterviewFocus.nullable().optional(),
-  /** A process interview, checked as in `CreateInterviewInvitationRequest`. */
-  process: InterviewProcess.nullable().optional(),
-});
+export const CreatePendingInterviewInvitationRequest = z
+  .strictObject({
+    email: InterviewInviteEmail,
+    department: DepartmentKey,
+    /** Left out or `null`: the general interview. */
+    focus: InterviewFocus.nullable().optional(),
+    /** A process interview, checked as in `CreateInterviewInvitationRequest`. */
+    process: InterviewProcess.nullable().optional(),
+    /** The documents to draft a process from, checked as in `CreateInterviewInvitationRequest`. */
+    documents: InterviewDocuments.nullable().optional(),
+  })
+  .refine(processOrDocuments, PROCESS_OR_DOCUMENTS);
 export type CreatePendingInterviewInvitationRequest = z.infer<
   typeof CreatePendingInterviewInvitationRequest
 >;
@@ -214,8 +275,28 @@ export const PendingInterviewInvitationsResponse = z.object({
 export type PendingInterviewInvitationsResponse = z.infer<
   typeof PendingInterviewInvitationsResponse
 >;
-export const StartOwnInterviewRequest = z.strictObject({ department: DepartmentKey });
+export const StartOwnInterviewRequest = z.strictObject({
+  department: DepartmentKey,
+  /**
+   * The documents to draft a process from (ADR-0017, 2026-12-28). An open interview of the person in
+   * the department is only answered when it reads the same ones, else 409 `open_interview`.
+   */
+  documents: InterviewDocuments.nullable().optional(),
+});
 export type StartOwnInterviewRequest = z.infer<typeof StartOwnInterviewRequest>;
+/** The documents of a department an interview can start from (#579): about no process, with a text on `main`. */
+export const InterviewDocumentChoicesQuery = z.strictObject({ department: DepartmentKey });
+export type InterviewDocumentChoicesQuery = z.infer<typeof InterviewDocumentChoicesQuery>;
+export const InterviewDocumentChoicesResponse = z.object({
+  documents: z.array(
+    z.object({
+      document: DocumentKeySchema,
+      /** UTF-8 bytes of what is sent of the text: pictures count with their description only. */
+      bytes: z.int().min(0),
+    }),
+  ),
+});
+export type InterviewDocumentChoicesResponse = z.infer<typeof InterviewDocumentChoicesResponse>;
 export const InterviewParams = z.strictObject({ id: z.uuid() });
 export const InterviewListQuery = z.strictObject({
   cursor: z.uuid().optional(),

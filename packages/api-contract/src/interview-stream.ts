@@ -97,6 +97,7 @@ export const INTERVIEW_STREAM_TOOLS = [
   "note_open_point",
   "resolve_open_point",
   "rename_process",
+  "link_document",
   "unknown",
 ] as const;
 export const InterviewStreamTool = z.enum(INTERVIEW_STREAM_TOOLS);

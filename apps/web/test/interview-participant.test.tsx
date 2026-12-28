@@ -296,7 +296,7 @@ test("the mail choice beside the notice is off by default and sent with Begin (A
   await waitFor(() =>
     expect(app.actions[0]).toEqual({
       url: `${PREFIX}/begin`,
-      body: { noticeVersion: "7", mailNotifications: true },
+      body: { noticeVersion: "8", mailNotifications: true },
     }),
   );
 });
@@ -306,7 +306,7 @@ test("left unticked, Begin says no to the mail; without mail on the server there
   await consent(offered);
   await offered.user.click(await screen.findByRole("button", { name: "Interview beginnen" }));
   await waitFor(() =>
-    expect(offered.actions[0]?.body).toEqual({ noticeVersion: "7", mailNotifications: false }),
+    expect(offered.actions[0]?.body).toEqual({ noticeVersion: "8", mailNotifications: false }),
   );
   offered.unmount();
 
@@ -315,7 +315,7 @@ test("left unticked, Begin says no to the mail; without mail on the server there
   expect(screen.queryByRole("checkbox", { name: /Per E-Mail Bescheid geben/ })).toBeNull();
   await consent(none);
   await none.user.click(screen.getByRole("button", { name: "Interview beginnen" }));
-  await waitFor(() => expect(none.actions[0]?.body).toEqual({ noticeVersion: "7" }));
+  await waitFor(() => expect(none.actions[0]?.body).toEqual({ noticeVersion: "8" }));
 });
 
 test("ordinary viewer retains company navigation on My Interviews", async () => {
@@ -345,7 +345,7 @@ test("opening an invitation makes no mutation; notice uses configured retention 
   await app.user.click(begin);
   await screen.findByText("Nur meine gespeicherten Antworten");
   await waitFor(() => expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy());
-  expect(app.actions[0]).toEqual({ url: `${PREFIX}/begin`, body: { noticeVersion: "7" } });
+  expect(app.actions[0]).toEqual({ url: `${PREFIX}/begin`, body: { noticeVersion: "8" } });
   expect(app.actions[1]?.url).toBe(`${PREFIX}/writer`);
   await app.user.click(screen.getByRole("button", { name: "Pausieren" }));
   await waitFor(() => expect(currentPath(app.router)).toBe("/interviews"));
@@ -397,7 +397,7 @@ test.each([
       `${PREFIX}/writer`,
       `${PREFIX}/resume`,
     ]);
-    expect(app.actions[0]?.body).toEqual({ noticeVersion: "7" });
+    expect(app.actions[0]?.body).toEqual({ noticeVersion: "8" });
   },
 );
 

@@ -3,13 +3,14 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { interviewSessions, interviews, proposals } from "../db/schema.ts";
 import type { ModelService } from "../model/model-service.ts";
-import { interviewListCondition, invitationOut } from "./invitations.ts";
+import { documentsOf } from "./interview-documents.ts";
+import { documentsOut, interviewListCondition, invitationOut } from "./invitations.ts";
 import { interviewProposalCondition } from "./proposal-access.ts";
 
 /**
  * Only a bounded authorized page's department names, by department id, and the names of its
- * process interviews' processes, by process key (ADR-0017, 2026-12-12); empty/foreign-id requests
- * never compile.
+ * process interviews' processes and of the documents an interview reads, by their keys (ADR-0017, 2026-12-12
+ * and 2026-12-28); empty/foreign-id requests never compile.
  */
 export async function participationDepartmentNames(
   db: Database,
@@ -19,7 +20,11 @@ export async function participationDepartmentNames(
   interviewId?: string,
 ): Promise<ReadonlyMap<string, string>> {
   const rows = await db
-    .select({ department: interviews.department, process: interviews.process })
+    .select({
+      department: interviews.department,
+      process: interviews.process,
+      documents: interviews.documents,
+    })
     .from(interviews)
     .where(interviewListCondition(query, userId, interviewId))
     .orderBy(asc(interviews.id))
@@ -36,6 +41,10 @@ export async function participationDepartmentNames(
         ? undefined
         : compiled?.result.model.elements[row.process as `process:${string}`];
     if (row.process !== null && process?.kind === "process") names.set(row.process, process.name);
+    for (const key of documentsOf(row)) {
+      const document = compiled?.result.model.elements[key];
+      if (document?.kind === "document") names.set(key, document.name);
+    }
   }
   return names;
 }
@@ -94,6 +103,7 @@ export async function participationMetadata(
         ...current,
         departmentName: names.get(row.identity.department) ?? null,
         ...(current.process ? { processName: names.get(current.process) ?? null } : {}),
+        ...documentsOut(row.identity, (document) => names.get(document) ?? null),
         lastParticipantActivityAt: row.lastParticipantActivityAt?.toISOString() ?? null,
         proposal:
           row.number === null || row.status === null

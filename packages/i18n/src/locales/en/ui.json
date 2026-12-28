@@ -330,6 +330,7 @@
       "dataFields": {
         "answers": "Your conversation answers",
         "catalog-summary": "A summary of the catalog",
+        "chosen-documents": "For an interview about instructions: their complete texts, pictures only with their description",
         "department-data-fields": "The fields of the data your department maintains or creates",
         "department-excerpt": "Your department excerpt",
         "other-department-kpi-names": "Other departments' KPI names and their other names",
@@ -6016,7 +6017,7 @@
       "unresolved": "The submission could not be verified. IT must check this attempt. No successful submission is claimed."
     },
     "dataNotice": {
-      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing, the focus of your invitation and, for an interview about one process, that process with its steps, links, hand-offs and findings go to Anthropic then, no answers or notes yet."
+      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing, the focus of your invitation and, for an interview about one process, that process with its steps, links, hand-offs and findings and, for an interview about instructions, their complete texts go to Anthropic then, no answers or notes yet."
     },
     "evidence": {
       "approximate": "Review data handovers with IT",

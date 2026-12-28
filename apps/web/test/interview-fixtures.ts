@@ -4,7 +4,7 @@ import type { InterviewSessionResponse } from "@c4visual/api-contract";
 const FIXTURE_TIME = "2026-11-08T12:00:00.000Z";
 const FIXTURE_ID = "00000000-0000-4000-8000-000000000010";
 export const INTERVIEW_NOTICE: InterviewSessionResponse["dataNotice"] = {
-  version: "7",
+  version: "8",
   provider: "Anthropic",
   fields: [
     "answers",

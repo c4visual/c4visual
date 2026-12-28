@@ -1,7 +1,6 @@
 import {
   DOCUMENT_FACT_KINDS,
   DOCUMENT_KINDS,
-  type DocumentKey,
   type ElementKey,
   isElementKey,
   type OrgKey,
@@ -10,16 +9,20 @@ import {
 import { z } from "zod";
 import { AuditTransport } from "./audit";
 import { PictureHash, PictureType } from "./pictures";
-import { CommitId, IsoDateTime, RefName, RefOrCommit, RefSlug, WritableRef } from "./primitives";
+import {
+  CommitId,
+  DocumentKeySchema,
+  IsoDateTime,
+  RefName,
+  RefOrCommit,
+  RefSlug,
+  WritableRef,
+} from "./primitives";
 import { ProposalNumber } from "./proposals";
 
 // One document in any version (ADR-0049 §5 to §7, #558): its text, who changed it, and who stands behind it.
 
-/** A `document:` key (`document:einkauf.bestellen`, in the catalog `document:edi_stoerungen`). */
-export const DocumentKeySchema = z.custom<DocumentKey>(
-  (value) => isElementKey(value, "document"),
-  "Expected a document key such as document:einkauf.bestellen",
-);
+export { DocumentKeySchema };
 
 /** Path of the document routes: a document at a ref or commit. */
 export const DocumentParams = z.strictObject({ ref: RefOrCommit, key: DocumentKeySchema });

@@ -23,12 +23,12 @@ test("session writes accept opaque capability plus generation, never nominated o
   expect(AcquireInterviewWriterRequest.safeParse({}).success).toBe(false);
 });
 test("human begin requires the disclosed notice version and cannot provide content or a client main ref", () => {
-  expect(BeginInterviewRequest.safeParse({ noticeVersion: "7" }).success).toBe(true);
+  expect(BeginInterviewRequest.safeParse({ noticeVersion: "8" }).success).toBe(true);
   for (const input of [
     {},
     { noticeVersion: "old" },
-    { noticeVersion: "7", content: {} },
-    { noticeVersion: "7", main: "proposal/7" },
+    { noticeVersion: "8", content: {} },
+    { noticeVersion: "8", main: "proposal/7" },
   ])
     expect(BeginInterviewRequest.safeParse(input).success).toBe(false);
 });
@@ -56,7 +56,7 @@ test("the notice naming the process of a process interview is version 7; version
     fields: ["answers", "other-department-role-names", "project-briefing"],
     retention,
   };
-  expect(AiDataNotice.safeParse({ ...notice, version: "7" }).success).toBe(true);
+  expect(AiDataNotice.safeParse({ ...notice, version: "8" }).success).toBe(true);
   expect(AiDataNotice.safeParse({ ...notice, version: "6" }).success).toBe(false);
   expect(AiDataNotice.safeParse({ ...notice, version: "5" }).success).toBe(false);
   expect(AiDataNotice.safeParse({ ...notice, version: "4" }).success).toBe(false);

@@ -119,7 +119,7 @@ async function fixture() {
     firstStartedAt: at,
     lastParticipantActivityAt: at,
     deadlineKind: "idle",
-    noticeVersion: "7",
+    noticeVersion: "8",
     noticeAcceptedAt: at,
     proposalNumber: number,
     content: { ...emptySessionContent(), providerHistory: [{ retained: "private" }] },

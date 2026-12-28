@@ -1,6 +1,7 @@
 import {
   AiSettings,
   INTERVIEW_FOCUS_AREAS,
+  type InterviewDocuments,
   type InterviewFocus,
   type InterviewInvitation,
   type InterviewListQuery,
@@ -12,6 +13,7 @@ import type { GrantSource } from "../auth/access.ts";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviewSessions, interviews, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import { documentsOf } from "./interview-documents.ts";
 import { effectiveStartedDeadline } from "./session-deadlines.ts";
 import { materializeInterviewExpiry } from "./session-fence.ts";
 
@@ -33,6 +35,21 @@ export function processOf(row: { readonly process: string | null }): InterviewPr
   const parsed = InterviewProcess.safeParse(row.process);
   return parsed.success ? parsed.data : null;
 }
+/** A row's documents as responses carry them, with their names where the caller knows them; nothing without any. */
+export function documentsOut(
+  row: { readonly documents: readonly string[] },
+  nameOf?: (document: string) => string | null,
+): Pick<InterviewInvitation, "documents"> {
+  const documents = documentsOf(row);
+  return documents.length === 0
+    ? {}
+    : {
+        documents: documents.map((document) => ({
+          document,
+          ...(nameOf === undefined ? {} : { name: nameOf(document) }),
+        })),
+      };
+}
 /** The contract's fields only, named one by one: a column added to `interviews` (such as the
  * participant's own mail consent) never reaches an invitation response by itself. */
 export function invitationOut(row: typeof interviews.$inferSelect): InterviewInvitation {
@@ -43,6 +60,7 @@ export function invitationOut(row: typeof interviews.$inferSelect): InterviewInv
     invitedBy: row.invitedBy,
     focus: focusOf(row),
     process: processOf(row),
+    ...documentsOut(row),
     department: `org:${row.department}`,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -149,6 +167,11 @@ export async function createInvitation(
      * `null` for a department interview and a KeyUser's own one. An open interview kept keeps its own.
      */
     readonly process?: InterviewProcess | null;
+    /**
+     * The documents to draft a process from (ADR-0017, 2026-12-28), checked by the caller on `main`. An
+     * open interview is kept only when it reads the same ones.
+     */
+    readonly documents?: InterviewDocuments | null;
     readonly keyConfigured: boolean;
     readonly now: () => Date;
     readonly resumeExisting: boolean;
@@ -181,6 +204,11 @@ export async function createInvitation(
       throw new ApiProblem("service_unavailable", "Interview AI is unavailable", {
         reason: settings?.enabled ? "missing_key" : "disabled",
       });
+    const documents = input.documents ?? [];
+    if (documents.length > 0 && !settings.processFromDocumentsEnabled)
+      throw new ApiProblem("service_unavailable", "Interviews about documents are unavailable", {
+        reason: "documents_disabled",
+      });
     const current = [];
     for (const identity of open) {
       const expired = await materializeInterviewExpiry(tx, identity, settings, clock, false);
@@ -199,6 +227,16 @@ export async function createInvitation(
         throw new ApiProblem("conflict", "An open interview already exists", {
           interviewId: row.id,
         });
+      // The person asked for these documents: an open interview that reads others is named, never
+      // opened in their place. One asked for without documents is opened as it is, as before.
+      if (
+        documents.length > 0 &&
+        JSON.stringify(documentsOf(row)) !== JSON.stringify([...documents])
+      )
+        throw new ApiProblem("conflict", "An open interview already exists", {
+          reason: "open_interview",
+          interviewId: row.id,
+        });
     } else {
       [row] = await tx
         .insert(interviews)
@@ -209,6 +247,7 @@ export async function createInvitation(
           focusAreas: [...(input.focus?.areas ?? [])],
           focusNote: input.focus?.note ? input.focus.note : null,
           process: input.process ?? null,
+          documents: [...documents],
           createdAt: now,
           updatedAt: now,
           expiresAt: new Date(now.getTime() + settings.retention.invitationExpiryDays * DAY),
