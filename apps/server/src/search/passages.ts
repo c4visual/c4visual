@@ -67,7 +67,8 @@ export function passagesOf(name: string, markdown: string): Passage[] {
         if (head !== "") held.push(head);
       }
       held.push(piece);
-      size += piece.length;
+      // With the empty line between two of them.
+      size += piece.length + 2;
     }
   };
 

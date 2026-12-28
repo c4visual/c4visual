@@ -57,7 +57,7 @@ src/main.ts, run.ts  entry: settings, one loop per lane, heartbeat, signals
 src/config.ts        the variables, the build's version
 src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try again)
 src/lane.ts          one loop: wait, work, renew, end
-src/jobs/            one file per kind of job (site.ts: the look at a site and its reading); job.ts is what a job may do
+src/jobs/            one file per kind of job (site.ts: the look at a site and its reading, media-wiki.ts: over the interface of a wiki); job.ts is what a job may do
 src/reading/         a file from outside in a process of its own: read-file.ts (the parent), reader-process.ts (`reader.mjs`)
 src/web/             a site on the internet: client.ts (the one way out), connection.ts, site.ts (what it forbids)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)

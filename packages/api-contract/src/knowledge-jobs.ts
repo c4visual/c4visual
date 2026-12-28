@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KnowledgeSiteParameters } from "./knowledge-site";
+import { KnowledgeSiteParameters, MediaWikiRun } from "./knowledge-site";
 import { PictureHash } from "./pictures";
 
 // What the knowledge container and the server say to each other (ADR-0053 §3). The container asks, the server
@@ -102,7 +102,13 @@ export const ProbeBatch = z.strictObject({
 export type ProbeBatch = z.infer<typeof ProbeBatch>;
 
 /** The reading of a site; `hasRead`: a run before this one has read pages of it. */
-export const SiteJobParameters = KnowledgeSiteParameters.extend({ hasRead: z.boolean() });
+export const SiteJobParameters = KnowledgeSiteParameters.extend({
+  hasRead: z.boolean(),
+  /** Over its interface; `null`: page by page. */
+  mediaWiki: MediaWikiRun.nullable().default(null),
+  /** Its list is on the server already. */
+  hasList: z.boolean().default(false),
+});
 
 export type SiteJobParameters = z.infer<typeof SiteJobParameters>;
 

@@ -53,6 +53,94 @@ export const KnowledgeSiteParameters = z.strictObject({ start: address, pictures
 
 export type KnowledgeSiteParameters = z.infer<typeof KnowledgeSiteParameters>;
 
+const interfaceAddress = address.regex(/^[^?#]+$/, "Expected an address without a question");
+/** Where the articles of a wiki are, with `$1` in the place of the title. */
+const articlePath = z
+  .string()
+  .max(500)
+  .regex(/^https:\/\/[^\s/?#]+\/[^\s#$]*\$1[^\s#$]*$/, "Expected an address with $1");
+const nameSpace = z.int().min(0).max(100_000);
+/** As translated articles have it behind the last slash: `de`, `pt-br`, `zh-hans`. */
+const languageCode = z.string().regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/, "Expected a language");
+
+/** What a site says about the rights to its texts: a name, an address, or both. */
+export const SiteLicence = z.strictObject({
+  ...{ name: z.string().max(300).nullable(), address: z.string().max(2000).nullable() },
+});
+
+export type SiteLicence = z.infer<typeof SiteLicence>;
+
+/** What an article itself names as its language, `pt-br`. */
+const language = languageCode.nullable();
+/** The article the look began at, by its own address: in the tree everything else stands below it. */
+const home = address.nullable();
+
+/**
+ * A MediaWiki that is read page by page, because its interface is closed to us. Its articles are told by what their pages say: the address by their title, so that they keep it
+ * whichever way they are read; `null` when that could not be told. Only those in its own language are read.
+ */
+const MediaWikiPages = z.strictObject({
+  ...{ way: z.literal("pages"), articles: articlePath.nullable(), language, home },
+});
+
+/** What the look found when the site is a MediaWiki. */
+export const MediaWikiLooked = z.discriminatedUnion("way", [
+  z.strictObject({
+    ...{
+      way: z.literal("interface"),
+      interface: interfaceAddress,
+      articles: articlePath,
+      language,
+      home,
+    },
+    /** Those that hold articles. The name of the main one is empty. */
+    nameSpaces: z
+      .array(
+        z.strictObject({
+          ...{ id: nameSpace, name: z.string().max(200), isContent: z.boolean() },
+          /** In the wiki's own language. */
+          count: z.int().min(0),
+          /** In others, with how many of each. */
+          languages: z
+            .array(z.strictObject({ code: languageCode, count: z.int().positive() }))
+            .max(500),
+        }),
+      )
+      .max(200),
+    /** Otherwise the list was longer than the look, and all numbers are the least. */
+    isWhole: z.boolean(),
+    /** What the wiki says about the rights to its texts. */
+    licence: SiteLicence.nullable(),
+  }),
+  MediaWikiPages,
+]);
+
+export type MediaWikiLooked = z.infer<typeof MediaWikiLooked>;
+
+/** What a person chooses of a wiki that is read over its interface. `languages`: beside its own. */
+export const MediaWikiChoice = z.strictObject({
+  nameSpaces: z.array(nameSpace).min(1).max(200),
+  languages: z.array(languageCode).max(500),
+});
+
+export type MediaWikiChoice = z.infer<typeof MediaWikiChoice>;
+
+/** How a MediaWiki is read. */
+export const MediaWikiRun = z.discriminatedUnion("way", [
+  MediaWikiChoice.extend({
+    ...{
+      way: z.literal("interface"),
+      interface: interfaceAddress,
+      articles: articlePath,
+      language,
+      home,
+    },
+  }),
+  MediaWikiPages,
+]);
+
+export type MediaWikiRun = z.infer<typeof MediaWikiRun>;
+
 /** What the look before the start found. */
 export const KnowledgeSiteLooked = z.strictObject({
   title: z.string().min(1).max(KNOWLEDGE_BATCH_LIMITS.title),
@@ -66,6 +154,8 @@ export const KnowledgeSiteLooked = z.strictObject({
   pause: z.number().min(1).max(3600),
   /** Whether the file with reservations of rights could be asked for; `false`: an error kept us from it. */
   reservations: z.boolean(),
+  /** Missing in a look of the version before. */
+  mediaWiki: MediaWikiLooked.nullable().default(null),
 });
 
 export type KnowledgeSiteLooked = z.infer<typeof KnowledgeSiteLooked>;
@@ -82,6 +172,8 @@ export const SITE_BATCH_LIMITS = {
   found: 5000,
   /** Addresses the container gets at once. */
   next: 50,
+  /** Articles of the list of a MediaWiki in one batch. */
+  articles: 500,
 } as const;
 
 /** A step of the reading. `listed` is the address as the server gave it out; the page may have another one by a redirect. */
@@ -92,7 +184,26 @@ export const SiteBatch = z.strictObject({
   unread: z
     .array(z.strictObject({ listed: address, code: KnowledgeUnread.shape.code }))
     .max(KNOWLEDGE_BATCH_LIMITS.references),
+  /** What is no article for this reading, as a talk page or one in another language: done, and nobody misses it. */
+  skipped: z.array(address).max(KNOWLEDGE_BATCH_LIMITS.references).optional(),
   found: z.array(z.string().max(4000)).max(SITE_BATCH_LIMITS.found),
+  /** Of a MediaWiki: its list says which articles there are and in which revision, and no link adds one. */
+  articles: z
+    .array(
+      z.strictObject({
+        address,
+        pageId: z.int().positive(),
+        revision: z.string().regex(/^\d{1,20}$/, "Expected a number"),
+      }),
+    )
+    .max(SITE_BATCH_LIMITS.articles)
+    .optional(),
+  /** Of a MediaWiki: its list is told from the beginning, and what was told before counts no more. */
+  beginsList: z.literal(true).optional(),
+  /** Of a MediaWiki: with this batch the list is whole. Until then nothing may be taken for gone. */
+  isListed: z.literal(true).optional(),
+  /** What the site says about its rights in this very run; `null`: nothing. */
+  licence: SiteLicence.nullable().optional(),
   /** The site has closed: this is the last batch of the run. */
   closed: z.strictObject(closed).optional(),
 });
@@ -100,7 +211,11 @@ export const SiteBatch = z.strictObject({
 export type SiteBatch = z.infer<typeof SiteBatch>;
 
 /** The addresses to read next, in their order; none: there is nothing left. */
-export const SiteNext = z.object({ addresses: z.array(address).max(SITE_BATCH_LIMITS.next) });
+export const SiteNext = z.object({
+  addresses: z.array(address).max(SITE_BATCH_LIMITS.next),
+  /** Of a MediaWiki, the number of each article, in the same order; empty for any other site. */
+  pageIds: z.array(z.int().positive()).max(SITE_BATCH_LIMITS.next).default([]),
+});
 
 export type SiteNext = z.infer<typeof SiteNext>;
 
@@ -129,6 +244,36 @@ export function isPageOfSite(start: string, address: string): boolean {
   if (!address.startsWith(folder)) return false;
   const parts = address.slice(folder.length).split("/");
   return !NO_HTML.test(address) && !parts.some((part) => NO_PAGES.test(part));
+}
+
+/** Whether `address` can be one of the articles of a wiki whose articles stand at `articles`. */
+function isArticleOf(articles: string, address: string): boolean {
+  const [before = "", after = ""] = articles.split("$1");
+  return (
+    address.length > before.length + after.length &&
+    address.length <= KNOWLEDGE_BATCH_LIMITS.reference &&
+    address.startsWith(before) &&
+    address.endsWith(after) &&
+    !address.includes("#")
+  );
+}
+
+/**
+ * Whether the page at `address` belongs to a reading. The start of a MediaWiki is one article among the others, so its folder says nothing: there the path of all articles
+ * counts. Addresses with a question mark only when its interface gave them.
+ */
+export function isPageOfReading(
+  { start, mediaWiki }: { readonly start: string; readonly mediaWiki: MediaWikiRun | null },
+  address: string,
+): boolean {
+  if (mediaWiki === null || mediaWiki.articles === null) return isPageOfSite(start, address);
+  if (!isArticleOf(mediaWiki.articles, address)) return false;
+  if (mediaWiki.way === "interface") return true;
+  // Where the articles stand at the root of the host, its programs stand beside them.
+  const [before = ""] = mediaWiki.articles.split("$1");
+  const isAtRoot = /^https:\/\/[^/]+\/$/.test(before);
+  const name = address.slice(before.length);
+  return !name.includes("?") && !(isAtRoot && /^[^/]*\.php(?:\/|$)/.test(name));
 }
 
 // ------------------------------------------------------------------------------------------------- for the form
@@ -160,7 +305,11 @@ export const KnowledgeSiteLook = z.object({
 export type KnowledgeSiteLook = z.infer<typeof KnowledgeSiteLook>;
 
 /** Starts what was looked at: nobody starts an address without having seen what the site says. */
-export const StartKnowledgeSiteRequest = z.strictObject({ look: z.uuid() });
+export const StartKnowledgeSiteRequest = z.strictObject({
+  look: z.uuid(),
+  /** Needed when the look found a MediaWiki that is read over its interface, and only then. */
+  mediaWiki: MediaWikiChoice.optional(),
+});
 
 export type StartKnowledgeSiteRequest = z.infer<typeof StartKnowledgeSiteRequest>;
 
@@ -187,6 +336,8 @@ export const KnowledgeSiteResponse = z.object({
   /** The hosts the install may read from, as `wiki.example.com:443`; none: reading from the internet is off. */
   hosts: z.array(z.string()),
   container: z.boolean(),
+  /** So many pages a source can hold (`C4V_KNOWLEDGE_MAX_PAGES`). */
+  mostPages: z.int().positive(),
   /** The reading that fills the prepared state of this source; `null`: none does. */
   progress: KnowledgeSiteProgress.nullable(),
 });

@@ -366,8 +366,8 @@ async function seedDictionary({ request, sql }, cookie, userId) {
   await sql(`WITH s AS (INSERT INTO knowledge_states(id,source,status,prepared_kind,prepared_by,uploaded,last_batch,pages,columns,
       report,dictionary,created_at,changed_at,ended_at,used_at) VALUES ('${state}','${id}','live','person','${userId}',true,2,1,1,
       '${JSON.stringify(pages)}','${JSON.stringify(report)}',now(),now(),now(),now()) RETURNING id),
-    t AS (INSERT INTO knowledge_tables(source,key,schema,name,columns,column_count,folded_name,folded_columns,folded_keys,fingerprint)
-      VALUES ('${id}','${"ef".repeat(16)}','dbo','SMOKE','${JSON.stringify([column])}',1,'smoke','{smoke_nr}','{smoke_nr}','smoke') RETURNING id,key)
+    t AS (INSERT INTO knowledge_tables(source,key,schema,name,columns,column_count,folded_name,folded_names,folded_texts,folded_keys,fingerprint)
+      VALUES ('${id}','${"ef".repeat(16)}','dbo','SMOKE','${JSON.stringify([column])}',1,'smoke',E'\\nsmoke_nr\\n','','{smoke_nr}','smoke') RETURNING id,key)
     INSERT INTO knowledge_state_tables(state,key,"table") SELECT s.id,t.key,t.id FROM s,t;`);
   await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
   return id;

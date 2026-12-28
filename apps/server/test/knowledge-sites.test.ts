@@ -7,9 +7,10 @@ import {
   type KnowledgeJobOffer,
   type KnowledgeSiteLooked,
 } from "@c4visual/api-contract";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import {
+  knowledgeJobs,
   knowledgeSitePages,
   knowledgeSites,
   knowledgeStatePages,
@@ -18,6 +19,7 @@ import {
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { parentsByAddress } from "../src/knowledge/tree.ts";
+import { KnowledgeSites, siteJob } from "../src/knowledge-jobs/sites.ts";
 import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -33,6 +35,7 @@ const LOOKED: KnowledgeSiteLooked = {
   licences: [],
   pause: 1,
   reservations: true,
+  mediaWiki: null,
 };
 const NOTHING = { pages: [], unread: [], found: [] };
 
@@ -135,6 +138,7 @@ describe("before the start", () => {
     expect((await w.site("GET")).json).toEqual({
       hosts: ["wiki.example.com:443"],
       container: true,
+      mostPages: 1000,
       progress: null,
     });
     expect((await w.site("GET", "", undefined, w.viewer)).status).toBe(403);
@@ -210,7 +214,13 @@ describe("a reading", () => {
     const run = await w.start();
     expect(run.job.job).toEqual({
       kind: "site",
-      parameters: { start: START, pictures: false, hasRead: false },
+      parameters: {
+        start: START,
+        pictures: false,
+        hasRead: false,
+        mediaWiki: null,
+        hasList: false,
+      },
     });
     expect(await run.next()).toEqual([START]);
     expect(
@@ -504,6 +514,388 @@ describe("stopping and going on", () => {
     const audit = JSON.stringify((await w.call(admin, "GET", "/api/v1/admin/audit?limit=50")).json);
     expect(audit.match(/"read-site"/g)).toHaveLength(2);
     expect(audit).not.toContain("wiki.example.com");
+  });
+});
+
+describe("a MediaWiki over its interface", () => {
+  const WIKI = {
+    way: "interface" as const,
+    language: "de",
+    home: "https://wiki.example.com/wiki/Hauptseite",
+    interface: "https://wiki.example.com/w/api.php",
+    articles: "https://wiki.example.com/wiki/$1",
+  };
+  const MAIN = "https://wiki.example.com/wiki/Hauptseite";
+  const FOUND: KnowledgeSiteLooked = {
+    ...LOOKED,
+    mediaWiki: {
+      ...WIKI,
+      nameSpaces: [
+        {
+          ...{ id: 0, name: "", isContent: true, count: 3 },
+          languages: [{ code: "en", count: 2 }],
+        },
+        { id: 12, name: "Hilfe", isContent: false, count: 9, languages: [] },
+      ],
+      isWhole: true,
+      licence: { name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
+    },
+  };
+  const CHOICE = { nameSpaces: [0], languages: ["en"] };
+  const at = (title: string) => `https://wiki.example.com/wiki/${title}`;
+  type Named = readonly [title: string, pageId: number, revision: number];
+  const listed = (...[title, pageId, revision]: Named) => ({
+    ...{ address: at(title), pageId, revision: String(revision) },
+  });
+  const article = (...[title, pageId, revision]: Named) => {
+    const { listed: address, page: one } = read(at(title));
+    return { listed: address, page: { ...one, title, pageId, revision: String(revision) } };
+  };
+
+  /** Starts a reading; `onlyChanged` as an update will set it (#663). */
+  const begin = async (w: Awaited<ReturnType<typeof siteWorld>>, onlyChanged = false) => {
+    const look = await w.look(FOUND, MAIN);
+    const started = await w.site("POST", "/start", { look, mediaWiki: CHOICE });
+    expect(started.status, JSON.stringify(started.json)).toBe(200);
+    if (onlyChanged) await w.server.db.update(knowledgeSites).set({ onlyChanged });
+    return w.take("wiki");
+  };
+
+  test("starts with a choice out of what the look found, and with nothing else", async () => {
+    const w = await siteWorld();
+    const look = await w.look(FOUND, MAIN);
+    const start = (mediaWiki?: object) => w.site("POST", "/start", { look, mediaWiki });
+    expect((await start()).status).toBe(409);
+    expect((await start({ ...CHOICE, nameSpaces: [2] })).status).toBe(409);
+    expect((await start({ ...CHOICE, languages: ["fr"] })).status).toBe(409);
+    expect((await start({ ...CHOICE, interface: "https://evil.example/api.php" })).status).toBe(
+      400,
+    );
+    expect((await start(CHOICE)).status).toBe(200);
+    const { job } = await w.take("wiki");
+    expect(job.job.parameters).toEqual({
+      ...{ start: MAIN, pictures: false, hasRead: false, hasList: false },
+      mediaWiki: { ...WIKI, ...CHOICE },
+    });
+    // The licence of that day stays with the reading, for the next one to compare.
+    const [row] = await w.server.db.select().from(knowledgeSites);
+    expect(row?.licence).toEqual({
+      ...{ name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
+    });
+  });
+
+  test("reads what its list names, by number, and ends only when the list is whole", async () => {
+    const w = await siteWorld();
+    const run = await begin(w);
+    expect(await run.next()).toEqual([]);
+    expect(await run.end()).toBe("incomplete");
+    const articles = [listed("Hauptseite", 1, 10), listed("Bestellung", 2, 20)];
+    // One that is no article of this wiki is left aside; a link never adds one.
+    const foreign = { address: "https://wiki.example.com/shop/x", pageId: 9, revision: "1" };
+    expect(await run.batch({ ...NOTHING, articles: [...articles, foreign] })).toBe("stored");
+    expect(await run.batch({ ...NOTHING, found: [at("Falsch")] })).toBe("batch");
+    expect((await run.nextRaw()).json).toEqual({
+      addresses: [at("Hauptseite"), at("Bestellung")],
+      pageIds: [1, 2],
+    });
+    // Stopped in the middle of the list, it begins the list again.
+    await w.site("POST", "/pause");
+    await w.site("POST", "/continue");
+    const second = await w.take("wiki");
+    expect(second.job.job.parameters).toMatchObject({ hasRead: false, hasList: false });
+    const more = [...articles, listed("Bestellung/de", 3, 30)];
+    expect(await second.batch({ ...NOTHING, articles: more, isListed: true })).toBe("stored");
+    // Its number is that of the list.
+    expect(await second.batch({ ...NOTHING, pages: [article("Hauptseite", 2, 10)] })).toBe("batch");
+    expect(
+      await second.batch({
+        ...NOTHING,
+        pages: [
+          article("Hauptseite", 1, 10),
+          article("Bestellung", 2, 20),
+          article("Bestellung/de", 3, 30),
+        ],
+      }),
+    ).toBe("stored");
+    expect(await second.end()).toBe("ended");
+    expect(await w.state()).toMatchObject({ status: "complete", pages: 3 });
+    const rows = await w.server.db.select().from(knowledgeStatePages);
+    const below = (title: string) => rows.find(({ key }) => key === pageKey(at(title)))?.below;
+    expect([below("Hauptseite"), below("Bestellung"), below("Bestellung/de")]).toEqual([
+      null,
+      pageKey(at("Hauptseite")),
+      pageKey(at("Bestellung")),
+    ]);
+  });
+
+  test("an update asks only for articles with another revision; all else stays, and what is off the list is gone", async () => {
+    const w = await siteWorld();
+    const first = await begin(w);
+    const before: Named[] = [
+      ["Hauptseite", 1, 10],
+      ["Bestellung", 2, 20],
+      ["Rechnung", 3, 30],
+    ];
+    await first.batch({
+      ...NOTHING,
+      articles: before.map((one) => listed(...one)),
+      isListed: true,
+    });
+    await first.batch({ ...NOTHING, pages: before.map((one) => article(...one)) });
+    await first.end();
+    expect((await w.use(w.id)).status).toBe(200);
+
+    const update = await begin(w, true);
+    const now = [listed("Hauptseite", 1, 10), listed("Bestellung", 2, 21), listed("Neu", 4, 40)];
+    expect(await update.batch({ ...NOTHING, articles: now })).toBe("stored");
+    // The same list again, after a restart: what stays is not counted twice.
+    await w.site("POST", "/pause");
+    await w.site("POST", "/continue");
+    const again = await w.take("wiki");
+    expect(again.job.job.parameters).toMatchObject({ hasList: false });
+    expect(await again.batch({ ...NOTHING, articles: now, isListed: true })).toBe("stored");
+    expect(await again.next()).toEqual([at("Bestellung"), at("Neu")]);
+    await again.batch({
+      ...NOTHING,
+      pages: [
+        {
+          ...article("Bestellung", 2, 21),
+          page: { ...article("Bestellung", 2, 21).page, text: "Anders" },
+        },
+        article("Neu", 4, 40),
+      ],
+    });
+    expect(await again.end()).toBe("ended");
+    expect((await w.state()).report).toMatchObject({ added: 1, changed: 1, same: 1, gone: 1 });
+  });
+
+  test("what has changed while the list was told, or since a stop, is seen: only the whole list is compared", async () => {
+    const w = await siteWorld();
+    const first = await begin(w);
+    const before: Named[] = [
+      ["Hauptseite", 1, 10],
+      ["Bestellung", 2, 20],
+      ["Rechnung", 3, 30],
+    ];
+    await first.batch({
+      ...NOTHING,
+      articles: before.map((one) => listed(...one)),
+      isListed: true,
+    });
+    await first.batch({ ...NOTHING, pages: before.map((one) => article(...one)) });
+    await first.end();
+    await w.use(w.id);
+    const update = await begin(w, true);
+    await update.batch({
+      ...NOTHING,
+      beginsList: true,
+      articles: before.map((one) => listed(...one)),
+    });
+    await w.site("POST", "/pause");
+    await w.site("POST", "/continue");
+    // Meanwhile one was changed and one deleted.
+    const again = await w.take("wiki");
+    const now = [listed("Hauptseite", 1, 11), listed("Rechnung", 3, 30)];
+    await again.batch({ ...NOTHING, beginsList: true, articles: now });
+    await again.batch({ ...NOTHING, isListed: true });
+    expect(await again.next()).toEqual([at("Hauptseite")]);
+    // The list that is whole counts, whatever is told after it.
+    await again.batch({ ...NOTHING, beginsList: true, articles: [listed("Bestellung", 2, 20)] });
+    await again.batch({ ...NOTHING, isListed: true });
+    expect(await again.next()).toEqual([at("Hauptseite")]);
+    const changed = article("Hauptseite", 1, 11);
+    await again.batch({
+      ...NOTHING,
+      pages: [{ ...changed, page: { ...changed.page, text: "Neu" } }],
+    });
+    expect(await again.end()).toBe("ended");
+    expect((await w.state()).report).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1 });
+  });
+
+  test("a look that speaks for another host is refused", async () => {
+    const w = await siteWorld();
+    for (const change of [
+      { articles: "https://evil.example/x/$1" },
+      { interface: "https://evil.example/api.php" },
+      { home: "https://wiki.example.com:8443/wiki/A" },
+    ]) {
+      const asked = await w.site("POST", "/look", { start: MAIN, pictures: false });
+      expect(asked.status).toBe(201);
+      const { batch, end } = await w.take("other");
+      expect(await batch({ ...FOUND, mediaWiki: { ...FOUND.mediaWiki, ...change } })).toBe("batch");
+      await end({ outcome: "failed", reason: "error" });
+      await w.server.app.knowledgeJobs.endAll();
+    }
+  });
+
+  test("without that wish everything is read again", async () => {
+    const w = await siteWorld();
+    const first = await begin(w);
+    await first.batch({ ...NOTHING, articles: [listed("Hauptseite", 1, 10)], isListed: true });
+    await first.batch({ ...NOTHING, pages: [article("Hauptseite", 1, 10)] });
+    await first.end();
+    await w.use(w.id);
+    const second = await begin(w);
+    await second.batch({ ...NOTHING, articles: [listed("Hauptseite", 1, 10)], isListed: true });
+    expect(await second.next()).toEqual([at("Hauptseite")]);
+  });
+
+  test("page by page: what is no article is done without a word, and none hides behind the title of another", async () => {
+    const w = await siteWorld();
+    const pages = { way: "pages", articles: WIKI.articles, language: "de", home: MAIN } as const;
+    const found = { ...LOOKED, licences: ["https://licence.example.com/x"], mediaWiki: pages };
+    const look = await w.look(found, MAIN);
+    expect((await w.site("POST", "/start", { look, mediaWiki: CHOICE })).status).toBe(409);
+    expect((await w.site("POST", "/start", { look })).status).toBe(200);
+    const run = await w.take("wiki");
+    expect(run.job.job.parameters).toMatchObject({ mediaWiki: pages });
+    const others = ["bestellung", "Bestellung", "Diskussion:X", "Falsch", "Echt"].map(at);
+    await run.batch({ ...NOTHING, pages: [article("Hauptseite", 1, 10)], found: others });
+    const as = (title: string, asked: string, pageId: number) => ({
+      ...article(title, pageId, 1),
+      listed: at(asked),
+    });
+    // Asked for under another spelling it is one page; the other spelling is read as well, and is the same.
+    await run.batch({
+      ...NOTHING,
+      pages: [as("Bestellung", "bestellung", 2)],
+      skipped: [at("Diskussion:X")],
+    });
+    expect(await run.next()).toEqual(["Bestellung", "Falsch", "Echt"].map(at));
+    await run.batch({
+      ...NOTHING,
+      pages: [as("Bestellung", "Bestellung", 2), as("Echt", "Falsch", 3)],
+    });
+    // The real one comes later and finds its address taken: it is counted.
+    await run.batch({ ...NOTHING, pages: [as("Echt", "Echt", 4)] });
+    expect(await run.end()).toBe("ended");
+    expect(await w.state()).toMatchObject({ pages: 3, report: { unread: { unreadable: 1 } } });
+    const [row] = await w.server.db.select().from(knowledgeSites);
+    expect(row?.licence).toEqual({ name: null, address: "https://licence.example.com/x" });
+  });
+
+  test("two articles with one title: the second keeps the address it was asked for under", async () => {
+    const w = await siteWorld();
+    const pages = { way: "pages", articles: WIKI.articles, language: "de", home: MAIN } as const;
+    const look = await w.look({ ...LOOKED, mediaWiki: pages }, MAIN);
+    await w.site("POST", "/start", { look });
+    const run = await w.take("wiki");
+    await run.batch({
+      ...NOTHING,
+      pages: [article("Hauptseite", 1, 10)],
+      found: [at("Eins"), at("Zwei")],
+    });
+    const both = [2, 3].map((pageId, one) => ({
+      ...article("Gleich", pageId, 1),
+      listed: at(one === 0 ? "Eins" : "Zwei"),
+    }));
+    await run.batch({ ...NOTHING, pages: both });
+    await run.end();
+    const keys = (await w.server.db.select().from(knowledgeStatePages)).map(({ key }) => key);
+    expect(keys.sort()).toEqual([at("Hauptseite"), at("Gleich"), at("Zwei")].map(pageKey).sort());
+  });
+
+  test("a site that is none cannot bring such a list", async () => {
+    const w = await siteWorld();
+    const run = await w.start();
+    expect(await run.batch({ ...NOTHING, articles: [listed("Hauptseite", 1, 10)] })).toBe("batch");
+  });
+});
+
+describe("for an update without a person (#663)", () => {
+  const licence = { name: null, address: "https://licence.example.com/x" };
+
+  /** The class as the schedule will use it, on the database and jobs of the server. */
+  async function scheduled(hosts = ["wiki.example.com:443"]) {
+    const w = await siteWorld();
+    const rests: string[] = [];
+    const { app, db } = w.server;
+    const sites = new KnowledgeSites({
+      ...{ db, entrance: app.knowledgeEntrance, jobs: app.knowledgeJobs, mostPages: 1000 },
+      ...{ hosts: hosts as never, isConnected: async () => true, recordAudit: async () => {} },
+      onRest: async (_state, how) => {
+        rests.push(how);
+        throw new Error("its own matter");
+      },
+    });
+    return { ...w, sites, rests };
+  }
+
+  test("begins as the state in use was read, with nobody's name, and keeps the licence of this run", async () => {
+    const w = await scheduled();
+    expect(await w.sites.lastReading(w.id)).toBeNull();
+    const first = await w.start();
+    await first.batch({ ...NOTHING, licence });
+    await first.batch({ ...NOTHING, pages: [read(START)] });
+    await first.end();
+    await w.use(w.id);
+    const last = await w.sites.lastReading(w.id);
+    expect(last).toMatchObject({
+      start: START,
+      pictures: false,
+      pause: 1,
+      licence,
+      onlyChanged: false,
+    });
+    if (last === null) throw new Error("no reading");
+    const state = await w.sites.begin(w.id, { kind: "schedule" }, { ...last, onlyChanged: true });
+    const run = await w.take("wiki");
+    expect(await run.next()).toEqual([START]);
+    // It names none any more, and that is told from one that was not asked for.
+    await run.batch({ ...NOTHING, licence: null });
+    const [row] = await w.server.db
+      .select()
+      .from(knowledgeSites)
+      .where(eq(knowledgeSites.state, state));
+    expect(row).toMatchObject({ licence: null, onlyChanged: true });
+    expect(await w.state()).toMatchObject({ preparedKind: "schedule", preparedBy: null });
+  });
+
+  test("not from a host that is allowed no more", async () => {
+    const w = await scheduled(["other.example.com:443"]);
+    const reading = {
+      start: START,
+      pictures: false,
+      pause: 1,
+      mediaWiki: null,
+      licence: null,
+      onlyChanged: false,
+    };
+    await expect(w.sites.begin(w.id, { kind: "schedule" }, reading)).rejects.toMatchObject({
+      code: "knowledge_host_not_allowed",
+    });
+  });
+
+  test("hears when a reading comes to rest, and what it does then changes nothing", async () => {
+    const w = await scheduled();
+    const rests: string[] = [];
+    const { db, app } = w.server;
+    const job = siteJob(db, app.knowledgeEntrance, async (_state, how) => {
+      rests.push(how);
+      throw new Error("its own matter");
+    });
+    const held = async () => {
+      const [row] = await db
+        .select()
+        .from(knowledgeJobs)
+        .where(and(eq(knowledgeJobs.kind, "site"), eq(knowledgeJobs.status, "running")));
+      return row as NonNullable<typeof row>;
+    };
+    const run = await w.start();
+    await run.batch({ ...NOTHING, pages: [read(START)] });
+    expect(await job.end(await held(), "complete", async () => {})).toBe(true);
+    await w.sites.pause(w.id).catch(() => {});
+    expect(rests).toEqual(["complete"]);
+    await app.knowledgeJobs.endAll();
+    const { id } = await w.state();
+    await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state: id });
+    const second = await w.start();
+    await second.batch({ ...NOTHING, closed: { closed: "robots" } });
+    expect(await job.end(await held(), "complete", async () => {})).toBe(true);
+    expect(await job.end(await held(), "failed", async () => {})).toBe(true);
+    expect(rests).toEqual(["complete", "closed", "failed"]);
+    await w.sites.pause(w.id);
+    expect(w.rests).toEqual(["stopped"]);
   });
 });
 

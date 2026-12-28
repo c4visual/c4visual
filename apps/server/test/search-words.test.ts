@@ -7,10 +7,10 @@ describe("passages of a text (#665)", () => {
     const text =
       "Vorweg.\n\n## Anlegen\n\nEins.\n\nZwei.\n\n### Felder\n\nDrei.\n\n## Löschen\n\nVier.";
     expect(passagesOf("Bestellung", text)).toEqual([
-      { path: ["Bestellung"], text: "Vorweg." },
-      { path: ["Bestellung", "Anlegen"], text: "Eins.\n\nZwei." },
-      { path: ["Bestellung", "Anlegen", "Felder"], text: "Drei." },
-      { path: ["Bestellung", "Löschen"], text: "Vier." },
+      { path: ["Bestellung"], heading: 0, text: "Vorweg." },
+      { path: ["Bestellung", "Anlegen"], heading: 1, text: "Eins.\n\nZwei." },
+      { path: ["Bestellung", "Anlegen", "Felder"], heading: 2, text: "Drei." },
+      { path: ["Bestellung", "Löschen"], heading: 3, text: "Vier." },
     ]);
   });
 
@@ -18,6 +18,29 @@ describe("passages of a text (#665)", () => {
     expect(
       passagesOf("Lager", "# Lager\n\nEins.\n\n# Anhang\n\nZwei.").map(({ path }) => path),
     ).toEqual([["Lager"], ["Lager", "Anhang"]]);
+  });
+
+  test("a heading with nothing below it is found, and an underlined line is one", () => {
+    const text =
+      "## Meldung EK-2140\n## Drucker\n### Papier\n\nNachlegen.\n\nToner\n-----\n\nTauschen.\n\n# Ende";
+    expect(
+      passagesOf("Hilfe", text).map(({ path, heading }) => [heading, ...path.slice(1)]),
+    ).toEqual([
+      [1, "Meldung EK-2140"],
+      [3, "Drucker", "Papier"],
+      [4, "Toner"],
+      [5, "Ende"],
+    ]);
+  });
+
+  test("a heading as long as a page is not repeated with every passage, and nothing of it is lost", () => {
+    const long = Array.from({ length: 60_000 }, (_, at) => `wort${at}`).join(" ");
+    const started = performance.now();
+    const passages = passagesOf(long, `# ${long}x\n\n${"## a\n\nb\n\n".repeat(1000)}`);
+    expect(performance.now() - started).toBeLessThan(700);
+    const lengths = passages.map(({ path, text }) => path.join("").length + text.length);
+    expect(Math.max(...lengths)).toBeLessThan(2500);
+    expect(passages.map(({ text }) => text).join(" ")).toContain("wort59999x");
   });
 
   test("what looks like a heading in a code block is none", () => {
@@ -43,7 +66,7 @@ describe("passages of a text (#665)", () => {
         .map((one) => one.text)
         .join(""),
     ).toBe(text);
-    expect(passagesOf("Leer", " \n\n")).toEqual([{ path: ["Leer"], text: "" }]);
+    expect(passagesOf("Leer", " \n\n")).toEqual([{ path: ["Leer"], heading: 0, text: "" }]);
   });
 
   test("a text of nothing but headings makes no more than some thousand passages, quickly", () => {

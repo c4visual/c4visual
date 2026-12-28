@@ -1,0 +1,246 @@
+[
+  {
+    "id": "F01",
+    "group": "german",
+    "question": "Ich wollte meine Notizen vom Kundentermin vor zwei Wochen noch ergänzen, aber das CRM lässt mich nicht mehr. Wer kann das jetzt noch machen?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#3"
+  },
+  {
+    "id": "F02",
+    "group": "german",
+    "question": "Kollege und ich haben beide ohne Empfang beim selben Kunden etwas eingetragen, jetzt steht nur seins drin. Ist meine Eingabe verloren?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#5"
+  },
+  {
+    "id": "F03",
+    "group": "german",
+    "question": "Einer meiner offenen Verkaufsfälle im CRM ist plötzlich orange. Was habe ich versäumt, und macht das Programm den irgendwann von allein zu?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#4"
+  },
+  {
+    "id": "F04",
+    "group": "german",
+    "question": "Unser System überweist den Lieferanten das Geld immer sofort, statt die Frist für den Abzug auszunutzen. Was ist da falsch eingetragen?",
+    "page": "erp-wiki/de/finanzen/skonto.md"
+  },
+  {
+    "id": "F05",
+    "group": "german",
+    "question": "meine Excel-Datei aus dem ERP hört mittendrin auf und nirgends steht ein Hinweis, wie bekomme ich wirklich alle Daten raus?",
+    "page": "erp-wiki/de/grundlagen/export-in-tabellen.md"
+  },
+  {
+    "id": "F06",
+    "group": "german",
+    "question": "Ich habe bei einer schon verbuchten Rechnung das falsche PDF hinterlegt und kriege es nicht mehr weg. Warum geht das nicht, und was mache ich stattdessen?",
+    "page": "erp-wiki/de/finanzen/belege-anhaengen.md"
+  },
+  {
+    "id": "F07",
+    "group": "german",
+    "question": "Ein Mitarbeiter von mir liegt seit Montag im Krankenhaus, bei ihm stapeln sich die Freigaben. Kann ich als Chef jemand anderen dafür bestimmen, auch für das, was schon da liegt?",
+    "page": "erp-wiki/de/grundlagen/vertretung.md"
+  },
+  {
+    "id": "F08",
+    "group": "german",
+    "question": "In der Endabrechnung für die große Maschine taucht die erste Rate vom Kunden nicht auf, obwohl das Geld längst auf dem Konto ist. Woran liegt das?",
+    "page": "erp-wiki/de/verkauf/anzahlung-und-schlussrechnung.md"
+  },
+  {
+    "id": "F09",
+    "group": "german",
+    "question": "Mist, wir haben unsere Verkaufspreise ab Januar um 5 statt 3 Prozent angehoben. Wie lange kann man das noch komplett zurückdrehen und was geht danach?",
+    "page": "erp-wiki/de/verkauf/preisaenderung-zum-stichtag.md"
+  },
+  {
+    "id": "F10",
+    "group": "german",
+    "question": "Palette ist nur zur Hälfte beladen und würde locker reinpassen, der Scanner behauptet aber, das Regal reicht nach oben nicht. Was soll ich tun?",
+    "page": "names/messages/h8-047.md"
+  },
+  {
+    "id": "F11",
+    "group": "german",
+    "question": "Die Ware ist längst eingepackt, aber die Sendung bleibt im System hängen und gilt nicht als rausgegangen. Woran liegt das und wie geht es weiter?",
+    "page": "names/fields/vrsts.md"
+  },
+  {
+    "id": "F12",
+    "group": "german",
+    "question": "Chef will einen anderen Auftrag vorziehen, danach mache ich mit dem alten weiter. Wird mir das Einrichten der Maschine dann zweimal angerechnet?",
+    "page": "mes-manual/mes-manual-de.pdf#3",
+    "also": ["mes-manual/mes-manual-en.pdf#3"]
+  },
+  {
+    "id": "F13",
+    "group": "german",
+    "question": "Unsere Maschine steht, weil die Qualität das erste Teil noch nicht abgenickt hat. Drückt das in der Auswertung unsere Laufzeit, oder zählt es woanders hin?",
+    "page": "mes-manual/mes-manual-de.pdf#4",
+    "also": ["mes-manual/mes-manual-en.pdf#4"]
+  },
+  {
+    "id": "F14",
+    "group": "german",
+    "question": "ERP ist seit heute früh weg. Müssen wir an den Maschinen jetzt alles auf Zettel schreiben und später nachtragen, oder können wir normal weitermachen?",
+    "page": "mes-manual/mes-manual-de.pdf#6",
+    "also": ["mes-manual/mes-manual-en.pdf#6"]
+  },
+  {
+    "id": "F15",
+    "group": "german",
+    "question": "An unserer Presse zählt das Terminal mehr Teile, als wirklich rausfallen. Wo kann man das einstellen und welcher Wert ist normal?",
+    "page": "mes-manual/mes-manual-de.pdf#7",
+    "also": ["mes-manual/mes-manual-en.pdf#7"]
+  },
+  {
+    "id": "F16",
+    "group": "english",
+    "question": "Ein Kunde aus dem CRM kommt seit heute früh nicht im ERP an. Probiert das System es ewig weiter, oder gibt es irgendwann auf?",
+    "page": "crm-slides/crm-administration-en.pptx#6"
+  },
+  {
+    "id": "F17",
+    "group": "english",
+    "question": "Wir haben zwei Einträge vom selben Kunden zusammengelegt, und kurz darauf war der zweite wieder da. Was haben wir falsch gemacht?",
+    "page": "crm-slides/crm-administration-en.pptx#3"
+  },
+  {
+    "id": "F18",
+    "group": "english",
+    "question": "Mir war ein neuer Interessent zugeteilt, ich war drei Tage krank, jetzt ist er aus meiner Liste verschwunden. Wer hat den bekommen?",
+    "page": "crm-slides/crm-administration-en.pptx#4"
+  },
+  {
+    "id": "F19",
+    "group": "english",
+    "question": "Ein Ansprechpartner verlangt, dass wir seine Daten löschen, es läuft aber noch eine Bestellung von ihm. Können wir ihn trotzdem schon unkenntlich machen?",
+    "page": "crm-slides/crm-administration-en.pptx#5"
+  },
+  {
+    "id": "F20",
+    "group": "english",
+    "question": "Ein Vertriebler hat gekündigt. Wieso soll ich seinen Zugang im CRM nicht einfach löschen, was geht dabei kaputt?",
+    "page": "crm-slides/crm-administration-en.pptx#8"
+  },
+  {
+    "id": "F21",
+    "group": "english",
+    "question": "Die Abteilung gibt es seit Juli nicht mehr und meine Buchung auf deren Kostenstelle wird abgewiesen. Wo sehe ich, wohin das jetzt gehört?",
+    "page": "erp-wiki/en/finance/cost-centers.md"
+  },
+  {
+    "id": "F22",
+    "group": "english",
+    "question": "Kunde streitet noch mit uns über die Ware, deshalb schicken wir ihm gerade keine Mahnungen. Laufen die Verzugszinsen in der Zeit trotzdem weiter?",
+    "page": "erp-wiki/en/finance/dunning.md"
+  },
+  {
+    "id": "F23",
+    "group": "english",
+    "question": "Beim Überweisen an unsere Lieferanten ist gestern mittendrin alles abgestürzt. Kann ich einfach von vorne anfangen, oder geht das Geld dann doppelt raus?",
+    "page": "erp-wiki/en/finance/payment-run.md"
+  },
+  {
+    "id": "F24",
+    "group": "english",
+    "question": "Fehlerhaftes Rohmaterial habe ich im System gesperrt, ein Teil liegt aber schon fertig zusammengestellt für den Versand. Wird der automatisch mit angehalten?",
+    "page": "erp-wiki/en/inventory/batches-and-serial-numbers.md"
+  },
+  {
+    "id": "F25",
+    "group": "english",
+    "question": "Laut Monatsauswertung haben wir viel mehr Teile weggeworfen, als auf unseren Zetteln steht. Woher kommt das, und sind dann auch die Kosten falsch?",
+    "page": "names/topics/scrap-in-reports.md"
+  },
+  {
+    "id": "F26",
+    "group": "english",
+    "question": "Lieferant hat ein paar Stück zu wenig geschickt und die Bestellung gilt trotzdem als erledigt. Ab welcher Fehlmenge wartet das System noch auf den Rest?",
+    "page": "erp-wiki/en/inventory/over-and-under-delivery.md"
+  },
+  {
+    "id": "F27",
+    "group": "english",
+    "question": "hab mich beim Wareneingang verzählt und will die Buchung zurücknehmen, aber die Rechnung vom Lieferanten ist schon drin. Wer muss jetzt zuerst ran?",
+    "page": "erp-wiki/en/inventory/reverse-a-goods-receipt.md"
+  },
+  {
+    "id": "F28",
+    "group": "english",
+    "question": "Alle Teile sind gefertigt und gemeldet, trotzdem blockiert der Auftrag weiter Material und Maschinenzeit. Was wurde da vergessen, und wo sehe ich weitere solche Fälle?",
+    "page": "erp-wiki/en/production/confirm-production.md"
+  },
+  {
+    "id": "F29",
+    "group": "english",
+    "question": "Wir haben gestern die Stückliste geändert, der Auftrag von letzter Woche will aber immer noch die alten Teile. Bis wann kann ich das nachziehen?",
+    "page": "erp-wiki/en/production/production-orders.md"
+  },
+  {
+    "id": "F30",
+    "group": "english",
+    "question": "Wir haben mit dem Lieferanten fürs ganze Jahr einen Festpreis ausgehandelt, und plötzlich zahlen wir wieder mehr. Keiner wurde gewarnt, wie kann das sein?",
+    "page": "erp-wiki/en/purchasing/framework-agreements.md"
+  },
+  {
+    "id": "F31",
+    "group": "english",
+    "question": "Der Lieferant verlangt nur dieses eine Mal 20 Prozent mehr, so kriege ich die Bestellung aber nicht durch. Was muss ich angeben und wer muss das absegnen?",
+    "page": "erp-wiki/en/purchasing/price-tolerance.md"
+  },
+  {
+    "id": "F32",
+    "group": "english",
+    "question": "Ich brauche nur Kleinkram für 300 Euro. Muss mein Chef da wirklich erst zustimmen, bevor der Einkauf loslegen kann?",
+    "page": "erp-wiki/en/purchasing/purchase-requisitions.md"
+  },
+  {
+    "id": "F33",
+    "group": "english",
+    "question": "Ein Kunde soll nach einer Beschwerde 1.500 Euro zurückbekommen, ich habe alles eingegeben, aber es geht nicht raus. Warum hängt das?",
+    "page": "erp-wiki/en/sales/cancel-an-invoice.md"
+  },
+  {
+    "id": "F34",
+    "group": "english",
+    "question": "Ich sage dem Kunden einen Liefertermin zu und am nächsten Morgen steht ein anderer im Auftrag. Wie stelle ich das ab?",
+    "page": "erp-wiki/en/sales/delivery-date-and-availability.md"
+  },
+  {
+    "id": "F35",
+    "group": "english",
+    "question": "Paket zurückgekommen, kein Zettel dabei, keiner weiß, welcher Kunde das war. Wohin buche ich das und wie finde ich den Absender raus?",
+    "page": "erp-wiki/en/sales/returns-from-customers.md"
+  },
+  {
+    "id": "F36",
+    "group": "english",
+    "question": "Kollegin ist schon heimgegangen und hat die Bestellung noch offen, ich kann nichts ändern. Wie lange dauert es, bis das von allein aufgeht?",
+    "page": "erp-wiki/en/system/record-is-locked.md"
+  },
+  {
+    "id": "F37",
+    "group": "english",
+    "question": "Uns gehen die Rechnungsnummern aus, das System warnt schon. Können wir nicht einfach wieder bei eins anfangen, was spricht dagegen?",
+    "page": "names/topics/number-range-exhausted.md"
+  },
+  {
+    "id": "F38",
+    "group": "english",
+    "question": "Im neuen Programm zum Freischalten von Lieferanten ist bei mir alles leer, keine Fehlermeldung, bei der Kollegin geht es. Was fehlt mir?",
+    "page": "names/transactions/lifr30n.md"
+  },
+  {
+    "id": "F39",
+    "group": "english",
+    "question": "Ich war unsicher und habe die leere Kiste kurz hintereinander zweimal gescannt, jetzt kommt kein Nachschub. Hat das miteinander zu tun?",
+    "page": "names/topics/kanban-bin-without-supply.md"
+  },
+  {
+    "id": "F40",
+    "group": "english",
+    "question": "Der Vertrieb verspricht Kunden ständig Ware, die bei uns in Quarantäne steht, weil sie im Auftrag als lieferbar angezeigt wird. Wo dreht man das ab?",
+    "page": "names/topics/blocked-stock-visible-to-sales.md"
+  }
+]

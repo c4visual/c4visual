@@ -1,6 +1,7 @@
 // The search of the knowledge base (#665) on a real PostgreSQL: one second for each search. The times with real pages stand in notes/knowledge-search.md. Skipped
 // unless C4V_TEST_DATABASE_URL points at a server (see postgres.test.ts). The database makes the passages itself, which takes a fifth of the time.
 import { randomBytes } from "node:crypto";
+import { KNOWLEDGE_QUERY_LENGTH_MAX } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -44,10 +45,10 @@ beforeAll(async () => {
     sql`insert into knowledge_state_pages (state, key, address, page, position, read_at)
       select s.live_state, md5(p.reference), md5(p.reference), p.id, 0, now() from knowledge_pages p join knowledge_sources s on s.id = p.source`,
     sql`with words as (
-        select g, array_agg(distinct 'wort' || translate(floor(4000 * power(random(), 2))::int::text, '0123456789', 'abcdefghij')) as terms
+        select g, array_agg(distinct 'x' || translate(floor(4000 * power(random(), 2))::int::text, '0123456789', 'abcdefghij') || 'q') as terms
         from generate_series(0, 499) g, generate_series(1, 40) group by g)
-      insert into search_passages (page, format, number, path, text, length, terms, times)
-      select p.id, ${PASSAGE_FORMAT}, n, array[p.title], 'Im Lager wird gebucht.', 40,
+      insert into search_passages (page, format, number, path, heading, text, length, terms, times)
+      select p.id, ${PASSAGE_FORMAT}, n, array[p.title], 0, 'Im Lager wird gebucht.', 40,
         array_append(w.terms, 'ek-' || p.id * 10 + n), array_fill(1, array[cardinality(w.terms) + 1])
       from knowledge_pages p cross join generate_series(0, 9) n join words w on w.g = (p.id * 10 + n) % 500`,
     sql`create index search_passages_terms_idx on search_passages using gin (terms) with (fastupdate = off)`,
@@ -77,8 +78,9 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
       expect(performance.now() - begin, query).toBeLessThan(1000);
       return answer;
     };
+    /** No word inside another one, as in a language most are not. */
     const word = (at: number) =>
-      `wort${[...String(at)].map((digit) => "abcdefghij"[Number(digit)]).join("")}`;
+      `x${[...String(at)].map((digit) => "abcdefghij"[Number(digit)]).join("")}q`;
     // Looks once whether every page has its passages.
     await ask(word(1));
     const [code] = (await ask("ek-10011")).pages.hits;
@@ -86,5 +88,13 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
     expect((await ask([0, 1, 2].map(word).join(" "))).pages.hits).toHaveLength(20);
     const question = Array.from({ length: 25 }, (_, at) => word(at * at)).join(" ");
     expect((await ask(`${question} ek-10011`)).pages.hits[0]?.title).toBe("Seite 1001");
+    // As much as fits into one search, all of it there: nobody holds up the others with it.
+    const full = (of: (at: number) => string) => {
+      let text = "";
+      for (let at = 0; text.length + 12 < KNOWLEDGE_QUERY_LENGTH_MAX; at++) text += `${of(at)} `;
+      return text;
+    };
+    await ask(full(word));
+    await ask(full((at) => `ek-${10010 + at}`));
   });
 });

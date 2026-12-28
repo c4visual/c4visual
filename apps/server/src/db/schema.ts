@@ -45,6 +45,7 @@ import {
   type KnowledgeReport,
   type KnowledgeSiteClosed,
   MAIL_KINDS,
+  type MediaWikiRun,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
   PICTURE_PURPOSES,
@@ -59,6 +60,7 @@ import {
   type ProfileColours,
   READER_REPORT_KINDS,
   READER_REPORT_STATES,
+  type SiteLicence,
   type TestCaseDraftResult,
   type TestCaseDraftSubject,
   THEME_PREFERENCES,
@@ -1033,6 +1035,14 @@ export const knowledgeSites = pgTable("knowledge_sites", {
   pictures: boolean("pictures").notNull(),
   /** Seconds between two requests, as the look found it. */
   pause: integer("pause").notNull(),
+  /** How a MediaWiki is read; empty: the site is none. */
+  mediaWiki: jsonb("media_wiki").$type<MediaWikiRun>(),
+  /** What the site said about its rights in this reading; the one of the state in use is for the next one to compare. */
+  licence: jsonb("licence").$type<SiteLicence>(),
+  /** Of a MediaWiki: its list has come to its end. Before that a missing article means nothing. */
+  isListed: boolean("is_listed").notNull().default(false),
+  /** Articles whose revision is that of the state in use are not asked for again. */
+  onlyChanged: boolean("only_changed").notNull().default(false),
   /** Somebody stopped it; otherwise it came to a stop by itself. */
   byPerson: boolean("by_person").notNull().default(false),
   /** What the site said that ended it. */
@@ -1052,6 +1062,9 @@ export const knowledgeSitePages = pgTable(
     address: text("address").notNull(),
     place: bigint("place", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
     isDone: boolean("is_done").notNull().default(false),
+    /** Of an article of a MediaWiki, as its list has them. */
+    pageId: bigint("page_id", { mode: "number" }),
+    revision: text("revision"),
   },
   (table) => [
     primaryKey({ columns: [table.state, table.key] }),
@@ -1162,17 +1175,16 @@ export const knowledgeTables = pgTable(
     name: text("name").notNull(),
     columns: jsonb("columns").$type<readonly DictionaryColumn[]>().notNull(),
     columnCount: integer("column_count").notNull(),
-    /** Its name and the names of its columns as the search compares them, and which of them are keys. */
+    /** Its name as the search compares it, the names of its columns, each between two line breaks, and which of them are keys. */
     foldedName: text("folded_name").notNull(),
-    foldedColumns: text("folded_columns").array().notNull(),
+    foldedNames: text("folded_names").notNull(),
     foldedKeys: text("folded_keys").array().notNull(),
+    /** The descriptions of its columns the same way, a line each. */
+    foldedTexts: text("folded_texts").notNull(),
     /** The SHA-256 of the columns: a table with another one has changed. */
     fingerprint: text("fingerprint").notNull(),
   },
-  (table) => [
-    index("knowledge_tables_source_idx").on(table.source),
-    index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
-  ],
+  (table) => [index("knowledge_tables_source_idx").on(table.source)],
 );
 
 /** The tables of a state. */

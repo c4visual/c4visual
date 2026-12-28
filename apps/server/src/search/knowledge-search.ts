@@ -33,7 +33,7 @@ import {
   searchWords,
 } from "../documents/search-text.ts";
 import { ApiProblem } from "../errors.ts";
-import { findTables } from "../knowledge/dictionary.ts";
+import { findTables } from "../knowledge/dictionary-search.ts";
 import type { SourceRow, StateRow } from "../knowledge/rows.ts";
 import { asksForAi, type KnowledgeReader } from "../knowledge/sources.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";

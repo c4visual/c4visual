@@ -129,6 +129,14 @@ export function registerKnowledgeRoutes(
   addContractRoute(app, API.dictionaryTable, ({ params, query }, request) =>
     sources.table({ principal: principalOf(request) }, params.id, params.table, {
       prepared: query.prepared !== undefined,
+      ref: query.ref,
+    }),
+  );
+
+  addContractRoute(app, API.dictionaryDifferences, ({ params, query }, request) =>
+    sources.differences({ principal: principalOf(request) }, params.id, {
+      prepared: query.prepared !== undefined,
+      ref: query.ref,
     }),
   );
 
@@ -184,7 +192,7 @@ export function registerKnowledgeRoutes(
   );
 
   addContractRoute(app, API.startKnowledgeSite, ({ params, body }, request) =>
-    sites.start(principalOf(request), transportOf(request), params.id, body.look),
+    sites.start(principalOf(request), transportOf(request), params.id, body),
   );
 
   addContractRoute(app, API.pauseKnowledgeSite, ({ params }) => sites.pause(params.id));

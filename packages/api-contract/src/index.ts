@@ -588,13 +588,17 @@ export {
 } from "./knowledge-container";
 export {
   DICTIONARY_EXAMPLES,
+  DICTIONARY_FOUND,
   DICTIONARY_HITS,
   DICTIONARY_LIMITS,
   DICTIONARY_MATCHES,
+  DICTIONARY_PART_LENGTH,
   DICTIONARY_PROBLEMS,
   DICTIONARY_UNREAD_CODES,
   DictionaryBatch,
   DictionaryColumn,
+  DictionaryDifferencesQuery,
+  DictionaryDifferencesResponse,
   DictionaryHit,
   type DictionaryProblem,
   DictionaryReport,
@@ -603,7 +607,9 @@ export {
   DictionarySummary,
   DictionaryTable,
   DictionaryTableKey,
+  DictionaryTableMatch,
   DictionaryTableParams,
+  DictionaryTableQuery,
   DictionaryTableResponse,
   DictionaryUnread,
 } from "./knowledge-dictionary";
@@ -652,6 +658,7 @@ export {
   KnowledgeTableHit,
 } from "./knowledge-search";
 export {
+  isPageOfReading,
   isPageOfSite,
   KNOWLEDGE_FETCH_FAILURES,
   KNOWLEDGE_SITE_ENDS,
@@ -663,8 +670,12 @@ export {
   KnowledgeSiteProgress,
   KnowledgeSiteResponse,
   LookAtKnowledgeSiteRequest,
+  MediaWikiChoice,
+  MediaWikiLooked,
+  MediaWikiRun,
   SITE_BATCH_LIMITS,
   SiteBatch,
+  SiteLicence,
   SiteLookBatch,
   SiteNext,
   StartKnowledgeSiteRequest,

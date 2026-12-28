@@ -540,6 +540,27 @@
       "when": 1798486189620,
       "tag": "0076_knowledge_gone_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798488402902,
+      "tag": "0077_knowledge_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798489958773,
+      "tag": "0078_knowledge_media_wiki",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798492464642,
+      "tag": "0079_search_passages",
+      "breakpoints": true
     }
   ]
 }

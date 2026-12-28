@@ -41,15 +41,15 @@ redistribute it freely. Dependencies must not restrict that.
 
 ## Update 2026-12-28 (model files and texts from outside)
 
-[ADR-0053](0053-knowledge-base-about-the-systems.md), #657. The policy spoke of dependencies only. Search by meaning, if the
-measurements of #658 decide for it, would ship the file of a small model, and the knowledge base holds texts of others.
+[ADR-0053](0053-knowledge-base-about-the-systems.md), #657. The policy spoke of dependencies only. Search by
+meaning, for which the measurements of #658 decided, will ship the file of a small model, and the knowledge base holds texts of others.
 
 - **A model file that ships needs a licence of the list above,** for its weights and its word list as well as for the code that
   runs it. A licence that restricts the use, the field or the size of the company is not on the list, whatever the model calls
   itself.
 - **It is handled like a dependency:** fetched when the image is built, from a fixed place and by checksum, named in the
   third-party notices and the list of components. It is never fetched by a running install.
-- **Which model, or none,** is not decided here. #658 measures only candidates under MIT and Apache-2.0; when one ships, #665
-  names it here.
+- **Which model** is decided in [ADR-0053 §11](0053-knowledge-base-about-the-systems.md#11-what-the-measurements-decided), under Apache-2.0;
+  when it ships, #665 names it here.
 - **Texts a company brings in are no dependency.** C4visual ships none of them, and the company answers for its right to keep a
   copy (ADR-0053 §6). Whatever the project ships as an example is invented.

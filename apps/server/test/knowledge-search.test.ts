@@ -4,6 +4,9 @@ import { KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
+import { searchTerms, searchTotals } from "../src/db/schema.ts";
+import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
+import { documentsOf } from "../src/search/passage-index.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -43,7 +46,17 @@ async function world() {
     await w.prepare(id, [batch(pages)]);
     expect((await w.use(id)).status).toBe(200);
   };
-  return { ...w, search, titles, inUse, bring };
+  const commit = async (files: Readonly<Record<string, string>>) => {
+    const workspace = await GitWorkspace.open(w.server.repoPath);
+    await workspace.commit({
+      ref: "main",
+      expectedParent: await workspace.resolve("main"),
+      changes: { upsert: new Map(Object.entries(files)) },
+      author: { name: "Jörg", email: "joerg@example.invalid" },
+      message: "x",
+    });
+  };
+  return { ...w, search, titles, inUse, bring, commit };
 }
 
 const ERP = {
@@ -65,6 +78,7 @@ test("finds a page by other forms of its words, by its codes and by parts of wor
   expect(hit).toMatchObject({
     title: "Bestellung freigeben",
     path: ["Bestellung freigeben", "Meldung EK-2140"],
+    heading: 1,
     sourceName: "Handbuch",
     element: "element:erp",
     version: "24",
@@ -152,6 +166,61 @@ test("a token gets only what is open to an AI, however good the other hits are",
   expect(await w.titles("Lager", {}, token)).toEqual(["Halle"]);
 });
 
+test("a token cannot tell from its hits what a closed source holds", async () => {
+  const w = await world();
+  await w.inUse("Offen", { Presse: "KX-999 und die Bestellfreigabe" }, { ai: true });
+  const token = await w.token();
+  const ask = async () => [
+    // A code that stands nowhere it may look is found by its parts, wherever else it stands.
+    await w.titles("KX-123 qqa wwb eec rrd", {}, token),
+    // Its one word with „Freigabe“ inside, however many commoner ones there are.
+    await w.titles("Freigabe", {}, token),
+  ];
+  expect(await ask()).toEqual([["Presse"], ["Presse"]]);
+  const words = Array.from(
+    { length: 40 },
+    (_, at) => `Sorte${"abcdefghij"[at % 10]}${"klmn"[Math.floor(at / 10)]}freigabe`,
+  );
+  await w.inUse("Geheim", {
+    ...Object.fromEntries(Array.from({ length: 3 }, (_, at) => [`Liste ${at}`, words.join(" ")])),
+    Code: "KX-123 qqa",
+  });
+  expect(await ask()).toEqual([["Presse"], ["Presse"]]);
+});
+
+test("words of a page that has gone stand nowhere any more", async () => {
+  const w = await world();
+  const id = await w.inUse("Handbuch", { A: "Fernschreiber KX-123" });
+  await w.inUse("Anderes", { B: "Drucker" });
+  const { passageIndex } = w.server.app;
+  await passageIndex.sweep();
+  const words = async () => (await w.server.db.select().from(searchTerms)).map(({ term }) => term);
+  expect(await words()).toContain("kx-123");
+  await w.call(w.expert, "DELETE", id);
+  await new KnowledgeTidy({ db: w.server.db, pictures: { drop: async () => {} } as never }).run();
+  await passageIndex.sweep();
+  expect((await words()).filter((word) => /kx|123|fernschreib/.test(word))).toEqual([]);
+  expect(await w.server.db.select().from(searchTotals)).toEqual([
+    expect.objectContaining({ passages: 1 }),
+  ]);
+  expect(await w.titles("Drucker")).toEqual(["B"]);
+});
+
+test("a text that cannot be stored holds up no other, and is found by its title", async () => {
+  const w = await world();
+  const { passageIndex } = w.server.app;
+  const write = vi.spyOn(passageIndex as unknown as { write: () => Promise<void> }, "write");
+  // All together, and then the first one alone.
+  write.mockRejectedValueOnce(new Error("together")).mockRejectedValueOnce(new Error("alone"));
+  await w.inUse("Handbuch", { Anfang: "Fernschreiber", Ende: "Drucker" });
+  await passageIndex.sweep();
+  write.mockRestore();
+  expect(await w.titles("Drucker")).toEqual(["Ende"]);
+  expect(await w.titles("Fernschreiber")).toEqual([]);
+  expect(await w.titles("Anfang")).toEqual(["Anfang"]);
+  expect(w.server.logs.join("")).toContain("a text is not searchable");
+});
+
 test("only what is in use is found: not the next edition, not the last one, nothing of a deleted source", async () => {
   const w = await world();
   const id = await w.inUse("Handbuch", { Alt: "Fernschreiber", Bleibt: "Drucker" });
@@ -172,16 +241,7 @@ test("only what is in use is found: not the next edition, not the last one, noth
 
 test("documents on main stand in their own layer, with where they stand and their state", async () => {
   const w = await world();
-  const workspace = await GitWorkspace.open(w.server.repoPath);
-  const commit = async (files: Readonly<Record<string, string>>) =>
-    workspace.commit({
-      ref: "main",
-      expectedParent: await workspace.resolve("main"),
-      changes: { upsert: new Map(Object.entries(files)) },
-      author: { name: "Jörg", email: "joerg@example.invalid" },
-      message: "x",
-    });
-  await commit({
+  await w.commit({
     "catalog/hilfe.c4v":
       'system crm "CRM" {\n  category crm\n}\n' +
       'document erp_hilfe "Hilfe zum ERP" {\n  kind system_guide\n  file "erp.md"\n  describes erp\n}\n' +
@@ -206,11 +266,29 @@ test("documents on main stand in their own layer, with where they stand and thei
   const near = await w.search("Drucker", { element: "element:erp.pps", layers: ["documents"] });
   expect(near.documents.hits.map(({ document }) => document)).toEqual(["document:erp_hilfe"]);
   expect(near.pages).toEqual({ hits: [], more: false });
+});
 
-  // What a commit changes is found by the next search, and the text before it no more.
-  await commit({ "catalog/crm.md": "Der Plotter am Empfang.\n" });
-  expect((await w.search("Besuchsberichte")).documents.hits).toEqual([]);
-  expect((await w.search("Plotter")).documents.hits).toHaveLength(1);
+test("each of two documents with one text is found by its own name, and a renamed one gets new passages", async () => {
+  const w = await world();
+  const guide = (id: string, name: string, file: string) =>
+    `document ${id} "${name}" {\n  kind system_guide\n  file "${file}"\n  describes erp\n}\n`;
+  await w.commit({
+    "catalog/zwei.c4v": guide("eins", "Kurzhilfe", "a.md") + guide("zwei", "Leitfaden", "b.md"),
+    "catalog/a.md": "Ein Text.\n",
+    "catalog/b.md": "Ein Text.\n",
+  });
+  const { hits } = (await w.search("Leitfaden")).documents;
+  expect(hits.map(({ document, path }) => [document, path])).toEqual([
+    ["document:zwei", ["Leitfaden"]],
+  ]);
+  const document = { kind: "document", key: "document:zwei", content: "c", file: "b.md" };
+  const ownersOf = (name: string) => [
+    ...documentsOf({
+      commit: "x",
+      result: { model: { elements: { "document:zwei": { ...document, name } } } },
+    } as never).keys(),
+  ];
+  expect(ownersOf("Leitfaden")).not.toEqual(ownersOf("Neubegriff"));
 });
 
 test("a table of the dictionary by the code in a question or by the name somebody typed", async () => {
