@@ -41,7 +41,7 @@ export type PageAnswer<Page> =
   | { readonly leftOut: LeftOut; readonly again?: true };
 
 export interface SiteOptions<Page extends ReadPage> {
-  readonly client: Pick<WebClient, "get">;
+  readonly client: Pick<WebClient, "get" | "isAllowed">;
   readonly pace: Pace;
   /** Reads the HTML of a page in the process that is closed off; throws {@link PageUnread} when it cannot. */
   readonly read: (
@@ -248,6 +248,15 @@ export class Site<Page extends ReadPage> {
     if (ms > LONGEST_PAUSE_MS) return false;
     this.#options.pace.rest(ms);
     return true;
+  }
+
+  /** The hosts of these addresses that this install may not read from. */
+  notAllowed(addresses: readonly string[]): string[] {
+    // An `http` address is not asked for either, but its host may be on the list already.
+    const others = addresses
+      .map((address) => new URL(address.replace(/^http:/, "https:")))
+      .filter(({ href }) => !this.#options.client.isAllowed(href));
+    return [...new Set(others.map(({ host }) => host))].sort();
   }
 
   /** The bytes of a picture, or why there are none. It never ends the run: a page is worth reading without it. */

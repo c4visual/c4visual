@@ -684,6 +684,7 @@ test("the package exports exactly the documented runtime API", () => {
     "PictureAction",
     "PictureFile",
     "PictureHash",
+    "PictureHost",
     "PictureListKind",
     "PictureParams",
     "PicturePurpose",

@@ -4,6 +4,7 @@ import {
   type KnowledgeSiteLooked,
   type KnowledgeSiteParameters,
   type MediaWikiLooked,
+  PictureHost,
   type SiteBatch,
   type SiteJobParameters,
 } from "@c4visual/api-contract";
@@ -55,9 +56,8 @@ export async function siteLook(
     // As the reading will follow it: another folder would bring nothing. A MediaWiki is read as a whole, and leads from one spelling of a title to the right one.
     if (page.head.mediaWiki === undefined && !isOf(reading)(answer.address))
       return await context.batch({ closed: "no-page" });
-    const mediaWiki =
-      (await lookAtMediaWiki(site, page.head.mediaWiki, () => now() < until)) ??
-      pagesOfWiki(answer.address, page);
+    const wiki = await lookAtMediaWiki(site, page.head.mediaWiki, () => now() < until);
+    const mediaWiki = wiki?.mediaWiki ?? pagesOfWiki(answer.address, page);
     const about = {
       title: page.title,
       licences: page.head.licences.filter(
@@ -65,6 +65,10 @@ export async function siteLook(
       ),
       pause: Math.min(3600, Math.max(1, site.robots.pauseSeconds ?? 1)),
       reservations: site.hasAskedReservations,
+      pictureHosts: site
+        .notAllowed([...page.pictures, ...(wiki?.stores ?? [])])
+        .filter((host) => PictureHost.safeParse(host).success)
+        .slice(0, 10),
       mediaWiki,
     };
     if (mediaWiki?.way === "interface") {
@@ -130,13 +134,15 @@ export async function readSite(
       context,
       tools,
     );
+    const shown = pictures ? new Pictures(site, context, step, now) : undefined;
     if (isByInterface) {
       const first = await site.page(parameters.start);
       if ("leftOut" in first)
         throw new SiteClosed(first.leftOut === "forbidden" ? "robots" : "unreachable");
-      return await readMediaWiki(mediaWiki, parameters, { context, tools, site, step });
+      // Before the first article there are five questions, and with long pauses these take ten minutes.
+      await step.tell();
+      return await readMediaWiki(mediaWiki, parameters, { context, tools, site, step, shown });
     }
-    const shown = pictures ? new Pictures(site, context, step, now) : undefined;
     /** Of a MediaWiki, what the name already says: no talk page is fetched to learn that it is one. */
     const wantedOf = (addresses: readonly string[]) =>
       mediaWiki === null || mediaWiki.articles === null

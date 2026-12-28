@@ -1,4 +1,10 @@
-import type { InventedMediaWiki } from "../invented-media-wiki";
+import { type InventedMediaWiki, shows } from "../invented-media-wiki";
+
+/** A form without a word in it. */
+const PICTURE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAWgAAACWCAIAAAB8aIVfAAACAElEQVR42u3dsQ2AIBRFUTZiDyZiCCdxKEsHsNFYGRsrGxKV/HiSM4GR2/FIuVSAJsknAIQDEA5AOADhAIQDQDgA4QCEAxAOQDgAhAMQDkA4AOEAhANAOADhAIQDEA5AOICfh2PddoAmwgEIByAcgHAAwgEIB4BwAMIBCAcgHIBwAAgHIByAcADCAQgHgHAAvcJRhxEISjiAaOGY5gUIRDgA4QCEAxAO4QDhEA4QDuEAhAMQDkA4hAOEQzhAOIQDEA5AOADhAIRDOEA4hAMQDiB6OADTgcIBwuF5BMC7KoBwAMIBCAeAcADCAQgHIByAcAAIByAcgHAAwgEIx8nFZN64so1wIBwIx104DLHx7CwdwoFwIBzCgXAgHAgHwoFwIBwIB8KBcCAcwoFwCIdwIBwIB8KBcCAcCAfCgXCAcAiHcCAcCAfCgXAgHAgHwoFwIBxOl3CYDsR0IMKBcNAvHIBwAAgHIByAcADCAQgHgHAAwgEIByAcgHAACAcgHIBwAMIBCAdElUvlIhwgHMIBwiEcIBzCAcIhHP4nhEM4hAOEQzhAOIQDhEM4QDiEA4RDOIQDhEM4QDiEA4RDOEA4hAOEQziEA+HQC+EA4RAOEA7hAOEQDhAO4RAOhEM4hAP4jnAAwgEIByAcgHAAwgEgHIBwAMIBCAcgHADCAQgH0M0BGYSl4dOzXtYAAAAASUVORK5CYII=",
+  "base64",
+);
 
 /** An invented wiki about an invented system, by path. */
 export const WIKI: Readonly<
@@ -22,10 +28,7 @@ export const WIKI: Readonly<
   ),
   "/images/order.png": {
     type: "image/png",
-    body: Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-      "base64",
-    ),
+    body: PICTURE,
   },
 };
 
@@ -40,11 +43,16 @@ export const MEDIA_WIKI = {
     },
     {
       ...{ id: 2, title: "Bestellung", revision: 7 },
-      html: "<p>Eine Bestellung legt der Einkauf an. Freigeben darf sie, wer das Recht <code>BST-FREI</code> hat.</p>",
+      html: `<p>Eine Bestellung legt der Einkauf an. Freigeben darf sie, wer das Recht <code>BST-FREI</code> hat.</p>${shows("Maske_1.png")}${shows("Logo.png")}`,
+      files: ["Maske_1.png", "Logo.png"],
     },
     { id: 3, title: "Bestellung/en", language: "en", html: "<p>Purchasing creates an order.</p>" },
     { id: 4, title: "Auftrag", redirect: "Bestellung" },
     { id: 5, title: "Diskussion:Bestellung", nameSpace: 1, html: "<p>Nur Gerede.</p>" },
+  ],
+  files: [
+    { name: "Maske_1.png", bytes: PICTURE, about: { LicenseShortName: "CC BY 4.0" } },
+    { name: "Logo.png", bytes: PICTURE, about: { LicenseShortName: "Logo", NonFree: "true" } },
   ],
 } satisfies InventedMediaWiki;
 

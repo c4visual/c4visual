@@ -121,6 +121,37 @@ describe("addresses", () => {
     expect(page.links).toEqual(["https://b.example/c/d", "https://e.example/"]);
   });
 
+  test("the rights to a picture stand below it, and behind it in a text", () => {
+    const of = (html: string) => {
+      const [one] = body(html).pictures as [string];
+      return body(html, {
+        pictures: new Map([[one, HASH]]),
+        credits: new Map([
+          [one, { text: "CC [BY] 4.0", address: "https://x.example/Datei:A_(1).png" }],
+        ]),
+      }).text;
+    };
+    const credit = "[CC \\[BY\\] 4.0](https://x.example/Datei:A_%281%29.png)";
+    const picture = `![A](picture:${HASH})`;
+    const img = '<img src="/a.png" alt="A">';
+    expect(of(`<p>${img}</p>`)).toBe(`${picture}\\\n${credit}\n`);
+    expect(of(`<p> ${img}<br>Maske</p>`)).toBe(`${picture}\\\n${credit}\\\nMaske\n`);
+    expect(of(`<p>Mit ${img} speichern</p>`)).toBe(`Mit ${picture} ${credit} speichern\n`);
+    expect(of(`<h2>Maske ${img}</h2><p>B</p>`)).toBe(`## Maske\n\n${picture}\\\n${credit}\n\nB\n`);
+    expect(of(`<ul><li>${img}</li></ul>`)).toContain(credit);
+    expect(
+      of(`<table><tr><th>K</th><th>L</th></tr><tr><td>${img}</td><td>1</td></tr></table>`),
+    ).toContain(`| ${picture} ${credit} |`);
+    // One that did not come has nothing to say.
+    expect(
+      body(`<p>${img}</p><p>B</p>`, {
+        credits: new Map([
+          ["https://wiki.example.com/a.png", { text: "x", address: "https://x.example/" }],
+        ]),
+      }).text,
+    ).toBe("B\n");
+  });
+
   test("pictures by their address, also those that load late; what only counts readers is none", () => {
     const html =
       '<p>a <img src="b.png" alt="Bild [1]"> <img src="data:image/gif;base64,R0" data-src="/c.png"> <img src="t.gif" width="1" height="1"> <img src="data:image/png;base64,AA" alt="x"></p>';

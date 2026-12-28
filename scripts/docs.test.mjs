@@ -521,6 +521,7 @@ describe("Expert tools guide", () => {
       "COMPARE_TOOL_NAMES",
       "COMMENT_TOOL_NAMES",
       "REPORT_TOOL_NAMES",
+      "KNOWLEDGE_TOOL_NAMES",
       "WRITE_TOOL_NAMES",
     ].flatMap((name) => constNames("packages/mcp/src/tools/tool.ts", name));
     expect(tools.length).toBeGreaterThan(10);
