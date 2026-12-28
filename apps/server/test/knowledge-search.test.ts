@@ -167,19 +167,6 @@ test("in a version stand only the sources of its own systems, and they take no p
   expect(await seen({})).toMatchObject({ lifecycles: [null], documents: 1, systems: both });
   // For a system the version lacks there is nothing.
   expect(await seen({ ref: "main", element: "element:crm" })).toMatchObject({ titles: [] });
-  // A closed source of a system the version lacks was not left out of it.
-  const reader = { principal: { userId: "u", role: "viewer", tokenId: "t" } } as never;
-  const leftOut = async (ref?: string) =>
-    (
-      await w.server.app.knowledgeSearch.search(
-        reader,
-        { queries: ["Lager"], limit: 5, ...(ref === undefined ? {} : { ref }) },
-        "u",
-      )
-    ).leftOut.map(({ name }) => name);
-  expect(await leftOut("main")).toEqual(["ERP"]);
-  expect(await leftOut()).toEqual(["CRM", "ERP"]);
-
   const unknown = await w.call(w.viewer, "POST", "/api/v1/knowledge/search", {
     queries: ["Lager"],
     ref: "scenario/keins",
@@ -206,17 +193,14 @@ test("a token gets only what is open to an AI, however good the other hits are",
   expect(answer.systems).toEqual([{ element: "element:erp", hits: 1 }]);
   expect(JSON.stringify(answer)).not.toContain("Geheim");
 
-  // The server itself learns which source had one, and an AI client of a login session counts as a token.
-  const { knowledgeSearch } = w.server.app;
+  // An AI client of a login session counts as a token.
   const reader = {
     principal: { userId: w.expert.userId, role: "expert", tokenId: null },
     ai: true,
   } as const;
+  const { knowledgeSearch } = w.server.app;
   const found = await knowledgeSearch.search(reader, { queries: ["Lager"], limit: 20 }, "x");
-  expect(found.leftOut).toEqual([{ id: closed, name: "Geheim" }]);
-  expect(
-    (await knowledgeSearch.search(reader, { queries: ["Halle"], limit: 20 }, "x")).leftOut,
-  ).toEqual([]);
+  expect(found.pages.hits.map(({ title }) => title)).toEqual(["Halle"]);
 
   // Both answers hold at once.
   await w.call(w.expert, "PUT", `${closed}/ai`, { ai: true });

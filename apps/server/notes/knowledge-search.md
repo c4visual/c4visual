@@ -35,8 +35,8 @@ its forms together. Up to four words are taken as typed names: they are also loo
 joined with those of the question (`unnest`): looking each one up in the array took five times as long and grew with every word.
 
 **Filters come before the order:** sources in use, near the element (a system with its modules, a module with its system, by the key alone, so a system that
-exists only in a scenario works too), the systems of the version when the request names one with `ref`, and for a token or AI client only those with a "yes". `leftOut` names closed sources that would have been among the first hits. It is
-for the server's own use: a client may learn the name of a source, not that it had a hit. **Nothing may depend on whether a word stands in a source the reader may not see:** parts of a code are
+exists only in a scenario works too), the systems of the version when the request names one with `ref`, and for a token or AI client only those with a "yes". Nothing is looked for in the closed ones, not even to say
+that one had a hit: how long a search takes would tell of it. **Nothing may depend on whether a word stands in a source the reader may not see:** parts of a code are
 always looked for, not only when the whole code stands nowhere. What remains: how rare a word is counts over everything, so a closed source can change the order of two open pages.
 
 **The index has to be used.** PostgreSQL takes the comparison of two lists of words (`&&`) for as cheap as that of two numbers and would rather read all passages, which takes seconds. So the
@@ -53,7 +53,7 @@ What the container says of its model (`ready`, `memory`, `busy`, `broken`) is wh
 see are compared, so nothing about a closed source shows.
 
 **One list of the two:** pages with a code first, then by turns one found by meaning and one found by words, meaning first. Several queries are joined after that. The passage with the words is shown when a page has both. `weak`
-is a hit that only meaning found, with a nearness below 0.40: 2 of 77 right first hits, and 8 of 10 questions that nothing answered. Weak hits count for no system and name no closed source, since something is always the nearest. While many passages still lack
+is a hit that only meaning found, with a nearness below 0.40: 2 of 77 right first hits, and 8 of 10 questions that nothing answered. Weak hits count for no system, since something is always the nearest. While many passages still lack
 their numbers `by` is "meaning" all the same: the rest is found by words.
 
 **One at a time,** in a line of its own beside that of „Anleitungen“; the visitors of a public demo queue by address.

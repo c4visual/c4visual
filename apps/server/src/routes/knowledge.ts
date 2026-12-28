@@ -53,14 +53,13 @@ export function registerKnowledgeRoutes(
   // Never logs its body, and neither does anything it calls: what people search for is theirs.
   addContractRoute(app, API.searchKnowledge, async ({ body }, request) => {
     const { userId, visitor } = requireAuth(request);
-    const { answer } = await deps.search.search(
+    return deps.search.search(
       { principal: principalOf(request) },
       body,
       // The visitors of a public demo are one user: they queue by address, as their request limit counts.
       visitor === true ? `visitor:${clientKey(request.ip)}` : userId,
       () => request.raw.socket?.destroyed === true,
     );
-    return answer;
   });
 
   const indexed = async () => ({

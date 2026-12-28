@@ -75,7 +75,7 @@ const MEANING_MS = 700;
 const NEAR = 0.4;
 /** Codes of one search that put a page in front; each is one more look at every candidate. */
 const CODES_MAX = 5;
-/** Names of one search that are looked up in the dictionaries. */
+/** Names that are looked up in the dictionaries, or one of each search when there are more searches. */
 const NAMES_MAX = 3;
 
 interface Term {
@@ -122,12 +122,6 @@ export interface KnowledgeSearchDeps {
   readonly waitMs?: number;
 }
 
-export interface KnowledgeSearchResult {
-  readonly answer: KnowledgeSearchResponse;
-  /** Sources with a good hit that are not open to this reader. For the server's own use: a client learns their names, not that they had one. */
-  readonly leftOut: readonly { readonly id: string; readonly name: string }[];
-}
-
 export class KnowledgeSearch {
   private readonly deps: KnowledgeSearchDeps;
   private readonly db: Database;
@@ -145,7 +139,7 @@ export class KnowledgeSearch {
     request: KnowledgeSearchRequest,
     user: string,
     isGone: () => boolean = () => false,
-  ): Promise<KnowledgeSearchResult> {
+  ): Promise<KnowledgeSearchResponse> {
     const queries = request.queries.filter((query) => query.trim() !== "");
     if (queries.length === 0) {
       // A page asks for nothing when its search field opens.
@@ -175,7 +169,7 @@ export class KnowledgeSearch {
     { queries, element, layers, limit }: KnowledgeSearchRequest,
     numbers: readonly Int8Array[] | null,
     version: CompiledRef | undefined,
-  ): Promise<KnowledgeSearchResult> {
+  ): Promise<KnowledgeSearchResponse> {
     const main = await this.deps.models().getCompiled("main");
     const complete = await this.deps.index.fill(main, FILL_MS);
     const plans: Plan[] = [];
@@ -197,9 +191,8 @@ export class KnowledgeSearch {
         : NO_HITS;
     const tables = wants("tables") ? await this.tables(queries, open, model, limit) : NO_HITS;
     const pages = wants("pages") ? await this.pages(plans, open, model, limit) : NO_PAGES;
-    const leftOut = open.length < all.length ? await this.leftOut(plans, queries, all, limit) : [];
     const by = plans.some((plan) => plan.numbers !== null) ? "meaning" : "words";
-    return { answer: { documents, tables, ...pages, complete, by }, leftOut };
+    return { documents, tables, ...pages, complete, by };
   }
 
   // -------------------------------------------------------------------------------------------------- the words
@@ -598,43 +591,16 @@ export class KnowledgeSearch {
         (model === undefined || Object.hasOwn(model.elements, source.element)),
     );
   }
-
-  /** The closed sources that would have been among the first hits of a person. */
-  private async leftOut(
-    plans: readonly Plan[],
-    queries: readonly string[],
-    all: readonly LiveSource[],
-    limit: number,
-  ): Promise<{ id: string; name: string }[]> {
-    const found = new Set<string>();
-    for (const { source, state } of all)
-      if (source.kind === "dictionary" && !source.ai)
-        for (const name of namesOf(queries))
-          if ((await findTables(this.db, state.id, name)).tables.length > 0) found.add(source.id);
-    const states = all
-      .filter(({ source }) => source.kind !== "dictionary")
-      .map(({ state }) => state.id);
-    const pages = (await this.ranked(plans, { kind: "page", states }))
-      .slice(0, limit)
-      .filter(({ weak }) => !weak)
-      .map(({ owner }) => Number(owner));
-    if (pages.length > 0)
-      for (const { source } of await this.db
-        .selectDistinct({ source: knowledgePages.source })
-        .from(knowledgePages)
-        .where(inArray(knowledgePages.id, pages)))
-        found.add(source);
-    return all.flatMap(({ source: { id, name, ai } }) =>
-      !ai && found.has(id) ? [{ id, name }] : [],
-    );
-  }
 }
 
 const NO_HITS = { hits: [], more: false };
 const NO_PAGES = { pages: NO_HITS, systems: [] };
-const NOTHING: KnowledgeSearchResult = {
-  answer: { documents: NO_HITS, tables: NO_HITS, ...NO_PAGES, complete: true, by: "words" },
-  leftOut: [],
+const NOTHING: KnowledgeSearchResponse = {
+  documents: NO_HITS,
+  tables: NO_HITS,
+  ...NO_PAGES,
+  complete: true,
+  by: "words",
 };
 
 /**
@@ -688,9 +654,9 @@ function factsOf(source: SourceRow, model: CompanyModel | undefined) {
   };
 }
 
-/** What of the searches may be the name of a table or a column: the codes of a question, or the few words somebody typed. */
-function namesOf(queries: readonly string[]): string[] {
-  const names = queries.flatMap((query) => {
+/** What of the searches may be the name of a table or a column: the codes of a question, or the few words somebody typed. One of each search before a second of any. */
+export function namesOf(queries: readonly string[]): string[] {
+  const names = queries.map((query) => {
     const codes = codesOf(query);
     if (codes.length > 0)
       return codes.flatMap((code) =>
@@ -704,7 +670,10 @@ function namesOf(queries: readonly string[]): string[] {
       .trim();
     return words.length > 0 && words.length <= TYPED_WORDS ? [typed] : [];
   });
-  return [...new Set(names)].slice(0, NAMES_MAX);
+  const inTurn = [0, 1].flatMap((turn) =>
+    names.flatMap((all) => (turn === 0 ? all.slice(0, 1) : all.slice(1))),
+  );
+  return [...new Set(inTurn)].slice(0, Math.max(NAMES_MAX, queries.length));
 }
 
 function excerptOf(plain: string): SearchPiece[] {
