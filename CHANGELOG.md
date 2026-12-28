@@ -37,15 +37,25 @@ existing files.
 
 ## Unreleased
 
+## [0.6.1] - 2026-12-28
+
 ### Upgrade notes
 
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Before the upgrade, check who holds the KeyUser role, since it now approves documents, and tell your KeyUsers and the works council about readers' reports; with mail switched on, tell them about the new mails too and check that the KeyUsers have an email address (entries below). Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Before the upgrade, check who holds the KeyUser role, since it now approves documents, and tell your KeyUsers and the works council about readers' reports; with mail switched on, tell them about the new mails too and check that the KeyUsers have an email address (entries below). Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (second entry below)
 
 ### Changed
 
+- **A department approves its own documents, so KeyUsers gain a right with this upgrade.** A KeyUser may now merge a
+  proposal, decline it or ask back when it changes nothing but work instructions and test cases of their own department, on `main`
+  and in a scenario, whoever wrote it. The text then reads „Freigegeben von …“ instead of „Übernommen von …“. Everything else
+  stays with Experts and admins: a proposal that also changes a process, a drawing, a comment in the file, the catalog or another
+  department, one made from a scenario, and one with a conflict. The server decides this from the files the merge would change.
+  Only a login session counts, never an API token, MCP or a git push. Experts and admins keep every right they
+  have. Whoever should not approve texts must not hold the KeyUser role for that department
+  ([Security overview](docs/operate/security.md), [ADR-0051](docs/adr/0051-departments-approve-their-own-documents.md)) (#569).
 - **Fewer warnings about missing work instructions.** `C4V-DOC-006` now appears only in departments that have a work
   instruction of their own, a text or a link. Coming from 0.6.0, the warnings of the other departments disappear.
   Coming from 0.5.x, the upgrade itself brings none; a department gets them once it has its first work instruction.
@@ -57,14 +67,6 @@ existing files.
   The page of a process still says when a work instruction is missing. A script that runs `c4visual validate` or
   `c4visual build` with `--max-warnings` can take a lower number. The setting is spec 1.7 of the language; no file
   needs a change (#604).
-- **A department approves its own documents, so KeyUsers gain a right with this upgrade.** A KeyUser may now merge a
-  proposal, decline it or ask back when it changes nothing but work instructions and test cases of their own department, on `main`
-  and in a scenario, whoever wrote it. The text then reads „Freigegeben von …“ instead of „Übernommen von …“. Everything else
-  stays with Experts and admins: a proposal that also changes a process, a drawing, a comment in the file, the catalog or another
-  department, one made from a scenario, and one with a conflict. The server decides this from the files the merge would change.
-  Only a login session counts, never an API token, MCP or a git push. Experts and admins keep every right they
-  have. Whoever should not approve texts must not hold the KeyUser role for that department
-  ([Security overview](docs/operate/security.md), [ADR-0051](docs/adr/0051-departments-approve-their-own-documents.md)) (#569).
 - **Installs with mail switched on: other people get mails about new proposals than before.** When a department can approve a proposal,
   its KeyUsers get the mail, and Experts and admins do not. What a department's only KeyUser proposes still goes to the Experts and admins. Until now KeyUsers got none about proposals of others. Experts and admins get one mail when such a
   proposal runs into a conflict or changes more than documents later, and everything else as before. New is a summary on Mondays, for KeyUsers, Experts and
@@ -85,6 +87,11 @@ existing files.
   ([Upgrade](docs/operate/install.md#upgrade)) (#619).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
 - The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow a moment later, by itself (#569, #630).
+- **The image tag `latest` only ever moves to a higher version.** If the version it names cannot be read, it stays where it is.
+  Before a release is published, its own image and its own VS Code extension have been started once (#634).
+- The help covers work instructions wherever one looks for them: common questions, what to do when a Word file or a picture is refused, a
+  section for Experts on the guides to systems, and for admins what the reports of readers are limited to and what never goes to the AI
+  provider. „Betroffene Dokumente“ and the admin page „Hinweise“ open their own section of it (#618).
 
 ### Added
 
@@ -137,6 +144,8 @@ existing files.
 
 ### Fixed
 
+- **Tidying up pictures keeps those of archived scenarios.** Pictures that only an archived scenario names no longer count as
+  unused: until now an admin could delete them, and the scenario came back without them (#635).
 - **„Word-Dateien einbringen“ no longer takes a file as sent that was never proposed.** When the import was gone on the
   server, for example because the same person had opened three newer ones in other tabs, files that had been refused could leave
   the table under „Vorschläge gesendet“. Now a file leaves it only when the server says that a proposal holds it or that the
@@ -157,6 +166,13 @@ existing files.
   changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
   set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the
   template that a field prints is left out as other paths are.
+- A Word file that is nothing but a picture is refused, no longer proposed as an empty document, when an admin deleted that picture
+  for good before the import was saved. The other files are proposed (#635).
+- The download of all documents leaves out texts over 1 MB, which only a git push can bring and which C4visual does not show either,
+  and names them in `left-out.txt` (#635).
+- Pages with many pictures open faster: a picture the browser already has is no longer read from the database again (#625).
+- A title or a message to IT that somebody changes in Mein Bereich after a proposal could not be sent now goes out with the
+  next try. Until now „Erneut versuchen“ sent the proposal as it was before, without a word (#623).
 
 ## [0.6.0] - 2026-12-27
 
