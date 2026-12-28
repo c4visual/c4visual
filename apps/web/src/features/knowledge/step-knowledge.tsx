@@ -7,7 +7,8 @@ import { LINK_LOOK } from "../documents/document-look";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { knowledgeSourcesQuery } from "./knowledge-data";
-import { hasKnowledgeSources, KNOWLEDGE_ID, useKnowledgeDocuments } from "./knowledge-section";
+import { useKnowledgeDocuments } from "./knowledge-section";
+import { hasKnowledgeSources, KNOWLEDGE_ID } from "./knowledge-section-id";
 
 /** „Wissen zu ERP“ below the documents of a step (#666): the way to everything there is about the system or module it runs in. Nothing where there is nothing. */
 export function StepKnowledge(props: {

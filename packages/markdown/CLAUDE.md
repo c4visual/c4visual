@@ -13,6 +13,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 | `safeHref(address)` | The address of a link that may be opened (`http`, `https`, `mailto`), else `undefined` |
 | `picturesIn(tree)`, `hasContent(line)` | The pictures a tree shows; whether something of a line is to be seen |
 | `cleanForeignText(text)` | A text from outside without what no reader sees |
+| `numberedHeadings(text)` | The headings of a text in the order the search numbers them (`passagesOf` of the server) |
 
 | Export of `./parse` | Purpose |
 |---|---|
