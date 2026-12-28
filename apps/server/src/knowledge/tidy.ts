@@ -93,10 +93,17 @@ export class KnowledgeTidy {
   async recountTexts(): Promise<void> {
     await this.db.transaction(async (tx) => {
       // The row first: whoever is adding pages right now puts theirs on top afterwards.
-      await addToTexts(tx, 0);
+      const [known] = await tx.select().from(knowledgeTotals).for("update");
+      const [found] = await tx
+        .select({ bytes: sql<number>`coalesce(sum(${knowledgePages.bytes}), 0)`.mapWith(Number) })
+        .from(knowledgePages);
+      const textBytes = found?.bytes ?? 0;
+      // An install without a source keeps an empty table.
+      if (known === undefined && textBytes === 0) return;
       await tx
-        .update(knowledgeTotals)
-        .set({ textBytes: sql`(select coalesce(sum(bytes), 0) from knowledge_pages)` });
+        .insert(knowledgeTotals)
+        .values({ textBytes })
+        .onConflictDoUpdate({ target: knowledgeTotals.id, set: { textBytes } });
     });
   }
 
