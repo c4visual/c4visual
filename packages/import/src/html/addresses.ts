@@ -1,0 +1,126 @@
+import { KNOWLEDGE_BATCH_LIMITS } from "@c4visual/api-contract";
+import type { Block, Cell, Inline } from "./tree";
+
+// The addresses in a page: what may stand in a text, and what becomes of each in the end.
+
+/** An address that may stand in a text, read against `base`. */
+export function absolute(href: string | undefined, base: string): string | undefined {
+  const text = href?.trim();
+  if (!text || text.length > KNOWLEDGE_BATCH_LIMITS.reference * 4) return undefined;
+  if (!URL.canParse(text, base)) return undefined;
+  const url = new URL(text, base);
+  if (!["http:", "https:", "mailto:"].includes(url.protocol)) return undefined;
+  // A name and password in an address are nobody's business.
+  url.username = "";
+  url.password = "";
+  return url.href.length > KNOWLEDGE_BATCH_LIMITS.reference ? undefined : url.href;
+}
+
+/** Without the place on the page it leads to. */
+export const pageOf = (address: string) => address.split("#", 1)[0] as string;
+
+/** An address as it stands between the brackets of a link: no sign in it that Markdown reads as the end, an escape, a name of a character or the end of a cell. */
+const written = (address: string) =>
+  address
+    .replace(
+      /[()<>\\|\s]/g,
+      (sign) => `%${sign.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+    )
+    .replace(/&(?=[a-z#])/gi, "&amp;");
+
+export interface Places {
+  /** What a link to this address is written as: the address itself, or `page:<key>` of another page of the source. Default: the address. */
+  readonly link?: ((address: string) => string) | undefined;
+  /** The pictures that are there, by their address: the hash the server gave them. Any other one is left out. */
+  readonly pictures?: ReadonlyMap<string, string> | undefined;
+}
+
+export function addressesIn(blocks: readonly Block[]): { links: string[]; pictures: string[] } {
+  const links = new Set<string>();
+  const pictures = new Set<string>();
+  walk(blocks, (inline) => {
+    if (inline.kind === "picture") pictures.add(inline.address);
+    else if (inline.kind === "text" && inline.link?.startsWith("http"))
+      links.add(pageOf(inline.link));
+  });
+  return { links: [...links], pictures: [...pictures] };
+}
+
+function walk(blocks: readonly Block[], see: (inline: Inline) => void): void {
+  const seen = new Set<Cell>();
+  const visit = (all: readonly Block[]) => {
+    for (const block of all) {
+      if ("inlines" in block) block.inlines.forEach(see);
+      else if (block.kind === "quote") visit(block.blocks);
+      else if (block.kind === "list") block.items.forEach(visit);
+      else if (block.kind === "table")
+        for (const cell of block.rows.flat()) {
+          if (seen.has(cell)) continue;
+          seen.add(cell);
+          visit(cell);
+        }
+    }
+  };
+  visit(blocks);
+}
+
+/** The blocks with their real addresses. Done in the tree, not in the text: what a picture leaves behind must not become a mark of Markdown. */
+export function placed(blocks: readonly Block[], { link, pictures }: Places): Block[] {
+  const inlines = (all: readonly Inline[]): Inline[] =>
+    all.flatMap((inline): Inline[] => {
+      if (inline.kind === "picture") {
+        const hash = pictures?.get(inline.address);
+        return hash === undefined ? [] : [{ ...inline, address: `picture:${hash}` }];
+      }
+      if (inline.kind !== "text" || inline.link === undefined) return [inline];
+      const { link: address, ...text } = inline;
+      return [
+        {
+          ...text,
+          link: written(address.startsWith("http") ? (link?.(address) ?? address) : address),
+        },
+      ];
+    });
+  // A cell that stands in several places is one cell afterwards, too.
+  const cells = new Map<Cell, Cell>();
+  const visit = (all: readonly Block[]): Block[] =>
+    all.flatMap((block): Block[] => {
+      switch (block.kind) {
+        case "paragraph":
+        case "heading": {
+          const left = inlines(block.inlines);
+          return isEmpty(left) ? [] : [{ ...block, inlines: left }];
+        }
+        case "quote": {
+          const left = visit(block.blocks);
+          return left.length === 0 ? [] : [{ ...block, blocks: left }];
+        }
+        case "list": {
+          const items = block.items.map(visit);
+          return items.every((item) => item.length === 0) ? [] : [{ ...block, items }];
+        }
+        case "table":
+          return [
+            {
+              ...block,
+              rows: block.rows.map((row) =>
+                row.map((cell) => {
+                  const known = cells.get(cell) ?? visit(cell);
+                  cells.set(cell, known);
+                  return known;
+                }),
+              ),
+            },
+          ];
+        default:
+          return [block];
+      }
+    });
+  return visit(blocks);
+}
+
+/** Nothing of the line is to be seen. */
+export const isEmpty = (inlines: readonly Inline[]) =>
+  inlines.every(
+    (inline) => inline.kind === "break" || ("text" in inline && inline.text.trim() === ""),
+  );
