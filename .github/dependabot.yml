@@ -7,7 +7,7 @@
 # `docker` and `docker-compose` refresh the base images, which are pinned by digest: the
 # Dockerfile's `node:24-trixie-slim` and compose.yaml's `postgres:17`, plus the Trivy image of the
 # weekly scan (ci-images/trivy/Dockerfile, .github/workflows/images.yml), the Skopeo image of the
-# release (ci-images/skopeo), the dbt-core image of CI's `dbt parse` (ci-images/dbt; its adapter in
+# release and the registry of its dry run (ci-images/skopeo, ci-images/registry), the dbt-core image of CI's `dbt parse` (ci-images/dbt; its adapter in
 # ci-images/dbt/requirements.txt is pinned by hash and bumped by hand, ADR-0016) and the kustomize
 # and kubeconform images of CI's job `kubernetes` (ci-images/kustomize, ci-images/kubeconform; kind
 # and its node image are pinned in scripts/k8s-smoke.mjs and bumped by hand). When an image's
@@ -117,6 +117,7 @@ updates:
     directories:
       - /ci-images/trivy
       - /ci-images/skopeo
+      - /ci-images/registry
       - /ci-images/dbt
       - /ci-images/kustomize
       - /ci-images/kubeconform

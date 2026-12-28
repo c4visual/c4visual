@@ -461,8 +461,6 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
     `outputs: type=oci,dest=release/c4visual-image.oci.tar,name=\${{ steps.metadata.outputs.imageReference }}`,
   );
   expect(build).toContain('"$GITHUB_SHA" "$GITHUB_REPOSITORY"');
-  expect(publish).toContain(")).imageReference");
-  expect(publish).not.toContain('image="ghcr.io/');
   expect(build).toContain("          sbom: generator=");
   expect(build).toContain("          provenance: mode=max");
   expect(build).toContain("ci-images/skopeo");
@@ -479,19 +477,49 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   );
   expect(publish).toContain("needs: build");
   expect(publish).toContain("id-token: write");
-  expect(publish.indexOf("node scripts/release.mjs preflight")).toBeLessThan(
-    publish.indexOf("skopeo login"),
+  // Every gate is rechecked before the job has a registry credential; the steps after it, and their
+  // order, are scripts/publish-release.mjs (scripts/publish-release.test.mjs).
+  const order = [
+    "node scripts/release.mjs preflight",
+    "docker/login-action@",
+    "node scripts/publish-release.mjs publish\n",
+  ].map((text) => publish.indexOf(text));
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
+test("the dry run executes the publisher against a registry of its own, with nothing to write elsewhere", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
   );
-  expect(publish.indexOf("publication-preflight")).toBeLessThan(publish.indexOf("skopeo copy"));
-  expect(publish.indexOf("publication-preflight")).toBeLessThan(publish.indexOf("cosign sign"));
-  expect(publish.indexOf("publication-preflight")).toBeLessThan(
-    publish.indexOf("gh release create"),
+  // Without a job-level block the build job has the workflow's permissions: reading only.
+  expect(workflow).toContain("\npermissions:\n  contents: read\n  actions: read\n\n");
+  const build = workflow.split("\n  build:\n")[1].split("\n  publish:\n")[0];
+  expect(build).not.toMatch(/^ {4}permissions:/m);
+  const steps = build.split(/\n(?= {6}- )/);
+  const step = (text) => {
+    const found = steps.filter((lines) => lines.includes(text));
+    expect(found, text).toHaveLength(1);
+    return found[0];
+  };
+  const rehearsal = step("node scripts/publish-release.mjs rehearse");
+  expect(rehearsal).toContain("        if: steps.metadata.outputs.publish != 'true'\n");
+  expect(rehearsal).toContain(
+    'docker build --tag "c4visual-release-registry:$GITHUB_RUN_ID" ci-images/registry',
   );
-  expect(publish).toContain("--all --preserve-digests");
-  expect(publish).toContain('test "sha256:$remote" = "$digest"');
-  expect(publish).toContain("gh release create");
-  expect(publish).toContain("release_flags=(--prerelease)");
-  expect(publish).toContain(`"\${release_flags[@]}"`);
+  expect(rehearsal).not.toMatch(/_TOKEN|github\.token|secrets\./);
+  // The scan built the copy tool, and the image has run before its copy is rehearsed.
+  expect(build.indexOf("ci-images/skopeo")).toBeLessThan(build.indexOf(rehearsal));
+  expect(build.indexOf("scripts/docker-smoke.mjs")).toBeLessThan(build.indexOf(rehearsal));
+  const cleanup = step("node scripts/publish-release.mjs cleanup");
+  expect(cleanup).toContain("        if: always() && steps.rehearsal.outcome != 'skipped'\n");
+  expect(cleanup).not.toContain("continue-on-error: true");
+  // The build job calls the script for the rehearsal only.
+  expect(build.match(/publish-release\.mjs \w+/g)).toEqual([
+    "publish-release.mjs rehearse",
+    "publish-release.mjs cleanup",
+  ]);
 });
 
 test("nothing is published before the release's own image and .vsix have run", () => {
@@ -524,39 +552,26 @@ test("nothing is published before the release's own image and .vsix have run", (
   expect(commands.exec(build)?.[0]).toBe(ofCi);
 });
 
-test("the publisher pushes by digest, signs, adds the version tag, and creates the release last", () => {
+test("the publisher is the tested script, its signed assets are kept and its containers removed", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
   const publish = workflow.split("\n  publish:\n")[1].split("\n  latest:\n")[0];
-  const at = (text) => {
-    const index = publish.indexOf(text);
-    expect(index, text).toBeGreaterThan(-1);
-    expect(publish.indexOf(text, index + 1), `${text} once`).toBe(-1);
-    return index;
-  };
-  const order = [
-    'node scripts/release.mjs publication-preflight "$GITHUB_REPOSITORY" "$GITHUB_ACTOR"',
-    'copy_verified publication-copy oci-archive:/tmp/image.oci.tar "$name@$digest"',
-    'cosign sign --yes "$name@$digest"',
-    "cosign sign-blob --yes --bundle release/assets/SHA256SUMS.sigstore.json release/assets/SHA256SUMS",
-    'copy_verified publication-tag "docker://$name@$digest" "$name:$tag"',
-    'gh release create "$GITHUB_REF_NAME" release/assets/* --verify-tag',
-  ].map(at);
-  expect(order).toEqual([...order].sort((a, b) => a - b));
-  // The one copy command takes its destination from the caller: the digest first, the tag after
-  // the signatures. Nothing else names the version tag as a destination.
-  expect(publish.match(/skopeo copy /g)).toHaveLength(1);
-  expect(publish).toContain('"$2" "docker://$3"');
-  expect(publish).not.toMatch(/docker:\/\/\$image|"\$image@/);
-  expect(publish).toContain(`name=\${image%":$tag"}`);
-  expect(publish).toContain('test "$name:$tag" = "$image"');
-  // Each copy, by digest and by tag, is checked against the verified index digest.
-  expect(publish).toContain('remote=$(sha256sum "release/remote-index-$task.json"');
-  // The signed assets survive a failed release creation; every copy container is removed.
-  expect(publish).toContain("name: release-publication");
-  expect(publish).toContain("for task in publication-copy publication-tag; do");
+  expect(publish.match(/publish-release\.mjs .+/g)).toEqual([
+    "publish-release.mjs publish",
+    'publish-release.mjs cleanup "c4visual-release-skopeo:$GITHUB_RUN_ID"',
+  ]);
+  expect(publish).toContain(
+    'docker build --tag "c4visual-release-skopeo:$GITHUB_RUN_ID" ci-images/skopeo',
+  );
+  // No second way to publish beside the script.
+  expect(workflow).not.toMatch(/cosign sign|skopeo (?:login|copy)|gh release|imagetools/);
+  // The signed assets survive a failed release creation.
+  const kept = publish.split(/\n(?= {6}- )/).find((step) => step.includes("upload-artifact"));
+  expect(kept).toContain("        if: always()\n");
+  expect(kept).toContain("name: release-publication");
+  expect(kept).toContain("release/remote-index-*.json");
 });
 
 test("a slow download leaves the publisher at least 15 minutes for its writes", () => {
@@ -575,7 +590,7 @@ test("a slow download leaves the publisher at least 15 minutes for its writes", 
   expect(job - download).toBeGreaterThanOrEqual(15);
 });
 
-test("the image tag latest moves after the release, only to a stable one that GitHub names as the latest", () => {
+test("the image tag latest moves after the release, in a job of its own with the registry only", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
@@ -583,32 +598,26 @@ test("the image tag latest moves after the release, only to a stable one that Gi
   const [beforeLatest, rest] = workflow.split("\n  latest:\n");
   expect(rest).toBeDefined();
   const latest = rest.split("\n  extension:\n")[0];
-  expect(beforeLatest.indexOf("gh release create")).toBeGreaterThan(-1);
+  expect(beforeLatest).toContain("node scripts/publish-release.mjs publish\n");
   expect(latest).toContain(
     "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n    needs: publish\n",
   );
   // The publisher never writes the moving tag, and the extension does not wait for it.
-  expect(beforeLatest).not.toContain(":latest");
+  expect(beforeLatest).not.toContain("publish-release.mjs latest");
   expect(rest.split("\n  extension:\n")[1]).toContain("    needs: publish\n");
   // Least privilege: the registry only; it signs nothing and changes no release.
   const permissions = /\n {4}permissions:\n((?: {6}.+\n)+)/.exec(latest)?.[1];
   expect(permissions).toBe("      contents: read\n      packages: write\n");
-  expect(latest).not.toMatch(/cosign|gh release (?:create|edit|upload|delete)|secrets\./);
-  // Every check comes before the one write, which copies the signed digest; then it is compared.
-  const order = [
-    "(cd release/assets && sha256sum --check SHA256SUMS)",
-    String.raw`"$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$`,
-    'gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name',
-    '"$newest" != "$GITHUB_REF_NAME"',
-    'node scripts/release.mjs latest "$version" <<< "$images"',
-    "::error::The image tag latest stays where it is",
-    'if [[ "$step" == move ]]; then',
-    'docker buildx imagetools create --tag "$name:latest" "$name@$digest"',
-    'test "sha256:$remote" = "$digest"',
-  ].map((text) => latest.indexOf(text));
-  expect(order).not.toContain(-1);
-  expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(latest.match(/imagetools create/g)).toHaveLength(1);
+  expect(latest).not.toMatch(/cosign|secrets\./);
+  // The signed checksums are checked before the script; its own checks and its one write are held by
+  // scripts/publish-release.test.mjs.
+  expect(latest).toContain(
+    [
+      "          (cd release/assets && sha256sum --check SHA256SUMS)",
+      "          node scripts/publish-release.mjs latest",
+      "",
+    ].join("\n"),
+  );
 });
 
 test("latest moves only to a higher version, by its numbers, and stays when it is there already", () => {
@@ -648,7 +657,7 @@ test("the extension job publishes the signed .vsix on the Marketplace after the 
   expect(extension).toBeDefined();
   // The last job, reached only by a tag push and only after the publisher created the release.
   expect(extension).not.toMatch(/^ {2}[a-z0-9-]+:$/m);
-  expect(beforeExtension.indexOf("gh release create")).toBeGreaterThan(-1);
+  expect(beforeExtension).toContain("node scripts/publish-release.mjs publish\n");
   expect(extension).toContain(
     "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n    needs: publish\n",
   );
