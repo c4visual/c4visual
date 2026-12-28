@@ -768,6 +768,16 @@ Prüfen Sie es von einem anderen Rechner aus. Die Antwort muss 404 sein, und `do
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://c4visual.example.com/internal/knowledge/jobs/wait
 ```
 
+**Große Dateien für den Container.** Sobald sich Dateien für ihn hochladen lassen, gehen sie durch den Proxy und den Server zum Container, bis zu 100 MB je Datei. C4visual
+speichert eine solche Datei nirgends, ein Proxy aber vielleicht:
+
+- **nginx** weist sie mit der Grenze des Beispiels ab (413), und mit einer höheren Grenze allein sammelt es zuerst die ganze Datei auf der eigenen Festplatte. Setzen Sie
+  `client_max_body_size 110m;` für den Server, und ergänzen Sie `proxy_request_buffering off;` in `location /`, wie es in `location /git/` steht.
+- **Caddy und Traefik** reichen sie mit den Beispielen oben durch, während sie ankommt.
+- **IIS:** Die Grenze des Beispiels von 128 MB reicht. Ob IIS die Datei für einen Moment auf seine Festplatte legt, haben wir nicht geprüft.
+
+Ausprobiert mit einer Datei von 100 MB durch nginx, Caddy und Traefik.
+
 ## MCP-Anmeldung
 
 MCP-Clients wie Claude, Claude Code und VS Code verbinden sich mit `<C4V_PUBLIC_URL>/mcp` über die

@@ -726,6 +726,16 @@ Check it from another machine. It must answer 404, and `docker compose logs c4vi
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://c4visual.example.com/internal/knowledge/jobs/wait
 ```
 
+**Large files for the container.** Once files can be uploaded for it, they go through the proxy and the server to the container, up to 100 MB each. C4visual stores
+such a file nowhere, but a proxy may:
+
+- **nginx** refuses it with 413 at the example's limit, and with a higher limit alone it collects the whole file on its own disk first. Set
+  `client_max_body_size 110m;` for the server, and add `proxy_request_buffering off;` to `location /`, as `location /git/` has it.
+- **Caddy and Traefik** pass it on as it arrives with the examples above.
+- **IIS:** the example's limit of 128 MB is enough. We have not checked whether IIS puts the file on its disk for a moment.
+
+Tried with a file of 100 MB through nginx, Caddy and Traefik.
+
 ## MCP sign-in
 
 MCP clients such as Claude, Claude Code and VS Code connect to `<C4V_PUBLIC_URL>/mcp` with the
