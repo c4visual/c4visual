@@ -128,6 +128,20 @@ test("an admin has the switch, and the invitation takes the chosen instructions 
   page: expert,
 }) => {
   await expert.setViewportSize(SHOT);
+  // An admin starts in Management mode, where no page offers a change; the other specs find it as it was.
+  const mode = async (name: string) => {
+    const saved = expert.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/me/preferences") && response.request().method() === "PUT",
+    );
+    await expert
+      .getByRole("group", { name: t("shell.mode.label") })
+      .getByRole("button", { name, exact: true })
+      .click();
+    expect((await saved).ok()).toBe(true);
+  };
+  await expert.goto("/r/main/instructions");
+  await mode(t("audience.expert.label"));
   for (const [to, text] of [
     ["de", t],
     ["en", tEn],
@@ -152,6 +166,9 @@ test("an admin has the switch, and the invitation takes the chosen instructions 
     await expect(invite.getByText(nameOf("melden"), { exact: true })).toBeVisible();
     await shot(`07-einladung-${to}`, false, expert);
   }
+  await expert.goto("/r/main/instructions");
+  await language("de", expert);
+  await mode(t("audience.management.label"));
 });
 
 test("a KeyUser chooses them on the page „Anleitungen“ and comes to the own interview", async () => {
