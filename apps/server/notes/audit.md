@@ -78,3 +78,5 @@ back only itself (`ProposalService.deleteComment` on a closed proposal, through
   prune) and every `AUDIT_PRUNE_INTERVAL_MS` (24 h, `AppDependencies.auditPruneIntervalMs`;
   `unref`'d, stopped on close, never overlapping); `audit log pruned` (info, `deleted`) when it
   deleted rows, `audit log: prune failed` at error, and the server starts anyway.
+  What has to outlive it is kept beside it: `app_commits` and `pushed_merges`
+  ([document-approvals.md](document-approvals.md)) hold commit ids, no person and no time.

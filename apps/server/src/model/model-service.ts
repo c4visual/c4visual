@@ -664,9 +664,15 @@ export class ModelService {
     return (await this.workspace()).trailersBetween(from, to, key);
   }
 
-  /** Every commit `commit` reaches, itself included, with its parents (`GitWorkspace.commitParents`). */
-  async commitParents(commit: string): Promise<ReadonlyMap<string, readonly string[]>> {
-    return (await this.workspace()).commitParents(commit);
+  /**
+   * Every commit `commit` reaches, itself included, with its parents, without those `from` reaches
+   * (`GitWorkspace.commitParents`).
+   */
+  async commitParents(
+    commit: string,
+    from: string | null = null,
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    return (await this.workspace()).commitParents(commit, from);
   }
 
   /** The best common ancestor of two commits, or `null` for unrelated histories. */

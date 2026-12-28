@@ -206,6 +206,7 @@ test("commitParents lists every commit with its parents", async () => {
       [first, []],
     ]),
   );
+  expect(await workspace.commitParents("main", first)).toEqual(new Map([[second, [first]]]));
 });
 
 describe("the texts of a version", () => {

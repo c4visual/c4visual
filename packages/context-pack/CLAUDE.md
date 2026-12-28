@@ -9,7 +9,8 @@ Stammdaten object, fact and KPI, in Markdown and JSON, then one physical chunk p
 holds the dbt export (ADR-0042 §11): its YAML writer and `exportDbt` (exposures, relationships and every other table as a source; MetricFlow
 semantic models and metrics), one `models/_c4visual.yml` for one target DWH system. And the
 context of a value stream's AI review report (ADR-0045, #397): the stream's stages, processes,
-systems, data, KPIs, findings and maturity breakdown as one deterministic JSON text.
+systems, data, KPIs, findings and maturity breakdown as one deterministic JSON text. And the context for
+drafting test cases (#578): a process with its branches, what surrounds it and the texts about it.
 
 ## Rules
 
@@ -61,6 +62,7 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
 | `isDbtPrefix(text)` | Whether `text` is a valid `prefix` or `metricPrefix` (empty, or a name start): the CLI's check of `--prefix` and `--metric-prefix` |
 | `DBT_EXPORT_PATH`, `DBT_SUPPORTED_RANGE`, `DBT_DEFAULT_PREFIX` | `"models/_c4visual.yml"`, `">=1.12.0, <1.13.0"`, `"c4v_"` |
 | `valueStreamReviewContext(compiled, valueStream, { locale })`, `valueStreamReviewJson(context)`, `valueStreamReviewKeys(context)` | A value stream's review context (ADR-0045): stages, the placed core processes (steps with the process each calls, lanes, follow-ups, open hints, Medienbrüche, the other value streams each stands on), the systems, interfaces, data and KPIs they use, the departments, the stream's findings (messages in the locale) and the maturity breakdown, with a `names` map of every key; its compact JSON (what the provider reads, byte-identical per compile and locale); the keys a report point may name. `undefined` for an unknown stream. Caps `VALUE_STREAM_REVIEW_LIMITS` ([review context](notes/value-stream-review.md)) |
+| `testCaseContext(compiled, process, { locale, texts, branches?, textLimit? })`, `testCaseContextJson(context)`, `testCaseDocuments(model, process)` | What the AI reads to draft test cases of a process (#578), its compact JSON, and the documents it names, so the caller knows which texts to load. Limits `TEST_CASE_CONTEXT_LIMITS` ([test case context](notes/test-cases.md)) |
 | `CONTEXT_PACK_FORMAT`, `CONTEXT_PACK_HEADER_ID`, `CONTEXT_PACK_CHUNK_KINDS` | `1`, `"header"`, `["header", "masterData", "fact", "measure", "physical", "documents"]` |
 | `CONTEXT_PACK_DOCUMENTS_ID` | `"documents"`, the id of the one chunk that lists the documents |
 | `physicalChunkId(fact, system)`, `PHYSICAL_CHUNK_PREFIX` | A physical chunk's id, `physical:<fact key>@<system key>`; `"physical:"` |
@@ -86,6 +88,8 @@ src/
                 (relationships from the joins), exposures from the reports
   metricflow.ts the dbt export's semantic models and metrics, the skip list (metricFlowShape)
   value-stream-review.ts  the context of a value stream's AI review report (ADR-0045)
+  test-cases.ts the context for drafting test cases of a process (#578)
+  context-elements.ts  what both contexts share: system, interface and data entries, the names map
 test/           index, isomorphic, pack (determinism, de/en, no records, Markdown safety), documents, physical
                 (the join paths' fragments, history, no dialect, skip cases, caps), physical-markdown
                 (the SQL block's comments and fence, linear time), render, yaml
@@ -110,6 +114,8 @@ test/           index, isomorphic, pack (determinism, de/en, no records, Markdow
   export or demo company refreshes).
 - [Value stream review context](notes/value-stream-review.md): read before changing what the AI
   review report of a value stream reads (its parts, caps, the keys a point may name).
+- [Test case context](notes/test-cases.md): read before changing what the AI reads to draft test
+  cases (its parts, which texts go first, the limits, what is never in it).
 - [MetricFlow export](notes/metricflow.md): read before changing a semantic model, an entity, a
   dimension, a measure or a metric of the dbt export, their names or the skip reasons (the
   projection, placement, filters, the resolution and parity tests).

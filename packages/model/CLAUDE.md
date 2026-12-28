@@ -68,6 +68,7 @@ src/
   document-files.ts     the Markdown files of a workspace: isDocumentPath, documentList, limits
   analysis/document-facts.ts what a text rests on, what changed: documentFacts, documentChanges (ADR-0049)
   analysis/affected-documents.ts the documents a change touches, with the reasons (#574)
+  analysis/test-case-coverage.ts the steps no test case describes, with their branch (#578)
   picture-references.ts picturesOf, replacePictures: the pictures a document's text names (ADR-0049)
   content-id.ts         storedText, contentIdOf: git's blob id of a stored text, without Node or browser APIs
   edit.ts               edit operation types, summaries and failures (ADR-0022)

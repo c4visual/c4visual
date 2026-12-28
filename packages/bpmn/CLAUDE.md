@@ -59,6 +59,7 @@ src/
   order.ts           stepOrder
   flow.ts            flowGraph (successors, pools, unreached; ADR-0030)
   link-events.ts     connectLinks: throwing → catching link events of one name and process level
+  branches.ts        processBranches: the ways a process can take, and the nodes only one leads to (#578)
   coverage.ts        processCoverage
   rules/             BpmnLinkRule and one module per code (PR-001, -002, -004, -007)
   unknown-link-ids.ts unknownLinkIds (used by PR-002 and the step-linking panel)
