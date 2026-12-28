@@ -29,7 +29,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { compareEdition, newAddress, writeAddresses } from "./addresses.ts";
+import { compareEdition, newAddress, rememberGone, writeAddresses } from "./addresses.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -624,11 +624,13 @@ export class KnowledgeEntrance {
       )
         throw changed();
       requireAnswers(source);
-      if (source.liveState !== null)
+      if (source.liveState !== null) {
         await tx
           .update(knowledgeStates)
           .set({ status: "gone" })
           .where(eq(knowledgeStates.id, source.liveState));
+        await rememberGone(tx, source.liveState, state.id, this.now());
+      }
       await tx
         .update(knowledgeStates)
         .set({ status: "live", usedAt: this.now() })

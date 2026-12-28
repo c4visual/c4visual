@@ -32,6 +32,7 @@ import {
   KNOWLEDGE_JOB_REASONS,
   KNOWLEDGE_JOB_STATUSES,
   KNOWLEDGE_LANES,
+  KNOWLEDGE_OUTDATED_MONTHS,
   KNOWLEDGE_PREPARERS,
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
@@ -886,6 +887,8 @@ export const knowledgeSources = pgTable(
     responsible: text("responsible"),
     /** The original does not exist any more. */
     ended: boolean("ended").notNull().default(false),
+    /** Months after which its pages may be out of date. */
+    outdatedMonths: integer("outdated_months").notNull().default(KNOWLEDGE_OUTDATED_MONTHS),
     /** On what basis the company keeps a copy; `null` until it is answered, and then nothing may come in. */
     basis: text("basis", { enum: KNOWLEDGE_BASES }),
     basisText: text("basis_text"),
@@ -1077,6 +1080,22 @@ export const knowledgeStatePages = pgTable(
     index("knowledge_state_pages_page_idx").on(table.page),
     uniqueIndex("knowledge_state_pages_address_idx").on(table.state, table.address),
   ],
+);
+
+/**
+ * Addresses that led to a page once, and since when they do not: whoever follows an old link learns that much. No title, no text and no reference, since the page
+ * may have been taken out for one of them. A page of a wiki that comes back leaves this table.
+ */
+export const knowledgeGonePages = pgTable(
+  "knowledge_gone_pages",
+  {
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: "cascade" }),
+    address: text("address").notNull(),
+    goneAt: timestamptz("gone_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.address] })],
 );
 
 /** The pictures of a state, from the moment they are sent; their content is in {@link pictures}. */

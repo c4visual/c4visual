@@ -2814,7 +2814,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
     response: KnowledgePage,
-    errors: ["not_found", "knowledge_not_for_ai"],
+    errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
   },
   /** A picture a page of the source shows. `picture` does not know it, so an answer on AI cannot be passed by. */
   knowledgePicture: {

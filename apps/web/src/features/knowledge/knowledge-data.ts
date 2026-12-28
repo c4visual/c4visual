@@ -114,8 +114,8 @@ export interface SaveSource {
 /** `facts` of a stored source, as the form holds them. */
 export function factsOf({ name, details }: KnowledgeSource): KnowledgeSourceFacts | undefined {
   if (details === null) return undefined;
-  const { kind, publisher, version, language, licence, rightsHolder, responsible, ended } = details;
-  return { name, kind, publisher, version, language, licence, rightsHolder, responsible, ended };
+  const { live: _live, maintenance: _maintenance, ...facts } = details;
+  return { name, ...facts };
 }
 
 /**

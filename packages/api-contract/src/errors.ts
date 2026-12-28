@@ -65,6 +65,7 @@ export const API_ERROR_CODES = [
   "knowledge_not_for_ai",
   "knowledge_no_container",
   "knowledge_busy",
+  "knowledge_page_gone",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -317,6 +318,7 @@ export const API_ERROR_STATUS = {
   knowledge_no_container: 409,
   /** Another file is on its way or being read; there is one place in the whole install. The page waits and asks again. */
   knowledge_busy: 409,
+  knowledge_page_gone: 410,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

@@ -485,6 +485,7 @@ test("the package exports exactly the documented runtime API", () => {
     "KnowledgeOpenState",
     "KnowledgeOriginal",
     "KnowledgePage",
+    "KnowledgePageGoneDetails",
     "KnowledgePageInput",
     "KnowledgePageKey",
     "KnowledgePageParams",

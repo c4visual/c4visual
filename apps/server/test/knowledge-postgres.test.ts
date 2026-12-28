@@ -232,7 +232,7 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     expect([report.removed, pages]).toEqual([1, 5]);
     await expect(
       w.sources.page(reader, w.id, pageKey("p300"), { prepared: false }),
-    ).rejects.toMatchObject({ code: "not_found" });
+    ).rejects.toMatchObject({ code: "knowledge_page_gone" });
     await w.entrance.refuse(expert, "rest", w.id, state);
   });
 

@@ -294,5 +294,9 @@
   "0073_knowledge_addresses": {
     "sha256": "34018c8f1b1635fcda1e9550b178f4b29075fdb701a03a98cafcb80c74e17967",
     "when": 1798480659828
+  },
+  "0074_knowledge_gone_pages": {
+    "sha256": "f465a8c35c8ee30d18261847c0314edb100d4918e1580c828f44c35f54901d7a",
+    "when": 1798482608862
   }
 }

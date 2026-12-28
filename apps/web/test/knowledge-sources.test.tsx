@@ -52,6 +52,7 @@ const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource 
     rightsHolder: "Beispiel AG",
     responsible: "org:it",
     ended: false,
+    outdatedMonths: 12,
     live: { state: STATE, pages: 1200, since: AT, incomplete: false },
     maintenance: {
       basis:
@@ -218,6 +219,24 @@ test("the name of a source leads to its pages once it has some, a prepared state
   expect(region.getByRole("link", { name: "handbuch.pdf, Seite 12" }).getAttribute("href")).toBe(
     `${pages}/${"a".repeat(32)}?prepared=true`,
   );
+});
+
+test("the time after which pages may be out of date is chosen per source", async () => {
+  const api = server([source({ outdatedMonths: 18 })]);
+  const { user } = await open(api);
+  await user.click(
+    within(await panel()).getByRole("button", {
+      name: "Wissensquelle „Hersteller-Wiki“ bearbeiten",
+    }),
+  );
+  const form = within(await screen.findByRole("dialog"));
+  const months = form.getByLabelText<HTMLSelectElement>("Möglicherweise veraltet nach");
+  // One that the dialog does not offer by itself stays what it is.
+  expect(months.selectedOptions[0]?.textContent).toBe("18 Monaten");
+  await user.selectOptions(months, "24");
+  await user.click(form.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(api.asked).toHaveLength(1));
+  expect(api.asked[0]).toMatchObject({ method: "PUT", body: { outdatedMonths: 24, ended: false } });
 });
 
 test("a source with content keeps its kind", async () => {

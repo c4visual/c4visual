@@ -52,6 +52,7 @@ const source = (over: Partial<Details> = {}, element = "element:erp"): Knowledge
     rightsHolder: "Beispiel AG",
     responsible: null,
     ended: false,
+    outdatedMonths: 12,
     live: { state: STATE, pages: 5, since: AT, incomplete: false },
     maintenance: null,
     ...over,
@@ -419,7 +420,7 @@ test("a page somebody else took out meanwhile leaves the tree, too, with its tit
   api.take("b");
   levels.top = [[row("a")]];
   await user.click(within(tree()).getByRole("link", { name: "Page b" }));
-  await reads("Diese Seite gibt es in der Wissensquelle nicht mehr.");
+  await reads("Diese Seite gibt es in der Wissensquelle nicht.");
   await waitFor(() => expect(within(tree()).queryByRole("link", { name: "Page b" })).toBeNull());
 });
 
@@ -427,17 +428,28 @@ test("an address that was cut off is one of no page", async () => {
   const api = server({});
   api.failing.add("GET /pages/abc");
   await open(api, `${HOME}/abc`);
-  await reads("Diese Seite gibt es in der Wissensquelle nicht mehr.");
+  await reads("Diese Seite gibt es in der Wissensquelle nicht.");
   expect(screen.queryByRole("button", { name: "Erneut versuchen" })).toBeNull();
 });
 
 test("a page that is gone leads to its source, and a source that is gone says so", async () => {
   const { user } = await open(server({}), at("9"));
-  expect(article().textContent).toContain("Diese Seite gibt es in der Wissensquelle nicht mehr.");
+  expect(article().textContent).toContain("Diese Seite gibt es in der Wissensquelle nicht.");
   await user.click(screen.getByRole("link", { name: "Zu den Seiten der Wissensquelle" }));
   await waitFor(() =>
     expect(article().textContent).toContain("Wählen Sie eine Seite im Inhaltsverzeichnis."),
   );
+});
+
+test("the address of a page that was there once says since when it is gone", async () => {
+  const api = server({});
+  const routes = async (request: ApiRequest) =>
+    request.url.endsWith(`/pages/${key("9")}`)
+      ? json(410, { code: "knowledge_page_gone", message: "gone", details: { since: AT } })
+      : api.routes(request);
+  await open({ ...api, routes }, at("9"));
+  await reads("Diese Seite gibt es seit dem 03.11.2026 nicht mehr in der Wissensquelle.");
+  expect(screen.getByRole("link", { name: "Zu den Seiten der Wissensquelle" })).toBeDefined();
 });
 
 test("a source that is gone, and every source below the demo company", async () => {

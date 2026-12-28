@@ -58,6 +58,7 @@ describe("migrations", () => {
       "interview_turns",
       "interviews",
       "knowledge_container",
+      "knowledge_gone_pages",
       "knowledge_jobs",
       "knowledge_pages",
       "knowledge_removed_pages",

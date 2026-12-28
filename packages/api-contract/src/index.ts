@@ -541,6 +541,7 @@ export {
   KnowledgeOpenState,
   KnowledgeOriginal,
   KnowledgePage,
+  KnowledgePageGoneDetails,
   KnowledgePageInput,
   KnowledgePageKey,
   KnowledgePageParams,

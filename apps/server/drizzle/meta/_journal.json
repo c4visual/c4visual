@@ -519,6 +519,13 @@
       "when": 1798480659828,
       "tag": "0073_knowledge_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798482608862,
+      "tag": "0074_knowledge_gone_pages",
+      "breakpoints": true
     }
   ]
 }

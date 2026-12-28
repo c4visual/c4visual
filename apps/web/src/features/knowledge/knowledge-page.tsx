@@ -6,6 +6,7 @@
 import {
   type KnowledgeLost,
   type KnowledgePage,
+  KnowledgePageGoneDetails,
   type KnowledgeSource,
   knowledgeDateWords,
   refKind,
@@ -46,7 +47,14 @@ import { originalText } from "./original";
 
 /** Not there, or an address that was cut off and can never be: trying again helps neither. */
 const isGone = (error: unknown) =>
-  error instanceof ApiRequestError && ["not_found", "bad_request"].includes(error.code);
+  error instanceof ApiRequestError &&
+  ["not_found", "bad_request", "knowledge_page_gone"].includes(error.code);
+
+/** The day an address stopped leading to a page; `undefined` for one that never did. */
+function goneSince(error: unknown): string | undefined {
+  if (!(error instanceof ApiRequestError) || error.code !== "knowledge_page_gone") return undefined;
+  return KnowledgePageGoneDetails.safeParse(error.details).data?.since;
+}
 
 const CARD = "min-w-0 rounded-xl border border-border bg-surface";
 
@@ -56,6 +64,7 @@ export function KnowledgeReaderPage(props: {
   readonly prepared: boolean;
 }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const { currentRef, prepared } = props;
   const key = useParams({ strict: false, select: (params) => params.page });
   // The demo company has none of the install's sources (ADR-0053 §8).
@@ -92,6 +101,7 @@ export function KnowledgeReaderPage(props: {
   // What was loaded before does not stay when the page is gone meanwhile: somebody may have taken it out for good.
   const isRead = key !== undefined && !page.isPlaceholderData && !isGone(page.error);
   const shown = isRead ? page.data : undefined;
+  const since = goneSince(page.error);
   if (!seesState)
     return (
       <Nothing currentRef={currentRef} source={props.source}>
@@ -129,7 +139,9 @@ export function KnowledgeReaderPage(props: {
             </SourceLink>
           }
         >
-          {t("knowledge.page.gone")}
+          {since === undefined
+            ? t("knowledge.page.gone")
+            : t("knowledge.page.goneSince", { day: formatDate(locale, since) })}
         </PanelMessage>
       ) : page.isError && shown === undefined ? (
         <PanelMessage
