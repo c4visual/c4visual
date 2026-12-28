@@ -531,6 +531,33 @@ async function checkKnowledge(cookie) {
     byName !== "open" && byAddress !== "open" && control === "open",
     `it reaches PostgreSQL neither by name (${byName}) nor by address (${byAddress}), the server does`,
   );
+  // The same credential, from where the container stands, on a route of everybody else.
+  const other = await inside("knowledge", [
+    "node",
+    "-e",
+    `fetch("http://c4visual:3000/api/v1/refs", { headers: { authorization: "Bearer " + process.env.C4V_KNOWLEDGE_TOKEN } }).then((r) => console.log(r.status))`,
+  ]);
+  check(other === "401", "its credential opens no other route");
+
+  // Killed, it comes back and takes the next job.
+  await compose(["kill", "knowledge"]);
+  await compose(["up", "-d", "--wait", "--no-deps", "knowledge"]);
+  const again = await request("POST", "/api/v1/admin/knowledge-container/self-test", { cookie });
+  check(again.status === 200, "killed and started again, it gets another self-test");
+  const second = await knowledgeState(
+    cookie,
+    (json) => json.jobs.length === 0 && json.selfTest?.id !== selfTest.id,
+    "the second self-test ends",
+  );
+  check(second.selfTest.status === "done", "the second self-test went there and back");
+
+  // Its requests for work stay open; they must not hold up a server that stops (Docker kills after 10 s).
+  const stopping = Date.now();
+  await compose(["stop", "--timeout", "10", "c4visual"]);
+  const seconds = (Date.now() - stopping) / 1000;
+  check(seconds < 5, `the server stops while the container waits (${seconds.toFixed(1)} s)`);
+  await inside("knowledge", ["node", "health.mjs"]);
+  await waitHealthy();
 }
 
 /** SHA-256 of every file of the demo folders in this checkout, by path below /app/demo. */
