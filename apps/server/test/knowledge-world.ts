@@ -117,6 +117,7 @@ export async function knowledgeWorld(
     method: "GET" | "POST" | "PUT" | "DELETE",
     url: string,
     body?: unknown,
+    headers: Readonly<Record<string, string>> = {},
   ) => {
     const answer = await server.app.inject({
       method,
@@ -124,6 +125,7 @@ export async function knowledgeWorld(
       headers: {
         ...("cookie" in who ? { cookie: who.cookie } : { authorization: `Bearer ${who.token}` }),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...headers,
       },
       ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
     });

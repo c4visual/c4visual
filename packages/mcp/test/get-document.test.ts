@@ -363,7 +363,6 @@ describe("the documents of a process and an element", () => {
     for (const [tool, args] of [
       ["get_process_journey", { process: "ablage" }],
       ["get_element", { key: "process:ablage" }],
-      ["get_element", { key: "element:crm" }],
       ["get_element", { key: "org:einkauf" }],
     ] as const) {
       const { ctx, asked } = host();
@@ -394,7 +393,7 @@ describe("the documents of a process and an element", () => {
     const { json } = await ask(ctx, "get_element", { key: "process:p2p" });
     expect(json.page).toBe("https://app.example/main/process:p2p");
     const system = await ask(ctx, "get_element", { key: "element:erp" });
-    expect(system.json).not.toHaveProperty("page");
+    expect(system.json.page).toBe("https://app.example/main/element:erp");
   });
 
   test("a host without records says unknown; one whose records fail does too, and keeps the rest", async () => {
