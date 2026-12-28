@@ -533,6 +533,13 @@
       "when": 1798483816015,
       "tag": "0075_knowledge_sites",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798486438787,
+      "tag": "0076_knowledge_texts",
+      "breakpoints": true
     }
   ]
 }
