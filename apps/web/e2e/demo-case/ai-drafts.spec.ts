@@ -83,7 +83,7 @@ async function revise(page: Page, name: string, answer: { readonly text: string 
   await programSteps(admin, [answer]);
   const start = button(page, t("documents.aiDraft.start"));
   await expect(start).toBeDisabled();
-  await page.getByRole("checkbox", { name: t("documents.aiDraft.notice.confirm") }).check();
+  await page.getByRole("checkbox", { name: t("documents.aiDraft.notice.confirmText") }).check();
   await start.click();
   await expect(page.locator("[data-ai-draft]")).toBeVisible();
 }

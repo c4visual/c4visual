@@ -476,7 +476,7 @@ for (const locale of LOCALES) {
         );
         await programSteps(page.request, [revisedInstruction]);
         await page
-          .getByRole("checkbox", { name: tr("documents.aiDraft.notice.confirm"), exact: true })
+          .getByRole("checkbox", { name: tr("documents.aiDraft.notice.confirmText"), exact: true })
           .check();
         await page
           .getByRole("button", { name: tr("documents.aiDraft.start"), exact: true })
