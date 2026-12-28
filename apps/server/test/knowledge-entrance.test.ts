@@ -7,7 +7,7 @@ import * as files from "./fixtures/pictures.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 
-const startServer = useTestServer();
+const startServer = useTestServer({ warm: true, compiles: true });
 const bytes = (data: string) => Buffer.from(data, "base64");
 
 test("a new state is seen by nobody until it is used, then it replaces the old one in one step", async () => {

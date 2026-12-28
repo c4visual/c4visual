@@ -17,7 +17,7 @@ import * as files from "./fixtures/pictures.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 
-const startServer = useTestServer();
+const startServer = useTestServer({ warm: true, compiles: true });
 const HOUR = 60 * 60_000;
 
 async function tidyWorld() {

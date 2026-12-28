@@ -54,7 +54,11 @@ const FACTS = {
 
 export async function knowledgeWorld(
   startServer: ReturnType<typeof useTestServer>,
-  options: { readonly limits?: Partial<KnowledgeConfig>; readonly now?: () => Date } = {},
+  options: {
+    /** The credential of a knowledge container. */ readonly container?: string;
+    readonly limits?: Partial<KnowledgeConfig>;
+    readonly now?: () => Date;
+  } = {},
 ) {
   const MB = 1024 * 1024;
   const server = await startServer({
@@ -66,6 +70,9 @@ export async function knowledgeWorld(
         allPictureBytes: MB,
         ...options.limits,
       },
+      ...(options.container === undefined
+        ? {}
+        : { knowledgeContainer: { token: options.container } }),
     },
     deps: { pageChecker: checker, ...(options.now ? { now: options.now } : {}) },
   });

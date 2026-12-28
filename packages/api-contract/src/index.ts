@@ -538,6 +538,7 @@ export {
   KnowledgeBatchRefusal,
   KnowledgeEndReason,
   KnowledgeLost,
+  KnowledgeMaintenance,
   KnowledgeOpenState,
   KnowledgeOriginal,
   KnowledgePage,
