@@ -155,7 +155,7 @@ export function registerKnowledgeRoutes(
   );
 
   addContractRoute(app, API.startKnowledgeSite, ({ params, body }, request) =>
-    sites.start(principalOf(request), transportOf(request), params.id, body.look),
+    sites.start(principalOf(request), transportOf(request), params.id, body),
   );
 
   addContractRoute(app, API.pauseKnowledgeSite, ({ params }) => sites.pause(params.id));

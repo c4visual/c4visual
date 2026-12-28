@@ -639,6 +639,7 @@ export {
   WaitForJobRequest,
 } from "./knowledge-jobs";
 export {
+  isPageOfReading,
   isPageOfSite,
   KNOWLEDGE_FETCH_FAILURES,
   KNOWLEDGE_SITE_ENDS,
@@ -650,8 +651,12 @@ export {
   KnowledgeSiteProgress,
   KnowledgeSiteResponse,
   LookAtKnowledgeSiteRequest,
+  MediaWikiChoice,
+  MediaWikiLooked,
+  MediaWikiRun,
   SITE_BATCH_LIMITS,
   SiteBatch,
+  SiteLicence,
   SiteLookBatch,
   SiteNext,
   StartKnowledgeSiteRequest,

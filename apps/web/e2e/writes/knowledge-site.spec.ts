@@ -1,6 +1,7 @@
 // A wiki on the internet becomes a knowledge source (ADR-0053, #662): an Expert looks at the site, starts the reading, and uses what the knowledge container has
 // read. The container is the real program; the wiki is invented and handed to it in code (apps/knowledge/test/e2e).
 import { KnowledgeSource } from "@c4visual/api-contract";
+import type { Page } from "@playwright/test";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
@@ -11,28 +12,40 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const SYSTEM = `/r/main/e/${encodeURIComponent("element:erp")}`;
 const SOURCES = "/api/v1/knowledge/sources";
 
-test("an Expert has a wiki read and uses it", async ({ page }) => {
+/** A source of the kind „Wiki“ on the page of the ERP, with both questions answered, as an Expert sees it. */
+async function wikiSource(page: Page, language: string) {
   const name = `Wiki ${runId()}`;
   await signIn(page, "expert", SYSTEM);
   const made = await page.request.post(SOURCES, {
     data: {
-      ...{ ref: "main", element: "element:erp", name, kind: "wiki", publisher: "vendor" },
-      ...{ version: null, language: "en", licence: null, rightsHolder: null, responsible: null },
-      ended: false,
+      ...{ ref: "main", element: "element:erp", name, kind: "wiki", publisher: "vendor", language },
+      ...{ version: null, licence: null, rightsHolder: null, responsible: null, ended: false },
     },
   });
   expect(made.status(), await made.text()).toBe(201);
   const { id } = KnowledgeSource.parse(await made.json());
-  try {
-    const answers = { basis: { basis: "licence", text: "Invented licence" }, ai: { ai: false } };
-    for (const [question, data] of Object.entries(answers))
-      expect((await page.request.put(`${SOURCES}/${id}/${question}`, { data })).status()).toBe(200);
-    await page.reload();
+  const answers = { basis: { basis: "licence", text: "Invented licence" }, ai: { ai: false } };
+  for (const [question, data] of Object.entries(answers))
+    expect((await page.request.put(`${SOURCES}/${id}/${question}`, { data })).status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: t("knowledge.site.readNamed", { name }), exact: true })
+    .click();
+  return { id, name, dialog: page.getByRole("dialog") };
+}
 
-    await page
-      .getByRole("button", { name: t("knowledge.site.readNamed", { name }), exact: true })
-      .click();
-    const dialog = page.getByRole("dialog");
+/** Uses the state that has been read. */
+async function use(page: Page) {
+  const state = page.locator('[data-knowledge-state="complete"]');
+  const button = t("knowledge.state.use");
+  await state.getByRole("button", { name: button, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: button, exact: true }).click();
+  await expect(state).toHaveCount(0);
+}
+
+test("an Expert has a wiki read and uses it", async ({ page }) => {
+  const { id, name, dialog } = await wikiSource(page, "en");
+  try {
     const address = dialog.getByLabel(t("knowledge.site.address"), { exact: true });
 
     // What the site forbids is not read, and there is no way around it.
@@ -55,10 +68,7 @@ test("an Expert has a wiki read and uses it", async ({ page }) => {
       t("knowledge.state.report", { pages: "3", added: "3", changed: "0", gone: "0" }),
     );
     await expect(state).toContainText(t("knowledge.state.unread", { count: 1, number: "1" }));
-    const use = t("knowledge.state.use");
-    await state.getByRole("button", { name: use, exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: use, exact: true }).click();
-    await expect(state).toHaveCount(0);
+    await use(page);
 
     // From the source to a page below another one, which has its picture, and on by a link in its text.
     await page.getByRole("link", { name, exact: true }).click();
@@ -77,6 +87,35 @@ test("an Expert has a wiki read and uses it", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Releasing an order");
     await expect(article).toContainText("ORD-REL");
     await expect(article).not.toContainText("never run");
+  } finally {
+    expect((await page.request.delete(`${SOURCES}/${id}`)).status()).toBe(204);
+  }
+});
+
+test("a MediaWiki over its interface: chosen, read and used", async ({ page }) => {
+  const { id, name, dialog } = await wikiSource(page, "de");
+  try {
+    await dialog
+      .getByLabel(t("knowledge.site.address"), { exact: true })
+      .fill("https://hilfe.example.com/wiki/Hauptseite");
+    await dialog.getByRole("button", { name: t("knowledge.site.look"), exact: true }).click();
+    await expect(dialog).toContainText(t("knowledge.site.wayInterface"));
+    await expect(dialog).toContainText(t("knowledge.site.articles", { count: 2, number: "2" }));
+    await expect(dialog.getByRole("checkbox", { name: /^Englisch/ })).not.toBeChecked();
+    await dialog.getByRole("button", { name: t("knowledge.site.start"), exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('[data-knowledge-state="complete"]')).toContainText(
+      t("knowledge.state.report", { pages: "2", added: "2", changed: "0", gone: "0" }),
+    );
+    await use(page);
+
+    await page.getByRole("link", { name, exact: true }).click();
+    const tree = page.getByRole("navigation", { name: t("knowledge.page.tree.label") });
+    await tree.getByRole("link", { name: "Hauptseite", exact: true }).click();
+    // A redirect leads to the article itself, inside the app.
+    await page.getByRole("article").getByRole("link", { name: "Auftrag", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Bestellung");
+    await expect(page.getByRole("article")).toContainText("BST-FREI");
   } finally {
     expect((await page.request.delete(`${SOURCES}/${id}`)).status()).toBe(204);
   }

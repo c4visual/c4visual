@@ -306,5 +306,9 @@
   "0076_knowledge_gone_pages": {
     "sha256": "f465a8c35c8ee30d18261847c0314edb100d4918e1580c828f44c35f54901d7a",
     "when": 1798486189620
+  },
+  "0077_knowledge_media_wiki": {
+    "sha256": "b3a0c4f7099d4f881c84625e9db75e5ab30783af952642b0917ce78c24e0f33e",
+    "when": 1798488083757
   }
 }

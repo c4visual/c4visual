@@ -1,6 +1,6 @@
 # Reading a site on the internet (ADR-0053 §12, #662)
 
-`src/web/` asks, `src/jobs/site.ts` reads. The list of pages is the server's ([its side](../../server/notes/knowledge-jobs.md)): the container asks what is next and keeps nothing a restart would miss.
+`src/web/` asks, `src/jobs/site.ts` reads, `step.ts` hands in. The list of pages is the server's ([its side](../../server/notes/knowledge-jobs.md)): the container asks what is next and keeps nothing a restart would miss.
 
 **The look** (`site-look`) opens the site, reads its first page and its map, and says title, number of pages, pause, licences and whether `tdmrep.json` could be asked for. **The reading** (`site`):
 
@@ -14,6 +14,16 @@
 - **A page that did not work** (an error, a check in the middle) is held back until the site has answered again. Should the site close first, it stays on the list for the next run.
 - When the site closes, what has been read goes in, then the reason, and the state stays prepared: an Expert lets it go on or discards it. Only a state that a limit of the install ended can be used as an incomplete one.
 - The maps (`site-map.ts`) are only a list of addresses: at most 20 of 10 MB each, own host only, and their dates count for nothing.
+
+**A MediaWiki** (`web/media-wiki.ts`, `jobs/media-wiki.ts`). The page the look begins at names its interface (`EditURI`), and the first lines of each article its title, number, revision, name space and language. No setting is run, only searched as text.
+
+- **`robots.txt` for interface and articles separately.** Many large wikis forbid `api.php`: then not even the list is asked for, and it goes page by page. Over the interface each article still has to be allowed by its own address; page by page the target of a redirect has to be, too, because the wiki shows it at the address of the redirect.
+- **A reservation of rights stands on a page, and the interface shows none.** So the page the person named is asked at the begin of each run and speaks for all, also when it goes on. One on a single article is not seen over the interface.
+- **Over the interface:** the list of each chosen name space with redirects (500 at once), then one question per article. The list is asked for in every run, because it says where links lead; the server gets it only once. A list that breaks off, repeats itself or never ends closes the run.
+- **Nothing in an answer says where to ask next.** Addresses are made here, of the wiki's own path and a title (`articleAddress`), and that path has to be on the host of the start. An interface on another host is not asked.
+- **It says most errors with status 200:** busy (`maxlag`, `ratelimited`) is waited for once; three of any other in a row close the run, or an interface that closes in the middle would leave out all that is left.
+- **Page by page:** talk, users and files are left out by their names, translations when three languages stand below one title (`maybeArticles`); `Input/id` alone may be an article. Everything else says the page of itself. Its address is that of its title.
+- **Pictures over the interface are not read yet:** each may have a licence of its own.
 
 **One way out.** Everything asked of a site goes through `WebClient.get`: pages, pictures, `robots.txt` and each redirect. `scripts/architecture.test.mjs` finds another way. Each request
 

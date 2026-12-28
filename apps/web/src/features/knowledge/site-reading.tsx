@@ -27,7 +27,14 @@ export function ReadSite({ source }: { readonly source: KnowledgeSource }) {
       >
         {t("knowledge.site.read")}
       </Button>
-      {isOpen && <SiteDialog source={source} hosts={data.hosts} onClose={() => setOpen(false)} />}
+      {isOpen && (
+        <SiteDialog
+          source={source}
+          hosts={data.hosts}
+          mostPages={data.mostPages}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1359,6 +1359,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       entrance,
       jobs: knowledgeJobs,
       hosts: config.knowledgeContainer.hosts,
+      mostPages: config.knowledge.pages,
       isConnected: isKnowledgeConnected,
       recordAudit,
       ...(deps.now ? { now: deps.now } : {}),

@@ -81,14 +81,14 @@ export const DEMO_SETTINGS = {
   C4V_LOCAL_ACCOUNTS: "true",
 };
 
-/** Switches the knowledge container on, with an invented wiki as the one site it may read (#662). Only the suite's own stack has it. */
+/** Switches the knowledge container on, with two invented wikis as the sites it may read (#662). Only the suite's own stack has it. */
 export function knowledgeSettings(project) {
   return {
     COMPOSE_PROFILES: "knowledge",
     // Named as Compose names what it builds for one project, so `stack.remove` takes it, too.
     C4V_KNOWLEDGE_IMAGE: `${project}-knowledge`,
     C4V_KNOWLEDGE_TOKEN: randomBytes(32).toString("base64url"),
-    C4V_KNOWLEDGE_HOSTS: "wiki.example.com",
+    C4V_KNOWLEDGE_HOSTS: "wiki.example.com, hilfe.example.com",
   };
 }
 
