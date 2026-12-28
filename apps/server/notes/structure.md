@@ -92,6 +92,8 @@ src/
   documents/    the documents' approvals, facts and search ([document-approvals.md](document-approvals.md),
                 [document-search.md](document-search.md)): approvals (DocumentApprovals), text-records (the one
                 writer of the approval tables), histories, pushed-merges, search
+  knowledge/    documentation from outside ([knowledge.md](knowledge.md)): entrance (the one writer of its content),
+                sources (who reads and maintains them), tidy, page-checker with its worker, check-page
   pictures/     the pictures of documents ([pictures.md](pictures.md)): service (the one writer of the store),
                 archive (the download of all documents), zip
   comments/     comments on processes ([process-comments.md](process-comments.md))

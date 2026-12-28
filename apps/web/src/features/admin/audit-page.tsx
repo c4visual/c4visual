@@ -76,6 +76,7 @@ const KIND_LABELS = {
   pictures: "admin.audit.kind.pictures",
   documents: "admin.audit.kind.documents",
   "reader-reports": "admin.audit.kind.readerReports",
+  knowledge: "admin.audit.kind.knowledge",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -610,6 +611,15 @@ function whatValues(
     case "pictureRemovedUnused":
     case "pictureAllowed":
       return { hash: what.hash };
+    case "knowledgeCreate":
+    case "knowledgeChange":
+    case "knowledgeDelete":
+    case "knowledgeBasis":
+    case "knowledgeAiYes":
+    case "knowledgeAiNo":
+    case "knowledgeUse":
+    case "knowledgeRefuse":
+      return { name: what.name, element: what.element.replace(/^element:/, "") };
     case "documentDrafted":
     case "readerReportDeleted":
       return { place: what.place };

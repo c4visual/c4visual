@@ -58,6 +58,11 @@ export const API_ERROR_CODES = [
   "invalid_draft_file",
   "document_draft_not_found",
   "document_draft_full",
+  "knowledge_state_open",
+  "knowledge_state_changed",
+  "knowledge_answers_missing",
+  "knowledge_sources_full",
+  "knowledge_not_for_ai",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -296,6 +301,16 @@ export const API_ERROR_STATUS = {
   document_draft_not_found: 404,
   /** This draft, this person or the install has as much as it may. `details` is `DocumentDraftFullDetails`. */
   document_draft_full: 409,
+  /** The source has a prepared state nobody has decided on. `details` is its `KnowledgeOpenState`. */
+  knowledge_state_open: 409,
+  /** The prepared state or the one in use is not the one the person looked at: nothing was used. */
+  knowledge_state_changed: 409,
+  /** One of the two questions is not answered (on what basis a copy is kept, whether excerpts may go to an AI): nothing comes in. */
+  knowledge_answers_missing: 422,
+  /** The system or module has `KNOWLEDGE_SOURCES_MAX` sources. */
+  knowledge_sources_full: 409,
+  /** The answer to „Dürfen Auszüge an eine KI gehen?“ is no, and the request came with an API token (ADR-0053 §6). */
+  knowledge_not_for_ai: 403,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

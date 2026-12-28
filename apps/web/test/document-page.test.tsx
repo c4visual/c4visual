@@ -366,8 +366,8 @@ test("steps of a list and rows of a table are compared one by one", () => {
 });
 
 test("the blocks only one text has, also when one was moved in between", () => {
-  const [before, after] = ["Eins\n\nZwei\n\nDrei", "Eins\n\nNeu\n\nDrei\n\nVier"].map(
-    parseMarkdown,
+  const [before, after] = ["Eins\n\nZwei\n\nDrei", "Eins\n\nNeu\n\nDrei\n\nVier"].map((text) =>
+    parseMarkdown(text),
   );
   const marks = differingBlocks(before ?? [], after ?? []);
   expect([...(marks?.before ?? [])]).toEqual(["1"]);

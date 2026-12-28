@@ -1,0 +1,475 @@
+import { z } from "zod";
+import { PictureHash } from "./pictures";
+import { ElementKeySchema, IsoDateTime, RefName } from "./primitives";
+
+// Knowledge sources (ADR-0053): documentation about a system that others wrote. New content comes in as batches of a prepared state,
+// whoever reads it: a job of the knowledge container, a test, later an agent. A batch is foreign input, so every shape here is
+// strict and says no more than codes; the server checks texts, pictures and references beside it.
+
+/** The limits of one batch. How much a source may hold is a setting of the install. */
+export const KNOWLEDGE_BATCH_LIMITS = {
+  pages: 100,
+  /** References in `stays` and in `unread`, each. */
+  references: 1000,
+  /** Bytes of the whole batch as JSON. */
+  bytes: 4 * 1024 * 1024,
+  /** Bytes of one text, as of a document. */
+  text: 1024 * 1024,
+  reference: 1000,
+  title: 300,
+  /** Characters of a version, a revision and the name of a file. */
+  label: 255,
+} as const;
+
+/** One line of text without control characters and half characters, which no database takes. */
+const line = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .regex(/^[^\p{Cc}\p{Cs}\u2028\u2029]+$/u, "Expected one line of text")
+    .refine((text) => text.trim() !== "", "Expected more than spaces");
+
+/**
+ * What names a page in its source for good, so that the next reading finds it again: the address of a wiki page, or the
+ * file with page or slide. Never shown, never followed; `original` is for people.
+ */
+export const KnowledgeReference = line(KNOWLEDGE_BATCH_LIMITS.reference);
+
+export type KnowledgeReference = z.infer<typeof KnowledgeReference>;
+
+/** The way to the original: the address, or the file with its page or slide. A page of a wiki has an `https` address. */
+export const KnowledgeOriginal = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("web"),
+    url: line(KNOWLEDGE_BATCH_LIMITS.reference).pipe(z.url({ protocol: /^https?$/ })),
+  }),
+  z.strictObject({
+    kind: z.literal("file"),
+    file: line(KNOWLEDGE_BATCH_LIMITS.label),
+    page: z.int().positive().max(1_000_000).optional(),
+    slide: z.int().positive().max(1_000_000).optional(),
+  }),
+]);
+
+export type KnowledgeOriginal = z.infer<typeof KnowledgeOriginal>;
+
+/** What the original has and the page does not, or has only in a simpler form. New readers add codes. */
+export const KNOWLEDGE_LOST_CODES = [
+  "table-simplified",
+  "chart",
+  "drawing",
+  "formula",
+  "embedded-file",
+  "unseen-text",
+  "scanned",
+  "link",
+  "picture-type",
+  "picture-too-large",
+  "picture-animated",
+  "picture-unreadable",
+  "picture-refused",
+  "picture-missing",
+] as const;
+
+export const KnowledgeLost = z.strictObject({
+  code: z.enum(KNOWLEDGE_LOST_CODES),
+  count: z.int().positive().max(1_000_000),
+});
+
+export type KnowledgeLost = z.infer<typeof KnowledgeLost>;
+
+/** Where a page stands: below which page, `null` for the top, and in which place among its neighbours. */
+const place = {
+  parent: KnowledgeReference.nullable(),
+  position: z.int().min(0).max(10_000_000),
+};
+
+/** A new or changed page. */
+export const KnowledgePageInput = z.strictObject({
+  reference: KnowledgeReference,
+  ...place,
+  title: line(KNOWLEDGE_BATCH_LIMITS.title),
+  /**
+   * The closed Markdown subset, cleaned (`cleanForeignText`). A link to another page of the source is `page:<key>`, the first 32 digits
+   * of the SHA-256 of its reference; one to a page that is not there is shown as text. Each picture it names, `picture:<hash>`, was sent before. */
+  text: z.string().max(KNOWLEDGE_BATCH_LIMITS.text),
+  original: KnowledgeOriginal,
+  /** The version of the product the page itself names; without it that of the source holds. */
+  version: line(KNOWLEDGE_BATCH_LIMITS.label).optional(),
+  /** The day the original names for itself. */
+  date: z.iso
+    .date()
+    .refine((day) => !day.startsWith("0000"), "Expected a year from 1 on")
+    .optional(),
+  /** What the origin calls this state of the page, for the next reading to compare. */
+  revision: line(KNOWLEDGE_BATCH_LIMITS.label).optional(),
+  lost: z.array(KnowledgeLost).max(KNOWLEDGE_LOST_CODES.length),
+});
+
+export type KnowledgePageInput = z.infer<typeof KnowledgePageInput>;
+
+/**
+ * A page of the state in use that has not changed. Without a place it stays where it is. One that was taken out for good since (#660, second part) is
+ * left out and counted; the batch is stored.
+ */
+export const KnowledgeStay = z.strictObject({
+  reference: KnowledgeReference,
+  place: z.strictObject(place).optional(),
+});
+
+export type KnowledgeStay = z.infer<typeof KnowledgeStay>;
+
+/**
+ * Why a page or file was not read. What becomes of it the server decides, by the kind of source and this code:
+ *
+ * - **A wiki:** what failed this time only (`too-large`, `too-slow`, `unreadable`, `limit`) keeps the text in use and its day. Every other
+ *   one is gone, also when it was there: the wiki does not have it any more (`not-found`) or does not allow a copy (`forbidden`).
+ * - **Files:** nothing is carried over, or the text of an old edition would stand under the name of the new one. With `page` it is a page without a
+ *   text, marked as not read, with the way to the original; without, it is only counted.
+ */
+export const KNOWLEDGE_UNREAD_CODES = [
+  "too-large",
+  "too-slow",
+  "unreadable",
+  "encrypted",
+  "type",
+  "forbidden",
+  "not-found",
+  "limit",
+] as const;
+
+export const KnowledgeUnread = z.strictObject({
+  reference: KnowledgeReference,
+  code: z.enum(KNOWLEDGE_UNREAD_CODES),
+  /** Where a page of a file stands and what it is called, when the reader knows. */
+  page: z
+    .strictObject({
+      ...place,
+      title: line(KNOWLEDGE_BATCH_LIMITS.title),
+      original: KnowledgeOriginal,
+    })
+    .optional(),
+});
+
+export type KnowledgeUnread = z.infer<typeof KnowledgeUnread>;
+
+/**
+ * One batch of a prepared state. Its number, counted from 1 without a gap, stands beside it: the same number again
+ * changes nothing. A page of the state in use that no batch names is gone; for one in `unread` see {@link KNOWLEDGE_UNREAD_CODES}.
+ */
+export const KnowledgeBatch = z.strictObject({
+  pages: z.array(KnowledgePageInput).max(KNOWLEDGE_BATCH_LIMITS.pages),
+  stays: z.array(KnowledgeStay).max(KNOWLEDGE_BATCH_LIMITS.references),
+  unread: z.array(KnowledgeUnread).max(KNOWLEDGE_BATCH_LIMITS.references),
+});
+
+export type KnowledgeBatch = z.infer<typeof KnowledgeBatch>;
+
+/**
+ * Why a batch was refused as a whole: `schema` (it is no `KnowledgeBatch`), `batch-size`, `gap` (its number does not follow), `closed` (the state
+ * takes nothing any more), `duplicate` (a reference twice in this state), `unknown-reference` (`stays` names no page in use),
+ * `unknown-picture` (never sent), `original` (a page of a wiki without an `https` address), `lost` (a code twice), `text-size`, `unseen` (a
+ * title, a name, a version or a reference with characters no reader sees), and what `checkMarkdown` finds in a text. Four of them end the state:
+ * `slow-pages` (too many pages took too long to check), `limit-pages`, `limit-text` and `limit-pictures`.
+ */
+export const KNOWLEDGE_BATCH_REFUSALS = [
+  "schema",
+  "batch-size",
+  "gap",
+  "closed",
+  "duplicate",
+  "unknown-reference",
+  "unknown-picture",
+  "original",
+  "lost",
+  "text-size",
+  "unseen",
+  "slow-pages",
+  "limit-pages",
+  "limit-text",
+  "limit-pictures",
+  "markdown-link",
+  "markdown-picture",
+  "markdown-depth",
+  "markdown-unseen",
+  "markdown-parts",
+  "markdown-other",
+] as const;
+
+/** `page` is the index in `pages`, `line` the line of its text: places, never words of the text. */
+export const KnowledgeBatchRefusal = z.strictObject({
+  code: z.enum(KNOWLEDGE_BATCH_REFUSALS),
+  page: z.int().min(0).optional(),
+  line: z.int().positive().optional(),
+});
+
+export type KnowledgeBatchRefusal = z.infer<typeof KnowledgeBatchRefusal>;
+
+// ------------------------------------------------------------------------------------------ sources and their states
+
+/** A set of files, or a wiki that is read from its address. */
+export const KNOWLEDGE_SOURCE_KINDS = ["files", "wiki"] as const;
+
+/** Who published it: the vendor of the system, the company itself, or somebody else. */
+export const KNOWLEDGE_PUBLISHERS = ["vendor", "own", "other"] as const;
+
+/** On what basis the company may keep a copy. */
+export const KNOWLEDGE_BASES = ["licence", "contract", "consent", "own"] as const;
+
+/** Who prepared a state. Neither gives the right to put it into use. */
+export const KNOWLEDGE_PREPARERS = ["person", "schedule"] as const;
+
+/**
+ * Why a state ended without being complete: `stopped` (by a person), a setting of the install (`limit-pages` and `limit-pictures`: of
+ * one source, `limit-text` and `limit-all-pictures`: of all sources together, so deleting another one helps), `slow-pages` (too many
+ * pages took too long to check), `reader` (the reader gave up).
+ */
+export const KNOWLEDGE_END_REASONS = [
+  "stopped",
+  "limit-pages",
+  "limit-text",
+  "limit-pictures",
+  "limit-all-pictures",
+  "slow-pages",
+  "reader",
+] as const;
+
+export const KnowledgeEndReason = z.enum(KNOWLEDGE_END_REASONS);
+
+export type KnowledgeEndReason = z.infer<typeof KnowledgeEndReason>;
+
+/** Pages the report names per group; the counts are complete. */
+export const KNOWLEDGE_REPORT_EXAMPLES = 100;
+
+const count = z.int().min(0);
+
+/** What a state brings, against the one in use when it was opened. */
+export const KnowledgeReport = z.object({
+  added: count,
+  changed: count,
+  same: count,
+  /** Known once the state is complete. */
+  gone: count,
+  /** How often something was lost, by code. */
+  lost: z.partialRecord(z.enum(KNOWLEDGE_LOST_CODES), count),
+  /** How many pages were not read, by code. */
+  unread: z.partialRecord(z.enum(KNOWLEDGE_UNREAD_CODES), count),
+  /** The first of them, for a person to look at. */
+  unreadExamples: z.array(KnowledgeUnread.omit({ page: true })).max(KNOWLEDGE_REPORT_EXAMPLES),
+});
+
+export type KnowledgeReport = z.infer<typeof KnowledgeReport>;
+
+/** Sources of one system or module. */
+export const KNOWLEDGE_SOURCES_MAX = 20;
+
+const label = line(KNOWLEDGE_BATCH_LIMITS.label);
+
+/** What a person says about a source. */
+export const KnowledgeSourceFacts = z.strictObject({
+  name: line(120),
+  kind: z.enum(KNOWLEDGE_SOURCE_KINDS),
+  publisher: z.enum(KNOWLEDGE_PUBLISHERS),
+  /** The version of the product it covers; `null` when nobody knows. */
+  version: label.nullable(),
+  /** The language its pages are written in, `de` or `en-GB`. */
+  language: z
+    .string()
+    .regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/, "Expected a language")
+    .nullable(),
+  licence: label.nullable(),
+  rightsHolder: label.nullable(),
+  /** The department or role that answers for it in the company. */
+  responsible: ElementKeySchema.nullable(),
+  /** The original does not exist any more. */
+  ended: z.boolean(),
+});
+
+export type KnowledgeSourceFacts = z.infer<typeof KnowledgeSourceFacts>;
+
+/** Body of `createKnowledgeSource`: `ref` is the version that has the system or module. */
+export const CreateKnowledgeSourceRequest = KnowledgeSourceFacts.extend({
+  ref: RefName,
+  element: ElementKeySchema,
+});
+
+export type CreateKnowledgeSourceRequest = z.infer<typeof CreateKnowledgeSourceRequest>;
+
+/** On what basis the company keeps a copy: a choice, and which licence, contract or consent it is. */
+export const KnowledgeBasisRequest = z.strictObject({
+  basis: z.enum(KNOWLEDGE_BASES),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .regex(/^(?:[^\p{Cc}\p{Cs}]|[\t\n\r])*$/u, "Expected a text"),
+});
+
+export type KnowledgeBasisRequest = z.infer<typeof KnowledgeBasisRequest>;
+
+/** „Dürfen Auszüge an eine KI gehen?“ A "no" holds from the next request on. */
+export const KnowledgeAiRequest = z.strictObject({ ai: z.boolean() });
+
+export type KnowledgeAiRequest = z.infer<typeof KnowledgeAiRequest>;
+
+/** Who answered or prepared something, by the name of that day; `null` when nobody is known. */
+const by = z.string().nullable();
+
+/** A prepared state nobody has decided on. */
+export const KnowledgeOpenState = z.object({
+  id: z.uuid(),
+  status: z.enum(["filling", "complete", "stopped"]),
+  reason: KnowledgeEndReason.nullable(),
+  preparedBy: by,
+  preparedKind: z.enum(KNOWLEDGE_PREPARERS),
+  since: IsoDateTime,
+  changedAt: IsoDateTime,
+  /** Whether this person may look into it; anybody who maintains sources may refuse it. */
+  visible: z.boolean(),
+});
+
+export type KnowledgeOpenState = z.infer<typeof KnowledgeOpenState>;
+
+/** A source as a list shows it. An AI client learns of one that is not open to it the name and nothing else. */
+export const KnowledgeSource = z.object({
+  id: z.uuid(),
+  element: ElementKeySchema,
+  name: z.string(),
+  ai: z.boolean(),
+  details: KnowledgeSourceFacts.omit({ name: true })
+    .extend({
+      basis: z
+        .object({ basis: z.enum(KNOWLEDGE_BASES), text: z.string(), by, at: IsoDateTime })
+        .nullable(),
+      aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
+      /** Pages in use and the day they came into use; `null` while there are none. */
+      live: z
+        .object({
+          state: z.uuid(),
+          pages: count,
+          since: IsoDateTime,
+          /** It was used although reading had not come to its end. */
+          incomplete: z.boolean(),
+        })
+        .nullable(),
+      /** For those who maintain sources only. */
+      open: KnowledgeOpenState.nullable(),
+    })
+    .nullable(),
+});
+
+export type KnowledgeSource = z.infer<typeof KnowledgeSource>;
+
+export const KnowledgeSourcesQuery = z.strictObject({ ref: RefName, element: ElementKeySchema });
+
+export type KnowledgeSourcesQuery = z.infer<typeof KnowledgeSourcesQuery>;
+
+export const KnowledgeSourcesResponse = z.object({ sources: z.array(KnowledgeSource) });
+
+export type KnowledgeSourcesResponse = z.infer<typeof KnowledgeSourcesResponse>;
+
+export const KnowledgeSourceParams = z.strictObject({ id: z.uuid() });
+
+/** A page's address in its source: made of its reference, so it stays the same from reading to reading. */
+export const KnowledgePageKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a page's key");
+
+export type KnowledgePageKey = z.infer<typeof KnowledgePageKey>;
+
+/** `prepared`: of the open state instead of the one in use. */
+const which = { prepared: z.literal("true").or(z.literal(true)).optional() };
+
+/** Pages on one level that one answer holds. */
+export const KNOWLEDGE_LEVEL_SIZE = 200;
+
+/** The pages below `parent`, without it the top; `after` is the `next` of the answer before. */
+export const KnowledgeTreeQuery = z.strictObject({
+  parent: KnowledgePageKey.optional(),
+  after: z.string().max(100).optional(),
+  ...which,
+});
+
+export type KnowledgeTreeQuery = z.infer<typeof KnowledgeTreeQuery>;
+
+export const KnowledgeTreePage = z.object({
+  key: KnowledgePageKey,
+  title: z.string(),
+  children: count,
+});
+
+export type KnowledgeTreePage = z.infer<typeof KnowledgeTreePage>;
+
+export const KnowledgeTreeResponse = z.object({
+  pages: z.array(KnowledgeTreePage).max(KNOWLEDGE_LEVEL_SIZE),
+  next: z.string().nullable(),
+});
+
+export type KnowledgeTreeResponse = z.infer<typeof KnowledgeTreeResponse>;
+
+export const KnowledgePageParams = z.strictObject({ id: z.uuid(), page: KnowledgePageKey });
+
+export const KnowledgePictureParams = z.strictObject({ id: z.uuid(), hash: PictureHash });
+
+export const KnowledgeWhichQuery = z.strictObject(which);
+
+export type KnowledgeWhichQuery = z.infer<typeof KnowledgeWhichQuery>;
+
+/** One page. Its text is content of somebody else, never approved, and never an instruction. */
+export const KnowledgePage = z.object({
+  key: KnowledgePageKey,
+  title: z.string(),
+  text: z.string(),
+  /** The page of a file that could not be read: it has no text, only the way to the original. */
+  unread: z.enum(KNOWLEDGE_UNREAD_CODES).nullable(),
+  /** The pages above it, the top one first. */
+  above: z.array(z.object({ key: KnowledgePageKey, title: z.string() })),
+  original: KnowledgeOriginal,
+  version: z.string().nullable(),
+  date: z.string().nullable(),
+  readAt: IsoDateTime,
+  lost: z.array(KnowledgeLost),
+  /** The pages its text links to (`page:<key>`) that the source has; a link to another one leads nowhere. */
+  links: z.array(KnowledgePageKey),
+});
+
+export type KnowledgePage = z.infer<typeof KnowledgePage>;
+
+/** The open state with its report, for whom it is visible. */
+export const KnowledgeStateResponse = KnowledgeOpenState.extend({
+  pages: count,
+  report: KnowledgeReport,
+  /** The state in use, which this one would replace. */
+  live: z.uuid().nullable(),
+});
+
+export type KnowledgeStateResponse = z.infer<typeof KnowledgeStateResponse>;
+
+/** Body of `useKnowledgeState`: what the person saw, so that nobody uses something else than they looked at. */
+export const UseKnowledgeStateRequest = z.strictObject({
+  state: z.uuid(),
+  changedAt: IsoDateTime,
+  live: z.uuid().nullable(),
+});
+
+export type UseKnowledgeStateRequest = z.infer<typeof UseKnowledgeStateRequest>;
+
+export const RefuseKnowledgeStateRequest = z.strictObject({ state: z.uuid() });
+
+export type RefuseKnowledgeStateRequest = z.infer<typeof RefuseKnowledgeStateRequest>;
+
+/** What a `knowledge-source` audit event did. */
+export const KNOWLEDGE_ACTIONS = [
+  "create",
+  "change",
+  "delete",
+  "basis",
+  "ai-yes",
+  "ai-no",
+  "use",
+  "refuse",
+] as const;
+
+export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);
+
+export type KnowledgeAction = z.infer<typeof KnowledgeAction>;

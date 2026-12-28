@@ -25,6 +25,10 @@ export const COMPILE_WORKER_MODE = "compile-worker";
 export const IMPORT_WORKER_FILE = "import-worker.mjs";
 /** `vite build --mode import-worker` adds {@link IMPORT_WORKER_FILE} to an existing `dist/`. */
 export const IMPORT_WORKER_MODE = "import-worker";
+/** The worker that checks pages from outside (src/knowledge/page-worker.ts), next to the server, which starts it. */
+export const PAGE_WORKER_FILE = "page-worker.mjs";
+/** `vite build --mode page-worker` adds {@link PAGE_WORKER_FILE} to an existing `dist/`. */
+export const PAGE_WORKER_MODE = "page-worker";
 /**
  * The git hooks' script (src/git/git-hook.mjs, Node built-ins only), copied unchanged next to the
  * bundle, where `defaultGitHooks()` (src/git/receive.ts, `HOOK_SCRIPT_FILE`) looks for it. The
@@ -95,6 +99,9 @@ export default defineConfig(({ mode }) => {
   }
   if (mode === IMPORT_WORKER_MODE) {
     return bundle("src/write/import-worker.ts", IMPORT_WORKER_FILE, false);
+  }
+  if (mode === PAGE_WORKER_MODE) {
+    return bundle("src/knowledge/page-worker.ts", PAGE_WORKER_FILE, false);
   }
   return bundle("src/main.ts", BUNDLE_FILE, true);
 });

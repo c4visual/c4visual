@@ -74,6 +74,14 @@ import { DocumentConfirmations } from "./documents/confirmations.ts";
 import { DocumentSearch } from "./documents/search.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
+import { KnowledgeEntrance } from "./knowledge/entrance.ts";
+import { PageChecker } from "./knowledge/page-checker.ts";
+import { KnowledgeSourceService } from "./knowledge/sources.ts";
+import {
+  KNOWLEDGE_TIDY_INTERVAL_MS,
+  KnowledgeTidy,
+  knowledgePictureUses,
+} from "./knowledge/tidy.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
@@ -97,7 +105,11 @@ import { openRepository, requireRepositoryHistory } from "./model/repository.ts"
 import { repositoryHealth } from "./model/repository-health.ts";
 import { scheduleRepositoryMaintenance } from "./model/repository-maintenance.ts";
 import { workspaceLocaleReader } from "./model/workspace-locale.ts";
-import { documentPictureUses, PictureService } from "./pictures/service.ts";
+import {
+  documentPictureUses,
+  PICTURE_RECOUNT_INTERVAL_MS,
+  PictureService,
+} from "./pictures/service.ts";
 import { ProposalService } from "./proposals/proposal-service.ts";
 import { appCommitsAmong, openProposalsTargeting } from "./proposals/store.ts";
 import {
@@ -129,6 +141,7 @@ import { registerInterviewSessionRoutes } from "./routes/interview-sessions.ts";
 import { registerInterviewStreamRoutes } from "./routes/interview-stream.ts";
 import { registerInterviewSubmissionRoutes } from "./routes/interview-submit.ts";
 import { registerInterviewRoutes } from "./routes/interviews.ts";
+import { registerKnowledgeRoutes } from "./routes/knowledge.ts";
 import { registerLocalAccountRoutes } from "./routes/local-accounts.ts";
 import { registerMailRoutes } from "./routes/mail.ts";
 import { registerMcpRoutes } from "./routes/mcp.ts";
@@ -175,6 +188,8 @@ declare module "fastify" {
     readonly models: ModelService;
     /** Word files on their way to becoming documents; saving one has no route yet (#564). */
     readonly wordImports: WordImportService;
+    /** The one entrance for content from outside (knowledge/entrance.ts, ADR-0053). */
+    readonly knowledgeEntrance: KnowledgeEntrance;
     /** Drafts of documents by the AI (#577); tests wait for its calls. */
     readonly documentDrafts: DocumentDraftService;
     readonly draftRuns: DraftRuns;
@@ -284,6 +299,8 @@ export interface AppDependencies {
   readonly readWord?: ReadWordFunction;
   /** The size limits of Word imports. Default: `WORD_IMPORT_LIMITS`. */
   readonly wordImportLimits?: WordImportLimits;
+  /** Checks pages from outside; default a worker thread. */
+  readonly pageChecker?: Pick<PageChecker, "check" | "close">;
   /** How long one request starts new steps: proposals of a Word import, or merges of them. */
   readonly stepsBudgetMs?: number;
   /** Compile results kept in memory (LRU). Default: {@link DEFAULT_COMPILE_CACHE_SIZE}. */
@@ -754,10 +771,49 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         maxTotalBytes: config.pictures.maxTotalBytes,
         uses: documentPictureUses(models),
       },
+      knowledge: { maxTotalBytes: config.knowledge.allPictureBytes, uses: knowledgePictureUses },
     },
     recordAudit,
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
+  });
+  // Documentation about systems that others wrote (ADR-0053).
+  const pageChecker = deps.pageChecker ?? new PageChecker();
+  const entrance = new KnowledgeEntrance({
+    db,
+    pictures,
+    checker: pageChecker,
+    limits: config.knowledge,
+    recordAudit,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("knowledgeEntrance", entrance);
+  const knowledgeTidy = new KnowledgeTidy({
+    db,
+    pictures,
+    rest: () => new Promise((resolve) => setTimeout(resolve, 20)),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const knowledgeUpkeep = schedule({
+    job: async () => {
+      const deleted = await knowledgeTidy.run();
+      if (deleted > 0) app.log.info({ deleted }, "knowledge: states nobody reads deleted");
+    },
+    intervalMs: KNOWLEDGE_TIDY_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "knowledge: tidying up failed"),
+  });
+  const pictureRecount = schedule({
+    job: async () => {
+      await pictures.recount();
+      await knowledgeTidy.recountTexts();
+    },
+    intervalMs: PICTURE_RECOUNT_INTERVAL_MS,
+    onError: (error) =>
+      app.log.error({ err: error }, "pictures and knowledge texts: counting failed"),
+  });
+  app.addHook("onClose", async () => {
+    knowledgeTidy.stop();
+    await Promise.all([knowledgeUpkeep.stop(), pictureRecount.stop(), pageChecker.close()]);
   });
   // „Zu erledigen“ (#573): reads what the services above keep.
   const texts = new VersionTexts({
@@ -1200,6 +1256,20 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
+  registerKnowledgeRoutes(app, {
+    entrance,
+    sources: new KnowledgeSourceService({
+      db,
+      model: async (ref) => {
+        const compiled = await models.getCompiled(ref);
+        if (compiled === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
+        return compiled.result.model;
+      },
+      pictures,
+      recordAudit,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  });
   registerDocumentRoutes(app, {
     db,
     models,
@@ -1461,6 +1531,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     readerReportUpkeep.start();
     await wordImportPrune.run();
     wordImportPrune.start();
+    await pictureRecount.run();
+    pictureRecount.start();
+    // Not waited for: a large source may be on its way out.
+    void knowledgeUpkeep.run();
+    knowledgeUpkeep.start();
     await budgetExpiry.run();
     budgetExpiry.start();
     // Finish canonical interview content before generic proposal reconciliation/retention.

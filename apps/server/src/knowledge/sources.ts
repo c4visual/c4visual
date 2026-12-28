@@ -1,0 +1,458 @@
+import {
+  type CreateKnowledgeSourceRequest,
+  KNOWLEDGE_LEVEL_SIZE,
+  KNOWLEDGE_SOURCES_MAX,
+  type KnowledgeAction,
+  type KnowledgeBasisRequest,
+  type KnowledgePage,
+  type KnowledgeSource,
+  type KnowledgeSourceFacts,
+  type KnowledgeSourcesQuery,
+  type KnowledgeStateResponse,
+  type KnowledgeTreeQuery,
+  type KnowledgeTreeResponse,
+  refKind,
+} from "@c4visual/api-contract";
+import { type CompanyModel, compareStrings, type ElementKey } from "@c4visual/model";
+import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import type { Principal, Transport } from "../auth/permissions.ts";
+import type { Database } from "../db/client.ts";
+import {
+  KNOWLEDGE_OPEN_STATUSES,
+  knowledgePages,
+  knowledgeSources,
+  knowledgeStatePages,
+  knowledgeStatePictures,
+  knowledgeStates,
+} from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
+import type { PictureService, StoredPicture } from "../pictures/service.ts";
+import type { RecordAudit } from "../write/audit.ts";
+import { nameOf, openStateOf, type SourceRow, type StateRow, seesState } from "./entrance.ts";
+
+// Knowledge sources (ADR-0053): who may read what of them, and what a person says about them. Their content comes in through
+// `entrance.ts` alone.
+
+export interface KnowledgeSourceServiceDeps {
+  readonly db: Database;
+  /** The model of a version; `ref_not_found` when there is none. */
+  readonly model: (ref: string) => Promise<CompanyModel>;
+  readonly pictures: Pick<PictureService, "read" | "stateOf">;
+  readonly recordAudit: RecordAudit;
+  readonly now?: () => Date;
+}
+
+/** Whoever reads: `principal.tokenId` tells a token, and `ai` a login session that an AI client uses (`/mcp`). */
+export interface KnowledgeReader {
+  readonly principal: Pick<Principal, "userId" | "role" | "tokenId">;
+  readonly ai?: boolean;
+}
+
+const notFound = () => new ApiProblem("not_found", "No such knowledge source or page");
+
+/** The answer on AI holds for every token too: behind one stands an AI client as often as a script (ADR-0024). */
+const asksForAi = ({ principal, ai }: KnowledgeReader) => ai === true || principal.tokenId !== null;
+
+const maintains = (reader: KnowledgeReader) =>
+  !asksForAi(reader) && (reader.principal.role === "expert" || reader.principal.role === "admin");
+
+export class KnowledgeSourceService {
+  private readonly deps: KnowledgeSourceServiceDeps;
+  private readonly db: Database;
+  private readonly now: () => Date;
+
+  constructor(deps: KnowledgeSourceServiceDeps) {
+    this.deps = deps;
+    this.db = deps.db;
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  // ---------------------------------------------------------------------------------------------- what a person says
+
+  /**
+   * @throws ApiProblem `ref_not_found`; `element_not_found` when `ref` has no such system or module;
+   *   `knowledge_sources_full`
+   */
+  async create(
+    principal: Principal,
+    transport: Transport,
+    { ref, element, ...facts }: CreateKnowledgeSourceRequest,
+  ): Promise<KnowledgeSource> {
+    const model = await this.deps.model(ref);
+    const found = Object.hasOwn(model.elements, element) ? model.elements[element] : undefined;
+    if (found?.kind !== "system" && found?.kind !== "module")
+      throw new ApiProblem("element_not_found", `No system or module ${element} at ${ref}`);
+    const row = await this.db.transaction(async (tx) => {
+      // Two at once must not pass the limit together.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:knowledge ${element}`}, 0))`,
+      );
+      const there = await tx.$count(
+        knowledgeSources,
+        and(eq(knowledgeSources.element, element), isNull(knowledgeSources.deletedAt)),
+      );
+      if (there >= KNOWLEDGE_SOURCES_MAX)
+        throw new ApiProblem(
+          "knowledge_sources_full",
+          "The system has as many sources as it may have",
+        );
+      const [created] = await tx
+        .insert(knowledgeSources)
+        .values({ ...facts, element, createdAt: this.now() })
+        .returning();
+      if (created === undefined) throw new Error("the source was not created");
+      await this.record(tx, principal, transport, "create", created);
+      return created;
+    });
+    return this.view(row, undefined, undefined, { principal });
+  }
+
+  update(
+    principal: Principal,
+    transport: Transport,
+    id: string,
+    facts: KnowledgeSourceFacts,
+  ): Promise<KnowledgeSource> {
+    return this.change(principal, transport, id, "change", async () => facts);
+  }
+
+  setBasis(
+    principal: Principal,
+    transport: Transport,
+    id: string,
+    { basis, text }: KnowledgeBasisRequest,
+  ): Promise<KnowledgeSource> {
+    return this.change(principal, transport, id, "basis", async (tx) => ({
+      basis,
+      basisText: text,
+      basisBy: principal.userId,
+      basisByName: await nameOf(tx, principal.userId),
+      basisAt: this.now(),
+    }));
+  }
+
+  setAi(
+    principal: Principal,
+    transport: Transport,
+    id: string,
+    ai: boolean,
+  ): Promise<KnowledgeSource> {
+    return this.change(principal, transport, id, ai ? "ai-yes" : "ai-no", async (tx) => ({
+      ai,
+      aiBy: principal.userId,
+      aiByName: await nameOf(tx, principal.userId),
+      aiAt: this.now(),
+    }));
+  }
+
+  /** From this moment nobody reads it; its rows and pictures go in batches (`tidy.ts`). */
+  async delete(principal: Principal, transport: Transport, id: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(knowledgeSources)
+        .set({ deletedAt: this.now(), liveState: null })
+        .where(present(id))
+        .returning();
+      if (row === undefined) throw notFound();
+      await tx
+        .update(knowledgeStates)
+        .set({ status: "gone" })
+        .where(eq(knowledgeStates.source, id));
+      await this.record(tx, principal, transport, "delete", row);
+    });
+  }
+
+  private async change(
+    principal: Principal,
+    transport: Transport,
+    id: string,
+    action: KnowledgeAction,
+    values: (tx: Database) => Promise<Partial<typeof knowledgeSources.$inferInsert>>,
+  ): Promise<KnowledgeSource> {
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(knowledgeSources)
+        .set(await values(tx))
+        .where(present(id))
+        .returning();
+      if (row === undefined) throw notFound();
+      await this.record(tx, principal, transport, action, row);
+    });
+    return this.one({ principal }, id);
+  }
+
+  private record(
+    tx: Database,
+    principal: Principal,
+    transport: Transport,
+    action: KnowledgeAction,
+    { id, element, name }: SourceRow,
+  ): Promise<void> {
+    const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
+    return this.deps.recordAudit(
+      { type: "knowledge-source", actor, action, source: id, element, name },
+      tx,
+    );
+  }
+
+  // --------------------------------------------------------------------------------------------------------- reading
+
+  /** The sources of a system or module, by name. The demo company shows none of the install's own. */
+  async list(
+    reader: KnowledgeReader,
+    { ref, element }: KnowledgeSourcesQuery,
+  ): Promise<KnowledgeSource[]> {
+    if (refKind(ref) === "demo") return [];
+    return this.views(reader, eq(knowledgeSources.element, element));
+  }
+
+  async one(reader: KnowledgeReader, id: string): Promise<KnowledgeSource> {
+    const [source] = await this.views(reader, eq(knowledgeSources.id, id));
+    if (source === undefined) throw notFound();
+    return source;
+  }
+
+  private async views(reader: KnowledgeReader, where: SQL): Promise<KnowledgeSource[]> {
+    const rows = await this.db
+      .select()
+      .from(knowledgeSources)
+      .where(and(where, isNull(knowledgeSources.deletedAt)));
+    if (rows.length === 0) return [];
+    const states = await this.db
+      .select()
+      .from(knowledgeStates)
+      .where(
+        and(
+          inArray(
+            knowledgeStates.source,
+            rows.map(({ id }) => id),
+          ),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
+        ),
+      );
+    return rows
+      .map((row) => {
+        const live = states.find(({ id }) => id === row.liveState);
+        const open = states.find(({ source, status }) => source === row.id && status !== "live");
+        return this.view(row, live, open, reader);
+      })
+      .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
+  }
+
+  private view(
+    row: SourceRow,
+    live: StateRow | undefined,
+    open: StateRow | undefined,
+    reader: KnowledgeReader,
+  ): KnowledgeSource {
+    const { id, name, ai } = row;
+    const element = row.element as ElementKey;
+    if (!ai && asksForAi(reader)) return { id, element, name, ai, details: null };
+    return {
+      id,
+      element,
+      name,
+      ai,
+      details: {
+        kind: row.kind,
+        publisher: row.publisher,
+        version: row.version,
+        language: row.language,
+        licence: row.licence,
+        rightsHolder: row.rightsHolder,
+        responsible: row.responsible as ElementKey | null,
+        ended: row.ended,
+        basis:
+          row.basis === null || row.basisText === null || row.basisAt === null
+            ? null
+            : {
+                basis: row.basis,
+                text: row.basisText,
+                by: row.basisByName,
+                at: row.basisAt.toISOString(),
+              },
+        aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
+        live:
+          live === undefined
+            ? null
+            : {
+                state: live.id,
+                pages: live.pages,
+                since: (live.usedAt ?? live.changedAt).toISOString(),
+                incomplete: live.reason !== null,
+              },
+        open: open === undefined || !maintains(reader) ? null : openStateOf(open, reader.principal),
+      },
+    };
+  }
+
+  /** The open state with its report, for whom it is visible. */
+  async openState(reader: KnowledgeReader, id: string): Promise<KnowledgeStateResponse> {
+    const { source, state } = await this.readable(reader, id, true);
+    return {
+      ...openStateOf(state, reader.principal),
+      pages: state.pages,
+      report: state.report,
+      live: source.liveState,
+    };
+  }
+
+  /** One level of the tree, `KNOWLEDGE_LEVEL_SIZE` at a time: a wiki may have all its pages on one. */
+  async tree(
+    reader: KnowledgeReader,
+    id: string,
+    { parent, after, prepared }: KnowledgeTreeQuery,
+  ): Promise<KnowledgeTreeResponse> {
+    const { state } = await this.readable(reader, id, prepared !== undefined);
+    const last = after === undefined ? undefined : cursorOf(after);
+    const rows = await this.db
+      .select({
+        key: knowledgeStatePages.key,
+        position: knowledgeStatePages.position,
+        children: knowledgeStatePages.children,
+        title: knowledgePages.title,
+      })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(
+        and(
+          eq(knowledgeStatePages.state, state.id),
+          parent === undefined
+            ? isNull(knowledgeStatePages.below)
+            : eq(knowledgeStatePages.below, parent),
+          last &&
+            sql`(${knowledgeStatePages.position}, ${knowledgeStatePages.key}) > (${last.position}, ${last.key})`,
+        ),
+      )
+      .orderBy(asc(knowledgeStatePages.position), asc(knowledgeStatePages.key))
+      .limit(KNOWLEDGE_LEVEL_SIZE + 1);
+    const pages = rows.slice(0, KNOWLEDGE_LEVEL_SIZE);
+    const end = pages.at(-1);
+    return {
+      pages: pages.map(({ key, title, children }) => ({ key, title, children })),
+      next: rows.length > pages.length && end !== undefined ? `${end.position}-${end.key}` : null,
+    };
+  }
+
+  async page(
+    reader: KnowledgeReader,
+    id: string,
+    key: string,
+    options: { readonly prepared: boolean },
+  ): Promise<KnowledgePage> {
+    const { state } = await this.readable(reader, id, options.prepared);
+    const [row] = await this.db
+      .select()
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.key, key)));
+    if (row === undefined) throw notFound();
+    const { knowledge_pages: page, knowledge_state_pages: place } = row;
+    return {
+      key,
+      title: page.title,
+      text: page.text,
+      unread: page.unread,
+      above: await this.above(state.id, place.below),
+      original: page.original,
+      version: page.version,
+      date: page.date,
+      readAt: place.readAt.toISOString(),
+      lost: [...page.lost],
+      links: await this.linked(state.id, page.text),
+    };
+  }
+
+  /** A picture that a page of the source shows. The answer on AI holds for it as for the page. */
+  async picture(
+    reader: KnowledgeReader,
+    id: string,
+    hash: string,
+    options: { readonly prepared: boolean; readonly content: boolean },
+  ): Promise<StoredPicture | { readonly state: StoredPicture["state"] }> {
+    const { state } = await this.readable(reader, id, options.prepared);
+    const [shown] = await this.db
+      .select({ hash: knowledgeStatePictures.hash })
+      .from(knowledgeStatePictures)
+      .where(
+        and(eq(knowledgeStatePictures.state, state.id), eq(knowledgeStatePictures.hash, hash)),
+      );
+    if (shown === undefined) return { state: "unknown" };
+    return options.content
+      ? this.deps.pictures.read(hash, "any")
+      : { state: await this.deps.pictures.stateOf(hash, "any") };
+  }
+
+  /**
+   * The one gate before any content: the source, its answer on AI, and the state in use or the open one.
+   *
+   * @throws ApiProblem `not_found`, also for an open state this person may not look into; `knowledge_not_for_ai`
+   */
+  private async readable(
+    reader: KnowledgeReader,
+    id: string,
+    prepared: boolean,
+  ): Promise<{ readonly source: SourceRow; readonly state: StateRow }> {
+    const [found] = await this.db
+      .select()
+      .from(knowledgeSources)
+      .innerJoin(
+        knowledgeStates,
+        prepared
+          ? and(
+              eq(knowledgeStates.source, knowledgeSources.id),
+              inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
+            )
+          : eq(knowledgeStates.id, knowledgeSources.liveState),
+      )
+      .where(present(id));
+    if (found === undefined) throw notFound();
+    const { knowledge_sources: source, knowledge_states: state } = found;
+    if (prepared && !(maintains(reader) && seesState(state, reader.principal))) throw notFound();
+    if (!source.ai && asksForAi(reader))
+      throw new ApiProblem(
+        "knowledge_not_for_ai",
+        "This source is not open to AI clients and tokens",
+      );
+    return { source, state };
+  }
+
+  /** Which of the pages a text links to the state has. */
+  private async linked(state: string, text: string): Promise<string[]> {
+    const keys = [
+      ...new Set([...text.matchAll(/page:([0-9a-f]{32})/g)].map(([, key]) => key as string)),
+    ];
+    if (keys.length === 0) return [];
+    const rows = await this.db
+      .select({ key: knowledgeStatePages.key })
+      .from(knowledgeStatePages)
+      .where(and(eq(knowledgeStatePages.state, state), inArray(knowledgeStatePages.key, keys)))
+      .orderBy(asc(knowledgeStatePages.key));
+    return rows.map(({ key }) => key);
+  }
+
+  private async above(state: string, below: string | null): Promise<KnowledgePage["above"]> {
+    if (below === null) return [];
+    const { rows } = (await this.db.execute(sql`
+      with recursive up as (
+        select key, below, page, 1 as depth from knowledge_state_pages where state = ${state} and key = ${below}
+        union all
+        select p.key, p.below, p.page, up.depth + 1
+        from knowledge_state_pages p join up on p.key = up.below
+        where p.state = ${state} and up.depth < 50
+      )
+      select up.key, k.title from up join knowledge_pages k on k.id = up.page order by up.depth desc`)) as unknown as {
+      rows: { key: string; title: string }[];
+    };
+    return rows.map(({ key, title }) => ({ key, title }));
+  }
+}
+
+const present = (id: string) =>
+  and(eq(knowledgeSources.id, id), isNull(knowledgeSources.deletedAt));
+
+function cursorOf(text: string): { position: number; key: string } {
+  const match = /^(\d{1,8})-([0-9a-f]{32})$/.exec(text);
+  if (match === null) throw new ApiProblem("bad_request", "Not a place in the tree");
+  return { position: Number(match[1]), key: match[2] as string };
+}

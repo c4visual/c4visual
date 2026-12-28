@@ -3,8 +3,7 @@
 When a decision, a command or a convention changes, update it here in the same change.
 
 **Every `CLAUDE.md` stays short**, because it loads into every agent there
-(`scripts/claude-md.test.mjs` limits the size: this file 20 KB, each package's and app's 16 KB). This
-file holds what every session needs. Detail goes to the document that owns it: a decision into its ADR,
+(20 KB here, 16 KB in a package or app: `scripts/claude-md.test.mjs`). Detail goes to the document that owns it: a decision into its ADR,
 tests, CI, dependencies and releases into `docs/process/`, a feature into `<package>/notes/<topic>.md`
 (linked from the package's index; a new feature gets a new note). Only a rule that holds across a
 package goes into its `CLAUDE.md`. No change logs, no dated amendments, no numbers another file owns.
@@ -126,14 +125,14 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `packages/markdown` | The closed Markdown subset: tree, parser, check and cleaning of foreign texts | — |
 | `packages/i18n` | de/en resources: UI, diagnostics, glossary | — |
 | `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl, engine, bpmn, context-pack, markdown |
-| `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack |
+| `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack, markdown |
 | `apps/cli` | The `c4visual` command line, on a folder or a git ref | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract, context-pack |
 | `apps/docs` | The documentation site (VitePress), also the help under `/help` | diagram-ui (theme CSS only) |
 | `apps/vscode` | VS Code extension: language server and preview | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 
-No cycles. Internal deps are declared as `workspace:*` in each `package.json`. **`model`, `dsl`,
+No cycles. Internal deps are `workspace:*`. **`model`, `dsl`,
 `bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack`, `markdown` are isomorphic**: no Node or DOM APIs, no
-IO, clock or randomness, so they run in browser workers, the server, the CLI and VS Code alike.
+IO, clock or randomness, so they run in browser workers, Node and VS Code.
 `scripts/architecture.test.mjs` reads the table and this list and checks every import: a new dependency
 changes the table in the same change.
 
@@ -181,7 +180,7 @@ verifies, rebases and opens the PR. Contributors work in a fork ([CONTRIBUTING.m
 ```sh
 corepack enable        # once per machine
 pnpm install
-pnpm lint              # biome check (lint + format check); pnpm format writes
+pnpm lint              # biome check; pnpm format writes
 pnpm typecheck         # tsc --noEmit per package
 pnpm test              # vitest per package, then scripts/
 pnpm build             # bundles apps
@@ -193,7 +192,7 @@ pnpm docker-smoke      # build the image, run compose.yaml and the quick start; 
 pnpm e2e               # Playwright against compose.yaml; --retake-guides takes docs/img/ again
                        # parallel sessions give both their own --project <name> --image <tag> --port <n>
 pnpm k8s-smoke         # the Kubernetes base in a kind cluster; its own --cluster, --image, --port
-pnpm dbt-parse         # dbt parse on the dbt export's fixture project
+pnpm dbt-parse         # on the dbt export's fixture project
 pnpm demo up|down|status   # the demo company with a login per role (docs/getting-started/tour.md)
 pnpm ci-runner status|up|prune   # the private archive's runners; never down|remove: it stops all sessions' CI
 ```
@@ -208,7 +207,7 @@ pnpm ci-runner status|up|prune   # the private archive's runners; never down|rem
   ([testing.md](docs/process/testing.md)).
 - **Cross-platform scripts:** the main dev machine is Windows: Node scripts, no bash-only npm scripts.
 - **Domain language:** code identifiers are English (`MasterData`, `leadingSystem`). Established German
-  terms (Stammdaten, Medienbruch, Werk) may appear in docs, i18n and example data.
+  terms (Stammdaten, Medienbruch) may appear in docs, i18n and examples.
 - **DSL identifiers:** ASCII `lower_snake_case`, umlauts transliterated (`stueckliste`); display names
   are free text.
 - **Diagnostics:** `C4V-<AREA>-<NNN>`, registered in the spec's §15, `packages/i18n` and

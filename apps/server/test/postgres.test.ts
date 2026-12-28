@@ -377,7 +377,10 @@ describe.skipIf(!adminUrl)("a total that several writes share", () => {
       new PictureService({
         db,
         maxBytes: 1024 * 1024,
-        shelves: { document: { maxTotalBytes, uses: async () => new Map() } },
+        shelves: {
+          document: { maxTotalBytes, uses: async () => new Map() },
+          knowledge: { maxTotalBytes: 0, uses: async () => new Map() },
+        },
         recordAudit: noAudit,
         log: { info: () => {}, error: () => {} },
       });

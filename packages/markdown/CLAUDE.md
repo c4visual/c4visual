@@ -25,6 +25,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 - **What is not in the subset stays the text it is written as,** in the company's documents and in foreign ones. HTML and
   definitions of link targets are text, so `checkMarkdown` does not name them.
 - The web does not use the cleaning and must not carry it: `sideEffects: false` in the manifest, and `read` gets it handed in.
+- **Links between the pages of a source** (`page:<key>`, #660) are links only for a caller that passes `pageLinks`. No reader of documents does.
 - **No limit on time in here.** Some texts of 64 KB keep every parser of Markdown busy for minutes. Whoever parses a text
   of somebody else does it where it can be ended: the web in a worker (`parse-markdown.ts`), the server never on
   its main thread.
