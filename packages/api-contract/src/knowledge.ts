@@ -74,6 +74,9 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-unreadable",
   "picture-refused",
   "picture-missing",
+  /** Of a wiki that names the licence of each: this one has none. */
+  "picture-no-licence",
+  "picture-not-free",
 ] as const;
 
 export const KnowledgeLost = z.strictObject({

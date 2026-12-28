@@ -431,7 +431,7 @@ describe("a MediaWiki over its interface", () => {
       licence: { name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
     },
   };
-  const CHOICE = { nameSpaces: [0], languages: ["en"] };
+  const CHOICE = { nameSpaces: [0], languages: ["en"], coversPictures: false };
   const at = (title: string) => `https://wiki.example.com/wiki/${title}`;
   type Named = readonly [title: string, pageId: number, revision: number];
   const listed = (...[title, pageId, revision]: Named) => ({
@@ -465,12 +465,43 @@ describe("a MediaWiki over its interface", () => {
     const { job } = await w.take("wiki");
     expect(job.job.parameters).toEqual({
       ...{ start: MAIN, pictures: false, hasRead: false, hasList: false },
-      mediaWiki: { ...WIKI, ...CHOICE },
+      mediaWiki: { ...WIKI, nameSpaces: [0], languages: ["en"], coveredBy: null },
     });
     // The licence of that day stays with the reading, for the next one to compare.
     const [row] = await w.server.db.select().from(knowledgeSites);
     expect(row?.licence).toEqual({
       ...{ name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
+    });
+  });
+
+  test("with pictures: the word of a person that the licence of the wiki covers them goes along, but only where there is one", async () => {
+    const w = await siteWorld();
+    const wish = { ...CHOICE, coversPictures: true };
+    // As the person saw it: another licence of the wiki covers nothing.
+    const coveredBy = { name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" };
+    const lookedAt = async (found: KnowledgeSiteLooked) => {
+      const asked = await w.site("POST", "/look", { start: MAIN, pictures: true });
+      const { batch, end } = await w.take("other");
+      expect(await batch(found)).toBe("stored");
+      expect(await end()).toBe("ended");
+      return asked.json.id as string;
+    };
+    const none = {
+      ...FOUND,
+      mediaWiki: { ...FOUND.mediaWiki, licence: null },
+    } as KnowledgeSiteLooked;
+    const without = await lookedAt(none);
+    expect((await w.site("POST", "/start", { look: without, mediaWiki: wish })).status).toBe(409);
+    const look = await lookedAt(FOUND);
+    expect((await w.site("POST", "/start", { look, mediaWiki: wish })).status).toBe(200);
+    const { job } = await w.take("wiki");
+    expect(job.job.parameters).toMatchObject({ pictures: true, mediaWiki: { ...WIKI, coveredBy } });
+    // An update without a person begins with the same word (#663); after a stop it still counts.
+    await w.site("POST", "/pause");
+    await w.site("POST", "/continue");
+    expect((await w.take("wiki")).job.job.parameters).toMatchObject({
+      mediaWiki: { coveredBy },
+      pictures: true,
     });
   });
 

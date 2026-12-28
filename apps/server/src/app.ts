@@ -1380,6 +1380,18 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
+  const knowledgeSourceService = new KnowledgeSourceService({
+    db,
+    model: async (ref) => {
+      const compiled = await models.getCompiled(ref);
+      if (compiled === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
+      return compiled.result.model;
+    },
+    hasRef: async (ref) => (await models.resolve(ref)) !== null,
+    pictures,
+    recordAudit,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   registerKnowledgeRoutes(app, {
     files: knowledgeFiles,
     dictionaryBytes: config.knowledge.dictionaryBytes,
@@ -1388,18 +1400,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     stopFilling: (state) => knowledgeJobs.stop(state),
     sites: knowledgeSites,
     updates: siteUpdates,
-    sources: new KnowledgeSourceService({
-      db,
-      model: async (ref) => {
-        const compiled = await models.getCompiled(ref);
-        if (compiled === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
-        return compiled.result.model;
-      },
-      hasRef: async (ref) => (await models.resolve(ref)) !== null,
-      pictures,
-      recordAudit,
-      ...(deps.now ? { now: deps.now } : {}),
-    }),
+    sources: knowledgeSourceService,
   });
   registerDocumentRoutes(app, {
     db,
@@ -1589,6 +1590,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     valueStreamReports,
     approvals,
     readerReports,
+    knowledge: knowledgeSourceService,
   });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {

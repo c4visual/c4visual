@@ -33,6 +33,7 @@ const LOOKED: KnowledgeSiteLooked = {
   licences: ["https://cc.example/by"],
   pause: 2,
   reservations: true,
+  pictureHosts: [],
   mediaWiki: null,
 };
 const WIKI: KnowledgeSiteLooked = {
@@ -121,7 +122,9 @@ function server(options: {
       });
     if (method === "GET" && path === "/site") return site();
     const isClosed = answer !== undefined && "closed" in answer;
-    const look = { id: LOOK, start: START, pictures: false, looked: null, closed: null };
+    const [first] = asked.map((one) => one.body as { pictures?: boolean });
+    const pictures = first?.pictures === true;
+    const look = { id: LOOK, start: START, pictures, looked: null, closed: null };
     if (method === "GET" && path.includes(LOOK))
       return json(200, {
         ...look,
@@ -154,13 +157,14 @@ const panel = () => screen.findByRole("region", { name: "Wissensquellen" });
 const READ = "Seiten aus dem Internet in „Hersteller-Wiki“ lesen";
 
 /** Opens the dialog and looks at `address`. */
-async function look(api: ReturnType<typeof server>, address = START) {
+async function look(api: ReturnType<typeof server>, address = START, pictures = false) {
   const { user } = await open(api);
   await user.click(within(await panel()).getByRole("button", { name: READ }));
   const element = await screen.findByRole("dialog");
   const dialog = within(element);
   await user.click(dialog.getByLabelText("Adresse, unter der gelesen wird"));
   await user.paste(address);
+  if (pictures) await user.click(dialog.getByRole("checkbox", { name: /^Auch die Bilder/ }));
   await user.click(dialog.getByRole("button", { name: "Website ansehen" }));
   return { user, element, dialog };
 }
@@ -255,10 +259,10 @@ describe("a MediaWiki", () => {
       "Gelesen werden die Artikel auf Deutsch.",
       // Told, and not ticked.
       "Für diese Quelle ist Englisch angegeben, und das gibt es hier auch.",
-      "kommen noch keine Bilder mit",
     ])
       expect(element.textContent).toContain(text);
-    expect(box(/^Auch die Bilder/).disabled).toBe(true);
+    // Nobody wants pictures here, so nothing is asked about them.
+    expect(dialog.queryByRole("checkbox", { name: /^Die Lizenz des Wikis/ })).toBeNull();
     await user.click(box(/^Englisch/));
     // Only what the chosen name spaces have.
     expect(element.textContent).toContain("1.900 Artikel nach der Liste des Wikis");
@@ -269,8 +273,44 @@ describe("a MediaWiki", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.asked.at(-1)?.body).toEqual({
       look: LOOK,
-      mediaWiki: { nameSpaces: [0, 12], languages: ["en"] },
+      mediaWiki: { nameSpaces: [0, 12], languages: ["en"], coversPictures: false },
     });
+  });
+
+  test("with pictures: whether its licence covers those without one is said by a person, never by itself", async () => {
+    const answer = { ...WIKI, pictureHosts: ["upload.example.org"] };
+    const api = server({ answer });
+    const { user, element, dialog } = await look(api, START, true);
+    const start = await dialog.findByRole("button", { name: "Lesen starten" });
+    const covers = dialog.getByRole<HTMLInputElement>("checkbox", {
+      name: "Die Lizenz des Wikis (CC BY-SA 4.0) gilt auch für Bilder, die keine eigene nennen",
+    });
+    expect(covers.checked).toBe(false);
+    for (const text of [
+      "Bilder ohne Lizenz bleiben weg",
+      "können auch hier liegen: upload.example.org.",
+      "Mit Bildern dauert es länger.",
+    ])
+      expect(element.textContent).toContain(text);
+    await user.click(covers);
+    await user.click(start);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked.map(({ body }) => body)).toEqual([
+      { start: START, pictures: true },
+      { look: LOOK, mediaWiki: { nameSpaces: [0], languages: [], coversPictures: true } },
+    ]);
+  });
+
+  test("with pictures page by page: their rights cannot be seen, and that is said", async () => {
+    const mediaWiki = { way: "pages", articles: null, language: "de", home: null } as const;
+    const { element, dialog } = await look(
+      server({ answer: { ...LOOKED, mediaWiki } }),
+      START,
+      true,
+    );
+    await dialog.findByRole("button", { name: "Lesen starten" });
+    expect(element.textContent).toContain("Auf diesem Weg ist nicht zu sehen, welche Rechte");
+    expect(element.textContent).not.toContain("können auch hier liegen");
   });
 
   test("nothing chosen is nothing to start, and too much is said before", async () => {

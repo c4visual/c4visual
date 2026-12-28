@@ -21,6 +21,7 @@ export const LOOKED: KnowledgeSiteLooked = {
   licences: [],
   pause: 1,
   reservations: true,
+  pictureHosts: [],
   mediaWiki: null,
 };
 export const NOTHING = { pages: [], unread: [], found: [] };

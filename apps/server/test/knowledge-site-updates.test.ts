@@ -269,7 +269,7 @@ describe("the schedule", () => {
     const mediaWiki = {
       ...{ way: "interface" as const, interface: "https://wiki.example.com/api.php", home: null },
       ...{ articles: "https://wiki.example.com/doku/$1", language: "de" },
-      ...{ nameSpaces: [0], languages: [] },
+      ...{ nameSpaces: [0], languages: [], coveredBy: null },
     };
     await w.server.db.update(knowledgeSites).set({ mediaWiki });
     expect((await w.about()).byRevision).toBe(true);

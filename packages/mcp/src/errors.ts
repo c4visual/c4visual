@@ -81,6 +81,8 @@ export const MCP_ERROR_CODES = [
    * branch point to compare from. Compare them with mode `direct`.
    */
   "unrelated_histories",
+  /** The company does not open a knowledge source to AI clients (ADR-0053 §6). The message names it. */
+  "knowledge_not_for_ai",
 ] as const;
 
 export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];

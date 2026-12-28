@@ -10,7 +10,7 @@ const LEADS = 1000;
 /** One page of a site, in the closed-off process. */
 export const htmlReader: Reader<"html"> = async (file, out, { about }) => {
   const whole = await file.whole();
-  const { address, charset, pictures, links, ...reading }: HtmlAbout = JSON.parse(
+  const { address, charset, pictures, credits, links, ...reading }: HtmlAbout = JSON.parse(
     whole.toString("utf8", 0, about),
   );
   try {
@@ -27,6 +27,7 @@ export const htmlReader: Reader<"html"> = async (file, out, { about }) => {
         return isPageOfReading(reading, other) ? `page:${keyOf(other)}` : to;
       },
       pictures: new Map(Object.entries(pictures)),
+      credits: credits === undefined ? undefined : new Map(Object.entries(credits)),
     });
     const { leadsTo, links: _, ...rest } = page;
     for (let at = 0; at < leadsTo.length; at += LEADS)
