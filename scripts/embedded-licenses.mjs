@@ -11,7 +11,8 @@
 // Tests: scripts/check-licenses.test.mjs, scripts/third-party-notices.test.mjs,
 // apps/web/test/font-license-guard.test.ts.
 
-import { readFileSync } from "node:fs";
+// What is in the native library of `onnxruntime-node`, looked up in its version's `cmake/deps.txt`, its notices and the library itself.
+import ONNX_RUNTIME from "../apps/knowledge/licences/onnxruntime/parts.json" with { type: "json" };
 
 /**
  * @typedef {object} EmbeddedFile
@@ -136,13 +137,6 @@ const BPMN_FONT_ATTRIBUTION = Object.freeze([
   ...BPMN_FONT_LICENSE.split("\n"),
 ]);
 
-/** What is in the native library of `onnxruntime-node`, looked up in its version's `cmake/deps.txt`, its notices and the library itself. */
-const ONNX_RUNTIME = JSON.parse(
-  readFileSync(
-    new URL("../apps/knowledge/licences/onnxruntime/parts.json", import.meta.url),
-    "utf8",
-  ),
-);
 const EIGEN = ONNX_RUNTIME.parts.find(({ name }) => name === "eigen");
 
 /** @type {readonly EmbeddedFile[]} */
