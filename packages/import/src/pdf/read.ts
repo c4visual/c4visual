@@ -20,6 +20,7 @@ import { writePage } from "./write";
 /** What a page of the file has and its text does not, or has only in a simpler form. */
 export type PdfLost =
   | "table-printed"
+  | "table-simplified"
   | "drawing"
   | "unseen-text"
   | "scanned"
@@ -382,6 +383,7 @@ async function textOfPage(
         straight,
         drawing.rules,
         shown.map(({ mark }) => mark),
+        drawing.texts.filter(({ mark, turned }) => mark === "artifact" && !turned),
       );
   const byPosition = (pieces: readonly TextPiece[], pictures: readonly Box[]) =>
     blocksByPosition(runsOf(pieces) as Run[], drawing.width, sizes, pictures);
@@ -406,6 +408,7 @@ async function textOfPage(
     lose("picture-unreadable", names.filter((name) => name === undefined).length);
   lose("picture-reduced", shown.filter(({ made }) => made?.reduced).length);
   lose("picture-too-large", own.tooLarge);
+  lose("table-simplified", tagged?.simplified ?? 0);
   lose("table-printed", blocks.filter(({ kind }) => kind === "printed").length);
   const { height } = drawing;
   const curves = drawing.shapes.filter(

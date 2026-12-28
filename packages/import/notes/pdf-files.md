@@ -20,12 +20,14 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
   the order the file writes it, because it may go on in the next column. What the file calls decoration is left out at the edges only.
 - **A value never stands beside a name it does not belong to.** A table is one only when every cell is certain: its column (`isCertain`), its row (`rowStarts`), and with
   tags, which do not name merged cells, that each text stands above or below the others of its column (`placedIn`, `isInPlace`). Otherwise its lines stay as they
-  are printed, in a block of code, and count as `table-printed`. Loosen this only with measurements on files the rules have not seen
+  are printed, in a block of code with each text at its own place, so that a missing value leaves a gap, and count as `table-printed`. Loosen this only with measurements on files the rules have not seen
   (`examples/knowledge-material/measure/`), and read the results as well: the scale there does not see lines of two columns that are mixed.
-- **A cell over several rows is repeated only when the drawn lines prove it:** the tags do not say so, and an empty cell looks the same.
+- **A cell over several rows or columns is repeated only when the drawn lines prove it:** the tags do not say so, and an empty cell looks the same.
+- **A table that goes on on the next page keeps its head,** which the file calls decoration there (`headAbove`). A table inside a cell comes as its text, row by row,
+  and counts as `table-simplified`.
 - **A raised or lowered figure stays one** (`withScripts`): 10⁵ is not 105, and the sign of a footnote is no digit.
 - **Texts beside each other never become one sentence.** Columns are told from the cells of a table by whether their lines stand level, or by being running text
-  throughout. What goes across them ends the columns above it.
+  throughout, and for each part of the page anew (`sectionsOf`): a page may begin with a table and go on in columns. What goes across them ends the columns above it.
 - **Text nobody sees is left out and counted,** letter by letter: drawn as invisible, hardly different from its ground, beside the page or cut away, too small or
   squeezed, below something drawn later (a name below a black bar), on a layer that is off, a sign of a font that stands for a whole sentence. The ground is
   two small maps, not a comparison of each text with each shape. **Not known:** the colour of a picture or pattern (text on it counts as seen), a soft
@@ -41,4 +43,5 @@ Measured on 2026-12-28 in a container with 1 GB and 2 processors: 2,000 pages in
 each (90 MB) in 54 s; both with a peak of 290 MB. On 33 files the rules had not seen (the second and third set of #658) no cell stood in a wrong row; 104 of
 165 rows were tables, most others stayed as printed. A review then found mistakes with small files made for it, which these sets do not have (`test/pdf-*.test.ts`); with
 its repairs it is 107 rows, but the rules have seen these files since. On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
-**Not tried:** files made by Microsoft Office, scans stored as JBIG2 or JPEG 2000.
+A Word file written by hand (merged and nested tables, a table over three pages, footnotes, a text box, two columns) came right through LibreOffice, with tags and without. **Not tried:**
+files saved by Microsoft Office itself, slides and sheets turned into PDF, scans stored as JBIG2 or JPEG 2000.

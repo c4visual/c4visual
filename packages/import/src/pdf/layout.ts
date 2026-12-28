@@ -1,4 +1,4 @@
-import { itemOf, joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
+import { asPrinted, itemOf, joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
 import type { Box } from "./drawing";
 
 // Text with positions turned into headings, paragraphs, lists and tables, for files whose tags do not say what is what. Positions
@@ -72,11 +72,32 @@ function region(
   sizes: Sizes,
   depth: number,
 ): PdfBlock[] {
-  const middle = depth < COLUMNS_DEPTH ? gutter(runs, from, to) : undefined;
-  if (middle === undefined) return withPictures(flow(runs, sizes), pictures);
+  const sections = depth < COLUMNS_DEPTH ? sectionsOf(runs, from, to) : [{ runs }];
+  let left = [...pictures];
+  return sections.flatMap((section, index) => {
+    // A picture belongs to the first section that reaches below its upper edge.
+    const floor =
+      index === sections.length - 1
+        ? Number.NEGATIVE_INFINITY
+        : Math.min(...section.runs.map(({ y }) => y));
+    const own = left.filter(({ box }) => box[3] > floor);
+    left = left.filter(({ box }) => box[3] <= floor);
+    return section.middle === undefined
+      ? withPictures(flow(section.runs, sizes), own)
+      : columns(section.runs, own, [from, section.middle, to], sizes, depth);
+  });
+}
+
+/** Two columns, and what goes across them: a heading there ends the columns above it. */
+function columns(
+  runs: readonly Run[],
+  pictures: readonly Placed[],
+  [from, middle, to]: readonly [number, number, number],
+  sizes: Sizes,
+  depth: number,
+): PdfBlock[] {
   const sideOf = (x: number, end: number) =>
     x < middle - 3 ? (end > middle + 3 ? "across" : "left") : "right";
-  // From top to bottom: what goes across the middle, a heading for example, ends the columns above it.
   const things = [
     ...runs.map((run) => ({ y: run.y, side: sideOf(run.x, run.end), run, picture: undefined })),
     ...pictures.map((picture) => ({
@@ -110,6 +131,119 @@ function region(
   });
 }
 
+/** A part of the page from edge to edge; `middle`: where its two columns part. */
+interface Section {
+  readonly runs: readonly Run[];
+  readonly middle?: number;
+}
+
+/** The runs between two empty strips across the page. */
+type Strip = readonly Run[];
+
+/**
+ * A page may begin with a table from edge to edge and go on in two columns. So columns are looked for from strip to strip: where some of them
+ * together are columns, those below join as long as they fit.
+ */
+function sectionsOf(runs: readonly Run[], from: number, to: number): Section[] {
+  const strips: Run[][] = [];
+  let before: Run | undefined;
+  for (const run of [...runs].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    if (before === undefined || before.y - run.y > 1.6 * Math.max(before.size, run.size))
+      strips.push([run]);
+    else strips.at(-1)?.push(run);
+    before = run;
+  }
+  const sections: { runs: Run[]; middle?: number }[] = [];
+  const addSingle = (strip: Strip) => {
+    const last = sections.at(-1);
+    if (last !== undefined && last.middle === undefined) last.runs.push(...strip);
+    else sections.push({ runs: [...strip] });
+  };
+  for (let at = 0; at < strips.length; ) {
+    const found = columnsFrom(strips, at, from, to);
+    if (found === undefined) {
+      addSingle(strips[at] as Strip);
+      at++;
+      continue;
+    }
+    sections.push({ runs: strips.slice(at, found.end).flat(), middle: found.middle });
+    at = found.end;
+  }
+  return sections;
+}
+
+/** Runs that are enough to tell columns. */
+const ENOUGH = 12;
+
+function columnsFrom(
+  strips: readonly Strip[],
+  at: number,
+  from: number,
+  to: number,
+): { readonly middle: number; readonly end: number } | undefined {
+  // Many strips tell more than a few, but among them may be a table that ends the columns: so from all of them down to a few.
+  for (let size = strips.length - at; size > 0; size = Math.floor(size / 2)) {
+    const some = strips.slice(at, at + size);
+    if (some.reduce((sum, { length }) => sum + length, 0) < ENOUGH) return undefined;
+    const middle = gutter(some.flat(), from, to);
+    if (middle === undefined) continue;
+    // The columns begin further down, below a title for example: the next strip will find them.
+    if (fitOf(strips, at, middle) === "not") return undefined;
+    if (some.some((_, one) => fitOf(strips, at + one, middle) === "not")) continue;
+    return { middle, end: endOfColumns(strips, at + size, middle) };
+  }
+  return undefined;
+}
+
+/** Behind the last strip that belongs to the columns above it. */
+function endOfColumns(strips: readonly Strip[], from: number, middle: number): number {
+  const leftOf = (strip: Strip) => strip.filter((run) => run.end <= middle + 3);
+  const above = strips.slice(0, from).flatMap(leftOf);
+  const wide = above.reduce((most, { end }) => Math.max(most, end), Number.NEGATIVE_INFINITY);
+  let last = from;
+  for (let at = from; at < strips.length; at++) {
+    const strip = strips[at] ?? [];
+    const fit = fitOf(strips, at, middle);
+    if (fit === "not") break;
+    // One side alone may be the text behind the columns. It belongs to them when both sides follow, or when it is running text
+    // that ends where the left column does: the right one was shorter.
+    const goesOn =
+      strip.every((run) => run.end <= middle + 3) &&
+      strip.some((run) => run.text.length > 24 && run.end > wide - 0.15 * (wide - run.x));
+    if (fit === "both" || goesOn) last = at + 1;
+  }
+  return last;
+}
+
+/** How a strip fits two columns that part at `middle`. */
+function fitOf(strips: readonly Strip[], at: number, middle: number): "both" | "one side" | "not" {
+  const strip = strips[at] ?? [];
+  const across = strip.filter((run) => run.x < middle - 3 && run.end > middle + 3).length;
+  if (across > 0.15 * strip.length) return "not";
+  const isLevel = (one: Strip) => {
+    const [left, right] = [
+      linesOf(one.filter((run) => run.x < middle - 3)),
+      linesOf(one.filter((run) => run.x >= middle - 3)),
+    ];
+    return (
+      left.length > 0 &&
+      right.length > 0 &&
+      level(left, right) >= 0.7 &&
+      level(right, left) >= 0.7 &&
+      ![...left, ...right].some(isProse)
+    );
+  };
+  // Two rows below each other whose cells stand level are a table; one alone may be two headings.
+  if (
+    isLevel(strip) &&
+    (linesOf(strip).length > 1 || isLevel(strips[at + 1] ?? []) || isLevel(strips[at - 1] ?? []))
+  )
+    return "not";
+  const hasLeft = strip.some((run) => run.x < middle - 3);
+  const hasRight = strip.some((run) => run.x >= middle - 3);
+  return hasLeft && hasRight ? "both" : "one side";
+}
+
 /** Puts each picture in front of the first block that begins below its upper edge. */
 function withPictures(blocks: readonly PdfBlock[], pictures: readonly Placed[]): PdfBlock[] {
   const all = [...blocks];
@@ -122,18 +256,35 @@ function withPictures(blocks: readonly PdfBlock[], pictures: readonly Placed[]):
 
 /** Where two columns of a page part, or `undefined`: a strip nearly every line leaves empty, with running text on one side at least. */
 function gutter(runs: readonly Run[], from: number, to: number): number | undefined {
+  if (runs.length < ENOUGH) return undefined;
+  // In steps of the width, however wide the file says the page is.
+  const STEPS = 300;
+  const step = (to - from) / STEPS;
+  if (!(step > 0)) return undefined;
+  const placeOf = (x: number) => Math.min(STEPS, Math.max(0, (x - from) / step));
+  /** How many more runs cross each place than the one before it. */
+  const more = new Int32Array(STEPS + 2);
+  for (const run of runs) {
+    const [first, last] = [Math.ceil(placeOf(run.x + 3)), Math.floor(placeOf(run.end - 3))];
+    if (first > last) continue;
+    more[first] = (more[first] as number) + 1;
+    more[last + 1] = (more[last + 1] as number) - 1;
+  }
   let best: number | undefined;
   let fewest = 0.15 * runs.length;
-  if (runs.length < 12) return undefined;
-  // In steps of the width, however wide the file says the page is.
-  const step = (to - from) / 300;
-  for (let at = 60; at <= 240; at++) {
+  let crossing = 0;
+  let before = "";
+  for (let at = 0; at <= 0.8 * STEPS; at++) {
+    crossing += more[at] as number;
+    if (at < 0.2 * STEPS || crossing > fewest || (crossing === fewest && best !== undefined))
+      continue;
     const x = from + at * step;
-    const crossing = runs.filter((run) => run.x < x - 3 && run.end > x + 3).length;
-    if (crossing > fewest || (crossing === fewest && best !== undefined)) continue;
     const left = runs.filter((run) => run.end <= x + 3);
     const right = runs.filter((run) => run.x >= x - 3 && run.end > x + 3);
-    if (left.length <= 5 || right.length <= 5) continue;
+    // The same two sides as at the place before.
+    const sides = `${left.length} ${right.length}`;
+    if (sides === before || left.length <= 5 || right.length <= 5) continue;
+    before = sides;
     if (areColumns(linesOf(left), linesOf(right))) {
       best = x;
       fewest = crossing;
@@ -182,12 +333,27 @@ function wholeLines(lines: readonly (readonly Run[])[]): number {
 /** Whether every text of a line is as long as one of running text: several of them are lines of several columns. */
 const isProse = (line: readonly Run[]): boolean => line.every(({ text }) => text.length > 24);
 
+/** The usual step from one line of a paragraph to the next; none for a few lines. */
+function usualStep(lines: readonly (readonly Run[])[]): number {
+  const steps = lines.slice(1).flatMap((line, at) => {
+    const step = heightOf(lines[at] ?? []) - heightOf(line);
+    return step > 0 && step < 2 * (line[0]?.size ?? 0) ? [step] : [];
+  });
+  if (steps.length < 5) return Infinity;
+  // Most lines of a text are followed by another one of their paragraph, so the lower part of all steps is theirs.
+  return steps.sort((a, b) => a - b)[Math.floor(steps.length / 3)] as number;
+}
+
 function flow(runs: readonly Run[], sizes: Sizes): PdfBlock[] {
   const blocks: PdfBlock[] = [];
   const lines = linesOf(runs);
+  const usual = usualStep(lines);
   let text = "";
   /** Where that text begins. */
   let begin = 0;
+  let beginX = 0;
+  /** The lines of the printed block just written, to go on with it. */
+  let loose: (readonly Run[])[] = [];
   let before: readonly Run[] = [];
   /** Where the line before stands; `undefined` after a heading or a table. */
   let last: number | undefined;
@@ -232,27 +398,41 @@ function flow(runs: readonly Run[], sizes: Sizes): PdfBlock[] {
     if (line.length > 1 && itemOf(whole) === undefined) {
       // Texts beside each other are no sentence.
       flush();
-      const above = blocks.at(-1);
-      if (above?.kind === "printed" && last !== undefined && last - y < 3.4 * size)
-        blocks[blocks.length - 1] = { ...above, lines: [...above.lines, printedLine(line)] };
-      else blocks.push({ kind: "printed", lines: [printedLine(line)], y });
+      const isMore =
+        loose.length > 0 &&
+        blocks.at(-1)?.kind === "printed" &&
+        last !== undefined &&
+        last - y < 3.4 * size;
+      loose = isMore ? [...loose, line] : [line];
+      const block: PdfBlock = {
+        ...{ kind: "printed", lines: asPrinted(loose) },
+        y: heightOf(loose[0] ?? line),
+      };
+      if (isMore) blocks[blocks.length - 1] = block;
+      else blocks.push(block);
       last = y;
       continue;
     }
+    loose = [];
     const isBeside = beside(before, line);
     before = line;
-    if (itemOf(whole) !== undefined || isBeside || last === undefined || last - y > 1.75 * size)
+    // Further left than the mark of the entry before: the text around the list goes on.
+    const isBehindList = itemOf(text) !== undefined && (line[0]?.x ?? 0) < beginX - 3;
+    if (
+      itemOf(whole) !== undefined ||
+      isBeside ||
+      isBehindList ||
+      last === undefined ||
+      last - y > Math.min(1.75 * size, 1.3 * usual)
+    )
       flush();
-    if (text === "") begin = y;
+    if (text === "") [begin, beginX] = [y, line[0]?.x ?? 0];
     text = joinLines(text, whole);
     last = y;
   }
   flush();
   return blocks;
 }
-
-const printedLine = (line: readonly Run[]): string =>
-  line.map(({ text }) => text.replace(/\s+/g, " ").trim()).join("   ");
 
 /** Whether a line stands to the left or right of the one before, not below it. */
 function beside(before: readonly Run[], line: readonly Run[]): boolean {
@@ -325,7 +505,7 @@ function tableOf(uncut: readonly Run[][]): PdfBlock {
   if (starts === undefined || !isCertain(lines, columns))
     return {
       kind: "printed",
-      lines: uncut.map(printedLine),
+      lines: asPrinted(uncut),
     };
   const rows: string[][] = [];
   for (const [at, line] of lines.entries()) {

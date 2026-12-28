@@ -93,6 +93,34 @@ export function linesOf(runs: readonly Run[]): Run[][] {
   return lines;
 }
 
+/** A text with its left and right end. */
+interface Reach {
+  readonly text: string;
+  readonly x: number;
+  readonly end: number;
+}
+
+/**
+ * Lines as they stand on the page, for letters of one width: each text where it begins there. So a gap stays a gap, and what stands below a head still does,
+ * where a value is missing.
+ */
+export function asPrinted(lines: readonly (readonly Reach[])[]): string[] {
+  const all = lines.flat().filter(({ text }) => text.trim() !== "");
+  const left = Math.min(...all.map(({ x }) => x));
+  const letters = all.reduce((sum, { text }) => sum + text.length, 0);
+  const width = all.reduce((sum, { x, end }) => sum + end - x, 0) / Math.max(1, letters);
+  // Somewhat narrower than the mean, so that most texts fit in front of the next one.
+  const unit = Math.max(0.85 * width, 0.5);
+  return lines.map((line) =>
+    line.reduce((before, { text, x }) => {
+      const own = oneSpace(text);
+      if (own === "") return before;
+      const place = Math.min(200, Math.max(0, Math.round((x - left) / unit)));
+      return before.padEnd(before === "" ? place : Math.max(place, before.length + 2)) + own;
+    }, ""),
+  );
+}
+
 /** Words behind which a hyphen stands for the rest of a word: "Ein- und Ausgang". */
 const LEFT_OPEN = /^(?:und|oder|bzw|sowie|bis|and|or|to)\b/;
 
