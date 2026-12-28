@@ -10,7 +10,7 @@ import {
 } from "@c4visual/api-contract";
 import type { ElementKey } from "@c4visual/model";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
-import { callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
@@ -111,6 +111,19 @@ export async function saveSource(
 export class FileLost extends Error {}
 
 const TRIES = 3;
+const BROKEN_MS = 2000;
+
+/** Sends the bytes to their place. A connection that broke says nothing, and the file is as lost as when the server says so. */
+async function isLost(place: string, file: Blob): Promise<boolean> {
+  try {
+    return (await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file })).lost;
+  } catch (error) {
+    if (!(error instanceof ApiRequestError && error.code === "network_error")) throw error;
+    // The server needs a moment to see it, too, and to let go of the place.
+    await new Promise((resolve) => setTimeout(resolve, BROKEN_MS));
+    return true;
+  }
+}
 
 /**
  * Brings the file of a dictionary in. It passes through the server and nobody keeps it, so a file that broke off is sent once more from here, where it
@@ -127,8 +140,7 @@ export async function sendDictionary(input: {
       params: { id: source },
       body: { ...answers, bytes: file.size },
     });
-    const { lost } = await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file });
-    if (!lost) return;
+    if (!(await isLost(place, file))) return;
   }
   throw new FileLost();
 }
