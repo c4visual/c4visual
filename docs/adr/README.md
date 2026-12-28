@@ -79,6 +79,7 @@ sentence is no longer true.
 | [0050](0050-missing-instruction-warning-follows-the-department.md) | The warning about a missing work instruction follows the department: `automatic`, `always` or `never` for the company and each department in `c4visual.json` (spec 1.7), changed by admins on a page with one commit per save | Accepted |
 | [0051](0051-departments-approve-their-own-documents.md) | A department approves its own documents: a KeyUser merges, declines and asks back on a proposal that changes nothing but documents of the own department, decided from the merge result; the answer is kept per pair of heads | Accepted |
 | [0052](0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: at any element or step, as app data with the day only; read by the department that answers, the Experts and admins; a report moves with its version | Accepted |
+| [0053](0053-knowledge-base-about-the-systems.md) | C4visual's own knowledge base about the systems: documentation from outside as pages through one entrance, a data dictionary per system, two questions before the first content, never approved; app data, never in git; an optional second container reads, one search inside the install | Accepted |
 
 ## Template
 

@@ -1,9 +1,8 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repository. When a decision, a command or a convention changes,
-update it here in the same change.
+When a decision, a command or a convention changes, update it here in the same change.
 
-**Every `CLAUDE.md` stays short**, because it is loaded into every agent that works there
+**Every `CLAUDE.md` stays short**, because it loads into every agent there
 (`scripts/claude-md.test.mjs` limits the size: this file 20 KB, each package's and app's 16 KB). This
 file holds what every session needs. Detail goes to the document that owns it: a decision into its ADR,
 tests, CI, dependencies and releases into `docs/process/`, a feature into `<package>/notes/<topic>.md`
@@ -19,11 +18,11 @@ interfaces, capabilities and shop-floor (OT) assets. C4visual merges everything,
 (Medienbrüche, missing leading systems, shadow IT) and renders audience-specific views for
 **Management**, **KeyUsers** and **Experts**.
 
-It adapts the C4 model idea ("one model, many views", inspired by Structurizr) but uses its own DSL
-(`.c4v`) and a modern UI. Self-hosted, one install per company. MIT licensed.
+It takes the C4 idea "one model, many views" with its own DSL (`.c4v`). Self-hosted, one install per
+company. MIT licensed.
 
 **Status:** released; the root `package.json` carries the version, [CHANGELOG.md](CHANGELOG.md) what
-changed, the [roadmap](docs/product/roadmap.md) what it covers, ideas for later and open technical work.
+changed, the [roadmap](docs/product/roadmap.md) what comes next.
 
 ## Read before changing things
 
@@ -38,7 +37,7 @@ changed, the [roadmap](docs/product/roadmap.md) what it covers, ideas for later 
 | [docs/process/testing.md](docs/process/testing.md) | Test rules, task inputs, **which files a test holds together** |
 | [docs/process/dependencies.md](docs/process/dependencies.md) | Licences, overrides and patches, what a version bump needs |
 | [docs/process/ci-runner.md](docs/process/ci-runner.md) · [release.md](docs/process/release.md) | What CI runs and where · the release runbook |
-| [examples/muster-fertigung/](examples/muster-fertigung/README.md) · [demo-company/](examples/demo-company/README.md) | The golden fixture · the demo company people see; both with expected diagnostics |
+| [examples/muster-fertigung/](examples/muster-fertigung/README.md) · [demo-company/](examples/demo-company/README.md) | The golden fixture · the demo company people see |
 
 ## Decisions
 
@@ -48,7 +47,7 @@ only the decision: read the ADR before changing what it covers.
 
 | ADR | Decision |
 |---|---|
-| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one single-instance install per company: Docker image, PostgreSQL, git volume; Kubernetes manifests of the same |
+| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one single-instance install per company: Docker image, PostgreSQL, git volume, plus an optional knowledge container; also on Kubernetes |
 | [0002](docs/adr/0002-own-dsl-with-langium.md) | Own DSL built with Langium, English keywords. Minor spec versions only add; a breaking change needs a new major |
 | [0003](docs/adr/0003-catalog-departments-local-elements.md) | `catalog/` is IT's, `departments/<id>/` the department's; shadow IT is `local` |
 | [0004](docs/adr/0004-app-managed-git-repository.md) | An app-managed git repository is the source of truth; branches are scenarios and proposals, tags snapshots |
@@ -100,6 +99,7 @@ only the decision: read the ADR before changing what it covers.
 | [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions (C4V-DOC-006) is set in `c4visual.json`; default: departments that have one |
 | [0051](docs/adr/0051-departments-approve-their-own-documents.md) | A KeyUser merges, declines and asks back on a proposal of nothing but the own department's documents, decided from the merge result, session only |
 | [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: no person, no time, only the day |
+| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Knowledge about the systems: outside documentation and a data dictionary as app data, never approved, never in git or the compile; an optional second container reads it |
 
 ## Architecture map
 
@@ -141,7 +141,7 @@ changes the table in the same change.
 1. **Git is the source of truth.** Architecture facts live only in `.c4v`/`.bpmn` files and the texts
    of documents only in `.md` files, in the company's git repo. PostgreSQL holds derived data (the
    compiled-model cache) and app data (users, roles, sessions, comments, reports, proposal
-   metadata, the documents' pictures and approvals).
+   metadata, the documents' pictures and approvals, the knowledge base).
 2. **Pure, deterministic pipeline.** Same files → same model, diagnostics and layout. Sort by stable
    keys; never depend on file-system order, `Date.now()` or randomness.
 3. **IDs are stable keys** across versions, diffs, comments and permissions. Renaming an ID is a
@@ -154,8 +154,8 @@ changes the table in the same change.
    them and may declare `local` elements, which stay review items until promoted or mapped.
 6. **Exactly one leading system per Stammdaten attribute group.** Violations are errors.
 7. **BPMN stays pure.** No custom extension attributes required; semantics live in the DSL.
-8. **Authorization is server-side**, in the API and MCP layer. Audience modes
-   (Management/KeyUser/Expert) are presentation presets, not security.
+8. **Authorization is server-side**, in the API and MCP layer. Audience modes are
+   presentation presets, not security.
 9. **Every user-facing string exists in German and English.** Diagnostics carry a stable code +
    params; the text comes from `packages/i18n`.
 10. **AI never commits.** AI output is parsed, validated and submitted as a change proposal. AI
@@ -165,8 +165,7 @@ changes the table in the same change.
 
 Work is tracked as GitHub Issues: [workflow.md](docs/process/workflow.md). `/story-next` lists startable
 stories, `/story-start <n>` claims one (the pushed branch `story/<n>` is the lock), `/story-finish`
-verifies, rebases and opens the PR. Contributors work in a fork ([CONTRIBUTING.md](CONTRIBUTING.md));
-maintainers refine their reports before `status:ready`.
+verifies, rebases and opens the PR. Contributors work in a fork ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 - One story per session, each in its own git worktree. Stay in its scope; new findings become new issues.
 - **The owner reviews and squash-merges every PR.** A session stops at an open PR with green CI; it never
@@ -206,7 +205,7 @@ pnpm ci-runner status|up|prune   # the private archive's runners; never down|rem
 - **Biome only**, no ESLint or Prettier. It leaves out `src/generated/`, Markdown (write it tidily by
   hand) and `pnpm-workspace.yaml`; pass `process.env` on as a whole
   ([testing.md](docs/process/testing.md)).
-- **Cross-platform scripts:** the main dev machine is Windows. No bash-only npm scripts; use Node scripts.
+- **Cross-platform scripts:** the main dev machine is Windows: Node scripts, no bash-only npm scripts.
 - **Domain language:** code identifiers are English (`MasterData`, `leadingSystem`). Established German
   terms (Stammdaten, Medienbruch, Werk) may appear in docs, i18n and example data.
 - **DSL identifiers:** ASCII `lower_snake_case`, umlauts transliterated (`stueckliste`); display names

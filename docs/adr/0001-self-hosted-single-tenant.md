@@ -1,10 +1,12 @@
 # ADR-0001: Self-hosted, single-tenant deployment per company
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR-0053](0053-knowledge-base-about-the-systems.md) (an optional second container that reads
+  documentation from outside, and its outgoing connection)
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-14, a link to the push mirror's ADR (see
   [Update 2026-11-14](#update-2026-11-14)); 2026-12-12, Kubernetes reference manifests beside
-  `compose.yaml` (see [Update 2026-12-12](#update-2026-12-12-kubernetes-reference-manifests))
+  `compose.yaml` (see [Update 2026-12-12](#update-2026-12-12-kubernetes-reference-manifests)); 2026-12-28, the optional
+  knowledge container (see [Update 2026-12-28](#update-2026-12-28-an-optional-knowledge-container))
 
 ## Context
 
@@ -16,12 +18,15 @@ customers.
 ## Decision
 
 - Each company runs **its own install**: one Docker image (API server + SPA + MCP endpoint) plus
-  PostgreSQL and a volume holding the company's git repository.
+  PostgreSQL and a volume holding the company's git repository. An install that wants documentation about
+  its systems in C4visual adds **one optional container** from a second image of the same version
+  ([update 2026-12-28](#update-2026-12-28-an-optional-knowledge-container)); without it nothing is missing.
 - A `compose.yaml` reference deployment; TLS at the customer's reverse proxy.
 - No multi-tenancy code. The data model is still organized around one workspace per install, with
   no global singletons that would block hosting later (e.g. instance-per-customer SaaS).
-- No telemetry. Outbound traffic only to the configured IdP, optional git mirror and optional LLM
-  provider.
+- No telemetry. Outbound traffic only to the configured IdP, the optional git mirror, the optional LLM
+  provider, the optional mail server ([ADR-0036](0036-email-notifications.md)) and, from the optional container
+  only, the hosts an admin names ([ADR-0053](0053-knowledge-base-about-the-systems.md) §12).
 
 ## Consequences
 
@@ -77,3 +82,19 @@ not a second product:
 `compose.yaml` stays the reference deployment the guides use first; the install guide's section
 "Kubernetes" describes the base, an overlay and an ingress example, and the changelog names
 every change to the base.
+
+## Update 2026-12-28 (an optional knowledge container)
+
+[ADR-0053](0053-knowledge-base-about-the-systems.md), #657. The decision said that an install is one image, PostgreSQL and a volume.
+Reading foreign files and web pages is the most dangerous work C4visual gets, and it does not belong beside the
+database password, the repository and the AI key.
+
+- **Now:** one image for the install, as before, plus **one optional container** from a second image. It has the
+  server's version, no database access, no repository, no volume and no open port, and it asks the server for work.
+- **Off by default.** An install that does not switch it on pulls no second image, starts no second container and
+  keeps its `.env` and its Kubernetes overlay. Everything C4visual did before works without it.
+- **Still a single instance.** One server, one knowledge container at most; no message broker, no search server, no
+  second database. PostgreSQL stays the only store beside the git volume.
+- **One more outgoing connection,** made by this container only, to hosts named in the environment. The sentence on
+  outbound traffic above names it, and the mail server too, which ADR-0036 had added without correcting it here.
+- **Kubernetes:** an optional component beside the base; the base does not change for an install without it.

@@ -8,6 +8,8 @@
   [Further decisions](#further-decisions); `dbt parse` in CI runs on dbt Labs' dbt-core image by digest plus one hash-pinned
   `dbt-postgres` install, as no official adapter image carries dbt-core 1.12 (§11; ADR-0016 update
   2026-11-30)
+- **Updated:** 2026-12-28: beside the described schemas a complete data dictionary as app data
+  ([update](#update-2026-12-28-the-data-dictionary-beside-the-model))
 - **Builds on:** [ADR-0002](0002-own-dsl-with-langium.md) (minor versions only add),
   [ADR-0003](0003-catalog-departments-local-elements.md) (the catalog is IT's),
   [ADR-0005](0005-master-data-attribute-groups.md) (one leading system per group),
@@ -294,6 +296,8 @@ together with `maps`.
 
 ### 13. What stays out
 
+Whole schemas nobody has described (they are the data dictionary's, app data beside the model:
+[update 2026-12-28](#update-2026-12-28-the-data-dictionary-beside-the-model)).
 A live database connection or scanner; generated queries, ETL jobs or DDL (C4visual gives join
 predicates only); a generated target DWH; Power BI, Qlik or Tableau semantic models (the next
 milestone's lead item); column-level `loadsFrom`; staging layers; `local schema`; renamed or
@@ -384,3 +388,19 @@ Following the ADRs above, these points of detail are settled:
 - **Amended 2026-12-02: column lineage per mapping.** Before the leading system, the first tie-break picks a candidate column with the same mapping identity (§2: the role chain without header hops, then the terminal field) as the DWH column, so two roles that end at one field (`rechnung.auftraggeber -> branche`, `rechnung.rechnungsempfaenger -> branche`, which C4V-SRC-013 accepts side by side) each load from their own role's column. Without such a candidate every column storing the field stays a candidate, as before (`kunde.branche` feeding `rechnung.kunde -> branche`).
 - **Amended 2026-12-02: a by-value date join needs days.** §6's by-value join compares the fact's date column with `=` against the date column, so only a column that holds days joins: a datatype whose type name is `date` (on Oracle, whose DATE carries a time of day, only when it maps a `date` field), or no datatype and a `date` field mapped. A `datetime` or `timestamp` column equals a day only at midnight: its join to the date dimension is reported as not derivable (the field without a pair), following §3 "right or not derivable"; no cast is generated. The fact date of a validity condition (§4) still accepts every date type.
 - **What a scenario moved.** A dependent of a system is „im Szenario umgezogen“ when its counterpart in the scenario (the same key) no longer depends on the system. A DWH table or an interface the scenario no longer has counts as moved when the scenario replaces it: a DWH table with the same `dbt` name, or with the same role and what it holds, elsewhere; an interface from the same source system carrying some of the same data; only an element the scenario adds (absent from main) replaces, never a look-alike main already had. So Soll 2027's own DWH in a new schema moves the old tables, and a table still on the old platform is the remainder. The rules are in `packages/model/notes/system-dependents.md`.
+
+## Update 2026-12-28 (the data dictionary beside the model)
+
+[ADR-0053](0053-knowledge-base-about-the-systems.md) §9, #657. Schemas, tables and columns stood in `catalog/` and nowhere else.
+From #664 on a system can also have a **data dictionary** („Datenlexikon“): the uploaded list of all its tables and
+columns, in PostgreSQL.
+
+- **The model stays the only place that says what a table means:** what it holds, what a column maps, how tables join, what
+  loads from where. The dictionary only says what the database has, and no check, join, lineage, export, view or context pack reads it.
+- **It has no keys, no declaration and no spec change.** Its rows are found by system, database, schema and name.
+- **Comparing is a question, not a finding.** The two are matched by §1's rules, names compared in the schema's dialect. Experts see
+  where they differ. A match that is not unique is shown as such, as a join that is not derivable is (§3).
+- **What stays out stays out** (§13): no connection to a database and no scanner. A person exports the list and uploads
+  it. Records, samples and row counts are never stored (ADR-0040 §9).
+- **Why not in `catalog/`:** 200,000 columns nobody has described would burden every compile, clone and view, and the few
+  tables that matter would be lost among them.

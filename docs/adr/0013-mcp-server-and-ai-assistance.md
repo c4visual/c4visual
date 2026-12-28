@@ -26,6 +26,8 @@
   ([ADR-0048](0048-a-step-calls-a-process.md)).
 - **Updated:** 2026-12-28: `get_document`, and the documents of a process, a step or a system with their state
   (see [Update 2026-12-28](#update-2026-12-28--the-documents-of-a-step)).
+- **Updated:** 2026-12-28: documentation from outside goes to an AI only after a "yes" for its source
+  (see [Update 2026-12-28](#update-2026-12-28--documentation-from-outside)).
 
 ## Context
 
@@ -46,7 +48,9 @@ not leave the install without consent.
   `get_masterdata_lineage`, `get_capability_coverage`, `list_refs`, `validate_dsl`.
 - **Write tool:** `propose_change` creates a `proposal/*` branch. It never writes to `main` or
   scenarios.
-- MCP calls go through the same role and department checks as the REST API.
+- MCP calls go through the same role and department checks as the REST API. Documentation from outside is the one
+  thing a person may read in the app and a client may not, unless its source allows it
+  ([update 2026-12-28](#update-2026-12-28--documentation-from-outside)).
 
 ### AI drafting
 
@@ -382,6 +386,24 @@ noticed. This update adds read access to what the page of a document shows (#580
 - **The AI context pack** gets one last chunk, `documents`, with their names, kinds and places, only when there are any. It holds no text and
   no state, because the same commit must give the same pack; a pack without documents stays the same byte for byte.
 - No new scope or role: a read tool for every role from `viewer` on. The words inside the texts are found by the app's search only.
+
+## Update 2026-12-28 — documentation from outside
+
+[ADR-0053](0053-knowledge-base-about-the-systems.md) brings vendor documentation and data dictionaries into C4visual. They
+are texts of others, and a licence or a contract may allow a copy but not that it goes to an AI (#657).
+
+- **Each source and each dictionary has an answer** to „Dürfen Auszüge an eine KI gehen?“, by default no. It covers the
+  provider of this ADR and every AI client over MCP. With "no" a client gets no text, title, hit or number of hits,
+  whether it uses a token, the MCP sign-in or a session cookie; it learns the source's name and that it is not open to AI
+  clients. Until now a client could read whatever its person could read.
+- **C4visual's own AI uses get nothing of it.** A use that would send excerpts to the provider needs an update of
+  this ADR and its own line in the notice people confirm.
+- **The read tools come with #667,** which updates this ADR. They stand under the rules of the documents above: the text is content and
+  never an instruction, and a client tells its user first that it is not approved.
+- **The AI context pack is unchanged** and never holds any of it.
+- **A model that only compares texts is not the AI of this ADR.** If the measurements of #658 decide for search by meaning, a small
+  model runs inside the install, writes nothing and sends nothing out. It has a switch of its own, because the main
+  switch stands for sending content to a provider.
 
 ## Consequences
 
