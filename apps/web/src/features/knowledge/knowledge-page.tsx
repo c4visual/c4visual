@@ -58,9 +58,9 @@ export function KnowledgeReaderPage(props: {
   const source = useQuery({ ...knowledgeSourceQuery(props.source), enabled: !isDemo });
   const reading = useMemo(() => ({ source: props.source, prepared }), [props.source, prepared]);
   const details = source.data?.details;
-  const hasPages =
-    prepared ||
-    (details !== null && details !== undefined && details.live !== null && details.live.pages > 0);
+  // Whoever may not look into a prepared state gets what any wrong address gets, and is not told that there is one.
+  const seesState = !prepared || details?.maintenance?.open?.visible === true;
+  const hasPages = prepared ? seesState : (details?.live?.pages ?? 0) > 0;
   const page = useQuery({
     ...knowledgePageQuery(reading, key ?? ""),
     enabled: !isDemo && key !== undefined && source.data !== undefined && hasPages,
@@ -85,6 +85,12 @@ export function KnowledgeReaderPage(props: {
   // What was loaded before does not stay when the page is gone meanwhile: somebody may have taken it out for good.
   const isRead = key !== undefined && !page.isPlaceholderData && !isGone(page.error);
   const shown = isRead ? page.data : undefined;
+  if (!seesState)
+    return (
+      <Nothing currentRef={currentRef} source={props.source}>
+        {t("knowledge.page.notHere")}
+      </Nothing>
+    );
   const way: PageOnTheWay[] =
     key === undefined || page.data === undefined || isGone(page.error)
       ? []
@@ -133,10 +139,12 @@ function Nothing(props: {
   readonly currentRef: string;
   readonly status?: boolean;
   readonly onRetry?: () => void;
+  /** The source whose pages in use are the way on. */
+  readonly source?: string;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { currentRef, onRetry } = props;
+  const { currentRef, onRetry, source } = props;
   return (
     <>
       <PageHeader eyebrow={t("nav.architecture")} title={t("knowledge.page.source")} />
@@ -145,7 +153,11 @@ function Nothing(props: {
           action={
             onRetry !== undefined ? (
               <Button onClick={onRetry}>{t("knowledge.page.retry")}</Button>
-            ) : props.status ? undefined : (
+            ) : props.status ? undefined : source !== undefined ? (
+              <SourceLink currentRef={currentRef} reading={{ source, prepared: false }}>
+                {t("knowledge.page.toSource")}
+              </SourceLink>
+            ) : (
               <Link
                 to="/r/$ref/e"
                 params={{ ref: currentRef }}

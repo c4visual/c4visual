@@ -386,9 +386,38 @@ test("a snapshot says that the page is one of today, and a system it does not ha
   await reads("Text of a");
 });
 
+/** What those who maintain sources get of a prepared state; `visible`: whether this person may look into it. */
+const preparedFor = (visible: boolean): Details["maintenance"] => ({
+  basis: null,
+  aiAnswer: null,
+  open: {
+    id: STATE,
+    status: "complete",
+    reason: null,
+    preparedBy: "Eva Beispiel",
+    preparedKind: "person",
+    since: AT,
+    changedAt: AT,
+    visible,
+  },
+});
+
+test.each([
+  ["a reader", null],
+  ["an Expert who did not upload it", preparedFor(false)],
+] as const)("the address of a prepared state tells %s nothing of it", async (_, maintenance) => {
+  const api = server({ source: source({ maintenance }) });
+  const { user } = await open(api, `${at("a")}?prepared=true`);
+  expect(screen.getByText("Diese Seite gibt es hier nicht.")).toBeDefined();
+  expect(document.body.textContent).not.toMatch(/vorbereitet/i);
+  expect(api.asked).toEqual(["GET "]);
+  await user.click(screen.getByRole("link", { name: "Zu den Seiten der Wissensquelle" }));
+  await reads("Wählen Sie eine Seite im Inhaltsverzeichnis.");
+});
+
 test("a prepared state is marked, asks for its own pages, and its links stay in it", async () => {
-  const api = server({ source: source({ live: null }) });
-  await open(api, `${at("a")}?prepared=true`);
+  const api = server({ source: source({ live: null, maintenance: preparedFor(true) }) });
+  await open(api, `${at("a")}?prepared=true`, { session: session({ role: "expert" }) });
   expect(screen.getByText(/^Dieser Stand ist nur vorbereitet/)).toBeDefined();
   expect(api.asked).toContain(`GET /pages/${key("a")}?prepared=true`);
   expect(api.asked).toContain("GET /pages?prepared=true");
