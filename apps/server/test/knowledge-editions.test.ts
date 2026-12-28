@@ -149,9 +149,9 @@ const book = (side: string, outline: readonly string[]): EditionPage[] =>
   outline.flatMap((line) => {
     const [chapter = "", rest] = line.split(": ");
     const page = (written: string, parent: string | null) => ({
-      key: `${side} ${parent ?? ""}/${written.replace("'", "")}`,
+      key: `${side} ${parent ?? ""}/${written.replaceAll("'", "")}`,
       parent,
-      title: written.replace("'", ""),
+      title: written.replaceAll("'", ""),
       textHash: `${parent === null ? chapter : ""}${written}`,
     });
     const top = page(chapter, null);
