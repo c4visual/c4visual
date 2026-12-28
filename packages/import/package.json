@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "The spreadsheet import (ADR-0032): reads .xlsx and .csv files, turns their rows into edit operations on a model and writes the import template; and the reader of Word files (ADR-0049). Shared by the server and the c4visual CLI; not for the browser.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pdf": "./src/pdf/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

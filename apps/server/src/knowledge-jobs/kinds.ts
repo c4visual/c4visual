@@ -151,6 +151,14 @@ const probe = (db: Database): FileReaderHandler => ({
   },
 });
 
+/** A reader whose upload comes with the next part of #661: nobody can start one. */
+const none: FileReaderHandler = {
+  limits: () => ({ batches: 0, pictures: 0 }),
+  addPicture: async () => ({ answer: { lost: "type" } }),
+  addBatch: async () => "refused",
+  end: async () => false,
+};
+
 /** What is done with a file, by its reader. */
 export type FileReaderHandlers = Readonly<Record<FileJobParameters["reader"], FileReaderHandler>>;
 
@@ -175,5 +183,5 @@ export const knowledgeJobHandlers = (
   db: Database,
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
-  file: fileJob({ probe: probe(db) }),
+  file: fileJob({ probe: probe(db), pdf: none }),
 });

@@ -8,7 +8,8 @@ import { getResolvedPDFJS } from "unpdf";
 /** Left, bottom, right, top in points; y grows upwards. */
 export type Box = readonly [number, number, number, number];
 
-type Matrix = readonly [number, number, number, number, number, number];
+/** Where a point of something goes on the page, as PDF writes it. */
+export type Matrix = readonly [number, number, number, number, number, number];
 
 /** Characters that stand together, without a gap wider than between letters. */
 export interface TextPiece {
@@ -21,16 +22,33 @@ export interface TextPiece {
   readonly bold: boolean;
   /** Not from left to right: a note in the margin, a stamp across the page. */
   readonly turned: boolean;
+  /**
+   * What the file's tags call this text by; `"artifact"`: they say it is no part of the content (a running header, a page number);
+   * `null`: they do not know it.
+   */
+  readonly mark: number | "artifact" | null;
 }
 
 export interface DrawnPicture {
-  /** What names it in the file; the same one on many pages has the same. `null`: it stands in the page itself. */
-  readonly key: string | null;
+  /** What of it is to be seen. */
   readonly box: Box;
-  /** A form filled with one colour, not a picture of its own. */
-  readonly mask: boolean;
-  /** Where its operation stands, to fetch the pixels. */
-  readonly at: number;
+  /** Where the square from 0 to 1 goes that a picture fills, its first line at the top. */
+  readonly matrix: Matrix;
+  /** Of a form that lets one colour through (a page scanned in black and white often is one) this colour; else `null`. */
+  readonly ink: number | null;
+  /** Its pixels: what names them in the file, or they themselves. */
+  readonly source: string | Pixels;
+  /** As of a text. */
+  readonly mark: TextPiece["mark"];
+}
+
+/** Pixels as pdf.js hands them out. */
+export interface Pixels {
+  readonly width: number;
+  readonly height: number;
+  readonly data?: Uint8Array | Uint8ClampedArray | string | null;
+  /** One of its `ImageKind`; a mask has none. */
+  readonly kind?: number;
 }
 
 export interface PageDrawing {
@@ -46,7 +64,7 @@ export interface PageDrawing {
   /** Straight lines, also those drawn as thin boxes: the borders of tables. */
   readonly rules: readonly Box[];
   /** Curves and slanted lines: a drawing or a chart. */
-  readonly shapes: number;
+  readonly shapes: readonly Box[];
 }
 
 /** The little of pdf.js this needs; its own types do not describe the arguments of the operations. */
@@ -116,6 +134,7 @@ const LIGHTEST = 0.05;
 /** A gap that parts words, in parts of the letters' size. */
 const GAP = 0.12;
 const RULES_MAX = 20_000;
+const SHAPES_MAX = 2000;
 
 const times = (a: Matrix, b: ArrayLike<number>): Matrix => {
   const [p = 1, q = 0, r = 0, s = 1, t = 0, u = 0] = Array.from(b);
@@ -229,6 +248,7 @@ interface Letter {
   readonly size: number;
   readonly bold: boolean;
   readonly turned: boolean;
+  readonly mark: TextPiece["mark"];
   readonly seen: boolean;
   readonly middle: readonly [number, number];
   readonly from: readonly [number, number];
@@ -285,6 +305,11 @@ function isStraight(data: ArrayLike<number> | null | undefined): boolean {
   return true;
 }
 
+/** The name of a tag comes as a text, or as pdf.js holds it. */
+const isArtifact = (tag: unknown): boolean =>
+  tag === "Artifact" ||
+  (tag as { readonly name?: unknown } | null | undefined)?.name === "Artifact";
+
 const loaded = <T>(
   from: { get(id: string, done: (value: unknown) => void): unknown },
   id: string,
@@ -307,7 +332,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   const pictures: DrawnPicture[] = [];
   const rules: Box[] = [];
   const fonts = new Map<string, Font | undefined>();
-  let shapes = 0;
+  const shapes: Box[] = [];
 
   let now: State = {
     matrix,
@@ -324,6 +349,10 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   /** Content of a layer that is switched off, and of masks, which only say how strong something is drawn. */
   const layersOpen: boolean[] = [];
   let off = 0;
+  /** The tags around what is drawn next, the innermost last. */
+  const marks: TextPiece["mark"][] = [];
+  const markNow = () =>
+    marks.includes("artifact") ? "artifact" : (marks.findLast((one) => one !== null) ?? null);
   const groups: { readonly mask: boolean; readonly faint: boolean }[] = [];
 
   const isOpaque = () =>
@@ -366,6 +395,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     // 0 fill, 1 stroke, 2 both; 3 nothing; 4 to 7 the same and used to cut out what comes next.
     const drawn = now.mode % 4;
     const colour = drawn === 1 ? now.stroke : now.fill;
+    const mark = markNow();
     const isDrawn = drawn !== 3 && off === 0 && now.alpha >= LIGHTEST && tall >= SMALLEST;
     for (const glyph of glyphs) {
       if (typeof glyph === "number") {
@@ -396,25 +426,32 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       );
       letters.push({
         ...{ text, x: Math.min(startX, endX), end: Math.max(startX, endX), y: startY },
-        ...{ size: tall, bold, turned: turned || isVertical, middle, from, to, at },
+        ...{ size: tall, bold, turned: turned || isVertical, mark, middle, from, to, at },
         seen: isDrawn && isInside && !isSameColour(colour, ground.colour(x, y)),
       });
     }
   };
 
-  const addPicture = async (key: string | null, box: Box, at: number, mask: boolean) => {
+  const addPicture = async (
+    source: DrawnPicture["source"],
+    put: Matrix,
+    at: number,
+    ink: number | null = null,
+  ) => {
     if (off > 0 || now.alpha < LIGHTEST) return;
-    const seen = both(box, now.clip);
-    if (!(seen[0] < seen[2] && seen[1] < seen[3])) return;
-    pictures.push({ key, box: seen, mask, at });
+    const box = both(boxAfter(put, [0, 0, 1, 1]), now.clip);
+    if (!(box[0] < box[2] && box[1] < box[3])) return;
+    pictures.push({ box, matrix: put, ink, source, mark: markNow() });
     // One with holes in it does not hide what lies below; whether it has some, only its pixels say.
     const kind =
-      mask || key === null
+      ink !== null
         ? undefined
-        : (await objectOf<{ readonly kind?: number }>(page, key))?.kind;
+        : (typeof source === "string" ? await objectOf<Pixels>(page, source) : source)?.kind;
     const hides = isOpaque() && (kind === ImageKind.RGB_24BPP || kind === ImageKind.GRAYSCALE_1BPP);
-    ground.paint(seen, UNKNOWN, at, hides, !mask);
+    ground.paint(box, UNKNOWN, at, hides, true);
   };
+  /** The colour a form is filled with; black for a pattern. */
+  const ink = () => (now.fill === UNKNOWN ? 0 : now.fill);
 
   for (const [at, fn] of list.fnArray.entries()) {
     const args = (list.argsArray[at] ?? []) as readonly unknown[];
@@ -460,16 +497,19 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         break;
       case OPS.beginMarkedContent:
         layersOpen.push(true);
+        marks.push(isArtifact(args[0]) ? "artifact" : null);
         break;
       case OPS.beginMarkedContentProps: {
         const [tag, group] = args as readonly unknown[];
         const isOn = tag !== "OC" || layers.isVisible(group);
         layersOpen.push(isOn);
+        marks.push(isArtifact(tag) ? "artifact" : typeof group === "number" ? group : null);
         if (!isOn) off++;
         break;
       }
       case OPS.endMarkedContent:
         if (layersOpen.pop() === false) off--;
+        marks.pop();
         break;
 
       case OPS.setGState:
@@ -522,8 +562,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
             ground.paint(both(box, now.clip), colour, at, hides);
           }
           const thin = Math.min(box[2] - box[0], box[3] - box[1]) < 2;
-          if (!isLevel || !isStraight(data)) shapes++;
-          else if ((thin || !isFilled) && rules.length < RULES_MAX) rules.push(box);
+          if (!isLevel || !isStraight(data)) {
+            if (shapes.length < SHAPES_MAX) shapes.push(both(box, now.clip));
+          } else if ((thin || !isFilled) && rules.length < RULES_MAX) rules.push(box);
         }
         if (isClipNext) now.clip = both(now.clip, box);
         isClipNext = false;
@@ -577,11 +618,10 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         break;
 
       case OPS.paintImageXObject:
-        await addPicture(args[0] as string, boxAfter(now.matrix, [0, 0, 1, 1]), at, false);
+        await addPicture(args[0] as string, now.matrix, at);
         break;
       case OPS.paintInlineImageXObject:
-      case OPS.paintInlineImageXObjectGroup:
-        await addPicture(null, boxAfter(now.matrix, [0, 0, 1, 1]), at, false);
+        await addPicture(args[0] as Pixels, now.matrix, at);
         break;
       case OPS.paintImageXObjectRepeat: {
         const [key, wide, high, places] = args as readonly unknown[] as readonly [
@@ -592,14 +632,27 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         ];
         for (let one = 0; one + 1 < places.length; one += 2) {
           const [x = 0, y = 0] = [places[one], places[one + 1]];
-          const put = times(now.matrix, [wide, 0, 0, high, x, y]);
-          await addPicture(key, boxAfter(put, [0, 0, 1, 1]), at, false);
+          await addPicture(key, times(now.matrix, [wide, 0, 0, high, x, y]), at);
         }
         break;
       }
-      case OPS.paintImageMaskXObject:
+      case OPS.paintInlineImageXObjectGroup: {
+        // Several small ones that stood next to each other, on one sheet.
+        const [sheet, parts] = args as readonly unknown[] as readonly [
+          Pixels,
+          readonly { readonly transform: ArrayLike<number> }[],
+        ];
+        for (const { transform } of parts)
+          await addPicture({ ...sheet, data: null }, times(now.matrix, transform), at);
+        break;
+      }
+      case OPS.paintImageMaskXObject: {
+        const mask = args[0] as Pixels;
+        await addPicture(typeof mask.data === "string" ? mask.data : mask, now.matrix, at, ink());
+        break;
+      }
       case OPS.paintSolidColorImageMask:
-        await addPicture(null, boxAfter(now.matrix, [0, 0, 1, 1]), at, true);
+        ground.paint(both(boxAfter(now.matrix, [0, 0, 1, 1]), now.clip), ink(), at, isOpaque());
         break;
       default:
     }
@@ -623,13 +676,14 @@ function joined(letters: readonly Letter[]): TextPiece[] {
   const pieces: { -readonly [Key in keyof TextPiece]: TextPiece[Key] }[] = [];
   let before: Letter | undefined;
   for (const letter of letters) {
-    const { text, x, end, y, size, bold, turned } = letter;
+    const { text, x, end, y, size, bold, turned, mark } = letter;
     const last = pieces.at(-1);
     const goesOn =
       last !== undefined &&
       before !== undefined &&
       last.bold === bold &&
       last.turned === turned &&
+      last.mark === mark &&
       Math.abs(last.size - size) < 0.05 * size &&
       (turned
         ? Math.hypot(letter.from[0] - before.to[0], letter.from[1] - before.to[1]) < GAP * size
@@ -640,7 +694,7 @@ function joined(letters: readonly Letter[]): TextPiece[] {
       last.text += text;
       last.x = Math.min(last.x, x);
       last.end = Math.max(last.end, end);
-    } else pieces.push({ text, x, end, y, size, bold, turned });
+    } else pieces.push({ text, x, end, y, size, bold, turned, mark });
     before = letter;
   }
   return pieces.filter((piece) => piece.text.trim() !== "");

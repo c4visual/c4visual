@@ -57,15 +57,23 @@ export type KnowledgeOriginal = z.infer<typeof KnowledgeOriginal>;
 /** What the original has and the page does not, or has only in a simpler form. New readers add codes. */
 export const KNOWLEDGE_LOST_CODES = [
   "table-simplified",
+  /** A table whose cells were not certain: its lines stand there as they are printed. */
+  "table-printed",
   "chart",
   "drawing",
   "formula",
   "embedded-file",
   "unseen-text",
   "scanned",
+  /** The text of a scanned page as a scanner has recognised it: letters and numbers may be wrong. */
+  "recognised-text",
+  /** The file does not say which letter is which. */
+  "unreadable-text",
   "link",
   "picture-type",
   "picture-too-large",
+  /** It came with fewer dots than the original has. */
+  "picture-reduced",
   "picture-animated",
   "picture-unreadable",
   "picture-refused",

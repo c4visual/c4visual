@@ -6,6 +6,8 @@ export interface PageContent {
   readonly rotate?: number;
   /** Left, bottom, right, top; 200 by 200 points without. */
   readonly box?: string;
+  /** More entries of the page. */
+  readonly more?: string;
 }
 
 export interface PdfParts {
@@ -38,8 +40,8 @@ export function pdfFile(pages: readonly PageContent[], parts: PdfParts = {}): Ui
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     ...more,
-    ...pages.flatMap(({ draw, rotate = 0, box = "0 0 200 200" }, index) => [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] /Rotate ${rotate} /Contents ${first + 2 * index + 1} 0 R
+    ...pages.flatMap(({ draw, rotate = 0, box = "0 0 200 200", more: entries = "" }, index) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] /Rotate ${rotate} /Contents ${first + 2 * index + 1} 0 R ${entries}
 /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${parts.resources ?? ""} >> >>`,
       stream("", draw),
     ]),

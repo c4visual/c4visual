@@ -5,7 +5,7 @@ import { openPdf } from "../src/pdf/open";
 import { line, type PageContent, type PdfParts, pdfFile, stream } from "./pdf-fixtures";
 
 async function drawings(file: Uint8Array): Promise<PageDrawing[]> {
-  const pdf = await openPdf(file, { pages: 100 });
+  const pdf = await openPdf(file, { pages: 100, copyAllowed: false });
   const layers = await pdf.getOptionalContentConfig();
   const pages: PageDrawing[] = [];
   for (let number = 1; number <= pdf.numPages; number++)
@@ -122,7 +122,7 @@ test("pictures come with their place, and how much of the page they cover", asyn
     objects: [picture],
     resources: "/XObject << /Im 5 0 R >>",
   });
-  expect(page.pictures).toMatchObject([{ box: [0, 50, 200, 150], mask: false }]);
+  expect(page.pictures).toMatchObject([{ box: [0, 50, 200, 150], ink: null }]);
   expect(page.covered).toBeCloseTo(0.5, 1);
 });
 
@@ -134,7 +134,7 @@ test("borders of a table are lines, curves are a drawing", async () => {
     [10, 100, 190, 100],
     [10, 50, 190, 50.5],
   ]);
-  expect(page.shapes).toBe(2);
+  expect(page.shapes).toHaveLength(2);
 });
 
 test("a page with many boxes and many texts takes no time for each pair of them", async () => {
@@ -153,7 +153,10 @@ test.each(readdirSync(samples).filter((name) => name.endsWith(".pdf") && !name.s
   async (name) => {
     const letters = (texts: readonly string[]) =>
       [...texts.join("").normalize("NFKC").replace(/\s+/g, "")].sort().join("");
-    const pdf = await openPdf(new Uint8Array(readFileSync(new URL(name, samples))), { pages: 100 });
+    const pdf = await openPdf(new Uint8Array(readFileSync(new URL(name, samples))), {
+      pages: 100,
+      copyAllowed: false,
+    });
     const layers = await pdf.getOptionalContentConfig();
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);

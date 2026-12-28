@@ -1,6 +1,9 @@
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 
-/** Why a PDF file is not read at all. */
+/**
+ * Why a PDF file is not read at all. `restricted`: it opens without a password and says that its text must not be copied; whoever has the right to do
+ * it all the same can say so.
+ */
 export type PdfProblem = "type" | "damaged" | "encrypted" | "restricted" | "too-many-pages";
 
 /** A refused PDF file. `message` is English developer text and never quotes the file. */
@@ -32,7 +35,11 @@ function isPdf(file: Uint8Array): boolean {
  */
 export async function openPdf(
   file: Uint8Array,
-  limits: { readonly pages: number },
+  options: {
+    readonly pages: number;
+    /** A person has confirmed for this file that its licence or a contract allows a copy of its text. */
+    readonly copyAllowed: boolean;
+  },
 ): Promise<PdfDocument> {
   if (!isPdf(file)) throw new PdfRefused("type");
   let pdf: PdfDocument;
@@ -44,8 +51,8 @@ export async function openPdf(
       ...{ disableAutoFetch: true, disableStream: true, disableRange: true },
       // Pixels as they are, for pictures that go on as PNG.
       ...{ isOffscreenCanvasSupported: false, isImageDecoderSupported: false },
-      // Its warnings may quote the file.
-      verbosity: 0,
+      // It names a picture it leaves out for its size in a warning only. `readPdf` counts these; none reaches the console.
+      verbosity: 1,
     });
   } catch (error) {
     const isLocked = error instanceof Error && error.name === "PasswordException";
@@ -55,8 +62,9 @@ export async function openPdf(
     const { PermissionFlag } = await getResolvedPDFJS();
     const allowed = await pdf.getPermissions();
     // `null`: the file says nothing about it.
-    if (allowed !== null && !allowed.has(PermissionFlag.COPY)) throw new PdfRefused("restricted");
-    if (pdf.numPages > limits.pages) throw new PdfRefused("too-many-pages");
+    if (!options.copyAllowed && allowed !== null && !allowed.has(PermissionFlag.COPY))
+      throw new PdfRefused("restricted");
+    if (pdf.numPages > options.pages) throw new PdfRefused("too-many-pages");
     if (pdf.numPages < 1) throw new PdfRefused("damaged");
     return pdf;
   } catch (error) {

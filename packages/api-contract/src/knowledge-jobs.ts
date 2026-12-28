@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { KNOWLEDGE_BATCH_LIMITS, KnowledgeLost } from "./knowledge";
 import { PictureHash } from "./pictures";
 
 // What the knowledge container and the server say to each other (ADR-0053 §3). The container asks, the server
@@ -73,16 +74,24 @@ export const SelfTestBatch = z.strictObject({
 export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
 
 /** What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. */
-export const KNOWLEDGE_FILE_READERS = ["probe"] as const;
+export const KNOWLEDGE_FILE_READERS = ["probe", "pdf"] as const;
 
 const fileBytes = z
   .int()
   .positive()
   .max(1024 ** 3);
 
-/** A file somebody uploads, on its way through the server into a process of its own in the container. Each reader may have fields of its own. */
+/** A file somebody uploads, on its way through the server into a process of its own in the container. */
 export const FileJobParameters = z.discriminatedUnion("reader", [
   z.strictObject({ reader: z.literal("probe"), bytes: fileBytes }),
+  z.strictObject({
+    reader: z.literal("pdf"),
+    bytes: fileBytes,
+    /** A person has confirmed for this file that its licence or a contract allows a copy, though the file says "copying not allowed". */
+    copyAllowed: z.boolean(),
+    /** Whether its pictures come along. */
+    pictures: z.boolean(),
+  }),
 ]);
 
 export type FileJobParameters = z.infer<typeof FileJobParameters>;
@@ -94,6 +103,43 @@ export const ProbeBatch = z.strictObject({
 });
 
 export type ProbeBatch = z.infer<typeof ProbeBatch>;
+
+/** The most pages of one file. Reckoned: 2,000 pages took 10 seconds (#658). */
+export const KNOWLEDGE_FILE_PAGES = 5000;
+
+/**
+ * Why a file is not read. `restricted`: a PDF file that opens without a password and says that its text must not be copied; nothing but this is
+ * known of it until a person has confirmed the right to do so.
+ */
+export const KNOWLEDGE_FILE_PROBLEMS = [
+  "type",
+  "damaged",
+  "encrypted",
+  "restricted",
+  "too-many-pages",
+] as const;
+
+/** One page of a PDF file. What it is called in its source, and where it stands, the server makes of the file and these numbers. */
+export const PdfPage = z.strictObject({
+  number: z.int().min(1).max(KNOWLEDGE_FILE_PAGES),
+  /** The page its chapter begins on, by the file's outline; an earlier one. */
+  chapter: z.int().min(1).max(KNOWLEDGE_FILE_PAGES).nullable(),
+  title: z.string().min(1).max(KNOWLEDGE_BATCH_LIMITS.title).nullable(),
+  text: z.string().max(KNOWLEDGE_BATCH_LIMITS.text),
+  tables: z.int().min(0).max(10_000),
+  lost: z.array(KnowledgeLost).max(20),
+});
+
+export type PdfPage = z.infer<typeof PdfPage>;
+
+/** A batch of the reader `pdf`: pages in their order, and as the last one how many the file has, or alone why it was not read. */
+export const PdfBatch = z.union([
+  z.strictObject({ pages: z.array(PdfPage).min(1).max(KNOWLEDGE_BATCH_LIMITS.pages) }),
+  z.strictObject({ total: z.int().min(1).max(KNOWLEDGE_FILE_PAGES) }),
+  z.strictObject({ problem: z.enum(KNOWLEDGE_FILE_PROBLEMS) }),
+]);
+
+export type PdfBatch = z.infer<typeof PdfBatch>;
 
 export const WaitForJobRequest = z.strictObject({ lane: KnowledgeLane });
 

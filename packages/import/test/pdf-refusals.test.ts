@@ -4,8 +4,11 @@ import { expect, test } from "vitest";
 import { openPdf } from "../src/pdf/open";
 import { line, pdfFile } from "./pdf-fixtures";
 
-const refusal = async (file: Uint8Array, pages = 10): Promise<unknown> =>
-  openPdf(file, { pages }).then(
+const refusal = async (
+  file: Uint8Array,
+  { pages = 10, copyAllowed = false } = {},
+): Promise<unknown> =>
+  openPdf(file, { pages, copyAllowed }).then(
     (pdf) => pdf.loadingTask.destroy().then(() => "read"),
     (error: { readonly reason?: unknown }) => error.reason ?? error,
   );
@@ -30,12 +33,14 @@ test("a file with a password is not read", async () => {
     "../../../examples/knowledge-material/pdf-samples/09-encrypted.pdf",
     import.meta.url,
   );
-  expect(await refusal(new Uint8Array(readFileSync(sample)))).toBe("encrypted");
+  const file = () => new Uint8Array(readFileSync(sample));
+  expect(await refusal(file())).toBe("encrypted");
+  expect(await refusal(file(), { copyAllowed: true })).toBe("encrypted");
 });
 
 test("the number of pages has a limit", async () => {
-  expect(await refusal(pdfFile([page, page, page]), 3)).toBe("read");
-  expect(await refusal(pdfFile([page, page, page]), 2)).toBe("too-many-pages");
+  expect(await refusal(pdfFile([page, page, page]), { pages: 3 })).toBe("read");
+  expect(await refusal(pdfFile([page, page, page]), { pages: 2 })).toBe("too-many-pages");
 });
 
 /** The cipher of the oldest encrypted PDF files, which Node does not offer any more. */
@@ -78,8 +83,9 @@ function withPermissions(allowed: number): Uint8Array {
   });
 }
 
-test("a file that forbids copying its text is not read", async () => {
+test("a file that forbids copying its text is read only when a person has confirmed the right to do so", async () => {
   // Bit 5 allows copying; all others stay allowed.
   expect(await refusal(withPermissions(-4))).toBe("read");
   expect(await refusal(withPermissions(-4 & ~16))).toBe("restricted");
+  expect(await refusal(withPermissions(-4 & ~16), { copyAllowed: true })).toBe("read");
 });
