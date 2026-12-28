@@ -182,7 +182,13 @@ const STEP: DocumentDraftSubject = {
   step: "bestellen",
 };
 const REVISION: DocumentDraftSubject = { document: "document:einkauf.anleitung" };
-const START = { note: "", pictures: [] as string[], locale: "de", confirmed: true } as const;
+const START = {
+  note: "",
+  files: [] as string[],
+  pictures: [] as string[],
+  locale: "de",
+  confirmed: true,
+} as const;
 
 async function opened(
   server: TestServer,
@@ -210,8 +216,14 @@ async function added(...args: Parameters<typeof add>): Promise<DocumentDraftFile
   expect(response.statusCode, response.body).toBe(201);
   return ROUTES.addDocumentDraftFile.response.parse(response.json());
 }
-const start = (server: TestServer, cookie: string, id: string, change: object = {}) =>
-  call(server, cookie, "POST", `${URL}/${id}/start`, { ...START, ...change });
+/** With the files the draft has now, as a page that has just loaded it. */
+async function start(server: TestServer, cookie: string, id: string, change: object = {}) {
+  const shown = (
+    await call(server, cookie, "GET", `${URL}/${id}`)
+  ).json() as Partial<DocumentDraft>;
+  const files = (shown.files ?? []).map((file) => file.id);
+  return call(server, cookie, "POST", `${URL}/${id}/start`, { ...START, files, ...change });
+}
 /** Starts the draft and waits for its end. */
 async function made(
   server: TestServer,
@@ -526,6 +538,39 @@ describe("nothing is sent", () => {
       details: { scope },
     });
     expect(provider.requests).toEqual([]);
+  });
+
+  test("when the draft holds another file than the person confirmed, one more or one less", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie);
+    const first = await added(server, cookie, id, PDF, "a.pdf");
+    // Added in another tab.
+    const second = await added(server, cookie, id, PDF, "b.pdf");
+    const code = async (files: string[]) =>
+      (await start(server, cookie, id, { files })).json().code;
+    expect(await code([first.id])).toBe("conflict");
+    expect(await code([first.id, first.id])).toBe("conflict");
+    expect(await code([first.id, second.id, "00000000-0000-4000-8000-000000000000"])).toBe(
+      "conflict",
+    );
+    expect((await call(server, cookie, "GET", `${URL}/${id}`)).json()).toMatchObject({
+      state: "open",
+      note: "",
+    });
+    expect(provider.requests).toEqual([]);
+    expect((await made(server, cookie, id, { files: [second.id, first.id] })).state).toBe("ready");
+  });
+
+  test("when a confirmed picture is not in the draft", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie);
+    const file = await added(server, cookie, id, wordFile(WORD));
+    const response = await start(server, cookie, id, {
+      pictures: [file.pictures[0]?.hash, "c".repeat(64)],
+    });
+    expect([response.statusCode, response.json().code]).toEqual([409, "conflict"]);
+    expect(provider.requests).toEqual([]);
+    expect((await call(server, cookie, "GET", `${URL}/${id}`)).json().state).toBe("open");
   });
 
   test("before the person confirmed what is sent", async () => {

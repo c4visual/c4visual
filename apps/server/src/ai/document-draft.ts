@@ -405,7 +405,9 @@ export class DocumentDraftService {
       context: documentDraftContext(compiled.result, place, changes),
       note: body.note.trim(),
     };
-    const started = await this.deps.runs.begin(row, { note: body.note, base });
+    const started = await this.deps.runs.begin(row, { note: body.note, base }, (tx) =>
+      this.requireConfirmed(id, body, tx),
+    );
     // At once: a draft that is discarded from here on ends its call.
     let sent: DraftRequestInput | undefined;
     this.deps.runs.run(id, {
@@ -433,6 +435,23 @@ export class DocumentDraftService {
       files,
       pictures.map((picture) => ({ ...picture, chosen: chosen.has(picture.hash) })),
     );
+  }
+
+  /** What the person confirmed is what is sent: another tab may have changed the files since their page showed them. */
+  private async requireConfirmed(
+    id: string,
+    confirmed: Pick<StartDocumentDraftRequest, "files" | "pictures">,
+    tx: Database,
+  ): Promise<void> {
+    const [files, pictures] = await this.contents(id, tx);
+    const named = new Set(confirmed.files);
+    const known = new Set(pictures.map(({ hash }) => hash));
+    if (
+      files.length !== named.size ||
+      !files.every((file) => named.has(file.id)) ||
+      !confirmed.pictures.every((hash) => known.has(hash))
+    )
+      throw new ApiProblem("conflict", "The files of the draft have changed since");
   }
 
   /** The files with what the provider gets of each: nothing of a picture that is not chosen, and no file of only that. */

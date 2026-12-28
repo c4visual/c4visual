@@ -39,6 +39,9 @@ export const documentDraftQuery = (id: string) =>
 export const isDraftGone = (error: unknown) =>
   error instanceof ApiRequestError && error.code === "document_draft_not_found";
 
+export const isConflict = (error: unknown) =>
+  error instanceof ApiRequestError && error.code === "conflict";
+
 /** Where a picture of a draft is served until the text is saved. */
 export const draftPictureUrl = (id: string, hash: string) =>
   routeUrl(ROUTES.documentDraftPicture, { params: { id, hash } });
@@ -99,8 +102,9 @@ const MIB = 1024 * 1024;
 
 /** Why a file was not taken or a draft did not start. `name`: the file it is about. */
 export function draftProblem(t: TFunction, error: unknown, name = ""): string {
-  const say = (key: "type" | "failed" | "gone" | "goneSubject" | "forbidden" | "off" | "session") =>
-    t(`documents.aiDraft.errors.${key}`, { name });
+  const say = (
+    key: "changed" | "type" | "failed" | "gone" | "goneSubject" | "forbidden" | "off" | "session",
+  ) => t(`documents.aiDraft.errors.${key}`, { name });
   if (!(error instanceof ApiRequestError)) return say("failed");
   switch (error.code) {
     case "invalid_draft_file": {
@@ -138,6 +142,8 @@ export function draftProblem(t: TFunction, error: unknown, name = ""): string {
     case "ref_not_found":
     case "invalid_edit":
       return say("goneSubject");
+    case "conflict":
+      return say("changed");
     case "forbidden":
       return say("forbidden");
     case "unauthenticated":

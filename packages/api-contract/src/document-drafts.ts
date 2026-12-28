@@ -178,9 +178,13 @@ export type DocumentDraftFile = z.infer<typeof DocumentDraftFile>;
 
 /**
  * Body of `startDocumentDraft`: from here on the files, the note, the document's text and the facts of the model go to
- * the provider. `confirmed`: the person has read what is sent and that nothing in it may not be shared.
+ * the provider. `confirmed`: the person has read what is sent and that nothing in it may not be shared. `files` and
+ * `pictures` say what they read about: when the draft holds other files by now, or no such picture, the answer is
+ * `conflict` and nothing is sent.
  */
 export const StartDocumentDraftRequest = z.strictObject({
+  /** All files of the draft, by their ids. */
+  files: z.array(z.uuid()).max(DOCUMENT_DRAFT_LIMITS.files),
   note: z.string().max(DOCUMENT_DRAFT_LIMITS.note),
   /** The pictures that are sent and that the text may show. The others stay here. */
   pictures: z.array(PictureHash).max(2000),

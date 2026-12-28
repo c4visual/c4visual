@@ -17,6 +17,8 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
   kept as text and pictures only. A PDF is kept and sent as it is: here only a marker for encryption in its trailer and a missing end are found. Everything else
   the provider finds, at the count request: `files_refused`, which is no failure for the admin's page. Pages are never counted, so „too long“ is the token
   limit after the count (`budget`).
+- **What is confirmed is what is sent:** the start names the files and pictures the notice showed; `begin` compares them in its transaction (`requireConfirmed`), after the row is
+  `running`, since from there on nothing joins the draft or leaves it. Anything else is `conflict`: the page loads the draft again and asks anew.
 - **What of the pictures is sent:** only those the person chose. Of another one neither the content nor the description goes out, nor the name of its picture file; the
   choice is stored with the start (`chosen`), so a second try begins with it. `draftPicturesSent` (`packages/api-contract`, the page asks it too) picks of the chosen ones: in
   their order, at most 50, within the provider's bytes and sides, smaller ones only when the request has more than 20 pictures and PDFs, and all files together

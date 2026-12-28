@@ -2013,6 +2013,7 @@
         "title": "Discard the draft?"
       },
       "errors": {
+        "changed": "This draft has changed meanwhile, for example in another tab. Look again at what is sent.",
         "failed": "That did not work. Try again.",
         "forbidden": "You may not write this document here.",
         "full_busy": "Drafts for others are being made right now. Try again in a few minutes.",

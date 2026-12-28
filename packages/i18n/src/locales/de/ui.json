@@ -2013,6 +2013,7 @@
         "title": "Entwurf verwerfen?"
       },
       "errors": {
+        "changed": "Dieser Entwurf hat sich inzwischen geändert, zum Beispiel in einem anderen Tab. Sehen Sie noch einmal nach, was gesendet wird.",
         "failed": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
         "forbidden": "Sie dürfen dieses Dokument hier nicht schreiben.",
         "full_busy": "Gerade werden Entwürfe für andere erstellt. Versuchen Sie es in ein paar Minuten noch einmal.",

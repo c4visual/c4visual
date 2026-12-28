@@ -48,6 +48,7 @@ import {
   draftPictureUrl,
   draftProblem,
   failureText,
+  isConflict,
   isDraftGone,
   picturesOfDraft,
   placeSearch,
@@ -511,6 +512,7 @@ function DraftForm(props: {
         params: { id },
         body: {
           note,
+          files: files.map((file) => file.id),
           pictures: pictures.map(({ hash }) => hash).filter((hash) => !without.has(hash)),
           locale: content,
           confirmed: true,
@@ -521,7 +523,12 @@ function DraftForm(props: {
       queryClient.setQueryData(documentDraftKey(started.id), started);
       props.onDraft(started.id);
     },
-    onError: () => {
+    onError: async (error) => {
+      // Other files than this page showed, or it runs already: shown as it is now, and confirmed anew.
+      if (isConflict(error) && opened.current !== undefined) {
+        setConfirmed(false);
+        await refresh(opened.current).catch(() => undefined);
+      }
       // Made, but not started: the next click goes on with it.
       if (opened.current !== undefined && draft === undefined) props.onDraft(opened.current);
     },

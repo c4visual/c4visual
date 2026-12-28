@@ -262,7 +262,7 @@ describe("asking for a draft", () => {
     expect(await screen.findByText("Entwurf wird erstellt …")).toBeTruthy();
     expect(sent.at(-1)).toMatchObject({
       url: `/api/v1/document-drafts/${ID}/start`,
-      body: { note: "Kurz", pictures: [ONE], locale: "de", confirmed: true },
+      body: { note: "Kurz", files: [FILE], pictures: [ONE], locale: "de", confirmed: true },
     });
   });
 
@@ -314,6 +314,32 @@ describe("asking for a draft", () => {
     expect(box.checked).toBe(true);
     await user.type(screen.getByRole("textbox", { name: "Hinweis an die KI" }), "x");
     expect(box.checked).toBe(false);
+  });
+
+  test("a file that joined in another tab is shown and confirmed anew before anything is sent", async () => {
+    const pdf = { ...WORD, id: ID, name: "schulung.pdf", type: "pdf" as const, pictures: [] };
+    const fake = server({
+      draft: draftOf({ files: [WORD] }),
+      answer: ({ url, body }) => {
+        if (!url.endsWith("/start") || (body as { files: string[] }).files.length === 2)
+          return undefined;
+        fake.set({ files: [WORD, pdf] });
+        return apiErrorResponse(409, "conflict");
+      },
+    });
+    const { user } = await open(`${NEW}&draft=${ID}`, fake.routes);
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: CONFIRM });
+    await user.click(box);
+    await user.click(await button("Entwurf erstellen"));
+    expect(await screen.findByText("schulung.pdf")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("hat sich inzwischen geändert");
+    expect(screen.getByText("eine PDF-Datei immer ganz, mit allen Bildern darin")).toBeTruthy();
+    expect(box.checked).toBe(false);
+    expect((await button("Entwurf erstellen")).disabled).toBe(true);
+    await user.click(box);
+    await user.click(await button("Entwurf erstellen"));
+    await screen.findByText("Entwurf wird erstellt …");
+    expect(fake.sent.at(-1)?.body).toMatchObject({ files: [FILE, ID] });
   });
 
   test("a file that is too large is not even sent, a refused one says why", async () => {

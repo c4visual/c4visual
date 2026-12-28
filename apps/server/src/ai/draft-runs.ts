@@ -88,13 +88,15 @@ export class DraftRuns {
 
   /**
    * Sets a draft running, with what belongs to this start. One at a time for a person, a few for the install: interviews
-   * share the provider's limits with them.
+   * share the provider's limits with them. `check` runs once it is set and before that is stored: from there on nothing
+   * joins the draft or leaves it, and what it throws leaves the draft as it was.
    *
    * @throws ApiProblem `conflict` when it runs already, `document_draft_full` (`running`, `busy`)
    */
   async begin(
     row: Pick<DraftRow, "id" | "createdBy">,
     set: Partial<Pick<DraftRow, "note" | "base" | "subject">>,
+    check?: (tx: Database) => Promise<void>,
   ): Promise<DraftRow> {
     return this.deps.db.transaction(async (tx) => {
       await tx.execute(DRAFTS_LOCK);
@@ -115,6 +117,7 @@ export class DraftRuns {
         .where(and(eq(documentDrafts.id, row.id), ne(documentDrafts.state, "running")))
         .returning();
       if (started === undefined) throw draftRunning();
+      await check?.(tx);
       return started;
     });
   }
