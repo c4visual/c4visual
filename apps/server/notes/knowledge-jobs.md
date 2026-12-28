@@ -30,8 +30,12 @@ is one in the whole install. A refusal of the large request would not arrive eve
 of it on, and a browser that is still sending may show a broken connection. Then the server connects the sender's stream with the
 container's `GET …/input`. The slower side sets the pace, and nothing is kept: 50 files of 100 MB raised the server's memory by 1 MB. The upload ends with
 the last byte for the container; reading goes on as the job. A wrong length, 30 s of silence, a sender or container that leaves, and a stop of
-the server all end the job at once with `file-needed-again`. A slow line counts as progress, because the server sees the bytes itself. No route
-of the app starts one yet. A handler that streams an answer never returns the reply: one whose receiver has left would never settle.
+the server all end the job at once with `file-needed-again`. A slow line counts as progress, because the server sees the bytes itself. A handler that streams an answer never returns the reply: one whose receiver has left would never settle.
+
+**Every upload uses the same two steps.** Its own small request calls `requirePlace(app.knowledgeFiles, …)` with what the container learns
+(`parameters`), the bytes it allows and the person; then the page sends the bytes to the one route `sendKnowledgeFile` (`routes/knowledge-uploads.ts`), which
+knows nothing of what they are for. `subject` may be a function: it opens the prepared state when the file begins to come, and what it throws is the
+answer. On the server each reader has an entry of its own in `fileJob` (`FileReaderHandler`).
 
 **A kind of job** is a `KnowledgeJobHandler` (`kinds.ts`). It gets foreign input and answers "stored", "refused" or
 "ended" (a limit is reached, so the job ends for good); the container learns a fixed code, never a reason in words. The

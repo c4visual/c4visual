@@ -83,7 +83,7 @@ import {
   KnowledgeTidy,
   knowledgePictureUses,
 } from "./knowledge/tidy.ts";
-import { FilePassages, KNOWLEDGE_FILE_MAX_BYTES } from "./knowledge-jobs/file-passage.ts";
+import { FilePassages } from "./knowledge-jobs/file-passage.ts";
 import { knowledgeGuard } from "./knowledge-jobs/guard.ts";
 import { ContainerPresence } from "./knowledge-jobs/presence.ts";
 import { Seldom } from "./knowledge-jobs/seldom.ts";
@@ -154,6 +154,7 @@ import { registerInterviewRoutes } from "./routes/interviews.ts";
 import { registerKnowledgeRoutes } from "./routes/knowledge.ts";
 import { registerKnowledgeContainerRoutes } from "./routes/knowledge-container.ts";
 import { registerKnowledgeJobRoutes } from "./routes/knowledge-jobs.ts";
+import { registerKnowledgeUploadRoutes } from "./routes/knowledge-uploads.ts";
 import { registerLocalAccountRoutes } from "./routes/local-accounts.ts";
 import { registerMailRoutes } from "./routes/mail.ts";
 import { registerMcpRoutes } from "./routes/mcp.ts";
@@ -908,11 +909,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.knowledgeHandlers === undefined ? {} : { handlers: deps.knowledgeHandlers }),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
-  // Files on their way into the container. Nothing in the app sends one yet (#661, #664).
+  // Files on their way into the container. Nothing in the app asks for a place yet (#661, #664).
   const knowledgeFiles = new FilePassages({
     jobs: knowledgeJobs,
     state: () => knowledgePresence.state(),
-    maxBytes: KNOWLEDGE_FILE_MAX_BYTES,
     closing: knowledgeClosing.signal,
   });
   app.decorate("knowledgeFiles", knowledgeFiles);
@@ -1342,6 +1342,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
+  registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
   registerKnowledgeRoutes(app, {
     container: async () => (await knowledgePresence.state()).state === "connected",
     entrance,
