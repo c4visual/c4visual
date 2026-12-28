@@ -49,7 +49,7 @@ export {
   rowId,
   workbookLocale,
 } from "./plan-rows";
-export { type ImportFile, readImportFile, readRows } from "./read";
+export { type ImportFile, RowFile, readImportFile } from "./read";
 export {
   CellBudget,
   type CsvDetection,

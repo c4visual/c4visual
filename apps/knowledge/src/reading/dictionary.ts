@@ -7,7 +7,7 @@ import {
   type DictionaryUnread,
   DICTIONARY_LIMITS as LIMITS,
 } from "@c4visual/api-contract";
-import { booleanValue, columnOf, ImportError, readRows } from "@c4visual/import";
+import { booleanValue, columnOf, ImportError, RowFile } from "@c4visual/import";
 import { cleanForeignText } from "@c4visual/markdown";
 
 /** The cells of a row that are kept, each with the length it may have; every other column is ignored. */
@@ -42,11 +42,12 @@ export async function readDictionary(
   file: Buffer,
   out: (part: DictionaryBatch) => void,
 ): Promise<void> {
-  const limits = { maxBytes: UNPACKED_BYTES, maxFiles: 1 };
+  let list: RowFile;
   const rows = new Map<string, number>();
   let hasHeaders = false;
   try {
-    readRows(file, limits, () =>
+    list = new RowFile(file, { maxBytes: UNPACKED_BYTES, maxFiles: 1 });
+    list.read(() =>
       sheetSink({
         header(places) {
           hasHeaders ||= places !== null;
@@ -62,10 +63,10 @@ export async function readDictionary(
     out({ problem: problemOf(error) });
     return;
   }
-  const list = new List(rows, out);
-  const { hiddenSheets } = readRows(file, limits, (sheet) => sheetSink(list.sheet(sheet)));
-  for (const sheet of hiddenSheets) list.ignoreSheet(sheet);
-  if (!list.isEmpty) list.end();
+  const tables = new Tables(rows, out);
+  const { hiddenSheets } = list.read((sheet) => sheetSink(tables.sheet(sheet)));
+  for (const sheet of hiddenSheets) tables.ignoreSheet(sheet);
+  if (!tables.isEmpty) tables.end();
   else out({ problem: hasHeaders ? "empty" : "headers" });
 }
 
@@ -143,7 +144,7 @@ interface Open extends DictionaryTable {
   bytes: number;
 }
 
-class List {
+class Tables {
   isEmpty = true;
   /** How many rows of each table are still to come. */
   private readonly rows: Map<string, number>;

@@ -72,7 +72,7 @@ export type ImportWorkbook =
   | ({ readonly format: WorkbookFormat } & WorkbookSheets)
   | ({ readonly format: "csv"; readonly sheets: readonly [ImportSheet] } & CsvDetection);
 
-/** Where a reader puts the rows of one sheet, in order: {@link SheetRows}, or a caller that keeps none of them (`readRows`). */
+/** Where a reader puts the rows of one sheet, in order: {@link SheetRows}, or a caller that keeps none of them (`RowFile`). */
 export interface SheetSink {
   add(number: number, cells: string[], numeric?: ReadonlySet<number>): void;
   /** No further row is wanted: the reader neither reads nor pads its cells. */
@@ -88,6 +88,8 @@ export interface SheetSink {
  * `SheetRows` of that file draws on it.
  */
 export class CellBudget {
+  /** Whether the rows stay in memory. When not, a large sheet must not stand there as one text either. */
+  readonly keepsRows: boolean = true;
   private kept = 0;
   private characters = 0;
   private readonly maxCharacters: number;

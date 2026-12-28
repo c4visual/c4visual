@@ -1,20 +1,20 @@
 import { strToU8 } from "fflate";
 import { describe, expect, test } from "vitest";
 import { CsvRecords, decodeInPieces } from "../src/csv";
-import { ImportError, readImportFile, readRows, writeXlsx } from "../src/index";
+import { ImportError, RowFile, readImportFile, writeXlsx } from "../src/index";
 
 const LIMITS = { maxBytes: 20 * 1024 * 1024, maxFiles: 1 };
 
 function rowsOf(data: Uint8Array): (readonly [string, number, readonly string[]])[] {
   const rows: (readonly [string, number, readonly string[]])[] = [];
-  readRows(data, LIMITS, (sheet) => ({
+  new RowFile(data, LIMITS).read((sheet) => ({
     full: false,
     add: (number, cells) => rows.push([sheet, number, cells]),
   }));
   return rows;
 }
 
-describe("a file read row by row (readRows)", () => {
+describe("a file read row by row (RowFile)", () => {
   test("a CSV text cut anywhere gives the same records", () => {
     const text = 'a;"b\r\nc";"d""e"\r\n\r\nü;"";x\rlast;';
     const inPieces = (bytes: number) => {
@@ -60,6 +60,15 @@ describe("a file read row by row (readRows)", () => {
     expect(rowsOf(data)).toEqual(
       read.sheets.flatMap(({ name, rows }) => rows.map((row) => [name, row.number, row.cells])),
     );
+  });
+
+  test("a sheet larger than one piece gives every row once, in order", () => {
+    const rows = Array.from({ length: 1000 }, (_, at) => [
+      `Tabelle ${at}`,
+      "Prüfgröße €".repeat(800),
+    ]);
+    const data = writeXlsx([{ name: "Groß", header: true, rows }]);
+    expect(rowsOf(data)).toEqual(rows.map((cells, at) => ["Groß", at + 1, cells]));
   });
 
   test("a quote that is never closed ends before it has collected the file", () => {

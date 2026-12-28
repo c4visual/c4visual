@@ -79,12 +79,12 @@ function requireSize(data: Uint8Array, limits: ImportReadLimits): void {
 
 /** A workbook of any format, told by its content; `undefined`: it is none. */
 function readWorkbook(
-  data: Uint8Array,
+  data: Uint8Array | ZipPackage,
   limits: ImportReadLimits,
   budget: CellBudget,
 ): (WorkbookSheets & { readonly format: WorkbookFormat }) | undefined {
-  if (isZip(data)) {
-    const pkg = new ZipPackage(data, limits);
+  if (data instanceof ZipPackage || isZip(data)) {
+    const pkg = data instanceof ZipPackage ? data : new ZipPackage(data, limits);
     return isOpenDocumentSpreadsheet(pkg)
       ? { format: "ods", ...readOds(pkg, limits, budget) }
       : { format: "xlsx", ...readXlsx(pkg, limits, budget) };
@@ -102,40 +102,51 @@ const CSV_PIECE_BYTES = 1024 * 1024;
 const CSV_RECORD_CHARACTERS = 1024 * 1024;
 
 /**
- * Reads the visible sheets of a file far larger than an import and keeps no row: each goes to the sink that `open` gives for its sheet. Without
- * the limits of an import on rows, cells and characters, so only for a process with limits of its own on memory and time. A file that is
- * no workbook is read as CSV text, whatever its name.
- *
- * @throws ImportError `invalid_import`, `payload_too_large`
+ * A file far larger than an import, whose rows nobody keeps: each goes to the sink that `open` gives for its sheet. It may be read several times,
+ * and a workbook is unpacked once for all of them. Without the limits of an import on rows, cells and characters, so only for a process with
+ * limits of its own on memory and time. A file that is no workbook is read as CSV text, whatever its name.
  */
-export function readRows(
-  data: Uint8Array,
-  limits: ImportReadLimits,
-  open: (sheet: string) => Omit<SheetSink, "sheet">,
-): { readonly hiddenSheets: readonly string[] } {
-  requireSize(data, limits);
-  const workbook = readWorkbook(data, limits, new HandedOn(open));
-  if (workbook !== undefined) return { hiddenSheets: workbook.hiddenSheets };
-  const rows = new HandedOn(open).sheet("");
-  let records: CsvRecords | undefined;
-  decodeInPieces(data, CSV_PIECE_BYTES, (piece) => {
-    if (piece === "") return;
-    // The first piece decides the delimiter: a header row is far shorter.
-    records ??= new CsvRecords(detectDelimiter(piece), rows);
-    records.push(piece, false);
-    if (records.open > CSV_RECORD_CHARACTERS) {
-      throw invalidImport("unsupported_format", "A record of the CSV file does not end");
-    }
-  });
-  records?.push("", true);
-  return { hiddenSheets: [] };
+export class RowFile {
+  private readonly data: Uint8Array;
+  private readonly limits: ImportReadLimits;
+  private readonly pkg: ZipPackage | undefined;
+
+  /** @throws ImportError `invalid_import`, `payload_too_large` */
+  constructor(data: Uint8Array, limits: ImportReadLimits) {
+    requireSize(data, limits);
+    this.data = data;
+    this.limits = limits;
+    this.pkg = isZip(data) ? new ZipPackage(data, limits) : undefined;
+  }
+
+  /** @throws ImportError `invalid_import`, `payload_too_large` */
+  read(open: OpenSheet): { readonly hiddenSheets: readonly string[] } {
+    const workbook = readWorkbook(this.pkg ?? this.data, this.limits, new HandedOn(open));
+    if (workbook !== undefined) return { hiddenSheets: workbook.hiddenSheets };
+    const rows = new HandedOn(open).sheet("");
+    let records: CsvRecords | undefined;
+    decodeInPieces(this.data, CSV_PIECE_BYTES, (piece) => {
+      if (piece === "") return;
+      // The first piece decides the delimiter: a header row is far shorter.
+      records ??= new CsvRecords(detectDelimiter(piece), rows);
+      records.push(piece, false);
+      if (records.open > CSV_RECORD_CHARACTERS) {
+        throw invalidImport("unsupported_format", "A record of the CSV file does not end");
+      }
+    });
+    records?.push("", true);
+    return { hiddenSheets: [] };
+  }
 }
+
+type OpenSheet = (sheet: string) => Omit<SheetSink, "sheet">;
 
 /** No budget: the rows of each sheet go to whoever asked for them. */
 class HandedOn extends CellBudget {
-  private readonly open: (sheet: string) => Omit<SheetSink, "sheet">;
+  override readonly keepsRows = false;
+  private readonly open: OpenSheet;
 
-  constructor(open: (sheet: string) => Omit<SheetSink, "sheet">) {
+  constructor(open: OpenSheet) {
     super();
     this.open = open;
   }
