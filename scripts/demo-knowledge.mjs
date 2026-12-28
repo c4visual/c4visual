@@ -42,7 +42,8 @@ const FOLDERS = {
 const read = (...path) => readFileSync(join(MATERIAL, ...path), "utf8").replaceAll("\r\n", "\n");
 
 /** How a page names another one: the first 32 digits of the SHA-256 of its reference (`KnowledgePageInput`). */
-const keyOf = (reference) => createHash("sha256").update(reference).digest("hex").slice(0, 32);
+export const keyOf = (reference) =>
+  createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
 function wiki(language, name) {
   const folders = FOLDERS[language];

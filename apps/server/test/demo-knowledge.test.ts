@@ -26,7 +26,10 @@ beforeAll(async () => {
   demo = await readDemoKnowledge(DEMO_DIR);
 });
 
-async function world(toLoad: readonly DemoSource[], dictionaryColumns = 5000) {
+async function world(
+  toLoad: readonly DemoSource[],
+  { dictionaryColumns = 5000, tokenId = null as string | null } = {},
+) {
   const w = await knowledgeWorld(startServer, { limits: { dictionaryColumns } });
   const { db } = w.server;
   const recordAudit = async () => {};
@@ -37,7 +40,7 @@ async function world(toLoad: readonly DemoSource[], dictionaryColumns = 5000) {
   });
   const failed: unknown[] = [];
   const log = { info: () => {}, error: (one: object) => failed.push(one) };
-  const principal = { userId: w.expert.userId, role: "admin", tokenId: null } as never;
+  const principal = { userId: w.expert.userId, role: "admin", tokenId } as never;
   await loadDemoKnowledge({ sources, entrance: w.entrance }, principal, toLoad, log as never);
   return { ...w, db, failed };
 }
@@ -77,10 +80,10 @@ test("anything else in them or beside them is not the demo's own", async () => {
   await change(knowledgeTables);
   const [source] = await w.db.select().from(knowledgeSources).limit(1);
   const { id = "", licence = null } = source ?? {};
-  for (const words of [{ licence: "Firma GmbH" }, { deletedAt: new Date() }]) {
+  for (const words of [{ licence: "Firma GmbH" }, { name: "Andere", deletedAt: new Date() }]) {
     await w.db.update(knowledgeSources).set(words).where(eq(knowledgeSources.id, id));
     expect(await isOwn(), Object.keys(words)[0]).toBe(false);
-    const before = { licence, deletedAt: null };
+    const before = { licence, name: source?.name ?? "", deletedAt: null };
     await w.db.update(knowledgeSources).set(before).where(eq(knowledgeSources.id, id));
   }
   expect(await isOwn()).toBe(true);
@@ -88,14 +91,37 @@ test("anything else in them or beside them is not the demo's own", async () => {
   expect(await isOwn()).toBe(false);
 });
 
-test("a source over a limit is taken away again, and the others come in", async () => {
-  const [dictionary, , wiki] = demo;
-  const w = await world(
-    [dictionary, wiki].flatMap((one) => one ?? []),
-    100,
-  );
+test("a source over a limit is taken away again, the others come in, and a public demo still starts", async () => {
+  const some = demo.filter(({ facts }) => facts.language === "de");
+  const w = await world(some, { dictionaryColumns: 100 });
   expect(w.failed).toMatchObject([{ source: "ERP-Datenbank" }]);
   const rows = await w.db.select().from(knowledgeSources);
   expect(rows.filter(({ deletedAt }) => deletedAt === null)).toHaveLength(1);
+  // Before anything was tidied up, which only a started server does.
+  expect(await holdsOnlyDemoKnowledge(w.db, demo)).toBe(true);
+  // Nor does one that a crash left half filled stand in the way.
+  await w.db
+    .update(knowledgeSources)
+    .set({ deletedAt: null })
+    .where(eq(knowledgeSources.name, "ERP-Datenbank"));
+  expect(await holdsOnlyDemoKnowledge(w.db, demo)).toBe(true);
+});
+
+const germanWiki = () =>
+  demo.filter(({ facts }) => facts.kind === "wiki" && facts.language === "de");
+
+test("an admin's API token loads them too", async () => {
+  const w = await world(germanWiki(), { tokenId: "00000000-0000-4000-8000-000000000001" });
+  expect(w.failed).toEqual([]);
   expect(await w.db.$count(knowledgeStates, eq(knowledgeStates.status, "live"))).toBe(1);
+});
+
+test("a page that went missing on the way counts as a failure", async () => {
+  // The test's checker takes too long with this text.
+  const slow = germanWiki().map(({ pages = [], ...source }) => ({
+    ...source,
+    pages: pages.map((page, at) => (at === 0 ? { ...page, text: "slow" } : page)),
+  }));
+  const w = await world(slow);
+  expect(w.failed).toMatchObject([{ err: { message: "13 of 14 pages and tables" } }]);
 });

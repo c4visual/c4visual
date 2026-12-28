@@ -119,7 +119,12 @@ async function loadSource(
       }
     }
     await entrance.end(state, "complete");
-    const { changedAt, live } = await sources.openState({ principal }, id);
+    // As in a login session: an API token may load the demo, but it sees no prepared state.
+    const reader = { principal: { ...principal, tokenId: null } };
+    const { changedAt, live, pages: stored } = await sources.openState(reader, id);
+    // A page that is checked too slowly is left out without a word, and this one would not be the demo's then.
+    const expected = pages.length + (tables?.length ?? 0);
+    if (stored !== expected) throw new Error(`${stored} of ${expected} pages and tables`);
     await entrance.use(principal, DEMO_TRANSPORT, id, { state, changedAt, live });
   } catch (error) {
     await sources.delete(principal, DEMO_TRANSPORT, id);
@@ -132,58 +137,66 @@ const partsOf = <Item>(items: readonly Item[], size: number): Item[][] =>
     items.slice(at * size, (at + 1) * size),
   );
 
-/** Whether the database holds no knowledge source but those of `demo`, each with exactly its pages or tables. One that is missing counts for nothing. */
+/**
+ * Whether the database holds no knowledge source but those of `demo`, each with exactly its pages or tables. One that is missing counts for nothing, and
+ * neither does one of them that is deleted or never came into use, after a load that failed or was cut off: nobody can read it.
+ */
 export async function holdsOnlyDemoKnowledge(
   db: Database,
   demo: readonly DemoSource[],
 ): Promise<boolean> {
   const sources = await db.select().from(knowledgeSources);
   const expected = new Map(demo.map((one) => [`${one.element} ${one.facts.name}`, one]));
-  const known = new Map<string, DemoSource>();
+  const inUse = new Map<string, { readonly state: string; readonly source: DemoSource }>();
+  const unread = new Set<string>();
   for (const row of sources) {
-    const key = `${row.element} ${row.name}`;
-    const one = expected.get(key);
-    const facts = one && Object.entries(one.facts);
-    // Each only once, in use, and described as in the demo.
-    if (one === undefined || row.deletedAt !== null || row.liveState === null) return false;
-    if (!facts?.every(([name, value]) => row[name as keyof typeof row] === value)) return false;
-    expected.delete(key);
-    known.set(row.id, one);
+    const source = expected.get(`${row.element} ${row.name}`);
+    if (source === undefined) return false;
+    if (row.deletedAt !== null || row.liveState === null) {
+      unread.add(row.id);
+      continue;
+    }
+    // Described as in the demo, and each only once.
+    if ([...inUse.values()].some((one) => one.source === source)) return false;
+    const facts = Object.entries(source.facts);
+    if (!facts.every(([name, value]) => row[name as keyof typeof row] === value)) return false;
+    inUse.set(row.id, { state: row.liveState, source });
   }
-  const live = new Set(sources.map(({ liveState }) => liveState));
-  const states = await db.select({ id: knowledgeStates.id }).from(knowledgeStates);
-  if (!states.every(({ id }) => live.has(id))) return false;
-  const contents = new Set([
-    ...(
-      await db
-        .select({
-          source: knowledgePages.source,
-          name: knowledgePages.reference,
-          content: knowledgePages.fingerprint,
-        })
-        .from(knowledgePages)
-    ).map(contentKey),
-    ...(
-      await db
-        .select({
-          source: knowledgeTables.source,
-          name: knowledgeTables.key,
-          content: knowledgeTables.fingerprint,
-        })
-        .from(knowledgeTables)
-    ).map(contentKey),
-  ]);
-  const own = [...known].flatMap(([source, { pages = [], tables = [] }]) => [
-    ...pages.map((page) => {
-      const { reference, fingerprint } = pageRow(source, page, []);
-      return contentKey({ source, name: reference, content: fingerprint });
-    }),
-    ...tables.map((table) => {
-      const { key, fingerprint } = tableRow(source, table);
-      return contentKey({ source, name: key, content: fingerprint });
-    }),
-  ]);
-  return own.length === contents.size && own.every((key) => contents.has(key));
+  const states = await db
+    .select({ id: knowledgeStates.id, source: knowledgeStates.source })
+    .from(knowledgeStates);
+  if (!states.every(({ id, source }) => unread.has(source) || inUse.get(source)?.state === id))
+    return false;
+  const { source, reference, fingerprint } = knowledgePages;
+  const pages = await db
+    .select({ source, name: reference, content: fingerprint })
+    .from(knowledgePages);
+  const tables = await db
+    .select({
+      source: knowledgeTables.source,
+      name: knowledgeTables.key,
+      content: knowledgeTables.fingerprint,
+    })
+    .from(knowledgeTables);
+  const stored = [...pages, ...tables].filter((one) => !unread.has(one.source));
+  const contents = new Set(stored.map(contentKey));
+  const own = [...inUse].flatMap(
+    ([
+      id,
+      {
+        source: { pages = [], tables = [] },
+      },
+    ]) => [
+      ...pages.map((page) => pageRow(id, page, [])).map((row) => ({ ...row, name: row.reference })),
+      ...tables.map((table) => tableRow(id, table)).map((row) => ({ ...row, name: row.key })),
+    ],
+  );
+  return (
+    own.length === contents.size &&
+    own.every(({ source, name, fingerprint: content }) =>
+      contents.has(contentKey({ source, name, content })),
+    )
+  );
 }
 
 const contentKey = (one: { source: string; name: string; content: string }) =>
