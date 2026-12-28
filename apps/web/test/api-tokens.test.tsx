@@ -278,7 +278,7 @@ describe("API token page", () => {
     expect(
       within(dialog)
         .getByText(/Nur jetzt sichtbar\./)
-        .closest("p")?.textContent,
+        .closest("div")?.textContent,
     ).toBe(
       "Nur jetzt sichtbar. C4visual speichert das Token nicht und kann es nicht noch einmal anzeigen.",
     );

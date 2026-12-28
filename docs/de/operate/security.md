@@ -478,8 +478,9 @@ Absturzberichte, keine Updateprüfung, keine Lizenzprüfung. So wird das sicherg
   der CI geprüft ([ADR-0014](../../adr/0014-mit-license-dependency-policy.md)).
 - **Links**, die die App verlassen, sind gewöhnliche Links, die eine Person anklickt: die Leitfäden
   auf GitHub von zwei Administrationsseiten, das bpmn.io-Zeichen auf Prozessdiagrammen (seine
-  Lizenz verlangt es), die Adressen, die Personen bei Elementen eingetragen haben, und die Links in den
-  Texten von Dokumenten. Der Browser sendet mit ihnen keinen Referrer.
+  Lizenz verlangt es), die Adressen, die Personen bei Elementen eingetragen haben, die Links in den
+  Texten von Dokumenten und von Wissensquellen und das Original einer Seite einer Wissensquelle („Zum
+  Original“). Der Browser sendet mit ihnen keinen Referrer, und keiner öffnet sich von selbst.
 
 ## Transport, Cookies und Header
 
