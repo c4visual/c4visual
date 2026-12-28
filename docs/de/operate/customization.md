@@ -181,7 +181,7 @@ Unternehmens. Dafür gelten vier Grenzen. Jede Voreinstellung ist zugleich der h
   gleich bleibt, zählt einmal. Zu den Bildern von Dokumenten zählen sie nicht.
 - Ist eine Grenze erreicht, endet das Lesen, und ein Experte entscheidet, ob das Gelesene verwendet wird. Bei den beiden Grenzen für alle
   Quellen schafft es nach etwa einer Minute Platz, eine Quelle zu löschen, die niemand mehr braucht. Die Datenbank und jeder Dump wachsen
-  mit den Quellen; plane Speicherplatz und Sicherungen dafür ein.
+  mit den Quellen; planen Sie Speicherplatz und Sicherungen dafür ein.
 
 ### Git-Pushs
 

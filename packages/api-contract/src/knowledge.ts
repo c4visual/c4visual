@@ -332,18 +332,30 @@ export const KnowledgeOpenState = z.object({
 
 export type KnowledgeOpenState = z.infer<typeof KnowledgeOpenState>;
 
+/**
+ * What only those who maintain sources see: both answers with who gave them, since people write contract numbers, names and conditions there, and a
+ * prepared state. `null` in it: not answered yet, nothing prepared.
+ */
+export const KnowledgeMaintenance = z.object({
+  basis: z
+    .object({ basis: z.enum(KNOWLEDGE_BASES), text: z.string(), by, at: IsoDateTime })
+    .nullable(),
+  aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
+  open: KnowledgeOpenState.nullable(),
+});
+
+export type KnowledgeMaintenance = z.infer<typeof KnowledgeMaintenance>;
+
 /** A source as a list shows it. An AI client learns of one that is not open to it the name and nothing else. */
 export const KnowledgeSource = z.object({
   id: z.uuid(),
   element: ElementKeySchema,
   name: z.string(),
   ai: z.boolean(),
-  details: KnowledgeSourceFacts.omit({ name: true })
+  // Not strict like the request: a page that is still open reads a newer server.
+  details: z
+    .object(KnowledgeSourceFacts.omit({ name: true }).shape)
     .extend({
-      basis: z
-        .object({ basis: z.enum(KNOWLEDGE_BASES), text: z.string(), by, at: IsoDateTime })
-        .nullable(),
-      aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
       /** Pages in use and the day they came into use; `null` while there are none. */
       live: z
         .object({
@@ -354,8 +366,8 @@ export const KnowledgeSource = z.object({
           incomplete: z.boolean(),
         })
         .nullable(),
-      /** For those who maintain sources only. */
-      open: KnowledgeOpenState.nullable(),
+      /** `null` for everybody who only reads, and for every API token. */
+      maintenance: KnowledgeMaintenance.nullable(),
     })
     .nullable(),
 });

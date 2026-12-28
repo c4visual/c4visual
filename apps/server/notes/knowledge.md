@@ -34,6 +34,7 @@ way of reading joins there and nowhere else, and passes `readable` in `sources.t
 
 **Who reads what** (`readable`, the one gate): everybody the state in use; an open state only who maintains sources, and one from uploaded files only the
 person who uploaded them. With "no" on AI no token gets anything but the source's name, and `/mcp` has to pass `ai: true` also for a session.
+The basis of the copy and who answered (`maintenance`) go only to those who maintain sources: people write contract numbers and names there.
 Pictures have a route below their source for the same reason ([pictures.md](pictures.md)).
 
 **Persons** as for approvals: the account's id, `null` once the account is gone, beside the name of that day, which stays. So it can still be said

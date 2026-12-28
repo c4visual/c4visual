@@ -452,6 +452,7 @@ test("the package exports exactly the documented runtime API", () => {
     "KnowledgeBatchRefusal",
     "KnowledgeEndReason",
     "KnowledgeLost",
+    "KnowledgeMaintenance",
     "KnowledgeOpenState",
     "KnowledgeOriginal",
     "KnowledgePage",

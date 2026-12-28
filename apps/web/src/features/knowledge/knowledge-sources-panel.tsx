@@ -1,0 +1,395 @@
+/**
+ * „Wissensquellen“ on the page of a system or module (#660): documentation others wrote, what is said about it, and a prepared new state for those who
+ * decide on it. Readers get the panel once there is a source, those who maintain sources always. The pages themselves come with #666.
+ */
+import type {
+  KnowledgeOpenState,
+  KnowledgeSource,
+  KnowledgeStateResponse,
+} from "@c4visual/api-contract";
+import type { CompanyModel, LandscapeKey } from "@c4visual/model";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { useLocale } from "../../i18n/use-locale";
+import { formatIsoDate } from "../portfolio/portfolio";
+import { useFocusAfterCard } from "../reader-reports/report-cards";
+import { findElement } from "../views/text";
+import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import {
+  knowledgeSourcesQuery,
+  knowledgeStateQuery,
+  useKnowledgeRights,
+  useKnowledgeWrites,
+} from "./knowledge-data";
+import { languageName, SourceDialog } from "./source-dialog";
+
+/** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
+const MAX = 20;
+
+export function KnowledgeSourcesPanel(props: {
+  readonly currentRef: string;
+  readonly model: CompanyModel;
+  readonly element: LandscapeKey;
+}) {
+  const { t } = useTranslation();
+  const { currentRef, model, element } = props;
+  const { maintains, edits } = useKnowledgeRights(currentRef);
+  const { data, isError } = useQuery(knowledgeSourcesQuery(currentRef, element));
+  const sources = data?.sources ?? [];
+  /** Held here and not in the card: when somebody else deletes the source, what was typed stays to be seen. */
+  const [editing, setEditing] = useState<KnowledgeSource | "new">();
+  const add = useRef<HTMLButtonElement>(null);
+  const prepared = sources.filter(
+    ({ details }) => details?.maintenance != null && details.maintenance.open !== null,
+  ).length;
+  const focus = useFocusAfterCard(
+    sources.length + prepared,
+    () => add.current ?? document.querySelector("main"),
+  );
+  // What was loaded before stays, and with it a dialog somebody is writing in.
+  if (isError && data === undefined)
+    return maintains ? (
+      <Panel title={t("knowledge.title")} aria-label={t("knowledge.title")}>
+        <PanelMessage>{t("knowledge.error.load")}</PanelMessage>
+      </Panel>
+    ) : null;
+  if (data === undefined || (sources.length === 0 && !maintains)) return null;
+  return (
+    <Panel
+      aria-label={t("knowledge.title")}
+      title={t("knowledge.title")}
+      hint={t("knowledge.hint")}
+      className="print:hidden"
+      data-knowledge-sources=""
+      actions={
+        edits && sources.length < MAX ? (
+          <Button ref={add} onClick={() => setEditing("new")}>
+            {t("knowledge.add")}
+          </Button>
+        ) : undefined
+      }
+      {...focus}
+    >
+      {sources.length === 0 && <PanelMessage>{t("knowledge.none")}</PanelMessage>}
+      {sources.length > 0 && (
+        <ul className="m-0 list-none p-0">
+          {sources.map((source) => (
+            <SourceCard
+              key={source.id}
+              model={model}
+              source={source}
+              edits={edits}
+              onEdit={() => setEditing(source)}
+            />
+          ))}
+        </ul>
+      )}
+      {maintains && (
+        <p className="m-0 border-border border-t px-[18px] py-2.5 text-[13px] text-text-muted">
+          {t("knowledge.waits")}
+        </p>
+      )}
+      {editing !== undefined && (
+        <SourceDialog
+          currentRef={currentRef}
+          model={model}
+          element={element}
+          source={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </Panel>
+  );
+}
+
+type Question = "delete" | "use" | "refuse";
+
+function SourceCard(props: {
+  readonly model: CompanyModel;
+  readonly source: KnowledgeSource;
+  readonly edits: boolean;
+  readonly onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { source, edits } = props;
+  const { details } = source;
+  /** The question that is asked, and the prepared state it is about: when that is another one meanwhile, nobody is asked any more. */
+  const [asking, setAsking] = useState<{ readonly what: Question; readonly of?: string }>();
+  const { remove, use, refuse } = useKnowledgeWrites();
+  const failed = use.isError || refuse.isError;
+  /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
+  const decided = { onSettled: () => setAsking(undefined) };
+  const ask = (what: Question, of?: string) => {
+    use.reset();
+    refuse.reset();
+    remove.reset();
+    setAsking(of === undefined ? { what } : { what, of });
+  };
+  if (details === null) return null;
+  // Only for those who maintain sources: the server leaves it out for everybody else.
+  const { maintenance } = details;
+  const responsible =
+    details.responsible === null ? undefined : findElement(props.model, details.responsible);
+  const facts: [string, string | null][] = [
+    [t("knowledge.field.kind"), t(`knowledge.kind.${details.kind}`)],
+    [t("knowledge.field.publisher"), t(`knowledge.publisher.${details.publisher}`)],
+    [t("knowledge.field.rightsHolder"), details.rightsHolder],
+    [t("knowledge.field.licence"), details.licence],
+    [t("knowledge.field.version"), details.version ?? t("knowledge.unknown")],
+    [
+      t("knowledge.field.language"),
+      details.language === null ? null : languageName(details.language, locale),
+    ],
+    [
+      t("knowledge.field.responsible"),
+      details.responsible === null ? null : (responsible?.name ?? t("knowledge.notHere")),
+    ],
+    ...(maintenance === null
+      ? []
+      : ([
+          [
+            t("knowledge.field.basis"),
+            maintenance.basis === null
+              ? t("knowledge.unanswered")
+              : `${t(`knowledge.basis.${maintenance.basis.basis}`)}: ${maintenance.basis.text}`,
+          ],
+        ] satisfies [string, string][])),
+    [
+      t("knowledge.field.ai"),
+      maintenance !== null && maintenance.aiAnswer === null
+        ? t("knowledge.unanswered")
+        : t(source.ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+    ],
+  ];
+  const { live } = details;
+  const number = new Intl.NumberFormat(locale);
+  const unanswered =
+    maintenance === null
+      ? 0
+      : Number(maintenance.basis === null) + Number(maintenance.aiAnswer === null);
+  return (
+    <li
+      className="border-border border-t px-[18px] py-3.5 first:border-t-0"
+      data-knowledge-source={source.id}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="m-0 break-words font-semibold text-sm">{source.name}</h3>
+        <Chip>{t("knowledge.notApproved")}</Chip>
+        {details.ended && <Chip>{t("knowledge.ended")}</Chip>}
+        {edits && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button
+              className="min-h-9"
+              aria-label={t("knowledge.editNamed", { name: source.name })}
+              onClick={props.onEdit}
+            >
+              {t("knowledge.edit")}
+            </Button>
+            <Button
+              className="min-h-9"
+              aria-label={t("knowledge.deleteNamed", { name: source.name })}
+              onClick={() => ask("delete")}
+            >
+              {t("knowledge.delete")}
+            </Button>
+          </div>
+        )}
+      </div>
+      <p className="m-0 mt-1 text-[13px] text-text-2">
+        {live === null
+          ? t("knowledge.empty")
+          : t("knowledge.live", {
+              count: live.pages,
+              number: number.format(live.pages),
+              date: formatIsoDate(live.since.slice(0, 10), locale),
+            })}
+        {live?.incomplete === true && ` ${t("knowledge.incomplete")}`}
+      </p>
+      {edits && unanswered > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]">
+          <span>{t("knowledge.questions", { count: unanswered })}</span>
+          <Button
+            className="min-h-9"
+            aria-label={t("knowledge.answerNamed", { name: source.name })}
+            onClick={props.onEdit}
+          >
+            {t("knowledge.answer", { count: unanswered })}
+          </Button>
+        </div>
+      )}
+      <dl className="m-0 mt-2 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-6 gap-y-1.5 text-[13px]">
+        {facts
+          .filter(([, value]) => value !== null)
+          .map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-text-muted text-xs">{label}</dt>
+              <dd className="m-0 break-words">{value}</dd>
+            </div>
+          ))}
+      </dl>
+      {failed && (
+        <DialogNote role="alert" className="mt-3">
+          {t("knowledge.error.changed")}
+        </DialogNote>
+      )}
+      {maintenance !== null && maintenance.open !== null && (
+        <PreparedState
+          source={source}
+          open={maintenance.open}
+          edits={edits}
+          asking={asking?.of === seenAs(maintenance.open) ? asking.what : undefined}
+          onAsk={ask}
+          onClose={() => setAsking(undefined)}
+          onUse={(state) => use.mutate({ source: source.id, state }, decided)}
+          onRefuse={(state) => refuse.mutate({ source: source.id, state }, decided)}
+          busy={use.isPending || refuse.isPending}
+        />
+      )}
+      {asking?.what === "delete" && (
+        <Confirm
+          title={t("knowledge.deleteTitle", { name: source.name })}
+          text={t("knowledge.deleteText")}
+          action={t("knowledge.delete")}
+          error={remove.isError}
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(source.id)}
+          onClose={() => setAsking(undefined)}
+        />
+      )}
+    </li>
+  );
+}
+
+/** A prepared state as somebody looked at it: another time of change is another one. */
+const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
+
+/** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
+function PreparedState(props: {
+  readonly source: KnowledgeSource;
+  readonly open: KnowledgeOpenState;
+  readonly edits: boolean;
+  readonly asking: Question | undefined;
+  readonly onAsk: (what: Question, of: string) => void;
+  readonly onClose: () => void;
+  readonly onUse: (state: KnowledgeStateResponse) => void;
+  readonly onRefuse: (state: string) => void;
+  readonly busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { source, open, edits, asking, busy } = props;
+  const seen = seenAs(open);
+  const { data: state, isError } = useQuery({
+    ...knowledgeStateQuery(source.id, seen),
+    enabled: open.visible,
+  });
+  const by =
+    open.preparedKind === "schedule"
+      ? t("knowledge.state.schedule")
+      : (open.preparedBy ?? t("knowledge.state.someone"));
+  const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
+  const done = open.status !== "filling";
+  const number = new Intl.NumberFormat(locale);
+  return (
+    <div
+      className="mt-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]"
+      data-knowledge-state={open.status}
+    >
+      <p className="m-0 font-semibold">
+        {t(`knowledge.state.${open.status}`, {
+          by,
+          date: formatIsoDate(open.since.slice(0, 10), locale),
+        })}
+      </p>
+      {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
+      {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
+      {isError && state === undefined && (
+        <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
+      )}
+      {state !== undefined && (
+        <p className="m-0 mt-1">
+          {/* What is gone is known at the end only. */}
+          {t(done ? "knowledge.state.report" : "knowledge.state.soFar", {
+            pages: number.format(state.pages),
+            added: number.format(state.report.added),
+            changed: number.format(state.report.changed),
+            gone: number.format(state.report.gone),
+          })}
+          {unread > 0 &&
+            ` ${t("knowledge.state.unread", { count: unread, number: number.format(unread) })}`}
+        </p>
+      )}
+      {edits && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {done && state !== undefined && (
+            <Button className="min-h-9" onClick={() => props.onAsk("use", seen)}>
+              {t("knowledge.state.use")}
+            </Button>
+          )}
+          <Button className="min-h-9" onClick={() => props.onAsk("refuse", seen)}>
+            {t("knowledge.state.refuse")}
+          </Button>
+        </div>
+      )}
+      {asking === "use" && state !== undefined && (
+        <Confirm
+          title={t("knowledge.state.use")}
+          text={t("knowledge.state.useText", { name: source.name })}
+          action={t("knowledge.state.use")}
+          busy={busy}
+          onConfirm={() => props.onUse(state)}
+          onClose={props.onClose}
+        />
+      )}
+      {asking === "refuse" && (
+        <Confirm
+          title={t("knowledge.state.refuse")}
+          text={t("knowledge.state.refuseText")}
+          action={t("knowledge.state.refuse")}
+          busy={busy}
+          onConfirm={() => props.onRefuse(open.id)}
+          onClose={props.onClose}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A question before something that cannot be taken back. After a success the card or the state goes, and the dialog with it. */
+function Confirm(props: {
+  readonly title: string;
+  readonly text: string;
+  readonly action: string;
+  readonly error?: boolean;
+  readonly busy: boolean;
+  readonly onConfirm: () => void;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open onOpenChange={(open) => !open && !props.busy && props.onClose()}>
+      <DialogContent className="w-[480px]">
+        <div className="flex flex-col gap-3 px-[18px] py-4">
+          <DialogTitle>{props.title}</DialogTitle>
+          <DialogDescription>{props.text}</DialogDescription>
+          {props.error === true && (
+            <DialogNote role="alert">{t("knowledge.error.delete")}</DialogNote>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
+          <Button onClick={props.onClose} disabled={props.busy}>
+            {t("knowledge.cancel")}
+          </Button>
+          <Button variant="primary" onClick={props.onConfirm} disabled={props.busy}>
+            {props.action}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

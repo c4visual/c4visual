@@ -4,6 +4,7 @@ import {
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
   type KnowledgeBasisRequest,
+  type KnowledgeMaintenance,
   type KnowledgePage,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
@@ -37,6 +38,7 @@ export interface KnowledgeSourceServiceDeps {
   readonly db: Database;
   /** The model of a version; `ref_not_found` when there is none. */
   readonly model: (ref: string) => Promise<CompanyModel>;
+  readonly hasRef: (ref: string) => Promise<boolean>;
   readonly pictures: Pick<PictureService, "read" | "stateOf">;
   readonly recordAudit: RecordAudit;
   readonly now?: () => Date;
@@ -197,11 +199,16 @@ export class KnowledgeSourceService {
 
   // --------------------------------------------------------------------------------------------------------- reading
 
-  /** The sources of a system or module, by name. The demo company shows none of the install's own. */
+  /**
+   * The sources of a system or module, by name. The demo company shows none of the install's own.
+   *
+   * @throws ApiProblem `ref_not_found`
+   */
   async list(
     reader: KnowledgeReader,
     { ref, element }: KnowledgeSourcesQuery,
   ): Promise<KnowledgeSource[]> {
+    if (!(await this.deps.hasRef(ref))) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
     if (refKind(ref) === "demo") return [];
     return this.views(reader, eq(knowledgeSources.element, element));
   }
@@ -262,16 +269,6 @@ export class KnowledgeSourceService {
         rightsHolder: row.rightsHolder,
         responsible: row.responsible as ElementKey | null,
         ended: row.ended,
-        basis:
-          row.basis === null || row.basisText === null || row.basisAt === null
-            ? null
-            : {
-                basis: row.basis,
-                text: row.basisText,
-                by: row.basisByName,
-                at: row.basisAt.toISOString(),
-              },
-        aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
         live:
           live === undefined
             ? null
@@ -281,7 +278,7 @@ export class KnowledgeSourceService {
                 since: (live.usedAt ?? live.changedAt).toISOString(),
                 incomplete: live.reason !== null,
               },
-        open: open === undefined || !maintains(reader) ? null : openStateOf(open, reader.principal),
+        maintenance: maintains(reader) ? maintenanceOf(row, open, reader) : null,
       },
     };
   }
@@ -447,6 +444,25 @@ export class KnowledgeSourceService {
     return rows.map(({ key, title }) => ({ key, title }));
   }
 }
+
+/** Both answers with who gave them, and a prepared state: for whoever maintains sources, nobody else. */
+const maintenanceOf = (
+  row: SourceRow,
+  open: StateRow | undefined,
+  { principal }: KnowledgeReader,
+): KnowledgeMaintenance => ({
+  basis:
+    row.basis === null || row.basisText === null || row.basisAt === null
+      ? null
+      : {
+          basis: row.basis,
+          text: row.basisText,
+          by: row.basisByName,
+          at: row.basisAt.toISOString(),
+        },
+  aiAnswer: row.aiAt === null ? null : { by: row.aiByName, at: row.aiAt.toISOString() },
+  open: open === undefined ? null : openStateOf(open, principal),
+});
 
 const present = (id: string) =>
   and(eq(knowledgeSources.id, id), isNull(knowledgeSources.deletedAt));

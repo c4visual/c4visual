@@ -6546,6 +6546,118 @@
       "stepPerformer": "{{performer}} now performs the step {{step}}."
     }
   },
+  "knowledge": {
+    "add": "Add a knowledge source",
+    "ai": {
+      "no": "No",
+      "yes": "Yes"
+    },
+    "answerNamed": "Answer the open questions about the knowledge source “{{name}}”",
+    "answer_one": "Answer the question",
+    "answer_other": "Answer the questions",
+    "basis": {
+      "consent": "Written consent",
+      "contract": "Contract",
+      "licence": "Licence",
+      "own": "Own document"
+    },
+    "cancel": "Cancel",
+    "choose": "Please choose",
+    "delete": "Delete",
+    "deleteNamed": "Delete the knowledge source “{{name}}”",
+    "deleteText": "From now on nobody can read its pages. This cannot be undone. Backups made before still hold them.",
+    "deleteTitle": "Delete “{{name}}”?",
+    "dialog": {
+      "ai": "May excerpts go to an AI?",
+      "aiHelp": "“Yes” covers the AI of C4visual and the AI programs of people that are connected to it. What an AI program has read is out and cannot be called back when the yes becomes a no later.",
+      "basis": "On what basis may the company keep a copy?",
+      "edit": "Edit the knowledge source",
+      "everyone": "Everyone who signs in can read the pages of this source.",
+      "help": "Manuals, a wiki or files of your own about this system. None of it counts as approved.",
+      "noAdvice": "C4visual gives no legal advice. Mind contracts, confidentiality, reserved rights and personal data.",
+      "required": "Please fill in",
+      "source": "Details"
+    },
+    "edit": "Edit",
+    "editNamed": "Edit the knowledge source “{{name}}”",
+    "empty": "No content yet.",
+    "ended": "No longer exists",
+    "error": {
+      "changed": "The prepared state is no longer the one you saw, or somebody else has already decided. Nothing was changed.",
+      "delete": "The knowledge source could not be deleted. Please try again.",
+      "gone": "This knowledge source no longer exists: somebody else deleted it. What you typed is still here.",
+      "load": "The knowledge sources could not be loaded.",
+      "save": "Not everything was saved. Please try again; what is saved already stays."
+    },
+    "field": {
+      "ai": "Excerpts to an AI",
+      "basis": "Basis of the copy",
+      "basisText": "Which one exactly?",
+      "basisTextHelp": "For example “CC BY 4.0” or the contract with its date. Only Experts and admins see this.",
+      "ended": "The original no longer exists",
+      "kind": "Kind",
+      "language": "Language",
+      "licence": "Licence or terms",
+      "name": "Name",
+      "publisher": "Published by",
+      "responsible": "Responsible in the company",
+      "rightsHolder": "Holder of the rights",
+      "version": "Version covered"
+    },
+    "hint": "Not approved in C4visual",
+    "incomplete": "Incomplete: reading did not come to its end.",
+    "kind": {
+      "files": "Files",
+      "wiki": "Wiki"
+    },
+    "live_one": "{{number}} page, in use since {{date}}.",
+    "live_other": "{{number}} pages, in use since {{date}}.",
+    "none": "No knowledge source yet. Manuals or the vendor's wiki can stand here.",
+    "notApproved": "Not approved",
+    "notHere": "Not in this version",
+    "publisher": {
+      "other": "Somebody else",
+      "own": "The company itself",
+      "vendor": "Vendor of the system"
+    },
+    "questions_one": "Before content comes in, one question has to be answered.",
+    "questions_other": "Before content comes in, two questions have to be answered.",
+    "reason": {
+      "limit-all-pictures": "Stopped: the pictures of all knowledge sources together are at the limit. Deleting a source nobody needs helps. When an admin has set the limit lower, they can raise it.",
+      "limit-pages": "Stopped: the source has more pages than allowed. Bringing in only a part of it helps.",
+      "limit-pictures": "Stopped: the pictures of this source are at the limit. Bringing in only a part of it helps.",
+      "limit-text": "Stopped: the texts of all knowledge sources together are at the limit. Deleting a source nobody needs helps. When an admin has set the limit lower, they can raise it.",
+      "reader": "Stopped: reading failed several times.",
+      "slow-pages": "Ended: too many pages could not be checked in a reasonable time.",
+      "stopped": "Stopped."
+    },
+    "responsible": {
+      "department": "Departments",
+      "role": "Roles"
+    },
+    "save": "Save",
+    "state": {
+      "complete": "New state, prepared by {{by}} on {{date}}",
+      "filling": "A new state is being prepared, by {{by}} since {{date}}",
+      "hidden": "Only this person sees what is in it. You can refuse it all the same.",
+      "loadError": "What changes could not be loaded. Please reload the page.",
+      "refuse": "Refuse the new state",
+      "refuseText": "What was prepared is deleted. The state in use stays.",
+      "report": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
+      "schedule": "the schedule",
+      "soFar": "{{pages}} pages so far: {{added}} new, {{changed}} changed.",
+      "someone": "somebody whose account no longer exists",
+      "stopped": "New state, prepared incompletely by {{by}} on {{date}}",
+      "unread_one": "{{number}} page was not read.",
+      "unread_other": "{{number}} pages were not read.",
+      "use": "Use the new state",
+      "useText": "From now on “{{name}}” shows this state, and the one before is deleted."
+    },
+    "title": "Knowledge sources",
+    "unanswered": "Not answered yet",
+    "unknown": "Unknown",
+    "waits": "New content comes through the knowledge container. Until it is set up, sources can only be named."
+  },
   "mail": {
     "approval": "{{actor}} submitted the proposal. It changes documents of your department only and waits for your approval.",
     "event": {
