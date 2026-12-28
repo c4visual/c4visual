@@ -65,6 +65,7 @@ const target = previewTarget(model, key, { audience: "expert", ref });    // syn
   inside it, its modules (`functional`) or its containers and their components (`technical`).
   The landscape derives L3 with it, and the web app gives the focus system of an L2 its open
   button only when it returns any.
+- `documentsAbout(model, element, stepSequences) → DocumentKey[]` (`src/element-facts.ts`): the documents about an element, of a system with those of its modules and the other way round, of a role those of its steps.
 - `elementFacts(model, diagnostics, key) → ElementFacts | undefined` (`src/element-facts.ts`):
   what the web app's element panel shows: `details` and `usage` (`Fact { name, property?,
   values, technical? }`, labels `explore.element.fact.<name>`, values text, enum or element key)

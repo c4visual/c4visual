@@ -2743,7 +2743,7 @@ export const ROUTES = {
   },
   // Knowledge sources (ADR-0053): documentation others wrote. Reading follows the source's answer on AI; everything that
   // changes something is an Expert's in a login session.
-  /** The sources of a system or module; none below `demo/*`. */
+  /** The sources of a system and its modules, or of a module and its system; none below `demo/*`. */
   knowledgeSources: {
     method: "GET",
     path: "/api/v1/knowledge/sources",

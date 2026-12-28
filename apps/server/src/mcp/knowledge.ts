@@ -42,8 +42,8 @@ export function mcpKnowledge(
     tables: (source, text) => refusable(sources.tables(reader, source, { text })),
     table: (source, table, ref) =>
       refusable(sources.table(reader, source, table, { ...inUse, ref })),
-    address: (ref, source, page) =>
-      `${refPageUrl(publicUrl, ref)}/e/knowledge/${source}${page === undefined ? "" : `/${page}`}`,
+    address: (ref, source, below) =>
+      `${refPageUrl(publicUrl, ref)}/e/knowledge/${source}${below === undefined ? "" : `/${below}`}`,
   };
   return { knowledge };
 }

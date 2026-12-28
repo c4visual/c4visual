@@ -239,7 +239,15 @@ test("readers see what is in use only, and the demo company nothing", async () =
     expect((await w.call(w.viewer, "GET", LIST.replace("main", ref))).json.code).toBe(
       "ref_not_found",
     );
-  expect(await list(w.viewer, LIST.replace("erp", "erp.pps"))).toEqual([]);
+  // A module has those of its system, a system those of its modules, another system neither.
+  const names = async (element: string) =>
+    (await list(w.viewer, LIST.replace("element:erp", element))).map(
+      ({ name }: { name: string }) => name,
+    );
+  await w.source("Handbuch PPS", "element:erp.pps");
+  expect(await names("element:erp.pps")).toEqual(["Handbuch PPS", "Wiki"]);
+  expect(await names("element:erp")).toEqual(["Handbuch PPS", "Wiki"]);
+  expect(await names("element:er")).toEqual([]);
 });
 
 test("a level with many pages comes in parts", async () => {

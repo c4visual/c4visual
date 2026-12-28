@@ -1,6 +1,7 @@
 import type { DictionaryTableResponse } from "@c4visual/api-contract";
 import { z } from "zod";
 import {
+  addressOf,
   describedAs,
   descriptionField,
   FOREIGN_TEXT_NOTE,
@@ -11,6 +12,7 @@ import {
   sourceFactsOf,
   sourceOf,
   TODAY_NOTE,
+  tableBelow,
 } from "../format/knowledge";
 import { namesOf } from "../format/names";
 import { offsetOf, PART_LENGTH } from "../format/parts";
@@ -30,6 +32,10 @@ export const GetTableOutputSchema = z.strictObject({
   source: KnowledgeSourceOutputSchema,
   uploadedAt: z.string().describe("The day the list is from."),
   table: z.string(),
+  address: z
+    .string()
+    .optional()
+    .describe("The table in the app, in Expert mode: give it to your user."),
   ...tableNames,
   columnCount: out.count,
   columns: z.array(
@@ -82,7 +88,7 @@ export const getTableTool = defineTool({
     "`source` and `table` come from search_tables. The model says what a column means for the company, the dictionary only what its database says: where both speak, the model counts, and a difference is something to mention, not to decide.",
     FOREIGN_TEXT_NOTE,
     TODAY_NOTE,
-    "Returns { ref, commit?, source, uploadedAt, table, database?, schema?, name, columnCount, columns: [{ name, type?, key?, foreignText?, model? }], nextCursor?, model?, names }: up to 200 columns at a time, fewer with long descriptions, get the next ones with `cursor`.",
+    "Returns { ref, commit?, source, uploadedAt, table, address?, database?, schema?, name, columnCount, columns: [{ name, type?, key?, foreignText?, model? }], nextCursor?, model?, names }: up to 200 columns at a time, fewer with long descriptions, get the next ones with `cursor`.",
     'Example: get_table {"source":"7c9e6679-7425-40de-944b-e07fc1f90ae7","table":"0123456789abcdef0123456789abcdef"} -> {"name":"RECHNUNGSKOPF","schema":"dbo","columnCount":42,"columns":[{"name":"KUNDEN_NR","type":"nvarchar(10)","key":false,"model":[{"column":"schema:erp_dbo.rechnungskopf.kunde","stores":["field:rechnung.kunde"]}]},…],"model":[{"table":"schema:erp_dbo.rechnungskopf"}],…}',
   ].join("\n"),
   input: {
@@ -117,6 +123,7 @@ export const getTableTool = defineTool({
       source: sourceFactsOf(call, compiled, source),
       uploadedAt: table.uploadedAt,
       table: table.key,
+      address: addressOf(call, compiled.ref, source, tableBelow(table.key)),
       ...namesOfTable({ ...table, columns: 0, match: null }),
       columnCount: table.columns.length,
       columns: table.columns.slice(start, end).map((column) => {
