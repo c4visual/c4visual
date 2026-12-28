@@ -16,6 +16,14 @@ export interface Grid {
   readonly box: Box;
   /** `undefined`: not every cell is closed, or a text crosses a line. `null`: there is hardly any text in it. */
   read(runs: readonly Run[]): PdfBlock | undefined | null;
+  /** The upright lines from left to right, and the level ones from top to bottom. */
+  readonly xs: readonly number[];
+  readonly ys: readonly number[];
+  /**
+   * For each place of each row the number of its cell, when some cells span several places: a rectangle with lines on all sides and not a piece of a line in
+   * it. `null`: no cell spans anything. `undefined`: that cannot be said.
+   */
+  readonly merged: readonly (readonly number[])[] | null | undefined;
 }
 
 /** A line, level or upright: where it stands, and from where to where it goes. */
@@ -46,6 +54,12 @@ function covers(lines: readonly Line[], at: number, from: number, to: number): b
   }
   return done >= to - SAME;
 }
+
+/** Whether any piece of a line stands there. */
+const isTouched = (lines: readonly Line[], at: number, from: number, to: number): boolean =>
+  lines.some(
+    (line) => Math.abs(line.at - at) <= SAME && line.from < to - SAME && line.to > from + SAME,
+  );
 
 /** The drawn tables of a page. */
 export function gridsOf(rules: readonly Box[]): Grid[] {
@@ -134,10 +148,53 @@ function gridOf(uprights: readonly Line[], drawn: readonly Line[]): Grid | undef
       if ((column > 0 && !isDrawn.left(row, column)) || (row > 0 && !isDrawn.above(row, column)))
         isClosed = false;
   const box: Box = [at(xs, 0), at(ys, rows), at(xs, columns), at(ys, 0)];
+  const isOpen = {
+    left: (row: number, column: number) =>
+      !isTouched(uprights, at(xs, column), at(ys, row + 1), at(ys, row)),
+    above: (row: number, column: number) =>
+      !isTouched(levels, at(ys, row), at(xs, column), at(xs, column + 1)),
+  };
   return {
-    box,
+    ...{ box, xs, ys },
+    merged: isClosed ? null : mergedOf(rows, columns, isDrawn, isOpen),
     read: (runs) => (runs.length < 2 ? null : isClosed ? readGrid(runs, xs, ys) : undefined),
   };
+}
+
+interface Sides {
+  left(row: number, column: number): boolean;
+  above(row: number, column: number): boolean;
+}
+
+/** The number of its cell for each place, or `undefined` when one of them is no rectangle with lines around it and none in it. */
+function mergedOf(
+  rows: number,
+  columns: number,
+  isDrawn: Sides,
+  isOpen: Sides,
+): number[][] | undefined {
+  const cells: number[][] = Array.from({ length: rows }, () =>
+    Array.from({ length: columns }, () => -1),
+  );
+  let count = 0;
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      if (cells[row]?.[column] !== -1) continue;
+      let [bottom, right] = [row + 1, column + 1];
+      while (right < columns && isOpen.left(row, right)) right++;
+      while (bottom < rows && isOpen.above(bottom, column)) bottom++;
+      for (let y = row; y < bottom; y++)
+        for (let x = column; x < right; x++) {
+          const own = cells[y] as number[];
+          if (own[x] !== -1) return undefined;
+          own[x] = count;
+          const isLeftRight = x === column ? isDrawn.left(y, x) : isOpen.left(y, x);
+          const isAboveRight = y === row ? isDrawn.above(y, x) : isOpen.above(y, x);
+          if (!isLeftRight || !isAboveRight) return undefined;
+        }
+      count++;
+    }
+  return cells;
 }
 
 function readGrid(

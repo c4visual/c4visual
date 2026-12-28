@@ -35,7 +35,8 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **A gap without a sign for a space** is told apart from a space by whether the file writes such signs at all (`Run.signed`): most do, TeX and Ghostscript do not. Several spaces in a row are a gap.
 - Loosen none of this without the random tables of `examples/knowledge-material/measure/random-tables.ts`: they found what no written sample had shown. A small fixed set is
   `test/pdf-random-tables.test.ts`. And read the results as well: `sheets-plain.pdf` was wrong when both said nothing.
-- **A table with a cell over several rows or columns is printed,** with tags as well: they do not say so, and an empty cell looks the same.
+- **A cell over several rows or columns is repeated only when tags and drawn lines say the same** (`mergedTable`), with tags only: the tags do not name such a cell, and an empty one looks the same. Both have to agree about every cell of the table: as many
+  rows, each text alone in one cell, each cell in the row where it begins, not a piece of a line inside a wide one, and none of those empty. One difference anywhere, and the table is printed; so is one whose lines go around groups of rows.
 - **A table that goes on on the next page keeps its head,** which the file calls decoration there (`headAbove`). A table inside a cell comes as its text, row by row,
   and counts as `table-simplified`.
 - **A raised or lowered figure stays one** (`withScripts`): 10⁵ is not 105, and the sign of a footnote is no digit.
@@ -61,8 +62,8 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 
 Measured on 2026-12-29, after the fourth review. **Random files with a known truth** (`random-tables.ts`, and the generators of the reviewer), about 10,000: tables with tags and without, pages in columns, lists of faults,
 lists of parts over several pages. None is wrong without a mark. **Hidden text:** 294 files with something drawn over a name; a second reader (MuPDF) says that nobody sees it in 291 of them, and in none of these it comes out, neither as text nor in the picture. On 379 pages of
-manuals and samples no visible letter is lost for it. **What it costs:** of 900 random tables without tags 45 come as tables, of 400 with them 247; the rest is printed. Of invented pages in two columns with many short paragraphs and headings somewhat more than half stay in their lines, with the mark.
-None of the 20 pages of the MES manuals and of 2,260 pages of the large ones has the mark, of the 99 pages of the other samples 14, all of them in two columns. In the MES manuals two tables of each language (the reasons for a stop, the key figures) are printed because of a cell over several rows or columns.
+manuals and samples no visible letter is lost for it. **What it costs:** of 900 random tables without tags 45 come as tables, of 800 with them 472; the rest is printed. Of invented pages in two columns with many short paragraphs and headings somewhat more than half stay in their lines, with the mark.
+None of the 20 pages of the MES manuals and of 2,260 pages of the large ones has the mark, of the 99 pages of the other samples 14, all of them in two columns. In 1,400 more tagged tables with merged cells no value stands in a wrong row or column; a cell that the end of a page cuts goes on there as a row of its own.
 On the 33 files of #658's second and third set 40 of 165 rows are tables, none wrong: most of their heads are not written as heads.
 Before the fourth review a container with 1 GB and 2 processors read 2,000 pages in 17 s with a peak of 312 MB; 260 pages with a large picture each (90 MB) took 54 s and 290 MB. The rules of the fourth review add nothing to the first on the machine they were written on, and a fifth to the second.
 On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.

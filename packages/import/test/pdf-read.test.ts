@@ -334,27 +334,43 @@ test("where the file names its headings and tables, that counts and not the size
   );
 });
 
-test("a table with a cell over two rows stays as it is printed", async () => {
-  // Below the first row a line goes across, between the last two only on the right.
-  const { pages } = await readAll(tagged("", "20 132 m 180 132 l S 88 112 m 180 112 l S "));
-  expect(pages[0]?.lost).toEqual({ "table-printed": 1 });
-  expect(gaps(pages[0]?.text ?? "")).toContain("Art … Nummer\nRot … MES-1\n … MES-2");
+test("a cell over two rows is repeated only when tags and drawn lines agree about every cell", async () => {
+  const texts = async (lines: string) => (await readAll(tagged("", lines))).pages[0];
+  const around = "20 152 m 180 152 l S 20 132 m 180 132 l S 20 92 m 180 92 l S ";
+  const uprights = "20 92 m 20 152 l S 85 92 m 85 152 l S 180 92 m 180 152 l S ";
+  const agreed = await texts(`${around}${uprights}85 112 m 180 112 l S `);
+  expect(agreed?.text).toContain("| Rot | MES-1 |\n| Rot | MES-2 |");
+  expect(agreed?.lost).toEqual({});
+  for (const lines of [
+    // One line too few, a piece of one below "Rot", none around the table, two rows of the tags in one of the lines.
+    `${around}${uprights}`,
+    `${around}${uprights}85 112 m 180 112 l S 20 112 m 60 112 l S `,
+    "20 132 m 180 132 l S 88 112 m 180 112 l S ",
+    `${around}${uprights}85 112 m 180 112 l S `.replace("20 132 m 180 132 l S", ""),
+  ]) {
+    const page = await texts(lines);
+    expect(page?.lost).toEqual({ "table-printed": 1 });
+    expect(gaps(page?.text ?? "")).toContain("Art … Nummer\nRot … MES-1\n … MES-2");
+  }
 });
 
 test("a table that goes on from the page before keeps its head, which the file calls decoration", async () => {
-  const page = await textWith(
-    ["Table", ["TR", ["TD", 2], ["TD", 3]], ["TR", ["TD", 4], ["TD", 5]]],
-    [
-      ["Meldung", 20, 190],
-      ["Abhilfe", 90, 190],
-      ["KST-7", 20, 178],
-      ["warten", 90, 178],
-      ["KST-8", 20, 166],
-      ["melden", 90, 166],
-    ],
-    [0, 1],
-  );
-  expect(page).toBe("| Meldung | Abhilfe |\n| --- | --- |\n| KST-7 | warten |\n| KST-8 | melden |");
+  const texts = [
+    ["Meldung", 20, 190],
+    ["Abhilfe", 90, 190],
+    ["KST-7", 20, 178],
+    ["warten", 90, 178],
+    ["KST-8", 20, 166],
+    ["melden", 90, 166],
+  ] as const;
+  const tree: Tag = ["Table", ["TR", ["TD", 2], ["TD", 3]], ["TR", ["TD", 4], ["TD", 5]]];
+  // Without lines, and with lines around every cell, the head among them.
+  for (const lines of ["", box([199, 187, 175, 163], [15, 85, 150])]) {
+    const { pages } = await readAll(taggedWith(tree, texts, [0, 1], lines));
+    expect(pages[0]?.text).toBe(
+      "| Meldung | Abhilfe |\n| --- | --- |\n| KST-7 | warten |\n| KST-8 | melden |",
+    );
+  }
 });
 
 test("a table inside a cell comes row by row, and is counted", async () => {
@@ -395,6 +411,7 @@ function taggedWith(
   tree: Tag,
   texts: readonly (readonly [string, number, number])[],
   decoration: readonly number[] = [],
+  lines = "",
 ) {
   const objects: string[] = ["", ""];
   const page = () => 5 + objects.length;
@@ -421,7 +438,7 @@ function taggedWith(
         : `/Span <</MCID ${mark}>> BDC ${line(text, x, y, 8)} EMC `,
     )
     .join("");
-  return pdfFile([{ draw, more: "/StructParents 0" }], {
+  return pdfFile([{ draw: `${lines}${draw}`, more: "/StructParents 0" }], {
     objects: objects.map((object) => object.replaceAll("PAGE", String(page()))),
     catalog: "/MarkInfo << /Marked true >> /StructTreeRoot 5 0 R",
   });
@@ -774,10 +791,10 @@ test("the MES manual: every code, the table over two pages, the scan named", asy
   expect(pages[1]).toMatchObject({ title: "1 Anmelden und Aufbau des Terminals", chapter: null });
   expect(pages[1]?.text).toContain("| Rot | steht ohne Grund | innerhalb von 5 Minuten");
   expect(pages.flatMap(({ number, lost }) => (lost.scanned ? [number] : []))).toEqual([9]);
-  // The only two tables with a cell over several rows or columns.
-  expect(pages.flatMap(({ number, lost }) => (lost["table-printed"] ? [number] : []))).toEqual([
-    4, 10,
-  ]);
+  // Two of its tables have cells over several rows or columns, and lines that say so.
+  expect(pages.some(({ lost }) => lost["table-printed"])).toBe(false);
+  expect(pages[3]?.text).toContain("| Technik | S13 |");
+  expect(pages[9]?.text).toContain("| OEE | OEE | 75,9 % |");
 });
 
 test("an embedded font says by its name that it is bold: so the head of a printed table is one", async () => {
