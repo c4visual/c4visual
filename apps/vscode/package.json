@@ -160,10 +160,10 @@
     "@c4visual/model": "workspace:*",
     "@c4visual/views": "workspace:*",
     "@c4visual/workspace": "workspace:*",
-    "i18next": "^27.2.16",
+    "i18next": "^27.2.17",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.4",
+    "react-i18next": "^18.0.5",
     "vscode-languageclient": "^11.0.0",
     "vscode-languageserver": "~11.0.2"
   },
@@ -180,7 +180,7 @@
     "monaco-editor": "0.58.0",
     "playwright-core": "1.66.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.4.1",
     "vscode-uri": "^3.2.0"
