@@ -142,6 +142,10 @@ test("an upload nobody decided on goes after a day, everything else after 30 day
   w.later(3 * 24);
   await w.tidy([long]).run();
   expect(await w.counts()).toMatchObject({ states: 1 });
+  // No job holds it any more: it has failed, and says so until it is as old as the others.
+  await w.tidy().run();
+  expect(await w.counts()).toMatchObject({ states: 1, places: 0 });
+  w.later(31 * 24);
   await w.tidy().run();
   expect(await w.counts()).toMatchObject({ states: 0 });
 });

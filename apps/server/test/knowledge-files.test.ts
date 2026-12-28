@@ -309,3 +309,23 @@ test("neither a sender who drips nor a container that stops at the last byte kee
   expect((await stuck.sent)?.lost).toBe(true);
   expect(await files.place(probe(1))).toHaveProperty("place");
 });
+
+test("a state that takes for ever to open does not keep the place", async () => {
+  const { server } = await connected();
+  const files = new FilePassages({
+    jobs: server.app.knowledgeJobs,
+    state: async () => ({ state: "connected" }),
+    closing: new AbortController().signal,
+    times: { fetch: 40 },
+  });
+  const opened = Promise.withResolvers<string>();
+  const answer = await files.place({ ...probe(4), subject: () => opened.promise });
+  const sent = track(
+    files.send("place" in answer ? answer.place : "", null, Readable.from([Buffer.from("file")])),
+  );
+  await eventually(async () => "place" in (await files.place(probe(4))));
+  // It opens after all: its job ends at once, so that the state learns of it.
+  opened.resolve(crypto.randomUUID());
+  expect((await sent)?.lost).toBe(true);
+  expect(await jobOf(server)).toMatchObject({ status: "failed", reason: "file-needed-again" });
+});

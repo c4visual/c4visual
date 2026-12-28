@@ -14,7 +14,7 @@ async function read(file: string | Uint8Array, size = 64 * 1024): Promise<Dictio
     for (let at = 0; at < data.length; at += size) yield data.subarray(at, at + size);
   }
   const parts: DictionaryBatch[] = [];
-  await readDictionary({ bytes: data.length, chunks: chunks() }, (part) => {
+  await readDictionary({ bytes: data.length, chunks: chunks() }, async (part) => {
     parts.push(DictionaryBatch.parse(JSON.parse(JSON.stringify(part))));
   });
   return parts;
@@ -31,6 +31,7 @@ const column = (name: string, facts: object = {}) => ({
 const NOTHING_LEFT_OUT = {
   unread: {},
   unreadExamples: [],
+  cut: 0,
   ignoredColumns: [],
   ignoredSheets: [],
 };
@@ -157,6 +158,21 @@ test("all visible sheets of a workbook with the headers are one list; the others
       ignoredSheets: ["Notizen"],
     },
   ]);
+});
+
+test("a long description loses its end, never the column its place", async () => {
+  const long = "x".repeat(DICTIONARY_LIMITS.description + 1);
+  const [part, rest] = await read(csv("Tabelle;Spalte;Beschreibung", `T;A;${long}`));
+  expect(part).toMatchObject({ tables: [{ columns: [{ name: "A" }] }] });
+  const [column] = part !== undefined && "tables" in part ? (part.tables[0]?.columns ?? []) : [];
+  expect(column?.description).toBe(`${long.slice(0, DICTIONARY_LIMITS.description - 1)}…`);
+  expect(rest).toMatchObject({ unread: {}, cut: 1 });
+});
+
+test("of two columns that mean the same the first is kept and the other is named", async () => {
+  const [part, rest] = await read(csv("OWNER;TABLE_SCHEMA;Tabelle;Spalte", "eins;zwei;T;A"));
+  expect(part).toMatchObject({ tables: [{ schema: "eins" }] });
+  expect(rest).toMatchObject({ ignoredColumns: ["TABLE_SCHEMA"] });
 });
 
 test("a key that is neither yes nor no is not known", async () => {

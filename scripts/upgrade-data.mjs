@@ -338,7 +338,7 @@ async function seedDictionary({ request, sql }, cookie, userId) {
       columns: 1,
     },
     ...{ places: [{ database: null, schema: "dbo", tables: 1 }], placeCount: 1 },
-    ...{ unread: {}, unreadExamples: [], ignoredColumns: [], ignoredSheets: [] },
+    ...{ unread: {}, unreadExamples: [], cut: 0, ignoredColumns: [], ignoredSheets: [] },
   };
   const pages = {
     added: 0,
@@ -371,12 +371,9 @@ export async function checkKnowledge({ request, check }, cookie, { id, key, dict
     `${label}: a knowledge source shows its page, and a prepared state still waits`,
   );
   if (!dictionary) return;
-  const found = await request(
-    "GET",
-    `/api/v1/knowledge/sources/${dictionary}/tables?text=smoke_nr`,
-    {
-      cookie,
-    },
-  );
+  const found = await request("POST", `/api/v1/knowledge/sources/${dictionary}/tables/search`, {
+    cookie,
+    body: { text: "smoke_nr" },
+  });
   check(found.json?.tables?.[0]?.name === "SMOKE", `${label}: a dictionary finds its column`);
 }

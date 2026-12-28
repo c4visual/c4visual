@@ -1,3 +1,5 @@
+import type { IncomingMessage } from "node:http";
+import { PassThrough } from "node:stream";
 import { ROUTES as API } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
 import { principalOf } from "../auth/access.ts";
@@ -23,16 +25,44 @@ export function registerKnowledgeUploadRoutes(
     addContractRoute(
       scope,
       API.sendKnowledgeFile,
-      async ({ params }, request, reply) => {
-        // Whatever goes wrong, the rest of the file may still be coming: nobody reads it any more.
-        reply.header("connection", "close");
-        const sent = await deps.files.send(params.place, principalOf(request).userId, request.raw);
-        if (sent === null)
-          throw new ApiProblem("not_found", "There is no such place for a file (any more)");
-        if (!sent.lost) reply.removeHeader("connection");
-        return sent;
+      async ({ params }, request) => {
+        // A stream of its own, because whatever goes wrong destroys it, and with the request's own one the connection would go
+        // before the answer.
+        const file = new PassThrough();
+        const { raw } = request;
+        raw.once("close", () => {
+          if (!raw.readableEnded) file.destroy(new Error("the sender left"));
+        });
+        raw.once("error", (error) => file.destroy(error));
+        file.on("error", () => {});
+        raw.pipe(file);
+        try {
+          const sent = await deps.files.send(params.place, principalOf(request).userId, file);
+          if (sent === null)
+            throw new ApiProblem("not_found", "There is no such place for a file (any more)");
+          return sent;
+        } finally {
+          if (!raw.readableEnded) discard(raw, file);
+        }
       },
       { compress: false },
     );
   });
+}
+
+/** How long the rest of a file nobody wants may still come. */
+const DISCARD_MS = 30_000;
+
+/**
+ * Reads the rest of a request into nothing: most senders look at the answer only when they are through, and closing the connection on them would show them
+ * an error instead.
+ */
+function discard(raw: IncomingMessage, file: PassThrough): void {
+  raw.unpipe(file);
+  file.destroy();
+  raw.resume();
+  const enough = setTimeout(() => raw.destroy(), DISCARD_MS);
+  enough.unref();
+  raw.once("close", () => clearTimeout(enough));
+  raw.once("end", () => clearTimeout(enough));
 }

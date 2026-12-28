@@ -69,23 +69,22 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.placeDictionaryFile, async ({ params: { id }, body }, request) => {
     const principal = principalOf(request);
-    const { bytes, ai, ...basis } = body;
+    const { bytes, ...answers } = body;
     await sources.requireRoomForList(principal, id);
     const { userId } = principal;
     const place = await requirePlace(deps.files, {
       parameters: { bytes, reader: "dictionary" },
       maxBytes: deps.dictionaryBytes,
       by: userId,
-      subject: () => entrance.open(id, { kind: "person", userId }, { uploaded: true }),
+      subject: () => entrance.open(id, { kind: "person", userId }, { uploaded: true, answers }),
     });
-    // Confirmed for this very file, so each upload says who did it and when.
-    await sources.setBasis(principal, transportOf(request), id, basis);
-    await sources.setAi(principal, transportOf(request), id, ai);
+    // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is.
+    if (!answers.ai) await sources.setAi(principal, transportOf(request), id, false);
     return { place };
   });
 
-  addContractRoute(app, API.dictionaryTables, ({ params, query }, request) =>
-    sources.tables({ principal: principalOf(request) }, params.id, query),
+  addContractRoute(app, API.searchDictionary, ({ params, body }, request) =>
+    sources.tables({ principal: principalOf(request) }, params.id, body),
   );
 
   addContractRoute(app, API.dictionaryTable, ({ params, query }, request) =>

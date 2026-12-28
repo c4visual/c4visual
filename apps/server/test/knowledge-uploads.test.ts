@@ -47,15 +47,20 @@ async function world() {
       headers: { cookie: expert.cookie, "content-type": "application/octet-stream", ...more },
       body: body as string,
     });
-  /** Takes the next job and its file. */
-  const receive = async () => {
+  /** Takes the next job and asks for its file. */
+  const ask = async (signal: AbortSignal | null = null) => {
     const { id, lease } = KnowledgeJobOffer.parse(await (await wait("other")).json());
-    const file = await fetch(`${address}${KNOWLEDGE_JOBS_PATHS.input.replace(":id", id)}`, {
+    const answer = await fetch(`${address}${KNOWLEDGE_JOBS_PATHS.input.replace(":id", id)}`, {
       headers: { ...headers, [KNOWLEDGE_LEASE_HEADER]: lease },
+      signal,
     });
-    return { id, file: Buffer.from(await file.arrayBuffer()) };
+    return { id, answer };
   };
-  return { server, address, expert, place, send, receive };
+  const receive = async () => {
+    const { id, answer } = await ask();
+    return { id, file: Buffer.from(await answer.arrayBuffer()) };
+  };
+  return { ask, server, address, expert, place, send, receive };
 }
 
 test("the bytes reach the container as they are, and the prepared state opens when they begin to come", async () => {
@@ -120,6 +125,26 @@ test("what refuses to open the state is the answer, no job begins, and the place
   ]);
   expect(await server.db.select().from(knowledgeJobs)).toEqual([]);
   await place(4);
+});
+
+test("the sender hears that the file was lost, though most of it was still to come", async () => {
+  const { place, send, ask } = await world();
+  // Far more than the connections hold on the way.
+  const file = Buffer.alloc(20 * 1024 * 1024);
+  const sent = track(send(await place(file.length, { maxBytes: file.length }), file));
+  const gone = new AbortController();
+  const { id, answer } = await ask(gone.signal);
+  await answer.body?.getReader().read();
+  gone.abort();
+  const heard = await sent;
+  expect([heard.status, await heard.json()]).toEqual([200, { job: id, lost: true }]);
+});
+
+test("a file longer than promised is lost, and the sender hears it", async () => {
+  const { place, send, receive } = await world();
+  const sent = track(send(await place(1000), Buffer.alloc(200_000)));
+  await receive().catch(() => "broken off");
+  expect(await (await sent).json()).toMatchObject({ lost: true });
 });
 
 test("a sender that breaks off leaves a job that says so", async () => {

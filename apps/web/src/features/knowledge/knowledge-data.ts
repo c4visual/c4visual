@@ -114,13 +114,13 @@ const TRIES = 3;
 const BROKEN_MS = 2000;
 
 /** Sends the bytes to their place. A connection that broke says nothing, and the file is as lost as when the server says so. */
-async function isLost(place: string, file: Blob): Promise<boolean> {
+async function isLost(place: string, file: Blob, pauseMs: number): Promise<boolean> {
   try {
     return (await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file })).lost;
   } catch (error) {
     if (!(error instanceof ApiRequestError && error.code === "network_error")) throw error;
     // The server needs a moment to see it, too, and to let go of the place.
-    await new Promise((resolve) => setTimeout(resolve, BROKEN_MS));
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
     return true;
   }
 }
@@ -129,18 +129,17 @@ async function isLost(place: string, file: Blob): Promise<boolean> {
  * Brings the file of a dictionary in. It passes through the server and nobody keeps it, so a file that broke off is sent once more from here, where it
  * still is.
  */
-export async function sendDictionary(input: {
-  readonly source: string;
-  readonly file: Blob;
-  readonly answers: KnowledgeAnswers;
-}): Promise<void> {
+export async function sendDictionary(
+  input: { readonly source: string; readonly file: Blob; readonly answers: KnowledgeAnswers },
+  pauseMs = BROKEN_MS,
+): Promise<void> {
   const { source, file, answers } = input;
   for (let tried = 0; tried < TRIES; tried++) {
     const { place } = await callApi(ROUTES.placeDictionaryFile, {
       params: { id: source },
       body: { ...answers, bytes: file.size },
     });
-    if (!(await isLost(place, file))) return;
+    if (!(await isLost(place, file, pauseMs))) return;
   }
   throw new FileLost();
 }
@@ -148,7 +147,7 @@ export async function sendDictionary(input: {
 export function useDictionaryUpload() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: sendDictionary,
+    mutationFn: (input: Parameters<typeof sendDictionary>[0]) => sendDictionary(input),
     onSettled: () => client.invalidateQueries({ queryKey: KEY }),
   });
 }

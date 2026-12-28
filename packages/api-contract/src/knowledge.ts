@@ -415,12 +415,16 @@ export type KnowledgeSourcesResponse = z.infer<typeof KnowledgeSourcesResponse>;
 
 export const KnowledgeSourceParams = z.strictObject({ id: z.uuid() });
 
+/** Both answers for the files of one upload. */
+export const KnowledgeFileAnswers = KnowledgeBasisRequest.extend({ ai: z.boolean() });
+
+export type KnowledgeFileAnswers = z.infer<typeof KnowledgeFileAnswers>;
+
 /**
  * Body of `placeDictionaryFile`: how long the file is, and both answers again. Whoever uploads confirms them for this very file; the page suggests the
- * last ones.
+ * last ones. They hold once the list is in use; only a "no" on AI holds at once.
  */
-export const PlaceDictionaryFileRequest = KnowledgeBasisRequest.extend({
-  ai: z.boolean(),
+export const PlaceDictionaryFileRequest = KnowledgeFileAnswers.extend({
   bytes: z.int().positive(),
 });
 

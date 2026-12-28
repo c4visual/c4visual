@@ -173,7 +173,7 @@ import {
 } from "./knowledge";
 import { KnowledgeContainerResponse } from "./knowledge-container";
 import {
-  DictionarySearchQuery,
+  DictionarySearchRequest,
   DictionarySearchResponse,
   DictionaryTableParams,
   DictionaryTableResponse,
@@ -2812,14 +2812,14 @@ export const ROUTES = {
     response: KnowledgePage,
     errors: ["not_found", "knowledge_not_for_ai"],
   },
-  /** Tables of a dictionary by name. */
-  dictionaryTables: {
-    method: "GET",
-    path: "/api/v1/knowledge/sources/:id/tables",
+  /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
+  searchDictionary: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/tables/search",
     role: "viewer",
     tokenScope: "read",
     status: 200,
-    request: { params: KnowledgeSourceParams, query: DictionarySearchQuery },
+    request: { params: KnowledgeSourceParams, body: DictionarySearchRequest },
     response: DictionarySearchResponse,
     errors: ["not_found", "knowledge_not_for_ai"],
   },

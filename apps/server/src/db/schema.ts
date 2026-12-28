@@ -38,6 +38,7 @@ import {
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
   KNOWLEDGE_UNREAD_CODES,
+  type KnowledgeFileAnswers,
   type KnowledgeLost,
   type KnowledgeOriginal,
   type KnowledgeReport,
@@ -907,9 +908,6 @@ export const knowledgeSources = pgTable(
   },
   (table) => [
     index("knowledge_sources_element_idx").on(table.element),
-    uniqueIndex("knowledge_sources_dictionary")
-      .on(table.element)
-      .where(sql`${table.kind} = 'dictionary' and ${table.deletedAt} is null`),
     check(
       "knowledge_sources_kind_check",
       sql`${table.kind} in (${sqlList(KNOWLEDGE_SOURCE_KINDS)})`,
@@ -956,6 +954,8 @@ export const knowledgeStates = pgTable(
     report: jsonb("report").$type<KnowledgeReport>().notNull(),
     /** Of a dictionary, whose `report` stays empty. */
     dictionary: jsonb("dictionary").$type<DictionaryReport>(),
+    /** What whoever prepared it said about these very files; the source says it from the moment the state is in use. */
+    answers: jsonb("answers").$type<KnowledgeFileAnswers>(),
     /** Why it stopped or failed: a code. */
     reason: text("reason", { enum: KNOWLEDGE_END_REASONS }),
     createdAt: timestamptz("created_at").notNull(),

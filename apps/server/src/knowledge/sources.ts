@@ -1,6 +1,6 @@
 import {
   type CreateKnowledgeSourceRequest,
-  type DictionarySearchQuery,
+  type DictionarySearchRequest,
   type DictionarySearchResponse,
   type DictionarySummary,
   type DictionaryTableResponse,
@@ -120,7 +120,7 @@ export class KnowledgeSourceService {
   ): Promise<KnowledgeSource> {
     return this.change(principal, transport, id, "change", async (tx) => {
       // What came in is stored in another way, so neither becomes the other.
-      const [row] = await tx.select().from(knowledgeSources).where(present(id)).for("update");
+      const row = await lockSource(tx, id);
       if (row !== undefined && (row.kind === "dictionary") !== (facts.kind === "dictionary"))
         throw new ApiProblem(
           "bad_request",
@@ -480,7 +480,7 @@ export class KnowledgeSourceService {
   async tables(
     reader: KnowledgeReader,
     id: string,
-    { text, prepared }: DictionarySearchQuery,
+    { text, prepared }: DictionarySearchRequest,
   ): Promise<DictionarySearchResponse> {
     const { state } = await this.readable(reader, id, prepared !== undefined);
     return {

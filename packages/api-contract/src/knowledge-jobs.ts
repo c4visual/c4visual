@@ -78,14 +78,16 @@ export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
  */
 export const KNOWLEDGE_FILE_READERS = ["probe", "dictionary"] as const;
 
-/** A file somebody uploads, on its way through the server into a process of its own in the container. */
-export const FileJobParameters = z.strictObject({
-  bytes: z
-    .int()
-    .positive()
-    .max(1024 ** 3),
-  reader: z.enum(KNOWLEDGE_FILE_READERS),
-});
+const fileBytes = z
+  .int()
+  .positive()
+  .max(1024 ** 3);
+
+/** A file somebody uploads, on its way through the server into a process of its own in the container. Each reader may have fields of its own. */
+export const FileJobParameters = z.discriminatedUnion("reader", [
+  z.strictObject({ reader: z.literal("probe"), bytes: fileBytes }),
+  z.strictObject({ reader: z.literal("dictionary"), bytes: fileBytes }),
+]);
 
 export type FileJobParameters = z.infer<typeof FileJobParameters>;
 

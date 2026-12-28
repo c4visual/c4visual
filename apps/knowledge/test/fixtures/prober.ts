@@ -10,7 +10,7 @@ import { Worker } from "node:worker_threads";
 import { createInflate } from "node:zlib";
 import "../../src/reading/closed-off-now";
 
-const [how = ""] = process.argv.slice(2);
+const { reader: how } = JSON.parse(process.argv[2] ?? "{}") as { readonly reader: string };
 // Dies while it is still being fed.
 if (how === "early-exit") process.exit(3);
 const chunks: Buffer[] = [];

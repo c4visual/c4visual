@@ -1,11 +1,15 @@
 // The process that reads one file from outside (`reader.mjs`): it gets the file over its input, hands out one JSON line per
 // part and ends. Started by `read-file.ts` with an empty environment and Node's permission switch.
 import "./closed-off-now";
-import { READERS } from "./readers";
+import { once } from "node:events";
+import type { FileJobParameters } from "@c4visual/api-contract";
+import { READERS, type Reader } from "./readers";
 
-const [name = "", length = "0"] = process.argv.slice(2);
-if (!Object.hasOwn(READERS, name)) process.exit(2);
-const bytes = Number(length);
+// From the program that started it, which has checked them.
+const parameters = JSON.parse(process.argv[2] ?? "{}") as FileJobParameters;
+if (!Object.hasOwn(READERS, parameters.reader)) process.exit(2);
+const { bytes } = parameters;
+const read = READERS[parameters.reader] as Reader<typeof parameters.reader>;
 
 let taken = 0;
 async function* counted(): AsyncGenerator<Buffer> {
@@ -17,7 +21,7 @@ async function* counted(): AsyncGenerator<Buffer> {
 }
 const chunks = counted();
 
-await READERS[name as keyof typeof READERS](
+await read(
   {
     bytes,
     chunks,
@@ -31,9 +35,10 @@ await READERS[name as keyof typeof READERS](
       return file;
     },
   },
-  (part) => {
-    process.stdout.write(`${JSON.stringify(part)}\n`);
+  async (part) => {
+    if (!process.stdout.write(`${JSON.stringify(part)}\n`)) await once(process.stdout, "drain");
   },
+  parameters as never,
 );
 if (taken !== bytes) process.exit(2);
 // Said last, so an end in the middle never looks like all of it.

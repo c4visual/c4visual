@@ -61,7 +61,8 @@ twice the disk (#658).
 - `addTables` is its `addBatch`: same numbers, same `within`. Tables first, then one part with what the reader left out. Too many columns (`C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS`) or a file nobody can use ends the state as `failed`, never as
   stopped: half a list would look like a whole one. The page learns why from `maintenance.failed`.
 - The key of a table is made of database, schema and name as written, so two that differ in upper and lower case are two tables, and the address survives a new upload. Only the search folds.
-- `placeDictionaryFile` answers before a byte is sent and confirms both answers for this very file; the bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
+- `placeDictionaryFile` answers before a byte is sent and confirms both answers for this very file: they wait on the state (`answers`) and become the source's with `use`, or a "yes" would open the
+  old list; only a "no" on AI holds at once. The bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
 - "Not in the uploaded list" is never "missing in the database" (ADR-0053 §9): the search has no word for it, the page and MCP must.
 
 **Locks**, always in this order (`rows.ts`): the source, its system (`lockRoot`: batches beside each other, taking a page out alone), its states by their id, pages by theirs, the running totals. The
@@ -69,7 +70,7 @@ source is locked `for no key update`, never `for update`: the foreign key of eac
 PGlite has one connection and shows no deadlock.
 
 **Tidying up** (`tidy.ts`, every minute): what is `gone` leaves the database in batches of 1,000 with a pause between them, found by its status, so a restart
-goes on. Uploads nobody decided on go after a day, everything else after 30; a state that a job still holds (`held`, #659) never. Pictures go first and what
+goes on. Of a state that failed only its row stays, for the reason. An upload without a job (the server stopped in between) fails after 10 minutes. Uploads nobody decided on go after a day, everything else after 30; a state that a job still holds (`held`, #659) never. Pictures go first and what
 names them after, so a stop in between forgets none; once an hour it looks for pictures no state names.
 
 **No statistics of a new state:** PostgreSQL takes one for a single row until it has looked at the table, and a join of its pages with each other then lasts

@@ -4,9 +4,11 @@ import {
   KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_BATCH_LIMITS,
   KNOWLEDGE_REPORT_EXAMPLES,
+  type KnowledgeAction,
   KnowledgeBatch,
   type KnowledgeBatchRefusal,
   type KnowledgeEndReason,
+  type KnowledgeFileAnswers,
   type KnowledgeLost,
   type KnowledgeOpenState,
   type KnowledgePageInput,
@@ -129,9 +131,33 @@ export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
 /** Both questions of ADR-0053 §6 before anything comes in, the one on AI too: its "no" is an answer, not a silence. */
-function requireAnswers({ basis, aiAt }: SourceRow): void {
+function requireAnswers({ basis, aiAt }: Pick<SourceRow, "basis" | "aiAt">): void {
   if (basis === null || aiAt === null)
     throw new ApiProblem("knowledge_answers_missing", "One of the two questions is not answered");
+}
+
+/**
+ * What a state that comes into use says about its source: the answers given for its files, with who gave them and when. One that somebody gave for the
+ * source since then is newer and stays.
+ */
+function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
+  const { answers, preparedBy, preparedByName, createdAt } = state;
+  if (answers === null) return {};
+  const isNewer = (at: Date | null) => at !== null && at > createdAt;
+  return {
+    ...(isNewer(source.basisAt)
+      ? {}
+      : {
+          basis: answers.basis,
+          basisText: answers.text,
+          basisBy: preparedBy,
+          basisByName: preparedByName,
+          basisAt: createdAt,
+        }),
+    ...(isNewer(source.aiAt)
+      ? {}
+      : { ai: answers.ai, aiBy: preparedBy, aiByName: preparedByName, aiAt: createdAt }),
+  };
 }
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or state");
@@ -189,12 +215,16 @@ export class KnowledgeEntrance {
   async open(
     sourceId: string,
     by: Preparer,
-    options: { readonly uploaded: boolean },
+    options: {
+      readonly uploaded: boolean;
+      /** Both questions of ADR-0053 §6, answered for these very files. Without them those of the source hold. */
+      readonly answers?: KnowledgeFileAnswers;
+    },
   ): Promise<string> {
     return this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
       if (source === undefined) throw notFound();
-      requireAnswers(source);
+      if (options.answers === undefined) requireAnswers(source);
       const open = await openState(tx, sourceId);
       if (open !== undefined)
         throw new ApiProblem(
@@ -220,6 +250,7 @@ export class KnowledgeEntrance {
           base: source.liveState,
           report: EMPTY_REPORT,
           dictionary: source.kind === "dictionary" ? emptyDictionaryReport() : null,
+          answers: options.answers ?? null,
           createdAt: now,
           changedAt: now,
         })
@@ -660,7 +691,8 @@ export class KnowledgeEntrance {
         state.base !== source.liveState
       )
         throw changed();
-      requireAnswers(source);
+      const answered = answersOf(state, source);
+      requireAnswers({ ...source, ...answered });
       if (source.liveState !== null)
         await tx
           .update(knowledgeStates)
@@ -672,9 +704,13 @@ export class KnowledgeEntrance {
         .where(eq(knowledgeStates.id, state.id));
       await tx
         .update(knowledgeSources)
-        .set({ liveState: state.id })
+        .set({ ...answered, liveState: state.id })
         .where(eq(knowledgeSources.id, sourceId));
       await this.record(tx, principal, transport, "use", source);
+      if (answered.basis !== undefined)
+        await this.record(tx, principal, transport, "basis", source);
+      if (answered.ai !== undefined)
+        await this.record(tx, principal, transport, answered.ai ? "ai-yes" : "ai-no", source);
     });
   }
 
@@ -764,7 +800,7 @@ export class KnowledgeEntrance {
     tx: Database,
     principal: Principal,
     transport: Transport,
-    action: "use" | "refuse" | "remove-page",
+    action: KnowledgeAction,
     { id, element, name }: SourceRow,
   ): Promise<void> {
     const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };

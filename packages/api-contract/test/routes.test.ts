@@ -108,7 +108,7 @@ describe("route table", () => {
       setKnowledgeAi: "none",
       knowledgeTree: "read",
       knowledgePage: "read",
-      dictionaryTables: "read",
+      searchDictionary: "read",
       dictionaryTable: "read",
       placeDictionaryFile: "none",
       knowledgePicture: "read",

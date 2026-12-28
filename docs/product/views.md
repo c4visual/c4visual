@@ -1269,7 +1269,7 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
   was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
 - **All tables and columns of a system's database** (#664) are a source of the kind „Datenlexikon“, one per system and beside the 20 others. An Expert brings a list in („Liste einlesen“) and confirms both
-  answers for this very file. The preview counts new, changed and gone tables and columns and names the rows that were not kept, why, and the columns of the file nobody kept. In use, the panel says how many tables and columns
+  answers for this very file; they hold once the list is in use, only a „Nein“ on AI at once. The preview counts new, changed and gone tables and columns and names the rows that were not kept, why, and the columns of the file nobody kept. In use, the panel says how many tables and columns
   there are, in which databases and schemas, and the day of the upload: the list need not be complete. An attempt that failed says why until the next one.
 - **A knowledge source follows its system.** Renamed in the app on `main`, or in a scenario while no other open version has the system, the source goes along. One whose
   system or module is neither on `main` nor in a scenario any more waits for the Experts under [Zu erledigen](#zu-erledigen).

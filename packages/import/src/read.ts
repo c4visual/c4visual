@@ -98,7 +98,7 @@ function readWorkbook(
 
 /**
  * A workbook far larger than an import, whose rows nobody keeps: each goes to the sink that `open` gives for its sheet. It may be read several
- * times, and is unpacked once for all of them. Without the limits of an import on rows, cells and characters, so only for a process with
+ * times. Without the limits of an import on rows, cells and characters, so only for a process with
  * limits of its own on memory and time. Rows of a CSV text of any length: `CsvRecords`.
  */
 export class RowFile {
@@ -110,6 +110,10 @@ export class RowFile {
     requireSize(data, limits);
     this.limits = limits;
     this.data = isZip(data) ? new ZipPackage(data, limits) : data;
+  }
+
+  get isOpenDocument(): boolean {
+    return this.data instanceof ZipPackage && isOpenDocumentSpreadsheet(this.data);
   }
 
   /** Whether a file that begins like this is a workbook. */

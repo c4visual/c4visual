@@ -6680,12 +6680,15 @@
     },
     "dictionary": {
       "added": "New",
+      "answersHold": "Both answers are for this file and hold once the list is in use. A no on AI holds at once.",
       "basisTextHelp": "For example “Extract of the ERP database of 3 November 2026”. Only Experts and admins see this.",
       "bringIn": "Bring in a list",
       "changed": "Changed",
       "choose": "File with tables and columns",
       "columns": "Columns",
       "contract": "The contract with the vendor can also cover names and descriptions of tables. If in doubt, look there.",
+      "cut_one": "{{number}} description or data type was too long and ends with “…”.",
+      "cut_other": "{{number}} descriptions or data types were too long and end with “…”.",
       "deleteText": "From now on nobody can look anything up in it. This cannot be undone. Backups from before still hold the list.",
       "error": {
         "busy": "Another file is being read just now. Please try again in a few minutes.",
@@ -6697,7 +6700,7 @@
         "tooLarge": "The file is too large: {{size}} MB are allowed. A CSV file packed with gzip (.csv.gz) is much smaller."
       },
       "file": "File",
-      "fileHelp": "CSV, also packed as .csv.gz, or .xlsx, .xls and .ods with at most 200,000 columns. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
+      "fileHelp": "CSV, also packed as .csv.gz. Or .xlsx and .xls with at most 200,000 columns, .ods with at most 50,000. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
       "gone": "Gone",
       "help": "All tables and columns of this system's database, so that every field can be looked up. Names, types, keys and descriptions only, no data.",
       "holds": "{{tables}} tables with {{columns}} columns.",
@@ -6729,7 +6732,7 @@
       "why": {
         "no-column": "no column given",
         "no-table": "no table given",
-        "too-long": "a text is too long",
+        "too-long": "a name is too long",
         "too-many": "more columns or text than one table may have",
         "twice": "the table has this column already",
         "unseen": "a name contains invisible characters"
@@ -6805,7 +6808,7 @@
       "list-encrypted": "The file is protected with a password. Please save it without one.",
       "list-format": "The file is damaged, or neither CSV nor a spreadsheet (.xlsx, .xls, .ods).",
       "list-headers": "The file lacks the headers for table and column, for example TABLE_NAME and COLUMN_NAME or “Table” and “Column”.",
-      "list-too-large": "The file is too large to read. Lists with more than 200,000 columns work as CSV only: please save it that way.",
+      "list-too-large": "The file is too large to read. As .xlsx or .xls at most 200,000 columns are possible, as .ods 50,000. As CSV there may be more: please save the list that way.",
       "list-too-slow": "Reading took too long. As CSV it is faster.",
       "reader": "Stopped: reading failed several times.",
       "slow-pages": "Ended: too many pages could not be checked in a reasonable time.",

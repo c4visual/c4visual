@@ -2,7 +2,8 @@
 import type { DictionaryReport, KnowledgeSource } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
+import { FileLost, sendDictionary } from "../src/features/knowledge/knowledge-data";
 import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
 
@@ -87,6 +88,7 @@ const REPORT: DictionaryReport = {
     { sheet: null, row: 7, code: "no-table" },
     { sheet: "Teil 2", row: 1200, code: "twice" },
   ],
+  cut: 2,
   ignoredColumns: ["Zeilen"],
   ignoredSheets: [],
 };
@@ -213,6 +215,20 @@ test("a new list confirms the last answers and is sent again when it broke off",
   });
 });
 
+test("a connection that breaks counts as lost, and after three times it ends", async () => {
+  let places = 0;
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (!url.endsWith("/dictionary")) throw new TypeError("connection reset");
+    places++;
+    return json(201, { place: PLACE });
+  });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const answers = { basis: "own-database", text: "Auszug vom Juli", ai: false } as const;
+  const sending = sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers }, 1);
+  await expect(sending).rejects.toBeInstanceOf(FileLost);
+  expect(places).toBe(3);
+});
+
 test("without a file nothing is sent", async () => {
   const { user, region, asked } = await open([dictionary()]);
   await user.click(within(region).getByRole("button", { name: "Neue Liste einlesen" }));
@@ -254,6 +270,7 @@ test("the preview says what changes, which rows were left out and what was ignor
     "Zeile 7: keine Tabelle angegeben",
     "Blatt „Teil 2“, Zeile 1.200: diese Spalte hat die Tabelle schon",
     "und 29 weitere",
+    "2 Beschreibungen oder Datentypen waren zu lang",
     "Nicht übernommene Spalten der Datei: Zeilen",
   ])
     expect(region.textContent).toContain(text);

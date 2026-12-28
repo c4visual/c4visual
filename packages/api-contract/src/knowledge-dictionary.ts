@@ -56,7 +56,7 @@ export type DictionaryTable = z.infer<typeof DictionaryTable>;
 
 /**
  * Why a row is not in the dictionary: `no-table` and `no-column` (an empty cell), `twice` (the table has a column of this name already),
- * `too-long` (a cell), `unseen` (characters no reader sees, in a name), `too-many` (more columns or text than one table may have).
+ * `too-long` (a name), `unseen` (characters no reader sees, in a name), `too-many` (more columns or text than one table may have).
  */
 export const DICTIONARY_UNREAD_CODES = [
   "no-table",
@@ -100,6 +100,8 @@ export const DictionaryBatch = z.union([
   z.strictObject({
     unread: z.partialRecord(z.enum(DICTIONARY_UNREAD_CODES), count),
     unreadExamples: z.array(DictionaryUnread).max(DICTIONARY_LIMITS.unread),
+    /** Types and descriptions that were too long and lost their end. */
+    cut: count,
     /** Headers of columns that are not kept, and sheets without the headers of a list. */
     ignoredColumns: z.array(line(255)).max(DICTIONARY_LIMITS.ignored),
     ignoredSheets: z.array(line(255)).max(DICTIONARY_LIMITS.ignored),
@@ -152,6 +154,7 @@ export const DictionaryReport = z.object({
   placeCount: count,
   unread: z.partialRecord(z.enum(DICTIONARY_UNREAD_CODES), count),
   unreadExamples: z.array(DictionaryUnread).max(DICTIONARY_LIMITS.unread),
+  cut: count,
   ignoredColumns: z.array(z.string()),
   ignoredSheets: z.array(z.string()),
 });
@@ -164,12 +167,13 @@ export const DictionaryTableKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a
 export type DictionaryTableKey = z.infer<typeof DictionaryTableKey>;
 
 /** `text`: a name, upper and lower case alike. Without it the tables in the order of their names. */
-export const DictionarySearchQuery = z.strictObject({
+export const DictionarySearchRequest = z.strictObject({
   text: z.string().trim().min(1).max(DICTIONARY_LIMITS.name).optional(),
-  prepared: z.literal("true").or(z.literal(true)).optional(),
+  /** In the open list instead of the one in use. */
+  prepared: z.literal(true).optional(),
 });
 
-export type DictionarySearchQuery = z.infer<typeof DictionarySearchQuery>;
+export type DictionarySearchRequest = z.infer<typeof DictionarySearchRequest>;
 
 /** Tables of one answer. */
 export const DICTIONARY_HITS = 50;

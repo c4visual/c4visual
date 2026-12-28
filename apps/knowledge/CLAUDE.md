@@ -23,11 +23,11 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
 - **It never imports `apps/server`,** and gets no variable, mount or route that leads to the company's data.
 - **A job gets a `JobContext` and nothing else:** no address, credential or other job. It keeps nothing between two jobs.
 - **A file from outside is opened in a process of its own only** (`src/reading/`), never in the program itself: empty environment, Node's
-  permission switch, readable is its own program file, no SQLite (which writes files past the switch), a limit on time, whole memory (60 % of the container's) and
+  permission switch, readable is its own program file, no SQLite (which writes files past the switch), a limit on its own working time, whole memory (60 % of the container's) and
   output. What it hands out is foreign input again. A new reader goes into `readers.ts`, and its packages into the notices of the image
   (`vite.config.ts`).
 - **A list of tables and columns is never held whole** (`dictionary.ts`, `packed-text.ts`): it is read twice, first to count the rows of each table, then to hand each out with its last row. A CSV is packed while it arrives, so 3,000,000
-  columns take 190 MB. A workbook has to be unpacked in memory and ends at 200,000.
+  columns take 190 MB. A workbook has to be unpacked in memory and ends at 200,000, an `.ods` at 50,000.
 - **The permission switch holds back neither the network nor signals** in Node 24. `closed-off.ts` takes both away in JavaScript, which stops a reader
   that misbehaves, not somebody who has broken out of one. The real wall is the firewall rule of the guide.
 - **The program runs with `--disable-sigusr1`** and does not start without it: the signal opens Node's debugger, and whoever reaches that reads the
@@ -46,7 +46,7 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   take longer says so with `alive`.
 
 - **A reader takes the whole file, once** (`FileInput`): `whole()` for formats that are read from their end, `chunks` for lists far larger than the
-  memory. One that stops earlier counts as failed.
+  memory. One that stops earlier counts as failed. It awaits each part it hands out: what is faster than the server piles up in the process.
 
 ## Map
 

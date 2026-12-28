@@ -27,7 +27,7 @@ const PARTS = [
       },
     ],
   },
-  { unread: {}, unreadExamples: [], ignoredColumns: [], ignoredSheets: [] },
+  { unread: {}, unreadExamples: [], cut: 0, ignoredColumns: [], ignoredSheets: [] },
 ];
 
 async function world() {
@@ -90,14 +90,17 @@ test("a list goes from the page through the container into the preview and into 
   const { what, batch, end } = await w.upload();
   expect(what).toEqual({ kind: "file", parameters: { bytes: FILE.length, reader: "dictionary" } });
   expect(await w.maintenance()).toMatchObject({
-    basis: { basis: "own-database", text: "Auszug vom Test" },
+    basis: { basis: "licence" },
     open: { status: "filling" },
   });
   for (const [at, part] of PARTS.entries()) expect((await batch(at + 1, part)).status).toBe(200);
   expect((await end({ outcome: "done" })).status).toBe(200);
   expect(await w.maintenance()).toMatchObject({ open: { status: "complete" }, failed: null });
   await w.use(w.id);
-  const { json } = await w.call(w.viewer, "GET", `${w.id}/tables?text=nr`);
+  expect(await w.maintenance()).toMatchObject({
+    basis: { basis: "own-database", text: "Auszug vom Test" },
+  });
+  const { json } = await w.call(w.viewer, "POST", `${w.id}/tables/search`, { text: "nr" });
   expect(json.tables).toMatchObject([{ name: "KOPF", match: "column" }]);
 });
 
@@ -137,4 +140,12 @@ test("a container that says done without a table has not done it", async () => {
   const { end } = await w.upload();
   const answer = await end({ outcome: "done" });
   expect([answer.status, await answer.json()]).toEqual([422, { refused: "incomplete" }]);
+});
+
+test("a no on AI holds at once, also for the list in use", async () => {
+  const w = await world();
+  await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: true });
+  await w.place(10, { ...ANSWERS, ai: false });
+  const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+  expect(json.sources[0].ai).toBe(false);
 });

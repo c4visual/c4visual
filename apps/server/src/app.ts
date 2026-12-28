@@ -910,7 +910,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
-  // Files on their way into the container. Nothing in the app asks for a place yet (#661, #664).
+  // Files on their way into the container.
   const knowledgeFiles = new FilePassages({
     jobs: knowledgeJobs,
     state: () => knowledgePresence.state(),

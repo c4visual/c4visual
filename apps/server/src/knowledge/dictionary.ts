@@ -17,6 +17,9 @@ import type { StateRow } from "./rows.ts";
 
 // The tables of a dictionary (#664): how a batch of them is stored and compared with the state in use. `entrance.ts` is the only caller.
 
+/** Tables whose old columns stand in memory at once: each may have 3 MB of them. */
+const COMPARED = 16;
+
 /** A name as the search compares it. Whether a database tells upper and lower case apart, a list does not say. */
 export const foldName = (name: string) => name.normalize("NFC").toLowerCase();
 
@@ -36,6 +39,7 @@ export const emptyDictionaryReport = (): DictionaryReport => ({
   placeCount: 0,
   unread: {},
   unreadExamples: [],
+  cut: 0,
   ignoredColumns: [],
   ignoredSheets: [],
 });
@@ -97,30 +101,33 @@ export async function storeTables(
         ).map((row) => [row.key, row] as const),
   );
   const fresh = rows.filter(({ key, fingerprint }) => inUse.get(key)?.fingerprint !== fingerprint);
-  // The columns of a table in use are read only when something about it is different.
-  const changed = fresh.flatMap(({ key }) => inUse.get(key)?.id ?? []);
-  const before = new Map(
-    changed.length === 0
-      ? []
-      : (
-          await tx
-            .select({ key: knowledgeTables.key, columns: knowledgeTables.columns })
-            .from(knowledgeTables)
-            .where(inArray(knowledgeTables.id, changed))
-        ).map(({ key, columns }) => [key, columns] as const),
-  );
   const report = structuredClone(state.dictionary ?? emptyDictionaryReport());
   report.same += rows.length - fresh.length;
+  const name = (group: "added" | "changed", row: (typeof rows)[number]) => {
+    report[group].tables++;
+    if (report[group].examples.length < DICTIONARY_EXAMPLES)
+      report[group].examples.push({ database: row.database, schema: row.schema, name: row.name });
+  };
+  const changed = new Map<number, (typeof rows)[number]>();
   for (const row of fresh) {
-    const old = before.get(row.key);
-    const group = old === undefined ? report.added : report.changed;
-    group.tables++;
-    if (group.examples.length < DICTIONARY_EXAMPLES)
-      group.examples.push({ database: row.database, schema: row.schema, name: row.name });
-    const columns = compared(old ?? [], row.columns);
-    report.added.columns += columns.added;
-    report.changed.columns += columns.changed;
-    report.gone.columns += columns.gone;
+    const old = inUse.get(row.key);
+    name(old === undefined ? "added" : "changed", row);
+    if (old === undefined) report.added.columns += row.columnCount;
+    else changed.set(old.id, row);
+  }
+  // The columns in use are read only of tables that differ, and a few at a time: a short new list may meet very long old ones.
+  const ids = [...changed.keys()];
+  for (let at = 0; at < ids.length; at += COMPARED) {
+    const old = await tx
+      .select({ id: knowledgeTables.id, columns: knowledgeTables.columns })
+      .from(knowledgeTables)
+      .where(inArray(knowledgeTables.id, ids.slice(at, at + COMPARED)));
+    for (const { id, columns } of old) {
+      const difference = compared(columns, changed.get(id)?.columns ?? []);
+      report.added.columns += difference.added;
+      report.changed.columns += difference.changed;
+      report.gone.columns += difference.gone;
+    }
   }
   const made =
     fresh.length === 0
@@ -129,12 +136,12 @@ export async function storeTables(
           .insert(knowledgeTables)
           .values(fresh)
           .returning({ key: knowledgeTables.key, id: knowledgeTables.id });
-  const ids = new Map(made.map(({ key, id }) => [key, id]));
+  const stored = new Map(made.map(({ key, id }) => [key, id]));
   await tx.insert(knowledgeStateTables).values(
     keys.map((key) => ({
       state: state.id,
       key,
-      table: ids.get(key) ?? (inUse.get(key)?.id as number),
+      table: stored.get(key) ?? (inUse.get(key)?.id as number),
     })),
   );
   const columns = rows.reduce((sum, { columnCount }) => sum + columnCount, 0);
@@ -218,14 +225,16 @@ export async function closeReport(tx: Database, state: StateRow): Promise<Dictio
       database: knowledgeTables.database,
       schema: knowledgeTables.schema,
       tables: sql<number>`count(*)`.mapWith(Number),
+      all: sql<number>`count(*) over ()`.mapWith(Number),
     })
     .from(knowledgeStateTables)
     .innerJoin(knowledgeTables, eq(knowledgeTables.id, knowledgeStateTables.table))
     .where(eq(knowledgeStateTables.state, state.id))
     .groupBy(knowledgeTables.database, knowledgeTables.schema)
-    .orderBy(knowledgeTables.database, knowledgeTables.schema);
-  report.placeCount = places.length;
-  report.places = places.slice(0, DICTIONARY_EXAMPLES);
+    .orderBy(knowledgeTables.database, knowledgeTables.schema)
+    .limit(DICTIONARY_EXAMPLES);
+  report.placeCount = places[0]?.all ?? 0;
+  report.places = places.map(({ database, schema, tables }) => ({ database, schema, tables }));
   return report;
 }
 

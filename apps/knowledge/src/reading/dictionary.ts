@@ -19,15 +19,15 @@ import { cleanForeignText } from "@c4visual/markdown";
 import { NoText, PackedText } from "./packed-text";
 import type { FileInput } from "./readers";
 
-/** The cells of a row that are kept, each with the length it may have; every other column is ignored. */
+/** The cells of a row that are kept; every other column is ignored. */
 const KEPT = {
-  database: LIMITS.name,
-  schema: LIMITS.name,
-  table: LIMITS.name,
-  column: LIMITS.name,
-  datatype: LIMITS.type,
-  key: LIMITS.name,
-  description: LIMITS.description,
+  database: true,
+  schema: true,
+  table: true,
+  column: true,
+  datatype: true,
+  key: true,
+  description: true,
 } as const;
 
 type Kept = keyof typeof KEPT;
@@ -46,6 +46,8 @@ const TEXT_BYTES = 512 * 1024 * 1024;
 const WORKBOOK_BYTES = 512 * 1024 * 1024;
 /** Columns a workbook may have. It has to stand in memory unpacked: a plain one of 300,000 takes 592 of the 614 MB one file may use, and real ones carry more. */
 const WORKBOOK_COLUMNS = 200_000;
+/** An `.ods` is one text of XML, not a text for each sheet that could be read in pieces: one of 100,000 columns takes about 630 MB. */
+const OPEN_DOCUMENT_COLUMNS = 50_000;
 /** Characters of a CSV text that a record may begin with: a quote that is never closed must not collect the rest of the file. */
 const RECORD_CHARACTERS = 1024 * 1024;
 
@@ -58,33 +60,41 @@ const RECORD_CHARACTERS = 1024 * 1024;
  */
 export async function readDictionary(
   file: Pick<FileInput, "bytes" | "chunks">,
-  out: (part: DictionaryBatch) => void,
+  out: (part: DictionaryBatch) => Promise<void>,
 ): Promise<void> {
   try {
     const list = await listOf(file);
     const rows = new Map<string, number>();
     let hasHeaders = false;
     let count = 0;
-    await list.read(() =>
-      sheetSink({
-        header(places) {
-          hasHeaders ||= places !== null;
-        },
-        row(texts) {
-          if (++count > list.most) throw new NoText("too-large");
-          const key = keyOf(texts);
-          if (key !== null) rows.set(key, (rows.get(key) ?? 0) + 1);
-        },
-      }),
+    await list.read(
+      () =>
+        sheetSink({
+          header(places) {
+            hasHeaders ||= places !== null;
+          },
+          row(texts) {
+            if (++count > list.most) throw new NoText("too-large");
+            const key = keyOf(texts);
+            if (key !== null) rows.set(key, (rows.get(key) ?? 0) + 1);
+          },
+        }),
+      async () => {},
     );
-    const tables = new Tables(rows, out);
-    const hiddenSheets = await list.read((sheet) => sheetSink(tables.sheet(sheet)));
+    const parts: DictionaryBatch[] = [];
+    const tables = new Tables(rows, parts);
+    // Nothing piles up: a part is gone before the next piece of the file is looked at.
+    const hand = async () => {
+      for (const part of parts.splice(0)) await out(part);
+    };
+    const hiddenSheets = await list.read((sheet) => sheetSink(tables.sheet(sheet)), hand);
     for (const sheet of hiddenSheets) tables.ignoreSheet(sheet);
-    if (!tables.isEmpty) tables.end();
-    else out({ problem: hasHeaders ? "empty" : "headers" });
+    if (tables.isEmpty) parts.push({ problem: hasHeaders ? "empty" : "headers" });
+    else tables.end();
+    await hand();
   } catch (error) {
-    if (error instanceof NoText) out({ problem: error.reason });
-    else if (error instanceof ImportError) out({ problem: problemOf(error) });
+    if (error instanceof NoText) await out({ problem: error.reason });
+    else if (error instanceof ImportError) await out({ problem: problemOf(error) });
     else throw error;
   }
 }
@@ -95,7 +105,8 @@ type OpenSheet = (sheet: string) => ReturnType<typeof sheetSink>;
 interface ListFile {
   /** Rows it may have. */
   readonly most: number;
-  read(open: OpenSheet): Promise<readonly string[]>;
+  /** `pause` is waited for between two pieces, and at the end. */
+  read(open: OpenSheet, pause: () => Promise<void>): Promise<readonly string[]>;
 }
 
 async function listOf({ bytes, chunks }: Pick<FileInput, "bytes" | "chunks">): Promise<ListFile> {
@@ -118,14 +129,18 @@ async function listOf({ bytes, chunks }: Pick<FileInput, "bytes" | "chunks">): P
     for await (const chunk of all()) at += chunk.copy(data, at);
     const workbook = new RowFile(data.subarray(0, at), { maxBytes: WORKBOOK_BYTES, maxFiles: 1 });
     return {
-      most: WORKBOOK_COLUMNS,
-      read: async (open) => workbook.read(open).hiddenSheets,
+      most: workbook.isOpenDocument ? OPEN_DOCUMENT_COLUMNS : WORKBOOK_COLUMNS,
+      async read(open, pause) {
+        const { hiddenSheets } = workbook.read(open);
+        await pause();
+        return hiddenSheets;
+      },
     };
   }
   const text = await PackedText.take(all(), PackedText.isPacked(start), TEXT_BYTES);
   return {
     most: Number.POSITIVE_INFINITY,
-    async read(open) {
+    async read(open, pause) {
       const sink = open("");
       let records: CsvRecords | undefined;
       let before = "";
@@ -137,6 +152,7 @@ async function listOf({ bytes, chunks }: Pick<FileInput, "bytes" | "chunks">): P
         records.push(before, false);
         before = "";
         if (records.open > RECORD_CHARACTERS) throw new NoText("format");
+        await pause();
       }
       records ??= new CsvRecords(detectDelimiter(before), sink);
       records.push(before, true);
@@ -202,9 +218,10 @@ function placesOf(cells: readonly string[]) {
   const ignored: string[] = [];
   for (const [at, header] of cells.entries()) {
     const found = columnOf("tables", header);
-    if (found.type === "field" && Object.hasOwn(KEPT, found.column))
-      places[found.column as Kept] ??= at;
-    else ignored.push(header);
+    const kept = found.type === "field" && Object.hasOwn(KEPT, found.column) ? found.column : null;
+    // The first of two that mean the same is kept.
+    if (kept === null || places[kept as Kept] !== undefined) ignored.push(header);
+    else places[kept as Kept] = at;
   }
   return { places, ignored };
 }
@@ -220,18 +237,19 @@ class Tables {
   isEmpty = true;
   /** How many rows of each table are still to come. */
   private readonly rows: Map<string, number>;
-  private readonly out: (part: DictionaryBatch) => void;
+  private readonly parts: DictionaryBatch[];
   private readonly open = new Map<string, Open>();
   private part: DictionaryTable[] = [];
   private partBytes = 0;
   private readonly unread: Partial<Record<UnreadCode, number>> = {};
   private readonly unreadExamples: DictionaryUnread[] = [];
+  private cut = 0;
   private readonly ignoredColumns = new Set<string>();
   private readonly ignoredSheets = new Set<string>();
 
-  constructor(rows: Map<string, number>, out: (part: DictionaryBatch) => void) {
+  constructor(rows: Map<string, number>, parts: DictionaryBatch[]) {
     this.rows = rows;
-    this.out = out;
+    this.parts = parts;
   }
 
   sheet(sheet: string) {
@@ -260,8 +278,7 @@ class Tables {
   private take(key: string, texts: Texts): UnreadCode | null {
     const { table: name = "", column: columnName = "" } = texts;
     if (columnName === "") return "no-column";
-    for (const kept in texts)
-      if ((texts[kept as Kept] ?? "").length > KEPT[kept as Kept]) return "too-long";
+    if (NAMES.some((at) => (texts[at] ?? "").length > LIMITS.name)) return "too-long";
     // A name is taken as it is or not at all; a type and a description lose what nobody sees.
     if (NAMES.some((at) => oneLine(texts[at] ?? "") !== (texts[at] ?? ""))) return "unseen";
     let table = this.open.get(key);
@@ -279,9 +296,9 @@ class Tables {
     if (table.names.has(columnName)) return "twice";
     const column: DictionaryColumn = {
       name: columnName,
-      type: oneLine(texts.datatype ?? "") || null,
+      type: this.shortened(texts.datatype ?? "", LIMITS.type),
       key: texts.key ? (booleanValue(texts.key) ?? null) : null,
-      description: oneLine(texts.description ?? "") || null,
+      description: this.shortened(texts.description ?? "", LIMITS.description),
     };
     const size = sizeOf(column);
     if (table.columns.length === LIMITS.columns || table.bytes + size > TABLE_BYTES)
@@ -290,6 +307,17 @@ class Tables {
     table.columns.push(column);
     table.bytes += size;
     return null;
+  }
+
+  /** A long description must not cost the column its place in the list, so its end goes. */
+  private shortened(text: string, most: number): string | null {
+    const line = oneLine(text);
+    if (line.length <= most) return line || null;
+    this.cut++;
+    return `${line
+      .slice(0, most - 1)
+      .toWellFormed()
+      .trimEnd()}…`;
   }
 
   /** The table is whole: it goes into the part, and a full part goes out. */
@@ -311,7 +339,7 @@ class Tables {
   }
 
   private send(): void {
-    this.out({ tables: this.part });
+    this.parts.push({ tables: this.part });
     this.part = [];
     this.partBytes = 0;
   }
@@ -319,9 +347,10 @@ class Tables {
   /** The last tables, and what was left out. */
   end(): void {
     this.send();
-    this.out({
+    this.parts.push({
       unread: this.unread,
       unreadExamples: this.unreadExamples,
+      cut: this.cut,
       ignoredColumns: [...this.ignoredColumns],
       ignoredSheets: [...this.ignoredSheets],
     });

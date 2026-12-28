@@ -24,8 +24,8 @@ what a version bump needs beside the bump. The licence decisions are
   `codicon.ttf` in `monaco-editor` (CC-BY-4.0, unmodified, attributed;
   [ADR-0027](../adr/0027-codicon-font-file.md)) and the BPMN icon font in `bpmn-js` (OFL-1.1, ADR-0019).
   `check-licenses` fails when the file moved, and the third-party notices print its attribution.
-- **Code a package has bundled itself:** `unpdf` (MIT) holds pdf.js (Apache-2.0) and its decoders (MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0),
-  all allowed. The notices print every file of a package's `licenses/` or `dist/licenses/` folder.
+- **Code a package has bundled itself:** the notices print every file of its `licenses/` or `dist/licenses/` folder. Look at them before adding such a
+  package: its own `license` field does not name them.
 - `pnpm third-party-notices --out <file> --sbom <file.cdx.json>` writes the license texts and the inventory
   of what the Docker image ships.
 - **CI-only tools** run as their publisher's image, pinned by digest and never shipped

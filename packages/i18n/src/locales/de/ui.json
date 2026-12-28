@@ -6680,12 +6680,15 @@
     },
     "dictionary": {
       "added": "Neu",
+      "answersHold": "Beide Antworten gelten für diese Datei, sobald die Liste verwendet wird. Ein Nein bei der KI gilt sofort.",
       "basisTextHelp": "Zum Beispiel „Auszug aus der ERP-Datenbank vom 3. November 2026“. Das sehen nur Experten und Admins.",
       "bringIn": "Liste einlesen",
       "changed": "Geändert",
       "choose": "Datei mit Tabellen und Spalten",
       "columns": "Spalten",
       "contract": "Der Vertrag mit dem Hersteller kann auch Namen und Beschreibungen von Tabellen umfassen. Sehen Sie im Zweifel dort nach.",
+      "cut_one": "{{number}} Beschreibung oder Datentyp war zu lang und endet mit „…“.",
+      "cut_other": "{{number}} Beschreibungen oder Datentypen waren zu lang und enden mit „…“.",
       "deleteText": "Ab sofort kann niemand mehr darin nachschlagen. Das lässt sich nicht rückgängig machen. Sicherungen von vorher enthalten die Liste noch.",
       "error": {
         "busy": "Gerade wird eine andere Datei gelesen. Bitte versuchen Sie es in ein paar Minuten noch einmal.",
@@ -6697,7 +6700,7 @@
         "tooLarge": "Die Datei ist zu groß: Erlaubt sind {{size}} MB. Eine mit gzip gepackte CSV-Datei (.csv.gz) ist viel kleiner."
       },
       "file": "Datei",
-      "fileHelp": "CSV, auch gepackt als .csv.gz, oder .xlsx, .xls und .ods mit höchstens 200.000 Spalten. Nötig sind die Überschriften für Tabelle und Spalte; Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere nicht.",
+      "fileHelp": "CSV, auch gepackt als .csv.gz. Oder .xlsx und .xls mit höchstens 200.000 Spalten, .ods mit höchstens 50.000. Nötig sind die Überschriften für Tabelle und Spalte; Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere nicht.",
       "gone": "Fällt weg",
       "help": "Alle Tabellen und Spalten der Datenbank dieses Systems, damit sich jedes Feld nachschlagen lässt. Nur Namen, Typen, Schlüssel und Beschreibungen, keine Daten.",
       "holds": "{{tables}} Tabellen mit {{columns}} Spalten.",
@@ -6729,7 +6732,7 @@
       "why": {
         "no-column": "keine Spalte angegeben",
         "no-table": "keine Tabelle angegeben",
-        "too-long": "ein Text ist zu lang",
+        "too-long": "ein Name ist zu lang",
         "too-many": "mehr Spalten oder Text, als eine Tabelle haben darf",
         "twice": "diese Spalte hat die Tabelle schon",
         "unseen": "ein Name enthält unsichtbare Zeichen"
@@ -6805,7 +6808,7 @@
       "list-encrypted": "Die Datei ist mit einem Kennwort geschützt. Bitte speichern Sie sie ohne.",
       "list-format": "Die Datei ist beschädigt oder weder CSV noch eine Tabellendatei (.xlsx, .xls, .ods).",
       "list-headers": "In der Datei fehlen die Überschriften für Tabelle und Spalte, zum Beispiel TABLE_NAME und COLUMN_NAME oder „Tabelle“ und „Spalte“.",
-      "list-too-large": "Die Datei ist zu groß zum Lesen. Listen mit mehr als 200.000 Spalten gehen nur als CSV: Bitte speichern Sie sie so.",
+      "list-too-large": "Die Datei ist zu groß zum Lesen. Als .xlsx oder .xls sind höchstens 200.000 Spalten möglich, als .ods 50.000. Als CSV geht es auch mit mehr: Bitte speichern Sie die Liste so.",
       "list-too-slow": "Das Lesen dauerte zu lange. Als CSV geht es schneller.",
       "reader": "Angehalten: Das Lesen ist mehrmals gescheitert.",
       "slow-pages": "Abgebrochen: Zu viele Seiten ließen sich nicht in vertretbarer Zeit prüfen.",

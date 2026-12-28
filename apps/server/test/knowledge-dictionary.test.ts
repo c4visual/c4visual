@@ -25,7 +25,7 @@ const table = (
   name,
   columns: [...columns],
 });
-const REST = { unread: {}, unreadExamples: [], ignoredColumns: [], ignoredSheets: [] };
+const REST = { unread: {}, unreadExamples: [], cut: 0, ignoredColumns: [], ignoredSheets: [] };
 
 async function world(options: Parameters<typeof knowledgeWorld>[1] = {}) {
   const w = await knowledgeWorld(startServer, options);
@@ -38,7 +38,7 @@ async function world(options: Parameters<typeof knowledgeWorld>[1] = {}) {
     return state;
   };
   const find = async (text: string, who: Parameters<typeof w.call>[0] = w.viewer) =>
-    (await w.call(who, "GET", `${id}/tables?text=${encodeURIComponent(text)}`)).json;
+    (await w.call(who, "POST", `${id}/tables/search`, { text })).json;
   return { ...w, id, fill, find };
 }
 
@@ -53,7 +53,7 @@ test("a list is seen by who uploaded it, and by all once it is used", async () =
   });
   const other = await sessionFor(w.server, [{ role: "expert" }]);
   expect((await w.call(other, "GET", `${w.id}/state`)).status).toBe(404);
-  expect((await w.call(w.viewer, "GET", `${w.id}/tables`)).status).toBe(404);
+  expect((await w.call(w.viewer, "POST", `${w.id}/tables/search`, {})).status).toBe(404);
   expect((await w.call(w.expert, "GET", `${w.id}/state`)).json).toMatchObject({
     pages: 1,
     dictionary: {
@@ -127,7 +127,7 @@ test("exact names come first: tables, then keys, then other columns, then parts 
   ]);
   expect(total).toBe(4);
   expect((await w.find("%")).total).toBe(0);
-  const all = await w.call(w.viewer, "GET", `${w.id}/tables`);
+  const all = await w.call(w.viewer, "POST", `${w.id}/tables/search`, {});
   expect(all.json.tables[0]).toMatchObject({ name: "ADRESSE", match: null });
 });
 
@@ -219,8 +219,85 @@ test("with a no on AI a token gets no table and no number of hits", async () => 
   await w.use(w.id);
   const { key } = (await w.find("A")).tables[0];
   const token = await w.token();
-  for (const url of [`${w.id}/tables?text=A`, `${w.id}/tables`, `${w.id}/tables/${key}`])
-    expect((await w.call(token, "GET", url)).json).toMatchObject({ code: "knowledge_not_for_ai" });
+  for (const answer of [
+    await w.call(token, "POST", `${w.id}/tables/search`, { text: "A" }),
+    await w.call(token, "POST", `${w.id}/tables/search`, {}),
+    await w.call(token, "GET", `${w.id}/tables/${key}`),
+  ])
+    expect(answer.json).toMatchObject({ code: "knowledge_not_for_ai" });
   await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: true });
   expect((await w.find("A", token)).total).toBe(1);
+});
+
+test("what is new says its places without loading them all, and more tables that changed than are compared at once", async () => {
+  const w = await world({ limits: { dictionaryColumns: 1000 } });
+  const tables = (type: string) =>
+    Array.from({ length: 130 }, (_, at) => table("T", [column("A", { type })], `s${at}`));
+  await w.fill(tables("int"));
+  expect((await w.use(w.id)).json.details.live.dictionary).toMatchObject({ placeCount: 130 });
+  await w.fill(tables("bigint"));
+  const { dictionary } = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  expect(dictionary.places).toHaveLength(100);
+  expect(dictionary).toMatchObject({
+    changed: { tables: 130, columns: 130 },
+    added: { tables: 0, columns: 0 },
+    gone: { tables: 0, columns: 0 },
+  });
+});
+
+test("the answers for a file hold once its list is in use, and one given since then stays", async () => {
+  const w = await world();
+  const answers = { basis: "own-database" as const, text: "Auszug vom Juli", ai: true };
+  const upload = async () => {
+    const state = await w.entrance.open(w.id, w.by(), { uploaded: true, answers });
+    await w.entrance.addTables(state, 1, { tables: [table("A", [column("X")])] });
+    await w.entrance.end(state, "complete");
+  };
+  const source = async () => {
+    const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+    return json.sources[0];
+  };
+  await upload();
+  expect(await source()).toMatchObject({
+    ai: false,
+    details: { maintenance: { basis: { basis: "licence" } } },
+  });
+  await w.use(w.id);
+  expect(await source()).toMatchObject({
+    ai: true,
+    details: { maintenance: { basis: { basis: "own-database", text: "Auszug vom Juli" } } },
+  });
+  // A "no" given while the next list waits is not overruled by the "yes" of that list.
+  await upload();
+  await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: false });
+  await w.use(w.id);
+  expect((await source()).ai).toBe(false);
+});
+
+test("of a list that failed only the reason stays, and an upload without a job bars nobody", async () => {
+  let now = new Date("2026-12-01T08:00:00Z");
+  const w = await world({ now: () => now });
+  const tidy = () =>
+    new KnowledgeTidy({
+      db: w.server.db,
+      pictures: { drop: async () => {} },
+      now: () => now,
+    } as never).run();
+  const failed = async () => {
+    const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+    return json.sources[0].details.maintenance.failed;
+  };
+  const state = await w.entrance.open(w.id, w.by(), { uploaded: true });
+  await w.entrance.addTables(state, 1, { tables: [table("A", [column("X")])] });
+  await tidy();
+  expect(await failed()).toBeNull();
+  await w.entrance.end(state, "failed", "limit-columns");
+  await tidy();
+  expect(await w.server.db.$count(knowledgeTables)).toBe(0);
+  expect(await failed()).toMatchObject({ reason: "limit-columns" });
+  await w.entrance.open(w.id, w.by(), { uploaded: true });
+  now = new Date("2026-12-01T08:11:00Z");
+  await tidy();
+  expect(await failed()).toMatchObject({ reason: "reader" });
+  await w.entrance.open(w.id, w.by(), { uploaded: true });
 });

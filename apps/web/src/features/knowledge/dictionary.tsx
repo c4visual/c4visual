@@ -73,6 +73,7 @@ export function DictionaryUploadDialog(props: {
             </Field>
             <DialogNote>{t("knowledge.dictionary.notWhole")}</DialogNote>
           </DialogSection>
+          <DialogNote>{t("knowledge.dictionary.answersHold")}</DialogNote>
           <KnowledgeQuestions
             of="dictionary"
             answers={answers}
@@ -243,6 +244,11 @@ export function DictionaryChanges(props: {
           )}
           count={unreadRows}
         />
+      )}
+      {report.cut > 0 && (
+        <p className="m-0">
+          {t("knowledge.dictionary.cut", { count: report.cut, number: number.format(report.cut) })}
+        </p>
       )}
       {report.ignoredColumns.length > 0 && (
         <p className="m-0 break-words">
