@@ -10,6 +10,8 @@
   [Update 2026-12-12](#update-2026-12-12-the-kubernetes-tools-kustomize-kubeconform-and-kind)).
   2026-12-21: the tools' Dockerfiles moved from `.github/` to `ci-images/`; the paths below are
   those of their time. GitHub refused Dependabot's image updates under `.github/`.
+  2026-12-28: the registry of the release's dry run (see
+  [Update 2026-12-28](#update-2026-12-28-the-dry-runs-registry)).
 - **Amends:** [ADR-0014](0014-mit-license-dependency-policy.md)
 
 ## Context
@@ -207,3 +209,13 @@ version; the smoke test uses the node's kubectl only to apply what the pinned ku
 k3d instead of kind: also a release binary, plus the k3s image, a distribution of its own;
 kind is the Kubernetes project's own tool (SIG Testing), and its node image runs upstream
 Kubernetes.
+
+## Update 2026-12-28 (the dry run's registry)
+
+Issue #647. The release's dry run publishes the built image to a throwaway registry inside its job
+(`scripts/publish-release.mjs`), so that the publisher runs before a real tag needs it. The registry is
+a CI-only tool under the rule of the update of 2026-11-29: CNCF Distribution 3.1 (Apache-2.0) as the Docker
+Official Image `registry`, unmodified, pinned by version and digest in `ci-images/registry/Dockerfile`
+(Dependabot's `docker` entry). Its Alpine base's packages follow the same rule. It listens on the job's loopback
+address, is removed with its data after the step, and nothing of it is shipped. Its trace export is off in the image
+(`OTEL_TRACES_EXPORTER=none`).

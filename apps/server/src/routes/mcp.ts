@@ -12,6 +12,7 @@ import type { ProcessCommentService } from "../comments/service.ts";
 import type { Database } from "../db/client.ts";
 import { apiError } from "../errors.ts";
 import { type McpProposals, mcpLocale, serverMcpContext } from "../mcp/context.ts";
+import type { McpDocuments } from "../mcp/documents.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { ProposalService } from "../proposals/proposal-service.ts";
 import { buildInfo } from "../version.ts";
@@ -68,6 +69,9 @@ export interface McpRouteDependencies {
   readonly publicUrl: string;
   /** The value stream reports, for `get_value_stream_report` (ADR-0045). */
   readonly valueStreamReports?: ValueStreamReportService;
+  /** The state of documents and the open reports of readers, for the tools that name documents. */
+  readonly approvals: McpDocuments["approvals"];
+  readonly readerReports: McpDocuments["reports"];
 }
 
 /**
@@ -89,6 +93,7 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDependenci
     publicUrl,
   };
   const compare = compareDependencies(deps);
+  const documents = { approvals: deps.approvals, reports: deps.readerReports, publicUrl };
 
   addRoute(
     app,
@@ -109,6 +114,7 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDependenci
           compare,
           processComments: deps.processComments,
           reports: deps.valueStreamReports,
+          documents,
           locale,
           onError: (error, tool) => request.log.error({ err: error, tool }, "mcp tool failed"),
         }),

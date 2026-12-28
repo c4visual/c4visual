@@ -3,6 +3,7 @@
  * is pasted loses whatever is not in it. `docOf` and `treeOf` lead from the tree the page draws
  * (`documents/markdown-tree.ts`) to the editor's document and back; no other reader or writer of Markdown exists.
  */
+import { PictureHash } from "@c4visual/api-contract";
 import {
   type DOMOutputSpec,
   Fragment,
@@ -213,10 +214,12 @@ export const schema = new Schema({
       parseDOM: [
         {
           tag: "img[data-picture]",
-          getAttrs: (element) => ({
-            hash: element.dataset.picture,
-            alt: element.getAttribute("alt") ?? "",
-          }),
+          getAttrs: (element) => {
+            const hash = PictureHash.safeParse(element.dataset.picture?.toLowerCase());
+            return hash.success
+              ? { hash: hash.data, alt: element.getAttribute("alt") ?? "" }
+              : false;
+          },
         },
       ],
       toDOM: ({ attrs }) => ["img", { "data-picture": attrs.hash, alt: attrs.alt }],

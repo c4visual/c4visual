@@ -474,6 +474,38 @@ test("a value stream's report schedule names the stream and the weekday, or that
   expect(auditWhat(entry(made))).toEqual({ key: "unknown" });
 });
 
+test("documents, pictures and readers' reports: what it was about, and no guess when the details are missing (#635)", () => {
+  const made = { origin: null, ref: null, old: null, new: null } as const;
+  const what = (more: Partial<AuditEntry>) => auditWhat(entry({ ...made, ...more }));
+  expect(
+    what({
+      type: "document-confirmation",
+      documentConfirmation: { document: "document:lager.scan", state: "approved" },
+    }),
+  ).toEqual({ key: "documentConfirmed", document: "document:lager.scan" });
+  const readerReport = { id: UUID(5), element: "process:annehmen", step: "scannen", state: "open" };
+  const deleted = (step: string | null) =>
+    what({ type: "reader-report-delete", readerReport: { ...readerReport, step } as never });
+  expect(deleted("scannen")).toEqual({
+    key: "readerReportDeleted",
+    place: "process:annehmen · scannen",
+  });
+  expect(deleted(null)).toEqual({ key: "readerReportDeleted", place: "process:annehmen" });
+  expect(what({ type: "reader-report-help" })).toEqual({ key: "readerReportHelp" });
+  const hash = "0123456789abcdef".repeat(4);
+  expect(
+    (["remove", "remove-unused", "allow"] as const).map((action) =>
+      what({ type: "picture", picture: { action, hash } }),
+    ),
+  ).toEqual([
+    { key: "pictureRemoved", hash: "0123456789ab" },
+    { key: "pictureRemovedUnused", hash: "0123456789ab" },
+    { key: "pictureAllowed", hash: "0123456789ab" },
+  ]);
+  for (const type of ["document-confirmation", "reader-report-delete", "picture"] as const)
+    expect(what({ type }), type).toEqual({ key: "unknown" });
+});
+
 test("a review status change: the process, both statuses, the channel and its one commit (#402)", () => {
   const reviewStatus = {
     process: "process:o2c",

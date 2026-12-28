@@ -1,4 +1,4 @@
-// Release preparation is read-only by default. Publishing lives only in release.yml's tag job.
+// Release preparation is read-only. Publishing lives in scripts/publish-release.mjs (release.yml's tag jobs).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -362,8 +362,6 @@ async function main(args) {
     });
     await requireNoRegistryVersion(repo, metadata.imageTag, actor, token);
     console.log("Publication targets are absent; no release or image replacement is permitted.");
-  } else if (command === "latest") {
-    console.log(latestStep(args[1], JSON.parse(readFileSync(0, "utf8"))));
   } else if (command === "assets") {
     const { version } = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
     const vsix = `c4visual-vscode-${version}.vsix`;
@@ -381,7 +379,7 @@ async function main(args) {
     writeFileSync(join(assets, "SHA256SUMS"), checksums(assets));
   } else
     throw new Error(
-      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> (tag only), latest <version> (the tag's image configurations on stdin), or assets",
+      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> (tag only), or assets",
     );
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

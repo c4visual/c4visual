@@ -10,7 +10,8 @@
   data model, over `semanticModel` of `@c4visual/model`), served by the server and the CLI; `get_context_pack` (the AI context pack of
   `@c4visual/context-pack`, the same tools' content as one text), also served by both;
   **:** `get_join_path` and `find_source` (the physical joins and where a field is
-  stored, over `joinPaths` and `findSource` of `@c4visual/model`), served by both.
+  stored, over `joinPaths` and `findSource` of `@c4visual/model`), served by both; `get_document` (the text of a
+  document and how far it can be relied on, #580), served by both, with a state only where the host has records.
 - **Write tool:** `propose_change` checks a change (paths, edits, the "no new errors"
   gate of ADR-0021) and hands it to `ctx.propose`, which creates a proposal branch (permission
   `propose`, with every path). It never writes to `main` or scenarios (invariant 10). Registered

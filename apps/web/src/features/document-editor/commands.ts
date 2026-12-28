@@ -38,6 +38,7 @@ import {
 } from "prosemirror-tables";
 import { inOneLine, isBlank as isEmptyBlock, lineOf, withMarks } from "./cell-line";
 import { schema } from "./schema";
+import { wordLists } from "./word-lists";
 
 const { nodes, marks } = schema;
 
@@ -376,6 +377,13 @@ const pasteIntoCell = new Plugin({
   },
 });
 
+/** Not into a cell: it holds one line, in which the mark is the only sign of an entry. */
+const pasteWordLists = new Plugin({
+  props: {
+    transformPastedHTML: (html, view) => (isInTable(view.state) ? html : wordLists(html)),
+  },
+});
+
 // ----------------------------------------------------------------------------------------- keys
 
 /**
@@ -451,6 +459,7 @@ export function editorPlugins(): Plugin[] {
     tableEditing(),
     headRow,
     pasteIntoCell,
+    pasteWordLists,
     history(),
   ];
 }

@@ -2,12 +2,14 @@
  * Who stands behind a document's text (ADR-0049 §7): the one line every place that shows a text puts above it, on the
  * document's page, on its printed sheet and beside a process's diagram.
  */
+
 import { type DocumentApproval, type DocumentTextResponse, refKind } from "@c4visual/api-contract";
+import type { Locale } from "@c4visual/i18n";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
-import { formatIsoDate } from "../portfolio/portfolio";
+import { formatDate } from "../account/api-tokens";
 import { type Translate, usePlainT } from "../views/text";
 
 type TextAnswer = Pick<DocumentTextResponse, "text" | "approval">;
@@ -36,12 +38,12 @@ function approvalLine(
   t: Translate,
   approval: DocumentApproval | null,
   proposed: boolean,
-  locale: string,
+  locale: Locale,
 ): string {
   if (approval === null)
     return t(proposed ? "documents.approval.proposed" : "documents.approval.none");
   const { person, channel } = approval;
-  const date = formatIsoDate(approval.at.slice(0, 10), locale);
+  const date = formatDate(locale, approval.at);
   const git = channel === "git" ? ` ${t("documents.approval.git")}` : "";
   if (approval.state === "approved") {
     return person === null
@@ -62,7 +64,7 @@ export function useWriterNote(answer: Pick<DocumentTextResponse, "approval"> | u
 }
 
 /** „Freigegeben von … am …. Geschrieben von ….“ */
-export function writerNote(t: Translate, approval: DocumentApproval, locale: string): string {
+export function writerNote(t: Translate, approval: DocumentApproval, locale: Locale): string {
   return `${approvalLine(t, approval, false, locale)}. ${writerLine(t, approval)}`.trimEnd();
 }
 

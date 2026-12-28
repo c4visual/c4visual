@@ -19,7 +19,8 @@ loses what is not in it. A new kind of block goes into the tree, the page, the s
 `mdast-util-to-markdown`. `title` of a link and `info` of a code block are kept though no page shows them.
 `settledText` (in `settle.worker.ts`, under the limits of `parse-markdown.ts`) reads, writes and reads again: a text
 that would not say the same (`saysTheSame`) or cannot be drawn is edited as Markdown only and saved as it is. A change is
-measured against the settled form of the text that is stored, so opening a file of another form is no change.
+measured against the settled form of the text that is stored, so opening a file of another form is no change. In the
+Markdown view that shows only when „Speichern …“ settles the text: then `same` remembers it, for this `base` alone.
 
 **Why ProseMirror.** Measured on the 12 texts of the examples and 21 hard cases (a picture in a step, a list that starts
 at 4, a pipe in a cell, HTML as text), bundled alone: ProseMirror with our tree 88 KiB and nothing lost; Milkdown 153 KiB,
@@ -54,15 +55,21 @@ again, after an answer that was lost, carries the same `requestId` (`useRequestI
 30 days. The dialog shows the file as a `data:` address, since the CSP allows no `blob:`. A paste with words in it is text,
 though Word puts a picture beside it.
 
+**Lists from Word** (`word-lists.ts`, #655). Word puts paragraphs with `mso-list` in their style on the clipboard, never `<ul>` or `<ol>`.
+They become lists in `transformPastedHTML`: later is too late, since ProseMirror writes the rules of the page's `<style>` into
+each element's style through the CSSOM, which drops `mso-list`. The new HTML goes through the schema like any other, so nothing
+more gets in. What belongs to an entry follows the Word reader (`endOfItem`). Lists in a table's cell stay text, as there.
+
 **The cell of a table is one line** (`cell-line.ts`, #680). A pasted cell with more than a paragraph in it is written as the Word
 reader does (`cell` in `packages/import/src/word/markdown.ts`): paragraphs one after the other, „1. …“, „• …“, a table with „–“ and
 „;“. Word's own mark stays where it is no bullet („a.)“, „1.1“), while the import counts anew. A table of one cell with more than a
-paragraph in it is a frame, as in the import, and no table (`isFrame`). The rule stands in `parseDOM` of the cells, since a second paragraph would open another cell while the HTML is read. What is
-pasted with the cursor in a cell takes the same way (`pasteIntoCell`).
+paragraph in it is a frame, as in the import, and no table (`isFrame`). The rule stands in `parseDOM` of the cells, since a second
+paragraph would open another cell while the HTML is read. What is pasted with the cursor in a cell takes the same way
+(`pasteIntoCell`).
 
 **Keyboard:** Tab moves in lists and tables; Escape lets the next Tab leave the text. Enter in a table goes one row down,
 since a cell is one line.
 
 Tests: `write-markdown`, `document-commands` (keys and commands on a document alone), `document-change`,
-`write-document-page` (jsdom, the text written in the Markdown view), `e2e/writes/write-document.spec.ts` (typing, pasting,
+`document-paste` (what is left of a clipboard), `write-document-page` (jsdom, the text written in the Markdown view), `e2e/writes/write-document.spec.ts` (typing, pasting,
 the CSP).

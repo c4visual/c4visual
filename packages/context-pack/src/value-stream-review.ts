@@ -19,7 +19,6 @@ import {
   type InterfaceKey,
   isCoreProcess,
   isDocumentFinding,
-  isElementKey,
   type LandscapeKey,
   measureObject,
   type OrgKey,
@@ -37,6 +36,17 @@ import {
   valueStreamMaturity,
   valueStreamsInOrder,
 } from "@c4visual/model";
+import {
+  compact,
+  dataEntries,
+  interfaceEntries,
+  namesIn,
+  type ReviewData,
+  type ReviewInterface,
+  type ReviewSystem,
+  sortedKeys,
+  systemEntries,
+} from "./context-elements";
 
 /** Rises only when a reader of the JSON would break (the prompt version moves with it). */
 export const VALUE_STREAM_REVIEW_FORMAT = 1 as const;
@@ -119,38 +129,6 @@ export interface ReviewProcess {
     readonly from: LandscapeKey;
     readonly to: LandscapeKey;
   }[];
-}
-
-export interface ReviewSystem {
-  readonly key: LandscapeKey;
-  readonly name: string;
-  readonly kind: string;
-  readonly category?: string;
-  readonly level?: string;
-  readonly owner?: OrgKey;
-  readonly local?: true;
-  readonly external?: true;
-}
-
-export interface ReviewInterface {
-  readonly key: InterfaceKey;
-  readonly name: string;
-  readonly source: LandscapeKey;
-  readonly target: LandscapeKey;
-  readonly protocol?: string;
-  readonly trigger?: string;
-  readonly carries?: readonly DataKey[];
-  readonly local?: true;
-}
-
-export interface ReviewData {
-  readonly key: DataKey;
-  readonly name: string;
-  readonly kind: string;
-  /** Master data and groups: the declared leading systems (exactly one is valid). */
-  readonly leading?: readonly LandscapeKey[];
-  /** Transaction data: the system it originates in. */
-  readonly origin?: LandscapeKey;
 }
 
 export interface ReviewMeasure {
@@ -276,19 +254,6 @@ function property(process: Process, name: string): string | undefined {
   return value ? value : undefined;
 }
 
-function sortedKeys<K extends ElementKey>(keys: Iterable<K>): K[] {
-  return [...new Set(keys)].sort(compareElementKeys);
-}
-
-/** `items` without the empty ones: `{ key: [] }` and `undefined` values are left out. */
-function compact<T extends object>(value: T): T {
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      ([, item]) => item !== undefined && !(Array.isArray(item) && item.length === 0),
-    ),
-  ) as T;
-}
-
 /**
  * The context of `valueStream` on `compiled`, or `undefined` when the model has no such value
  * stream. The processes are the stream's active core processes placed on one of its stages (the
@@ -381,67 +346,10 @@ export function valueStreamReviewContext(
     });
   });
 
-  const interfaceList: ReviewInterface[] = sortedKeys(interfaces).flatMap((key) => {
-    const found = model.elements[key];
-    if (found?.kind !== "interface") return [];
-    systems.add(found.source);
-    systems.add(found.target);
-    for (const carried of found.carries) data.add(carried);
-    return [
-      compact<ReviewInterface>({
-        key,
-        name: found.name,
-        source: found.source,
-        target: found.target,
-        protocol: found.protocol,
-        trigger:
-          found.trigger === undefined
-            ? undefined
-            : found.trigger.kind === "schedule"
-              ? `schedule ${found.trigger.schedule}`
-              : found.trigger.kind,
-        carries: [...found.carries],
-        local: found.provenance.local ? true : undefined,
-      }),
-    ];
-  });
-  const systemList: ReviewSystem[] = sortedKeys(systems).flatMap((key) => {
-    const found = model.elements[key];
-    if (found === undefined) return [];
-    const kind = found.kind;
-    return [
-      compact<ReviewSystem>({
-        key,
-        name: found.name,
-        kind,
-        category: kind === "system" ? found.category : undefined,
-        level: levelOf(found),
-        owner: kind === "system" ? found.owner : undefined,
-        local: found.provenance.local ? true : undefined,
-        external: kind === "system" && found.external ? true : undefined,
-      }),
-    ];
-  });
-  const dataList: ReviewData[] = sortedKeys(data).flatMap((key) => {
-    const found = model.elements[key];
-    if (found === undefined) return [];
-    if (found.kind === "masterData" || found.kind === "attributeGroup") {
-      return [
-        compact<ReviewData>({
-          key,
-          name: found.name,
-          kind: found.kind,
-          leading: [...found.leadingSystems],
-        }),
-      ];
-    }
-    if (found.kind === "transactionData") {
-      return [
-        compact<ReviewData>({ key, name: found.name, kind: found.kind, origin: found.origin }),
-      ];
-    }
-    return [];
-  });
+  // First the interfaces: they add their systems and data.
+  const interfaceList = interfaceEntries(model, interfaces, systems, data);
+  const systemList = systemEntries(model, systems);
+  const dataList = dataEntries(model, data);
   const allMeasures = elementsOfKind(model, "measure")
     .flatMap((measure) => {
       const object = measureObject(model, measure);
@@ -543,31 +451,7 @@ export function valueStreamReviewContext(
     ...(Object.keys(truncated).length > 0 ? { truncated } : {}),
     ...targetsOf(stream),
   };
-  const keys = new Set<string>();
-  collectKeys(body, keys);
-  const names = Object.fromEntries(
-    [...keys]
-      .filter((key) => model.elements[key as ElementKey] !== undefined)
-      .sort((a, b) => compareElementKeys(a as ElementKey, b as ElementKey))
-      .map((key) => [key, model.elements[key as ElementKey]?.name ?? key]),
-  );
-  return { ...body, names };
-}
-
-/** The ISA-95 level of a landscape element that has one, as text. */
-function levelOf(element: object): string | undefined {
-  const level = (element as { readonly level?: unknown }).level;
-  return level === undefined || level === null ? undefined : String(level);
-}
-
-/** Every element key in `value`, deep (strings only: messages are text, not keys). */
-function collectKeys(value: unknown, into: Set<string>): void {
-  if (typeof value === "string") {
-    if (isElementKey(value)) into.add(value);
-  } else if (Array.isArray(value)) for (const item of value) collectKeys(item, into);
-  else if (value !== null && typeof value === "object")
-    for (const [name, item] of Object.entries(value))
-      if (name !== "message") collectKeys(item, into);
+  return { ...body, names: namesIn(model, body) };
 }
 
 /** The keys a report point may name: every element of the context. */

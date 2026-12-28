@@ -25,7 +25,7 @@ export const searchElementsTool = defineTool({
   name: "search_elements",
   title: "Search elements",
   description: [
-    "Finds elements of the company architecture model (organization, systems and their modules, Stammdaten = master data and its attribute groups and fields, transaction data, interfaces, capabilities, processes, roles, OT assets, KPIs = measures and reports, physical schemas with their tables and columns) by words and filters.",
+    "Finds elements of the company architecture model (organization, systems and their modules, Stammdaten = master data and its attribute groups and fields, transaction data, interfaces, capabilities, processes, roles, OT assets, KPIs = measures and reports, documents = work instructions, test cases and guides to systems, physical schemas with their tables and columns) by words and filters.",
     "Every word must occur in the key, display name, an alias (the other names of KPIs, reports, fields and data, e.g. 'Umsatz' finds the KPI Nettoumsatz; for schemas, tables and columns the physical name, also qualified like 'RECHNUNGSPOS.NETTO', and a table's dbt model), description or a tag; matching ignores case, accents and umlauts (ä = ae, ß = ss). Without `query` it lists all elements matching the filters. Best matches first, then by key.",
     "Returns { ref, commit?, total, items: [{ key, kind, name, local? }], nextCursor? }. `key` (namespace:path, e.g. element:erp.vertrieb, data:material.dispo, process:o2c) is the id for get_element and the other tools; `local: true` marks unreviewed department-local elements (shadow IT).",
     'Example: search_elements {"query":"stückliste"} -> {"ref":"main","total":5,"items":[{"key":"data:stueckliste","kind":"masterData","name":"Stückliste"},{"key":"data:stueckliste.fertigung","kind":"attributeGroup","name":"Fertigungsstückliste"},…]}',
@@ -43,7 +43,7 @@ export const searchElementsTool = defineTool({
       .max(out.ELEMENT_KINDS.length)
       .optional()
       .describe(
-        "Only these element kinds, e.g. ['system','module'] or ['measure']. masterData and attributeGroup are Stammdaten; transactionData are documents such as orders; measure = KPI (Kennzahl); field = a field of master or transaction data; schema, table and column = the physical database objects.",
+        "Only these element kinds, e.g. ['system','module'] or ['measure']. masterData and attributeGroup are Stammdaten; transactionData are documents such as orders; measure = KPI (Kennzahl); field = a field of master or transaction data; document = a work instruction, test case or system guide (get_document gives its text; its words are not searched here); schema, table and column = the physical database objects.",
       ),
     department: z
       .string()

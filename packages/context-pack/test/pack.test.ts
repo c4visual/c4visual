@@ -80,6 +80,7 @@ describe("chunks", () => {
       "physical physical:data:lagerbestand@element:erp",
       "physical physical:data:rechnung@element:erp",
       "physical physical:data:rechnungsposition@element:erp",
+      "documents documents",
     ]);
     const kinds = pack.chunks.map((chunk) => CONTEXT_PACK_CHUNK_KINDS.indexOf(chunk.kind));
     expect(kinds).toEqual([...kinds].sort((a, b) => a - b));
@@ -171,7 +172,7 @@ describe("chunks", () => {
     for (const chunk of pack.chunks.slice(1)) {
       expect(
         chunk.markdown.startsWith(
-          `## ${{ measure: "Kennzahl", fact: "Fakt", masterData: "Stammdaten", physical: "Physische Tabellen" }[chunk.kind as string]}: ${chunk.title}\n`,
+          `## ${{ measure: "Kennzahl", fact: "Fakt", masterData: "Stammdaten", physical: "Physische Tabellen", documents: "Dokumente" }[chunk.kind as string]}: ${chunk.title}\n`,
         ),
       ).toBe(true);
     }

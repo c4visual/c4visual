@@ -276,7 +276,8 @@ function Instructions({
       </div>
       <p role="status" className="m-0 text-[13px] text-text-muted">
         {[
-          ...((shown.size === 0 && hits.length > 0) || (statesFailed && state !== undefined)
+          ...((shown.size === 0 && hits.length > 0) ||
+          ((statesPending || statesFailed) && state !== undefined)
             ? []
             : [t("documents.list.count", { count: shown.size })]),
           ...(statesPending && state !== undefined ? [t("documents.standing.filter.pending")] : []),
