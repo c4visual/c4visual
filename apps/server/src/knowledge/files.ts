@@ -130,8 +130,25 @@ export class KnowledgeFiles {
       live: state.base,
       answers: state.answers as KnowledgeFilesAnswers,
       files: rows.map((row) => fileOf(row, addresses.get(pageKey(row.name)) ?? null, isHeld)),
+      fallingAway: await this.fallingAway(state, rows),
       counts: isHeld ? null : await this.counts(state),
     };
+  }
+
+  /** By name, because a person who replaces one of forty manuals may have forgotten to choose the others. */
+  private async fallingAway({ base }: StateRow, rows: readonly FileRow[]): Promise<string[]> {
+    if (base === null) return [];
+    const stay = new Set(rows.flatMap(({ name, status }) => (status === "read" ? [name] : [])));
+    const file = sql<string>`${knowledgePages.original} ->> 'file'`;
+    const inUse = await this.db
+      .selectDistinct({ file })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(eq(knowledgeStatePages.state, base));
+    return inUse
+      .map((one) => one.file)
+      .filter((name) => !stay.has(name))
+      .sort();
   }
 
   private async counts({ id, base, pages }: StateRow) {

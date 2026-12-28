@@ -375,3 +375,35 @@ test("a file that a stop of the server left behind bars nothing", async () => {
   expect(await w.named("b.pdf")).toMatchObject({ status: "left-out" });
   expect((await w.use(w.id)).status).toBe(200);
 });
+
+test("files in use that were not chosen again, or were not read, are named before they fall away", async () => {
+  const w = await world();
+  const names = ["a.pdf", "b.pdf", "c.pdf"];
+  await w.open(names.map((name) => w.file(name)));
+  for (const name of names) await w.read(name, [page(1, { text: `Text von ${name}` })]);
+  expect((await w.list()).open?.fallingAway).toEqual([]);
+  await w.use(w.id);
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  expect((await w.list()).open?.fallingAway).toEqual(names);
+  await w.read("a.pdf", [page(1)]);
+  const { batch, end } = await w.send("b.pdf");
+  await batch(1, { problem: "damaged" });
+  await end({ outcome: "done" });
+  expect((await w.list()).open?.fallingAway).toEqual(["b.pdf", "c.pdf"]);
+});
+
+test("a name with a number sign never meets the page of another file", async () => {
+  const w = await world();
+  // Page 2 of `a.pdf` is `a.pdf#2`.
+  for (const name of ["a.pdf#2", "#1", "a#22"])
+    expect((await w.open([w.file("a.pdf"), w.file(name)])).status).toBe(400);
+  const others = ["a.pdf", "a.pdf#2.pdf", "C#.pdf"];
+  await w.open(others.map((name) => w.file(name)));
+  for (const name of others)
+    await w.read(name, [page(1, { text: `${name} eins` }), page(2, { text: `${name} zwei` })]);
+  expect((await w.list()).open?.counts).toMatchObject({ added: 9 });
+  await w.change("a.pdf", { leftOut: true });
+  expect((await w.list()).open?.files.map(({ pages }) => pages)).toEqual([0, 2, 2]);
+  const top = await w.tree("?prepared=true");
+  expect(top.map(({ title }) => title)).toEqual(["a#2.pdf", "C#"]);
+});

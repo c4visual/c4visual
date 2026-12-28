@@ -27,7 +27,7 @@ import {
   DictionaryInUse,
   DictionaryUploadDialog,
 } from "./dictionary";
-import { ConfirmedFiles, FilesDialog, PreparedFiles, useFilesQuestion } from "./files";
+import { ConfirmedFiles, FallingAway, FilesDialog, PreparedFiles, useFilesQuestion } from "./files";
 import {
   knowledgeFilesQuery,
   knowledgeSourcesQuery,
@@ -528,7 +528,9 @@ function PreparedState(props: {
           busy={busy}
           onConfirm={() => props.onUse(state)}
           onClose={props.onClose}
-        />
+        >
+          <FallingAway names={files?.fallingAway ?? []} />
+        </Confirm>
       )}
       {asking === "refuse" && (
         <Confirm

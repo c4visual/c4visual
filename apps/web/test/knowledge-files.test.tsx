@@ -48,6 +48,8 @@ async function open(
   files: readonly KnowledgeFile[] | null,
   options: {
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
+    readonly container?: boolean;
+    readonly fallingAway?: string[];
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
     readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
   } = {},
@@ -87,6 +89,7 @@ async function open(
         ? null
         : {
             ...{ state: STATE, changedAt: AT, live: null, answers, files: there },
+            fallingAway: options.fallingAway ?? [],
             counts:
               options.counts === undefined
                 ? { added: 241, changed: 0, same: 0, gone: 0 }
@@ -112,7 +115,8 @@ async function open(
           );
         return json(request.method === "POST" ? 201 : 200, listed());
       }
-      if (request.url.includes("?")) return json(200, { sources: [source()], container: true });
+      if (request.url.includes("?"))
+        return json(200, { sources: [source()], container: options.container ?? true });
       if (request.url === `${list}/state`)
         return json(200, {
           ...{ ...prepared, pages: 241, live: null, dictionary: null },
@@ -265,11 +269,17 @@ test("title and edition are corrected, and a file is left out", async () => {
 });
 
 test("the decision says for which files which answers are confirmed", async () => {
-  const { user, region, asked } = await open([file("a.pdf"), file("bb.pdf", waiting)]);
+  const { user, region, asked } = await open([file("a.pdf"), file("bb.pdf", waiting)], {
+    fallingAway: ["alt.pdf", "preise.pdf"],
+  });
   await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
   const dialog = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
   expect(dialog.textContent).toContain(
     "Sie bestätigen für 1 Datei von Beispiel ERP AG: Vertrag (Wartungsvertrag 12). Auszüge an eine KI: Nein.",
+  );
+  // Nobody forgets one of forty manuals without being told.
+  expect(dialog.textContent).toContain(
+    "2 Dateien, die jetzt in Verwendung sind, fallen weg:alt.pdfpreise.pdf",
   );
   await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
   await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE, changedAt: AT, live: null }));
@@ -301,4 +311,18 @@ test("who confirmed the files in use stays to be seen", async () => {
   expect(region.textContent).toContain(
     "a.pdf, Version 3. Im PDF steht: Kopieren nicht erlaubt. Dass das Unternehmen den Text kopieren darf, hat Eva Beispiel bestätigt.",
   );
+});
+
+test("without the container nothing new comes in, and what is there stays to be read", async () => {
+  const { region } = await open(null, {
+    container: false,
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+      files: [{ name: "a.pdf", version: null, edition: null, copyConfirmed: false }],
+    },
+  });
+  expect(within(region).getByRole("link", { name: "Handbücher" })).toBeTruthy();
+  expect(within(region).queryByRole("button", { name: "Neue Dateien einbringen" })).toBeNull();
+  expect(region.textContent).toContain("Neuer Inhalt kommt über den Wissens-Container");
 });

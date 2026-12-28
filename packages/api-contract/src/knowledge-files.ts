@@ -123,6 +123,8 @@ export const KnowledgeFilesResponse = z.object({
       live: z.uuid().nullable(),
       answers: KnowledgeFilesAnswers,
       files: z.array(KnowledgeFile),
+      /** Files in use that are not among those read here: they fall away once this state is used. */
+      fallingAway: z.array(z.string()),
       /** What would change against the state in use; `null` while a file is being read. */
       counts: z.object({ added: count, changed: count, same: count, gone: count }).nullable(),
     })

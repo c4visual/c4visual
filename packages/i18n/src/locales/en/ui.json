@@ -6807,6 +6807,8 @@
         "open": "A new state is already prepared for this source. Please decide on that one first.",
         "other": "That did not work. Please try again."
       },
+      "fallingAway_one": "{{number}} file in use now falls away:",
+      "fallingAway_other": "{{number}} files in use now fall away:",
       "help": "PDF files, such as the vendor's manuals. Each is read on its own, and you see for each what is missing.",
       "leaveOut": "Leave out",
       "leaveOutNamed": "Leave out “{{name}}”",

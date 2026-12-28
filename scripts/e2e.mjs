@@ -6,7 +6,7 @@
 //            [--keep-image] [--interview-mock | --demo | --public-demo | --retake-guides]
 //            [-- <playwright test arguments>]
 //
-// Builds the image (default tag c4visual:e2e) and, for the suite itself, that of the knowledge container (c4visual-knowledge:e2e), starts compose.yaml as a compose project (default
+// Builds the image (default tag c4visual:e2e), starts compose.yaml as a compose project (default
 // `c4visual-e2e`) with a throwaway configuration (random secrets, the local admin with a hash from
 // hash-password.mjs) and empty volumes, waits until the stack is healthy and runs the Playwright
 // suite of apps/web (apps/web/e2e) against it. Ends, passed or failed, with `docker compose down
@@ -36,7 +36,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStack, parseStackArgs, ROOT, run } from "./compose-stack.mjs";
-import { knowledgeImageOf } from "./knowledge-smoke.mjs";
 import { retakeGuides } from "./retake-guides.mjs";
 import { slowRequestReport } from "./slow-requests.mjs";
 
@@ -186,8 +185,6 @@ async function main(options) {
   const oidc = oidcSettings(options.port);
   // The scripted stand-in for the AI provider: the demo company's stacks have it too (#581).
   const standInAi = options.interviewMock || options.demo;
-  // The knowledge container belongs to the suite itself: its spec brings files in and stops the container.
-  const knowledge = !standInAi && !options.publicDemo;
 
   const hasKnowledge = !standInAi && !options.publicDemo;
 
@@ -196,7 +193,6 @@ async function main(options) {
     image: options.image,
     port: options.port,
     version: "e2e",
-    ...(knowledge ? { knowledgeImage: knowledgeImageOf(options.image) } : {}),
     // A public demo refuses OIDC (ADR-0037): its stack is compose.yaml alone.
     files: options.publicDemo
       ? []
@@ -251,8 +247,6 @@ async function main(options) {
       C4V_E2E_DEMO: options.demo ? "1" : "",
       // The Playwright project `public-demo`: the stack is a public demo.
       C4V_E2E_PUBLIC_DEMO: options.publicDemo ? "1" : "",
-      // The name of the knowledge container in Docker.
-      C4V_E2E_KNOWLEDGE: knowledge ? `${stack.project}-knowledge-1` : "",
     };
     if (options.retakeGuides) {
       await retakeGuides({ stack, env, extra: options.playwright });

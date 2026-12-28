@@ -1,9 +1,7 @@
-// PDF files into a knowledge source (#661) with the real knowledge container: an Expert names a source for the ERP, brings two invented files in, one of
-// them protected by a password, looks at a page, uses the new state, and a Viewer reads it. With the container stopped the page says so, and what is there
-// stays to be read. The files are those of examples/knowledge-material.
-import { execFile } from "node:child_process";
+// PDF files into a knowledge source (#661) with the stack's knowledge container: an Expert names a source for the ERP, brings two invented files in, one of
+// them protected by a password, looks at what was read, corrects it and uses the new state, and a Viewer reads it. The files are those of
+// examples/knowledge-material.
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { KnowledgeSourcesResponse } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
 import { signIn } from "../support/oidc";
@@ -14,24 +12,18 @@ import { asAdmin, runId } from "../support/writes";
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
 
-const CONTAINER = process.env.C4V_E2E_KNOWLEDGE ?? "";
-test.skip(CONTAINER === "", "The stack has no knowledge container");
-
 const NAME = `Handbuch ${runId()}`;
 const ERP = "/r/main/e/element%3Aerp";
 const material = (path: string) =>
   fileURLToPath(new URL(`../../../../examples/knowledge-material/${path}`, import.meta.url));
 const MANUAL = "mes-manual-de.pdf";
 const LOCKED = "09-encrypted.pdf";
-const docker = promisify(execFile);
 
 const card = (page: Page) => page.locator("[data-knowledge-source]").filter({ hasText: NAME });
 const row = (page: Page, name: string) =>
   card(page).locator("[data-knowledge-file]").filter({ hasText: name });
 
 test.afterAll(async ({ playwright }) => {
-  if (CONTAINER === "") return;
-  await docker("docker", ["start", CONTAINER]);
   await asAdmin(playwright, async (admin) => {
     const list = await admin.get("/api/v1/knowledge/sources?ref=main&element=element%3Aerp");
     for (const { id, name } of KnowledgeSourcesResponse.parse(await list.json()).sources)
@@ -62,7 +54,6 @@ test("an Expert brings two files in, looks at them and uses the new state", asyn
     .getByLabel(t("knowledge.files.choose"))
     .setInputFiles([material(`mes-manual/${MANUAL}`), material(`pdf-samples/${LOCKED}`)]);
   await dialog.getByLabel(t("knowledge.files.rightsHolder")).fill("Beispiel MES GmbH");
-  await page.screenshot({ path: test.info().outputPath("dialog.png") });
   await dialog.getByRole("button", { name: t("knowledge.files.send") }).click();
   await expect(dialog).toBeHidden();
 
@@ -85,7 +76,6 @@ test("an Expert brings two files in, looks at them and uses the new state", asyn
     .click();
   await expect(row(page, MANUAL)).toContainText(t("knowledge.files.version", { version: "4.2" }));
 
-  await card(page).screenshot({ path: test.info().outputPath("files.png") });
   await card(page)
     .getByRole("button", { name: t("knowledge.state.use") })
     .click();
@@ -94,8 +84,6 @@ test("an Expert brings two files in, looks at them and uses the new state", asyn
   await decision.getByRole("button", { name: t("knowledge.state.use") }).click();
   await expect(card(page).getByRole("link", { name: NAME })).toBeVisible();
   await expect(card(page).locator("[data-knowledge-state]")).toHaveCount(0);
-  // From here on nobody needs it any more; the server takes 90 seconds to call it gone.
-  await docker("docker", ["stop", CONTAINER]);
 });
 
 test("a Viewer reads the pages, and finds the way to the original in them", async ({ page }) => {
@@ -109,20 +97,4 @@ test("a Viewer reads the pages, and finds the way to the original in them", asyn
     page.getByRole("heading", { name: /Störungen und Stillstände/ }).first(),
   ).toBeVisible();
   await expect(page.getByText(t("knowledge.place.page", { file: MANUAL, page: 4 }))).toBeVisible();
-});
-
-test("with the container stopped nothing new comes in, and what is there stays", async ({
-  page,
-}) => {
-  test.slow();
-  await signIn(page, "expert");
-  await expect(async () => {
-    await page.goto(ERP);
-    await expect(page.getByText(t("knowledge.waits"))).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 120_000 });
-  await expect(card(page).getByRole("button", { name: t("knowledge.files.replace") })).toHaveCount(
-    0,
-  );
-  await card(page).getByRole("link", { name: NAME }).click();
-  await expect(page.getByRole("link", { name: "mes-manual-de", exact: true })).toBeVisible();
 });

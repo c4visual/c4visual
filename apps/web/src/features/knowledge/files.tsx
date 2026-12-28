@@ -142,9 +142,10 @@ export function FilesDialog(props: {
               />
               {t("knowledge.files.withPictures")}
             </label>
-            <DialogNote>{t("knowledge.files.sameRights")}</DialogNote>
           </DialogSection>
-          <DialogNote>{t("knowledge.files.answersHold")}</DialogNote>
+          <DialogNote>
+            {t("knowledge.files.answersHold")} {t("knowledge.files.sameRights")}
+          </DialogNote>
           <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")}>
             <input
               id={`${id}-holder`}
@@ -618,6 +619,30 @@ function Named({ file }: { readonly file: Pick<KnowledgeFile, "version" | "editi
       {file.edition !== null &&
         `, ${t("knowledge.files.edition", { day: formatDate(locale, file.edition) })}`}
     </>
+  );
+}
+
+/** Which files in use are not among the new ones, each by its name. */
+export function FallingAway({ names }: { readonly names: readonly string[] }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  if (names.length === 0) return null;
+  return (
+    <DialogNote data-knowledge-falling-away="">
+      <p className="m-0">
+        {t("knowledge.files.fallingAway", {
+          count: names.length,
+          number: new Intl.NumberFormat(locale).format(names.length),
+        })}
+      </p>
+      <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
+        {names.map((name) => (
+          <li key={name} className="break-words">
+            {name}
+          </li>
+        ))}
+      </ul>
+    </DialogNote>
   );
 }
 

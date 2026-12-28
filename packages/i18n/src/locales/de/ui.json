@@ -6807,6 +6807,8 @@
         "open": "Für diese Quelle ist schon ein neuer Stand vorbereitet. Bitte entscheiden Sie erst über diesen.",
         "other": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal."
       },
+      "fallingAway_one": "{{number}} Datei, die jetzt in Verwendung ist, fällt weg:",
+      "fallingAway_other": "{{number}} Dateien, die jetzt in Verwendung sind, fallen weg:",
       "help": "PDF-Dateien, zum Beispiel die Handbücher des Herstellers. Jede wird einzeln gelesen, und Sie sehen für jede, was dabei fehlt.",
       "leaveOut": "Weglassen",
       "leaveOutNamed": "„{{name}}“ weglassen",
