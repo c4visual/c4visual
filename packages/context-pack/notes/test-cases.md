@@ -5,7 +5,7 @@ Read before changing `src/test-cases.ts` (#578): what the AI reads to draft test
 - **Input:** a compile (`model`, `stepSequences`), a process, a locale, the stored texts by document and the branches of the
   drawing (`processBranches` in `packages/bpmn`; the server parses the file). Pure: the same input gives the same bytes
   (`testCaseContextJson`). It names no ref, commit, time or user. The locale is only passed on: no text here depends on it.
-- **The process:** its steps as they run, declared or only drawn (ADR-0049 §2), with description, performer (its own or its lane's), system,
+- **The process** (`processContext` in `src/process-context.ts`, shared with the drafts of documents, #577): its steps as they run, declared or only drawn (ADR-0049 §2), with description, performer (its own or its lane's), system,
   data, interfaces and the process it `calls`; its `branches`, and per step the innermost one. `branchesUnknown` says that there is a drawing
   nobody could read; then a draft must not claim that it covers every way.
 - **`open`:** what the test cases there are leave open (`testCaseCoverage`): steps no test case describes, and branches without a step of their own.

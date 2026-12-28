@@ -2,7 +2,8 @@ import { compile } from "@c4visual/engine";
 import type { DocumentKey, ProcessBranches, ProcessKey } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import {
-  TEST_CASE_CONTEXT_LIMITS,
+  PROCESS_CONTEXT_LIMITS,
+  processContext,
   type TestCaseContextOptions,
   testCaseContext,
   testCaseContextJson,
@@ -207,7 +208,15 @@ describe("testCaseContext", () => {
   });
 
   test("no such process", () => {
-    expect(context({}, "process:nein")).toBeUndefined();
+    for (const key of ["process:nein", "constructor"] as ProcessKey[]) {
+      expect(context({}, key)).toBeUndefined();
+      expect(processContext(compiled, key)).toBeUndefined();
+    }
+  });
+
+  test("the process alone, as the drafts of documents read it", () => {
+    const { process, systems, interfaces, data } = context() ?? {};
+    expect(processContext(compiled, "process:p2p")).toEqual({ process, systems, interfaces, data });
   });
 
   test("the same compile, texts and language give the same bytes, whatever the order of the files", async () => {
@@ -222,7 +231,7 @@ describe("testCaseContext", () => {
   });
 
   test("over the limits: what is cut is counted, and no id leads nowhere", async () => {
-    const { steps: limit, branches: most } = TEST_CASE_CONTEXT_LIMITS;
+    const { steps: limit, branches: most } = PROCESS_CONTEXT_LIMITS;
     const count = Array.from({ length: limit + 3 }, (_, n) => n);
     const big = await compile(
       new Map([
@@ -272,7 +281,7 @@ ${count.map((n) => `    step s${n} "S${n}" { manual }`).join("\n")}
   });
 
   test("a very long description is cut, and shows it", async () => {
-    const long = "x".repeat(TEST_CASE_CONTEXT_LIMITS.description + 1);
+    const long = "x".repeat(PROCESS_CONTEXT_LIMITS.description + 1);
     const department = FILES.get("departments/einkauf/einkauf.c4v") as string;
     const files = new Map([
       ...FILES,
