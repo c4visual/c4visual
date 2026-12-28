@@ -186,7 +186,7 @@ test("a refused credential or version is said once, with what to do, and asked a
     done: waits(3),
     answer: () => refusal(409, "version", { server: "1.2.4" }),
   });
-  expect(version.log.match(/update both together/g)).toHaveLength(1);
+  expect(version.log.match(/until both are updated/g)).toHaveLength(1);
   expect(version.log).toContain('"serverVersion":"1.2.4"');
   const credential = await run({ done: waits(3), answer: () => refusal(401, "credential") });
   expect(credential.log.match(/C4V_KNOWLEDGE_TOKEN/g)).toHaveLength(1);

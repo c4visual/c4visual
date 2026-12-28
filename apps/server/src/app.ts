@@ -827,12 +827,6 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   const grantSource = deps.grants ?? invitationGrantSource(db, deps.now);
   // The knowledge container (ADR-0053 §3): it asks for jobs, and only its credential opens their routes.
   const knowledgeClosing = new AbortController();
-  const knowledgeJobs = new KnowledgeJobs({
-    db,
-    log: app.log,
-    ...(deps.now ? { now: deps.now } : {}),
-    ...(deps.knowledgeHandlers === undefined ? {} : { handlers: deps.knowledgeHandlers }),
-  });
   const knowledgePresence = new ContainerPresence({
     db,
     version: buildInfo().version,
@@ -840,11 +834,21 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     now: deps.now ?? (() => new Date()),
     log: app.log,
   });
+  const knowledgeJobs = new KnowledgeJobs({
+    db,
+    log: app.log,
+    isUpdating: () => knowledgePresence.isUpdating,
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.knowledgeHandlers === undefined ? {} : { handlers: deps.knowledgeHandlers }),
+  });
   app.decorate("knowledgeJobs", knowledgeJobs);
   // Every few seconds, so a database that is away for an hour must not fill the log.
   const watchErrors = new Seldom(60_000);
   const knowledgeWatch = schedule({
-    job: () => knowledgeJobs.watch(),
+    job: () => {
+      knowledgePresence.watch();
+      return knowledgeJobs.watch();
+    },
     intervalMs: KNOWLEDGE_WATCH_MS,
     onError: (error) => {
       if (watchErrors.may()) app.log.error({ err: error }, "knowledge jobs: watch failed");

@@ -1732,8 +1732,8 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
 - **Header:** h1 "Wissens-Container"; primary "Selbsttest starten" only while the container is connected, disabled while
   a self-test waits or runs.
 - **The note** (role `status`, with "Anleitung" on its right) says what is wrong and what to do: not set up (C4visual works
-  without it as usual), not in touch yet, not reachable since, another version (both numbers), or somebody asks with a
-  wrong credential. Connected: no note.
+  without it as usual), not in touch yet, not reachable since, different versions (both numbers; normal during an
+  update, so no fault), or somebody asks with a wrong credential. Connected: no note.
 - **Panel "Status":** ZUSTAND, VERSION, LETZTER KONTAKT, LETZTER SELBSTTEST ("Erfolgreich, 28.12.2026, 14:20" or
   "Fehlgeschlagen, …" with the reason); below, what the container is.
 - **Panel "Aufträge"**, hint "2 Aufträge", not without a container: AUFTRAG, ZUSTAND ("läuft", "wartet"), SEIT, PAKETE.

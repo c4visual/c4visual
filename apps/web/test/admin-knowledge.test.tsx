@@ -110,11 +110,12 @@ describe("Administration · Wissens-Container", () => {
     expect(screen.queryByRole("button", { name: "Selbsttest starten" })).toBeNull();
   });
 
-  test("another version: both numbers and what to do", async () => {
+  test("different versions: no fault, but both numbers and what to do", async () => {
     await openPage(status({ state: "version", version: "0.6.2" }));
-    expect(note(/hat eine andere Version als der Server/)).toContain(
-      "Container 0.6.2, Server 0.6.3. Aktualisieren Sie beide zusammen.",
-    );
+    const text = note(/haben gerade verschiedene Versionen/);
+    expect(text).toContain("Server 0.6.3, Container 0.6.2.");
+    expect(text).toContain("Aktualisieren Sie auch den anderen.");
+    expect(within(fact("Zustand")).getByText("Verschiedene Versionen")).toBeTruthy();
   });
 
   test("connected: no note, the jobs with their progress", async () => {

@@ -64,7 +64,9 @@ export async function runLane(options: LaneOptions): Promise<void> {
     } catch (error) {
       if (signal.aborted) break;
       if (error instanceof Refused && error.refusal !== "closing" && error.refusal !== "busy") {
-        say(error.refusal, () => log.error({ lane, ...refusalDetails(error) }, adviceFor(error)));
+        // Different versions are normal while one of the two is updated after the other.
+        const write = error.refusal === "version" ? log.warn : log.error;
+        say(error.refusal, () => write({ lane, ...refusalDetails(error) }, adviceFor(error)));
         await rest(pauses.refused);
         continue;
       }
@@ -90,7 +92,7 @@ function adviceFor(error: Refused): string {
     case "not-set-up":
       return "the server has no credential: set C4V_KNOWLEDGE_TOKEN there, too";
     case "version":
-      return "the server is of another version and gives no job: update both together";
+      return "the server is of another version and gives no job until both are updated";
     default:
       return "the server refuses the request";
   }

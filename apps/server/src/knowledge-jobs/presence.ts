@@ -8,7 +8,7 @@ import { Seldom } from "./seldom.ts";
 export const KNOWLEDGE_GONE_MS = 90_000;
 /** How often the last contact is written down and a change of version is logged, at most. */
 const WRITE_MS = 60_000;
-/** How long a request without the right credential is worth mentioning, and how often the log does. */
+/** How long a request without the right credential is worth mentioning; without another one it is over then. */
 const REFUSED_MS = 10 * 60_000;
 
 /** The row of the one container. */
@@ -38,18 +38,17 @@ export class ContainerPresence {
   readonly #options: ContainerPresenceOptions;
   readonly #log: Seldom;
   readonly #writes: Seldom;
-  readonly #refusals: Seldom;
   #contact: Contact | null | undefined;
   #writing = false;
   #refusedAt: Date | null = null;
+  /** Requests without the right credential since the last quiet time. */
+  #refusals = 0;
 
   constructor(options: ContainerPresenceOptions) {
     this.#options = options;
     const now = () => options.now().getTime();
     this.#log = new Seldom(WRITE_MS, now);
     this.#writes = new Seldom(WRITE_MS, now);
-    // A server without a container says it once: anybody who reaches the port could make it say so.
-    this.#refusals = new Seldom(options.configured ? REFUSED_MS : Number.POSITIVE_INFINITY, now);
   }
 
   /** A request with the right credential. Answers whether the version is the server's. */
@@ -64,7 +63,7 @@ export class ContainerPresence {
       else
         log.warn(
           { version, serverVersion: this.#options.version },
-          "the knowledge container is of another version and gets no job: update both together",
+          "the knowledge container is of another version and gets no job until both are updated",
         );
     }
     this.#contact = { version, at };
@@ -72,21 +71,42 @@ export class ContainerPresence {
     return same;
   }
 
-  /** A request without the right credential, or while the server has none. Anybody can cause one. */
+  /** A request without the right credential, or while the server has none. Anybody can cause one, and many. */
   refused(): void {
-    this.#refusedAt = this.#options.now();
-    if (!this.#refusals.may()) return;
-    const { configured, log } = this.#options;
+    const { configured, log, now } = this.#options;
+    this.#refusedAt = now();
+    this.#refusals += 1;
+    if (this.#refusals > 1) return;
     if (configured)
       log.warn(
         {},
-        "somebody asked for jobs of the knowledge container with a wrong credential: if it is yours, C4V_KNOWLEDGE_TOKEN must be the same on both sides",
+        "somebody asks for jobs of the knowledge container with a wrong credential: if it is yours, C4V_KNOWLEDGE_TOKEN must be the same on both sides",
       );
+    // Without a container nobody looks when it ends, so this is said once.
     else
       log.info(
         {},
         "somebody asked for jobs of a knowledge container: if you run one, C4V_KNOWLEDGE_TOKEN is not set on the server",
       );
+  }
+
+  /** Called every few seconds: a flood of wrong requests is one line when it begins and one with its number when it is over. */
+  watch(): void {
+    const { log, now } = this.#options;
+    if (this.#refusals === 0 || this.#refusedAt === null) return;
+    if (now().getTime() - this.#refusedAt.getTime() <= REFUSED_MS) return;
+    log.info({ requests: this.#refusals }, "no more requests with a wrong credential");
+    this.#refusals = 0;
+  }
+
+  /**
+   * One of the two has been updated and the other one not yet: the container is there, of another version. What it held
+   * is not lost for that, and it is no failure.
+   */
+  get isUpdating(): boolean {
+    const contact = this.#contact;
+    if (contact == null || contact.version === this.#options.version) return false;
+    return this.#options.now().getTime() - contact.at.getTime() <= KNOWLEDGE_GONE_MS;
   }
 
   /** The last such request, while it is recent and nobody has asked with the right credential since. */

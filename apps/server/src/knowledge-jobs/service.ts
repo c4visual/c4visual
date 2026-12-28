@@ -71,6 +71,8 @@ export interface KnowledgeJobsOptions {
     error(object: object, message: string): void;
   };
   readonly now?: () => Date;
+  /** Whether container and server are of different versions just now (`ContainerPresence.isUpdating`). */
+  readonly isUpdating?: () => boolean;
   /** Tests bring kinds of their own. */
   readonly handlers?: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>>;
 }
@@ -322,7 +324,12 @@ export class KnowledgeJobs {
       const stalled =
         job.progressAt !== null &&
         job.progressAt.getTime() <= now.getTime() - KNOWLEDGE_TIMES.stall;
-      await this.#aside(job, this.#fail(job, stalled ? "stalled" : "unreachable", now));
+      // Nobody could renew it while the two were of different versions: it waits for the updated container.
+      const taken =
+        this.#options.isUpdating?.() === true && !job.passesInput
+          ? this.#settle(db, job, { status: "waiting" }, now)
+          : this.#fail(job, stalled ? "stalled" : "unreachable", now);
+      await this.#aside(job, taken);
     }
     await this.#endUnwanted(now);
     if (now.getTime() - this.#prunedAt >= PRUNE_MS) {

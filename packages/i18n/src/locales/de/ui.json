@@ -802,7 +802,7 @@
         "offButAsked": "<b>Jemand hat nach Aufträgen für einen Wissens-Container gefragt</b> ({{asked}}), aber hier ist keiner eingerichtet. Ist es Ihr Container, setzen Sie <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "refused": "<b>Jemand hat mit falschen Zugangsdaten nach Aufträgen gefragt</b> (zuletzt {{asked}}). Ist es Ihr Wissens-Container, setzen Sie <code>{{token}}</code> auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "unreachable": "<b>Der Wissens-Container ist nicht erreichbar</b>, seit {{since}}. Neue Inhalte warten, bis er wieder da ist. Prüfen Sie, ob er läuft, und sehen Sie in sein Protokoll.",
-        "version": "<b>Der Wissens-Container hat eine andere Version als der Server</b> und bekommt keine Aufträge: Container {{version}}, Server {{serverVersion}}. Aktualisieren Sie beide zusammen.",
+        "version": "<b>Der Server und der Wissens-Container haben gerade verschiedene Versionen</b>: Server {{serverVersion}}, Container {{version}}. Während einer Aktualisierung ist das normal: Aktualisieren Sie auch den anderen. Bis dahin warten die Aufträge, danach gehen sie weiter.",
         "waiting": "<b>Der Wissens-Container hat sich noch nicht gemeldet.</b> Der Server ist bereit. Prüfen Sie, ob der Container läuft (<code>{{profiles}}=knowledge</code>), und sehen Sie in sein Protokoll."
       },
       "panel": "Status",
@@ -829,7 +829,7 @@
         "connected": "Verbunden",
         "off": "Nicht eingerichtet",
         "unreachable": "Nicht erreichbar",
-        "version": "Andere Version",
+        "version": "Verschiedene Versionen",
         "waiting": "Noch nicht gemeldet"
       },
       "subtitle": "Ob der zweite Container da ist, der Dokumentation zu Ihren Systemen einliest, und woran er arbeitet. Eingerichtet wird er in der Umgebung des Servers, nicht auf dieser Seite.",

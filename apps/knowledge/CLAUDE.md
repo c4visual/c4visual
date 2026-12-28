@@ -25,6 +25,9 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
 - **Nothing foreign in the log:** codes, numbers and names of errors only. An error's message may quote a file.
 - **A server that is away is no failure:** the same batch is sent again until the server takes it or takes the job back.
   Only `lease-lost` drops a job.
+- **A slow job sends a batch at least every 5 minutes,** however few pages it has: a site may ask for a long pause between two
+  pages, and only batches and pictures count as progress. The renewal alone never does. A site that asks for longer pauses
+  than that cannot be read this way.
 - **The health check asks nobody.** `Pulse` knows until when each loop has to give a sign of life; a new step that may
   take longer says so with `alive`.
 
