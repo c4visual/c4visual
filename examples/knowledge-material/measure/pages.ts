@@ -192,14 +192,17 @@ function fromPo(text: string): Map<string, string> {
 }
 
 /** Without `<!-- … -->`; one that is never closed is text. */
-const withoutComments = (text: string) =>
-  text
-    .split("<!--")
-    .map((part, at) => {
-      const end = at === 0 ? -1 : part.indexOf("-->");
-      return end >= 0 ? part.slice(end + 3) : at === 0 ? part : `<!--${part}`;
-    })
-    .join("");
+function withoutComments(text: string): string {
+  let kept = "";
+  let at = 0;
+  for (;;) {
+    const start = text.indexOf("<!--", at);
+    const end = start < 0 ? -1 : text.indexOf("-->", start + 4);
+    if (end < 0) return kept + text.slice(at);
+    kept += text.slice(at, start);
+    at = end + 3;
+  }
+}
 
 /** The real pages, in an order that depends on nothing but their names. */
 export function haystackPages(folder: string): Page[] {
