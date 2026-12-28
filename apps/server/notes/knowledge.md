@@ -64,6 +64,12 @@ twice the disk (#658).
 - The key of a table is made of database, schema and name as written, so two that differ in upper and lower case are two tables, and the address survives a new upload. Only the search folds.
 - `placeDictionaryFile` answers before a byte is sent and confirms both answers for this very file: they wait on the state (`answers`) and become the source's with `use`, or a "yes" would open the
   old list; only a "no" on AI holds at once. The bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
+- **Search** (`dictionary-search.ts`): a GIN index finds whole names only, so `knowledge_terms` holds every column name and every word of a description once per source, and is read through first (500 names per word, beginnings before
+  parts); then come the tables that have one of these. From three letters on, below that whole names; several words all have to be in the table. #665 calls this search and indexes no dictionary again. Two things keep it below a second at
+  1,000,000 columns, both found by measuring: the GIN indexes have no waiting list (`fastupdate`), which every lookup would read whole until a vacuum, and the query rules out reading the table through (`enable_seqscan`), which
+  PostgreSQL takes for cheap because it does not count how long the two lists are. Names that no table has any more go when the tables of a state are tidied up (`dropTerms`).
+- **Matching with the model** (`dictionary-match.ts`; the rules in `packages/model`, `matchDictionary` and `type-synonyms.ts`): only tables with a name the model has are read, and only the columns of those that fit once. The answer to one
+  table names its tables of the model with `ref`; `dictionaryDifferences` is the list for Experts in a login session. Neither is a finding (ADR-0053 §9).
 - "Not in the uploaded list" is never "missing in the database" (ADR-0053 §9): the search has no word for it, the page and MCP must.
 
 **Locks**, always in this order (`rows.ts`): the source, its system (`lockRoot`: batches beside each other, taking a page out alone), its states by their id, pages by theirs, the running totals. The

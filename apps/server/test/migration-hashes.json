@@ -298,5 +298,9 @@
   "0074_knowledge_tables": {
     "sha256": "3a92356a1c71647eafe377ad8cc650bf7ba39b25c5887fb30c411d393d9f3130",
     "when": 1798482349303
+  },
+  "0075_knowledge_terms": {
+    "when": 1798485080881,
+    "sha256": "cb7413bf238dc2ed483abd8c70981b0476e68ccf32a3b23970a3cf073c7b9702"
   }
 }

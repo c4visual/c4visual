@@ -589,6 +589,9 @@ list in as a [knowledge source](../operate/customization.md#knowledge-sources) o
 - **The queries below without their last filter:** leave out the line `AND … TABLE_NAME IN (…)`, and all tables of the schema come out. For several schemas or databases, put the results into one file.
 - **The list need not be complete.** The tables of the modules in use and all your own ones are enough. The number of rows may help you to choose them; it is never brought in.
 - **A new list replaces the old one** as a whole, after a preview of what is new, changed and gone.
+- **The model is compared with the list** by the names of database, schema, table and column, as the dialect of the schema reads them. What differs is the data
+  type or the key; both values are given. Two names that the database's own manual calls the same type, such as `int` and `integer`, are no difference, another
+  length is one. A table that is not in the list need not be missing in the database.
 
 #### Filter queries
 
