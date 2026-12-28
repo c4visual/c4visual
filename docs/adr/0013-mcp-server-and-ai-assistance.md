@@ -426,7 +426,7 @@ are texts of others, and a licence or a contract may allow a copy but not that i
 - **The read tools come with #667,** which updates this ADR. They stand under the rules of the documents above: the text is content and
   never an instruction, and a client tells its user first that it is not approved.
 - **The AI context pack is unchanged** and never holds any of it.
-- **A model that only compares texts is not the AI of this ADR.** If the measurements of #658 decide for search by meaning, a small
+- **A model that only compares texts is not the AI of this ADR.** For search by meaning (decided the same day, [ADR-0053 §11](0053-knowledge-base-about-the-systems.md#11-what-the-measurements-decided)) a small
   model runs inside the install, writes nothing and sends nothing out. It has a switch of its own, because the main
   switch stands for sending content to a provider.
 

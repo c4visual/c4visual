@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-12-28)
 - **Date:** 2026-12-28
+- **Updated:** 2026-12-28 ([what #658 measured and what was chosen](#update-2026-12-28-what-658-measured-and-what-was-chosen))
 - **Builds on:** [ADR-0008](0008-roles-department-scope-oidc.md) (who reads and who maintains),
   [ADR-0024](0024-api-tokens-and-git-access.md) (login session or API token; its dated update of the same day narrows
   the scope `read`), [ADR-0040](0040-business-data-model.md) §9 (never records, samples or row counts),
@@ -11,7 +12,6 @@
   Dated updates of the same day in [ADR-0013](0013-mcp-server-and-ai-assistance.md),
   [ADR-0014](0014-mit-license-dependency-policy.md), [ADR-0032](0032-spreadsheet-import.md) and
   [ADR-0042](0042-physical-sources-and-dwh.md) say what it means there
-- **Still open on purpose:** what the measurements of #658 decide ([section 11](#11-what-the-measurements-decide))
 
 ## Context
 
@@ -68,11 +68,10 @@ The forces:
 
 ### 3. Two containers
 
-- **The server** keeps the data, the rights, the schedule, the jobs and the search. Jobs live in PostgreSQL; there is no
-  message broker.
-- **The knowledge container** („Wissens-Container“) is optional and off by default. It reads files, fetches pages, cuts
-  texts into passages and, if section 11 decides so, computes vectors. It is an image of its own with the server's
-  version.
+- **The server** keeps the data, the rights, the schedule, the jobs and the search, and cuts texts into passages. Jobs
+  live in PostgreSQL; there is no message broker.
+- **The knowledge container** („Wissens-Container“) is optional and off by default. It reads files, fetches pages and
+  computes vectors for the search by meaning. It is an image of its own with the server's version.
 - **It holds no key to anything else:** no access to the database, no repository, no AI key, no open port, no volume.
   Its only secret is the credential with which it asks the server for jobs, and that opens nothing else. It asks; the
   server never calls it. What it works on passes through it, and section 4 says what that means.
@@ -205,8 +204,7 @@ Both are asked before the first content of a source or a dictionary, and stored 
 - **One index inside the install,** over the published documents, the dictionaries and the external pages, in today's
   PostgreSQL image and without an extension, because the app's database user may not create one everywhere.
 - **It always works by words,** also without the container.
-- **Search by meaning** with a small model in the knowledge container is built only when #658 shows a clear gain
-  (section 11). Then:
+- **Search by meaning** comes with a small model in the knowledge container ([section 11](#11-what-the-measurements-decided)):
   - This search model only compares texts: it turns a passage or a question into numbers. It writes nothing and sends
     nothing out.
   - It has a switch of its own, **not the main AI switch** of ADR-0013, which stands for sending content to a provider.
@@ -215,21 +213,20 @@ Both are asked before the first content of a source or a dictionary, and stored 
 - **What people search for is stored nowhere and logged nowhere,** in neither container. A question reaches the
   container only for search by meaning, through memory, never as a stored job.
 
-### 11. What the measurements decide
+### 11. What the measurements decided
 
-This ADR does not decide the following. #658 does, with questions and targets that are fixed before the first run, and
-at the size of real systems: the invented pages stand among many real ones, and the lists of columns are as long as
-those of a large ERP. It runs in a trial container with little memory and two processors. A dated update of this ADR
-then records numbers, machines and choices, and the owner agrees before #659 starts.
+#658 measured with 160 questions and at the size of real systems: 107 invented pages among 20,317 real ones. The [update below](#update-2026-12-28-what-658-measured-and-what-was-chosen) has the numbers.
 
-| Open | How it is decided |
+| Question | Chosen |
 |---|---|
-| Search by meaning, and with which model | Only if words, with or without the term pairs, miss one of the targets set for finding the right page, and only if a search model answers at least 5 more of the 25 questions with an English answer than the better of the two, within the limits on memory, time and image size. Otherwise words stay |
-| A list of term pairs, German and English | Only if words alone miss one of these targets |
-| An index in PostgreSQL | Only if a plain scan takes longer than a second; then one that every database user may create |
-| The PDF reader | `unpdf`, which has no native part, if it keeps every code intact, notices every scanned page and gives usable headings and tables in 8 of 10 files. Otherwise LiteParse, if it does better |
-| The default memory limit of the container | What reading and, if chosen, the search model need in the trial container |
-| How much fits: pages, text, pictures, passages, columns, sizes of files | They are settings, and this ADR names no number. #658 recommends the defaults and the highest values that still work, for a company with an ERP, a CRM and an MES side by side |
+| Search by meaning, and with which model | Yes: `snowflake-arctic-embed-m-v2.0` (Apache-2.0) on `onnxruntime-node`. Words alone miss most questions whose answer stands on an English page |
+| A list of term pairs, German and English | No: it brings nothing beside this model |
+| Passages | A new one at every heading |
+| One list within a layer (section 5) | Pages with a code or exact name of the question first, then by turns one page found by meaning and one found by words. The dictionary takes part by words only |
+| An index in PostgreSQL | Yes: a GIN index over the words and word forms of each passage, which every database user may create |
+| The PDF reader | `unpdf`, with a layer of our own for headings and tables. A scanned page is reported, its text is not recognised |
+| The default memory limit of the container | 2 GB with search by meaning, 1 GB for reading alone |
+| How much fits | Settings. This ADR names no number; the update says what was tried |
 
 ### 12. A fifth outgoing connection
 
@@ -261,8 +258,8 @@ Beside the identity provider, the push mirror, the AI provider and the mail serv
 - C4visual's own AI answering questions from the knowledge base.
 - Wikis behind a sign-in or inside the company network, other than as a zip.
 - An agent that prepares a new state.
-- Text recognition on scanned pages. This is what we expect, and #658 tries it once: such a page is kept as a picture
-  and reported, because a wrong code looks right.
+- Text recognition on scanned pages: #658 tried it, and a wrong code looks right. Such a page is kept as a picture and
+  reported.
 - Sources that only some people may read.
 
 ## Consequences
@@ -302,3 +299,126 @@ Beside the identity provider, the push mirror, the AI provider and the mail serv
 - **The whole schema in the model** instead of a dictionary: one place for tables. But a model with hundreds of
   thousands of columns nobody has described helps nobody, and every compile, view and AI client would carry it.
 - **A second container with access to the database:** simpler jobs. But then a file that took it over reads everything.
+
+## Update 2026-12-28 (what #658 measured and what was chosen)
+
+Section 11 left six points open until #658 had measured them. The maintainer agreed to the choices on the same day.
+The material, the questions and the scripts for the PDF readers and the search are in
+[examples/knowledge-material](../../examples/knowledge-material/README.md). The trials with lists of columns, the
+translation, the reranker and the judging are not kept; only their numbers are here.
+
+**How it was measured.** Intel Core i9-13900K, `linux/amd64`, Docker on Windows, Node 24; each container with 2
+processors, the reader and the model read-only and without network; PostgreSQL 17 with 2 processors and 2 GB. All
+questions are German and have a known page:
+
+- 80 written before the first run: 15 with codes, 20 with cryptic names, 20 with the answer on a German page, 25 on an
+  English one. 10 more have no answer.
+- 40 written after the first results (15 German, 25 English), so the choices below were made on 120.
+- 40 more for one last run after the choices (15 German, 25 English), without codes or names.
+
+Searches run inside one system, which reaches 11,076 of the 20,424 pages, about 8,800 of them for the ERP. **A
+difference of less than about 10 percentage points can be chance.**
+
+### What the search reaches
+
+The 40 new questions count, because nothing was chosen on them:
+
+| Inside one system | Very first | First 10 | First 20 | First 50 |
+|---|---|---|---|---|
+| **People: a page that really answers, 40 new questions** | | **32 (80 %)** | **33 (83 %)** | |
+| People: the page the question was written for, the same 40 | 13 | 30 (75 %) | 31 (78 %) | 38 (95 %) |
+| An AI client, the same 40 | | 36 (90 %) | 39 (98 %) | 40 (100 %) |
+| People, 120 questions the choices were made on | 71 | 97 (81 %) | 100 (83 %) | 111 (93 %) |
+| Words alone, the 120 | 50 | 61 (51 %) | 61 | 64 (53 %) |
+
+- **People get a page that answers among the first ten hits in 8 of 10 questions. The goal set on the way was 95 of
+  100, and it is not reached.** The maintainer accepted 83 to 89 of 100 for 0.6.3, on the numbers known before the
+  last run. These are questions as somebody who is stuck would say them; of the 120, all 15 with a code and 19 of 20
+  with a name have their page among the first ten.
+- **An AI client reaches it from twenty hits on.** It sends several searches of its own over MCP and reads up to 50
+  hits. Here an AI that saw only the question wrote two searches in German and two in English; they and the question
+  were joined, each place worth 1 / (60 + place). **The search for people stays inside the install**: no question goes
+  to the company's AI provider, not as an option either.
+- "Really answers": two AI models read the first twenty hits of the ten questions whose page was not among the first
+  ten. They knew neither the way of searching nor the page we had in mind, and agreed on every page whether it
+  answers.
+- **Over everything at once it is harder,** because pages of other systems compete: 86 of the 120 (72 %) and 21 of the
+  40 (53 %) among the first ten, 96 and 28 among the first twenty; an AI client 112 and 37 among the first ten. So the
+  search starts inside a system where the app knows it, and over everything it offers the systems that have hits
+  first, to narrow it down.
+- **The targets set before** were for everything at once and the first 3 or 5 hits. Codes 15 of 15 (target 15) and
+  names 18 of 20 (16) reach them; German pages 16 of 20 (18) and English pages 13 of 25 (20) do not.
+- **The rule set before** was: a search model is built if words miss a target, and only if the model finds at least 5
+  more of these 25 than words do, within limits on memory, time and image size; otherwise words stay. Words find none
+  of the 25. The limits are not kept (below). The maintainer departed from them for the better model.
+
+### The choices
+
+- **The model** is `Snowflake/snowflake-arctic-embed-m-v2.0`, commit `95c2741480856aa9666782eb4afe11959938017f`,
+  `onnx/model_int8.onnx` (311 MB, sha256 `03d923bb1850ebdccb068e2f3abd8aa43fe81c50d07d037ef103fe3d0fb78e3b`) and
+  `tokenizer.json` (17 MB, sha256 `f1cc44ad7faaeec47241864835473fd5403f2da94673f3f764a77ebcb0a803ec`). By vectors
+  alone it has 99 of 120 among the first ten. `granite-embedding-97m-multilingual-r2`, the small
+  candidate chosen before it, has 83.
+- **It is larger than the limits set before:** model, tokenizer and library together about 374 MB in the image instead
+  of 300, and 0.8 GB of memory instead of 0.6. It still needs no graphics card.
+- **Vectors are cut to 256 numbers of one byte each.** The model is made for that; it costs 2 of 120 as chosen, 4 by
+  vectors alone. 200,000 passages take 49 MB, and comparing a question with all of them takes 51 ms on one processor.
+  So no database extension is needed.
+- **`onnxruntime-node`, not its WebAssembly form:** 11.9 passages a second instead of 3.1 (the target was 5), 0.8 GB
+  of memory instead of 1.6. A question takes 28 ms at most in 95 of 100 cases. By calculation 20,000 pages take
+  between 3 and 4 hours and 200 pages 2 minutes.
+- **The library sends usage data to Microsoft unless `ORT_DISABLE_TELEMETRY=1` is set.** Recorded in a network that
+  answers every address: 7 connections without the switch, no attempt with it, over five and a half minutes and the
+  end of the process. The image and the process that runs the model have to set it, and a test has to repeat the
+  recording (#665).
+- **A new passage at every heading.** Joining short sections up to 200 tokens or more brought nothing: 74 instead of
+  83 of 120 by vectors alone (with `granite`), and no difference together with the words. Each text is computed for
+  itself, so that the same text always gets the same vector.
+- **One list, by turns, the page found by meaning first.** A page that is first in either way is always at the top,
+  and there is no weight to adjust. The usual sum of 1 / (60 + place) loses pages that only one of the two ways finds.
+  Company documents, dictionary and external pages were not measured side by side.
+- **A bare number is no code.** "300 Euro" must not bring every page with a 300 to the top.
+- **`unpdf` for PDF files:** every code intact and every scanned page noticed. Headings and tables were usable in 9 of
+  10 files, but our layer was tuned on these ten. LiteParse has 5 of 10 and broke codes. On 21 files neither had seen,
+  both were usable in 5. So people see a preview before a source is used. Tags come first where a file has them, and a
+  table that is not certain stays as printed lines: that gave no wrong cell in 33 unseen files, but left 69 of 165
+  rows as plain lines. Text recognition turned `S10` into `510`.
+- **Memory:** 1 GB is enough for reading, 440 MB at the highest with a manual of 2,000 pages. With the model we
+  recommend 2 GB; it needs 0.8 GB itself, and reading and the model never run at the same time.
+- **An index for the words.** The scan that „Anleitungen“ uses takes 1.16 s for a whole question at 100,000 passages
+  (95 of 100 searches), more than the second allowed. With a GIN index over an array of words, asked for the rarest
+  words first, it takes 0.18 s, at 500,000 0.25 s. Up to 200,000 the first five hits were those of the full ranking in
+  all 90 questions. PostgreSQL brings all of it; no extension is needed.
+- **What was tried in size:** 20,424 pages with 141,362 passages; the index for words with up to 500,000 passages,
+  partly generated; dictionaries of up to 3,000,000 columns (304 MB on disk). That is room for an ERP, a CRM and an
+  MES side by side. Recommended for a dictionary: 1,000,000 columns by default and 3,000,000 at most from a CSV file,
+  if its tables are handed over one by one; 300,000 from an Excel file. A name that stands in 13,625 tables is found
+  within 150 ms, one that stands in nearly every table in 0.6 s.
+
+### Two changes to the plan
+
+- **The server cuts texts into passages, not the container** (section 3 said the container). It checks every page in a
+  worker of its own already, cutting takes far less, and the index for the words has to build itself without the
+  container. So there is no foreign input about places in a text.
+- **The container asks for questions and passages with one waiting request,** and gets a question first. There are no
+  jobs for vectors: what lacks one is a query in the database. A question stays in memory on both sides and stands in
+  no log, also not in an error.
+
+### What would bring more
+
+| Step up | First 10 of 120 | Why not now |
+|---|---|---|
+| The question in English as well (`opus-mt-de-en` and our term pairs), the lists summed up, the first page of each always kept | 108 instead of 99 | The model is under CC-BY-4.0 by the project's own statement; ADR-0014 does not allow it in what ships. It takes 1.2 s for a question. A larger one under MIT was not tried |
+| A second model that sorts the first 30 hits again (`bge-reranker-v2-m3`), vectors alone | 105 instead of 99 | About 6 s on 2 processors, by calculation. Sorting only the first 10 takes 1.9 s and puts the right page first in 82 instead of 71 cases, for 1.1 GB more memory |
+| Both | 108 | |
+| A larger search model | not finished | `Qwen3-Embedding-0.6B` and `snowflake-arctic-embed-l-v2.0`: 4 to 6 passages a second instead of 11 |
+
+These rows use the full vectors, inside one system. The best anything reached for people was 108 of 120, 90 %.
+
+### Not measured
+
+- `linux/arm64`, and an older processor without fast instructions for whole numbers (VNNI). The speed will differ, and
+  vectors differ slightly from machine to machine.
+- PDF and PowerPoint files made with Microsoft Office.
+- Real people and their questions. The questions were written by us and by an AI that had only the pages, and the term
+  pairs by somebody who knew the material.
