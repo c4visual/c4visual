@@ -83,6 +83,7 @@ import {
   KnowledgeTidy,
   knowledgePictureUses,
 } from "./knowledge/tidy.ts";
+import { sourcesToUpdate } from "./knowledge/updates.ts";
 import { FilePassages } from "./knowledge-jobs/file-passage.ts";
 import { knowledgeGuard } from "./knowledge-jobs/guard.ts";
 import { knowledgeJobHandlers } from "./knowledge-jobs/kinds.ts";
@@ -854,6 +855,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     reports: readerReports,
     texts,
     knowledge: knowledgeAnchors,
+    updates: () => sourcesToUpdate(db, deps.now?.() ?? new Date()),
     log: app.log,
   });
   app.decorate("waiting", waiting);

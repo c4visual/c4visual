@@ -43,7 +43,7 @@ test("a page of a wiki does not come back, not under another address, number or 
   expect((await remove(w, id, "alt")).status).toBe(204);
   // What was below it is still found.
   expect((await w.titles(id)).sort()).toEqual(["Seite b", "Seite kind"]);
-  expect((await w.call(w.viewer, "GET", `${id}/pages/${pageKey("alt")}`)).status).toBe(404);
+  expect((await w.call(w.viewer, "GET", `${id}/pages/${pageKey("alt")}`)).status).toBe(410);
   const now = (await w.call(w.expert, "GET", `${id}/state`)).json;
   expect([looked.pages, now.pages]).toEqual([2, 1]);
   const stale = { state: looked.id, changedAt: looked.changedAt, live: looked.live };

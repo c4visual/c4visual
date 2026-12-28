@@ -3,6 +3,7 @@ import { KNOWLEDGE_REPORT_EXAMPLES, type KnowledgeOriginal } from "@c4visual/api
 import { and, eq, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
+  knowledgeGonePages,
   knowledgePages,
   knowledgeRemovedPages,
   knowledgeStatePages,
@@ -175,6 +176,7 @@ export async function takeOut(
     const maybe = await tx
       .select({
         key: knowledgeStatePages.key,
+        address: knowledgeStatePages.address,
         id: knowledgePages.id,
         reference: knowledgePages.reference,
         pageId: knowledgePages.pageId,
@@ -208,6 +210,17 @@ export async function takeOut(
           sql`${knowledgeStatePages.key} = ${array(keys, "text")}`,
         ),
       );
+    // Whoever follows an old link learns that much, and not why.
+    if (state.status === "live")
+      for (let at = 0; at < out.length; at += 1000)
+        await tx
+          .insert(knowledgeGonePages)
+          .values(
+            out.slice(at, at + 1000).map(({ address }) => ({
+              ...{ source: state.source, address, goneAt: input.now },
+            })),
+          )
+          .onConflictDoNothing();
     await settle(tx, id);
     const { hashes, bytes } = await dropUnshown(tx, id);
     for (const hash of hashes) unshown.add(hash);

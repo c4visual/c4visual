@@ -238,8 +238,11 @@ export function renderImportMail(input: ImportMailInput): RenderedMail {
   };
 }
 
-/** A knowledge source without a system can wait (#660). */
-export type MailedKind = Exclude<WaitingKind, "knowledge">;
+/** Knowledge sources can wait: one without a system (#660), one to update or decide on (#663). */
+export type MailedKind = Exclude<WaitingKind, "knowledge" | "update">;
+
+export const isMailed = (kind: WaitingKind): kind is MailedKind =>
+  kind !== "knowledge" && kind !== "update";
 
 /** The weekly summary of what waits (#573): the number of each kind, never a title, a text or a name. */
 export function renderSummary(input: {

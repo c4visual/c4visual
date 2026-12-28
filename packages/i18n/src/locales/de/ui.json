@@ -6686,6 +6686,8 @@
       "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Nichts davon gilt als freigegeben.",
       "kindStays": "Bleibt, solange die Quelle Inhalt hat.",
       "noAdvice": "C4visual gibt keine Rechtsberatung. Achten Sie auf Verträge, Geheimhaltung, vorbehaltene Rechte und personenbezogene Daten.",
+      "outdatedHelp": "Danach steht das als Hinweis auf den Seiten. Bei Dateien zählt die Ausgabe, sonst das letzte Einlesen.",
+      "outdatedHelpDictionary": "Danach erinnert „Zu erledigen“ daran, eine neue Liste einzubringen.",
       "required": "Bitte ausfüllen",
       "source": "Angaben"
     },
@@ -6774,6 +6776,7 @@
       "language": "Sprache",
       "licence": "Lizenz oder Bedingungen",
       "name": "Name",
+      "outdated": "Möglicherweise veraltet nach",
       "publisher": "Herausgeber",
       "responsible": "Zuständig im Unternehmen",
       "rightsHolder": "Rechteinhaber",
@@ -6788,6 +6791,8 @@
     },
     "live_one": "{{number}} Seite, in Verwendung seit {{date}}.",
     "live_other": "{{number}} Seiten, in Verwendung seit {{date}}.",
+    "months_one": "{{count}} Monat",
+    "months_other": "{{count}} Monaten",
     "move": "Verschieben",
     "moveNamed": "Wissensquelle „{{name}}“ verschieben",
     "moveText": "Die Wissensquelle hängt danach am gewählten System oder Modul, mit ihren Seiten. In jeder Version, die es hat, ist sie dort zu sehen. Seiten, die dort endgültig entfernt wurden, kommen nicht mit.",
@@ -6802,7 +6807,8 @@
       "excerpt": "Auszug, vereinfacht.",
       "facts": "Angaben zur Quelle",
       "filling": "Dieser Stand wird gerade noch vorbereitet; es können Seiten dazukommen.",
-      "gone": "Diese Seite gibt es in der Wissensquelle nicht mehr. Sie ist mit einem neuen Stand weggefallen oder wurde entfernt.",
+      "gone": "Diese Seite gibt es in der Wissensquelle nicht.",
+      "goneSince": "Diese Seite gibt es seit dem {{day}} nicht mehr in der Wissensquelle.",
       "lifecycle": "Lebenszyklus des Systems",
       "lifecycleOfModule": "Lebenszyklus des Moduls",
       "loadError": "Das konnte nicht geladen werden.",
@@ -7008,13 +7014,15 @@
       "look": "Vorbereitete Seiten ansehen",
       "paused": "Neuer Stand, angehalten, von {{by}} seit {{date}}",
       "refuse": "Neuen Stand verwerfen",
-      "refuseText": "Was vorbereitet wurde, wird gelöscht. Der verwendete Stand bleibt.",
+      "refuseText": "Was vorbereitet wurde, wird gelöscht.",
       "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "dem Zeitplan",
+      "seen": "Hinweis schließen",
+      "seenNamed": "Hinweis schließen: {{name}}",
       "soFar": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
       "someone": "jemandem, dessen Konto es nicht mehr gibt",
       "stopped": "Neuer Stand, unvollständig vorbereitet von {{by}} am {{date}}",
@@ -9931,7 +9939,8 @@
       "knowledge": "Wissensquellen ohne System",
       "question": "Offene Rückfragen",
       "report": "Hinweise von Lesern",
-      "revised": "Zusammen mit dem Schritt geändert"
+      "revised": "Zusammen mit dem Schritt geändert",
+      "update": "Wissensquellen: Aktualisierung"
     },
     "kindOfAny": {
       "changed": "Schritt oder System geändert, Text prüfen",
@@ -9946,7 +9955,7 @@
     "otherDepartment_other": "In Ihrer Abteilung <open>{{name}}</open> warten {{count}} Einträge.",
     "page": {
       "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
-      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, deren System es nicht mehr gibt",
+      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, die kein System mehr haben oder zu aktualisieren sind",
       "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
     },
     "question": {
@@ -9991,6 +10000,12 @@
         "systems": "Anleitungen zu Systemen",
         "tests": "Testfälle"
       }
+    },
+    "update": {
+      "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
+      "elsewhere": "Zu finden in {{ref}}.",
+      "failed": "Die Aktualisierung vom {{date}} ist gescheitert.",
+      "outdated": "Zuletzt aktualisiert am {{date}}, möglicherweise veraltet."
     }
   },
   "wordImport": {
