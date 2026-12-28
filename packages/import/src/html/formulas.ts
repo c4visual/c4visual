@@ -44,8 +44,7 @@ export function formulaOf(element: Element): Formula {
   ]) {
     const tex = text === undefined ? "" : oneLine(bare(text));
     if (tex === "" || !isKnown(tex)) continue;
-    if (seen === "" ? !/\p{L}{4}/u.test(words(tex)) : isSameFormula(tex, seen))
-      return { text: tex, isPicture: false };
+    if (isSameFormula(tex, seen)) return { text: tex, isPicture: false };
   }
   return { text: seen, isPicture: false };
 }
@@ -53,8 +52,41 @@ export function formulaOf(element: Element): Formula {
 /** Nobody sees the source of a formula: a word in it that is not in the formula was put there for somebody else. */
 function isSameFormula(tex: string, seen: string): boolean {
   const all = seen.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  return (words(tex).match(/\p{L}{4,}/gu) ?? []).every((word) => all.includes(word.toLowerCase()));
+  if (!(words(tex).match(/\p{L}{4,}/gu) ?? []).every((word) => all.includes(word.toLowerCase())))
+    return false;
+  // The same numbers and the same comparison, and no letter that is not there. What a command stands for is seen as a sign that TeX does not have.
+  const [source, shown] = [signs(words(tex)), signs(seen)];
+  for (const sign of new Set([
+    ...source.keys(),
+    ...[...shown.keys()].filter((one) => /[\d=]/.test(one)),
+  ]))
+    if (
+      /[\d=]/.test(sign)
+        ? source.get(sign) !== shown.get(sign)
+        : (source.get(sign) ?? 0) > (shown.get(sign) ?? 0)
+    )
+      return false;
+  return (tex.match(/\\[A-Za-z]+/g) ?? []).every((command) => {
+    const letter = GREEK[command.slice(1).toLowerCase().replace(/^var/, "")];
+    return letter === undefined || shown.has(letter);
+  });
 }
+
+/** How often each letter, number and sign of comparison stands in `text`, however it is written. */
+function signs(text: string): ReadonlyMap<string, number> {
+  const found = new Map<string, number>();
+  for (const [sign] of text.normalize("NFKC").matchAll(/[\p{L}\d=<>+]/gu)) {
+    const one = sign >= "Α" && sign <= "ω" ? sign.toLowerCase() : sign;
+    found.set(one, (found.get(one) ?? 0) + 1);
+  }
+  return found;
+}
+
+const GREEK: Readonly<Record<string, string>> = Object.fromEntries(
+  "alpha α beta β gamma γ delta δ epsilon ε zeta ζ eta η theta θ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π rho ρ sigma σ tau τ upsilon υ phi φ chi χ psi ψ omega ω"
+    .split(" ")
+    .flatMap((word, at, all) => (at % 2 === 0 ? [[word, all[at + 1] as string]] : [])),
+);
 
 /** A command can carry a word as well as a text can: only those of formulas are taken. */
 const isKnown = (tex: string) =>

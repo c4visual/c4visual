@@ -18,7 +18,7 @@ import {
 import { HtmlRefused } from "./refused";
 import { type HtmlLostCode, isMarkedText } from "./rules";
 import { isGone, showsText } from "./style";
-import { isPageText, lookAt, oneLine, seenElements, TextReader } from "./text";
+import { isPageText, lookAt, oneLine, seenElements, seenText, TextReader } from "./text";
 import type { Block, Inline } from "./tree";
 import { writeBlocks } from "./write";
 
@@ -160,7 +160,7 @@ function titled(
   const heading = blocks[at];
   // A MediaWiki has it outside of the article, where another heading may stand first.
   const above = first(document, (one) => attribute(one, "id") === "firstHeading" && !isGone(one));
-  const named = above === undefined ? "" : oneLine(textBelow(above, isPageText), most);
+  const named = above === undefined ? "" : oneLine(seenText(above, lookAt(above)), most);
   if (
     heading?.kind === "heading" &&
     (named === "" || named === oneLine(plainText(heading.inlines), most))

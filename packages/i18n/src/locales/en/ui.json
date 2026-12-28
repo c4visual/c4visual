@@ -6738,6 +6738,8 @@
       "loadError": "This could not be loaded.",
       "loading": "Loading …",
       "lost": {
+        "button_one": "{{number}} button left out",
+        "button_other": "{{number}} buttons left out",
         "chart_one": "{{number}} chart is missing",
         "chart_other": "{{number}} charts are missing",
         "drawing_one": "{{number}} drawing is missing",
@@ -6762,6 +6764,8 @@
         "picture-unreadable_other": "{{number}} unreadable pictures are missing",
         "scanned_one": "{{number}} page only as a picture",
         "scanned_other": "{{number}} pages only as a picture",
+        "strikethrough_one": "{{number}} crossed-out passage without its line",
+        "strikethrough_other": "{{number}} crossed-out passages without their line",
         "table-simplified_one": "{{number}} table simplified",
         "table-simplified_other": "{{number}} tables simplified",
         "unseen-text_one": "{{number}} place with invisible text left out",

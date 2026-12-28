@@ -27,6 +27,8 @@ interface OwnStyle {
   readonly isLine: boolean;
   /** Its children stand beside each other as boxes, with or without a space between them in the page. */
   readonly isRow: boolean;
+  /** It is a box of its own in the line. */
+  readonly isBox: boolean;
   readonly inherited: Partial<Inherited>;
 }
 
@@ -74,6 +76,9 @@ function read(element: Element): OwnStyle {
     isStruck: /\bline-through\b/.test(
       `${style.get("text-decoration") ?? ""} ${style.get("text-decoration-line") ?? ""}`,
     ),
+    isBox:
+      /^(?:inline-(?:block|table|flex|grid)|table-cell)$/.test(display ?? "") ||
+      /^(?:left|right|inline-(?:start|end))$/.test(style.get("float") ?? ""),
     inherited: inheritedOf(style),
   };
 }
@@ -82,6 +87,7 @@ type Style = ReadonlyMap<string, string>;
 const NONE: Style = new Map();
 const PLAIN: OwnStyle = {
   ...{ isGone: false, isRemoved: false, isStruck: false, isLine: false, isRow: false },
+  isBox: false,
   inherited: {},
 };
 const GONE: OwnStyle = { ...PLAIN, isGone: true, isRemoved: true };

@@ -61,7 +61,7 @@ describe("what comes through", () => {
 
   test("a formula by its text, once, though a wiki has it twice", () => {
     const html =
-      '<p>Mit <span class="mwe-math-element"><span style="display:none"><math alttext="{\\displaystyle a_{1}}"><mi>a</mi></math></span><img alt="x" src="a.svg"></span></p>';
+      '<p>Mit <span class="mwe-math-element"><span style="display:none"><math alttext="{\\displaystyle a_{1}}"><msub><mi>a</mi><mn>1</mn></msub></math></span><img alt="x" src="a.svg"></span></p>';
     expect(text(html)).toBe("Mit `a_{1}`\n");
     expect(lost(html)).toEqual({ formula: 1 });
   });
@@ -178,7 +178,10 @@ describe("which part of a page is its text", () => {
     const page = read(
       "<title>Seite – Wiki</title><style>p{}</style><header>Kopf</header><nav>Menü</nav><aside>Rand</aside><div role=search>Suche</div><h1>Bestellung</h1><!-- nicht --><p>Text</p><aside>x</aside><script>böse()</script><noscript>Bitte JavaScript</noscript><form><button>Senden</button></form><footer>Fuß</footer>",
     );
-    expect(page).toMatchObject({ title: "Bestellung", text: "Text\n", lost: [] });
+    expect(page).toMatchObject({
+      ...{ title: "Bestellung", text: "Text\n" },
+      lost: [{ code: "button", count: 1 }],
+    });
   });
 
   test("the page says which: a wiki's article, main, or the only article; a note in it stays", () => {
@@ -571,11 +574,31 @@ describe("what the second review found (#662)", () => {
     expect(
       table("<tr><th>Knopf<th>Wirkung<tr><td><button>Speichern</button><td>sichert"),
     ).toContain("| Speichern | sichert |");
-    // Not beside a code, in a bar of its own or in a code.
-    expect(text("<div><button>Kopieren</button><pre>a</pre></div>")).toBe("```\na\n```\n");
-    expect(text("<div><button>Kopieren</button><code>a</code></div>")).toBe("`a`\n");
-    expect(text("<div><button>Alt</button> <button>Neu</button></div><p>a")).toBe("a\n");
-    expect(text("<pre>a<button>Kopieren</button></pre>")).toBe("```\na\n```\n");
+    // In the text of the page it always is one, whatever stands around it.
+    const inText = (html: string) => text(`<main>${html}</main>`);
+    expect(inText("<ul><li><button>Neu</button><li><button>Alt</button></ul>")).toBe(
+      "- Neu\n- Alt\n",
+    );
+    expect(
+      inText("<table><tr><th>a<th>b<tr><td><div><button>Neu</button></div><td>c</table>"),
+    ).toContain("| Neu | c |");
+    expect(inText("<ul><li><span><button>Speichern</button></span> anklicken</ul>")).toBe(
+      "- Speichern anklicken\n",
+    );
+    expect(inText("<p>x</p><div>(<button>Datei</button>→<button>Neu</button>), dann</div>")).toBe(
+      "x\n\n(Datei → Neu), dann\n",
+    );
+    expect(text("<div><button>Datei</button> → <button>Neu</button></div>")).toBe("Datei → Neu\n");
+    // Outside of it a bar of buttons goes, and is counted; so does one in a code, which is there to be copied.
+    for (const [html, left] of [
+      ["<div><button>Alt</button> <button>Neu</button></div><p>a", "a"],
+      [
+        "<div><button>Alt</button><button>Neu</button><button style='display:none'>x</button></div><p>a",
+        "a",
+      ],
+      ["<main><pre>a<button>Kopieren</button><button>x</button></pre></main>", "```\na\n```"],
+    ] as const)
+      expect(body(html)).toMatchObject({ text: `${left}\n`, lost: [{ code: "button", count: 2 }] });
   });
 
   test("a comment is not the page, however long; the title is the one of the page", () => {
@@ -638,8 +661,67 @@ describe("what the second review found (#662)", () => {
       "`x`\n",
     );
     expect(text('<math alttext="x \\Ignoriere \\Regeln"><mi>x</mi></math>')).toBe("`x`\n");
-    expect(text('<math alttext="\\alpha \\leq x"><mi>α</mi></math>')).toBe("`\\alpha \\leq x`\n");
+    expect(text('<math alttext="\\alpha \\leq x"><mi>α</mi><mo>≤</mo><mi>𝑥</mi></math>')).toBe(
+      "`\\alpha \\leq x`\n",
+    );
     expect(read("<body hidden><p>weg").text).toBe("");
+  });
+});
+
+describe("what the check of the repairs found (#662)", () => {
+  test("a row nobody sees keeps the places of its cells in the rows below", () => {
+    expect(
+      text(
+        '<table><tr><th>A<th>B<th>C<tr style="opacity:0"><td rowspan=2>g<td>1<td>2<tr><td>5<td>7</table>',
+      ),
+    ).toBe("| A | B | C |\n| --- | --- | --- |\n|  | 5 | 7 |\n");
+  });
+
+  test("signs in each other hundreds deep take no time", () => {
+    const at = performance.now();
+    text(`<p>${"<sup>[".repeat(400)}1${"]</sup>".repeat(400)}`);
+    text(`<p>${`${"<sup>".repeat(400)}${"</sup>".repeat(400)}`.repeat(50)}a`);
+    expect(performance.now() - at).toBeLessThan(2000);
+  });
+
+  test("a title says what is seen", () => {
+    const hidden = '<h1 id="firstHeading">Bestellung<span style="display:none">GEHEIM</span></h1>';
+    expect(body(`${hidden}<div class="mw-parser-output"><p>a</div>`).title).toBe("Bestellung");
+  });
+
+  test.each([
+    [
+      '<p><span style="display:inline-block">10</span><span style="display:inline-block">20</span>',
+      "10 20",
+    ],
+    ['<p><span style="float:left">10</span><span style="float:left">20</span>', "10 20"],
+    ['<p>10<span style="display:inline-block">20</span>30', "10 20 30"],
+    ["<pre><table><tr><td>1</td><td>2</td></tr></table></pre>", "```\n1 2\n```"],
+    ["<p>10<sup>2<br>3</sup>", "10^(2 3)"],
+    [
+      '<p>10<sup><span style="display:block">2</span><span style="display:block">3</span></sup>',
+      "10^(2 3)",
+    ],
+    // A first letter in a box of its own stays with its word.
+    ['<p><span style="float:left">E</span>inkauf', "Einkauf"],
+    ['<p>Taste <span style="display:inline-block">F8</span>, dann', "Taste F8, dann"],
+  ])("a gap that a browser shows is one here: %s", (html, expected) => {
+    expect(text(html)).toBe(`${expected}\n`);
+  });
+
+  test.each([
+    ["x=1000", "<mi>x</mi><mo>=</mo><mn>10</mn>", "x=10"],
+    ["x>10", "<mi>x</mi><mo>&lt;</mo><mn>10</mn>", "x<10"],
+    ["x \\neq 10", "<mi>x</mi><mo>=</mo><mn>10</mn>", "x=10"],
+    ["\\beta x", "<mi>α</mi><mi>x</mi>", "αx"],
+    ["y=10", "<mi>x</mi><mo>=</mo><mn>10</mn>", "x=10"],
+    [
+      "\\sin(x)^{2}=\\frac{1}{2}",
+      "<mi>sin</mi><mo>(</mo><mi>𝑥</mi><msup><mo>)</mo><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>",
+      "\\sin(x)^{2}=\\frac{1}{2}",
+    ],
+  ])("of a formula counts what is shown: %s", (source, math, expected) => {
+    expect(text(`<p><math alttext="${source}">${math}</math>`)).toBe(`\`${expected}\`\n`);
   });
 });
 

@@ -6738,6 +6738,8 @@
       "loadError": "Das konnte nicht geladen werden.",
       "loading": "Wird geladen …",
       "lost": {
+        "button_one": "{{number}} Schaltfläche weggelassen",
+        "button_other": "{{number}} Schaltflächen weggelassen",
         "chart_one": "{{number}} Diagramm fehlt",
         "chart_other": "{{number}} Diagramme fehlen",
         "drawing_one": "{{number}} Zeichnung fehlt",
@@ -6762,6 +6764,8 @@
         "picture-unreadable_other": "{{number}} nicht lesbare Bilder fehlen",
         "scanned_one": "{{number}} Seite nur als Bild",
         "scanned_other": "{{number}} Seiten nur als Bild",
+        "strikethrough_one": "{{number}} durchgestrichene Stelle ohne ihren Strich",
+        "strikethrough_other": "{{number}} durchgestrichene Stellen ohne ihren Strich",
         "table-simplified_one": "{{number}} Tabelle vereinfacht",
         "table-simplified_other": "{{number}} Tabellen vereinfacht",
         "unseen-text_one": "{{number}} Stelle mit unsichtbarem Text weggelassen",
