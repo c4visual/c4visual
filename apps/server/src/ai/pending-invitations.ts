@@ -96,7 +96,7 @@ export async function createPendingInvitation(
         reason: settings?.enabled ? "missing_key" : "disabled",
       });
     const documents = input.documents ?? [];
-    if (documents.length > 0 && !settings.processFromDocumentsEnabled)
+    if (documents.length > 0 && !settings.processDraftsEnabled)
       throw new ApiProblem("service_unavailable", "Interviews about documents are unavailable", {
         reason: "documents_disabled",
       });

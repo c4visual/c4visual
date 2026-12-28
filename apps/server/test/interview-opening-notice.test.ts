@@ -211,7 +211,7 @@ test("the opening call sends exactly the notice's fields but answers and notes, 
     .where(eq(interviews.id, s.id));
   await s.server.db
     .update(aiSettings)
-    .set({ settings: { ...s.settings, processFromDocumentsEnabled: true } });
+    .set({ settings: { ...s.settings, processDraftsEnabled: true } });
   expect((await s.turn({ opening: true, locale: "de" })).kind).toBe("complete");
   const generation = s.provider.requests.filter((request) => request.path === "/v1/messages");
   expect(generation).toHaveLength(1);

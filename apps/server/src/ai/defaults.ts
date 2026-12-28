@@ -53,6 +53,5 @@ export function defaultAiSettings(model: string = DEFAULT_AI_MODEL): AiSettings 
     },
     // Value stream reports (ADR-0045): sized from the demo company's value streams.
     ...AI_REPORT_TOKEN_DEFAULTS,
-    processFromDocumentsEnabled: false,
   };
 }

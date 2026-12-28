@@ -46,8 +46,6 @@ const AI_SETTINGS_FIELDS = {
   reportTokenLimit: tokenLimit,
   /** Tokens all value stream reports of a UTC month may use together, within the monthly limit. */
   reportMonthlyTokenLimit: tokenLimit,
-  /** „Prozesse aus Anleitungen entwerfen“ (#579): an interview may start from documents. */
-  processFromDocumentsEnabled: z.boolean(),
 };
 const fitsLimits = (value: {
   readonly maxOutputTokens: number;
@@ -63,7 +61,6 @@ export const AiSettings = z
     ...AI_SETTINGS_FIELDS,
     reportTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
     reportMonthlyTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
-    processFromDocumentsEnabled: z.boolean().default(false),
   })
   .refine(fitsLimits, FITS_LIMITS);
 export type AiSettings = z.infer<typeof AiSettings>;

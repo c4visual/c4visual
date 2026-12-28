@@ -453,7 +453,7 @@ export class InterviewAgent {
         const row = current.session;
         if (
           !current.policy.enabled ||
-          (documents.length > 0 && !current.policy.processFromDocumentsEnabled) ||
+          (documents.length > 0 && !current.policy.processDraftsEnabled) ||
           current.interview.status !== "active" ||
           row.replanState !== "ready" ||
           row.generation !== cursor.fence.generation ||

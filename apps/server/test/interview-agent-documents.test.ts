@@ -63,8 +63,8 @@ const start = (locale: "de" | "en") =>
     .update(interviews)
     .set({ documents: ids(locale).map(key).sort() })
     .where(eq(interviews.id, s.id));
-const switched = (processFromDocumentsEnabled: boolean) =>
-  s.server.db.update(aiSettings).set({ settings: { ...s.settings, processFromDocumentsEnabled } });
+const switched = (processDraftsEnabled: boolean) =>
+  s.server.db.update(aiSettings).set({ settings: { ...s.settings, processDraftsEnabled } });
 beforeEach(async () => {
   bodies = [];
   script = () => scriptedEvents([]);

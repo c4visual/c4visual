@@ -137,7 +137,7 @@ const available = (
     throw new ApiProblem("service_unavailable", "Interview AI is unavailable", {
       reason: policy.enabled ? "missing_key" : "disabled",
     });
-  if (interview.documents.length > 0 && !policy.processFromDocumentsEnabled)
+  if (interview.documents.length > 0 && !policy.processDraftsEnabled)
     throw new ApiProblem("service_unavailable", "Interviews about documents are unavailable", {
       reason: "documents_disabled",
     });

@@ -96,7 +96,7 @@ export function registerInterviewSessionRoutes(
     const aiAvailable =
       availability.aiAvailable &&
       (current.interview.documents.length === 0 ||
-        availability.settings.processFromDocumentsEnabled);
+        availability.settings.processDraftsEnabled);
     const budget = row === null ? undefined : budgetState;
     return {
       invitation: invitationOut(current.interview),
