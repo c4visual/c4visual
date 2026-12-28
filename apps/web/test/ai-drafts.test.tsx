@@ -7,8 +7,8 @@ import type {
 } from "@c4visual/api-contract";
 import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { guardDrafts, memoryDraftAdapter } from "../src/lib/drafts";
 import {
   type ApiRequest,
@@ -20,6 +20,7 @@ import {
   session,
 } from "./helpers";
 import { proposal } from "./proposal-fixtures";
+import { TextWorker } from "./text-worker";
 
 const COMMIT = "2".repeat(40);
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -552,6 +553,55 @@ describe("the draft on the writing page", () => {
     expect(sent[0]?.body).toEqual({ texts: [{ document: "document:lager.scan", text: revised }] });
     // Exactly the text that is saved: the mark is found by its content.
     expect(JSON.stringify(sent[1]?.body)).toContain(JSON.stringify(revised).slice(1, -1));
+  });
+
+  test("where the reader of a text did not load, the draft and its notes are there, and nobody says that no point is open", async () => {
+    TextWorker.reset();
+    vi.stubGlobal("Worker", TextWorker);
+    try {
+      const { routes } = server({ draft: ready });
+      const { user } = await open(`${NEW}&draft=${ID}`, routes);
+      const panel = within(await screen.findByRole("region", { name: "Entwurf der KI" }));
+      const field = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Markdown" });
+      expect(field.value).toBe(RESULT.markdown);
+      expect(screen.getByText(/Ein Teil von C4visual wurde nicht geladen/)).toBeTruthy();
+      expect(panel.getByRole("row", { name: "alt.docx In Excel. Im ERP." })).toBeTruthy();
+      expect(document.querySelector("[data-open-points]")).toBeNull();
+      TextWorker.loads = true;
+      await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+      expect(await panel.findByText("1 Punkt ist noch offen.")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("read at the second try, a draft nobody touched is not written over what another tab corrected", async () => {
+    TextWorker.reset();
+    vi.stubGlobal("Worker", TextWorker);
+    try {
+      const adapter = memoryDraftAdapter();
+      const list = draftOf({
+        state: "ready",
+        files: [WORD],
+        // In another form than the app writes.
+        result: { ...RESULT, markdown: "* eins\n* zwei\n" },
+      });
+      const { user } = await open(`${NEW}&draft=${ID}`, server({ draft: list }).routes, {
+        drafts: guardDrafts(() => adapter),
+      });
+      await screen.findByText(/Ein Teil von C4visual wurde nicht geladen/);
+      TextWorker.loads = true;
+      await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+      const text = await screen.findByRole("textbox", { name: "Text des Dokuments" });
+      expect(within(text).getAllByRole("listitem")).toHaveLength(2);
+      // The page has taken over the text it can draw now.
+      await waitFor(() => expect(document.querySelector("[data-open-points]")).not.toBeNull());
+      // Going away writes what waits: here nothing does.
+      await act(async () => void window.dispatchEvent(new Event("pagehide")));
+      expect(adapter.size()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test("somebody changed the text since: the page asks, and nothing is overwritten", async () => {
