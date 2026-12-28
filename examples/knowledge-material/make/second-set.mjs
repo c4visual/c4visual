@@ -1,4 +1,4 @@
-// The second set for the PDF readers: twelve pages of the wiki that hold a table, printed in styles the
+// The second set for the PDF readers: the seven pages of the wiki that hold a table, printed in styles the
 // layout layer was not built on. Not committed: it is made on demand, with what should come out of each
 // file beside it (expected.json).
 //   plain   Chromium, serif, table without lines, headings hardly larger than the text
@@ -89,8 +89,7 @@ const STYLES = {
 const pages = readdirSync(WIKI, { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(".md"))
   .sort()
-  .filter((name) => readFileSync(path.join(WIKI, name), "utf8").includes("\n|"))
-  .slice(0, 12);
+  .filter((name) => readFileSync(path.join(WIKI, name), "utf8").includes("\n|"));
 const { chromium } = createRequire(path.join(ROOT, "apps/web/package.json"))("@playwright/test");
 const browser = await chromium.launch();
 const all = {};
