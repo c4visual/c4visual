@@ -50,9 +50,9 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **Memory does not grow with the pages:** at most nine are held, without their pixels. The sizes that make a heading come from forty pages spread over the file.
 - **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
 
-Measured on 2026-12-28. **Random tables with a known truth** (`random-tables.ts`, seeds 801 to 804, 4,000 files): no value in another row or below another head, no text missing, no two values in
-one sentence. As tables came 382 of 2,000 without tags and 747 of 1,000 with them; the others stay as printed. Runs with other seeds before it showed one kind that is left, about one file in some
-thousand: a long table without any line whose first column holds long texts looks like two columns of text, and is read as such.
+Measured on 2026-12-28. **Random tables with a known truth** (`random-tables.ts`, seeds 801 to 804 and 901 to 904, 5,000 files): no value in another row or below another head and no text
+missing; in one file two cells beside each other became one sentence. As tables came 486 of 2,500 without tags and 934 of 1,250 with them; the others stay as printed. Runs with other seeds before it
+showed what else is left, about one file in some thousand: a long table without any line whose first column holds long texts looks like two columns of text, and is read as such.
 On the 33 files of #658's second and third set 40 of 165 rows are tables, none wrong: most of their heads are not written as heads.
 A container with 1 GB and 2 processors reads 2,000 pages in 17 s with a peak of 312 MB; 260 pages with a large picture each (90 MB) took 54 s and 290 MB before the last changes.
 On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
