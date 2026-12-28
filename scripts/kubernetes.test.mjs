@@ -229,7 +229,8 @@ test(".env.example explains every key of the ConfigMap and the Secret, and only 
   // The image, its build identity and the published port belong to Compose alone.
   const composeOnly = ["C4V_IMAGE", "C4V_VERSION", "C4V_BIND_ADDRESS", "C4V_HTTP_PORT"];
   // So do the switch and the settings of the optional knowledge container (ADR-0053).
-  const others = example.filter((name) => !/^(?:COMPOSE_PROFILES$|C4V_KNOWLEDGE_)/.test(name));
+  const container = /^(?:COMPOSE_PROFILES|C4V_KNOWLEDGE_(?:TOKEN|TOKEN_FILE|IMAGE|MEMORY|CPUS))$/;
+  const others = example.filter((name) => !container.test(name));
   expect(others.filter((name) => !keys.includes(name)).sort()).toEqual([...composeOnly].sort());
   expect(keys.filter((name) => !example.includes(name))).toEqual([]);
 });

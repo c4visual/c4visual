@@ -74,12 +74,15 @@ export interface RouteDescriptor {
   readonly credential?: "knowledge";
 }
 
-/** A route of the knowledge container; `role` and `tokenScope` say that nobody else is meant. */
+/**
+ * A route of the knowledge container. Its credential is checked in place of `role` and `tokenScope`; were that ever lost,
+ * they would leave the route to an admin's session instead of opening it to everybody.
+ */
 const knowledgeJobRoute = <const P extends string>(url: P) =>
   ({
     method: "POST",
     url,
-    role: "public",
+    role: "admin",
     tokenScope: "none",
     credential: "knowledge",
   }) as const;

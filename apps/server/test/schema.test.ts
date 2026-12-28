@@ -57,6 +57,8 @@ describe("migrations", () => {
       "interview_submission_attempts",
       "interview_turns",
       "interviews",
+      "knowledge_container",
+      "knowledge_jobs",
       "local_accounts",
       "mail_cursor",
       "mail_outbox",

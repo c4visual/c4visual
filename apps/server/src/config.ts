@@ -851,7 +851,7 @@ const envSchema = z
           refuse(name, "email notifications");
         }
         // ADR-0053: nobody may bring anything in there, and the container has a way out of its own.
-        if (name.startsWith("C4V_KNOWLEDGE_")) refuse(name, "the knowledge container");
+        if (name.startsWith("C4V_KNOWLEDGE_TOKEN")) refuse(name, "the knowledge container");
       }
       if (env.C4V_GIT_HTTP === true) refuse("C4V_GIT_HTTP", "git over HTTP");
       if (env.C4V_MCP_OAUTH === true) refuse("C4V_MCP_OAUTH", "MCP sign-in");

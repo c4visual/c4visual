@@ -105,7 +105,7 @@ describe("the credential", () => {
     const others = [
       ...Object.values(API).map((route) => ({ ...route, url: route.path })),
       ...Object.values(ROUTES),
-    ].filter((route) => route.role !== "public");
+    ].filter((route) => route.role !== "public" && !("credential" in route));
     expect(others.length).toBeGreaterThan(100);
     for (const route of others) {
       const url = route.url.replace(/:[A-Za-z]+/g, "1").replace("*", "x");
