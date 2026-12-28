@@ -28,3 +28,8 @@ carry `process` and the read-only list metadata `processName` (the name on `main
 gone, left out without a process). A refused process is 404 `not_found` with `details.reason`
 from `INTERVIEW_PROCESS_REFUSALS` (`process_not_in_department`, `process_archived`); the routes'
 declared codes are unchanged. Tests: `test/interviews.test.ts`.
+
+**Documents (#579, ADR-0017 update 2026-12-28).** `InterviewDocuments` (1 to 10 `document:` keys, sorted, each once) in the three
+requests that make an interview, never beside `process`; `INTERVIEW_DOCUMENT_LIMITS` holds both limits. Responses carry
+`documents` as `{ document, name? }`, left out without any. The refusals are `INTERVIEW_DOCUMENT_REFUSALS` in `details.reason`.
+`interviewDocumentChoices` answers what a department offers, with the bytes that would be sent.

@@ -274,3 +274,33 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   characters in the cached fixed block, so the token limits stay.
 - **Tests:** `test/interview-agent-value-stream.test.ts` (the opening request carries the link in the
   excerpt and the line in the fixed block).
+
+## An interview from documents (#579, ADR-0017 update 2026-12-28)
+
+- **What is stored where.** `interviews.documents` and `interview_pending_invitations.documents` (migration
+  `0066_interview_documents`): the chosen `document:` keys, sorted, at most ten. `content.documents`
+  (`InterviewReadDocument`): key, name and content id of each text the conversation reads, written with the first
+  publication and never changed; also part of the frozen intent, so a recovery replays the same. The texts stand only in
+  the provider history's prefix and go with it when the content is pruned.
+- **`ai/interview-documents.ts`** says which documents may be chosen (`requireInterviewDocuments`, the reasons of
+  `INTERVIEW_DOCUMENT_REFUSALS`; `interviewDocumentChoices` for the route `interviewDocumentChoices`) and reads the texts at
+  the first call from the session's accepted base (`readInterviewDocuments`, through `ModelService.readBlobs` by content id).
+  Sizes are those of the text as it is sent (`documentTextForInterview`: a picture as its description). A document that is
+  gone, linked or without a text since the invitation is `found: false`, one that no longer fits `tooLong`: both are told.
+- **The switch.** `processDraftsEnabled` is checked in `createInvitation`, `createPendingInvitation` and in the session
+  store's `available` (begin, resume, claim, every turn check); `assertLive` reads it with every event. The review path does not
+  use `available`, so checking and sending work without it.
+- **Prompt.** Only with documents: a second fixed block (`DOCUMENTS_SYSTEM`), the part `INTERVIEW DOCUMENTS` in the context
+  block and `currentDepartment.documents` in the user message. Without them the request is what it was; the last test of
+  `interview-agent-documents.test.ts` holds that.
+- **The places (`ai/interview-document-links.ts`).** `setDocumentField` with `describes`, one per document, always the last
+  operations of the intent. A plan with a change takes them off, applies the change and puts them back: with the lines `main`
+  has (`withBaseLines`), without those whose step or process is gone. It plans once when every line still fits; a lost one
+  costs one or two more. A confirmed intent (`singleTask`) is never rearranged: one that no longer fits is refused, and the
+  replan of a resume settles it. `placeOf` maps an operation's place in the plan back to the one the caller counts.
+- **Points of the kind `document`** (`INTERVIEW_DOCUMENT_POINTS`) are part of `openPoints` and so of the result hash: that is what
+  asks for a new consent when a text changed on `main`. `step_gone` and `process_gone` stay until the document gets another
+  place, the other two are made anew by each plan. Within a turn the tools answer `droppedLinks`.
+- **Tests:** `interview-agent-documents.test.ts` (three texts to one proposal in both languages, the places, the refusals, a changed
+  and a removed document, the marks after the merge, the switch), `interview-invitation-documents.test.ts` (the choice, its limits,
+  an open interview, invitations), `interview-opening-notice.test.ts`; E2E `apps/web/e2e/interview/documents.spec.ts`.

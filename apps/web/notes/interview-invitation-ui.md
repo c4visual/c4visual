@@ -77,3 +77,14 @@ never as its key); the start screen adds the two passes (`processPasses`), the d
 item `noticeProcess` when the notice lists `process-context`. Tests:
 `test/interview-invitations.test.tsx`, `test/archive-process.test.tsx` (the menu),
 `test/interview-participant.test.tsx`, `test/interview-process-scope.test.ts`.
+
+**From documents (#579, ADR-0017, update 2026-12-28).** `process-from-documents.tsx` holds the button on the card „Ohne
+Prozess“ of „Anleitungen“ and its dialog. The button needs `main`, `Session.aiUses.processDrafts`, a mode that edits and a department
+of the person with a document that has a text and no `describes` line. The sizes come from `interviewDocumentChoices`; a
+document the server does not list cannot be chosen, and the dialog says why. A KeyUser's „Weiter zum Interview“ calls
+`startOwnInterview` with the keys; 409 `open_interview` names the open one. An Expert or admin goes to the invite dialog
+through `invite-link.ts` with `inviteDocuments` (a list of keys): it lists them instead of the process select, and another
+department clears them. `interview-documents.tsx` shows them in the lists (`DocumentsLine`), on the start page
+(`ParticipantDocuments`) and with their places beside the draft and in the summary (`InterviewDocumentPlaces`, from the preview's
+`documents`). Points of the kind `document` read through `interviewPointText`. Tests: `test/process-from-documents.test.tsx`,
+`test/interview-participant.test.tsx`.
