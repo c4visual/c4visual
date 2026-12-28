@@ -6830,6 +6830,10 @@
         "picture-animated_other": "{{number}} animated pictures are missing",
         "picture-missing_one": "{{number}} picture is missing",
         "picture-missing_other": "{{number}} pictures are missing",
+        "picture-no-licence_one": "{{number}} picture without a licence left out",
+        "picture-no-licence_other": "{{number}} pictures without a licence left out",
+        "picture-not-free_one": "{{number}} picture that is not free left out",
+        "picture-not-free_other": "{{number}} pictures that are not free left out",
         "picture-refused_one": "{{number}} blocked picture is missing",
         "picture-refused_other": "{{number}} blocked pictures are missing",
         "picture-too-large_one": "{{number}} picture that is too large is missing",
@@ -6949,6 +6953,7 @@
         "unreachable": "The site could not be reached, or it reported an error several times in a row."
       },
       "continue": "Go on reading",
+      "coversPictures": "The licence of the wiki ({{licence}}) also covers pictures that name none of their own",
       "error": {
         "busy": "Another site is being read already. Only one can be read at a time.",
         "container": "The knowledge container is not connected.",
@@ -6996,9 +7001,10 @@
       "pagesUnknown": "Not known, the site does not say",
       "pause": "Stop reading",
       "paused": "Stopped: {{start}}.",
+      "pictureHosts": "Pictures of this site may also lie here: {{hosts}}. This installation does not read from there, so they will be missing. An admin can allow it in C4V_KNOWLEDGE_HOSTS.",
       "pictures": "Read the pictures of the pages, too",
       "picturesHelp": "Pictures can have rights of their own. Check first whether the company may copy them.",
-      "picturesNotYet": "From a MediaWiki that is read over its interface no pictures come along yet, because each can have a licence of its own.",
+      "picturesUnknown": "This way does not show which rights the wiki names for a single picture. Pictures may come along that nobody may copy.",
       "read": "Read pages from the internet",
       "readNamed": "Read pages from the internet into “{{name}}”",
       "reading": "Reading {{start}}.",
@@ -7021,6 +7027,8 @@
       "wayPages": "Page by page, by the links and the map",
       "wikiPages": "This is a MediaWiki whose interface is not open. Its articles are read, without talk pages and translations.",
       "wikiPagesIn": "This is a MediaWiki whose interface is not open. Its articles in {{language}} are read, without talk pages and translations.",
+      "wikiPictures": "Pictures",
+      "wikiPicturesHelp": "Each picture comes with its licence and a link to its page in the wiki. Pictures without a licence are left out, and those the wiki marks as not free always are.",
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {

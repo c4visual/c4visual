@@ -121,13 +121,17 @@ export type MediaWikiLooked = z.infer<typeof MediaWikiLooked>;
 export const MediaWikiChoice = z.strictObject({
   nameSpaces: z.array(nameSpace).min(1).max(200),
   languages: z.array(languageCode).max(500),
+  /** Somebody has said that the licence of the wiki covers its pictures as well. Otherwise one that names no licence of its own is left out. */
+  coversPictures: z.boolean().default(false),
 });
 
 export type MediaWikiChoice = z.infer<typeof MediaWikiChoice>;
 
 /** How a MediaWiki is read. */
 export const MediaWikiRun = z.discriminatedUnion("way", [
-  MediaWikiChoice.extend({
+  MediaWikiChoice.omit({ coversPictures: true }).extend({
+    /** The licence of the wiki as the person saw it who said that it covers the pictures, too. Should the wiki name another one, nobody has said that of it. */
+    coveredBy: SiteLicence.nullable().default(null),
     ...{
       way: z.literal("interface"),
       interface: interfaceAddress,
@@ -140,6 +144,9 @@ export const MediaWikiRun = z.discriminatedUnion("way", [
 ]);
 
 export type MediaWikiRun = z.infer<typeof MediaWikiRun>;
+
+/** A host as `URL` writes it, with its port; only to be named to a person. */
+export const PictureHost = z.string().regex(/^[a-z0-9._:[\]-]{1,260}$/, "Expected a host");
 
 /** What the look before the start found. */
 export const KnowledgeSiteLooked = z.strictObject({
@@ -154,6 +161,8 @@ export const KnowledgeSiteLooked = z.strictObject({
   pause: z.number().min(1).max(3600),
   /** Whether the file with reservations of rights could be asked for; `false`: an error kept us from it. */
   reservations: z.boolean(),
+  /** Hosts where its pictures lie and which this install may not read from: these pictures will be missing. */
+  pictureHosts: z.array(PictureHost).max(10).default([]),
   /** Missing in a look of the version before. */
   mediaWiki: MediaWikiLooked.nullable().default(null),
 });

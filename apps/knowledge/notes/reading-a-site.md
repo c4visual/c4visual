@@ -23,7 +23,11 @@
 - **Nothing in an answer says where to ask next.** Addresses are made here, of the wiki's own path and a title (`articleAddress`), and that path has to be on the host of the start. An interface on another host is not asked.
 - **It says most errors with status 200:** busy (`maxlag`, `ratelimited`) is waited for once; three of any other in a row close the run, or an interface that closes in the middle would leave out all that is left.
 - **Page by page:** talk, users and files are left out by their names, translations when three languages stand below one title (`maybeArticles`); `Input/id` alone may be an article. Everything else says the page of itself. Its address is that of its title.
-- **Pictures over the interface are not read yet:** each may have a licence of its own.
+- **A picture over the interface needs a licence** (`MediaWiki.files`, `allowed` in `jobs/media-wiki.ts`). One question per article names its files with address, licence and page. A picture of the article is found by the name of its file (`fileNameIn`), and what is fetched is
+  the file whose licence was asked, never the address in the article. Not free: always out. A mark that cannot be understood counts as not free. No licence: out, unless somebody has said that the one of the wiki covers it. The reading keeps that licence (`coveredBy`), and when the wiki names another one by now it covers nothing. No name of a maker is asked for.
+  Shown as a small sign it comes in that size, by the address in the article, but only when that lies in the folder of this very file (`signOf`). Another page of a PDF is not read (`isPartOfFile`): the interface was asked for the first.
+  An address from the interface goes the way of any picture: allowed hosts only, and their own `robots.txt`. An article whose pictures could not be asked for comes without them; after three in a row nobody asks any more in this run.
+- **An update that asks only for changed articles (`only_changed`) sees no licence that changed later:** it changes no revision. Reading all anew does.
 
 **One way out.** Everything asked of a site goes through `WebClient.get`: pages, pictures, `robots.txt` and each redirect. `scripts/architecture.test.mjs` finds another way. Each request
 

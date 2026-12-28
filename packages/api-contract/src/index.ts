@@ -660,6 +660,7 @@ export {
   MediaWikiChoice,
   MediaWikiLooked,
   MediaWikiRun,
+  PictureHost,
   SITE_BATCH_LIMITS,
   SiteBatch,
   SiteLicence,

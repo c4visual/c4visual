@@ -6830,6 +6830,10 @@
         "picture-animated_other": "{{number}} animierte Bilder fehlen",
         "picture-missing_one": "{{number}} Bild fehlt",
         "picture-missing_other": "{{number}} Bilder fehlen",
+        "picture-no-licence_one": "{{number}} Bild ohne Lizenz weggelassen",
+        "picture-no-licence_other": "{{number}} Bilder ohne Lizenz weggelassen",
+        "picture-not-free_one": "{{number}} nicht freies Bild weggelassen",
+        "picture-not-free_other": "{{number}} nicht freie Bilder weggelassen",
         "picture-refused_one": "{{number}} gesperrtes Bild fehlt",
         "picture-refused_other": "{{number}} gesperrte Bilder fehlen",
         "picture-too-large_one": "{{number}} zu großes Bild fehlt",
@@ -6949,6 +6953,7 @@
         "unreachable": "Die Website war nicht zu erreichen, oder sie hat mehrmals hintereinander einen Fehler gemeldet."
       },
       "continue": "Weiterlesen",
+      "coversPictures": "Die Lizenz des Wikis ({{licence}}) gilt auch für Bilder, die keine eigene nennen",
       "error": {
         "busy": "Es wird schon eine andere Website gelesen. Es geht immer nur eine zur gleichen Zeit.",
         "container": "Der Wissens-Container ist nicht verbunden.",
@@ -6996,9 +7001,10 @@
       "pagesUnknown": "Nicht bekannt, die Website sagt es nicht",
       "pause": "Lesen anhalten",
       "paused": "Angehalten: {{start}}.",
+      "pictureHosts": "Bilder dieser Website können auch hier liegen: {{hosts}}. Von dort liest diese Installation nicht, also fehlen sie danach. Ein Admin kann das in C4V_KNOWLEDGE_HOSTS erlauben.",
       "pictures": "Auch die Bilder der Seiten lesen",
       "picturesHelp": "Bilder können eigene Rechte haben. Prüfen Sie vorher, ob das Unternehmen sie kopieren darf.",
-      "picturesNotYet": "Bei einem MediaWiki, das über seine Schnittstelle gelesen wird, kommen noch keine Bilder mit, weil jedes eine eigene Lizenz haben kann.",
+      "picturesUnknown": "Auf diesem Weg ist nicht zu sehen, welche Rechte das Wiki für ein einzelnes Bild nennt. Es können Bilder mitkommen, die niemand kopieren darf.",
       "read": "Seiten aus dem Internet lesen",
       "readNamed": "Seiten aus dem Internet in „{{name}}“ lesen",
       "reading": "Gelesen wird {{start}}.",
@@ -7021,6 +7027,8 @@
       "wayPages": "Seite für Seite, über die Links und die Übersicht",
       "wikiPages": "Das ist ein MediaWiki, dessen Schnittstelle nicht offen ist. Gelesen werden seine Artikel, ohne Diskussionen und Übersetzungen.",
       "wikiPagesIn": "Das ist ein MediaWiki, dessen Schnittstelle nicht offen ist. Gelesen werden seine Artikel auf {{language}}, ohne Diskussionen und Übersetzungen.",
+      "wikiPictures": "Bilder",
+      "wikiPicturesHelp": "Jedes Bild kommt mit seiner Lizenz und einem Link zu seiner Seite im Wiki. Bilder ohne Lizenz bleiben weg, und solche, die das Wiki als nicht frei kennzeichnet, immer.",
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {

@@ -12,7 +12,26 @@ export interface InventedArticle {
   readonly html?: string;
   /** It only leads to this title. */
   readonly redirect?: string;
+  /** Names of the files it shows. */
+  readonly files?: readonly string[];
 }
+
+export interface InventedFile {
+  /** `Maske_1.png`. */
+  readonly name: string;
+  /** What the wiki says about it, by the names of the interface; without any the interface gives an empty list. */
+  readonly about?: Readonly<Record<string, unknown>>;
+  /** In a common store on another host. */
+  readonly store?: string;
+  /** Instead of the address where it lies. */
+  readonly liesAt?: string;
+  /** Default: its name. */
+  readonly bytes?: Buffer;
+}
+
+/** How an article shows a file: small, and with a link to its page. */
+export const shows = (name: string, store = "") =>
+  `<span typeof="mw:File"><a href="/wiki/Datei:${name}"><img src="${store === "" ? "" : `//${store}`}/images/thumb/a/ab/${name}/300px-${name}" alt="Maske" width="300" height="200"></a></span>`;
 
 export interface InventedMediaWiki {
   readonly host?: string;
@@ -21,6 +40,7 @@ export interface InventedMediaWiki {
   readonly atOnce?: number;
   readonly articlePath?: string;
   readonly licence?: { readonly url: string; readonly text: string };
+  readonly files?: readonly InventedFile[];
 }
 
 const NAME_SPACES = [
@@ -47,6 +67,7 @@ export function inventedMediaWiki({
   atOnce = 500,
   articlePath = "/wiki/$1",
   licence = { url: "https://licence.example.com/by-sa", text: "CC BY-SA 4.0" },
+  files = [],
 }: InventedMediaWiki) {
   const origin = `https://${host}`;
   const nameOf = (title: string) => title.replaceAll(" ", "_");
@@ -76,7 +97,7 @@ export function inventedMediaWiki({
         },
       });
     }
-    if (asked.get("meta") === "siteinfo")
+    if (asked.get("meta")?.split("|").includes("siteinfo"))
       return say({
         batchcomplete: true,
         query: {
@@ -88,8 +109,45 @@ export function inventedMediaWiki({
             NAME_SPACES.map(([id, name, content = false]) => [id, { id, name, content }]),
           ),
           rightsinfo: licence,
+          repos: [
+            { name: "local", url: "/images", thumbUrl: "/images/thumb" },
+            ...[...new Set(files.flatMap(({ store }) => store ?? []))].map((store) => ({
+              ...{ name: "shared", url: `//${store}/images`, thumbUrl: `//${store}/images/thumb` },
+            })),
+          ],
         },
       });
+    if (asked.get("generator") === "images") {
+      const article = articles.find(({ id }) => id === Number(asked.get("pageids")));
+      const names = article?.files ?? [];
+      const at = Number(asked.get("gimcontinue") ?? 0);
+      const shown = names.slice(at, at + atOnce);
+      const pages = shown.map((name) => {
+        const title = `Datei:${name.replaceAll("_", " ")}`;
+        const file = files.find((one) => one.name === name);
+        if (file === undefined) return { ns: 6, title, missing: true };
+        const { about, store = "" } = file;
+        const from = store === "" ? origin : `https://${store}`;
+        const value = Object.entries(about ?? {}).map(([key, one]) => [key, { value: one }]);
+        return {
+          ...{ ns: 6, title, imagerepository: store === "" ? "local" : "shared" },
+          imageinfo: [
+            {
+              thumburl: file.liesAt ?? `${from}/images/thumb/a/ab/${name}/1280px-${name}`,
+              url: `${from}/images/a/ab/${name}`,
+              descriptionurl: `${from}/wiki/Datei:${name}`,
+              extmetadata: about === undefined ? [] : Object.fromEntries(value),
+            },
+          ],
+        };
+      });
+      return say({
+        ...(at + atOnce < names.length
+          ? { continue: { gimcontinue: String(at + atOnce), continue: "gimcontinue||" } }
+          : {}),
+        ...(pages.length === 0 ? {} : { query: { pages } }),
+      });
+    }
     // As the real one answers it.
     if (asked.get("gapfilterredir") !== "nonredirects") return fails("params");
     const nameSpace = Number(asked.get("gapnamespace"));
@@ -148,6 +206,11 @@ export function inventedMediaWiki({
   return (url: string): Answer | undefined => {
     const { pathname, searchParams } = new URL(url, origin);
     if (pathname === API) return api(searchParams);
+    const [, name] = /^\/images\/thumb\/a\/ab\/([^/]+)\/\d+px-[^/]+$/.exec(pathname) ?? [];
+    if (name !== undefined) {
+      const { bytes = name } = files.find((one) => one.name === name) ?? {};
+      return { headers: { "content-type": "image/png" }, body: bytes };
+    }
     const [before = ""] = articlePath.split("$1");
     if (!before.includes("?") && pathname.startsWith(before))
       return page(decodeURIComponent(pathname.slice(before.length)));

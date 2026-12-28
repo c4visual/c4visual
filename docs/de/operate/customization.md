@@ -179,7 +179,12 @@ Quelle der Art „Wiki“ an und beantwortet ihre beiden Fragen. Dann fragt „S
 dauert, welche Lizenz sie nennt und ob sie das Lesen überhaupt erlaubt. Erst dann lässt es sich starten. Gelesen werden diese Seite und alles, was in ihrem Ordner liegt, ohne Adressen mit einem Fragezeichen.
 Bei einem MediaWiki sind es alle Artikel, wo immer Sie beginnen: Lässt das Wiki Programme seine Schnittstelle fragen, wählen Sie vor dem Start seine Bereiche (Namensräume) und Übersetzungen; sonst werden seine Artikel Seite für Seite gelesen, ohne Diskussionen und
 Übersetzungen, und ein Link, der über eine Weiterleitung des Wikis geht, bleibt einfacher Text.
-Es geht im Hintergrund weiter; die Karte der Quelle zeigt, wie viele Seiten noch auf der Liste stehen, mit „Lesen anhalten“ und „Weiterlesen“. Das Ergebnis ist ein vorbereiteter Stand, den nur Experten und Admins
+
+**Bilder kommen nur mit, wenn Sie es wünschen.** Prüfen Sie vorher, ob das Unternehmen sie kopieren darf. Bei einem MediaWiki, das über seine Schnittstelle gefragt wird, steht unter jedem Bild seine eigene Lizenz, als Link zu seiner Seite im Wiki, die auch nennt, von wem es ist.
+Bilder ohne Lizenz bleiben weg, es sei denn, Sie sagen vor dem Start, dass die Lizenz des Wikis auch für sie gilt (das zählt nicht mehr, sobald das Wiki eine andere nennt); solche, die das Wiki als nicht frei kennzeichnet, bleiben immer weg. Jede Seite sagt, wie viele fehlen und warum. Seite für Seite und bei jeder anderen Website ist nicht zu sehen, welche Rechte an einem einzelnen Bild bestehen.
+Oft liegen Bilder auf einem anderen Host; der Blick auf die Website nennt die, die ein Admin nicht erlaubt hat.
+
+Das Lesen geht im Hintergrund weiter; die Karte der Quelle zeigt, wie viele Seiten noch auf der Liste stehen, mit „Lesen anhalten“ und „Weiterlesen“. Das Ergebnis ist ein vorbereiteter Stand, den nur Experten und Admins
 sehen, bis jemand von ihnen ihn verwendet.
 
 Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
