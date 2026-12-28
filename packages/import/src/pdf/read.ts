@@ -30,6 +30,8 @@ import { writePage } from "./write";
 export type PdfLost =
   | "table-printed"
   | "table-simplified"
+  /** The page can be read in another way, too: whoever reads it has to look at the original. */
+  | "layout-doubtful"
   | "drawing"
   | "unseen-text"
   | "scanned"
@@ -153,6 +155,7 @@ async function readPages(
         ...drawn,
         texts: withScripts(clean(drawn.texts)),
         unseen: clean(drawn.unseen),
+        recognised: clean(drawn.recognised),
       };
       return { page, drawing, left: tooLarge() };
     };
@@ -267,13 +270,13 @@ const around = (boxes: readonly Box[]): Box => [
 function isScan(
   { covered }: PageDrawing,
   texts: readonly TextPiece[],
-  hidden: readonly TextPiece[],
+  recognised: readonly TextPiece[],
 ): boolean {
   if (covered <= SCAN.covered) return false;
   const letters = lettersIn(texts);
   return (
     letters < SCAN.letters ||
-    lettersIn(hidden) > Math.max(letters, SCAN.letters) ||
+    lettersIn(recognised) > Math.max(letters, SCAN.letters) ||
     (covered > SCAN.whole && linesOf(runsOf(texts)).length < 3)
   );
 }
@@ -286,7 +289,7 @@ async function picturesOf(
 ): Promise<HeldPicture[]> {
   const load = (id: string) => objectOf<Pixels>(page, id);
   // A scanned page comes as one picture, whatever it is made of.
-  const isWhole = isScan(drawing, drawing.texts, drawing.unseen);
+  const isWhole = isScan(drawing, drawing.texts, drawing.recognised);
   const groups = isWhole ? [[...drawing.pictures]] : groupsOf(drawing.pictures);
   const all: HeldPicture[] = [];
   for (const group of groups) {
@@ -297,16 +300,22 @@ async function picturesOf(
     // What several pages use has the same name on all of them.
     const names = group.map(({ source }) => (typeof source === "string" ? source : ""));
     const isShared = names.every((name) => name.startsWith("g_"));
-    const key = `${names.join()} ${box.map(Math.round).join()}`;
+    const over = (drawing.bars ?? []).filter(
+      ({ box: [x0, y0, x1, y1], at }) =>
+        at > first.at && x0 < box[2] && x1 > box[0] && y0 < box[3] && y1 > box[1],
+    );
+    const key = `${names.join()} ${[box, ...over.map((bar) => bar.box)].flat().map(Math.round).join()}`;
     let made: Made;
     if (options.take !== undefined) {
       made =
         isShared && known.has(key)
           ? known.get(key)
-          : await pictureOf(group, box, load, {
-              dpi: isWhole ? SCAN_DPI : Number.POSITIVE_INFINITY,
-              ...{ most: PICTURE_MOST, bytes: PICTURE_BYTES },
-            });
+          : drawing.bars === null
+            ? undefined
+            : await pictureOf(group, over, box, load, {
+                dpi: isWhole ? SCAN_DPI : Number.POSITIVE_INFINITY,
+                ...{ most: PICTURE_MOST, bytes: PICTURE_BYTES },
+              });
       if (isShared && known.size < 100) known.set(key, made);
     }
     all.push({ box, mark: first.mark, made, key });
@@ -321,6 +330,8 @@ interface EdgeText {
   readonly keys: readonly string[];
   /** As many texts beside each other as the lines below have: it may be the head of a table that goes on. */
   readonly isHead: boolean;
+  /** One of the rows of a table, so it stays, however many pages show the same value there. */
+  readonly isRow: boolean;
 }
 
 const isAtEdge = ({ y }: { readonly y: number }, height: number, edge = EDGE) =>
@@ -340,6 +351,7 @@ function edgeTexts(
   const isInGrid = ({ x, y }: Run) =>
     grids.some(({ box: [x0, y0, x1, y1] }) => x > x0 && x < x1 && y > y0 && y < y1);
   const above = apartFromText(lines);
+  const rows = new Set([...rowsAtEdge(lines), ...rowsAtEdge([...lines].reverse())]);
   const heads = new Set(above.filter((line) => isLikeHead(line, lines.slice(above.length))).flat());
   return [...above, ...apartFromText([...lines].reverse())]
     .flat()
@@ -350,7 +362,7 @@ function edgeTexts(
       const numbers = [...text.matchAll(/(?<![\p{L}\d.,-])\d{1,6}(?![\p{L}\d.,-])/gu)].slice(0, 5);
       return {
         run,
-        isHead: heads.has(run),
+        ...{ isHead: heads.has(run), isRow: rows.has(run) },
         keys: [
           `${place} ${text}`,
           ...numbers.map(
@@ -376,6 +388,33 @@ function isLikeHead(line: readonly Run[], below: readonly (readonly Run[])[]): b
     end = Math.max(end, run.end);
   }
   return columns === line.length;
+}
+
+/**
+ * The texts at the edge that are values of a table: "1" and "Stk" stand in the last row of every page and are no footer. A row stands as far from the next line
+ * as rows do, with two texts at least above or below others; and a single value stands elsewhere in its column, too.
+ */
+function rowsAtEdge(lines: readonly (readonly Run[])[]): Run[] {
+  const yOf = (at: number) => lines[at]?.[0]?.y ?? 0;
+  const isBelow = (one: Run, other: Run) =>
+    [one.x - other.x, one.end - other.end, (one.x + one.end - other.x - other.end) / 2].some(
+      (by) => Math.abs(by) < 1.5,
+    );
+  return lines.slice(0, 6).flatMap((line, at) => {
+    const others = lines.slice(at + 1);
+    const steps = others
+      .slice(1, 8)
+      .map((_, one) => Math.abs(yOf(at + 1 + one) - yOf(at + 2 + one)));
+    const isNear = Math.abs(yOf(at) - yOf(at + 1)) <= 1.15 * Math.max(0, ...steps);
+    // One line like it may be the other edge of the page.
+    const rows = others
+      .slice(0, 12)
+      .filter((row) => line.filter((run) => row.some((other) => isBelow(run, other))).length > 1);
+    if (isNear && rows.length > 1) return [...line];
+    return line.filter(({ text, x }) =>
+      others.some((row) => row.some((run) => run.text === text && Math.abs(run.x - x) < 1.5)),
+    );
+  });
 }
 
 /**
@@ -420,7 +459,15 @@ async function textOfPage(
     near.flatMap(({ edges }) => edges.flatMap(({ keys, isHead }) => (isHead ? [] : keys))),
   );
   for (const key of [...runningKeys]) if (!others.has(key)) runningKeys.delete(key);
-  const running = own.edges.filter(({ keys }) => keys.some((key) => runningKeys.has(key)));
+  const repeated = own.edges.filter(({ keys }) => keys.some((key) => runningKeys.has(key)));
+  const running = repeated.filter(({ isRow }) => !isRow);
+  // A whole line that repeats and stands like a row may be either.
+  const isEdgeDoubtful = [
+    ...Map.groupBy(
+      own.edges.filter(({ isRow }) => isRow),
+      ({ run }) => run.y,
+    ).values(),
+  ].some((line) => line.length > 1 && line.every((edge) => repeated.includes(edge)));
   // Only the text that repeats itself: beside it, on the same line, may stand something that does not.
   const isRunning = ({ y, x, end, turned }: TextPiece) =>
     !turned &&
@@ -439,21 +486,22 @@ async function textOfPage(
   const lose = (code: PdfLost, count: number) => {
     if (count > 0) lost[code] = (lost[code] ?? 0) + count;
   };
-  const hidden = drawing.unseen.filter((piece) => piece.text.trim() !== "");
-  const isScanned = isScan(drawing, texts, hidden);
+  const isScanned = isScan(drawing, texts, drawing.recognised);
   let read = texts;
   let recognised: PdfBlock[] = [];
   if (isScanned) {
     lose("scanned", 1);
-    // A scanner has read the letters itself and laid them below the picture.
-    if (lettersIn(hidden) >= SCAN.letters) {
+    // A scanner has read the letters itself and laid them below the picture. Anything else below it somebody has covered.
+    if (lettersIn(drawing.recognised) >= SCAN.letters) {
       lose("recognised-text", 1);
       // Neither headings nor tables: the picture shows them, and the letters are not certain.
-      recognised = isGarbled(hidden)
+      recognised = isGarbled(drawing.recognised)
         ? []
-        : inOwnOrder(hidden, true).map((text) => ({ kind: "paragraph", text }));
+        : inOwnOrder(drawing.recognised, true).map((text) => ({ kind: "paragraph", text }));
     }
-  } else lose("unseen-text", linesOf(runsOf(hidden)).length);
+  }
+  const hidden = isScanned ? drawing.unseen : [...drawing.unseen, ...drawing.recognised];
+  lose("unseen-text", linesOf(runsOf(hidden)).length);
   if (isGarbled(read)) {
     lose("unreadable-text", 1);
     read = [];
@@ -496,6 +544,7 @@ async function textOfPage(
   lose("picture-reduced", shown.filter(({ made }) => made?.reduced).length);
   lose("picture-too-large", own.tooLarge);
   lose("table-simplified", tagged?.simplified ?? 0);
+  lose("layout-doubtful", isEdgeDoubtful || blocks.some(({ isDoubtful }) => isDoubtful) ? 1 : 0);
   lose("table-printed", blocks.filter(({ kind }) => kind === "printed").length);
   const { height } = drawing;
   const curves = drawing.shapes.filter(

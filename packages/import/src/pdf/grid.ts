@@ -190,43 +190,61 @@ function readGrid(
 }
 
 /**
- * Whether a drawn row holds several: nobody can say then which value belongs to which name. As many lines in its first cell as in another one, each beside
- * the other; a line left empty between two others; or two cells whose lines end before they are full.
+ * Whether a drawn row may hold several: nobody can say then which value belongs to which name. Lines drawn around groups of rows look the same as those around
+ * single ones, and a missing value leaves no trace. So a cell with several lines is one text only when that is proven.
  */
 function hasHiddenRows(
   cells: readonly (readonly number[])[],
   texts: readonly (readonly Run[])[],
   xs: readonly number[],
 ): boolean {
-  return cells.some((row) => {
-    const all = [...new Set(row)].map((cell) => ({
-      lines: linesOf([...(texts[cell] ?? [])].sort((a, b) => b.y - a.y)),
-      width: (xs[row.lastIndexOf(cell) + 1] ?? 0) - (xs[row.indexOf(cell)] ?? 0),
-      left: xs[row.indexOf(cell)] ?? 0,
-    }));
-    const heights = all.map(({ lines }) => lines.map((line) => line[0]?.y ?? 0));
-    const [first = [], ...others] = heights;
-    const isBeside =
-      first.length > 1 &&
-      others.some(
-        (other) =>
-          other.length === first.length &&
-          other.every((y, at) => Math.abs(y - (first[at] as number)) < 1),
-      );
-    const several = all.filter(({ lines }) => lines.length > 1);
-    if (several.length < 2) return false;
-    const steps = heights.flatMap((own) => own.slice(1).map((y, at) => (own[at] as number) - y));
-    const hasEmptyLine = Math.max(...steps) > 1.6 * Math.min(...steps);
-    const broken = several.filter(({ lines, width, left }) => {
+  return cells.some((row, at) => {
+    // Values of one row stand level, whether at its top, middle or bottom. A cell that reaches over several rows stands where it likes.
+    const heights = [...new Set(row)].flatMap((cell) => {
+      const isTall = [cells[at - 1], cells[at + 1]].some((other) => other?.includes(cell));
+      const own = texts[cell] ?? [];
+      const [first] = own;
+      return isTall || first === undefined || linesOf(own).length > 1 ? [] : [first];
+    });
+    if (heights.some((run) => Math.abs(run.y - (heights[0]?.y ?? 0)) > 0.5 * run.size)) return true;
+    return [...new Set(row)].some((cell) => {
+      const lines = linesOf([...(texts[cell] ?? [])].sort((a, b) => b.y - a.y));
+      if (lines.length < 2) return false;
+      const steps = lines.slice(1).map((line, at) => (lines[at]?.[0]?.y ?? 0) - (line[0]?.y ?? 0));
+      if (Math.max(...steps) > 1.6 * Math.min(...steps)) return true;
+      const [left, right] = [xs[row.indexOf(cell)] ?? 0, xs[row.lastIndexOf(cell) + 1] ?? 0];
       const runs = lines.flat();
       const space = Math.min(
         ...runs.map(({ x }) => x - left),
-        ...runs.map(({ end }) => left + width - end),
+        ...runs.map(({ end }) => right - end),
       );
-      return !areWrapped(lines, width - 2 * Math.max(0, space));
+      return !isOneText(lines, right - left - 2 * Math.max(0, space));
     });
-    return isBeside || hasEmptyLine || broken.length > 1;
   });
+}
+
+/** Words no entry of a table ends with, German and English. "Ventil zu" and "Motor aus" are whole entries. */
+const GOES_ON =
+  /(?:^|\s)(?:und|oder|der|die|das|den|dem|des|eine|einen|einem|einer|eines|im|am|beim|bei|mit|von|vom|zum|zur|f\u00fcr|fuer|als|wie|bis|sowie|dass|wenn|the|a|of|and|or|with|for|from|by|to)$/i;
+
+/**
+ * Whether lines below each other are one text that goes on, by its words and by its room: no line has room for the first word of the next one, and at half of
+ * the ends at least the words themselves say that more comes.
+ */
+export function isOneText(lines: readonly (readonly Run[])[], width: number): boolean {
+  if (!areWrapped(lines, width)) return false;
+  const texts = lines.map((line) => line.map(({ text }) => text.trim()).join(" "));
+  // Where names are written small, a small letter says nothing.
+  const startsLarge = !/^\p{Ll}/u.test(texts[0] ?? "");
+  const proven = texts.slice(1).filter((next, at) => {
+    const before = texts[at] ?? "";
+    return (
+      /[\p{L}\d][-\u2010]$|[,(/&+]$/u.test(before) ||
+      GOES_ON.test(before) ||
+      (startsLarge && /\s/.test(before) && /^\p{Ll}+(?![\p{L}\d_-])/u.test(next))
+    );
+  });
+  return 2 * proven.length >= lines.length - 1;
 }
 
 /** Whether each line ends where the first word of the next one has no room in `width`. */

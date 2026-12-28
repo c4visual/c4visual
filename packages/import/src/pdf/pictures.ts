@@ -1,6 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { getResolvedPDFJS } from "unpdf";
-import type { Box, DrawnPicture, Matrix, Pixels } from "./drawing";
+import type { Bar, Box, DrawnPicture, Matrix, Pixels } from "./drawing";
+import { common, type Shape, stretches } from "./shape";
 
 // Pictures of a page as PNG. What a page shows as one picture is often several in the file: a scanner cuts a page into strips, or
 // lays the letters as a mask over a rough background. So a part of the page is put together from everything drawn there.
@@ -18,12 +19,14 @@ type Look = (x: number, y: number, into: Uint8Array) => void;
 const POINTS_PER_INCH = 72;
 
 /**
- * The part `box` of a page as PNG, from the pictures drawn there in their order. `dpi`: its most dots per inch; it never gets more pixels than
+ * The part `box` of a page as PNG, from the pictures drawn there in their order and what covers them. `dpi`: its most dots per inch; it never gets more pixels than
  * the pictures have, nor more than `most` along its longer side, and it is made smaller until it has no more than `bytes`. `reduced`: it has
  * clearly fewer than the original.
  */
 export async function pictureOf(
   pictures: readonly DrawnPicture[],
+  /** Drawn over them: whoever covers a part of a picture does not want it to be seen. */
+  bars: readonly Bar[],
   box: Box,
   load: (id: string) => Promise<Pixels | undefined>,
   limits: { readonly dpi: number; readonly most: number; readonly bytes: number },
@@ -53,8 +56,13 @@ export async function pictureOf(
       height: Math.max(1, Math.round(height * scale)),
     };
     const data = new Uint8Array(canvas.width * canvas.height * 3).fill(255);
-    for (const { picture, pixels, look } of parts)
+    let done = 0;
+    for (const { picture, pixels, look } of parts) {
+      for (; (bars[done]?.at ?? Infinity) < picture.at; done++)
+        cover(canvas, data, box, scale, bars[done] as Bar);
       draw(canvas, data, box, scale, picture, pixels, look);
+    }
+    for (; done < bars.length; done++) cover(canvas, data, box, scale, bars[done] as Bar);
     const file = png(canvas, data);
     if (file.length <= limits.bytes) return { png: file, reduced: scale < 0.9 * finest };
     // The size grows with the square of the scale; a little less, so that the next one fits.
@@ -67,6 +75,49 @@ function inverse([a, b, c, d, e, f]: Matrix): Matrix | undefined {
   const by = a * d - b * c;
   if (Math.abs(by) < 1e-9) return undefined;
   return [d / by, -b / by, -c / by, a / by, (c * f - d * e) / by, (b * e - a * f) / by];
+}
+
+/** The stretches of a level line that are left of a box by what cuts it; `undefined`: nothing does. */
+function insideOf(
+  clips: readonly (Shape | undefined)[],
+  [x0, , x1]: Box,
+  y: number,
+): readonly number[] | undefined {
+  let inside: readonly number[] | undefined;
+  for (const clip of clips)
+    if (clip !== undefined) inside = common(inside ?? [x0, x1], stretches(clip, y));
+  return inside;
+}
+
+function isWithin(stretches: readonly number[], x: number): boolean {
+  for (let at = 0; at + 1 < stretches.length; at += 2)
+    if (x >= (stretches[at] as number) && x <= (stretches[at + 1] as number)) return true;
+  return false;
+}
+
+/** Lays something over the canvas. A point it covers in part is covered. */
+function cover({ width, height }: Canvas, data: Uint8Array, box: Box, scale: number, bar: Bar) {
+  const { box: own, shape, clips, colour } = bar;
+  const top = Math.max(0, Math.floor((box[3] - own[3]) * scale));
+  const bottom = Math.min(height, Math.ceil((box[3] - own[1]) * scale));
+  for (let row = top; row < bottom; row++) {
+    // Its first and last line may lie beside the middle of a row.
+    const y = Math.min(own[3] - 1e-3, Math.max(own[1] + 1e-3, box[3] - (row + 0.5) / scale));
+    const inside = insideOf([shape?.isBox ? undefined : shape, ...clips], own, y) ?? [
+      own[0],
+      own[2],
+    ];
+    for (let at = 0; at + 1 < inside.length; at += 2) {
+      const first = Math.max(0, Math.floor(((inside[at] as number) - box[0]) * scale));
+      const last = Math.min(width, Math.ceil(((inside[at + 1] as number) - box[0]) * scale));
+      for (let column = first; column < last; column++) {
+        const place = (row * width + column) * 3;
+        data[place] = colour >> 16;
+        data[place + 1] = (colour >> 8) & 255;
+        data[place + 2] = colour & 255;
+      }
+    }
+  }
 }
 
 /** Draws one picture: each point of the canvas is the mean of the pixels that fall into it. */
@@ -101,7 +152,9 @@ function draw(
   const bottom = Math.min(height, Math.ceil((box[3] - picture.box[1]) * scale));
   const one = new Uint8Array(4);
   for (let row = top; row < bottom; row++) {
+    const inside = insideOf(picture.clips, picture.box, box[3] - (row + 0.5) / scale);
     for (let column = first; column < last; column++) {
+      if (inside !== undefined && !isWithin(inside, box[0] + (column + 0.5) / scale)) continue;
       let [red, green, blue, covers] = [0, 0, 0, 0];
       for (let i = 0; i < samples; i++) {
         const y = box[3] - (row + (i + 0.5) / samples) / scale;

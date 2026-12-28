@@ -366,6 +366,8 @@ function tableOf(
     extentOf(whole.map((row) => row[at]?.pieces ?? [])),
   );
   const table: string[][] = [];
+  /** The cells each text of a row comes from. */
+  const sources: (readonly (Cell | undefined)[])[] = [];
   let above: readonly (Cell | undefined)[] = [];
   for (const row of filled) {
     const placed = row.length === width ? row : placedIn(spans, row);
@@ -385,6 +387,7 @@ function tableOf(
     }
     table.push(texts);
     above = placed.map((cell, at) => cell ?? above[at]);
+    sources.push(above);
   }
   if (!top.some(({ isHead }) => isHead)) {
     // A page that goes on with a table begins with a row like any other.
@@ -393,9 +396,49 @@ function tableOf(
     const head =
       headAbove(top, spans, decoration) ??
       (isProven(own, others) ? undefined : Array.from({ length: width }, () => ""));
-    if (head !== undefined) table.unshift(head);
+    if (head !== undefined) {
+      table.unshift(head);
+      sources.unshift([]);
+    }
   }
-  return { kind: "table", rows: table };
+  const parts = spans.map((_, at) => partsBelowHead(whole, at));
+  if (!parts.some(({ length }) => length > 1)) return { kind: "table", rows: table };
+  const split = table.map((texts, row) =>
+    texts.flatMap((text, at) => {
+      const own = parts[at] ?? [];
+      if (own.length < 2) return [text];
+      // The head stands above all of its columns.
+      if (row === 0)
+        return own.map((_, one) => (one === 0 || text === "" ? text : `${text} (${one + 1})`));
+      const [x, end] = edgesOf(sources[row]?.[at]?.pieces ?? []);
+      return own.map(({ from, to }) => (x < to && end > from ? text : ""));
+    }),
+  );
+  return { kind: "table", rows: split, isDoubtful: true };
+}
+
+/**
+ * Where the texts below a head leave an empty strip between them: browsers do not tag an empty cell, so "yes" on the left and "no" on the right have the same
+ * place in their rows.
+ */
+function partsBelowHead(
+  rows: readonly (readonly Cell[])[],
+  column: number,
+): { readonly from: number; readonly to: number }[] {
+  const [first, ...others] = rows;
+  const isHead = first?.[column]?.isHead === true;
+  const parts: { from: number; to: number }[] = [];
+  const cells = (isHead ? others : rows).flatMap((row) => {
+    const pieces = row[column]?.pieces ?? [];
+    return pieces.length === 0 ? [] : [{ edges: edgesOf(pieces), size: pieces[0]?.size ?? 0 }];
+  });
+  for (const { edges, size } of cells.sort((a, b) => a.edges[0] - b.edges[0])) {
+    const last = parts.at(-1);
+    if (last === undefined || edges[0] > last.to + 0.9 * size)
+      parts.push({ from: edges[0], to: edges[1] });
+    else last.to = Math.max(last.to, edges[1]);
+  }
+  return parts;
 }
 
 /** The head of a table that goes on from the page before: decoration in the line right above it, with a text in more than one column. */

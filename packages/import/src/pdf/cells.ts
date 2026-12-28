@@ -1,6 +1,6 @@
 import { type PdfBlock, type Run, WIDE_SPACE } from "./blocks";
 import type { Box } from "./drawing";
-import { areWrapped, isProven } from "./grid";
+import { isOneText, isProven } from "./grid";
 
 // A table without drawn columns is one only when all of it is certain: a head that is written as one, a strip of its own for every column with its
 // head and its values, and rows that are told by drawn lines or by even steps. One doubt anywhere, and its lines stay as they are printed: a value
@@ -54,8 +54,9 @@ export function certainTable(
   if (isProven(lines[1] ?? [], lines.slice(2).flat())) return undefined;
 
   const atoms = lines.flatMap((line, at) => line.flatMap((run) => atomsOf(run, at, run.signed)));
-  const columns = columnsOf(atoms, Math.max(...head.map(({ size }) => size)));
-  if (columns === undefined) return undefined;
+  const found = columnsOf(atoms, Math.max(...head.map(({ size }) => size)));
+  if (found === undefined) return undefined;
+  const { columns, isSplit } = found;
   const table = Array.from({ length: Math.max(...rows) + 1 }, () => columns.map(() => ""));
   for (const [column, own] of columns.entries()) {
     if (
@@ -67,18 +68,21 @@ export function certainTable(
       return undefined;
     // Two lines in one row stand only between two drawn lines, and these may part groups of rows. So the second one has to go on with the first.
     const width = Math.max(...own.map(({ end }) => end)) - Math.min(...own.map(({ x }) => x));
-    for (const [at, below] of own.entries()) {
-      const above = own[at - 1];
-      if (above === undefined || rows[above.line] !== rows[below.line]) continue;
-      if (!/^\p{Ll}/u.test(below.text) || !areWrapped([[runOf(above)], [runOf(below)]], width))
+    for (const cell of Map.groupBy(own, ({ line }) => rows[line]).values())
+      if (
+        cell.length > 1 &&
+        !isOneText(
+          cell.map((atom) => [runOf(atom)]),
+          width,
+        )
+      )
         return undefined;
-    }
     for (const { line, text } of own) {
       const row = table[rows[line] as number] as string[];
       row[column] = row[column] === "" ? text : `${row[column]} ${text}`;
     }
   }
-  return { kind: "table", rows: table };
+  return { kind: "table", rows: table, ...(isSplit ? { isDoubtful: true } : {}) };
 }
 
 const runOf = ({ run, x, end, text }: Atom): Run => ({ ...run, x, end, text });
@@ -154,7 +158,10 @@ function hasRuleBelowHead(lines: readonly (readonly Run[])[], rules: readonly Bo
  * The texts of each column, its head among them; `undefined` when that is not certain. Only a text above or below another one proves that the two stand in
  * one column: a number at the right edge of its column is often closer to the head of the next one than to its own.
  */
-function columnsOf(atoms: readonly Atom[], size: number): Atom[][] | undefined {
+function columnsOf(
+  atoms: readonly Atom[],
+  size: number,
+): { readonly columns: Atom[][]; readonly isSplit: boolean } | undefined {
   const strips: Atom[][] = [];
   let end = Number.NEGATIVE_INFINITY;
   for (const atom of [...atoms].sort((a, b) => a.x - b.x)) {
@@ -166,14 +173,42 @@ function columnsOf(atoms: readonly Atom[], size: number): Atom[][] | undefined {
     end = Math.max(end, atom.end);
   }
   if (strips.length < 2) return undefined;
+  const split = strips.flatMap((strip) => splitBelowHead(strip, size));
+  if (split.some((column) => column === undefined)) return undefined;
+  const columns = split as Atom[][];
   // Each has one head, and no line has two texts in it.
-  const isCertain = strips.every(
+  const isCertain = columns.every(
     (strip) =>
       strip.some(({ line }) => line === 0) &&
       new Set(strip.map(({ line }) => line)).size === strip.length,
   );
   if (!isCertain) return undefined;
-  return strips.map((strip) => strip.sort((a, b) => a.line - b.line));
+  return {
+    columns: columns.map((strip) => strip.sort((a, b) => a.line - b.line)),
+    isSplit: columns.length > strips.length,
+  };
+}
+
+/**
+ * Values below one head that leave an empty strip between them are two columns: "yes" on the left and "no" on the right. Each gets the head, from the second one
+ * on with its number, or an x would say nothing any more.
+ */
+function splitBelowHead(strip: readonly Atom[], size: number): (Atom[] | undefined)[] {
+  const parts: Atom[][] = [];
+  let end = Number.NEGATIVE_INFINITY;
+  for (const atom of strip.filter(({ line }) => line > 0).sort((a, b) => a.x - b.x)) {
+    if (atom.x >= end) {
+      if (atom.x - end < STRIP * size) return [undefined];
+      parts.push([atom]);
+    } else parts.at(-1)?.push(atom);
+    end = Math.max(end, atom.end);
+  }
+  const heads = strip.filter(({ line }) => line === 0);
+  if (parts.length < 2) return [[...strip]];
+  return parts.map((part, at) => [
+    ...heads.map((head) => (at === 0 ? head : { ...head, text: `${head.text} (${at + 1})` })),
+    ...part,
+  ]);
 }
 
 /** Whether the lines of a column are running text: two texts beside each other below a heading each look like a table. */

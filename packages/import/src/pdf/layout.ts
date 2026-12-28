@@ -109,9 +109,30 @@ function region(runs: readonly Run[], pictures: readonly Placed[], place: Place)
         : Math.min(...section.runs.map(({ y }) => y));
     const own = left.filter(({ box }) => box[3] > floor);
     left = left.filter(({ box }) => box[3] <= floor);
-    return section.middle === undefined
-      ? withPictures(flow(section.runs, place), own)
-      : columns(section.runs, own, section.middle, place);
+    if (section.middle !== undefined) {
+      const blocks = columns(section.runs, own, section.middle, place);
+      const [first, ...others] = blocks;
+      return section.isDoubtful && first !== undefined
+        ? [{ ...first, isDoubtful: true as const }, ...others]
+        : blocks;
+    }
+    if (!section.isDoubtful) return withPictures(flow(section.runs, place), own);
+    // A title above them stays one.
+    const lines = linesOf([...section.runs].sort((a, b) => b.y - a.y || a.x - b.x));
+    const isTitle = (line: readonly Run[] = []) =>
+      line.length === 1 && (line[0]?.size ?? 0) > place.sizes.body * LARGER;
+    const from = lines.findIndex((line) => !isTitle(line));
+    const rows = lines.slice(Math.max(0, from));
+    const block: PdfBlock = {
+      ...{ kind: "printed", y: heightOf(rows[0] ?? []), isDoubtful: true },
+      lines: asPrinted(
+        rows.map((line, at) =>
+          line.flatMap((run) => atomsOf(run, at, run.text.length <= 24 && isAligned(rows, at))),
+        ),
+      ),
+    };
+    const titles = flow(lines.slice(0, Math.max(0, from)).flat(), place);
+    return withPictures([...titles, block], own);
   });
 }
 
@@ -123,13 +144,13 @@ function columns(
   place: Place,
 ): PdfBlock[] {
   const { from, to, depth } = place;
-  const sideOf = (x: number, end: number) =>
+  const placeOf = (x: number, end: number) =>
     x < middle - 3 ? (end > middle + 3 ? "across" : "left") : "right";
   const things = [
-    ...runs.map((run) => ({ y: run.y, side: sideOf(run.x, run.end), run, picture: undefined })),
+    ...runs.map((run) => ({ y: run.y, side: placeOf(run.x, run.end), run, picture: undefined })),
     ...pictures.map((picture) => ({
       y: picture.box[3],
-      side: sideOf(picture.box[0], picture.box[2]),
+      side: placeOf(picture.box[0], picture.box[2]),
       run: undefined,
       picture,
     })),
@@ -163,6 +184,8 @@ function columns(
 interface Section {
   readonly runs: readonly Run[];
   readonly middle?: number;
+  /** Without a middle: they are rows, so all of it stays as it is printed. */
+  readonly isDoubtful?: boolean;
 }
 
 /** The runs between two empty strips across the page. */
@@ -181,10 +204,11 @@ function sectionsOf(runs: readonly Run[], { from, to, rules }: Place): Section[]
     else strips.at(-1)?.push(run);
     before = run;
   }
-  const sections: { runs: Run[]; middle?: number }[] = [];
+  const sections: { runs: Run[]; middle?: number; isDoubtful?: boolean }[] = [];
   const addSingle = (strip: Strip) => {
     const last = sections.at(-1);
-    if (last !== undefined && last.middle === undefined) last.runs.push(...strip);
+    if (last !== undefined && last.middle === undefined && !last.isDoubtful)
+      last.runs.push(...strip);
     else sections.push({ runs: [...strip] });
   };
   for (let at = 0; at < strips.length; ) {
@@ -194,7 +218,11 @@ function sectionsOf(runs: readonly Run[], { from, to, rules }: Place): Section[]
       at++;
       continue;
     }
-    sections.push({ runs: strips.slice(at, found.end).flat(), middle: found.middle });
+    sections.push({
+      runs: strips.slice(at, found.end).flat(),
+      ...(found.reading === "rows" ? {} : { middle: found.middle }),
+      isDoubtful: found.reading !== "columns",
+    });
     at = found.end;
   }
   return sections;
@@ -209,7 +237,13 @@ function columnsFrom(
   from: number,
   to: number,
   rules: readonly Box[],
-): { readonly middle: number; readonly end: number } | undefined {
+):
+  | {
+      readonly middle: number;
+      readonly end: number;
+      readonly reading: ReturnType<typeof readingOf>;
+    }
+  | undefined {
   // Many strips tell more than a few, but among them may be a table that ends the columns: so from all of them down to a few.
   for (let size = strips.length - at; size > 0; size = Math.floor(size / 2)) {
     const some = strips.slice(at, at + size);
@@ -219,7 +253,8 @@ function columnsFrom(
     // The columns begin further down, below a title for example: the next strip will find them.
     if (fitOf(strips, at, middle, rules) === "not") return undefined;
     if (some.some((_, one) => fitOf(strips, at + one, middle, rules) === "not")) continue;
-    return { middle, end: endOfColumns(strips, at + size, middle, rules) };
+    const end = endOfColumns(strips, at + size, middle, rules);
+    return { middle, end, reading: readingOf(strips.slice(at, end).flat(), middle) };
   }
   return undefined;
 }
@@ -354,6 +389,93 @@ function level(lines: readonly (readonly Run[])[], others: readonly (readonly Ru
   const heights = others.map(heightOf);
   const same = lines.filter((line) => heights.some((y) => Math.abs(y - heightOf(line)) < 2));
   return lines.length === 0 ? 0 : same.length / lines.length;
+}
+
+/** One side of two that stand beside each other. */
+interface Side {
+  readonly heights: readonly number[];
+  readonly steps: readonly number[];
+  /** The usual step from line to line. */
+  readonly usual: number;
+  /** Where something new begins: behind a wider step, or behind a line that ended early or with its sentence. */
+  readonly begins: readonly number[];
+}
+
+function sideOf(runs: readonly Run[]): Side {
+  const lines = linesOf(runs);
+  const heights = lines.map(heightOf);
+  const steps = heights.slice(1).map((y, at) => (heights[at] as number) - y);
+  const size = Math.max(...runs.map((run) => run.size));
+  const close = steps.filter((step) => step < 1.8 * size).sort((a, b) => a - b);
+  const usual = close[Math.floor(close.length / 3)] ?? 1.2 * size;
+  const from = Math.min(...runs.map(({ x }) => x));
+  const width = Math.max(...runs.map(({ end }) => end)) - from;
+  const begins = heights.slice(1).filter((_, at) => {
+    const last = lines[at]?.at(-1);
+    const isDone = (last?.end ?? 0) < from + 0.75 * width || /[.!?:]$/.test(last?.text ?? "");
+    return isDone || (steps[at] as number) > 1.12 * usual;
+  });
+  return { heights, steps, usual, begins };
+}
+
+/** How wide a side is, or the first column on it: a page may have three or four. */
+function widthOfColumn(runs: readonly Run[], depth = 0): number {
+  const from = Math.min(...runs.map(({ x }) => x));
+  const to = Math.max(...runs.map(({ end }) => end));
+  const middle = depth < COLUMNS_DEPTH ? gutter(runs, from, to) : undefined;
+  if (middle === undefined) return to - from;
+  const first = runs.filter((run) => run.end <= middle + 3);
+  return widthOfColumn(first, depth + 1);
+}
+
+/** How many times a side stops and goes on further down, while the other one has text there. */
+const holesIn = ({ steps, heights, usual }: Side, other: Side): number =>
+  steps.filter((step, at) => {
+    const top = heights[at] as number;
+    const isBetween = (y: number) => y < top - 0.8 * usual && y > top - step + 0.8 * usual;
+    return step > 2.4 * usual && other.heights.some(isBetween);
+  }).length;
+
+/**
+ * What two sides are that look like columns. The columns of a page are equally wide and filled from top to bottom. In a list of faults and what to do about them
+ * the shorter side has holes, and most of what begins there begins on both sides at once: read one after the other, a remedy would end up beside the wrong fault.
+ * Where nothing is certain, both stay together in their lines. The numbers are measured on tables and columns with a known truth (`notes/pdf-files.md`).
+ */
+function readingOf(runs: readonly Run[], middle: number): "columns" | "doubtful columns" | "rows" {
+  const parts = [
+    runs.filter((run) => run.end <= middle + 3),
+    runs.filter((run) => run.x >= middle - 3),
+  ] as const;
+  const [left, right] = [sideOf(parts[0]), sideOf(parts[1])];
+  const [some, others] = [left, right].sort((a, b) => a.begins.length - b.begins.length) as [
+    Side,
+    Side,
+  ];
+  const common = some.begins.filter((y) =>
+    others.begins.some((other) => Math.abs(other - y) < 2),
+  ).length;
+  const isCommon = common >= 2 && common >= 0.8 * some.begins.length;
+  // A bullet never stands in the last column of a table, so two lists are two lists.
+  if (parts.every((side) => isList(linesOf(side))))
+    return isCommon ? "doubtful columns" : "columns";
+  const holes = holesIn(left, right) + holesIn(right, left);
+  const [narrow, wide] = parts.map((side) => widthOfColumn(side)).sort((a, b) => a - b) as [
+    number,
+    number,
+  ];
+  const isEven = narrow >= 0.9 * wide;
+  const [less, more] = [left, right].map(({ heights }) => heights.length).sort((a, b) => a - b) as [
+    number,
+    number,
+  ];
+  if (!isEven || isCommon || holes > 0.1 * less || (less < 0.7 * more && holes + common > 0))
+    return "rows";
+  // As many short entries on one side as on the other may be the two cells of as many rows.
+  const [fewer, most] = [some.begins.length + 1, others.begins.length + 1];
+  const areEntries =
+    (fewer >= 0.6 * most && 3.5 * fewer >= more) ||
+    (common >= 2 && common >= 0.4 * some.begins.length);
+  return holes > 0 || areEntries ? "doubtful columns" : "columns";
 }
 
 /** Whether two sides are columns to be read one after the other, and not the cells of one table. */
