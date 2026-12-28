@@ -28,6 +28,8 @@ export function useDocumentSearch(
     /** Whether the version has a document at all: nobody is asked without one. */
     readonly any: boolean;
     readonly documents?: DocumentKey[] | undefined;
+    /** Shown already: neither listed nor counted again. */
+    readonly without?: DocumentKey[] | undefined;
     readonly limit: number;
   },
 ) {
@@ -37,7 +39,7 @@ export function useDocumentSearch(
   const current = asked && settled === query;
   const answer = useQuery({ ...documentSearchQuery(ref, query, options), enabled: current });
   return {
-    pending: asked && (!current || answer.isPending),
+    pending: asked && (!current || answer.isPending || answer.isPlaceholderData),
     failed: current && answer.isError,
     found: current ? answer.data : undefined,
   };

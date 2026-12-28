@@ -150,6 +150,9 @@ existing files.
   file a second time.
 - **„Mit main vergleichen“ marks what reads differently, and nothing else.** A list that got other numbers, or dots instead of
   numbers, is marked now; a paragraph that is only wrapped differently in its file no longer is.
+- The search on „Anleitungen“ also shows the documents that hold a word only in their text when the word stands in many
+  names: names the page lists already no longer take their places under „Weitere Treffer“. A search that waited ten seconds
+  for others answers 503 as before, without a warning in the log each time (#624).
 - Word files come in closer to what Word shows (#632). A numbered step behind a table row that was deleted with tracked
   changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
   set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the

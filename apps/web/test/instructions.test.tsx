@@ -4,7 +4,11 @@ import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test } from "vitest";
-import { instructionChoices, instructionGroups } from "../src/features/documents/instructions-data";
+import {
+  instructionChoices,
+  instructionGroups,
+  searchedDocuments,
+} from "../src/features/documents/instructions-data";
 import { parseInstructionsSearch } from "../src/features/documents/instructions-search";
 import { pasteInto, renderApp, session } from "./helpers";
 
@@ -132,6 +136,33 @@ describe("the groups", () => {
       ["-", "Regeln für Passwörter"],
     ]);
   });
+});
+
+test("the texts that are searched: of the department and the role from every list, and every guide to a system", () => {
+  const guides = ["akku", "fehler", "neustart", "regeln"].map((id) => `document:${id}`);
+  const searched = (filter: Parameters<typeof searchedDocuments>[1]) =>
+    searchedDocuments(result, filter)?.toSorted();
+  const withGuides = (...ids: string[]) =>
+    [...guides, ...ids.map((id) => `document:${id}`)].toSorted();
+  expect(searched({})).toBeUndefined();
+  expect(searched({ department: "org:einkauf" })).toEqual(
+    withGuides("einkauf.bestellung", "einkauf.regeln"),
+  );
+  // With the departments below it.
+  expect(searched({ department: "org:lager" })).toEqual(
+    withGuides(
+      ...["buchung", "ordnung", "papier", "scan", "test"].map((id) => `lager.${id}`),
+      "zoll.zollpapiere",
+    ),
+  );
+  expect(searched({ role: "role:lager.lagerist" })).toEqual(
+    withGuides("lager.buchung", "lager.scan", "lager.test"),
+  );
+  expect(searched({ department: "org:zoll", role: "role:zoll.zoellner" })).toEqual(
+    withGuides("zoll.zollpapiere"),
+  );
+  // A role of another department performs nothing here.
+  expect(searched({ department: "org:zoll", role: "role:lager.lagerist" })).toEqual(guides);
 });
 
 test("an address that holds nonsense is no filter", () => {

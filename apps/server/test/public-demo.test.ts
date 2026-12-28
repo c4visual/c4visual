@@ -657,6 +657,27 @@ describe("the visitor session", () => {
     ]).toEqual([401, 401, 429, 401]);
   });
 
+  test("the searches of visitors, who are one user, wait in a queue for each address", async () => {
+    const { app } = await demoServer();
+    const { cookie } = await visit(app);
+    const inTurn = vi.spyOn(app.documentSearch, "inTurn");
+    for (const remoteAddress of ["203.0.113.7", "2001:db8:1:2::1", "2001:db8:1:2::2"]) {
+      const answer = await app.inject({
+        method: "POST",
+        url: API.searchDocuments.path.replace(":ref", "main"),
+        headers: { cookie },
+        payload: { query: "Bestellung" },
+        remoteAddress,
+      });
+      expect(answer.statusCode, answer.body).toBe(200);
+    }
+    expect(inTurn.mock.calls.map(([queue]) => queue)).toEqual([
+      "visitor:203.0.113.7",
+      "visitor:2001:db8:1:2::/64",
+      "visitor:2001:db8:1:2::/64",
+    ]);
+  });
+
   test("a visitor's requests are limited per address", async () => {
     const server = await demoServer(VISITORS_ONLY, { deps: { publicDemoLimits: { requests: 3 } } });
     const { cookie } = await visit(server.app, "203.0.113.7");

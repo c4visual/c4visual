@@ -2766,7 +2766,7 @@ export const ROUTES = {
   /**
    * Finds documents of a version by their names and the words of their texts (#566). It only reads; `POST`, because
    * what somebody searches for must stand in no address: a server and its proxy log addresses. The one `POST` the
-   * visitor of a public demo may call (ADR-0037).
+   * visitor of a public demo may call (ADR-0037). 503 `service_unavailable` when the searches before it take too long.
    */
   searchDocuments: {
     method: "POST",
@@ -2776,7 +2776,7 @@ export const ROUTES = {
     status: 200,
     request: { params: DocumentSearchParams, body: DocumentSearchRequest },
     response: DocumentSearchResponse,
-    errors: ["ref_not_found"],
+    errors: ["ref_not_found", "service_unavailable"],
   },
   /**
    * The documents of a version as one zip (`DocumentArchiveFile`, an attachment): the Markdown
