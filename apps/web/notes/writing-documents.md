@@ -54,6 +54,12 @@ again, after an answer that was lost, carries the same `requestId` (`useRequestI
 30 days. The dialog shows the file as a `data:` address, since the CSP allows no `blob:`. A paste with words in it is text,
 though Word puts a picture beside it.
 
+**The cell of a table is one line** (`cell-line.ts`, #680). A pasted cell with more than a paragraph in it is written as the Word
+reader does (`cell` in `packages/import/src/word/markdown.ts`): paragraphs one after the other, „1. …“, „• …“, a table with „–“ and
+„;“. Word's own mark stays where it is no bullet („a.)“, „1.1“), while the import counts anew. A table of one cell with more than a
+paragraph in it is a frame, as in the import, and no table (`isFrame`). The rule stands in `parseDOM` of the cells, since a second paragraph would open another cell while the HTML is read. What is
+pasted with the cursor in a cell takes the same way (`pasteIntoCell`).
+
 **Keyboard:** Tab moves in lists and tables; Escape lets the next Tab leave the text. Enter in a table goes one row down,
 since a cell is one line.
 
