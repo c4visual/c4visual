@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
-import { useArriveAtHeading } from "./arrive-at-heading";
+import { type HeadingToReach, useArriveAtHeading } from "./arrive-at-heading";
 import {
   alignLook,
   BULLET_LOOK,
@@ -126,7 +126,7 @@ export function DocumentMarkdown(props: {
   readonly pictures: readonly DocumentPicture[];
   readonly headingLevel?: number;
   readonly dense?: boolean;
-  readonly at?: number | undefined;
+  readonly at?: HeadingToReach | undefined;
 }) {
   const tree = useMarkdownTree(props.text);
   // A new text is a new view: a picture enlarged in the old one does not stay open.
@@ -155,8 +155,8 @@ export function MarkdownView({
   readonly marked?: ReadonlySet<string>;
   readonly dense?: boolean;
   readonly PageLink?: PageLink;
-  /** The heading the way here leads to, counted from 1. */
-  readonly at?: number | undefined;
+  /** The heading the way here leads to. */
+  readonly at?: HeadingToReach | undefined;
 }) {
   const { t } = useTranslation();
   if (tree === undefined) {
@@ -191,7 +191,7 @@ export function MarkdownView({
     );
   }
   return (
-    <TextFrame pictures={pictures} dense={dense} PageLink={PageLink} at={at}>
+    <TextFrame text={text} pictures={pictures} dense={dense} PageLink={PageLink} at={at}>
       {marked === undefined ? (
         <Blocks blocks={tree} heading={headingLevel} />
       ) : (
@@ -215,18 +215,21 @@ export function TextFrame({
   pictures,
   dense = false,
   PageLink,
+  text = "",
   at,
   children,
 }: {
   readonly pictures: readonly DocumentPicture[];
   readonly dense?: boolean;
   readonly PageLink?: PageLink | undefined;
-  readonly at?: number | undefined;
+  /** The text it draws, for `at`. */
+  readonly text?: string;
+  readonly at?: HeadingToReach | undefined;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const text = useRef<HTMLDivElement>(null);
-  useArriveAtHeading(text, at);
+  const frame = useRef<HTMLDivElement>(null);
+  useArriveAtHeading(frame, text, at);
   const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
   const shown: Shown = {
     dense,
@@ -237,7 +240,7 @@ export function TextFrame({
   return (
     <ShownContext value={shown}>
       <div
-        ref={text}
+        ref={frame}
         className={cn(TEXT_LOOK, dense && "space-y-2.5 text-sm leading-6")}
         data-document-text
       >

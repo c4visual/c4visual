@@ -204,7 +204,7 @@ export function KnowledgeEverywhere(props: {
           />
         </div>
       )}
-      <ul className="m-0 mt-3 flex list-none flex-col gap-4 p-0">
+      <ul className="m-0 mt-3 flex list-none flex-col gap-4 p-0 empty:hidden">
         {found.tables.hits.map((hit) => (
           <TableHit
             key={`${hit.source} ${hit.table.key}`}

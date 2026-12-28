@@ -210,6 +210,8 @@ function Instructions({
     limit: HITS_SHOWN,
   });
   const everywhere = useKnowledgeEverywhere(currentRef, compiled, query, KNOWLEDGE_SHOWN);
+  // After the documents, which stand above it.
+  const knowledge = found.pending ? undefined : everywhere.found;
   const hits = (found.found?.hits ?? []).flatMap((hit) => {
     const document = findElement(model, hit.document);
     return document?.kind === "document" && !shown.has(document.key) ? [{ ...hit, document }] : [];
@@ -298,6 +300,7 @@ function Instructions({
                 }),
               ]
             : []),
+          ...(knowledge === undefined ? [] : [t("knowledge.search.also")]),
         ].join(" · ")}
       </p>
       {groups.length === 0 &&
@@ -332,11 +335,11 @@ function Instructions({
           currentRef={currentRef}
         />
       )}
-      {everywhere.found !== undefined && (
+      {knowledge !== undefined && (
         <KnowledgeEverywhere
           currentRef={currentRef}
           compiled={compiled}
-          found={everywhere.found}
+          found={knowledge}
           text={query.trim()}
         />
       )}

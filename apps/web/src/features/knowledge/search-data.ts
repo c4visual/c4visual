@@ -71,7 +71,10 @@ export function useKnowledgeSearch(text: string, options: KnowledgeSearchOptions
     data: enabled ? answer.data : undefined,
     pending: enabled && (answer.isPending || answer.isPlaceholderData),
     failed: enabled && answer.isError,
-    retry: () => void answer.refetch(),
+    /** Never of a search that is not asked: that would go out without a layer. */
+    retry: () => {
+      if (enabled) void answer.refetch();
+    },
   };
 }
 
@@ -128,7 +131,10 @@ export function useKnowledgeEverywhere(
     compiled === undefined || data === undefined || !isCurrent
       ? undefined
       : hitsHere(compiled, data);
-  const isFound = here !== undefined && here.tables.hits.length + here.pages.hits.length > 0;
+  // The best hits may all be of a system this version does not have, and others still have something.
+  const isFound =
+    here !== undefined &&
+    here.systems.length + here.tables.hits.length + here.pages.hits.length > 0;
   return {
     pending: isSearchable(typed) && hasKnowledgeSources(currentRef) && !isCurrent,
     found: isFound ? here : undefined,

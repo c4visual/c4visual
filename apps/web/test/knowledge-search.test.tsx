@@ -7,9 +7,17 @@ import type {
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test, vi } from "vitest";
-import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  json,
+  REFS,
+  refInfo,
+  renderApp,
+  session,
+} from "./helpers";
 import { queriesSettled } from "./settle";
 
 const AT = "2026-11-03T08:00:00.000Z";
@@ -102,6 +110,8 @@ async function open(
     readonly sources?: readonly KnowledgeSource[];
     readonly answers?: (request: KnowledgeSearchRequest) => KnowledgeSearchResponse;
     readonly documents?: unknown;
+    /** Answers with an error as long as it says so. */
+    readonly fails?: (url: string) => boolean;
   } = {},
 ) {
   const { ref = "main", sources = [source(WIKI, "files"), source(LIST, "dictionary")] } = options;
@@ -110,11 +120,12 @@ async function open(
   const app = await renderApp({
     url: `/r/${encodeURIComponent(ref)}${options.path ?? "/e/element%3Aerp"}`,
     session: session({ role: "viewer" }),
-    refs: [...REFS, refInfo("snapshot/alt", "snapshot")],
+    refs: [...REFS, refInfo("snapshot/alt", "snapshot"), refInfo("demo/main", "demo")],
     preferences: { audience: options.mode ?? "keyuser" },
     workspace: { result, files: FILES, commit: "2".repeat(40) },
     routes: ({ url, body }: ApiRequest) => {
       urls.push(url);
+      if (options.fails?.(url) === true) return apiErrorResponse(503, "service_unavailable");
       if (url.startsWith("/api/v1/knowledge/sources?")) return json(200, { sources });
       if (url === "/api/v1/knowledge/search") {
         const request = body as KnowledgeSearchRequest;
@@ -122,12 +133,12 @@ async function open(
         return json(200, (options.answers ?? (() => answer()))(request));
       }
       if (url.endsWith("/documents/search") && options.documents !== undefined)
-        return json(200, options.documents);
+        return Promise.resolve(options.documents).then((found) => json(200, found));
       return undefined;
     },
   });
   await queriesSettled(app.queryClient);
-  if (options.path !== "/instructions")
+  if (options.path !== "/instructions" && options.fails === undefined && !ref.startsWith("demo/"))
     await screen.findByRole("region", { name: "Wissensquellen" });
   const type = async (text: string, name: RegExp | string = "In allem Wissen zu ERP suchen") => {
     await app.user.click(screen.getByRole("searchbox", { name }));
@@ -224,17 +235,30 @@ test("nothing found says what helps and offers the report; while the index is ma
   expect(within(section()).getByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeDefined();
 });
 
-test("in a snapshot the documents are those of the snapshot, and nobody reports about it", async () => {
+test("in a snapshot the documents are those of the snapshot", async () => {
   const { asked, type } = await open({
     ref: "snapshot/alt",
-    documents: { commit: "2".repeat(40), hits: [], total: 0, everyWord: true },
+    documents: {
+      commit: "2".repeat(40),
+      hits: [
+        {
+          document: "document:erpguide",
+          name: [{ text: "ERP im Überblick", found: false }],
+          inName: false,
+          passage: [{ text: "Damals galt", found: false }],
+        },
+      ],
+      total: 1,
+      everyWord: true,
+    },
     // One of `main` is never asked for; if it came it would not be shown.
     answers: () => answer({ documents: { hits: [DOCUMENT], more: false } }),
   });
   await type("freigabe");
-  await waitFor(() => expect(status()).toBe("Zu „freigabe“ wurde hier nichts gefunden."));
+  await waitFor(() => expect(status()).toBe("1 Treffer."));
+  expect(section().textContent).toContain("Damals galt");
+  expect(section().textContent).not.toContain("Freigabe im ERP");
   expect(asked[0]?.layers).toEqual(["pages"]);
-  expect(within(section()).queryByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeNull();
 });
 
 test("without a text, a page or a table there is no field", async () => {
@@ -266,14 +290,73 @@ test("„Anleitungen“ names the systems first, and the way there brings the wo
   expect(window.location.href).not.toMatch(/freigabe/i);
 });
 
-test("a hit opens its page at the heading of the passage", async () => {
+const NOTHING = "wurde hier nichts gefunden";
+
+test("sources that could not be loaded are a failure to try again, never nothing", async () => {
+  let fails = true;
+  const { type, user } = await open({
+    fails: (url) => fails && url.startsWith("/api/v1/knowledge/sources?"),
+    answers: ({ layers }) =>
+      answer({ pages: { hits: layers?.includes("pages") === true ? [page()] : [], more: false } }),
+  });
+  await type("freigabe");
+  await waitFor(() => expect(status()).toBe("Die Suche hat nicht geklappt."));
+  expect(section().textContent).not.toContain(NOTHING);
+  fails = false;
+  await user.click(within(section()).getByRole("button", { name: "Erneut versuchen" }));
+  await screen.findByRole("link", { name: "Bestellungen" });
+});
+
+test("trying again asks for the documents of a snapshot too, and for nothing without a layer", async () => {
+  let fails = true;
+  const { asked, type, user } = await open({
+    ref: "snapshot/alt",
+    sources: [],
+    documents: { commit: "2".repeat(40), hits: [], total: 0, everyWord: true },
+    fails: (url) => fails && url.endsWith("/documents/search"),
+  });
+  await type("freigabe");
+  await waitFor(() => expect(status()).toBe("Die Suche hat nicht geklappt."));
+  fails = false;
+  await user.click(within(section()).getByRole("button", { name: "Erneut versuchen" }));
+  await waitFor(() => expect(status()).toContain(NOTHING));
+  expect(asked.filter(({ layers }) => layers?.length === 0)).toEqual([]);
+  expect(within(section()).queryByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeNull();
+});
+
+test("the demo company asks nothing of the install's sources", async () => {
+  const { asked, type } = await open({
+    ref: "demo/main",
+    sources: [],
+    documents: { commit: "2".repeat(40), hits: [], total: 0, everyWord: true },
+  });
+  await type("freigabe");
+  await waitFor(() => expect(status()).toContain(NOTHING));
+  expect(asked).toEqual([]);
+});
+
+test("many hits of one group do not push the next one away", async () => {
+  const hits = "1234567"
+    .split("")
+    .map((one) => page({ key: one.repeat(32), title: `Seite ${one}` }));
+  const { type, user } = await open({ answers: () => answer({ pages: { hits, more: false } }) });
+  await type("freigabe");
+  await screen.findByRole("link", { name: "Seite 1" });
+  expect(screen.queryByRole("link", { name: "Seite 6" })).toBeNull();
+  await user.click(within(section()).getByRole("button", { name: /^2 weitere Treffer zeigen/ }));
+  expect(screen.getByRole("link", { name: "Seite 7" })).toBeDefined();
+  await user.click(within(section()).getByRole("button", { name: /^Weniger zeigen/ }));
+  expect(screen.queryByRole("link", { name: "Seite 7" })).toBeNull();
+});
+
+test("a hit leads to its heading, by its words where the page draws one more, and so does another one to the same page", async () => {
   const seen: (string | null)[] = [];
   vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
     seen.push(this.textContent);
   });
-  const text =
-    "# Bestellungen\n\n- # in einer Liste\n\n## Freigabe\n\nText.\n\n### Grenzen\n\nMehr.";
-  await renderApp({
+  // The server does not count the bare `#`, the page draws it.
+  const text = `# Bestellungen\n\n#\n\n## Freigabe\n\nText.\n\n### [Grenzen](page:${PAGE}) *neu*\n\nMehr.\n\n## Ende\n\nSchluss.`;
+  const { router } = await renderApp({
     url: `/r/main/e/knowledge/${WIKI}/${PAGE}?at=3`,
     session: session({ role: "viewer" }),
     refs: REFS,
@@ -292,9 +375,23 @@ test("a hit opens its page at the heading of the passage", async () => {
       return undefined;
     },
   });
-  const heading = await screen.findByRole("heading", { name: "Grenzen" });
-  await waitFor(() => expect(document.activeElement).toBe(heading));
-  expect(seen).toEqual(["Grenzen"]);
+  const limits = await screen.findByRole("heading", { name: "Grenzen neu" });
+  await waitFor(() => expect(document.activeElement).toBe(limits));
+  vi.spyOn(window, "scrollY", "get").mockReturnValue(400);
+  const go = (at: number) =>
+    act(() =>
+      router.navigate({
+        to: "/r/$ref/e/knowledge/$source/$page",
+        params: { ref: "main", source: WIKI, page: PAGE },
+        search: { at },
+      }),
+    );
+  await go(4);
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Ende" })),
+  );
+  await go(3);
+  await waitFor(() => expect(seen).toEqual(["Grenzen neu", "Ende", "Grenzen neu"]));
 });
 
 test("the palette lists the systems, then the pages, below everything found in the browser", async () => {
@@ -318,4 +415,66 @@ test("the palette lists the systems, then the pages, below everything found in t
   await user.click(items[0] as HTMLElement);
   const field = await screen.findByRole("searchbox", { name: "In allem Wissen zu ERP suchen" });
   expect((field as HTMLInputElement).value).toBe("freigabe");
+});
+
+test("what the palette has shown does not move: the knowledge waits for the documents", async () => {
+  let release = () => {};
+  const waits = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { user, asked } = await open({
+    path: "/instructions",
+    answers: () => answer({ systems: [{ element: "element:erp", hits: 2 }] }),
+    documents: waits.then(() => ({
+      ...{ commit: "2".repeat(40), total: 1, everyWord: true },
+      hits: [
+        {
+          ...{ document: "document:erpguide", inName: false },
+          name: [{ text: "ERP im Überblick", found: false }],
+          passage: [{ text: "Freigabe", found: true }],
+        },
+      ],
+    })),
+  });
+  await user.keyboard("{Control>}k{/Control}");
+  await user.click(await screen.findByRole("combobox"));
+  await user.paste("freigabe");
+  await waitFor(() => expect(asked).toHaveLength(1));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(screen.queryByRole("group", { name: "Wissen zu Systemen" })).toBeNull();
+  release();
+  await screen.findByRole("group", { name: "Wissen zu Systemen" });
+  const names = screen.getAllByRole("option").map(({ textContent }) => textContent);
+  expect(names.at(-2)).toContain("ERP im Überblick");
+  expect(names.at(-1)).toBe("Wissen zu ERP");
+});
+
+test("a dialog of the section stays with what was typed when the field appears", async () => {
+  const live = source(WIKI, "files");
+  const details = live.details as NonNullable<KnowledgeSource["details"]>;
+  let sources: readonly KnowledgeSource[] = [
+    { ...live, element: "element:mes", details: { ...details, live: null } },
+  ];
+  const { user, queryClient } = await renderApp({
+    url: "/r/main/e/element%3Ames",
+    session: session({ role: "expert" }),
+    refs: REFS,
+    preferences: { audience: "expert" },
+    workspace: { result, files: FILES, commit: "2".repeat(40) },
+    routes: ({ url }: ApiRequest) =>
+      url.startsWith("/api/v1/knowledge/sources?")
+        ? json(200, { sources, container: true })
+        : undefined,
+  });
+  await user.click(await screen.findByRole("button", { name: "Wissensquelle anlegen" }));
+  const name = within(await screen.findByRole("dialog")).getByRole("textbox", { name: /^Name/ });
+  await user.click(name);
+  await user.paste("Mein Handbuch");
+  sources = [{ ...live, element: "element:mes" }];
+  await act(() => queryClient.refetchQueries({ queryKey: ["knowledge-sources", "list"] }));
+  await waitFor(() =>
+    expect(document.querySelector('[data-knowledge-section] input[type="search"]')).not.toBeNull(),
+  );
+  expect(document.body.contains(name)).toBe(true);
+  expect((name as HTMLInputElement).value).toBe("Mein Handbuch");
 });

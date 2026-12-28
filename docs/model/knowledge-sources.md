@@ -142,7 +142,7 @@ A result opens the page at the chapter with the passage. When other systems have
 - **After a new state** the search is prepared for a moment. Until then it says that results may be missing, and they appear by themselves.
 - **When nothing is found**, you can report what is missing right there.
 
-What you search for is stored nowhere and stands in no address or log.
+C4visual does not store what you search for, and it stands in no address or log.
 
 ## Keep it in order
 

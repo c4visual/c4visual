@@ -41,6 +41,7 @@ import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/tex
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { AiReviseLink } from "./ai-draft-links";
+import { useHeadingToReach } from "./arrive-at-heading";
 import { CompareDialog } from "./compare-dialog";
 import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
@@ -167,6 +168,7 @@ function DocumentDetails(props: {
     () => documentFacts(model, compiled.stepSequences, document),
     [model, compiled.stepSequences, document],
   );
+  const at = useHeadingToReach(props.at);
   const text = answer.data?.text ?? null;
   const approval = answer.data?.approval ?? null;
   const proposed = isProposed(currentRef, answer.data);
@@ -286,7 +288,7 @@ function DocumentDetails(props: {
             />
           )}
           {text !== null && answer.data !== undefined && (
-            <DocumentMarkdown text={text} pictures={answer.data.pictures} at={props.at} />
+            <DocumentMarkdown text={text} pictures={answer.data.pictures} at={at} />
           )}
           {(answer.data === undefined ? !hasText && document.url === undefined : text === null) && (
             <p className="text-sm text-text-muted">{t("documents.page.noText")}</p>

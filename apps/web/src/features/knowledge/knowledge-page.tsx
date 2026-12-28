@@ -27,6 +27,7 @@ import { ApiRequestError } from "../../lib/api";
 import { refDisplayKind } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
+import { useHeadingToReach } from "../documents/arrive-at-heading";
 import { LINK_LOOK } from "../documents/document-look";
 import { MarkdownView, type PageLink, useMarkdownTree } from "../documents/document-markdown";
 import { HeaderButtonIcon } from "../element/element-rail";
@@ -644,6 +645,7 @@ function PageText(props: {
 }) {
   const { t } = useTranslation();
   const { currentRef, reading, page } = props;
+  const at = useHeadingToReach(props.at);
   const tree = useMarkdownTree(page.text, true);
   const { links } = page;
   const PageLinkHere = useCallback<PageLink>(
@@ -685,7 +687,7 @@ function PageText(props: {
             tree={tree}
             pictures={page.pictures}
             PageLink={PageLinkHere}
-            at={props.at}
+            at={at}
           />
         </div>
       )}

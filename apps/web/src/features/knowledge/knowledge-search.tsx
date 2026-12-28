@@ -4,6 +4,7 @@
  * that version's texts. While the index is being made the page says so, and never that there is nothing.
  */
 import {
+  DOCUMENT_SEARCH_LENGTH_MAX,
   KNOWLEDGE_QUERY_LENGTH_MAX,
   type KnowledgeLayer,
   type KnowledgeSource,
@@ -16,6 +17,7 @@ import {
   type System,
   systemOf,
 } from "@c4visual/model";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,13 +27,15 @@ import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { LINK_LOOK } from "../documents/document-look";
-import { MarkedText, useDocumentPlace, useDocumentSearch } from "../documents/document-search";
+import { MarkedText, useDocumentPlace } from "../documents/document-search";
 import { StandingMark, useDocumentStates } from "../documents/document-standing";
+import { documentSearchQuery } from "../documents/queries";
 import { fieldClass } from "../edit/fields";
 import { ReportButton } from "../reader-reports/report-button";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit } from "./hits";
+import { hasKnowledgeSources } from "./knowledge-section-id";
 import { chapterText } from "./original";
 import {
   hitsHere,
@@ -43,6 +47,8 @@ import {
 import { languageName } from "./source-dialog";
 
 const HITS = 20;
+/** Of each group from the start: the best page of a manual stands in sight below many tables. */
+const FIRST = 5;
 const PAGES: readonly KnowledgeLayer[] = ["pages"];
 
 interface Props {
@@ -54,6 +60,8 @@ interface Props {
   readonly sources: readonly KnowledgeSource[];
   /** The sources are not known yet: nobody can say that there is nothing. */
   readonly isLoading: boolean;
+  /** They could not be loaded: tries again. */
+  readonly onReload: (() => void) | undefined;
   /** The parts of the section, there while nobody searches. */
   readonly children: ReactNode;
 }
@@ -62,7 +70,7 @@ export function KnowledgeSearch(props: Props) {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const id = useId();
-  const [text, setText] = useQueryInHistory();
+  const { text, asked, setText } = useQueryInHistory();
   const { sources, children } = props;
   const texts = useMemo(
     () => props.documents.filter(({ file }) => file !== undefined).map(({ key }) => key),
@@ -72,36 +80,45 @@ export function KnowledgeSearch(props: Props) {
   const pages = live.filter(({ details }) => details?.kind !== "dictionary");
   const hasTables = audience === "expert" && live.length > pages.length;
   // Nothing to look in: no field that could only find nothing.
-  if (texts.length === 0 && pages.length === 0 && !hasTables) return children;
-  const isSearching = isSearchable(text);
+  const hasField = texts.length > 0 || pages.length > 0 || hasTables;
+  const isSearching = hasField && isSearchable(text);
   return (
     <>
-      <div className="px-[18px] pb-3.5 print:hidden">
-        <label htmlFor={id} className="sr-only">
-          {t("knowledge.search.label", { name: props.element.name })}
-        </label>
-        <input
-          id={id}
-          type="search"
-          value={text}
-          maxLength={KNOWLEDGE_QUERY_LENGTH_MAX}
-          placeholder={t("knowledge.search.label", { name: props.element.name })}
-          autoComplete="off"
-          onChange={(event) => setText(event.currentTarget.value)}
-          className={fieldClass(undefined, "min-h-11 w-full max-w-[520px] px-3")}
-        />
-      </div>
-      {isSearching && (
-        <Results {...props} text={text} texts={texts} pages={pages} hasTables={hasTables} />
+      {hasField && (
+        <div className="px-[18px] pb-3.5 print:hidden">
+          <label htmlFor={id} className="sr-only">
+            {t("knowledge.search.label", { name: props.element.name })}
+          </label>
+          <input
+            id={id}
+            type="search"
+            value={text}
+            maxLength={KNOWLEDGE_QUERY_LENGTH_MAX}
+            placeholder={t("knowledge.search.label", { name: props.element.name })}
+            autoComplete="off"
+            onChange={(event) => setText(event.currentTarget.value)}
+            className={fieldClass(undefined, "min-h-11 w-full max-w-[520px] px-3")}
+          />
+        </div>
       )}
-      {/* They stay, so that nothing that was opened in them is lost. */}
+      {isSearching && (
+        <Results
+          {...props}
+          text={text}
+          asked={asked}
+          texts={texts}
+          pages={pages}
+          hasTables={hasTables}
+        />
+      )}
+      {/* In the same place with a field and without one, and while somebody searches: they stay, so that nothing that was opened in them is lost. */}
       <div hidden={isSearching}>{children}</div>
     </>
   );
 }
 
 /** The words of the field, also in the entry of the browser's history: „Zurück“ from a hit finds them again, and a link can bring some. */
-function useQueryInHistory(): [string, (text: string) => void] {
+function useQueryInHistory() {
   const shown = useLocation({ select: ({ state }) => state.knowledgeQuery ?? "" });
   const navigate = useNavigate();
   const [text, setText] = useState(shown);
@@ -126,21 +143,22 @@ function useQueryInHistory(): [string, (text: string) => void] {
       hashScrollIntoView: false,
     });
   }, [settled, navigate]);
-  return [text, setText];
+  return { text, asked: settled, setText };
 }
 
 function Results(
   props: Props & {
     readonly text: string;
+    /** The same once somebody pauses. */
+    readonly asked: string;
     readonly texts: readonly DocumentKey[];
     readonly pages: readonly KnowledgeSource[];
     readonly hasTables: boolean;
   },
 ) {
   const { t } = useTranslation();
-  const { currentRef, compiled, element, sources, texts } = props;
+  const { currentRef, compiled, element, sources, texts, asked } = props;
   const { model } = compiled;
-  const asked = useSettledSearch(props.text);
   const isMain = currentRef === DEFAULT_REF;
   const hasTexts = texts.length > 0;
   const layers = useMemo((): KnowledgeLayer[] => {
@@ -156,24 +174,30 @@ function Results(
     limit: HITS,
     enabled: true,
   });
-  const inVersion = useDocumentSearch(currentRef, props.text, {
-    any: !isMain && hasTexts,
-    documents: [...texts],
-    limit: HITS,
+  const searchesVersion = !isMain && hasTexts;
+  const inVersion = useQuery({
+    ...documentSearchQuery(currentRef, asked.slice(0, DOCUMENT_SEARCH_LENGTH_MAX), {
+      documents: [...texts],
+      limit: HITS,
+    }),
+    enabled: searchesVersion && isSearchable(asked),
+    placeholderData: keepPreviousData,
   });
   const isPending =
     props.isLoading ||
     asked !== searchTextOf(props.text) ||
     search.pending ||
-    (!isMain && inVersion.pending);
-  const isFailed = !isPending && (search.failed || inVersion.failed);
+    (searchesVersion && (inVersion.isPending || inVersion.isPlaceholderData));
+  const isFailed =
+    !isPending &&
+    (search.failed || (searchesVersion && inVersion.isError) || props.onReload !== undefined);
   const isIndexing = search.data?.complete === false;
 
   const here = search.data === undefined ? undefined : hitsHere(compiled, search.data);
   const documents = (
     isMain
       ? (search.data?.documents.hits ?? [])
-      : (inVersion.found?.hits ?? []).map(({ document, passage }) => ({
+      : (inVersion.data?.hits ?? []).map(({ document, passage }) => ({
           ...{ document, passage: passage ?? [], path: [] as string[], heading: 0 },
         }))
   ).flatMap((hit) => {
@@ -182,7 +206,8 @@ function Results(
   });
   const moreDocuments = isMain
     ? search.data?.documents.more === true
-    : (inVersion.found?.total ?? 0) > documents.length;
+    : (inVersion.data?.total ?? 0) > documents.length;
+  const { states } = useDocumentStates(currentRef, documents.length > 0);
   const tables = here?.tables.hits ?? [];
   const pages = here?.pages.hits ?? [];
   const count = documents.length + tables.length + pages.length;
@@ -206,14 +231,30 @@ function Results(
       </p>
       {isFailed && (
         <div className="px-[18px] pt-2">
-          <Button onClick={search.retry}>{t("knowledge.page.retry")}</Button>
+          <Button
+            onClick={() => {
+              if (search.failed) search.retry();
+              if (searchesVersion && inVersion.isError) void inVersion.refetch();
+              props.onReload?.();
+            }}
+          >
+            {t("knowledge.page.retry")}
+          </Button>
         </div>
       )}
       {isNothing && <Nothing {...props} />}
       <div aria-busy={isPending} className={cn(isPending && "opacity-60")}>
         {documents.length > 0 && (
           <Group title={t("knowledge.search.documents")}>
-            <DocumentHits currentRef={currentRef} compiled={compiled} hits={documents} />
+            {documents.map((hit) => (
+              <DocumentHit
+                key={hit.document.key}
+                currentRef={currentRef}
+                compiled={compiled}
+                states={states}
+                hit={hit}
+              />
+            ))}
           </Group>
         )}
         {tables.length > 0 && (
@@ -242,40 +283,59 @@ function Results(
           </Group>
         )}
       </div>
-      <Elsewhere {...props} asked={asked} enabled={!isPending && !isFailed} />
+      <Elsewhere {...props} enabled={!isPending && !isFailed && hasKnowledgeSources(currentRef)} />
       <div className="h-3.5" />
     </div>
   );
 }
 
-function Group(props: { readonly title: string; readonly children: ReactNode }) {
+/** `children`: one entry for each hit. */
+function Group(props: { readonly title: string; readonly children: readonly ReactNode[] }) {
+  const { t } = useTranslation();
   const heading = useId();
+  const list = useId();
+  const [showsAll, setShowsAll] = useState(false);
+  const rest = props.children.length - FIRST;
   return (
     <section aria-labelledby={heading} className="px-[18px] pt-3.5">
       <h3 id={heading} className="m-0 mb-2.5 font-semibold text-sm">
         {props.title}
       </h3>
-      <ul className="m-0 flex list-none flex-col gap-4 p-0">{props.children}</ul>
+      <ul id={list} className="m-0 flex list-none flex-col gap-4 p-0">
+        {showsAll ? props.children : props.children.slice(0, FIRST)}
+      </ul>
+      {rest > 0 && (
+        <Button
+          className="mt-3 min-h-9"
+          aria-expanded={showsAll}
+          aria-controls={list}
+          onClick={() => setShowsAll(!showsAll)}
+        >
+          {t(showsAll ? "knowledge.search.less" : "knowledge.search.rest", { count: rest })}
+          <span className="sr-only">: {props.title}</span>
+        </Button>
+      )}
     </section>
   );
 }
 
-function DocumentHits(props: {
+function DocumentHit(props: {
   readonly currentRef: string;
   readonly compiled: Compiled;
-  readonly hits: readonly {
+  readonly states: ReturnType<typeof useDocumentStates>["states"];
+  readonly hit: {
     readonly document: ModelDocument;
     readonly path: readonly string[];
     readonly heading: number;
     readonly passage: readonly { readonly text: string; readonly found: boolean }[];
-  }[];
+  };
 }) {
   const { t } = useTranslation();
   const content = useContentLocale();
   const placeOf = useDocumentPlace();
-  const { states } = useDocumentStates(props.currentRef, true);
-  return props.hits.map(({ document, path, heading, passage }) => (
-    <li key={document.key} data-knowledge-hit={document.key} className="min-w-0 text-sm">
+  const { document, path, heading, passage } = props.hit;
+  return (
+    <li data-knowledge-hit={document.key} className="min-w-0 text-sm">
       <Link
         to="/r/$ref/e/documents/$key"
         params={{ ref: props.currentRef, key: document.key }}
@@ -290,14 +350,14 @@ function DocumentHits(props: {
           .filter((part) => part !== undefined)
           .join(" · ")}
       </span>
-      <StandingMark document={document} states={states} />
+      <StandingMark document={document} states={props.states} />
       {passage.length > 0 && (
         <p className="m-0 mt-1 max-w-[80ch] break-words text-text-2" lang={content}>
           <MarkedText pieces={passage} />
         </p>
       )}
     </li>
-  ));
+  );
 }
 
 /** What helps when nothing was found: another word, a word in the language of a source, or a word to those who look after the system. */

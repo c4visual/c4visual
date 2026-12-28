@@ -140,7 +140,7 @@ Ein Treffer öffnet die Seite bei dem Kapitel mit der Fundstelle. Gibt es zu den
 - **Nach einem neuen Stand** wird die Suche einen Moment vorbereitet. Solange sagt sie, dass Treffer fehlen können; sie erscheinen von selbst.
 - **Wird nichts gefunden**, können Sie gleich dort melden, was fehlt.
 
-Wonach Sie suchen, wird nirgends gespeichert und steht in keiner Adresse und keinem Protokoll.
+C4visual speichert nicht, wonach Sie suchen, und es steht in keiner Adresse und keinem Protokoll.
 
 ## Ordnung halten
 

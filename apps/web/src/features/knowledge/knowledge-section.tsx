@@ -44,7 +44,9 @@ export function KnowledgeSection(props: {
   const about = useDocumentsAbout(compiled, element);
   const steps = useSystemStepDocuments(model, element.key);
   const { maintains } = useKnowledgeRights(currentRef);
-  const { data, isError, isPending } = useQuery(knowledgeSourcesQuery(currentRef, element.key));
+  const { data, isError, isPending, refetch } = useQuery(
+    knowledgeSourcesQuery(currentRef, element.key),
+  );
   const lifecycle = useLifecycleWord(model);
   const documents = useMemo(
     () => [
@@ -108,6 +110,7 @@ export function KnowledgeSection(props: {
         documents={documents}
         sources={data?.sources ?? NONE}
         isLoading={isPending}
+        onReload={isError && data === undefined ? () => void refetch() : undefined}
       >
         {about.length > 0 && (
           <AboutDocuments

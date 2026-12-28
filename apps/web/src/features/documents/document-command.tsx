@@ -123,7 +123,8 @@ export function DocumentCommandGroup(props: {
           )}
         </CommandGroup>
       )}
-      {compiled !== undefined && knowledge.found !== undefined && (
+      {/* Not before the documents: they stand above it, and nothing that is there may move. */}
+      {compiled !== undefined && !pending && knowledge.found !== undefined && (
         <KnowledgeCommandGroup
           currentRef={currentRef}
           compiled={compiled}

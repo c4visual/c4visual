@@ -39,7 +39,8 @@
 - **No word in an address:** what is typed stands in the body, and in `knowledgeQuery` of the history's entry, for „Zurück“ and for the way from „Anleitungen“ and the palette. The entry is written when somebody pauses, without the router's scroll to `#knowledge`.
 - **Never „nichts gefunden“** while the sources load, the index is made (`complete: false`, asked again every 3 s) or the answer is one to other words.
 - **While somebody searches the parts of the section are hidden, not taken away,** so a dialog or a running reading in them goes on.
-- **The way to the passage** is `?at=`, the number of a heading (`documents/arrive-at-heading.ts`), for pages and documents alike: the headings of the text itself, not those in lists or quotations. The server counts the same (`passagesOf`).
+- **The way to the passage** is `?at=`, the number of a heading (`documents/arrive-at-heading.ts`), for pages and documents alike. The server counts the lines of the
+  text (`numberedHeadings` of `packages/markdown` counts the same), the page finds the drawn heading by its words, since it may draw one more or less. Each way there counts (`useHeadingToReach`), also one to the page that is open.
 - **The two groups elsewhere wait for nothing and nobody waits for them:** a request of their own beside that of the documents, shown only with a hit, so an install without a source sees none.
 - **A visitor of the public demo** searches the tables through `searchKnowledge` too, since that is a route they may call (ADR-0037); it gives nothing without a word, so they are told to type.
 - Tests: `test/knowledge-search.test.tsx`.
