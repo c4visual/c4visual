@@ -2,15 +2,24 @@ import { DICTIONARY_LIMITS, DICTIONARY_MATCHES, type DictionaryHit } from "@c4vi
 import { z } from "zod";
 import { renderMcpMessage } from "../errors";
 import { appPage } from "../format/documents";
-import { addressOf, FOREIGN_TEXT_NOTE, knowledgeOf, sourcesAbout } from "../format/knowledge";
+import {
+  addressOf,
+  FOREIGN_TEXT_NOTE,
+  knowledgeOf,
+  oneLined,
+  sourcesAbout,
+} from "../format/knowledge";
 import { namesOf } from "../format/names";
 import { resolveElement } from "../search";
 import { systemArgument } from "./list-knowledge-sources";
 import * as out from "./output";
-import { defineTool, refArgument, refOf } from "./tool";
+import { cursorArgument, defineTool, paginate, refArgument, refOf } from "./tool";
 
 /** Tables named for each dictionary; `total` counts all. */
 const HITS = 20;
+
+/** Dictionaries one call searches: each is read through, which takes up to a second. */
+const DICTIONARIES = 5;
 
 /** The names of a table as the list has them; absent: the list does not say. */
 export const tableNames = {
@@ -58,6 +67,10 @@ export const SearchTablesOutputSchema = z.strictObject({
       }),
     )
     .describe("One entry per dictionary that was searched. Empty: there is none you may read."),
+  nextCursor: z
+    .string()
+    .optional()
+    .describe("There are more dictionaries, not searched yet: pass it as `cursor`."),
   notForAi: z
     .array(z.strictObject({ element: out.key, name: z.string() }))
     .optional()
@@ -77,13 +90,14 @@ export const searchTablesTool = defineTool({
     "`text` is a name or a part of it (MARA, kundennr, /BIC/AZ), or words that all have to be in the table, in the language of the list; under three letters only whole names. One search per call: try another term, or the same one in German and English, before you give up. The model describes only the few tables that matter and says what they mean: for those find_source and get_join_path are better.",
     "No hit means that the name is not in the uploaded list, which need not be complete. Never tell your user that the table or field does not exist: pass on `note`.",
     FOREIGN_TEXT_NOTE,
-    "Returns { ref, commit?, dictionaries: [{ source, element, name, uploadedAt, total, tables: [{ table, database?, schema?, name, columns, match?, found? }], note?, page? }], notForAi?, names }; get_table gives all columns of a table.",
+    "Returns { ref, commit?, dictionaries: [{ source, element, name, uploadedAt, total, tables: [{ table, database?, schema?, name, columns, match?, found? }], note?, page? }], nextCursor?, notForAi?, names }: five dictionaries a call, so name the system when you know it; get_table gives all columns of a table.",
     'Example: search_tables {"element":"erp","text":"kundennr"} -> {"dictionaries":[{"source":"9b2d…","element":"element:erp","name":"ERP-Datenbank","uploadedAt":"2027-03-01T08:00:00.000Z","total":1,"tables":[{"table":"3f0a…","schema":"dbo","name":"RECHNUNGSKOPF","columns":42,"match":"begins","found":[{"name":"KUNDENNR","description":"Kunde der Rechnung"}]}]}],"names":{"element:erp":"ERP"}}',
   ].join("\n"),
   input: {
     ref: refArgument,
     element: systemArgument,
     text: z.string().trim().min(1).max(DICTIONARY_LIMITS.name).describe("What to look for."),
+    cursor: cursorArgument,
   },
   output: SearchTablesOutputSchema,
   permission: "read",
@@ -103,18 +117,22 @@ export const searchTablesTool = defineTool({
     const notForAi = sources
       .filter(({ details }) => details === null)
       .map(({ element, name }) => ({ element, name }));
+    const { page, nextCursor } = paginate(
+      sources.filter(({ details }) => details?.kind === "dictionary" && details.live !== null),
+      DICTIONARIES,
+      args.cursor,
+    );
     // One after the other: each reads a whole list.
-    for (const source of sources) {
-      const { details, id, name } = source;
-      if (details?.kind !== "dictionary" || details.live === null) continue;
+    for (const source of page) {
+      const { id, name } = source;
       const answer = await knowledgeOf(call).tables(id, args.text);
       // Closed or deleted since the list of sources was read: the others still answer.
       if ("refused" in answer) {
         if (answer.refused === "not_for_ai") notForAi.push({ element: source.element, name });
         continue;
       }
-      const { tables, total, uploadedAt } = answer;
-      const page = addressOf(call, ref, source);
+      const { tables, total, uploadedAt } = oneLined(answer);
+      const address = addressOf(call, ref, source);
       dictionaries.push({
         source: id,
         element: source.element,
@@ -146,10 +164,14 @@ export const searchTablesTool = defineTool({
                 call.ctx.locale,
               ),
             }),
-        ...(page === undefined ? {} : { page }),
+        ...(address === undefined ? {} : { page: address }),
       });
     }
-    const body = { dictionaries, ...(notForAi.length === 0 ? {} : { notForAi }) };
+    const body = {
+      dictionaries,
+      ...(nextCursor === undefined ? {} : { nextCursor }),
+      ...(notForAi.length === 0 ? {} : { notForAi }),
+    };
     return {
       ...refOf(compiled),
       ...body,

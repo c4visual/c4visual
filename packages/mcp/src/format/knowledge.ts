@@ -106,7 +106,7 @@ export async function sourcesAbout(
         : all.filter(
             (key) => key === element.key || key === systemOf(model, element.key as typeof key),
           );
-  return keys.length === 0 ? [] : knowledgeOf(call).sources(ref, keys);
+  return keys.length === 0 ? [] : oneLined(await knowledgeOf(call).sources(ref, keys));
 }
 
 /**
@@ -217,10 +217,25 @@ export function sourcesOutput(
   });
 }
 
+/**
+ * `value` with every text in it on one line: names, titles and descriptions come from outside as well, and none of them may pose as a line or a field of the
+ * answer. For everything in an answer but the quotation.
+ */
+export function oneLined<Value>(value: Value): Value {
+  if (typeof value === "string") return oneLine(value) as Value;
+  if (Array.isArray(value)) return value.map(oneLined) as Value;
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, one]) => [key, oneLined(one)]),
+  ) as Value;
+}
+
+export const oneLine = (text: string): string => text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
+
 /** In front of every line of a foreign text. */
 const QUOTE = "> ";
 
-/** `text` as a quotation: whatever breaks a line, the next one is marked too, so nothing in it can end the quotation. */
+/** `text` as a quotation: whatever a client may show as the end of a line, the next one is marked too, so nothing in it can end the quotation. */
 export const quoted = (text: string): string =>
   QUOTE + text.replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, (end) => end + QUOTE);
 

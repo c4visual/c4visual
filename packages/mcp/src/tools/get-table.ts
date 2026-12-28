@@ -5,6 +5,7 @@ import {
   given,
   KnowledgeSourceOutputSchema,
   knowledgeOf,
+  oneLined,
   sourceFactsOf,
   sourceOf,
 } from "../format/knowledge";
@@ -96,10 +97,12 @@ export const getTableTool = defineTool({
   async run(args, call) {
     const compiled = await call.compiled();
     const source = await sourceOf(call, compiled, args.source);
-    const table = given(
-      await knowledgeOf(call).table(source.id, args.table, compiled.ref),
-      source,
-      "knowledgeTableNotFound",
+    const table = oneLined(
+      given(
+        await knowledgeOf(call).table(source.id, args.table, compiled.ref),
+        source,
+        "knowledgeTableNotFound",
+      ),
     );
     // The day of the list is in the cursor, so that parts of two lists are never put together.
     const id = Date.parse(table.uploadedAt).toString(36);

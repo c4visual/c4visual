@@ -66,7 +66,7 @@ test("a no closes a source for tokens and sessions alike, a yes opens it, and ea
     for (const who of clients) {
       const answers = await readAll(who);
       const all = answers.map(({ text }) => text).join("\n");
-      expect(all).not.toMatch(/[Gg]eheim|KUNDEN_NR|KOPF|dictionary|"pages"|"total"/);
+      expect(all).not.toMatch(/[Gg]eheim|KUNDEN_NR|KOPF|dictionary|"pages"|"tables"/);
       for (const at of [2, 4]) expect(answers[at]?.json.error.code).toBe("knowledge_not_for_ai");
       expect(answers[0]?.json.sources).toMatchObject([
         { name: "Handbuch", notForAi: true },
@@ -103,6 +103,31 @@ test("a no closes a source for tokens and sessions alike, a yes opens it, and ea
   await w.open(w.manual, false);
   await w.open(w.list, false);
   await isClosed();
+});
+
+test("a prepared state is never seen over MCP, not even by who made it", async () => {
+  const w = await world();
+  await w.open(w.manual, true);
+  await w.open(w.list, true);
+  await w.prepare(w.manual, [batch([page("neu", { title: "Vorbereitet" })])]);
+  const state = await w.entrance.open(w.list, w.by(), { uploaded: true });
+  const column = { name: "VORBEREITET", type: null, key: null, description: null };
+  const names = { database: null, schema: null, name: "NEU" };
+  await w.entrance.addTables(state, 1, { tables: [{ ...names, columns: [column] }] });
+  const key = await w.addressOf(w.manual, "neu", true);
+  const { json } = await w.call(w.expert, "GET", `${w.manual}/pages/${key}?prepared=true`);
+  expect(json.title).toBe("Vorbereitet");
+  const read = await w.ask(w.expert, "get_knowledge_page", { source: w.manual, page: key });
+  expect(read.json.error.code).toBe("not_found");
+  for (const { text } of [
+    await w.ask(w.expert, "list_knowledge_sources"),
+    await w.ask(w.expert, "get_element", { key: "element:erp" }),
+    await w.ask(w.expert, "get_knowledge_page", { source: w.manual }),
+  ]) {
+    expect(text).not.toMatch(/vorbereitet|maintenance|prepared/i);
+  }
+  const found = await w.ask(w.expert, "search_tables", { text: "vorbereitet" });
+  expect(found.json.dictionaries[0].total).toBe(0);
 });
 
 test("a manual of a system that only a scenario has is found there and not on main", async () => {
