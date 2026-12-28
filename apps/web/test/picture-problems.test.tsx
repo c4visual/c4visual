@@ -120,6 +120,17 @@ describe("the dialog", () => {
     expect(uploads).toHaveLength(2);
   });
 
+  test("a film that is dropped or pasted is not even read", async () => {
+    const read = vi.spyOn(FileReader.prototype, "readAsDataURL");
+    const { editor } = openEditor("eins\n");
+    const film = new File(["x"], "a.mp4", { type: "video/mp4" });
+    fireEvent.paste(editor(), clipboard({}, [film]));
+    expect(dialog().getByRole("alert").textContent).toBe(NO_PICTURE);
+    expect(insert().disabled).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+  });
+
   test("a file this computer cannot read is said, and never sent", async () => {
     const fetched = vi.fn();
     vi.stubGlobal("fetch", fetched);

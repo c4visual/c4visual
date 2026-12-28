@@ -137,8 +137,8 @@ test("says what is missing, one thing at a time", () => {
 
 test("a test case needs a table with expected results that somebody filled in", () => {
   const lacks = (text: string) => lacksExpectedResults(parseMarkdown(text));
-  expect(lacks("## Testdaten\n\n| Feld | Wert |\n|---|---|\n| a | b |\n")).toBe(true);
-  expect(lacks("| Schritt | Erwartetes Ergebnis |\n|---|---|\n|  |  |\n")).toBe(true);
-  expect(lacks("| Schritt | Erwartetes Ergebnis |\n|---|---|\n| Sichern |  |\n")).toBe(false);
-  expect(lacks("- x\n\n  | Step | Expected result |\n  |---|---|\n  | a | b |\n")).toBe(false);
+  expect(lacks("## Testdaten\n\n| Feld | Wert |\n|---|---|\n| a | b |\n")).toBe("table");
+  expect(lacks("| Schritt | Erwartetes Ergebnis |\n|---|---|\n|  |  |\n")).toBe("rows");
+  expect(lacks("| Schritt | Erwartetes Ergebnis |\n|---|---|\n| Sichern |  |\n")).toBeUndefined();
+  expect(lacks("- x\n\n  | Step | Expected result |\n  |---|---|\n  | a | b |\n")).toBeUndefined();
 });

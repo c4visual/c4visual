@@ -1927,6 +1927,10 @@
       "missing": "Keine Arbeitsanweisung",
       "more_one": "{{count}} weitere Änderung",
       "more_other": "{{count}} weitere Änderungen",
+      "outdated": {
+        "label": "Die Liste ist vielleicht nicht mehr aktuell.",
+        "text": "Der neue Stand ließ sich nicht laden. Sie sehen den vorigen."
+      },
       "processes": {
         "added": "Neu",
         "change": "Änderung",
@@ -2291,6 +2295,11 @@
       },
       "markdown": "Markdown",
       "markdownOnly": "Diesen Text kann der Editor nicht aufbereiten, ohne etwas zu verändern. Sie bearbeiten ihn hier als Markdown.",
+      "noPlace": {
+        "label": "Die Liste der Dateien ließ sich nicht laden.",
+        "text": "Ohne sie steht nicht fest, wo das neue Dokument abgelegt wird, darum können Sie noch nicht speichern."
+      },
+      "noRows": "In der Tabelle dieses Testfalls ist noch kein Schritt eingetragen.",
       "noTable": "Diesem Testfall fehlt noch die Tabelle mit den Schritten und dem erwarteten Ergebnis.",
       "notAllowed": "Sie können hier keine Dokumente schreiben. Dokumente einer Abteilung schreiben ihre Key-User, Dokumente zu Systemen die Experten, auf main, in einem Szenario oder in einem eigenen offenen Vorschlag.",
       "picture": {

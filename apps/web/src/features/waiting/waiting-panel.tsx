@@ -23,6 +23,7 @@ import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, callApi } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
+import { formatDate } from "../account/api-tokens";
 import { refreshStandings } from "../documents/document-standing";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { When } from "../proposals/proposal-line-text";
@@ -448,7 +449,7 @@ function DocumentLink(props: {
 function ChangedRow({ entry, ...shared }: Shared & { readonly entry: Of<"changed"> }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const date = formatIsoDate(entry.since.slice(0, 10), locale);
+  const date = formatDate(locale, entry.since);
   return (
     <Line
       name={entry.name}
@@ -481,7 +482,7 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
       }),
     onSettled: () => refreshStandings(client),
   });
-  const date = formatIsoDate(entry.since.slice(0, 10), locale);
+  const date = formatDate(locale, entry.since);
   return (
     <Line
       name={entry.name}
