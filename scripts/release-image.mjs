@@ -18,7 +18,7 @@ export function scannedImage(id, architecture) {
   const { suffix } = releaseImage(id);
   return {
     archive: `scan${suffix}-${architecture}.tar`,
-    tag: `c4visual${suffix}-scan:${architecture}`,
+    tag: `c4visual-scan${suffix}:${architecture}`,
   };
 }
 /** Validate the real image index, each architecture's labels and its two attestations. */

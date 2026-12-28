@@ -325,15 +325,15 @@ jobs:
         run: node scripts/dbt-parse.mjs
 
       # The daemon's layer cache makes the next build fast, and nothing else of a run stays: the
-      # scripts remove their stacks and volumes, passed or failed, and the image the steps above
-      # shared goes here. Each build adds layers,
+      # scripts remove their stacks and volumes, passed or failed, and the images the steps above
+      # shared go here. Each build adds layers,
       # so the cache is cut back to 15 GB here, least recently used first: the size of the
       # daemon's own garbage collection (.github/runner/compose.yaml). Also after a failed or
       # cancelled run; a failure here never fails the job.
       - name: Remove the image and trim the Docker build cache
         if: always() && steps.scope.outputs.scope != 'docs'
         continue-on-error: true
-        run: docker image rm --force c4visual:smoke && docker builder prune --force --reserved-space 15GB
+        run: docker image rm --force c4visual:smoke c4visual-knowledge:smoke && docker builder prune --force --reserved-space 15GB
 
   # The core journeys end to end (docs/product/roadmap.md): builds the image, starts compose.yaml
   # with empty volumes, runs the Playwright suite of apps/web (e2e/) against it and tears the stack
@@ -535,7 +535,8 @@ jobs:
         continue-on-error: true
         run: docker image rm --force c4visual:e2e && docker builder prune --force --reserved-space 15GB
 
-  # The Kubernetes reference manifests (deploy/kubernetes/base, ADR-0001): renders the base with
+  # The Kubernetes reference manifests (deploy/kubernetes/base, ADR-0001, and the optional component of the
+  # knowledge container, ADR-0053): renders the base with
   # kustomize and validates it with kubeconform (both CI-only images pinned in .github/, ADR-0016),
   # builds the image, applies the base with throwaway secrets to a kind cluster in the runner's
   # Docker daemon and checks health, a sign-in, an upload, a git clone over /git with an API token
@@ -571,7 +572,7 @@ jobs:
       - name: Delete the kind cluster and trim the Docker build cache
         if: always() && steps.scope.outputs.kubernetes != 'false'
         continue-on-error: true
-        run: docker rm --force c4visual-k8s-control-plane; docker image rm --force c4visual:k8s-smoke; docker builder prune --force --reserved-space 15GB
+        run: docker rm --force c4visual-k8s-control-plane; docker image rm --force c4visual:k8s-smoke c4visual-knowledge:k8s-smoke; docker builder prune --force --reserved-space 15GB
 
   # The VS Code extension in a real VS Code (apps/vscode/smoke/extension-host.mjs): installs the
   # built .vsix into an empty profile, opens the example and checks its findings and the preview.

@@ -129,12 +129,13 @@ jobs:
 
       # The bytes that installs will pull have run once: the archives the scan materialized from the OCI
       # exports and bound to their configuration digests, not another build. CI tested its own images. Both
-      # images run together, with the knowledge container switched on.
+      # images run together, with the knowledge container switched on: its image is the one whose name adds
+      # `-knowledge` (scripts/knowledge-smoke.mjs).
       - name: Start the release's own images and smoke-test compose.yaml with them
         run: |
           docker load --input release/scan-amd64.tar
           docker load --input release/scan-knowledge-amd64.tar
-          node scripts/docker-smoke.mjs --no-build --image c4visual-scan:amd64 --knowledge-image c4visual-knowledge-scan:amd64
+          node scripts/docker-smoke.mjs --no-build --image c4visual-scan:amd64
 
       # The same for the .vsix, which the Marketplace never replaces. The commands are those of the job
       # `extension` in ci.yml (scripts/release.test.mjs).
@@ -196,7 +197,7 @@ jobs:
       - name: Remove the owned scanner and the started images
         if: always()
         continue-on-error: true
-        run: docker image rm "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" c4visual-scan:amd64 c4visual-knowledge-scan:amd64
+        run: docker image rm "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" c4visual-scan:amd64 c4visual-scan-knowledge:amd64
 
   publish:
     name: Publish an owner-created release tag

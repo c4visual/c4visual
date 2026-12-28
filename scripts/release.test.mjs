@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { knowledgeImageOf } from "./knowledge-smoke.mjs";
 import { publicationTarget } from "./publish-release.mjs";
 import {
   acceptedRun,
@@ -376,8 +377,8 @@ test("materialization selects both architectures explicitly and refuses any host
   for (const [id, architecture, tag] of [
     ["server", "amd64", "c4visual-scan:amd64"],
     ["server", "arm64", "c4visual-scan:arm64"],
-    ["knowledge", "amd64", "c4visual-knowledge-scan:amd64"],
-    ["knowledge", "arm64", "c4visual-knowledge-scan:arm64"],
+    ["knowledge", "amd64", "c4visual-scan-knowledge:amd64"],
+    ["knowledge", "arm64", "c4visual-scan-knowledge:arm64"],
   ]) {
     const args = materializationArgs(id, architecture);
     expect(args.slice(0, 5)).toEqual([
@@ -573,14 +574,14 @@ test("nothing is published before the release's own images and .vsix have run", 
     at("node scripts/release.mjs assets"),
     at(`docker load --input release/${server.archive}\n`),
     at(`docker load --input release/${knowledge.archive}\n`),
-    at(
-      `node scripts/docker-smoke.mjs --no-build --image ${server.tag} --knowledge-image ${knowledge.tag}\n`,
-    ),
+    // The smoke test takes the image of the knowledge container by the server's name.
+    at(`node scripts/docker-smoke.mjs --no-build --image ${server.tag}\n`),
     at("cmp apps/vscode/dist/c4visual-vscode-*.vsix release/assets/c4visual-vscode-*.vsix"),
     at('/apps/vscode/smoke/extension-host.mjs"'),
   ];
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(publish).toMatch(/^ {4}needs: build$/m);
+  expect(knowledge.tag).toBe(knowledgeImageOf(server.tag));
   // One VS Code for both checks: the commands of ci.yml's job `extension`.
   const commands = /^ {10}cd "\$RUNNER_TEMP"\n(?: {10}.+\n)+/m;
   const ofCi = commands.exec(read(".github/workflows/ci.yml"))?.[0];
