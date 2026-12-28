@@ -1,18 +1,38 @@
 import type { ProposedDocument } from "@c4visual/api-contract";
-import { documentKey, type InterviewOperation, suggestId } from "@c4visual/model";
+import {
+  type AddDocument,
+  type CompanyModel,
+  documentKey,
+  type InterviewOperation,
+  suggestId,
+} from "@c4visual/model";
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { proposalOperations, proposals } from "../db/schema.ts";
+import type { ModelService } from "../model/model-service.ts";
 import { noPendingInterviewSubmission } from "./store.ts";
+
+type Models = Pick<ModelService, "resolve" | "compiledAside">;
 
 /**
  * The documents that the open proposals for `target` add or change, by proposal and in the order of their
  * operations (ADR-0049). Read from the stored operations: a proposal made of files (upload, editor, git push) says
  * nothing here.
+ *
+ * An `addDocument` without an id does not say which one the planner gave it. The planner numbers a name that is taken, so
+ * the number is worked out on the proposal's base; only such a proposal reads a model. It is a good guess, no record: a
+ * document removed in the same proposal or before a refresh, or one from a commit of files, can make it another number.
  */
-export async function openDocuments(db: Database, target: string): Promise<ProposedDocument[]> {
+export async function openDocuments(
+  { db, models }: { readonly db: Database; readonly models: Models },
+  target: string,
+): Promise<ProposedDocument[]> {
   const rows = await db
-    .select({ number: proposals.number, operations: proposalOperations.operations })
+    .select({
+      number: proposals.number,
+      base: proposals.baseCommit,
+      operations: proposalOperations.operations,
+    })
     .from(proposalOperations)
     .innerJoin(proposals, eq(proposals.number, proposalOperations.number))
     .where(
@@ -24,9 +44,22 @@ export async function openDocuments(db: Database, target: string): Promise<Propo
     )
     .orderBy(asc(proposals.number), asc(proposalOperations.id));
   const found = new Map<string, ProposedDocument>();
-  for (const { number, operations } of rows) {
+  const bases = new Map<string, Promise<CompanyModel | undefined>>();
+  const baseModel = (commit: string) => {
+    const model = bases.get(commit) ?? modelAt(models, commit);
+    bases.set(commit, model);
+    return model;
+  };
+  for (const { number, base, operations } of rows) {
     for (const operation of operations) {
-      const document = documentOf(operation);
+      const document =
+        operation.op === "addDocument"
+          ? added(
+              operation,
+              operation.id ??
+                plannedId(operation, await baseModel(base), (key) => found.has(`${number} ${key}`)),
+            )
+          : documentOf(operation);
       if (document === undefined) continue;
       const key = `${number} ${document.document}`;
       found.set(key, { proposal: number, ...found.get(key), ...document });
@@ -35,18 +68,44 @@ export async function openDocuments(db: Database, target: string): Promise<Propo
   return [...found.values()];
 }
 
-function documentOf(operation: InterviewOperation): Omit<ProposedDocument, "proposal"> | undefined {
+/**
+ * The model of `commit`, not kept in memory. None for one that is gone (a partial restore) or that cannot be read now (a
+ * busy compile pool): the list is still worth more without the number than no list.
+ */
+async function modelAt(models: Models, commit: string): Promise<CompanyModel | undefined> {
+  try {
+    const known = await models.resolve(commit);
+    return known === null ? undefined : (await models.compiledAside(known)).model;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The id `planAddDocument` gives a document that names none. */
+function plannedId(
+  { department, name }: AddDocument,
+  model: CompanyModel | undefined,
+  isProposed: (key: string) => boolean,
+): string {
+  const isTaken = (id: string) => {
+    const key = documentKey(department, id);
+    return isProposed(key) || (model !== undefined && Object.hasOwn(model.elements, key));
+  };
+  return suggestId(name, isTaken, "document");
+}
+
+function added({ department, name, file }: AddDocument, id: string): Proposed {
+  return {
+    document: documentKey(department, id),
+    name,
+    ...(file === undefined ? {} : { file }),
+  };
+}
+
+type Proposed = Omit<ProposedDocument, "proposal">;
+
+function documentOf(operation: InterviewOperation): Proposed | undefined {
   switch (operation.op) {
-    case "addDocument": {
-      const { department, name, file } = operation;
-      // Without an id the planner made it from the name; one it had to number is missed.
-      const id = operation.id ?? suggestId(name, new Set(), "document");
-      return {
-        document: documentKey(department, id),
-        name,
-        ...(file === undefined ? {} : { file }),
-      };
-    }
     case "renameDocument":
       return { document: operation.document, name: operation.name };
     case "setDocumentField":
