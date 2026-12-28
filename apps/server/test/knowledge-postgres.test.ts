@@ -63,7 +63,7 @@ async function seeded(db: Database) {
     db,
     pictures: { drop: async () => {} } as never,
     checker: { check: async (pages) => pages.map(() => ({ pictures: [] })) },
-    limits: { pages: PAGES, textBytes: 2 ** 30, pictureBytes: 0 },
+    limits: { pages: PAGES, textBytes: 2 ** 30, pictureBytes: 0, dictionaryColumns: 1000 },
     recordAudit,
   });
   const sources = new KnowledgeSourceService({

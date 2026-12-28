@@ -9,6 +9,8 @@ import {
   AUDIENCES,
   AUDIT_EVENT_TYPES,
   AUDIT_TRANSPORTS,
+  type DictionaryColumn,
+  type DictionaryReport,
   DOCUMENT_APPROVAL_STATES,
   DOCUMENT_DRAFT_FILE_TYPES,
   DOCUMENT_DRAFT_STATES,
@@ -36,6 +38,7 @@ import {
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
   KNOWLEDGE_UNREAD_CODES,
+  type KnowledgeFileAnswers,
   type KnowledgeLost,
   type KnowledgeOriginal,
   type KnowledgeReport,
@@ -942,10 +945,17 @@ export const knowledgeStates = pgTable(
     lastBatch: integer("last_batch").notNull().default(0),
     /** Pages that took too long to check: too many of them end the state. */
     slowPages: integer("slow_pages").notNull().default(0),
+    /** Or the tables of a dictionary. */
     pages: integer("pages").notNull().default(0),
+    /** Of a dictionary. */
+    columns: integer("columns").notNull().default(0),
     bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
     pictureBytes: bigint("picture_bytes", { mode: "number" }).notNull().default(0),
     report: jsonb("report").$type<KnowledgeReport>().notNull(),
+    /** Of a dictionary, whose `report` stays empty. */
+    dictionary: jsonb("dictionary").$type<DictionaryReport>(),
+    /** What whoever prepared it said about these very files; the source says it from the moment the state is in use. */
+    answers: jsonb("answers").$type<KnowledgeFileAnswers>(),
     /** Why it stopped or failed: a code. */
     reason: text("reason", { enum: KNOWLEDGE_END_REASONS }),
     createdAt: timestamptz("created_at").notNull(),
@@ -1076,6 +1086,55 @@ export const knowledgeStatePages = pgTable(
     ),
     index("knowledge_state_pages_page_idx").on(table.page),
     uniqueIndex("knowledge_state_pages_address_idx").on(table.state, table.address),
+  ],
+);
+
+/**
+ * The tables of dictionaries, one row each with all columns in one value: millions of columns stay few rows, and one that did not change
+ * costs the next state one short row. A row goes when no state has it any more.
+ */
+export const knowledgeTables = pgTable(
+  "knowledge_tables",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id),
+    /** Made of the three names: its address, the same in every state. */
+    key: text("key").notNull(),
+    database: text("database"),
+    schema: text("schema"),
+    name: text("name").notNull(),
+    columns: jsonb("columns").$type<readonly DictionaryColumn[]>().notNull(),
+    columnCount: integer("column_count").notNull(),
+    /** Its name and the names of its columns as the search compares them, and which of them are keys. */
+    foldedName: text("folded_name").notNull(),
+    foldedColumns: text("folded_columns").array().notNull(),
+    foldedKeys: text("folded_keys").array().notNull(),
+    /** The SHA-256 of the columns: a table with another one has changed. */
+    fingerprint: text("fingerprint").notNull(),
+  },
+  (table) => [
+    index("knowledge_tables_source_idx").on(table.source),
+    index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
+  ],
+);
+
+/** The tables of a state. */
+export const knowledgeStateTables = pgTable(
+  "knowledge_state_tables",
+  {
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeStates.id),
+    key: text("key").notNull(),
+    table: bigint("table", { mode: "number" })
+      .notNull()
+      .references(() => knowledgeTables.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.state, table.key] }),
+    index("knowledge_state_tables_table_idx").on(table.table),
   ],
 );
 

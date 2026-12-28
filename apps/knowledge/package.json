@@ -11,7 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@c4visual/api-contract": "workspace:*"
+    "@c4visual/api-contract": "workspace:*",
+    "@c4visual/import": "workspace:*",
+    "@c4visual/markdown": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

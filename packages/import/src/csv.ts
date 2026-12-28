@@ -5,7 +5,7 @@ import {
   type CsvDetection,
   type ImportSheet,
   requireRowLimit,
-  SheetRows,
+  type SheetSink,
 } from "./sheets";
 
 type Delimiter = CsvDetection["delimiter"];
@@ -117,23 +117,67 @@ export function parseCsv(
   name: string,
   budget: CellBudget = new CellBudget(),
 ): ImportSheet {
-  const rows = new SheetRows(name, budget);
+  const rows = budget.sheet(name);
+  const records = new CsvRecords(delimiter, rows);
+  records.push(text, true);
+  return rows.sheet();
+}
+
+/** The records of a CSV text that comes in pieces; a record may lie across several of them. */
+export class CsvRecords {
+  private readonly delimiter: Delimiter;
+  private readonly rows: Pick<SheetSink, "add">;
+  private record = 1;
+  /** The beginning of a record whose end has not come yet. */
+  private rest = "";
+
+  constructor(delimiter: Delimiter, rows: Pick<SheetSink, "add">) {
+    this.delimiter = delimiter;
+    this.rows = rows;
+  }
+
+  /** Characters of the record that is not complete yet. */
+  get open(): number {
+    return this.rest.length;
+  }
+
+  push(piece: string, isLast: boolean): void {
+    const text = this.rest === "" ? piece : this.rest + piece;
+    let at = 0;
+    while (at < text.length) {
+      const found = csvRecord(text, at, this.delimiter);
+      // It ends at the end of the text: more may follow, also the LF of a CRLF or the second of two quotes.
+      if (!isLast && (found === undefined || found.next >= text.length)) break;
+      if (found === undefined) {
+        throw invalidImport(
+          "unsupported_format",
+          `Record ${this.record} of the CSV file has a quote that is never closed`,
+        );
+      }
+      this.rows.add(this.record, found.cells);
+      this.record++;
+      at = found.next;
+    }
+    this.rest = text.slice(at);
+  }
+}
+
+/** The record that starts at `i` and where the next one does; `undefined` when a quote is never closed. */
+function csvRecord(
+  text: string,
+  start: number,
+  delimiter: Delimiter,
+): { readonly cells: string[]; readonly next: number } | undefined {
   const length = text.length;
-  let record = 1;
-  let cells: string[] = [];
-  let i = 0;
+  const cells: string[] = [];
+  let i = start;
   while (i < length) {
     let field = "";
     if (text[i] === '"') {
       i++;
       for (;;) {
         const quote = text.indexOf('"', i);
-        if (quote < 0) {
-          throw invalidImport(
-            "unsupported_format",
-            `Record ${record} of the CSV file has a quote that is never closed`,
-          );
-        }
+        if (quote < 0) return undefined;
         field += text.slice(i, quote).replaceAll("\r\n", "\n");
         if (text[quote + 1] === '"') {
           field += '"';
@@ -156,13 +200,9 @@ export function parseCsv(
       continue;
     }
     // A line break or the end of the text ends the record.
-    i += text[i] === "\r" && text[i + 1] === "\n" ? 2 : 1;
-    rows.add(record, cells);
-    record++;
-    cells = [];
+    return { cells, next: i + (text[i] === "\r" && text[i + 1] === "\n" ? 2 : 1) };
   }
-  if (cells.length > 0) rows.add(record, cells);
-  return rows.sheet();
+  return { cells, next: length };
 }
 
 /**

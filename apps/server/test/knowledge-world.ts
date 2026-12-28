@@ -1,4 +1,9 @@
-import type { KnowledgeBatch, KnowledgePageInput, KnowledgeSource } from "@c4visual/api-contract";
+import type {
+  KnowledgeBatch,
+  KnowledgePageInput,
+  KnowledgeSource,
+  KnowledgeSourceFacts,
+} from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { and, eq, inArray } from "drizzle-orm";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -70,6 +75,8 @@ export async function knowledgeWorld(
         textBytes: MB,
         pictureBytes: MB,
         allPictureBytes: MB,
+        dictionaryBytes: MB,
+        dictionaryColumns: 100,
         fileBytes: MB,
         ...options.limits,
       },
@@ -127,7 +134,7 @@ export async function knowledgeWorld(
   const source = async (
     name = "Wiki",
     element = "element:erp",
-    kind: "wiki" | "files" = "wiki",
+    kind: KnowledgeSourceFacts["kind"] = "wiki",
   ): Promise<KnowledgeSource> => {
     const made = await call(expert, "POST", KNOWLEDGE_URL, {
       ...FACTS,

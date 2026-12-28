@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import {
   FileJobParameters,
   type KNOWLEDGE_PICTURE_LOSSES,
+  type KnowledgeEndReason,
   type KnowledgeJobKind,
   type KnowledgeJobOffer,
+  type KnowledgeJobReason,
   type KnowledgeLane,
   type KnowledgePictureAnswer,
   ProbeBatch,
@@ -13,6 +15,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgeJobs } from "../db/schema.ts";
+import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
 
 export type KnowledgeJobRow = typeof knowledgeJobs.$inferSelect;
@@ -61,7 +64,13 @@ export interface KnowledgeJobHandler {
    * Ends what the job filled, together with `settled`: read to its end, or failed for good. `false`: it is not complete.
    * What has ended before stays as it is; `settled` runs all the same.
    */
-  end(job: KnowledgeJobRow, how: "complete" | "failed", settled: Within): Promise<boolean>;
+  end(
+    job: KnowledgeJobRow,
+    how: "complete" | "failed",
+    settled: Within,
+    /** Why it failed. */
+    reason?: KnowledgeJobReason,
+  ): Promise<boolean>;
 }
 
 /** A cleaned picture's address, or why there is none (`pictures/clean.ts`). */
@@ -151,6 +160,38 @@ const probe = (db: Database): FileReaderHandler => ({
   },
 });
 
+/** What people read about a list that did not come through: the job's own words are for admins. */
+const LIST_REASONS: Readonly<Partial<Record<KnowledgeJobReason, KnowledgeEndReason>>> = {
+  "file-too-large": "list-too-large",
+  "file-too-slow": "list-too-slow",
+  "file-needed-again": "list-cut-off",
+};
+
+/** The list of tables and columns of a system: its parts go into the prepared state that is the job's subject. */
+export const dictionaryFile = (
+  entrance: Pick<KnowledgeEntrance, "addTables" | "end" | "holdsTables">,
+): FileReaderHandler => ({
+  // Each brings a table at least, and how many columns may come the entrance counts.
+  limits: () => ({ batches: 100_000, pictures: 0 }),
+  addPicture: async () => ({ answer: { lost: "type" } }),
+  addBatch: (job, number, body, counted) =>
+    entrance.addTables(subjectOf(job), number, body, counted),
+  async end(job, how, settled, reason) {
+    const state = subjectOf(job);
+    if (how === "complete") {
+      if (!(await entrance.holdsTables(state))) return false;
+      await entrance.end(state, "complete", undefined, settled);
+    } else
+      await entrance.end(state, "failed", LIST_REASONS[reason ?? "error"] ?? "reader", settled);
+    return true;
+  },
+});
+
+function subjectOf({ id, subject }: KnowledgeJobRow): string {
+  if (subject === null) throw new Error(`the job ${id} names no state`);
+  return subject;
+}
+
 /** What is done with a file, by its reader. */
 export type FileReaderHandlers = Readonly<Record<FileJobParameters["reader"], FileReaderHandler>>;
 
@@ -167,13 +208,14 @@ export const fileJob = (readers: FileReaderHandlers): KnowledgeJobHandler => {
     offer: (job) => ({ kind: "file", parameters: FileJobParameters.parse(job.parameters) }),
     addPicture: (job, bytes) => of(job).addPicture(job, bytes),
     addBatch: (job, number, body, counted) => of(job).addBatch(job, number, body, counted),
-    end: (job, how, settled) => of(job).end(job, how, settled),
+    end: (job, ...rest) => of(job).end(job, ...rest),
   };
 };
 
 export const knowledgeJobHandlers = (
   db: Database,
+  entrance: Parameters<typeof dictionaryFile>[0],
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
-  file: fileJob({ probe: probe(db) }),
+  file: fileJob({ probe: probe(db), dictionary: dictionaryFile(entrance) }),
 });

@@ -1,12 +1,6 @@
 import { compoundFileStream } from "./cfb";
 import { invalidImport } from "./errors";
-import {
-  CellBudget,
-  type ImportSheet,
-  requireCellLength,
-  SheetRows,
-  type WorkbookSheets,
-} from "./sheets";
+import { CellBudget, type ImportSheet, requireCellLength, type WorkbookSheets } from "./sheets";
 import { damaged, normalizeLineBreaks } from "./zip-xml";
 
 // An `.xls` workbook (Excel 97-2003, BIFF8 in the compound file stream `Workbook`, [MS-XLS]) read
@@ -462,7 +456,7 @@ function readWorksheet(
     throw damaged(`Sheet ${JSON.stringify(sheet.name)} of the .xls file is cut off`);
   }
 
-  const rows = new SheetRows(sheet.name, budget);
+  const rows = budget.sheet(sheet.name);
   for (const [row, sparse] of [...byRow].sort(([a], [b]) => a - b)) {
     if (rows.full) break;
     const { cells, numeric } = padded(sparse);

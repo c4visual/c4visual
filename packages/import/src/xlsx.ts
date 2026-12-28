@@ -1,4 +1,4 @@
-import type { ImportReadLimits } from "./errors";
+import { type ImportReadLimits, tooLarge } from "./errors";
 import {
   firstOfType,
   OFFICE_DOCUMENT,
@@ -11,7 +11,6 @@ import {
   type ImportSheet,
   requireCellLength,
   requireSheetName,
-  SheetRows,
   type WorkbookSheets,
 } from "./sheets";
 import {
@@ -134,12 +133,12 @@ function columnOf(reference: string): number | undefined {
  * since styles are not read. A row names its `n` cells as `numeric`.
  */
 function readWorksheet(
-  xml: string,
+  pieces: Iterable<string>,
   sheet: SheetEntry,
   sharedStrings: readonly string[],
   budget: CellBudget,
 ): ImportSheet {
-  const rows = new SheetRows(sheet.name, budget);
+  const rows = budget.sheet(sheet.name);
   let rowNumber = 0;
   let cells: string[] | undefined;
   let numeric = new Set<number>();
@@ -174,7 +173,7 @@ function readWorksheet(
     }
   };
 
-  parseXml(xml, sheet.part, {
+  const handlers: XmlHandlers = {
     open(name, attrs) {
       switch (name) {
         case "s:row": {
@@ -252,8 +251,50 @@ function readWorksheet(
       if (capture === "value") value += text;
       else if (capture === "inline") inline += text;
     },
-  });
+  };
+  for (const xml of pieces) parseXml(xml, sheet.part, handlers);
   return rows.sheet();
+}
+
+/** Bytes of a worksheet that are parsed at a time, up to the end of a row. */
+const PIECE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * A worksheet as several documents, each with some of its rows inside the same two elements, so that a sheet of hundreds of megabytes never
+ * stands in memory as one text. One without the usual beginning comes as a whole.
+ */
+function* worksheetPieces(bytes: Uint8Array, part: string): Generator<string> {
+  const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const text = (from: number, to: number): string => {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(data.subarray(from, to));
+    } catch {
+      throw damaged(`${part} is not UTF-8`);
+    }
+  };
+  // Everything before the rows is short: columns' widths and the view.
+  const head = data.subarray(0, 64 * 1024).toString("latin1");
+  const root = /<((?:[\w.-]+:)?)worksheet(?:\s[^<>]*)?>/.exec(head);
+  const prefix = root?.[1] ?? "";
+  const rows = head.indexOf(`<${prefix}sheetData>`);
+  const rowEnd = `</${prefix}row>`;
+  let from = 0;
+  if (root !== null && rows > 0) {
+    const before = `${root[0]}<${prefix}sheetData>`;
+    const after = `</${prefix}sheetData></${prefix}worksheet>`;
+    while (data.byteLength - from > PIECE_BYTES) {
+      const end = data.indexOf(rowEnd, from + PIECE_BYTES);
+      if (end < 0) break;
+      const to = end + rowEnd.length;
+      yield `${from === 0 ? "" : before}${text(from, to)}${after}`;
+      from = to;
+    }
+    if (from > 0) {
+      yield before + text(from, data.byteLength);
+      return;
+    }
+  }
+  yield text(0, data.byteLength);
 }
 
 /**
@@ -285,18 +326,24 @@ export function readXlsx(
   const hiddenSheets = listed.filter((sheet) => sheet.hidden).map((sheet) => sheet.name);
   const date1904 = readDate1904(xml, workbook);
   const sharedPart = firstOfType(relationships, SHARED_STRINGS);
+  const { keepsRows } = budget;
   const parts = pkg.read([
     ...(sharedPart === undefined ? [] : [sharedPart]),
-    ...sheets.map((sheet) => sheet.part),
+    ...(keepsRows ? sheets.map((sheet) => sheet.part) : []),
   ]);
   const shared = sharedPart === undefined ? undefined : parts.get(sharedPart);
   const sharedStrings =
     shared === undefined || sharedPart === undefined ? [] : readSharedStrings(shared, sharedPart);
   return {
     sheets: sheets.map((sheet) => {
+      if (!keepsRows) {
+        if ((pkg.declaredSize(sheet.part) ?? 0) > limits.maxBytes) throw tooLarge(limits);
+        const pieces = worksheetPieces(pkg.readBytesOnce(sheet.part), sheet.part);
+        return readWorksheet(pieces, sheet, sharedStrings, budget);
+      }
       const xml = parts.get(sheet.part);
       if (xml === undefined) throw damaged(`The worksheet part ${sheet.part} is missing`);
-      return readWorksheet(xml, sheet, sharedStrings, budget);
+      return readWorksheet([xml], sheet, sharedStrings, budget);
     }),
     hiddenSheets,
     ...(date1904 ? { date1904 } : {}),

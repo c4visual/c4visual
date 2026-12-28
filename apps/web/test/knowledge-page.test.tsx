@@ -52,7 +52,7 @@ const source = (over: Partial<Details> = {}, element = "element:erp"): Knowledge
     rightsHolder: "Beispiel AG",
     responsible: null,
     ended: false,
-    live: { state: STATE, pages: 5, since: AT, incomplete: false },
+    live: { state: STATE, pages: 5, since: AT, incomplete: false, dictionary: null },
     maintenance: null,
     ...over,
   },
@@ -479,6 +479,7 @@ test("a snapshot says that the page is one of today, and a system it does not ha
 const preparedFor = (visible: boolean): Details["maintenance"] => ({
   basis: null,
   aiAnswer: null,
+  failed: null,
   open: {
     id: STATE,
     status: "complete",
@@ -507,7 +508,7 @@ test.each([
 test("a prepared state is marked, asks for its own pages, and its links stay in it", async () => {
   const api = server({
     source: source({
-      live: { state: STATE, pages: 5, since: AT, incomplete: true },
+      live: { state: STATE, pages: 5, since: AT, incomplete: true, dictionary: null },
       maintenance: preparedFor(true),
     }),
   });

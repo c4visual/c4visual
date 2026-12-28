@@ -6658,7 +6658,8 @@
       "consent": "Schriftliche Zustimmung",
       "contract": "Vertrag",
       "licence": "Lizenz",
-      "own": "Eigenes Dokument"
+      "own": "Eigenes Dokument",
+      "own-database": "Auszug aus unserer eigenen Datenbank"
     },
     "cancel": "Abbrechen",
     "choose": "Bitte wählen",
@@ -6685,6 +6686,66 @@
       "required": "Bitte ausfüllen",
       "source": "Angaben"
     },
+    "dictionary": {
+      "added": "Neu",
+      "answersHold": "Beide Antworten gelten für diese Datei, sobald die Liste verwendet wird. Ein Nein bei der KI gilt sofort.",
+      "basisTextHelp": "Zum Beispiel „Auszug aus der ERP-Datenbank vom 3. November 2026“. Das sehen nur Experten und Admins.",
+      "bringIn": "Liste einlesen",
+      "changed": "Geändert",
+      "choose": "Datei mit Tabellen und Spalten",
+      "columns": "Spalten",
+      "contract": "Der Vertrag mit dem Hersteller kann auch Namen und Beschreibungen von Tabellen umfassen. Sehen Sie im Zweifel dort nach.",
+      "cut_one": "{{number}} Beschreibung oder Datentyp war zu lang und endet mit „…“.",
+      "cut_other": "{{number}} Beschreibungen oder Datentypen waren zu lang und enden mit „…“.",
+      "deleteText": "Ab sofort kann niemand mehr darin nachschlagen. Das lässt sich nicht rückgängig machen. Sicherungen von vorher enthalten die Liste noch.",
+      "error": {
+        "busy": "Gerade wird eine andere Datei gelesen. Bitte versuchen Sie es in ein paar Minuten noch einmal.",
+        "lost": "Die Datei kam dreimal nicht vollständig an. Bitte prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
+        "noContainer": "Der Wissens-Container ist gerade nicht verbunden. Ohne ihn kann keine Datei gelesen werden.",
+        "open": "Für dieses System liegt schon eine neue Liste vor. Bitte entscheiden Sie erst über diese.",
+        "other": "Die Datei konnte nicht übertragen werden. Bitte versuchen Sie es noch einmal.",
+        "proxy": "Die Datei ist größer, als der Weg zum Server erlaubt. Ein Admin kann das im vorgeschalteten Webserver ändern.",
+        "tooLarge": "Die Datei ist zu groß: Erlaubt sind {{size}} MB. Eine mit gzip gepackte CSV-Datei (.csv.gz) ist viel kleiner."
+      },
+      "file": "Datei",
+      "fileHelp": "CSV, auch gepackt als .csv.gz. Oder .xlsx und .xls mit höchstens 200.000 Spalten, .ods mit höchstens 50.000. Nötig sind die Überschriften für Tabelle und Spalte; Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere nicht.",
+      "gone": "Fällt weg",
+      "help": "Eine Liste der Tabellen und Spalten dieses Systems, damit sich ein Feld nachschlagen lässt. Nur Namen, Typen, Schlüssel und Beschreibungen, keine Daten.",
+      "holds": "{{tables}} Tabellen mit {{columns}} Spalten.",
+      "ignoredColumns": "Nicht gelesene Spalten der Datei: {{names}}",
+      "ignoredSheets": "Nicht gelesene Blätter: {{names}}",
+      "live_one": "{{tables}} Tabelle mit {{columns}} Spalten, hochgeladen am {{date}}.",
+      "live_other": "{{tables}} Tabellen mit {{columns}} Spalten, hochgeladen am {{date}}.",
+      "more_one": "und {{number}} weitere",
+      "more_other": "und {{number}} weitere",
+      "name": "Tabellen und Spalten",
+      "noFile": "Bitte wählen Sie eine Datei.",
+      "notWhole": "Die Liste muss nicht vollständig sein: Die Tabellen der genutzten Module und alle eigenen reichen. Auf der Seite steht dann, welche Datenbanken und Schemas darin sind.",
+      "places": "Eingelesen: {{places}}",
+      "replace": "Neue Liste einlesen",
+      "row": "Zeile {{row}}: {{why}}",
+      "send": "Einlesen",
+      "sending": "Die Datei wird übertragen. Bitte lassen Sie diese Seite so lange offen.",
+      "sheetRow": "Blatt „{{sheet}}“, Zeile {{row}}: {{why}}",
+      "soFar": "Bisher {{tables}} Tabellen mit {{columns}} Spalten.",
+      "tables": "Tabellen",
+      "unnamed": "ohne Angabe",
+      "unread_one": "{{number}} Zeile wurde nicht gelesen",
+      "unread_other": "{{number}} Zeilen wurden nicht gelesen",
+      "which": {
+        "added": "Neue Tabellen",
+        "changed": "Geänderte Tabellen",
+        "gone": "Tabellen, die wegfallen"
+      },
+      "why": {
+        "no-column": "keine Spalte angegeben",
+        "no-table": "keine Tabelle angegeben",
+        "too-long": "ein Name ist zu lang",
+        "too-many": "mehr Spalten oder Text, als eine Tabelle haben darf",
+        "twice": "diese Spalte hat die Tabelle schon",
+        "unseen": "ein Name enthält unsichtbare Zeichen"
+      }
+    },
     "edit": "Bearbeiten",
     "editNamed": "Wissensquelle „{{name}}“ bearbeiten",
     "empty": "Noch kein Inhalt.",
@@ -6698,6 +6759,7 @@
       "move": "Die Wissensquelle konnte nicht verschoben werden. Vielleicht hat jemand anderes sie schon verschoben oder gelöscht. Bitte versuchen Sie es noch einmal.",
       "save": "Nicht alles wurde gespeichert. Bitte versuchen Sie es noch einmal; was schon gespeichert ist, bleibt."
     },
+    "failed": "Der letzte Versuch am {{date}} ist gescheitert.",
     "field": {
       "ai": "Auszüge an eine KI",
       "basis": "Grundlage der Kopie",
@@ -6717,6 +6779,7 @@
     "hint": "Nicht in C4visual freigegeben",
     "incomplete": "Unvollständig: Das Lesen kam nicht bis zum Ende.",
     "kind": {
+      "dictionary": "Datenlexikon",
       "files": "Dateien",
       "wiki": "Wiki"
     },
@@ -6836,9 +6899,17 @@
     "questions_other": "Bevor Inhalt dazukommt, sind zwei Fragen zu beantworten.",
     "reason": {
       "limit-all-pictures": "Angehalten: Die Bilder aller Wissensquellen zusammen sind an der Grenze. Es hilft, eine Quelle zu löschen, die niemand braucht. Hat ein Admin die Grenze niedriger eingestellt, kann er sie erhöhen.",
+      "limit-columns": "Die Liste hat mehr Spalten, als erlaubt sind. Es hilft, nur die Tabellen der genutzten Module und die eigenen auszugeben. Ein Admin kann die Grenze erhöhen.",
       "limit-pages": "Angehalten: Die Quelle hat mehr Seiten, als erlaubt sind. Es hilft, nur einen Teil davon einzubringen.",
       "limit-pictures": "Angehalten: Die Bilder dieser Quelle sind an der Grenze. Es hilft, nur einen Teil davon einzubringen.",
       "limit-text": "Angehalten: Die Texte aller Wissensquellen zusammen sind an der Grenze. Es hilft, eine Quelle zu löschen, die niemand braucht. Hat ein Admin die Grenze niedriger eingestellt, kann er sie erhöhen.",
+      "list-cut-off": "Die Datei kam nicht vollständig an. Bitte lesen Sie sie noch einmal ein.",
+      "list-empty": "In der Datei steht unter den Überschriften keine Zeile mit Tabelle und Spalte.",
+      "list-encrypted": "Die Datei ist mit einem Kennwort geschützt. Bitte speichern Sie sie ohne.",
+      "list-format": "Die Datei ist beschädigt oder weder CSV noch eine Tabellendatei (.xlsx, .xls, .ods).",
+      "list-headers": "In der Datei fehlen die Überschriften für Tabelle und Spalte, zum Beispiel TABLE_NAME und COLUMN_NAME oder „Tabelle“ und „Spalte“.",
+      "list-too-large": "Die Datei ist zu groß zum Lesen. Als .xlsx oder .xls sind höchstens 200.000 Spalten möglich, als .ods 50.000. Als CSV geht es auch mit mehr: Bitte speichern Sie die Liste so.",
+      "list-too-slow": "Das Lesen dauerte zu lange. Als CSV geht es schneller.",
       "reader": "Angehalten: Das Lesen ist mehrmals gescheitert.",
       "slow-pages": "Abgebrochen: Zu viele Seiten ließen sich nicht in vertretbarer Zeit prüfen.",
       "stopped": "Angehalten."

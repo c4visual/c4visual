@@ -29,7 +29,6 @@ import { knowledgeJobs } from "../db/schema.ts";
 import {
   type KnowledgeJobHandler,
   type KnowledgeJobRow,
-  knowledgeJobHandlers,
   SELF_TEST_BATCHES,
   type TakenBatch,
 } from "./kinds.ts";
@@ -74,7 +73,7 @@ export interface KnowledgeJobsOptions {
   /** Whether container and server are of different versions just now (`ContainerPresence.isUpdating`). */
   readonly isUpdating?: () => boolean;
   /** Tests bring kinds of their own. */
-  readonly handlers?: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>>;
+  readonly handlers: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>>;
 }
 
 /**
@@ -94,7 +93,7 @@ export class KnowledgeJobs {
 
   constructor(options: KnowledgeJobsOptions) {
     this.#options = options;
-    this.#handlers = options.handlers ?? knowledgeJobHandlers(options.db);
+    this.#handlers = options.handlers;
   }
 
   #now(): Date {
@@ -450,9 +449,9 @@ export class KnowledgeJobs {
     reason: KnowledgeJobReason,
     expiredAt?: Date,
   ): Promise<void> {
-    await this.#handlers[job.kind].end(job, "failed", (tx) =>
-      this.#settle(tx, job, { status: "failed", reason, endedAt: this.#now() }, expiredAt),
-    );
+    const settled = (tx: Database) =>
+      this.#settle(tx, job, { status: "failed", reason, endedAt: this.#now() }, expiredAt);
+    await this.#handlers[job.kind].end(job, "failed", settled, reason);
     this.#options.log.warn({ job: job.id, kind: job.kind, reason }, "knowledge job failed");
   }
 

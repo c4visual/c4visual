@@ -289,6 +289,7 @@ describe("route token scopes (ADR-0024)", () => {
       "openReaderReports",
       "passReaderReport",
       "pauseInterview",
+      "placeDictionaryFile",
       "prepareInterviewConfirmation",
       "proposalInterview",
       "proposedDocuments",

@@ -1,4 +1,17 @@
-import { and, eq, inArray, isNotNull, lt, ne, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  lt,
+  ne,
+  not,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   KNOWLEDGE_OPEN_STATUSES,
@@ -7,6 +20,8 @@ import {
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
+  knowledgeStateTables,
+  knowledgeTables,
   knowledgeTotals,
   pictures,
 } from "../db/schema.ts";
@@ -22,6 +37,7 @@ const HOUR_MS = 60 * 60_000;
 export const KNOWLEDGE_TIDY_INTERVAL_MS = 60_000;
 
 const UPLOADED_MS = 24 * HOUR_MS;
+const ORPHANED_MS = 10 * 60_000;
 const UNDECIDED_MS = 30 * 24 * HOUR_MS;
 
 /** Rows of one transaction. */
@@ -88,6 +104,16 @@ export class KnowledgeTidy {
       if (state === undefined || this.stopped) break;
       if (await this.empty(state.id)) deleted++;
     }
+    // Of an attempt that failed only what it says about itself stays, until the next one: nobody may read the rest.
+    for (;;) {
+      const [state] = await this.db
+        .select({ id: knowledgeStates.id })
+        .from(knowledgeStates)
+        .where(and(eq(knowledgeStates.status, "failed"), or(...this.holds())))
+        .limit(1);
+      if (state === undefined || this.stopped) break;
+      await this.letGo(state.id);
+    }
     if (!this.stopped) await this.sources();
     if (!this.stopped) await this.strayPictures();
     return deleted;
@@ -114,6 +140,21 @@ export class KnowledgeTidy {
   private async expire(): Promise<void> {
     const now = (this.deps.now?.() ?? new Date()).getTime();
     const held = [...((await this.deps.held?.()) ?? [])];
+    const isHeld =
+      held.length === 0 ? undefined : sql`${knowledgeStates.id} = any(${sql.param(held)}::uuid[])`;
+    // A list whose job never came to be, because the server stopped in between: it must not bar the next one for a day. Only of a
+    // dictionary, which has exactly one job: files come in one after the other, and between them a person works on the state.
+    await this.db
+      .update(knowledgeStates)
+      .set({ status: "failed", reason: "reader", endedAt: new Date(now) })
+      .where(
+        and(
+          eq(knowledgeStates.status, "filling"),
+          isNotNull(knowledgeStates.dictionary),
+          lt(knowledgeStates.changedAt, new Date(now - ORPHANED_MS)),
+          isHeld && not(isHeld),
+        ),
+      );
     await this.db.transaction(async (tx) => {
       const old = await tx
         .select({ id: knowledgeStates.id })
@@ -131,9 +172,7 @@ export class KnowledgeTidy {
                 lt(knowledgeStates.endedAt, new Date(now - UNDECIDED_MS)),
               ),
             ),
-            held.length === 0
-              ? undefined
-              : sql`${knowledgeStates.id} <> all(${sql.param(held)}::uuid[])`,
+            isHeld && not(isHeld),
           ),
         )
         // By their id, as everybody who locks more than one.
@@ -152,8 +191,22 @@ export class KnowledgeTidy {
     });
   }
 
+  /** Whether a state has a page, a table or a picture. */
+  private holds(): SQL[] {
+    return [knowledgeStatePages, knowledgeStateTables, knowledgeStatePictures].map((rows) =>
+      exists(this.db.select({ one: sql`1` }).from(rows).where(eq(rows.state, knowledgeStates.id))),
+    );
+  }
+
   /** Deletes a state with its rows; `false` when it was stopped before the end. */
   private async empty(state: string): Promise<boolean> {
+    if (!(await this.letGo(state))) return false;
+    await this.db.delete(knowledgeStates).where(eq(knowledgeStates.id, state));
+    return true;
+  }
+
+  /** Deletes the rows of a state; `false` when it was stopped before the end. */
+  private async letGo(state: string): Promise<boolean> {
     for (;;) {
       if (this.stopped) return false;
       const rows = await this.db.transaction(async (tx) => {
@@ -183,6 +236,42 @@ export class KnowledgeTidy {
     }
     for (;;) {
       if (this.stopped) return false;
+      const rows = await this.db.transaction(async (tx) => {
+        const gone = await tx
+          .delete(knowledgeStateTables)
+          .where(
+            and(
+              eq(knowledgeStateTables.state, state),
+              sql`${knowledgeStateTables.key} = any(array(${tx
+                .select({ key: knowledgeStateTables.key })
+                .from(knowledgeStateTables)
+                .where(eq(knowledgeStateTables.state, state))
+                .limit(BATCH)}))`,
+            ),
+          )
+          .returning({ table: knowledgeStateTables.table });
+        if (gone.length > 0)
+          await tx.delete(knowledgeTables).where(
+            and(
+              inArray(
+                knowledgeTables.id,
+                gone.map(({ table }) => table),
+              ),
+              notExists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(knowledgeStateTables)
+                  .where(eq(knowledgeStateTables.table, knowledgeTables.id)),
+              ),
+            ),
+          );
+        return gone.length;
+      });
+      if (rows === 0) break;
+      await this.deps.rest?.();
+    }
+    for (;;) {
+      if (this.stopped) return false;
       const rows = await this.db
         .select({ hash: knowledgeStatePictures.hash })
         .from(knowledgeStatePictures)
@@ -202,7 +291,6 @@ export class KnowledgeTidy {
         );
       await this.deps.rest?.();
     }
-    await this.db.delete(knowledgeStates).where(eq(knowledgeStates.id, state));
     return true;
   }
 

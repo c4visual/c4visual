@@ -16,18 +16,27 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
 
 const KEY = ["knowledge-sources"] as const;
 
+const FILLING_MS = 3000;
+
 /** Every version shows what is stored today; the ref only tells the demo company, which has none. */
 export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
   queryOptions({
     queryKey: [...KEY, "list", ref, element],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSources, { query: { ref, element }, signal }),
+    // While something comes in, its numbers grow and its end shows without a reload.
+    refetchInterval: ({ state }) =>
+      state.data?.sources.some(
+        ({ details }) => details?.maintenance?.open?.status === "filling",
+      ) === true
+        ? FILLING_MS
+        : false,
   });
 
 export const knowledgeStateQuery = (id: string, state: string) =>
@@ -146,6 +155,51 @@ export async function saveSource(
     stored = await callApi(ROUTES.setKnowledgeAi, { params, body: { ai: answers.ai } });
     onStep(stored);
   }
+}
+
+/** The file broke off on its way, and so did every new try. */
+export class FileLost extends Error {}
+
+const TRIES = 3;
+const BROKEN_MS = 2000;
+
+/** Sends the bytes to their place. A connection that broke says nothing, and the file is as lost as when the server says so. */
+async function isLost(place: string, file: Blob, pauseMs: number): Promise<boolean> {
+  try {
+    return (await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file })).lost;
+  } catch (error) {
+    if (!(error instanceof ApiRequestError && error.code === "network_error")) throw error;
+    // The server needs a moment to see it, too, and to let go of the place.
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    return true;
+  }
+}
+
+/**
+ * Brings the file of a dictionary in. It passes through the server and nobody keeps it, so a file that broke off is sent once more from here, where it
+ * still is.
+ */
+export async function sendDictionary(
+  input: { readonly source: string; readonly file: Blob; readonly answers: KnowledgeAnswers },
+  pauseMs = BROKEN_MS,
+): Promise<void> {
+  const { source, file, answers } = input;
+  for (let tried = 0; tried < TRIES; tried++) {
+    const { place } = await callApi(ROUTES.placeDictionaryFile, {
+      params: { id: source },
+      body: { ...answers, bytes: file.size },
+    });
+    if (!(await isLost(place, file, pauseMs))) return;
+  }
+  throw new FileLost();
+}
+
+export function useDictionaryUpload() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof sendDictionary>[0]) => sendDictionary(input),
+    onSettled: () => client.invalidateQueries({ queryKey: KEY }),
+  });
 }
 
 interface RemovePageInput {

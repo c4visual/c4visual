@@ -536,6 +536,8 @@ export {
   KnowledgeBatch,
   KnowledgeBatchRefusal,
   KnowledgeEndReason,
+  KnowledgeFileAnswers,
+  KnowledgeFilePlace,
   KnowledgeLost,
   KnowledgeMaintenance,
   KnowledgeOpenState,
@@ -563,6 +565,7 @@ export {
   KnowledgeWhichQuery,
   knowledgePictureUrl,
   MoveKnowledgeSourceRequest,
+  PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
@@ -581,6 +584,27 @@ export {
   KnowledgeJobReason,
   KnowledgeJobStatus,
 } from "./knowledge-container";
+export {
+  DICTIONARY_EXAMPLES,
+  DICTIONARY_HITS,
+  DICTIONARY_LIMITS,
+  DICTIONARY_MATCHES,
+  DICTIONARY_PROBLEMS,
+  DICTIONARY_UNREAD_CODES,
+  DictionaryBatch,
+  DictionaryColumn,
+  DictionaryHit,
+  type DictionaryProblem,
+  DictionaryReport,
+  DictionarySearchRequest,
+  DictionarySearchResponse,
+  DictionarySummary,
+  DictionaryTable,
+  DictionaryTableKey,
+  DictionaryTableParams,
+  DictionaryTableResponse,
+  DictionaryUnread,
+} from "./knowledge-dictionary";
 export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,

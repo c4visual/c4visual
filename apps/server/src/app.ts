@@ -85,6 +85,7 @@ import {
 } from "./knowledge/tidy.ts";
 import { FilePassages } from "./knowledge-jobs/file-passage.ts";
 import { knowledgeGuard } from "./knowledge-jobs/guard.ts";
+import { knowledgeJobHandlers } from "./knowledge-jobs/kinds.ts";
 import { ContainerPresence } from "./knowledge-jobs/presence.ts";
 import { Seldom } from "./knowledge-jobs/seldom.ts";
 import {
@@ -906,10 +907,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     isUpdating: () => knowledgePresence.isUpdating,
     ...(deps.now ? { now: deps.now } : {}),
-    ...(deps.knowledgeHandlers === undefined ? {} : { handlers: deps.knowledgeHandlers }),
+    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
-  // Files on their way into the container. Nothing in the app asks for a place yet (#661, #664).
+  // Files on their way into the container.
   const knowledgeFiles = new FilePassages({
     jobs: knowledgeJobs,
     state: () => knowledgePresence.state(),
@@ -1344,6 +1345,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
   registerKnowledgeRoutes(app, {
+    files: knowledgeFiles,
+    dictionaryBytes: config.knowledge.dictionaryBytes,
     container: async () => (await knowledgePresence.state()).state === "connected",
     entrance,
     sources: new KnowledgeSourceService({

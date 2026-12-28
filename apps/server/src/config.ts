@@ -354,6 +354,10 @@ export interface KnowledgeConfig {
   readonly pictureBytes: number;
   /** Bytes of the pictures of all sources together (`C4V_KNOWLEDGE_PICTURES_MAX_MB`). */
   readonly allPictureBytes: number;
+  /** Bytes of the file of a dictionary (`C4V_KNOWLEDGE_DICTIONARY_MAX_MB`). */
+  readonly dictionaryBytes: number;
+  /** Columns of one dictionary (`C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS`). */
+  readonly dictionaryColumns: number;
   /** Bytes of one file (`C4V_KNOWLEDGE_FILE_MAX_MB`). */
   readonly fileBytes: number;
 }
@@ -367,6 +371,8 @@ export const KNOWLEDGE_MAX = {
   textMb: 250,
   sourcePicturesMb: 1000,
   picturesMb: 3000,
+  dictionaryMb: 250,
+  dictionaryColumns: 3_000_000,
   fileMb: 200,
 } as const;
 
@@ -673,6 +679,21 @@ const envSchema = z
       .min(1, `must be between 1 and ${KNOWLEDGE_MAX.picturesMb}`)
       .max(KNOWLEDGE_MAX.picturesMb, `must be between 1 and ${KNOWLEDGE_MAX.picturesMb}`)
       .default(3000),
+    C4V_KNOWLEDGE_DICTIONARY_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryMb}`)
+      .max(KNOWLEDGE_MAX.dictionaryMb, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryMb}`)
+      .default(100),
+    C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`)
+      .max(
+        KNOWLEDGE_MAX.dictionaryColumns,
+        `must be between 1 and ${KNOWLEDGE_MAX.dictionaryColumns}`,
+      )
+      .default(1_000_000),
     C4V_KNOWLEDGE_FILE_MAX_MB: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -1055,6 +1076,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       textBytes: parsed.C4V_KNOWLEDGE_TEXT_MAX_MB * MEGABYTE,
       pictureBytes: parsed.C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB * MEGABYTE,
       allPictureBytes: parsed.C4V_KNOWLEDGE_PICTURES_MAX_MB * MEGABYTE,
+      dictionaryBytes: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_MB * MEGABYTE,
+      dictionaryColumns: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS,
       fileBytes: parsed.C4V_KNOWLEDGE_FILE_MAX_MB * MEGABYTE,
     },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),

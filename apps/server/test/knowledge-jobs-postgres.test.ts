@@ -6,7 +6,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { knowledgeJobs } from "../src/db/schema.ts";
 import { connectDatabase, type DatabaseConnection, migrateDatabase } from "../src/index.ts";
-import { selfTestAnswer } from "../src/knowledge-jobs/kinds.ts";
+import { knowledgeJobHandlers, selfTestAnswer } from "../src/knowledge-jobs/kinds.ts";
 import { KnowledgeJobs, KnowledgeRefused } from "../src/knowledge-jobs/service.ts";
 import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
@@ -44,7 +44,11 @@ beforeEach(async () => {
 /** A service that has looked once, so that leases count. */
 async function service() {
   const { db } = connection as DatabaseConnection;
-  const jobs = new KnowledgeJobs({ db, log: { info() {}, warn() {}, error() {} } });
+  const jobs = new KnowledgeJobs({
+    db,
+    log: { info() {}, warn() {}, error() {} },
+    handlers: knowledgeJobHandlers(db, undefined as never),
+  });
   await jobs.watch();
   return jobs;
 }

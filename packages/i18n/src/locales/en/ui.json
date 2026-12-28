@@ -6658,7 +6658,8 @@
       "consent": "Written consent",
       "contract": "Contract",
       "licence": "Licence",
-      "own": "Own document"
+      "own": "Own document",
+      "own-database": "Extract of our own database"
     },
     "cancel": "Cancel",
     "choose": "Please choose",
@@ -6685,6 +6686,66 @@
       "required": "Please fill in",
       "source": "Details"
     },
+    "dictionary": {
+      "added": "New",
+      "answersHold": "Both answers are for this file and hold once the list is in use. A no on AI holds at once.",
+      "basisTextHelp": "For example “Extract of the ERP database of 3 November 2026”. Only Experts and admins see this.",
+      "bringIn": "Bring in a list",
+      "changed": "Changed",
+      "choose": "File with tables and columns",
+      "columns": "Columns",
+      "contract": "The contract with the vendor can also cover names and descriptions of tables. If in doubt, look there.",
+      "cut_one": "{{number}} description or data type was too long and ends with “…”.",
+      "cut_other": "{{number}} descriptions or data types were too long and end with “…”.",
+      "deleteText": "From now on nobody can look anything up in it. This cannot be undone. Backups from before still hold the list.",
+      "error": {
+        "busy": "Another file is being read just now. Please try again in a few minutes.",
+        "lost": "Three times the file did not arrive as a whole. Please check the connection and try again.",
+        "noContainer": "The knowledge container is not connected at the moment. Without it no file can be read.",
+        "open": "There is a new list for this system already. Please decide on that one first.",
+        "other": "The file could not be sent. Please try again.",
+        "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front.",
+        "tooLarge": "The file is too large: {{size}} MB are allowed. A CSV file packed with gzip (.csv.gz) is much smaller."
+      },
+      "file": "File",
+      "fileHelp": "CSV, also packed as .csv.gz. Or .xlsx and .xls with at most 200,000 columns, .ods with at most 50,000. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
+      "gone": "Gone",
+      "help": "A list of the tables and columns of this system, so that a field can be looked up. Names, types, keys and descriptions only, no data.",
+      "holds": "{{tables}} tables with {{columns}} columns.",
+      "ignoredColumns": "Columns of the file that were not read: {{names}}",
+      "ignoredSheets": "Sheets that were not read: {{names}}",
+      "live_one": "{{tables}} table with {{columns}} columns, uploaded on {{date}}.",
+      "live_other": "{{tables}} tables with {{columns}} columns, uploaded on {{date}}.",
+      "more_one": "and {{number}} more",
+      "more_other": "and {{number}} more",
+      "name": "Tables and columns",
+      "noFile": "Please choose a file.",
+      "notWhole": "The list need not be complete: the tables of the modules in use and all your own ones are enough. The page then says which databases and schemas are in it.",
+      "places": "Brought in: {{places}}",
+      "replace": "Bring in a new list",
+      "row": "Row {{row}}: {{why}}",
+      "send": "Bring in",
+      "sending": "The file is being sent. Please keep this page open until then.",
+      "sheetRow": "Sheet “{{sheet}}”, row {{row}}: {{why}}",
+      "soFar": "{{tables}} tables with {{columns}} columns so far.",
+      "tables": "Tables",
+      "unnamed": "not named",
+      "unread_one": "{{number}} row was not read",
+      "unread_other": "{{number}} rows were not read",
+      "which": {
+        "added": "New tables",
+        "changed": "Changed tables",
+        "gone": "Tables that go"
+      },
+      "why": {
+        "no-column": "no column given",
+        "no-table": "no table given",
+        "too-long": "a name is too long",
+        "too-many": "more columns or text than one table may have",
+        "twice": "the table has this column already",
+        "unseen": "a name contains invisible characters"
+      }
+    },
     "edit": "Edit",
     "editNamed": "Edit the knowledge source “{{name}}”",
     "empty": "No content yet.",
@@ -6698,6 +6759,7 @@
       "move": "The knowledge source could not be moved. Somebody else may have moved or deleted it already. Please try again.",
       "save": "Not everything was saved. Please try again; what is saved already stays."
     },
+    "failed": "The last attempt on {{date}} failed.",
     "field": {
       "ai": "Excerpts to an AI",
       "basis": "Basis of the copy",
@@ -6717,6 +6779,7 @@
     "hint": "Not approved in C4visual",
     "incomplete": "Incomplete: reading did not come to its end.",
     "kind": {
+      "dictionary": "Data dictionary",
       "files": "Files",
       "wiki": "Wiki"
     },
@@ -6836,9 +6899,17 @@
     "questions_other": "Before content comes in, two questions have to be answered.",
     "reason": {
       "limit-all-pictures": "Stopped: the pictures of all knowledge sources together are at the limit. Deleting a source nobody needs helps. When an admin has set the limit lower, they can raise it.",
+      "limit-columns": "The list has more columns than allowed. Exporting only the tables of the modules in use and your own ones helps. An admin can raise the limit.",
       "limit-pages": "Stopped: the source has more pages than allowed. Bringing in only a part of it helps.",
       "limit-pictures": "Stopped: the pictures of this source are at the limit. Bringing in only a part of it helps.",
       "limit-text": "Stopped: the texts of all knowledge sources together are at the limit. Deleting a source nobody needs helps. When an admin has set the limit lower, they can raise it.",
+      "list-cut-off": "The file did not arrive as a whole. Please bring it in once more.",
+      "list-empty": "Below the headers of the file no row has a table and a column.",
+      "list-encrypted": "The file is protected with a password. Please save it without one.",
+      "list-format": "The file is damaged, or neither CSV nor a spreadsheet (.xlsx, .xls, .ods).",
+      "list-headers": "The file lacks the headers for table and column, for example TABLE_NAME and COLUMN_NAME or “Table” and “Column”.",
+      "list-too-large": "The file is too large to read. As .xlsx or .xls at most 200,000 columns are possible, as .ods 50,000. As CSV there may be more: please save the list that way.",
+      "list-too-slow": "Reading took too long. As CSV it is faster.",
       "reader": "Stopped: reading failed several times.",
       "slow-pages": "Ended: too many pages could not be checked in a reasonable time.",
       "stopped": "Stopped."

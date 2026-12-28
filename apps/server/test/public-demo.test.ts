@@ -794,6 +794,8 @@ const VISITOR_READS = [
   "affectedDocuments",
   "compare",
   "diagnostics",
+  // ADR-0053: as the pages of a knowledge source below.
+  "dictionaryTable",
   // ADR-0049: a document's text and versions, like the model's other files.
   // And whether the steps of the texts changed, and since when (#571).
   "documentChangeOrigins",

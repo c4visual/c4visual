@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
 import {
+  DictionaryBatch,
+  KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_BATCH_LIMITS,
   KNOWLEDGE_REPORT_EXAMPLES,
+  type KnowledgeAction,
   KnowledgeBatch,
   type KnowledgeBatchRefusal,
   type KnowledgeEndReason,
+  type KnowledgeFileAnswers,
   type KnowledgeLost,
   type KnowledgeOpenState,
   type KnowledgePageInput,
@@ -30,6 +34,7 @@ import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition, newAddress, writeAddresses } from "./addresses.ts";
+import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -66,6 +71,8 @@ export interface KnowledgeLimits {
   readonly pictureBytes: number;
   /** Bytes of the texts of all sources together. */
   readonly textBytes: number;
+  /** Columns of one dictionary. */
+  readonly dictionaryColumns: number;
 }
 
 /** So many pages that take too long end a state: a hostile file must not hold the checker for hours. */
@@ -125,9 +132,33 @@ export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
 /** Both questions of ADR-0053 §6 before anything comes in, the one on AI too: its "no" is an answer, not a silence. */
-function requireAnswers({ basis, aiAt }: SourceRow): void {
+function requireAnswers({ basis, aiAt }: Pick<SourceRow, "basis" | "aiAt">): void {
   if (basis === null || aiAt === null)
     throw new ApiProblem("knowledge_answers_missing", "One of the two questions is not answered");
+}
+
+/**
+ * What a state that comes into use says about its source: the answers given for its files, with who gave them and when. One that somebody gave for the
+ * source since then is newer and stays.
+ */
+function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
+  const { answers, preparedBy, preparedByName, createdAt } = state;
+  if (answers === null) return {};
+  const isNewer = (at: Date | null) => at !== null && at > createdAt;
+  return {
+    ...(isNewer(source.basisAt)
+      ? {}
+      : {
+          basis: answers.basis,
+          basisText: answers.text,
+          basisBy: preparedBy,
+          basisByName: preparedByName,
+          basisAt: createdAt,
+        }),
+    ...(isNewer(source.aiAt)
+      ? {}
+      : { ai: answers.ai, aiBy: preparedBy, aiByName: preparedByName, aiAt: createdAt }),
+  };
 }
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or state");
@@ -185,12 +216,16 @@ export class KnowledgeEntrance {
   async open(
     sourceId: string,
     by: Preparer,
-    options: { readonly uploaded: boolean },
+    options: {
+      readonly uploaded: boolean;
+      /** Both questions of ADR-0053 §6, answered for these very files. Without them those of the source hold. */
+      readonly answers?: KnowledgeFileAnswers;
+    },
   ): Promise<string> {
     return this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
       if (source === undefined) throw notFound();
-      requireAnswers(source);
+      if (options.answers === undefined) requireAnswers(source);
       const open = await openState(tx, sourceId);
       if (open !== undefined)
         throw new ApiProblem(
@@ -215,6 +250,8 @@ export class KnowledgeEntrance {
           uploaded: options.uploaded,
           base: source.liveState,
           report: EMPTY_REPORT,
+          dictionary: source.kind === "dictionary" ? emptyDictionaryReport() : null,
+          answers: options.answers ?? null,
           createdAt: now,
           changedAt: now,
         })
@@ -325,6 +362,55 @@ export class KnowledgeEntrance {
     }
   }
 
+  /**
+   * {@link addBatch} for a dictionary: tables, or what the reader left out. A list that cannot be used, and one with more columns than this
+   * install allows, ends the state as failed: half a list would look like a whole one. `ended`: that has happened.
+   */
+  async addTables(
+    stateId: string,
+    number: number,
+    input: unknown,
+    within?: Within,
+  ): Promise<"stored" | "refused" | "ended"> {
+    const parsed = DictionaryBatch.safeParse(input);
+    if (!parsed.success) return "refused";
+    const batch = parsed.data;
+    if (Buffer.byteLength(JSON.stringify(batch)) > KNOWLEDGE_BATCH_BYTES || !isSeen(batch))
+      return "refused";
+    const answer = await this.db.transaction(async (tx) => {
+      const state = await lockState(tx, stateId);
+      if (state !== undefined && number <= state.lastBatch) return "stored";
+      // Its source was deleted meanwhile, or somebody refused it.
+      if (state?.status !== "filling") return "ended";
+      if (number !== state.lastBatch + 1 || state.dictionary === null) return "refused";
+      if ("problem" in batch) return `list-${batch.problem}` as const;
+      let { pages, columns, dictionary } = state;
+      if ("tables" in batch) {
+        const coming = batch.tables.reduce((sum, table) => sum + table.columns.length, 0);
+        if (columns + coming > this.deps.limits.dictionaryColumns) return "limit-columns";
+        const stored = await storeTables(tx, state, batch.tables);
+        if (stored === "duplicate") return "refused";
+        pages += stored.tables;
+        columns += stored.columns;
+        dictionary = stored.report;
+      } else dictionary = { ...dictionary, ...batch };
+      await tx
+        .update(knowledgeStates)
+        .set({ pages, columns, dictionary, lastBatch: number, changedAt: this.now() })
+        .where(eq(knowledgeStates.id, stateId));
+      await within?.(tx);
+      return "stored";
+    });
+    if (answer === "stored" || answer === "refused" || answer === "ended") return answer;
+    await this.end(stateId, "failed", answer);
+    return "ended";
+  }
+
+  /** Whether anything has come into the state of a dictionary: an empty list is none. */
+  async holdsTables(stateId: string): Promise<boolean> {
+    return ((await this.state(stateId))?.pages ?? 0) > 0;
+  }
+
   private async countSlow(stateId: string, pages: number): Promise<void> {
     await this.db
       .update(knowledgeStates)
@@ -354,6 +440,7 @@ export class KnowledgeEntrance {
     if (state !== undefined && number <= state.lastBatch)
       return { status: state.status, isNew: false };
     if (state?.status !== "filling") throw new Refused({ code: "closed" });
+    if (state.dictionary !== null) throw new Refused({ code: "schema" });
     if (state.lastBatch !== number - 1) throw new Refused({ code: "gap" });
     const now = this.now();
     const unread = [...batch.unread, ...slow];
@@ -562,16 +649,20 @@ export class KnowledgeEntrance {
         return [];
       }
       const now = this.now();
-      if (status !== "failed") await settle(tx, stateId);
+      const isDictionary = state.dictionary !== null;
+      const dictionary =
+        isDictionary && status !== "failed" ? await closeReport(tx, state) : state.dictionary;
+      if (status !== "failed" && !isDictionary) await settle(tx, stateId);
       // Pictures come before their page, and the page may have been left out.
       const { hashes, bytes } = await dropUnshown(tx, stateId);
-      const counts = status === "failed" ? {} : await this.compare(tx, state);
+      const counts = status === "failed" || isDictionary ? {} : await this.compare(tx, state);
       await tx
         .update(knowledgeStates)
         .set({
           status,
           reason: reason ?? null,
           report: { ...state.report, ...counts },
+          dictionary,
           pictureBytes: state.pictureBytes - bytes,
           changedAt: now,
           endedAt: now,
@@ -623,7 +714,8 @@ export class KnowledgeEntrance {
         state.base !== source.liveState
       )
         throw changed();
-      requireAnswers(source);
+      const answered = answersOf(state, source);
+      requireAnswers({ ...source, ...answered });
       if (source.liveState !== null)
         await tx
           .update(knowledgeStates)
@@ -635,9 +727,13 @@ export class KnowledgeEntrance {
         .where(eq(knowledgeStates.id, state.id));
       await tx
         .update(knowledgeSources)
-        .set({ liveState: state.id })
+        .set({ ...answered, liveState: state.id })
         .where(eq(knowledgeSources.id, sourceId));
       await this.record(tx, principal, transport, "use", source);
+      if (answered.basis !== undefined)
+        await this.record(tx, principal, transport, "basis", source);
+      if (answered.ai !== undefined)
+        await this.record(tx, principal, transport, answered.ai ? "ai-yes" : "ai-no", source);
     });
   }
 
@@ -728,7 +824,7 @@ export class KnowledgeEntrance {
     tx: Database,
     principal: Principal,
     transport: Transport,
-    action: "use" | "refuse" | "remove-page",
+    action: KnowledgeAction,
     { id, element, name }: SourceRow,
   ): Promise<void> {
     const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
