@@ -32,7 +32,7 @@ import {
   picturesOf,
   storedText,
 } from "@c4visual/model";
-import { and, asc, desc, eq, inArray, lte, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { authorizeChange, type Principal } from "../auth/permissions.ts";
 import type { PicturesConfig, UploadConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
