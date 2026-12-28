@@ -57,6 +57,7 @@ jobs:
           pnpm --filter @c4visual/cli --filter c4visual-vscode build
           C4V_DOCS_BASE=/help/ pnpm --filter c4visual-docs build
           pnpm third-party-notices --out release/c4visual-image-NOTICES.txt --modules apps/docs/dist/modules.json
+          pnpm third-party-notices --out release/c4visual-knowledge-image-NOTICES.txt --project @c4visual/knowledge
 
       # The emulator image runs privileged, BuildKit writes the signed provenance and its scanner the
       # signed SBOM, so all three are pinned by version and digest; Dependabot does not read these
@@ -78,38 +79,60 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: false
-          outputs: type=oci,dest=release/c4visual-image.oci.tar,name=${{ steps.metadata.outputs.imageReference }}
+          outputs: type=oci,dest=release/c4visual-image.oci.tar,name=${{ steps.metadata.outputs.serverReference }}
           build-args: |
             C4V_VERSION=${{ steps.metadata.outputs.version }}
             C4V_COMMIT=${{ github.sha }}
           sbom: generator=docker.io/docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
           provenance: mode=max
 
-      - name: Record the built image index digest
+      # The optional knowledge container (ADR-0053), from the same Dockerfile, commit and version.
+      - name: Build the multi-architecture knowledge image without publishing it
+        id: knowledge
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: knowledge
+          platforms: linux/amd64,linux/arm64
+          push: false
+          outputs: type=oci,dest=release/c4visual-knowledge-image.oci.tar,name=${{ steps.metadata.outputs.knowledgeReference }}
+          build-args: |
+            C4V_VERSION=${{ steps.metadata.outputs.version }}
+            C4V_COMMIT=${{ github.sha }}
+          sbom: generator=docker.io/docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
+          provenance: mode=max
+
+      - name: Record the built image index digests
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          KNOWLEDGE_IMAGE_DIGEST: ${{ steps.knowledge.outputs.digest }}
         run: |
           [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$KNOWLEDGE_IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf '%s\n' "$IMAGE_DIGEST" > release/assets/IMAGE-DIGEST
+          printf '%s\n' "$KNOWLEDGE_IMAGE_DIGEST" > release/assets/KNOWLEDGE-IMAGE-DIGEST
 
       - name: Check both architectures, labels, attestations and fixable vulnerabilities
         run: |
           docker build --tag "c4visual-release-trivy:$GITHUB_RUN_ID" ci-images/trivy
           docker build --tag "c4visual-release-skopeo:$GITHUB_RUN_ID" ci-images/skopeo
-          node scripts/release-image.mjs release/c4visual-image.oci.tar "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" release/assets | tee release/image-proof.json
+          node scripts/release-image.mjs server "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" release/assets | tee release/image-proof.json
+          node scripts/release-image.mjs knowledge "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" release/assets | tee release/image-proof-knowledge.json
 
       - name: Collect assets and checksum the actual bytes
         run: |
           node scripts/release.mjs assets
-          (cd release && sha256sum c4visual-image.oci.tar > OCI-SHA256SUMS)
+          (cd release && sha256sum c4visual-image.oci.tar c4visual-knowledge-image.oci.tar > OCI-SHA256SUMS)
           (cd release/assets && sha256sum --check SHA256SUMS)
 
-      # The bytes that installs will pull have run once: the archive the scan materialized from the OCI
-      # export and bound to its configuration digest, not another build. CI tested its own images.
-      - name: Start the release's own image and smoke-test compose.yaml with it
+      # The bytes that installs will pull have run once: the archives the scan materialized from the OCI
+      # exports and bound to their configuration digests, not another build. CI tested its own images. Both
+      # images run together, with the knowledge container switched on.
+      - name: Start the release's own images and smoke-test compose.yaml with them
         run: |
           docker load --input release/scan-amd64.tar
-          node scripts/docker-smoke.mjs --no-build --image c4visual-scan:amd64
+          docker load --input release/scan-knowledge-amd64.tar
+          node scripts/docker-smoke.mjs --no-build --image c4visual-scan:amd64 --knowledge-image c4visual-knowledge-scan:amd64
 
       # The same for the .vsix, which the Marketplace never replaces. The commands are those of the job
       # `extension` in ci.yml (scripts/release.test.mjs).
@@ -161,16 +184,17 @@ jobs:
             release/assets/*
             release/*.json
             release/c4visual-image.oci.tar
+            release/c4visual-knowledge-image.oci.tar
             release/OCI-SHA256SUMS
           if-no-files-found: error
           retention-days: 7
 
       # A self-hosted runner's job-completed hook trims the build cache after every job; a
       # GitHub-hosted runner is discarded after it.
-      - name: Remove the owned scanner and the started image
+      - name: Remove the owned scanner and the started images
         if: always()
         continue-on-error: true
-        run: docker image rm "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" c4visual-scan:amd64
+        run: docker image rm "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" c4visual-scan:amd64 c4visual-knowledge-scan:amd64
 
   publish:
     name: Publish an owner-created release tag
@@ -222,12 +246,13 @@ jobs:
         with:
           cosign-release: v3.1.4
 
-      # The script keeps the order: push by digest with no tag, compare, sign, only then add the version
-      # tag, compare, and create the release last. Until the tag exists, the registry absence check
-      # still holds, so a failure before it (Sigstore, OIDC, the registry) leaves no pullable version
-      # and a rerun of the job is safe. After the tag only the release is left: see
+      # The script keeps the order: push both images by digest with no tag, compare, sign, only then add the
+      # version tags, the server's last, compare, and create the release last. A failure before the first
+      # tag (Sigstore, OIDC, the registry) leaves no pullable version. A rerun of this job alone is safe
+      # after any failure: it accepts a version tag only when it names the digest of this run. A rerun of
+      # all jobs builds other bytes, which are refused once a version tag exists: see
       # docs/process/release.md, "Failed or withdrawn release".
-      - name: Push by digest, sign, add the version tag, then create the release
+      - name: Push by digest, sign, add the version tags, then create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish-release.mjs publish
@@ -251,9 +276,9 @@ jobs:
         continue-on-error: true
         run: node scripts/publish-release.mjs cleanup "c4visual-release-skopeo:$GITHUB_RUN_ID"
 
-  # The moving image tag `latest`, for platforms that find an update by watching one tag. After the
-  # release and in a job of its own: a failure here leaves the release complete, and the job can be
-  # re-run alone. It only ever moves to a higher version, and to the release GitHub shows as the latest
+  # The moving image tag `latest` of both images, for platforms that find an update by watching one tag.
+  # After the release and in a job of its own: a failure here leaves the release complete, and the job can
+  # be re-run alone. It only ever moves to a higher version, and to the release GitHub shows as the latest
   # one, so re-running an older release's job cannot move it back.
   latest:
     name: Move the image tag latest to this release

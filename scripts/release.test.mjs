@@ -30,6 +30,7 @@ import {
   inspectOci,
   materializationArgs,
   STARTED_ARCHITECTURE,
+  scannedImage,
 } from "./release-image.mjs";
 
 const sha = "a".repeat(40);
@@ -372,8 +373,13 @@ test("actual OCI metadata must contain both architectures, matching stamps and b
   expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/SBOM/);
 });
 test("materialization selects both architectures explicitly and refuses any host fallback", () => {
-  for (const architecture of ["amd64", "arm64"]) {
-    const args = materializationArgs(architecture);
+  for (const [id, architecture, tag] of [
+    ["server", "amd64", "c4visual-scan:amd64"],
+    ["server", "arm64", "c4visual-scan:arm64"],
+    ["knowledge", "amd64", "c4visual-knowledge-scan:amd64"],
+    ["knowledge", "arm64", "c4visual-knowledge-scan:arm64"],
+  ]) {
+    const args = materializationArgs(id, architecture);
     expect(args.slice(0, 5)).toEqual([
       "--override-os",
       "linux",
@@ -381,10 +387,11 @@ test("materialization selects both architectures explicitly and refuses any host
       architecture,
       "copy",
     ]);
-    expect(args.at(-1)).toBe(`docker-archive:/tmp/scan.tar:c4visual-scan:${architecture}`);
+    expect(args.at(-1)).toBe(`docker-archive:/tmp/scan.tar:${tag}`);
   }
   for (const invalid of [undefined, "", "host", "ARM64", "s390x"])
-    expect(() => materializationArgs(invalid)).toThrow(/explicit/);
+    expect(() => materializationArgs("server", invalid)).toThrow(/explicit/);
+  expect(() => materializationArgs("other", "amd64")).toThrow(/Unknown release image/);
 });
 
 test("the actual single-platform config must match the original OCI config digest and architecture", () => {
@@ -460,9 +467,10 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(build).toContain("  workflow_dispatch:");
   expect(build).toContain("          push: false");
   expect(build).toContain("          platforms: linux/amd64,linux/arm64");
-  expect(build).toContain(
-    `outputs: type=oci,dest=release/c4visual-image.oci.tar,name=\${{ steps.metadata.outputs.imageReference }}`,
-  );
+  for (const { id, file } of RELEASE_IMAGES)
+    expect(build).toContain(
+      `outputs: type=oci,dest=release/${file}.oci.tar,name=\${{ steps.metadata.outputs.${id}Reference }}`,
+    );
   expect(build).toContain('"$GITHUB_SHA" "$GITHUB_REPOSITORY"');
   expect(build).toContain("          sbom: generator=");
   expect(build).toContain("          provenance: mode=max");
@@ -525,26 +533,53 @@ test("the dry run executes the publisher against a registry of its own, with not
   ]);
 });
 
-test("nothing is published before the release's own image and .vsix have run", () => {
+test("both images are built alike, and each step that keeps or checks one has the other as well", () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const workflow = read(".github/workflows/release.yml");
+  const build = workflow.split("\n  publish:\n")[0];
+  const steps = build.replace(/^ {6}#.*\n/gm, "").split(/\n(?= {6}- )/);
+  // The same build but for the stage and the names: version, commit, platforms, SBOM and provenance.
+  const builds = steps.filter((step) => step.includes("uses: docker/build-push-action@"));
+  const options = builds.map((step) => step.slice(step.indexOf("        with:\n")));
+  expect(builds).toHaveLength(RELEASE_IMAGES.length);
+  expect(options[1]).toBe(
+    options[0]
+      .replace("          context: .\n", "          context: .\n          target: knowledge\n")
+      .replace("c4visual-image.oci.tar", "c4visual-knowledge-image.oci.tar")
+      .replace("serverReference", "knowledgeReference"),
+  );
+  for (const { file, digest } of RELEASE_IMAGES) {
+    expect(build).toContain(`> release/assets/${digest}\n`);
+    expect(build).toContain(`third-party-notices --out release/${file}-NOTICES.txt`);
+    expect(build).toMatch(new RegExp(`sha256sum .*\\b${file}\\.oci\\.tar .*> OCI-SHA256SUMS`));
+    expect(build).toContain(`            release/${file}.oci.tar\n`);
+  }
+});
+
+test("nothing is published before the release's own images and .vsix have run", () => {
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const [build, publish] = read(".github/workflows/release.yml").split("\n  publish:\n");
   const at = (text) => {
     expect(build.split(text), text).toHaveLength(2);
     return build.indexOf(text);
   };
-  // The scanned archive of the OCI export, never a second build.
+  // The scanned archives of the OCI exports, never a second build, and both images together.
+  const [knowledge, server] = RELEASE_IMAGES.map(({ id }) =>
+    scannedImage(id, STARTED_ARCHITECTURE),
+  );
   const order = [
-    at("node scripts/release-image.mjs release/c4visual-image.oci.tar"),
+    at("node scripts/release-image.mjs server "),
+    at("node scripts/release-image.mjs knowledge "),
     at("node scripts/release.mjs assets"),
-    at(`docker load --input release/scan-${STARTED_ARCHITECTURE}.tar`),
-    at(`node scripts/docker-smoke.mjs --no-build --image c4visual-scan:${STARTED_ARCHITECTURE}`),
+    at(`docker load --input release/${server.archive}\n`),
+    at(`docker load --input release/${knowledge.archive}\n`),
+    at(
+      `node scripts/docker-smoke.mjs --no-build --image ${server.tag} --knowledge-image ${knowledge.tag}\n`,
+    ),
     at("cmp apps/vscode/dist/c4visual-vscode-*.vsix release/assets/c4visual-vscode-*.vsix"),
     at('/apps/vscode/smoke/extension-host.mjs"'),
   ];
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(materializationArgs(STARTED_ARCHITECTURE).at(-1)).toBe(
-    `docker-archive:/tmp/scan.tar:c4visual-scan:${STARTED_ARCHITECTURE}`,
-  );
   expect(publish).toMatch(/^ {4}needs: build$/m);
   // One VS Code for both checks: the commands of ci.yml's job `extension`.
   const commands = /^ {10}cd "\$RUNNER_TEMP"\n(?: {10}.+\n)+/m;

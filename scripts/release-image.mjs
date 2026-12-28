@@ -1,14 +1,26 @@
-// CI-only image rehearsal: inspect the actual OCI export and scan both shipped architectures.
+// CI-only image rehearsal: inspect the actual OCI export of one of the release's images and scan both shipped
+// architectures.
 // Docker runs only when invoked as a CLI; pure metadata checks are exercised by focused tests.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseImage } from "./release.mjs";
 
 const ARCHITECTURES = ["amd64", "arm64"];
-/** Its archive stays as release/scan-amd64.tar: `docker load` makes it `c4visual-scan:amd64`. */
+/** Its archives stay (`scannedImage`): `docker load` makes them the images the workflow starts. */
 export const STARTED_ARCHITECTURE = "amd64";
+/** The single-platform archive of an image in release/, and the name it gets when it is loaded. */
+export function scannedImage(id, architecture) {
+  if (!ARCHITECTURES.includes(architecture))
+    throw new Error("An explicit supported architecture is required");
+  const { suffix } = releaseImage(id);
+  return {
+    archive: `scan${suffix}-${architecture}.tar`,
+    tag: `c4visual${suffix}-scan:${architecture}`,
+  };
+}
 /** Validate the real image index, each architecture's labels and its two attestations. */
 export function inspectOci(index, blob, version, sha) {
   const descriptors = [];
@@ -84,9 +96,8 @@ export function inspectOci(index, blob, version, sha) {
 }
 
 /** Explicit selection: unsupported/absent architectures must never fall back to the host. */
-export function materializationArgs(architecture) {
-  if (!ARCHITECTURES.includes(architecture))
-    throw new Error("An explicit supported architecture is required");
+export function materializationArgs(id, architecture) {
+  const { tag } = scannedImage(id, architecture);
   return [
     "--override-os",
     "linux",
@@ -94,7 +105,7 @@ export function materializationArgs(architecture) {
     architecture,
     "copy",
     "oci-archive:/tmp/image.oci.tar",
-    `docker-archive:/tmp/scan.tar:c4visual-scan:${architecture}`,
+    `docker-archive:/tmp/scan.tar:${tag}`,
   ];
 }
 
@@ -142,15 +153,17 @@ function docker(args) {
   return execFileSync("docker", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 }
 function main(args) {
-  const [archive, scanner, skopeo, output] = args;
+  const [id, scanner, skopeo, output] = args;
   if (
-    !archive ||
+    !id ||
     !/^c4visual-release-trivy:[0-9]+$/.test(scanner ?? "") ||
     !/^c4visual-release-skopeo:[0-9]+$/.test(skopeo ?? "") ||
     !output
   )
-    throw new Error("Use <OCI archive> <owned scanner image> <owned Skopeo image> <output folder>");
+    throw new Error("Use <image> <owned scanner image> <owned Skopeo image> <output folder>");
+  const { file } = releaseImage(id);
   const out = resolve(output);
+  const archive = resolve(out, `../${file}.oci.tar`);
   mkdirSync(out, { recursive: true });
   const metadata = JSON.parse(readFileSync(resolve(out, "../metadata.json"), "utf8"));
   function blob(digest) {
@@ -183,11 +196,11 @@ function main(args) {
       "--network",
       "none",
       skopeo,
-      ...materializationArgs(architecture),
+      ...materializationArgs(id, architecture),
     ]).trim();
     if (!/^[a-f0-9]{64}$/.test(materializer))
       throw new Error("Docker returned no owned materializer ID");
-    const scanArchive = resolve(out, `../scan-${architecture}.tar`);
+    const scanArchive = resolve(out, "..", scannedImage(id, architecture).archive);
     try {
       docker(["cp", archive, `${materializer}:/tmp/image.oci.tar`]);
       docker(["start", "--attach", materializer]);
@@ -204,7 +217,7 @@ function main(args) {
       proof.images.find((image) => image.architecture === architecture).selection = selection;
       // Only the verified single-platform Docker archive reaches Trivy0.76.1. It cannot read
       // the OCI tar directly, and its OCI directory reader otherwise chooses the first image.
-      const id = docker([
+      const container = docker([
         "create",
         "--network",
         "host",
@@ -228,23 +241,24 @@ function main(args) {
         "--output",
         "/sbom.cdx.json",
       ]).trim();
-      if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Docker returned no owned container ID");
-      const sbomFile = join(out, `c4visual-image-${architecture}.cdx.json`);
+      if (!/^[a-f0-9]{64}$/.test(container))
+        throw new Error("Docker returned no owned container ID");
+      const sbomFile = join(out, `${file}-${architecture}.cdx.json`);
       try {
         // docker cp works with the runner's separate DinD daemon; a host bind mount would not.
-        docker(["cp", scanArchive, `${id}:/image.docker.tar`]);
+        docker(["cp", scanArchive, `${container}:/image.docker.tar`]);
         let scanError;
         try {
-          docker(["start", "--attach", id]);
+          docker(["start", "--attach", container]);
         } catch (error) {
           scanError = error;
         }
-        docker(["cp", `${id}:/sbom.cdx.json`, sbomFile]);
+        docker(["cp", `${container}:/sbom.cdx.json`, sbomFile]);
         assertFullInventory(JSON.parse(readFileSync(sbomFile, "utf8")));
-        const exitCode = docker(["inspect", "--format", "{{.State.ExitCode}}", id]).trim();
+        const exitCode = docker(["inspect", "--format", "{{.State.ExitCode}}", container]).trim();
         if (scanError || exitCode !== "0") throw scanError ?? new Error(`Trivy exited ${exitCode}`);
       } finally {
-        docker(["rm", "--force", id]);
+        docker(["rm", "--force", container]);
       }
     } catch (error) {
       errors.push(`${architecture}: ${error.message}`);
