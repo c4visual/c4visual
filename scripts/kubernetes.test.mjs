@@ -365,6 +365,8 @@ describe("the optional knowledge container", () => {
     ]);
     expect(read(`${BASE}/kustomization.yaml`)).not.toMatch(/knowledge/i);
     expect(deployment).not.toMatch(/containerPort|persistentVolumeClaim|hostPath|envFrom/);
+    // The image says how its program starts; one of its own here would lose the switches it needs.
+    expect(deployment).not.toMatch(/^ {10}(?:command|args):/m);
   });
 
   test("is hardened as the server, with the limits of compose.yaml's service", () => {
