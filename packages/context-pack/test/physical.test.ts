@@ -235,7 +235,9 @@ describe("the physical chunks", () => {
       "physical:data:rechnungsposition@element:erp",
     ]);
     expect(physicalChunkId("data:rechnung", "element:erp")).toBe(ids[1]);
-    expect(packOf("example de").chunks.at(-4)?.kind).toBe("measure");
+    // Only the documents come after them.
+    expect(packOf("example de").chunks.at(-5)?.kind).toBe("measure");
+    expect(packOf("example de").chunks.at(-1)?.kind).toBe("documents");
     expect(
       packOf("fixture de")
         .chunks.filter((chunk) => chunk.kind === "physical")

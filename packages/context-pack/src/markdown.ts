@@ -16,6 +16,7 @@ import type {
   MeasureData,
   WritingStepData,
 } from "./data";
+import { documentsLines } from "./documents";
 import { physicalLines } from "./physical-markdown";
 import {
   block,
@@ -64,7 +65,9 @@ export function chunkMarkdown(chunk: ChunkContent, locale: Locale): string {
               ? factLines(render, chunk.data)
               : chunk.kind === "measure"
                 ? measureLines(render, chunk.data)
-                : physicalLines(render, chunk.data)),
+                : chunk.kind === "physical"
+                  ? physicalLines(render, chunk.data)
+                  : documentsLines(render, chunk.data)),
         ];
   // One blank line between blocks, none at the end.
   const text = lines.filter((line, index) => line !== "" || lines[index - 1] !== "").join("\n");

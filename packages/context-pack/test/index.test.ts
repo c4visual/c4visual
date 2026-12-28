@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(contextPack).sort()).toEqual([
     "CONTEXT_PACK_CHUNK_KINDS",
+    "CONTEXT_PACK_DOCUMENTS_ID",
     "CONTEXT_PACK_FORMAT",
     "CONTEXT_PACK_HEADER_ID",
     "DBT_DEFAULT_PREFIX",

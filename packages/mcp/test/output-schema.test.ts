@@ -87,6 +87,7 @@ describe("listing", () => {
       get_context_pack: ["format", "locale", "ref", "text"],
       get_join_path: ["fact", "joins", "names", "ref", "tables", "total"],
       find_source: ["field", "names", "ref"],
+      get_document: ["describes", "document", "names", "ref", "state"],
     });
   });
 
@@ -327,6 +328,7 @@ test("public read schemas match the registered output contracts", async () => {
       get_context_pack: mcp.GetContextPackOutputSchema,
       get_join_path: mcp.GetJoinPathOutputSchema,
       find_source: mcp.FindSourceOutputSchema,
+      get_document: mcp.GetDocumentOutputSchema,
       list_proposals: mcp.ListProposalsOutputSchema,
       get_proposal: mcp.GetProposalOutputSchema,
       compare_refs: mcp.CompareRefsOutputSchema,
