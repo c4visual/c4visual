@@ -305,6 +305,8 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
     if (status === "live")
       await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
   }
+  // What the app counts along with each page: two of five bytes.
+  await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
   return { id, key };
 }
 
