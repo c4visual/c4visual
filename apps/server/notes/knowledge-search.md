@@ -35,7 +35,7 @@ its forms together. Up to four words are taken as typed names: they are also loo
 joined with those of the question (`unnest`): looking each one up in the array took five times as long and grew with every word.
 
 **Filters come before the order:** sources in use, near the element (a system with its modules, a module with its system, by the key alone, so a system that
-exists only in a scenario works too), and for a token or AI client only those with a "yes". `leftOut` names closed sources that would have been among the first hits. It is
+exists only in a scenario works too), the systems of the version when the request names one with `ref`, and for a token or AI client only those with a "yes". `leftOut` names closed sources that would have been among the first hits. It is
 for the server's own use: a client may learn the name of a source, not that it had a hit. **Nothing may depend on whether a word stands in a source the reader may not see:** parts of a code are
 always looked for, not only when the whole code stands nowhere. What remains: how rare a word is counts over everything, so a closed source can change the order of two open pages.
 

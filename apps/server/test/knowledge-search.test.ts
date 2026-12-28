@@ -34,9 +34,9 @@ async function world() {
   const inUse = async (
     name: string,
     texts: Readonly<Record<string, string>>,
-    { element = "element:erp", ai = false } = {},
+    { element = "element:erp", ai = false, ref = "main" } = {},
   ) => {
-    const { id } = await w.source(name, element);
+    const { id } = await w.source(name, element, "wiki", ref);
     await bring(id, texts);
     if (ai) await w.call(w.expert, "PUT", `${id}/ai`, { ai });
     return id;
@@ -46,11 +46,13 @@ async function world() {
     await w.prepare(id, [batch(pages)]);
     expect((await w.use(id)).status).toBe(200);
   };
-  const commit = async (files: Readonly<Record<string, string>>) => {
+  const commit = async (files: Readonly<Record<string, string>>, ref = "main") => {
     const workspace = await GitWorkspace.open(w.server.repoPath);
+    const main = await workspace.resolve("main");
+    if (ref !== "main" && main !== null) await workspace.createBranch(ref, main);
     await workspace.commit({
-      ref: "main",
-      expectedParent: await workspace.resolve("main"),
+      ref,
+      expectedParent: await workspace.resolve(ref),
       changes: { upsert: new Map(Object.entries(files)) },
       author: { name: "Jörg", email: "joerg@example.invalid" },
       message: "x",
@@ -126,6 +128,63 @@ test("a system with its modules, a module with its system, and how many hits eac
     pages: { hits: [{}], more: true },
     systems,
   });
+});
+
+test("in a version stand only the sources of its own systems, and they take no place from others", async () => {
+  const w = await world();
+  const guide = (words: string) => ({
+    "catalog/hilfe.c4v":
+      'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
+    "catalog/hilfe.md": `${words}\n`,
+  });
+  await w.commit(guide("Das Lager"));
+  const crm =
+    'system crm "CRM" {\n  category crm\n  properties {\n    lifecycle "planned"\n  }\n}\n';
+  await w.commit({ "catalog/crm.c4v": crm }, "scenario/neu");
+  await w.inUse("ERP", { Halle: "In der Halle ist neben vielem anderen auch ein Lager." });
+  await w.inUse(
+    "CRM",
+    { A: "Lager Lager", B: "Lager Lager" },
+    { element: "element:crm", ref: "scenario/neu" },
+  );
+  const seen = async (options: object, by?: Parameters<typeof w.search>[2]) => {
+    const { pages, systems, documents } = await w.search("Lager", { limit: 1, ...options }, by);
+    const lifecycles = pages.hits.map(({ lifecycle }) => lifecycle);
+    return {
+      titles: pages.hits.map(({ title }) => title),
+      ...{ more: pages.more, lifecycles, documents: documents.hits.length },
+      systems: systems.map(({ element }) => element),
+    };
+  };
+
+  const onMain = { titles: ["Halle"], more: false, lifecycles: [null], documents: 1 };
+  expect(await seen({ ref: "main" })).toEqual({ ...onMain, systems: ["element:erp"] });
+  // The documents of the scenario are not in the index, and those of `main` are not its own.
+  const inScenario = { more: true, lifecycles: ["planned"], documents: 0 };
+  const both = ["element:crm", "element:erp"];
+  expect(await seen({ ref: "scenario/neu" })).toMatchObject({ ...inScenario, systems: both });
+  // Without a version, as before it could be named: everything, and what `main` knows of it.
+  expect(await seen({})).toMatchObject({ lifecycles: [null], documents: 1, systems: both });
+  // For a system the version lacks there is nothing.
+  expect(await seen({ ref: "main", element: "element:crm" })).toMatchObject({ titles: [] });
+  // A closed source of a system the version lacks was not left out of it.
+  const reader = { principal: { userId: "u", role: "viewer", tokenId: "t" } } as never;
+  const leftOut = async (ref?: string) =>
+    (
+      await w.server.app.knowledgeSearch.search(
+        reader,
+        { queries: ["Lager"], limit: 5, ...(ref === undefined ? {} : { ref }) },
+        "u",
+      )
+    ).leftOut.map(({ name }) => name);
+  expect(await leftOut("main")).toEqual(["ERP"]);
+  expect(await leftOut()).toEqual(["CRM", "ERP"]);
+
+  const unknown = await w.call(w.viewer, "POST", "/api/v1/knowledge/search", {
+    queries: ["Lager"],
+    ref: "scenario/keins",
+  });
+  expect([unknown.status, unknown.json.code]).toEqual([404, "ref_not_found"]);
 });
 
 test("a token gets only what is open to an AI, however good the other hits are", async () => {

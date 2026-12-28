@@ -139,7 +139,7 @@ export class KnowledgeSearch {
     this.db = deps.db;
   }
 
-  /** @throws ApiProblem `service_unavailable` when the searches of others take too long */
+  /** @throws ApiProblem `service_unavailable` when the searches of others take too long, `ref_not_found` */
   async search(
     reader: KnowledgeReader,
     request: KnowledgeSearchRequest,
@@ -152,12 +152,16 @@ export class KnowledgeSearch {
       this.deps.meaning.warm();
       return NOTHING;
     }
+    // Before this search is in line, too: another version may have to be compiled first.
+    const { ref } = request;
+    const version = ref === undefined ? undefined : await this.deps.models().getCompiled(ref);
+    if (version === null) throw new ApiProblem("ref_not_found", `No ref or commit ${ref}`);
     const wait = { waitMs: this.deps.waitMs ?? WAIT_MS };
     // Before this search is in line: while the container computes, others can search. The dictionary goes by words only.
     const needsNumbers = request.layers?.some((layer) => layer !== "tables") ?? true;
     const numbers = needsNumbers ? await this.deps.meaning.ask(queries, MEANING_MS) : null;
     const task = async () =>
-      isGone() ? NOTHING : this.answer(reader, { ...request, queries }, numbers);
+      isGone() ? NOTHING : this.answer(reader, { ...request, queries }, numbers, version);
     try {
       return await this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait);
     } catch (error) {
@@ -170,6 +174,7 @@ export class KnowledgeSearch {
     reader: KnowledgeReader,
     { queries, element, layers, limit }: KnowledgeSearchRequest,
     numbers: readonly Int8Array[] | null,
+    version: CompiledRef | undefined,
   ): Promise<KnowledgeSearchResult> {
     const main = await this.deps.models().getCompiled("main");
     const complete = await this.deps.index.fill(main, FILL_MS);
@@ -178,14 +183,18 @@ export class KnowledgeSearch {
       const plan = { ...(await this.plan(query)), numbers: numbers?.[at] ?? null };
       if (plan.terms.length > 0 || plan.numbers !== null) plans.push(plan);
     }
+    const model = (version ?? main)?.result.model;
     const wants = (layer: KnowledgeLayer) => layers === undefined || layers.includes(layer);
-    const all = wants("tables") || wants("pages") ? await this.sources(element) : [];
+    const all =
+      wants("tables") || wants("pages") ? await this.sources(element, version?.result.model) : [];
     const isOpen = ({ source }: LiveSource) => source.ai || !asksForAi(reader);
     const open = all.filter(isOpen);
-    const model = main?.result.model;
 
     const documents =
-      wants("documents") && main ? await this.documents(plans, main, element, limit) : NO_HITS;
+      // The index holds the documents of `main` only: under another version they would be wrong.
+      wants("documents") && main && (version ?? main).commit === main.commit
+        ? await this.documents(plans, main, element, limit)
+        : NO_HITS;
     const tables = wants("tables") ? await this.tables(queries, open, model, limit) : NO_HITS;
     const pages = wants("pages") ? await this.pages(plans, open, model, limit) : NO_PAGES;
     const leftOut = open.length < all.length ? await this.leftOut(plans, queries, all, limit) : [];
@@ -572,14 +581,22 @@ export class KnowledgeSearch {
   // -------------------------------------------------------------------------------------------------- the sources
 
   /** What is in use below `element`: a system with its modules, a module with its system. */
-  private async sources(element: ElementKey | undefined): Promise<LiveSource[]> {
+  /** Those in use near the element; with a model only what this one has: a system of a scenario is not on `main`. */
+  private async sources(
+    element: ElementKey | undefined,
+    model: CompanyModel | undefined,
+  ): Promise<LiveSource[]> {
     const rows = await this.db
       .select({ source: knowledgeSources, state: knowledgeStates })
       .from(knowledgeSources)
       .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSources.liveState))
       .where(isNull(knowledgeSources.deletedAt))
       .orderBy(knowledgeSources.name, knowledgeSources.id);
-    return rows.filter(({ source }) => element === undefined || isNear(source.element, element));
+    return rows.filter(
+      ({ source }) =>
+        (element === undefined || isNear(source.element, element)) &&
+        (model === undefined || Object.hasOwn(model.elements, source.element)),
+    );
   }
 
   /** The closed sources that would have been among the first hits of a person. */
