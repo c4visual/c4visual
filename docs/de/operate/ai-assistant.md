@@ -123,7 +123,7 @@ Jede Anfrage enthält:
   und die oben genannten Schlüssel und Namen;
 - die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
 
-Mit einem Interview nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die Texte und
+Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die Texte und
 Bilder der Dokumente und wer sie freigegeben hat, die Hinweise der Leser und alles außerhalb der Abteilung und der
 Katalogzusammenfassung.
 
@@ -307,7 +307,7 @@ verständliche Meldung. Eine Word-Datei geht als der Text hinaus, den C4visual l
 solche Angaben enthalten.
 
 **Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht. Der Aufruf hat keine Werkzeuge: Was auch
-immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als „Offen: …“. Die Seite bittet
+immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als offener Punkt, der mit **Offen:** beginnt. Die Seite bittet
 die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum Speichern zählt die offenen Punkte. Wer speichert, ist der Autor, und die Abteilung gibt
 den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
 

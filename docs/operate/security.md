@@ -313,8 +313,8 @@ With the defaults of `.env.example`, the server connects to PostgreSQL and to no
 The interview assistant, the value stream review and drafts of documents are the AI features. They are off until an
 admin enables them and a provider key is configured, and nothing of an interview is sent before a
 person has accepted the data notice and chosen Begin: then the assistant opens the conversation
-(no answers yet), and later each answer goes out when the person explicitly sends it. Three other
-occasions send requests: a value stream review that an Expert or admin starts, or that the weekly
+(no answers yet), and later each answer goes out when the person explicitly sends it. Four other
+occasions send requests: a draft of a document that a person has made after they confirmed what goes out (below); a value stream review that an Expert or admin starts, or that the weekly
 schedule an admin set starts (below); a draft that an Expert or admin makes with „Draft as
 proposal“ from one of a review's ideas (below); and an admin's „Check connection“ on the assistant's admin page
 ([After adding a key or changing the model](ai-assistant.md#after-adding-a-key-or-changing-the-model)):

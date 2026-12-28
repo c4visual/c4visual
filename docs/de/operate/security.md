@@ -344,7 +344,7 @@ Der Interview-Assistent, die Wertstrom-Bewertung und Entwürfe von Dokumenten si
 Admin sie aktiviert und ein Anbieterschlüssel konfiguriert ist, und von einem Interview wird nichts gesendet, bevor eine Person
 den Datenhinweis akzeptiert und „Interview beginnen“ gewählt hat: Dann eröffnet der Assistent das
 Gespräch (noch ohne Antworten), und danach geht jede Antwort hinaus, wenn die Person sie ausdrücklich
-sendet. Drei weitere Anlässe senden Anfragen: eine Wertstrom-Bewertung, die ein Experte oder Admin
+sendet. Vier weitere Anlässe senden Anfragen: ein Entwurf eines Dokuments, den eine Person erstellen lässt, nachdem sie bestätigt hat, was hinausgeht (unten); eine Wertstrom-Bewertung, die ein Experte oder Admin
 startet oder der Wochenplan eines Admins startet (unten); ein Entwurf, den ein Experte oder Admin mit
 „Als Vorschlag entwerfen“ aus einer Idee einer Bewertung macht (unten); und „Verbindung prüfen“
 durch einen Admin auf der Administrationsseite des Assistenten

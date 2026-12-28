@@ -69,12 +69,13 @@ has accepted the data notice: once when they choose Begin („Interview beginnen
 opens the conversation with a short greeting, what the department excerpt already holds and its
 first question (no answers or notes yet), and then each time they explicitly send an answer (Send,
 or Ctrl/Command + Enter). Begin stays disabled until the person ticks „I have read the notice and
-want to begin the interview“. Three other occasions send requests: a person who has a document drafted ([Drafts of documents](#drafts-of-documents)); an admin's „Check connection“
+want to begin the interview“. Three other occasions send requests: an admin's „Check connection“
 ([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
 sentence, nothing of your company; and a value stream review that an Expert or admin starts, or
 that an admin's weekly schedule starts, which carries that value stream's model context
 ([Value stream review](#value-stream-review)), as does a draft proposal an Expert or admin makes
-from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)).
+from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)); and a person who has a document drafted, after
+they confirmed what goes out ([Drafts of documents](#drafts-of-documents)).
 The rest of this section is about interviews.
 
 Each request carries:
@@ -106,7 +107,7 @@ Each request carries:
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
-Not sent with an interview: other departments' files, the API key, user accounts, the texts and pictures of documents and who
+Not sent: other departments' files, the API key, user accounts, the texts and pictures of documents and who
 approved them, the reports of readers, and anything outside the department and the catalog summary.
 
 Documents are work instructions, test cases and guides to systems. The name of one, its address in another system and the step it belongs to
@@ -275,7 +276,7 @@ C4visual does not read PDF files: a protected or incomplete one is refused at th
 message. A Word file is sent as the text C4visual reads, so without its author, its comments and its tracked changes; a PDF file may hold such details.
 
 **What comes back** is a text and a list of places where the AI sees the files and the model apart. The call has no tools: whatever a file says, it can neither
-change anything in C4visual nor open an address. What no source says stands in the text as „Open: …“. The page asks the person to check numbers, transaction
+change anything in C4visual nor open an address. What no source says stands in the text as an open point that begins with **Open:**. The page asks the person to check numbers, transaction
 codes and names, and the dialog for saving counts the open points. The person who saves is the author, and the department approves the text like any other.
 The review page and the versions of a document show „Drafted with AI“ („Mit KI entworfen“), for that version of the text only.
 
