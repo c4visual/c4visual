@@ -5,6 +5,7 @@
 import type { ReaderReport } from "@c4visual/api-contract";
 import type { DocumentTarget, OrgKey } from "@c4visual/model";
 import { elementsOfKind, isElementKey } from "@c4visual/model";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon } from "lucide-react";
 import { type FocusEvent, useLayoutEffect, useRef, useState } from "react";
@@ -28,7 +29,7 @@ import { fieldClass, LABEL } from "../edit/fields";
 import { editorSearchAt, revealState } from "../editor/editor-search";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { diagramEntry } from "../process-edit/new-diagram";
-import { type Compiled, useCompiled } from "../views/compiled";
+import { type Compiled, compiledQuery, useCompiled } from "../views/compiled";
 import { dslPath, findElement, nameOf } from "../views/text";
 import { Chip, Panel } from "../views/ui/panel";
 import { type ReportPlace, useReaderReports, useReportWrites } from "./reports-data";
@@ -423,7 +424,8 @@ const EXPERTS = "";
 function PassDialog({ open, report, writes, onClose, back }: AskProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const main = useCompiled("main").data;
+  // Every card holds this dialog, closed: only an open one asks for the departments of `main`.
+  const main = useQuery({ ...compiledQuery("main"), enabled: open }).data;
   const [to, setTo] = useState<string>();
   const departments =
     main === undefined

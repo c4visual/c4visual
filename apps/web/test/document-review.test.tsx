@@ -250,6 +250,10 @@ describe("the rules", () => {
     });
     const review = reviewOf(textDiff, { compared: "merged" });
     expect(textPlaces(renamed, review, merged).after?.commit).toBe(MERGE_COMMIT);
+    // Merged with a git client: no event names the commit, and the proposal's own text is what the merge brought.
+    const outside = detail(undefined, { status: "merged", events: [] });
+    expect(textPlaces(renamed, review, outside).after).toEqual({ commit: HEAD, key: KEY });
+    expect(textPlaces(change, review, outside, own).after?.key).toBe("document:vertrieb.alt");
   });
 
   test("„Meine Vorschläge“ names the department, and nobody while it is not known", () => {
