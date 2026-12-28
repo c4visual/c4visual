@@ -93,11 +93,12 @@ export function run(
         const unread = unwritten
           ? ` (its input not read: ${stdinError?.code ?? stdinError?.message ?? "not all written"})`
           : "";
-        reject(
-          new Error(
-            `${command} ${args.join(" ")} exited with ${code ?? signal}${unread}\n${detail}`,
-          ),
+        const error = new Error(
+          `${command} ${args.join(" ")} exited with ${code ?? signal}${unread}\n${detail}`,
         );
+        // For a tool that says there, and not on its error output, what is wrong.
+        error.stdout = result.stdout.toString("utf8");
+        reject(error);
       }
     });
     child.stdin?.end(input);

@@ -18,6 +18,9 @@ export class WorkerNotLoaded extends Error {
   }
 }
 
+/** What the worker is asked: a text; with `pageLinks` one of a knowledge source, whose pages link to each other. */
+export type AskedText = string | { readonly text: string; readonly pageLinks: true };
+
 /**
  * The tree of a text, read in a worker of its own so that no text holds up the page; `null` when it takes longer than
  * {@link PARSE_LIMIT_MS}, is more than a page can draw, or cannot be read. Tests without `Worker` use the same
@@ -25,12 +28,18 @@ export class WorkerNotLoaded extends Error {
  *
  * @throws WorkerNotLoaded
  */
-export async function parseInWorker(text: string, signal: AbortSignal): Promise<Block[] | null> {
+export async function parseInWorker(
+  text: string,
+  signal: AbortSignal,
+  pageLinks = false,
+): Promise<Block[] | null> {
   if (typeof Worker === "undefined")
-    return import("@c4visual/markdown/parse").then(({ readMarkdown }) => readMarkdown(text));
+    return import("@c4visual/markdown/parse").then(({ readMarkdown }) =>
+      readMarkdown(text, { pageLinks }),
+    );
   const answer = await askWorker<{ readonly tree: Block[] | null }>(
     new Worker(new URL("./markdown.worker.ts", import.meta.url), { type: "module" }),
-    text,
+    pageLinks ? { text, pageLinks } : text,
     signal,
   );
   return answer?.tree ?? null;
@@ -52,8 +61,8 @@ export function settleInWorker(text: string, signal: AbortSignal): Promise<Settl
   );
 }
 
-/** Sends `text` to a worker that is `ready` and ends it with its answer; `null` when that takes too long or the text breaks it. */
-function askWorker<T>(worker: Worker, text: string, signal: AbortSignal): Promise<T | null> {
+/** Sends `asked` to a worker that is `ready` and ends it with its answer; `null` when that takes too long or the text breaks it. */
+function askWorker<T>(worker: Worker, asked: AskedText, signal: AbortSignal): Promise<T | null> {
   return new Promise((resolve, reject) => {
     let loaded = false;
     const end = () => {
@@ -78,7 +87,7 @@ function askWorker<T>(worker: Worker, text: string, signal: AbortSignal): Promis
       loaded = true;
       clearTimeout(timer);
       timer = setTimeout(fail, PARSE_LIMIT_MS);
-      worker.postMessage(text);
+      worker.postMessage(asked);
     });
     worker.addEventListener("error", fail);
     worker.addEventListener("messageerror", fail);

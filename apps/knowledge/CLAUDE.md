@@ -9,7 +9,7 @@ volume. Its only secret is the credential for its requests, and that opens nothi
 
 ```sh
 pnpm --filter @c4visual/knowledge build     # dist/knowledge.mjs and dist/health.mjs, notices, list of components
-C4V_KNOWLEDGE_SERVER_URL=http://127.0.0.1:3000 C4V_KNOWLEDGE_TOKEN=… node apps/knowledge/dist/knowledge.mjs
+C4V_KNOWLEDGE_SERVER_URL=http://127.0.0.1:3000 C4V_KNOWLEDGE_TOKEN=… node --disable-sigusr1 apps/knowledge/dist/knowledge.mjs
 pnpm --filter @c4visual/knowledge test      # builds the bundles once, then runs them against a fake server
 ```
 
@@ -22,6 +22,18 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   ([its side](../server/notes/knowledge-jobs.md)).
 - **It never imports `apps/server`,** and gets no variable, mount or route that leads to the company's data.
 - **A job gets a `JobContext` and nothing else:** no address, credential or other job. It keeps nothing between two jobs.
+- **A file from outside is opened in a process of its own only** (`src/reading/`), never in the program itself: empty environment, Node's
+  permission switch, readable is its own program file, no SQLite (which writes files past the switch), a limit on time, whole memory (60 % of the container's) and
+  output. What it hands out is foreign input again. A new reader goes into `readers.ts`, and its packages into the notices of the image
+  (`vite.config.ts` collects those of `knowledge.mjs` only so far).
+- **The permission switch holds back neither the network nor signals** in Node 24. `closed-off.ts` takes both away in JavaScript, which stops a reader
+  that misbehaves, not somebody who has broken out of one. The real wall is the firewall rule of the guide.
+- **The program runs with `--disable-sigusr1`** and does not start without it: the signal opens Node's debugger, and whoever reaches that reads the
+  credential.
+- **When memory runs out the kernel ends the reading process,** not the program: the parent raises its `oom_score_adj`. On Kubernetes the kubelet
+  may have the kernel end the whole container instead (`memory.oom.group`); the parent's own look every 50 ms comes first in most cases, and
+  otherwise the job ends with `file-needed-again`. One part of its output is limited to 4 MB, because it stands in the program's own memory. `test/fixtures/prober.ts`
+  is a process that misbehaves in every way we thought of; it is built for the tests only.
 - **To the internet there is one way** (`src/web/`, [notes/reading-a-site.md](notes/reading-a-site.md)): allowed hosts, checked addresses, and what a site
   forbids. Never a second one.
 - **Nothing foreign in the log:** codes, numbers and names of errors only. An error's message may quote a file.
@@ -41,6 +53,7 @@ src/config.ts        the variables, the build's version
 src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try again)
 src/lane.ts          one loop: wait, work, renew, end
 src/jobs/            one file per kind of job; job.ts is what a job may do
+src/reading/         a file from outside in a process of its own: read-file.ts (the parent), reader-process.ts (`reader.mjs`)
 src/web/             a site on the internet: client.ts (the one way out), connection.ts, site.ts (what it forbids)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)
 vite.config.ts       the bundles, notices and list of components (ADR-0033)

@@ -7,6 +7,10 @@ import { renderSbom } from "../../scripts/sbom.mjs";
 export const BUNDLE_FILE = "knowledge.mjs";
 /** Its health check (`node health.mjs`), Node built-ins only. */
 export const HEALTH_FILE = "health.mjs";
+/** The program of the process that reads one file (`src/reading/reader-process.ts`), started by {@link BUNDLE_FILE}. */
+export const READER_FILE = "reader.mjs";
+/** `vite build --mode reader` adds {@link READER_FILE} to an existing `dist/`. */
+export const READER_MODE = "reader";
 /** `vite build --mode health` adds {@link HEALTH_FILE} to an existing `dist/`. */
 export const HEALTH_MODE = "health";
 export const NOTICES_FILE = "THIRD-PARTY-NOTICES.txt";
@@ -74,5 +78,7 @@ function bundle(entry: string, file: string, first: boolean): UserConfig {
 export default defineConfig(({ mode }) =>
   mode === HEALTH_MODE
     ? bundle("src/health.ts", HEALTH_FILE, false)
-    : bundle("src/main.ts", BUNDLE_FILE, true),
+    : mode === READER_MODE
+      ? bundle("src/reading/reader-process.ts", READER_FILE, false)
+      : bundle("src/main.ts", BUNDLE_FILE, true),
 );

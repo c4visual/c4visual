@@ -23,6 +23,7 @@ import {
   KUBERNETES_VERSION,
   kindAsset,
   kindConfig,
+  lacksSchemas,
   NAMESPACE,
   NODE_PORT,
   parseArgs,
@@ -295,6 +296,16 @@ test("defaults: cluster c4visual-k8s, port 3990, image c4visual:k8s-smoke, build
   ]) {
     expect(() => parseArgs(argv), argv.join(" ")).toThrow();
   }
+});
+
+test("only a schema that could not be downloaded is worth another try", () => {
+  const summary = (invalid, errors) =>
+    `Summary: 2 resources found - Valid: 0, Invalid: ${invalid}, Errors: ${errors}, Skipped: 0`;
+  const away = "stdin - ConfigMap a failed validation: failed downloading schema at https://…";
+  const wrong = "stdin - ConfigMap b is invalid: additional properties 'specc' not allowed";
+  expect(lacksSchemas(`${away}\n${summary(0, 1)}`)).toBe(true);
+  expect(lacksSchemas(`${wrong}\n${summary(1, 0)}`)).toBe(false);
+  expect(lacksSchemas(`${away}\n${wrong}\n${summary(1, 1)}`)).toBe(false);
 });
 
 test("the tools: kustomize and kubeconform as official images by digest, kind by checksum", () => {

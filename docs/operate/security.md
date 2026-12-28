@@ -441,8 +441,8 @@ reports, no update check, no licence check. How that is kept:
   ([ADR-0014](../adr/0014-mit-license-dependency-policy.md)).
 - **Links** that leave the app are ordinary links a person clicks: the guides on GitHub from
   two admin pages, the bpmn.io mark on process diagrams (its licence requires it), the addresses people
-  entered for elements, and the links in the texts of documents. The
-  browser sends no referrer with them.
+  entered for elements, the links in the texts of documents and of knowledge sources, and the original of
+  a page of a knowledge source („Open the original“). The browser sends no referrer with them, and none opens by itself.
 
 ## Transport, cookies and headers
 

@@ -32,6 +32,10 @@ export function registerKnowledgeRoutes(
     };
   });
 
+  addContractRoute(app, API.knowledgeSource, ({ params }, request) =>
+    sources.one({ principal: principalOf(request) }, params.id),
+  );
+
   addContractRoute(app, API.createKnowledgeSource, ({ body }, request) =>
     sources.create(principalOf(request), transportOf(request), body),
   );
