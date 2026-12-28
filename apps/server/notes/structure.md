@@ -54,7 +54,8 @@ src/
                 per route group: health, auth, oidc, api-tokens, role-mappings,
                 role-assignments, local-accounts, audit, model, uploads, commits, snapshots, compare, edits,
                 proposals, scenarios, mcp, oauth (MCP sign-in), git (smart HTTP), branding, demo,
-                imports, preferences, mail (Administration → "E-Mail", the caller's own address)
+                imports, documents, pictures, word-imports, process-comments, reader-reports, waiting,
+                instruction-warnings, preferences, mail (Administration → "E-Mail", the caller's own address)
   mcp/          context.ts: the McpContext of a request (authorizeMcp, mcpLocale)
   git/          validated pushes (ADR-0024): receive (hooks, receive-pack options, the push
                 session), hook-channel (the per-push socket), push-policy (the push rules,
@@ -88,6 +89,15 @@ src/
                 scenarioConflicts on the refresh core)
   word-imports/ Word files being brought in: service (WordImportService, its limits and prune),
                 propose (their change proposals)
+  documents/    the documents' approvals, facts and search ([document-approvals.md](document-approvals.md),
+                [document-search.md](document-search.md)): approvals (DocumentApprovals), text-records (the one
+                writer of the approval tables), histories, pushed-merges, search
+  pictures/     the pictures of documents ([pictures.md](pictures.md)): service (the one writer of the store),
+                archive (the download of all documents), zip
+  comments/     comments on processes ([process-comments.md](process-comments.md))
+  reader-reports/ reports of readers ([reader-reports.md](reader-reports.md)): service (their one writer),
+                places (where each stands today)
+  waiting/      what waits for whom ([what-waits.md](what-waits.md))
   audit/        the audit log: store (the audit_events table: databaseAudit,
                 listAuditEvents, pruneAuditEvents), prune (scheduleAuditPrune: daily)
   mirror/       the push mirror (ADR-0031): mirror-service (MirrorService, mirroredAudit)
