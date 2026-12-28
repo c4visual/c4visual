@@ -138,7 +138,7 @@ async function describeSession(
     ...(defaultLocale === undefined ? {} : { defaultLocale }),
     ...(auth.role === null || isLoopbackHost(new URL(deps.publicUrl).hostname)
       ? {}
-      : { publicUrl: deps.publicUrl.replace(/\/+$/, "") }),
+      : { publicUrl: new URL(deps.publicUrl).origin }),
     ...(auth.visitor === true ? { visitor: true } : {}),
     ...(deps.publicDemo ? { publicDemo: true } : {}),
     ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
