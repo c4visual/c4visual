@@ -66,7 +66,6 @@ export function blocksByTags(
     if (depth > MAX_DEPTH) return;
     addPictures();
     const role = node.role ?? "";
-    const children = node.children ?? [];
     const heading = /^H([1-6])?$/.exec(role);
     if (heading !== null)
       add(textOf(piecesOf(node)), (text) => ({
@@ -76,9 +75,25 @@ export function blocksByTags(
       }));
     else if (role === "Table") blocks.push(...table(node));
     else if (role === "LI") item(node, depth);
-    else if (/^(?:P|Caption|BlockQuote|Title)$/.test(role) || hasContent(node))
-      add(textOf(piecesOf(node)), (text) => itemOf(text) ?? { kind: "paragraph", text });
-    else for (const child of children) walk(child, depth + 1);
+    else {
+      // Text of its own, and between it whole blocks: a box with a line of text and a table. In a paragraph these come behind it.
+      let own: TextPiece[] = [];
+      const inner: TagNode[] = [];
+      const flush = () => {
+        add(textOf(own), (text) => itemOf(text) ?? { kind: "paragraph", text });
+        own = [];
+      };
+      for (const child of node.children ?? []) {
+        if (isInline(child)) own.push(...piecesOf(child));
+        else if (role === "P") inner.push(child);
+        else {
+          flush();
+          walk(child, depth + 1);
+        }
+      }
+      flush();
+      for (const child of inner) walk(child, depth + 1);
+    }
   };
 
   /** An entry of a list, and behind it the lists inside it. */
@@ -124,14 +139,19 @@ export function blocksByTags(
   return { blocks, rest: content.filter((piece) => !used.has(piece)) };
 }
 
-const hasContent = (node: TagNode): boolean =>
-  node.type === "content" ||
-  (node.children ?? []).some(
-    (child) =>
-      child.type === "content" ||
-      ((child.role === "Span" || child.role === "NonStruct" || child.role === "Link") &&
-        hasContent(child)),
+const BLOCK =
+  /^(?:Document|Part|Art|Sect|Div|Aside|NonStruct|P|H[1-6]?|Title|L|LI|Table|TR|Caption|BlockQuote|TOC|TOCI|Index|Figure|Form|Note|FENote)$/;
+
+/** Whether a node is a part of a line of text: it holds no block and is none. A `NonStruct` says nothing itself. */
+function isInline(node: TagNode, depth = 0): boolean {
+  if (node.type === "content") return true;
+  if (depth > MAX_DEPTH) return true;
+  const { role = "", children = [] } = node;
+  return (
+    (role === "NonStruct" || !BLOCK.test(role)) &&
+    children.every((child) => isInline(child, depth + 1))
   );
+}
 
 /** The nodes of one role below a node, but for those of a table inside it. */
 function inside(node: TagNode, role: string, depth: number): TagNode[] {
@@ -151,24 +171,17 @@ function tableOf(rows: readonly (readonly Cell[])[], rules: readonly Box[]): Pdf
   const filled = rows.filter((row) => row.some((cell) => cell.length > 0));
   if (filled.length === 0) return undefined;
   const width = Math.max(...filled.map((row) => row.length));
-  const spans: Span[] = Array.from({ length: width }, () => ({
-    from: Number.POSITIVE_INFINITY,
-    to: Number.NEGATIVE_INFINITY,
-  }));
-  for (const row of filled)
-    if (row.length === width)
-      for (const [at, cell] of row.entries()) {
-        const span = spans[at] as Span;
-        for (const { x, end } of cell) {
-          span.from = Math.min(span.from, x);
-          span.to = Math.max(span.to, end);
-        }
-      }
+  const whole = filled.filter((row) => row.length === width);
+  const spans = Array.from({ length: width }, (_, at) =>
+    extentOf(whole.map((row) => row[at] ?? [])),
+  );
   const table: string[][] = [];
   let above: readonly (Cell | undefined)[] = [];
   for (const row of filled) {
     const placed = row.length === width ? row : placedIn(spans, row);
     if (placed === undefined) return { kind: "printed", lines: printed(filled) };
+    if (!isInPlace(placed, spans, filled.length))
+      return { kind: "printed", lines: printed(filled) };
     table.push(
       placed.map((cell, at) => {
         if (cell !== undefined) return textOf(cell);
@@ -184,9 +197,53 @@ function tableOf(rows: readonly (readonly Cell[])[], rules: readonly Box[]): Pdf
   return { kind: "table", rows: table };
 }
 
+/** From where to where the texts of a column reach. The two outermost of each side tell what remains without one of them. */
 interface Span {
-  from: number;
-  to: number;
+  readonly from: number;
+  readonly to: number;
+  readonly from2: number;
+  readonly to2: number;
+}
+
+const edgesOf = (cell: Cell): readonly [number, number] => [
+  Math.min(...cell.map(({ x }) => x)),
+  Math.max(...cell.map(({ end }) => end)),
+];
+
+function extentOf(cells: readonly Cell[]): Span {
+  let [from, to, from2, to2] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const cell of cells) {
+    if (cell.length === 0) continue;
+    const [x, end] = edgesOf(cell);
+    if (x < from) [from, from2] = [x, from];
+    else from2 = Math.min(from2, x);
+    if (end > to) [to, to2] = [end, to];
+    else to2 = Math.max(to2, end);
+  }
+  return { from, to, from2, to2 };
+}
+
+/**
+ * Whether each text of a row stands above or below the other texts of its column. The tags of a merged cell are only missing, so two rows
+ * with the same number of cells may mean different columns.
+ */
+function isInPlace(
+  row: readonly (Cell | undefined)[],
+  spans: readonly Span[],
+  rows: number,
+): boolean {
+  return (
+    rows < 2 ||
+    row.every((cell, at) => {
+      const span = spans[at];
+      if (cell === undefined || cell.length === 0 || span === undefined) return true;
+      const [x, end] = edgesOf(cell);
+      const from = x === span.from ? span.from2 : span.from;
+      const to = end === span.to ? span.to2 : span.to;
+      // Alone in its column it contradicts nothing.
+      return from > to || (x < to + 1 && end > from - 1);
+    })
+  );
 }
 
 /** Each cell of a short row in the one column whose texts stand above or below it. */
@@ -198,8 +255,7 @@ function placedIn(
   let next = 0;
   for (const cell of row) {
     if (cell.length === 0) continue;
-    const from = Math.min(...cell.map(({ x }) => x));
-    const to = Math.max(...cell.map(({ end }) => end));
+    const [from, to] = edgesOf(cell);
     const under = spans.flatMap((span, at) => (span.from < to && span.to > from ? [at] : []));
     const [column] = under;
     if (under.length !== 1 || column === undefined || column < next) return undefined;
@@ -223,11 +279,12 @@ function isOpen(
   const levels = rules.filter(
     ([x0, y0, x1, y1]) => y1 - y0 < 2 && x1 - x0 > 4 && y0 > bottom && y1 < top,
   );
-  const isAt = ({ from, to }: Span) => levels.some(([x0, , x1]) => x0 < to && x1 > from);
+  const isAt = ({ from, to }: Pick<Span, "from" | "to">) =>
+    levels.some(([x0, , x1]) => x0 < to && x1 > from);
   const others = row.flatMap((cell) =>
     cell === undefined || cell.length === 0
       ? []
-      : [{ from: Math.min(...cell.map(({ x }) => x)), to: Math.max(...cell.map((c) => c.end)) }],
+      : [{ from: edgesOf(cell)[0], to: edgesOf(cell)[1] }],
   );
   return others.some(isAt) && !isAt(column);
 }

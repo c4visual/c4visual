@@ -13,6 +13,8 @@ export interface PageContent {
 export interface PdfParts {
   /** More entries of the resources, `/ExtGState << … >>`. */
   readonly resources?: string;
+  /** More fonts, `/F3 5 0 R`. */
+  readonly fonts?: string;
   /** More objects, from number 5 on: whole dictionaries or streams. */
   readonly objects?: readonly (string | Buffer)[];
   /** More entries of the catalog. */
@@ -42,7 +44,7 @@ export function pdfFile(pages: readonly PageContent[], parts: PdfParts = {}): Ui
     ...more,
     ...pages.flatMap(({ draw, rotate = 0, box = "0 0 200 200", more: entries = "" }, index) => [
       `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] /Rotate ${rotate} /Contents ${first + 2 * index + 1} 0 R ${entries}
-/Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${parts.resources ?? ""} >> >>`,
+/Resources << /Font << /F1 3 0 R /F2 4 0 R ${parts.fonts ?? ""} >> ${parts.resources ?? ""} >> >>`,
       stream("", draw),
     ]),
   ];

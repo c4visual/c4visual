@@ -93,11 +93,14 @@ export function linesOf(runs: readonly Run[]): Run[][] {
   return lines;
 }
 
+/** Words behind which a hyphen stands for the rest of a word: "Ein- und Ausgang". */
+const LEFT_OPEN = /^(?:und|oder|bzw|sowie|bis|and|or|to)\b/;
+
 /** Joins two lines of a text: a word cut at the end of a line becomes whole again, a hyphen that belongs to a name stays. */
 export function joinLines(before: string, after: string): string {
   if (before === "" || after === "") return before + after;
   // Browsers part words with a hyphen of its own (U+2010).
-  if (/[\p{L}\d][-\u2010]$/u.test(before)) {
+  if (/[\p{L}\d][-\u2010]$/u.test(before) && !LEFT_OPEN.test(after)) {
     // "MES-" + "305" is a code; "Auf-" + "trag" is a word.
     if (/^[\d\p{Lu}]/u.test(after)) return before + after;
     if (/\p{Ll}.$/u.test(before) && /^\p{Ll}/u.test(after)) return before.slice(0, -1) + after;
@@ -105,11 +108,100 @@ export function joinLines(before: string, after: string): string {
   return `${before} ${after}`;
 }
 
-/** The text of some pieces that belong together, such as a cell or a paragraph with a tag. */
-export const textOf = (pieces: readonly TextPiece[]): string =>
-  linesOf(runsOf(pieces))
-    .map((line) => oneSpace(line.map(({ text }) => text).join(" ")))
-    .reduce(joinLines, "");
+/**
+ * The text of pieces in the order the file writes them, for those that belong together by a tag or that a scanner has recognised: their heights
+ * may jump from one column to the next, or be uneven. `parted`: where a paragraph ends, by a wide step or a step upwards.
+ */
+export function inOwnOrder(pieces: readonly TextPiece[], parted = false): string[] {
+  const texts: string[] = [];
+  let text = "";
+  let before: TextPiece | undefined;
+  for (const piece of pieces) {
+    const own = oneSpace(piece.text);
+    if (own === "") continue;
+    const step = before === undefined ? 0 : before.y - piece.y;
+    if (parted && (step > 1.8 * piece.size || step < -piece.size)) {
+      texts.push(text);
+      text = "";
+    }
+    const isSameLine =
+      before !== undefined &&
+      Math.abs(step) < 0.6 * piece.size &&
+      piece.x > before.x - 0.5 * piece.size;
+    if (!isSameLine || before === undefined) text = joinLines(text, own);
+    else {
+      const isParted =
+        piece.x - before.end > SPACE * piece.size ||
+        /\s$/.test(before.text) ||
+        /^\s/.test(piece.text);
+      text += isParted ? ` ${own}` : own;
+    }
+    before = piece;
+  }
+  if (text !== "") texts.push(text);
+  return texts;
+}
+
+/** The text of the pieces of one tag. */
+export const textOf = (pieces: readonly TextPiece[]): string => inOwnOrder(pieces)[0] ?? "";
+
+const RAISED = "0123456789+-=()ni";
+const RAISED_AS =
+  "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u207c\u207d\u207e\u207f\u2071";
+const LOWERED = "0123456789+-=()";
+const LOWERED_AS =
+  "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208a\u208b\u208c\u208d\u208e";
+
+/** A raised or lowered text as text shows it: "10" and a raised "5" are 10⁵ and never 105. */
+function scriptOf(text: string, isRaised: boolean): string {
+  const [from, to] = isRaised ? [RAISED, RAISED_AS] : [LOWERED, LOWERED_AS];
+  const signs = [...text.trim()].map((sign) => [...to][[...from].indexOf(sign)]);
+  if (signs.every((sign) => sign !== undefined)) return signs.join("");
+  // A mark such as * means the same on the line.
+  return /[\p{L}\d]/u.test(text) ? `${isRaised ? "^" : "_"}${text.trim()}` : text.trim();
+}
+
+/** Puts raised and lowered figures on the line they belong to, as such. */
+export function withScripts(pieces: readonly TextPiece[]): TextPiece[] {
+  // By where they end, so that each one looks at a few neighbours only.
+  const ends = new Map<string, TextPiece[]>();
+  const STEP = 8;
+  const cell = (value: number) => Math.round(value / STEP);
+  for (const piece of pieces) {
+    if (piece.turned) continue;
+    const key = `${cell(piece.end)} ${cell(piece.y)}`;
+    const same = ends.get(key);
+    if (same === undefined) ends.set(key, [piece]);
+    else same.push(piece);
+  }
+  const baseOf = (piece: TextPiece): TextPiece | undefined => {
+    if (piece.turned || piece.text.trim() === "" || piece.text.trim().length > 6) return undefined;
+    for (let x = cell(piece.x) - 1; x <= cell(piece.x) + 1; x++)
+      for (let y = cell(piece.y) - 1; y <= cell(piece.y) + 1; y++)
+        for (const base of ends.get(`${x} ${y}`) ?? []) {
+          const by = (piece.y - base.y) / base.size;
+          const isSmall = piece.size < 0.85 * base.size;
+          const isBeside = Math.abs(piece.x - base.end) < 0.25 * base.size;
+          const isOff = isSmall ? by > 0.12 || by < -0.06 : Math.abs(by) > 0.2;
+          if (
+            base !== piece &&
+            isBeside &&
+            isOff &&
+            by < 0.7 &&
+            by > -0.45 &&
+            piece.size < 1.05 * base.size
+          )
+            return base;
+        }
+    return undefined;
+  };
+  return pieces.map((piece) => {
+    const base = baseOf(piece);
+    if (base === undefined) return piece;
+    const text = scriptOf(piece.text, piece.y > base.y) + (/\s$/.test(piece.text) ? " " : "");
+    return { ...piece, text, y: base.y, size: base.size, bold: base.bold };
+  });
+}
 
 /** A line that begins as an entry of a list does, with what stands behind its mark. */
 export function itemOf(text: string): Item | undefined {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { extractOutline, registerImageDecoders } from "unpdf";
-import { joinLines, linesOf, type PdfBlock, type Run, runsOf } from "./blocks";
+import { inOwnOrder, linesOf, type PdfBlock, type Run, runsOf, withScripts } from "./blocks";
 import {
   type Box,
   type DrawnPicture,
@@ -79,8 +79,7 @@ interface Held {
   readonly drawing: PageDrawing;
   readonly tree: TagNode | null;
   readonly pictures: readonly HeldPicture[];
-  /** Its texts at the edges, see {@link edgeKeys}. */
-  readonly edges: ReadonlyMap<string, number>;
+  readonly edges: readonly EdgeText[];
   readonly tooLarge: number;
 }
 
@@ -140,7 +139,11 @@ async function readPages(
       const drawn = await readDrawing(page as unknown as PdfPage, layers);
       const clean = (pieces: readonly TextPiece[]) =>
         pieces.map((piece) => ({ ...piece, text: options.clean(piece.text) }));
-      const drawing = { ...drawn, texts: clean(drawn.texts), unseen: clean(drawn.unseen) };
+      const drawing = {
+        ...drawn,
+        texts: withScripts(clean(drawn.texts)),
+        unseen: clean(drawn.unseen),
+      };
       return { page, drawing, left: tooLarge() };
     };
 
@@ -162,7 +165,7 @@ async function readPages(
         ...{ number, drawing, tooLarge: left },
         tree: (await page.getStructTree().catch(() => null)) as TagNode | null,
         pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
-        edges: edgeKeys(drawing),
+        edges: edgeTexts(drawing, number),
       });
       page.cleanup();
       while (done < number && (number === total || done + 1 + NEIGHBOURS <= number)) {
@@ -282,17 +285,32 @@ async function picturesOf(
   return all;
 }
 
-/** The lines at a page's edges by height and text, numbers aside, each with where it stands. */
-function edgeKeys({ texts, height }: PageDrawing): Map<string, number> {
-  const isAtEdge = ({ y }: TextPiece) => y > height * (1 - EDGE) || y < height * EDGE;
-  return new Map(
-    linesOf(runsOf(texts.filter((piece) => !piece.turned && isAtEdge(piece)))).flatMap((line) =>
-      line.map((run): [string, number] => [
-        `${Math.round(run.y / 3)} ${run.text.replace(/\d+/g, "#")}`,
-        run.y,
-      ]),
-    ),
-  );
+/** A text at the edge of a page. */
+interface EdgeText {
+  readonly run: Run;
+  /** What names it on another page: its place and words, with one number of it as far from the number of the page as it is. */
+  readonly keys: readonly string[];
+}
+
+const isAtEdge = ({ y }: { readonly y: number }, height: number, edge = EDGE) =>
+  y > height * (1 - edge) || y < height * edge;
+
+function edgeTexts({ texts, height }: PageDrawing, page: number): EdgeText[] {
+  return runsOf(texts.filter((piece) => !piece.turned && isAtEdge(piece, height))).map((run) => {
+    const place = `${Math.round(run.y / 3)}`;
+    const text = run.text.trim();
+    const numbers = [...text.matchAll(/\d{1,6}/g)].slice(0, 5);
+    return {
+      run,
+      keys: [
+        `${place} ${text}`,
+        ...numbers.map(
+          ({ 0: number, index }) =>
+            `${place} ${text.slice(0, index)}<${Number(number) - page}>${text.slice(index + number.length)}`,
+        ),
+      ],
+    };
+  });
 }
 
 /** What stands at the same place on more than half of the pages around, and on two at least. */
@@ -313,11 +331,20 @@ async function textOfPage(
   options: PdfOptions,
 ): Promise<PdfPageText> {
   const { number, drawing } = own;
-  const runningKeys = runningOf(near, ({ edges }) => edges.keys());
-  const running = [...own.edges].flatMap(([key, y]) => (runningKeys.has(key) ? [y] : []));
-  const isRunning = ({ y, turned }: TextPiece) =>
-    !turned && running.some((one) => Math.abs(one - y) < 1);
-  const texts = drawing.texts.filter((piece) => !isRunning(piece));
+  const runningKeys = runningOf(near, ({ edges }) => edges.flatMap(({ keys }) => keys));
+  const running = own.edges.filter(({ keys }) => keys.some((key) => runningKeys.has(key)));
+  // Only the text that repeats itself: beside it, on the same line, may stand something that does not.
+  const isRunning = ({ y, x, end, turned }: TextPiece) =>
+    !turned &&
+    running.some(
+      ({ run }) => Math.abs(run.y - y) < 0.5 * run.size && x > run.x - 1 && end < run.end + 1,
+    );
+  const texts = drawing.texts.flatMap((piece) => {
+    if (isRunning(piece)) return [];
+    if (piece.mark !== "artifact") return [piece];
+    // The file calls it decoration. At the edge that is a header; elsewhere people read it all the same.
+    return isAtEdge(piece, drawing.height, 1.25 * EDGE) ? [] : [{ ...piece, mark: null }];
+  });
   const runningPictures = runningOf(near, (page) => page.pictures.map(({ key }) => key));
 
   const lost: Partial<Record<PdfLost, number>> = {};
@@ -333,7 +360,10 @@ async function textOfPage(
     // A scanner has read the letters itself and laid them below the picture.
     if (lettersIn(hidden) >= SCAN.letters) {
       lose("recognised-text", 1);
-      recognised = isGarbled(hidden) ? [] : inOwnOrder(hidden);
+      // Neither headings nor tables: the picture shows them, and the letters are not certain.
+      recognised = isGarbled(hidden)
+        ? []
+        : inOwnOrder(hidden, true).map((text) => ({ kind: "paragraph", text }));
     }
   } else lose("unseen-text", linesOf(runsOf(hidden)).length);
   if (isGarbled(read)) {
@@ -399,30 +429,6 @@ async function textOfPage(
     pictures: names.filter((name) => name !== undefined).length,
     lost,
   };
-}
-
-/**
- * What a scanner has read, in the order it wrote it down: its lines are uneven, so their heights prove nothing. Neither headings nor tables, since
- * the picture above shows them and the letters are not certain.
- */
-function inOwnOrder(pieces: readonly TextPiece[]): PdfBlock[] {
-  const blocks: PdfBlock[] = [];
-  let text = "";
-  let before: TextPiece | undefined;
-  for (const piece of pieces) {
-    const own = piece.text.replace(/\s+/g, " ").trim();
-    const step = before === undefined ? 0 : before.y - piece.y;
-    if (step > 1.8 * piece.size || step < -piece.size) {
-      blocks.push({ kind: "paragraph", text });
-      text = "";
-    }
-    const isSameLine = before !== undefined && Math.abs(step) < 0.6 * piece.size;
-    const isTight = isSameLine && before !== undefined && piece.x - before.end < 0.05 * piece.size;
-    text = isTight ? text + own : isSameLine ? `${text} ${own}`.trim() : joinLines(text, own);
-    before = piece;
-  }
-  if (text !== "") blocks.push({ kind: "paragraph", text });
-  return blocks;
 }
 
 /** Whether most letters are signs nobody knows: the file's font does not say which letter is which. */

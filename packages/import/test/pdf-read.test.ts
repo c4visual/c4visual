@@ -115,6 +115,97 @@ test("two columns are read one after the other, a table in one of them included"
   expect(text).toContain("| LA | Lager |");
 });
 
+test("rows below a head that stands apart are rows of their own", async () => {
+  const { text } = await only(
+    row(150, [20, "Code"], [70, "Meldung"], [140, "Druck"]) +
+      row(130, [20, "E1"], [70, "Kein Druck"], [140, "4 bar"]) +
+      row(118, [20, "E2"], [70, "Klappe offen"], [140, "0"]) +
+      row(106, [20, "E3"], [70, "Motor hei\\337"], [140, "90 C"]),
+  );
+  expect(text.split("\n").slice(2)).toEqual([
+    "| E1 | Kein Druck | 4 bar |",
+    "| E2 | Klappe offen | 0 |",
+    "| E3 | Motor heiß | 90 C |",
+  ]);
+});
+
+test("rows in groups are not certain: two lines close together may be one row or two", async () => {
+  const page = await only(
+    [150, 140, 122, 112].map((y, at) => row(y, [20, `E${at}`], [90, `Text ${at}`])).join(""),
+  );
+  expect(page.text).toBe("```\nE0   Text 0\nE1   Text 1\nE2   Text 2\nE3   Text 3\n```");
+});
+
+test("a line that goes on in a cell joins it when rows stand clearly further apart", async () => {
+  const { text } = await only(
+    row(150, [20, "E1"], [90, "Druck zu"]) +
+      row(141, [90, "niedrig"]) +
+      row(126, [20, "E2"], [90, "Klappe"]) +
+      row(111, [20, "E3"], [90, "Motor"]),
+  );
+  expect(text).toContain("| E1 | Druck zu niedrig |");
+});
+
+test("raised and lowered figures never become digits of the number before them", async () => {
+  const raised = (y: number, before: string, sign: string, by: number, after: string) =>
+    `BT /F1 10 Tf 20 ${y} Td (${before}) Tj /F1 6 Tf ${by} Ts (${sign}) Tj /F1 10 Tf 0 Ts (${after}) Tj ET `;
+  const { text } = await only(
+    raised(160, "10", "5", 3.6, " Pa") +
+      raised(120, "CO", "2", -2, " im Raum") +
+      raised(80, "25", "1", 3.6, " Nm"),
+  );
+  expect(text).toBe("10⁵ Pa\n\nCO₂ im Raum\n\n25¹ Nm");
+});
+
+test("the hyphen of a word left open stays", async () => {
+  const { text } = await only(
+    line("F\\374r den Ein-", 20, 100, 8) + line("und Ausgang.", 20, 91, 8),
+  );
+  expect(text).toBe("Für den Ein- und Ausgang.");
+});
+
+const prose = (x: number, y: number, words: string, count = 7) =>
+  Array.from({ length: count }, (_, at) =>
+    line(`${words} Zeile ${at + 1} ohne Ende geht`, x, y - 7 * at, 5),
+  ).join("");
+
+test("a heading across the page ends the columns above it", async () => {
+  const { text } = await only(
+    prose(10, 190, "Links oben") +
+      prose(110, 187, "Rechts oben") +
+      line("Mitte quer ueber beide Spalten hinweg", 10, 120, 10) +
+      prose(10, 100, "Links unten") +
+      prose(110, 97, "Rechts unten"),
+  );
+  const places = ["Links oben", "Rechts oben", "Mitte", "Links unten", "Rechts unten"].map((part) =>
+    text.indexOf(part),
+  );
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+  expect(places).not.toContain(-1);
+});
+
+test("three columns are read one after the other", async () => {
+  const words = ["Eins", "Zwei", "Drei"];
+  for (const shift of [0, 2.5]) {
+    const { text } = await only(
+      words
+        .map((word, at) =>
+          Array.from({ length: 9 }, (_, no) =>
+            line(
+              `${word} ${no + 1} noch ein Wort mehr`,
+              6 + 66 * at,
+              180 - shift * at - 7 * no,
+              4.6,
+            ),
+          ).join(""),
+        )
+        .join(""),
+    );
+    const order = [...text.matchAll(/(Eins|Zwei|Drei) \d/g)].map(([, word]) => word);
+    expect(order).toEqual(words.flatMap((word) => Array.from({ length: 9 }, () => word)));
+  }
+});
+
 test("texts beside each other never become one sentence", async () => {
   const { text } = await only(line("Halle 4", 20, 100, 8) + line("Telefon 0815", 120, 100, 8));
   expect(text).toBe("```\nHalle 4   Telefon 0815\n```");
@@ -133,6 +224,24 @@ test("a running header, a page number and a chapter's own header are left out, t
   expect(pages.map(({ text }) => text)).toEqual(
     [1, 2, 3, 4, 5, 6].map((part) => `MES Handbuch Teil ${part}`),
   );
+});
+
+test("beside a running header stands what does not repeat itself, and numbers of a table are no page numbers", async () => {
+  const { pages } = await read(
+    [1, 2, 3].map(
+      (page) =>
+        line("ACME", 160, 192, 6) +
+        (page === 2 ? line("Achtung: 400 V", 20, 192, 6) : "") +
+        line(`Seite ${page}`, 160, 5, 6) +
+        line(`Wert ${page * page * 7}`, 20, 5, 6) +
+        line("Text", 20, 100, 6),
+    ),
+  );
+  expect(pages.map(({ text }) => text.replaceAll("\n\n", "|"))).toEqual([
+    "Text|Wert 7",
+    "Achtung: 400 V|Text|Wert 28",
+    "Text|Wert 63",
+  ]);
 });
 
 test("titles and chapters come from the outline", async () => {
@@ -219,9 +328,85 @@ test("a cell over two rows is repeated when the drawn lines prove it", async () 
 
 test("text the tags do not know is not lost, and what they call decoration is left out", async () => {
   const { pages } = await readAll(
-    tagged(`${line("Neu", 20, 60, 8)} /Artifact BMC ${line("Seite 1", 90, 40, 8)} EMC`),
+    tagged(`${line("Neu", 20, 60, 8)} /Artifact BMC ${line("Seite 1", 90, 8, 8)} EMC`),
   );
   expect(pages[0]?.text.endsWith("| MES-2 |\n\nNeu")).toBe(true);
+});
+
+test("what the file calls decoration in the middle of the page is read all the same", async () => {
+  const { pages } = await readAll(tagged(`/Artifact BMC ${line("400 V", 20, 60, 8)} EMC`));
+  expect(pages[0]?.text.endsWith("\n\n400 V")).toBe(true);
+});
+
+/** A page whose tags are the given tree; each mark is one text of `texts`. */
+type Tag = readonly [role: string, ...kids: (Tag | number)[]];
+function taggedWith(tree: Tag, texts: readonly (readonly [string, number, number])[]) {
+  const objects: string[] = ["", ""];
+  const page = () => 5 + objects.length;
+  const owners: number[] = [];
+  const add = ([role, ...kids]: Tag, parent: number): number => {
+    const own = 5 + objects.push("") - 1;
+    const inner = kids.map((kid) => {
+      if (typeof kid !== "number") return `${add(kid, own)} 0 R`;
+      owners[kid] = own;
+      return String(kid);
+    });
+    objects[own - 5] =
+      `<< /Type /StructElem /S /${role} /P ${parent} 0 R /Pg PAGE 0 R /K [${inner.join(" ")}] >>`;
+    return own;
+  };
+  const top = add(tree, 5);
+  objects[0] = `<< /Type /StructTreeRoot /K [${top} 0 R] /ParentTree 6 0 R >>`;
+  objects[1] = `<< /Nums [0 [${owners.map((own) => `${own} 0 R`).join(" ")}]] >>`;
+  const draw = texts
+    .map(([text, x, y], mark) => `/Span <</MCID ${mark}>> BDC ${line(text, x, y, 8)} EMC `)
+    .join("");
+  return pdfFile([{ draw, more: "/StructParents 0" }], {
+    objects: objects.map((object) => object.replaceAll("PAGE", String(page()))),
+    catalog: "/MarkInfo << /Marked true >> /StructTreeRoot 5 0 R",
+  });
+}
+const textWith = async (...given: Parameters<typeof taggedWith>) =>
+  (await readAll(taggedWith(...given))).pages[0]?.text;
+
+test("a paragraph that goes on in the next column keeps its order", async () => {
+  expect(
+    await textWith(
+      ["Document", ["H1", 0], ["P", 1, 2]],
+      [
+        ["Titel", 20, 180],
+        ["Zuerst die Anlage ausschalten und dann", 20, 30],
+        ["den Deckel \\366ffnen.", 110, 160],
+      ],
+    ),
+  ).toBe("# Titel\n\nZuerst die Anlage ausschalten und dann den Deckel öffnen.");
+});
+
+test("a table inside a box with a text of its own stays a table", async () => {
+  expect(
+    await textWith(
+      ["Div", 0, ["Table", ["TR", ["TH", 1], ["TH", 2]], ["TR", ["TD", 3], ["TD", 4]]]],
+      [
+        ["Werte:", 20, 180],
+        ["Farbe", 20, 160],
+        ["Folge", 90, 160],
+        ["Rot", 20, 145],
+        ["Halt", 90, 145],
+      ],
+    ),
+  ).toBe("Werte:\n\n| Farbe | Folge |\n| --- | --- |\n| Rot | Halt |");
+});
+
+test("rows of a tagged table that contradict each other stay as they are printed", async () => {
+  // Three columns, but no row has all of them.
+  const rows: Tag = ["Table", ["TR", ["TD", 0], ["TD", 1]], ["TR", ["TD", 2], ["TD", 3]]];
+  const page = await textWith(rows, [
+    ["Pumpe", 20, 160],
+    ["Freigabe", 80, 160],
+    ["Soll 10 bar", 20, 145],
+    ["Ist 12 bar", 140, 145],
+  ]);
+  expect(page).toBe("```\nPumpe   Freigabe\nSoll 10 bar   Ist 12 bar\n```");
 });
 
 test("tags that know too little of the page are not trusted", async () => {

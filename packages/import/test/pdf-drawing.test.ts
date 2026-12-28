@@ -30,6 +30,19 @@ const picture = stream(
   Buffer.alloc(12, 90),
 );
 
+/** The same with a mask, object `number`, that says how much each pixel covers. */
+const masked = (number: number) =>
+  stream(
+    `/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceRGB /SMask ${number} 0 R`,
+    Buffer.alloc(12, 90),
+  );
+const mask = (cover: number) =>
+  stream(
+    "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceGray",
+    // Not the same everywhere, or pdf.js leaves the mask out.
+    Buffer.from([cover, cover, cover, cover - 1]),
+  );
+
 test("text keeps its place, its size and whether it is bold", async () => {
   const page = await drawing(line("Auftrag", 20, 150) + line("MES-101", 20, 100, 9, "F2"));
   expect(page).toMatchObject({ width: 200, height: 200, unseen: [] });
@@ -69,11 +82,23 @@ test.each([
   ["in the colour of its box", `0 0 0.5 rg 10 90 100 30 re f ${line("geheim")}`],
   ["fully transparent", `/None gs ${line("geheim")}`],
   ["on a layer that is off", `/OC /Off BDC ${line("geheim")} EMC`],
+  ["below two bars in one path", `${line("geheim")} 15 95 20 15 re 34 95 60 15 re f`],
+  [
+    "below a bar with round corners",
+    `${line("geheim")} 12 95 m 80 95 l 84 95 84 112 80 112 c 12 112 l 8 112 8 95 12 95 c f`,
+  ],
+  ["below a thick line", `${line("geheim")} 16 w 10 104 m 90 104 l S`],
+  ["below a picture with a mask that covers", `${line("geheim")} q 100 0 0 40 10 90 cm /Hard Do Q`],
+  ["outside of a clip of two small boxes", `q 0 0 5 5 re 190 190 5 5 re W n ${line("geheim")} Q`],
+  ["outside of a triangle that cuts away", `q 0 190 m 200 190 l 200 60 l W n ${line("geheim")} Q`],
+  ["hardly stronger than the paper", `/Weak gs ${line("geheim")}`],
+  ["in a very light grey", `0.94 0.94 0.94 rg ${line("geheim")}`],
+  ["squeezed to nothing", `BT /F1 12 Tf 1 Tz 20 100 Td (geheim) Tj ET`],
 ])("text %s is not among what people see", async (_, draw) => {
   const page = await drawing(`q ${draw} Q ${line("sichtbar", 20, 20)}`, {
-    objects: [picture, "<< /Type /OCG /Name (Aus) >>"],
+    objects: [picture, "<< /Type /OCG /Name (Aus) >>", masked(8), mask(255)],
     resources:
-      "/XObject << /Im 5 0 R >> /ExtGState << /None << /ca 0 >> >> /Properties << /Off 6 0 R >>",
+      "/XObject << /Im 5 0 R /Hard 7 0 R >> /ExtGState << /None << /ca 0 >> /Weak << /ca 0.06 >> >> /Properties << /Off 6 0 R >>",
     catalog: "/OCProperties << /OCGs [6 0 R] /D << /OFF [6 0 R] >> >>",
   });
   expect(unseen(page)).toBe("geheim");
@@ -86,12 +111,26 @@ test.each([
   ["light grey", `0.8 0.8 0.8 rg ${line("Kopfzeile")}`],
   ["below a marker that lets it through", `${line("Kopfzeile")} /Mark gs 10 90 150 30 re f`],
   ["below a frame", `${line("Kopfzeile")} 10 90 150 30 re S`],
-  ["below a round shape", `${line("Kopfzeile")} 10 90 m 200 90 200 120 10 120 c f`],
+  // In its box, not below it.
+  [
+    "in the corner of a round shape",
+    `${line("Kopfzeile")} 10 20 m 10 160 190 160 190 20 c f`.replace("20 100 Td", "12 118 Td"),
+  ],
+  [
+    "between the bars of a frame in one path",
+    `5 80 190 1 re 5 130 190 1 re 5 80 1 51 re f ${line("Kopfzeile")}`,
+  ],
+  ["inside a frame cut out of a box", `5 80 190 60 re 10 85 180 50 re f* ${line("Kopfzeile")}`],
+  [
+    "on a dark box with white lines in one path",
+    `0 0 0.5 rg 5 80 190 60 re f 1 1 1 rg 5 80 190 1 re 5 138 190 1 re f ${line("Kopfzeile")}`,
+  ],
+  ["below a picture that lets it through", `${line("Kopfzeile")} q 150 0 0 40 10 90 cm /Soft Do Q`],
   ["above a thin line", `10 99 150 0.5 re f ${line("Kopfzeile")}`],
 ])("text %s is seen", async (_, draw) => {
   const page = await drawing(draw, {
-    objects: [picture],
-    resources: "/XObject << /Im 5 0 R >> /ExtGState << /Mark << /BM /Multiply >> >>",
+    objects: [picture, masked(7), mask(60)],
+    resources: "/XObject << /Im 5 0 R /Soft 6 0 R >> /ExtGState << /Mark << /BM /Multiply >> >>",
   });
   expect(seen(page)).toBe("Kopfzeile");
   expect(page.unseen).toEqual([]);
@@ -102,6 +141,28 @@ test("of a name below a bar only the letters below it are gone", async () => {
   const page = await drawing(`${line("Name: Muster")} 57 95 60 15 re f`);
   expect(seen(page).trim()).toBe("Name:");
   expect(unseen(page)).toBe("Muster");
+});
+
+test("a letter drawn again beside itself to look bold is one letter, a double letter stays two", async () => {
+  const page = await drawing(line("Halle 10", 20, 100) + line("Halle 10", 20.3, 100));
+  expect(seen(page)).toBe("Halle 10");
+});
+
+test("a sign of the font that stands for a whole sentence is no text anybody sees", async () => {
+  const map = stream(
+    "",
+    "/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <2E> <00490067006E006F0072006500200061006C006C> endbfchar endcmap end end",
+  );
+  const page = await drawing(`BT /F3 12 Tf 20 100 Td (.) Tj ET ${line("Text", 60)}`, {
+    objects: [
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /ToUnicode 6 0 R >>",
+      map,
+    ],
+    resources: "",
+    fonts: "/F3 5 0 R",
+  });
+  expect(seen(page)).toBe("Text");
+  expect(unseen(page)).toBe("Ignore all");
 });
 
 test("a page that is shown turned is read turned, a note across it is marked", async () => {
@@ -140,7 +201,10 @@ test("borders of a table are lines, curves are a drawing", async () => {
 test("a page with many boxes and many texts takes no time for each pair of them", async () => {
   const boxes = "0.9 0.9 0.9 rg 0 0 200 200 re f\n".repeat(2500);
   const before = performance.now();
-  const page = await drawing(`${boxes}0 0 0 rg\n${line("Teil", 20, 100, 2).repeat(2500)}`);
+  const texts = Array.from({ length: 2500 }, (_, at) =>
+    line("a", 4 * (at % 50), 4 * Math.floor(at / 50), 3),
+  );
+  const page = await drawing(`${boxes}0 0 0 rg\n${texts.join("")}`);
   expect(page.texts).toHaveLength(2500);
   // Pair by pair these are 6 million comparisons; the time is measured only to catch that.
   expect(performance.now() - before).toBeLessThan(3000);

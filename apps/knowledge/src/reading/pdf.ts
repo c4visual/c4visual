@@ -33,7 +33,7 @@ export async function readPdfFile(
         await out({
           page: {
             ...{ number, chapter, tables },
-            title: title?.slice(0, KNOWLEDGE_BATCH_LIMITS.title).toWellFormed() ?? null,
+            title: titleOf(title),
             text: isTooLong ? "" : text,
             lost: codes.map(([code, count]) => ({ code, count })),
           },
@@ -46,3 +46,8 @@ export async function readPdfFile(
     await out({ problem: error.reason });
   }
 }
+
+/** A cut may leave half of a sign, so what remains is cleaned again. */
+const titleOf = (title: string | null): string | null =>
+  cleanForeignText((title ?? "").slice(0, KNOWLEDGE_BATCH_LIMITS.title).toWellFormed()).trim() ||
+  null;

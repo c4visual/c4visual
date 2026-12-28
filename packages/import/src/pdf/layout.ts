@@ -45,50 +45,75 @@ const levelOf = (size: number, { headings }: Sizes): number => {
   return at === -1 ? 4 : Math.min(at + 1, 4);
 };
 
-/** A page's runs in the order a person reads them, two columns one after the other, with its pictures where they stand between the lines. */
+/** A picture of the page, by its place in the list of them. */
+interface Placed {
+  readonly box: Box;
+  readonly at: number;
+}
+
+/** Columns in columns: a page has hardly more than eight beside each other. */
+const COLUMNS_DEPTH = 3;
+
+/** A page's runs in the order a person reads them, columns one after the other, with its pictures where they stand between the lines. */
 export function blocksByPosition(
   runs: readonly Run[],
   width: number,
   sizes: Sizes,
   pictures: readonly Box[] = [],
 ): PdfBlock[] {
-  const middle = gutter(runs, width);
-  if (middle === undefined) return withPictures(flow(runs, sizes), pictures, () => true);
-  // What goes across the middle, a title for example, comes above the columns or below them.
-  const sideOf = (from: number, to: number) =>
-    from < middle - 3 ? (to > middle + 3 ? "across" : "left") : "right";
-  const of = (side: string) => runs.filter(({ x, end }) => sideOf(x, end) === side);
-  const top = runs.reduce(
-    (most, { x, end, y }) => (sideOf(x, end) === "across" ? most : Math.max(most, y)),
-    Number.NEGATIVE_INFINITY,
-  );
-  const across = of("across");
-  const part = (group: readonly Run[], isHere: (box: Box) => boolean) =>
-    withPictures(flow(group, sizes), pictures, isHere);
-  const isOn = (side: string) => (box: Box) => sideOf(box[0], box[2]) === side;
-  return [
-    ...part(
-      across.filter(({ y }) => y >= top),
-      (box) => isOn("across")(box) && box[1] >= top,
-    ),
-    ...part(of("left"), isOn("left")),
-    ...part(of("right"), isOn("right")),
-    ...part(
-      across.filter(({ y }) => y < top),
-      (box) => isOn("across")(box) && box[1] < top,
-    ),
-  ];
+  const placed = pictures.map((box, at) => ({ box, at }));
+  return region(runs, placed, [0, width], sizes, 0);
+}
+
+function region(
+  runs: readonly Run[],
+  pictures: readonly Placed[],
+  [from, to]: readonly [number, number],
+  sizes: Sizes,
+  depth: number,
+): PdfBlock[] {
+  const middle = depth < COLUMNS_DEPTH ? gutter(runs, from, to) : undefined;
+  if (middle === undefined) return withPictures(flow(runs, sizes), pictures);
+  const sideOf = (x: number, end: number) =>
+    x < middle - 3 ? (end > middle + 3 ? "across" : "left") : "right";
+  // From top to bottom: what goes across the middle, a heading for example, ends the columns above it.
+  const things = [
+    ...runs.map((run) => ({ y: run.y, side: sideOf(run.x, run.end), run, picture: undefined })),
+    ...pictures.map((picture) => ({
+      y: picture.box[3],
+      side: sideOf(picture.box[0], picture.box[2]),
+      run: undefined,
+      picture,
+    })),
+  ].sort((a, b) => b.y - a.y);
+  const bands: (typeof things)[] = [];
+  for (const thing of things) {
+    const band = bands.at(-1);
+    if (band?.[0] !== undefined && (band[0].side === "across") === (thing.side === "across"))
+      band.push(thing);
+    else bands.push([thing]);
+  }
+  return bands.flatMap((band) => {
+    const part = (side: string, reach: readonly [number, number]) => {
+      const own = band.filter((thing) => thing.side === side);
+      return region(
+        own.flatMap(({ run }) => (run === undefined ? [] : [run])),
+        own.flatMap(({ picture }) => (picture === undefined ? [] : [picture])),
+        reach,
+        sizes,
+        side === "across" ? COLUMNS_DEPTH : depth + 1,
+      );
+    };
+    return band[0]?.side === "across"
+      ? part("across", [from, to])
+      : [...part("left", [from, middle]), ...part("right", [middle, to])];
+  });
 }
 
 /** Puts each picture in front of the first block that begins below its upper edge. */
-function withPictures(
-  blocks: readonly PdfBlock[],
-  pictures: readonly Box[],
-  isHere: (box: Box) => boolean,
-): PdfBlock[] {
+function withPictures(blocks: readonly PdfBlock[], pictures: readonly Placed[]): PdfBlock[] {
   const all = [...blocks];
-  const here = pictures.flatMap((box, at) => (isHere(box) ? [{ box, at }] : []));
-  for (const { box, at } of here.sort((a, b) => b.box[3] - a.box[3])) {
+  for (const { box, at } of [...pictures].sort((a, b) => b.box[3] - a.box[3])) {
     const place = all.findIndex(({ kind, y = 0 }) => kind !== "picture" && y < box[3]);
     all.splice(place === -1 ? all.length : place, 0, { kind: "picture", at });
   }
@@ -96,10 +121,14 @@ function withPictures(
 }
 
 /** Where two columns of a page part, or `undefined`: a strip nearly every line leaves empty, with running text on one side at least. */
-function gutter(runs: readonly Run[], width: number): number | undefined {
+function gutter(runs: readonly Run[], from: number, to: number): number | undefined {
   let best: number | undefined;
   let fewest = 0.15 * runs.length;
-  for (let x = width * 0.36; x < width * 0.64; x += 2) {
+  if (runs.length < 12) return undefined;
+  // In steps of the width, however wide the file says the page is.
+  const step = (to - from) / 300;
+  for (let at = 60; at <= 240; at++) {
+    const x = from + at * step;
     const crossing = runs.filter((run) => run.x < x - 3 && run.end > x + 3).length;
     if (crossing > fewest || (crossing === fewest && best !== undefined)) continue;
     const left = runs.filter((run) => run.end <= x + 3);
@@ -127,7 +156,8 @@ function areColumns(
   left: readonly (readonly Run[])[],
   right: readonly (readonly Run[])[],
 ): boolean {
-  const rows = (lines: readonly (readonly Run[])[]) => lines.filter((line) => line.length > 1);
+  const rows = (lines: readonly (readonly Run[])[]) =>
+    lines.filter((line) => line.length > 1 && !isProse(line));
   // Beside the last column of a table stand the other cells of its rows, not another text.
   const isText = (side: readonly (readonly Run[])[], other: readonly (readonly Run[])[]) =>
     wholeLines(side) > 2 && level(side, rows(other)) <= 0.4;
@@ -145,13 +175,12 @@ function wholeLines(lines: readonly (readonly Run[])[]): number {
   const from = Math.min(...runs.map(({ x }) => x));
   const to = Math.max(...runs.map(({ end }) => end));
   return lines.filter(
-    ([run, more]) =>
-      run !== undefined &&
-      more === undefined &&
-      run.end - run.x > 0.72 * (to - from) &&
-      run.text.length > 24,
+    (line) => isProse(line) && (line.at(-1)?.end ?? 0) - (line[0]?.x ?? 0) > 0.72 * (to - from),
   ).length;
 }
+
+/** Whether every text of a line is as long as one of running text: several of them are lines of several columns. */
+const isProse = (line: readonly Run[]): boolean => line.every(({ text }) => text.length > 24);
 
 function flow(runs: readonly Run[], sizes: Sizes): PdfBlock[] {
   const blocks: PdfBlock[] = [];
@@ -292,18 +321,15 @@ function tableOf(uncut: readonly Run[][]): PdfBlock {
     .filter(({ x, count }) => count > 1 || isInHead(x))
     .map(({ x }) => x)
     .sort((a, b) => a - b);
-  const steps = lines.slice(1).map((line, at) => (lines[at]?.[0]?.y ?? 0) - (line[0]?.y ?? 0));
-  if (!isCertain(lines, columns, steps))
+  const starts = lines.length > 0 ? rowStarts(lines, columns) : undefined;
+  if (starts === undefined || !isCertain(lines, columns))
     return {
       kind: "printed",
       lines: uncut.map(printedLine),
     };
-  const least = Math.min(...steps);
-  const isMixed = steps.some((step) => step > ROW_GAP * least);
   const rows: string[][] = [];
   for (const [at, line] of lines.entries()) {
-    const goesOn = at > 0 && isMixed && (steps[at - 1] as number) < ROW_GAP * least;
-    if (!goesOn) rows.push(columns.map(() => ""));
+    if (starts[at]) rows.push(columns.map(() => ""));
     const row = rows.at(-1) as string[];
     for (const run of line) {
       const column = columnOf(columns, run);
@@ -313,35 +339,46 @@ function tableOf(uncut: readonly Run[][]): PdfBlock {
   return { kind: "table", rows };
 }
 
+/**
+ * Which lines of a table begin a row; `undefined` when that is not clear. A line that goes on in the row before lacks the first cell and
+ * stands closer than two rows do. A line with a first cell that stands just as close may be the next row, or the second line of a name.
+ */
+function rowStarts(
+  lines: readonly (readonly Run[])[],
+  columns: readonly number[],
+): readonly boolean[] | undefined {
+  const hasFirst = lines.map((line) =>
+    line.some(({ x }) => Math.abs(x - (columns[0] as number)) < SAME_EDGE),
+  );
+  if (!hasFirst[0]) return undefined;
+  const steps = lines.slice(1).map((line, at) => heightOf(lines[at] ?? []) - heightOf(line));
+  // Below the head the step is often another one.
+  const isEven = (some: readonly number[]) =>
+    some.length === 0 || Math.max(...some) <= ROW_GAP * Math.min(...some);
+  if (hasFirst.every(Boolean)) return isEven(steps.slice(1)) ? hasFirst : undefined;
+  const within = steps.filter((_, at) => !hasFirst[at + 1]);
+  const between = steps.filter((_, at) => hasFirst[at + 1]);
+  // All lines as close as the next row: whose text a line without a first cell is, nobody can say.
+  if (between.length === 0) return undefined;
+  return Math.min(...between) > 1.35 * Math.max(...within) ? hasFirst : undefined;
+}
+
 const columnOf = (columns: readonly number[], { x }: Run): number =>
   Math.max(
     columns.findLastIndex((edge) => edge <= x + SAME_EDGE),
     0,
   );
 
-/** Whether every cell of a table is certain. These rules were written before they ran on files they had not seen (#658). */
-function isCertain(
-  lines: readonly (readonly Run[])[],
-  columns: readonly number[],
-  steps: readonly number[],
-): boolean {
+/** Whether it is certain in which column each text of a table stands. Written before it ran on files it had not seen (#658). */
+function isCertain(lines: readonly (readonly Run[])[], columns: readonly number[]): boolean {
   if (columns.length < 2) return false;
   const runs = lines.flat();
-  const isAtEdge = ({ x }: Run) => columns.some((edge) => Math.abs(edge - x) < SAME_EDGE);
+  const isAtColumn = ({ x }: Run) => columns.some((edge) => Math.abs(edge - x) < SAME_EDGE);
   // Every text begins where a column begins …
-  if (runs.filter((run) => !isAtEdge(run)).length > 0.05 * runs.length) return false;
+  if (runs.filter((run) => !isAtColumn(run)).length > 0.05 * runs.length) return false;
   // … no two texts of one line stand in the same column …
   if (lines.some((line) => new Set(line.map((run) => columnOf(columns, run))).size < line.length))
     return false;
-  // … none reaches into the next column …
-  if (runs.some((run) => run.end > (columns[columnOf(columns, run) + 1] ?? Infinity) + 2))
-    return false;
-  // … and it is clear whether a line goes on in the row before: either every line has its first cell, or the lines of one row
-  // stand clearly closer than two rows.
-  const least = Math.min(...steps);
-  const wide = steps.filter((step) => step > ROW_GAP * least);
-  if (wide.length > 0) return Math.min(...wide) > 1.35 * least;
-  return lines.every((line) =>
-    line.some(({ x }) => Math.abs(x - (columns[0] as number)) < SAME_EDGE),
-  );
+  // … and none reaches into the next column.
+  return !runs.some((run) => run.end > (columns[columnOf(columns, run) + 1] ?? Infinity) + 2);
 }
