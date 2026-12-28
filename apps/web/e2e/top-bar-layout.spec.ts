@@ -82,21 +82,25 @@ test("the top bar adapts to its available width and keeps compact actions access
       .evaluate((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth),
   ).toBe(true);
   await ref.press("Enter");
-  await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("button", { name: new RegExp(scenario) })
-      .first(),
-  ).toBeVisible();
+  const versions = page.getByRole("dialog", { name: t("scenarios.switcher.label") });
+  await expect(versions.getByRole("button", { name: new RegExp(scenario) }).first()).toBeVisible();
   await page.keyboard.press("Escape");
+  // What closes gives the focus back to its button a moment later, also when another one has it by then: the next key
+  // would go there. So each step waits until the focus is back.
+  await expect(versions).toHaveCount(0);
+  await expect(ref).toBeFocused();
   await compact.press("Enter");
   await page.getByRole("menuitemradio", { name: t("audience.management.label") }).press("Enter");
   await expect(compact).toHaveText(t("audience.management.label"));
+  await expect(compact).toBeFocused();
   await avatar.press("Enter");
   await page.getByRole("menuitem", { name: t("shell.theme.dark") }).press("Enter");
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(avatar).toBeFocused();
   await avatar.press("Enter");
   await page.getByRole("menuitem", { name: /DE \/ EN/ }).press("Enter");
+  const signedIn = new RegExp(tEn("shell.account.signedInAs", { name: "" }).trim());
+  await expect(bar.getByRole("button", { name: signedIn })).toBeFocused();
   const englishChip = bar.getByRole("button", {
     name: tEn("scenarios.changes.chip", { kind: tEn("ref.scenario"), count: 0, base: "main" }),
   });
