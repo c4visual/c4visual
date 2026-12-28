@@ -3,6 +3,7 @@ import { AI_CONNECTION_OUTCOMES } from "./ai-settings";
 import { Origin } from "./changes";
 import { ColourProfileAction, ColourProfileId } from "./colour-profiles";
 import { InterviewBriefingAction, InterviewBriefingVersionNumber } from "./interview-briefing";
+import { KnowledgeAction } from "./knowledge";
 import { LocalAccountAction } from "./local-accounts";
 import { MailKind } from "./mail";
 import { PictureAction, PictureHash } from "./pictures";
@@ -52,7 +53,8 @@ import { TokenScope } from "./scopes";
  * ref, its head and how the text reads since; never the text or its name), reports of readers deleted for good
  * (`reader-report-delete`, ADR-0052: id, place and state, never the text; that somebody reports is never recorded)
  * and changes of the help shown to them (`reader-report-help`) and drafts of documents the AI was asked for (`document-draft`, #577:
- * the document or the place by key, the ref and its head; never a file's name, the note or a text). One event per action except collapsed failed sign-ins.
+ * the document or the place by key, the ref and its head; never a file's name, the note or a text) and changes of knowledge
+ * sources (`knowledge-source`, ADR-0053: the action, the source's id and name and its system; never a page). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -90,6 +92,7 @@ export const AUDIT_EVENT_TYPES = [
   "reader-report-delete",
   "reader-report-help",
   "document-draft",
+  "knowledge-source",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -106,7 +109,7 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
  * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049);
  * `documents` = `document-confirmation` (#571); `reader-reports` = `reader-report-delete` and
- * `reader-report-help` (ADR-0052).
+ * `reader-report-help` (ADR-0052); `knowledge` = `knowledge-source` (ADR-0053).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -126,6 +129,7 @@ export const AUDIT_KINDS = [
   "pictures",
   "documents",
   "reader-reports",
+  "knowledge",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -400,6 +404,16 @@ export const AuditInvitationMail = z.object({
 
 export type AuditInvitationMail = z.infer<typeof AuditInvitationMail>;
 
+/** What a `knowledge-source` event did to which source (ADR-0053), by the name it had then. Never a page. */
+export const AuditKnowledgeSource = z.object({
+  action: KnowledgeAction,
+  source: z.uuid(),
+  element: z.string(),
+  name: z.string(),
+});
+
+export type AuditKnowledgeSource = z.infer<typeof AuditKnowledgeSource>;
+
 /** How a sign-in happened: a local password, or the company login (OIDC). */
 export const AUDIT_LOGIN_METHODS = ["local", "oidc"] as const;
 
@@ -575,6 +589,8 @@ export const AuditEntry = z.object({
   readerReport: AuditReaderReport.nullable().optional(),
   /** Set on a `document-draft` event only (#577); left out on every other event. */
   documentDraft: AuditDocumentDraft.nullable().optional(),
+  /** Set on `knowledge-source` events. */
+  knowledgeSource: AuditKnowledgeSource.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

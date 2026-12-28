@@ -291,6 +291,9 @@ importers:
       '@c4visual/import':
         specifier: workspace:*
         version: link:../../packages/import
+      '@c4visual/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
       '@c4visual/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp

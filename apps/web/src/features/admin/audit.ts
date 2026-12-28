@@ -9,6 +9,7 @@ import {
   type AuditQuery,
   type AuditUser,
   type ColourProfileAction,
+  type KnowledgeAction,
   type LocalAccountAction,
   type MailKind,
   Origin,
@@ -296,7 +297,24 @@ export type AuditWhat =
   /** A report of a reader deleted for good (ADR-0052): the place it was about, never its text. */
   | { readonly key: "readerReportDeleted"; readonly place: string }
   | { readonly key: "readerReportHelp" }
+  /** What somebody did to a knowledge source (ADR-0053), by its name then and the key of its system. */
+  | {
+      readonly key: (typeof KNOWLEDGE_WHAT)[KnowledgeAction];
+      readonly name: string;
+      readonly element: string;
+    }
   | { readonly key: "unknown" };
+
+const KNOWLEDGE_WHAT = {
+  create: "knowledgeCreate",
+  change: "knowledgeChange",
+  delete: "knowledgeDelete",
+  basis: "knowledgeBasis",
+  "ai-yes": "knowledgeAiYes",
+  "ai-no": "knowledgeAiNo",
+  use: "knowledgeUse",
+  refuse: "knowledgeRefuse",
+} as const satisfies Record<KnowledgeAction, string>;
 
 const PICTURE_WHAT = {
   remove: "pictureRemoved",
@@ -509,6 +527,12 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
               .filter((part) => part !== null)
               .join(" · "),
           };
+    case "knowledge-source": {
+      const source = entry.knowledgeSource;
+      return source == null
+        ? { key: "unknown" }
+        : { key: KNOWLEDGE_WHAT[source.action], name: source.name, element: source.element };
+    }
     case "reader-report-help":
       return { key: "readerReportHelp" };
     case "reader-report-delete":

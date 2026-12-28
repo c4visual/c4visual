@@ -1,0 +1,864 @@
+import { createHash } from "node:crypto";
+import {
+  KNOWLEDGE_BATCH_LIMITS,
+  KNOWLEDGE_REPORT_EXAMPLES,
+  KnowledgeBatch,
+  type KnowledgeBatchRefusal,
+  type KnowledgeEndReason,
+  type KnowledgeLost,
+  type KnowledgeOpenState,
+  type KnowledgePageInput,
+  type KnowledgeReport,
+  type KnowledgeStay,
+  type KnowledgeUnread,
+  type UseKnowledgeStateRequest,
+} from "@c4visual/api-contract";
+import { cleanForeignText } from "@c4visual/markdown";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Principal, Transport } from "../auth/permissions.ts";
+import type { Database } from "../db/client.ts";
+import {
+  KNOWLEDGE_OPEN_STATUSES,
+  knowledgePages,
+  knowledgeSources,
+  knowledgeStatePages,
+  knowledgeStatePictures,
+  knowledgeStates,
+  knowledgeTotals,
+  pictures,
+  users,
+} from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
+import type { PictureService } from "../pictures/service.ts";
+import type { RecordAudit } from "../write/audit.ts";
+import type { PageChecker } from "./page-checker.ts";
+
+// The one entrance for content from outside (ADR-0053 §2): a prepared new state of one source, filled in batches by a person's upload, a
+// schedule or a later agent, and used as a whole or refused. The one writer of states, pages and `live_state`. Whatever comes in is foreign
+// input, also what our own reader sends.
+
+export type SourceRow = typeof knowledgeSources.$inferSelect;
+export type StateRow = typeof knowledgeStates.$inferSelect;
+
+export interface KnowledgeLimits {
+  /** Pages and bytes of pictures of one state. */
+  readonly pages: number;
+  readonly pictureBytes: number;
+  /** Bytes of the texts of all sources together. */
+  readonly textBytes: number;
+}
+
+/** So many pages that take too long end a state: a hostile file must not hold the checker for hours. */
+export const SLOW_PAGES_MAX = 20;
+
+/** Who prepares: a person, or a schedule. */
+export type Preparer =
+  { readonly kind: "person"; readonly userId: string } | { readonly kind: "schedule" };
+
+export type BatchAnswer =
+  | { readonly stored: true; readonly status: StateRow["status"] }
+  | { readonly refused: KnowledgeBatchRefusal };
+
+/**
+ * What a job writes about itself in the same transaction, so that both hold or neither. It runs last, with the state's row locked: whoever locks
+ * the row of a job must not ask for the state's after it.
+ */
+export type Within = (tx: Database) => Promise<void>;
+
+/** What failed this time only: a page of a wiki keeps the text it has. Whatever else was not read is gone. */
+const FAILED_THIS_TIME: ReadonlySet<KnowledgeUnread["code"]> = new Set([
+  "too-large",
+  "too-slow",
+  "unreadable",
+  "limit",
+]);
+
+type LostCode = KnowledgeLost["code"];
+export type PictureAnswer =
+  { readonly hash: string } | { readonly lost: LostCode } | { readonly limit: true };
+
+export interface KnowledgeEntranceDeps {
+  readonly db: Database;
+  readonly pictures: PictureService;
+  readonly checker: Pick<PageChecker, "check">;
+  readonly limits: KnowledgeLimits;
+  readonly recordAudit: RecordAudit;
+  readonly now?: () => Date;
+}
+
+const EMPTY_REPORT: KnowledgeReport = {
+  added: 0,
+  changed: 0,
+  same: 0,
+  gone: 0,
+  lost: {},
+  unread: {},
+  unreadExamples: [],
+};
+
+/** A page's address in its source, made of its reference. */
+export const pageKey = (reference: string) =>
+  createHash("sha256").update(reference).digest("hex").slice(0, 32);
+
+/** Both questions of ADR-0053 §6 before anything comes in, the one on AI too: its "no" is an answer, not a silence. */
+function requireAnswers({ basis, aiAt }: SourceRow): void {
+  if (basis === null || aiAt === null)
+    throw new ApiProblem("knowledge_answers_missing", "One of the two questions is not answered");
+}
+
+const notFound = () => new ApiProblem("not_found", "No such knowledge source or state");
+const changed = () =>
+  new ApiProblem("knowledge_state_changed", "The prepared state is not the one that was looked at");
+
+/** The pictures of one state take too much; that of all sources is the store's `picture_store_full`. */
+class TooManyPictures extends Error {}
+
+/** Undoes the transaction of a batch and carries why. */
+class Refused extends Error {
+  readonly refusal: KnowledgeBatchRefusal;
+  constructor(refusal: KnowledgeBatchRefusal) {
+    super(refusal.code);
+    this.refusal = refusal;
+  }
+}
+
+/** Whether `principal` may look into an open state: what somebody uploaded is theirs until it is in use. */
+export const seesState = (state: StateRow, principal: Pick<Principal, "userId">) =>
+  !state.uploaded || state.preparedBy === principal.userId;
+
+export function openStateOf(
+  state: StateRow,
+  principal: Pick<Principal, "userId">,
+): KnowledgeOpenState {
+  return {
+    id: state.id,
+    status: state.status as KnowledgeOpenState["status"],
+    reason: state.reason,
+    preparedBy: state.preparedByName,
+    preparedKind: state.preparedKind,
+    since: state.createdAt.toISOString(),
+    changedAt: state.changedAt.toISOString(),
+    visible: seesState(state, principal),
+  };
+}
+
+export class KnowledgeEntrance {
+  private readonly deps: KnowledgeEntranceDeps;
+  private readonly db: Database;
+  private readonly now: () => Date;
+
+  constructor(deps: KnowledgeEntranceDeps) {
+    this.deps = deps;
+    this.db = deps.db;
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  /**
+   * Opens a new state of a source. `uploaded`: from files that person chose, so nobody else sees it and it lives a day.
+   *
+   * @throws ApiProblem `not_found`; `knowledge_answers_missing`; `knowledge_state_open` with who prepared the open one
+   */
+  async open(
+    sourceId: string,
+    by: Preparer,
+    options: { readonly uploaded: boolean },
+  ): Promise<string> {
+    return this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, sourceId);
+      requireAnswers(source);
+      const open = await openState(tx, sourceId);
+      if (open !== undefined)
+        throw new ApiProblem(
+          "knowledge_state_open",
+          "The source has a prepared state nobody has decided on",
+          openStateOf(open, { userId: by.kind === "person" ? by.userId : "" }),
+        );
+      // A failed attempt is told about until the next one.
+      await tx
+        .update(knowledgeStates)
+        .set({ status: "gone" })
+        .where(and(eq(knowledgeStates.source, sourceId), eq(knowledgeStates.status, "failed")));
+      const now = this.now();
+      const [state] = await tx
+        .insert(knowledgeStates)
+        .values({
+          source: sourceId,
+          status: "filling",
+          preparedKind: by.kind,
+          preparedBy: by.kind === "person" ? by.userId : null,
+          preparedByName: by.kind === "person" ? await nameOf(tx, by.userId) : null,
+          uploaded: options.uploaded,
+          base: source.liveState,
+          report: EMPTY_REPORT,
+          createdAt: now,
+          changedAt: now,
+        })
+        .returning({ id: knowledgeStates.id });
+      if (state === undefined) throw new Error("the state was not created");
+      return state.id;
+    });
+  }
+
+  /**
+   * Stores a picture for pages of a later batch: cleaned by the store, which gives it its address. One the store does not take is
+   * lost, and the page comes without it. `limit`: the state is full and has ended.
+   */
+  async addPicture(stateId: string, file: Uint8Array): Promise<PictureAnswer> {
+    const state = await this.filling(stateId);
+    if (state === undefined) throw notFound();
+    const by = state.preparedBy === null ? null : { userId: state.preparedBy };
+    try {
+      const { hash } = await this.deps.pictures.add(by, file, "knowledge", async (tx, picture) => {
+        const locked = await lockState(tx, stateId);
+        if (locked?.status !== "filling") throw notFound();
+        const added = await tx
+          .insert(knowledgeStatePictures)
+          .values({ state: stateId, hash: picture.hash })
+          .onConflictDoNothing()
+          .returning({ hash: knowledgeStatePictures.hash });
+        if (added.length === 0) return;
+        const pictureBytes = locked.pictureBytes + picture.bytes;
+        if (pictureBytes > this.deps.limits.pictureBytes) throw new TooManyPictures();
+        await tx
+          .update(knowledgeStates)
+          .set({ pictureBytes, changedAt: this.now() })
+          .where(eq(knowledgeStates.id, stateId));
+      });
+      return { hash };
+    } catch (error) {
+      const isFull = error instanceof ApiProblem && error.code === "picture_store_full";
+      if (isFull || error instanceof TooManyPictures) {
+        await this.end(stateId, "stopped", isFull ? "limit-all-pictures" : "limit-pictures");
+        return { limit: true };
+      }
+      if (!(error instanceof ApiProblem)) throw error;
+      const lost = lostCodeOf(error);
+      if (lost === undefined) throw error;
+      return { lost };
+    }
+  }
+
+  /**
+   * Stores one batch as a whole or refuses it as a whole. The same number again answers as before and changes nothing, so a sender that
+   * did not hear the answer may send it once more. `within` runs only when the batch is stored now.
+   */
+  async addBatch(
+    stateId: string,
+    number: number,
+    input: unknown,
+    within?: Within,
+  ): Promise<BatchAnswer> {
+    const parsed = KnowledgeBatch.safeParse(input);
+    if (!parsed.success) return { refused: { code: "schema" } };
+    const batch = parsed.data;
+    if (Buffer.byteLength(JSON.stringify(batch)) > KNOWLEDGE_BATCH_LIMITS.bytes)
+      return { refused: { code: "batch-size" } };
+    const before = await this.state(stateId);
+    if (before === undefined) throw notFound();
+    if (number <= before.lastBatch) return { stored: true, status: before.status };
+    if (before.status !== "filling") return { refused: { code: "closed" } };
+    if (number !== before.lastBatch + 1) return { refused: { code: "gap" } };
+    const obvious = obviousProblem(batch);
+    if (obvious !== undefined) return { refused: obvious };
+
+    // Without a connection to the database: it may take a while, and others wait in the same line.
+    const checked = await this.deps.checker.check(batch.pages, SLOW_PAGES_MAX - before.slowPages);
+    const slow: KnowledgeUnread[] = [];
+    const pages: { input: KnowledgePageInput; pictures: readonly string[]; index: number }[] = [];
+    let problem: KnowledgeBatchRefusal | undefined;
+    for (const [index, page] of checked.entries()) {
+      const input = batch.pages[index] as KnowledgePageInput;
+      if (page === null) {
+        const { reference, parent, position, title, original } = input;
+        slow.push({ reference, code: "too-slow", page: { parent, position, title, original } });
+      } else if (page.problem !== undefined) problem = { ...page.problem, page: index };
+      else pages.push({ input, pictures: page.pictures, index });
+    }
+    if (before.slowPages + slow.length >= SLOW_PAGES_MAX) {
+      await this.end(stateId, "failed", "slow-pages");
+      return { refused: { code: "slow-pages" } };
+    }
+    if (problem !== undefined) {
+      // They took their time all the same: sent again and again, such a batch must not hold the checker for hours.
+      if (slow.length > 0) await this.countSlow(stateId, slow.length);
+      return { refused: problem };
+    }
+    try {
+      const status = await this.db.transaction(async (tx) => {
+        const answer = await this.store(tx, stateId, number, batch, pages, slow);
+        if (answer.isNew) await within?.(tx);
+        return answer.status;
+      });
+      return { stored: true, status };
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+      const { refusal } = error;
+      const { code } = refusal;
+      if (code === "limit-pages" || code === "limit-text" || code === "limit-pictures")
+        await this.end(stateId, "stopped", code);
+      return { refused: refusal };
+    }
+  }
+
+  private async countSlow(stateId: string, pages: number): Promise<void> {
+    await this.db
+      .update(knowledgeStates)
+      .set({ slowPages: sql`${knowledgeStates.slowPages} + ${pages}` })
+      .where(eq(knowledgeStates.id, stateId));
+  }
+
+  private async store(
+    tx: Database,
+    stateId: string,
+    number: number,
+    batch: KnowledgeBatch,
+    pages: readonly { input: KnowledgePageInput; pictures: readonly string[]; index: number }[],
+    slow: readonly KnowledgeUnread[],
+  ): Promise<{ readonly status: StateRow["status"]; readonly isNew: boolean }> {
+    const state = await lockState(tx, stateId);
+    // Sent once more while the first was still being checked, and that one is stored by now.
+    if (state !== undefined && number <= state.lastBatch)
+      return { status: state.status, isNew: false };
+    if (state?.status !== "filling") throw new Refused({ code: "closed" });
+    if (state.lastBatch !== number - 1) throw new Refused({ code: "gap" });
+    const now = this.now();
+    const unread = [...batch.unread, ...slow];
+    const [source] = await tx
+      .select({ kind: knowledgeSources.kind })
+      .from(knowledgeSources)
+      .where(eq(knowledgeSources.id, state.source));
+    const isWiki = source?.kind === "wiki";
+    for (const { input, index } of pages)
+      if (isWiki && !isSafeAddress(input.original))
+        throw new Refused({ code: "original", page: index });
+    const references = [...pages.map(({ input }) => input), ...batch.stays, ...unread].map(
+      ({ reference }) => pageKey(reference),
+    );
+    const known = await tx
+      .select({ key: knowledgeStatePages.key })
+      .from(knowledgeStatePages)
+      .where(
+        and(eq(knowledgeStatePages.state, stateId), inArray(knowledgeStatePages.key, references)),
+      );
+    if (known.length > 0) throw new Refused({ code: "duplicate" });
+
+    // What the state in use has of all these pages.
+    const inUse = new Map(
+      state.base === null
+        ? []
+        : (
+            await tx
+              .select({
+                key: knowledgeStatePages.key,
+                page: knowledgeStatePages.page,
+                parent: knowledgeStatePages.parent,
+                position: knowledgeStatePages.position,
+                readAt: knowledgeStatePages.readAt,
+                fingerprint: knowledgePages.fingerprint,
+                bytes: knowledgePages.bytes,
+                pictures: knowledgePages.pictures,
+              })
+              .from(knowledgeStatePages)
+              .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+              .where(
+                and(
+                  eq(knowledgeStatePages.state, state.base),
+                  inArray(knowledgeStatePages.key, references),
+                ),
+              )
+          ).map((row) => [row.key, row] as const),
+    );
+
+    const report = structuredClone(state.report) as {
+      -readonly [Name in keyof KnowledgeReport]: KnowledgeReport[Name];
+    };
+    const places: (typeof knowledgeStatePages.$inferInsert)[] = [];
+    let bytes = state.bytes;
+    /** Pictures of pages that are there already: they come along without being sent. */
+    const brought = new Set<string>();
+    const put = (
+      key: string,
+      page: number,
+      place: { readonly parent: string | null; readonly position: number },
+      readAt: Date,
+    ) => {
+      places.push({ state: stateId, key, page, ...place, below: place.parent, readAt });
+    };
+
+    const sent = [...new Set(pages.flatMap((page) => page.pictures))];
+    const there = new Set(
+      sent.length === 0
+        ? []
+        : (
+            await tx
+              .select({ hash: knowledgeStatePictures.hash })
+              .from(knowledgeStatePictures)
+              .where(
+                and(
+                  eq(knowledgeStatePictures.state, stateId),
+                  inArray(knowledgeStatePictures.hash, sent),
+                ),
+              )
+          ).map(({ hash }) => hash),
+    );
+    const fresh: {
+      key: string;
+      input: Pick<KnowledgePageInput, "reference" | "parent" | "position">;
+      row: ReturnType<typeof pageRow>;
+    }[] = [];
+    for (const { input, pictures: shown, index } of pages) {
+      const key = pageKey(input.reference);
+      const row = pageRow(state.source, input, shown);
+      const old = inUse.get(key);
+      bytes += row.bytes;
+      for (const { code, count } of input.lost)
+        report.lost = { ...report.lost, [code]: (report.lost[code] ?? 0) + count };
+      if (old?.fingerprint === row.fingerprint) {
+        report.same++;
+        for (const hash of shown) brought.add(hash);
+        put(key, old.page, placeOf(input), now);
+        continue;
+      }
+      if (shown.some((hash) => !there.has(hash)))
+        throw new Refused({ code: "unknown-picture", page: index });
+      if (old === undefined) report.added++;
+      else report.changed++;
+      fresh.push({ key, input, row });
+    }
+    for (const { reference, place } of batch.stays) {
+      const key = pageKey(reference);
+      const old = inUse.get(key);
+      if (old === undefined) throw new Refused({ code: "unknown-reference" });
+      report.same++;
+      bytes += old.bytes;
+      for (const hash of old.pictures) brought.add(hash);
+      put(key, old.page, place === undefined ? old : placeOf(place), now);
+    }
+    for (const { reference, code, page: known } of unread) {
+      report.unread = { ...report.unread, [code]: (report.unread[code] ?? 0) + 1 };
+      if (report.unreadExamples.length < KNOWLEDGE_REPORT_EXAMPLES)
+        report.unreadExamples = [...report.unreadExamples, { reference, code }];
+      const key = pageKey(reference);
+      if (!isWiki) {
+        // Never the text of an older edition under the name of the new one.
+        if (known === undefined) continue;
+        const { title, original, ...at } = known;
+        fresh.push({
+          key,
+          input: { reference, ...at },
+          row: pageRow(state.source, { reference, title, original, text: "", lost: [] }, [], code),
+        });
+        continue;
+      }
+      const old = FAILED_THIS_TIME.has(code) ? inUse.get(key) : undefined;
+      if (old === undefined) continue;
+      // The day stays that of its text.
+      bytes += old.bytes;
+      for (const hash of old.pictures) brought.add(hash);
+      put(old.key, old.page, old, old.readAt);
+    }
+
+    const count = state.pages + places.length + fresh.length;
+    if (count > this.deps.limits.pages) throw new Refused({ code: "limit-pages" });
+    if (fresh.length > 0) {
+      const made = await tx
+        .insert(knowledgePages)
+        .values(fresh.map(({ row }) => row))
+        .returning({ id: knowledgePages.id, reference: knowledgePages.reference });
+      const ids = new Map(made.map(({ id, reference }) => [reference, id]));
+      for (const { key, input } of fresh)
+        put(key, ids.get(input.reference) as number, placeOf(input), now);
+    }
+    if (places.length > 0) await tx.insert(knowledgeStatePages).values(places);
+    const pictureBytes = state.pictureBytes + (await bringPictures(tx, stateId, [...brought]));
+    if (pictureBytes > this.deps.limits.pictureBytes) throw new Refused({ code: "limit-pictures" });
+    await tx
+      .update(knowledgeStates)
+      .set({
+        lastBatch: number,
+        pages: count,
+        bytes,
+        pictureBytes,
+        slowPages: state.slowPages + slow.length,
+        report,
+        changedAt: now,
+      })
+      .where(eq(knowledgeStates.id, stateId));
+    // Last, because everybody who adds pages waits for this one row.
+    const added = fresh.reduce((sum, { row }) => sum + row.bytes, 0);
+    if (added > 0 && (await addToTexts(tx, added)) > this.deps.limits.textBytes)
+      throw new Refused({ code: "limit-text" });
+    return { status: state.status, isNew: true };
+  }
+
+  /** Ends the filling of a state: read to its end, stopped, or failed. One that has ended stays as it is. */
+  async end(
+    stateId: string,
+    status: "complete" | "stopped" | "failed",
+    reason?: KnowledgeEndReason,
+    within?: Within,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const state = await lockState(tx, stateId);
+      if (state?.status !== "filling") return within?.(tx);
+      const now = this.now();
+      if (status !== "failed") await settle(tx, stateId);
+      const gone = state.base === null ? 0 : await goneOf(tx, state.base, stateId);
+      await tx
+        .update(knowledgeStates)
+        .set({
+          status,
+          reason: reason ?? null,
+          report: { ...state.report, gone },
+          changedAt: now,
+          endedAt: now,
+        })
+        .where(eq(knowledgeStates.id, stateId));
+      await within?.(tx);
+    });
+  }
+
+  /**
+   * „Neuen Stand verwenden“: from this moment the source shows this state and nothing of the one before. A stopped one may be used too, and
+   * the source says then that it is incomplete.
+   *
+   * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`
+   */
+  async use(
+    principal: Principal,
+    transport: Transport,
+    sourceId: string,
+    seen: UseKnowledgeStateRequest,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, sourceId);
+      const state = await openState(tx, sourceId, { lock: true });
+      if (state === undefined || state.id !== seen.state) throw changed();
+      if (!seesState(state, principal)) throw notFound();
+      if (
+        state.status === "filling" ||
+        state.changedAt.toISOString() !== seen.changedAt ||
+        source.liveState !== seen.live ||
+        state.base !== source.liveState
+      )
+        throw changed();
+      requireAnswers(source);
+      if (source.liveState !== null)
+        await tx
+          .update(knowledgeStates)
+          .set({ status: "gone" })
+          .where(eq(knowledgeStates.id, source.liveState));
+      await tx
+        .update(knowledgeStates)
+        .set({ status: "live", usedAt: this.now() })
+        .where(eq(knowledgeStates.id, state.id));
+      await tx
+        .update(knowledgeSources)
+        .set({ liveState: state.id })
+        .where(eq(knowledgeSources.id, sourceId));
+      await this.record(tx, principal, transport, "use", source);
+    });
+  }
+
+  /** Refuses the prepared state. Whoever maintains sources may, also without looking into it: it blocks new content. */
+  async refuse(
+    principal: Principal,
+    transport: Transport,
+    sourceId: string,
+    stateId: string,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, sourceId);
+      const state = await openState(tx, sourceId, { lock: true });
+      if (state === undefined || state.id !== stateId) throw changed();
+      await tx
+        .update(knowledgeStates)
+        .set({ status: "gone" })
+        .where(eq(knowledgeStates.id, state.id));
+      await this.record(tx, principal, transport, "refuse", source);
+    });
+  }
+
+  private record(
+    tx: Database,
+    principal: Principal,
+    transport: Transport,
+    action: "use" | "refuse",
+    { id, element, name }: SourceRow,
+  ): Promise<void> {
+    const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
+    return this.deps.recordAudit(
+      { type: "knowledge-source", actor, action, source: id, element, name },
+      tx,
+    );
+  }
+
+  private async state(id: string): Promise<StateRow | undefined> {
+    const [state] = await this.db.select().from(knowledgeStates).where(eq(knowledgeStates.id, id));
+    return state;
+  }
+
+  private async filling(id: string): Promise<StateRow | undefined> {
+    const state = await this.state(id);
+    return state?.status === "filling" ? state : undefined;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------------- a batch
+
+/** Every short text of an entry: people read them, a token may, and each could hide something. */
+function named(entry: KnowledgePageInput | KnowledgeStay | KnowledgeUnread): string[] {
+  const page = "title" in entry ? entry : "page" in entry ? entry.page : undefined;
+  const { original } = page ?? {};
+  return [
+    entry.reference,
+    ...(page === undefined ? [] : [page.title, page.parent ?? ""]),
+    ...(original === undefined ? [] : [original.kind === "web" ? original.url : original.file]),
+    ...("version" in entry ? [entry.version ?? ""] : []),
+    ...("revision" in entry ? [entry.revision ?? ""] : []),
+  ];
+}
+
+const isClean = (...texts: readonly string[]) =>
+  texts.every((text) => cleanForeignText(text) === text);
+
+/** What a batch says wrong about itself, seen without a parser or the database. */
+function obviousProblem(batch: KnowledgeBatch): KnowledgeBatchRefusal | undefined {
+  const keys = new Set<string>();
+  for (const { reference } of [...batch.pages, ...batch.stays, ...batch.unread]) {
+    if (keys.has(reference)) return { code: "duplicate" };
+    keys.add(reference);
+  }
+  if ([...batch.stays, ...batch.unread].some((entry) => !isClean(...named(entry))))
+    return { code: "unseen" };
+  for (const [page, input] of batch.pages.entries()) {
+    const { text, lost } = input;
+    if (!isClean(...named(input))) return { code: "unseen", page };
+    if (Buffer.byteLength(text) > KNOWLEDGE_BATCH_LIMITS.text) return { code: "text-size", page };
+    if (new Set(lost.map(({ code }) => code)).size < lost.length) return { code: "lost", page };
+  }
+  return undefined;
+}
+
+const placeOf = ({ parent, position }: { parent: string | null; position: number }) => ({
+  parent: parent === null ? null : pageKey(parent),
+  position,
+});
+
+const isSafeAddress = (original: KnowledgePageInput["original"]) =>
+  original.kind === "web" && original.url.toLowerCase().startsWith("https:");
+
+/** Adds to the bytes of the texts of all sources and answers them. */
+export async function addToTexts(tx: Database, bytes: number): Promise<number> {
+  const [total] = await tx
+    .insert(knowledgeTotals)
+    .values({ textBytes: bytes })
+    .onConflictDoUpdate({
+      target: knowledgeTotals.id,
+      set: { textBytes: sql`${knowledgeTotals.textBytes} + ${bytes}` },
+    })
+    .returning({ textBytes: knowledgeTotals.textBytes });
+  return total?.textBytes ?? 0;
+}
+
+function pageRow(
+  source: string,
+  input: Omit<KnowledgePageInput, "parent" | "position">,
+  shown: readonly string[],
+  unread: KnowledgeUnread["code"] | null = null,
+) {
+  const { reference, title, text, original, version, date, revision } = input;
+  const lost = [...input.lost].sort((a, b) => (a.code < b.code ? -1 : 1));
+  const content = {
+    title,
+    text,
+    original,
+    version: version ?? null,
+    date: date ?? null,
+    revision: revision ?? null,
+    lost,
+    unread,
+  };
+  return {
+    ...content,
+    source,
+    reference,
+    bytes: Buffer.byteLength(text),
+    pictures: [...shown],
+    fingerprint: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+  };
+}
+
+/** Adds pictures of the state in use to the new one and answers the bytes they add. */
+async function bringPictures(tx: Database, state: string, hashes: readonly string[]) {
+  let bytes = 0;
+  for (let at = 0; at < hashes.length; at += 1000) {
+    const added = await tx
+      .insert(knowledgeStatePictures)
+      .values(hashes.slice(at, at + 1000).map((hash) => ({ state, hash })))
+      .onConflictDoNothing()
+      .returning({ hash: knowledgeStatePictures.hash });
+    if (added.length === 0) continue;
+    const names = added.map(({ hash }) => hash);
+    const [sum] = await tx
+      .select({ bytes: sql<number>`coalesce(sum(${pictures.bytes}), 0)`.mapWith(Number) })
+      .from(pictures)
+      .where(and(inArray(pictures.hash, names), isNull(pictures.removedAt)));
+    bytes += sum?.bytes ?? 0;
+  }
+  return bytes;
+}
+
+function lostCodeOf(error: ApiProblem): LostCode | undefined {
+  if (error.code === "payload_too_large") return "picture-too-large";
+  if (error.code === "picture_refused") return "picture-refused";
+  if (error.code !== "invalid_picture") return undefined;
+  switch ((error.details as { reason?: unknown }).reason) {
+    case "type":
+      return "picture-type";
+    case "animated":
+      return "picture-animated";
+    case "dimensions":
+      return "picture-too-large";
+    default:
+      return "picture-unreadable";
+  }
+}
+
+// ------------------------------------------------------------------------------------------------------ the tree
+
+/** A page of a tree as it was sent, and as it stands. */
+interface Placed {
+  readonly key: string;
+  readonly parent: string | null;
+  readonly below: string | null;
+  readonly children: number;
+}
+
+/**
+ * The pages of a tree whose place or number of pages below is another one than written: each stands below the page it names, or at the top when
+ * that one is missing or stands below it itself. Foreign input can say anything, and a page nobody can reach would be lost without a word.
+ */
+export function misplaced(pages: readonly Placed[]): Omit<Placed, "parent">[] {
+  const parents = new Map(pages.map(({ key, parent }) => [key, parent]));
+  const below = new Map<string, string | null>();
+  for (const { key } of pages) {
+    // Up to a page whose place is known, the top, or one of this way again: then the last step closes a ring and is left out.
+    const way = new Set<string>();
+    for (let at: string | null = key; at !== null && !below.has(at); ) {
+      way.add(at);
+      const up: string | null = parents.get(at) ?? null;
+      const isPossible: boolean = up !== null && parents.has(up) && !way.has(up);
+      if (!isPossible) below.set(at, null);
+      at = isPossible ? up : null;
+    }
+    for (const step of way) if (!below.has(step)) below.set(step, parents.get(step) ?? null);
+  }
+  const children = new Map<string, number>();
+  for (const up of below.values()) if (up !== null) children.set(up, (children.get(up) ?? 0) + 1);
+  return pages.flatMap((page) => {
+    const place = { below: below.get(page.key) ?? null, children: children.get(page.key) ?? 0 };
+    return place.below === page.below && place.children === page.children
+      ? []
+      : [{ key: page.key, ...place }];
+  });
+}
+
+/**
+ * Puts the tree of a state right ({@link misplaced}). Worked out here and not in SQL: the database has no statistics of a new state, takes it for
+ * one row, and a join of its pages with each other then lasts minutes.
+ */
+async function settle(tx: Database, state: string): Promise<void> {
+  const pages = await tx
+    .select({
+      key: knowledgeStatePages.key,
+      parent: knowledgeStatePages.parent,
+      below: knowledgeStatePages.below,
+      children: knowledgeStatePages.children,
+    })
+    .from(knowledgeStatePages)
+    .where(eq(knowledgeStatePages.state, state))
+    .orderBy(knowledgeStatePages.key);
+  const wrong = misplaced(pages);
+  for (let at = 0; at < wrong.length; at += 1000) {
+    const part = wrong.slice(at, at + 1000);
+    const keys = sql.param(part.map(({ key }) => key));
+    const places = sql.param(part.map(({ below }) => below));
+    const counts = sql.param(part.map(({ children }) => children));
+    const index = sql`array_position(${keys}::text[], ${knowledgeStatePages.key})`;
+    await tx
+      .update(knowledgeStatePages)
+      .set({
+        below: sql`(${places}::text[])[${index}]`,
+        children: sql`(${counts}::int[])[${index}]`,
+      })
+      .where(
+        and(
+          eq(knowledgeStatePages.state, state),
+          sql`${knowledgeStatePages.key} = any(${keys}::text[])`,
+        ),
+      );
+  }
+}
+
+/** How many pages of `base` the state does not have. */
+async function goneOf(tx: Database, base: string, state: string): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(knowledgeStatePages)
+    .where(
+      and(
+        eq(knowledgeStatePages.state, base),
+        sql`not exists (select 1 from knowledge_state_pages n where n.state = ${state} and n.key = ${knowledgeStatePages.key})`,
+      ),
+    );
+  return row?.count ?? 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------- rows
+
+/** Always the source before its state, so that two never wait for each other. */
+async function lockSource(tx: Database, id: string): Promise<SourceRow> {
+  const [source] = await tx
+    .select()
+    .from(knowledgeSources)
+    .where(and(eq(knowledgeSources.id, id), isNull(knowledgeSources.deletedAt)))
+    .for("update");
+  if (source === undefined) throw notFound();
+  return source;
+}
+
+async function lockState(tx: Database, id: string): Promise<StateRow | undefined> {
+  const [state] = await tx
+    .select()
+    .from(knowledgeStates)
+    .where(eq(knowledgeStates.id, id))
+    .for("update");
+  return state;
+}
+
+export async function openState(
+  db: Database,
+  source: string,
+  options: { readonly lock?: boolean } = {},
+): Promise<StateRow | undefined> {
+  const query = db
+    .select()
+    .from(knowledgeStates)
+    .where(
+      and(
+        eq(knowledgeStates.source, source),
+        inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES]),
+      ),
+    );
+  const [state] = await (options.lock ? query.for("update") : query);
+  return state;
+}
+
+export async function nameOf(db: Database, userId: string): Promise<string | null> {
+  const [user] = await db
+    .select({ name: users.displayName })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user?.name ?? null;
+}

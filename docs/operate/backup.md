@@ -80,6 +80,8 @@ printf '%s\n' "$PAIR"
   out in a form people can open, an Expert downloads them with their pictures: Architecture, „Export
   catalog“, „Documents with pictures (.zip)“. That is a copy to read, not a backup: it holds no history and
   cannot be brought in again.
+- **The dump holds the knowledge sources too,** pages and pictures, up to the
+  [limits set for them](customization.md#knowledge-sources). What an Expert deletes stays in the dumps made before.
 - **A dump taken while somebody brings in Word files holds those files** as they are, with authors and comments.
   The app deletes them within 24 hours, a restored one when it starts; the dump keeps them until you rotate it
   out ([Backups in the security overview](security.md#backup-and-restore)). The same holds for the files somebody uploaded for an

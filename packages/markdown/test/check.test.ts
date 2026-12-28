@@ -51,6 +51,21 @@ test.each([
   expect(check(text).problems.map(({ code, line }) => [code, line])).toEqual(found);
 });
 
+test("a link to another page of a source is one only where the caller says so", () => {
+  const key = "0123456789abcdef".repeat(2);
+  const text = `[Bestellung](page:${key})`;
+  expect(checkMarkdown(text, { maxParts: 10, pageLinks: true })).toMatchObject({
+    tree: [{ children: [{ kind: "link", href: `page:${key}` }] }],
+    problems: [],
+  });
+  expect(
+    checkMarkdown(`${text} [x](page:../a)`, { maxParts: 10, pageLinks: true }).problems,
+  ).toEqual([{ code: "link", line: 1 }]);
+  // In a document it reads as it always did.
+  expect(check(text).problems).toEqual([{ code: "link", line: 1 }]);
+  expect(parseMarkdown(text)).toEqual([{ kind: "paragraph", children: [{ kind: "text", text }] }]);
+});
+
 test("a reference in code is shown as it is written", () => {
   expect(check("`&#8203;`\n\n```\n&#8203;\n```").problems).toEqual([]);
 });

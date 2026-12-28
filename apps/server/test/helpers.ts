@@ -17,7 +17,7 @@ import { databaseAudit } from "../src/audit/store.ts";
 import type { ScryptParams } from "../src/auth/password.ts";
 import type { Role } from "../src/auth/roles.ts";
 import { createSession } from "../src/auth/sessions.ts";
-import { BRANDING_OFF, KNOWLEDGE_OFF, MAIL_OFF, MIRROR_OFF } from "../src/config.ts";
+import { BRANDING_OFF, KNOWLEDGE_CONTAINER_OFF, MAIL_OFF, MIRROR_OFF } from "../src/config.ts";
 import { roleAssignments, users } from "../src/db/schema.ts";
 import { type AppDependencies, buildApp, type Config } from "../src/index.ts";
 import { compareDiagramPairs } from "../src/model/compare-diagram-pairs.ts";
@@ -58,6 +58,12 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     repoPath: join(tmpdir(), "c4v-test-unused-repo"),
     upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
     pictures: { maxBytes: 10 * 1024 * 1024, maxTotalBytes: 2000 * 1024 * 1024 },
+    knowledge: {
+      pages: 20_000,
+      textBytes: 250 * 1024 * 1024,
+      pictureBytes: 1000 * 1024 * 1024,
+      allPictureBytes: 3000 * 1024 * 1024,
+    },
     compileWorkers: 1,
     compileWorkerMemoryMb: null,
     compileCache: { keepNewest: 100, maxAgeDays: 7 },
@@ -73,7 +79,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     mirror: MIRROR_OFF,
     mail: MAIL_OFF,
     branding: BRANDING_OFF,
-    knowledge: KNOWLEDGE_OFF,
+    knowledgeContainer: KNOWLEDGE_CONTAINER_OFF,
     // An undeclared error code of a contract route answers 500.
     undeclaredErrors: "fail",
     publicDemo: null,

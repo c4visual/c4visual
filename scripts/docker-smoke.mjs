@@ -59,11 +59,13 @@ import { checkKnowledge as checkKnowledgeContainer, knowledgeImageOf } from "./k
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
 import {
   checkAppData,
+  checkKnowledge,
   errorLines,
   FILLED_AT_START,
   lostRows,
   readTables,
   seedAppData,
+  seedKnowledge,
   unseededTables,
 } from "./upgrade-data.mjs";
 import {
@@ -1676,6 +1678,7 @@ async function fillRelease(publicUrl) {
   const aiText = document === null ? null : await markAiText(cookie);
   const reports = await reportAsReader(cookie, pushed, document);
   const wordImport = await startWordImport(cookie, "import");
+  const knowledge = await seedKnowledge(api, cookie, userId);
   const appData = await seedAppData(api, {
     cookie,
     userId,
@@ -1700,6 +1703,7 @@ async function fillRelease(publicUrl) {
     "reports of readers": reports,
     "place that says where readers find help": help,
     "Word imports": wordImport,
+    "knowledge sources": knowledge,
   })) {
     if (seeded === null) console.log(`--   this release has no ${what}: tried after the upgrade`);
   }
@@ -1715,6 +1719,7 @@ async function fillRelease(publicUrl) {
     report: await readReport(cookie, report),
     pending,
     picture,
+    knowledge,
     document,
     confirmation,
     aiText,
@@ -2036,6 +2041,8 @@ async function checkUpgraded(before, knowledgeImage) {
   // Stored before the upgrade, or, from a release without pictures, now on the migrated database.
   await checkPicture(cookie, before.picture ?? (await storePicture(cookie)), "upgrade");
   await checkAppData(api, cookie, before.appData);
+  const knowledge = before.knowledge ?? (await seedKnowledge(api, cookie, before.interview.userId));
+  await checkKnowledge(api, cookie, knowledge, "upgrade");
   if (before.document !== null) {
     check(
       isDeepStrictEqual(await documentApproval(cookie), before.document),

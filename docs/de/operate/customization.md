@@ -36,6 +36,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
+| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen | [Wissensquellen](#wissensquellen) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -167,6 +168,20 @@ einmal.
   je Seite und 100 Millionen insgesamt. SVG und animiertes WebP werden abgewiesen.
 - Ein Admin sieht unter **Administration → Bilder**, wie voll der Speicher ist, räumt Bilder auf, die kein
   Dokument nutzt, und löscht eines endgültig ([Personenbezogene Daten](running.md#personenbezogene-daten)).
+
+### Wissensquellen
+
+Dokumentation über ein System, die andere geschrieben haben, liegt in der Datenbank, getrennt von den eigenen Dokumenten des
+Unternehmens. Dafür gelten vier Grenzen. Jede Voreinstellung ist zugleich der höchste Wert.
+
+- `C4V_KNOWLEDGE_MAX_PAGES` (1 bis 20000, Voreinstellung 20000) und `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 bis 1000, Voreinstellung
+  1000): was eine Quelle enthalten darf. Ein neuer Stand, der vorbereitet wird, zählt für sich, neben dem verwendeten.
+- `C4V_KNOWLEDGE_TEXT_MAX_MB` (1 bis 250, Voreinstellung 250) und `C4V_KNOWLEDGE_PICTURES_MAX_MB` (1 bis 3000, Voreinstellung 3000): was die
+  Texte und die Bilder aller Quellen zusammen belegen dürfen, in MB, vorbereitete Stände eingeschlossen. Eine Seite oder ein Bild, das
+  gleich bleibt, zählt einmal. Zu den Bildern von Dokumenten zählen sie nicht.
+- Ist eine Grenze erreicht, endet das Lesen, und ein Experte entscheidet, ob das Gelesene verwendet wird. Bei den beiden Grenzen für alle
+  Quellen schafft es nach etwa einer Minute Platz, eine Quelle zu löschen, die niemand mehr braucht. Die Datenbank und jeder Dump wachsen
+  mit den Quellen; plane Speicherplatz und Sicherungen dafür ein.
 
 ### Git-Pushs
 

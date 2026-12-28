@@ -66,7 +66,7 @@ export function registerKnowledgeJobRoutes(
 
   addRoute(
     app,
-    ROUTES.knowledgeWait,
+    ROUTES.knowledgeJobWait,
     async (request, reply) => {
       const body = WaitForJobRequest.safeParse(request.body);
       if (!body.success) return refused(request, reply, "batch");
@@ -79,19 +79,19 @@ export function registerKnowledgeJobRoutes(
     { bodyLimit: SMALL_BODY, logLevel: "warn", compress: false },
   );
 
-  add(app, ROUTES.knowledgeRenew, SMALL_BODY, async (_request, held) => {
+  add(app, ROUTES.knowledgeJobRenew, SMALL_BODY, async (_request, held) => {
     await jobs.renew(held);
     return {};
   });
 
-  add(app, ROUTES.knowledgeBatch, KNOWLEDGE_BATCH_BYTES, async (request, held) => {
+  add(app, ROUTES.knowledgeJobBatch, KNOWLEDGE_BATCH_BYTES, async (request, held) => {
     const params = KnowledgeBatchParams.safeParse(request.params);
     if (!params.success) throw new KnowledgeRefused("gap");
     await jobs.addBatch(held, params.data.number, request.body);
     return {};
   });
 
-  add(app, ROUTES.knowledgeEnd, SMALL_BODY, async (request, held) => {
+  add(app, ROUTES.knowledgeJobEnd, SMALL_BODY, async (request, held) => {
     const body = EndJobRequest.safeParse(request.body);
     if (!body.success) throw new KnowledgeRefused("batch");
     await jobs.end(held, body.data);
@@ -105,7 +105,7 @@ export function registerKnowledgeJobRoutes(
       { parseAs: "buffer", bodyLimit: deps.maxPictureBytes },
       (_request, body, done) => done(null, body),
     );
-    add(scope, ROUTES.knowledgePicture, deps.maxPictureBytes, async (request, held) => {
+    add(scope, ROUTES.knowledgeJobPicture, deps.maxPictureBytes, async (request, held) => {
       if (!Buffer.isBuffer(request.body)) throw new KnowledgeRefused("batch");
       return jobs.addPicture(held, request.body);
     });

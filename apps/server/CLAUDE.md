@@ -14,12 +14,12 @@ Stack: Fastify 5, zod 4 (`@c4visual/api-contract`), openid-client 6, PostgreSQL 
 
 ```sh
 docker compose -f compose.dev.yaml up -d        # PostgreSQL 17 (repo root)
-cp apps/server/.env.example apps/server/.env    # then edit; .env is git-ignored
+cp apps/server/.env.example apps/server/.env    # then edit
 pnpm --filter @c4visual/server dev              # node --watch; creates .data/repo, migrates, :3000
-pnpm --filter @c4visual/web build               # optional: the server then serves the SPA at :3000
+pnpm --filter @c4visual/web build               # optional: the SPA at :3000
 pnpm --silent --filter @c4visual/server hash-password   # hash for C4V_ADMIN_PASSWORD_HASH
 pnpm --filter @c4visual/server db:generate      # after editing src/db/schema.ts
-pnpm --filter @c4visual/server build            # dist/: the four bundles and drizzle/
+pnpm --filter @c4visual/server build            # dist/: the bundles and drizzle/
 pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file (see Concurrency)
 ```
 
@@ -124,7 +124,7 @@ src/write/           the write path: gate, renamed keys, trailers, audit port, c
                      imports, maintained-by, scenarios
 src/proposals/       ProposalService (its parts: core, recovery, interview-submission), store,
                      comments, review, refresh
-src/comments/, reader-reports/, pictures/, documents/, waiting/, word-imports/, knowledge-jobs/
+src/comments/, reader-reports/, pictures/, knowledge/, knowledge-jobs/, documents/, waiting/, word-imports/
                      one feature each, with its note below
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
@@ -165,11 +165,12 @@ Read the note before changing what its line names.
 - [Tests](notes/tests.md): before writing or changing server tests, fixtures, timeouts or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts`, its routes.
 - [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md).
-- [Word files being brought in](notes/word-imports.md): `word-imports/`.
+- [Word files](notes/word-imports.md): `word-imports/`.
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
 - [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/` or an `anonymous` route.
-- [Pictures of documents](notes/pictures.md): `pictures/`.
+- [Pictures](notes/pictures.md): `pictures/`.
+- [Knowledge sources](notes/knowledge.md): `knowledge/`.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
 - [What waits](notes/what-waits.md): `waiting/`.
 - [Jobs of the knowledge container (ADR-0053)](notes/knowledge-jobs.md): `knowledge-jobs/` or its routes.

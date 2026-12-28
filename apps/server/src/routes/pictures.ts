@@ -1,13 +1,13 @@
 import { Readable } from "node:stream";
 import { ROUTES as API } from "@c4visual/api-contract";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { principalOf, transportOf } from "../auth/access.ts";
 import type { PicturesConfig } from "../config.ts";
 import { ApiProblem } from "../errors.ts";
 import { localeFromAcceptLanguage } from "../locale.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { documentArchive } from "../pictures/archive.ts";
-import type { PictureService } from "../pictures/service.ts";
+import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import { IMAGE_CONTENT_SECURITY_POLICY } from "../web/security-headers.ts";
 import { addContractRoute, BODY_OVERHEAD } from "./descriptors.ts";
 
@@ -40,31 +40,10 @@ export function registerPictureRoutes(
   addContractRoute(
     app,
     API.picture,
-    async ({ params }, request, reply) => {
-      // The browser asks again on each use: a removed picture is gone from every page at once, and one that is
-      // allowed again is back. On every answer: browsers keep a 410 without it.
-      reply.header("cache-control", "private, no-cache");
-      const etag = `"${params.hash}"`;
-      // Asked on every use of a picture, so the content is not read for an answer without a body.
-      const isKnown = request.headers["if-none-match"] === etag;
-      const picture = isKnown
-        ? { state: await pictures.stateOf(params.hash) }
-        : await pictures.read(params.hash);
-      if (picture.state === "unknown") throw new ApiProblem("picture_not_found", "No such picture");
-      if (picture.state === "removed")
-        throw new ApiProblem("picture_removed", "The picture was removed");
-      reply.header("etag", etag);
-      if (!("content" in picture)) return reply.code(304).send();
-      const { type, content } = picture;
-      return (
-        reply
-          .code(200)
-          .header("content-type", type)
-          .header("content-security-policy", IMAGE_CONTENT_SECURITY_POLICY)
-          // The driver's bytes as they are: `Buffer.from(content)` would copy them.
-          .send(Buffer.from(content.buffer, content.byteOffset, content.byteLength))
-      );
-    },
+    ({ params }, request, reply) =>
+      sendPicture(request, reply, params.hash, async (content) =>
+        content ? pictures.read(params.hash) : { state: await pictures.stateOf(params.hash) },
+      ),
     { compress: false },
   );
 
@@ -100,5 +79,35 @@ export function registerPictureRoutes(
       return reply.send(Readable.from(archive.chunks));
     },
     { compress: false },
+  );
+}
+
+/** Sends a picture, or that it was removed or never was. `read` is asked with its content only when a body is due. */
+export async function sendPicture(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  hash: string,
+  read: (content: boolean) => Promise<StoredPicture | { readonly state: StoredPicture["state"] }>,
+): Promise<FastifyReply> {
+  // The browser asks again on each use: a removed picture is gone from every page at once, and one that is
+  // allowed again is back. On every answer: browsers keep a 410 without it.
+  reply.header("cache-control", "private, no-cache");
+  const etag = `"${hash}"`;
+  // Asked on every use of a picture, so the content is not read for an answer without a body.
+  const isKnown = request.headers["if-none-match"] === etag;
+  const picture = await read(!isKnown);
+  if (picture.state === "unknown") throw new ApiProblem("picture_not_found", "No such picture");
+  if (picture.state === "removed")
+    throw new ApiProblem("picture_removed", "The picture was removed");
+  reply.header("etag", etag);
+  if (!("content" in picture)) return reply.code(304).send();
+  const { type, content } = picture;
+  return (
+    reply
+      .code(200)
+      .header("content-type", type)
+      .header("content-security-policy", IMAGE_CONTENT_SECURITY_POLICY)
+      // The driver's bytes as they are: `Buffer.from(content)` would copy them.
+      .send(Buffer.from(content.buffer, content.byteOffset, content.byteLength))
   );
 }

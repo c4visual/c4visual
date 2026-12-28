@@ -785,6 +785,11 @@ const VISITOR_READS = [
   "file",
   "identitySession",
   "importTemplate",
+  // ADR-0053: the visitor reads what a viewer reads; the demo has no source yet.
+  "knowledgePage",
+  "knowledgePicture",
+  "knowledgeSources",
+  "knowledgeTree",
   "listColourProfiles",
   // ADR-0044: the visitor reads the comments on processes, never writes one.
   "listProcessComments",

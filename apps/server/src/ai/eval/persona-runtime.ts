@@ -12,7 +12,13 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../app.ts";
 import { createSession } from "../../auth/sessions.ts";
-import { BRANDING_OFF, type Config, KNOWLEDGE_OFF, MAIL_OFF, MIRROR_OFF } from "../../config.ts";
+import {
+  BRANDING_OFF,
+  type Config,
+  KNOWLEDGE_CONTAINER_OFF,
+  MAIL_OFF,
+  MIRROR_OFF,
+} from "../../config.ts";
 import { MIGRATIONS_FOLDER } from "../../db/migrate.ts";
 import { aiBudgetCalls, interviewSessions, roleAssignments, users } from "../../db/schema.ts";
 import { InterviewAnthropic } from "../interview-anthropic.ts";
@@ -100,6 +106,7 @@ export async function createPersonaRuntime(input: {
       repoPath: join(root, "repo.git"),
       upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
       pictures: { maxBytes: 10 * 1024 * 1024, maxTotalBytes: 2000 * 1024 * 1024 },
+      knowledge: { pages: 0, textBytes: 0, pictureBytes: 0, allPictureBytes: 0 },
       compileWorkers: 1,
       compileWorkerMemoryMb: null,
       compileCache: { keepNewest: 100, maxAgeDays: 7 },
@@ -113,7 +120,7 @@ export async function createPersonaRuntime(input: {
       mirror: MIRROR_OFF,
       mail: MAIL_OFF,
       branding: BRANDING_OFF,
-      knowledge: KNOWLEDGE_OFF,
+      knowledgeContainer: KNOWLEDGE_CONTAINER_OFF,
       // A paid run is not cut short by an undeclared error code; it is logged.
       undeclaredErrors: "log",
       publicDemo: null,
