@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
 import {
+  FileJobParameters,
   type KNOWLEDGE_PICTURE_LOSSES,
   type KnowledgeJobKind,
   type KnowledgeJobOffer,
   type KnowledgeLane,
   type KnowledgePictureAnswer,
+  ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,
 } from "@c4visual/api-contract";
+import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import type { knowledgeJobs } from "../db/schema.ts";
+import { knowledgeJobs } from "../db/schema.ts";
 import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
 
 export type KnowledgeJobRow = typeof knowledgeJobs.$inferSelect;
@@ -121,6 +124,36 @@ export const selfTest = (db: Database): KnowledgeJobHandler => ({
   },
 });
 
+/**
+ * A file that passes through the server into a process of its own in the container (`file-passage.ts`). Its reader so far is
+ * `probe`: one batch that says how long the file was and its SHA-256, kept with the job.
+ */
+export const fileJob = (db: Database): KnowledgeJobHandler => ({
+  lane: "other",
+  passesInput: true,
+  limits: () => ({ batches: 1, pictures: 0 }),
+  offer: (job) => ({ kind: "file", parameters: FileJobParameters.parse(job.parameters) }),
+  addPicture: async () => ({ answer: { lost: "type" } }),
+  async addBatch(job, _number, body, counted) {
+    const parsed = ProbeBatch.safeParse(body);
+    if (!parsed.success || parsed.data.bytes !== FileJobParameters.parse(job.parameters).bytes)
+      return "refused";
+    await db.transaction(async (tx) => {
+      await tx.update(knowledgeJobs).set({ kept: parsed.data }).where(eq(knowledgeJobs.id, job.id));
+      await counted(tx);
+    });
+    return "stored";
+  },
+  async end(job, how, settled) {
+    if (how === "complete" && job.lastBatch !== 1) return false;
+    await db.transaction(settled);
+    return true;
+  },
+});
+
 export const knowledgeJobHandlers = (
   db: Database,
-): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({ "self-test": selfTest(db) });
+): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
+  "self-test": selfTest(db),
+  file: fileJob(db),
+});

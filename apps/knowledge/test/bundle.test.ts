@@ -10,11 +10,15 @@ import { fakeServer } from "./fake-server";
 const TOKEN = "container-test-credential-0123456789";
 
 /** Runs a bundle with a `/tmp` of its own; answers its output and exit code. */
-function start(file: string, env: Record<string, string> = {}) {
+function start(
+  file: string,
+  env: Record<string, string> = {},
+  flags: readonly string[] = ["--disable-sigusr1"],
+) {
   const folder = mkdtempSync(join(tmpdir(), "c4v-knowledge-run-"));
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   const run = (name: string) => {
-    const child = spawn(process.execPath, [join(inject("dist"), name)], {
+    const child = spawn(process.execPath, [...flags, join(inject("dist"), name)], {
       env: { ...process.env, TMPDIR: folder, TEMP: folder, TMP: folder, ...env },
     });
     onTestFinished(() => void child.kill("SIGKILL"));
@@ -35,6 +39,12 @@ test("without an address it ends and names the variable", async () => {
   const run = start("knowledge.mjs", { C4V_KNOWLEDGE_SERVER_URL: "" });
   expect(await run.ended).toBe(1);
   expect(run.output()).toContain("C4V_KNOWLEDGE_SERVER_URL");
+});
+
+test("it does not start when a signal could open its debugger", async () => {
+  const run = start("knowledge.mjs", { C4V_KNOWLEDGE_SERVER_URL: "http://127.0.0.1:9" }, []);
+  expect(await run.ended).toBe(1);
+  expect(run.output()).toContain("--disable-sigusr1");
 });
 
 test("it asks for both lanes and is healthy while the server is away", async () => {

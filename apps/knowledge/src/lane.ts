@@ -5,9 +5,11 @@ import {
   type KnowledgeLane,
   type KnowledgePictureAnswer,
 } from "@c4visual/api-contract";
+import { fileJob } from "./jobs/file";
 import type { JobContext } from "./jobs/job";
 import { selfTest } from "./jobs/self-test";
 import { errorName, type Log } from "./log";
+import { NotRead } from "./reading/read-file";
 import { type Held, Refused, type ServerClient, Unavailable } from "./server-client";
 
 /** Pauses in milliseconds. */
@@ -25,7 +27,7 @@ export const PAUSES: Pauses = { refused: 20_000, first: 1_000, longest: 15_000 }
 
 export interface LaneOptions {
   readonly lane: KnowledgeLane;
-  readonly client: Pick<ServerClient, "wait" | "renew" | "picture" | "batch" | "end">;
+  readonly client: Pick<ServerClient, "wait" | "renew" | "input" | "picture" | "batch" | "end">;
   readonly log: Log;
   /** Ends the loop. */
   readonly signal: AbortSignal;
@@ -133,6 +135,8 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
       await sleep(options.renewMs ?? KNOWLEDGE_TIMES.renew, signal);
       try {
         await client.renew(held, signal);
+        // The server looks after the progress of the job; a file on a slow line may take longer than one step here.
+        alive(KNOWLEDGE_TIMES.stall + SLACK_MS);
       } catch (error) {
         // Anything but this may pass; until then the job goes on.
         if (error instanceof Refused && error.refusal === "lease-lost") lost.abort();
@@ -148,6 +152,8 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
     const context: JobContext = {
       next: offer.next,
       signal,
+      // Once: a file that broke off is not there a second time.
+      input: () => client.input(held, signal),
       async picture(bytes) {
         const content = createHash("sha256").update(bytes).digest("hex");
         const known = sent.get(content);
@@ -172,10 +178,26 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
     }
     const refused = error instanceof Refused;
     log.error(
-      { ...about, ...(refused ? refusalDetails(error) : errorName(error)) },
-      refused ? "the server did not take what the job sent" : "job failed",
+      {
+        ...about,
+        ...(refused ? refusalDetails(error) : errorName(error)),
+        ...(error instanceof NotRead ? { reason: error.reason } : {}),
+      },
+      error instanceof NotRead
+        ? "the file was not read"
+        : refused
+          ? "the server did not take what the job sent"
+          : "job failed",
     );
-    const reason = refused ? "refused" : "error";
+    const isInputGone = refused && error.refusal === "no-input";
+    const reason =
+      error instanceof NotRead
+        ? error.reason
+        : isInputGone || error instanceof Unavailable
+          ? "file-needed-again"
+          : refused
+            ? "refused"
+            : "error";
     // Without an answer the lease runs out, which says the same.
     await client.end(held, { outcome: "failed", reason }, signal).catch(() => {});
   } finally {
@@ -188,6 +210,8 @@ function work(offer: KnowledgeJobOffer, context: JobContext): Promise<void> {
   switch (offer.job.kind) {
     case "self-test":
       return selfTest(offer.job.parameters, context);
+    case "file":
+      return fileJob(offer.job.parameters, context);
   }
 }
 

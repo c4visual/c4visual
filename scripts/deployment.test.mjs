@@ -666,6 +666,8 @@ test("the knowledge container's image has a stage of its own before the server's
   expect([...stage.matchAll(/^COPY .+$/gm)].map(([line]) => line)).toEqual([
     "COPY --from=build /src/apps/knowledge/dist/ /src/LICENSE ./",
   ]);
+  // Without it, a process that reads a hostile file could open the program's debugger and ask it for the credential.
+  expect(stage).toContain('CMD ["node", "--disable-sigusr1", "knowledge.mjs"]\n');
   expect(composeBuildKnowledge).toContain("target: knowledge\n");
   // The quick start has no such container, and compose.build.yaml is layered over it.
   expect(composeBuild).not.toContain("knowledge");

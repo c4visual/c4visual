@@ -17,6 +17,12 @@ function readConfig() {
   }
 }
 
+// A process that reads a file could open the debugger of this one with a signal and ask it for the credential.
+if (!process.execArgv.includes("--disable-sigusr1")) {
+  process.stderr.write("Start this program with: node --disable-sigusr1 knowledge.mjs\n");
+  process.exit(1);
+}
+
 const config = readConfig();
 const log = createLog((line) => process.stdout.write(line));
 const stop = new AbortController();

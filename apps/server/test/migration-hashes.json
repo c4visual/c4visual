@@ -286,5 +286,9 @@
   "0071_knowledge_removed_pages": {
     "sha256": "2adce101feb000b1cc1755c91444399f93b8e69f1f32eb2cf34ab87eab388cc2",
     "when": 1798475241494
+  },
+  "0072_knowledge_file_jobs": {
+    "sha256": "8e9aef7e1a2d1d1a6bb252054196a90e60c4466fc9694d6b492aabba8b909ab0",
+    "when": 1798477757068
   }
 }

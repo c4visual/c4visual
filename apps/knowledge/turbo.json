@@ -18,6 +18,7 @@
         "$TURBO_ROOT$/scripts/license-notices.mjs",
         "$TURBO_ROOT$/scripts/embedded-licenses.mjs",
         "$TURBO_ROOT$/scripts/sbom.mjs",
+        "$TURBO_ROOT$/examples/knowledge-material/make/hostile-pdf.mjs",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/packages/workspace/test/fixtures/mirror-tls/**"
       ]

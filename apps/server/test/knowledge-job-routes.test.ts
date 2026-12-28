@@ -98,7 +98,7 @@ async function heldSelfTest(server: TestServer) {
   };
 }
 
-const jobRoutes = Object.values(KNOWLEDGE_JOBS_PATHS);
+const jobRoutes = Object.values(ROUTES).filter((route) => "credential" in route);
 
 describe("the credential", () => {
   test("opens no other route, whatever way it is sent", async () => {
@@ -141,15 +141,18 @@ describe("the credential", () => {
       { authorization: `Basic ${Buffer.from(`git:${TOKEN}`).toString("base64")}` },
       { authorization: TOKEN },
     ];
-    for (const path of jobRoutes) {
+    expect(jobRoutes.map(({ url }) => url).sort()).toEqual(
+      Object.values(KNOWLEDGE_JOBS_PATHS).sort(),
+    );
+    for (const { method, url } of jobRoutes) {
       for (const headers of attempts) {
         const response = await server.app.inject({
-          method: "POST",
-          url: at(path),
+          method,
+          url: at(url),
           headers: { [KNOWLEDGE_VERSION_HEADER]: VERSION, ...headers },
-          payload: {},
+          ...(method === "GET" ? {} : { payload: {} }),
         });
-        expect(response.statusCode, path).toBe(401);
+        expect(response.statusCode, url).toBe(401);
         expect(response.json()).toEqual({ refused: "credential" });
       }
     }

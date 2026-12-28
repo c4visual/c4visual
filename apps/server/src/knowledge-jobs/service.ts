@@ -138,6 +138,34 @@ export class KnowledgeJobs {
     }
   }
 
+  /** Whether a job of `kind` waits or runs. */
+  async isOpen(kind: KnowledgeJobKind): Promise<boolean> {
+    const [row] = await this.#options.db
+      .select({ id: knowledgeJobs.id })
+      .from(knowledgeJobs)
+      .where(and(eq(knowledgeJobs.kind, kind), inArray(knowledgeJobs.status, [...OPEN])))
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** The file of `job` is still on its way, which the server itself sees: a slow line is no run that stands still. */
+  async progressed(job: string): Promise<void> {
+    await this.#options.db
+      .update(knowledgeJobs)
+      .set({ progressAt: this.#now() })
+      .where(and(eq(knowledgeJobs.id, job), eq(knowledgeJobs.status, "running")));
+  }
+
+  /** The file of `job` did not arrive whole: it ends at once, whoever holds it. */
+  async cutOff(job: string): Promise<void> {
+    const [row] = await this.#options.db
+      .select()
+      .from(knowledgeJobs)
+      .where(and(eq(knowledgeJobs.id, job), inArray(knowledgeJobs.status, [...OPEN])));
+    if (row !== undefined) await this.#aside(row, this.#endFailed(row, "file-needed-again"));
+    this.#wake();
+  }
+
   /** What the jobs that wait or run fill: it must stay until they have ended. */
   async heldSubjects(): Promise<ReadonlySet<string>> {
     const rows = await this.#options.db
@@ -405,8 +433,8 @@ export class KnowledgeJobs {
   async #fail(job: KnowledgeJobRow, reason: KnowledgeJobReason, expiredAt?: Date): Promise<void> {
     if (job.passesInput) {
       // What the container says about the file counts; for everything else the file is missing now.
-      const own = reason === "error" || reason === "refused";
-      return this.#endFailed(job, own ? reason : "file-needed-again", expiredAt);
+      const gone = reason === "unreachable" || reason === "stalled";
+      return this.#endFailed(job, gone ? "file-needed-again" : reason, expiredAt);
     }
     if (job.failures + 1 >= KNOWLEDGE_MAX_FAILURES) return this.#endFailed(job, reason, expiredAt);
     const again = { status: "waiting", failures: job.failures + 1, reason } as const;
