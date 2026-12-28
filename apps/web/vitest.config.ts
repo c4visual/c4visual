@@ -3,8 +3,8 @@ import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
 
 /**
- * Test files that mock a module (`vi.mock`) and therefore need a module graph of their own;
- * test/shared-workers.test.ts fails on a file with a mock that is missing here.
+ * Test files that mock a module (`vi.mock`) and therefore need a module graph of their own, and those that change the
+ * time zone of their process, which stays changed; test/shared-workers.test.ts fails on one that is missing here.
  */
 const MOCKING = [
   "test/edit-step-links.test.tsx",
@@ -26,6 +26,7 @@ const MOCKING = [
   "test/interview-answer-declined.test.tsx",
   "test/interview-draft-layout.test.tsx",
   "test/journey-flow-changes.test.tsx",
+  "test/local-days.test.ts",
   "test/process-edit-live-findings.test.tsx",
   "test/process-edit-replay.test.tsx",
   "test/process-edit.test.tsx",

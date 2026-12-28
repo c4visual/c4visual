@@ -20,6 +20,8 @@ const config = import.meta.glob<string>("../vitest.config.ts", {
 })["../vitest.config.ts"];
 
 const MODULE_MOCK = /\bvi\s*\.\s*(?:mock|doMock)\s*\(/;
+/** Node keeps the time zone when `TZ` is removed again: every later file of the worker would live in it. */
+const TIME_ZONE = /\bprocess\s*\.\s*env\s*\.\s*TZ\b\s*=|\bstubEnv\s*\(\s*["']TZ["']/;
 
 /** The files of `MOCKING` in vitest.config.ts, as `./<name>`. */
 function mockingFiles(): string[] {
@@ -37,10 +39,13 @@ test("the test sources and the MOCKING list are read", () => {
   expect(mockingFiles()).toContain("./editor.test.tsx");
 });
 
-test("every test file that mocks a module runs in the isolated project", () => {
+test("every test file that mocks a module or changes the time zone runs in the isolated project", () => {
   const mocking = new Set(mockingFiles());
   const shared = Object.entries(sources)
-    .filter(([file, source]) => MODULE_MOCK.test(source) && !mocking.has(file))
+    .filter(
+      ([file, source]) =>
+        (MODULE_MOCK.test(source) || TIME_ZONE.test(source)) && !mocking.has(file),
+    )
     .map(([file]) => file);
   expect(shared).toEqual([]);
 });

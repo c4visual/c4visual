@@ -26,7 +26,8 @@
   (`isolate: false`, project `web`); files with a `vi.mock` go into the isolated project
   `web-mocking` (`MOCKING` in `vitest.config.ts`), because a module mock only applies to modules
   evaluated after it; `test/shared-workers.test.ts` fails on a test file with a `vi.mock` or
-  `vi.doMock` that `MOCKING` does not list. So module state survives from file to file: reset what a test changes
+  `vi.doMock` that `MOCKING` does not list. The same goes for a file that changes the time zone (`TZ`): Node does not
+  take it back, and the files after it would live there (`local-days.test.ts`). So module state survives from file to file: reset what a test changes
   globally in `test/setup.ts`, restore spies (`vi.restoreAllMocks`), never mutate the shared
   compile result. Once per worker, while the first file that needs them loads, `test/example.ts`
   compiles the example and lays out one view (ELK's first layout runs cold), and
