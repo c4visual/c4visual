@@ -914,36 +914,6 @@ describe("the reference pages", () => {
     return next === -1 ? text.slice(start) : text.slice(start, next);
   };
 
-  test("Diagnostics lists every code with the severity the specification gives it", () => {
-    const rows = (file) =>
-      [...read(file).matchAll(/^\| (C4V-[A-Z]+-\d{3}) \| (error|warning|info) \|/gm)].map(
-        ([, code, severity]) => `${code} ${severity}`,
-      );
-    const normalise = (text) =>
-      text
-        .replace(/\*[^*]+\*|\{\{[^}]+\}\}/g, "#")
-        .replaceAll("&lt;", "<")
-        .replaceAll("&gt;", ">")
-        .replace(/\s+/g, " ")
-        .trim();
-    const spec = rows("docs/reference/language-specification.md");
-    const messages = Object.keys(
-      JSON.parse(read("packages/i18n/src/locales/en/diagnostics.json")),
-    ).sort();
-    expect(spec.map((row) => row.split(" ")[0]).sort()).toEqual(messages);
-    expect(rows("docs/reference/diagnostics.md").sort()).toEqual([...spec].sort());
-    const en = JSON.parse(read("packages/i18n/src/locales/en/diagnostics.json"));
-    const pageRows = [
-      ...read("docs/reference/diagnostics.md").matchAll(
-        /^\| (C4V-[A-Z]+-\d{3}) \| (?:error|warning|info) \| (.*) \|$/gm,
-      ),
-    ];
-    expect(pageRows.length).toBe(messages.length);
-    for (const [, code, text] of pageRows) {
-      expect([code, normalise(text)]).toEqual([code, normalise(en[code])]);
-    }
-  });
-
   test("Configuration names every variable the deployment and the server read, and no other", () => {
     const names = (text, pattern) => [...text.matchAll(pattern)].map(([, name]) => name);
     const config = read("apps/server/src/config.ts");
@@ -1248,12 +1218,9 @@ describe("the documentation site (apps/docs)", () => {
       const anchors = (await sections(`de/${path}.md`))?.map(({ anchor }) => anchor);
       expect(anchors, path).toEqual(headingAnchors(text));
     }
-    const diagnostics = await sections("de/reference/diagnostics.md");
-    const [files] = diagnostics.filter(({ text }) => text.includes("C4V-FILE-006"));
-    expect(files).toMatchObject({
-      anchor: "file-files-and-layout",
-      titles: ["Diagnostics", "FILE: Files and layout"],
-    });
+    const cli = await sections("de/reference/cli.md");
+    const [codes] = cli.filter(({ anchor }) => anchor === "exit-codes");
+    expect(codes).toMatchObject({ anchor: "exit-codes", titles: ["Command line", "Exit codes"] });
     // Every other page is VitePress's: it splits what it renders.
     for (const page of ["reference/diagnostics.md", "de/use/kpis.md", "de/index.md"])
       expect(await sections(page), page).toBeUndefined();

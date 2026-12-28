@@ -110,8 +110,8 @@ list once it authorizes and gates first.
   `apps/server/src/web/security-headers.ts`, its variables against `.env.example`, and its list of what
   the AI sends and when the provider is contacted against
   [ai-assistant.md](../operate/ai-assistant.md);
-- that the reference pages are complete: `diagnostics.md` lists every code of spec §15 with its
-  severity, `configuration.md` every variable of `.env.example`, the server's `envSchema`, the compose
+- that the reference pages are complete: `diagnostics.md`, German and English, has the entries that
+  `node scripts/diagnostics-page.mjs` writes from `packages/i18n` for every code of spec §15, `configuration.md` every variable of `.env.example`, the server's `envSchema`, the compose
   files and the Dockerfile's `ARG`s, `cli.md` every command and option of `apps/cli/src/args.ts`. A new
   code, variable or option adds its row in the same change.
 

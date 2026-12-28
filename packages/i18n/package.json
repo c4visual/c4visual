@@ -7,6 +7,7 @@
   "description": "German and English resources for UI texts, diagnostics, enums and the domain glossary.",
   "exports": {
     ".": "./src/index.ts",
+    "./diagnostic-help": "./src/diagnostic-help.ts",
     "./editor-preview-titles": "./src/editor-preview-titles.ts"
   },
   "scripts": {

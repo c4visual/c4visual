@@ -69,7 +69,7 @@ For Experts who write the workspace files, and for looking things up.
 | [reference/language-specification.md](reference/language-specification.md) | The `.c4v` language: constructs, scoping, merge semantics, diagnostics |
 | [reference/configuration.md](reference/configuration.md) | Every environment variable with its default: required values, image and port, logging, limits, git and MCP, sign-in, AI, mirror, mail, branding, public demo |
 | [reference/cli.md](reference/cli.md) | Every command and option of the `c4visual` command line, with its exit codes |
-| [reference/diagnostics.md](reference/diagnostics.md) | Every finding by its code: severity and message, grouped by area |
+| [reference/diagnostics.md](reference/diagnostics.md) · [Deutsch](de/reference/diagnostics.md) | Every finding by its code: what it means, why it matters and how to fix it |
 | [reference/glossary.md](reference/glossary.md) | German ↔ English ↔ DSL terms |
 | [Muster Fertigung](../examples/muster-fertigung/README.md) | The reference workspace and the diagnostics it is expected to produce |
 | [Demo company](../examples/demo-company/README.md) | The larger demo company that the demo load, `pnpm demo`, the quick start and the screenshots show: 20 departments along lead-to-cash, its layout and its expected findings |
