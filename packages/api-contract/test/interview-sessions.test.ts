@@ -32,8 +32,9 @@ test("human begin requires the disclosed notice version and cannot provide conte
   ])
     expect(BeginInterviewRequest.safeParse(input).success).toBe(false);
 });
-test("the notice naming the process of a process interview is version 7; versions 1 to 6 are no longer accepted (ADR-0017 2026-11-16, 2026-11-28, 2026-11-29, 2026-12-06 and 2026-12-12)", () => {
-  expect(INTERVIEW_NOTICE_VERSION).toBe("7");
+test("the notice naming the texts of the documents an interview starts from is version 8; versions 1 to 7 are no longer accepted (ADR-0017 2026-11-16, 2026-11-28, 2026-11-29, 2026-12-06, 2026-12-12 and 2026-12-28)", () => {
+  expect(INTERVIEW_NOTICE_VERSION).toBe("8");
+  expect(BeginInterviewRequest.safeParse({ noticeVersion: "7" }).success).toBe(false);
   expect(BeginInterviewRequest.safeParse({ noticeVersion: "6" }).success).toBe(false);
   expect(BeginInterviewRequest.safeParse({ noticeVersion: "5" }).success).toBe(false);
   expect(BeginInterviewRequest.safeParse({ noticeVersion: "1" }).success).toBe(false);

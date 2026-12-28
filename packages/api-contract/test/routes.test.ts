@@ -175,6 +175,7 @@ describe("route table", () => {
       revokePendingInterviewInvitation: "none",
       listInterviewInvitations: "none",
       listInterviewKnownUsers: "none",
+      interviewDocumentChoices: "none",
       startOwnInterview: "none",
       myInterviews: "none",
       cancelInterview: "none",
