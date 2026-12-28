@@ -13,6 +13,7 @@ export const INTERVIEW_NOTICE: InterviewSessionResponse["dataNotice"] = {
     "catalog-summary",
     "project-briefing",
     "process-context",
+    "chosen-documents",
   ],
   retention: {
     invitationExpiryDays: 12,

@@ -1007,6 +1007,24 @@ test("a process interview's start screen names the process and its two passes; t
   expect(await screen.findByText("Interview zum Prozess Order-to-Cash")).toBeTruthy();
 });
 
+test("an interview from documents names them before it begins, and the notice their texts (#579)", async () => {
+  const documents = [
+    { document: "document:vertrieb.a" as const, name: "Auftrag anlegen" },
+    { document: "document:vertrieb.weg" as const, name: null },
+  ];
+  await setup({ row: { ...ROW, documents } });
+  await screen.findByRole("button", { name: "Interview beginnen" });
+  const heading = screen.getByRole("heading", { name: "Diese Anleitungen liest der Assistent" });
+  expect(heading.parentElement?.textContent).toContain("Auftrag anlegen");
+  expect(heading.parentElement?.textContent).toContain("Eine Anleitung, die es nicht mehr gibt");
+  expect(
+    screen.getByText(/bei einem Interview zu Anleitungen: die vollständigen Texte/),
+  ).toBeTruthy();
+  cleanup();
+  await setup({ url: "/interviews", rows: [{ ...ROW, documents }] });
+  expect(await screen.findByText("Interview zu 2 Anleitungen")).toBeTruthy();
+});
+
 test("a process main no longer has promises no walk through it (#426)", async () => {
   await setup({ row: { ...ROW, process: "process:o2c", processName: null } });
   await screen.findByRole("button", { name: "Interview beginnen" });

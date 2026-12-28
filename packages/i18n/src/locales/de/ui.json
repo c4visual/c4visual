@@ -6036,6 +6036,39 @@
     "dataNotice": {
       "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten sowie, falls vorhanden, das Projektbriefing, der Schwerpunkt Ihrer Einladung und bei einem Interview zu einem Prozess dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden und bei einem Interview zu Anleitungen deren vollständige Texte an Anthropic, noch keine Antworten oder Notizen."
     },
+    "documents": {
+      "action": "Prozess daraus entwerfen",
+      "changed": "Eine der Anleitungen wurde inzwischen geändert oder einem Prozess zugeordnet. Wählen Sie erneut aus.",
+      "choose": "Anleitungen und Testfälle ohne Prozess",
+      "chosen": "{{count}} von höchstens {{max}} ausgewählt · {{size}} von {{maxSize}} KB Text",
+      "department": "Abteilung",
+      "description": "Der Assistent liest die gewählten Texte, entwirft den Prozess, den sie beschreiben, und fragt nur nach dem, was sie offen lassen. Daraus wird ein Vorschlag, in dem jede Anleitung an ihrem Schritt steht.",
+      "disabled": "Die Administration hat „Prozesse aus Anleitungen entwerfen“ ausgeschaltet.",
+      "elsewhere": "Liegt in einem anderen System, der Text fehlt hier.",
+      "loadFailed": "Die Texte konnten nicht geladen werden.",
+      "noText": "Der Text fehlt oder ist nicht lesbar.",
+      "notSent": "Bis hierhin geht nichts an Anthropic. Was gesendet wird, steht auf der Seite des Interviews, bevor es beginnt.",
+      "openInterview": "Sie haben in dieser Abteilung schon ein offenes Interview. Schließen Sie es ab, bevor Sie eines zu diesen Anleitungen beginnen.",
+      "openLink": "Zum offenen Interview",
+      "place": {
+        "none": "„{{document}}“ bleibt ohne Prozess",
+        "process": "„{{document}}“ gehört zum Prozess „{{process}}“",
+        "step": "„{{document}}“ gehört zum Schritt „{{step}}“ in „{{process}}“"
+      },
+      "places": "Anleitungen",
+      "point": {
+        "document_gone": "Die Anleitung „{{document}}“ gibt es im Hauptstand nicht mehr. Sie wird keinem Prozess zugeordnet.",
+        "process_gone": "Den Prozess „{{process}}“ gibt es im Entwurf nicht mehr. Die Anleitung „{{document}}“ gehört nicht mehr dazu.",
+        "step_gone": "Den Schritt „{{step}}“ in „{{process}}“ gibt es im Entwurf nicht mehr. Die Anleitung „{{document}}“ gehört nicht mehr dazu.",
+        "text_changed": "Die Anleitung „{{document}}“ wurde seit Beginn des Interviews geändert. Das Gespräch beruht auf dem früheren Text."
+      },
+      "size": "{{size}} KB",
+      "title": "Prozess aus Anleitungen entwerfen",
+      "toInterview": "Weiter zum Interview",
+      "toInvitation": "Weiter zur Einladung",
+      "tooLong": "Die Texte sind zusammen zu lang. Wählen Sie weniger aus, gekürzt wird nichts.",
+      "tooMany": "Wählen Sie höchstens {{max}} aus."
+    },
     "evidence": {
       "approximate": "Datenübergaben bitte mit der IT prüfen",
       "approximation": "Im Ablauf „{{process}}“ schreiben die Schritte {{writers}} dieselbe Datengruppe „{{data}}“, und je nach Zweig ist ein anderer von ihnen der letzte Schreiber vor der Zusammenführung. Nach der Zusammenführung kann die Analyse einen dieser Schritte als vorherigen Schreiber wählen.",
@@ -6112,6 +6145,10 @@
       "created": "Einladung für {{name}} in {{department}} erstellt.",
       "department": "Abteilung",
       "departmentRule": "Nur Abteilungen des Hauptstands (main) lassen sich einladen. Eine neue Abteilung kommt über die Rollen-Zuordnung, den Tabellen-Import, den Editor oder git dorthin.",
+      "documentsHint": "Der Assistent liest ihre Texte und entwirft daraus den Prozess. Ein Interview hat Anleitungen oder einen Prozess, nicht beides.",
+      "documentsLabel": "Anleitungen",
+      "documentsLine_one": "Interview zu {{count}} Anleitung",
+      "documentsLine_other": "Interview zu {{count}} Anleitungen",
       "emailHint": "Für eine Person, die sich noch nicht angemeldet hat. Die Einladung wartet auf diese Adresse und beginnt mit ihrer ersten Anmeldung über die Firmenanmeldung.",
       "emailInvalid": "Geben Sie eine gültige E-Mail-Adresse ein und wählen Sie eine bestehende Abteilung.",
       "emailLabel": "E-Mail-Adresse der Firmenanmeldung",
@@ -6205,6 +6242,9 @@
       "continue": "Fortsetzen",
       "conversation": "Gespräch zum Vorschlag",
       "department": "Abteilung",
+      "documentGone": "Eine Anleitung, die es nicht mehr gibt",
+      "documentsHint": "Zuerst sagt er, welchen Ablauf die Texte beschreiben. Nach Ihrer ersten Antwort entwirft er ihn und fragt nur nach dem, was offen bleibt.",
+      "documentsTitle": "Diese Anleitungen liest der Assistent",
       "draft": "Zusammenfassung des Entwurfs",
       "empty": "Sie haben noch keine Interviews.",
       "ended": "Dieses Interview ist beendet. Gespräch und Entwurf sind hier nicht mehr zugänglich.",
@@ -6227,6 +6267,7 @@
       "noticeChanged": "Der Datenhinweis hat sich geändert. Lesen Sie den aktuellen Hinweis, bevor Sie erneut beginnen.",
       "noticeConfirm": "Ohne Ihre Bestätigung kommt nichts ins Architekturmodell: Erst wenn Sie den Entwurf bestätigen, wird er ein Vorschlag, und die IT prüft ihn, bevor er übernommen wird.",
       "noticeContext": "ein Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten",
+      "noticeDocuments": "bei einem Interview zu Anleitungen: die vollständigen Texte der ausgewählten Anleitungen, Bilder nur mit ihrer Beschreibung. Sie gehen mit jeder Antwort erneut an Anthropic",
       "noticeProcess": "bei einem Interview zu einem Prozess: dieser Prozess vollständig, mit seinen Schritten, Lanes, Systemen und Daten, seinem Platz im Wertstrom, seinen Vorgängern und Nachfolgern, offenen Übergabehinweisen und Befunden",
       "noticeTitle": "Bevor Sie beginnen",
       "open": "Interview öffnen",

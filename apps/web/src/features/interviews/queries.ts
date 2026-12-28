@@ -1,12 +1,21 @@
 import {
   type CreateInterviewInvitationRequest,
   type CreatePendingInterviewInvitationRequest,
+  type InterviewDocumentChoicesResponse,
   type InterviewInvitationsResponse,
   type InterviewKnownUsersResponse,
   type PendingInterviewInvitationsResponse,
   ROUTES,
+  type StartOwnInterviewRequest,
 } from "@c4visual/api-contract";
-import { infiniteQueryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { OrgKey } from "@c4visual/model";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { callApi, sessionQuery } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 
@@ -58,6 +67,19 @@ export function ownInterviewsQuery(viewer: string) {
       }),
     getNextPageParam: (last, _pages, _lastParam, params) => nextCursor(last, params),
     staleTime: 30_000,
+  });
+}
+/** The documents of `department` on `main` an interview can start from, with the size of their texts (#579). */
+export function interviewDocumentChoicesQuery(department: OrgKey | undefined) {
+  return queryOptions({
+    queryKey: [...INTERVIEWS_QUERY_KEY, "documents", department],
+    queryFn:
+      department === undefined
+        ? skipToken
+        : ({ signal }): Promise<InterviewDocumentChoicesResponse> =>
+            callApi(ROUTES.interviewDocumentChoices, { query: { department }, signal }),
+    // The texts of `main` may have changed since the dialog was last open.
+    staleTime: 0,
   });
 }
 export function useCreateInvitation(viewer: string, onForbidden?: () => void) {
@@ -147,8 +169,7 @@ export function useStartInterview(viewer: string, onForbidden?: () => void) {
     onError: (error) => {
       if (isForbidden(error)) onForbidden?.();
     },
-    mutationFn: (department: `org:${string}`) =>
-      callApi(ROUTES.startOwnInterview, { body: { department } }),
+    mutationFn: (body: StartOwnInterviewRequest) => callApi(ROUTES.startOwnInterview, { body }),
     onSettled: (_data, error) =>
       Promise.all([
         client.invalidateQueries({ queryKey: viewerKey(viewer) }),

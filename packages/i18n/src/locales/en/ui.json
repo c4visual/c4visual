@@ -6036,6 +6036,39 @@
     "dataNotice": {
       "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing, the focus of your invitation and, for an interview about one process, that process with its steps, links, hand-offs and findings and, for an interview about instructions, their complete texts go to Anthropic then, no answers or notes yet."
     },
+    "documents": {
+      "action": "Draft a process from these",
+      "changed": "One of the instructions was changed or linked to a process meanwhile. Choose again.",
+      "choose": "Instructions and test cases without a process",
+      "chosen": "{{count}} of at most {{max}} chosen · {{size}} of {{maxSize}} KB of text",
+      "department": "Department",
+      "description": "The assistant reads the chosen texts, drafts the process they describe and asks only about what they leave open. The result is one proposal with every instruction at its step.",
+      "disabled": "The administration has switched off “Draft processes from instructions”.",
+      "elsewhere": "Kept in another system, its text is not here.",
+      "loadFailed": "The texts could not be loaded.",
+      "noText": "The text is missing or cannot be read.",
+      "notSent": "Nothing goes to Anthropic up to here. The page of the interview says what is sent before it begins.",
+      "openInterview": "You already have an open interview in this department. Finish it before you begin one about these instructions.",
+      "openLink": "Go to the open interview",
+      "place": {
+        "none": "“{{document}}” stays without a process",
+        "process": "“{{document}}” belongs to the process “{{process}}”",
+        "step": "“{{document}}” belongs to the step “{{step}}” in “{{process}}”"
+      },
+      "places": "Instructions",
+      "point": {
+        "document_gone": "The instruction “{{document}}” no longer exists on main. It is not linked to any process.",
+        "process_gone": "The process “{{process}}” is no longer in the draft. The instruction “{{document}}” does not belong to it any more.",
+        "step_gone": "The step “{{step}}” in “{{process}}” is no longer in the draft. The instruction “{{document}}” does not belong to it any more.",
+        "text_changed": "The instruction “{{document}}” was changed since the interview began. The conversation rests on the earlier text."
+      },
+      "size": "{{size}} KB",
+      "title": "Draft a process from instructions",
+      "toInterview": "Continue to the interview",
+      "toInvitation": "Continue to the invitation",
+      "tooLong": "The texts are too long together. Choose fewer, nothing is cut.",
+      "tooMany": "Choose at most {{max}}."
+    },
     "evidence": {
       "approximate": "Review data handovers with IT",
       "approximation": "In process “{{process}}”, steps {{writers}} write the same data group “{{data}}”, and depending on the branch a different one of them is the last writer before the join. After the join, analysis may choose one of these steps as the preceding writer.",
@@ -6112,6 +6145,10 @@
       "created": "Invitation created for {{name}} in {{department}}.",
       "department": "Department",
       "departmentRule": "Only departments of the main state (main) can be invited. A new department gets there through the role mapping, the spreadsheet import, the editor or git.",
+      "documentsHint": "The assistant reads their texts and drafts the process from them. An interview has instructions or a process, not both.",
+      "documentsLabel": "Instructions",
+      "documentsLine_one": "Interview about {{count}} instruction",
+      "documentsLine_other": "Interview about {{count}} instructions",
       "emailHint": "For someone who has not signed in yet. The invitation waits for this address and starts at their first sign-in with the company login.",
       "emailInvalid": "Enter a valid email address and choose an existing department.",
       "emailLabel": "Email address of their company sign-in",
@@ -6205,6 +6242,9 @@
       "continue": "Continue",
       "conversation": "Proposal conversation",
       "department": "Department",
+      "documentGone": "An instruction that no longer exists",
+      "documentsHint": "First it says which process the texts describe. After your first answer it drafts that process and asks only about what is left open.",
+      "documentsTitle": "The assistant reads these instructions",
       "draft": "Draft summary",
       "empty": "You have no interviews yet.",
       "ended": "This interview has ended. Its conversation and draft are no longer accessible here.",
@@ -6227,6 +6267,7 @@
       "noticeChanged": "The data notice has changed. Read the current notice before beginning again.",
       "noticeConfirm": "Nothing goes into the architecture model without your confirmation: only when you confirm the draft does it become a proposal, and IT reviews it before it is adopted.",
       "noticeContext": "an excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages",
+      "noticeDocuments": "for an interview about instructions: the complete texts of the chosen instructions, pictures only with their description. They go to Anthropic again with every answer",
       "noticeProcess": "for an interview about one process: that process in full, with its steps, lanes, systems and data, its place on the value stream, its predecessors and follow-ups, open hand-off hints and findings",
       "noticeTitle": "Before you begin",
       "open": "Open interview",

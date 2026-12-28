@@ -37,6 +37,7 @@ import { useAnswerExit } from "./answer-exit";
 import { AssistantMarkdown } from "./assistant-markdown";
 import { InterviewChatWorkspace } from "./chat-workspace";
 import { ConversationLog } from "./conversation-log";
+import { ParticipantDocuments } from "./interview-documents";
 import {
   participantKey,
   participantMetadataQuery,
@@ -111,6 +112,10 @@ export function ParticipantDataNotice({ notice }: { readonly notice: AiDataNotic
           {/* ADR-0017 (2026-12-12): a process interview's process goes in full. */}
           {notice.fields.includes("process-context") && (
             <li>{t("interview.participant.noticeProcess")}</li>
+          )}
+          {/* ADR-0017 (2026-12-28): the texts an interview starts from go in full, with every call. */}
+          {notice.fields.includes("chosen-documents") && (
+            <li>{t("interview.participant.noticeDocuments")}</li>
           )}
         </ul>
         {/* ADR-0017 (2026-11-16): that a briefing guides the questions, never its text. */}
@@ -725,6 +730,7 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
             <div className="space-y-4 p-[18px]">
               <p className="text-sm text-text-2">{t("interview.participant.purpose")}</p>
               <ParticipantProcess row={row} />
+              <ParticipantDocuments documents={row.documents} />
               <ParticipantFocus focus={state.data.invitation.focus} />
             </div>
           </Panel>
