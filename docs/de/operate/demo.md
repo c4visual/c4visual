@@ -9,7 +9,8 @@ durch, die über echte Unternehmensdaten schreibt. Für einen Blick auf einem Re
 Anmeldung je Rolle, ohne Checkout.
 
 In jeder bringt das Beispielunternehmen seine Dokumente mit: Arbeitsanweisungen, zwei Testfälle und eine Anleitung zu seinem ERP, neun davon mit Text
-und Bildern. Das Laden legt die Bilder in die Datenbank.
+und Bildern. Zu seinem ERP hat es auch [Wissensquellen](customization.md#wissensquellen): das erfundene Wiki des Herstellers und die Liste aller Tabellen. Das Laden legt
+Bilder, Seiten und Tabellen in die Datenbank, ohne den Wissens-Container. Die schreibgeschützte Demo neben echten Daten hat keine Wissensquellen.
 
 ## Eine eigene, vorbereitete Demo aus einem Checkout
 
