@@ -47,6 +47,8 @@ describe("loadConfig", () => {
         textBytes: 250 * 1024 * 1024,
         pictureBytes: 1000 * 1024 * 1024,
         allPictureBytes: 3000 * 1024 * 1024,
+        dictionaryBytes: 100 * 1024 * 1024,
+        dictionaryColumns: 1_000_000,
         fileBytes: 100 * 1024 * 1024,
       },
       compileWorkers: defaultCompileWorkers(),
@@ -59,7 +61,7 @@ describe("loadConfig", () => {
       gitMaxPushBytes: 100 * 1024 * 1024,
       auditRetentionDays: 365,
       ai: { apiKey: null, defaultModel: "claude-opus-5-6" },
-      knowledgeContainer: { token: null },
+      knowledgeContainer: { token: null, hosts: [] },
       mirror: { url: null, token: null, username: "x-access-token", caFile: null, proxy: null },
       mail: { smtp: null, from: null },
       branding: { name: null, logo: null, accent: null },
@@ -109,6 +111,8 @@ describe("loadConfig", () => {
       textBytes: 7 * MB,
       pictureBytes: 1000 * MB,
       allPictureBytes: 3000 * MB,
+      dictionaryBytes: 100 * MB,
+      dictionaryColumns: 1_000_000,
       fileBytes: 100 * MB,
     });
     expect(knowledge({ C4V_KNOWLEDGE_FILE_MAX_MB: "200" }).fileBytes).toBe(200 * MB);

@@ -69,6 +69,8 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` | `1000` | What the pictures of one state of a source may take together, in MB (1–1000). |
 | `C4V_KNOWLEDGE_PICTURES_MAX_MB` | `3000` | What the pictures of all knowledge sources may take together in the database, in MB (1–3000), apart from the pictures of documents. |
 | `C4V_KNOWLEDGE_FILE_MAX_MB` | `100` | The largest file somebody may bring into a knowledge source, in MB (1–200). The reverse proxy must allow request bodies of this size. The highest value is reckoned, not measured: a file has to fit into a part of `C4V_KNOWLEDGE_MEMORY`, so raise that with it. |
+| `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` | `100` | The largest file with the tables and columns of a system, in MB as it is sent (1–250). The reverse proxy must allow request bodies of this size. A CSV packed with gzip is about a sixth to a tenth of the plain one. |
+| `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | `1000000` | The most columns one such list may have (1–3000000). One with more is refused as a whole. A workbook ends at 200,000 (`.xlsx`, `.xls`) or 50,000 (`.ods`), whatever is set here. |
 | `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |
 | `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory, with room for the import worker beside them ([Sizing](../operate/install.md#sizing)). |
 | `C4V_COMPILE_CACHE_KEEP` | `100` | How many compiled versions the cache in PostgreSQL keeps (0–100000). Versions that branches and tags point to are always kept. |
@@ -204,6 +206,9 @@ then not pulled, nothing of it runs and nothing new leaves the install. The guid
 | `C4V_KNOWLEDGE_IMAGE` | `ghcr.io/c4visual/c4visual-knowledge:<version>` | The image, always of the server's version: another version gets no work. |
 | `C4V_KNOWLEDGE_MEMORY` | `1g` | The most memory the container may use. |
 | `C4V_KNOWLEDGE_CPUS` | `2` | The most processors it may use, not more than the host has. |
+| `C4V_KNOWLEDGE_HOSTS` | empty | The hosts whose pages the container may read on the internet, separated by commas: exact names without `https://`, path or `*`, with a port when it is not 443 (`wiki.example.com, images.example.com:8443`). The same value for both containers; the container goes by its own. Empty: nothing on the internet is read. A name with other letters is written as `xn--…`. See [Read a wiki on the internet](../operate/knowledge-container.md#read-a-wiki-on-the-internet). |
+| `C4V_KNOWLEDGE_CONTACT` | empty | Read by the container alone: a mail or web address that goes out with every request to a site, so that its operator can reach you. |
+| `C4V_KNOWLEDGE_PROXY` | empty | Read by the container alone: `http://[user:password@]host[:port]`, the way to the internet over your proxy. The proxy has to refuse private addresses then. |
 | `C4V_KNOWLEDGE_SERVER_URL` | `http://c4visual:3000` | Read by the container alone: the server's address as the container reaches it. `compose.yaml` sets it; set it yourself where you start the two containers one by one. |
 
 ## Set by the image

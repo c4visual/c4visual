@@ -98,6 +98,7 @@ export class ZipPackage {
   private readonly limits: ImportReadLimits;
   private readonly entries = new Map<string, ZipEntry>();
   private inflatedBytes = 0;
+  private readonly unpacked = new Map<string, Uint8Array>();
 
   /**
    * Reads the central directory only (nothing is inflated). A name listed twice, and entries
@@ -147,6 +148,13 @@ export class ZipPackage {
     const entry = this.entries.get(name);
     if (entry === undefined) throw damaged(`Missing zip entry: ${name}`);
     return this.inflate(entry);
+  }
+
+  /** {@link readBytes}, unpacked once and kept: for a large part that is read again. */
+  readBytesOnce(name: string): Uint8Array {
+    const bytes = this.unpacked.get(name) ?? this.readBytes(name);
+    this.unpacked.set(name, bytes);
+    return bytes;
   }
 
   /**

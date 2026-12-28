@@ -23,7 +23,15 @@ export {
   SHEET_COLUMNS,
   type SheetColumn,
 } from "./columns";
-export { type CsvText, csvSheetName, decodeCsv, detectDelimiter, parseCsv, readCsv } from "./csv";
+export {
+  CsvRecords,
+  type CsvText,
+  csvSheetName,
+  decodeCsv,
+  detectDelimiter,
+  parseCsv,
+  readCsv,
+} from "./csv";
 export { writeCsv } from "./csv-writer";
 export {
   DEFAULT_IMPORT_READ_LIMITS,
@@ -49,7 +57,7 @@ export {
   rowId,
   workbookLocale,
 } from "./plan-rows";
-export { type ImportFile, readImportFile } from "./read";
+export { type ImportFile, RowFile, readImportFile } from "./read";
 export {
   CellBudget,
   type CsvDetection,
@@ -59,6 +67,7 @@ export {
   requireContent,
   requireRowLimit,
   SheetRows,
+  type SheetSink,
   type WorkbookFormat,
   type WorkbookSheets,
 } from "./sheets";

@@ -1,6 +1,7 @@
 import type { OrgKey } from "@c4visual/model";
 import { z } from "zod";
 import { DocumentKeySchema } from "./documents";
+import { KNOWLEDGE_SOURCE_KINDS } from "./knowledge";
 import {
   CommitId,
   ElementKeySchema,
@@ -119,6 +120,8 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     source: z.uuid(),
     name: z.string(),
     element: ElementKeySchema,
+    /** A dictionary belongs to a system, never to a module. */
+    sourceKind: z.enum(KNOWLEDGE_SOURCE_KINDS),
   }),
 ]);
 

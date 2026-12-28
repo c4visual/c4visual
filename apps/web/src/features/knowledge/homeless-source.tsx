@@ -86,9 +86,10 @@ function MoveDialog(props: {
   const systems = elementsOfKind(model, "system").toSorted((a, b) =>
     collator.compare(a.name, b.name),
   );
-  const modules = elementsOfKind(model, "module").toSorted((a, b) =>
-    collator.compare(a.name, b.name),
-  );
+  // The database belongs to the system, and so does the list of its tables.
+  const modules = (
+    entry.sourceKind === "dictionary" ? [] : elementsOfKind(model, "module")
+  ).toSorted((a, b) => collator.compare(a.name, b.name));
   const isFull =
     move.error instanceof ApiRequestError && move.error.code === "knowledge_sources_full";
   const save = () => {

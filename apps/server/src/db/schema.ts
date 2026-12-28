@@ -9,6 +9,8 @@ import {
   AUDIENCES,
   AUDIT_EVENT_TYPES,
   AUDIT_TRANSPORTS,
+  type DictionaryColumn,
+  type DictionaryReport,
   DOCUMENT_APPROVAL_STATES,
   DOCUMENT_DRAFT_FILE_TYPES,
   DOCUMENT_DRAFT_STATES,
@@ -36,9 +38,11 @@ import {
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
   KNOWLEDGE_UNREAD_CODES,
+  type KnowledgeFileAnswers,
   type KnowledgeLost,
   type KnowledgeOriginal,
   type KnowledgeReport,
+  type KnowledgeSiteClosed,
   MAIL_KINDS,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
@@ -942,10 +946,17 @@ export const knowledgeStates = pgTable(
     lastBatch: integer("last_batch").notNull().default(0),
     /** Pages that took too long to check: too many of them end the state. */
     slowPages: integer("slow_pages").notNull().default(0),
+    /** Or the tables of a dictionary. */
     pages: integer("pages").notNull().default(0),
+    /** Of a dictionary. */
+    columns: integer("columns").notNull().default(0),
     bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
     pictureBytes: bigint("picture_bytes", { mode: "number" }).notNull().default(0),
     report: jsonb("report").$type<KnowledgeReport>().notNull(),
+    /** Of a dictionary, whose `report` stays empty. */
+    dictionary: jsonb("dictionary").$type<DictionaryReport>(),
+    /** What whoever prepared it said about these very files; the source says it from the moment the state is in use. */
+    answers: jsonb("answers").$type<KnowledgeFileAnswers>(),
     /** Why it stopped or failed: a code. */
     reason: text("reason", { enum: KNOWLEDGE_END_REASONS }),
     createdAt: timestamptz("created_at").notNull(),
@@ -1007,6 +1018,41 @@ export const knowledgePages = pgTable(
   (table) => [
     index("knowledge_pages_source_idx").on(table.source),
     index("knowledge_pages_text_hash_idx").on(table.textHash),
+  ],
+);
+
+/** The reading of a site that fills a prepared state (#662). Whether it goes on just now says its job, not this row. */
+export const knowledgeSites = pgTable("knowledge_sites", {
+  state: uuid("state")
+    .primaryKey()
+    .references(() => knowledgeStates.id, { onDelete: "cascade" }),
+  start: text("start").notNull(),
+  pictures: boolean("pictures").notNull(),
+  /** Seconds between two requests, as the look found it. */
+  pause: integer("pause").notNull(),
+  /** Somebody stopped it; otherwise it came to a stop by itself. */
+  byPerson: boolean("by_person").notNull().default(false),
+  /** What the site said that ended it. */
+  closed: jsonb("closed").$type<KnowledgeSiteClosed>(),
+  startedAt: timestamptz("started_at").notNull(),
+});
+
+/** The pages of a site by their address, in the order they were found: the server decides what is read next. They go when the reading is complete. */
+export const knowledgeSitePages = pgTable(
+  "knowledge_site_pages",
+  {
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeSites.state, { onDelete: "cascade" }),
+    /** As the page's key in its source. */
+    key: text("key").notNull(),
+    address: text("address").notNull(),
+    place: bigint("place", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
+    isDone: boolean("is_done").notNull().default(false),
+  },
+  (table) => [
+    primaryKey({ columns: [table.state, table.key] }),
+    index("knowledge_site_pages_next_idx").on(table.state, table.isDone, table.place),
   ],
 );
 
@@ -1076,6 +1122,55 @@ export const knowledgeStatePages = pgTable(
     ),
     index("knowledge_state_pages_page_idx").on(table.page),
     uniqueIndex("knowledge_state_pages_address_idx").on(table.state, table.address),
+  ],
+);
+
+/**
+ * The tables of dictionaries, one row each with all columns in one value: millions of columns stay few rows, and one that did not change
+ * costs the next state one short row. A row goes when no state has it any more.
+ */
+export const knowledgeTables = pgTable(
+  "knowledge_tables",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id),
+    /** Made of the three names: its address, the same in every state. */
+    key: text("key").notNull(),
+    database: text("database"),
+    schema: text("schema"),
+    name: text("name").notNull(),
+    columns: jsonb("columns").$type<readonly DictionaryColumn[]>().notNull(),
+    columnCount: integer("column_count").notNull(),
+    /** Its name and the names of its columns as the search compares them, and which of them are keys. */
+    foldedName: text("folded_name").notNull(),
+    foldedColumns: text("folded_columns").array().notNull(),
+    foldedKeys: text("folded_keys").array().notNull(),
+    /** The SHA-256 of the columns: a table with another one has changed. */
+    fingerprint: text("fingerprint").notNull(),
+  },
+  (table) => [
+    index("knowledge_tables_source_idx").on(table.source),
+    index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
+  ],
+);
+
+/** The tables of a state. */
+export const knowledgeStateTables = pgTable(
+  "knowledge_state_tables",
+  {
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeStates.id),
+    key: text("key").notNull(),
+    table: bigint("table", { mode: "number" })
+      .notNull()
+      .references(() => knowledgeTables.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.state, table.key] }),
+    index("knowledge_state_tables_table_idx").on(table.table),
   ],
 );
 
@@ -2452,6 +2547,10 @@ export const knowledgeJobs = pgTable(
     uniqueIndex("knowledge_jobs_self_test_idx")
       .on(table.kind)
       .where(sql`${table.kind} = 'self-test' and ${table.status} in ('waiting', 'running')`),
+    // One site is read at a time in the whole install (#662).
+    uniqueIndex("knowledge_jobs_site_idx")
+      .on(table.kind)
+      .where(sql`${table.kind} = 'site' and ${table.status} in ('waiting', 'running')`),
     check("knowledge_jobs_kind_check", sql`${table.kind} in (${sqlList(KNOWLEDGE_JOB_KINDS)})`),
     check("knowledge_jobs_lane_check", sql`${table.lane} in (${sqlList(KNOWLEDGE_LANES)})`),
     check(

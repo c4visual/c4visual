@@ -47,6 +47,17 @@ parameter (`within`). The same number again is answered as the first time. The r
 `limit` says little to people: the state it filled may still be used as an incomplete one, and the exact reason stands on that
 state, so a page shows the state's reason, not the job's.
 
+**Reading a site** (`sites.ts`, #662). Two kinds of job:
+
+- `site-look` (lane `other`, so that nobody waits hours for it) asks what a site says before anybody starts; its answer stands in the job's `kept`. A start names a look, at most an hour old and with a yes, so nobody starts an address without having seen what the site says.
+- `site` (lane `wiki`) fills a prepared state. **The server holds the list** (`knowledge_sites`, `knowledge_site_pages`): what is found is added, what is read or left out is done, and `next` gives the first 50 open ones. So a restart of
+  either side loses nothing, and the container cannot bring a page the list does not have: `listed` must be on it, and the page's own address must belong to the site (`isPageOfSite`). The list goes with the end of the reading.
+- One runs in the whole install (`knowledge_jobs_site_idx`). Start, stop and go on change the reading, its job and the audit event in one transaction or in the lock order above.
+- **A reading that stops keeps its state `filling`:** stopped by a person (`by_person`), closed by the site (`closed`) or failed. „Weiterlesen“ adds a new job for the same state, with `hasRead` once it has a page; the same job given out again has it, too. Whether it reads just now says the
+  job, never a column. One nobody goes on with goes after 30 days (`tidy.ts`).
+- **The tree comes at the end** (`parentsByAddress` in `knowledge/tree.ts`): a page's parent is the nearest one above it by address, and pages come in any order. That holds for an end by a limit as well (`Ending` of the entrance).
+- The hosts (`C4V_KNOWLEDGE_HOSTS`) are checked here only to say no early and in words. The container goes by its own list.
+
 **Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
 reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.
 **While one of the two is updated** and the other not yet, the page says so without calling it a fault, no job is given out, and one

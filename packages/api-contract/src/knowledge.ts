@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DictionaryReport, DictionarySummary } from "./knowledge-dictionary";
 import { DocumentPicture, PictureHash } from "./pictures";
 import { ElementKeySchema, IsoDateTime, RefName } from "./primitives";
 
@@ -220,14 +221,14 @@ export type KnowledgeBatchRefusal = z.infer<typeof KnowledgeBatchRefusal>;
 
 // ------------------------------------------------------------------------------------------ sources and their states
 
-/** A set of files, or a wiki that is read from its address. */
-export const KNOWLEDGE_SOURCE_KINDS = ["files", "wiki"] as const;
+/** A set of files, a wiki that is read from its address, or the list of tables and columns of a system: one for each system, never of a module. */
+export const KNOWLEDGE_SOURCE_KINDS = ["files", "wiki", "dictionary"] as const;
 
 /** Who published it: the vendor of the system, the company itself, or somebody else. */
 export const KNOWLEDGE_PUBLISHERS = ["vendor", "own", "other"] as const;
 
-/** On what basis the company may keep a copy. */
-export const KNOWLEDGE_BASES = ["licence", "contract", "consent", "own"] as const;
+/** On what basis the company may keep a copy; `own-database` is for a dictionary: an extract of the company's own database. */
+export const KNOWLEDGE_BASES = ["licence", "contract", "consent", "own", "own-database"] as const;
 
 /** Who prepared a state. Neither gives the right to put it into use. */
 export const KNOWLEDGE_PREPARERS = ["person", "schedule"] as const;
@@ -235,7 +236,8 @@ export const KNOWLEDGE_PREPARERS = ["person", "schedule"] as const;
 /**
  * Why a state ended without being complete: `stopped` (by a person), a setting of the install (`limit-pages` and `limit-pictures`: of
  * one source, `limit-text` and `limit-all-pictures`: of all sources together, so deleting another one helps), `slow-pages` (too many
- * pages took too long to check), `reader` (the reader gave up).
+ * pages took too long to check), `reader` (the reader gave up), `limit-columns` (of one dictionary). `list-*`: why nothing of an uploaded list
+ * could be used, see `DICTIONARY_PROBLEMS`; reading took too long, or the file did not arrive whole.
  */
 export const KNOWLEDGE_END_REASONS = [
   "stopped",
@@ -245,6 +247,14 @@ export const KNOWLEDGE_END_REASONS = [
   "limit-all-pictures",
   "slow-pages",
   "reader",
+  "limit-columns",
+  "list-format",
+  "list-encrypted",
+  "list-headers",
+  "list-empty",
+  "list-too-large",
+  "list-too-slow",
+  "list-cut-off",
 ] as const;
 
 export const KnowledgeEndReason = z.enum(KNOWLEDGE_END_REASONS);
@@ -376,6 +386,8 @@ export const KnowledgeMaintenance = z.object({
     .nullable(),
   aiAnswer: z.object({ by, at: IsoDateTime }).nullable(),
   open: KnowledgeOpenState.nullable(),
+  /** The last attempt, when it failed and nothing was prepared since. */
+  failed: z.object({ reason: KnowledgeEndReason.nullable(), at: IsoDateTime }).nullable(),
 });
 
 export type KnowledgeMaintenance = z.infer<typeof KnowledgeMaintenance>;
@@ -398,6 +410,8 @@ export const KnowledgeSource = z.object({
           since: IsoDateTime,
           /** It was used although reading had not come to its end. */
           incomplete: z.boolean(),
+          /** Of a dictionary, whose tables `pages` counts. */
+          dictionary: DictionarySummary.nullable(),
         })
         .nullable(),
       /** `null` for everybody who only reads, and for every API token. */
@@ -421,6 +435,26 @@ export const KnowledgeSourcesResponse = z.object({
 export type KnowledgeSourcesResponse = z.infer<typeof KnowledgeSourcesResponse>;
 
 export const KnowledgeSourceParams = z.strictObject({ id: z.uuid() });
+
+/** Both answers for the files of one upload. */
+export const KnowledgeFileAnswers = KnowledgeBasisRequest.extend({ ai: z.boolean() });
+
+export type KnowledgeFileAnswers = z.infer<typeof KnowledgeFileAnswers>;
+
+/**
+ * Body of `placeDictionaryFile`: how long the file is, and both answers again. Whoever uploads confirms them for this very file; the page suggests the
+ * last ones. They hold once the list is in use; only a "no" on AI holds at once.
+ */
+export const PlaceDictionaryFileRequest = KnowledgeFileAnswers.extend({
+  bytes: z.int().positive(),
+});
+
+export type PlaceDictionaryFileRequest = z.infer<typeof PlaceDictionaryFileRequest>;
+
+/** The place for the file, for this person and half a minute (`sendKnowledgeFile`). */
+export const KnowledgeFilePlace = z.object({ place: z.uuid() });
+
+export type KnowledgeFilePlace = z.infer<typeof KnowledgeFilePlace>;
 
 /** A page's address in its source: given once and kept, also when the page stands somewhere else in the next edition of its file. */
 export const KnowledgePageKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a page's key");
@@ -503,6 +537,8 @@ export type KnowledgePage = z.infer<typeof KnowledgePage>;
 export const KnowledgeStateResponse = KnowledgeOpenState.extend({
   pages: count,
   report: KnowledgeReport,
+  /** Instead of `report`, of a dictionary. */
+  dictionary: DictionaryReport.nullable(),
   /** The state in use, which this one would replace. */
   live: z.uuid().nullable(),
 });
@@ -534,6 +570,7 @@ export const KNOWLEDGE_ACTIONS = [
   "refuse",
   "move",
   "remove-page",
+  "read-site",
 ] as const;
 
 export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);

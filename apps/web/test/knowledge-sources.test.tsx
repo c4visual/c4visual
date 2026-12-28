@@ -38,7 +38,7 @@ type Details = NonNullable<KnowledgeSource["details"]>;
 type Over = Partial<Omit<Details, "maintenance">> & Partial<KnowledgeMaintenance>;
 
 /** A source as those who maintain sources get it. */
-const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource => ({
+const source = ({ basis, aiAnswer, open, failed, ...over }: Over = {}): KnowledgeSource => ({
   id: ID,
   element: "element:erp",
   name: "Hersteller-Wiki",
@@ -52,7 +52,7 @@ const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource 
     rightsHolder: "Beispiel AG",
     responsible: "org:it",
     ended: false,
-    live: { state: STATE, pages: 1200, since: AT, incomplete: false },
+    live: { state: STATE, pages: 1200, since: AT, incomplete: false, dictionary: null },
     maintenance: {
       basis:
         basis === undefined
@@ -60,6 +60,7 @@ const source = ({ basis, aiAnswer, open, ...over }: Over = {}): KnowledgeSource 
           : basis,
       aiAnswer: aiAnswer === undefined ? { by: "Eva Beispiel", at: AT } : aiAnswer,
       open: open ?? null,
+      failed: failed ?? null,
     },
     ...over,
   },
@@ -95,6 +96,7 @@ function server(
         ...open,
         pages: 1300,
         live: STATE,
+        dictionary: null,
         report: {
           added: 120,
           changed: 30,

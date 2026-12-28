@@ -95,11 +95,43 @@ eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Do
 - Er darf bis zu 256 Prozesse haben. Sein Root-Dateisystem ist schreibgeschützt, und er behält zwischen den Aufträgen nichts; Platz braucht nur sein Image.
 - Rechnen Sie seinen Speicher zu dem des Hosts dazu: bei einer [Mindestinstallation](install.md#dimensionierung) mit 2 GB also 3 GB.
 
+## Ein Wiki im Internet lesen
+
+Nach der Installation aus: Ohne einen Host in `.env` baut der Container keine Verbindung ins Internet auf. Mit einem Host können Experten eine Wissensquelle der Art
+Wiki aus dessen Seiten füllen ([Wissensquellen](customization.md#wissensquellen)).
+
+1. **Klären Sie zuerst die Rechte.** Dass alle eine Seite lesen können, heißt nicht, dass das Unternehmen eine Kopie aufbewahren darf. Lesen Sie die Bedingungen der Website, oder fragen Sie
+   den Betreiber. C4visual gibt keinen Rechtsrat.
+2. **Nennen Sie die Hosts** in `.env`, genau so, wie sie in der Adresse stehen, und starten Sie beide Container neu. Liegen die Bilder der Seiten auf einem anderen Host, nennen Sie auch diesen:
+
+   ```ini
+   C4V_KNOWLEDGE_HOSTS=wiki.example.com, images.example.com
+   C4V_KNOWLEDGE_CONTACT=it@example.com
+   ```
+
+   ```sh
+   docker compose up -d
+   ```
+
+   Es gibt kein `*` und keine Einstellung in der App: Nur wer `.env` hat, entscheidet, was gelesen wird. `C4V_KNOWLEDGE_CONTACT` ist optional. Die Adresse geht mit jeder Anfrage hinaus, damit der
+   Betreiber der Website Ihnen schreiben kann, statt Sie auszusperren.
+3. **Hinter einem Proxy** setzen Sie `C4V_KNOWLEDGE_PROXY=http://proxy.example.com:3128`. Private Adressen muss dann der Proxy selbst ablehnen, weil der Container die Adresse hinter einem Namen nicht mehr
+   sieht. In [der Firewall-Regel](#die-firewall-regel) gehört der Proxy in `ALLOWED`, ebenso ein Host mit einem anderen Port als 443. Ein Proxy, der TLS mit einem eigenen Zertifikat
+   aufbricht, braucht die CA Ihres Unternehmens in diesem Container: Binden Sie die PEM-Datei schreibgeschützt ein, und nennen Sie sie in `NODE_EXTRA_CA_CERTS`, beim Dienst `knowledge` so wie für den Server unter
+   [Hinter einem TLS-prüfenden Proxy](install.md#hinter-einem-tls-prüfenden-proxy). Das Zertifikat wird immer geprüft; keine Einstellung schaltet das ab.
+
+**So liest er:** eine Website zur Zeit in der ganzen Installation, eine Seite nach der anderen mit mindestens einer Sekunde dazwischen, länger, wenn die Website es verlangt; eine, die mehr als zwei Minuten verlangt, wird nicht gelesen. 10.000 Seiten dauern drei Stunden
+oder mehr. Es geht im Hintergrund weiter, übersteht Neustarts, und ein Experte kann es anhalten und weitergehen lassen. Er meldet sich nirgends an und sendet keine Cookies. **Hinaus gehen** die Adressen der Seiten,
+der Name `C4visual` mit der Version und Ihre Kontaktadresse. Der Betreiber der Website sieht Ihre Adresse im Internet und was gelesen wird.
+
+**Was ihn aufhält und niemand übergehen kann:** ein Verbot in der `robots.txt` der Website; ein Rechtevorbehalt, den Maschinen lesen können (`tdmrep.json`, der Header oder das Meta-Tag `tdm-reservation` und
+Kennzeichen, die die Nutzung durch eine KI oder eine Kopie verbieten); und eine Prüfung, ob ein Mensch liest. Dann, und für ein Wiki hinter einer Anmeldung oder im eigenen Netz, ist eine Zip-Datei mit den Seiten der Weg.
+
 ## Eigene Compose-Datei oder eigene Netze
 
 Eine Aktualisierung braucht die neuen Teile von `compose.yaml` nicht. Wenn Sie eine eigene Compose-Datei pflegen, funktioniert ohne sie alles wie bisher. Für den Container übernehmen
 Sie aus der `compose.yaml` des Release: den Dienst `knowledge`; die Netze `knowledge` (mit `internal: true`) und `knowledge-out`; und für den Dienst `c4visual` die Variablen
-`C4V_KNOWLEDGE_TOKEN` und `C4V_KNOWLEDGE_TOKEN_FILE` sowie die Zeilen `networks: [default, knowledge]`.
+`C4V_KNOWLEDGE_TOKEN`, `C4V_KNOWLEDGE_TOKEN_FILE` und `C4V_KNOWLEDGE_HOSTS` sowie die Zeilen `networks: [default, knowledge]`.
 
 Nennt eine `compose.override.yaml` Netze für `c4visual`, ergänzt Compose die beiden des Servers, `default` und `knowledge`, um Ihre. Der Server erreicht weiterhin alles, was er erreicht hat. Ist er
 aber in mehr als einem gewöhnlichen Netz, wählt Docker, über welches sein veröffentlichter Port hereinkommt. Prüfen Sie deshalb nach der Aktualisierung `remoteAddress` im Log, und nennen Sie, wenn
@@ -374,7 +406,10 @@ kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
 Hat der Container gerade noch den alten Server gefragt, kann es bis zu einer Minute dauern, bis die Seite ihn als verbunden zeigt.
 
 Es ist ein Deployment `c4visual-knowledge` mit einem Pod und ohne Service. Der Pod erfüllt den Pod Security Standard `restricted`, hat kein Token eines Service-Accounts und
-bekommt genau diesen einen Schlüssel des Secrets. Die Zahl der Prozesse lässt sich am Pod nicht begrenzen; das ist `podPidsLimit` im kubelet der Knoten.
+bekommt genau diesen einen Schlüssel des Secrets und den Proxy, wenn Sie einen setzen. Die Zahl der Prozesse lässt sich am Pod nicht begrenzen; das ist `podPidsLimit` im kubelet der Knoten.
+
+**Um ein Wiki im Internet zu lesen**, setzen Sie `C4V_KNOWLEDGE_HOSTS` (und `C4V_KNOWLEDGE_CONTACT`) in der ConfigMap `c4visual-config`, die beide lesen. `C4V_KNOWLEDGE_PROXY` ist ein Schlüssel des Secrets,
+weil darin ein Passwort stehen kann. [Was es tut](#ein-wiki-im-internet-lesen).
 
 **Seine NetworkPolicy** lässt nichts hinein und hinaus nur das DNS des Clusters, den Server und Port 443 auf öffentlichen Adressen (also auch die API des Clusters, wo sie eine öffentliche Adresse hat; der Pod hat kein Token dafür). Sie wirkt nur, wo das Netzwerk-Plugin des Clusters Policies
 durchsetzt: Prüfen Sie das mit einer Verbindung, die scheitern muss, zum Beispiel zu PostgreSQL:
@@ -419,6 +454,7 @@ PostgreSQL noch die API des Clusters noch Port 80.
 | Nicht eingerichtet | Dem Server fehlen die Zugangsdaten: Setzen Sie `C4V_KNOWLEDGE_TOKEN`, und starten Sie ihn neu. Ein Container, der ohne die richtigen Zugangsdaten fragt, wird dort ebenfalls genannt |
 | Noch nicht gemeldet, nicht erreichbar | `docker compose ps` und `docker compose logs knowledge`. Steht `COMPOSE_PROFILES=knowledge` noch in `.env`? Auch eine Firewall-Regel zwischen beiden zeigt sich hier |
 | Verschiedene Versionen | Bringen Sie beide auf dieselbe Version ([oben](#beide-zusammen-aktualisieren)) |
+| Verbunden, aber aus dem Internet wird nichts gelesen | Der Dialog der Quelle nennt den Grund. Einen Host, den der Container nicht kennt: `C4V_KNOWLEDGE_HOSTS` ist bei beiden verschieden, starten Sie beide neu. Einen Host, der nicht gefunden wird: der DNS-Server oder [die Firewall-Regel](#die-firewall-regel) |
 
 Der Server hängt nicht vom Container ab: `/api/v1/health` bleibt ohne ihn `ok`. Die eigene Zustandsprüfung des Containers schlägt fehl, wenn seine Arbeit stillsteht oder er keine Zugangsdaten hat, nicht, wenn
 der Server weg ist.

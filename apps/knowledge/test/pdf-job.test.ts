@@ -15,6 +15,7 @@ function job(answer: KnowledgePictureAnswer = { hash: HASH }) {
     next: 1,
     signal: new AbortController().signal,
     input: () => Promise.reject(new Error("not here")),
+    nextStep: () => Promise.reject(new Error("not here")),
     picture: async (bytes) => {
       pictures.push(Buffer.from(bytes).toString());
       return answer;

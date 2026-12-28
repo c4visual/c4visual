@@ -1,0 +1,303 @@
+// The data dictionary of a system (#664): storing, comparing, using and finding tables. Every name is invented.
+import type { DictionaryColumn, DictionaryTable } from "@c4visual/api-contract";
+import { expect, test } from "vitest";
+import { knowledgeStateTables, knowledgeTables } from "../src/db/schema.ts";
+import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
+import { sessionFor, useTestServer } from "./helpers.ts";
+import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+
+const column = (name: string, facts: Partial<DictionaryColumn> = {}): DictionaryColumn => ({
+  name,
+  type: "int",
+  key: false,
+  description: null,
+  ...facts,
+});
+const table = (
+  name: string,
+  columns: readonly DictionaryColumn[],
+  schema = "dbo",
+): DictionaryTable => ({
+  database: "ERP",
+  schema,
+  name,
+  columns: [...columns],
+});
+const REST = { unread: {}, unreadExamples: [], cut: 0, ignoredColumns: [], ignoredSheets: [] };
+
+async function world(options: Parameters<typeof knowledgeWorld>[1] = {}) {
+  const w = await knowledgeWorld(startServer, options);
+  const { id } = await w.source("Datenbank", "element:erp", "dictionary");
+  const fill = async (tables: readonly DictionaryTable[], rest: object = REST) => {
+    const state = await w.entrance.open(id, w.by(), { uploaded: true });
+    expect(await w.entrance.addTables(state, 1, { tables })).toBe("stored");
+    expect(await w.entrance.addTables(state, 2, rest)).toBe("stored");
+    await w.entrance.end(state, "complete");
+    return state;
+  };
+  const find = async (text: string, who: Parameters<typeof w.call>[0] = w.viewer) =>
+    (await w.call(who, "POST", `${id}/tables/search`, { text })).json;
+  return { ...w, id, fill, find };
+}
+
+test("a list is seen by who uploaded it, and by all once it is used", async () => {
+  const w = await world();
+  const columns = Array.from({ length: 20 }, (_, at) => column(`F${at}`, { key: at === 0 }));
+  await w.fill([table("KOPF", columns)], {
+    ...REST,
+    unread: { twice: 1 },
+    unreadExamples: [{ sheet: null, row: 7, code: "twice" }],
+    ignoredColumns: ["Zeilen"],
+  });
+  const other = await sessionFor(w.server, [{ role: "expert" }]);
+  expect((await w.call(other, "GET", `${w.id}/state`)).status).toBe(404);
+  expect((await w.call(w.viewer, "POST", `${w.id}/tables/search`, {})).status).toBe(404);
+  expect((await w.call(w.expert, "GET", `${w.id}/state`)).json).toMatchObject({
+    pages: 1,
+    dictionary: {
+      added: { tables: 1, columns: 20, examples: [{ name: "KOPF" }] },
+      columns: 20,
+      places: [{ database: "ERP", schema: "dbo", tables: 1 }],
+      unread: { twice: 1 },
+      ignoredColumns: ["Zeilen"],
+    },
+  });
+  expect((await w.use(w.id)).json.details.live).toMatchObject({
+    pages: 1,
+    dictionary: { columns: 20, placeCount: 1 },
+  });
+  const found = await w.find("kopf");
+  expect(found).toMatchObject({
+    total: 1,
+    tables: [{ name: "KOPF", columns: 20, match: "table" }],
+  });
+  const { json } = await w.call(w.viewer, "GET", `${w.id}/tables/${found.tables[0].key}`);
+  expect(json).toMatchObject({ database: "ERP", schema: "dbo", name: "KOPF", columns });
+});
+
+test("the preview says what is new, changed and gone, and a table keeps its address", async () => {
+  const w = await world();
+  await w.fill([
+    table("SAME", [column("A")]),
+    table("OTHER", [column("A"), column("B"), column("C")]),
+    table("GONE", [column("A"), column("B")]),
+  ]);
+  await w.use(w.id);
+  const before = (await w.find("OTHER")).tables[0].key;
+  await w.fill([
+    table("SAME", [column("A")]),
+    table("OTHER", [column("A"), column("B", { type: "char(4)" }), column("D"), column("E")]),
+    table("NEW", [column("A")]),
+  ]);
+  expect((await w.call(w.expert, "GET", `${w.id}/state`)).json.dictionary).toMatchObject({
+    added: { tables: 1, columns: 3, examples: [{ name: "NEW" }] },
+    changed: { tables: 1, columns: 1, examples: [{ name: "OTHER" }] },
+    gone: { tables: 1, columns: 3, examples: [{ name: "GONE" }] },
+    same: 1,
+    columns: 6,
+  });
+  await w.use(w.id);
+  expect((await w.find("OTHER")).tables[0].key).toBe(before);
+  expect(await w.find("GONE")).toMatchObject({ total: 0, tables: [] });
+  // The table that stayed is stored once; the two that nobody uses any more go with their state.
+  expect(await w.server.db.$count(knowledgeTables)).toBe(5);
+  await new KnowledgeTidy({ db: w.server.db, pictures: { drop: async () => {} } } as never).run();
+  expect(await w.server.db.$count(knowledgeTables)).toBe(3);
+  expect(await w.server.db.$count(knowledgeStateTables)).toBe(3);
+});
+
+test("exact names come first: tables, then keys, then other columns, then parts of a table's name", async () => {
+  const w = await world();
+  await w.fill([
+    table("KUNDENLISTE", [column("X")]),
+    table("AUFTRAG", [column("Kunde")]),
+    table("ADRESSE", [column("KUNDE", { key: true })]),
+    table("Kunde", [column("NR", { key: true })]),
+    table("ARTIKEL", [column("KUNDENNUMMER")]),
+  ]);
+  await w.use(w.id);
+  const { tables, total } = await w.find("kunde");
+  expect(tables.map((hit: { name: string; match: string }) => [hit.name, hit.match])).toEqual([
+    ["Kunde", "table"],
+    ["ADRESSE", "key"],
+    ["AUFTRAG", "column"],
+    ["KUNDENLISTE", "part"],
+  ]);
+  expect(total).toBe(4);
+  expect((await w.find("%")).total).toBe(0);
+  const all = await w.call(w.viewer, "POST", `${w.id}/tables/search`, {});
+  expect(all.json.tables[0]).toMatchObject({ name: "ADRESSE", match: null });
+});
+
+test("a batch is stored once and refused as a whole", async () => {
+  const w = await world();
+  const state = await w.entrance.open(w.id, w.by(), { uploaded: true });
+  const add = (number: number, input: unknown) => w.entrance.addTables(state, number, input);
+  expect(await add(2, { tables: [table("A", [column("X")])] })).toBe("refused");
+  expect(await add(1, { tables: [table("A", [column("X")])] })).toBe("stored");
+  expect(await add(1, { tables: [table("B", [column("X")])] })).toBe("stored");
+  for (const wrong of [
+    { tables: [] },
+    { tables: [{ ...table("B", [column("X")]), rows: 481516 }] },
+    { tables: [table("A", [column("X")])] },
+    { tables: [table("B", [column("X")]), table("B", [column("X")])] },
+    { tables: [table("B", [column("X"), column("X")])] },
+    { tables: [table("hid\u200bden", [column("X")])] },
+    { tables: [table("B", [column("X", { description: "fdp\u202egnp" })])] },
+    { pages: [], stays: [], unread: [] },
+  ])
+    expect(await add(2, wrong), JSON.stringify(wrong)).toBe("refused");
+  expect(await w.entrance.addBatch(state, 2, { pages: [], stays: [], unread: [] })).toEqual({
+    refused: { code: "schema" },
+  });
+  expect(await w.server.db.$count(knowledgeTables)).toBe(1);
+});
+
+test("a list over the limit, and one that cannot be used, ends as failed and leaves the one in use", async () => {
+  const w = await world({ limits: { dictionaryColumns: 3 } });
+  await w.fill([table("A", [column("X")])]);
+  await w.use(w.id);
+  const attempt = async (...batches: unknown[]) => {
+    const state = await w.entrance.open(w.id, w.by(), { uploaded: true });
+    let answer = "";
+    for (const [at, one] of batches.entries())
+      answer = await w.entrance.addTables(state, at + 1, one);
+    const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+    return [answer, json.sources[0].details.maintenance];
+  };
+  expect(
+    await attempt(
+      { tables: [table("A", [column("X"), column("Y")])] },
+      { tables: [table("B", [column("X"), column("Y")])] },
+    ),
+  ).toMatchObject(["ended", { open: null, failed: { reason: "limit-columns" } }]);
+  expect(await attempt({ problem: "headers" })).toMatchObject([
+    "ended",
+    { open: null, failed: { reason: "list-headers" } },
+  ]);
+  expect((await w.find("A")).total).toBe(1);
+  await w.fill([table("B", [column("X")])]);
+  const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+  expect(json.sources[0].details.maintenance).toMatchObject({ failed: null, open: {} });
+});
+
+test("only what was looked at is used, and not when somebody replaced the list in between", async () => {
+  const w = await world();
+  await w.fill([table("A", [column("X")])]);
+  const seen = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  await w.use(w.id);
+  await w.fill([table("B", [column("X")])]);
+  const answer = await w.call(w.expert, "POST", `${w.id}/state/use`, {
+    state: seen.id,
+    changedAt: seen.changedAt,
+    live: seen.live,
+  });
+  expect(answer.json.code).toBe("knowledge_state_changed");
+});
+
+test("a system has one dictionary, a module none, and no other source becomes one", async () => {
+  const w = await world();
+  await expect(w.source("Zweite", "element:erp", "dictionary")).rejects.toThrow(
+    "knowledge_sources_full",
+  );
+  await expect(w.source("Modul", "element:erp.pps", "dictionary")).rejects.toThrow(
+    "element_not_found",
+  );
+  const wiki = await w.source();
+  const facts = { ...w.FACTS, name: "Wiki", kind: "dictionary" };
+  expect((await w.call(w.expert, "PUT", wiki.id, facts)).json.code).toBe("conflict");
+  // After it is deleted, there is room for another.
+  expect((await w.call(w.expert, "DELETE", w.id)).status).toBe(204);
+  await w.source("Zweite", "element:erp", "dictionary");
+});
+
+test("with a no on AI a token gets no table and no number of hits", async () => {
+  const w = await world();
+  await w.fill([table("A", [column("X")])]);
+  await w.use(w.id);
+  const { key } = (await w.find("A")).tables[0];
+  const token = await w.token();
+  for (const answer of [
+    await w.call(token, "POST", `${w.id}/tables/search`, { text: "A" }),
+    await w.call(token, "POST", `${w.id}/tables/search`, {}),
+    await w.call(token, "GET", `${w.id}/tables/${key}`),
+  ])
+    expect(answer.json).toMatchObject({ code: "knowledge_not_for_ai" });
+  await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: true });
+  expect((await w.find("A", token)).total).toBe(1);
+});
+
+test("what is new says its places without loading them all, and more tables that changed than are compared at once", async () => {
+  const w = await world({ limits: { dictionaryColumns: 1000 } });
+  const tables = (type: string) =>
+    Array.from({ length: 130 }, (_, at) => table("T", [column("A", { type })], `s${at}`));
+  await w.fill(tables("int"));
+  expect((await w.use(w.id)).json.details.live.dictionary).toMatchObject({ placeCount: 130 });
+  await w.fill(tables("bigint"));
+  const { dictionary } = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  expect(dictionary.places).toHaveLength(100);
+  expect(dictionary).toMatchObject({
+    changed: { tables: 130, columns: 130 },
+    added: { tables: 0, columns: 0 },
+    gone: { tables: 0, columns: 0 },
+  });
+});
+
+test("the answers for a file hold once its list is in use, and one given since then stays", async () => {
+  const w = await world();
+  const answers = { basis: "own-database" as const, text: "Auszug vom Juli", ai: true };
+  const upload = async () => {
+    const state = await w.entrance.open(w.id, w.by(), { uploaded: true, answers });
+    await w.entrance.addTables(state, 1, { tables: [table("A", [column("X")])] });
+    await w.entrance.end(state, "complete");
+  };
+  const source = async () => {
+    const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+    return json.sources[0];
+  };
+  await upload();
+  expect(await source()).toMatchObject({
+    ai: false,
+    details: { maintenance: { basis: { basis: "licence" } } },
+  });
+  await w.use(w.id);
+  expect(await source()).toMatchObject({
+    ai: true,
+    details: { maintenance: { basis: { basis: "own-database", text: "Auszug vom Juli" } } },
+  });
+  // A "no" given while the next list waits is not overruled by the "yes" of that list.
+  await upload();
+  await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: false });
+  await w.use(w.id);
+  expect((await source()).ai).toBe(false);
+});
+
+test("of a list that failed only the reason stays, and an upload without a job bars nobody", async () => {
+  let now = new Date("2026-12-01T08:00:00Z");
+  const w = await world({ now: () => now });
+  const tidy = () =>
+    new KnowledgeTidy({
+      db: w.server.db,
+      pictures: { drop: async () => {} },
+      now: () => now,
+    } as never).run();
+  const failed = async () => {
+    const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
+    return json.sources[0].details.maintenance.failed;
+  };
+  const state = await w.entrance.open(w.id, w.by(), { uploaded: true });
+  await w.entrance.addTables(state, 1, { tables: [table("A", [column("X")])] });
+  await tidy();
+  expect(await failed()).toBeNull();
+  await w.entrance.end(state, "failed", "limit-columns");
+  await tidy();
+  expect(await w.server.db.$count(knowledgeTables)).toBe(0);
+  expect(await failed()).toMatchObject({ reason: "limit-columns" });
+  await w.entrance.open(w.id, w.by(), { uploaded: true });
+  now = new Date("2026-12-01T08:11:00Z");
+  await tidy();
+  expect(await failed()).toMatchObject({ reason: "reader" });
+  await w.entrance.open(w.id, w.by(), { uploaded: true });
+});

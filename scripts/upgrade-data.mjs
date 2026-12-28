@@ -24,6 +24,9 @@ export const UNSEEDED_TABLES = {
   document_draft_pictures: "the pictures of its files",
   knowledge_jobs:
     "work in progress of the optional knowledge container; an ended job is history of 30 days",
+  knowledge_sites:
+    "the reading of a site that is still going on; what it leaves is a prepared state",
+  knowledge_site_pages: "the list of pages of such a reading",
   knowledge_container:
     "when the knowledge container was last seen; written anew at its next request",
 };
@@ -313,11 +316,56 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
     VALUES ('element:erp','smoke-removed','wiki.example.com','${"cd".repeat(32)}',now());`);
   // What the app counts along with each page: two of five bytes.
   await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
-  return { id, key };
+  return { id, key, dictionary: await seedDictionary({ request, sql }, cookie, userId) };
+}
+
+/** A dictionary of one table in use (#664), and its id; `null` from a release without them. */
+async function seedDictionary({ request, sql }, cookie, userId) {
+  const made = await request("POST", "/api/v1/knowledge/sources", {
+    cookie,
+    body: {
+      ...{ kind: "dictionary", publisher: "own", version: null, language: null, licence: null },
+      ...{ rightsHolder: null, responsible: null, ended: false },
+      ...{ ref: "main", element: "element:erp", name: "Smoke tables" },
+    },
+  });
+  if (made.status !== 201) return null;
+  const { id } = made.json;
+  const none = { tables: 0, columns: 0, examples: [] };
+  const report = {
+    ...{
+      added: { ...none, tables: 1, columns: 1 },
+      changed: none,
+      gone: none,
+      same: 0,
+      columns: 1,
+    },
+    ...{ places: [{ database: null, schema: "dbo", tables: 1 }], placeCount: 1 },
+    ...{ unread: {}, unreadExamples: [], cut: 0, ignoredColumns: [], ignoredSheets: [] },
+  };
+  const pages = {
+    added: 0,
+    changed: 0,
+    same: 0,
+    gone: 0,
+    lost: {},
+    unread: {},
+    unreadExamples: [],
+  };
+  const column = { name: "SMOKE_NR", type: "int", key: true, description: null };
+  const state = randomUUID();
+  await sql(`WITH s AS (INSERT INTO knowledge_states(id,source,status,prepared_kind,prepared_by,uploaded,last_batch,pages,columns,
+      report,dictionary,created_at,changed_at,ended_at,used_at) VALUES ('${state}','${id}','live','person','${userId}',true,2,1,1,
+      '${JSON.stringify(pages)}','${JSON.stringify(report)}',now(),now(),now(),now()) RETURNING id),
+    t AS (INSERT INTO knowledge_tables(source,key,schema,name,columns,column_count,folded_name,folded_columns,folded_keys,fingerprint)
+      VALUES ('${id}','${"ef".repeat(16)}','dbo','SMOKE','${JSON.stringify([column])}',1,'smoke','{smoke_nr}','{smoke_nr}','smoke') RETURNING id,key)
+    INSERT INTO knowledge_state_tables(state,key,"table") SELECT s.id,t.key,t.id FROM s,t;`);
+  await sql(`UPDATE knowledge_sources SET live_state='${state}' WHERE id='${id}';`);
+  return id;
 }
 
 /** What {@link seedKnowledge} left: readers see the state in use, and the prepared one still waits. */
-export async function checkKnowledge({ request, check }, cookie, { id, key }, label) {
+export async function checkKnowledge({ request, check }, cookie, { id, key, dictionary }, label) {
   const at = `/api/v1/knowledge/sources/${id}`;
   const page = await request("GET", `${at}/pages/${key}`, { cookie });
   const open = await request("GET", `${at}/state`, { cookie });
@@ -325,4 +373,10 @@ export async function checkKnowledge({ request, check }, cookie, { id, key }, la
     page.json?.title === "Smoke in use" && open.json?.status === "complete",
     `${label}: a knowledge source shows its page, and a prepared state still waits`,
   );
+  if (!dictionary) return;
+  const found = await request("POST", `/api/v1/knowledge/sources/${dictionary}/tables/search`, {
+    cookie,
+    body: { text: "smoke_nr" },
+  });
+  check(found.json?.tables?.[0]?.name === "SMOKE", `${label}: a dictionary finds its column`);
 }

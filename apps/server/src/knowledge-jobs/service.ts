@@ -29,7 +29,6 @@ import { knowledgeJobs } from "../db/schema.ts";
 import {
   type KnowledgeJobHandler,
   type KnowledgeJobRow,
-  knowledgeJobHandlers,
   SELF_TEST_BATCHES,
   type TakenBatch,
 } from "./kinds.ts";
@@ -74,7 +73,7 @@ export interface KnowledgeJobsOptions {
   /** Whether container and server are of different versions just now (`ContainerPresence.isUpdating`). */
   readonly isUpdating?: () => boolean;
   /** Tests bring kinds of their own. */
-  readonly handlers?: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>>;
+  readonly handlers: Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>>;
 }
 
 /**
@@ -94,7 +93,7 @@ export class KnowledgeJobs {
 
   constructor(options: KnowledgeJobsOptions) {
     this.#options = options;
-    this.#handlers = options.handlers ?? knowledgeJobHandlers(options.db);
+    this.#handlers = options.handlers;
   }
 
   #now(): Date {
@@ -109,9 +108,11 @@ export class KnowledgeJobs {
     readonly parameters: unknown;
     readonly subject?: string;
     readonly createdBy: string | null;
+    /** The transaction in which what it fills comes into being. */
+    readonly tx?: Database;
   }): Promise<string> {
     const handler = this.#handlers[job.kind];
-    const [row] = await this.#options.db
+    const [row] = await (job.tx ?? this.#options.db)
       .insert(knowledgeJobs)
       .values({
         kind: job.kind,
@@ -163,6 +164,15 @@ export class KnowledgeJobs {
       .from(knowledgeJobs)
       .where(and(eq(knowledgeJobs.id, job), inArray(knowledgeJobs.status, [...OPEN])));
     if (row !== undefined) await this.#aside(row, this.#endFailed(row, "file-needed-again"));
+    this.#wake();
+  }
+
+  /** Ends the job that fills `subject`, because a person says so. Its run hears of it with the next thing it sends. */
+  async stop(subject: string): Promise<void> {
+    await this.#options.db
+      .update(knowledgeJobs)
+      .set({ status: "done", endedAt: this.#now(), ...NO_LEASE })
+      .where(and(eq(knowledgeJobs.subject, subject), inArray(knowledgeJobs.status, [...OPEN])));
     this.#wake();
   }
 
@@ -273,6 +283,19 @@ export class KnowledgeJobs {
     const { answer, kept } = taken;
     if (kept !== undefined) await db.update(knowledgeJobs).set({ kept }).where(this.#mine(held));
     return answer;
+  }
+
+  /** What the run does next; a kind that has no such steps refuses to say. */
+  async next(held: HeldJob): Promise<object> {
+    const [job] = await this.#options.db
+      .select()
+      .from(knowledgeJobs)
+      .where(this.#mine(held))
+      .limit(1);
+    if (job === undefined) throw new KnowledgeRefused("lease-lost");
+    const next = await this.#handlers[job.kind].next?.(job);
+    if (next === undefined) throw new KnowledgeRefused("batch");
+    return next;
   }
 
   /** Stores batch `number`. One that is stored already changes nothing and is answered as the first time. */
@@ -450,9 +473,9 @@ export class KnowledgeJobs {
     reason: KnowledgeJobReason,
     expiredAt?: Date,
   ): Promise<void> {
-    await this.#handlers[job.kind].end(job, "failed", (tx) =>
-      this.#settle(tx, job, { status: "failed", reason, endedAt: this.#now() }, expiredAt),
-    );
+    const settled = (tx: Database) =>
+      this.#settle(tx, job, { status: "failed", reason, endedAt: this.#now() }, expiredAt);
+    await this.#handlers[job.kind].end(job, "failed", settled, reason);
     this.#options.log.warn({ job: job.id, kind: job.kind, reason }, "knowledge job failed");
   }
 

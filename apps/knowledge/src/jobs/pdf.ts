@@ -32,6 +32,7 @@ const LOST = {
   broken: "picture-unreadable",
   animated: "picture-animated",
   dimensions: "picture-too-large",
+  refused: "picture-refused",
 } as const satisfies Record<
   Extract<KnowledgePictureAnswer, { readonly lost: unknown }>["lost"],
   KnowledgeLost["code"]

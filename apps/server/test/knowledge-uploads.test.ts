@@ -22,7 +22,7 @@ const TOKEN = "knowledge-test-credential-0123456789";
 
 /** A server that listens, a container that has asked once, and an Expert. */
 async function world() {
-  const server = await startServer({ config: { knowledgeContainer: { token: TOKEN } } });
+  const server = await startServer({ config: { knowledgeContainer: { token: TOKEN, hosts: [] } } });
   const address = await server.app.listen({ host: "127.0.0.1", port: 0 });
   const headers = {
     authorization: `Bearer ${TOKEN}`,

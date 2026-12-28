@@ -29,7 +29,7 @@ const probe = (bytes: number, by: string | null = null, maxBytes = MAX) => ({
 
 /** A server that listens, with a container that has asked once. */
 async function connected() {
-  const server = await startServer({ config: { knowledgeContainer: { token: TOKEN } } });
+  const server = await startServer({ config: { knowledgeContainer: { token: TOKEN, hosts: [] } } });
   const address = await server.app.listen({ host: "127.0.0.1", port: 0 });
   const ask = (path: string, body?: object, lease?: string, signal?: AbortSignal) =>
     fetch(`${address}${path}`, {
@@ -115,7 +115,7 @@ test("a place is asked for first, and there is one in the whole install", async 
 });
 
 test("without a container there is no place", async () => {
-  const server = await startServer({ config: { knowledgeContainer: { token: TOKEN } } });
+  const server = await startServer({ config: { knowledgeContainer: { token: TOKEN, hosts: [] } } });
   await server.app.ready();
   expect(await server.app.knowledgeFiles.place(probe(1))).toEqual({
     none: "no-container",

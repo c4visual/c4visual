@@ -7,6 +7,7 @@ import {
   type KnowledgeLost,
   type KnowledgePage,
   type KnowledgeSource,
+  type KnowledgeSourceFacts,
   knowledgeDateWords,
   refKind,
 } from "@c4visual/api-contract";
@@ -650,7 +651,7 @@ function Removed() {
 function RemovePage(props: {
   readonly currentRef: string;
   readonly reading: KnowledgeReading;
-  readonly kind: "files" | "wiki" | undefined;
+  readonly kind: KnowledgeSourceFacts["kind"] | undefined;
   readonly page: KnowledgePage;
   readonly onRemoved: (page: string) => void;
 }) {

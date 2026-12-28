@@ -195,8 +195,7 @@ test("one request after the other, with the pause between their starts", async (
   await Promise.all([work("a", 100), work("b", 3000), work("c", 0)]);
   expect(order).toEqual(["a at 0", "b at 1000", "c at 4000"]);
   // From the last request on, not only from the next.
-  pace.atLeast(5000);
-  pace.atLeast(10);
+  pace.askedFor(5000);
   await work("d", 0);
   pace.rest(20_000);
   await Promise.all([work("e", 0), work("f", 0)]);

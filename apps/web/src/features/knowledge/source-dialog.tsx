@@ -3,7 +3,6 @@
  * comes in, and the "no" on AI has to be an answer somebody gave.
  */
 import {
-  KNOWLEDGE_BASES,
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
   type KnowledgeSource,
@@ -17,8 +16,9 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
-import { choiceClass, FieldError, fieldClass, LABEL } from "../edit/fields";
-import { factsOf, type KnowledgeAnswers, useKnowledgeWrites } from "./knowledge-data";
+import { FieldError, fieldClass } from "../edit/fields";
+import { factsOf, useKnowledgeWrites } from "./knowledge-data";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const LANGUAGES = ["de", "en"] as const;
 
@@ -39,6 +39,8 @@ export function SourceDialog(props: {
   readonly model: CompanyModel;
   readonly element: ElementKey;
   readonly source: KnowledgeSource | undefined;
+  /** Whether a dictionary may be named here: only for a system, and only one. */
+  readonly takesDictionary: boolean;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -50,11 +52,7 @@ export function SourceDialog(props: {
   const [facts, setFacts] = useState(
     () => (props.source === undefined ? undefined : factsOf(props.source)) ?? NEW,
   );
-  const [basis, setBasis] = useState<KnowledgeAnswers["basis"] | "">(
-    props.source?.details?.maintenance?.basis?.basis ?? "",
-  );
-  const [text, setText] = useState(props.source?.details?.maintenance?.basis?.text ?? "");
-  const [ai, setAi] = useState(props.source?.ai ?? false);
+  const [answers, setAnswers] = useState(() => answersOf(props.source));
   /** How often „Speichern“ was pressed: each time the first missing field gets the focus. */
   const [tried, setTried] = useState(0);
   const body = useRef<HTMLDivElement>(null);
@@ -62,6 +60,18 @@ export function SourceDialog(props: {
     if (tried > 0) body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
   }, [tried]);
   const set = (next: Partial<KnowledgeSourceFacts>) => setFacts((was) => ({ ...was, ...next }));
+  // A dictionary stays one, and no other source becomes one: what came in is stored in another way.
+  const kinds = KNOWLEDGE_SOURCE_KINDS.filter((kind) =>
+    props.source === undefined
+      ? kind !== "dictionary" || props.takesDictionary
+      : (kind === "dictionary") === (props.source.details?.kind === "dictionary"),
+  );
+  const choose = (kind: KnowledgeSourceFacts["kind"]) => {
+    const suggested = t("knowledge.dictionary.name");
+    if (kind === "dictionary" && facts.name.trim() === "") set({ kind, name: suggested });
+    else if (kind !== "dictionary" && facts.name === suggested) set({ kind, name: "" });
+    else set({ kind });
+  };
   const missing = (value: string) =>
     tried > 0 && value.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const busy = save.isPending;
@@ -70,14 +80,15 @@ export function SourceDialog(props: {
 
   const submit = () => {
     setTried((times) => times + 1);
-    if (facts.name.trim() === "" || basis === "" || text.trim() === "") return;
+    const given = givenAnswers(facts.kind, answers);
+    if (facts.name.trim() === "" || given === undefined) return;
     save.mutate(
       {
         ref: props.currentRef,
         element: props.element,
         source: stored,
         facts: { ...facts, name: facts.name.trim() },
-        answers: { basis, text: text.trim(), ai },
+        answers: given,
         onStep: setStored,
       },
       { onSuccess: props.onClose },
@@ -147,11 +158,11 @@ export function SourceDialog(props: {
                   disabled={busy || hasContent}
                   aria-describedby={hasContent ? `${id}-kind-help` : undefined}
                   onChange={(event) =>
-                    set({ kind: event.currentTarget.value as KnowledgeSourceFacts["kind"] })
+                    choose(event.currentTarget.value as KnowledgeSourceFacts["kind"])
                   }
                   className={fieldClass(undefined, "min-h-10 px-2")}
                 >
-                  {KNOWLEDGE_SOURCE_KINDS.map((kind) => (
+                  {kinds.map((kind) => (
                     <option key={kind} value={kind}>
                       {t(`knowledge.kind.${kind}`)}
                     </option>
@@ -241,71 +252,13 @@ export function SourceDialog(props: {
             )}
           </DialogSection>
           <DialogNote>{t("knowledge.dialog.everyone")}</DialogNote>
-          <DialogSection title={t("knowledge.dialog.basis")}>
-            <Field id={`${id}-basis`} label={t("knowledge.field.basis")}>
-              <select
-                id={`${id}-basis`}
-                value={basis}
-                disabled={busy}
-                aria-invalid={missing(basis) !== undefined}
-                aria-describedby={missing(basis) === undefined ? undefined : `${id}-basis-error`}
-                onChange={(event) =>
-                  setBasis(event.currentTarget.value as KnowledgeAnswers["basis"] | "")
-                }
-                className={fieldClass(missing(basis), "min-h-10 px-2")}
-              >
-                <option value="">{t("knowledge.choose")}</option>
-                {KNOWLEDGE_BASES.map((one) => (
-                  <option key={one} value={one}>
-                    {t(`knowledge.basis.${one}`)}
-                  </option>
-                ))}
-              </select>
-              <FieldError id={`${id}-basis-error`} text={missing(basis)} />
-            </Field>
-            <Field
-              id={`${id}-text`}
-              label={t("knowledge.field.basisText")}
-              help={t("knowledge.field.basisTextHelp")}
-            >
-              <textarea
-                id={`${id}-text`}
-                rows={2}
-                maxLength={2000}
-                value={text}
-                disabled={busy}
-                aria-invalid={missing(text) !== undefined}
-                aria-describedby={`${id}-text-help${missing(text) === undefined ? "" : ` ${id}-text-error`}`}
-                onChange={(event) => setText(event.currentTarget.value)}
-                className={fieldClass(missing(text), "px-2.5 py-2")}
-              />
-              <FieldError id={`${id}-text-error`} text={missing(text)} />
-            </Field>
-            <DialogNote>{t("knowledge.dialog.noAdvice")}</DialogNote>
-          </DialogSection>
-          <DialogSection title={t("knowledge.dialog.ai")}>
-            <div
-              role="radiogroup"
-              aria-label={t("knowledge.dialog.ai")}
-              aria-describedby={`${id}-ai-help`}
-              className="flex flex-wrap gap-2"
-            >
-              {[false, true].map((answer) => (
-                <label key={String(answer)} className={choiceClass(ai === answer)}>
-                  <input
-                    type="radio"
-                    name={`${id}-ai`}
-                    className="sr-only"
-                    checked={ai === answer}
-                    disabled={busy}
-                    onChange={() => setAi(answer)}
-                  />
-                  {t(answer ? "knowledge.ai.yes" : "knowledge.ai.no")}
-                </label>
-              ))}
-            </div>
-            <DialogNote id={`${id}-ai-help`}>{t("knowledge.dialog.aiHelp")}</DialogNote>
-          </DialogSection>
+          <KnowledgeQuestions
+            of={facts.kind}
+            answers={answers}
+            tried={tried > 0}
+            busy={busy}
+            onChange={setAnswers}
+          />
           {save.isError && (
             <DialogNote role="alert">
               {t(
@@ -326,27 +279,6 @@ export function SourceDialog(props: {
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field(props: {
-  readonly id: string;
-  readonly label: string;
-  readonly help?: string | undefined;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={props.id} className={LABEL}>
-        {props.label}
-      </label>
-      {props.children}
-      {props.help !== undefined && (
-        <span id={`${props.id}-help`} className="text-text-muted text-xs leading-[18px]">
-          {props.help}
-        </span>
-      )}
-    </div>
   );
 }
 

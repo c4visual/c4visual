@@ -104,6 +104,9 @@ export async function checkKnowledge(stack, { log = () => {} } = {}) {
     names.filter((name) => /^(?:C4V|POSTGRES|DATABASE|ANTHROPIC)/.test(name)).sort(),
     [
       "C4V_COMMIT",
+      "C4V_KNOWLEDGE_CONTACT",
+      "C4V_KNOWLEDGE_HOSTS",
+      "C4V_KNOWLEDGE_PROXY",
       "C4V_KNOWLEDGE_SERVER_URL",
       "C4V_KNOWLEDGE_TOKEN",
       "C4V_KNOWLEDGE_TOKEN_FILE",

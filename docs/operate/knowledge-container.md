@@ -98,11 +98,43 @@ it is not set up. What was brought in stays in both cases. The empty Docker netw
 - It may use as many as 256 processes. Its root file system is read-only and it keeps nothing between jobs, so it needs no disk but its image.
 - Add its memory to the host's: with a [minimum install](install.md#sizing) of 2 GB, plan 3 GB.
 
+## Read a wiki on the internet
+
+Off after the install: without a host in `.env` the container makes no connection to the internet. With one, Experts can fill a knowledge source of the kind
+wiki from its pages ([Knowledge sources](customization.md#knowledge-sources)).
+
+1. **Clear the rights first.** That everybody can read a page does not mean that the company may keep a copy. Read the site's terms or ask its operator. C4visual
+   gives no legal advice.
+2. **Name the hosts** in `.env`, exactly as they stand in the address, and start both containers again. When the pictures of the pages lie on another host, name that one, too:
+
+   ```ini
+   C4V_KNOWLEDGE_HOSTS=wiki.example.com, images.example.com
+   C4V_KNOWLEDGE_CONTACT=it@example.com
+   ```
+
+   ```sh
+   docker compose up -d
+   ```
+
+   There is no `*` and no setting in the app: only who has `.env` decides what is read. `C4V_KNOWLEDGE_CONTACT` is optional. It goes out with every request, so that the
+   operator of the site can write to you instead of shutting you out.
+3. **Behind a proxy** set `C4V_KNOWLEDGE_PROXY=http://proxy.example.com:3128`. The proxy has to refuse private addresses itself, because the container then no longer sees the address behind
+   a name. In [the firewall rule](#the-firewall-rule) the proxy goes into `ALLOWED`; so does a host with another port than 443. A proxy that opens TLS with a certificate of its
+   own needs your company's CA in this container: mount the PEM file read-only and name it in `NODE_EXTRA_CA_CERTS`, for the service `knowledge` as shown for the server under
+   [Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy). The certificate is always checked; no setting turns that off.
+
+**How it reads:** one site at a time in the whole install, one page after the other with at least a second in between, longer when the site asks for it; one that asks for more than two minutes is not read. 10,000 pages take three hours or more.
+It goes on in the background, survives restarts, and an Expert can stop it and let it go on. It has no login and sends no cookies. **What goes out** are the addresses of the pages, the name `C4visual` with its version and your
+contact address. The site's operator sees your address on the internet and what is read.
+
+**What stops it, and nobody can override:** a ban in the site's `robots.txt`; a reservation of rights that machines can read (`tdmrep.json`, the header or meta tag `tdm-reservation`, and
+marks that forbid use by an AI or a copy); and a check whether a person is reading. Then, and for a wiki behind a login or in your own network, a zip file with the pages is the way.
+
 ## Your own compose file or networks
 
 An upgrade does not need the new parts of `compose.yaml`. If you keep a compose file of your own, everything works as before without them. To use the container, copy
 from the release's `compose.yaml`: the service `knowledge`; the networks `knowledge` (with `internal: true`) and `knowledge-out`; and, for the service `c4visual`, the variables
-`C4V_KNOWLEDGE_TOKEN` and `C4V_KNOWLEDGE_TOKEN_FILE` and the lines `networks: [default, knowledge]`.
+`C4V_KNOWLEDGE_TOKEN`, `C4V_KNOWLEDGE_TOKEN_FILE` and `C4V_KNOWLEDGE_HOSTS` and the lines `networks: [default, knowledge]`.
 
 If a `compose.override.yaml` names networks for `c4visual`, Compose adds the server's own two, `default` and `knowledge`, to yours. The server still reaches everything it reached. But where it
 is in more than one ordinary network, Docker chooses the one its published port comes in through. So check `remoteAddress` in the log after the upgrade and, with
@@ -379,7 +411,10 @@ kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
 When the container had just asked the old server, it can take up to a minute until the page shows it as connected.
 
 It is a Deployment `c4visual-knowledge` with one pod and no Service. The pod meets the Pod Security Standard `restricted`, has no service account token and
-gets that one key of the Secret. Number of processes: the pod's own limit cannot be set here; it is `podPidsLimit` of the nodes' kubelet.
+gets that one key of the Secret, and the proxy when you set one. Number of processes: the pod's own limit cannot be set here; it is `podPidsLimit` of the nodes' kubelet.
+
+**To read a wiki on the internet**, set `C4V_KNOWLEDGE_HOSTS` (and `C4V_KNOWLEDGE_CONTACT`) in the ConfigMap `c4visual-config`, which both read. `C4V_KNOWLEDGE_PROXY` is a key of the Secret,
+because it may hold a password. [What it does](#read-a-wiki-on-the-internet).
 
 **Its NetworkPolicy** lets nothing in, and out only the cluster's DNS, the server and port 443 on public addresses (so also the cluster's API where that has a public address; the pod has no token for it). It works only where the network plugin of the cluster enforces
 policies: check that with a connection that must fail, for example to PostgreSQL:
@@ -424,6 +459,7 @@ outside, and reaches neither PostgreSQL nor the cluster's API nor port 80.
 | Not set up | The server has no credential: set `C4V_KNOWLEDGE_TOKEN` and start it again. A container that asks without the right credential is named there, too |
 | Not in touch yet, not reachable | `docker compose ps` and `docker compose logs knowledge`. Is `COMPOSE_PROFILES=knowledge` still in `.env`? A firewall rule between the two shows here as well |
 | Different versions | Upgrade both to the same version ([above](#upgrade-both-together)) |
+| Connected, but nothing is read from the internet | The dialog of the source names the reason. A host the container does not know: `C4V_KNOWLEDGE_HOSTS` differs between the two, start both again. A host that is not found: the DNS server, or [the firewall rule](#the-firewall-rule) |
 
 The server does not depend on the container: `/api/v1/health` stays `ok` without it. The container's own health check fails when its work stands still or it has no credential, not when the
 server is away.

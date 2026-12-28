@@ -14,6 +14,7 @@
 // --keep-image leaves the image for runs with --no-build (CI job e2e: every stack from one build).
 // apps/web/e2e/compose.oidc.yaml adds the mock OIDC provider on the port below --port
 // (default 3997), the server's IdP, so the suite signs in viewers, keyusers and experts via OIDC.
+// apps/web/e2e/compose.knowledge.yaml adds the knowledge container with an invented wiki (ADR-0053), for the suite only.
 // The stack comes from scripts/compose-stack.mjs, shared with scripts/docker-smoke.mjs. The HTML
 // report is apps/web/playwright-report. Needs Docker with Compose v2, Node 24+ and Playwright's
 // browsers (`pnpm --filter @c4visual/web exec playwright install chromium firefox webkit`); no shell, so it runs
@@ -44,6 +45,7 @@ export const DEFAULTS = { port: 3998, project: "c4visual-e2e", image: "c4visual:
 /** The compose file with the mock OIDC provider, layered over compose.yaml. */
 export const OIDC_COMPOSE_FILE = "apps/web/e2e/compose.oidc.yaml";
 export const INTERVIEW_COMPOSE_FILE = "apps/web/e2e/compose.interview.yaml";
+export const KNOWLEDGE_COMPOSE_FILE = "apps/web/e2e/compose.knowledge.yaml";
 export const INTERVIEW_TEST_KEY = "c4v-e2e-fictional-anthropic-key";
 
 /** Explicit fixture configuration, never an inherited API key or production endpoint setting. */
@@ -78,6 +80,41 @@ export const PUBLIC_DEMO_SETTINGS = {
 export const DEMO_SETTINGS = {
   C4V_LOCAL_ACCOUNTS: "true",
 };
+
+/** Switches the knowledge container on, with an invented wiki as the one site it may read (#662). Only the suite's own stack has it. */
+export function knowledgeSettings(project) {
+  return {
+    COMPOSE_PROFILES: "knowledge",
+    // Named as Compose names what it builds for one project, so `stack.remove` takes it, too.
+    C4V_KNOWLEDGE_IMAGE: `${project}-knowledge`,
+    C4V_KNOWLEDGE_TOKEN: randomBytes(32).toString("base64url"),
+    C4V_KNOWLEDGE_HOSTS: "wiki.example.com",
+  };
+}
+
+/** Bundles the container's program with the invented wiki (apps/knowledge/test/e2e) into the folder compose.knowledge.yaml builds from. */
+async function bundleKnowledge() {
+  const cwd = path.join(ROOT, "apps", "knowledge");
+  const vite = path.join(
+    path.dirname(createRequire(path.join(cwd, "package.json")).resolve("vite/package.json")),
+    "bin/vite.js",
+  );
+  // As the image has it, in this order (`pnpm build` there), and the start file beside it.
+  for (const args of [
+    [],
+    ["--mode", "health"],
+    ["--mode", "reader"],
+    ["--config", "test/e2e/vite.config.ts"],
+  ])
+    await run(
+      process.execPath,
+      [vite, "build", ...args, "--outDir", "dist/e2e", "--logLevel", "warn"],
+      {
+        cwd,
+        inherit: true,
+      },
+    );
+}
 
 /** Options before `--`; everything after it goes to `playwright test`. */
 export function parseArgs(argv) {
@@ -149,6 +186,8 @@ async function main(options) {
   // The scripted stand-in for the AI provider: the demo company's stacks have it too (#581).
   const standInAi = options.interviewMock || options.demo;
 
+  const hasKnowledge = !standInAi && !options.publicDemo;
+
   const stack = createStack({
     project: options.project,
     image: options.image,
@@ -157,13 +196,18 @@ async function main(options) {
     // A public demo refuses OIDC (ADR-0037): its stack is compose.yaml alone.
     files: options.publicDemo
       ? []
-      : [OIDC_COMPOSE_FILE, ...(standInAi ? [INTERVIEW_COMPOSE_FILE] : [])],
+      : [
+          OIDC_COMPOSE_FILE,
+          ...(standInAi ? [INTERVIEW_COMPOSE_FILE] : []),
+          ...(hasKnowledge ? [KNOWLEDGE_COMPOSE_FILE] : []),
+        ],
     env: options.publicDemo
       ? PUBLIC_DEMO_SETTINGS
       : {
           ...oidc.env,
           ...(standInAi ? interviewMockSettings(options.port) : {}),
           ...(options.demo ? DEMO_SETTINGS : {}),
+          ...(hasKnowledge ? knowledgeSettings(options.project) : {}),
         },
   });
 
@@ -178,6 +222,10 @@ async function main(options) {
       await stack.compose(["build", "mock-oidc", ...(standInAi ? ["mock-anthropic"] : [])], {
         inherit: true,
       });
+    }
+    if (hasKnowledge) {
+      await bundleKnowledge();
+      await stack.compose(["build", "knowledge"], { inherit: true });
     }
     await stack.hashAdmin();
 

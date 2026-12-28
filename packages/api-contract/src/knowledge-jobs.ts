@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KNOWLEDGE_BATCH_LIMITS, KnowledgeLost } from "./knowledge";
+import { KnowledgeSiteParameters } from "./knowledge-site";
 import { PictureHash } from "./pictures";
 
 // What the knowledge container and the server say to each other (ADR-0053 §3). The container asks, the server
@@ -12,6 +13,7 @@ export const KNOWLEDGE_JOBS_PREFIX = "/internal/knowledge";
 export const KNOWLEDGE_JOBS_PATHS = {
   wait: `${KNOWLEDGE_JOBS_PREFIX}/jobs/wait`,
   renew: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/renew`,
+  next: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/next`,
   /** The one request that is a GET: the file that passes through, as raw bytes, once. */
   input: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/input`,
   picture: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/pictures`,
@@ -51,7 +53,7 @@ export const KnowledgeLane = z.enum(KNOWLEDGE_LANES);
 
 export type KnowledgeLane = z.infer<typeof KnowledgeLane>;
 
-export const KNOWLEDGE_JOB_KINDS = ["self-test", "file"] as const;
+export const KNOWLEDGE_JOB_KINDS = ["self-test", "file", "site-look", "site"] as const;
 
 export const KnowledgeJobKind = z.enum(KNOWLEDGE_JOB_KINDS);
 
@@ -73,8 +75,11 @@ export const SelfTestBatch = z.strictObject({
 
 export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
 
-/** What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. */
-export const KNOWLEDGE_FILE_READERS = ["probe", "pdf"] as const;
+/**
+ * What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. `dictionary` reads the list of
+ * tables and columns of a system (`DictionaryBatch`).
+ */
+export const KNOWLEDGE_FILE_READERS = ["probe", "dictionary", "pdf"] as const;
 
 const fileBytes = z
   .int()
@@ -84,6 +89,7 @@ const fileBytes = z
 /** A file somebody uploads, on its way through the server into a process of its own in the container. Each reader may have fields of its own. */
 export const FileJobParameters = z.discriminatedUnion("reader", [
   z.strictObject({ reader: z.literal("probe"), bytes: fileBytes }),
+  z.strictObject({ reader: z.literal("dictionary"), bytes: fileBytes }),
   z.strictObject({
     reader: z.literal("pdf"),
     bytes: fileBytes,
@@ -140,6 +146,10 @@ export const PdfBatch = z.union([
 ]);
 
 export type PdfBatch = z.infer<typeof PdfBatch>;
+/** The reading of a site; `hasRead`: a run before this one has read pages of it. */
+export const SiteJobParameters = KnowledgeSiteParameters.extend({ hasRead: z.boolean() });
+
+export type SiteJobParameters = z.infer<typeof SiteJobParameters>;
 
 export const WaitForJobRequest = z.strictObject({ lane: KnowledgeLane });
 
@@ -151,6 +161,8 @@ export const KnowledgeJobOffer = z.object({
   job: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("self-test"), parameters: SelfTestParameters }),
     z.object({ kind: z.literal("file"), parameters: FileJobParameters }),
+    z.object({ kind: z.literal("site-look"), parameters: KnowledgeSiteParameters }),
+    z.object({ kind: z.literal("site"), parameters: SiteJobParameters }),
   ]),
 });
 
@@ -164,7 +176,13 @@ export const KnowledgeBatchParams = z.strictObject({
 });
 
 /** Why the server kept no picture; the job goes on without it. */
-export const KNOWLEDGE_PICTURE_LOSSES = ["type", "broken", "animated", "dimensions"] as const;
+export const KNOWLEDGE_PICTURE_LOSSES = [
+  "type",
+  "broken",
+  "animated",
+  "dimensions",
+  "refused",
+] as const;
 
 export const KnowledgePictureAnswer = z.union([
   z.object({ hash: PictureHash }),

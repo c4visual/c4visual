@@ -126,7 +126,7 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl, engine, bpmn, context-pack, markdown |
 | `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint; serves the SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack, markdown |
 | `apps/cli` | The `c4visual` command line, on a folder or a git ref | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract, context-pack |
-| `apps/knowledge` | The optional second container (ADR-0053): does the server's jobs, reads foreign files | api-contract, import, markdown |
+| `apps/knowledge` | The optional second container (ADR-0053): does the server's jobs, reads foreign files and sites | api-contract, import, markdown |
 | `apps/docs` | The documentation site (VitePress), also `/help` | diagram-ui (theme CSS only) |
 | `apps/vscode` | VS Code extension: language server and preview | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 

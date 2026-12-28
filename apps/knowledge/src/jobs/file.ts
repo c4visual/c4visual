@@ -1,4 +1,4 @@
-import { type FileJobParameters, ProbeBatch } from "@c4visual/api-contract";
+import { DictionaryBatch, type FileJobParameters, ProbeBatch } from "@c4visual/api-contract";
 import { NotRead, readFileApart } from "../reading/read-file";
 import type { JobContext } from "./job";
 import { pdfParts } from "./pdf";
@@ -9,6 +9,11 @@ const PARTS: Readonly<
 > = {
   probe: (context) => async (value) => {
     const batch = ProbeBatch.safeParse(value);
+    if (!batch.success) throw new NotRead("error");
+    await context.batch(batch.data);
+  },
+  dictionary: (context) => async (value) => {
+    const batch = DictionaryBatch.safeParse(value);
     if (!batch.success) throw new NotRead("error");
     await context.batch(batch.data);
   },
