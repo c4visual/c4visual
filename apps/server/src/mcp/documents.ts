@@ -15,11 +15,21 @@ export interface McpDocuments {
 }
 
 /**
+ * Where the web app shows the version `ref`: `<C4V_PUBLIC_URL>/r/<ref>`. Every address the MCP tools answer starts with it. The slashes at the
+ * end go in a loop, since `/\/+$/` takes quadratic time on many of them.
+ */
+export function refPageUrl(publicUrl: string, ref: string): string {
+  let end = publicUrl.length;
+  while (publicUrl[end - 1] === "/") end -= 1;
+  return `${publicUrl.slice(0, end)}/r/${encodeURIComponent(ref)}`;
+}
+
+/**
  * The page of a document or a process in the web app, in the version `ref` (a ref name or a commit id, URL-encoded as the web app's
  * router does): `/r/<ref>/e/documents/<key>`, `/r/<ref>/process/<id>?step=<step>`.
  */
 export function appPageUrl(publicUrl: string, ref: string, key: string, step?: string): string {
-  const base = `${publicUrl.replace(/\/+$/, "")}/r/${encodeURIComponent(ref)}`;
+  const base = refPageUrl(publicUrl, ref);
   if (!key.startsWith("process:")) return `${base}/e/documents/${encodeURIComponent(key)}`;
   const page = `${base}/process/${encodeURIComponent(key.slice("process:".length))}`;
   return step === undefined ? page : `${page}?step=${encodeURIComponent(step)}`;

@@ -303,7 +303,7 @@ describe("what never leaves", () => {
 });
 
 test("the pages of a document and a process, as the web app writes their addresses", () => {
-  const url = "https://c4.example.com/base/";
+  const url = "https://c4.example.com/base//";
   expect(appPageUrl(url, "scenario/erp-2027", "document:einkauf.bestellen")).toBe(
     "https://c4.example.com/base/r/scenario%2Ferp-2027/e/documents/document%3Aeinkauf.bestellen",
   );
