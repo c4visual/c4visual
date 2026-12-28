@@ -95,6 +95,19 @@ eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Do
 - Er darf bis zu 256 Prozesse haben. Sein Root-Dateisystem ist schreibgeschützt, und er behält zwischen den Aufträgen nichts; Platz braucht nur sein Image.
 - Rechnen Sie seinen Speicher zu dem des Hosts dazu: bei einer [Mindestinstallation](install.md#dimensionierung) mit 2 GB also 3 GB.
 
+## Eigene Compose-Datei oder eigene Netze
+
+Eine Aktualisierung braucht die neuen Teile von `compose.yaml` nicht. Wenn Sie eine eigene Compose-Datei pflegen, funktioniert ohne sie alles wie bisher. Für den Container übernehmen
+Sie aus der `compose.yaml` des Release: den Dienst `knowledge`; die Netze `knowledge` (mit `internal: true`) und `knowledge-out`; und für den Dienst `c4visual` die Variablen
+`C4V_KNOWLEDGE_TOKEN` und `C4V_KNOWLEDGE_TOKEN_FILE` sowie die Zeilen `networks: [default, knowledge]`.
+
+Nennt eine `compose.override.yaml` Netze für `c4visual`, ergänzt Compose die beiden des Servers, `default` und `knowledge`, um Ihre. Der Server erreicht weiterhin alles, was er erreicht hat. Ist er
+aber in mehr als einem gewöhnlichen Netz, wählt Docker, über welches sein veröffentlichter Port hereinkommt. Prüfen Sie deshalb nach der Aktualisierung `remoteAddress` im Log, und nennen Sie, wenn
+`C4V_TRUST_PROXY` gesetzt ist, das Gateway, das dort wirklich steht, oder machen Sie Ihr anderes Netz `internal`, wenn niemand darüber hinaus muss.
+
+Was immer Sie ändern: `C4V_TRUST_PROXY` nennt nur Ihren Reverse Proxy, nie einen weiten Bereich, in dem eines der Netze des Containers liegt. Sonst könnte der Container Client-Adressen
+erfinden.
+
 ## Hosts ohne Internet
 
 Für hochgeladene Dateien braucht der Container kein Internet. Bringen Sie die Images so auf den Host wie die anderen:
@@ -331,8 +344,8 @@ Auf Unraid gehören die Optionen ab `--init` in *Extra Parameters* der Vorlage (
 Die beiden Netze tragen die Namen, nach denen [die Firewall-Regel](#die-firewall-regel) sucht. Auf einer Plattform ohne systemd, wie Unraid, passt Schritt 3 dort nicht:
 Lassen Sie das Skript beim eigenen Start der Plattform laufen, vor ihren Containern. Das haben wir nicht ausprobiert.
 
-**Aktualisieren Sie beide zusammen,** auch wenn ein Werkzeug die Aktualisierungen einzeln anbietet. Zwischen den beiden geht nichts verloren: Der Server gibt dem Container mit der anderen
-Version keine Aufträge, bis beide gleich sind.
+**Aktualisieren Sie beide zusammen,** auch wenn ein Werkzeug die Aktualisierungen einzeln anbietet. Dazwischen zeigt die Seite in der Administration „Verschiedene Versionen“ mit
+beiden Nummern. Das ist normal, und es geht nichts verloren: Die Aufträge warten, bis beide gleich sind, danach gehen sie weiter.
 
 ## Kubernetes
 
@@ -403,7 +416,7 @@ PostgreSQL noch die API des Clusters noch Port 80.
 |---|---|
 | Nicht eingerichtet | Dem Server fehlen die Zugangsdaten: Setzen Sie `C4V_KNOWLEDGE_TOKEN`, und starten Sie ihn neu. Ein Container, der ohne die richtigen Zugangsdaten fragt, wird dort ebenfalls genannt |
 | Noch nicht gemeldet, nicht erreichbar | `docker compose ps` und `docker compose logs knowledge`. Steht `COMPOSE_PROFILES=knowledge` noch in `.env`? Auch eine Firewall-Regel zwischen beiden zeigt sich hier |
-| Andere Version | Bringen Sie beide auf dieselbe Version ([oben](#beide-zusammen-aktualisieren)) |
+| Verschiedene Versionen | Bringen Sie beide auf dieselbe Version ([oben](#beide-zusammen-aktualisieren)) |
 
 Der Server hängt nicht vom Container ab: `/api/v1/health` bleibt ohne ihn `ok`. Die eigene Zustandsprüfung des Containers schlägt fehl, wenn seine Arbeit stillsteht oder er keine Zugangsdaten hat, nicht, wenn
 der Server weg ist.

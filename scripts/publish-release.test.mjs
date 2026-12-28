@@ -1,6 +1,6 @@
 // The publisher of a release against a stand-in for Docker, the registry, cosign and GitHub: no test starts
-// a container or contacts a service. The literal commands below are those the workflow's bash sent for
-// v0.6.1, whose release had the server's image alone; a dry run executes only a part of them, so the rest is
+// a container or contacts a service. The literal commands below are those the publisher sent for
+// v0.6.2, whose release had the server's image alone; a dry run executes only a part of them, so the rest is
 // held here. A release with a second image is held to the same list, extended by that image.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -334,7 +334,7 @@ const LATEST = [
 ];
 
 describe("publish", () => {
-  test("sends exactly the commands of v0.6.1: digest, compare, sign, tag, compare, release", async () => {
+  test("sends exactly the commands of v0.6.2: digest, compare, sign, tag, compare, release", async () => {
     const release = world();
     await release.publish();
     expect(release.calls).toEqual(PUBLISH);
@@ -545,7 +545,7 @@ describe("latest", () => {
   };
   const named = (release) => release.refs.get(`${NAME}:latest`).toString();
 
-  test("sends exactly the commands of v0.6.1 and names the signed digest", async () => {
+  test("sends exactly the commands of v0.6.2 and names the signed digest", async () => {
     const release = published();
     expect(await release.latest()).toEqual({ server: "move" });
     expect(release.calls).toEqual(LATEST);

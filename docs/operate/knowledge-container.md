@@ -98,6 +98,19 @@ it is not set up. What was brought in stays in both cases. The empty Docker netw
 - It may use as many as 256 processes. Its root file system is read-only and it keeps nothing between jobs, so it needs no disk but its image.
 - Add its memory to the host's: with a [minimum install](install.md#sizing) of 2 GB, plan 3 GB.
 
+## Your own compose file or networks
+
+An upgrade does not need the new parts of `compose.yaml`. If you keep a compose file of your own, everything works as before without them. To use the container, copy
+from the release's `compose.yaml`: the service `knowledge`; the networks `knowledge` (with `internal: true`) and `knowledge-out`; and, for the service `c4visual`, the variables
+`C4V_KNOWLEDGE_TOKEN` and `C4V_KNOWLEDGE_TOKEN_FILE` and the lines `networks: [default, knowledge]`.
+
+If a `compose.override.yaml` names networks for `c4visual`, Compose adds the server's own two, `default` and `knowledge`, to yours. The server still reaches everything it reached. But where it
+is in more than one ordinary network, Docker chooses the one its published port comes in through. So check `remoteAddress` in the log after the upgrade and, with
+`C4V_TRUST_PROXY` set, name the gateway that really shows there, or make your other network `internal` when nothing needs to get out through it.
+
+Whatever you change: `C4V_TRUST_PROXY` names your reverse proxy only, never a wide range that holds one of the container's networks. Otherwise the container could invent client
+addresses.
+
 ## Hosts without internet
 
 The container needs no internet for uploaded files. Bring the images to the host as you do with the others:
@@ -336,8 +349,8 @@ On Unraid the options from `--init` on belong into *Extra Parameters* of the tem
 is mapped. The two networks carry the names that [the firewall rule](#the-firewall-rule) looks for. On a platform without systemd, such as Unraid, step 3 there does not
 fit: let the script run at the platform's own start, before its containers. We have not tried that.
 
-**Update both together,** also where a tool offers the updates one by one. Between the two updates nothing is lost: the server gives the container of the other
-version no work until both are the same.
+**Update both together,** also where a tool offers the updates one by one. In between, the page in the administration shows „Different versions“ („Verschiedene Versionen“) with
+both numbers. That is normal and nothing is lost: the jobs wait until both are the same, then they go on.
 
 ## Kubernetes
 
@@ -408,7 +421,7 @@ outside, and reaches neither PostgreSQL nor the cluster's API nor port 80.
 |---|---|
 | Not set up | The server has no credential: set `C4V_KNOWLEDGE_TOKEN` and start it again. A container that asks without the right credential is named there, too |
 | Not in touch yet, not reachable | `docker compose ps` and `docker compose logs knowledge`. Is `COMPOSE_PROFILES=knowledge` still in `.env`? A firewall rule between the two shows here as well |
-| Another version | Upgrade both to the same version ([above](#upgrade-both-together)) |
+| Different versions | Upgrade both to the same version ([above](#upgrade-both-together)) |
 
 The server does not depend on the container: `/api/v1/health` stays `ok` without it. The container's own health check fails when its work stands still or it has no credential, not when the
 server is away.

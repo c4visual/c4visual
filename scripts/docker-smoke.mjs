@@ -201,6 +201,48 @@ async function mainDiagnostics(cookie) {
   return diagnostics.json.diagnostics.map((d) => `${d.severity} ${d.code}`).sort();
 }
 
+/** How often {@link checkPublishedPort} starts the container: one wrong start in seven would show with 95 %. */
+const PORT_STARTS = 20;
+
+/**
+ * The server is in two networks, and `C4V_TRUST_PROXY` names the gateway of `default`. With a second ordinary
+ * network Docker let the port come in through that one now and then (Engine 29.10: 7 of 50 starts), so the
+ * service is started many times, with a small program in place of the server that says who asked and where its
+ * own way out leads.
+ */
+async function checkPublishedPort() {
+  const name = `${stack.project}-port`;
+  const program = `
+    const [, , hex] = require("node:fs").readFileSync("/proc/net/route", "utf8").split("\\n")
+      .map((line) => line.split("\\t")).find((parts) => parts[1] === "00000000");
+    const way = hex.match(/../g).reverse().map((part) => parseInt(part, 16)).join(".");
+    require("node:http").createServer((request, response) =>
+      response.end(JSON.stringify([request.socket.remoteAddress.replace("::ffff:", ""), way])),
+    ).listen(3000);`;
+  const service = ["--detach", "--no-deps", "--service-ports", "--name", name, "c4visual"];
+  const seen = new Set();
+  let gateway;
+  for (let start = 0; start < PORT_STARTS; start++) {
+    await compose(["run", ...service, "node", "-e", program], { quiet: true });
+    try {
+      gateway ??= await defaultGateway(stack.project);
+      let answer;
+      for (let tries = 0; answer === undefined && tries < 50; tries++) {
+        answer = await fetch(base)
+          .then((response) => response.text())
+          .catch(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      }
+      seen.add(answer);
+    } finally {
+      await run("docker", ["rm", "--force", name]);
+    }
+  }
+  check(
+    seen.size === 1 && seen.has(JSON.stringify([gateway, gateway])),
+    `the port comes in and the server goes out through the network default, ${PORT_STARTS} starts out of ${PORT_STARTS} (${[...seen].join(" ")})`,
+  );
+}
+
 async function waitHealthy() {
   await stack.up({ timeout: 180 });
   const health = await request("GET", "/api/v1/health");
@@ -1777,15 +1819,21 @@ async function forgetDocument() {
     DELETE FROM document_approvals WHERE document = '${FORGOTTEN}';`);
 }
 
+/** The gateway of the project's network `default`, as the install guide asks for it. */
+async function defaultGateway(project) {
+  const format = "{{(index .IPAM.Config 0).Gateway}}";
+  const args = ["network", "inspect", `${project}_default`, "--format", format];
+  const gateway = (await run("docker", args)).stdout.toString("utf8").trim();
+  check(/^[\d.]+$/.test(gateway), `the network default has the gateway ${gateway}`);
+  return gateway;
+}
+
 /**
  * `C4V_TRUST_PROXY` as the install guide sets it behind a reverse proxy on the same host: the gateway of the
  * project's network `default`. The server takes it at its next start.
  */
 async function trustGateway({ project, envFile }) {
-  const format = "{{(index .IPAM.Config 0).Gateway}}";
-  const args = ["network", "inspect", `${project}_default`, "--format", format];
-  const gateway = (await run("docker", args)).stdout.toString("utf8").trim();
-  check(/^[\d.]+$/.test(gateway), `the network default has the gateway ${gateway}`);
+  const gateway = await defaultGateway(project);
   appendFileSync(envFile, `C4V_TRUST_PROXY=${gateway}\n`);
 }
 
@@ -2227,6 +2275,7 @@ async function main(options) {
     // Fresh volumes: a stack left over by --keep or an interrupted run keeps PostgreSQL
     // initialised with that run's password, which this run's new env file no longer holds.
     await stack.down();
+    await checkPublishedPort();
     console.log(`Starting compose project ${stack.project} on ${stack.publicUrl} ...`);
     await waitHealthy();
     await checkWebApp();

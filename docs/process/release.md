@@ -438,7 +438,8 @@ transaction, so stop, inspect the exact digest and report what was written befor
   release. Re-run the failed publishing job once the cause is
   gone; it copies the same digests again (no change) and signs them again.
 - **Between the two version tags:** the knowledge image has its version tag, the server's has none, and there is no
-  release. Nobody gets that image yet: installs name it with the server's version. **Re-run the failed job.** It accepts the
+  release. Whoever pulls that image by hand in the meantime has a new container beside an old server. That does no harm, because the server gives a container of
+  another version no jobs and says so on its page. **Re-run the failed job.** It accepts the
   tag that is there, because it names this run's digest, writes the same bytes again and goes on with the
   server's.
 - **After both version tags** (`gh release create` failed): both images are out, the release is missing. Re-run the failed
@@ -450,6 +451,13 @@ transaction, so stop, inspect the exact digest and report what was written befor
   [`latest`](#the-image-tag-latest) of both images, and upload the release's own `.vsix` on the
   [publisher management page](https://marketplace.visualstudio.com/manage) (the extension → *Update*). The same after a release that
   was created by hand.
+
+**What a re-run attaches belongs to the tags it finds.** Before it writes, the job checks all of it again: the files against `SHA256SUMS`, which covers
+`BUILD-METADATA.json` with the commit and both digest files; that the git tag still names that commit, with green CI and Images on it; and that each version tag
+names the digest in its file. Then it signs both digests and `SHA256SUMS` anew, so the release has the signatures of the attempt that created it.
+
+**The VS Code extension** is published only after a green publisher, so no re-run of the publisher meets a published one. A re-run of its own job takes a version that the
+Marketplace already has as a success.
 
 **Always *Re-run failed jobs*, never *Re-run all jobs*.** The failed job takes the archives of the first attempt, which
 the artifact `release-preparation` keeps for seven days. A new build has other bytes, and the publisher refuses them as soon as one version
