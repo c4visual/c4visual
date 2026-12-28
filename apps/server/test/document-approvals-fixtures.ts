@@ -62,6 +62,7 @@ export function useApprovals() {
 
 interface StartOptions {
   readonly settleMs?: number;
+  readonly retryAfterMs?: readonly number[];
   readonly runner?: GitRunner;
 }
 
@@ -75,7 +76,13 @@ async function started(
   );
   const server = await startServer({
     config: { repoPath },
-    deps: { workspace, documentApprovals: { settleMs: options.settleMs ?? 0 } },
+    deps: {
+      workspace,
+      documentApprovals: {
+        settleMs: options.settleMs ?? 0,
+        ...(options.retryAfterMs === undefined ? {} : { retryAfterMs: options.retryAfterMs }),
+      },
+    },
   });
   await server.app.ready();
   await server.app.documentApprovals.sweep();

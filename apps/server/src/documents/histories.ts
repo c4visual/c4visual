@@ -79,7 +79,7 @@ export class Histories {
     if (this.main?.head === head) this.main.reading = undefined;
   }
 
-  /** As after a restart: for tests. */
+  /** Reads every history anew, as after a restart. */
   clear(): void {
     for (const cache of [this.kept, this.beside]) cache.clear();
     if (this.main !== undefined) this.main.reading = undefined;
