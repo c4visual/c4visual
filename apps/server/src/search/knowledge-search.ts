@@ -439,16 +439,7 @@ export class KnowledgeSearch {
     element: ElementKey | undefined,
     limit: number,
   ): Promise<KnowledgeSearchResponse["documents"]> {
-    const { model } = main.result;
-    const steps = new Set(
-      element === undefined
-        ? []
-        : documentsOfSystemSteps(model, element).map(({ document }) => document),
-    );
-    const isIn = (key: DocumentKey) => {
-      const document = model.elements[key] as ModelDocument;
-      return element === undefined || steps.has(key) || isAbout(model, document, element);
-    };
+    const isIn = isNearSystem(main.result.model, element);
     const documents = new Map(
       [...documentsOf(main)].flatMap(([owner, { keys, name }]) => {
         const some = keys.filter(isIn);
@@ -639,6 +630,16 @@ function byTurns(
 
 /** Whether one is the other, or a module below it: `element:erp.pps` and `element:erp`, whatever the model says today. */
 const isNear = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+
+/** Whether a document of `model` describes `element`, or a step that runs in it; every one without an element. */
+export function isNearSystem(
+  model: CompanyModel,
+  element: ElementKey | undefined,
+): (key: DocumentKey) => boolean {
+  if (element === undefined) return () => true;
+  const steps = new Set(documentsOfSystemSteps(model, element).map(({ document }) => document));
+  return (key) => steps.has(key) || isAbout(model, model.elements[key] as ModelDocument, element);
+}
 
 /** Whether a document describes the system, one of its modules or an interface of it. */
 function isAbout(model: CompanyModel, { describes }: ModelDocument, element: ElementKey): boolean {

@@ -74,7 +74,7 @@ export interface McpRouteDependencies {
   readonly approvals: McpDocuments["approvals"];
   readonly readerReports: McpDocuments["reports"];
   /** Knowledge sources and dictionaries (ADR-0053). */
-  readonly knowledge: McpKnowledgeDependencies["sources"];
+  readonly knowledge: Pick<McpKnowledgeDependencies, "sources" | "search" | "documents">;
 }
 
 /**
@@ -119,9 +119,13 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDependenci
           reports: deps.valueStreamReports,
           documents,
           knowledge: {
-            sources: deps.knowledge,
+            ...deps.knowledge,
+            models,
             publicUrl,
             isDemo: (ref) => isOfDemo(ref, deps),
+            isGone: () => request.raw.socket?.destroyed === true,
+            onTimeout: (error) =>
+              request.log.warn({ err: error }, "a search of an mcp client took too long"),
           },
           locale,
           onError: (error, tool) => request.log.error({ err: error, tool }, "mcp tool failed"),
