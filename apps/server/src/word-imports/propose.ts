@@ -152,11 +152,7 @@ async function proposeGroup(
 
   /** What the files change on the target, or on the open proposal, as the documents are there. */
   const prepare = async (there: CompiledFiles) => {
-    const names = new FreeNames(
-      [compiled, there],
-      await openDocuments(deps.db, target),
-      folderLocale,
-    );
+    const names = new FreeNames([compiled, there], await openDocuments(deps, target), folderLocale);
     const planned = group.rows.map((row) => ({
       row,
       ...plannedDocument(row, there.result.model, names),
