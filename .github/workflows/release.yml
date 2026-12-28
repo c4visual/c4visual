@@ -1,4 +1,6 @@
 name: Release
+# Without it GitHub shows the last commit's title, which says nothing about the release.
+run-name: ${{ github.event_name == 'push' && format('Publish {0}', github.ref_name) || format('Rehearsal on {0}, publishes nothing', github.ref_name) }}
 
 # A manual run ALWAYS rehearses: no login at ghcr.io, no write outside its own job, no release, OIDC or
 # signature request. It publishes to a throwaway registry inside the job instead. Only a real
