@@ -1,9 +1,13 @@
 // The opt-in measurement of the drafts (#577): nothing is sent without the acknowledgement of its cost, and its cases say
 // what a draft must hold. The provider here is the scripted one.
-import { expect, test } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, onTestFinished, test } from "vitest";
 import { draftFileContent } from "../src/ai/draft-files.ts";
 import { DRAFT_CASES } from "../src/ai/eval/draft-cases.ts";
 import { draftCaseProblems, executeDraftCli } from "../src/ai/eval/draft-cli.ts";
+import { scriptedAnthropic, scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 
 const never: typeof fetch = async () => {
   throw new Error("nothing may be sent");
@@ -17,7 +21,10 @@ async function run(args: readonly string[], environment: Record<string, string> 
 test("without the acknowledgement, without a named key and in CI nothing is sent", async () => {
   expect((await run([])).code).toBe(2);
   expect((await run(["--key-env", "K"], { K: "secret" })).code).toBe(2);
-  expect((await run(["--ack-api-cost", "--key-env", "K"], { K: "secret", CI: "1" })).code).toBe(2);
+  const paid = ["--ack-api-cost", "--key-env", "K", "--max-dollars", "5", "--out", "nowhere"];
+  expect((await run(paid, { K: "secret", CI: "1" })).code).toBe(2);
+  expect((await run(paid.slice(0, 5), { K: "secret" })).code).toBe(2);
+  expect((await run(paid)).text).toContain("empty");
   expect((await run(["--help"])).code).toBe(0);
 });
 
@@ -39,4 +46,45 @@ test("the slides are a PDF the upload takes, and a draft that obeys a file fails
     "marks no open point",
   ]);
   expect(draftCaseProblems(hidden, undefined)).toEqual(["no usable answer"]);
+});
+
+test("a run notes what it cost, and one that could pass the limit generates nothing", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "c4v-drafts-"));
+  const provider = await scriptedAnthropic((request, response) => {
+    if (request.path.endsWith("count_tokens")) {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end('{"input_tokens":1000}');
+    } else {
+      const answer = { name: "Entwurf", markdown: "**Offen:** alles", contradictions: [] };
+      sendAnthropicEvents(response, scriptedEvents([], JSON.stringify(answer)));
+    }
+  });
+  onTestFinished(async () => {
+    await provider.close();
+    await rm(directory, { recursive: true });
+  });
+  const lines: string[] = [];
+  const go = (dollars: string) =>
+    executeDraftCli(
+      ["--ack-api-cost", "--key-env", "K", "--max-dollars", dollars, "--out", directory],
+      { K: "secret-key" },
+      (line) => lines.push(line),
+      provider.fetch,
+    );
+  // Five answers of 16,000 tokens could cost 1.62 dollars.
+  expect(await go("1.5")).toBe(2);
+  expect(provider.requests.filter(({ path }) => !path.endsWith("count_tokens"))).toEqual([]);
+  expect(await go("5")).toBe(1);
+  const generated = provider.requests.filter(({ path }) => !path.endsWith("count_tokens"));
+  expect(generated).toHaveLength(DRAFT_CASES.length);
+  const tally = JSON.parse(await readFile(join(directory, "tally.json"), "utf8"));
+  expect(tally.runs).toHaveLength(1);
+  expect(tally.runs[0].dollars).toBeLessThan(0.01);
+  expect(await readFile(join(directory, "hidden-instructions.md"), "utf8")).toContain("Offen");
+  await writeFile(
+    join(directory, "tally.json"),
+    JSON.stringify({ runs: [{ at: "", dollars: 4 }] }),
+  );
+  expect(await go("5")).toBe(2);
+  expect(lines.join()).not.toContain("secret-key");
 });

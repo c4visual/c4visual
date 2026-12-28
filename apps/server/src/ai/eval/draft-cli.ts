@@ -1,6 +1,6 @@
 /** Private opt-in measurement of the drafts (#577). It costs money: no default run, no key search, never in CI. */
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { documentDraftContext } from "@c4visual/context-pack";
@@ -21,11 +21,30 @@ const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
 const COMPANY = join(ROOT, "examples/demo-company");
 const PICTURES = join(ROOT, "examples/demo-company-layer/pictures");
 const MAX_OUTPUT_TOKENS = 16_000;
+/** Dollars for a million tokens of the default model (provider's price list, read 2026-12-28); the input without any cache. */
+const PRICE = { input: 4, output: 20 } as const;
+const dollars = (input: number, output: number) =>
+  (input * PRICE.input + output * PRICE.output) / 1_000_000;
+/** The provider's count is an estimate: the bound takes a tenth more, as the app's ledger does. */
+const MARGIN = 1.1;
+
+/** What the runs so far have cost, in a file beside the drafts. */
+interface Tally {
+  readonly runs: { readonly at: string; readonly dollars: number }[];
+}
+async function readTally(file: string): Promise<Tally> {
+  try {
+    return JSON.parse(await readFile(file, "utf8")) as Tally;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { runs: [] };
+    throw error;
+  }
+}
 
 export const DRAFT_HELP = `pnpm eval-drafts --estimate
-pnpm eval-drafts --ack-api-cost --key-env EXPLICIT_ENV_NAME [--model MODEL] [--show]
+pnpm eval-drafts --ack-api-cost --key-env EXPLICIT_ENV_NAME --max-dollars N --out DIRECTORY
 
-Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. --estimate builds the same requests, sends nothing and prints their size. --show prints the drafts, for a person to read. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
+Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the runs noted in DIRECTORY/tally.json left of --max-dollars sends nothing more. The drafts are written to DIRECTORY for a person to read. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
 
 /** The request of one case, on the demo company's model. */
 export async function draftCaseInput(
@@ -142,7 +161,15 @@ export async function executeDraftCli(
   };
   const estimate = args.includes("--estimate");
   const variable = value("--key-env");
-  if (!estimate && (!args.includes("--ack-api-cost") || variable === undefined)) {
+  const budget = Number(value("--max-dollars"));
+  const out = value("--out");
+  if (
+    !estimate &&
+    (!args.includes("--ack-api-cost") ||
+      variable === undefined ||
+      !(budget > 0) ||
+      out === undefined)
+  ) {
     print(DRAFT_HELP);
     return args.includes("--help") ? 0 : 2;
   }
@@ -150,7 +177,8 @@ export async function executeDraftCli(
     print("No paid run in CI.");
     return 2;
   }
-  const model = value("--model") ?? DEFAULT_AI_MODEL;
+  // The prices above are this model's.
+  const model = DEFAULT_AI_MODEL;
   const files = await demoCompany();
   const compiled = await compile(files);
   const settings = { model, effort: "medium", maxOutputTokens: MAX_OUTPUT_TOKENS } as const;
@@ -184,12 +212,37 @@ export async function executeDraftCli(
     timeoutMs: 300_000,
     ...(transport === undefined ? {} : { fetch: transport }),
   });
+  const signal = new AbortController().signal;
+  const directory = out as string;
+  const tallyFile = join(directory, "tally.json");
+  await mkdir(directory, { recursive: true });
+  const { runs } = await readTally(tallyFile);
+  const spent = runs.reduce((sum, run) => sum + run.dollars, 0);
+  let counted = 0;
+  for (const { request } of cases) counted += await anthropic.countTokens(request, signal);
+  const bound = dollars(counted * MARGIN, MAX_OUTPUT_TOKENS * cases.length);
+  print(
+    `${counted} input tokens counted; at most ${bound.toFixed(2)} dollars. Spent so far: ${spent.toFixed(2)} of ${budget.toFixed(2)}.`,
+  );
+  if (spent + bound > budget) {
+    print("This run could pass the limit: nothing is generated.");
+    return 2;
+  }
+  // Noted before the first call, so that a crash counts as the whole run; corrected after each case.
+  const at = new Date().toISOString();
+  const note = (cost: number) =>
+    writeFile(
+      tallyFile,
+      `${JSON.stringify({ runs: [...runs, { at, dollars: cost }] }, null, 2)}\n`,
+    );
+  await note(bound);
   let failed = false;
+  let unknown = false;
   const total = { input: 0, output: 0 };
   // One after the other: the limits of a small account, and a clear order of the output.
   for (const { one, input, request } of cases) {
     const { message, usage, problem } = await anthropic.generate(request, {
-      signal: new AbortController().signal,
+      signal,
     });
     const answer = (message?.content ?? [])
       .flatMap((block) => (block.type === "text" ? [block.text] : []))
@@ -203,12 +256,21 @@ export async function executeDraftCli(
       (usage?.cacheCreationInputTokens ?? 0);
     total.input += sent;
     total.output += usage?.outputTokens ?? 0;
+    unknown ||= usage === undefined;
     print(
       `${one.id}: ${problems.length === 0 ? "ok" : problems.join(", ")} · ${sent} in, ${usage?.outputTokens ?? 0} out`,
     );
-    if (args.includes("--show") && result !== undefined) print(JSON.stringify(result, null, 2));
+    if (result !== undefined)
+      await writeFile(
+        join(directory, `${one.id}.md`),
+        `<!-- ${one.id} · ${model} · ${at} · ${sent} in, ${usage?.outputTokens ?? 0} out -->\n\n# ${result.name || one.revises?.name}\n\n${result.markdown}\n---\n\n${JSON.stringify({ contradictions: result.contradictions, unplaced: result.unplaced.length }, null, 2)}\n`,
+      );
   }
-  print(`${model}, all cases: ${total.input} input tokens, ${total.output} output tokens`);
+  const cost = dollars(total.input, total.output);
+  if (!unknown) await note(cost);
+  print(
+    `${model}, all cases: ${total.input} input tokens, ${total.output} output tokens, ${cost.toFixed(2)} dollars${unknown ? " and a call without a known usage: the tally keeps the upper bound" : ""}`,
+  );
   return failed ? 1 : 0;
 }
 
