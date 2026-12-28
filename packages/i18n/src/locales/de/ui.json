@@ -6697,7 +6697,7 @@
         "tooLarge": "Die Datei ist zu groß: Erlaubt sind {{size}} MB. Eine mit gzip gepackte CSV-Datei (.csv.gz) ist viel kleiner."
       },
       "file": "Datei",
-      "fileHelp": "CSV, auch gepackt als .csv.gz, oder .xlsx, .xls und .ods mit höchstens 300.000 Spalten. Nötig sind die Überschriften für Tabelle und Spalte; Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere nicht.",
+      "fileHelp": "CSV, auch gepackt als .csv.gz, oder .xlsx, .xls und .ods mit höchstens 200.000 Spalten. Nötig sind die Überschriften für Tabelle und Spalte; Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere nicht.",
       "gone": "Fällt weg",
       "help": "Alle Tabellen und Spalten der Datenbank dieses Systems, damit sich jedes Feld nachschlagen lässt. Nur Namen, Typen, Schlüssel und Beschreibungen, keine Daten.",
       "holds": "{{tables}} Tabellen mit {{columns}} Spalten.",
@@ -6805,7 +6805,7 @@
       "list-encrypted": "Die Datei ist mit einem Kennwort geschützt. Bitte speichern Sie sie ohne.",
       "list-format": "Die Datei ist beschädigt oder weder CSV noch eine Tabellendatei (.xlsx, .xls, .ods).",
       "list-headers": "In der Datei fehlen die Überschriften für Tabelle und Spalte, zum Beispiel TABLE_NAME und COLUMN_NAME oder „Tabelle“ und „Spalte“.",
-      "list-too-large": "Die Datei ist zu groß zum Lesen. Listen mit mehr als 300.000 Spalten gehen nur als CSV: Bitte speichern Sie sie so.",
+      "list-too-large": "Die Datei ist zu groß zum Lesen. Listen mit mehr als 200.000 Spalten gehen nur als CSV: Bitte speichern Sie sie so.",
       "list-too-slow": "Das Lesen dauerte zu lange. Als CSV geht es schneller.",
       "reader": "Angehalten: Das Lesen ist mehrmals gescheitert.",
       "slow-pages": "Abgebrochen: Zu viele Seiten ließen sich nicht in vertretbarer Zeit prüfen.",

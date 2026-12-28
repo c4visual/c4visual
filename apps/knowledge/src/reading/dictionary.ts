@@ -44,8 +44,8 @@ const TABLE_BYTES = 3 * 1024 * 1024;
 const TEXT_BYTES = 512 * 1024 * 1024;
 /** Bytes of the parts of a workbook, unpacked. */
 const WORKBOOK_BYTES = 512 * 1024 * 1024;
-/** Columns a workbook may have. It has to stand in memory unpacked, and one of a million ends at the 1 GB of the container (#658). */
-export const WORKBOOK_COLUMNS = 300_000;
+/** Columns a workbook may have. It has to stand in memory unpacked: a plain one of 300,000 takes 592 of the 614 MB one file may use, and real ones carry more. */
+const WORKBOOK_COLUMNS = 200_000;
 /** Characters of a CSV text that a record may begin with: a quote that is never closed must not collect the rest of the file. */
 const RECORD_CHARACTERS = 1024 * 1024;
 

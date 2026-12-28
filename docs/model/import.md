@@ -583,7 +583,7 @@ The sheet above maps the few tables the model describes. So that every field can
 list in as a [knowledge source](../operate/customization.md#knowledge-sources) of the system: on its page „Wissensquelle anlegen“ with the kind
 „Data dictionary“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
 
-- **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx`, `.xls` and `.ods` with at most 300,000 columns. The headers are those of the sheet above;
+- **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx`, `.xls` and `.ods` with at most 200,000 columns. The headers are those of the sheet above;
   only the table and the column are needed. Database, schema, data type, key and description are kept too, everything else is ignored and named.
 - **Every row counts,** also without a key and without „Maps“.
 - **The queries below without their last filter:** leave out the line `AND … TABLE_NAME IN (…)`, and all tables of the schema come out. For several schemas or databases, put the results into one file.

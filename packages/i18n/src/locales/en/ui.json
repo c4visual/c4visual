@@ -6697,7 +6697,7 @@
         "tooLarge": "The file is too large: {{size}} MB are allowed. A CSV file packed with gzip (.csv.gz) is much smaller."
       },
       "file": "File",
-      "fileHelp": "CSV, also packed as .csv.gz, or .xlsx, .xls and .ods with at most 300,000 columns. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
+      "fileHelp": "CSV, also packed as .csv.gz, or .xlsx, .xls and .ods with at most 200,000 columns. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
       "gone": "Gone",
       "help": "All tables and columns of this system's database, so that every field can be looked up. Names, types, keys and descriptions only, no data.",
       "holds": "{{tables}} tables with {{columns}} columns.",
@@ -6805,7 +6805,7 @@
       "list-encrypted": "The file is protected with a password. Please save it without one.",
       "list-format": "The file is damaged, or neither CSV nor a spreadsheet (.xlsx, .xls, .ods).",
       "list-headers": "The file lacks the headers for table and column, for example TABLE_NAME and COLUMN_NAME or “Table” and “Column”.",
-      "list-too-large": "The file is too large to read. Lists with more than 300,000 columns work as CSV only: please save it that way.",
+      "list-too-large": "The file is too large to read. Lists with more than 200,000 columns work as CSV only: please save it that way.",
       "list-too-slow": "Reading took too long. As CSV it is faster.",
       "reader": "Stopped: reading failed several times.",
       "slow-pages": "Ended: too many pages could not be checked in a reasonable time.",
