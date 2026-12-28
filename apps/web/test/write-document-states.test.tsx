@@ -14,6 +14,7 @@ import {
   openWriting,
   SCAN,
   save,
+  saveButton,
   whyNot,
   withoutLayout,
   writingServer,
@@ -61,6 +62,39 @@ describe("while somebody writes", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText("Der Text wurde inzwischen geändert.")).toBeNull();
     await waitFor(() => expect(whyNot()).toBe("Noch nichts geändert"));
+  });
+
+  test("another form of the same Markdown is no change: „Speichern“ says so, and what is written then is one", async () => {
+    const server = writingServer("- eins\n");
+    const app = await openWriting(editPage(KEY), server);
+    const field = await markdownField(app);
+    fireEvent.change(field, { target: { value: "* eins\n" } });
+    await waitFor(() => expect(whyNot()).toBeUndefined());
+    await app.user.click(saveButton());
+    await waitFor(() => expect(whyNot()).toBe("Noch nichts geändert"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(field.value).toBe("* eins\n");
+    fireEvent.change(field, { target: { value: "* zwei\n" } });
+    await save(app);
+    expect(server.sent.map(({ body }) => body)).toMatchObject([
+      { changes: { upsert: [{ path: SCAN, content: "- zwei\n" }] } },
+    ]);
+  });
+
+  test("the same words are a change again once another text is stored", async () => {
+    const server = writingServer("- eins\n");
+    const app = await openWriting(editPage(KEY), server);
+    const field = await markdownField(app);
+    fireEvent.change(field, { target: { value: "* eins\n" } });
+    await waitFor(() => expect(whyNot()).toBeUndefined());
+    await app.user.click(saveButton());
+    await waitFor(() => expect(whyNot()).toBe("Noch nichts geändert"));
+    server.at.text = "Deren Text\n";
+    await askAgain(app);
+    await app.user.click(await screen.findByRole("button", { name: "Texte vergleichen" }));
+    const both = within(await screen.findByRole("dialog", { name: "Welcher Text gilt?" }));
+    await app.user.click(both.getByRole("button", { name: "Meinen Text behalten" }));
+    await waitFor(() => expect(whyNot()).toBeUndefined());
   });
 
   test("a text may have 1 MB as it is stored, not one byte more", async () => {

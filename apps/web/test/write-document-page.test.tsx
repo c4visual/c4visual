@@ -318,15 +318,35 @@ describe("a new document", () => {
     }
   });
 
+  test("without the list of files it says why nothing can be saved, and asks again", async () => {
+    const { routes } = server({});
+    let fails = true;
+    const { user } = await open(NEW, async (request) =>
+      fails && request.url === `/api/v1/refs/${COMMIT}/workspace`
+        ? apiErrorResponse(500, "internal_error")
+        : routes(request),
+    );
+    await pasteInto(user, await screen.findByRole("textbox", { name: "Name" }), "Ware scannen");
+    await write(user, "Neu\n");
+    expect(await screen.findByText("Der Server hat nicht geantwortet.")).toBeDefined();
+    expect(saveButton().disabled).toBe(true);
+    fails = false;
+    await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    expect(screen.queryByText("Der Server hat nicht geantwortet.")).toBeNull();
+  });
+
   test("a test case without its table gets a hint that stops nobody", async () => {
     const { routes } = server({});
     const { user } = await open(NEW, routes);
     await pasteInto(user, await screen.findByRole("textbox", { name: "Name" }), "Test");
     await user.selectOptions(screen.getByRole("combobox", { name: "Art" }), "Testfall");
-    const hint = await screen.findByText(/fehlt noch die Tabelle/);
+    await screen.findByText(/fehlt noch die Tabelle/);
     await user.click(screen.getByRole("button", { name: "Testfall" }));
-    // The empty table of the template is not filled in yet.
-    expect(hint.isConnected).toBe(true);
+    // The empty table of the template is not filled in yet, and a second one would not help.
+    expect(await screen.findByText(/noch kein Schritt eingetragen/)).toBeDefined();
+    expect(screen.queryByText(/fehlt noch die Tabelle/)).toBeNull();
+    expect(document.querySelector("[data-no-steps-table] button")).toBeNull();
     await waitFor(() => expect(saveButton().disabled).toBe(false));
   });
 

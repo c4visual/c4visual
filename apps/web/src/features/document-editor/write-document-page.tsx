@@ -473,7 +473,13 @@ function Writer(
     () => (shown.mode === "visual" ? writeMarkdown(treeOf(shown.doc)) : shown.text),
     [shown],
   );
-  const textChanged = writes && text !== base.settled && text !== base.stored;
+  // The Markdown in which „Speichern“ found nothing new beside `base`: only its form is another one.
+  const [same, setSame] = useState<{ readonly text: string; readonly base: typeof base }>();
+  const textChanged =
+    writes &&
+    text !== base.settled &&
+    text !== base.stored &&
+    !(same?.text === text && same.base === base);
   const valueChanged = !sameValue(value, seed);
   const [saved, setSaved] = useState(false);
   const dirty = !saved && (textChanged || valueChanged);
@@ -615,6 +621,8 @@ function Writer(
       // Planned on the version as it is now, not as it was when the dialog was open before.
       queryClient.removeQueries({ queryKey: editPreviewsKey(currentRef) });
       setChange(next);
+      if (next === undefined && document !== undefined && writing.mode === "markdown")
+        setSame({ text: writing.text, base });
     } finally {
       setOpening(false);
     }
@@ -672,7 +680,8 @@ function Writer(
     [props.pictures],
   );
   const tree = useMemo(() => (shown.mode === "visual" ? treeOf(shown.doc) : undefined), [shown]);
-  const noTable = value.kind === "test_case" && tree !== undefined && lacksExpectedResults(tree);
+  const lacksInTest =
+    value.kind === "test_case" && tree !== undefined ? lacksExpectedResults(tree) : undefined;
   // After the save its version may well be closed: that takes nothing away.
   const ended = saved ? undefined : props.ended;
   const reason =
@@ -749,6 +758,18 @@ function Writer(
             <b className="text-text">{t("documents.write.ended.label")}</b>{" "}
             {t(`documents.write.ended.${ended}`, { ref: refDisplayName(currentRef) })}{" "}
             {t("documents.write.ended.copy")}
+          </Note>
+        )}
+        {waits && files.isError && (
+          <Note
+            action={
+              <Button disabled={files.isFetching} onClick={() => void files.refetch()}>
+                {t("edit.panel.retry")}
+              </Button>
+            }
+          >
+            <b className="text-text">{t("documents.write.noPlace.label")}</b>{" "}
+            {t("documents.write.noPlace.text")}
           </Note>
         )}
         {props.gone && ended === undefined && (
@@ -843,28 +864,36 @@ function Writer(
                 ]}
                 onChange={(mode) => void show(mode)}
               />
-              {noTable && (
+              {lacksInTest !== undefined && (
                 <div
                   role="status"
                   className="flex flex-[1_1_320px] flex-wrap items-center gap-3 text-[13px] text-text-2"
                   data-no-steps-table=""
                 >
-                  <span>{t("documents.write.noTable")}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const table = stepsTable(t);
-                      if (table.kind !== "table") return;
-                      const head = [
-                        t("documents.write.template.step"),
-                        t("documents.write.template.expected"),
-                      ];
-                      handle.current?.run(insertTable(head, table.rows.length));
-                    }}
-                    className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-accent hover:text-accent-hover"
-                  >
-                    {t("documents.write.insertTable")}
-                  </button>
+                  <span>
+                    {t(
+                      lacksInTest === "table"
+                        ? "documents.write.noTable"
+                        : "documents.write.noRows",
+                    )}
+                  </span>
+                  {lacksInTest === "table" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const table = stepsTable(t);
+                        if (table.kind !== "table") return;
+                        const head = [
+                          t("documents.write.template.step"),
+                          t("documents.write.template.expected"),
+                        ];
+                        handle.current?.run(insertTable(head, table.rows.length));
+                      }}
+                      className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-accent hover:text-accent-hover"
+                    >
+                      {t("documents.write.insertTable")}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
