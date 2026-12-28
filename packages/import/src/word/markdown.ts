@@ -9,8 +9,8 @@ const MAX_DEPTH = 12;
 
 const SPACE = /^\s$/u;
 const WORD = /^[\p{L}\p{N}]$/u;
-/** What CommonMark takes for punctuation. */
-const PUNCTUATION = /^[\p{P}\p{S}]$/u;
+/** What CommonMark takes for punctuation; its parser looks at halves of a character, so an emoji is none. */
+const PUNCTUATION = /^(?![\u{10000}-\u{10FFFF}])[\p{P}\p{S}]$/u;
 
 export function writeMarkdown(blocks: readonly Block[]): string {
   const text = new Writer(blocks).range(0, blocks.length, 0);
@@ -123,7 +123,7 @@ class Writer {
   }
 }
 
-function indented(text: string, indent: string): string {
+export function indented(text: string, indent: string): string {
   return text.replace(/\n(?=[^\n])/g, `\n${indent}`);
 }
 
@@ -188,7 +188,7 @@ interface Character {
   readonly italic: boolean;
 }
 
-function picture({ address, alt }: PictureInline): string {
+export function picture({ address, alt }: PictureInline): string {
   return `![${escaped([...alt])}](${address})`;
 }
 
@@ -249,7 +249,7 @@ function line(parts: readonly Inline[], plain: boolean): string {
 }
 
 /** Neighbouring texts that lead to the same address, or to none. */
-function words(texts: readonly TextInline[], plain: boolean): string {
+export function words(texts: readonly TextInline[], plain: boolean): string {
   const characters: Character[] = texts.flatMap(({ text, bold, italic }) =>
     [...text].map((character) => ({
       text: character,
@@ -390,7 +390,7 @@ function escapedAt(characters: readonly Character[], at: number): string {
 }
 
 /** Escapes what would start a heading, a list, a quote or a line across at the start of a line. */
-function atLineStart(text: string): string {
+export function atLineStart(text: string): string {
   return text
     .replace(/^(#{1,6})(?=\s|$)/, "\\$1")
     .replace(/^(\d{1,9})([.)])(?=\s|$)/, "$1\\$2")
