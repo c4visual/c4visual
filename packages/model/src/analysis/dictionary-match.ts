@@ -68,8 +68,8 @@ export function matchDictionary(
   listed: readonly ListedTable[],
 ): TableMatch[] {
   // The coarsest way two names can be the same; the dialect decides among these.
-  const byName = Map.groupBy(listed, ({ name }) => name.toUpperCase());
-  const columnsOf = Map.groupBy(elementsOfKind(model, "column"), ({ parent }) => parent);
+  const byName = groupBy(listed, ({ name }) => name.toUpperCase());
+  const columnsOf = groupBy(elementsOfKind(model, "column"), ({ parent }) => parent);
   return describedTables(model, system).map((table) => {
     const schema = schemaOf(model, table.parent) as PhysicalSchema;
     const dialect = schemaDialect(model, schema);
@@ -98,7 +98,7 @@ function matchColumns(
   listed: readonly ListedColumn[],
   dialect: SqlDialect | undefined,
 ): ColumnMatch[] {
-  const byName = Map.groupBy(listed, ({ name }) => foldIdentifier(name, dialect));
+  const byName = groupBy(listed, ({ name }) => foldIdentifier(name, dialect));
   return columns.map((column) => {
     const found = byName.get(foldIdentifier(column.name, dialect)) ?? [];
     const [only] = found;
@@ -122,4 +122,16 @@ const sameName = (one: string, other: string, dialect: SqlDialect | undefined) =
 function schemaOf(model: CompanyModel, key: SchemaKey): PhysicalSchema | undefined {
   const element = model.elements[key];
   return element?.kind === "schema" ? element : undefined;
+}
+
+/** `Map.groupBy`, which the oldest VS Code the extension runs in does not have. */
+function groupBy<Item, Key>(items: readonly Item[], keyOf: (item: Item) => Key): Map<Key, Item[]> {
+  const groups = new Map<Key, Item[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [item]);
+    else group.push(item);
+  }
+  return groups;
 }
