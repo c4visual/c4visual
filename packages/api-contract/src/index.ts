@@ -574,6 +574,16 @@ export {
   KnowledgeJobStatus,
 } from "./knowledge-container";
 export {
+  DICTIONARY_LIMITS,
+  DICTIONARY_PROBLEMS,
+  DICTIONARY_UNREAD_CODES,
+  DictionaryBatch,
+  DictionaryColumn,
+  type DictionaryProblem,
+  DictionaryTable,
+  DictionaryUnread,
+} from "./knowledge-dictionary";
+export {
   EndJobRequest,
   FileJobParameters,
   KNOWLEDGE_BATCH_BYTES,

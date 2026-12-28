@@ -257,6 +257,12 @@ importers:
       '@c4visual/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@c4visual/import':
+        specifier: workspace:*
+        version: link:../../packages/import
+      '@c4visual/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
     devDependencies:
       '@types/node':
         specifier: ^24.19.2

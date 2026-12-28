@@ -72,8 +72,11 @@ export const SelfTestBatch = z.strictObject({
 
 export type SelfTestBatch = z.infer<typeof SelfTestBatch>;
 
-/** What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. */
-export const KNOWLEDGE_FILE_READERS = ["probe"] as const;
+/**
+ * What is done with a file. `probe` reads nothing out of it: it says how long the file is and its SHA-256. `dictionary` reads the list of
+ * tables and columns of a system (`DictionaryBatch`).
+ */
+export const KNOWLEDGE_FILE_READERS = ["probe", "dictionary"] as const;
 
 /** A file somebody uploads, on its way through the server into a process of its own in the container. */
 export const FileJobParameters = z.strictObject({

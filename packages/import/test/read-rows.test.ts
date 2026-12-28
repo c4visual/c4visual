@@ -49,6 +49,7 @@ describe("a file read row by row (readRows)", () => {
     const data = writeXlsx([
       {
         name: "Eins",
+        header: true,
         rows: [
           ["Tabelle", "Spalte"],
           ["A", "B"],
