@@ -27,9 +27,9 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   does not log it), `git failed` (error: a git command failed; the message names the cause, e.g.
   a full disk or a lock file), `repository maintenance failed` (warn, see
   [Repository upkeep](#repository-upkeep)) and `compile cache: prune failed` (warn).
-- Worth a look when they repeat (all error; no text is lost): `document approvals not recorded`, `document approvals: some
+- Worth a look when they repeat (all error; no text is lost): `document approvals not recorded` (tried again up to four times), `document approvals: some
   documents not recorded` and `document approvals: sweep failed` (a text the department approved can read „Taken over“ until a key user
-  chooses „Still valid“); `document search: sweep failed` and `document search: texts not indexed` (the next search takes longer);
+  chooses „Still valid“); `pushed merges not recorded` (the versions of a document can say that the list may be incomplete); `document search: sweep failed` and `document search: texts not indexed` (the next search takes longer);
   `document search: text not searchable` (this one text is found by its name only); `reader reports: upkeep failed` (closed reports stay
   longer than 90 days); `reader reports not moved` (reports of an ended scenario or proposal move at the next look); `word imports: prune
   failed` (Word files stay longer than a day).
@@ -340,7 +340,9 @@ deleted at startup and daily (`audit log pruned` in the log with the count). The
 of the database backup, so a restored dump brings back events up to the retention of the next
 start. The retention does not touch the list of commits C4visual wrote itself (`app_commits`:
 commit ids only, no person), so the scenario and snapshot comparison keeps recognising an element
-renamed in C4visual as one change also after the audit event of that commit is deleted.
+renamed in C4visual as one change also after the audit event of that commit is deleted. Nor does it touch
+where a branch stood before somebody pushed a merge made with a git client (`pushed_merges`: two commit
+ids, no person and no time), so the history of a document stays the same.
 
 ### Works council (Betriebsrat)
 

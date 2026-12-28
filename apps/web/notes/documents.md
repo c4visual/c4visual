@@ -19,7 +19,8 @@ then the page shows the text as it is written. The parser's character names use 
 
 **Printing** is the page itself with `@media print` rules in `theme/index.css`, bound to `[data-document-page]`, so other
 pages print as before; the shell's parts carry `data-shell-part`. `useLightPrint` takes the `dark` class off while the
-browser prints. The QR code is one SVG path from `uqr`.
+browser prints. The QR code is one SVG path from `uqr`; its address starts with the session's `publicUrl` (`C4V_PUBLIC_URL`),
+and with the browser's own origin only where that is missing (localhost, an older server).
 
 **Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has; an entry carries the kind and the
 first number of its list. No Monaco: this page is for every audience.

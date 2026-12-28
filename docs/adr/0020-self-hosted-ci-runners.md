@@ -58,8 +58,9 @@ The dev machine (i9-13900K, 32 threads, 128 GB) runs the `verify` job in under a
 
 Owner-created `v*` tags trigger no CI run of their own (update 2026-12-27). Ordinary branch
 pushes do not add duplicate runs either. The separate release workflow runs on those tag pushes
-and by manual dispatch; a manual release run always rehearses without registry login, publication,
-OIDC or signing, even when the selected ref is an existing tag. Its two jobs use the private
+and by manual dispatch; a manual release run always rehearses without a login at ghcr.io, publication,
+OIDC or signing, even when the selected ref is an existing tag (what it publishes to instead: update
+2026-12-28). Its two jobs use the private
 self-hosted runners until the owner performs the all-workflow hosted-runner move. The release
 preparation changes neither repository visibility nor the current pre-release merge policy.
 
@@ -93,3 +94,10 @@ repository only. The job `windows` now also runs the command line's tests.
 A `v*` tag no longer starts CI. The release requires a finished green run on exactly the tagged commit
 (`preflight` in `scripts/release.mjs`), which is the run on `main` from before the tag, or one started by
 hand on that commit. The run a tag started was never waited for: it cost a second full run and could only turn red after the publication.
+
+## Update 2026-12-28: a manual release run rehearses the publisher
+
+A manual release run used to skip every publishing step. It now runs them against a throwaway registry on its
+job's loopback address, without signatures and without a GitHub release (issue #647,
+[release.md](../process/release.md#what-the-dry-run-covers-of-the-publisher)). It still reaches ghcr.io with no
+login and no write.

@@ -93,6 +93,10 @@ answer 405 (`Allow: POST`). Body limit `MCP_BODY_LIMIT` (8 MiB; `validate_dsl` t
   `proposal_closed`, `element_not_found` → `not_found` (`commentElementNotChanged`, naming
   the caller's anchor), `proposal_changed` → `ref_changed`, `forbidden` → `forbidden`;
   anything else throws (`internal_error`, logged).
+- **Documents** (`mcp/documents.ts`, `test/mcp-documents.test.ts`, #580): `documentStates` is `DocumentApprovals.statesAt`, `documentRecord`
+  `approvalAt`, `versionsAt` (the newest version) and, for a version that takes reports, `ReaderReportService.open`, whose entry of the document
+  itself is what its page shows. All three also answer with names, so each field is picked by hand; the test looks for names, report texts and pictures in the
+  answers of every read tool. `appPage` writes the addresses `/r/<ref>/e/documents/<key>` and `/r/<ref>/process/<id>?step=<step>`.
 - **Language** (`mcpLocale`): `?lang=de|en` on the URL, else `Accept-Language` by quality, else
   German. Node clients send `Accept-Language: *`, so append `?lang=en` for English.
 - **Clients:** use an API token: any role creates one from a login session (`POST

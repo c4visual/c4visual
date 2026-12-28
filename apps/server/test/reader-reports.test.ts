@@ -634,7 +634,12 @@ test("a closed report is deleted after 90 days, an open one never", async () => 
   now = new Date("2027-06-01T10:00:00Z");
   expect(await s.server.app.readerReports.upkeep()).toBe(0);
   now = new Date("2027-06-02T10:00:00Z");
-  expect(await s.server.app.readerReports.upkeep()).toBe(1);
+  // Whatever else fails in the daily run, its time is over.
+  const failing = vi
+    .spyOn(s.server.app.models, "getCompiled")
+    .mockRejectedValue(new Error("git is busy"));
+  await expect(s.server.app.readerReports.upkeep()).rejects.toThrow("git is busy");
+  failing.mockRestore();
   const left = await s.server.db.select().from(readerReports);
   expect(left.map(({ text }) => text)).toEqual(["offen"]);
 });

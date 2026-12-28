@@ -15,7 +15,7 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   at a time for both ([spreadsheet-import.md](spreadsheet-import.md)). A client sends its files one after the
   other; too many at once are a retryable 503. The worker cleans the pictures (`write/word-reader.ts` with
   `pictures/clean.ts`), so they have the hash they will have in the store.
-- **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 2000 MB for all, three open imports per
+- **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 1000 MB for those of one person, 2000 MB for all, three open imports per
   person; a fourth discards the person's oldest. One advisory lock, taken before the import's row, holds the total
   with files sent at once. No variables: the file and the picture have theirs.
 - **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a newer import,
@@ -52,7 +52,8 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   `newDocumentPlace` must always find a name: a condition that refuses every candidate would loop for ever, so what
   concerns the folder is checked before it.
 - **Names:** ids and files are free on the target, among the documents that open operation proposals add
-  (`proposals/proposed-documents.ts`) and among the files that documents name without having them. One request at a time
+  (`proposals/proposed-documents.ts`; for one without an id, the number the planner gave it is guessed from the
+  proposal's base, and left out while that cannot be compiled) and among the files that documents name without having them. One request at a time
   chooses and proposes (`WordImportService.choosing`). The rule for the folder, the file and the id is
   `newDocumentPlace` in `packages/model`, the same for a document written in the app.
 - **A replaced document** keeps its declaration. The operation is `setDocumentField` with the file it has, which changes

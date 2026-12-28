@@ -7,7 +7,7 @@ import {
 } from "@c4visual/model";
 import { and, eq, lt, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { documentTexts } from "../db/schema.ts";
+import { documentChangeOrigins, documentTexts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import { KeyedLock, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
@@ -464,6 +464,10 @@ export class DocumentSearch {
       .where(
         and(sql`not ${inUse}`, lt(documentTexts.lastUsedAt, new Date(now.getTime() - UNUSED_MS))),
       );
+    // Since when a step is another one is told of texts that are there, and found anew where it is asked for again.
+    await this.db
+      .delete(documentChangeOrigins)
+      .where(sql`${documentChangeOrigins.content} <> all(${sql.param([...used])}::text[])`);
   }
 
   schedule(intervalMs = SEARCH_SWEEP_INTERVAL_MS): Schedule {

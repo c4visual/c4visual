@@ -132,6 +132,7 @@ describe("OIDC login", () => {
         role: "expert",
         departments: [],
         aiAvailable: false,
+        aiUses: { documentDrafts: false, processDrafts: false },
         gitHttp: true,
         mcpOAuth: true,
       },

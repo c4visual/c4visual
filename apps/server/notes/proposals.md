@@ -641,7 +641,7 @@
   intent and the archive ref → the intent is applied (and the branch deletion audited once, as
   the intent's actor over its transport, else as the server, `actor: null`); otherwise
   merged if the target's history carries `C4visual-Proposal: <n>`, else declined, with a
-  `reconciled` event by nobody, and without an archive ref the head is archived: after a
+  `reconciled` event by nobody (`timelineOf` adds the row's merge commit as `commit`), and without an archive ref the head is archived: after a
   partial restore (a dump newer than the bundle) the stored head may be
   missing, so it is the first the repository has of the merge's second parent, the stored head,
   and the timeline's commits (newest first), never the base (a commit of the target); with none

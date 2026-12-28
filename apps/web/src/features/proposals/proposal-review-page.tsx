@@ -1155,6 +1155,7 @@ function eventCommit(event: ProposalEvent): string | undefined {
     case "committed":
     case "refreshed":
     case "merged":
+    case "reconciled":
       return event.commit;
     default:
       return undefined;

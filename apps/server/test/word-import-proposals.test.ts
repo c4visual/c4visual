@@ -20,6 +20,7 @@ import {
   wordImportFiles,
   wordImports,
 } from "../src/db/schema.ts";
+import { openDocuments } from "../src/proposals/proposed-documents.ts";
 import { insertEvent, updateProposal } from "../src/proposals/store.ts";
 import { useSeededRepository, writeCommits } from "./git-seed.ts";
 import { useHeldApprovals } from "./held-approvals.ts";
@@ -342,6 +343,71 @@ describe("the proposals of an import", () => {
     expect(await s.read(`${ANLEITUNGEN}/etikett-drucken.md`)).toBe("1\n");
     expect(await s.read(`${ANLEITUNGEN}/etikett-drucken-2.md`)).toBe("2\n");
     expect(await s.read(`${ANLEITUNGEN}/lose.md`)).toContain("Kein Dokument");
+  });
+
+  test("what open proposals do to documents, by the ids the planner gave (#635)", async () => {
+    const s = await setup();
+    const propose = async (operations: readonly object[]) => {
+      const answer = await s.call(s.expert, "POST", "/proposals", {
+        source: "operations",
+        target: "main",
+        base: s.commits[0],
+        title: "Dokumente",
+        operations,
+        requestId: crypto.randomUUID(),
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+      return answer.body.number as number;
+    };
+    const add = (name: string, more: object = {}) => ({
+      op: "addDocument",
+      department: "org:lager",
+      name,
+      kind: "work_instruction",
+      url: "https://dms.example/8",
+      ...more,
+    });
+    // „Regeln“ is there already, so the planner numbers the two; the third one names its id.
+    const added = await propose([add("Regeln"), add("Regeln"), add("Neu", { id: "eigene" })]);
+    const branch = await s.read(LAGER, `proposal/${added}`);
+    const ids = [...(branch ?? "").matchAll(/document (\w+)/g)].map((match) => match[1]);
+    expect(ids.sort()).toEqual(["eigene", "regeln", "regeln_2", "regeln_3", "scan"]);
+    const renamed = await propose([
+      { op: "renameDocument", document: "document:lager.scan", name: "Scannen" },
+    ]);
+    const removed = await propose([{ op: "removeDocument", document: "document:lager.regeln" }]);
+    const withdrawn = await propose([add("Zurückgezogen")]);
+    const closed = await s.call(s.expert, "POST", `/proposals/${withdrawn}/withdraw`);
+    expect(closed.status, JSON.stringify(closed.body)).toBeLessThan(300);
+    const documents = async () => {
+      const { body } = await s.call(s.keyuser, "GET", "/proposed-documents?target=main");
+      return ProposedDocumentsResponse.parse(body).documents;
+    };
+    const expected = [
+      { proposal: added, document: "document:lager.regeln_2", name: "Regeln" },
+      { proposal: added, document: "document:lager.regeln_3", name: "Regeln" },
+      { proposal: added, document: "document:lager.eigene", name: "Neu" },
+      { proposal: renamed, document: "document:lager.scan", name: "Scannen" },
+      { proposal: removed, document: "document:lager.regeln" },
+    ];
+    expect(await documents()).toEqual(expected);
+    // main gets a document of that id meanwhile: what the proposal holds stays what it is.
+    await onMain(s, LAGER, (text) => text.replace("document scan", "document regeln_2"));
+    expect(await documents()).toEqual(expected);
+    // A base that is gone or cannot be compiled now costs the number, never the list.
+    const failing = { resolve: async (ref: string) => ref, compiledAside: vi.fn() };
+    failing.compiledAside.mockRejectedValue(new Error("overloaded"));
+    const gone = { ...failing, resolve: async () => null };
+    for (const models of [failing, gone]) {
+      const found = await openDocuments({ db: s.server.db, models }, "main");
+      expect(found.map(({ document }) => document)).toEqual([
+        "document:lager.regeln",
+        "document:lager.regeln_2",
+        ...expected.slice(2).map(({ document }) => document),
+      ]);
+    }
+    // One read for the base, though two documents have no id.
+    expect(failing.compiledAside).toHaveBeenCalledTimes(1);
   });
 
   test("the search finds the texts in their proposals, and on main once they are merged together (#566)", async () => {
@@ -901,9 +967,13 @@ describe("the proposals of an import", () => {
         "create trigger c4v_test_refuse before insert on proposal_operations for each row execute function c4v_test_refuse()",
       ),
     );
-    const failed = await s.save(s.keyuser, id, [instruction(files.c, "Drei")]);
-    expect(failed.refused.map(({ files: of }) => of)).toEqual([[files.c]]);
-    await s.server.db.execute(sql.raw("drop trigger c4v_test_refuse on proposal_operations"));
+    try {
+      const failed = await s.save(s.keyuser, id, [instruction(files.c, "Drei")]);
+      expect(failed.refused.map(({ files: of }) => of)).toEqual([[files.c]]);
+    } finally {
+      // The next test may get this database.
+      await s.server.db.execute(sql.raw("drop function c4v_test_refuse cascade"));
+    }
     const last = await s.save(s.keyuser, id, [
       instruction(files.c, "Drei"),
       instruction(files.d, "Vier"),

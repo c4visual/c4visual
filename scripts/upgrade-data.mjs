@@ -32,6 +32,7 @@ export const FILLED_AT_START = [
   "document_change_origins",
   "proposal_document_checks",
   "proposal_mail_duties",
+  "pushed_merges",
   "work_summary_mails",
 ];
 

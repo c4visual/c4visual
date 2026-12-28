@@ -217,6 +217,10 @@ test("every refusal has a text of its own kind", () => {
     key: "wordImport.errors.full_bytes",
     max: 500,
   });
+  expect(readProblem(error("word_import_full", { limit: "person", max: 1_048_576_000 }))).toEqual({
+    key: "wordImport.errors.full_person",
+    max: 1000,
+  });
   expect(readProblem(new Error("x"))).toEqual({ key: "wordImport.save.failed" });
   for (const [code, key] of [
     ["forbidden", "forbidden"],

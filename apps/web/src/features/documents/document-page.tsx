@@ -24,12 +24,13 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { useSession } from "../../lib/api";
 import { DEFAULT_REF, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { formatDate } from "../account/api-tokens";
 import { ELEMENT_CARD, ElementRail, ElementRow, HeaderButtonIcon } from "../element/element-rail";
 import { externalHttpHref } from "../element/external-url";
-import { formatIsoDate } from "../portfolio/portfolio";
 import { OpenReportsLine } from "../reader-reports/open-reports";
 import { ReportButton } from "../reader-reports/report-button";
 import { ReportsPanel } from "../reader-reports/report-cards";
@@ -132,6 +133,7 @@ function DocumentDetails(props: {
   const content = useContentLocale();
   const { currentRef, document, compiled } = props;
   const { model } = compiled;
+  const session = useSession();
   const sheet = useRef<HTMLElement>(null);
   const [comparing, setComparing] = useState(false);
   useLightPrint();
@@ -152,7 +154,8 @@ function DocumentDetails(props: {
       compiled.diagnostics.filter(
         // A text that cannot be read is a finding about its file (C4V-DOC-005).
         ({ target, source }) =>
-          target === document.key || (target === undefined && source?.file === document.file),
+          target === document.key ||
+          (target === undefined && document.file !== undefined && source?.file === document.file),
       ),
     [compiled.diagnostics, document],
   );
@@ -235,7 +238,13 @@ function DocumentDetails(props: {
             version={version}
             scenario={sheetScenario}
             address={
-              code ? printedAddress(window.location.origin, document.key, sheetScenario) : undefined
+              code
+                ? printedAddress(
+                    session.data?.publicUrl ?? window.location.origin,
+                    document.key,
+                    sheetScenario,
+                  )
+                : undefined
             }
           />
           {line !== null && text !== null && (
@@ -301,7 +310,7 @@ function DocumentDetails(props: {
               {version !== undefined && (
                 <>
                   <dt className="text-text-muted">{t("documents.page.version")}</dt>
-                  <dd>{formatIsoDate(version.at.slice(0, 10), locale)}</dd>
+                  <dd>{formatDate(locale, version.at)}</dd>
                 </>
               )}
             </dl>
@@ -517,7 +526,7 @@ function PrintHead(props: {
         {version !== undefined && (
           <p>
             {t("documents.print.version", {
-              date: formatIsoDate(version.at.slice(0, 10), locale),
+              date: formatDate(locale, version.at),
               id: shortCommit(version.commit),
             })}
           </p>

@@ -36,7 +36,7 @@ export type AffectedDocumentReason =
   /** The document is new, or it is gone. */
   | { readonly reason: "added" }
   | { readonly reason: "removed" }
-  /** Its own text is another one (content id). */
+  /** Its own text is another one (content id), or a link took its place. */
   | { readonly reason: "text" }
   /** Its file is missing or cannot be read (C4V-DOC-001, C4V-DOC-005). */
   | { readonly reason: "no-text" }
@@ -149,7 +149,11 @@ export function affectedDocuments(
     const reasons: AffectedDocumentReason[] = [];
     if (previous === undefined) reasons.push({ reason: "added" });
     else {
-      if (previous.content !== document.content && document.content !== undefined)
+      // Also a text that gave way to a link: it left the workspace.
+      if (
+        previous.content !== document.content &&
+        (document.content !== undefined || document.file === undefined)
+      )
         reasons.push({ reason: "text" });
       const basis = documentFacts(before.model, before.stepSequences, previous);
       const changes = documentChanges(after.model, after.stepSequences, document, basis, later);

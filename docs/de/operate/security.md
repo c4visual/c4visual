@@ -142,10 +142,13 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   und darf das Gelesene an seinen eigenen KI-Anbieter weitergeben; der Mirror macht die Landkarte
   allen zugänglich, die das externe Repository lesen können.
 - **Die Texte von Dokumenten gehen auf denselben Wegen hinaus,** mit einem Klon, dem Mirror und einem
-  MCP-Client (`list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
+  MCP-Client (`get_document`, `list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
   freier Text: Sie können alles enthalten, was jemand hineingeschrieben hat, auch Namen und Beispiele
   aus echten Aufträgen. Die Zusage oben, *nie Geschäftsdatensätze, Stichproben oder Zeilenzahlen*, gilt
-  für das Modell und nicht für sie.
+  für das Modell und nicht für sie. Zu einem Text liest ein MCP-Client auch, ob und wann er freigegeben wurde, was sich an seinem Schritt
+  seither geändert hat, und wie viele Hinweise von Lesern offen sind, mit dem Tag des letzten. Dabei liest er nicht, wer ihn geschrieben,
+  freigegeben oder bestätigt hat, und weder den Text eines Hinweises noch ein Bild oder ein hochgeladenes Original; ein Vorschlag nennt, wer ihn
+  gemacht und wer ihn übernommen hat (`get_proposal`), auch einer, der ein Dokument ändert.
 
 ## Was wo gespeichert ist
 
@@ -441,7 +444,7 @@ und Kennzahl: ihre Namen und anderen Namen, Bedeutungen, Gruppen und führenden 
 ihren Codelisten, Körnung, Dimensionen, die Schritte, die sie schreiben, Kennzahldefinitionen und die
 Berichte, die sie zeigen; und je Fakt und System, das ihn speichert, die physischen Namen seiner
 Tabellen und Spalten mit Datentypen und Schlüsseln und das SQL, das C4visual daraus ableitet (das
-`FROM`, die Join-Bedingungen sowie Aggregat und Filter jeder Kennzahl), nie eine ganze Abfrage. Es
+`FROM`, die Join-Bedingungen sowie Aggregat und Filter jeder Kennzahl), nie eine ganze Abfrage; und einen Teil, der die Dokumente mit Name, Art und dem aufführt, wozu sie gehören, nie ihre Texte. Es
 enthält **keine Datensätze**, keine Stichproben, Zählungen oder Befunde und keinen Benutzernamen,
 keinen Zeitpunkt und keine Adresse der Installation. Es verlässt die Installation nur, wenn eine
 Person es herunterlädt („Exportieren“ → „KI-Kontextpaket“ eines Experten in einer Ansicht, im Browser
@@ -544,7 +547,7 @@ Alles, was hereinkommt, ist in der Größe begrenzt und wird geparst, nie ausgef
 | Git-Push | `C4V_GIT_MAX_PUSH_MB` (100 MB); jedes Objekt wird geprüft; die Arbeitsbereichsdateien darin innerhalb der Upload-Grenzen | [Grenzen](git-and-mirror.md#grenzen-der-ausschalter-und-der-reverse-proxy) |
 | Kompilieren | Läuft in Worker-Threads neben dem Server: höchstens 30 Sekunden Wartezeit und 60 Sekunden Laufzeit, mit einer optionalen Speichergrenze je Worker (`C4V_COMPILE_WORKER_MEMORY_MB`) | [Kompilieren](running.md#kompilieren) |
 | Firmenlogo | SVG oder PNG nach Inhalt, höchstens 200 KB, nur aus der Umgebung des Servers | [Die Logodatei](customization.md#die-logodatei) |
-| Word-Datei | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, nie ein API-Token. Nur `.docx`, erkannt am Inhalt; eine `.doc`-Datei, eine Vorlage und Dateien mit Makros, mit Passwort oder mit Schäden werden abgewiesen, nie teilweise gelesen. Die Datei innerhalb von `C4V_UPLOAD_MAX_MB`, entpackt höchstens das Zehnfache, 64 MB Textteile und 1 MB Text, der herauskommt; ein Bild innerhalb von `C4V_PICTURE_MAX_MB`. Gelesen im selben Worker wie eine Tabelle, mit denselben Grenzen für Zeit und Speicher. Nichts in der Datei wird ausgeführt und nichts von außen geladen; Links führen nur zu `http`, `https` und `mailto`. Höchstens 50 Dateien und 500 MB je Import, 2000 MB für alle zusammen | Diese Seite |
+| Word-Datei | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, nie ein API-Token. Nur `.docx`, erkannt am Inhalt; eine `.doc`-Datei, eine Vorlage und Dateien mit Makros, mit Passwort oder mit Schäden werden abgewiesen, nie teilweise gelesen. Die Datei innerhalb von `C4V_UPLOAD_MAX_MB`, entpackt höchstens das Zehnfache, 64 MB Textteile und 1 MB Text, der herauskommt; ein Bild innerhalb von `C4V_PICTURE_MAX_MB`. Gelesen im selben Worker wie eine Tabelle, mit denselben Grenzen für Zeit und Speicher. Nichts in der Datei wird ausgeführt und nichts von außen geladen; Links führen nur zu `http`, `https` und `mailto`. Höchstens 50 Dateien und 500 MB je Import, 1000 MB für die offenen Importe einer Person, 2000 MB für alle zusammen | Diese Seite |
 | Bild eines Dokuments | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, nie ein API-Token. PNG, JPEG oder WebP nach dem Inhalt, höchstens `C4V_PICTURE_MAX_MB` (10 MB) und 100 Millionen Pixel; alle zusammen höchstens `C4V_DOCUMENT_PICTURES_MAX_MB` (2000 MB). Die Datei wird zerlegt, und nur die Teile, die das Bild zeichnen, werden behalten; nichts Verstecktes davor, dazwischen oder dahinter wird ausgeliefert. Nur für Personen, die das Modell lesen dürfen, mit einer Richtlinie, die nichts ausführt | [Bilder von Dokumenten](customization.md#bilder-von-dokumenten) |
 | Hinweis eines Lesers | Alle, die lesen dürfen, mit einer Anmeldesitzung, nie ein API-Token. Ein Text bis 2000 Zeichen. Höchstens 30 Hinweise je Person in einer Stunde, 30 offene an einer Stelle und 500 in einem Stand. Wie viele eine Person gesendet hat, steht nur im Arbeitsspeicher, also sagt nichts Gespeichertes, von wem einer ist | [ADR-0052](../../adr/0052-readers-report-mistakes-without-a-name.md) |
 

@@ -2,7 +2,7 @@
 // that cannot be read. The rules of the graph alone: document-history.test.ts; where a walk gives up: document-walk.test.ts.
 import { contentIdOf } from "@c4visual/model";
 import { describe, expect, test, vi } from "vitest";
-import { auditEvents, documentApprovals } from "../src/db/schema.ts";
+import { documentApprovals, pushedMerges } from "../src/db/schema.ts";
 import {
   ADOPTER,
   commit,
@@ -405,14 +405,14 @@ describe("merges made with a git client", () => {
         ])
       )[1] as string;
       await pushed(s, s.expert, ref, two, merged);
-      for (const withLog of [true, false]) {
-        if (!withLog) await s.server.db.delete(auditEvents);
-        const again = await commit(s, s.expert, ref, { "catalog/x.c4v": `// ${withLog}\n` });
+      for (const recorded of [true, false]) {
+        if (!recorded) await s.server.db.delete(pushedMerges);
+        const again = await commit(s, s.expert, ref, { "catalog/x.c4v": `// ${recorded}\n` });
         expect(again).not.toBe(merged);
         const { versions, complete } = await versionsAt(s, ref);
         expect(
           versions.map(({ commit }) => commit),
-          `log ${withLog}`,
+          `recorded ${recorded}`,
         ).toEqual([two, one, s.main]);
         expect(complete).toBe(true);
       }

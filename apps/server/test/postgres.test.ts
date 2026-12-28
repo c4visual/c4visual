@@ -407,7 +407,7 @@ describe.skipIf(!adminUrl)("a total that several writes share", () => {
       uploads: { maxBytes: 10_000, maxFiles: 10 },
       pictureLimits: { maxBytes: 10_000 },
       // Two of them fit.
-      limits: { files: 10, bytes: 100_000, totalBytes: 2.5 * size, open: 3 },
+      limits: { files: 10, bytes: 100_000, personBytes: 100_000, totalBytes: 2.5 * size, open: 3 },
     });
     // Each into an import of its own: files of one import wait for each other at its row anyway.
     const owners = await Promise.all(Array.from({ length: AT_ONCE }, () => person(db)));

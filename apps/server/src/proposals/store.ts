@@ -1160,10 +1160,17 @@ export async function loadLatestCloseIntent(
 }
 
 /** The timeline of the API: stored events without the close intents and without what a request was. */
-export function timelineOf(events: readonly ProposalEventRecord[]): ProposalEvent[] {
+export function timelineOf(
+  events: readonly ProposalEventRecord[],
+  { mergeCommit }: Pick<ProposalRow, "mergeCommit">,
+): ProposalEvent[] {
   return events.flatMap(({ row, actor }) => {
     if (row.type === "close_intent") return [];
     const { request: _, ...data } = row.data;
+    // The reconcile stores the merge commit it found on the row only.
+    if (row.type === "reconciled" && data.status === "merged" && mergeCommit !== null) {
+      data.commit = mergeCommit;
+    }
     return [{ ...data, type: row.type, at: row.at.toISOString(), by: actor } as ProposalEvent];
   });
 }

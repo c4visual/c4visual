@@ -32,13 +32,14 @@ import {
   semanticModel,
   type WritingStep,
 } from "@c4visual/model";
+import { type DocumentsData, documentsContents } from "./documents";
 import { type ContextPackNames, namesOf } from "./names";
 import { type PhysicalData, physicalContents } from "./physical";
 
 /** The pack's format version: raised only when a reader of the JSON would break. */
 export const CONTEXT_PACK_FORMAT = 1;
 
-/** The id of the header chunk; every other chunk's id is its element's key (invariant 3). */
+/** The id of the header chunk; every other chunk's id is its element's key (invariant 3), but for the documents. */
 export const CONTEXT_PACK_HEADER_ID = "header";
 
 /** The kinds of chunk, in the pack's order. */
@@ -48,6 +49,7 @@ export const CONTEXT_PACK_CHUNK_KINDS = [
   "fact",
   "measure",
   "physical",
+  "documents",
 ] as const;
 
 export type ContextPackChunkKind = (typeof CONTEXT_PACK_CHUNK_KINDS)[number];
@@ -214,14 +216,15 @@ export type ContextPackData =
   | { readonly kind: "masterData"; readonly data: MasterDataData }
   | { readonly kind: "fact"; readonly data: FactData }
   | { readonly kind: "measure"; readonly data: MeasureData }
-  | { readonly kind: "physical"; readonly data: PhysicalData };
+  | { readonly kind: "physical"; readonly data: PhysicalData }
+  | { readonly kind: "documents"; readonly data: DocumentsData };
 
 /** A chunk before rendering: id, kind, title and data. */
 export type ChunkContent = ContextPackData & { readonly id: string; readonly title: string };
 
 /**
  * The chunks of `model` (a compiled model) in the pack's order: header, Stammdaten objects, facts,
- * KPIs, each kind by key, then the physical chunks by fact and system (`physical.ts`). The header's title is set by the renderer (it is a label).
+ * KPIs, each kind by key, then the physical chunks by fact and system (`physical.ts`) and the one of the documents (`documents.ts`). The header's title is set by the renderer (it is a label).
  */
 export function chunkContents(
   model: CompanyModel,
@@ -270,7 +273,13 @@ export function chunkContents(
         data: measureData(model, measure),
       }),
     );
-  const rest = [...objects, ...facts, ...measures, ...physicalContents(model, semantic)];
+  const rest = [
+    ...objects,
+    ...facts,
+    ...measures,
+    ...physicalContents(model, semantic),
+    ...documentsContents(model),
+  ];
   const company = elementsOfKind(model, "company")[0];
   const header: HeaderData = {
     format: CONTEXT_PACK_FORMAT,

@@ -191,6 +191,14 @@ describe("„Gilt weiterhin“", () => {
       expect.objectContaining({ ref: "main", details: { document: DOCUMENT, state: "approved" } }),
       { ref: "main", newCommit: head, details: { document: DOCUMENT, state: "approved" } },
     ]);
+    // The admin's page reads them with their document.
+    const admin = await s.person("Ada Admin", [{ role: "admin" }]);
+    const url = "/api/v1/admin/audit?kind=documents";
+    const { body } = await call(s, { cookie: admin.cookie }, "GET", url);
+    expect(body.events).toMatchObject([
+      { type: "document-confirmation", documentConfirmation: { document: DOCUMENT } },
+      { type: "document-confirmation", documentConfirmation: { document: DOCUMENT } },
+    ]);
     // The next change brings the mark back, told from what Lea confirmed.
     await commit(s, "main", { [EINKAUF]: einkauf({ order: "manual" }) });
     expect(await mark(s)).toEqual([

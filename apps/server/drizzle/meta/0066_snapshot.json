@@ -1,6 +1,6 @@
 {
-  "id": "07275797-7463-44a8-9880-933b74ac96e2",
-  "prevId": "1cd33f8b-7140-4d1b-a94e-45316518aa9a",
+  "id": "330ec749-bfca-4a2f-8bee-051360ea4f8b",
+  "prevId": "d175eb95-178a-486b-af94-31200c4e10cb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1971,13 +1971,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "documents": {
-          "name": "documents",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         }
       },
       "indexes": {
@@ -2036,10 +2029,6 @@
         "interview_pending_invitations_process_check": {
           "name": "interview_pending_invitations_process_check",
           "value": "\"interview_pending_invitations\".\"process\" is null or (\"interview_pending_invitations\".\"process\" ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length(\"interview_pending_invitations\".\"process\") <= 200)"
-        },
-        "interview_pending_invitations_documents_check": {
-          "name": "interview_pending_invitations_documents_check",
-          "value": "cardinality(\"interview_pending_invitations\".\"documents\") <= 10"
         },
         "interview_pending_invitations_email_check": {
           "name": "interview_pending_invitations_email_check",
@@ -2721,13 +2710,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "documents": {
-          "name": "documents",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         }
       },
       "indexes": {
@@ -2821,10 +2803,6 @@
         "interviews_process_check": {
           "name": "interviews_process_check",
           "value": "\"interviews\".\"process\" is null or (\"interviews\".\"process\" ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length(\"interviews\".\"process\") <= 200)"
-        },
-        "interviews_documents_check": {
-          "name": "interviews_documents_check",
-          "value": "cardinality(\"interviews\".\"documents\") <= 10"
         },
         "interviews_focus_areas_check": {
           "name": "interviews_focus_areas_check",
@@ -4600,6 +4578,54 @@
           "value": "(\"proposals\".\"source_ref\" is null) = (\"proposals\".\"source_head\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pushed_merges": {
+      "name": "pushed_merges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "pushed_merges_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "head": {
+          "name": "head",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stood_on": {
+          "name": "stood_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pushed_merges_head_key": {
+          "name": "pushed_merges_head_key",
+          "nullsNotDistinct": false,
+          "columns": ["head"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.reader_report_help": {

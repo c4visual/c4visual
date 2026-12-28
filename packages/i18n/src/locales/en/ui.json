@@ -1706,6 +1706,7 @@
       "semiAdditive": "semi-additive: may be summed over every dimension but time (a stock)"
     },
     "chunk": {
+      "documents": "Documents",
       "fact": "Fact",
       "masterData": "Master data",
       "measure": "KPI",
@@ -1755,6 +1756,7 @@
       "conformed": "shared with other facts",
       "via": "via {{path}}"
     },
+    "documentsIntro": "Work instructions, test cases and system guides: their name, kind and what they belong to. Their texts, and whether they are approved, are in C4visual.",
     "field": {
       "keyField": "key field",
       "references": "references {{target}}",
@@ -1928,6 +1930,10 @@
       "missing": "No work instruction",
       "more_one": "{{count}} more change",
       "more_other": "{{count}} more changes",
+      "outdated": {
+        "label": "The list may be out of date.",
+        "text": "The new state could not be loaded. You see the one before."
+      },
       "processes": {
         "added": "New",
         "change": "Change",
@@ -2292,6 +2298,11 @@
       },
       "markdown": "Markdown",
       "markdownOnly": "The editor cannot show this text without changing it. Edit it here as Markdown.",
+      "noPlace": {
+        "label": "The list of files could not be loaded.",
+        "text": "Without it, it is not certain where the new document goes, so you cannot save yet."
+      },
+      "noRows": "No step has been filled in yet in this test case's table.",
       "noTable": "This test case still lacks the table with the steps and their expected results.",
       "notAllowed": "You cannot write documents here. A department's documents are written by its key users, documents about systems by experts, on main, in a scenario or in an open proposal of your own.",
       "picture": {
@@ -6501,7 +6512,7 @@
       "commentProposalMoved": "Proposal #{{number}} moved while the comment was checked; nothing was posted. Call get_proposal and comment again.",
       "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix it (see diagnostics) and check the files with validate_dsl.",
       "compileErrors_other": "The change introduces {{count}} errors; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
-      "contextPackNoChunk": "\"{{key}}\" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs and, per fact and system, the physical tables (physical:<fact>@<system>).",
+      "contextPackNoChunk": "\"{{key}}\" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs, per fact and system the physical tables (physical:<fact>@<system>), and the list of documents (documents).",
       "documentNotUtf8": "The text of the document \"{{path}}\" is not stored as UTF-8 and cannot be read. propose_change can replace it as a whole (`content`) or delete it, with the `commit` of list_files as `base`.",
       "documentTooLarge": "The text of the document \"{{path}}\" is too large: at most {{max}} bytes (1 MB) are allowed.",
       "documentTooLargeToRead": "The text of the document \"{{path}}\" is larger than {{max}} bytes (1 MB) and cannot be read. propose_change can replace it as a whole (`content`) or delete it, with the `commit` of list_files as `base`.",
@@ -6527,6 +6538,7 @@
         "valueNotKnown": "{{field}}: \"{{value}}\" is no known value, but close to \"{{suggestion}}\". Known values: {{values}}. Use the known value meant; if it is the company's own value, send it again unchanged."
       },
       "invalidCursor": "Unknown cursor; pass the nextCursor of the previous answer.",
+      "invalidCursorDocument": "Unknown cursor, or the text has changed since; read the document from the start, without a cursor.",
       "invalidCursorFilters": "Unknown cursor; pass the nextCursor of the previous answer, with the same filters.",
       "invalidPath": "\"{{path}}\" is not a workspace path: use a relative path with '/', without '..', e.g. departments/einkauf/einkauf.c4v.",
       "listedTwice": "\"{{path}}\" is listed twice.",
@@ -9227,6 +9239,7 @@
       "encrypted": "The file is protected with a password. Remove the password in Word and save it again.",
       "full_bytes": "This import holds as much as one may ({{max}} MB). Save it and open another one.",
       "full_files": "One import takes at most {{max}} files.",
+      "full_person": "Your open imports hold as much as those of one person may ({{max}} MB). Save or discard one of them.",
       "full_total": "Too many Word files are being brought in at the moment. Try again later.",
       "macros": "The file contains macros. Save it as a Word document without macros (.docx).",
       "not_word": "This is not a Word document (.docx).",

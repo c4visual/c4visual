@@ -404,6 +404,8 @@ test("no text is searched as long as nobody knows which ones have the state", as
   });
   await pasteInto(user, await screen.findByRole("searchbox"), "starten");
   expect(await screen.findByText(/Der Stand der Texte wird ermittelt/)).toBeTruthy();
+  // Nor how many they are.
+  expect(screen.queryByText(/0 Dokumente/)).toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect(searched).toEqual([]);
 });

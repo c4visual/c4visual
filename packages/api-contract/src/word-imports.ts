@@ -20,6 +20,8 @@ export const WORD_IMPORT_LIMITS = {
   bytes: 500 * 1024 * 1024,
   /** The same for all imports of an install. */
   totalBytes: 2000 * 1024 * 1024,
+  /** The same for all imports of one person: one alone must not keep the others out for a day. */
+  personBytes: 1000 * 1024 * 1024,
   /** Imports one person has open. One more discards their own oldest. */
   open: 3,
   /** After this many hours at the latest everything of an import is deleted. */
@@ -232,7 +234,7 @@ export type InvalidWordFileDetails = z.infer<typeof InvalidWordFileDetails>;
  * `total` when all open imports of the install do; that one passes by itself.
  */
 export const WordImportFullDetails = z.object({
-  limit: z.enum(["files", "bytes", "total"]),
+  limit: z.enum(["files", "bytes", "person", "total"]),
   max: z.int().positive(),
 });
 

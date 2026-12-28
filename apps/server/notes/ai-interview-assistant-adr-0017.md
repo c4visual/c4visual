@@ -234,7 +234,7 @@ the detail here. The engineering detail:
   default; a save must name every field). `aiUses` (`ai/settings.ts`) says which are on: main switch,
   key and own switch; the session carries it as `aiUses`. Drafts have the ledger purpose `draft`
   (`draftTokenLimit` per draft, `draftMonthlyTokenLimit` per month, `ai_monthly_usage.draft_*`,
-  migration `0065_ai_draft_budget`); `reserveBudgetCall` refuses them while their switch is off,
+  migration `0066_ai_draft_budget`); `reserveBudgetCall` refuses them while their switch is off,
   before the count request and again under the lock. A process from instructions is an interview and
   uses its purpose and limits, so the ledger does not look at its switch: #579 checks it in the interview.
 - **What reaches the provider:** native message and tool history is carried forward on follow-up

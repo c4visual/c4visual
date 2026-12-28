@@ -250,6 +250,20 @@ describe("the rules", () => {
     });
     const review = reviewOf(textDiff, { compared: "merged" });
     expect(textPlaces(renamed, review, merged).after?.commit).toBe(MERGE_COMMIT);
+    // Merged by the app, found again after a restore: the text is there too, not „entfernt“ (#635).
+    const found = detail(undefined, {
+      status: "merged",
+      events: [
+        {
+          type: "reconciled",
+          at: "2026-12-01T09:00:00.000Z",
+          by: null,
+          status: "merged",
+          commit: MERGE_COMMIT,
+        },
+      ],
+    });
+    expect(textPlaces(renamed, review, found).after).toEqual({ commit: MERGE_COMMIT, key: KEY });
   });
 
   test("„Meine Vorschläge“ names the department, and nobody while it is not known", () => {

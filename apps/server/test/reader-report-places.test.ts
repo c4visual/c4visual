@@ -1,3 +1,4 @@
+import { WorkspaceError } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import type { RefHistory } from "../src/documents/history.ts";
 import { Places } from "../src/reader-reports/places.ts";
@@ -29,6 +30,7 @@ function world() {
       readFile: async () => null,
       diagramNodes: async () => null,
       mergeBase: async () => null,
+      holdsCommit: async () => true,
     },
     history: async () => {
       // As it was when the reading began: without the rename that is being recorded.
@@ -70,4 +72,24 @@ test("an answer that was being read when the branch moved does not stay", async 
   // Whoever asked too early gets what was true then; nobody after them does.
   expect(await early).toMatchObject({ name: "Alter Name" });
   expect(await w.at()).toMatchObject({ element: "process:neu", name: "Neuer Name" });
+});
+
+test("a git that fails for a moment is no answer; a version that is gone is one", async () => {
+  const failing = (code: "git-failed" | "not-found", holds = true) =>
+    new Places({
+      models: {
+        compiledAside: async () => ({ model: { elements: {} } }) as never,
+        readFile: async () => null,
+        diagramNodes: async () => null,
+        mergeBase: async () => {
+          throw new WorkspaceError(code, code);
+        },
+        holdsCommit: async () => holds,
+      },
+      history: async () => ({ reaches: () => false }) as unknown as RefHistory,
+    }).standingAt("head", { element: "process:alt", step: null, commit: "read" });
+  await expect(failing("git-failed")).rejects.toThrow("git-failed");
+  // A commit git has cleaned up since the server saw it fails like that as well.
+  expect(await failing("git-failed", false)).toEqual({ element: "process:alt", gone: "element" });
+  expect(await failing("not-found")).toEqual({ element: "process:alt", gone: "element" });
 });

@@ -119,6 +119,12 @@ export const Session = z.object({
    */
   defaultLocale: UiLocale.optional(),
   /**
+   * The address people open the app at (`C4V_PUBLIC_URL`), without a slash at its end, for what is printed: a sheet hangs
+   * in the hall longer than the address somebody happened to use lasts. Absent for an address that only this server can
+   * open (localhost), for a caller without a role and from a server before 0.6.2.
+   */
+  publicUrl: z.url().optional(),
+  /**
    * `true` for the shared visitor of a public demo (`C4V_PUBLIC_DEMO`, ADR-0037): a viewer who
    * reads and nothing else. The app then offers no account pages, no sign-out and stores no
    * preferences on the server (the account is everyone's). Absent for every other session.

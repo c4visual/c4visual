@@ -128,9 +128,12 @@ it does for every extension; VS Code's own policies control that
   and may pass what it reads to its own AI provider; the mirror exposes the map to everyone who
   can read the external repository.
 - **The texts of documents leave the same way,** with a clone, the mirror and an MCP client
-  (`list_files`, `get_file`). Work instructions, test cases and system guides are free text: they can
+  (`get_document`, `list_files`, `get_file`). Work instructions, test cases and system guides are free text: they can
   hold whatever people wrote, names and examples from real orders included. The promise above,
-  *never business records, samples or row counts*, is about the model and does not cover them.
+  *never business records, samples or row counts*, is about the model and does not cover them. With a text an MCP client also reads
+  whether and when it was approved, what of its step has changed since, and how many reports of readers are open with the day of the last one. With them
+  it does not read who wrote, approved or confirmed it, the text of a report, a picture or an uploaded original; a proposal names who made and who
+  merged it (`get_proposal`), also one that changes a document.
 
 ## What is stored where
 
@@ -401,7 +404,7 @@ groups and leading systems, fields with their code lists, grain, dimensions, the
 write them, KPI definitions and the reports that show them; and, per fact and system that stores
 it, the physical names of its tables and columns with datatypes and keys and the SQL C4visual
 derives from them (the `FROM`, the join predicates and each KPI's aggregate and filter), never a
-whole query. It holds **no data records**, no
+whole query; and one part that lists the documents by name, kind and what they belong to, never their texts. It holds **no data records**, no
 samples, counts or findings, and no user name, time or install address. It leaves the install
 only when a person downloads it (an Expert's „Export“ → „AI context pack“ in a view, built in the
 browser from the model that person already reads) or an MCP client the person connected asks
@@ -500,7 +503,7 @@ Everything that enters is size-limited and parsed, never executed.
 | Git push | `C4V_GIT_MAX_PUSH_MB` (100 MB) as sent; every object is checked; the changed files within the upload limits, checked by their sizes before any is read | [Limits](git-and-mirror.md#limits-the-off-switch-and-the-reverse-proxy) |
 | Compiling | Runs in worker threads beside the server: at most 30 seconds waiting and 60 seconds running, with an optional memory cap per worker (`C4V_COMPILE_WORKER_MEMORY_MB`) | [Compiling](running.md#compiling) |
 | Company logo | SVG or PNG by content, at most 200 KB, from the server's environment only | [The logo file](customization.md#the-logo-file) |
-| Word file | A Key-User, Expert or admin with a login session, never an API token. `.docx` only, told by the content; a `.doc` file, a template and files with macros, with a password or with damage are refused, never read in part. The file within `C4V_UPLOAD_MAX_MB`, ten times that after unpacking, 64 MB of text parts and 1 MB of text that comes out; a picture within `C4V_PICTURE_MAX_MB`. Read in the same worker as a spreadsheet, with the same limits of time and memory. Nothing in the file is run and nothing outside it is loaded; links lead to `http`, `https` and `mailto` only. At most 50 files and 500 MB per import, 2000 MB for all of them | This page |
+| Word file | A Key-User, Expert or admin with a login session, never an API token. `.docx` only, told by the content; a `.doc` file, a template and files with macros, with a password or with damage are refused, never read in part. The file within `C4V_UPLOAD_MAX_MB`, ten times that after unpacking, 64 MB of text parts and 1 MB of text that comes out; a picture within `C4V_PICTURE_MAX_MB`. Read in the same worker as a spreadsheet, with the same limits of time and memory. Nothing in the file is run and nothing outside it is loaded; links lead to `http`, `https` and `mailto` only. At most 50 files and 500 MB per import, 1000 MB for the open imports of one person, 2000 MB for all of them | This page |
 | Picture of a document | A Key-User, Expert or admin with a login session, never an API token. PNG, JPEG or WebP by content, at most `C4V_PICTURE_MAX_MB` (10 MB) and 100 million pixels; all of them together at most `C4V_DOCUMENT_PICTURES_MAX_MB` (2000 MB). The file is taken apart and only the parts that draw the picture are kept, so nothing hidden before, between or after them is served. Delivered to people who may read the model only, with a policy that runs nothing | [Pictures of documents](customization.md#pictures-of-documents) |
 | Report of a reader | Everybody who may read, with a login session, never an API token. A text of up to 2000 characters. At most 30 reports per person in an hour, 30 open ones at one place and 500 in one version. The count per person is kept in memory only, so nothing stored says who sent one | [ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md) |
 

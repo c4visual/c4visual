@@ -16,7 +16,7 @@ export interface HistoryFacts {
   readonly own: ReadonlySet<string>;
   /** The commits a write was recorded for. */
   readonly recorded: readonly string[];
-  /** The updates of `main` and the scenarios, as far as the audit log has them, in their order. */
+  /** The updates of `main` and the scenarios that brought merges made outside the app, in their order. */
   readonly updates: readonly RefMove[];
   /** The keys of the elements a version has. */
   readonly elements: (commit: string) => Promise<{ has(key: string): boolean }>;
@@ -57,7 +57,7 @@ class Graph {
   readonly parents: ReadonlyMap<string, readonly string[]>;
   readonly keys: Steps;
   readonly paths: Steps;
-  /** Where the ref stood before the update that brought each commit in, as far as the audit log says. */
+  /** Where the ref stood before the update that brought each commit in, as far as it was recorded. */
   private readonly stoodOn = new Map<string, string>();
   /** The app's own commits and those a write was recorded for, one bit for each commit's number. */
   private readonly versions: Uint8Array;
@@ -105,7 +105,7 @@ class Graph {
 
   /**
    * The version before `commit` on a ref: its first parent, but for a merge made outside the app the side on which the
-   * ref stood before (a `git pull` that was pushed has it as the second parent). Without the audit log the
+   * ref stood before (a `git pull` that was pushed has it as the second parent). Where that was not recorded the
    * only side with versions of a ref; `open` when nothing tells, as in a repository adopted from elsewhere.
    */
   lineParent(commit: string): LineParent {

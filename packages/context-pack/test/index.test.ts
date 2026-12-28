@@ -8,6 +8,7 @@ import { expect, test } from "vitest";
 test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(contextPack).sort()).toEqual([
     "CONTEXT_PACK_CHUNK_KINDS",
+    "CONTEXT_PACK_DOCUMENTS_ID",
     "CONTEXT_PACK_FORMAT",
     "CONTEXT_PACK_HEADER_ID",
     "DBT_DEFAULT_PREFIX",
@@ -18,6 +19,8 @@ test("the package exports exactly the documented runtime API", () => {
     "MAX_PHYSICAL_MEASURES",
     "MAX_PHYSICAL_TABLES",
     "PHYSICAL_CHUNK_PREFIX",
+    "TEST_CASE_CONTEXT_FORMAT",
+    "TEST_CASE_CONTEXT_LIMITS",
     "VALUE_STREAM_REVIEW_FORMAT",
     "VALUE_STREAM_REVIEW_LIMITS",
     "contextPack",
@@ -30,6 +33,9 @@ test("the package exports exactly the documented runtime API", () => {
     "physicalChunkId",
     "sqlLiteral",
     "templateName",
+    "testCaseContext",
+    "testCaseContextJson",
+    "testCaseDocuments",
     "valueStreamReviewContext",
     "valueStreamReviewJson",
     "valueStreamReviewKeys",
