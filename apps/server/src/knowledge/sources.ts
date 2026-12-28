@@ -4,6 +4,7 @@ import {
   type DictionarySearchResponse,
   type DictionarySummary,
   type DictionaryTableResponse,
+  type DocumentPicture,
   KNOWLEDGE_LEVEL_SIZE,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
@@ -16,10 +17,11 @@ import {
   type KnowledgeStateResponse,
   type KnowledgeTreeQuery,
   type KnowledgeTreeResponse,
+  knowledgePictureUrl,
   type MoveKnowledgeSourceRequest,
   refKind,
 } from "@c4visual/api-contract";
-import { type CompanyModel, compareStrings, type ElementKey } from "@c4visual/model";
+import { type CompanyModel, compareStrings, type ElementKey, picturesOf } from "@c4visual/model";
 import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -57,7 +59,7 @@ export interface KnowledgeSourceServiceDeps {
   /** The model of a version; `ref_not_found` when there is none. */
   readonly model: (ref: string) => Promise<CompanyModel>;
   readonly hasRef: (ref: string) => Promise<boolean>;
-  readonly pictures: Pick<PictureService, "read" | "stateOf" | "drop">;
+  readonly pictures: Pick<PictureService, "read" | "stateOf" | "drop" | "describe">;
   readonly recordAudit: RecordAudit;
   readonly now?: () => Date;
 }
@@ -467,12 +469,14 @@ export class KnowledgeSourceService {
       text: page.text,
       unread: page.unread,
       above: await this.above(state.id, place.below),
+      children: place.children,
       original: page.original,
       version: page.version,
       date: page.date,
       readAt: place.readAt.toISOString(),
       lost: [...page.lost],
       links: await this.linked(state.id, page.text),
+      pictures: await this.shown(id, page.text, options.prepared),
     };
   }
 
@@ -505,6 +509,20 @@ export class KnowledgeSourceService {
     const { database, schema, name, columns } = row.table;
     const uploadedAt = state.createdAt.toISOString();
     return { key, database, schema, name, columns: [...columns], uploadedAt };
+  }
+
+  /** The pictures of a text as a document has them, so that a page says of one an admin removed that it was. */
+  private async shown(id: string, text: string, prepared: boolean): Promise<DocumentPicture[]> {
+    const hashes = picturesOf(text);
+    const known = await this.deps.pictures.describe(hashes, "any");
+    return hashes.map((hash) => {
+      const picture = known.get(hash);
+      if (picture === undefined) return { hash, state: "missing" };
+      if (picture.removed) return { hash, state: "removed" };
+      const { type, width, height } = picture;
+      const url = knowledgePictureUrl(id, hash, prepared);
+      return { hash, state: "stored", url, type, width, height };
+    });
   }
 
   /** A picture that a page of the source shows. The answer on AI holds for it as for the page. */

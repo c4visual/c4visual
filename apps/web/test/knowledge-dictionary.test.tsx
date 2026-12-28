@@ -159,6 +159,8 @@ test("readers see what was brought in, and nothing to press", async () => {
     "1.236 Tabellen mit 24.000 Spalten, hochgeladen am 03.11.2026. Eingelesen: ERP.dbo (1.234), ohne Angabe (2) und 5 weitere",
   );
   expect(within(region).queryAllByRole("button")).toEqual([]);
+  // Its tables have no page yet, and a tree of pages would be empty.
+  expect(within(region).queryAllByRole("link")).toEqual([]);
 });
 
 test("a system takes one dictionary, with its own basis; a module takes none", async () => {

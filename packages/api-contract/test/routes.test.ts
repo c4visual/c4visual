@@ -101,6 +101,7 @@ describe("route table", () => {
       createInterviewProposalComment: "none",
       revokeInterviewProposalAccess: "none",
       knowledgeSources: "read",
+      knowledgeSource: "read",
       createKnowledgeSource: "none",
       updateKnowledgeSource: "none",
       deleteKnowledgeSource: "none",

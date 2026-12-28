@@ -22,7 +22,6 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
-  KNOWLEDGE_OPEN_STATUSES,
   knowledgePages,
   knowledgeRemovedPages,
   knowledgeSources,

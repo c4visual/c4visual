@@ -10,8 +10,8 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { formatDate } from "../account/api-tokens";
 import { FieldError, fieldClass } from "../edit/fields";
-import { formatIsoDate } from "../portfolio/portfolio";
 import { FileLost, useDictionaryUpload } from "./knowledge-data";
 import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
@@ -137,7 +137,7 @@ export function DictionaryInUse(props: {
         count: tables,
         tables: number.format(tables),
         columns: number.format(summary.columns),
-        date: formatIsoDate(summary.uploadedAt.slice(0, 10), locale),
+        date: formatDate(locale, summary.uploadedAt),
       })}{" "}
       <Places places={summary.places} count={summary.placeCount} />
     </>

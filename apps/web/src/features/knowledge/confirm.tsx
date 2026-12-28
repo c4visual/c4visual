@@ -8,7 +8,8 @@ export function Confirm(props: {
   readonly title: string;
   readonly text: string;
   readonly action: string;
-  readonly error?: boolean;
+  /** It failed; a text says what did when that is not the deletion of a source. */
+  readonly error?: boolean | string;
   readonly busy: boolean;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
@@ -20,8 +21,10 @@ export function Confirm(props: {
         <div className="flex flex-col gap-3 px-[18px] py-4">
           <DialogTitle>{props.title}</DialogTitle>
           <DialogDescription>{props.text}</DialogDescription>
-          {props.error === true && (
-            <DialogNote role="alert">{t("knowledge.error.delete")}</DialogNote>
+          {props.error !== undefined && props.error !== false && (
+            <DialogNote role="alert">
+              {props.error === true ? t("knowledge.error.delete") : props.error}
+            </DialogNote>
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">

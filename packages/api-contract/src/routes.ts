@@ -2739,6 +2739,17 @@ export const ROUTES = {
     response: KnowledgeSourcesResponse,
     errors: ["ref_not_found"],
   },
+  /** One source, by the id its pages' addresses carry: they name no system, so they survive a rename. */
+  knowledgeSource: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeSource,
+    errors: ["not_found"],
+  },
   /** Names a source of a system or module that `ref` (`main` or a scenario) has. */
   createKnowledgeSource: {
     method: "POST",

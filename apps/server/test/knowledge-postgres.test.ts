@@ -70,7 +70,8 @@ async function seeded(db: Database) {
     db,
     model: undefined as never,
     hasRef: async () => true,
-    pictures: undefined as never,
+    // The names of pictures here stand for none that is stored.
+    pictures: { describe: async () => new Map() } as never,
     recordAudit,
   });
   const [source] = await db

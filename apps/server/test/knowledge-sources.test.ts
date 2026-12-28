@@ -102,8 +102,24 @@ test("with 'no' a token learns the name and nothing else; a change holds with th
   expect((await w.call(token, "GET", LIST)).json.sources).toEqual([
     { id, element: "element:erp", name: "Wiki", ai: false, details: null },
   ]);
+  // By its id, as the address of a page has it: the same as in the list.
+  expect((await w.call(token, "GET", id)).json).toEqual({
+    id,
+    element: "element:erp",
+    name: "Wiki",
+    ai: false,
+    details: null,
+  });
   const read = await w.call(w.viewer, "GET", `${id}/pages/${pageKey("a")}`);
-  expect(read.json.links).toEqual([pageKey("b")]);
+  expect(read.json).toMatchObject({ links: [pageKey("b")], above: [], children: 0 });
+  const [picture] = read.json.pictures;
+  expect(picture).toMatchObject({
+    hash: added.hash,
+    state: "stored",
+    url: `${KNOWLEDGE_URL}/${id}/pictures/${added.hash}`,
+  });
+  expect(picture.width).toBeGreaterThan(0);
+  expect((await w.call(w.viewer, "GET", picture.url)).status).toBe(200);
 
   await w.call(w.expert, "PUT", `${id}/ai`, { ai: true });
   for (const url of content) expect((await w.call(token, "GET", url)).status).toBe(200);
@@ -133,6 +149,28 @@ test("the same picture in a document is the company's own there, and stays close
     "knowledge_not_for_ai",
   );
   expect((await w.call(w.viewer, "GET", `${id}/pictures/${added.hash}`)).status).toBe(200);
+});
+
+test("a page says of a picture an admin removed for good that it was removed", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  const state = await w.entrance.open(id, w.by(), { uploaded: false });
+  const added = await w.entrance.addPicture(state, Buffer.from(files.png, "base64"));
+  if (!("hash" in added)) throw new Error("not stored");
+  await w.entrance.addBatch(state, 1, batch([page("a", { text: `![x](picture:${added.hash})` })]));
+  await w.entrance.end(state, "complete");
+  const prepared = await w.call(w.expert, "GET", `${id}/pages/${pageKey("a")}?prepared=true`);
+  expect((await w.call(w.expert, "GET", prepared.json.pictures[0].url)).status).toBe(200);
+  await w.use(id);
+  const admin = { cookie: await login(w.server.app) };
+  const removed = await w.call(admin, "POST", "/api/v1/admin/pictures/remove", {
+    hashes: [added.hash],
+    mode: "for-good",
+    purpose: "knowledge",
+  });
+  expect(removed.status).toBe(200);
+  const read = await w.call(w.viewer, "GET", `${id}/pages/${pageKey("a")}`);
+  expect(read.json.pictures).toEqual([{ hash: added.hash, state: "removed" }]);
 });
 
 test("readers see what is in use only, and the demo company nothing", async () => {

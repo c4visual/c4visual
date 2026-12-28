@@ -1,6 +1,6 @@
 /**
  * „Wissensquellen“ on the page of a system or module (#660): documentation others wrote, what is said about it, and a prepared new state for those who
- * decide on it. Readers get the panel once there is a source, those who maintain sources always. The pages themselves come with #666.
+ * decide on it. Readers get the panel once there is a source, those who maintain sources always. The name leads to its pages (`knowledge-page.tsx`).
  */
 import type {
   KnowledgeOpenState,
@@ -9,12 +9,14 @@ import type {
 } from "@c4visual/api-contract";
 import type { CompanyModel, LandscapeKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { formatIsoDate } from "../portfolio/portfolio";
+import { formatDate } from "../account/api-tokens";
+import { LINK_LOOK } from "../documents/document-look";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { findElement } from "../views/text";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
@@ -31,6 +33,7 @@ import {
   useKnowledgeRights,
   useKnowledgeWrites,
 } from "./knowledge-data";
+import { originalText } from "./original";
 import { languageName, SourceDialog } from "./source-dialog";
 
 /** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
@@ -89,6 +92,7 @@ export function KnowledgeSourcesPanel(props: {
           {sources.map((source) => (
             <SourceCard
               key={source.id}
+              currentRef={currentRef}
               model={model}
               source={source}
               edits={edits}
@@ -120,6 +124,7 @@ export function KnowledgeSourcesPanel(props: {
 type Question = "delete" | "use" | "refuse";
 
 function SourceCard(props: {
+  readonly currentRef: string;
   readonly model: CompanyModel;
   readonly source: KnowledgeSource;
   readonly edits: boolean;
@@ -129,7 +134,7 @@ function SourceCard(props: {
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { source, edits } = props;
+  const { currentRef, source, edits } = props;
   const { details } = source;
   /** The question that is asked, and the prepared state it is about: when that is another one meanwhile, nobody is asked any more. */
   const [asking, setAsking] = useState<{ readonly what: Question; readonly of?: string }>();
@@ -192,7 +197,20 @@ function SourceCard(props: {
       data-knowledge-source={source.id}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 break-words font-semibold text-sm">{source.name}</h3>
+        <h3 className="m-0 break-words font-semibold text-sm">
+          {/* The tables of a dictionary have no page yet (#666). */}
+          {live !== null && live.pages > 0 && live.dictionary === null ? (
+            <Link
+              to="/r/$ref/e/knowledge/$source"
+              params={{ ref: currentRef, source: source.id }}
+              className={LINK_LOOK}
+            >
+              {source.name}
+            </Link>
+          ) : (
+            source.name
+          )}
+        </h3>
         <Chip>{t("knowledge.notApproved")}</Chip>
         {details.ended && <Chip>{t("knowledge.ended")}</Chip>}
         {edits && (
@@ -223,7 +241,7 @@ function SourceCard(props: {
           t("knowledge.live", {
             count: live.pages,
             number: number.format(live.pages),
-            date: formatIsoDate(live.since.slice(0, 10), locale),
+            date: formatDate(locale, live.since),
           })
         )}
         {live?.incomplete === true && ` ${t("knowledge.incomplete")}`}
@@ -236,7 +254,7 @@ function SourceCard(props: {
       {maintenance?.failed != null && maintenance.open === null && (
         <DialogNote className="mt-2">
           {t("knowledge.failed", {
-            date: formatIsoDate(maintenance.failed.at.slice(0, 10), locale),
+            date: formatDate(locale, maintenance.failed.at),
           })}{" "}
           {maintenance.failed.reason !== null && t(`knowledge.reason.${maintenance.failed.reason}`)}
         </DialogNote>
@@ -270,6 +288,7 @@ function SourceCard(props: {
       )}
       {maintenance !== null && maintenance.open !== null && (
         <PreparedState
+          currentRef={currentRef}
           source={source}
           open={maintenance.open}
           edits={edits}
@@ -306,6 +325,8 @@ const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
 
 /** Where a page was once taken out for good and another text stands now: named before anybody uses the state, because one changed word is enough for that. */
 function SamePlaces(props: {
+  readonly currentRef: string;
+  readonly source: string;
   readonly count: number;
   readonly places: KnowledgeStateResponse["report"]["samePlaces"];
 }) {
@@ -322,13 +343,14 @@ function SamePlaces(props: {
       <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
         {places.map(({ key, original }) => (
           <li key={key} className="break-words">
-            {original.kind === "web"
-              ? original.url
-              : original.page !== undefined
-                ? t("knowledge.place.page", { file: original.file, page: original.page })
-                : original.slide !== undefined
-                  ? t("knowledge.place.slide", { file: original.file, slide: original.slide })
-                  : original.file}
+            <Link
+              to="/r/$ref/e/knowledge/$source/$page"
+              params={{ ref: props.currentRef, source: props.source, page: key }}
+              search={{ prepared: true }}
+              className={LINK_LOOK}
+            >
+              {originalText(t, original)}
+            </Link>
           </li>
         ))}
         {more > 0 && (
@@ -341,6 +363,7 @@ function SamePlaces(props: {
 
 /** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
 function PreparedState(props: {
+  readonly currentRef: string;
   readonly source: KnowledgeSource;
   readonly open: KnowledgeOpenState;
   readonly edits: boolean;
@@ -353,7 +376,7 @@ function PreparedState(props: {
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { source, open, edits, asking, busy } = props;
+  const { currentRef, source, open, edits, asking, busy } = props;
   const seen = seenAs(open);
   const { data: state, isError } = useQuery({
     ...knowledgeStateQuery(source.id, seen),
@@ -374,7 +397,7 @@ function PreparedState(props: {
       <p className="m-0 font-semibold">
         {t(`knowledge.state.${open.status}`, {
           by,
-          date: formatIsoDate(open.since.slice(0, 10), locale),
+          date: formatDate(locale, open.since),
         })}
       </p>
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
@@ -404,7 +427,24 @@ function PreparedState(props: {
         </p>
       )}
       {state !== undefined && state.report.samePlace > 0 && (
-        <SamePlaces count={state.report.samePlace} places={state.report.samePlaces} />
+        <SamePlaces
+          currentRef={currentRef}
+          source={source.id}
+          count={state.report.samePlace}
+          places={state.report.samePlaces}
+        />
+      )}
+      {state !== undefined && state.pages > 0 && state.dictionary === null && (
+        <p className="m-0 mt-1">
+          <Link
+            to="/r/$ref/e/knowledge/$source"
+            params={{ ref: currentRef, source: source.id }}
+            search={{ prepared: true }}
+            className={LINK_LOOK}
+          >
+            {t("knowledge.state.look")}
+          </Link>
+        </p>
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">

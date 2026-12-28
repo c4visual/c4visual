@@ -27,7 +27,8 @@ export function DialogNote(props: {
   readonly className?: string;
 }) {
   return (
-    <p
+    // No paragraph: a note can hold a list.
+    <div
       role={props.role}
       id={props.id}
       className={cn(
@@ -36,6 +37,6 @@ export function DialogNote(props: {
       )}
     >
       {props.children}
-    </p>
+    </div>
   );
 }

@@ -1271,6 +1271,11 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
 - **All tables and columns of a system's database** (#664) are a source of the kind „Datenlexikon“, one per system and beside the 20 others. An Expert brings a list in („Liste einlesen“) and confirms both
   answers for this very file; they hold once the list is in use, only a „Nein“ on AI at once. The preview counts new, changed and gone tables and columns and names the rows that were not kept, why, and the columns of the file nobody kept. In use, the panel says how many tables and columns
   there are, in which databases and schemas, and the day of the upload: the list need not be complete. An attempt that failed says why until the next one.
+- **The pages of a source** (#666, `/r/<ref>/e/knowledge/<source>/<page>`), in all three modes: the name of a source leads to its table of contents, loaded by level, with the page beside it; on a phone
+  the table of contents waits behind a button, and so does most of what is said about the source. Above the text stands in words that the page is not approved, that it is an excerpt and what was lost, that a vendor's page describes the standard and not the
+  company's adaptations, and whose it is: system with lifecycle, source, holder of the rights, licence, version, date, original. A file shows its edition and the day it was brought in, a wiki page the day it was last read, never „Stand“.
+  A scanned page shows its picture and says so, one that was not read says why and where the original has it. „Zum Original“ opens a new tab. Experts take a page out for good, after a question.
+  The address names source and page only, so it survives an update, a rename and a move; a page that is gone says so and leads to its source. Those who decide on a prepared state can look into it first.
 - **A knowledge source follows its system.** Renamed in the app on `main`, or in a scenario while no other open version has the system, the source goes along. One whose
   system or module is neither on `main` nor in a scenario any more waits for the Experts under [Zu erledigen](#zu-erledigen).
 
