@@ -40,12 +40,17 @@ import {
 /** Rises only when a reader of the JSON would break. */
 export const TEST_CASE_CONTEXT_FORMAT = 1 as const;
 
-/** What is over a limit is left out and named: steps and branches as a count, texts one by one. */
+/**
+ * What is over a limit is left out and named: steps and branches as a count, texts one by one, the rest of a description
+ * as `…`. Names and the list of documents have none: the caller checks the size of the whole request.
+ */
 export const TEST_CASE_CONTEXT_LIMITS = {
   steps: 150,
   branches: 150,
   /** The characters of all texts together. */
   text: 120_000,
+  /** The characters of one declared description. */
+  description: 2_000,
 } as const;
 
 /** The compile a context is built from (a `CompileResult` is one). */
@@ -94,6 +99,8 @@ export interface TestCaseDocument {
   readonly wholeProcess?: true;
   /** The steps it describes. */
   readonly steps?: readonly string[];
+  /** How many more it describes that the context does not have: over the limit, or gone from the process. */
+  readonly stepsNotListed?: number;
   /** The systems, modules and interfaces of the process a guide is about. */
   readonly about?: readonly ElementKey[];
   /** Its text, each picture as its description only. Either this or `missing`. */
@@ -216,7 +223,18 @@ export function testCaseContext(
   const interfaces = new Set<InterfaceKey>();
   const data = new Set<DataKey>();
   const all = processSteps(element, sequence);
-  const steps = all.slice(0, TEST_CASE_CONTEXT_LIMITS.steps).map(({ id, name }) => {
+  const kept = all.slice(0, TEST_CASE_CONTEXT_LIMITS.steps);
+  const keptSteps = new Set(kept.map(({ id }) => id));
+  const branchIds = keptBranches(
+    coverage.branches,
+    kept.map(({ id }) => branchOf(branches, id)),
+  );
+  const keptBranch = (id: string | undefined) =>
+    id !== undefined && branchIds.has(id) ? id : undefined;
+  const branchList = coverage.branches
+    .filter(({ id }) => branchIds.has(id))
+    .map((branch) => compact<ProcessBranch>({ ...branch, within: keptBranch(branch.within) }));
+  const steps = kept.map(({ id, name }) => {
     const step = declared.get(id);
     if (step?.system !== undefined) systems.add(step.system).add(systemOf(model, step.system));
     for (const key of step?.via ?? []) interfaces.add(key);
@@ -224,11 +242,8 @@ export function testCaseContext(
     return compact<TestCaseStep>({
       id,
       name,
-      description: step?.description,
-      branch:
-        branches !== undefined && Object.hasOwn(branches.nodes, id)
-          ? branches.nodes[id]
-          : undefined,
+      description: described(step?.description),
+      branch: keptBranch(branchOf(branches, id)),
       performer: stepPerformer(element, id, step, sequence),
       system: step?.system,
       manual: step?.manual ? true : undefined,
@@ -241,12 +256,16 @@ export function testCaseContext(
           : undefined,
     });
   });
-  const keptSteps = new Set(steps.map(({ id }) => id));
-  const keptBranches = coverage.branches.slice(0, TEST_CASE_CONTEXT_LIMITS.branches);
-  const branchIds = new Set(keptBranches.map(({ id }) => id));
 
   let left = textLimit;
-  const documents = testCaseDocuments(model, process).map((document): TestCaseDocument => {
+  const documents = testCaseDocuments(model, process).map((found): TestCaseDocument => {
+    const listed = (found.steps ?? []).filter((id) => keptSteps.has(id));
+    const others = (found.steps ?? []).length - listed.length;
+    const document = compact<TestCaseDocument>({
+      ...found,
+      steps: listed,
+      stepsNotListed: others > 0 ? others : undefined,
+    });
     const missing = (reason: TestCaseTextMissing) => ({ ...document, missing: reason });
     const stored = Object.hasOwn(texts, document.key) ? texts[document.key] : undefined;
     if (stored === undefined)
@@ -265,14 +284,14 @@ export function testCaseContext(
     process: compact<TestCaseContext["process"]>({
       key: process,
       name: element.name,
-      description: element.description,
+      description: described(element.description),
       department: element.department,
       steps,
       stepsCut: all.length > steps.length ? all.length - steps.length : undefined,
-      branches: keptBranches,
+      branches: branchList,
       branchesCut:
-        coverage.branches.length > keptBranches.length
-          ? coverage.branches.length - keptBranches.length
+        coverage.branches.length > branchList.length
+          ? coverage.branches.length - branchList.length
           : undefined,
       branchesUnknown: coverage.branchesKnown ? undefined : true,
     }),
@@ -286,6 +305,36 @@ export function testCaseContext(
     documents,
   };
   return { ...body, names: namesIn(model, body) };
+}
+
+function branchOf(branches: ProcessBranches | undefined, step: string): string | undefined {
+  return branches !== undefined && Object.hasOwn(branches.nodes, step)
+    ? branches.nodes[step]
+    : undefined;
+}
+
+/** The branches within the limit: first those the steps stand on, with the ones around them, then the others as drawn. */
+function keptBranches(
+  all: readonly ProcessBranch[],
+  ofSteps: readonly (string | undefined)[],
+): ReadonlySet<string> {
+  const outer = new Map(all.map(({ id, within }) => [id, within]));
+  const kept = new Set<string>();
+  const add = (id: string) => {
+    if (kept.size < TEST_CASE_CONTEXT_LIMITS.branches) kept.add(id);
+  };
+  for (const branch of ofSteps)
+    for (let at = branch; at !== undefined && !kept.has(at); at = outer.get(at)) {
+      if (kept.size >= TEST_CASE_CONTEXT_LIMITS.branches) break;
+      add(at);
+    }
+  for (const { id } of all) add(id);
+  return kept;
+}
+
+function described(text: string | undefined): string | undefined {
+  const limit = TEST_CASE_CONTEXT_LIMITS.description;
+  return text !== undefined && text.length > limit ? `${text.slice(0, limit)} …` : text;
 }
 
 /** The context as compact JSON text, what the provider reads. */

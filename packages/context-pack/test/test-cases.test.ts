@@ -221,24 +221,68 @@ describe("testCaseContext", () => {
     expect({ ...context({ locale: "en" }), locale: "de" }).toEqual(context());
   });
 
-  test("more steps than the limit: the rest is counted, and nothing names a step that is not there", async () => {
-    const steps = Array.from(
-      { length: TEST_CASE_CONTEXT_LIMITS.steps + 3 },
-      (_, n) => `    step s${n} "S${n}" { manual }`,
-    );
+  test("over the limits: what is cut is counted, and no id leads nowhere", async () => {
+    const { steps: limit, branches: most } = TEST_CASE_CONTEXT_LIMITS;
+    const count = Array.from({ length: limit + 3 }, (_, n) => n);
     const big = await compile(
       new Map([
         ...FILES,
+        ["departments/it/test.md", "x"],
         [
           "departments/it/it.c4v",
-          `department it "IT" {\n  process gross "Groß" {\n${steps.join("\n")}\n  }\n}`,
+          `department it "IT" {
+  process gross "Groß" {
+${count.map((n) => `    step s${n} "S${n}" { manual }`).join("\n")}
+  }
+  document pruefen "Prüfen" {
+    kind test_case
+    file "test.md"
+    describes gross step "s1"
+    describes gross step "s${limit + 1}"
+    describes gross step "weg"
+  }
+}`,
         ],
       ]),
     );
-    const found = testCaseContext(big, "process:gross", { locale: "de", texts: {} });
-    expect(found?.process.steps).toHaveLength(TEST_CASE_CONTEXT_LIMITS.steps);
-    expect(found?.process.stepsCut).toBe(3);
-    expect(found?.open.steps).toHaveLength(TEST_CASE_CONTEXT_LIMITS.steps);
+    // Two branches for each step, the empty one first; every branch stands inside the first.
+    const branches: ProcessBranches = {
+      branches: count.flatMap((n) => [
+        { id: `leer${n}`, kind: "choice" as const },
+        { id: `ja${n}`, kind: "choice" as const, within: "leer0" },
+      ]),
+      nodes: Object.fromEntries(count.map((n) => [`s${n}`, `ja${n}`])),
+    };
+    const found = testCaseContext(big, "process:gross", { locale: "de", texts: {}, branches });
+    const kept = found?.process;
+    expect([kept?.steps.length, kept?.stepsCut]).toEqual([limit, 3]);
+    expect([kept?.branches?.length, kept?.branchesCut]).toEqual([most, count.length * 2 - most]);
+    expect(found?.documents).toMatchObject([{ steps: ["s1"], stepsNotListed: 2 }]);
+
+    const stepIds = new Set(kept?.steps.map(({ id }) => id));
+    const branchIds = new Set(kept?.branches?.map(({ id }) => id));
+    const named = [
+      ...(kept?.steps ?? []).map(({ branch }) => branch),
+      ...(kept?.branches ?? []).map(({ within }) => within),
+      ...(found?.open.uncheckedBranches ?? []),
+    ].filter((id) => id !== undefined);
+    expect(named.length).toBeGreaterThan(limit);
+    expect(named.filter((id) => !branchIds.has(id))).toEqual([]);
+    expect(found?.open.steps?.filter((id) => !stepIds.has(id))).toEqual([]);
+  });
+
+  test("a very long description is cut, and shows it", async () => {
+    const long = "x".repeat(TEST_CASE_CONTEXT_LIMITS.description + 1);
+    const department = FILES.get("departments/einkauf/einkauf.c4v") as string;
+    const files = new Map([
+      ...FILES,
+      [
+        "departments/einkauf/einkauf.c4v",
+        department.replace("{ manual }", `{ manual description "${long}" }`),
+      ] as const,
+    ]);
+    const found = testCaseContext(await compile(files), "process:p2p", { locale: "de", texts: {} });
+    expect(found?.process.steps[2]?.description).toBe(`${long.slice(1)} …`);
   });
 });
 

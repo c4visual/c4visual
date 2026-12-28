@@ -1,4 +1,4 @@
-import { parseBpmn, processBranches } from "@c4visual/bpmn";
+import { type BpmnDocument, parseBpmn, processBranches } from "@c4visual/bpmn";
 import { describe, expect, test } from "vitest";
 import { bpmnXml, documentOf, parseFixture } from "./helpers";
 
@@ -181,9 +181,43 @@ describe("processBranches", () => {
     expect(nodes).toEqual({ A: "G_A", B: "G_B" });
   });
 
-  test("message flows are no paths: the partner's pool changes no branch", async () => {
-    const document = await parseFixture("two-pools-message-flows.bpmn");
-    expect(processBranches(document)).toEqual(processBranches({ ...document, messageFlows: [] }));
+  test("a message from another pool is no way in: its receiver stays on its branch", async () => {
+    const document = documentOf(
+      await parseBpmn(
+        bpmnXml(
+          [START, xor("G"), task("A"), task("B"), flows("S>G", "G>A:Ja", "G>B:Nein")].join(""),
+        ),
+      ),
+    );
+    const other = (id: string, type: string, category: "event" | "activity") =>
+      ({ id, type, category, task: category === "activity", process: "Q" }) as const;
+    const found = processBranches({
+      ...document,
+      processes: [...document.processes, { id: "Q" }],
+      flowNodes: [
+        ...document.flowNodes,
+        other("QS", "bpmn:StartEvent", "event"),
+        other("QT", "bpmn:Task", "activity"),
+      ],
+      sequenceFlows: [
+        ...document.sequenceFlows,
+        { id: "QS_QT", source: "QS", target: "QT", process: "Q" },
+      ],
+      messageFlows: [{ id: "M", source: "QT", target: "A" }],
+    });
+    expect(found.nodes).toEqual({ A: "G_A", B: "G_B" });
+  });
+
+  test("a stray task that leads into a branch is no start", async () => {
+    const { nodes } = await branchesOf(
+      START,
+      xor("G"),
+      task("B"),
+      task("C"),
+      task("Stray"),
+      flows("S>G", "G>B:Ja", "G>C:Nein", "Stray>B"),
+    );
+    expect(nodes).toEqual({ B: "G_B", C: "G_C" });
   });
 
   test("the order of the file changes nothing", async () => {
@@ -199,47 +233,95 @@ describe("processBranches", () => {
     ).toEqual(found);
   });
 
-  test("a node stands on a branch exactly when nothing leads to it without that branch", async () => {
-    // The definition, checked by taking each way out of a drawing with a loop and nested choices.
-    const lines = [
-      "S>A",
-      "A>G",
-      "G>B:1",
-      "G>C:2",
-      "G>A:3",
-      "B>H",
-      "H>D:4",
-      "H>F:5",
-      "D>F",
-      "C>F",
-      "F>K",
-      "K>B:6",
-      "K>E:7",
-    ];
-    const { branches, nodes } = await branchesOf(
-      START,
-      END,
-      ...["A", "B", "C", "D", "F"].map((id) => task(id)),
-      ...["G", "H", "K"].map((id) => xor(id)),
-      flows(...lines),
-    );
-    const edges = lines.map(
-      (line) => (line.split(":")[0] as string).split(">") as [string, string],
-    );
-    const reached = (without: string) => {
-      const seen = new Set(["S"]);
-      for (const from of seen)
-        for (const [a, b] of edges) if (a === from && `${a}_${b}` !== without) seen.add(b);
-      return seen;
+  test("a node stands on a branch exactly when no start leads to it without that branch", () => {
+    // The definition itself, by taking each way out of many small drawings with loops and nested choices.
+    let seed = 7;
+    const random = (below: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % below;
     };
-    const outer = new Map(branches.map(({ id, within }) => [id, within]));
-    for (const { id } of branches) {
-      const without = reached(id);
-      for (const node of ["A", "B", "C", "D", "F", "E", "G", "H", "K"]) {
-        const chain: string[] = [];
-        for (let at = nodes[node]; at !== undefined; at = outer.get(at)) chain.push(at);
-        expect(chain.includes(id), `${node} on ${id}`).toBe(!without.has(node));
+    for (let round = 0; round < 300; round++) {
+      const ids = Array.from({ length: 3 + random(9) }, (_, n) => `N${n}`);
+      const edges = new Set<string>();
+      for (let n = 1; n < ids.length; n++) edges.add(`N${random(n)}>N${n}`);
+      for (let n = random(ids.length); n > 0; n--)
+        edges.add(`N${random(ids.length)}>N${1 + random(ids.length - 1)}`);
+      const { branches, nodes } = processBranches(drawing(ids, [...edges]));
+      const reached = (without: string) => {
+        const seen = new Set(["N0"]);
+        for (const from of seen)
+          for (const edge of edges) {
+            const [a = "", b = ""] = edge.split(">");
+            if (a === from && edge !== without) seen.add(b);
+          }
+        return seen;
+      };
+      const outer = new Map(branches.map(({ id, within }) => [id, within]));
+      for (const { id } of branches) {
+        const without = reached(id);
+        for (const node of ids) {
+          const chain: string[] = [];
+          for (let at = nodes[node]; at !== undefined; at = outer.get(at)) chain.push(at);
+          expect(chain.includes(id), `${node} on ${id} of ${[...edges].join(" ")}`).toBe(
+            !without.has(node),
+          );
+        }
       }
     }
   });
+
+  // Each took minutes with a cost that grows with the square or the cube of the drawing.
+  test("a large ladder of gateways entered at both ends, beside a long chain that leads to many tasks", () => {
+    const k = 6000;
+    const count = Array.from({ length: k }, (_, n) => n);
+    const edges = ["S>g0", `S>g${k - 1}`, "S>c0"];
+    for (const n of count) {
+      if (n > 0) edges.push(`g${n}>g${n - 1}`, `g${n - 1}>g${n}`, `c${n - 1}>c${n}`);
+      edges.push(`S>t${n}`, `c${k - 1}>t${n}`);
+    }
+    const ids = ["S", ...["g", "c", "t"].flatMap((kind) => count.map((n) => `${kind}${n}`))];
+    const { nodes } = processBranches(drawing(ids, edges));
+    expect([nodes.c0, nodes[`c${k - 1}`], nodes.t0]).toEqual(["S>c0", "S>c0", undefined]);
+  });
+
+  test("an event at the border of each of many tasks", () => {
+    const count = Array.from({ length: 30_000 }, (_, n) => n);
+    const document = drawing(["S", ...count.map((n) => `t${n}`)], []);
+    const { branches } = processBranches({
+      ...document,
+      flowNodes: [
+        ...document.flowNodes,
+        ...count.map((n) => ({
+          id: `e${n}`,
+          type: "bpmn:BoundaryEvent",
+          category: "event" as const,
+          task: false,
+          process: "P",
+          attachedTo: `t${n}`,
+        })),
+      ],
+    });
+    expect(branches).toHaveLength(count.length);
+  });
 });
+
+/** A parsed drawing of gateways: the first of `ids` is the start, each edge `a>b` a flow with that id and label. */
+function drawing(ids: readonly string[], edges: readonly string[]): BpmnDocument {
+  return {
+    processes: [{ id: "P" }],
+    participants: [],
+    lanes: [],
+    messageFlows: [],
+    flowNodes: ids.map((id, index) => ({
+      id,
+      type: index === 0 ? "bpmn:StartEvent" : "bpmn:ExclusiveGateway",
+      category: index === 0 ? "event" : "gateway",
+      task: false,
+      process: "P",
+    })),
+    sequenceFlows: edges.map((edge) => {
+      const [source = "", target = ""] = edge.split(">");
+      return { id: edge, name: edge, source, target, process: "P" };
+    }),
+  };
+}

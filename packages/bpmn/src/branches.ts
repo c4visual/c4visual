@@ -11,7 +11,8 @@ import type { BpmnDocument, BpmnFlowNode, BpmnSequenceFlow } from "./types";
  *   any other node with several of which one has a label;
  * - **an event:** one at the border of an activity, and an event sub-process.
  *
- * A node stands on a branch when no path from a start leads to it without that branch. So the nodes behind the point where
+ * A node stands on a branch when no path from a start event leads to it without that branch; a node nothing leads to is no start
+ * where the drawing has one. So the nodes behind the point where
  * the ways join again stand on none, and a way back to an earlier step has none of its own. Message flows are no paths here.
  * Deterministic and without the layout; close to linear in the size of the file.
  */
@@ -72,22 +73,22 @@ export function processBranches(document: BpmnDocument): ProcessBranches {
   }
 
   const label = (id: string) => nodes.get(id)?.name;
+  const startNames = new Map<string, string | undefined>();
+  for (const { type, subProcess, name } of document.flowNodes) {
+    if (type === "bpmn:StartEvent" && subProcess !== undefined && !startNames.get(subProcess))
+      startNames.set(subProcess, name);
+  }
   const found = [
     ...choices.map((flow) => ({
       at: flow.source,
       to: flow.target,
       branch: branchWith(flow.id, "choice", flow.source, flow.name, label(flow.target)),
     })),
-    ...events.map(({ id, name, attachedTo }) => {
-      const start = document.flowNodes.find(
-        ({ type, subProcess }) => type === "bpmn:StartEvent" && subProcess === id,
-      );
-      return {
-        at: attachedTo ?? id,
-        to: id,
-        branch: branchWith(id, "event", attachedTo, name ?? start?.name, undefined),
-      };
-    }),
+    ...events.map(({ id, name, attachedTo }) => ({
+      at: attachedTo ?? id,
+      to: id,
+      branch: branchWith(id, "event", attachedTo, name ?? startNames.get(id), undefined),
+    })),
   ].sort(
     (a, b) =>
       place(a.at) - place(b.at) ||
@@ -150,9 +151,10 @@ function choiceFlows(
 }
 
 /**
- * The closest node every path to a node passes (its immediate dominator), after Cooper, Harvey and Kennedy, "A Simple, Fast
- * Dominance Algorithm". Paths begin at `starts`; what those do not reach begins where nothing leads to it, then at the
- * first of `all` that is left. `sorted` has every dominator before what it dominates.
+ * The closest node every path to a node passes (its immediate dominator), after Lengauer and Tarjan, "A Fast Algorithm for
+ * Finding Dominators in a Flowgraph" (with path compression, without recursion). Paths begin at `starts`, or without one where
+ * nothing leads to. What those do not reach begins where nothing leads to it, then at the first of `all` that is left, and
+ * never counts as a way into what they do reach. `sorted` has every dominator before what it dominates.
  */
 function dominators(
   successors: Readonly<Record<string, readonly string[]>>,
@@ -161,62 +163,80 @@ function dominators(
 ): { readonly sorted: readonly string[]; readonly dominator: ReadonlyMap<string, string> } {
   const next = (id: string) => (Object.hasOwn(successors, id) ? (successors[id] ?? []) : []);
   const entered = new Set(Object.values(successors).flat());
-  const roots: string[] = [];
-  const seen = new Set<string>();
-  const finished: string[] = [];
-  for (const root of [...starts, ...all.filter((id) => !entered.has(id)), ...all]) {
-    if (seen.has(root)) continue;
-    roots.push(root);
-    seen.add(root);
-    const stack = [{ id: root, at: 0 }];
-    for (let top = stack.at(-1); top !== undefined; top = stack.at(-1)) {
-      const target = next(top.id)[top.at++];
-      if (target === undefined) {
-        finished.push(top.id);
-        stack.pop();
-      } else if (!seen.has(target)) {
-        seen.add(target);
-        stack.push({ id: target, at: 0 });
+  const loose = all.filter((id) => !entered.has(id));
+
+  // Place 0 is what lies before every start; the others follow in the order a depth-first search meets them.
+  const sorted: string[] = [];
+  const place = new Map<string, number>();
+  const parent: number[] = [0];
+  const visit = (id: string, from: number) => {
+    sorted.push(id);
+    place.set(id, sorted.length);
+    parent.push(from);
+    return { id, at: 0 };
+  };
+  const search = (roots: readonly string[]) => {
+    for (const root of roots) {
+      if (place.has(root)) continue;
+      const stack = [visit(root, 0)];
+      for (let top = stack.at(-1); top !== undefined; top = stack.at(-1)) {
+        const target = next(top.id)[top.at++];
+        if (target === undefined) stack.pop();
+        else if (!place.has(target)) stack.push(visit(target, place.get(top.id) as number));
       }
     }
-  }
-  const sorted = finished.reverse();
-  // Place 0 is what lies before all roots.
-  const place = new Map(sorted.map((id, index) => [id, index + 1]));
-  const before: number[][] = [[], ...sorted.map(() => [])];
-  for (const root of roots) before[place.get(root) as number]?.push(0);
-  for (const id of sorted)
-    for (const target of next(id))
-      before[place.get(target) as number]?.push(place.get(id) as number);
-  const closest: (number | undefined)[] = [0];
-  const common = (one: number, other: number): number => {
-    let a = one;
-    let b = other;
-    while (a !== b) {
-      while (a > b) a = closest[a] as number;
-      while (b > a) b = closest[b] as number;
-    }
-    return a;
   };
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (let at = 1; at < before.length; at++) {
-      let found: number | undefined;
-      for (const from of before[at] ?? [])
-        if (closest[from] !== undefined) found = found === undefined ? from : common(from, found);
-      if (found !== closest[at]) {
-        closest[at] = found;
-        changed = true;
-      }
+  search(starts.length > 0 ? starts : loose);
+  const reached = sorted.length;
+  search(loose);
+  search(all);
+
+  const before: number[][] = parent.map(() => []);
+  for (const id of [...starts, ...loose]) before[place.get(id) as number]?.push(0);
+  sorted.forEach((id, index) => {
+    if (parent[index + 1] === 0) before[index + 1]?.push(0);
+    for (const target of next(id)) {
+      const to = place.get(target) as number;
+      if (index < reached || to > reached) before[to]?.push(index + 1);
+    }
+  });
+
+  const semi = parent.map((_, at) => at);
+  const label = parent.map((_, at) => at);
+  const ancestor = parent.map(() => -1);
+  const least = (at: number): number => {
+    const path: number[] = [];
+    for (let one = at; ancestor[one] !== -1 && ancestor[ancestor[one] as number] !== -1; ) {
+      path.push(one);
+      one = ancestor[one] as number;
+    }
+    for (const one of path.reverse()) {
+      const above = ancestor[one] as number;
+      if (semiOf(above) < semiOf(one)) label[one] = label[above] as number;
+      ancestor[one] = ancestor[above] as number;
+    }
+    return label[at] as number;
+  };
+  const semiOf = (at: number) => semi[label[at] as number] as number;
+  const waiting: number[][] = parent.map(() => []);
+  const closest = parent.map(() => 0);
+  for (let at = parent.length - 1; at > 0; at--) {
+    for (const from of before[at] ?? [])
+      semi[at] = Math.min(semi[at] as number, semi[least(from)] as number);
+    waiting[semi[at] as number]?.push(at);
+    const above = parent[at] as number;
+    ancestor[at] = above;
+    for (const one of waiting[above]?.splice(0) ?? []) {
+      const found = least(one);
+      closest[one] = (semi[found] as number) < (semi[one] as number) ? found : above;
     }
   }
-  return {
-    sorted,
-    dominator: new Map(
-      sorted.flatMap((id, index): [string, string][] => {
-        const above = closest[index + 1];
-        return above === undefined || above === 0 ? [] : [[id, sorted[above - 1] as string]];
-      }),
-    ),
-  };
+  const dominator = new Map<string, string>();
+  sorted.forEach((id, index) => {
+    const at = index + 1;
+    if (closest[at] !== semi[at]) closest[at] = closest[closest[at] as number] as number;
+    const above = closest[at] as number;
+    if (above > 0) dominator.set(id, sorted[above - 1] as string);
+  });
+  return { sorted, dominator };
 }
