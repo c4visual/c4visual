@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { knowledgeImageOf } from "./knowledge-smoke.mjs";
+import { publicationTarget } from "./publish-release.mjs";
 import {
   acceptedRun,
   assertReleaseGates,
@@ -15,9 +17,11 @@ import {
   demoCompanyChangedSinceLastTag,
   latestStep,
   NOTE_HEADINGS,
+  RELEASE_IMAGES,
   REQUIRED_CI,
   REQUIRED_IMAGES,
   releaseMetadata,
+  requireFreeTargets,
   UPGRADE_NOTE_FIELDS,
   untaggedVersion,
   upgradeNotesOf,
@@ -28,6 +32,7 @@ import {
   inspectOci,
   materializationArgs,
   STARTED_ARCHITECTURE,
+  scannedImage,
 } from "./release-image.mjs";
 
 const sha = "a".repeat(40);
@@ -370,8 +375,13 @@ test("actual OCI metadata must contain both architectures, matching stamps and b
   expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/SBOM/);
 });
 test("materialization selects both architectures explicitly and refuses any host fallback", () => {
-  for (const architecture of ["amd64", "arm64"]) {
-    const args = materializationArgs(architecture);
+  for (const [id, architecture, tag] of [
+    ["server", "amd64", "c4visual-scan:amd64"],
+    ["server", "arm64", "c4visual-scan:arm64"],
+    ["knowledge", "amd64", "c4visual-scan-knowledge:amd64"],
+    ["knowledge", "arm64", "c4visual-scan-knowledge:arm64"],
+  ]) {
+    const args = materializationArgs(id, architecture);
     expect(args.slice(0, 5)).toEqual([
       "--override-os",
       "linux",
@@ -379,10 +389,11 @@ test("materialization selects both architectures explicitly and refuses any host
       architecture,
       "copy",
     ]);
-    expect(args.at(-1)).toBe(`docker-archive:/tmp/scan.tar:c4visual-scan:${architecture}`);
+    expect(args.at(-1)).toBe(`docker-archive:/tmp/scan.tar:${tag}`);
   }
   for (const invalid of [undefined, "", "host", "ARM64", "s390x"])
-    expect(() => materializationArgs(invalid)).toThrow(/explicit/);
+    expect(() => materializationArgs("server", invalid)).toThrow(/explicit/);
+  expect(() => materializationArgs("other", "amd64")).toThrow(/Unknown release image/);
 });
 
 test("the actual single-platform config must match the original OCI config digest and architecture", () => {
@@ -458,9 +469,10 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(build).toContain("  workflow_dispatch:");
   expect(build).toContain("          push: false");
   expect(build).toContain("          platforms: linux/amd64,linux/arm64");
-  expect(build).toContain(
-    `outputs: type=oci,dest=release/c4visual-image.oci.tar,name=\${{ steps.metadata.outputs.imageReference }}`,
-  );
+  for (const { id, file } of RELEASE_IMAGES)
+    expect(build).toContain(
+      `outputs: type=oci,dest=release/${file}.oci.tar,name=\${{ steps.metadata.outputs.${id}Reference }}`,
+    );
   expect(build).toContain('"$GITHUB_SHA" "$GITHUB_REPOSITORY"');
   expect(build).toContain("          sbom: generator=");
   expect(build).toContain("          provenance: mode=max");
@@ -523,27 +535,54 @@ test("the dry run executes the publisher against a registry of its own, with not
   ]);
 });
 
-test("nothing is published before the release's own image and .vsix have run", () => {
+test("both images are built alike, and each step that keeps or checks one has the other as well", () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const workflow = read(".github/workflows/release.yml");
+  const build = workflow.split("\n  publish:\n")[0];
+  const steps = build.replace(/^ {6}#.*\n/gm, "").split(/\n(?= {6}- )/);
+  // The same build but for the stage and the names: version, commit, platforms, SBOM and provenance.
+  const builds = steps.filter((step) => step.includes("uses: docker/build-push-action@"));
+  const options = builds.map((step) => step.slice(step.indexOf("        with:\n")));
+  expect(builds).toHaveLength(RELEASE_IMAGES.length);
+  expect(options[1]).toBe(
+    options[0]
+      .replace("          context: .\n", "          context: .\n          target: knowledge\n")
+      .replace("c4visual-image.oci.tar", "c4visual-knowledge-image.oci.tar")
+      .replace("serverReference", "knowledgeReference"),
+  );
+  for (const { file, digest } of RELEASE_IMAGES) {
+    expect(build).toContain(`> release/assets/${digest}\n`);
+    expect(build).toContain(` release/${file}-NOTICES.txt`);
+    expect(build).toMatch(new RegExp(`sha256sum .*\\b${file}\\.oci\\.tar .*> OCI-SHA256SUMS`));
+    expect(build).toContain(`            release/${file}.oci.tar\n`);
+  }
+});
+
+test("nothing is published before the release's own images and .vsix have run", () => {
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const [build, publish] = read(".github/workflows/release.yml").split("\n  publish:\n");
   const at = (text) => {
     expect(build.split(text), text).toHaveLength(2);
     return build.indexOf(text);
   };
-  // The scanned archive of the OCI export, never a second build.
+  // The scanned archives of the OCI exports, never a second build, and both images together.
+  const [knowledge, server] = RELEASE_IMAGES.map(({ id }) =>
+    scannedImage(id, STARTED_ARCHITECTURE),
+  );
   const order = [
-    at("node scripts/release-image.mjs release/c4visual-image.oci.tar"),
+    at("node scripts/release-image.mjs server "),
+    at("node scripts/release-image.mjs knowledge "),
     at("node scripts/release.mjs assets"),
-    at(`docker load --input release/scan-${STARTED_ARCHITECTURE}.tar`),
-    at(`node scripts/docker-smoke.mjs --no-build --image c4visual-scan:${STARTED_ARCHITECTURE}`),
+    at(`docker load --input release/${server.archive}\n`),
+    at(`docker load --input release/${knowledge.archive}\n`),
+    // The smoke test takes the image of the knowledge container by the server's name.
+    at(`node scripts/docker-smoke.mjs --no-build --image ${server.tag}\n`),
     at("cmp apps/vscode/dist/c4visual-vscode-*.vsix release/assets/c4visual-vscode-*.vsix"),
     at('/apps/vscode/smoke/extension-host.mjs"'),
   ];
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(materializationArgs(STARTED_ARCHITECTURE).at(-1)).toBe(
-    `docker-archive:/tmp/scan.tar:c4visual-scan:${STARTED_ARCHITECTURE}`,
-  );
   expect(publish).toMatch(/^ {4}needs: build$/m);
+  expect(knowledge.tag).toBe(knowledgeImageOf(server.tag));
   // One VS Code for both checks: the commands of ci.yml's job `extension`.
   const commands = /^ {10}cd "\$RUNNER_TEMP"\n(?: {10}.+\n)+/m;
   const ofCi = commands.exec(read(".github/workflows/ci.yml"))?.[0];
@@ -570,7 +609,10 @@ test("the publisher is the tested script, its signed assets are kept and its con
   expect(workflow).not.toMatch(/cosign sign|skopeo (?:login|copy)|gh release|imagetools/);
   // The signed assets survive a failed release creation.
   const kept = publish.split(/\n(?= {6}- )/).find((step) => step.includes("upload-artifact"));
-  expect(kept).toContain("        if: always()\n");
+  // An attempt that was refused before it signed never replaces the signed ones of an earlier attempt.
+  expect(kept).toContain(
+    "        if: always() && hashFiles('release/assets/SHA256SUMS.sigstore.json') != ''\n",
+  );
   expect(kept).toContain("name: release-publication");
   expect(kept).toContain("release/remote-index-*.json");
 });
@@ -684,18 +726,122 @@ test("the extension job publishes the signed .vsix on the Marketplace after the 
 
 test("only the final publisher enables draft-aware release listing", () => {
   const source = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
-  const [before, publisher] = source.split('} else if (command === "publication-preflight")');
+  const [before, publisher] = source.split("export async function requireFreeTargets(");
   expect(before).not.toContain("includeDrafts: true");
   expect(publisher).toContain("includeDrafts: true");
   expect(publisher.indexOf("includeDrafts: true")).toBeLessThan(
-    publisher.indexOf("await requireNoRegistryVersion"),
+    publisher.indexOf("await requireFreeRegistryVersion"),
   );
 });
 
-test("OCI and publication share one lowercase metadata-derived image reference", () => {
+const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+test("the publisher's preflight asks for the version tag of both images, each with its own digest", async () => {
+  /** The raw index of an image that this release has built. */
+  const indexOf = (id) => JSON.stringify({ schemaVersion: 2, image: id });
+  const assets = mkdtempSync(join(tmpdir(), "c4visual-release-preflight-"));
+  try {
+    for (const { id, digest } of RELEASE_IMAGES)
+      writeFileSync(join(assets, digest), `${sha256(indexOf(id))}\n`);
+    /** With what the registry has under each tag; everything else is not there. */
+    const preflight = async (tags) => {
+      const asked = [];
+      const json = (status, body) =>
+        new Response(typeof body === "string" ? body : JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json" },
+        });
+      const found = await requireFreeTargets(
+        releaseMetadata(input),
+        assets,
+        "fixture/repo",
+        "fixture-actor",
+        "fictional-token",
+        async (url) => {
+          const { host, pathname } = new URL(url);
+          if (host === "api.github.com")
+            return pathname.endsWith("/releases")
+              ? json(200, [])
+              : json(404, { message: "Not Found" });
+          if (pathname === "/token") return json(200, { token: "fictional" });
+          asked.push(pathname);
+          return pathname in tags
+            ? json(200, tags[pathname])
+            : json(404, { errors: [{ code: "MANIFEST_UNKNOWN", message: "unknown" }] });
+        },
+      );
+      return { asked, found };
+    };
+    const [knowledge, server] = ["fixture/repo-knowledge", "fixture/repo"].map(
+      (image) => `/v2/${image}/manifests/1.2.3`,
+    );
+    const nothing = await preflight({});
+    expect(nothing.asked).toEqual([knowledge, server]);
+    expect(nothing.found).toEqual([
+      "fixture/repo-knowledge:1.2.3 does not exist yet.",
+      "fixture/repo:1.2.3 does not exist yet.",
+    ]);
+    // An earlier attempt of this run left them there: accepted, each by its own bytes, not by the other's.
+    const { found } = await preflight({
+      [knowledge]: indexOf("knowledge"),
+      [server]: indexOf("server"),
+    });
+    for (const line of found) expect(line).toMatch(/names this run's image already/);
+    for (const tags of [
+      { [knowledge]: indexOf("server") },
+      { [knowledge]: indexOf("knowledge"), [server]: indexOf("knowledge") },
+      { [server]: `${indexOf("server")} ` },
+    ])
+      await expect(preflight(tags)).rejects.toThrow(/never replace a published image/);
+  } finally {
+    rmSync(assets, { recursive: true, force: true });
+  }
+});
+
+test("the command first-latest asks for the image it is given", () => {
+  const preload = `globalThis.fetch = async (url) => {
+    console.log("asked " + url);
+    const [status, body] = url.includes("/token?") ? [200, { token: "fictional" }]
+      : url.endsWith("/tags/list?n=1000") ? [200, { tags: ["1.2.3-rc.1", "1.2.3"] }]
+      : [404, { errors: [{ code: "MANIFEST_UNKNOWN", message: "unknown" }] }];
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  };`;
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [
+      ...["--import", `data:text/javascript,${encodeURIComponent(preload)}`],
+      fileURLToPath(new URL("./release.mjs", import.meta.url)),
+      ...["first-latest", "fixture/repo-knowledge", "1.2.3", "fixture-actor"],
+    ],
+    { encoding: "utf8", env: { ...process.env, GH_TOKEN: "fictional-token" } },
+  );
+  expect(stderr).toBe("");
+  expect(status).toBe(0);
+  expect([...stdout.matchAll(/^asked (.+)$/gm)].map(([, url]) => url).slice(1)).toEqual([
+    "https://ghcr.io/v2/fixture/repo-knowledge/manifests/latest",
+    "https://ghcr.io/v2/fixture/repo-knowledge/tags/list?n=1000",
+  ]);
+});
+
+test("OCI and publication share lowercase metadata-derived image references, the server's last", () => {
   expect(releaseMetadata(input)).toMatchObject({
     repository: "fixture/repo",
     imageReference: "ghcr.io/fixture/repo:1.2.3",
+    images: [
+      { id: "knowledge", reference: "ghcr.io/fixture/repo-knowledge:1.2.3" },
+      { id: "server", reference: "ghcr.io/fixture/repo:1.2.3" },
+    ],
+  });
+  // The publisher takes exactly this list.
+  expect(publicationTarget(releaseMetadata(input)).images.map(({ id }) => id)).toEqual([
+    "knowledge",
+    "server",
+  ]);
+  expect(RELEASE_IMAGES.at(-1)).toEqual({
+    id: "server",
+    suffix: "",
+    file: "c4visual-image",
+    digest: "IMAGE-DIGEST",
   });
   expect(
     releaseMetadata({
@@ -870,52 +1016,81 @@ test("the real CHANGELOG names the public demo's step when the demo company chan
   ).toEqual([]);
 });
 
-test("the comparison with the last release needs its tag in the history", () => {
+/**
+ * Calls `check` with a repository whose history two git processes make, whatever its length: a release, two READMEs of
+ * the demo company, a change of it, and the next release. `at(commit, version)` moves HEAD there without git.
+ */
+function withHistory(tags, check) {
   const dir = mkdtempSync(join(tmpdir(), "c4visual-release-history-"));
-  const git = (...args) => {
-    const result = spawnSync(
-      "git",
-      [
-        "-c",
-        "user.name=t",
-        "-c",
-        "user.email=t@example.invalid",
-        "-c",
-        "commit.gpgsign=false",
-        ...args,
-      ],
-      { cwd: dir, encoding: "utf8" },
-    );
-    expect(result.status, `git ${args.join(" ")}: ${result.stderr}`).toBe(0);
+  const git = (args, input) => {
+    const { status, stderr } = spawnSync("git", args, { cwd: dir, encoding: "utf8", input });
+    expect(status, `git ${args[0]}: ${stderr}`).toBe(0);
   };
-  const commit = (file, text) => {
-    mkdirSync(join(dir, file, ".."), { recursive: true });
-    writeFileSync(join(dir, file), text);
-    git("add", "-A");
-    git("commit", "--quiet", "--message", file);
+  const commits = [
+    ["released", ["package.json", '{ "version": "1.0.0" }']],
+    [
+      "readmes",
+      ["examples/demo-company/README.md", "# Demo"],
+      ["examples/demo-company-layer/README.md", "# Layer"],
+    ],
+    ["changed", ["examples/demo-company/catalog/systems.c4v", "system erp {}"]],
+    ["next", ["package.json", '{ "version": "1.1.0" }']],
+  ];
+  const stream = commits.flatMap(([name, ...files], index) => [
+    ...[`commit refs/heads/${name}`, `mark :${index + 1}`],
+    ...[`committer t <t@example.invalid> ${1_700_000_000 + index} +0000`, "data 0", ""],
+    ...(index === 0 ? [] : [`from :${index}`]),
+    ...files.flatMap(([file, text]) => [`M 100644 inline ${file}`, `data ${text.length}`, text]),
+    "",
+  ]);
+  for (const [tag, name] of Object.entries(tags))
+    stream.push(`reset refs/tags/${tag}`, `from refs/heads/${name}`, "");
+  const at = (name, version) => {
+    writeFileSync(join(dir, ".git/HEAD"), `ref: refs/heads/${name}\n`);
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ version }));
   };
   try {
-    git("init", "--quiet");
-    commit("package.json", '{ "version": "1.0.0" }');
-    // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
-    expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
-    expect(untaggedVersion(dir)).toBe("1.0.0");
-    git("tag", "v1.0.0");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
-    expect(untaggedVersion(dir)).toBeNull();
-    // A public demo loads no README, so it starts as before.
-    commit("examples/demo-company/README.md", "# Demo\n");
-    commit("examples/demo-company-layer/README.md", "# Layer\n");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
-    commit("examples/demo-company/catalog/systems.c4v", "system erp {}\n");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
-    // The release commit: the next version, no tag yet.
-    commit("package.json", '{ "version": "1.1.0" }');
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
-    expect(untaggedVersion(dir)).toBe("1.1.0");
-    git("tag", "v1.1.0");
-    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    git(["init", "--quiet"]);
+    git(["fast-import", "--quiet"], stream.join("\n"));
+    check(dir, at);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("the comparison with the last release needs its tag in the history", () => {
+  // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
+  withHistory({}, (dir, at) => {
+    at("released", "1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
+    expect(untaggedVersion(dir)).toBe("1.0.0");
+  });
+});
+
+test("a changed demo company counts since the last tag, its READMEs do not", () => {
+  withHistory({ "v1.0.0": "released" }, (dir, at) => {
+    at("released", "1.0.0");
+    expect(untaggedVersion(dir)).toBeNull();
+    // A public demo loads no README, so it starts as before.
+    at("readmes", "1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    at("changed", "1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+  });
+});
+
+test("the commit of the next release still counts the change", () => {
+  withHistory({ "v1.0.0": "released" }, (dir, at) => {
+    at("next", "1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+    expect(untaggedVersion(dir)).toBe("1.1.0");
+  });
+});
+
+test("the tag of the next release ends that", () => {
+  withHistory({ "v1.0.0": "released", "v1.1.0": "next" }, (dir, at) => {
+    at("next", "1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    expect(untaggedVersion(dir)).toBeNull();
+  });
 });

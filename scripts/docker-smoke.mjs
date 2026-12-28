@@ -3,7 +3,7 @@
 //   pnpm docker-smoke [--port <n>] [--project <name>] [--image <tag>] [--no-build] [--keep]
 //                     [--keep-image] [--upgrade-from <tested|previous|version,…>]
 //
-// Builds the image (default tag c4visual:smoke), starts the stack as a compose project (default
+// Builds both images (default tags c4visual:smoke and c4visual-knowledge:smoke), starts the stack as a compose project (default
 // `c4visual-smoke`) with a throwaway configuration (random secrets, the local admin with a hash
 // from hash-password.mjs; scripts/compose-stack.mjs, shared with scripts/e2e.mjs), and checks:
 // health, the web app (shell, deep link, an asset), the MCP endpoint, a login, an upload of
@@ -12,6 +12,7 @@
 // hooks, third-party notices, the demo company's files below /app/demo), a PostgreSQL restart under
 // the running server (503 meanwhile, then the first signed-in request), git over HTTP with an API
 // token (clone, push one commit to main through the hooks of the read-only container, fetch it),
+// the optional knowledge container, switched on (scripts/knowledge-smoke.mjs),
 // change proposals (one open with a comment, one declined with its archived head),
 // default-off/keyless AI, real deterministic interview consent/submit plus a paused draft (no
 // provider calls), and the backup and restore of docs/operate/backup.md (git bundle with the
@@ -22,7 +23,7 @@
 // Then, on the same image and port, the quick start (compose.quickstart.yaml as the project
 // `<project>-quickstart`, scripts/quick-start-smoke.mjs): no env file, the generated admin
 // password signs in, a restart keeps it; not with --keep, whose stack still holds the port.
-// Last, passed or failed, the image the run built is removed unless --keep or
+// Last, passed or failed, the images the run built are removed unless --keep or
 // --keep-image.
 //
 // With --upgrade-from it tests an upgrade instead (project `<project>-upgrade`), from one release after
@@ -31,12 +32,15 @@
 // interviews) plus an interview whose submission stopped halfway, a stored value stream report and the
 // rest of the app data (scripts/upgrade-data.mjs). Then this checkout's image and compose.yaml start on
 // the same volumes: every stored row and ref has to be unchanged once the work of the first start is
-// done, everything usable, and the log without an error. `previous` is the newest published release
+// done, everything usable, and the log without an error. The same env file starts no knowledge container and
+// names no image of it, and with C4V_TRUST_PROXY set to the gateway of the network `default`, as the guide
+// says, the log shows the same client address as before; then the container is switched on, does a job, and
+// is switched off again as the guide says, with every row and ref still there. `previous` is the newest published release
 // before this checkout, `tested` that one and the last of each earlier minor down to the oldest
 // tested release, both from CHANGELOG.md (scripts/upgrade-from.mjs). No provider call in either mode.
 // Needs Docker with Compose v2, git and Node 24+; no shell, so it runs on Windows too.
 
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   appendFileSync,
   copyFileSync,
@@ -51,6 +55,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
+import { checkKnowledge as checkKnowledgeContainer, knowledgeImageOf } from "./knowledge-smoke.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
 import {
   checkAppData,
@@ -77,7 +82,8 @@ import {
 let example = path.join(ROOT, "examples", "muster-fertigung");
 /** The folders the image carries below /app/demo: the demo company and its layer. */
 export const DEMO_FOLDERS = ["demo-company", "demo-company-layer"];
-// The image is the tag this script builds and starts; with --no-build it starts the one there.
+// The image is the tag this script builds and starts; with --no-build it starts the one there. The knowledge
+// container's is named after it (`knowledgeImageOf`).
 export const DEFAULTS = { port: 3999, project: "c4visual-smoke", image: "c4visual:smoke" };
 
 /**
@@ -195,6 +201,48 @@ function expectedDiagnostics() {
 async function mainDiagnostics(cookie) {
   const diagnostics = await request("GET", "/api/v1/refs/main/diagnostics", { cookie });
   return diagnostics.json.diagnostics.map((d) => `${d.severity} ${d.code}`).sort();
+}
+
+/** How often {@link checkPublishedPort} starts the container: one wrong start in seven would show with 95 %. */
+const PORT_STARTS = 20;
+
+/**
+ * The server is in two networks, and `C4V_TRUST_PROXY` names the gateway of `default`. With a second ordinary
+ * network Docker let the port come in through that one now and then (Engine 29.10: 7 of 50 starts), so the
+ * service is started many times, with a small program in place of the server that says who asked and where its
+ * own way out leads.
+ */
+async function checkPublishedPort() {
+  const name = `${stack.project}-port`;
+  const program = `
+    const [, , hex] = require("node:fs").readFileSync("/proc/net/route", "utf8").split("\\n")
+      .map((line) => line.split("\\t")).find((parts) => parts[1] === "00000000");
+    const way = hex.match(/../g).reverse().map((part) => parseInt(part, 16)).join(".");
+    require("node:http").createServer((request, response) =>
+      response.end(JSON.stringify([request.socket.remoteAddress.replace("::ffff:", ""), way])),
+    ).listen(3000);`;
+  const service = ["--detach", "--no-deps", "--service-ports", "--name", name, "c4visual"];
+  const seen = new Set();
+  let gateway;
+  for (let start = 0; start < PORT_STARTS; start++) {
+    await compose(["run", ...service, "node", "-e", program], { quiet: true });
+    try {
+      gateway ??= await defaultGateway(stack.project);
+      let answer;
+      for (let tries = 0; answer === undefined && tries < 50; tries++) {
+        answer = await fetch(base)
+          .then((response) => response.text())
+          .catch(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      }
+      seen.add(answer);
+    } finally {
+      await run("docker", ["rm", "--force", name]);
+    }
+  }
+  check(
+    seen.size === 1 && seen.has(JSON.stringify([gateway, gateway])),
+    `the port comes in and the server goes out through the network default, ${PORT_STARTS} starts out of ${PORT_STARTS} (${[...seen].join(" ")})`,
+  );
 }
 
 async function waitHealthy() {
@@ -1776,6 +1824,117 @@ async function forgetDocument() {
     DELETE FROM document_approvals WHERE document = '${FORGOTTEN}';`);
 }
 
+/** The gateway of the project's network `default`, as the install guide asks for it. */
+async function defaultGateway(project) {
+  const format = "{{(index .IPAM.Config 0).Gateway}}";
+  const args = ["network", "inspect", `${project}_default`, "--format", format];
+  const gateway = (await run("docker", args)).stdout.toString("utf8").trim();
+  check(/^[\d.]+$/.test(gateway), `the network default has the gateway ${gateway}`);
+  return gateway;
+}
+
+/**
+ * `C4V_TRUST_PROXY` as the install guide sets it behind a reverse proxy on the same host: the gateway of the
+ * project's network `default`. The server takes it at its next start.
+ */
+async function trustGateway({ project, envFile }) {
+  const gateway = await defaultGateway(project);
+  appendFileSync(envFile, `C4V_TRUST_PROXY=${gateway}\n`);
+}
+
+/** A request through such a proxy stands in the log with the address of the proxy's client. */
+let clients = 0;
+async function checkClientAddress(when) {
+  // An address of its own each time (TEST-NET-3), so no earlier line can pass for this one.
+  const client = `203.0.113.${++clients}`;
+  await request("GET", "/api/v1/session", { headers: { "x-forwarded-for": client } });
+  for (let tries = 0; tries < 10; tries++) {
+    const log = await stack.logs({ tail: 200, services: ["c4visual"] });
+    if (log?.includes(`"remoteAddress":"${client}"`))
+      return check(true, `${when}: the log shows the address behind the reverse proxy`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  check(false, `${when}: the log shows the address behind the reverse proxy`);
+}
+
+/** The words of a docker command's output, sorted. */
+const words = ({ stdout }) => stdout.toString("utf8").split(/\s+/).filter(Boolean).toSorted();
+
+/** An install that never switched the knowledge container on: nothing of it but an empty network. */
+async function checkWithoutKnowledge(cookie, when) {
+  const images = words(await compose(["config", "--images"]));
+  check(
+    images.length === 2 && !images.some((image) => image.includes("knowledge")),
+    `${when}: Compose pulls the server and PostgreSQL only (${images.join(", ")})`,
+  );
+  const services = words(await compose(["ps", "--all", "--services"]));
+  check(services.join() === "c4visual,postgres", `${when}: no knowledge container`);
+  const format = "{{range .Containers}}{{.Name}} {{end}}";
+  const network = ["network", "inspect", `${stack.project}_knowledge`, "--format", format];
+  const inIt = words(await run("docker", network));
+  check(
+    inIt.length === 1 && inIt[0].includes("-c4visual-"),
+    `${when}: its network holds the server alone`,
+  );
+  const page = await request("GET", "/api/v1/admin/knowledge-container", { cookie });
+  check(page.json?.state === "off", `${when}: admins see that it is not set up`);
+  await checkClientAddress(when);
+}
+
+/** The container is connected and does one job; what else it may and may not is the smoke test's (`checkKnowledge`). */
+async function selfTestOnce(cookie) {
+  const page = "/api/v1/admin/knowledge-container";
+  const until = async (ready, what) => {
+    let answer;
+    for (let tries = 0; tries < 60; tries++) {
+      answer = await request("GET", page, { cookie });
+      if (answer.status === 200 && ready(answer.json)) return check(true, `switched on: ${what}`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error(`check failed: ${what} (${answer.status} ${answer.text.slice(0, 300)})`);
+  };
+  await until(
+    (json) => json.state === "connected" && json.version === json.serverVersion,
+    "the container is connected, with the server's version",
+  );
+  const started = await request("POST", `${page}/self-test`, { cookie });
+  check(started.status === 200, "switched on: a self-test starts");
+  await until((json) => json.selfTest?.status === "done", "the self-test went there and back");
+}
+
+/**
+ * The knowledge container switched on in the upgraded install and off again, with the two changes of
+ * `.env` and the commands of docs/operate/knowledge-container.md. No row and no ref goes with it.
+ */
+async function switchKnowledge(cookie, image) {
+  const envFile = readFileSync(stack.envFile, "utf8");
+  const [tables, refs] = [await readTables(fixtureSql), await allRefs()];
+  appendFileSync(
+    stack.envFile,
+    `COMPOSE_PROFILES=knowledge\nC4V_KNOWLEDGE_IMAGE=${image}\nC4V_KNOWLEDGE_TOKEN=${randomBytes(32).toString("hex")}\n`,
+  );
+  await waitHealthy();
+  await selfTestOnce(cookie);
+  await checkClientAddress("switched on");
+
+  writeFileSync(stack.envFile, envFile);
+  await compose(["--profile", "knowledge", "rm", "--stop", "--force", "knowledge"]);
+  await waitHealthy();
+  await checkWithoutKnowledge(cookie, "switched off again");
+  // A mail round may come in between.
+  const after = await readTables(fixtureSql);
+  const lost = lostRows(tables, after, (table) => /mail/.test(table));
+  for (const { table } of lost.slice(0, 5)) console.error(`${table}: a row changed or went`);
+  check(
+    lost.length === 0 && isDeepStrictEqual(await allRefs(), refs),
+    "switched off again: every stored row and ref is still there",
+  );
+  check(
+    after.knowledge_jobs.some(({ kind, status }) => kind === "self-test" && status === "done"),
+    "switched off again: what it did is still listed",
+  );
+}
+
 /** Every branch, tag and archived proposal of the stack's repository with its commit. */
 async function allRefs() {
   const refs = await exec("c4visual", ["git", "-C", "/data/repo", "for-each-ref"]);
@@ -1831,8 +1990,14 @@ async function checkMails({ tables, pending }) {
 }
 
 /** Everything {@link fillRelease} left is there and usable on the new version. */
-async function checkUpgraded(before) {
+async function checkUpgraded(before, knowledgeImage) {
   const { cookie, proposals, interview, pending } = before;
+  await checkWithoutKnowledge(cookie, "upgrade");
+  const own = ["network", "ls", "--quiet", "--filter", `name=${stack.project}_knowledge-out`];
+  check(
+    words(await run("docker", own)).length === 0,
+    "upgrade: nor the network of its way to the internet",
+  );
   const refs = await request("GET", "/api/v1/refs", { cookie });
   check(
     refs.status === 200 &&
@@ -1920,8 +2085,10 @@ async function checkUpgraded(before) {
   }
   await checkInstructions(before, head);
 
-  // What only the new version stores is seeded as well by now.
   check((await sayWhereHelpIs(cookie)) !== null, "upgrade: and the dialog shows it");
+
+  await switchKnowledge(cookie, knowledgeImage);
+  // What only the new version stores is seeded as well by now.
   const unseeded = unseededTables(await readTables(fixtureSql));
   check(
     unseeded.length === 0,
@@ -1975,8 +2142,9 @@ async function upgradeSmoke(options) {
     if (options.keep && versions.length > 1) throw new Error("--keep needs one starting release");
     console.log(`Upgrading from ${versions.join(", ")}`);
     if (options.build) {
-      const built = createStack({ ...options, version: "smoke" });
-      console.log(`Building ${built.image} ...`);
+      const knowledgeImage = knowledgeImageOf(options.image);
+      const built = createStack({ ...options, knowledgeImage, version: "smoke" });
+      console.log(`Building ${built.image} and ${knowledgeImage} ...`);
       await built.build({ echo: true, detailLines: 5 }).finally(built.dispose);
     }
     for (const from of versions) {
@@ -1989,7 +2157,8 @@ async function upgradeSmoke(options) {
     console.error(`\n${error instanceof Error ? error.message : error}`);
   }
   await removeImage(pulled);
-  if (options.build && !options.keepImage && !options.keep) await removeImage(options.image);
+  if (options.build && !options.keepImage && !options.keep)
+    await removeImage([options.image, knowledgeImageOf(options.image)]);
   if (failed.length > 0) console.error(`Upgrade test failed from ${failed.join(", ")}.`);
   return failed.length > 0 ? 1 : 0;
 }
@@ -2037,6 +2206,9 @@ async function upgradeFrom(from, options, pulled) {
     console.log(`Starting release ${from} as ${project} on ${old.publicUrl} ...`);
     const released = await waitHealthy();
     check(released.version === from, `release ${released.version} is running`);
+    await trustGateway(old);
+    await waitHealthy();
+    await checkClientAddress(`release ${from}`);
     const before = await fillRelease(common.publicUrl);
     before.version = from;
     before.refs = await allRefs();
@@ -2062,7 +2234,7 @@ async function upgradeFrom(from, options, pulled) {
       `the new version runs on the volumes of ${released.version} (${upgraded.version})`,
     );
     await checkFirstStart(before, Date.now());
-    await checkUpgraded(before);
+    await checkUpgraded(before, knowledgeImageOf(options.image));
     const errors = errorLines(await stack.logs({ tail: "all", services: ["c4visual"] }));
     for (const line of errors.slice(0, 5)) console.error(line.slice(0, 1000));
     check(errors.length === 0, "upgrade: the log of the new version holds no error");
@@ -2089,9 +2261,11 @@ async function upgradeFrom(from, options, pulled) {
 
 async function main(options) {
   if (options.upgradeFrom !== undefined) return upgradeSmoke(options);
+  const knowledgeImage = knowledgeImageOf(options.image);
   stack = createStack({
     project: options.project,
     image: options.image,
+    knowledgeImage,
     port: options.port,
     version: "smoke",
     publicUrl: `http://localhost:${options.port}`,
@@ -2101,13 +2275,14 @@ async function main(options) {
   let failed = false;
   try {
     if (options.build) {
-      console.log(`Building ${stack.image} ...`);
+      console.log(`Building ${stack.image} and ${knowledgeImage} ...`);
       await stack.build({ echo: true, detailLines: 5 });
     }
     await stack.hashAdmin({ detailLines: 5 });
     // Fresh volumes: a stack left over by --keep or an interrupted run keeps PostgreSQL
     // initialised with that run's password, which this run's new env file no longer holds.
     await stack.down();
+    await checkPublishedPort();
     console.log(`Starting compose project ${stack.project} on ${stack.publicUrl} ...`);
     await waitHealthy();
     await checkWebApp();
@@ -2117,6 +2292,9 @@ async function main(options) {
     await checkMcp(cookie);
     await checkContainer();
     await checkDemoFiles();
+    await checkKnowledgeContainer(stack, {
+      log: (line) => check(true, `knowledge container: ${line}`),
+    });
     await checkDatabaseRestart(cookie);
     const { pushed } = await gitPush(cookie, uploaded);
     const proposals = await createProposals(cookie, pushed);
@@ -2160,9 +2338,10 @@ async function main(options) {
       console.error(`\n${error instanceof Error ? error.message : error}`);
     });
   }
-  // Nothing of the run stays in Docker: the image it built goes last, passed or failed.
-  // With --no-build the image is someone else's and stays.
-  if (!options.keep && options.build && !options.keepImage) await removeImage(options.image);
+  // Nothing of the run stays in Docker: the images it built go last, passed or failed.
+  // With --no-build the images are someone else's and stay.
+  if (!options.keep && options.build && !options.keepImage)
+    await removeImage([options.image, knowledgeImage]);
   return failed ? 1 : 0;
 }
 

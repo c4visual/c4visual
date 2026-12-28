@@ -348,6 +348,13 @@ test("the scan rebuilds without the layer cache and fails on fixable HIGH and CR
   expect(run("Rebuild the image without the layer cache")).toBe(
     "docker build --no-cache --tag c4visual:scan .",
   );
+  // The build stage comes from the step above; the filter keeps an old layer of its own stage out.
+  expect(run("Rebuild the knowledge image without the layer cache of its stage")).toBe(
+    "docker build --no-cache-filter knowledge --target knowledge --tag c4visual-knowledge:scan .",
+  );
+  expect(images.indexOf("--no-cache --tag c4visual:scan")).toBeLessThan(
+    images.indexOf("--no-cache-filter knowledge"),
+  );
   expect(run("Build the scanner")).toBe("docker build --tag c4visual-trivy:local ci-images/trivy");
   const trivy = /^ {6}TRIVY: >-\n((?: {8}.+\n)+)/m
     .exec(images)?.[1]
@@ -372,6 +379,10 @@ test("the scan rebuilds without the layer cache and fails on fixable HIGH and CR
   expect(run("Scan the C4visual image")).toBe(
     "$TRIVY --exit-code 1 c4visual:scan | tee trivy-c4visual.txt",
   );
+  expect(run("Scan the knowledge image")).toBe(
+    "$TRIVY --exit-code 1 c4visual-knowledge:scan | tee trivy-knowledge.txt",
+  );
+  expect(step("Scan the knowledge image")).toMatch(/^ {8}if: success\(\) \|\| failure\(\)$/m);
   // PostgreSQL is reported, not failed on: its findings are the official image's (gosu).
   expect(run("Scan PostgreSQL (report only)")).toBe(
     [

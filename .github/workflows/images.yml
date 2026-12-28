@@ -8,9 +8,10 @@ run-name: Image checks on ${{ github.ref_name }}
 #   updates to base packages and installs git and ca-certificates again, as a fresh install would. A HIGH or CRITICAL vulnerability
 #   with a fix available fails the run: merge Dependabot's digest or npm PR, or bump by hand
 #   (docs/operate/install.md, "Upgrade");
+# - the knowledge container's image (ADR-0053), an optional one of its own: the same rebuild and rule;
 # - compose.yaml's PostgreSQL image, report only: the official image ships its own binaries (gosu)
 #   whose findings only a new digest of the image fixes.
-# The job `arm64` then starts what no other run starts: the image built on a native arm64 machine,
+# The job `arm64` then starts what no other run starts: both images built on a native arm64 machine,
 # through the smoke test of compose.yaml and the quick start (scripts/docker-smoke.mjs). Only on the
 # public repository, where GitHub's arm64 runners are free. A release needs both jobs green on its
 # commit (scripts/release.mjs, REQUIRED_IMAGES).
@@ -56,6 +57,10 @@ jobs:
       - name: Rebuild the image without the layer cache
         run: docker build --no-cache --tag c4visual:scan .
 
+      # On the build stage of the step above; its own stage, with Debian's updates, without the cache.
+      - name: Rebuild the knowledge image without the layer cache of its stage
+        run: docker build --no-cache-filter knowledge --target knowledge --tag c4visual-knowledge:scan .
+
       - name: Build the scanner
         run: docker build --tag c4visual-trivy:local ci-images/trivy
 
@@ -67,6 +72,11 @@ jobs:
 
       - name: Scan the C4visual image
         run: $TRIVY --exit-code 1 c4visual:scan | tee trivy-c4visual.txt
+
+      # Also after a finding in the server's image: one run shows both.
+      - name: Scan the knowledge image
+        if: success() || failure()
+        run: $TRIVY --exit-code 1 c4visual-knowledge:scan | tee trivy-knowledge.txt
 
       - name: Upload the reports
         if: always()

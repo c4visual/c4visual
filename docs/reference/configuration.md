@@ -195,7 +195,8 @@ demo](../operate/public-demo.md).
 
 An optional second container reads documentation about your systems from outside
 ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)). Leave everything here empty without it: its image is
-then not pulled, nothing of it runs and nothing new leaves the install.
+then not pulled, nothing of it runs and nothing new leaves the install. The guide:
+[The knowledge container](../operate/knowledge-container.md).
 
 | Variable | Default | What it does |
 |---|---|---|

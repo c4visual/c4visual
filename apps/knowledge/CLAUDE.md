@@ -36,6 +36,8 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   may have the kernel end the whole container instead (`memory.oom.group`); the parent's own look every 50 ms comes first in most cases, and
   otherwise the job ends with `file-needed-again`. One part of its output is limited to 4 MB, because it stands in the program's own memory. `test/fixtures/prober.ts`
   is a process that misbehaves in every way we thought of; it is built for the tests only.
+- **To the internet there is one way** (`src/web/`, [notes/reading-a-site.md](notes/reading-a-site.md)): allowed hosts, checked addresses, and what a site
+  forbids. Never a second one.
 - **Nothing foreign in the log:** codes, numbers and names of errors only. An error's message may quote a file.
 - **A server that is away is no failure:** the same batch is sent again until the server takes it or takes the job back.
   Only `lease-lost` drops a job.
@@ -57,6 +59,7 @@ src/server-client.ts the requests; Refused (a fixed code) and Unavailable (try a
 src/lane.ts          one loop: wait, work, renew, end
 src/jobs/            one file per kind of job; job.ts is what a job may do
 src/reading/         a file from outside in a process of its own: read-file.ts (the parent), reader-process.ts (`reader.mjs`)
+src/web/             a site on the internet: client.ts (the one way out), connection.ts, site.ts (what it forbids)
 src/heartbeat.ts     Pulse and the file in /tmp; health.ts reads it (the image's HEALTHCHECK)
 vite.config.ts       the bundles, notices and list of components (ADR-0033)
 ```

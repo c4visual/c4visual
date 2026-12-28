@@ -623,7 +623,7 @@ test("the knowledge container is off by default, closed in, and holds nothing bu
     "C4V_KNOWLEDGE_TOKEN_FILE",
   ]);
   expect(knowledge).not.toMatch(
-    /^ {4}(?:ports|expose|volumes|env_file|depends_on|privileged|secrets):/m,
+    /^ {4}(?:ports|expose|volumes|env_file|depends_on|privileged|secrets|command|entrypoint):/m,
   );
   for (const line of [
     "    read_only: true",

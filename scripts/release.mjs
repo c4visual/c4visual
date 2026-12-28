@@ -4,7 +4,11 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireNoGitHubRelease, requireNoRegistryVersion } from "./release-publication.mjs";
+import {
+  requireFirstStableVersion,
+  requireFreeRegistryVersion,
+  requireNoGitHubRelease,
+} from "./release-publication.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SEMVER =
@@ -163,6 +167,35 @@ export const REQUIRED_IMAGES = [
   "Start the image on arm64 and smoke-test compose.yaml",
 ];
 
+/**
+ * The images of a release in the order in which they get their tags: the server's last, because installs
+ * follow its tag. `suffix` follows the repository's name; `file` starts the names of the OCI archive
+ * (`release/<file>.oci.tar`) and of the assets about the image; `digest` is the asset with its index digest.
+ */
+export const RELEASE_IMAGES = [
+  {
+    id: "knowledge",
+    suffix: "-knowledge",
+    file: "c4visual-knowledge-image",
+    digest: "KNOWLEDGE-IMAGE-DIGEST",
+  },
+  { id: "server", suffix: "", file: "c4visual-image", digest: "IMAGE-DIGEST" },
+];
+
+/** The entry of `RELEASE_IMAGES` with this id. */
+export function releaseImage(id) {
+  const image = RELEASE_IMAGES.find((entry) => entry.id === id);
+  if (!image) throw new Error(`Unknown release image: ${id}`);
+  return image;
+}
+
+/** The index digest of an image, as the build recorded it among the assets. */
+export function imageDigest(assets, id) {
+  const digest = readFileSync(join(assets, releaseImage(id).digest), "utf8").trim();
+  if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error("Invalid image index digest");
+  return digest;
+}
+
 /** Validate inputs before a workflow can obtain write permissions. A manual run is always dry. */
 export function releaseMetadata({ version, ref, event, sha, changelog, repository }) {
   const imagePath =
@@ -200,11 +233,16 @@ export function releaseMetadata({ version, ref, event, sha, changelog, repositor
   const imageTag = version.replace("+", "_");
   if (imageTag.length > 128) throw new Error("Canonical version exceeds the image tag limit");
   const prerelease = version.split("+")[0].includes("-");
+  const images = RELEASE_IMAGES.map(({ id, suffix }) => ({
+    id,
+    reference: `ghcr.io/${normalizedRepository}${suffix}:${imageTag}`,
+  }));
   return {
     version,
     imageTag,
     repository: normalizedRepository,
-    imageReference: `ghcr.io/${normalizedRepository}:${imageTag}`,
+    imageReference: images.at(-1).reference,
+    images,
     prerelease,
     sha,
     ref,
@@ -311,6 +349,31 @@ function successfulRun(repo, workflow, sha) {
   return { ...run, jobs: api(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`).jobs };
 }
 
+/**
+ * The last check before the first write: no GitHub release, also no draft, and no version tag of any image but one
+ * that names the digest this run built, which an earlier attempt of it left there. Answers what it found.
+ */
+export async function requireFreeTargets(metadata, assets, repo, actor, token, fetcher = fetch) {
+  await requireNoGitHubRelease(repo, metadata.ref.slice("refs/tags/".length), token, fetcher, {
+    includeDrafts: true,
+  });
+  const found = [];
+  for (const { id } of metadata.images) {
+    const image = {
+      repo: `${repo}${releaseImage(id).suffix}`,
+      imageTag: metadata.imageTag,
+      digest: imageDigest(assets, id),
+    };
+    const state = await requireFreeRegistryVersion(image, actor, token, fetcher);
+    found.push(
+      state === "same"
+        ? `${image.repo}:${image.imageTag} names this run's image already; it is written again unchanged.`
+        : `${image.repo}:${image.imageTag} does not exist yet.`,
+    );
+  }
+  return found;
+}
+
 async function main(args) {
   const command = args[0];
   const out = resolve(ROOT, "release");
@@ -330,7 +393,13 @@ async function main(args) {
     writeFileSync(join(out, "metadata.json"), `${JSON.stringify(metadata, null, 2)}\n`);
     writeFileSync(join(assets, "RELEASE-NOTES.md"), metadata.notes);
     console.log(
-      `version=${metadata.version}\nsha=${metadata.sha}\npublish=${metadata.publish}\nimageReference=${metadata.imageReference}`,
+      [
+        `version=${metadata.version}`,
+        `sha=${metadata.sha}`,
+        `publish=${metadata.publish}`,
+        // `knowledgeReference`, `serverReference`
+        ...metadata.images.map(({ id, reference }) => `${id}Reference=${reference}`),
+      ].join("\n"),
     );
   } else if (command === "preflight") {
     const metadata = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
@@ -357,11 +426,14 @@ async function main(args) {
     const [repo, actor] = args.slice(1);
     // biome-ignore lint/suspicious/noUndeclaredEnvVars: root CI script, not a turbo task
     const token = process.env.GH_TOKEN;
-    await requireNoGitHubRelease(repo, metadata.ref.slice("refs/tags/".length), token, fetch, {
-      includeDrafts: true,
-    });
-    await requireNoRegistryVersion(repo, metadata.imageTag, actor, token);
-    console.log("Publication targets are absent; no release or image replacement is permitted.");
+    for (const line of await requireFreeTargets(metadata, assets, repo, actor, token))
+      console.log(line);
+    console.log("No release or other image is replaced.");
+  } else if (command === "first-latest") {
+    const [repo, version, actor] = args.slice(1);
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: root CI script, not a turbo task
+    await requireFirstStableVersion({ repo, version }, actor, process.env.GH_TOKEN);
+    console.log(`${repo} has no tag latest, and ${version} is its first stable version.`);
   } else if (command === "assets") {
     const { version } = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
     const vsix = `c4visual-vscode-${version}.vsix`;
@@ -371,7 +443,7 @@ async function main(args) {
       ["apps/cli/dist/c4visual-cli.cdx.json", "c4visual-cli.cdx.json"],
       [`apps/vscode/dist/${vsix}`, vsix],
       ["apps/vscode/dist/c4visual-vscode.cdx.json", "c4visual-vscode.cdx.json"],
-      ["release/c4visual-image-NOTICES.txt", "c4visual-image-NOTICES.txt"],
+      ...RELEASE_IMAGES.map(({ file }) => [`release/${file}-NOTICES.txt`, `${file}-NOTICES.txt`]),
       ["LICENSE", "LICENSE.txt"],
       ["release/metadata.json", "BUILD-METADATA.json"],
     ])
@@ -379,7 +451,7 @@ async function main(args) {
     writeFileSync(join(assets, "SHA256SUMS"), checksums(assets));
   } else
     throw new Error(
-      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> (tag only), or assets",
+      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> or first-latest <image> <version> <actor> (tag only), or assets",
     );
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

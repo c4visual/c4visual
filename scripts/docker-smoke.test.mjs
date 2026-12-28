@@ -82,7 +82,7 @@ test("the upgrade starts this checkout's stack on the old release's project, aft
     "stack = next;",
     // Compared before the first sign-in changes anything, and the log read last.
     "await checkFirstStart(before, Date.now());",
-    "await checkUpgraded(before);",
+    "await checkUpgraded(before, knowledgeImageOf(options.image));",
     "errorLines(await stack.logs(",
     "await stack.remove()",
   ].map((text) => upgrade.lastIndexOf(text));
@@ -91,6 +91,28 @@ test("the upgrade starts this checkout's stack on the old release's project, aft
   // One project for both stacks, so the volumes are the same; never emptied in between.
   expect(upgrade.match(/\.\.\.common,/g)).toHaveLength(2);
   expect(upgrade.match(/\.down\(\)/g)).toHaveLength(1);
+});
+
+test("the upgraded install starts as one that never heard of the knowledge container, then on and off", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const between = (from, to) => source.slice(source.indexOf(from), source.indexOf(to));
+  // The old release and the new one get no knowledge image: the env file is the old one but for C4V_IMAGE.
+  const upgrade = between("async function upgradeFrom(", "async function main(");
+  expect(upgrade).not.toMatch(/createStack\(\{[^}]*knowledgeImage/);
+  // The guide's way back: the env file as before, then the container is taken away.
+  const round = between("async function switchKnowledge(", "/** Every branch, tag and archived");
+  const order = [
+    "await waitHealthy();\n  await selfTestOnce(cookie);",
+    "writeFileSync(stack.envFile, envFile);",
+    '"--profile", "knowledge", "rm", "--stop", "--force", "knowledge"',
+    'await checkWithoutKnowledge(cookie, "switched off again");',
+  ].map((text) => round.indexOf(text));
+  expect(order.every((at) => at > 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  for (const guide of ["docs/operate", "docs/de/operate"])
+    expect(
+      readFileSync(new URL(`../${guide}/knowledge-container.md`, import.meta.url), "utf8"),
+    ).toContain("docker compose --profile knowledge rm --stop --force knowledge\n");
 });
 
 test("the first start's work is waited for longer than the search index waits", () => {
