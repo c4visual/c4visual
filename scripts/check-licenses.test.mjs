@@ -63,6 +63,7 @@ function checkLicenses(cwd, args = []) {
   return spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8" });
 }
 
+// The one test that asks pnpm itself: an install and a list take seconds on Windows. The others hand the list in.
 test("fails on a disallowed license in a workspace package", { timeout: 60_000 }, () => {
   const root = createWorkspace({ "gpl-dep": "GPL-3.0-only", "mit-dep": "MIT" });
 
@@ -73,10 +74,15 @@ test("fails on a disallowed license in a workspace package", { timeout: 60_000 }
   expect(result.stderr).not.toContain("mit-dep");
 });
 
-test("passes when every workspace dependency is allowed", { timeout: 60_000 }, () => {
-  const root = createWorkspace({ elkjs: "EPL-2.0 OR GPL-3.0-or-later", "mit-dep": "MIT" });
+test("passes when every dependency is allowed", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "c4v-licenses-"));
+  workspaces.push(dir);
+  const list = writeList(dir, [
+    ["elkjs", "1.0.0", "EPL-2.0 OR GPL-3.0-or-later"],
+    ["mit-dep", "1.0.0", "MIT"],
+  ]);
 
-  const result = checkLicenses(root);
+  const result = checkLicenses(dir, [list]);
 
   expect(result.status).toBe(0);
   expect(result.stdout).toMatch(
