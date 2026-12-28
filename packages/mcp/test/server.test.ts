@@ -140,7 +140,8 @@ test("the proposal, compare and write tools are described for LLMs like the read
   expect(named.map((tool) => tool.name)).toEqual(["get_element", "get_process_journey"]);
   const says = all.find((tool) => tool.name === "get_document")?.description;
   for (const text of [says, DOCUMENT_STATE_NOTE, SERVER_INSTRUCTIONS]) {
-    expect(text).toMatch(/tell your user/i);
+    // First: in the try-out of #583 the hint came after the advice it puts in question.
+    expect(text).toMatch(/tell your user first, before any advice, /i);
     expect(text).toMatch(/not `approved`/);
     expect(text).toMatch(/change/);
     expect(text).toMatch(/reports/);

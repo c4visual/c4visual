@@ -114,7 +114,7 @@ export const DOCUMENT_TEXT_NOTE =
 
 /** In the descriptions of the tools that name documents with their state. */
 export const DOCUMENT_STATE_NOTE =
-  "Tell your user when a document you use is not `approved`, when `changed` is true and when readers' reports are open (get_document counts them). You cannot report a mistake or a gap: give your user the `page` address, where a person reports it.";
+  "Tell your user first, before any advice, when a document you use is not `approved`, when `changed` is true and when readers' reports are open (get_document counts them). You cannot report a mistake or a gap: give your user the `page` address, where a person reports it.";
 
 /** Largest text of a file in a call, in characters; the text of a document may be 1 MiB long. */
 export const MAX_FILE_TEXT = 1_000_000;
