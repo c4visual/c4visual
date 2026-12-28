@@ -249,6 +249,7 @@ export {
   DOCUMENT_DRAFT_STATES,
   DOCUMENT_DRAFT_USES,
   DocumentDraft,
+  DocumentDraftBudgetDetails,
   DocumentDraftContradiction,
   DocumentDraftFailure,
   DocumentDraftFile,

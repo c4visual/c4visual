@@ -229,7 +229,7 @@ export type AiUnavailableDetails = z.infer<typeof AiUnavailableDetails>;
  * Absent: refused before anything was sent.
  */
 export const AiBudgetExhaustedDetails = z.strictObject({
-  scope: ValueStreamReportBlock.or(DocumentDraftBlock),
+  scope: ValueStreamReportBlock,
   sent: z.literal(true).optional(),
 });
 export type AiBudgetExhaustedDetails = z.infer<typeof AiBudgetExhaustedDetails>;

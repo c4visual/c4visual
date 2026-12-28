@@ -28,7 +28,7 @@ import {
 const CONTROL = "min-h-10 px-2.5";
 
 /** The catalog's systems, modules and interfaces a guide can be about. */
-function catalogChoices(model: CompanyModel, locale: string) {
+export function catalogChoices(model: CompanyModel, locale: string) {
   const { compare } = new Intl.Collator(locale);
   return elementsOfKind(model, "system", "module", "interface")
     .filter(({ provenance }) => provenance.local !== true)

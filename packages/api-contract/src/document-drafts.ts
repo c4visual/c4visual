@@ -255,3 +255,7 @@ export const MarkAiTextsRequest = z.strictObject({
     .max(50),
 });
 export type MarkAiTextsRequest = z.infer<typeof MarkAiTextsRequest>;
+
+/** `ai_budget_exhausted`'s details when a draft is started: the limit that refuses it. Nothing was sent. */
+export const DocumentDraftBudgetDetails = z.object({ scope: DocumentDraftBlock });
+export type DocumentDraftBudgetDetails = z.infer<typeof DocumentDraftBudgetDetails>;

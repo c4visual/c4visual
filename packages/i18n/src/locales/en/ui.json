@@ -1981,6 +1981,165 @@
       },
       "title": "Affected documents"
     },
+    "aiDraft": {
+      "about": {
+        "choose": "Please choose",
+        "fixed": "Fixed once a file is uploaded.",
+        "kind": "Kind of document",
+        "place": "Process or system",
+        "processes": "Processes",
+        "step": "Step",
+        "systems": "Systems and interfaces",
+        "title": "What is it about?",
+        "whole": "Whole process"
+      },
+      "action": "Draft with AI",
+      "again": "Try again",
+      "blocked": {
+        "draft": "The limit per draft is too small for a draft. Ask your administrator.",
+        "draft_month": "Drafts have reached their monthly limit. They are available again next month, or your administrator raises the limit.",
+        "month": "The AI functions have reached their monthly limit. They are available again next month, or your administrator raises the limit."
+      },
+      "discard": {
+        "confirm": "Discard",
+        "keep": "Keep",
+        "text": "The draft and the uploaded files are deleted.",
+        "title": "Discard the draft?"
+      },
+      "errors": {
+        "failed": "That did not work. Try again.",
+        "forbidden": "You may not write this document here.",
+        "full_busy": "Drafts for others are being made right now. Try again in a few minutes.",
+        "full_files": "A draft takes no more than {{max}} files.",
+        "full_open": "You already have {{max}} drafts. Save or discard one first.",
+        "full_running": "Another draft of yours is being made. Wait until it is ready.",
+        "full_sent_bytes": "{{name}} does not fit in any more: PDF files and pictures may have {{max}} MB together.",
+        "full_total": "There are too many drafts on the server right now. Try again later.",
+        "gone": "This draft no longer exists. Drafts are deleted after 24 hours at the latest.",
+        "goneSubject": "The process, the step or the document is no longer in this version.",
+        "off": "AI drafts have been switched off meanwhile.",
+        "pdf_damaged": "{{name}} is damaged or incomplete.",
+        "pdf_encrypted": "{{name}} is protected. Save the PDF file without protection or print it to a new PDF file.",
+        "picture_animated": "{{name}} is a moving picture. Use a single picture.",
+        "picture_broken": "{{name}} cannot be read. Save the picture again, for example as PNG.",
+        "picture_dimensions": "{{name}} is too large. Cut out the part that matters.",
+        "session": "Your session has ended. Sign in again in a new tab, then try again.",
+        "tooLarge": "{{name}} is too large. Up to {{max}} MB are allowed.",
+        "type": "{{name}}: this is no Word, PDF, PNG, JPEG or WebP file.",
+        "word": "{{name}}: {{why}}"
+      },
+      "failed": {
+        "budget_draft": "The files are too long together for one draft. Take one out or split them.",
+        "budget_draft_month": "The monthly limit of drafts does not cover it any more.",
+        "budget_month": "The monthly limit of the AI functions does not cover it any more.",
+        "disabled": "AI drafts have been switched off meanwhile.",
+        "files_refused": "The provider cannot read a file: it is protected, damaged or too long. Save it again or split it.",
+        "interrupted": "The server was restarted. Try again.",
+        "invalid_response": "The answer of the AI could not be used. Try again.",
+        "label": "No draft was made.",
+        "max_tokens": "The text would have been too long. Split the topic into several documents.",
+        "provider": "The provider did not answer. Try again later.",
+        "refusal": "The AI declined this request. Check the files and the note."
+      },
+      "files": {
+        "choose": "Choose files …",
+        "help": "Up to {{count}} files: Word, PDF, PNG, JPEG or WebP. PDF files and pictures up to {{max}} MB together, a Word file up to {{word}} MB.",
+        "lost": "Not everything in this file is used: {{list}}.",
+        "optional": "Without a file the revision follows the model only.",
+        "pages": "A long PDF file can exceed the limit per draft: about 50 dense pages or 120 slides fit.",
+        "remove": "Remove {{name}}",
+        "title": "Files",
+        "type": {
+          "pdf": "PDF",
+          "picture": "Picture",
+          "word": "Word"
+        },
+        "uploading": "Reading {{name}} …"
+      },
+      "fromFiles": "Have it drafted from files",
+      "list": {
+        "discard": "Discard",
+        "discardNamed": "Discard draft: {{name}}",
+        "help": "Only you can see them. They are deleted after 24 hours at the latest.",
+        "in": "in {{ref}}",
+        "open": "Open",
+        "openNamed": "Open draft: {{name}}",
+        "state": {
+          "failed": "not made",
+          "open": "not sent yet",
+          "ready": "ready",
+          "running": "being made"
+        },
+        "title": "Your drafts"
+      },
+      "mark": "Drafted with AI",
+      "needs": {
+        "confirm": "Confirm what is sent",
+        "file": "Upload at least one file",
+        "place": "First choose what it is about",
+        "uploading": "A file is still being read"
+      },
+      "newDraft": "Start a new draft",
+      "notHere": "AI drafts are available on main and in a scenario, not in a proposal or an earlier version.",
+      "note": {
+        "example": "Stock items only, no services.",
+        "help": "Optional: what matters, or what to leave out.",
+        "title": "Note to the AI"
+      },
+      "notice": {
+        "changes": "what has changed there since the approval",
+        "confirm": "The files and the note hold no personal or customer data that I may not pass on.",
+        "count": "Counting the tokens already sends this content.",
+        "element": "the system or interface with its name and description",
+        "files": "the files above with their names",
+        "guide": "More in the guide",
+        "kept": "Anthropic keeps requests for a time of its own.",
+        "leftOut": "Not sent:",
+        "note": "your note",
+        "process": "the process with its steps, roles, systems and data",
+        "text": "the present text of the document with the descriptions of its pictures",
+        "title": "What is sent to Anthropic"
+      },
+      "off": "AI drafts are not switched on here. You can still write documents yourself.",
+      "panel": {
+        "changes": "Changes",
+        "contradictions": "Contradictions to the model",
+        "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
+        "discard": "Discard draft",
+        "insert": "Insert",
+        "insertHint": "A picture goes where the cursor stands in the text.",
+        "insertNamed": "Insert picture {{number}}",
+        "intro": "Check the text before you save it: numbers, transaction codes, names of fields. The AI can be wrong.",
+        "model": "The model says",
+        "names": "Look for names of people and take them out.",
+        "noOpen": "The text has no open point.",
+        "picturesGone": "The files of the draft are deleted. Pictures from them can no longer be saved: take them out of the text or insert them again.",
+        "presentText": "Present text",
+        "says": "It says",
+        "source": "Source",
+        "title": "Draft by the AI",
+        "unplaced": "Pictures the text does not show"
+      },
+      "pictures": {
+        "help": "The draft may show the ticked pictures. Untick those with names or customer data on them.",
+        "notSent": "too large for the AI, but it can be inserted",
+        "of": "Picture {{number}} from {{file}}",
+        "pdf": "Pictures inside a PDF file cannot be used. Upload a screenshot instead.",
+        "title": "Pictures for the draft"
+      },
+      "revise": "Revise with AI",
+      "running": {
+        "help": "This can take a few minutes. You can leave the page: the draft waits for you under “Your drafts”.",
+        "stop": "Cancel",
+        "title": "The draft is being made …"
+      },
+      "start": "Create draft",
+      "starting": "Sending …",
+      "subtitle": "The AI writes a draft from your files. You check, correct and save it. Nothing changes before that.",
+      "subtitleRevise": "The AI revises the text to match the model as it is now and your files. You check, correct and save it. Nothing changes before that.",
+      "title": "Draft with AI",
+      "titleRevise": "Revise {{name}} with AI"
+    },
     "approval": {
       "approved": "Approved by {{person}} on {{date}}",
       "approvedOwn": "The text and its approval are by the same person.",
@@ -2294,6 +2453,8 @@
       "markdownOnly": "The editor cannot show this text without changing it. Edit it here as Markdown.",
       "noTable": "This test case still lacks the table with the steps and their expected results.",
       "notAllowed": "You cannot write documents here. A department's documents are written by its key users, documents about systems by experts, on main, in a scenario or in an open proposal of your own.",
+      "openPoints_one": "{{count}} point is still open.",
+      "openPoints_other": "{{count}} points are still open.",
       "picture": {
         "apply": "Apply",
         "describe": "Describe picture",
@@ -2337,6 +2498,7 @@
       "save": {
         "approved": "Approved",
         "approvedText": "The change now applies in {{ref}}. Proposal #{{number}} records that you wrote and approved it.",
+        "draftPictures": "The pictures of the draft are deleted on the server. Take them out of the text or insert them again, then save.",
         "helpAppend": "The text and the details become one more version of this proposal.",
         "helpApprove": "As a key user of {{department}} you can approve the text right away, or show it to somebody else as a proposal.",
         "helpCommit": "The text and the details are saved together.",

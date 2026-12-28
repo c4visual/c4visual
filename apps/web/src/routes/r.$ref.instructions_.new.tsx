@@ -1,4 +1,4 @@
-import { ReaderReportId } from "@c4visual/api-contract";
+import { DocumentDraftParams, ReaderReportId } from "@c4visual/api-contract";
 import { type DocumentTarget, isElementKey, type ProcessKey } from "@c4visual/model";
 import { createFileRoute } from "@tanstack/react-router";
 import { WriteDocumentPage } from "../features/document-editor/write-document-page";
@@ -9,6 +9,8 @@ interface NewDocumentSearch {
   readonly about?: DocumentTarget["target"] | undefined;
   /** The report of a reader it is written from. */
   readonly report?: string | undefined;
+  /** The draft of the AI it starts with (#577). */
+  readonly draft?: string | undefined;
 }
 
 /** „Dokument schreiben“: the process, the step or the system it is written for, from the place somebody came from. */
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/r/$ref/instructions_/new")({
       step: known && typeof step === "string" ? step : undefined,
       about: isTarget(about) ? about : undefined,
       report: ReaderReportId.safeParse(search.report).data,
+      draft: DocumentDraftParams.safeParse({ id: search.draft }).data?.id,
     };
   },
   component: NewDocumentRoute,
@@ -30,14 +33,15 @@ export const Route = createFileRoute("/r/$ref/instructions_/new")({
 
 function NewDocumentRoute() {
   const { ref } = Route.useParams();
-  const { process, step, about, report } = Route.useSearch();
+  const { process, step, about, report, draft } = Route.useSearch();
   return (
     <WriteDocumentPage
-      key={JSON.stringify([ref, process, step, about])}
+      key={JSON.stringify([ref, process, step, about, draft])}
       currentRef={ref}
       documentKey={undefined}
       start={{ process, step, system: about }}
       report={report}
+      aiDraft={draft}
     />
   );
 }

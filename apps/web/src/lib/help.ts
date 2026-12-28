@@ -268,3 +268,12 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       return audienceGuide(context);
   }
 }
+
+/** What a draft of a document sends to the provider of the AI, and what is kept of it (#577). */
+export function aiDataGuide(locale: Locale): string {
+  return docsUrl(
+    locale === "de"
+      ? "de/operate/ai-assistant#entwürfe-von-dokumenten"
+      : "operate/ai-assistant#drafts-of-documents",
+  );
+}

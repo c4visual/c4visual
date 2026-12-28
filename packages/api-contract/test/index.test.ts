@@ -237,6 +237,7 @@ test("the package exports exactly the documented runtime API", () => {
     "DocumentDraft",
     "DocumentDraftBlock",
     "DocumentDraftContradiction",
+    "DocumentDraftBudgetDetails",
     "DocumentDraftFailure",
     "DocumentDraftFile",
     "DocumentDraftFileParams",

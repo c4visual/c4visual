@@ -54,6 +54,7 @@ import { Route as RRefECommentsRouteImport } from "./../routes/r.$ref.e.comments
 import { Route as RRefEInterfacesRouteImport } from "./../routes/r.$ref.e.interfaces";
 import { Route as RRefEProcessMatrixRouteImport } from "./../routes/r.$ref.e.process-matrix";
 import { Route as RRefInstructionsChangesRouteImport } from "./../routes/r.$ref.instructions_.changes";
+import { Route as RRefInstructionsDraftRouteImport } from "./../routes/r.$ref.instructions_.draft";
 import { Route as RRefInstructionsImportRouteImport } from "./../routes/r.$ref.instructions_.import";
 import { Route as RRefInstructionsNewRouteImport } from "./../routes/r.$ref.instructions_.new";
 import { Route as RRefKpisIndexRouteImport } from "./../routes/r.$ref.kpis.index";
@@ -303,6 +304,11 @@ const RRefInstructionsChangesRoute = RRefInstructionsChangesRouteImport.update({
   path: "/instructions/changes",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefInstructionsDraftRoute = RRefInstructionsDraftRouteImport.update({
+  id: "/instructions_/draft",
+  path: "/instructions/draft",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefInstructionsImportRoute = RRefInstructionsImportRouteImport.update({
   id: "/instructions_/import",
   path: "/instructions/import",
@@ -467,6 +473,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/instructions/changes": typeof RRefInstructionsChangesRoute;
+  "/r/$ref/instructions/draft": typeof RRefInstructionsDraftRoute;
   "/r/$ref/instructions/import": typeof RRefInstructionsImportRoute;
   "/r/$ref/instructions/new": typeof RRefInstructionsNewRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
@@ -532,6 +539,7 @@ export interface FileRoutesByTo {
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/instructions/changes": typeof RRefInstructionsChangesRoute;
+  "/r/$ref/instructions/draft": typeof RRefInstructionsDraftRoute;
   "/r/$ref/instructions/import": typeof RRefInstructionsImportRoute;
   "/r/$ref/instructions/new": typeof RRefInstructionsNewRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
@@ -603,6 +611,7 @@ export interface FileRoutesById {
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/instructions_/changes": typeof RRefInstructionsChangesRoute;
+  "/r/$ref/instructions_/draft": typeof RRefInstructionsDraftRoute;
   "/r/$ref/instructions_/import": typeof RRefInstructionsImportRoute;
   "/r/$ref/instructions_/new": typeof RRefInstructionsNewRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
@@ -675,6 +684,7 @@ export interface FileRouteTypes {
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/instructions/changes"
+    | "/r/$ref/instructions/draft"
     | "/r/$ref/instructions/import"
     | "/r/$ref/instructions/new"
     | "/r/$ref/kpis/$key"
@@ -740,6 +750,7 @@ export interface FileRouteTypes {
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/instructions/changes"
+    | "/r/$ref/instructions/draft"
     | "/r/$ref/instructions/import"
     | "/r/$ref/instructions/new"
     | "/r/$ref/kpis/$key"
@@ -810,6 +821,7 @@ export interface FileRouteTypes {
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/instructions_/changes"
+    | "/r/$ref/instructions_/draft"
     | "/r/$ref/instructions_/import"
     | "/r/$ref/instructions_/new"
     | "/r/$ref/kpis/$key"
@@ -1164,6 +1176,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefInstructionsChangesRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/instructions_/draft": {
+      id: "/r/$ref/instructions_/draft";
+      path: "/instructions/draft";
+      fullPath: "/r/$ref/instructions/draft";
+      preLoaderRoute: typeof RRefInstructionsDraftRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/instructions_/import": {
       id: "/r/$ref/instructions_/import";
       path: "/instructions/import";
@@ -1426,6 +1445,7 @@ interface RRefRouteChildren {
   RRefEInterfacesRoute: typeof RRefEInterfacesRoute;
   RRefEProcessMatrixRoute: typeof RRefEProcessMatrixRoute;
   RRefInstructionsChangesRoute: typeof RRefInstructionsChangesRoute;
+  RRefInstructionsDraftRoute: typeof RRefInstructionsDraftRoute;
   RRefInstructionsImportRoute: typeof RRefInstructionsImportRoute;
   RRefInstructionsNewRoute: typeof RRefInstructionsNewRoute;
   RRefKpisKeyRoute: typeof RRefKpisKeyRoute;
@@ -1465,6 +1485,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefEInterfacesRoute: RRefEInterfacesRoute,
   RRefEProcessMatrixRoute: RRefEProcessMatrixRoute,
   RRefInstructionsChangesRoute: RRefInstructionsChangesRoute,
+  RRefInstructionsDraftRoute: RRefInstructionsDraftRoute,
   RRefInstructionsImportRoute: RRefInstructionsImportRoute,
   RRefInstructionsNewRoute: RRefInstructionsNewRoute,
   RRefKpisKeyRoute: RRefKpisKeyRoute,
