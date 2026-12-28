@@ -9,8 +9,7 @@ import type {
   ProcessKey,
   SetDocumentField,
 } from "@c4visual/model";
-import type { InterviewReadDocument } from "./interview-documents.ts";
-import type { InterviewSessionOpenPoint } from "./session-types.ts";
+import type { InterviewReadDocument, InterviewSessionOpenPoint } from "./session-types.ts";
 
 /**
  * Where an interview puts the documents it reads (ADR-0017 and ADR-0022, updates 2026-12-28): one

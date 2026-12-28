@@ -1,5 +1,6 @@
 import type { InterviewDocumentPoint, InterviewDraftPreview } from "@c4visual/api-contract";
 import type {
+  DocumentKey,
   InterviewOperation,
   OperationSummary,
   ProcessDescription,
@@ -8,7 +9,6 @@ import type {
   ProcessKey,
 } from "@c4visual/model";
 import type { BudgetJson } from "./budget-request.ts";
-import type { InterviewReadDocument } from "./interview-documents.ts";
 
 export { SESSION_REPLAN_STATES, type SessionReplanState } from "@c4visual/api-contract";
 export const SESSION_TURN_STATES = ["claimed", "complete", "aborted", "failed"] as const;
@@ -55,6 +55,13 @@ export interface InterviewDraftState {
   readonly preview: InterviewDraftPreview;
   readonly processes: readonly InterviewProcessBinding[];
   readonly processSummaries: readonly ProcessDraftSummary[];
+}
+/** A document whose text the conversation reads (`interview-documents.ts`). */
+export interface InterviewReadDocument {
+  readonly document: DocumentKey;
+  readonly name: string;
+  /** The content id of the text the conversation reads (`ModelDocument.content`). */
+  readonly content: string;
 }
 /** Pending intent only. Architecture remains in Git; a stale snapshot is never a current preview. */
 export interface InterviewSessionContent {

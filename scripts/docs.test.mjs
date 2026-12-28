@@ -742,7 +742,7 @@ describe("security and data-flow overview", () => {
     const items = [...sent.matchAll(/^- ([\s\S]*?)(?=\n- |\n\n)/gm)].map(([, item]) =>
       squash(item),
     );
-    expect(items).toHaveLength(12);
+    expect(items).toHaveLength(13);
     const mine = squash(section("What the AI feature sends"));
     const own = [...section("What the AI feature sends").matchAll(/^- /gm)];
     expect(own).toHaveLength(items.length);
@@ -752,7 +752,7 @@ describe("security and data-flow overview", () => {
       .replace(/^Not sent: /, "")
       .replace(/\.$/, "")
       .split(/, (?:and )?/);
-    expect(notSent).toHaveLength(6);
+    expect(notSent).toHaveLength(7);
     for (const item of notSent) expect(mine).toContain(item);
   });
 

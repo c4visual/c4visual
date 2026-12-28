@@ -62,10 +62,12 @@
   [Update 2026-12-27 (settings)](#update-2026-12-27-settings)).
 - **Updated:** 2026-12-27: a change of nothing but a document's text stays a change set (see
   [Update 2026-12-27 (texts)](#update-2026-12-27-texts)).
+- **Updated:** 2026-12-28: an interview that starts from documents may add `describes` lines to them, and nothing else about a
+  document (see [Update 2026-12-28](#update-2026-12-28-documents-in-the-interview)).
 
 ## Current decision
 
-What holds after the update of 2026-12-27, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-28, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One closed, additive vocabulary** of edit operations (`op`) for forms, the review queue, the BPMN
@@ -87,7 +89,7 @@ Rewrite it with every update ([the ADR rule](README.md)).
 | First set | `setDescription`, `ensureDepartment`, `addRole`, `updateRole`, `addUsage`, `removeUsage`, `addLocalSystem`, `addLocalInterface`, `addProcess` (with `reviewStatus`), `removeDeclaration`, `linkStep` (with `calls`), `setLanePerformer`, `removeStep`, `setProcessBpmn` | by path |
 | Department and process data | `setDepartmentPartOf`, `setDepartmentSites`, `setProcessCategory`, `setProcessCapabilities` (existing statements only, `null` or an empty list clears) | by path |
 | Process | `renameProcess`, `removeProcess`, `archiveProcess`, `restoreProcess`, `setProcessReviewStatus` (alone it may be [committed directly](0046-keyusers-commit-process-review-status.md)) | by path; delete and archive never in the interview |
-| Documents | `addDocument`, `renameDocument`, `setDocumentField`, `removeDocument` ([ADR-0049](0049-documents-belong-to-processes-and-steps.md)) | by path: a department's by its KeyUsers, the catalog's guides by Experts and admins; not in the interview yet |
+| Documents | `addDocument`, `renameDocument`, `setDocumentField`, `removeDocument` ([ADR-0049](0049-documents-belong-to-processes-and-steps.md)) | by path: a department's by its KeyUsers, the catalog's guides by Experts and admins; the interview only `setDocumentField` with `describes`, on the documents it starts from |
 | Hand-offs | `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff` | by path (the file of the process) |
 | KPIs and reports | `addMeasure`, `addReport`, `setMeasureField`, `setReportField` | by path |
 | Review queue | `promoteLocal`, `mapLocal` (origin `review`, renamed keys as trailers) | Experts and admins |
@@ -755,6 +757,21 @@ through `commitChanges`, `createProposal` or `commitToProposal`, and one that co
 its operations as `extraChanges`: an operation edits a declaration, and this one would change none. For the person and
 the audit log both are one save: the origin is `form`, which `commitChanges` takes for texts of documents alone, a
 request sent again finds the proposal it made, and the same queries are read anew.
+
+## Update 2026-12-28 (documents in the interview)
+
+Within this ADR's scope, for the interview from documents
+([ADR-0017](0017-interview-assistant.md#update-2026-12-28--a-process-from-instructions), #579):
+
+- **One operation is open there:** `setDocumentField` with `describes` and no other field, on a document whose text the
+  interview read, for processes of its own department and their steps. `addDocument`, `renameDocument`, `removeDocument`, the
+  fields `kind`, `file` and `url`, any other document and any other target are refused with `outside_interview`, and so is a
+  document declared or changed in free text. Every other interview has no document operation, as before.
+- **It only adds.** The lines `main` has are kept in the list; an operation that would take one away is refused.
+- **They are planned last,** one per document, after every operation on processes. So the order in which the assistant sends
+  them does not matter, and a redrawn process keeps its documents. A line whose step or process the draft no longer has is
+  dropped before planning and named in an open point of the kind `document`; one just asked for is refused instead.
+- **The provider's tool is `link_document`,** not the operation: `draft_operations` still knows no document operation.
 
 ## Consequences
 

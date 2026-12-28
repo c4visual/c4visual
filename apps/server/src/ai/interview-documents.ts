@@ -14,19 +14,14 @@ import {
 } from "@c4visual/model";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
+import type { InterviewReadDocument } from "./session-types.ts";
 
 /**
  * The documents an interview drafts a process from (ADR-0017, update 2026-12-28, #579): which ones may be
  * chosen, and their texts as the interview reads them. The texts are read once, at the first call, and
  * frozen in the provider history; the session's content keeps beside them which text that was
- * ({@link InterviewReadDocument}), so a newer one on `main` is noticed before the proposal is sent.
+ * (`InterviewReadDocument`), so a newer one on `main` is noticed before the proposal is sent.
  */
-export interface InterviewReadDocument {
-  readonly document: DocumentKey;
-  readonly name: string;
-  /** The content id of the text the conversation reads (`ModelDocument.content`). */
-  readonly content: string;
-}
 
 /** One document as the provider reads it: its text in full, or why there is none. */
 export type InterviewDocumentText =

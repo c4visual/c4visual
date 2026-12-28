@@ -162,6 +162,31 @@ gezeichnetes Diagramm, zeichnet der Assistent es nicht neu: Ein fehlender Schrit
 Reihenfolge wird ein offener Punkt (**Im Prozesseditor nachzeichnen**), den die IT danach
 einzeichnet.
 
+## Ein Interview zu Anleitungen
+
+Ihre Abteilung hat ihre Arbeitsanweisungen eingebracht, aber noch keinen Prozess? Der Assistent liest die Texte,
+entwirft den Prozess, den sie beschreiben, und stellt jede Anleitung an ihren Schritt. Ihr Administrator muss das
+eingeschaltet haben.
+
+1. Öffnen Sie **Anleitungen** und suchen Sie die Karte **Ohne Prozess**. Wählen Sie **Prozess daraus entwerfen**.
+2. Haken Sie die Anleitungen und Testfälle an, die zusammengehören, bis zu zehn aus einer Abteilung. Die Zeile
+   darunter zeigt, wie viel Text das ist. Gekürzt wird nichts: Ist es zu viel, wählen Sie weniger. Eine Anleitung, die
+   in einem anderen System liegt, lässt sich nicht wählen, weil ihr Text hier fehlt.
+3. **Weiter zum Interview** führt Key-User in das eigene Interview. Experten und Administratoren lesen **Weiter zur
+   Einladung**: Die Anleitungen sind eingetragen, und sie wählen, wen sie fragen.
+4. Die Startseite nennt die Anleitungen unter **Diese Anleitungen liest der Assistent**. Lesen Sie den Datenhinweis:
+   Diesmal gehen die vollständigen Texte an den KI-Anbieter.
+5. Der Assistent sagt zuerst, welchen Ablauf die Texte beschreiben. Sagen Sie, ob das stimmt. Nach dieser ersten Antwort
+   entwirft er den Prozess und fragt nur nach dem, was die Texte offen lassen oder verschieden sagen: die Reihenfolge,
+   wer einen Schritt ausführt, in welchem System, mit welchen Daten, und die Ausnahmen.
+
+Unter **Anleitungen** sehen Sie neben dem Entwurf und in der Zusammenfassung, wohin jede gehört. Stimmt etwas nicht, sagen
+Sie es im Gespräch, etwa *Die Checkliste gehört zum ganzen Prozess* oder *Lass die alte Anweisung weg*. Fällt ein Schritt
+aus dem Entwurf, verliert die Anleitung dort ihren Platz, und die offenen Punkte nennen das.
+
+Die Anleitungen selbst ändert der Assistent nie. Ändert jemand eine davon, während Sie sprechen, sagt es die
+Zusammenfassung, und Sie bestätigen erneut.
+
 ## Den Entwurf prüfen
 
 Der **Entwurf** zeigt, was aus Ihren Antworten bisher geworden ist. Er wird nach jeder Antwort neu
@@ -298,6 +323,8 @@ Das Interview sendet an den KI-Anbieter Anthropic:
 - bei einem Interview zu einem Prozess: diesen Prozess vollständig, mit seinen Schritten, Lanes,
   Systemen und Daten, seinem Platz im Wertstrom, seinen Vorgängern und Nachfolgern, offenen
   Übergabehinweisen und den Befunden der Prüfung dazu,
+- bei einem Interview zu Anleitungen: die vollständigen Texte der ausgewählten Anleitungen, mit jeder Antwort erneut. Von
+  Bildern nur ihre Beschreibung,
 - das Projektbriefing, das die IT für die Interviews hinterlegt haben kann, und den Schwerpunkt
   Ihrer Einladung: Sie lenken, welche Fragen zuerst kommen, und gelten nicht als Angaben über Ihre
   Abteilung. Den Schwerpunkt sehen Sie, das Briefing nicht.

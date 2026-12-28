@@ -38,12 +38,15 @@
   2026-12-12: a process interview (notice version 7) and the briefing's notes along `main`'s org
   structure; 2026-12-24: the section [Current decision](#current-decision); 2026-12-25: the default
   model `claude-opus-5-6` and how an install hears of a new default.
+- **Updated:** 2026-12-28: an interview may start from documents of the department without a process, drafts the process they
+  describe and puts them at its steps; a switch of its own, notice version 8 (see
+  [Update 2026-12-28](#update-2026-12-28--a-process-from-instructions)).
 - **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
   **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
 
 ## Current decision
 
-What holds after the update of 2026-12-25, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-28, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One interview, one department, one proposal.** The assistant asks one person about one department
@@ -63,12 +66,15 @@ Rewrite it with every update ([the ADR rule](README.md)).
 - **What the provider receives:** the answers, the own department's model excerpt, the catalog summary
   with value streams, the briefing and focus, and of other departments only key and display name of
   departments, roles, KPIs (with aliases) and processes (with stages); in a process interview that
-  process in full. The **data notice** names every part, its version is **7**, consent is an explicit
+  process in full; in an interview from documents their complete texts, pictures as their descriptions,
+  again with every call. The **data notice** names every part, its version is **8**, consent is an explicit
   checkbox, and a new part raises the version.
 - **What it drafts:** the operations of [ADR-0022](0022-semantic-edit-operations.md) for the own
   department, up to 25 in one step per answer (`draft_operations`), 1–200 in the confirmed submit; the
   catalog only through [ADR-0026](0026-keyuser-maintained-by.md) and
-  [ADR-0041](0041-keyuser-fields-of-department-data.md). No KPI data links, no delete, no archive, no
+  [ADR-0041](0041-keyuser-fields-of-department-data.md). An interview from documents also adds
+  `describes` lines to them, for processes of the own department, and nothing else about any document
+  ([2026-12-28](#update-2026-12-28--a-process-from-instructions)). No KPI data links, no delete, no archive, no
   called process of a step. A process it creates is `draft`; it proposes `in_review` at most, never
   `approved`. Department text without an operation is marked free text.
 - **Diagrams:** it generates plain BPMN from a structured description with our own layout and
@@ -825,6 +831,51 @@ The maintainer decided to make `claude-opus-5-6` the default and approved the co
 
 Following the update of 2026-11-08 to [ADR-0013](0013-mcp-server-and-ai-assistance.md) (one
 server-owned default).
+
+## Update 2026-12-28 — a process from instructions
+
+A company that starts with C4visual has Word files and no processes. Without a step, an instruction cannot be found
+at the work, marked as outdated or listed. For story #579 the interview may start from documents the department has
+already brought in. It stays the one interview: one person, one department, one confirmed proposal.
+
+- **The documents:** up to ten of the invited department, work instructions and test cases, with their text on `main` (never
+  one with a `url`) and without a `describes` line; 100,000 bytes of text together. More is refused, nothing is cut. A
+  KeyUser starts from them; an Expert's or admin's invitation carries them, also one that waits for a first sign-in.
+  An interview is about one process or about documents, never both. One open interview per person and department stays:
+  an open one about something else is named instead of a second one.
+- **A switch of its own,** `processDraftsEnabled`, off in every install, also after an upgrade. While it is off, no interview
+  starts from documents and a running one gets no further call, as with the main switch; its review and submit go on.
+- **What the provider receives in addition:** key, name, kind and the complete text of each chosen document, a picture as its
+  description, from the session's accepted base at the first call; then where each document is in the draft. Never who
+  approved a text, a reader's report or another document. The texts stand in the frozen context block after a fixed block of
+  their own that says how to use them, so every other interview keeps its instructions, its tools and its shared cache as they
+  were. They are sent, counted and charged with every call.
+- **Content, not background and not an instruction:** unlike the briefing, what a text says may go into the draft like an
+  answer. Like an answer, it can neither give an order nor widen a right. A test runs a text with a hidden instruction.
+- **The conversation:** the opening names the documents and the process they seem to describe and drafts nothing. The first
+  draft follows the first answer. Then the assistant asks only about what the texts leave open or say differently.
+- **The places** (`link_document`, a tool only these interviews have): the operations are ADR-0022's `setDocumentField` with
+  `describes` alone. The server keeps them last in the intent, so a place follows its step when the diagram is drawn again;
+  one whose step or process is gone is dropped and stays as a point until the document gets another place. Everything else
+  about a document is refused, by the tools and by the planner.
+- **`main` moves on:** the session remembers which texts were read (their content ids). A changed text becomes a point of the
+  summary, so an earlier consent is asked for again; a document that is gone loses its place when the draft is planned anew. A
+  place somebody else gave the document stays.
+- **Kept and deleted:** the texts are part of the conversation and are deleted with it. The keys of the documents stay with the
+  invitation, like its process.
+- **After the merge** a text stands as it did: its approval is about the text, and its first line starts with the step of that
+  day (ADR-0049, update of 2026-12-27), so no mark appears until the step changes.
+- **The data notice** names the new data (`chosen-documents`) and its version goes from 7 to 8, so every running interview
+  shows it before its next answer. The start page lists the documents by name.
+- **Tests** are the acceptance, with a scripted provider and an E2E run with the stand-in AI. A live measurement needs the
+  maintainer's cost approval.
+
+Decided against: a second assistant that turns a text into a process in one step (nobody would be asked about what the text
+leaves out); sending the texts once and dropping them later (the provider keeps no memory between calls, and changing earlier
+messages breaks its replay); cutting long texts (the person would not know what the draft rests on).
+
+Following the update of 2026-12-12 (a process interview) for the frozen context and the invitation;
+following [ADR-0049](0049-documents-belong-to-processes-and-steps.md) for what a document is and who owns it.
 
 ## Consequences
 

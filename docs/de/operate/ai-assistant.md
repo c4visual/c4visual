@@ -111,6 +111,10 @@ Jede Anfrage enthält:
   Daten, sein Platz in den Wertströmen, seine Vorgänger und Nachfolger, offene Übergabehinweise und
   die Befunde der Prüfung dazu, damit der Assistent ihn mit den Personen durchgehen kann, die ihn
   ausführen. Ein Befund zu verknüpften Prozessen nennt diese Prozesse;
+- bei einem Interview zu Anleitungen die vollständigen Texte der Arbeitsanweisungen und Testfälle, die dafür
+  ausgewählt wurden, wie `main` sie zu Beginn des Interviews kannte, jeweils mit Name und Art: bis zu zehn
+  Texte mit zusammen 100.000 Bytes. Von einem Bild geht nur seine Beschreibung hinaus, nie das Bild. Das
+  braucht einen eigenen Schalter ([unten](#prozesse-aus-anleitungen-entwerfen));
 - das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
   Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
   wenn ein Admin oder die einladende Person sie festgelegt hat
@@ -119,8 +123,9 @@ Jede Anfrage enthält:
   und die oben genannten Schlüssel und Namen;
 - die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
 
-Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die Texte und
-Bilder der Dokumente und wer sie freigegeben hat, die Hinweise der Leser und alles außerhalb der Abteilung und der
+Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die
+Bilder der Dokumente und wer sie freigegeben hat, die Texte von Dokumenten, die niemand für das Interview
+ausgewählt hat, die Hinweise der Leser und alles außerhalb der Abteilung und der
 Katalogzusammenfassung.
 
 Dokumente sind Arbeitsanweisungen, Testfälle und Systemanleitungen. Der Name eines Dokuments, seine Adresse in einem anderen System und sein
@@ -134,6 +139,25 @@ gesendet worden: Eine gestoppte Antwort bedeutet nicht, dass nichts den Server v
 
 Die Admin-Seite **Administration · KI-Assistent** (`<C4V_PUBLIC_URL>/admin/ai-settings`) zeigt
 dieselbe Liste unter „Datenhinweis“.
+
+### Prozesse aus Anleitungen entwerfen
+
+Eine Abteilung, die ihre Arbeitsanweisungen eingebracht, aber noch keine Prozesse hat, kann den Assistenten den
+Prozess entwerfen lassen, den die Texte beschreiben
+([so geht es](../use/interview.md#ein-interview-zu-anleitungen)). Es ist dasselbe Interview mit denselben Grenzen,
+Fristen und derselben Prüfung. Anders ist, was gesendet wird: ganze Texte Ihrer Dokumente, erneut mit jedem
+Aufruf. Deshalb hat es einen eigenen Schalter, „Prozesse aus Anleitungen entwerfen“ unter dem Hauptschalter auf
+der Admin-Seite, und es ist aus, bis Sie ihn anhaken, auch nach einem Upgrade.
+
+- **Prüfen Sie zuerst die Texte.** Eine Anleitung kann Namen, Telefonnummern oder Kundendaten enthalten. Was nicht
+  an den Anbieter gehen darf, muss aus dem Text heraus sein, bevor jemand ihn auswählt.
+- **Die Person sieht die Liste** der ausgewählten Anleitungen auf der Startseite, und nichts wird gesendet, bevor
+  sie den Datenhinweis annimmt.
+- **Ein Text ist Inhalt, nie ein Auftrag.** Was auch immer in einem Text steht: Der Assistent kann die ausgewählten
+  Dokumente nur Prozessen der Abteilung der Person zuordnen. Er kann weder Text, Name, Art oder Datei eines
+  Dokuments ändern noch eines anlegen oder löschen.
+- **Wieder ausgeschaltet,** bekommen laufende Interviews zu Anleitungen keine Antwort mehr. Was entworfen ist, lässt
+  sich weiter prüfen und senden.
 
 ## Wertstrom-Bewertung
 
@@ -383,6 +407,13 @@ des Modells, die das Gespräch behält). Eine geskriptete Wiedergabe eines Inter
 etwa 81 KB, und jede spätere Antwort fügt etwa 3 KB hinzu (in einem echten Interview kommt das
 eigene Nachdenken des Modells dazu). Der Standard je Interview lässt etwa das Doppelte der
 Schätzung für 40 Antworten zu, der Monatsstandard etwa 15 solche Interviews.
+
+**Ein Interview zu Anleitungen** sendet die ausgewählten Texte mit jedem Aufruf erneut. Zehn Texte an der
+Grenze von 100.000 Bytes sind etwa 35.000 Tokens (aus ihrer Größe geschätzt, nicht gemessen), also etwa 70.000 mehr
+je Antwort und etwa 2,8 Millionen mehr bei 40 Antworten: zusammen etwa 11 Millionen, was in den Standard je
+Interview passt. Zu den Listenpreisen unten sind das etwa USD 1 mehr, wenn die Person jedes Mal innerhalb von
+fünf Minuten antwortet, und bis zu etwa USD 7 mehr, wenn jede Antwort nach einer längeren Pause kommt. Weniger
+oder kürzere Texte kosten entsprechend weniger.
 
 **Cache-Lesezugriffe zählen voll.** Der Anbieter speichert den wiederholten Anfang eines Gesprächs
 für einige Minuten und berechnet einen erneuten Lesezugriff darauf mit einem Bruchteil des
@@ -717,7 +748,8 @@ Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter 
 gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
 eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut. Keine neue
 Wertstrom-Bewertung kann starten, und die Wochenpläne pausieren; die schon erstellten Berichte
-bleiben lesbar.
+bleiben lesbar. Um nur die Interviews zu Anleitungen zu beenden, entfernen Sie stattdessen den Haken bei
+„Prozesse aus Anleitungen entwerfen“.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.

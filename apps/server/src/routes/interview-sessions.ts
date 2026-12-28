@@ -95,8 +95,7 @@ export function registerInterviewSessionRoutes(
     // An interview that reads documents also needs their switch (ADR-0017, 2026-12-28).
     const aiAvailable =
       availability.aiAvailable &&
-      (current.interview.documents.length === 0 ||
-        availability.settings.processDraftsEnabled);
+      (current.interview.documents.length === 0 || availability.settings.processDraftsEnabled);
     const budget = row === null ? undefined : budgetState;
     return {
       invitation: invitationOut(current.interview),

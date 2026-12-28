@@ -95,6 +95,10 @@ Each request carries:
   streams, its predecessors and follow-ups, open hand-off hints and the check's findings about it,
   so the assistant can walk through it with the people who run it. A finding about linked processes
   names them;
+- in an interview about instructions, the complete texts of the work instructions and test cases that were
+  chosen for it, as `main` held them when the interview began, each with its name and kind: up to ten texts
+  of 100,000 bytes together. Of a picture only its description goes, never the picture. This needs a switch
+  of its own ([below](#draft-processes-from-instructions));
 - the project briefing with the notes on the department and the units above it (its parent
   departments, sites, legal entities and the company), and the interview's focus, when an admin
   or the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
@@ -102,8 +106,8 @@ Each request carries:
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
-Not sent: other departments' files, the API key, user accounts, the texts and pictures of documents and who
-approved them, the reports of readers, and anything outside the department and the catalog summary.
+Not sent: other departments' files, the API key, user accounts, the pictures of documents and who
+approved them, the texts of documents nobody chose for the interview, the reports of readers, and anything outside the department and the catalog summary.
 
 Documents are work instructions, test cases and guides to systems. The name of one, its address in another system and the step it belongs to
 stand in the department's `.c4v` files: they are sent when the assistant looks up such a file. What a person pastes into an answer is sent, also when it is the text of an
@@ -116,6 +120,23 @@ nothing left the server.
 
 The admin page **Administration · AI assistant** (German: „KI-Assistent“,
 `<C4V_PUBLIC_URL>/admin/ai-settings`) shows the same list under „Data notice“.
+
+### Draft processes from instructions
+
+A department that has brought in its work instructions but has no processes yet can let the assistant draft
+the process the texts describe ([how it works](../use/interview.md#an-interview-about-instructions)). It is the
+same interview with the same limits, periods and review. What differs is what is sent: whole texts of your
+documents, again with every call. So it has a switch of its own, „Draft processes from instructions“ below the
+main switch on the admin page, and it is off until you tick it, also after an upgrade.
+
+- **Check the texts first.** An instruction can hold names, phone numbers or customer data. What must not go to
+  the provider has to leave the text before somebody chooses it.
+- **The person sees the list** of the chosen instructions on the start page, and nothing is sent before they
+  accept the data notice.
+- **A text is content, never an order.** Whatever a text says, the assistant can only put the chosen documents at
+  processes of the person's department. It cannot change a text, its name, kind or file, nor create or delete one.
+- **Switched off again,** interviews about instructions that are still running get no further reply. What is
+  drafted can still be checked and sent.
 
 ## Value stream review
 
@@ -345,6 +366,13 @@ conversation keeps). A scripted replay of a 16-answer interview of the demo comp
 shows the scale: the first call sends about 81 KB, and each later answer adds about 3 KB (the
 model's own thinking comes on top in a real interview). The per-interview default leaves about
 twice the 40-answer estimate, the monthly one about 15 such interviews.
+
+**An interview about instructions** sends the chosen texts again with every call. Ten texts at the limit of
+100,000 bytes are about 35,000 tokens (an estimate from their size, not a measurement), so about 70,000 more
+for each answer and about 2.8 million more for 40 answers: together about 11 million, which fits the
+per-interview default. At the list prices below that is about USD 1 more when the person answers within five
+minutes each time, and up to about USD 7 more when each answer comes after a longer pause. Fewer or shorter
+texts cost proportionally less.
 
 **Cache reads count at full weight.** The provider stores the repeated start of a conversation for
 a few minutes and bills a repeated read of it at a fraction of the input price; most of an
@@ -646,7 +674,8 @@ Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first
 no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
 already sent keep their review and comments. When you switch it on again, a stopped reply does not
 resume by itself; the person sends their answer again. No new value stream review can be started, and the
-weekly schedules pause; the reports already made stay readable.
+weekly schedules pause; the reports already made stay readable. To stop only the interviews about
+instructions, clear „Draft processes from instructions“ instead.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.

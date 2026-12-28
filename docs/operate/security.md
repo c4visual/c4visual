@@ -142,7 +142,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: API tokens and MCP connections | A hash of each token, its name, scopes, expiry and last use; the registered MCP clients | Deleted 90 days after expiry, or at once when revoked ([Lifetime](running.md#lifetime)) |
 | PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
-| PostgreSQL: interviews | Invitations with the inviter's focus; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its notes on the organization and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
+| PostgreSQL: interviews | Invitations with the inviter's focus and the keys of the documents they start from; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its notes on the organization and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it (a person or the weekly schedule), when, and its token counts; each draft proposal made from one of its ideas: the drafted changes, the AI's explanation, the impact, why it was refused, who asked, when, its token counts and the proposal made from it; per scheduled value stream its weekday and its last check | Until deleted from the database; a schedule until an admin turns it off ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number, the kind of event and whose turn it is; per open proposal who was told; per person the Monday of the last weekly summary with short check sums of what waited; per waiting interview invitation mail: which invitation and the department's name; per mail about a scheduled value stream review: the person's user id, the value stream's key and name, the review and its score and the score before, or the budget limit that skipped it. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day (one about a scheduled review after eight days); a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
@@ -336,6 +336,9 @@ interview carries:
 - other departments' process names with the stages they sit on;
 - in an interview about one process, that process in full (its steps with their
   systems and data, its hand-offs and findings);
+- in an interview about instructions, the complete texts of the documents chosen for it (up to ten, 100,000
+  bytes together, pictures only as their descriptions). It has a switch of its own that is off after the
+  install and after an upgrade ([Draft processes from instructions](ai-assistant.md#draft-processes-from-instructions));
 - the project briefing with the notes on the department and the units above it (its parent
   departments, sites, legal entities and the company), and the interview's focus, when an admin
   or the inviter set them;
@@ -345,7 +348,7 @@ interview carries:
 
 **Never sent:** other departments' files, the API key (it authenticates the request and is in
 no content), user accounts, the comments on processes
-([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), the texts and pictures of documents and who approved them, the reports of readers, and anything outside the
+([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), the pictures of documents and who approved them, the texts of documents nobody chose for the interview, the reports of readers, and anything outside the
 department and the catalog summary. A
 token count before each call is itself a request with the same content.
 

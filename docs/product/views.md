@@ -1208,6 +1208,13 @@ reply, admins always.
   `ORA-00942`, `C_ORDER_ID`), a word by a part of a compound and in its other forms. When no document has all the words,
   those with most of them stand there, and the page says so. A chosen department or role narrows the hits; guides to
   systems stay in. A document with a `url` is found by its name. Words of pictures are not searched.
+- **„Prozess daraus entwerfen“** (#579) stands on the card „Ohne Prozess“, on `main`, in the modes that edit, while an admin has
+  „Prozesse aus Anleitungen entwerfen“ on, for a KeyUser of a department with such documents and for Experts and admins. The
+  dialog takes documents of one department (work instructions and test cases), shows their size, at most ten and 100 KB, and
+  names why one cannot be chosen (it lies in another system, its text is missing). „Weiter zum Interview“ starts the KeyUser's own
+  interview, „Weiter zur Einladung“ opens the invite dialog with the documents filled in. An open interview of the person about
+  something else is named with a link. The interview's start page lists the documents; beside the draft and in the summary
+  „Anleitungen“ says where each goes, also „bleibt ohne Prozess“.
 - **The command palette** lists the same hits last, „In Anleitungen“, once they arrive; the other results neither
   wait for them nor move.
 - **What people search for** is neither stored nor logged, and stands in no address. „Zurück“ from a document finds the

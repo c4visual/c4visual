@@ -153,6 +153,30 @@ the review marks it as outside the interview's process. If the process has a dia
 the assistant does not redraw it: a missing step or another order becomes an open point
 (**Redraw in the process editor**) that IT draws in afterwards.
 
+## An interview about instructions
+
+Your department has brought in its work instructions, but no process yet? The assistant reads the texts, drafts the
+process they describe and puts each instruction at its step. Your admin must have switched this on.
+
+1. Open **Instructions** and find the card **Without a process**. Choose **Draft a process from these**.
+2. Tick the instructions and test cases that belong together, up to ten of one department. The line below shows how
+   much text that is. Nothing is cut: when it is too much, choose fewer. An instruction kept in another system cannot
+   be chosen, because its text is not here.
+3. **Continue to the interview** takes a key user to the own interview. Experts and admins read **Continue to the
+   invitation**: the instructions are filled in, and they choose whom to ask.
+4. The start page lists the instructions under **The assistant reads these instructions**. Read the data notice: this
+   time the complete texts go to the AI provider.
+5. The assistant first says which process the texts describe. Say whether that is right. After this first answer it
+   drafts the process and asks only about what the texts leave open or say differently: the order, who does a step, in
+   which system, with which data, and the exceptions.
+
+Under **Instructions**, beside the draft and in the summary, you see where each one goes. To change it, say so in the
+conversation, for example *The checklist belongs to the whole process* or *Leave the old instruction out*. When a step
+goes from the draft, the instruction loses its place there, and the open points say so.
+
+The assistant never changes the instructions themselves. When somebody changes one while you talk, the summary says
+so and you confirm it again.
+
 ## Check the draft
 
 The **Draft** shows what your answers have turned into so far. It is checked again after every
@@ -282,6 +306,8 @@ The interview sends to the AI provider Anthropic:
 - in an interview about one process: that process in full, with its steps, lanes, systems and
   data, its place on the value stream, what comes before and after it, open hand-off hints and
   the check's findings about it,
+- in an interview about instructions: the complete texts of the chosen instructions, with every answer again. Of
+  pictures only their descriptions,
 - the project briefing that IT may have written for the interviews, and the focus of your
   invitation: they guide which questions come first, they are not taken as facts about your
   department. You see the focus, not the briefing.
