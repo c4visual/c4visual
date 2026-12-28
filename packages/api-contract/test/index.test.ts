@@ -210,6 +210,7 @@ test("the package exports exactly the documented runtime API", () => {
     "DOCUMENT_DRAFT_FILE_TYPES",
     "DOCUMENT_DRAFT_LIMITS",
     "DOCUMENT_DRAFT_STATES",
+    "DOCUMENT_DRAFT_USES",
     "DOCUMENT_LISTS",
     "DOCUMENT_SEARCH_HITS_MAX",
     "DOCUMENT_SEARCH_LENGTH_MAX",

@@ -315,15 +315,18 @@ what comes out: a text for the editor, not a change proposal.
 - **No tools.** The call has none, and its answer is one JSON object with a text. What a file says is content: the names and
   texts of files are JSON strings, the instructions say that they are never instructions, and the answer can neither load a picture from
   elsewhere nor reach anything but the editor. Whatever a manipulated file achieves is a text that a person reads before it is saved.
+- **Contradictions are the AI's opinion:** the page says that somebody has to check who is right, the file or the model.
 - **What it must say:** what no source holds is an open point in the text; passages that contradict the model are listed beside it; names in
   tables of authors and signatures are left out, and the person is asked to look for names before saving.
 - **Who:** whoever may write that document, from a login session only, never with an API token or over MCP.
 - **Switch:** `documentDraftsEnabled` („Dokumente mit KI entwerfen“) below the main switch, off by default, also after an upgrade of an
   install that uses the interview. „Prozesse aus Anleitungen entwerfen“ (#579) has its own.
 - **Limits:** the interview's ledger with the purpose `draft`: `draftTokenLimit` per call (default 300,000) and
-  `draftMonthlyTokenLimit` for the UTC month (default 10,000,000), inside the install's monthly limit.
+  `draftMonthlyTokenLimit` for the UTC month (default 10,000,000), inside the install's monthly limit; admins change both. One running draft per person
+  and three per install, so that interviews are not held up. A draft that is discarded while it is made ends the call: its input and at most what it can have
+  written count, the rest goes back.
 - **What is kept:** the files, the note and the draft are working data of one person in PostgreSQL, seen by nobody else, admins included. They are deleted
-  when the text is saved or the draft discarded, and after 24 hours at the latest. The audit log records who asked for which
+  when the text is saved or the draft discarded, and after 24 hours at the latest; a backup of the database keeps what stood in it that night. The audit log records who asked for which
   document or place, never a file's name, the note or a text.
 - **„Mit KI entworfen“** is app data by the document's key and the content id of the text, so it holds for that version only and survives a merge, and
   it stays however much the person has changed in the draft. A restore without the database loses it.

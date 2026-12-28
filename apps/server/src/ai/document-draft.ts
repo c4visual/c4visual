@@ -2,15 +2,12 @@
 // opens unsaved in the editor. Working data of that person in PostgreSQL, gone after 24 hours at the latest. One provider
 // call without tools per start, on the ledger as `draft`; it runs on while the person waits or leaves the page.
 
-import { randomUUID } from "node:crypto";
 import {
   type AiSettings,
   type CreateDocumentDraftRequest,
   DOCUMENT_DRAFT_LIMITS,
   type DocumentDraft,
-  type DocumentDraftFailure,
   type DocumentDraftFile,
-  type DocumentDraftFullDetails,
   type DocumentDraftSubject,
   type DocumentDraftSummary,
   type DocumentDraftsResponse,
@@ -50,8 +47,6 @@ import type { ModelService } from "../model/model-service.ts";
 import type { PictureService } from "../pictures/service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import type { ReadWordFunction } from "../write/import-reader.ts";
-import { runBudgetedCall } from "./budget.ts";
-import type { FrozenBudgetRequest } from "./budget-request.ts";
 import { blockedBudget } from "./budget-state.ts";
 import {
   type DraftRequestInput,
@@ -60,17 +55,13 @@ import {
 } from "./document-draft-request.ts";
 import { type DraftFileContent, draftFileContent, InvalidDraftFile } from "./draft-files.ts";
 import {
-  type InterviewAnthropic,
-  InterviewAnthropicError,
-  type InterviewAnthropicProblem,
-  type InterviewAnthropicResult,
-  isProviderFailure,
-} from "./interview-anthropic.ts";
-import type { AiProviderStatus } from "./provider-status.ts";
+  DRAFTS_LOCK,
+  type DraftRow,
+  type DraftRuns,
+  draftFull,
+  draftRunning,
+} from "./draft-runs.ts";
 import { aiUses, readAiSettings } from "./settings.ts";
-
-/** One call may take this long: many pages are read and a whole text is written. */
-export const DOCUMENT_DRAFT_TIMEOUT_MS = 300_000;
 
 const HOUR_MS = 60 * 60_000;
 /** How often drafts whose time is over are deleted. */
@@ -80,7 +71,10 @@ const LIFETIME_MS = (DOCUMENT_DRAFT_LIMITS.hours - 1) * HOUR_MS;
 
 /** `DOCUMENT_DRAFT_LIMITS`, which tests make small. */
 export type DocumentDraftLimits = Readonly<
-  Record<"files" | "sentBytes" | "pictures" | "open" | "totalBytes", number>
+  Record<
+    "files" | "sentBytes" | "pictures" | "open" | "running" | "runningInAll" | "totalBytes",
+    number
+  >
 >;
 
 export interface DocumentDraftServiceDeps {
@@ -91,22 +85,18 @@ export interface DocumentDraftServiceDeps {
   readonly readWord: ReadWordFunction;
   readonly uploads: UploadConfig;
   readonly pictureLimits: Pick<PicturesConfig, "maxBytes">;
-  /** The provider client of the configured key; `null` without a key. */
-  readonly anthropic: InterviewAnthropic | null;
+  readonly runs: DraftRuns;
+  readonly keyConfigured: boolean;
   readonly recordAudit: RecordAudit;
   readonly log: {
     error(object: object, message: string): void;
     info(object: object, message: string): void;
   };
   readonly defaultModel?: string;
-  readonly providerStatus?: AiProviderStatus;
-  /** Aborted when the server closes: a running call stops. */
-  readonly signal: AbortSignal;
   readonly limits?: DocumentDraftLimits;
   readonly now?: () => Date;
 }
 
-type DraftRow = typeof documentDrafts.$inferSelect;
 type FileRow = Pick<
   typeof documentDraftFiles.$inferSelect,
   "id" | "name" | "type" | "bytes" | "markdown" | "lost"
@@ -115,19 +105,8 @@ type PictureRow = Pick<
   typeof documentDraftPictures.$inferSelect,
   "hash" | "type" | "width" | "height" | "bytes"
 >;
-type Failure = DocumentDraftFailure;
-
-/** Taken by every file that is stored, before the row of its draft, so that the total holds with files sent at once. */
-const TOTAL_LOCK = sql`select pg_advisory_xact_lock(hashtextextended('c4v:document-drafts', 0))`;
 
 const notFound = () => new ApiProblem("document_draft_not_found", "No such draft");
-const running = () => new ApiProblem("conflict", "The draft is being made");
-const full = (limit: DocumentDraftFullDetails["limit"], max: number) =>
-  new ApiProblem("document_draft_full", `The drafts take no more: ${limit}`, {
-    limit,
-    max,
-  } satisfies DocumentDraftFullDetails);
-
 const pictureColumns = {
   hash: documentDraftPictures.hash,
   type: documentDraftPictures.type,
@@ -156,12 +135,6 @@ export class DocumentDraftService {
   private readonly deps: DocumentDraftServiceDeps;
   private readonly db: Database;
   private readonly limits: DocumentDraftLimits;
-  /** The calls of this process, by draft: a discarded draft ends its own. */
-  private readonly calls = new Map<
-    string,
-    { readonly abort: AbortController; done: Promise<void> }
-  >();
-
   constructor(deps: DocumentDraftServiceDeps) {
     this.deps = deps;
     this.db = deps.db;
@@ -179,7 +152,7 @@ export class DocumentDraftService {
     const rows = await this.db
       .select()
       .from(documentDrafts)
-      .where(eq(documentDrafts.createdBy, person.userId))
+      .where(and(eq(documentDrafts.createdBy, person.userId), eq(documentDrafts.use, "document")))
       .orderBy(desc(documentDrafts.createdAt), desc(documentDrafts.id));
     const now = this.now();
     return {
@@ -199,7 +172,7 @@ export class DocumentDraftService {
     this.requireAllowed(person, ref, placeOf(compiled.result.model, subject));
     const createdAt = this.now();
     const row = await this.db.transaction(async (tx) => {
-      await tx.execute(TOTAL_LOCK);
+      await tx.execute(DRAFTS_LOCK);
       const open = await tx.$count(
         documentDrafts,
         and(
@@ -207,7 +180,7 @@ export class DocumentDraftService {
           sql`${documentDrafts.expiresAt} > ${createdAt}`,
         ),
       );
-      if (open >= this.limits.open) throw full("open", this.limits.open);
+      if (open >= this.limits.open) throw draftFull("open", this.limits.open);
       const [created] = await tx
         .insert(documentDrafts)
         .values({
@@ -232,30 +205,7 @@ export class DocumentDraftService {
   async discard(person: Principal, id: string): Promise<void> {
     await this.find(person, id);
     await this.db.delete(documentDrafts).where(eq(documentDrafts.id, id));
-    this.calls.get(id)?.abort.abort();
-  }
-
-  /** Deletes the drafts whose time is over; how many. */
-  async prune(): Promise<number> {
-    const gone = await this.db
-      .delete(documentDrafts)
-      .where(lte(documentDrafts.expiresAt, this.now()))
-      .returning({ id: documentDrafts.id });
-    for (const { id } of gone) this.calls.get(id)?.abort.abort();
-    return gone.length;
-  }
-
-  /** At the start of the server: what a former process was making comes no more. One process per install. */
-  async endInterrupted(): Promise<void> {
-    await this.db
-      .update(documentDrafts)
-      .set({ state: "failed", failure: { reason: "interrupted" } })
-      .where(eq(documentDrafts.state, "running"));
-  }
-
-  /** Waits for the calls of this process: before the database closes, and in tests. */
-  async settled(): Promise<void> {
-    await Promise.all([...this.calls.values()].map(({ done }) => done));
+    this.deps.runs.stop(id);
   }
 
   // ------------------------------------------------------------------------------------- files
@@ -274,16 +224,16 @@ export class DocumentDraftService {
     this.requireStill(await this.find(person, id));
     const read = await this.read(file.data);
     return this.db.transaction(async (tx) => {
-      await tx.execute(TOTAL_LOCK);
+      await tx.execute(DRAFTS_LOCK);
       this.requireStill(await this.find(person, id, tx));
       const [files, known] = await this.contents(id, tx);
-      if (files.length >= this.limits.files) throw full("files", this.limits.files);
+      if (files.length >= this.limits.files) throw draftFull("files", this.limits.files);
       if (read.type !== "word") {
         const sent = files
           .filter(({ type }) => type !== "word")
           .reduce((sum, { bytes }) => sum + bytes, 0);
         if (sent + file.data.byteLength > this.limits.sentBytes)
-          throw full("sent_bytes", this.limits.sentBytes);
+          throw draftFull("sent_bytes", this.limits.sentBytes);
       }
       const hashes = new Set(known.map(({ hash }) => hash));
       const added = read.pictures.filter(({ hash }) => !hashes.has(hash));
@@ -295,7 +245,7 @@ export class DocumentDraftService {
         .select({ bytes: sql<number>`coalesce(sum(${documentDrafts.bytes}), 0)`.mapWith(Number) })
         .from(documentDrafts);
       if ((all?.bytes ?? 0) + bytes > this.limits.totalBytes)
-        throw full("total", this.limits.totalBytes);
+        throw draftFull("total", this.limits.totalBytes);
       for (const { content, ...picture } of added)
         await tx
           .insert(documentDraftPictures)
@@ -438,15 +388,7 @@ export class DocumentDraftService {
       const { standing } = await this.deps.approvals.approvalAt(ref, compiled.commit, document);
       changes = standing?.changes ?? [];
     }
-    const [started] = await this.db
-      .update(documentDrafts)
-      .set({ state: "running", note: body.note, base, failure: null, result: null })
-      // Of two clicks one starts it.
-      .where(
-        and(eq(documentDrafts.id, id), inArray(documentDrafts.state, ["open", "ready", "failed"])),
-      )
-      .returning();
-    if (started === undefined) throw running();
+    const started = await this.deps.runs.begin(row, { note: body.note, base });
     const input: Omit<DraftRequestInput, "files"> = {
       locale: body.locale,
       kind: place.kind,
@@ -466,118 +408,17 @@ export class DocumentDraftService {
       },
       this.deps.log,
     );
-    const abort = new AbortController();
-    const done = this.run(id, settings, input, new Set(body.pictures), abort.signal).finally(() =>
-      this.calls.delete(id),
-    );
-    this.calls.set(id, { abort, done });
-    return this.whole(started, files, pictures);
-  }
-
-  /** Never rejects: what goes wrong is the draft's failure. */
-  private async run(
-    id: string,
-    settings: AiSettings,
-    input: Omit<DraftRequestInput, "files">,
-    chosen: ReadonlySet<string>,
-    discarded: AbortSignal,
-  ): Promise<void> {
-    let ended: { readonly result: DocumentDraft["result"] } | { readonly failure: Failure };
-    try {
-      ended = await this.call(
-        settings,
-        { ...input, files: await this.toSend(id, chosen) },
-        discarded,
-      );
-    } catch (error) {
-      this.deps.log.error({ err: error, draft: id }, "document draft failed");
-      ended = { failure: { reason: "provider" } };
-    }
-    if (discarded.aborted) return;
-    try {
-      // A draft that was discarded or whose time was over meanwhile has no row any more.
-      await this.db
-        .update(documentDrafts)
-        .set(
-          "failure" in ended
-            ? { state: "failed", failure: ended.failure }
-            : { state: "ready", result: ended.result },
-        )
-        .where(and(eq(documentDrafts.id, id), eq(documentDrafts.state, "running")));
-      this.deps.log.info(
-        { draft: id, ...("failure" in ended ? { failure: ended.failure.reason } : {}) },
-        "document draft ended",
-      );
-    } catch (error) {
-      this.deps.log.error({ err: error, draft: id }, "the end of a document draft was not stored");
-    }
-  }
-
-  private async call(
-    settings: AiSettings,
-    input: DraftRequestInput,
-    discarded: AbortSignal,
-  ): Promise<{ readonly result: DocumentDraft["result"] } | { readonly failure: Failure }> {
-    const { anthropic } = this.deps;
-    if (anthropic === null) return { failure: { reason: "disabled" } };
-    const signal = AbortSignal.any([this.deps.signal, discarded]);
-    let counting: InterviewAnthropicProblem | undefined;
-    const outcome = await runBudgetedCall<InterviewAnthropicResult>(this.db, {
-      callId: randomUUID(),
-      // Each start is a draft of its own for the limit.
-      interviewId: randomUUID(),
-      purpose: "draft",
-      request: documentDraftRequest(settings, input),
-      count: async (request) => {
-        try {
-          return await anthropic.countTokens(request, signal);
-        } catch (error) {
-          if (error instanceof InterviewAnthropicError) counting = error.problem;
-          throw error;
-        }
+    const chosen = new Set(body.pictures);
+    let sent: DraftRequestInput | undefined;
+    this.deps.runs.run(id, {
+      sendsFiles: files.length > 0,
+      request: async () => {
+        sent = { ...input, files: await this.toSend(id, chosen) };
+        return documentDraftRequest(settings, sent);
       },
-      generate: async (request: FrozenBudgetRequest) => {
-        const result = await anthropic.generate(request, { signal });
-        return { value: result, ...(result.usage ? { usage: result.usage } : {}) };
-      },
-      ...(this.deps.now ? { now: this.deps.now } : {}),
+      parse: (answer) => (sent === undefined ? undefined : documentDraftResult(answer, sent)),
     });
-    const sentFiles = input.files.length > 0;
-    if (outcome.kind === "budget_exhausted") {
-      const { scope } = outcome;
-      return {
-        failure: {
-          reason: "budget",
-          scope: scope === "draft_month" || scope === "month" ? scope : "draft",
-        },
-      };
-    }
-    if (outcome.kind === "ai_disabled") return { failure: { reason: "disabled" } };
-    if (outcome.kind !== "completed" && outcome.kind !== "usage_unknown")
-      return { failure: this.failed(counting, sentFiles) };
-    const { message, problem } = outcome.value;
-    if (problem !== undefined || message === null)
-      return { failure: this.failed(problem, sentFiles) };
-    const answer = message.content
-      .flatMap((block) => (block.type === "text" ? [block.text] : []))
-      .join("");
-    const result = documentDraftResult(answer, input);
-    return result === undefined ? { failure: { reason: "invalid_response" } } : { result };
-  }
-
-  /** What a stop of the provider means for the person; one an admin can act on is kept for the admin's page. */
-  private failed(problem: InterviewAnthropicProblem | undefined, sentFiles: boolean): Failure {
-    if (this.deps.signal.aborted) return { reason: "interrupted" };
-    // The provider takes this request without files, so it is a file it cannot read: no matter for an admin.
-    if (problem === "request_rejected" && sentFiles) return { reason: "files_refused" };
-    if (isProviderFailure(problem)) this.deps.providerStatus?.recordFailure(problem, this.now());
-    if (problem === "refusal" || problem === "max_tokens") return { reason: problem };
-    return {
-      reason:
-        problem === undefined || problem === "provider_error" || isProviderFailure(problem)
-          ? "provider"
-          : "invalid_response",
-    };
+    return this.whole(started, files, pictures);
   }
 
   /** The files with what the provider gets of each. */
@@ -653,8 +494,7 @@ export class DocumentDraftService {
 
   private async requireAvailable(): Promise<AiSettings> {
     const settings = await readAiSettings(this.db, this.deps.defaultModel);
-    const { anthropic } = this.deps;
-    if (!aiUses(settings, anthropic !== null).documentDrafts)
+    if (!aiUses(settings, this.deps.keyConfigured).documentDrafts)
       throw new ApiProblem(
         "ai_unavailable",
         "Drafts of documents are switched off or have no key",
@@ -687,7 +527,7 @@ export class DocumentDraftService {
   }
 
   private requireStill({ state }: Pick<DraftRow, "state">): void {
-    if (state === "running") throw running();
+    if (state === "running") throw draftRunning();
   }
 
   /** The person's own draft; for everyone else, admins included, there is none. In a transaction it is locked. */
@@ -695,7 +535,13 @@ export class DocumentDraftService {
     const query = (tx ?? this.db)
       .select()
       .from(documentDrafts)
-      .where(and(eq(documentDrafts.id, id), eq(documentDrafts.createdBy, person.userId)));
+      .where(
+        and(
+          eq(documentDrafts.id, id),
+          eq(documentDrafts.createdBy, person.userId),
+          eq(documentDrafts.use, "document"),
+        ),
+      );
     const [row] = await (tx === undefined ? query : query.for("update"));
     if (row === undefined || row.expiresAt <= this.now()) throw notFound();
     return row;

@@ -28,8 +28,11 @@ export const DOCUMENT_DRAFT_LIMITS = {
   note: 2000,
   /** Drafts one person has at a time. */
   open: 5,
+  /** Of these, drafts that are being made; and those of all people, so that interviews are not held up. */
+  running: 1,
+  runningInAll: 3,
   /** Bytes of all drafts of an install. */
-  totalBytes: 500 * 1024 * 1024,
+  totalBytes: 200 * 1024 * 1024,
   /** After this many hours at the latest everything of a draft is deleted. */
   hours: 24,
   /** Characters of a file's name. */
@@ -110,10 +113,11 @@ export type InvalidDraftFileDetails = z.infer<typeof InvalidDraftFileDetails>;
 
 /**
  * `details` of `document_draft_full`: `files`, `sent_bytes` or `open` when this draft or this person has as much as one
- * may; `total` when the drafts of the install do, which passes by itself.
+ * may, `running` while another draft of this person is being made; `total` and `busy` when the drafts of the install do,
+ * which passes by itself.
  */
 export const DocumentDraftFullDetails = z.object({
-  limit: z.enum(["files", "sent_bytes", "open", "total"]),
+  limit: z.enum(["files", "sent_bytes", "open", "total", "running", "busy"]),
   max: z.int().positive(),
 });
 export type DocumentDraftFullDetails = z.infer<typeof DocumentDraftFullDetails>;
@@ -194,6 +198,9 @@ export const DocumentDraftResult = z.object({
   unplaced: z.array(PictureHash),
 });
 export type DocumentDraftResult = z.infer<typeof DocumentDraftResult>;
+
+/** What a draft is of: one text (#577), or test cases of a process (#578). */
+export const DOCUMENT_DRAFT_USES = ["document", "test_cases"] as const;
 
 export const DOCUMENT_DRAFT_STATES = ["open", "running", "ready", "failed"] as const;
 

@@ -1,14 +1,17 @@
 # Drafts of documents by the AI (#577, ADR-0013 update 2026-12-28)
 
-Read before changing `ai/document-draft*.ts`, `ai/draft-files.ts`, `routes/document-drafts.ts` or the tables `document_drafts`,
+Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-files.ts`, `routes/document-drafts.ts` or the tables `document_drafts`,
 `document_draft_files`, `document_draft_pictures` and `document_ai_texts`.
 
 - **A draft is one person's.** `find` checks the author in every method; for everyone else, admins included, it does not exist. Login sessions
   only (`tokenScope: "none"`). Logs hold ids, sizes and reasons, never a file's name, the note or a text.
 - **States:** `open` (files come and go) → `running` → `ready` or `failed`; the last two can be started again. `start` checks everything that can be checked
   without the provider (switches and key, rights, `blockedBudget`), sets `running` and answers; the call runs on in the background, since it may
-  take five minutes and a proxy would cut the request. `app.documentDrafts.settled()` waits for it in tests. The server's close aborts it, and
+  take five minutes and a proxy would cut the request. `app.draftRuns.settled()` waits for it in tests. The server's close aborts it, and
   `endInterrupted` at startup marks what a former process left. One process per install.
+- **`DraftRuns`** (`draft-runs.ts`) makes the call for a row and stores its end, also for the test cases of #578 (`use`): `begin` holds the limits (one running
+  draft per person, three per install), `run` counts, calls and parses, `stop` ends the call of a draft that is gone. The provider tells the output only at the
+  end, so `endedUsage` counts the whole input and more output than a model writes in that time; the rest of the reservation goes back.
 - **Rights** are `authorizeChange` with `propose` on a path in the document's folder, at the opening and again at the start.
 - **Files** (`draft-files.ts`) are told by their content. A ZIP or an old Office file goes to the Word reader of the imports (`ImportReader.readWord`) and is
   kept as text and pictures only. A PDF is kept and sent as it is: here only a marker for encryption in its trailer and a missing end are found. Everything else

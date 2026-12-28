@@ -247,6 +247,7 @@ export {
   DOCUMENT_DRAFT_FILE_TYPES,
   DOCUMENT_DRAFT_LIMITS,
   DOCUMENT_DRAFT_STATES,
+  DOCUMENT_DRAFT_USES,
   DocumentDraft,
   DocumentDraftContradiction,
   DocumentDraftFailure,

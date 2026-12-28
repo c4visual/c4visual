@@ -3106,6 +3106,7 @@ export const ROUTES = {
       "element_not_found",
       "forbidden",
       "conflict",
+      "document_draft_full",
       "invalid_edit",
       "ai_unavailable",
       "ai_budget_exhausted",

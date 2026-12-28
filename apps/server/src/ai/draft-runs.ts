@@ -1,0 +1,275 @@
+// The calls behind the drafts of documents and of test cases (#577, #578): one provider call without tools for a row of
+// `document_drafts`, in the background, on the ledger as `draft`. What it answers or why it failed is stored in the row.
+
+import { randomUUID } from "node:crypto";
+import {
+  DOCUMENT_DRAFT_LIMITS,
+  type DocumentDraftFailure,
+  type DocumentDraftFullDetails,
+} from "@c4visual/api-contract";
+import { and, eq, gt, lte, ne, sql } from "drizzle-orm";
+import type { Database } from "../db/client.ts";
+import { documentDrafts } from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
+import { runBudgetedCall } from "./budget.ts";
+import type { FrozenBudgetRequest, KnownBudgetUsage } from "./budget-request.ts";
+import {
+  type InterviewAnthropic,
+  InterviewAnthropicError,
+  type InterviewAnthropicProblem,
+  type InterviewAnthropicResult,
+  isProviderFailure,
+} from "./interview-anthropic.ts";
+import type { AiProviderStatus } from "./provider-status.ts";
+
+/** One call may take this long: many pages are read and a whole text is written. */
+export const DOCUMENT_DRAFT_TIMEOUT_MS = 300_000;
+
+/**
+ * What a call that was ended counts for each second it ran, as output: the provider says how much it wrote only at its
+ * end. More than a model writes, so nothing that was used is left out, and the rest of the reservation goes back.
+ */
+const OUTPUT_TOKENS_PER_SECOND = 100;
+
+/** Taken by whatever counts drafts before it adds one, so that a limit holds with requests sent at once. */
+export const DRAFTS_LOCK = sql`select pg_advisory_xact_lock(hashtextextended('c4v:document-drafts', 0))`;
+
+export type DraftRow = typeof documentDrafts.$inferSelect;
+export type DraftUse = DraftRow["use"];
+
+export const draftFull = (limit: DocumentDraftFullDetails["limit"], max: number) =>
+  new ApiProblem("document_draft_full", `The drafts take no more: ${limit}`, {
+    limit,
+    max,
+  } satisfies DocumentDraftFullDetails);
+export const draftRunning = () => new ApiProblem("conflict", "The draft is being made");
+
+export interface DraftRunsDeps {
+  readonly db: Database;
+  /** The provider client of the configured key; `null` without a key. */
+  readonly anthropic: InterviewAnthropic | null;
+  readonly log: {
+    error(object: object, message: string): void;
+    info(object: object, message: string): void;
+  };
+  readonly providerStatus?: AiProviderStatus;
+  /** Aborted when the server closes: a running call stops. */
+  readonly signal: AbortSignal;
+  readonly limits?: { readonly running: number; readonly runningInAll: number };
+  readonly now?: () => Date;
+}
+
+export interface DraftCall<T> {
+  /** Built in the background, since it may read files. Without `tools`. */
+  readonly request: () => Promise<Record<string, unknown>>;
+  /** The result of the answer's text, or `undefined` for one that cannot be used. */
+  readonly parse: (answer: string) => T | undefined;
+  /** Files are sent along: then a request the provider refuses is a file it cannot read. */
+  readonly sendsFiles: boolean;
+}
+
+export class DraftRuns {
+  private readonly deps: DraftRunsDeps;
+  private readonly limits: { readonly running: number; readonly runningInAll: number };
+  /** The calls of this process, by draft. One process per install. */
+  private readonly calls = new Map<
+    string,
+    { readonly abort: AbortController; done: Promise<void> }
+  >();
+
+  constructor(deps: DraftRunsDeps) {
+    this.deps = deps;
+    this.limits = deps.limits ?? DOCUMENT_DRAFT_LIMITS;
+  }
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
+
+  /**
+   * Sets a draft running, with what belongs to this start. One at a time for a person, a few for the install: interviews
+   * share the provider's limits with them.
+   *
+   * @throws ApiProblem `conflict` when it runs already, `document_draft_full` (`running`, `busy`)
+   */
+  async begin(
+    row: Pick<DraftRow, "id" | "createdBy">,
+    set: Partial<Pick<DraftRow, "note" | "base" | "subject">>,
+  ): Promise<DraftRow> {
+    return this.deps.db.transaction(async (tx) => {
+      await tx.execute(DRAFTS_LOCK);
+      const others = await tx
+        .select({ id: documentDrafts.id, createdBy: documentDrafts.createdBy })
+        .from(documentDrafts)
+        .where(and(eq(documentDrafts.state, "running"), gt(documentDrafts.expiresAt, this.now())));
+      if (others.some(({ id }) => id === row.id)) throw draftRunning();
+      if (
+        others.filter(({ createdBy }) => createdBy === row.createdBy).length >= this.limits.running
+      )
+        throw draftFull("running", this.limits.running);
+      if (others.length >= this.limits.runningInAll)
+        throw draftFull("busy", this.limits.runningInAll);
+      const [started] = await tx
+        .update(documentDrafts)
+        .set({ ...set, state: "running", failure: null, result: null })
+        .where(and(eq(documentDrafts.id, row.id), ne(documentDrafts.state, "running")))
+        .returning();
+      if (started === undefined) throw draftRunning();
+      return started;
+    });
+  }
+
+  /** Makes the call for a draft that {@link begin} set running; returns at once. */
+  run<T extends DraftRow["result"]>(id: string, call: DraftCall<T>): void {
+    const abort = new AbortController();
+    const done = this.work(id, call, abort.signal).finally(() => this.calls.delete(id));
+    this.calls.set(id, { abort, done });
+  }
+
+  /** Ends the call of a draft that is gone. What it used until now counts, the rest goes back to the limits. */
+  stop(id: string): void {
+    this.calls.get(id)?.abort.abort();
+  }
+
+  /** Waits for the calls of this process: before the database closes, and in tests. */
+  async settled(): Promise<void> {
+    await Promise.all([...this.calls.values()].map(({ done }) => done));
+  }
+
+  /** At the start of the server: what a former process was making comes no more. */
+  async endInterrupted(): Promise<void> {
+    await this.deps.db
+      .update(documentDrafts)
+      .set({ state: "failed", failure: { reason: "interrupted" } })
+      .where(eq(documentDrafts.state, "running"));
+  }
+
+  /** Deletes the drafts whose time is over, of every use; how many. */
+  async prune(): Promise<number> {
+    const gone = await this.deps.db
+      .delete(documentDrafts)
+      .where(lte(documentDrafts.expiresAt, this.now()))
+      .returning({ id: documentDrafts.id });
+    for (const { id } of gone) this.stop(id);
+    return gone.length;
+  }
+
+  /** Never rejects: what goes wrong is the draft's failure. */
+  private async work<T extends DraftRow["result"]>(
+    id: string,
+    call: DraftCall<T>,
+    discarded: AbortSignal,
+  ): Promise<void> {
+    const { db, log } = this.deps;
+    let ended: { readonly result: T } | { readonly failure: DocumentDraftFailure };
+    try {
+      ended = await this.call(call, discarded);
+    } catch (error) {
+      log.error({ err: error, draft: id }, "draft failed");
+      ended = { failure: { reason: "provider" } };
+    }
+    if (discarded.aborted) return;
+    try {
+      // A draft that was deleted meanwhile has no row any more.
+      await db
+        .update(documentDrafts)
+        .set(
+          "failure" in ended
+            ? { state: "failed", failure: ended.failure }
+            : { state: "ready", result: ended.result },
+        )
+        .where(and(eq(documentDrafts.id, id), eq(documentDrafts.state, "running")));
+      log.info(
+        { draft: id, ...("failure" in ended ? { failure: ended.failure.reason } : {}) },
+        "draft ended",
+      );
+    } catch (error) {
+      log.error({ err: error, draft: id }, "the end of a draft was not stored");
+    }
+  }
+
+  private async call<T>(
+    { request, parse, sendsFiles }: DraftCall<T>,
+    discarded: AbortSignal,
+  ): Promise<{ readonly result: T } | { readonly failure: DocumentDraftFailure }> {
+    const { anthropic, now } = this.deps;
+    if (anthropic === null) return { failure: { reason: "disabled" } };
+    const signal = AbortSignal.any([this.deps.signal, discarded]);
+    let counting: InterviewAnthropicProblem | undefined;
+    let input = 0;
+    const outcome = await runBudgetedCall<InterviewAnthropicResult>(this.deps.db, {
+      callId: randomUUID(),
+      // Each start is a draft of its own for the limit: a second try is not refused for what the first one used.
+      interviewId: randomUUID(),
+      purpose: "draft",
+      request: await request(),
+      count: async (body) => {
+        try {
+          input = await anthropic.countTokens(body, signal);
+          return input;
+        } catch (error) {
+          if (error instanceof InterviewAnthropicError) counting = error.problem;
+          throw error;
+        }
+      },
+      generate: async (body: FrozenBudgetRequest) => {
+        const started = performance.now();
+        const result = await anthropic.generate(body, { signal });
+        const usage =
+          result.usage ??
+          (discarded.aborted
+            ? endedUsage(input, performance.now() - started, body.max_tokens)
+            : undefined);
+        return { value: result, ...(usage === undefined ? {} : { usage }) };
+      },
+      ...(now ? { now } : {}),
+    });
+    if (outcome.kind === "budget_exhausted") {
+      const { scope } = outcome;
+      return {
+        failure: {
+          reason: "budget",
+          scope: scope === "draft_month" || scope === "month" ? scope : "draft",
+        },
+      };
+    }
+    if (outcome.kind === "ai_disabled") return { failure: { reason: "disabled" } };
+    if (outcome.kind !== "completed" && outcome.kind !== "usage_unknown")
+      return { failure: this.failed(counting, sendsFiles) };
+    const { message, problem } = outcome.value;
+    if (problem !== undefined || message === null)
+      return { failure: this.failed(problem, sendsFiles) };
+    const result = parse(
+      message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join(""),
+    );
+    return result === undefined ? { failure: { reason: "invalid_response" } } : { result };
+  }
+
+  /** What a stop of the provider means for the person; one an admin can act on is kept for the admin's page. */
+  private failed(
+    problem: InterviewAnthropicProblem | undefined,
+    sendsFiles: boolean,
+  ): DocumentDraftFailure {
+    if (this.deps.signal.aborted) return { reason: "interrupted" };
+    // The provider takes this request without files, so it is a file it cannot read: no matter for an admin.
+    if (problem === "request_rejected" && sendsFiles) return { reason: "files_refused" };
+    if (isProviderFailure(problem)) this.deps.providerStatus?.recordFailure(problem, this.now());
+    if (problem === "refusal" || problem === "max_tokens") return { reason: problem };
+    return {
+      reason:
+        problem === undefined || problem === "provider_error" || isProviderFailure(problem)
+          ? "provider"
+          : "invalid_response",
+    };
+  }
+}
+
+/** What a call that was ended after `ms` counts: all of its input, and the output it can have written at most. */
+export function endedUsage(input: number, ms: number, maxOutput: number): KnownBudgetUsage {
+  return {
+    inputTokens: input,
+    cacheReadInputTokens: 0,
+    cacheCreationInputTokens: 0,
+    outputTokens: Math.min(maxOutput, Math.ceil((ms / 1000) * OUTPUT_TOKENS_PER_SECOND)),
+  };
+}

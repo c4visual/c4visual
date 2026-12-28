@@ -140,7 +140,9 @@ async function world(
         sentBytes: 20 * 1024 * 1024,
         pictures: 50,
         open: 5,
-        totalBytes: 500 * 1024 * 1024,
+        running: 1,
+        runningInAll: 3,
+        totalBytes: 200 * 1024 * 1024,
         ...options.limits,
       },
       ...(options.now ? { now: options.now } : {}),
@@ -220,7 +222,7 @@ async function made(
   const started = await start(server, cookie, id, change);
   expect(started.statusCode, started.body).toBe(200);
   expect(started.json()).toMatchObject({ state: "running", failure: null, result: null });
-  await server.app.documentDrafts.settled();
+  await server.app.draftRuns.settled();
   return ROUTES.documentDraft.response.parse(
     (await call(server, cookie, "GET", `${URL}/${id}`)).json(),
   );
@@ -551,7 +553,7 @@ describe("a draft that does not come", () => {
     const { server, cookie } = await world();
     const id = await opened(server, cookie, REVISION);
     await server.db.update(documentDrafts).set({ state: "running" });
-    await server.app.documentDrafts.endInterrupted();
+    await server.app.draftRuns.endInterrupted();
     expect((await call(server, cookie, "GET", `${URL}/${id}`)).json()).toMatchObject({
       state: "failed",
       failure: { reason: "interrupted" },
@@ -571,8 +573,42 @@ describe("a draft that does not come", () => {
     expect((await start(server, cookie, id)).json().code).toBe("conflict");
     expect((await add(server, cookie, id, PDF, "a.pdf")).json().code).toBe("conflict");
     expect((await call(server, cookie, "DELETE", `${URL}/${id}`)).statusCode).toBe(204);
-    await server.app.documentDrafts.settled();
+    await server.app.draftRuns.settled();
     expect((await kept(server)).drafts).toBe(0);
+    // What it read counts, and what it can have written in that time; the rest of the reservation went back.
+    const [ended] = await server.db.select().from(aiBudgetCalls);
+    expect(ended).toMatchObject({ state: "settled", actualUsage: { inputTokens: 1200 } });
+    expect(ended?.chargedTokens).toBeLessThan(ended?.reservedTokens ?? 0);
+  });
+
+  test("one at a time for a person, a few for the install", async () => {
+    let arrived = () => {};
+    const { server, cookie } = await world({
+      generation: () => arrived(),
+      limits: { runningInAll: 2 },
+    });
+    const reached = () =>
+      new Promise<void>((resolve) => {
+        arrived = resolve;
+      });
+    const begin = async (who: string) => {
+      const id = await opened(server, who, REVISION);
+      const waiting = reached();
+      const response = await start(server, who, id);
+      if (response.statusCode === 200) await waiting;
+      return { id, limit: response.json().details?.limit };
+    };
+    const person = () => sessionFor(server, [{ role: "keyuser", department: "einkauf" }]);
+    const first = await begin(cookie);
+    expect(first.limit).toBeUndefined();
+    expect((await begin(cookie)).limit).toBe("running");
+    const second = await person();
+    const other = await begin(second.cookie);
+    expect(other.limit).toBeUndefined();
+    expect((await begin((await person()).cookie)).limit).toBe("busy");
+    await call(server, cookie, "DELETE", `${URL}/${first.id}`);
+    await call(server, second.cookie, "DELETE", `${URL}/${other.id}`);
+    await server.app.draftRuns.settled();
   });
 });
 
@@ -675,12 +711,12 @@ describe("what is kept", () => {
     const id = await opened(server, cookie);
     await added(server, cookie, id, wordFile(WORD));
     time += 22.9 * HOUR;
-    expect(await server.app.documentDrafts.prune()).toBe(0);
+    expect(await server.app.draftRuns.prune()).toBe(0);
     time += 0.2 * HOUR;
     // Asked of the service: the session is over by now, too.
     const person = { userId } as Principal;
     await expect(server.app.documentDrafts.get(person, id)).rejects.toThrow("No such draft");
-    expect(await server.app.documentDrafts.prune()).toBe(1);
+    expect(await server.app.draftRuns.prune()).toBe(1);
     expect(await kept(server)).toEqual({ drafts: 0, files: 0, draftPictures: 0, stored: 0 });
   });
 });

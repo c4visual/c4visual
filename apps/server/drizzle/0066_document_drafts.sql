@@ -36,6 +36,7 @@ CREATE TABLE "document_drafts" (
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
+	"use" text DEFAULT 'document' NOT NULL,
 	"ref" text NOT NULL,
 	"subject" jsonb NOT NULL,
 	"state" text DEFAULT 'open' NOT NULL,
@@ -44,6 +45,7 @@ CREATE TABLE "document_drafts" (
 	"failure" jsonb,
 	"result" jsonb,
 	"bytes" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "document_drafts_use_check" CHECK ("document_drafts"."use" in ('document', 'test_cases')),
 	CONSTRAINT "document_drafts_state_check" CHECK ("document_drafts"."state" in ('open', 'running', 'ready', 'failed'))
 );
 --> statement-breakpoint

@@ -8,10 +8,10 @@ import { expireBudgetReservations } from "./ai/budget.ts";
 import { scheduleBudgetExpiry } from "./ai/budget-expiry.ts";
 import {
   DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
-  DOCUMENT_DRAFT_TIMEOUT_MS,
   type DocumentDraftLimits,
   DocumentDraftService,
 } from "./ai/document-draft.ts";
+import { DOCUMENT_DRAFT_TIMEOUT_MS, DraftRuns } from "./ai/draft-runs.ts";
 import { InterviewAgent } from "./ai/interview-agent.ts";
 import { InterviewAnthropic } from "./ai/interview-anthropic.ts";
 import { InterviewDraftService, interviewPreviewPoolKey } from "./ai/interview-drafts.ts";
@@ -175,6 +175,7 @@ declare module "fastify" {
     readonly wordImports: WordImportService;
     /** Drafts of documents by the AI (#577); tests wait for its calls. */
     readonly documentDrafts: DocumentDraftService;
+    readonly draftRuns: DraftRuns;
     /** Trusted session/worker draft host for the provider loop; not a client-selected transport. */
     readonly interviewDrafts: InterviewDraftService;
     /**
@@ -1271,34 +1272,43 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   // Drafts of documents by the AI (#577): their own client for a longer call, their files through the same reader.
   const draftsClosing = new AbortController();
   app.addHook("preClose", async () => draftsClosing.abort());
-  const documentDrafts = new DocumentDraftService({
+  const draftRuns = new DraftRuns({
     db,
-    models,
-    approvals,
-    pictures,
-    readWord: deps.readWord ?? importReader.readWord,
-    uploads: config.upload,
-    pictureLimits: config.pictures,
     anthropic:
       ai.apiKey === null
         ? null
         : (deps.documentDraftAnthropic ??
           deps.interviewAnthropic ??
           new InterviewAnthropic({ apiKey: ai.apiKey, timeoutMs: DOCUMENT_DRAFT_TIMEOUT_MS })),
-    recordAudit,
     log: app.log,
-    defaultModel: ai.defaultModel,
     providerStatus: aiProviderStatus,
     signal: draftsClosing.signal,
     ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
     ...(deps.now ? { now: deps.now } : {}),
   });
+  const documentDrafts = new DocumentDraftService({
+    db,
+    runs: draftRuns,
+    keyConfigured: ai.apiKey !== null,
+    models,
+    approvals,
+    pictures,
+    readWord: deps.readWord ?? importReader.readWord,
+    uploads: config.upload,
+    pictureLimits: config.pictures,
+    recordAudit,
+    log: app.log,
+    defaultModel: ai.defaultModel,
+    ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   app.decorate("documentDrafts", documentDrafts);
+  app.decorate("draftRuns", draftRuns);
   registerDocumentDraftRoutes(app, { drafts: documentDrafts, uploads: config.upload });
-  app.addHook("onReady", () => documentDrafts.endInterrupted());
+  app.addHook("onReady", () => draftRuns.endInterrupted());
   const documentDraftPrune = schedule({
     job: async () => {
-      const deleted = await documentDrafts.prune();
+      const deleted = await draftRuns.prune();
       if (deleted > 0) app.log.info({ deleted }, "document drafts deleted: their time was over");
     },
     intervalMs: DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
@@ -1306,7 +1316,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   app.addHook("onClose", async () => {
     documentDraftPrune.stop();
-    await documentDrafts.settled();
+    await draftRuns.settled();
   });
   const wordImportPrune = schedule({
     job: async () => {

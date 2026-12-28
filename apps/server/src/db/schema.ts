@@ -12,6 +12,7 @@ import {
   DOCUMENT_APPROVAL_STATES,
   DOCUMENT_DRAFT_FILE_TYPES,
   DOCUMENT_DRAFT_STATES,
+  DOCUMENT_DRAFT_USES,
   type DocumentDraftFailure,
   type DocumentDraftResult,
   type DocumentDraftSubject,
@@ -1055,7 +1056,7 @@ export const wordImportPictures = pgTable(
 );
 
 /**
- * Drafts of documents the AI is asked for (#577): working data of one person until the text is saved, the draft is
+ * Drafts the AI is asked for, of a document (#577) or of test cases (#578): working data of one person until the text is saved, the draft is
  * discarded or its time is over. No text of it is a document yet.
  */
 export const documentDrafts = pgTable(
@@ -1067,6 +1068,7 @@ export const documentDrafts = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     createdAt: timestamptz("created_at").notNull(),
     expiresAt: timestamptz("expires_at").notNull(),
+    use: text("use", { enum: DOCUMENT_DRAFT_USES }).notNull().default("document"),
     /** `main` or a scenario. */
     ref: text("ref").notNull(),
     subject: jsonb("subject").$type<DocumentDraftSubject>().notNull(),
@@ -1081,6 +1083,7 @@ export const documentDrafts = pgTable(
   (table) => [
     index("document_drafts_created_by_idx").on(table.createdBy),
     index("document_drafts_expires_at_idx").on(table.expiresAt),
+    check("document_drafts_use_check", sql`${table.use} in (${sqlList(DOCUMENT_DRAFT_USES)})`),
     check(
       "document_drafts_state_check",
       sql`${table.state} in (${sqlList(DOCUMENT_DRAFT_STATES)})`,

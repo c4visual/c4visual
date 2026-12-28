@@ -1,5 +1,5 @@
 {
-  "id": "07b7c9c7-400c-445e-9dab-5ed00dffd450",
+  "id": "12f80f50-2db5-4d51-a628-523189267e7d",
   "prevId": "1cd33f8b-7140-4d1b-a94e-45316518aa9a",
   "version": "7",
   "dialect": "postgresql",
@@ -1525,6 +1525,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "use": {
+          "name": "use",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'document'"
+        },
         "ref": {
           "name": "ref",
           "type": "text",
@@ -1624,6 +1631,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "document_drafts_use_check": {
+          "name": "document_drafts_use_check",
+          "value": "\"document_drafts\".\"use\" in ('document', 'test_cases')"
+        },
         "document_drafts_state_check": {
           "name": "document_drafts_state_check",
           "value": "\"document_drafts\".\"state\" in ('open', 'running', 'ready', 'failed')"
