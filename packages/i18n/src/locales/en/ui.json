@@ -1009,7 +1009,7 @@
       "lead": {
         "all": "Every stored picture, the last uploaded first.",
         "removed": "Their content is gone. A document that still names one shows “Picture removed”.",
-        "unused": "No document names them on main, in a scenario, in an open proposal, in a snapshot or in the demo company, and the last upload was at least {{days}} days ago."
+        "unused": "No document names them on main, in a scenario (not in an archived one either), in an open proposal, in a snapshot or in the demo company, and the last upload was at least {{days}} days ago."
       },
       "list": {
         "all": "All",

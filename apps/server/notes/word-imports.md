@@ -16,14 +16,16 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   other; too many at once are a retryable 503. The worker cleans the pictures (`write/word-reader.ts` with
   `pictures/clean.ts`), so they have the hash they will have in the store.
 - **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 2000 MB for all, three open imports per
-  person; a fourth discards the person's oldest. No variables: the file and the picture have theirs.
+  person; a fourth discards the person's oldest. One advisory lock, taken before the import's row, holds the total
+  with files sent at once. No variables: the file and the picture have theirs.
 - **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a newer import,
   a second save nor the removal of a file touches it. Whatever deletes takes the import's row lock first and looks at
   `saving` then; `save` marks it first and waits for the row. `take(files)` puts their pictures into the store, all or none
   (`PictureService.addCleaned`), and answers the final texts; `done(files)` takes them out of the import, which goes with
   its last file. What `work` did not finish stays. Pictures nobody names in the end show as unused after 30 days.
 - **A picture an admin removed for good** is left out when the file is read and again when the import is saved,
-  and listed as `picture_removed`.
+  and listed as `picture_removed`. A file with nothing left is refused at both times (`invalid_word_file`, `empty`), at the save alone
+  (`emptied`), so that it holds up no other of its group.
 
 **Saving as proposals** (`propose.ts`, ADR-0023 update 2026-12-27).
 
@@ -32,8 +34,9 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   the same place: `groups.ts` compares the lines each would change (from the model's provenance) and joins groups that
   touch, for example one-line declarations below each other, the end of a file without a line break, or a file that a push
   stored with Windows line endings (`rewrittenFiles`). A new way to place a document changes `regionsOf` in the same
-  change, and is checked with random layouts against `git merge-file`, both ways round, also with files sent later in
-  several goes.
+  change. `test/word-import-groups.test.ts` checks it with random layouts (a fixed sequence) against git's own merge, as
+  the app merges proposals (`merge-tree`), both ways round, also with files sent in two goes: a new kind of declaration
+  or place joins its generator, and a larger `LAYOUTS` looks further.
 - **Files sent later** (corrected or added) join an open proposal of the same import (`joinedBy`, `appendOperations`): the
   one that replaces the text of the same document, then one that writes to their place, then one about the same
   process, department or system, this last one only while it is up to date with the target. A group whose files belong into

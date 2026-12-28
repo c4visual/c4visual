@@ -59,6 +59,11 @@ export type ContentId = (text: string) => string;
 /** A file too large to be read as a document. */
 export const LARGE_DOCUMENT: DocumentDescription = { id: null, unreadable: "size" };
 
+/** Whether the stored text of a document is larger than it may be, so that every read calls it unreadable. */
+export function isLargeDocument(text: string): boolean {
+  return Buffer.byteLength(text, "utf8") > MAX_DOCUMENT_BYTES;
+}
+
 /** A text nobody can read as UTF-8: its bytes are no UTF-8, or the file cannot be opened. */
 export const UNDECODABLE_DOCUMENT: DocumentDescription = { id: null, unreadable: "encoding" };
 
@@ -78,10 +83,10 @@ export function describeDocument(
   } catch {
     return UNDECODABLE_DOCUMENT;
   }
-  const size = Buffer.byteLength(text, "utf8");
-  if (size > MAX_DOCUMENT_BYTES) return LARGE_DOCUMENT;
+  if (isLargeDocument(text)) return LARGE_DOCUMENT;
   // A SHA-256 repository names its blobs by another hash.
-  if (blobId?.length === 40 && size === bytes.length) return { id: blobId };
+  if (blobId?.length === 40 && Buffer.byteLength(text, "utf8") === bytes.length)
+    return { id: blobId };
   return { id: contentId(text) };
 }
 

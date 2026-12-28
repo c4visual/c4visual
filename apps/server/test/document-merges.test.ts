@@ -272,6 +272,46 @@ describe("a proposal", () => {
     expect(await workspace.resolve(counter.body.ref)).not.toBeNull();
   });
 
+  test("is taken back without a text whose name main has in other letter case by now", async () => {
+    const { server, app, cookie, userId, workspace, main } = await start();
+    const old = "departments/einkauf/Alt.md";
+    const files = { "departments/einkauf/einkauf.c4v": 'department einkauf "Neu" {\n}\n' };
+    const [base, head] = await writeCommits(server.repoPath, [
+      { ref: "main", parent: main, files: { [old]: BASE } },
+      { ref: "proposal/1", parent: 0, files, delete: [old] },
+    ]);
+    await seedProposal(server, {
+      number: 1,
+      base: base as string,
+      head: head as string,
+      files,
+      createdBy: userId,
+    });
+    const merged = await call(app, cookie, "POST", "/api/v1/proposals/1/merge", {
+      expectedHead: head,
+      expectedTargetHead: base,
+    });
+    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
+    const url = "/api/v1/proposals/1/counter-change";
+    const plan = async () => CounterChangePreview.parse((await call(app, cookie, "GET", url)).body);
+    // Until then it comes back with the rest.
+    expect((await plan()).omitted).toBeUndefined();
+    const twin = "departments/einkauf/alt.md";
+    await writeCommits(server.repoPath, [
+      { ref: "main", parent: merged.body.commit, files: { [twin]: ON_MAIN } },
+    ]);
+    const now = await plan();
+    expect(now.omitted).toEqual([old]);
+    expect(now.files).toEqual([{ path: "departments/einkauf/einkauf.c4v", change: "modified" }]);
+    const counter = await call(app, cookie, "POST", url, {
+      title: "Zurück",
+      expectedTargetHead: now.targetHead,
+    });
+    expect(counter.status, JSON.stringify(counter.body)).toBe(201);
+    expect(await read(workspace, counter.body.ref, old)).toBeNull();
+    expect(await read(workspace, counter.body.ref, twin)).toBe(ON_MAIN);
+  });
+
   test("is taken back with its text; a later change of the same text refuses that", async () => {
     const { server, app, cookie, userId, workspace, main } = await start();
     const NEW = "departments/einkauf/neu.md";

@@ -44,18 +44,26 @@ export function registerPictureRoutes(
       // The browser asks again on each use: a removed picture is gone from every page at once, and one that is
       // allowed again is back. On every answer: browsers keep a 410 without it.
       reply.header("cache-control", "private, no-cache");
-      const picture = await pictures.read(params.hash);
+      const etag = `"${params.hash}"`;
+      // Asked on every use of a picture, so the content is not read for an answer without a body.
+      const isKnown = request.headers["if-none-match"] === etag;
+      const picture = isKnown
+        ? { state: await pictures.stateOf(params.hash) }
+        : await pictures.read(params.hash);
       if (picture.state === "unknown") throw new ApiProblem("picture_not_found", "No such picture");
       if (picture.state === "removed")
         throw new ApiProblem("picture_removed", "The picture was removed");
-      const etag = `"${params.hash}"`;
       reply.header("etag", etag);
-      if (request.headers["if-none-match"] === etag) return reply.code(304).send();
-      return reply
-        .code(200)
-        .header("content-type", picture.type)
-        .header("content-security-policy", IMAGE_CONTENT_SECURITY_POLICY)
-        .send(Buffer.from(picture.content));
+      if (!("content" in picture)) return reply.code(304).send();
+      const { type, content } = picture;
+      return (
+        reply
+          .code(200)
+          .header("content-type", type)
+          .header("content-security-policy", IMAGE_CONTENT_SECURITY_POLICY)
+          // The driver's bytes as they are: `Buffer.from(content)` would copy them.
+          .send(Buffer.from(content.buffer, content.byteOffset, content.byteLength))
+      );
     },
     { compress: false },
   );

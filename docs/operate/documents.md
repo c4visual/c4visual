@@ -107,8 +107,8 @@ What to do when somebody asks for the deletion of their data is in
 
 The largest single picture (10 MB) and all of them together (2000 MB) are two settings:
 [Pictures of documents](customization.md#pictures-of-documents). **Administration → Pictures** shows how full the store is
-and lets you delete pictures that no document names today and that were last uploaded at least 30 days ago. An older
-version of a text can then lack its pictures. A typical screenshot takes 50 to 300 KB, so 2000 MB hold
+and lets you delete pictures that no document names today, not in an archived scenario either (it can be restored), and that
+were last uploaded at least 30 days ago. An older version of a text can then lack its pictures. A typical screenshot takes 50 to 300 KB, so 2000 MB hold
 several thousand.
 
 When the store is full, new pictures are refused and everything else goes on.

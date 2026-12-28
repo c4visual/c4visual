@@ -9,25 +9,39 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ProposalSummary } from "@c4visual/api-contract";
+import { ProposalSummary, READER_REPORT_LIMITS } from "@c4visual/api-contract";
 import { applyOperations, compile } from "@c4visual/engine";
 import { GitWorkspace } from "@c4visual/workspace";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { proposalEvents, proposals } from "../src/db/schema.ts";
+import type { Database } from "../src/db/client.ts";
+import {
+  pictures,
+  proposalEvents,
+  proposals,
+  readerReports,
+  users,
+  wordImports,
+} from "../src/db/schema.ts";
+import { ApiProblem } from "../src/errors.ts";
 import {
   buildApp,
   connectDatabase,
   type DatabaseConnection,
   migrateDatabase,
 } from "../src/index.ts";
+import { cleanPicture } from "../src/pictures/clean.ts";
+import { PictureService } from "../src/pictures/service.ts";
+import { WordImportService } from "../src/word-imports/service.ts";
+import { noAudit } from "../src/write/audit.ts";
+import * as pictureFiles from "./fixtures/pictures.ts";
 import { createBareRepository, unflushed, writeCommits } from "./git-seed.ts";
 import { FAST_SCRYPT, login, testConfig } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
-import { eventually } from "./waiting.ts";
+import { awaitedLater, eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_test_${randomBytes(6).toString("hex")}`;
@@ -35,6 +49,13 @@ let connection: DatabaseConnection | undefined;
 let app: FastifyInstance | undefined;
 // The app's own repository (its ready hook creates it), removed after the file.
 let repoPath: string | undefined;
+
+/** The file's own database. */
+function databaseUrl(): string {
+  const url = new URL(adminUrl as string);
+  url.pathname = `/${name}`;
+  return url.toString();
+}
 
 async function admin(statement: string): Promise<void> {
   const client = new Client({ connectionString: adminUrl });
@@ -49,9 +70,7 @@ async function admin(statement: string): Promise<void> {
 beforeAll(async () => {
   if (!adminUrl) return;
   await admin(`create database ${name}`);
-  const url = new URL(adminUrl);
-  url.pathname = `/${name}`;
-  connection = connectDatabase(url.toString());
+  connection = connectDatabase(databaseUrl());
   await migrateDatabase(connection.db);
 });
 
@@ -141,6 +160,7 @@ describe.skipIf(!adminUrl)("proposals written at once", () => {
         files: {
           "c4visual.json": WORKSPACE_CONFIG,
           "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n',
+          "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
         },
       },
     ]);
@@ -254,4 +274,152 @@ describe.skipIf(!adminUrl)("proposals written at once", () => {
     },
     UPLOAD_TIMEOUT,
   );
+
+  test("reports at once: a place never holds more open ones than its limit", async () => {
+    if (!connection || !proposalApp || !gitDir) throw new Error("no app");
+    const server = proposalApp;
+    const { db } = connection;
+    const cookie = await login(server);
+    const commit = await (await GitWorkspace.open(gitDir)).resolve("refs/heads/main");
+    const report = async () => {
+      const { statusCode } = await server.inject({
+        method: "POST",
+        url: "/api/v1/refs/main/reader-reports",
+        headers: { cookie },
+        payload: { kind: "wrong", text: "Stimmt nicht mehr", element: "element:erp", commit },
+      });
+      return statusCode;
+    };
+    expect(await report()).toBe(204);
+    const [row] = await db.select().from(readerReports);
+    if (row === undefined) throw new Error("no report");
+    // Room for one more.
+    await db.insert(readerReports).values(
+      Array.from({ length: READER_REPORT_LIMITS.openPerPlace - 2 }, () => ({
+        ...row,
+        id: randomUUID(),
+      })),
+    );
+    const answers = await meeting(db, "reader_reports", AT_ONCE, report);
+    expect(answers.sort()).toEqual([204, 409, 409, 409]);
+    expect(await db.$count(readerReports)).toBe(READER_REPORT_LIMITS.openPerPlace);
+  });
+});
+
+/** How many writes meet in {@link meeting}; the pool has more connections than that. */
+const AT_ONCE = 4;
+
+/**
+ * The answers of `count` writes that all stand before their insert into `table` at the same moment: each has read what it
+ * wanted to know of the others by then, unless a lock of its own made it wait before. Without that lock all of them would
+ * see the same room and take it.
+ */
+async function meeting<T>(
+  db: Database,
+  table: string,
+  count: number,
+  write: (index: number) => Promise<T>,
+): Promise<T[]> {
+  const holder = new Client({ connectionString: databaseUrl() });
+  await holder.connect();
+  try {
+    await holder.query("begin");
+    // Reads go on, writes wait.
+    await holder.query(`lock table ${table} in share row exclusive mode`);
+    const answers = awaitedLater(
+      Promise.all(Array.from({ length: count }, (_, index) => write(index))),
+    );
+    await eventually(async () => {
+      const { rows } = (await db.execute(
+        sql`select count(*)::int as waiting from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`,
+      )) as { rows: { waiting: number }[] };
+      return rows[0]?.waiting === count;
+    });
+    await holder.query("commit");
+    return await answers;
+  } finally {
+    await holder.end();
+  }
+}
+
+/** `stored`, or the code of the refusal. */
+const outcome = (write: Promise<unknown>): Promise<string> =>
+  write.then(
+    () => "stored",
+    (error: unknown) => {
+      if (error instanceof ApiProblem) return error.code;
+      throw error;
+    },
+  );
+
+// The totals that several writes share (#631). On PGlite, one after the other, these hold without a lock too.
+describe.skipIf(!adminUrl)("a total that several writes share", () => {
+  const person = async (db: Database) => {
+    const userId = randomUUID();
+    await db
+      .insert(users)
+      .values({ id: userId, provider: "local-account", subject: userId, displayName: "Probe" });
+    return { userId };
+  };
+
+  test("pictures uploaded at once never pass the total of the store", async () => {
+    if (!connection) throw new Error("no connection");
+    const { db } = connection;
+    const files = [
+      pictureFiles.png,
+      pictureFiles.jpeg,
+      pictureFiles.webp,
+      pictureFiles.pngPalette,
+    ].map((data) => Buffer.from(data, "base64"));
+    const sizes = files.map((file) => cleanPicture(file).bytes.length);
+    const store = (maxTotalBytes: number) =>
+      new PictureService({
+        db,
+        limits: { maxBytes: 1024 * 1024, maxTotalBytes },
+        uses: [],
+        recordAudit: noAudit,
+        log: { info: () => {}, error: () => {} },
+      });
+    const owner = await person(db);
+    // Room for each of them alone, and not for the largest with any other.
+    const total = Math.max(...sizes) + Math.min(...sizes) - 1;
+    const pictureStore = store(total);
+    const answers = await meeting(db, "pictures", files.length, (index) =>
+      outcome(pictureStore.add(owner, files[index] as Buffer)),
+    );
+    expect(new Set(answers)).toEqual(new Set(["stored", "picture_store_full"]));
+    const rows = await db.select({ bytes: pictures.bytes }).from(pictures);
+    expect(rows).toHaveLength(answers.filter((answer) => answer === "stored").length);
+    expect(rows.reduce((sum, { bytes }) => sum + bytes, 0)).toBeLessThanOrEqual(total);
+  });
+
+  test("files brought into several imports at once never pass the total of all imports", async () => {
+    if (!connection) throw new Error("no connection");
+    const { db } = connection;
+    const markdown = "Text\n";
+    const data = new Uint8Array(1000);
+    const size = data.length + Buffer.byteLength(markdown);
+    const service = new WordImportService({
+      db,
+      readWord: async () => ({ markdown, lost: [], pictures: [] }),
+      pictures: { refusedOf: async () => new Set(), addCleaned: async () => new Set() },
+      uploads: { maxBytes: 10_000, maxFiles: 10 },
+      pictureLimits: { maxBytes: 10_000 },
+      // Two of them fit.
+      limits: { files: 10, bytes: 100_000, totalBytes: 2.5 * size, open: 3 },
+    });
+    // Each into an import of its own: files of one import wait for each other at its row anyway.
+    const owners = await Promise.all(Array.from({ length: AT_ONCE }, () => person(db)));
+    const imports = await Promise.all(
+      owners.map(async (owner) => ({ owner, id: (await service.create(owner)).id })),
+    );
+    const answers = await meeting(db, "word_import_files", AT_ONCE, (index) => {
+      const { owner, id } = imports[index] as (typeof imports)[number];
+      return outcome(service.addFile(owner, id, { name: `${index}.docx`, data }));
+    });
+    expect(answers.sort()).toEqual(["stored", "stored", "word_import_full", "word_import_full"]);
+    const rows = await db.select({ bytes: wordImports.bytes }).from(wordImports);
+    expect(rows.reduce((sum, { bytes }) => sum + bytes, 0)).toBe(2 * size);
+  });
 });

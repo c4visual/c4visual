@@ -204,6 +204,16 @@ export class PictureService {
     return true;
   }
 
+  /** Whether the picture is stored, was removed or never was, without reading its content. */
+  async stateOf(hash: string): Promise<StoredPicture["state"]> {
+    const [row] = await this.db
+      .select({ removedAt: pictures.removedAt })
+      .from(pictures)
+      .where(eq(pictures.hash, hash));
+    if (row === undefined) return "unknown";
+    return row.removedAt === null ? "stored" : "removed";
+  }
+
   async read(hash: string): Promise<StoredPicture> {
     const [row] = await this.db
       .select({ type: pictures.type, content: pictures.content })

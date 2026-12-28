@@ -6,9 +6,10 @@ import { inflateZipEntry, readZipDirectory } from "@c4visual/import";
 import { GitWorkspace } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
 import Fastify from "fastify";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { auditEvents, pictures } from "../src/db/schema.ts";
+import { PictureService } from "../src/pictures/service.ts";
 import { registerPictureRoutes } from "../src/routes/pictures.ts";
 import * as files from "./fixtures/pictures.ts";
 import { login, sessionFor, type TestServer, useTestServer } from "./helpers.ts";
@@ -79,11 +80,22 @@ describe("upload and delivery", () => {
     expect(answer.headers["content-security-policy"]).toContain("sandbox");
     expect(answer.rawPayload).toHaveLength(picture.bytes);
     expect(answer.rawPayload.toString("latin1")).not.toContain("Geheim");
-    const cached = await server.app.inject({
-      url: `${URL}/${picture.hash}`,
-      headers: { cookie: viewer.cookie, "if-none-match": `"${picture.hash}"` },
+    const read = vi.spyOn(PictureService.prototype, "read");
+    const cached = (hash: string) =>
+      server.app.inject({
+        url: `${URL}/${hash}`,
+        headers: { cookie: viewer.cookie, "if-none-match": `"${hash}"` },
+      });
+    const unchanged = await cached(picture.hash);
+    expect([unchanged.statusCode, unchanged.rawPayload.length]).toEqual([304, 0]);
+    expect(unchanged.headers).toMatchObject({
+      "cache-control": "private, no-cache",
+      etag: `"${picture.hash}"`,
     });
-    expect(cached.statusCode).toBe(304);
+    expect((await cached("0".repeat(64))).statusCode).toBe(404);
+    // Only the state is asked for, never the bytes.
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
     // Once per content: the same photo without its details is the same picture.
     const again = await uploaded(server, cookie, answer.rawPayload.toString("base64"));
     expect(again).toBe(picture.hash);
@@ -196,6 +208,9 @@ describe("removal", () => {
       headers: { cookie, "if-none-match": `"${hash}"` },
     });
     expect(conditional.statusCode).toBe(410);
+    expect(conditional.json()).toMatchObject({ code: "picture_removed" });
+    expect(conditional.headers).toMatchObject({ "cache-control": "private, no-cache" });
+    expect(conditional.headers.etag).toBeUndefined();
     const [row] = await server.db.select().from(pictures);
     // Neither the content nor whose it was.
     expect(row).toMatchObject({ hash, content: null, createdBy: null, refused: true });
@@ -328,7 +343,72 @@ describe("unused pictures", () => {
   });
 });
 
+test("a picture of an archived scenario is in use: it is there when the scenario is restored", async () => {
+  const start = new Date();
+  let now = start;
+  const server = await startServer({ deps: { now: () => now } });
+  await server.app.ready();
+  const { cookie } = await sessionFor(server, [{ role: "admin" }]);
+  now = new Date(start.getTime() - 40 * DAY);
+  const hashes = [
+    await uploaded(server, cookie, files.png),
+    await uploaded(server, cookie, files.jpeg),
+  ];
+  now = start;
+  const workspace = await GitWorkspace.open(server.repoPath);
+  const main = await commit(workspace, "main", null, {
+    "catalog/org.c4v": 'company muster "Muster" { }\n',
+  });
+  const git = (...args: string[]) => execFileSync("git", ["-C", server.repoPath, ...args]);
+  const archive = async () => {
+    const archived = await call(server, cookie, "POST", "/api/v1/scenarios/erp/archive");
+    expect(archived.statusCode, archived.body).toBe(200);
+    return archived.json();
+  };
+  // The same name twice: each archive has a picture of its own.
+  const archives = [];
+  for (const hash of hashes) {
+    git("update-ref", "refs/heads/scenario/erp", main);
+    await commit(workspace, "scenario/erp", main, { "catalog/a.md": `![x](picture:${hash})\n` });
+    archives.push(await archive());
+  }
+  const unused = await call(server, cookie, "GET", `${ADMIN_URL}?list=unused`);
+  expect(ROUTES.listPictures.response.parse(unused.json()).pictures).toEqual([]);
+  const tidied = await call(server, cookie, "POST", `${ADMIN_URL}/remove`, {
+    hashes,
+    mode: "unused",
+  });
+  expect(tidied.json()).toEqual({ removed: [], kept: hashes });
+
+  const [{ archiveRef, commit: expectedCommit }] = archives;
+  const restored = await call(server, cookie, "POST", "/api/v1/scenarios/erp/restore", {
+    archiveRef,
+    expectedCommit,
+  });
+  expect(restored.statusCode, restored.body).toBeLessThan(300);
+  expect((await call(server, cookie, "GET", `${URL}/${hashes[0]}`)).statusCode).toBe(200);
+});
+
 describe("the archive of a version's documents", () => {
+  test("more than one zip file holds is refused before the first byte", async () => {
+    const server = await startServer();
+    await server.app.ready();
+    const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+    const hashes = [
+      await uploaded(server, cookie, files.png),
+      await uploaded(server, cookie, files.jpeg),
+    ];
+    // Two pictures as large as the column can say.
+    await server.db.update(pictures).set({ bytes: 2 ** 31 - 1 });
+    await commit(await GitWorkspace.open(server.repoPath), "main", null, {
+      "catalog/org.c4v": 'company muster "Muster" { }\n',
+      "catalog/a.md": hashes.map((hash) => `![x](picture:${hash})\n`).join(""),
+    });
+    const answer = await call(server, cookie, "GET", "/api/v1/refs/main/documents/archive");
+    expect(answer.statusCode, answer.body).toBe(413);
+    expect(answer.json()).toMatchObject({ code: "payload_too_large" });
+  });
+
   test("HEAD reads no picture, GET reads each", async () => {
     const hash = "a".repeat(64);
     let reads = 0;

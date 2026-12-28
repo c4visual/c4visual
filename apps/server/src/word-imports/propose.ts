@@ -42,7 +42,7 @@ import {
   proposeOperations,
 } from "../write/edits.ts";
 import { requireGate } from "../write/gate.ts";
-import { runSteps } from "../write/steps.ts";
+import { runSteps, stepError } from "../write/steps.ts";
 import {
   documentOf,
   type Group,
@@ -95,8 +95,10 @@ export async function proposeWordImport(
     if (proposed.size > 0) await save.done([...proposed]);
     const unchanged: string[] = [];
     const open = await siblings(deps.db, input, head);
+    const left = input.files.filter(({ file }) => !proposed.has(file));
+    const emptied = await save.emptied();
     const groups = groupsOf(
-      input.files.filter(({ file }) => !proposed.has(file)),
+      left.filter(({ file }) => !emptied.has(file)),
       base,
     ).flatMap((group) => partsOf(group, open, base));
     const steps = await runSteps(
@@ -114,7 +116,13 @@ export async function proposeWordImport(
         ...steps.done.flatMap(({ result }) => (result === undefined ? [] : [result])),
       ],
       unchanged,
-      refused: steps.refused.map(({ item, error }) => ({ files: filesOf(item), error })),
+      refused: [
+        ...left.flatMap(({ file }) => {
+          const error = emptied.get(file);
+          return error === undefined ? [] : [{ files: [file], error: stepError(error, deps.log) }];
+        }),
+        ...steps.refused.map(({ item, error }) => ({ files: filesOf(item), error })),
+      ],
       waiting: steps.waiting.flatMap(filesOf),
     };
   });

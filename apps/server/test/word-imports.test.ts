@@ -20,6 +20,7 @@ import {
   wordImportPictures,
   wordImports,
 } from "../src/db/schema.ts";
+import { ApiProblem } from "../src/errors.ts";
 import * as files from "./fixtures/pictures.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 
@@ -229,6 +230,25 @@ describe("files that are refused", () => {
     expect(await kept(server)).toEqual({ ...NOTHING, imports: 2 });
   });
 
+  test("while too many others are read, the answer says to try again", async () => {
+    const readWord = async () => {
+      throw new ApiProblem("service_unavailable", "The reader of imported files is unavailable", {
+        dependency: "import_reader",
+        reason: "overloaded",
+        retryable: true,
+      });
+    };
+    const server = await startServer({ deps: { readWord } });
+    const { cookie } = await keyuser(server);
+    const id = await opened(server, cookie);
+    const answer = await call(server, cookie, "POST", `${URL}/${id}/files`, body({ body: p("x") }));
+    expect([answer.statusCode, answer.json().code, answer.json().details]).toEqual([
+      503,
+      "service_unavailable",
+      { dependency: "import_reader", reason: "overloaded", retryable: true },
+    ]);
+  });
+
   test("a name that is none", async () => {
     const server = await startServer();
     const { cookie } = await keyuser(server);
@@ -407,6 +427,81 @@ describe("saving", () => {
     });
     const stored = await server.db.select({ content: pictures.content }).from(pictures);
     expect(stored).toEqual([{ content: null }, { content: null }]);
+  });
+
+  test("a file that was nothing but such a picture is refused, and the import keeps it", async () => {
+    const server = await startServer();
+    const { cookie, userId } = await keyuser(server);
+    const admin = await sessionFor(server, [{ role: "admin" }]);
+    const id = await opened(server, cookie);
+    const scan = await added(server, cookie, id, {
+      body: p(drawing("foto")),
+      links: { foto: ["image", "media/foto.jpg"] },
+      parts: { "word/media/foto.jpg": new Uint8Array(Buffer.from(files.jpeg, "base64")) },
+    });
+    const { hash } = (
+      await call(server, cookie, "POST", "/api/v1/pictures", { data: files.jpeg })
+    ).json();
+    expect(scan.markdown).toBe(`![](picture:${hash})\n`);
+    await call(server, admin.cookie, "POST", "/api/v1/admin/pictures/remove", {
+      hashes: [hash],
+      mode: "for-good",
+    });
+    await expect(
+      server.app.wordImports.save({ userId }, id, ({ take }) => take([scan.id])),
+    ).rejects.toMatchObject({ code: "invalid_word_file", details: { reason: "empty" } });
+    expect(await kept(server)).toMatchObject({ imports: 1, files: 1 });
+  });
+
+  test("a picture that two files show is there once and stays until the last of them goes", async () => {
+    const server = await startServer();
+    const { cookie, userId } = await keyuser(server);
+    const id = await opened(server, cookie);
+    const one = await added(server, cookie, id);
+    const photo = one.pictures[0];
+    const two = await added(
+      server,
+      cookie,
+      id,
+      {
+        body: p("Prüfen") + p(drawing("logo", { alt: "Logo" })),
+        links: { logo: ["image", "media/logo.jpg"] },
+        parts: { "word/media/logo.jpg": new Uint8Array(Buffer.from(files.jpeg, "base64")) },
+      },
+      "Zwei.docx",
+    );
+    if (photo === undefined) throw new Error("no picture");
+    expect(two.pictures).toEqual([photo]);
+    const held = async () => {
+      const [row] = await server.db.select({ bytes: wordImports.bytes }).from(wordImports);
+      const rows = await server.db
+        .select({ hash: wordImportPictures.hash })
+        .from(wordImportPictures);
+      return { bytes: row?.bytes, pictures: rows.map(({ hash }) => hash).sort() };
+    };
+    const bytesOf = (file: WordImportFileText) => file.bytes + Buffer.byteLength(file.markdown);
+    const all = one.pictures.reduce((sum, { bytes }) => sum + bytes, 0);
+    // Its bytes count once.
+    expect(await held()).toEqual({
+      bytes: bytesOf(one) + bytesOf(two) + all,
+      pictures: one.pictures.map(({ hash }) => hash).sort(),
+    });
+
+    await server.app.wordImports.save({ userId }, id, ({ done }) => done([one.id]));
+    expect(await held()).toEqual({ bytes: bytesOf(two) + photo.bytes, pictures: [photo.hash] });
+    // The first file never put it into the store, so the second one must still bring it.
+    expect(await kept(server)).toMatchObject({ files: 1, stored: 0 });
+    await server.app.wordImports.save({ userId }, id, async ({ take }) => {
+      expect(await take([two.id])).toEqual([two]);
+    });
+    const stored = await call(server, cookie, "GET", `/api/v1/pictures/${photo.hash}`);
+    expect([stored.statusCode, stored.rawPayload.length]).toEqual([200, photo.bytes]);
+
+    // Another file, so that the import outlives the last one that shows it.
+    const rest = await added(server, cookie, id, { body: p("Nur Text") }, "Drei.docx");
+    const removed = await call(server, cookie, "DELETE", `${URL}/${id}/files/${two.id}`);
+    expect(removed.statusCode, removed.body).toBe(204);
+    expect(await held()).toEqual({ bytes: bytesOf(rest), pictures: [] });
   });
 
   test("one that fails keeps the import, and a full store takes none of its pictures", async () => {

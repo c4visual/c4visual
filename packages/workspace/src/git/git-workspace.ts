@@ -11,6 +11,7 @@ import {
   describeDocument,
   type FileSet,
   isDocumentFile,
+  isLargeDocument,
   isWorkspaceFile,
   LARGE_DOCUMENT,
   MAX_DOCUMENT_FILE_BYTES,
@@ -634,7 +635,8 @@ export class GitWorkspace {
         const object = objects.get(oid);
         if (object === undefined && wanted.has(oid))
           throw this.corrupt(`missing blob ${oid} for ${path}`);
-        return { path, text: object === undefined ? null : textOrNull(object.content, path) };
+        const text = object === undefined ? null : textOrNull(object.content, path);
+        return { path, text: text === null || isLargeDocument(text) ? null : text };
       });
     };
     for (const entry of entries) {

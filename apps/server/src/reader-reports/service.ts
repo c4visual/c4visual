@@ -503,8 +503,9 @@ export class ReaderReportService {
       const proposal = await loadProposalByRef(this.db, ref);
       return proposal?.status === "open" ? false : move(proposal?.targetRef ?? "main");
     }
-    if ((await this.deps.models.resolve(ref)) === null) return move("main");
-    const merged = await this.db
+    const here = await this.deps.models.resolve(ref);
+    if (here === null) return move("main");
+    const proposed = await this.db
       .select({ head: proposals.sourceHead })
       .from(proposals)
       .where(
@@ -514,8 +515,13 @@ export class ReaderReportService {
           eq(proposals.targetRef, "main"),
         ),
       );
-    const main = merged.length === 0 ? null : await this.deps.models.resolve("main");
+    const main = proposed.length === 0 ? null : await this.deps.models.resolve("main");
     if (main === null) return false;
+    // An earlier scenario of the same name may have been merged: what went live is this one's only on its own line, and an
+    // update from `main`, which brings the earlier one's commits, does not put them there.
+    const own = await this.deps.history(here);
+    const merged = proposed.filter(({ head }) => head !== null && own.indexOf(head) !== undefined);
+    if (merged.length === 0) return false;
     // The scenario goes on after its go-live: only what was read up to then is main's now.
     const history = await this.deps.history(main);
     const read = await this.db
