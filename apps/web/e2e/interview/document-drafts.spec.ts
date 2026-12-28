@@ -56,9 +56,9 @@ const panel = (page: Page) =>
 const saving = (page: Page) =>
   page.getByRole("dialog", { name: t("documents.write.save.title"), exact: true });
 
-async function confirmAndStart(page: Page) {
+async function confirmAndStart(page: Page, sentence: "confirm" | "confirmText" = "confirm") {
   await expect(button(page, t("documents.aiDraft.start"))).toBeDisabled();
-  await page.getByRole("checkbox", { name: t("documents.aiDraft.notice.confirm") }).check();
+  await page.getByRole("checkbox", { name: t(`documents.aiDraft.notice.${sentence}`) }).check();
   await button(page, t("documents.aiDraft.start")).click();
 }
 
@@ -189,7 +189,7 @@ test("an Expert revises a text without a file and sees what changed", async ({ p
       text: JSON.stringify({ name: "", markdown: `${kept}\n${REVISED}\n`, contradictions: [] }),
     },
   ]);
-  await confirmAndStart(page);
+  await confirmAndStart(page, "confirmText");
   await expect(panel(page)).toBeVisible();
   await expect(page.locator("[data-text-difference]").getByText(REVISED)).toBeVisible();
   await info.attach("ai-revision", { body: await page.screenshot(), contentType: "image/png" });

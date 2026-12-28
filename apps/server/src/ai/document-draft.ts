@@ -158,11 +158,14 @@ export class DocumentDraftService {
 
   async list(person: Principal): Promise<DocumentDraftsResponse> {
     const settings = await readAiSettings(this.db, this.deps.defaultModel);
-    const rows = (await this.db
-      .select()
-      .from(documentDrafts)
-      .where(and(eq(documentDrafts.createdBy, person.userId), eq(documentDrafts.use, "document")))
-      .orderBy(desc(documentDrafts.createdAt), desc(documentDrafts.id))) as DocumentRow[];
+    const read = async () =>
+      (await this.db
+        .select()
+        .from(documentDrafts)
+        .where(and(eq(documentDrafts.createdBy, person.userId), eq(documentDrafts.use, "document")))
+        .orderBy(desc(documentDrafts.createdAt), desc(documentDrafts.id))) as DocumentRow[];
+    let rows = await read();
+    if (await this.deps.runs.endLost(rows)) rows = await read();
     const now = this.now();
     return {
       drafts: rows.filter(({ expiresAt }) => expiresAt > now).map(summaryOf),
@@ -388,6 +391,9 @@ export class DocumentDraftService {
     const compiled = await this.compiled(ref);
     const place = placeOf(compiled.result.model, row.subject);
     this.requireAllowed(person, ref, place);
+    // The text that is revised, the process and what changed there are read from this version.
+    if (compiled.commit !== body.commit)
+      throw new ApiProblem("conflict", "The version changed since the notice was shown");
     const { document } = place;
     const [files, pictures] = await this.contents(id);
     const chosen = new Set(body.pictures);
@@ -568,17 +574,20 @@ export class DocumentDraftService {
 
   /** The person's own draft; for everyone else, admins included, there is none. In a transaction it is locked. */
   private async find(person: Principal, id: string, tx?: Database): Promise<DocumentRow> {
-    const query = (tx ?? this.db)
-      .select()
-      .from(documentDrafts)
-      .where(
-        and(
-          eq(documentDrafts.id, id),
-          eq(documentDrafts.createdBy, person.userId),
-          eq(documentDrafts.use, "document"),
-        ),
-      );
-    const [row] = await (tx === undefined ? query : query.for("update"));
+    const query = () =>
+      (tx ?? this.db)
+        .select()
+        .from(documentDrafts)
+        .where(
+          and(
+            eq(documentDrafts.id, id),
+            eq(documentDrafts.createdBy, person.userId),
+            eq(documentDrafts.use, "document"),
+          ),
+        );
+    let [row] = await (tx === undefined ? query() : query().for("update"));
+    if (tx === undefined && row !== undefined && (await this.deps.runs.endLost([row])))
+      [row] = await query();
     if (row === undefined || row.expiresAt <= this.now()) throw notFound();
     return row as DocumentRow;
   }
@@ -691,7 +700,7 @@ const isSent = ({ type, markdown }: FileRow, chosen: ReadonlySet<string>) =>
   type !== "picture" || picturesOf(markdown).some((hash) => chosen.has(hash));
 
 /** Whose a document is, by its key: `document:<department>.<id>`, or the catalog's `document:<id>`. */
-const departmentOf = (key: DocumentKey): OrgKey | undefined => {
+const departmentOf = (key: string): OrgKey | undefined => {
   const [department, id] = key.slice("document:".length).split(".");
   return id === undefined ? undefined : `org:${department}`;
 };
@@ -737,7 +746,8 @@ function placeOf(
 
 /**
  * Which of these texts came from a draft of the AI, each by its document's key in that version and its content id. A text
- * that is marked under a key the version does not have any more (`has`) belongs to a renamed document.
+ * that is marked under a key the version does not have any more (`has`) belongs to a renamed document of the same
+ * department: whoever may mark a text there says nothing about another one's.
  */
 export async function aiTextsAmong(
   db: Database,
@@ -751,6 +761,9 @@ export async function aiTextsAmong(
     .where(inArray(documentAiTexts.content, [...new Set(texts.map(({ content }) => content))]));
   return ({ document, content }) =>
     rows.some(
-      (row) => row.content === content && (row.document === document || !has(row.document)),
+      (row) =>
+        row.content === content &&
+        (row.document === document ||
+          (departmentOf(row.document) === departmentOf(document) && !has(row.document))),
     );
 }

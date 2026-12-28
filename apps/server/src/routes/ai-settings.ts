@@ -20,6 +20,8 @@ export function registerAiSettingsRoutes(
     readonly keyConfigured: boolean;
     /** Best-effort local provider abort, only after the settings write committed. */
     readonly disabled?: (turnIds: readonly string[]) => void;
+    /** The same for the calls that make drafts, when the main or their own switch is off. */
+    readonly draftsDisabled?: () => void;
     readonly defaultModel?: string;
     readonly now?: () => Date;
     /** The provider client of the configured key; absent or `null` without a key. */
@@ -124,6 +126,8 @@ export function registerAiSettingsRoutes(
         );
       }
     }
+    // A call that had not reached the ledger yet is refused there by the settings just stored.
+    if (!body.enabled || !body.documentDraftsEnabled) deps.draftsDisabled?.();
     const auth = requireAuth(request);
     await recordAuditSafely(
       recordAudit,

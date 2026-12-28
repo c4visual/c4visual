@@ -263,7 +263,14 @@ describe("asking for a draft", () => {
     expect(await screen.findByText("Entwurf wird erstellt …")).toBeTruthy();
     expect(sent.at(-1)).toMatchObject({
       url: `/api/v1/document-drafts/${ID}/start`,
-      body: { note: "Kurz", files: [FILE], pictures: [ONE], locale: "de", confirmed: true },
+      body: {
+        commit: COMMIT,
+        note: "Kurz",
+        files: [FILE],
+        pictures: [ONE],
+        locale: "de",
+        confirmed: true,
+      },
     });
   });
 
@@ -343,6 +350,20 @@ describe("asking for a draft", () => {
     expect(fake.sent.at(-1)?.body).toMatchObject({ files: [FILE, ID] });
   });
 
+  test("another file that is loaded meanwhile takes the tick back", async () => {
+    const pdf = { ...WORD, id: ID, name: "schulung.pdf", type: "pdf" as const, pictures: [] };
+    const fake = server({ draft: draftOf({ files: [WORD] }) });
+    const { user, queryClient } = await open(`${NEW}&draft=${ID}`, fake.routes);
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: CONFIRM });
+    await user.click(box);
+    expect(box.checked).toBe(true);
+    fake.set({ files: [WORD, pdf] });
+    // As the browser does when the network is back.
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("schulung.pdf")).toBeTruthy();
+    expect(box.checked).toBe(false);
+  });
+
   test("a file that is too large is not even sent, a refused one says why", async () => {
     const { sent, routes } = server({
       answer: ({ url }) =>
@@ -376,10 +397,31 @@ describe("asking for a draft", () => {
       "der Prozess mit seinen Schritten, Rollen, Systemen und Daten",
       "was sich daran seit der Freigabe geändert hat",
     ]);
-    await user.click(screen.getByRole("checkbox", { name: CONFIRM }));
+    // Without files and a note, what is ticked is about the present text only.
+    const text = "Der jetzige Text enthält keine";
+    expect(screen.queryByRole("checkbox", { name: /Dateien|Hinweis/ })).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: "Hinweis an die KI" }), "x");
+    expect(
+      screen.getByRole("checkbox", { name: /^Der jetzige Text und der Hinweis/ }),
+    ).toBeTruthy();
+    await user.clear(screen.getByRole("textbox", { name: "Hinweis an die KI" }));
+    await user.click(screen.getByRole("checkbox", { name: new RegExp(`^${text}`) }));
     await user.click(await button("Entwurf erstellen"));
     await screen.findByText("Entwurf wird erstellt …");
     expect(sent[0]?.body).toEqual({ ref: "main", subject: { document: "document:lager.scan" } });
+    expect(sent.at(-1)?.body).toMatchObject({ commit: COMMIT, files: [], pictures: [] });
+  });
+
+  test("with files, the text that is revised is named beside them", async () => {
+    const { routes } = server({
+      draft: draftOf({ subject: { document: "document:lager.scan" }, files: [WORD] }),
+    });
+    await open(`${REVISE}&draft=${ID}`, routes);
+    expect(
+      await screen.findByRole("checkbox", {
+        name: /^Der jetzige Text, die Dateien und der Hinweis enthalten keine/,
+      }),
+    ).toBeTruthy();
   });
 
   test("a failed draft says why and can be tried again; a used-up month offers no start", async () => {
@@ -441,6 +483,22 @@ describe("where it is offered", () => {
     write.unmount();
     await open(NEW, routes, { on: false });
     expect(await screen.findByText(/hier nicht eingeschaltet/)).toBeTruthy();
+  });
+
+  test("switched off, drafts that wait are still listed and can be discarded", async () => {
+    const { sent, routes } = server({
+      draft: draftOf({ state: "failed", files: [WORD], failure: { reason: "disabled" } }),
+    });
+    const { user } = await open(NEW, routes, { on: false });
+    expect(await screen.findByText(/hier nicht eingeschaltet/)).toBeTruthy();
+    const discard = await screen.findByRole("button", { name: /^Entwurf verwerfen/ });
+    // It could not be started, so there is nothing to open.
+    expect(screen.queryByRole("link", { name: /^Entwurf öffnen/ })).toBeNull();
+    await user.click(discard);
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Verwerfen" }),
+    );
+    await waitFor(() => expect(sent).toMatchObject([{ method: "DELETE" }]));
   });
 
   test("not to somebody who may not write there", async () => {

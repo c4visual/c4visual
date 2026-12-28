@@ -931,6 +931,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerAiSettingsRoutes(app, {
     db,
     disabled: (turnIds) => interviewAgent?.cancelTurns(turnIds),
+    draftsDisabled: () => app.draftRuns.switchedOff(),
     recordAudit,
     keyConfigured: ai.apiKey !== null,
     defaultModel: ai.defaultModel,
