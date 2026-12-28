@@ -2,6 +2,7 @@
 import type { MediaWikiLooked, MediaWikiRun, SiteBatch } from "@c4visual/api-contract";
 import { describe, expect, test } from "vitest";
 import { linksIn } from "../src/jobs/media-wiki";
+import { PageUnread } from "../src/web/site";
 import {
   API,
   type InventedArticle,
@@ -10,7 +11,7 @@ import {
   shows,
 } from "./invented-media-wiki";
 import type { Answer } from "./invented-site";
-import { HOST, world } from "./site-world";
+import { HOST, readHere, world } from "./site-world";
 
 const HOME = `${HOST}/wiki/Hauptseite`;
 const LONG = "Eine Bestellung legt der Einkauf an, und die Leitung gibt sie frei. ".repeat(4);
@@ -643,21 +644,26 @@ describe("pictures over the interface", () => {
   });
 
   test("an article that gets too long with its licences comes without its pictures", async () => {
-    const rows = `<tr><td><img src="/images/a/ab/A.png"></td><td>1</td></tr>`.repeat(8000);
-    const { read } = await picturesWorld([], {
+    // How much is too much is a matter of the reader (`html.test.ts`). Here it says so of the second reading, the one with the pictures.
+    const answer = inventedMediaWiki({
       articles: [
-        {
-          id: 1,
-          title: "Hauptseite",
-          html: `<p>${LONG}</p><table>${rows}</table>`,
-          files: ["A.png"],
-        },
+        { id: 1, title: "Hauptseite", html: `<p>${LONG}</p>${shows("A.png")}`, files: ["A.png"] },
       ],
-      files: [{ name: "A.png", about: { LicenseShortName: "Lizenz ".repeat(14) } }],
+      files: [{ name: "A.png", about: FREE }],
     });
-    const page = await read();
+    const w = await world(answer, {
+      read: async (html, about, signal) => {
+        if (Object.keys(about.pictures).length > 0) throw new PageUnread("too-large");
+        return readHere(html, about, signal);
+      },
+    });
+    const mediaWiki = runOf(lookedOf(await w.look(HOME)));
+    w.batches.length = 0;
+    await w.read({ start: HOME, mediaWiki, pictures: true });
+    const [page] = w.pagesRead();
     expect(page?.text).toContain("Eine Bestellung");
-    expect(page?.lost).toContainEqual({ code: "picture-missing", count: 1 });
+    expect(page?.text).not.toContain("picture:");
+    expect(page?.lost).toEqual([{ code: "picture-missing", count: 1 }]);
   });
 
   test("the look names the hosts of pictures that nobody has allowed", async () => {
