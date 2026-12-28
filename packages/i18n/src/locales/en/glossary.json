@@ -148,6 +148,24 @@
       "term": "Surrogate key"
     }
   },
+  "knowledge": {
+    "container": {
+      "description": "The optional second container that reads files and web pages; without it, knowledge that is there stays readable",
+      "term": "Knowledge container"
+    },
+    "dataDictionary": {
+      "description": "An uploaded list of the tables and columns of one system, never records",
+      "term": "Data dictionary"
+    },
+    "knowledge": {
+      "description": "Everything there is to read about a system: the company's documents, the data dictionary and documentation from outside",
+      "term": "Knowledge"
+    },
+    "knowledgeSource": {
+      "description": "Documentation from outside about one system or module: files or a wiki; it is never called approved",
+      "term": "Knowledge source"
+    }
+  },
   "model": {
     "actor": {
       "description": "Customer, supplier, carrier and other external parties",

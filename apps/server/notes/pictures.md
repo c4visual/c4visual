@@ -30,8 +30,18 @@ allows it. Tidying up (`mode: "unused"`) does not refuse: a later import may bri
 **Uses are read from git each time** (`ModelService.pictureUses`: one `git grep` over the heads of
 `listRefs` and of the archived scenarios, which can be restored; kept until a ref moves), never stored. Heads only: an older version of `main` may still name a
 picture that counts as unused, and the page says so. Any `.md` file counts, wherever it names the
-picture. Another kind of text that shows pictures gives the service one more `PictureUses`, and its own
-`purpose` with a total of its own (`PICTURE_PURPOSES`).
+picture.
+
+**One shelf per purpose** (`PICTURE_PURPOSES`, `PictureShelf`): another kind of text that shows pictures gets a purpose
+with a total and a `PictureUses` of its own. Total, list, removing and allowing look at one purpose, and the routes at
+`document`. Three things hold across all of them, because a content has one row: a picture that any text shows is in use,
+one removed for good is refused for every purpose, and delivery asks for the hash alone. The documents come first: a
+picture stored for something else becomes theirs with the first upload for a document, under their limit, and a later
+upload for something else leaves it with them. So how much documents may store never depends on the other purposes.
+What follows from the one row: a picture removed for good under another purpose is allowed again there, not in the
+documents' list; a document that names another purpose's picture without an upload (a copied address) shows it, but does
+not own it; and a document picture that was tidied up belongs to whatever stores it next. A `PictureUses` over tables reads through
+the `db` it is given, because tidying up asks inside its transaction.
 
 **`uploaded_at` is the last upload** of the content, also when nothing new is stored: a draft in a browser may
 name it since then, so the 30 days start again.
