@@ -1,6 +1,7 @@
 import {
   type CreateKnowledgeSourceRequest,
   type DocumentPicture,
+  isPossiblyOutdated,
   KNOWLEDGE_LEVEL_SIZE,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
@@ -396,7 +397,7 @@ export class KnowledgeSourceService {
     key: string,
     options: { readonly prepared: boolean },
   ): Promise<KnowledgePage> {
-    const { state } = await this.readable(reader, id, options.prepared);
+    const { source, state } = await this.readable(reader, id, options.prepared);
     const [row] = await this.db
       .select()
       .from(knowledgeStatePages)
@@ -404,6 +405,7 @@ export class KnowledgeSourceService {
       .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.key, key)));
     if (row === undefined) throw notFound();
     const { knowledge_pages: page, knowledge_state_pages: place } = row;
+    const dated = { date: page.date, readAt: place.readAt.toISOString() };
     return {
       key,
       title: page.title,
@@ -413,8 +415,8 @@ export class KnowledgeSourceService {
       children: place.children,
       original: page.original,
       version: page.version,
-      date: page.date,
-      readAt: place.readAt.toISOString(),
+      ...dated,
+      outdated: isPossiblyOutdated(source.kind, dated, this.now()),
       lost: [...page.lost],
       links: await this.linked(state.id, page.text),
       pictures: await this.shown(id, page.text, options.prepared),

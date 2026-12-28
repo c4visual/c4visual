@@ -173,6 +173,19 @@ test("a page says of a picture an admin removed for good that it was removed", a
   expect(read.json.pictures).toEqual([{ hash: added.hash, state: "removed" }]);
 });
 
+test("a manual of 2014 brought in today may be out of date at once, a page without an edition not yet", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const original = { kind: "file" as const, file: "handbuch.pdf", page: 1 };
+  await w.prepare(id, [
+    batch([page("a", { original, date: "2014-05-01" }), page("b", { original })]),
+  ]);
+  await w.use(id);
+  const outdated = async (reference: string) =>
+    (await w.call(w.viewer, "GET", `${id}/pages/${pageKey(reference)}`)).json.outdated;
+  expect([await outdated("a"), await outdated("b")]).toEqual([true, false]);
+});
+
 test("readers see what is in use only, and the demo company nothing", async () => {
   const w = await knowledgeWorld(startServer);
   const { id } = await w.source();

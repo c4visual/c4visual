@@ -464,6 +464,8 @@ export const KnowledgePage = z.object({
   version: z.string().nullable(),
   date: z.string().nullable(),
   readAt: IsoDateTime,
+  /** „möglicherweise veraltet“ (`isPossiblyOutdated`): a hint, never a finding. */
+  outdated: z.boolean(),
   lost: z.array(KnowledgeLost),
   /** The pages its text links to (`page:<key>`) that the source has; a link to another one leads nowhere. */
   links: z.array(KnowledgePageKey),

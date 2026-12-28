@@ -70,3 +70,15 @@ before the state.
 
 **Not summed up again:** pages, bytes and picture bytes are counted on the state's row, and the report names 100 unread pages at most: a source may have
 hundreds of thousands of pages.
+
+**A new edition of a file** (`editions.ts`, #663, pure and **not wired in yet**: that follows #661). `matchEdition` says which new page is which old one: by its text where that stands alone, by its title below the same page,
+by its place where as many pages are left on both sides between two neighbours that are found. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's. Nothing is guessed: what
+is not found is new, and its old page is gone. `addressesOf` gives a page the key it had, so a link to it stays right, and never gives an old key to another page. For whoever wires it in:
+
+- **Then the key is no longer the hash of the reference.** `inUse`, `stays` and `duplicate` look pages up by `pageKey(reference)`; they have to use the reference beside the key, which `knowledge_state_pages` does not have yet.
+- **`page:` links in texts** name the key made of the reference. They have to be translated when a page is read, never in the stored text: the text is compared and hashed.
+- **`taken`** holds the keys of the state in use and of every page that is gone, once its address says since when.
+- Hand over one file at a time, pages in the order of the file. The report counts from the answer, not from the keys.
+
+**How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (12 months until each source has its setting; `outdated` of a page) and `knowledgeDateWords`. The words
+stand in `ui:knowledge.date`, never „Stand“.
