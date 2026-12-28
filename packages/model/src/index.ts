@@ -49,6 +49,7 @@ export {
   type StepSequence,
   type StepSequences,
   sequenceOf,
+  stepPerformer,
 } from "./analysis/journey";
 export {
   type ConsumerStatus,
@@ -177,6 +178,15 @@ export {
 } from "./analysis/system-dependents";
 export { systemOf } from "./analysis/system-of";
 export { type TableLoad, tableLoads } from "./analysis/table-loads";
+export {
+  type ProcessBranch,
+  type ProcessBranches,
+  type ProcessStepName,
+  processSteps,
+  type TestCaseCoverage,
+  testCaseCoverage,
+  type UntestedStep,
+} from "./analysis/test-case-coverage";
 export {
   MATURITY_DIMENSIONS,
   MATURITY_LOSS_REASONS,

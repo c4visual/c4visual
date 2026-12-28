@@ -1,5 +1,5 @@
 {
-  "id": "1cd33f8b-7140-4d1b-a94e-45316518aa9a",
+  "id": "d175eb95-178a-486b-af94-31200c4e10cb",
   "prevId": "fcb23949-d6db-4753-8234-e2b21ccbeeab",
   "version": "7",
   "dialect": "postgresql",
@@ -189,7 +189,7 @@
         },
         "ai_budget_calls_purpose": {
           "name": "ai_budget_calls_purpose",
-          "value": "\"ai_budget_calls\".\"purpose\" in ('interview', 'report', 'draft')"
+          "value": "\"ai_budget_calls\".\"purpose\" in ('interview', 'report')"
         },
         "ai_budget_calls_hash": {
           "name": "ai_budget_calls_hash",
@@ -285,20 +285,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "draft_consumed_tokens": {
-          "name": "draft_consumed_tokens",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "draft_reserved_tokens": {
-          "name": "draft_reserved_tokens",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {},
@@ -310,10 +296,6 @@
         "ai_monthly_usage_report": {
           "name": "ai_monthly_usage_report",
           "value": "\"ai_monthly_usage\".\"report_consumed_tokens\" between 0 and 9007199254740991 and \"ai_monthly_usage\".\"report_reserved_tokens\" between 0 and 9007199254740991"
-        },
-        "ai_monthly_usage_draft": {
-          "name": "ai_monthly_usage_draft",
-          "value": "\"ai_monthly_usage\".\"draft_consumed_tokens\" between 0 and 9007199254740991 and \"ai_monthly_usage\".\"draft_reserved_tokens\" between 0 and 9007199254740991"
         },
         "ai_monthly_usage_month": {
           "name": "ai_monthly_usage_month",
@@ -4578,6 +4560,54 @@
           "value": "(\"proposals\".\"source_ref\" is null) = (\"proposals\".\"source_head\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pushed_merges": {
+      "name": "pushed_merges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "pushed_merges_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "head": {
+          "name": "head",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stood_on": {
+          "name": "stood_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pushed_merges_head_key": {
+          "name": "pushed_merges_head_key",
+          "nullsNotDistinct": false,
+          "columns": ["head"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.reader_report_help": {
