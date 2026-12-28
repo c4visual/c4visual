@@ -21,16 +21,57 @@ export async function recordPushedMerges(
 ): Promise<void> {
   if (head === null || !isApprovingRef(ref)) return;
   if (origin !== "git" && proposal === undefined) return;
-  const brought = await models.commitParents(head, old);
-  const merges = [...brought].filter(([, parents]) => parents.length > 1);
+  const merges = mergesIn(await models.commitParents(head, old));
   if (merges.length === 0) return;
-  const origins = await models.trailersBetween(old, head, ORIGIN_TRAILER);
-  const own = new Set(origins.map(({ commit }) => commit));
-  if (merges.every(([commit]) => own.has(commit))) return;
+  const own = await ownCommits(models, old, head);
+  if (merges.every((commit) => own.has(commit))) return;
   await db.insert(pushedMerges).values({ head, stoodOn: old }).onConflictDoNothing();
 }
 
-/** The updates that brought merges made outside the app, in their order. */
+/**
+ * Notes for every branch that holds a merge nobody recorded that nobody knows its side: in an adopted or a restored repository, or after a
+ * crash between a push and its record. Without it a later push that brings such a merge to another branch would be taken for the one that
+ * made it. Once at startup, since from then on every update is recorded.
+ */
+export async function coverUnrecordedMerges(
+  db: Pick<Database, "insert" | "select">,
+  models: Pick<ModelService, "commitParents" | "trailersBetween" | "listBranchHeads">,
+): Promise<void> {
+  const updates = await pushedMergeUpdates(db);
+  const branches = (await models.listBranchHeads()).filter(({ ref }) => isApprovingRef(ref));
+  for (const head of new Set(branches.map((branch) => branch.head))) {
+    const parents = await models.commitParents(head);
+    const recorded = new Set<string>();
+    const open = updates.map(({ to }) => to);
+    for (let at = open.pop(); at !== undefined; at = open.pop()) {
+      const before = parents.get(at);
+      if (before === undefined || recorded.has(at)) continue;
+      recorded.add(at);
+      open.push(...before);
+    }
+    const left = mergesIn(parents).filter((commit) => !recorded.has(commit));
+    if (left.length === 0) continue;
+    const own = await ownCommits(models, null, head);
+    if (left.every((commit) => own.has(commit))) continue;
+    await db.insert(pushedMerges).values({ head, stoodOn: null }).onConflictDoNothing();
+    updates.push({ from: null, to: head });
+  }
+}
+
+const mergesIn = (parents: ReadonlyMap<string, readonly string[]>) =>
+  [...parents].flatMap(([commit, before]) => (before.length > 1 ? [commit] : []));
+
+/** The app's own commits, by their trailer. */
+async function ownCommits(
+  models: Pick<ModelService, "trailersBetween">,
+  from: string | null,
+  to: string,
+): Promise<ReadonlySet<string>> {
+  const origins = await models.trailersBetween(from, to, ORIGIN_TRAILER);
+  return new Set(origins.map(({ commit }) => commit));
+}
+
+/** The recorded updates of `main` and the scenarios, in their order. */
 export async function pushedMergeUpdates(db: Pick<Database, "select">): Promise<RefMove[]> {
   return db
     .select({ from: pushedMerges.stoodOn, to: pushedMerges.head })

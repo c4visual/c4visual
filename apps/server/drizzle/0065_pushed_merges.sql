@@ -5,8 +5,8 @@ CREATE TABLE "pushed_merges" (
 	CONSTRAINT "pushed_merges_head_key" UNIQUE("head")
 );
 --> statement-breakpoint
--- The updates of main and the scenarios the audit log still holds that may have brought a merge made outside the app: pushes, and
--- merges of proposals, whose branches can be pushed. Of two updates to one commit the first counts. No person and no time.
+-- The updates of main and the scenarios the audit log still holds, in their order, as the history of a document read them until now. All
+-- of them: the log does not say which one brought a merge. Of two updates to one commit the first counts. No person and no time.
 INSERT INTO "pushed_merges" ("head", "stood_on")
 SELECT "new_commit", "old_commit"
 FROM (
@@ -15,7 +15,6 @@ FROM (
 	WHERE "type" = 'ref-update'
 		AND "new_commit" IS NOT NULL
 		AND ("ref" = 'main' OR "ref" LIKE 'scenario/%')
-		AND ("origin" = 'git' OR "details"->>'proposal' IS NOT NULL)
 	ORDER BY "new_commit", "id"
 ) AS "updates"
 ORDER BY "id";

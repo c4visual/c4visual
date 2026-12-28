@@ -993,9 +993,9 @@ export const documentChangeOrigins = pgTable(
 export const pushedMerges = pgTable("pushed_merges", {
   /** The order of the updates: of two that brought one merge the first counts. */
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  /** The commit the update moved the ref to: such a merge, or a commit that contains it. */
+  /** The commit the update moved the ref to: such a merge, or a commit that contains it. The migration took over every update. */
   head: text("head").notNull().unique("pushed_merges_head_key"),
-  /** The commit the ref stood on before; `null`: the update created it. */
+  /** The commit the ref stood on before; `null`: the update created it, or nobody recorded what brought its merges. */
   stoodOn: text("stood_on"),
 });
 

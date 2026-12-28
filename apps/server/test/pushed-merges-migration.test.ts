@@ -18,7 +18,7 @@ afterAll(async () => {
 
 const commit = (n: number) => n.toString(16).padStart(40, "0");
 
-test("the migration takes over the pushes and the merges of proposals on `main` and the scenarios", async () => {
+test("the migration takes over every update of `main` and the scenarios, the first of each commit", async () => {
   const { db } = database;
   const actor = { userId: crypto.randomUUID(), tokenId: null, transport: "git" } as const;
   const update = { type: "ref-update", actor, origin: "git", ref: "main", paths: [] } as const;
@@ -28,9 +28,9 @@ test("the migration takes over the pushes and the merges of proposals on `main` 
     // The same commit on a second branch: the first counts.
     { ...update, ref: "scenario/erp-2027", old: commit(9), new: commit(3) },
     { ...update, origin: "merge", proposal: 7, old: commit(3), new: commit(2) },
-    // The app's own writes, a proposal's branch, a deleted branch.
     { ...update, origin: "editor", old: commit(2), new: commit(4) },
     { ...update, origin: "merge", ref: "scenario/erp-2027", old: commit(3), new: commit(5) },
+    // A proposal's branch, a deleted branch.
     { ...update, ref: "proposal/7", old: commit(1), new: commit(6) },
     { ...update, ref: "scenario/erp-2027", old: commit(5), new: null },
   ];
@@ -42,5 +42,7 @@ test("the migration takes over the pushes and the merges of proposals on `main` 
     { from: null, to: commit(9) },
     { from: commit(1), to: commit(3) },
     { from: commit(3), to: commit(2) },
+    { from: commit(2), to: commit(4) },
+    { from: commit(3), to: commit(5) },
   ]);
 });

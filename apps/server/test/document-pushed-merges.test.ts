@@ -184,4 +184,46 @@ test("only an update that brings a merge made outside the app leaves a row, with
     { ref: own.ref, parent: branch, merge: 0, files: { [OTHER]: "5.\n" }, author: LOCAL },
   ]);
   expect(await recorded()).toHaveLength(1);
+  await s.app.models.recordCrashedMerge({
+    ref: "main",
+    commit: await headOf(s, own.ref),
+    old: head,
+    paths: [TEXT],
+    proposal: own.number,
+    actor: null,
+  });
+  expect((await recorded()).slice(1)).toEqual([
+    { id: expect.any(Number), head: await headOf(s, own.ref), stoodOn: head },
+  ]);
+});
+
+test("a merge nobody recorded is not taken for that of a later push to another branch", async () => {
+  const s = await start();
+  const first = await headOf(s, "main");
+  await scenario(s);
+  const mine = await commit(s, "main", { [TEXT]: "Eins.\n" });
+  // `git pull` and push, before the app was there or while it crashed.
+  const [, unknown] = (await writeCommits(s.repoPath, [
+    { ref: null, parent: first, files: { [OTHER]: "Lokal.\n" }, author: LOCAL },
+    { ref: "main", parent: 0, merge: mine, files: { [TEXT]: "Eins.\n" }, author: LOCAL },
+  ])) as [string, string];
+  await s.app.documentApprovals.sweepAtStart();
+  const rows = () =>
+    s.db
+      .select({ head: pushedMerges.head, stoodOn: pushedMerges.stoodOn })
+      .from(pushedMerges)
+      .orderBy(pushedMerges.id);
+  expect(await rows()).toEqual([{ head: unknown, stoodOn: null }]);
+  const next = await commit(s, "main", { [TEXT]: "Zwei.\n" });
+  await push(s, SCENARIO, [
+    { ref: SCENARIO, parent: first, merge: next, files: { [TEXT]: "Zwei.\n" }, author: LOCAL },
+  ]);
+  s.app.documentApprovals.histories.clear();
+  const { versions, complete } = await versionsAt(s);
+  expect(versions.map(({ commit }) => commit)).toEqual([next, mine, first]);
+  expect(complete).toBe(true);
+  // Known now: the next start adds nothing.
+  const before = await rows();
+  await s.app.documentApprovals.sweepAtStart();
+  expect(await rows()).toEqual(before);
 });

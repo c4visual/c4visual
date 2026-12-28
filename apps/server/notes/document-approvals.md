@@ -68,8 +68,9 @@ the parent the text came from as it is, and `complete` is false when a side with
 **`pushed_merges`** (#650) holds the updates of `main` and the scenarios that brought a merge without the app's trailer, with a push or with a proposal
 whose branch was pushed: the commit the ref moved to and the one it stood on. It outlives the audit log (`C4V_AUDIT_RETENTION_DAYS`), so
 it says neither who nor when, and nothing else may be added to it. `refUpdated` writes it before a history of the new head is read, also
-where there is no document yet. Migration 0065 filled it from the audit log, without a look at git: rows of updates without a merge
-say nothing.
+where there is no document yet. Of two rows that contain a merge the first counts. So `coverUnrecordedMerges` closes at every start what is there
+without a row (an adopted repository, a crash): a row without `stood_on`, or a later push that brings such a merge to another
+branch would be taken for the one that made it. Migration 0065 took over every update of the audit log, since SQL cannot see the merges.
 
 **`documentChanges`** walks that line from two `git log`s, the text's file and the declaring file. `DocumentReader`
 reads a page of versions with two git processes and compiles the declaring file alone; the last 1000 texts of such

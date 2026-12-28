@@ -28,7 +28,7 @@ import {
   formerly,
   namesInProposal,
 } from "./other-branch.ts";
-import { recordPushedMerges } from "./pushed-merges.ts";
+import { coverUnrecordedMerges, recordPushedMerges } from "./pushed-merges.ts";
 import {
   type ApprovalRow,
   bestApproval,
@@ -711,6 +711,11 @@ export class DocumentApprovals {
   async sweepAtStart(): Promise<void> {
     const main = await this.models().resolve("main");
     if (main !== null) this.histories.mainAt(main);
+    try {
+      await coverUnrecordedMerges(this.db, this.models());
+    } catch (error) {
+      this.log.error({ err: error }, "pushed merges not recorded");
+    }
     await this.sweeper.atStart();
   }
 
