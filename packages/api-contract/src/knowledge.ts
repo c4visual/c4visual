@@ -69,6 +69,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "recognised-text",
   /** The file does not say which letter is which. */
   "unreadable-text",
+  "strikethrough",
+  "button",
   "link",
   "picture-type",
   "picture-too-large",
@@ -420,7 +422,7 @@ export type KnowledgeSourcesResponse = z.infer<typeof KnowledgeSourcesResponse>;
 
 export const KnowledgeSourceParams = z.strictObject({ id: z.uuid() });
 
-/** A page's address in its source: made of its reference, so it stays the same from reading to reading. */
+/** A page's address in its source: given once and kept, also when the page stands somewhere else in the next edition of its file. */
 export const KnowledgePageKey = z.string().regex(/^[0-9a-f]{32}$/, "Expected a page's key");
 
 export type KnowledgePageKey = z.infer<typeof KnowledgePageKey>;
@@ -483,9 +485,14 @@ export const KnowledgePage = z.object({
   version: z.string().nullable(),
   date: z.string().nullable(),
   readAt: IsoDateTime,
+  /** „möglicherweise veraltet“ (`isPossiblyOutdated`): a hint, never a finding. */
+  outdated: z.boolean(),
   lost: z.array(KnowledgeLost),
-  /** The pages its text links to (`page:<key>`) that the source has; a link to another one leads nowhere. */
-  links: z.array(KnowledgePageKey),
+  /**
+   * Where the links in its text lead: `page` is what stands in the text (`page:<32 digits>`), which names a place in the same state, `key` the address of the
+   * page there. A link that is not named here leads nowhere.
+   */
+  links: z.array(z.object({ page: KnowledgePageKey, key: KnowledgePageKey })),
   /** The pictures its text names, with their address below the source, or why one is not shown. */
   pictures: z.array(DocumentPicture),
 });

@@ -567,6 +567,11 @@ export {
   UseKnowledgeStateRequest,
 } from "./knowledge";
 export {
+  isPossiblyOutdated,
+  KNOWLEDGE_OUTDATED_MONTHS,
+  knowledgeDateWords,
+} from "./knowledge-age";
+export {
   KNOWLEDGE_CONTAINER_STATES,
   KNOWLEDGE_JOB_REASONS,
   KNOWLEDGE_JOB_STATUSES,

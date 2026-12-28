@@ -116,7 +116,7 @@ packages/mcp ──► packages/api-contract   (the draft tools' zod schemas, AD
 | `packages/views` | View graphs, deterministic ELK layout, the Architektur tables and their CSV | model; engine in tests only |
 | `packages/diagram-ui` | React Flow rendering, bpmn-js wrappers, the theme (tokens, fonts) | views, model, i18n |
 | `packages/workspace` | Workspace files in a folder or git (plumbing, refs, CAS); Node only | — |
-| `packages/import` | The spreadsheet import, the Word and PDF readers; Node only, never in the browser | api-contract, model, i18n |
+| `packages/import` | The spreadsheet import, the Word, PDF and HTML readers; Node only, never in the browser | api-contract, model, i18n, markdown |
 | `packages/mcp` | MCP tool definitions, transport-agnostic | engine, model, i18n, diagnostic-text, api-contract, context-pack; views in tests only |
 | `packages/api-contract` | zod schemas for web ↔ server and the MCP draft tools | model |
 | `packages/diagnostic-text` | The one diagnostic message renderer | model, i18n |

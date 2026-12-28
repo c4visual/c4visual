@@ -268,21 +268,31 @@ async function render(dir, overlay) {
   }
 }
 
-/** kubeconform, strict, against the schemas of the cluster's Kubernetes version. */
+/** Whether kubeconform could not get its schemas from the internet, and found nothing else wrong. */
+export const lacksSchemas = (output) =>
+  /failed downloading schema/.test(output) && /\bInvalid: 0\b/.test(output);
+
+/** How long to wait before asking for the schemas once more. */
+const SCHEMAS_AGAIN_MS = 20_000;
+
+/** kubeconform, strict, against the schemas of the cluster's Kubernetes version. It writes what it finds to its normal output. */
 async function validate(manifests, what) {
-  const output = await docker(
-    [
-      "run",
-      "--rm",
-      "--interactive",
-      toolImage("kubeconform"),
-      "-strict",
-      "-summary",
-      "-kubernetes-version",
-      KUBERNETES_VERSION,
-    ],
-    { input: manifests },
-  );
+  const args = [
+    ...["run", "--rm", "--interactive", toolImage("kubeconform")],
+    ...["-strict", "-summary", "-kubernetes-version", KUBERNETES_VERSION],
+  ];
+  const conform = () =>
+    docker(args, { input: manifests }).catch((error) => {
+      if (!error.stdout) throw error;
+      return error.stdout;
+    });
+  let output = await conform();
+  if (lacksSchemas(output)) {
+    process.stdout.write(output);
+    console.log("The schemas could not be downloaded; trying once more.");
+    await new Promise((resolve) => setTimeout(resolve, SCHEMAS_AGAIN_MS));
+    output = await conform();
+  }
   process.stdout.write(output);
   check(
     /\bInvalid: 0, Errors: 0\b/.test(output),

@@ -220,6 +220,22 @@ test("the name of a source leads to its pages once it has some, a prepared state
   );
 });
 
+test("a source with content keeps its kind", async () => {
+  const { user, unmount } = await open(server([source()]));
+  const edit = { name: "Wissensquelle „Hersteller-Wiki“ bearbeiten" };
+  await user.click(within(await panel()).getByRole("button", edit));
+  const kind = within(await screen.findByRole("dialog")).getByLabelText<HTMLSelectElement>("Art");
+  expect(kind.disabled).toBe(true);
+  expect(kind.getAttribute("aria-describedby")).toBe(
+    screen.getByText("Bleibt, solange die Quelle Inhalt hat.").id,
+  );
+  unmount();
+  const empty = await open(server([source({ live: null })]));
+  await empty.user.click(within(await panel()).getByRole("button", edit));
+  const free = within(await screen.findByRole("dialog")).getByLabelText<HTMLSelectElement>("Art");
+  expect(free.disabled).toBe(false);
+});
+
 test("without a source readers see nothing, and an Expert that new content waits for the container", async () => {
   const reader = await open(server([]), "viewer");
   expect(screen.queryByRole("region", { name: "Wissensquellen" })).toBeNull();

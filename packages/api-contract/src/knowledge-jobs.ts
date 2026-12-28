@@ -81,7 +81,7 @@ const fileBytes = z
   .positive()
   .max(1024 ** 3);
 
-/** A file somebody uploads, on its way through the server into a process of its own in the container. */
+/** A file somebody uploads, on its way through the server into a process of its own in the container. Each reader may have fields of its own. */
 export const FileJobParameters = z.discriminatedUnion("reader", [
   z.strictObject({ reader: z.literal("probe"), bytes: fileBytes }),
   z.strictObject({

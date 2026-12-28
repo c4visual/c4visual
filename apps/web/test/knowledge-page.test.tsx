@@ -69,6 +69,7 @@ const page = (digit: string, over: Partial<KnowledgePage> = {}): KnowledgePage =
   version: null,
   date: null,
   readAt: AT,
+  outdated: false,
   lost: [],
   links: [],
   pictures: [],
@@ -205,6 +206,7 @@ test("a page of a file names its edition and its place, and is no excerpt while 
   expect(fact("Original")).toBe("handbuch.pdf, Seite 12");
   expect(fact("Datum")).toBe("Ausgabe unbekannt, eingelesen am 03.11.2026");
   expect(about().textContent).not.toContain("Auszug");
+  expect(about().textContent).not.toContain("veraltet");
   expect(about().textContent).not.toContain("Standard des Herstellers");
   expect(screen.queryByRole("link", { name: /^Zum Original/ })).toBeNull();
 });
@@ -217,19 +219,21 @@ test("an old edition says of when it is", async () => {
         page("a", {
           original: { kind: "file", file: "schulung.pptx", slide: 3 },
           date: "2014-05-01",
+          outdated: true,
         }),
       ],
     }),
   );
   expect(fact("Datum")).toBe("Ausgabe 01.05.2014, eingelesen am 03.11.2026");
   expect(fact("Original")).toBe("schulung.pptx, Folie 3");
+  expect(about().textContent).toContain("Möglicherweise veraltet.");
 });
 
 test("links between pages stay in the app, one to a page that is not there is text, and nothing foreign runs or loads", async () => {
   const hash = "f".repeat(64);
   const url = `${API}/pictures/${hash}`;
   const text = [
-    `[Other](page:${key("b")}) and [Lost](page:${key("c")}).`,
+    `[Other](page:${key("e")}) and [Lost](page:${key("c")}).`,
     "<script>alert(1)</script> <img src=x onerror=alert(1)>",
     "[Outside](https://elsewhere.example.com/x) [Bad](javascript:alert(1))",
     `![Mask](picture:${hash}) ![Gone](picture:${"e".repeat(64)}) ![Far](https://elsewhere.example.com/x.png)`,
@@ -238,7 +242,8 @@ test("links between pages stay in the app, one to a page that is not there is te
     pages: [
       page("a", {
         text,
-        links: [key("b")],
+        // The text names the place where the page stands today, and the link leads to its address.
+        links: [{ page: key("e"), key: key("b") }],
         pictures: [
           { hash, state: "stored", url, type: "image/png", width: 40, height: 30 },
           { hash: "e".repeat(64), state: "removed" },
