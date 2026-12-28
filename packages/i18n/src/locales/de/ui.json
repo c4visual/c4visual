@@ -348,6 +348,9 @@
       "disable": "Deaktivieren",
       "disableDescription": "Neue KI-Aufrufe werden verhindert. Der gültige Entwurf bleibt erhalten; bestehende Vorschläge und die zugehörigen Kommentarrechte bleiben unverändert.",
       "disableTitle": "KI-Assistent deaktivieren?",
+      "draftLimitsHint": "Ein Entwurf ist ein Modellaufruf mit den hochgeladenen Dateien. Eine PDF-Seite zählt je nach Inhalt etwa 2.000 bis 4.500 Tokens. Die Monatsgrenze der Entwürfe gilt innerhalb der Monatsgrenze oben.",
+      "draftMonthlyLimit": "Monatsgrenze Entwürfe · Tokens",
+      "draftUsed": "Entwürfe in diesem Monat · Tokens",
       "enable": "KI-Assistent aktivieren",
       "enabledState": {
         "off": "Ausgeschaltet",
@@ -367,6 +370,8 @@
         "activeInactivityDays": "Begonnene Interviews: Ablauf nach Inaktivität · Tage",
         "cancelledCleanupDays": "Abgebrochene Interviews: Löschung nach · Tagen",
         "closedProposalTranscriptDays": "Gespräch nach Abschluss des Vorschlags · Tage",
+        "draftMonthlyTokenLimit": "Monatsgrenze Entwürfe · Tokens",
+        "draftTokenLimit": "Grenze je Entwurf · Tokens",
         "expiredCleanupDays": "Abgelaufene Interviews: Löschung nach · Tagen",
         "interviewTokenLimit": "Grenze je Interview · Tokens",
         "invitationExpiryDays": "Unbegonnene Einladung · Tage",
@@ -428,7 +433,19 @@
       "subtitle": "Einstellungen, Datenhinweis und Nutzung",
       "title": "KI-Assistent",
       "usage": "Nutzung",
-      "usageHint": "Ausstehende Aufrufe und unbekannter Verbrauch bleiben angerechnet. Diese Token-Zähler sind keine Zusage über die Abrechnung des Anbieters."
+      "usageHint": "Ausstehende Aufrufe und unbekannter Verbrauch bleiben angerechnet. Diese Token-Zähler sind keine Zusage über die Abrechnung des Anbieters.",
+      "uses": {
+        "documentDraftsEnabled": {
+          "hint": "Arbeitsanweisungen und Testfälle aus hochgeladenen Dateien und dem Modell entwerfen oder überarbeiten.",
+          "label": "Dokumente mit KI entwerfen"
+        },
+        "mainOff": "Erst möglich, wenn der KI-Assistent aktiviert ist.",
+        "processDraftsEnabled": {
+          "hint": "Im Interview einen Prozess aus den Anleitungen einer Abteilung entwerfen.",
+          "label": "Prozesse aus Anleitungen entwerfen"
+        },
+        "title": "Einzelne KI-Funktionen"
+      }
     },
     "allTokens": {
       "alreadyRemoved": "Token „{{name}}“ von {{owner}} war schon entfernt.",

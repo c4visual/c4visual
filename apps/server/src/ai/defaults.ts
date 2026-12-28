@@ -1,4 +1,5 @@
 import {
+  AI_DRAFT_TOKEN_DEFAULTS,
   AI_REPORT_TOKEN_DEFAULTS,
   type AiRecommendedModel,
   type AiSettings,
@@ -53,5 +54,9 @@ export function defaultAiSettings(model: string = DEFAULT_AI_MODEL): AiSettings 
     },
     // Value stream reports (ADR-0045): sized from the demo company's value streams.
     ...AI_REPORT_TOKEN_DEFAULTS,
+    // Each use with a switch of its own is off until an admin turns it on (#577, #579).
+    documentDraftsEnabled: false,
+    processDraftsEnabled: false,
+    ...AI_DRAFT_TOKEN_DEFAULTS,
   };
 }

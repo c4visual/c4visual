@@ -31,6 +31,23 @@ export const AI_REPORT_TOKEN_DEFAULTS = {
   reportTokenLimit: 200_000,
   reportMonthlyTokenLimit: 5_000_000,
 } as const;
+/**
+ * The AI uses with a switch of their own below the main one (#577, #579): off until an admin turns
+ * them on, also in a settings row saved before they existed. `documentDraftsEnabled`: draft or
+ * revise a document and draft test cases; `processDraftsEnabled`: draft a process from instructions.
+ */
+export const AI_USE_SWITCHES = ["documentDraftsEnabled", "processDraftsEnabled"] as const;
+export type AiUseSwitch = (typeof AI_USE_SWITCHES)[number];
+/**
+ * The token limits of document and test case drafts (#577, #578): per draft and per UTC month for
+ * all drafts together. The provider reads a PDF page as at most 1,568 image tokens and 1,500 to
+ * 3,000 text tokens, so a draft has room for about 55 dense pages or 120 slides beside its output
+ * allowance; a month holds 33 drafts of that size.
+ */
+export const AI_DRAFT_TOKEN_DEFAULTS = {
+  draftTokenLimit: 300_000,
+  draftMonthlyTokenLimit: 10_000_000,
+} as const;
 const tokenLimit = z.int().min(1).max(1_000_000_000);
 const AI_SETTINGS_FIELDS = {
   enabled: z.boolean(),
@@ -46,6 +63,14 @@ const AI_SETTINGS_FIELDS = {
   reportTokenLimit: tokenLimit,
   /** Tokens all value stream reports of a UTC month may use together, within the monthly limit. */
   reportMonthlyTokenLimit: tokenLimit,
+  /** „Dokumente mit KI entwerfen“; counts only while `enabled` is on, too. */
+  documentDraftsEnabled: z.boolean(),
+  /** „Prozesse aus Anleitungen entwerfen“; counts only while `enabled` is on, too. */
+  processDraftsEnabled: z.boolean(),
+  /** Tokens one draft of a document or of test cases may use. */
+  draftTokenLimit: tokenLimit,
+  /** Tokens all such drafts of a UTC month may use together, within the monthly limit. */
+  draftMonthlyTokenLimit: tokenLimit,
 };
 const fitsLimits = (value: {
   readonly maxOutputTokens: number;
@@ -55,18 +80,22 @@ const fitsLimits = (value: {
   value.maxOutputTokens <= value.interviewTokenLimit &&
   value.maxOutputTokens <= value.monthlyTokenLimit;
 const FITS_LIMITS = { message: "Output allowance must fit both token limits" };
-/** The stored settings: a row saved before the reports existed reads their limits as defaults. */
+/** The stored settings: a row saved before a field existed reads its default, a switch as off. */
 export const AiSettings = z
   .strictObject({
     ...AI_SETTINGS_FIELDS,
     reportTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
     reportMonthlyTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
+    documentDraftsEnabled: z.boolean().default(false),
+    processDraftsEnabled: z.boolean().default(false),
+    draftTokenLimit: tokenLimit.default(AI_DRAFT_TOKEN_DEFAULTS.draftTokenLimit),
+    draftMonthlyTokenLimit: tokenLimit.default(AI_DRAFT_TOKEN_DEFAULTS.draftMonthlyTokenLimit),
   })
   .refine(fitsLimits, FITS_LIMITS);
 export type AiSettings = z.infer<typeof AiSettings>;
 /**
- * All settings are replaced together; a missing or unknown field is rejected, the report limits
- * included (#423: an older page's save would otherwise reset them to the defaults).
+ * All settings are replaced together; a missing or unknown field is rejected, also one that a
+ * stored row may lack (#423: an older page's save would otherwise reset it to its default).
  */
 export const UpdateAiSettingsRequest = z
   .strictObject(AI_SETTINGS_FIELDS)
@@ -83,6 +112,9 @@ export const AiMonthlyUsage = z.object({
   /** Of these, the value stream reports' (ADR-0045); left out by an older server. */
   reportConsumedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   reportReservedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /** Of these, the document and test case drafts'; left out by an older server. */
+  draftConsumedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  draftReservedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 });
 export type AiMonthlyUsage = z.infer<typeof AiMonthlyUsage>;
 export const AI_DATA_NOTICE_FIELDS = [

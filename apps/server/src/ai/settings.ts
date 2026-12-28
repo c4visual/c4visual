@@ -2,6 +2,7 @@ import {
   AI_DATA_NOTICE_FIELDS,
   AiSettings,
   type AiSettingsResponse,
+  type AiUses,
   INTERVIEW_NOTICE_VERSION,
 } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
@@ -27,6 +28,15 @@ export async function readAiSettings(db: Database, defaultModel?: string): Promi
   return AiSettings.parse(row?.settings);
 }
 
+/** Which AI uses with a switch of their own are on: never while the main switch or the key is missing. */
+export function aiUses(settings: AiSettings, keyConfigured: boolean): AiUses {
+  const available = settings.enabled && keyConfigured;
+  return {
+    documentDrafts: available && settings.documentDraftsEnabled,
+    processDrafts: available && settings.processDraftsEnabled,
+  };
+}
+
 export async function describeAiSettings(
   db: Database,
   keyConfigured: boolean,
@@ -41,6 +51,8 @@ export async function describeAiSettings(
       reservedTokens: aiMonthlyUsage.reservedTokens,
       reportConsumedTokens: aiMonthlyUsage.reportConsumedTokens,
       reportReservedTokens: aiMonthlyUsage.reportReservedTokens,
+      draftConsumedTokens: aiMonthlyUsage.draftConsumedTokens,
+      draftReservedTokens: aiMonthlyUsage.draftReservedTokens,
     })
     .from(aiMonthlyUsage)
     .where(eq(aiMonthlyUsage.month, month));
@@ -60,6 +72,8 @@ export async function describeAiSettings(
       reservedTokens: usage?.reservedTokens ?? 0,
       reportConsumedTokens: usage?.reportConsumedTokens ?? 0,
       reportReservedTokens: usage?.reportReservedTokens ?? 0,
+      draftConsumedTokens: usage?.draftConsumedTokens ?? 0,
+      draftReservedTokens: usage?.draftReservedTokens ?? 0,
     },
     dataNotice: {
       version: INTERVIEW_NOTICE_VERSION,

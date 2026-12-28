@@ -34,6 +34,10 @@ const SETTINGS: AiSettingsResponse = {
     monthlyTokenLimit: 2_000_000,
     reportTokenLimit: 200_000,
     reportMonthlyTokenLimit: 5_000_000,
+    documentDraftsEnabled: false,
+    processDraftsEnabled: false,
+    draftTokenLimit: 300000,
+    draftMonthlyTokenLimit: 10000000,
     maxOutputTokens: 8192,
     retention: {
       invitationExpiryDays: 14,

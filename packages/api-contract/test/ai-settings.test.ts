@@ -46,12 +46,23 @@ describe("AI configuration contract", () => {
     expect(ROUTES.updateAiSettings.request.body).toBe(UpdateAiSettingsRequest);
     expect(AiSettings.safeParse(settings).success).toBe(true);
   });
-  test("a save names the report limits; only a stored row reads them as defaults (#423)", () => {
-    const limits = { reportTokenLimit: 300_000, reportMonthlyTokenLimit: 500_000 };
+  test("a save names every field; only a stored row reads the newer ones as defaults, a use as off (#423, #577)", () => {
+    const limits = {
+      reportTokenLimit: 300_000,
+      reportMonthlyTokenLimit: 500_000,
+      documentDraftsEnabled: true,
+      processDraftsEnabled: true,
+      draftTokenLimit: 400_000,
+      draftMonthlyTokenLimit: 600_000,
+    };
     expect(UpdateAiSettingsRequest.safeParse(settings).success).toBe(false);
     expect(UpdateAiSettingsRequest.safeParse({ ...settings, reportTokenLimit: 1 }).success).toBe(
       false,
     );
+    for (const field of Object.keys(limits)) {
+      const { [field as keyof typeof limits]: _, ...older } = limits;
+      expect(UpdateAiSettingsRequest.safeParse({ ...settings, ...older }).success).toBe(false);
+    }
     expect(UpdateAiSettingsRequest.parse({ ...settings, ...limits })).toEqual({
       ...settings,
       ...limits,
@@ -59,6 +70,10 @@ describe("AI configuration contract", () => {
     expect(AiSettings.parse(settings)).toMatchObject({
       reportTokenLimit: 200_000,
       reportMonthlyTokenLimit: 5_000_000,
+      documentDraftsEnabled: false,
+      processDraftsEnabled: false,
+      draftTokenLimit: 300_000,
+      draftMonthlyTokenLimit: 10_000_000,
     });
     expect(
       UpdateAiSettingsRequest.safeParse({ ...settings, ...limits, interviewTokenLimit: 10 })

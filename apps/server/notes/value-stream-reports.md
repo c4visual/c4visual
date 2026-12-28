@@ -17,7 +17,7 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   two processes the unique index keeps the first, the second answers it as `cached`.
 - **Order of refusals, nothing sent before them:** `ref_not_found` (no `main`),
   `element_not_found` (no such value stream on `main`), the stored report, `ai_unavailable` (off,
-  no key), `ai_budget_exhausted` from `blocked()` (the lower bound `budgetReservation(0,
+  no key), `ai_budget_exhausted` from `blocked()` (`blockedBudget` in `ai/budget-state.ts`: the lower bound `budgetReservation(0,
   maxOutputTokens)` against the per-report, the reports' month and the install's month, from the
   database alone). Then the count request (it sends the context) and the locked reservation
   (`reserveBudgetCall` with `purpose: "report"`, the report's id as the accounting id). A refusal

@@ -1254,11 +1254,18 @@ export const aiMonthlyUsage = pgTable(
     /** Of the two above, the value stream reports' (ADR-0045), checked against their own limit. */
     reportConsumedTokens: bigint("report_consumed_tokens", { mode: "number" }).notNull().default(0),
     reportReservedTokens: bigint("report_reserved_tokens", { mode: "number" }).notNull().default(0),
+    /** Of the first two, the document and test case drafts' (#577), against their own limit. */
+    draftConsumedTokens: bigint("draft_consumed_tokens", { mode: "number" }).notNull().default(0),
+    draftReservedTokens: bigint("draft_reserved_tokens", { mode: "number" }).notNull().default(0),
   },
   (table) => [
     check(
       "ai_monthly_usage_report",
       sql`${table.reportConsumedTokens} between 0 and 9007199254740991 and ${table.reportReservedTokens} between 0 and 9007199254740991`,
+    ),
+    check(
+      "ai_monthly_usage_draft",
+      sql`${table.draftConsumedTokens} between 0 and 9007199254740991 and ${table.draftReservedTokens} between 0 and 9007199254740991`,
     ),
     check("ai_monthly_usage_month", sql`${table.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("ai_monthly_usage_consumed", sql`${table.consumedTokens} between 0 and 9007199254740991`),
@@ -1267,8 +1274,9 @@ export const aiMonthlyUsage = pgTable(
 );
 
 /**
- * Internal stable accounting ids: an interview's session UUID, or a value stream report's id
- * (ADR-0045, `ai_budget_calls.purpose` `report`). Not an authorization grant.
+ * Internal stable accounting ids: an interview's session UUID, a value stream report's id
+ * (ADR-0045, `ai_budget_calls.purpose` `report`) or a draft's id (#577, `draft`). Not an
+ * authorization grant.
  */
 export const aiInterviewUsage = pgTable(
   "ai_interview_usage",
@@ -1288,6 +1296,8 @@ export const aiInterviewUsage = pgTable(
     ),
   ],
 );
+/** An interview turn, a value stream report (ADR-0045), a draft of a document or test cases (#577). */
+export const AI_BUDGET_PURPOSES = ["interview", "report", "draft"] as const;
 /** Immutable request identity/policy and durable accounting, never prompts, transcripts, credentials or prices. */
 export const aiBudgetCalls = pgTable(
   "ai_budget_calls",
@@ -1300,10 +1310,8 @@ export const aiBudgetCalls = pgTable(
       .notNull()
       .references(() => aiMonthlyUsage.month),
     model: text("model").notNull(),
-    /** What the call is for: an interview turn, or a value stream report (ADR-0045). */
-    purpose: text("purpose", { enum: ["interview", "report"] })
-      .notNull()
-      .default("interview"),
+    /** What the call is for: see `BudgetPurpose` in `ai/budget.ts`. */
+    purpose: text("purpose", { enum: AI_BUDGET_PURPOSES }).notNull().default("interview"),
     requestHash: text("request_hash").notNull(),
     estimatedInputTokens: bigint("estimated_input_tokens", { mode: "number" }).notNull(),
     maximumOutputTokens: integer("maximum_output_tokens").notNull(),
@@ -1324,7 +1332,7 @@ export const aiBudgetCalls = pgTable(
     // An interview's largest counted input (the budget state) is one index lookup, no scan.
     index("ai_budget_calls_interview_input").on(table.interviewId, table.estimatedInputTokens),
     check("ai_budget_calls_state", sql`${table.state} in ('reserved', 'unknown', 'settled')`),
-    check("ai_budget_calls_purpose", sql`${table.purpose} in ('interview', 'report')`),
+    check("ai_budget_calls_purpose", sql`${table.purpose} in (${sqlList(AI_BUDGET_PURPOSES)})`),
     check("ai_budget_calls_hash", sql`${table.requestHash} ~ '^[0-9a-f]{64}$'`),
     check(
       "ai_budget_calls_numbers",

@@ -348,6 +348,9 @@
       "disable": "Disable",
       "disableDescription": "New AI calls will be prevented. The valid draft is retained; existing proposals and their comment rights remain unchanged.",
       "disableTitle": "Disable AI assistant?",
+      "draftLimitsHint": "A draft is one model call with the uploaded files. A PDF page counts about 2,000 to 4,500 tokens, depending on its content. The drafts' monthly limit applies within the monthly limit above.",
+      "draftMonthlyLimit": "Monthly limit of drafts · tokens",
+      "draftUsed": "Drafts this month · tokens",
       "enable": "Enable AI assistant",
       "enabledState": {
         "off": "Off",
@@ -367,6 +370,8 @@
         "activeInactivityDays": "Started interviews: inactivity expiry · days",
         "cancelledCleanupDays": "Cancelled interviews: delete after · days",
         "closedProposalTranscriptDays": "Conversation after proposal closure · days",
+        "draftMonthlyTokenLimit": "Monthly limit of drafts · tokens",
+        "draftTokenLimit": "Per draft · tokens",
         "expiredCleanupDays": "Expired interviews: delete after · days",
         "interviewTokenLimit": "Per-interview limit · tokens",
         "invitationExpiryDays": "Unstarted invitation · days",
@@ -428,7 +433,19 @@
       "subtitle": "Settings, data notice and usage",
       "title": "AI assistant",
       "usage": "Usage",
-      "usageHint": "Pending calls and unknown usage remain accounted for. These token counters do not guarantee provider billing."
+      "usageHint": "Pending calls and unknown usage remain accounted for. These token counters do not guarantee provider billing.",
+      "uses": {
+        "documentDraftsEnabled": {
+          "hint": "Draft or revise work instructions and test cases from uploaded files and the model.",
+          "label": "Draft documents with AI"
+        },
+        "mainOff": "Available once the AI assistant is enabled.",
+        "processDraftsEnabled": {
+          "hint": "Draft a process from a department's instructions in the interview.",
+          "label": "Draft processes from instructions"
+        },
+        "title": "Single AI functions"
+      }
     },
     "allTokens": {
       "alreadyRemoved": "Token “{{name}}” of {{owner}} was already removed.",

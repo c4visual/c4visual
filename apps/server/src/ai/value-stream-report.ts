@@ -33,7 +33,6 @@ import type { RenamedKeys, ValueStreamKey } from "@c4visual/model";
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
-  aiMonthlyUsage,
   interviews,
   proposals,
   users,
@@ -46,8 +45,9 @@ import { ApiProblem } from "../errors.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import { keyRenamedSince } from "../model/renamed-since.ts";
 import { type AuditActor, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
-import { budgetReservation, runBudgetedCall } from "./budget.ts";
+import { runBudgetedCall } from "./budget.ts";
 import type { FrozenBudgetRequest } from "./budget-request.ts";
+import { blockedBudget } from "./budget-state.ts";
 import {
   type InterviewAnthropic,
   InterviewAnthropicError,
@@ -572,24 +572,9 @@ export class ValueStreamReportService {
     };
   }
 
-  /**
-   * The limit that already refuses the smallest report, from the database alone (nothing is
-   * sent): its lower bound is the margin and the full output allowance (`budgetReservation` of no
-   * input). The locked reservation stays the authoritative check.
-   */
-  async blocked(settings: AiSettings): Promise<ValueStreamReportBlock | null> {
-    const least = budgetReservation(0, settings.maxOutputTokens);
-    if (least > settings.reportTokenLimit) return "report";
-    const month = this.now().toISOString().slice(0, 7);
-    const [usage] = await this.options.db
-      .select()
-      .from(aiMonthlyUsage)
-      .where(eq(aiMonthlyUsage.month, month));
-    const reports = (usage?.reportConsumedTokens ?? 0) + (usage?.reportReservedTokens ?? 0);
-    if (least > settings.reportMonthlyTokenLimit - reports) return "report_month";
-    const all = (usage?.consumedTokens ?? 0) + (usage?.reservedTokens ?? 0);
-    if (least > settings.monthlyTokenLimit - all) return "month";
-    return null;
+  /** The limit that already refuses the smallest report; nothing is sent (`blockedBudget`). */
+  blocked(settings: AiSettings): Promise<ValueStreamReportBlock | null> {
+    return blockedBudget(this.options.db, settings, "report", this.now());
   }
 
   /**

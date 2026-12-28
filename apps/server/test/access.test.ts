@@ -371,6 +371,7 @@ describe("GET /api/v1/session", () => {
       role: "keyuser",
       departments: ["org:einkauf", "org:vertrieb"],
       aiAvailable: false,
+      aiUses: { documentDrafts: false, processDrafts: false },
       gitHttp: true,
       mcpOAuth: true,
     });
