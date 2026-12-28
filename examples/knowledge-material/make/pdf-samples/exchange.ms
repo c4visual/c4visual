@@ -3,6 +3,7 @@
 .nr VS 12
 .nr LL 6.3i
 .nr PO 1i
+.nr FM 6.2i
 .ds CH
 .ds LF EDI Gateway 3.4
 .ds RF \n(PN

@@ -37,3 +37,6 @@ compose.override.yaml
 compose.*.local.yaml
 compose.backup.yaml
 *.pem
+
+# Invented files for measuring the readers and the search (#658), a hostile PDF among them.
+examples/knowledge-material

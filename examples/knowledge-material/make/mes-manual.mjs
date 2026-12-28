@@ -36,8 +36,18 @@ const rows = (locale) =>
     })
     .join("\n");
 
-const running = (left, right) =>
-  `<div style="font: 7pt sans-serif; width: 100%; margin: 0 18mm; display: flex; justify-content: space-between"><span>${left}</span><span>${right}</span></div>`;
+// The running header and footer, drawn by the page itself: Chromium's own header template cannot load a
+// font and would take one of the system's.
+const running = (title, edition, page) => `@page {
+  @top-left { content: "${title}"; font: 7pt "IBM Plex Sans"; }
+  @top-right { content: "Beispiel Leittechnik GmbH"; font: 7pt "IBM Plex Sans"; }
+  @bottom-left { content: "${edition}"; font: 7pt "IBM Plex Sans"; }
+  @bottom-right { content: "${page} " counter(page) " / " counter(pages); font: 7pt "IBM Plex Sans"; }
+}`;
+const RUNNING = {
+  de: running("MES Bedienhandbuch 7.2", "Ausgabe März 2026", "Seite"),
+  en: running("MES User Manual 7.2", "Edition March 2026", "Page"),
+};
 
 const { values } = parseArgs({ options: { browser: { type: "string" } } });
 const { chromium } = createRequire(path.join(ROOT, "apps/web/package.json"))("@playwright/test");
@@ -72,24 +82,17 @@ try {
 
     await open(
       read(`manual-${locale}.html`)
-        .replace("</head>", `${style}</head>`)
+        .replace("</head>", `${style}<style>${RUNNING[locale]}</style></head>`)
         .replace("<!--ERRORS-->", rows(locale))
         .replace(
           '<section class="scan"></section>',
           `<section class="scan"><img src="data:image/jpeg;base64,${scan.toString("base64")}"></section>`,
         ),
     );
-    const title = await page.title();
     const pdf = await page.pdf({
       preferCSSPageSize: true,
       outline: true,
       tagged: true,
-      displayHeaderFooter: true,
-      headerTemplate: running(title, "Beispiel Leittechnik GmbH"),
-      footerTemplate: running(
-        locale === "de" ? "Ausgabe März 2026" : "Edition March 2026",
-        `${locale === "de" ? "Seite" : "Page"} <span class="pageNumber"></span> / <span class="totalPages"></span>`,
-      ),
     });
     // The time of printing is the one thing that would change the file with every run.
     const fixed = Buffer.from(

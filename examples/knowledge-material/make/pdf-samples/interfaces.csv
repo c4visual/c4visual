@@ -1,4 +1,4 @@
-﻿Schnittstelle;Von;Nach;Verfahren;Takt;Meldung bei Fehler
+Schnittstelle;Von;Nach;Verfahren;Takt;Meldung bei Fehler
 IF-1007 Fertigungsaufträge;ERP;MES;Datei;nachts 02:30;SST-2113
 IF-1014 Rückmeldungen;MES;ERP;Datenbank;stündlich;SST-2126
 IF-1021 Lieferaufträge;ERP;LVS;EDI;15 min;SST-2139

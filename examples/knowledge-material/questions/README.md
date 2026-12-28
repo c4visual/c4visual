@@ -1,22 +1,32 @@
 # The questions
 
-Written down on 2026-12-28, before the first reader or search ran on the material, and **not changed since**: the
-measurement of [#658](https://github.com/c4visual/c4visual/issues/658) forbids it, and a changed question makes every
-number worthless. The commits show the order: the term pairs first, before any page existed, then these files.
+Written down on 2026-12-28, **before the first search ran on the material**, and not changed since: the measurement of
+[#658](https://github.com/c4visual/c4visual/issues/658) forbids it, and a changed question makes every number worthless.
+
+How they came about, in the order of the commits:
+
+1. The pairs of terms, before any page existed.
+2. A first list of 70 questions. Whoever wrote them had only a line on each situation and never saw the pages, so they
+   do not repeat the pages' words.
+3. The final list, after the owner decided to ask the questions among many thousand pages of real documentation. Nothing
+   had been searched yet. Each question was checked against that documentation: where a real page answered it just as
+   well, the question got a detail that only our page explains (a few of these were written with the page at hand), and
+   questions without an answer that a real page does answer were replaced. 20 questions on crowded and cryptic names
+   came in.
 
 - `terms.csv`: 200 pairs of general business terms, German and English. General means that they would stand in any
   dictionary for an ERP; none was chosen for a question.
-- `questions.json`: 70 German questions as a person who is stuck would type them. Whoever wrote them had only a line on
-  each situation and never saw the pages, so they do not repeat the pages' words.
+- `questions.json`: 90 German questions as a person who is stuck would type them.
 
-| `group` | Count | What it is |
-|---|---|---|
-| `code` | 15 | holds an exact code or name |
-| `german` | 20 | the answer stands on a German page |
-| `english` | 25 | the answer stands on an English page |
-| `none` | 10 | the material has no answer |
+| `group` | Count | What it is | Target |
+|---|---|---|---|
+| `code` | 15 | holds an exact code or name | first 3: all 15 |
+| `german` | 20 | the answer stands on a German page | first 5: 18 |
+| `english` | 25 | the answer stands on an English page | first 5: 20 |
+| `names` | 20 | a short name that stands in hundreds of tables, a name with a slash, a dot, a prefix or `__c`, a company's own name beside a similar one of the vendor; the last four ask in German for an English page while German pages use the same words | first 5: 16 |
+| `none` | 10 | the material has no answer | recorded |
 
-`page` is the page that answers: a file below this folder, behind `#` the page of a PDF file, the slide, or the
-table of the dictionary. `also` names a second page that says the same (the manual in the other language) and counts
-as found, too. `questionEn` is the same question as an AI client would pass it on in English; it is used by the
+`page` is the page that answers: a file below this folder's parent, behind `#` the page of a PDF file, the slide, or
+the table of the dictionary. `also` names a second page that says the same (the manual in the other language) and
+counts as found, too. `questionEn` is the same question as an AI client would pass it on in English; it is used by the
 one candidate that measures this, never by the others.

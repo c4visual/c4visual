@@ -13,3 +13,5 @@ apps/server/git-hooks/*  text eol=lf
 *.ico   binary
 *.woff2 binary
 *.docx  binary
+*.pdf   binary
+*.pptx  binary
