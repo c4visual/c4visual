@@ -1118,8 +1118,11 @@ export const knowledgeTables = pgTable(
   },
   (table) => [
     index("knowledge_tables_source_idx").on(table.source),
-    index("knowledge_tables_columns_idx").using("gin", table.foldedColumns),
-    index("knowledge_tables_words_idx").using("gin", table.foldedWords),
+    // Without the list where new entries wait for a vacuum: every search would read all of it, once for each name.
+    index("knowledge_tables_columns_idx")
+      .using("gin", table.foldedColumns)
+      .with({ fastupdate: false }),
+    index("knowledge_tables_words_idx").using("gin", table.foldedWords).with({ fastupdate: false }),
   ],
 );
 

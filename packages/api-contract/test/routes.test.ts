@@ -111,6 +111,7 @@ describe("route table", () => {
       knowledgePage: "read",
       searchDictionary: "read",
       dictionaryTable: "read",
+      dictionaryDifferences: "none",
       placeDictionaryFile: "none",
       knowledgePicture: "read",
       knowledgeState: "none",

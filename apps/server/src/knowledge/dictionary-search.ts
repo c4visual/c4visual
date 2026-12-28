@@ -80,12 +80,18 @@ export async function findTables(
         ? sql``
         : sql`union all select id, max(rank) from (${sql.join(legs, sql` union all `)}) each group by id having count(*) = ${legs.length}`
     }`;
-  const { rows } = (await db.execute(sql`
+  const query = sql`
     with best as (select id, min(rank) as rank from (${found}) hits group by id)
     select t.id, t.key, t.database, t.schema, t.name, t.column_count as columns, best.rank, count(*) over () as total
     from best join knowledge_state_tables s on s."table" = best.id and s.state = ${state}
       join knowledge_tables t on t.id = best.id
-    order by best.rank, length(t.folded_name), t.folded_name, t.key limit ${DICTIONARY_HITS}`)) as unknown as {
+    order by best.rank, length(t.folded_name), t.folded_name, t.key limit ${DICTIONARY_HITS}`;
+  const { rows } = (await db.transaction(async (tx) => {
+    // PostgreSQL takes comparing two lists for one cheap step, however long they are, and would compare 500 names with those of every table instead of
+    // asking the index.
+    await tx.execute(sql`select set_config('enable_seqscan', 'off', true)`);
+    return tx.execute(query);
+  })) as unknown as {
     rows: (Omit<Found, "match"> & { rank: number; total: string })[];
   };
   const hits = rows.map(({ id, key, database, schema, name, columns, rank }) => ({
@@ -123,18 +129,19 @@ async function termsFor(db: Database, source: string, word: string): Promise<Ter
 /** The tables of a source that have `word` somewhere, each once with the best place. Every way in uses an index of its own or reads short rows. */
 function tablesWith(source: string, word: string, { begins, parts }: Terms): SQL {
   const { id, foldedName, foldedColumns, foldedWords } = knowledgeTables;
-  const from = sql`from ${knowledgeTables} where ${knowledgeTables.source} = ${source} and`;
+  // Without the source: its index would be taken instead of the one that knows the names. Tables of another one go when they meet the state.
   const has = (column: typeof foldedColumns | typeof foldedWords, terms: readonly string[]) =>
-    sql`${column} && ${sql.param([...terms])}::text[]`;
+    sql`from ${knowledgeTables} where ${column} && ${sql.param([...terms])}::text[]`;
+  const named = sql`from ${knowledgeTables} where ${knowledgeTables.source} = ${source} and`;
   const ways = [
-    sql`select ${id} as id, ${RANK.begins}::int as rank ${from} ${has(foldedColumns, begins)}`,
-    sql`select ${id}, ${RANK.words}::int ${from} ${has(foldedWords, [...begins, ...parts])}`,
+    sql`select ${id} as id, ${RANK.begins}::int as rank ${has(foldedColumns, begins)}`,
+    sql`select ${id}, ${RANK.words}::int ${has(foldedWords, [...begins, ...parts])}`,
     word.length < DICTIONARY_PART_LENGTH
-      ? sql`select ${id}, ${RANK.tableBegins}::int ${from} ${foldedName} = ${word}`
-      : sql`select ${id}, case when starts_with(${foldedName}, ${word}) then ${RANK.tableBegins}::int else ${RANK.tablePart}::int end ${from} strpos(${foldedName}, ${word}) > 0`,
+      ? sql`select ${id}, ${RANK.tableBegins}::int ${named} ${foldedName} = ${word}`
+      : sql`select ${id}, case when starts_with(${foldedName}, ${word}) then ${RANK.tableBegins}::int else ${RANK.tablePart}::int end ${named} strpos(${foldedName}, ${word}) > 0`,
     ...(parts.length === 0
       ? []
-      : [sql`select ${id}, ${RANK.part}::int ${from} ${has(foldedColumns, parts)}`]),
+      : [sql`select ${id}, ${RANK.part}::int ${has(foldedColumns, parts)}`]),
   ];
   return sql`select id, min(rank) as rank from (${sql.join(ways, sql` union all `)}) ways group by id`;
 }

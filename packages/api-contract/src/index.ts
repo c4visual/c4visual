@@ -595,6 +595,8 @@ export {
   DICTIONARY_UNREAD_CODES,
   DictionaryBatch,
   DictionaryColumn,
+  DictionaryDifferencesQuery,
+  DictionaryDifferencesResponse,
   DictionaryHit,
   type DictionaryProblem,
   DictionaryReport,
@@ -603,7 +605,9 @@ export {
   DictionarySummary,
   DictionaryTable,
   DictionaryTableKey,
+  DictionaryTableMatch,
   DictionaryTableParams,
+  DictionaryTableQuery,
   DictionaryTableResponse,
   DictionaryUnread,
 } from "./knowledge-dictionary";
