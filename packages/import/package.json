@@ -17,7 +17,8 @@
     "@c4visual/i18n": "workspace:*",
     "@c4visual/model": "workspace:*",
     "fflate": "^0.8.4",
-    "saxen": "^12.1.0"
+    "saxen": "^12.1.0",
+    "unpdf": "3.1.0"
   },
   "devDependencies": {
     "@c4visual/engine": "workspace:*",
