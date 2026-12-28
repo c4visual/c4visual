@@ -1,5 +1,5 @@
 import { asPrinted, itemOf, joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
-import { type Atom, atomsOf, certainTable } from "./cells";
+import { type Atom, atomsOf } from "./cells";
 import type { Box } from "./drawing";
 import { gridsOf } from "./grid";
 
@@ -109,13 +109,7 @@ function region(runs: readonly Run[], pictures: readonly Placed[], place: Place)
         : Math.min(...section.runs.map(({ y }) => y));
     const own = left.filter(({ box }) => box[3] > floor);
     left = left.filter(({ box }) => box[3] <= floor);
-    if (section.middle !== undefined) {
-      const blocks = columns(section.runs, own, section.middle, place);
-      const [first, ...others] = blocks;
-      return section.isDoubtful && first !== undefined
-        ? [{ ...first, isDoubtful: true as const }, ...others]
-        : blocks;
-    }
+    if (section.middle !== undefined) return columns(section.runs, own, section.middle, place);
     if (!section.isDoubtful) return withPictures(flow(section.runs, place), own);
     // A title above them stays one.
     const lines = linesOf([...section.runs].sort((a, b) => b.y - a.y || a.x - b.x));
@@ -220,8 +214,8 @@ function sectionsOf(runs: readonly Run[], { from, to, rules }: Place): Section[]
     }
     sections.push({
       runs: strips.slice(at, found.end).flat(),
-      ...(found.reading === "rows" ? {} : { middle: found.middle }),
-      isDoubtful: found.reading !== "columns",
+      ...(found.areRows ? {} : { middle: found.middle }),
+      isDoubtful: found.areRows,
     });
     at = found.end;
   }
@@ -241,7 +235,7 @@ function columnsFrom(
   | {
       readonly middle: number;
       readonly end: number;
-      readonly reading: ReturnType<typeof readingOf>;
+      readonly areRows: boolean;
     }
   | undefined {
   // Many strips tell more than a few, but among them may be a table that ends the columns: so from all of them down to a few.
@@ -254,7 +248,7 @@ function columnsFrom(
     if (fitOf(strips, at, middle, rules) === "not") return undefined;
     if (some.some((_, one) => fitOf(strips, at + one, middle, rules) === "not")) continue;
     const end = endOfColumns(strips, at + size, middle, rules);
-    return { middle, end, reading: readingOf(strips.slice(at, end).flat(), middle) };
+    return { middle, end, areRows: !areRunningText(strips.slice(at, end).flat(), middle) };
   }
   return undefined;
 }
@@ -437,46 +431,45 @@ const holesIn = ({ steps, heights, usual }: Side, other: Side): number =>
   }).length;
 
 /**
- * What two sides are that look like columns. The columns of a page are equally wide and filled from top to bottom. In a list of faults and what to do about them
- * the shorter side has holes, and most of what begins there begins on both sides at once: read one after the other, a remedy would end up beside the wrong fault.
- * Where nothing is certain, both stay together in their lines. The numbers are measured on tables and columns with a known truth (`notes/pdf-files.md`).
+ * Whether two sides that look like columns are read one after the other. Only running text is: most lines fill their column, none begins with a bullet or a
+ * number, both sides are equally wide, and nothing speaks for rows. A list of faults and what to do about them looks nearly the same, and there a remedy
+ * would end up beside the wrong fault. Everything else stays in its lines, from edge to edge, and the page says that it is not certain.
  */
-function readingOf(runs: readonly Run[], middle: number): "columns" | "doubtful columns" | "rows" {
+function areRunningText(runs: readonly Run[], middle: number): boolean {
   const parts = [
     runs.filter((run) => run.end <= middle + 3),
     runs.filter((run) => run.x >= middle - 3),
   ] as const;
+  const isText = parts.every((side) => {
+    const lines = linesOf(side);
+    const from = Math.min(...side.map(({ x }) => x));
+    const wide = Math.max(...side.map(({ end }) => end)) - from;
+    const full = lines.filter(
+      (line) => (line.at(-1)?.end ?? 0) - (line[0]?.x ?? 0) > 0.72 * wide,
+    ).length;
+    return full > 0.5 * lines.length && !lines.some(beginsAnEntry);
+  });
+  const [narrow = 0, wide = 0] = parts.map((side) => widthOfColumn(side)).sort((a, b) => a - b);
+  if (!isText || narrow < 0.9 * wide) return false;
   const [left, right] = [sideOf(parts[0]), sideOf(parts[1])];
-  const [some, others] = [left, right].sort((a, b) => a.begins.length - b.begins.length) as [
-    Side,
-    Side,
+  const [some, others] = [left.begins, right.begins].sort((a, b) => a.length - b.length) as [
+    readonly number[],
+    readonly number[],
   ];
-  const common = some.begins.filter((y) =>
-    others.begins.some((other) => Math.abs(other - y) < 2),
-  ).length;
-  const isCommon = common >= 2 && common >= 0.8 * some.begins.length;
-  // A bullet never stands in the last column of a table, so two lists are two lists.
-  if (parts.every((side) => isList(linesOf(side))))
-    return isCommon ? "doubtful columns" : "columns";
-  const holes = holesIn(left, right) + holesIn(right, left);
-  const [narrow, wide] = parts.map((side) => widthOfColumn(side)).sort((a, b) => a - b) as [
-    number,
-    number,
-  ];
-  const isEven = narrow >= 0.9 * wide;
-  const [less, more] = [left, right].map(({ heights }) => heights.length).sort((a, b) => a - b) as [
-    number,
-    number,
-  ];
-  if (!isEven || isCommon || holes > 0.1 * less || (less < 0.7 * more && holes + common > 0))
-    return "rows";
-  // As many short entries on one side as on the other may be the two cells of as many rows.
-  const [fewer, most] = [some.begins.length + 1, others.begins.length + 1];
-  const areEntries =
-    (fewer >= 0.6 * most && 3.5 * fewer >= more) ||
-    (common >= 2 && common >= 0.4 * some.begins.length);
-  return holes > 0 || areEntries ? "doubtful columns" : "columns";
+  const common = some.filter((y) => others.some((other) => Math.abs(other - y) < 2)).length;
+  const areEntries = 3.5 * (some.length + 1) >= Math.max(left.heights.length, right.heights.length);
+  return (
+    holesIn(left, right) + holesIn(right, left) === 0 &&
+    !(common >= 2 && common >= 0.4 * some.length) &&
+    !(areEntries && some.length + 1 >= 0.6 * (others.length + 1))
+  );
 }
+
+/** Whether a line begins with a bullet or a number, as an entry of a list or a numbered heading does. */
+const beginsAnEntry = ([run]: readonly Run[]): boolean =>
+  /^(?:[\u2022\u2023\u25e6\u25aa\u25cf\u25cb\u25a0\uf0b7*\u2013\u2014-]\s*|\(?\d{1,3}(?:\.\d{1,3})*[.):]?(?:\s|$)|[a-z][.)]\s)/i.test(
+    run?.text ?? "",
+  );
 
 /** Whether two sides are columns to be read one after the other, and not the cells of one table. */
 function areColumns(
@@ -555,7 +548,7 @@ function usualStep(lines: readonly (readonly Run[])[]): number {
   return steps.sort((a, b) => a - b)[Math.floor(steps.length / 3)] as number;
 }
 
-function flow(runs: readonly Run[], { sizes, rules }: Place): PdfBlock[] {
+function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
   const blocks: PdfBlock[] = [];
   const lines = linesOf(runs);
   const usual = usualStep(lines);
@@ -583,7 +576,7 @@ function flow(runs: readonly Run[], { sizes, rules }: Place): PdfBlock[] {
     if (end > at) {
       flush();
       const own = lines.slice(at, end);
-      blocks.push({ ...(certainTable(own, rules) ?? printedOf(own)), y: line[0]?.y ?? 0 });
+      blocks.push({ ...printedOf(own), y: line[0]?.y ?? 0 });
       at = end - 1;
       last = undefined;
       continue;
@@ -592,10 +585,13 @@ function flow(runs: readonly Run[], { sizes, rules }: Place): PdfBlock[] {
     const y = heightOf(line);
     const size = Math.max(...line.map((run) => run.size));
     const own = line.map((run) => itemOf(run.text));
-    if (line.length > 1 && own.every((item) => item !== undefined)) {
-      // Steps in boxes beside each other.
+    const isCounted = own.every(
+      (item, one) => item?.number !== undefined && item.number === (own[0]?.number ?? 0) + one,
+    );
+    if (line.length > 1 && isCounted) {
+      // Steps in boxes beside each other, whose numbers say in which order they are read.
       flush();
-      for (const item of own) blocks.push({ ...item, y });
+      for (const item of own) if (item !== undefined) blocks.push({ ...item, y });
       last = y;
       continue;
     }

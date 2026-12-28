@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { line } from "./pdf-fixtures";
-import { gaps, head, only, read, row } from "./pdf-reading";
+import { box, gaps, head, only, read, row } from "./pdf-reading";
 
 // What an independent review found with tables printed by a browser: each of these came out as a table with a value below a wrong head, as one sentence, or
 // without some of its texts.
@@ -11,6 +11,13 @@ test("the same values in the rows at the edge of each page are no running header
   const { pages } = await read(
     [0, 1, 2, 3].map(
       (page) =>
+        box(
+          [...numbers, 13]
+            .map((at) => 184 - 14 * at)
+            .concat(200)
+            .sort((a, b) => b - a),
+          [15, 85, 135, 180],
+        ) +
         head(190, [20, "Artikel"], [90, "Menge"], [140, "Einheit"]) +
         numbers
           .map((at) =>
@@ -33,7 +40,7 @@ test("a head that stands apart from its rows on each page stays, a header above 
       .map((at) => row(166 - 12 * at, [20, `E${4 * page + at}`], [80, "5 bar"], [140, "50 C"]))
       .join("");
   const { pages } = await read([0, 1, 2, 3].map(table));
-  for (const { text } of pages) expect(text).toContain("| Code | Druck | Temp |");
+  for (const { text } of pages) expect(gaps(text)).toContain("Code … Druck … Temp");
   const headers = await read(
     [0, 1, 2, 3].map(
       (page) =>
@@ -44,7 +51,8 @@ test("a head that stands apart from its rows on each page stays, a header above 
           .join(""),
     ),
   );
-  for (const { text } of headers.pages) expect(text.startsWith("| Code | Druck |")).toBe(true);
+  for (const { text } of headers.pages)
+    expect(gaps(text).startsWith("```\nCode … Druck")).toBe(true);
 });
 
 test("columns with narrow gaps are neither one sentence nor two values in one cell", async () => {
@@ -130,16 +138,6 @@ test("sentences in two short columns are never mixed", async () => {
   ]);
 });
 
-/** Lines drawn around a table and between its columns, and level ones at these heights. */
-const box = (levels: readonly number[], uprights: readonly number[]) => {
-  const [left, right] = [uprights[0] ?? 0, uprights.at(-1) ?? 0];
-  const [top, bottom] = [levels[0] ?? 0, levels.at(-1) ?? 0];
-  return [
-    ...levels.map((y) => `${left} ${y} m ${right} ${y} l S `),
-    ...uprights.map((x) => `${x} ${bottom} m ${x} ${top} l S `),
-  ].join("");
-};
-
 test.each([
   ["a value is missing", ["MES-101", ""], ["MES-102", "7 bar"]],
   ["both have a value", ["MES-101", "5 bar"], ["MES-102", "7 bar"]],
@@ -179,7 +177,6 @@ test("a cell whose words say that they go on is one text, one that only may is n
         row(133, [20, "E2"], [65, "Not-Aus"]),
     );
   for (const [above, below] of [
-    ["Druck am Eingang", "ist zu niedrig"],
     ["Klappe und der", "Motor klemmen"],
     ["Sicherheits-", "ventil klemmt"],
   ] as const)
@@ -187,6 +184,9 @@ test("a cell whose words say that they go on is one text, one that only may is n
   for (const [above, below] of [
     ["Druck niedrig", "Motor klemmt"],
     ["druck niedrig", "motor klemmt"],
+    ["Druck am Eingang", "ist zu niedrig"],
+    ["Lampe blinkt", "aus"],
+    ["24 V +", "0 V"],
   ] as const)
     expect((await drawn(above, below)).lost).toEqual({ "table-printed": 1 });
 });
@@ -214,21 +214,40 @@ test("values of rows with two lines stay at the edge of each page", async () => 
       expect(text.split(value)).toHaveLength(8);
 });
 
-test("two columns below one head stay two, the second one with its number", async () => {
+test("a cell that is not closed by lines on all four sides makes no table", async () => {
+  const levels = [190, 172, 154, 136];
+  const texts =
+    head(177, [20, "Code"], [85, "Druck"]) +
+    row(159, [20, "E1"], [85, "5 bar"]) +
+    row(141, [20, "E2"], [85, "7 bar"]);
+  const closed = await only(box(levels, [15, 80, 150]) + texts);
+  expect(closed.text).toBe("| Code | Druck |\n| --- | --- |\n| E1 | 5 bar |\n| E2 | 7 bar |");
+  expect(closed.lost).toEqual({});
+  // A cell over two rows, one over two columns, level lines alone, no lines at all.
+  for (const lines of [
+    `${box([190, 172, 136], [15, 80, 150])}80 154 m 150 154 l S `,
+    `${box(levels, [15, 150])}80 154 m 80 190 l S `,
+    box(levels, [15, 150]),
+    "",
+  ]) {
+    const page = await only(lines + texts);
+    expect(page.lost).toEqual({ "table-printed": 1 });
+    expect(gaps(page.text)).toContain("Code … Druck\nE1 … 5 bar\nE2 … 7 bar");
+  }
+});
+
+test("two columns below one head are not told apart without lines", async () => {
   const page = await only(
     head(180, [20, "Pr\\374fung"], [95, "Ergebnis ja und nein"]) +
       row(165, [20, "Druck"], [100, "x"]) +
       row(150, [20, "Strom"], [160, "x"]) +
       row(135, [20, "Zug"], [100, "x"]),
   );
-  expect(page.text.split("\n")).toEqual([
-    "| Prüfung | Ergebnis ja und nein | Ergebnis ja und nein (2) |",
-    "| --- | --- | --- |",
-    "| Druck | x |  |",
-    "| Strom |  | x |",
-    "| Zug | x |  |",
-  ]);
-  expect(page.lost).toEqual({ "layout-doubtful": 1 });
+  expect(page.lost).toEqual({ "table-printed": 1 });
+  const lines = page.text.split("\n");
+  const place = (name: string) => lines.find((one) => one.startsWith(name))?.indexOf("x") ?? 0;
+  expect(place("Druck")).toBe(place("Zug"));
+  expect(place("Strom")).toBeGreaterThan(place("Druck") + 5);
 });
 
 const SENTENCES = [
@@ -246,6 +265,19 @@ test("columns are read one after the other when nothing speaks for rows, and qui
   expect(text.replace(/\s+/g, " ").match(/Der Terminal/g)).toHaveLength(8);
   expect(text).not.toContain("```");
   expect(lost).toEqual({});
+});
+
+test("columns of entries stay in their lines, however full they are, and the page says so", async () => {
+  const tops = Array.from({ length: 12 }, (_, at) => 8 * at);
+  for (const mark of ["\\225 ", "3. ", "4.2 ", "- "]) {
+    // One entry on one side is enough.
+    const { lost } = await only(
+      column(7, tops) +
+        column(107, tops.slice(1), 176) +
+        line(`${mark}Der Terminal zeigt den Auftrag`, 107, 176, 5),
+    );
+    expect(lost).toEqual({ "layout-doubtful": 1, "table-printed": 1 });
+  }
 });
 
 test("a list of faults whose remedies leave holes stays in its lines, and the page says so", async () => {

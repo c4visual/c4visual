@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { line, pdfFile, stream } from "./pdf-fixtures";
-import { gaps, head, only, read, readAll, row } from "./pdf-reading";
+import { box, gaps, head, only, read, readAll, row } from "./pdf-reading";
 
 test("headings by their size, paragraphs, a cut word and a code over two lines", async () => {
   const page = await only(
@@ -31,7 +31,8 @@ test("a list keeps its numbers, and text that looks like Markdown stays text", a
 
 test("a table whose cells are certain is a table", async () => {
   const page = await only(
-    head(140, [20, "Meldung"], [90, "Bedeutung"]) +
+    box([152, 136, 122, 108], [15, 85, 180]) +
+      head(140, [20, "Meldung"], [90, "Bedeutung"]) +
       row(126, [20, "MES-101"], [90, "Kein Auftrag"]) +
       row(112, [20, "MES-305"], [90, "Falsche Maschine"]),
   );
@@ -98,10 +99,10 @@ test("rows below a head that stands apart are rows of their own", async () => {
       row(118, [20, "E2"], [70, "Klappe offen"], [140, "0"]) +
       row(106, [20, "E3"], [70, "Motor hei\\337"], [140, "90 C"]),
   );
-  expect(text.split("\n").slice(2)).toEqual([
-    "| E1 | Kein Druck | 4 bar |",
-    "| E2 | Klappe offen | 0 |",
-    "| E3 | Motor heiß | 90 C |",
+  expect(gaps(text).split("\n").slice(2, -1)).toEqual([
+    "E1 … Kein Druck … 4 bar",
+    "E2 … Klappe offen … 0",
+    "E3 … Motor heiß … 90 C",
   ]);
 });
 
@@ -112,19 +113,18 @@ test("rows in groups are not certain: two lines close together may be one row or
   expect(gaps(page.text)).toBe("```\nE0 … Text 0\nE1 … Text 1\nE2 … Text 2\nE3 … Text 3\n```");
 });
 
-test("a line that goes on in a cell joins it only where lines are drawn between the rows", async () => {
+test("a line that goes on in a cell joins it only where lines close every cell", async () => {
   const cells =
     head(150, [20, "Code"], [90, "Ursache"]) +
-    row(135, [20, "E1"], [90, "Druck zu"]) +
+    row(135, [20, "E1"], [90, "Druck bis"]) +
     row(126, [90, "niedrig"]) +
     row(111, [20, "E2"], [90, "Klappe"]) +
     row(96, [20, "E3"], [90, "Motor"]);
-  const rule = (y: number) => `20 ${y} 110 0.5 re f `;
-  const drawn = await only(cells + [145, 121, 106].map(rule).join(""));
-  expect(drawn.text).toContain("| E1 | Druck zu niedrig |");
-  const open = await only(cells);
+  const drawn = await only(cells + box([160, 145, 121, 106, 91], [15, 85, 126]));
+  expect(drawn.text).toContain("| E1 | Druck bis niedrig |");
+  const open = await only(cells + [145, 121, 106].map((y) => `20 ${y} 110 0.5 re f `).join(""));
   expect(gaps(open.text)).toBe(
-    "```\nCode … Ursache\nE1 … Druck zu\n … niedrig\nE2 … Klappe\nE3 … Motor\n```",
+    "```\nCode … Ursache\nE1 … Druck bis\n … niedrig\nE2 … Klappe\nE3 … Motor\n```",
   );
 });
 
@@ -194,10 +194,10 @@ test("a table from edge to edge above two columns stays whole", async () => {
   expect(text.indexOf("Links Zeile 9")).toBeLessThan(text.indexOf("Rechts Zeile 1"));
 });
 
-test("three columns are read one after the other", async () => {
+test("three level columns are read one after the other, shifted ones stay in their lines with a mark", async () => {
   const words = ["Eins", "Zwei", "Drei"];
   for (const shift of [0, 2.5]) {
-    const { text } = await only(
+    const { text, lost } = await only(
       words
         .map((word, at) =>
           Array.from({ length: 9 }, (_, no) =>
@@ -212,7 +212,11 @@ test("three columns are read one after the other", async () => {
         .join(""),
     );
     const order = [...text.matchAll(/(Eins|Zwei|Drei) \d/g)].map(([, word]) => word);
-    expect(order).toEqual(words.flatMap((word) => Array.from({ length: 9 }, () => word)));
+    const nine = Array.from({ length: 9 }, () => words);
+    expect(order).toEqual(
+      shift === 0 ? words.flatMap((word) => nine.map(() => word)) : nine.flat(),
+    );
+    expect(lost).toEqual(shift === 0 ? {} : { "layout-doubtful": 1, "table-printed": 1 });
   }
 });
 
@@ -330,10 +334,11 @@ test("where the file names its headings and tables, that counts and not the size
   );
 });
 
-test("a cell over two rows is repeated when the drawn lines prove it", async () => {
+test("a table with a cell over two rows stays as it is printed", async () => {
   // Below the first row a line goes across, between the last two only on the right.
   const { pages } = await readAll(tagged("", "20 132 m 180 132 l S 88 112 m 180 112 l S "));
-  expect(pages[0]?.text).toContain("| Rot | MES-1 |\n| Rot | MES-2 |");
+  expect(pages[0]?.lost).toEqual({ "table-printed": 1 });
+  expect(gaps(pages[0]?.text ?? "")).toContain("Art … Nummer\nRot … MES-1\n … MES-2");
 });
 
 test("a table that goes on from the page before keeps its head, which the file calls decoration", async () => {
@@ -522,14 +527,16 @@ test("a number closer to the head of the next column than to its own is not brou
   expect(lost).toEqual({ "table-printed": 1 });
 });
 
-test("two short lists beside each other are two lists, steps beside each other are steps", async () => {
+test("two short lists beside each other stay in their lines, steps beside each other are steps", async () => {
   const lists = await only(
     line("\\225 Suche geht", 20, 150, 8) +
       line("\\225 Angebot auch", 20, 138, 8) +
       line("\\225 Feld entf\\344llt", 110, 150, 8) +
       line("\\225 Export neu", 110, 138, 8),
   );
-  expect(lists.text).toBe("- Suche geht\n- Angebot auch\n- Feld entfällt\n- Export neu");
+  expect(gaps(lists.text)).toBe(
+    "```\n• Suche geht … • Feld entfällt\n• Angebot auch … • Export neu\n```",
+  );
   const steps = await only(row(100, [10, "1. Fragen"], [70, "2. Schreiben"], [140, "3. Senden"]));
   expect(steps.text).toBe("1. Fragen\n2. Schreiben\n3. Senden");
 });
@@ -589,6 +596,10 @@ function look(png: Uint8Array | undefined) {
   return { width, height, colours, lines };
 }
 
+/** A page a scanner has taken: bright, with some dark points. One colour alone is a cover, not a scan. */
+const PAPER = Buffer.alloc(40_000, 200);
+for (let at = 0; at < PAPER.length; at += 7) if (at % 200 < 20) PAPER[at] = 40;
+
 test("a picture stands between the lines it stands between, with its own dots and colours", async () => {
   const pixels = Buffer.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]);
   const { pages, pictures } = await read(
@@ -607,8 +618,12 @@ test("a picture stands between the lines it stands between, with its own dots an
 
 test("a scanned page comes as one picture from its strips, with less than 150 dots per inch, and says so", async () => {
   // Two strips over the whole page, black and white, each 1000 dots wide: 360 dots per inch.
-  const strip = (grey: number) =>
-    image(1000, 500, Buffer.alloc(500_000, grey), "/ColorSpace /DeviceGray");
+  const strip = (grey: number) => {
+    const pixels = Buffer.alloc(500_000, grey);
+    // Dark on bright or bright on dark at the left edge: a strip of one colour is no scan.
+    for (let line = 0; line < 500; line++) pixels.fill(255 - grey, 1000 * line, 1000 * line + 100);
+    return image(1000, 500, pixels, "/ColorSpace /DeviceGray");
+  };
   const { pages, pictures } = await read(
     ["q 200 0 0 100 0 100 cm /A Do Q q 200 0 0 100 0 0 cm /B Do Q"],
     { objects: [strip(0), strip(255)], resources: "/XObject << /A 5 0 R /B 6 0 R >>" },
@@ -627,7 +642,7 @@ test("the letters a scanner has recognised come marked, in its own order", async
       `q 200 0 0 200 0 0 cm /A Do Q 3 Tr ${line("Das Archiv bewahrt", 20, 150, 8)}${line("Belege auf.", 100, 151, 8)}${line("ARC-1", 20, 100, 8)}`,
     ],
     {
-      objects: [image(2, 2, Buffer.alloc(4, 200), "/ColorSpace /DeviceGray")],
+      objects: [image(200, 200, PAPER, "/ColorSpace /DeviceGray")],
       resources: "/XObject << /A 5 0 R >>",
     },
   );
@@ -641,7 +656,7 @@ test("a stamp printed on a scan does not hide that it is one", async () => {
       `q 200 0 0 200 0 0 cm /A Do Q 3 Tr ${line("Drehmoment 25 Nm an allen Schrauben", 20, 150, 8)}0 Tr ${line("Kopie aus dem Normenarchiv, Nutzer 4711", 10, 100, 6)}`,
     ],
     {
-      objects: [image(2, 2, Buffer.alloc(4, 200), "/ColorSpace /DeviceGray")],
+      objects: [image(200, 200, PAPER, "/ColorSpace /DeviceGray")],
       resources: "/XObject << /A 5 0 R >>",
     },
   );
@@ -653,7 +668,7 @@ test("a stamp printed on a scan does not hide that it is one", async () => {
 /** A page that is a picture, bright everywhere, with what is drawn over it. */
 const onScan = (draw: string) =>
   read([`q 200 0 0 200 0 0 cm /A Do Q ${draw}`], {
-    objects: [image(200, 200, Buffer.alloc(40_000, 200), "/ColorSpace /DeviceGray")],
+    objects: [image(200, 200, PAPER, "/ColorSpace /DeviceGray")],
     resources: "/XObject << /A 5 0 R >>",
   });
 const RECOGNISED = `3 Tr ${line("Protokoll der Sitzung vom Montag", 10, 170, 8)}${line("Zeuge Max Mustermann aus Halle 4", 10, 130, 8)}0 Tr `;
@@ -693,9 +708,12 @@ test("covered text on a page with a large picture is no text of a scanner", asyn
 });
 
 test("a small picture laid over a scan hides what a scanner recognised there", async () => {
-  const { pages } = await onScan(`${RECOGNISED} q 62 0 0 12 34 126 cm /A Do Q`);
-  expect(pages[0]?.text).toContain("Protokoll der Sitzung");
-  expect(pages[0]?.text).not.toContain("Muster");
+  // Also when most of it lies beside the page, and when it covers more than half of the page.
+  for (const place of ["62 0 0 12 34 126", "300 0 0 12 34 126", "200 0 0 140 0 0"]) {
+    const { pages } = await onScan(`${RECOGNISED} q ${place} cm /A Do Q`);
+    expect(pages[0]?.text).toContain("Protokoll der Sitzung");
+    expect(pages[0]?.text).not.toContain("Muster");
+  }
 });
 
 test("a picture shows no more than the page does where a slanted edge cuts it", async () => {
@@ -711,9 +729,29 @@ test("a picture shows no more than the page does where a slanted edge cuts it", 
   expect(lines[Math.floor(0.1 * height)]?.[Math.floor(0.9 * width)]).toBe(255);
 });
 
+test("a picture of one colour over a scanned page is a cover, not another scan", async () => {
+  const { pages, pictures } = await read(
+    [`q 200 0 0 200 0 0 cm /A Do Q ${RECOGNISED} q 200 0 0 200 0 0 cm /B Do Q`],
+    {
+      objects: [
+        image(200, 200, PAPER, "/ColorSpace /DeviceGray"),
+        image(8, 8, Buffer.alloc(64, 0), "/ColorSpace /DeviceGray"),
+      ],
+      resources: "/XObject << /A 5 0 R /B 6 0 R >>",
+    },
+  );
+  expect(pages[0]?.text).not.toMatch(/Protokoll|Muster/);
+  for (const picture of pictures)
+    expect(
+      look(picture)
+        .lines.flat()
+        .every((dot) => dot === 0),
+    ).toBe(true);
+});
+
 test("without pictures a scan is still named, and a sign of a few points is no picture", async () => {
   const parts = {
-    objects: [image(2, 2, Buffer.alloc(12, 9))],
+    objects: [image(200, 200, PAPER, "/ColorSpace /DeviceGray")],
     resources: "/XObject << /Im 5 0 R >>",
   };
   const scan = pdfFile([{ draw: "q 200 0 0 200 0 0 cm /Im Do Q" }], parts);
@@ -736,7 +774,10 @@ test("the MES manual: every code, the table over two pages, the scan named", asy
   expect(pages[1]).toMatchObject({ title: "1 Anmelden und Aufbau des Terminals", chapter: null });
   expect(pages[1]?.text).toContain("| Rot | steht ohne Grund | innerhalb von 5 Minuten");
   expect(pages.flatMap(({ number, lost }) => (lost.scanned ? [number] : []))).toEqual([9]);
-  expect(pages.some(({ lost }) => lost["table-printed"])).toBe(false);
+  // The only two tables with a cell over several rows or columns.
+  expect(pages.flatMap(({ number, lost }) => (lost["table-printed"] ? [number] : []))).toEqual([
+    4, 10,
+  ]);
 });
 
 test("an embedded font says by its name that it is bold: so the head of a printed table is one", async () => {

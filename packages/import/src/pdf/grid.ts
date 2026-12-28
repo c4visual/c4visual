@@ -1,8 +1,9 @@
 import { joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
 import type { Box } from "./drawing";
 
-// Tables whose lines are drawn. Nothing has to be guessed here: the lines say where each cell begins and ends, also one that spans several, and a text
-// lies inside one cell or it does not.
+// Tables without tags, and only those whose every cell is closed by drawn lines on all four sides: there a text lies inside one cell or it does not. A cell
+// over several rows or columns, a row that may hold two, a text across a line: any of it, and the table stays as it is printed. Whoever loosens this brings
+// back a value beside a name it does not belong to; four reviews have found a new way each time.
 
 /** Lines closer than this many points are one: borders of two cells beside each other, double lines. */
 const SAME = 2.5;
@@ -13,7 +14,7 @@ const CELLS_MAX = 20_000;
 /** A drawn table: where it stands, and how its texts become one. */
 export interface Grid {
   readonly box: Box;
-  /** `undefined`: a text crosses a line. `null`: there is hardly any text in it. */
+  /** `undefined`: not every cell is closed, or a text crosses a line. `null`: there is hardly any text in it. */
   read(runs: readonly Run[]): PdfBlock | undefined | null;
 }
 
@@ -126,100 +127,65 @@ function gridOf(uprights: readonly Line[], drawn: readonly Line[]): Grid | undef
   for (let column = 0; column < columns; column++)
     if (!isDrawn.above(0, column) || !isDrawn.above(rows, column)) return undefined;
 
-  // Two neighbours without a line between them are one cell.
-  const cells: number[][] = Array.from({ length: rows }, () =>
-    Array.from({ length: columns }, () => -1),
-  );
-  const spans: { readonly row: number; readonly column: number; down: number; across: number }[] =
-    [];
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      if (at(cells[row] as number[], column) !== -1) continue;
-      let across = 1;
-      while (column + across < columns && !isDrawn.left(row, column + across)) across++;
-      let down = 1;
-      while (row + down < rows && !isDrawn.above(row + down, column)) down++;
-      for (let a = 0; a < down; a++)
-        for (let b = 0; b < across; b++) {
-          // Not an upright box: whose text it holds, nobody can say.
-          if (at(cells[row + a] as number[], column + b) !== -1) return undefined;
-          if (b > 0 && isDrawn.left(row + a, column + b)) return undefined;
-          if (a > 0 && isDrawn.above(row + a, column + b)) return undefined;
-          (cells[row + a] as number[])[column + b] = spans.length;
-        }
-      spans.push({ row, column, down, across });
-    }
-  }
+  // Two neighbours without a line between them are one cell, or two of which nobody can say anything.
+  let isClosed = true;
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++)
+      if ((column > 0 && !isDrawn.left(row, column)) || (row > 0 && !isDrawn.above(row, column)))
+        isClosed = false;
   const box: Box = [at(xs, 0), at(ys, rows), at(xs, columns), at(ys, 0)];
-  return { box, read: (runs) => readGrid(runs, xs, ys, cells, spans.length) };
+  return {
+    box,
+    read: (runs) => (runs.length < 2 ? null : isClosed ? readGrid(runs, xs, ys) : undefined),
+  };
 }
 
 function readGrid(
   runs: readonly Run[],
   xs: readonly number[],
   ys: readonly number[],
-  cells: readonly (readonly number[])[],
-  count: number,
-): PdfBlock | undefined | null {
-  if (runs.length < 2) return null;
-  const texts: Run[][] = Array.from({ length: count }, () => []);
+): PdfBlock | undefined {
+  const cells: Run[][][] = ys.slice(1).map(() => xs.slice(1).map(() => []));
   for (const run of runs) {
     const y = run.y + 0.3 * run.size;
-    const row = ys.findIndex((_, at) => y <= (ys[at] as number) && y > (ys[at + 1] ?? Infinity));
+    const row = ys.findIndex((from, at) => y <= from && y > (ys[at + 1] ?? Infinity));
     const columnAt = (x: number) =>
       xs.findIndex((from, at) => x >= from && x < (xs[at + 1] ?? -Infinity));
     const [first, last] = [columnAt(run.x + 0.5), columnAt(run.end - 0.5)];
     const cell = cells[row]?.[first];
-    if (cell === undefined || cell !== cells[row]?.[last]) return undefined;
-    texts[cell]?.push(run);
+    if (cell === undefined || first !== last) return undefined;
+    cell.push(run);
   }
-  if (hasHiddenRows(cells, texts, xs)) return undefined;
-  const written = texts.map((own) =>
-    linesOf(own)
-      .map((line) => line.map(({ text }) => text.replace(/\s+/g, " ").trim()).join("  "))
-      .reduce(joinLines, ""),
+  if (cells.some((row) => mayBeSeveral(row, xs))) return undefined;
+  const written = cells.map((row) =>
+    row.map((own) =>
+      linesOf(own)
+        .map((line) => line.map(({ text }) => text.replace(/\s+/g, " ").trim()).join("  "))
+        .reduce(joinLines, ""),
+    ),
   );
-  const rows = cells.map((row) => row.map((cell) => written[cell] ?? ""));
   // A head is what the file writes as one. A page that goes on with a table begins with a row like any other.
-  const head = new Set((cells[0] ?? []).flatMap((cell) => texts[cell] ?? []));
-  const isHead = isProven(
-    [...head],
-    runs.filter((run) => !head.has(run)),
-  );
-  return { kind: "table", rows: isHead ? rows : [rows[0]?.map(() => "") ?? [], ...rows] };
+  const [head = [], ...others] = cells;
+  const isHead = isProven(head.flat(), others.flat(2));
+  return { kind: "table", rows: isHead ? written : [head.map(() => ""), ...written] };
 }
 
 /**
  * Whether a drawn row may hold several: nobody can say then which value belongs to which name. Lines drawn around groups of rows look the same as those around
- * single ones, and a missing value leaves no trace. So a cell with several lines is one text only when that is proven.
+ * single ones, and a missing value leaves no trace. So a cell with several lines is one text only when that is proven, and the values of a row stand level.
  */
-function hasHiddenRows(
-  cells: readonly (readonly number[])[],
-  texts: readonly (readonly Run[])[],
-  xs: readonly number[],
-): boolean {
-  return cells.some((row, at) => {
-    // Values of one row stand level, whether at its top, middle or bottom. A cell that reaches over several rows stands where it likes.
-    const heights = [...new Set(row)].flatMap((cell) => {
-      const isTall = [cells[at - 1], cells[at + 1]].some((other) => other?.includes(cell));
-      const own = texts[cell] ?? [];
-      const [first] = own;
-      return isTall || first === undefined || linesOf(own).length > 1 ? [] : [first];
-    });
-    if (heights.some((run) => Math.abs(run.y - (heights[0]?.y ?? 0)) > 0.5 * run.size)) return true;
-    return [...new Set(row)].some((cell) => {
-      const lines = linesOf([...(texts[cell] ?? [])].sort((a, b) => b.y - a.y));
-      if (lines.length < 2) return false;
-      const steps = lines.slice(1).map((line, at) => (lines[at]?.[0]?.y ?? 0) - (line[0]?.y ?? 0));
-      if (Math.max(...steps) > 1.6 * Math.min(...steps)) return true;
-      const [left, right] = [xs[row.indexOf(cell)] ?? 0, xs[row.lastIndexOf(cell) + 1] ?? 0];
-      const runs = lines.flat();
-      const space = Math.min(
-        ...runs.map(({ x }) => x - left),
-        ...runs.map(({ end }) => right - end),
-      );
-      return !isOneText(lines, right - left - 2 * Math.max(0, space));
-    });
+function mayBeSeveral(row: readonly (readonly Run[])[], xs: readonly number[]): boolean {
+  const cells = row.map((own) => linesOf([...own].sort((a, b) => b.y - a.y)));
+  const single = cells.flatMap((lines) => (lines.length === 1 ? [lines[0]?.[0] as Run] : []));
+  if (single.some((run) => Math.abs(run.y - (single[0]?.y ?? 0)) > 0.5 * run.size)) return true;
+  return cells.some((lines, at) => {
+    if (lines.length < 2) return false;
+    const steps = lines.slice(1).map((line, one) => (lines[one]?.[0]?.y ?? 0) - (line[0]?.y ?? 0));
+    if (Math.max(...steps) > 1.6 * Math.min(...steps)) return true;
+    const [left, right] = [xs[at] ?? 0, xs[at + 1] ?? 0];
+    const runs = lines.flat();
+    const space = Math.min(...runs.map(({ x }) => x - left), ...runs.map(({ end }) => right - end));
+    return !isOneText(lines, right - left - 2 * Math.max(0, space));
   });
 }
 
@@ -228,27 +194,24 @@ const GOES_ON =
   /(?:^|\s)(?:und|oder|der|die|das|den|dem|des|eine|einen|einem|einer|eines|im|am|beim|bei|mit|von|vom|zum|zur|f\u00fcr|fuer|als|wie|bis|sowie|dass|wenn|the|a|of|and|or|with|for|from|by|to)$/i;
 
 /**
- * Whether lines below each other are one text that goes on, by its words and by its room: no line has room for the first word of the next one, and at half of
- * the ends at least the words themselves say that more comes.
+ * Whether lines below each other are one text that goes on: no line has room for the first word of the next one, and its words say at every end that more
+ * comes. A small first letter alone says nothing ("Lampe blinkt", and below it "aus"); it counts only beside an end that is certain.
  */
-export function isOneText(lines: readonly (readonly Run[])[], width: number): boolean {
+function isOneText(lines: readonly (readonly Run[])[], width: number): boolean {
   if (!areWrapped(lines, width)) return false;
   const texts = lines.map((line) => line.map(({ text }) => text.trim()).join(" "));
-  // Where names are written small, a small letter says nothing.
-  const startsLarge = !/^\p{Ll}/u.test(texts[0] ?? "");
-  const proven = texts.slice(1).filter((next, at) => {
+  const ends = texts.slice(1).map((next, at) => {
     const before = texts[at] ?? "";
-    return (
-      /[\p{L}\d][-\u2010]$|[,(/&+]$/u.test(before) ||
-      GOES_ON.test(before) ||
-      (startsLarge && /\s/.test(before) && /^\p{Ll}+(?![\p{L}\d_-])/u.test(next))
-    );
+    if (/[\p{L}\d][-\u2010]$|,$/u.test(before) || GOES_ON.test(before)) return "certain";
+    return before.split(/\s+/).length > 2 && /^\p{Ll}+(?![\p{L}\d_-])/u.test(next)
+      ? "likely"
+      : "no";
   });
-  return 2 * proven.length >= lines.length - 1;
+  return ends.includes("certain") && !ends.includes("no");
 }
 
 /** Whether each line ends where the first word of the next one has no room in `width`. */
-export function areWrapped(lines: readonly (readonly Run[])[], width: number): boolean {
+function areWrapped(lines: readonly (readonly Run[])[], width: number): boolean {
   return lines.slice(1).every((line, at) => {
     const before = lines[at] ?? [];
     const [first] = line;

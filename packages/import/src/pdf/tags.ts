@@ -382,8 +382,9 @@ function tableOf(
       // Empty, or part of the cell above or on the left: only the missing line between the two says so.
       const from = above[at];
       const isBelow = from !== undefined && isOpen(from.pieces, placed, spans[at] as Span, rules);
-      const isBehind = at > 0 && isOpenBehind(placed, at, spans, rules);
-      texts.push(isBelow ? (table.at(-1)?.[at] ?? "") : isBehind ? (texts[at - 1] ?? "") : "");
+      if (isBelow || (at > 0 && isOpenBehind(placed, at, spans, rules)))
+        return { kind: "printed", lines: printed(filled) };
+      texts.push("");
     }
     table.push(texts);
     above = placed.map((cell, at) => cell ?? above[at]);
@@ -402,7 +403,10 @@ function tableOf(
     }
   }
   const parts = spans.map((_, at) => partsBelowHead(whole, at));
-  if (!parts.some(({ length }) => length > 1)) return { kind: "table", rows: table };
+  // A cell over several columns, "entfällt" below yes and no: the tags do not say so. Between the two it looks like a third one.
+  if (parts.some((own) => own === undefined || own.length > 2))
+    return { kind: "printed", lines: printed(filled) };
+  if (!parts.some((own) => (own?.length ?? 0) > 1)) return { kind: "table", rows: table };
   const split = table.map((texts, row) =>
     texts.flatMap((text, at) => {
       const own = parts[at] ?? [];
@@ -419,26 +423,36 @@ function tableOf(
 
 /**
  * Where the texts below a head leave an empty strip between them: browsers do not tag an empty cell, so "yes" on the left and "no" on the right have the same
- * place in their rows.
+ * place in their rows. `undefined`: the short ones leave one, and a longer one closes it.
  */
 function partsBelowHead(
   rows: readonly (readonly Cell[])[],
   column: number,
-): { readonly from: number; readonly to: number }[] {
+): readonly { readonly from: number; readonly to: number }[] | undefined {
   const [first, ...others] = rows;
   const isHead = first?.[column]?.isHead === true;
-  const parts: { from: number; to: number }[] = [];
   const cells = (isHead ? others : rows).flatMap((row) => {
     const pieces = row[column]?.pieces ?? [];
     return pieces.length === 0 ? [] : [{ edges: edgesOf(pieces), size: pieces[0]?.size ?? 0 }];
   });
-  for (const { edges, size } of cells.sort((a, b) => a.edges[0] - b.edges[0])) {
-    const last = parts.at(-1);
-    if (last === undefined || edges[0] > last.to + 0.9 * size)
-      parts.push({ from: edges[0], to: edges[1] });
-    else last.to = Math.max(last.to, edges[1]);
+  let parts: { readonly from: number; readonly to: number }[] = [];
+  let most = 0;
+  // The shortest first: what they say is said, whatever comes behind them.
+  const byLength = cells.sort((a, b) => a.edges[1] - a.edges[0] - (b.edges[1] - b.edges[0]));
+  for (const { edges, size } of byLength) {
+    const near = parts.filter(
+      ({ from, to }) => edges[0] <= to + 0.9 * size && edges[1] >= from - 0.9 * size,
+    );
+    parts = [
+      ...parts.filter((part) => !near.includes(part)),
+      {
+        from: Math.min(edges[0], ...near.map(({ from }) => from)),
+        to: Math.max(edges[1], ...near.map(({ to }) => to)),
+      },
+    ];
+    most = Math.max(most, parts.length);
   }
-  return parts;
+  return parts.length < most ? undefined : parts.sort((a, b) => a.from - b.from);
 }
 
 /** The head of a table that goes on from the page before: decoration in the line right above it, with a text in more than one column. */

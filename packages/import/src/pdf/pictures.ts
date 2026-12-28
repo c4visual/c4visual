@@ -1,6 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { getResolvedPDFJS } from "unpdf";
-import type { Bar, Box, DrawnPicture, Matrix, Pixels } from "./drawing";
+import type { Bar } from "./covers";
+import type { Box, DrawnPicture, Matrix, Pixels } from "./drawing";
 import { common, type Shape, stretches } from "./shape";
 
 // Pictures of a page as PNG. What a page shows as one picture is often several in the file: a scanner cuts a page into strips, or
@@ -55,18 +56,66 @@ export async function pictureOf(
       width: Math.max(1, Math.round(width * scale)),
       height: Math.max(1, Math.round(height * scale)),
     };
-    const data = new Uint8Array(canvas.width * canvas.height * 3).fill(255);
-    let done = 0;
-    for (const { picture, pixels, look } of parts) {
-      for (; (bars[done]?.at ?? Infinity) < picture.at; done++)
-        cover(canvas, data, box, scale, bars[done] as Bar);
-      draw(canvas, data, box, scale, picture, pixels, look);
+    // From the last one down: what lies below something that covers is never looked at.
+    const sheet = new Sheet(canvas);
+    let next = bars.length - 1;
+    for (const { picture, pixels, look } of [...parts].reverse()) {
+      for (; (bars[next]?.at ?? -1) > picture.at; next--)
+        cover(canvas, sheet, box, scale, bars[next] as Bar);
+      draw(canvas, sheet, box, scale, picture, pixels, look);
     }
-    for (; done < bars.length; done++) cover(canvas, data, box, scale, bars[done] as Bar);
+    for (; next >= 0; next--) cover(canvas, sheet, box, scale, bars[next] as Bar);
+    const data = sheet.onWhite();
     const file = png(canvas, data);
     if (file.length <= limits.bytes) return { png: file, reduced: scale < 0.9 * finest };
     // The size grows with the square of the scale; a little less, so that the next one fits.
     scale *= Math.min(0.9, 0.95 * Math.sqrt(limits.bytes / file.length));
+  }
+}
+
+/** Points that are laid on from the top down, each with what is above it. */
+class Sheet {
+  readonly #canvas: Canvas;
+  /** Red, green and blue of what is there, each as strong as it covers. */
+  readonly #data: Uint8Array;
+  readonly #covered: Uint8Array;
+  /** The points of each line that still let something through. */
+  readonly #left: Uint32Array;
+
+  constructor(canvas: Canvas) {
+    this.#canvas = canvas;
+    this.#data = new Uint8Array(canvas.width * canvas.height * 3);
+    this.#covered = new Uint8Array(canvas.width * canvas.height);
+    this.#left = new Uint32Array(canvas.height).fill(canvas.width);
+  }
+
+  isFull(row: number): boolean {
+    return this.#left[row] === 0;
+  }
+
+  isCovered(row: number, column: number): boolean {
+    return this.#covered[row * this.#canvas.width + column] === 255;
+  }
+
+  /** `share`: how much of what lies below it hides, 0 to 1. */
+  lay(row: number, column: number, red: number, green: number, blue: number, share: number): void {
+    const at = row * this.#canvas.width + column;
+    const above = this.#covered[at] as number;
+    const part = (1 - above / 255) * share;
+    this.#data[3 * at] = (this.#data[3 * at] as number) + red * part;
+    this.#data[3 * at + 1] = (this.#data[3 * at + 1] as number) + green * part;
+    this.#data[3 * at + 2] = (this.#data[3 * at + 2] as number) + blue * part;
+    const covered = share >= 1 ? 255 : Math.min(255, Math.round(above + 255 * part));
+    this.#covered[at] = covered;
+    if (covered === 255) this.#left[row] = (this.#left[row] as number) - 1;
+  }
+
+  /** The points with the paper below them. */
+  onWhite(): Uint8Array {
+    for (const [at, covered] of this.#covered.entries())
+      for (let one = 3 * at; covered < 255 && one < 3 * at + 3; one++)
+        this.#data[one] = Math.min(255, (this.#data[one] as number) + 255 - covered);
+    return this.#data;
   }
 }
 
@@ -96,11 +145,13 @@ function isWithin(stretches: readonly number[], x: number): boolean {
 }
 
 /** Lays something over the canvas. A point it covers in part is covered. */
-function cover({ width, height }: Canvas, data: Uint8Array, box: Box, scale: number, bar: Bar) {
+function cover({ width, height }: Canvas, sheet: Sheet, box: Box, scale: number, bar: Bar) {
   const { box: own, shape, clips, colour } = bar;
   const top = Math.max(0, Math.floor((box[3] - own[3]) * scale));
   const bottom = Math.min(height, Math.ceil((box[3] - own[1]) * scale));
+  const [red, green, blue] = [colour >> 16, (colour >> 8) & 255, colour & 255];
   for (let row = top; row < bottom; row++) {
+    if (sheet.isFull(row)) continue;
     // Its first and last line may lie beside the middle of a row.
     const y = Math.min(own[3] - 1e-3, Math.max(own[1] + 1e-3, box[3] - (row + 0.5) / scale));
     const inside = insideOf([shape?.isBox ? undefined : shape, ...clips], own, y) ?? [
@@ -110,12 +161,8 @@ function cover({ width, height }: Canvas, data: Uint8Array, box: Box, scale: num
     for (let at = 0; at + 1 < inside.length; at += 2) {
       const first = Math.max(0, Math.floor(((inside[at] as number) - box[0]) * scale));
       const last = Math.min(width, Math.ceil(((inside[at + 1] as number) - box[0]) * scale));
-      for (let column = first; column < last; column++) {
-        const place = (row * width + column) * 3;
-        data[place] = colour >> 16;
-        data[place + 1] = (colour >> 8) & 255;
-        data[place + 2] = colour & 255;
-      }
+      for (let column = first; column < last; column++)
+        if (!sheet.isCovered(row, column)) sheet.lay(row, column, red, green, blue, 1);
     }
   }
 }
@@ -123,7 +170,7 @@ function cover({ width, height }: Canvas, data: Uint8Array, box: Box, scale: num
 /** Draws one picture: each point of the canvas is the mean of the pixels that fall into it. */
 function draw(
   { width, height }: Canvas,
-  data: Uint8Array,
+  sheet: Sheet,
   box: Box,
   scale: number,
   picture: DrawnPicture,
@@ -152,8 +199,10 @@ function draw(
   const bottom = Math.min(height, Math.ceil((box[3] - picture.box[1]) * scale));
   const one = new Uint8Array(4);
   for (let row = top; row < bottom; row++) {
+    if (sheet.isFull(row)) continue;
     const inside = insideOf(picture.clips, picture.box, box[3] - (row + 0.5) / scale);
     for (let column = first; column < last; column++) {
+      if (sheet.isCovered(row, column)) continue;
       if (inside !== undefined && !isWithin(inside, box[0] + (column + 0.5) / scale)) continue;
       let [red, green, blue, covers] = [0, 0, 0, 0];
       for (let i = 0; i < samples; i++) {
@@ -172,11 +221,10 @@ function draw(
         }
       }
       if (covers === 0) continue;
-      const share = covers / (samples * samples * 255);
-      const at = (row * width + column) * 3;
-      data[at] = (data[at] as number) * (1 - share) + (red / covers) * share;
-      data[at + 1] = (data[at + 1] as number) * (1 - share) + (green / covers) * share;
-      data[at + 2] = (data[at + 2] as number) * (1 - share) + (blue / covers) * share;
+      sheet.lay(
+        ...([row, column, red / covers, green / covers, blue / covers] as const),
+        covers / (samples * samples * 255),
+      );
     }
   }
 }

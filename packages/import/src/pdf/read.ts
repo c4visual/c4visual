@@ -151,13 +151,18 @@ async function readPages(
       const drawn = await readDrawing(page as unknown as PdfPage, layers);
       const clean = (pieces: readonly TextPiece[]) =>
         pieces.map((piece) => ({ ...piece, text: options.clean(piece.text) }));
+      const left = tooLarge();
+      // Nobody knows where a picture lies that was left out for its size, so nobody knows what it covers.
+      const isUnknown = left > 0;
       const drawing = {
         ...drawn,
-        texts: withScripts(clean(drawn.texts)),
-        unseen: clean(drawn.unseen),
-        recognised: clean(drawn.recognised),
+        texts: isUnknown ? [] : withScripts(clean(drawn.texts)),
+        unseen: clean(
+          isUnknown ? [...drawn.unseen, ...drawn.texts, ...drawn.recognised] : drawn.unseen,
+        ),
+        recognised: isUnknown ? [] : clean(drawn.recognised),
       };
-      return { page, drawing, left: tooLarge() };
+      return { page, drawing, left };
     };
 
     const letters = new Map<number, number>();
