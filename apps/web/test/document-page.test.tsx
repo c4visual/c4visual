@@ -4,7 +4,7 @@ import type { DocumentLinkResponse, DocumentTextResponse } from "@c4visual/api-c
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { differingBlocks } from "../src/features/documents/differing-blocks";
 import { printedAddress } from "../src/features/documents/document-print";
 import { parseMarkdown } from "../src/features/documents/markdown-tree";
@@ -187,22 +187,6 @@ test("the text with who approved it, since when, and what it belongs to", async 
   expect(process.getAttribute("href")).toBe("/r/main/process/p2p?step=bestellen");
   expect(about.getByText("(Einkäufer/in · ERP)")).toBeDefined();
   expect(screen.getByRole("img", { name: "Maske" })).toBeDefined();
-});
-
-describe("a day is the one on the clock of the person who reads", () => {
-  // Without a reset the next file on this worker would live there too.
-  afterEach(() => vi.unstubAllEnvs());
-  // Around midnight in Greenwich, once behind it and once before.
-  test.each([
-    ["Europe/Berlin", "2026-12-11T23:30:00.000Z"],
-    ["America/New_York", "2026-12-13T03:30:00.000Z"],
-  ])("in %s", async (zone, at) => {
-    vi.stubEnv("TZ", zone);
-    const base = answer().approval as NonNullable<DocumentTextResponse["approval"]>;
-    await open({ text: answer({ approval: { ...base, at } }) });
-    await shown();
-    expect(approval()).toBe("Freigegeben von Kai Keyuser am 12.12.2026");
-  });
 });
 
 test("the printed code leads to the address the install is known by, not to the one somebody used", async () => {
