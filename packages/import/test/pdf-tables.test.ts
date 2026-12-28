@@ -236,6 +236,16 @@ test("a cell that is not closed by lines on all four sides makes no table", asyn
   }
 });
 
+test("marks on the left and on the right of closed cells are two columns nobody has drawn a line between", async () => {
+  const cells = (second: number) =>
+    box([190, 172, 154, 136], [15, 80, 180]) +
+    head(177, [20, "Test"], [100, "Ergebnis"]) +
+    row(159, [20, "Druck"], [100, "x"]) +
+    row(141, [20, "Strom"], [second, "x"]);
+  expect((await only(cells(100))).lost).toEqual({});
+  expect((await only(cells(150))).lost).toEqual({ "table-printed": 1 });
+});
+
 test("two columns below one head are not told apart without lines", async () => {
   const page = await only(
     head(180, [20, "Pr\\374fung"], [95, "Ergebnis ja und nein"]) +

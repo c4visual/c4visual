@@ -80,6 +80,39 @@ export function gridsOf(rules: readonly Box[]): Grid[] {
   });
 }
 
+/** A strip of a column with texts in it. */
+export interface Part {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The strips the texts of a column stand in: one, or several when an empty one lies between them, such as "yes" on the left and "no" on the right.
+ * `undefined`: the short ones leave one, and a longer one closes it.
+ */
+export function partsOf(
+  cells: { readonly edges: readonly [number, number]; readonly size: number }[],
+): Part[] | undefined {
+  let parts: Part[] = [];
+  let most = 0;
+  // The shortest first: what they say is said, whatever comes behind them.
+  const byLength = cells.sort((a, b) => a.edges[1] - a.edges[0] - (b.edges[1] - b.edges[0]));
+  for (const { edges, size } of byLength) {
+    const near = parts.filter(
+      ({ from, to }) => edges[0] <= to + 0.9 * size && edges[1] >= from - 0.9 * size,
+    );
+    parts = [
+      ...parts.filter((part) => !near.includes(part)),
+      {
+        from: Math.min(edges[0], ...near.map(({ from }) => from)),
+        to: Math.max(edges[1], ...near.map(({ to }) => to)),
+      },
+    ];
+    most = Math.max(most, parts.length);
+  }
+  return parts.length < most ? undefined : parts.sort((a, b) => a.from - b.from);
+}
+
 /** Lines that touch each other. */
 function groupsOf(boxes: readonly Box[]): Box[][] {
   const group = boxes.map((_, at) => at);
@@ -214,6 +247,16 @@ function readGrid(
     cell.push(run);
   }
   if (cells.some((row) => mayBeSeveral(row, xs))) return undefined;
+  // "Yes" on the left and "no" on the right below one head are two columns, and no line says so.
+  const isOne = xs.slice(1).every((_, at) => {
+    const texts = cells.slice(1).flatMap(({ [at]: own = [] }) => {
+      if (own.length === 0) return [];
+      const edges = [Math.min(...own.map(({ x }) => x)), Math.max(...own.map(({ end }) => end))];
+      return [{ edges: edges as [number, number], size: own[0]?.size ?? 0 }];
+    });
+    return texts.length === 0 || partsOf(texts)?.length === 1;
+  });
+  if (!isOne) return undefined;
   const written = cells.map((row) =>
     row.map((own) =>
       linesOf(own)

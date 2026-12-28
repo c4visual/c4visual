@@ -1,6 +1,6 @@
 import { asPrinted, itemOf, linesOf, type PdfBlock, runsOf, textOf } from "./blocks";
 import type { Box, TextPiece } from "./drawing";
-import { type Grid, gridsOf, isProven } from "./grid";
+import { type Grid, gridsOf, isProven, type Part, partsOf } from "./grid";
 
 // Headings, lists and tables as the file itself names them, where the program that made it did: Office, LibreOffice and browsers do.
 
@@ -172,7 +172,9 @@ export function blocksByTags(
         .map((cell) => cellOf(cell, depth + 1)),
     );
 
+  let hasTable = false;
   const table = (node: TagNode, depth: number): void => {
+    hasTable = true;
     const rows = rowsOf(node, depth);
     const captions = inside(node, "Caption", 0).flatMap((caption) => piecesOf(caption));
     const caption = textOf(captions);
@@ -187,7 +189,8 @@ export function blocksByTags(
 
   for (const child of tree.children ?? []) walk(child, 0);
   addPictures();
-  if (!blocks.some(({ kind }) => kind === "heading" || kind === "table")) return undefined;
+  // Also when its table is printed: without the tags it would look more certain than it is.
+  if (!hasTable && !blocks.some(({ kind }) => kind === "heading")) return undefined;
   const content = pieces.filter(({ mark }) => mark !== "artifact");
   const letters = (all: Iterable<TextPiece>) => {
     let count = 0;
@@ -484,10 +487,12 @@ function tableOf(
   /** The cells each text of a row comes from. */
   const sources: (readonly (Cell | undefined)[])[] = [];
   let above: readonly (Cell | undefined)[] = [];
+  const inPlace: (readonly (Cell | undefined)[])[] = [];
   for (const row of filled) {
     const placed = row.length === width ? row : placedIn(spans, row);
     if (placed === undefined || !isInPlace(placed, spans, filled.length))
       return { kind: "printed", lines: printed(filled) };
+    inPlace.push(placed);
     const texts: string[] = [];
     for (const [at, cell] of placed.entries()) {
       if (cell !== undefined) {
@@ -517,7 +522,7 @@ function tableOf(
       sources.unshift([]);
     }
   }
-  const parts = spans.map((_, at) => partsBelowHead(whole, at));
+  const parts = spans.map((_, at) => partsBelowHead(inPlace, at));
   // A cell over several columns, "entfällt" below yes and no: the tags do not say so. Between the two it looks like a third one.
   if (parts.some((own) => own === undefined || own.length > 2))
     return { kind: "printed", lines: printed(filled) };
@@ -543,31 +548,14 @@ function tableOf(
 function partsBelowHead(
   rows: readonly (readonly (Cell | undefined)[])[],
   column: number,
-): readonly { readonly from: number; readonly to: number }[] | undefined {
+): readonly Part[] | undefined {
   const [first, ...others] = rows;
   const isHead = first?.[column]?.isHead === true;
   const cells = (isHead ? others : rows).flatMap((row) => {
     const pieces = row[column]?.pieces ?? [];
     return pieces.length === 0 ? [] : [{ edges: edgesOf(pieces), size: pieces[0]?.size ?? 0 }];
   });
-  let parts: { readonly from: number; readonly to: number }[] = [];
-  let most = 0;
-  // The shortest first: what they say is said, whatever comes behind them.
-  const byLength = cells.sort((a, b) => a.edges[1] - a.edges[0] - (b.edges[1] - b.edges[0]));
-  for (const { edges, size } of byLength) {
-    const near = parts.filter(
-      ({ from, to }) => edges[0] <= to + 0.9 * size && edges[1] >= from - 0.9 * size,
-    );
-    parts = [
-      ...parts.filter((part) => !near.includes(part)),
-      {
-        from: Math.min(edges[0], ...near.map(({ from }) => from)),
-        to: Math.max(edges[1], ...near.map(({ to }) => to)),
-      },
-    ];
-    most = Math.max(most, parts.length);
-  }
-  return parts.length < most ? undefined : parts.sort((a, b) => a.from - b.from);
+  return partsOf(cells);
 }
 
 /** The head of a table that goes on from the page before: decoration in the line right above it, with a text in more than one column. */
@@ -703,13 +691,30 @@ function isOpenBehind(
   return !isParted(at - 1) && spans.some((_, left) => left !== at - 1 && isParted(left));
 }
 
-const printed = (rows: readonly (readonly Cell[])[]): string[] =>
-  asPrinted(
-    rows.map((row) =>
-      row.flatMap(({ pieces, text }) => {
-        if (pieces.length === 0) return [];
-        const [x, end] = edgesOf(pieces);
-        return [{ text, x, end }];
+/**
+ * The lines of a table as they stand on the page. Not each cell in one line: a long one would push what stands behind it below another head. And cell by cell,
+ * however close they stand: the tags say where one ends.
+ */
+function printed(rows: readonly (readonly Cell[])[]): string[] {
+  const texts = rows.flatMap((row) =>
+    row.flatMap(({ pieces }) =>
+      linesOf(runsOf(pieces)).flatMap((line) => {
+        const [first, last] = [line[0], line.at(-1)];
+        if (first === undefined || last === undefined) return [];
+        const text = line.map((run) => run.text.trim()).join("  ");
+        return [{ text, x: first.x, end: last.end, y: first.y, size: first.size }];
       }),
     ),
-  ).filter((line) => line !== "");
+  );
+  const lines: (typeof texts)[] = [];
+  for (const text of texts.sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const line = lines.at(-1);
+    const [first] = line ?? [];
+    if (first !== undefined && first.y - text.y < 0.5 * Math.min(first.size, text.size))
+      line?.push(text);
+    else lines.push([text]);
+  }
+  return asPrinted(lines.map((line) => line.sort((a, b) => a.x - b.x))).filter(
+    (line) => line !== "",
+  );
+}
