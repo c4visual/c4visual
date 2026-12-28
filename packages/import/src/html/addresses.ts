@@ -33,6 +33,14 @@ export interface Places {
   readonly link?: ((address: string) => string) | undefined;
   /** The pictures that are there, by their address: the hash the server gave them. Any other one is left out. */
   readonly pictures?: ReadonlyMap<string, string> | undefined;
+  /** Under which rights a picture stands and where that can be read, by its address: a link right below it. */
+  readonly credits?: ReadonlyMap<string, PictureCredit> | undefined;
+}
+
+export interface PictureCredit {
+  readonly text: string;
+  /** `http` or `https`. */
+  readonly address: string;
 }
 
 export function addressesIn(blocks: readonly Block[]): { links: string[]; pictures: string[] } {
@@ -65,7 +73,7 @@ function walk(blocks: readonly Block[], see: (inline: Inline) => void): void {
 }
 
 /** The blocks with their real addresses. Done in the tree, not in the text: what a picture leaves behind must not become a mark of Markdown. */
-export function placed(blocks: readonly Block[], { link, pictures }: Places): Block[] {
+export function placed(blocks: readonly Block[], { link, pictures, credits }: Places): Block[] {
   const inlines = (all: readonly Inline[]): Inline[] =>
     all.flatMap((inline): Inline[] => {
       if (inline.kind === "picture") {
@@ -81,15 +89,48 @@ export function placed(blocks: readonly Block[], { link, pictures }: Places): Bl
         },
       ];
     });
+  /** Each picture with its credit: on the next line, or right behind it where the line has a text, which would fall apart otherwise. */
+  const credited = (all: readonly Inline[]): Inline[] => {
+    if (credits === undefined || !all.some(({ kind }) => kind === "picture")) return inlines(all);
+    return linesOf(all).flatMap((line, at) => {
+      const isAlone = line.every((one) => one.kind === "picture" || isEmpty([one]));
+      const parts = line.flatMap((inline): Inline[][] => {
+        const placedOnes = inlines([inline]);
+        if (inline.kind !== "picture") return isAlone ? [] : [placedOnes];
+        const credit = credits.get(inline.address);
+        if (placedOnes.length === 0 || credit === undefined) return [placedOnes];
+        const text = { kind: "text", text: credit.text, bold: false, italic: false } as const;
+        const between: Inline = isAlone ? { kind: "break" } : { ...text, text: " " };
+        return [[...placedOnes, between, { ...text, link: written(credit.address) }]];
+      });
+      const seen = parts.filter((part) => part.length > 0);
+      const shown = isAlone
+        ? seen.flatMap((part, before): Inline[] =>
+            before === 0 ? part : [{ kind: "break" }, ...part],
+          )
+        : seen.flat();
+      return at === 0 ? shown : [{ kind: "break" } as const, ...shown];
+    });
+  };
   // A cell that stands in several places is one cell afterwards, too.
   const cells = new Map<Cell, Cell>();
   const visit = (all: readonly Block[]): Block[] =>
     all.flatMap((block): Block[] => {
       switch (block.kind) {
-        case "paragraph":
-        case "heading": {
-          const left = inlines(block.inlines);
+        case "paragraph": {
+          const left = credited(block.inlines);
           return isEmpty(left) ? [] : [{ ...block, inlines: left }];
+        }
+        case "heading": {
+          // A heading is one line of text. Its pictures follow it, and what is said of them stands below them.
+          const shown =
+            credits === undefined ? [] : block.inlines.filter(({ kind }) => kind === "picture");
+          const left = inlines(block.inlines.filter((inline) => !shown.includes(inline)));
+          const below = credited(shown);
+          return [
+            ...(isEmpty(left) ? [] : [{ ...block, inlines: left }]),
+            ...(isEmpty(below) ? [] : [{ kind: "paragraph" as const, inlines: below }]),
+          ];
         }
         case "quote": {
           const left = visit(block.blocks);
@@ -117,6 +158,15 @@ export function placed(blocks: readonly Block[], { link, pictures }: Places): Bl
       }
     });
   return visit(blocks);
+}
+
+function linesOf(all: readonly Inline[]): Inline[][] {
+  const lines: Inline[][] = [[]];
+  for (const inline of all) {
+    if (inline.kind === "break") lines.push([]);
+    else lines.at(-1)?.push(inline);
+  }
+  return lines;
 }
 
 /** Nothing of the line is to be seen. */

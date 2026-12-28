@@ -3,7 +3,10 @@
 `features/knowledge/`: the panel on the page of a system or module (`knowledge-sources-panel.tsx`), the dialog that names a source and asks its two questions
 (`source-dialog.tsx`), queries and writes (`knowledge-data.ts`), and the pages of a source ([below](#the-pages-of-a-source)). Files come with #661.
 
-- **Who sees it:** readers once there is a source, whoever maintains sources (Experts, admins) always, with the sentence that new content waits for the
+- **„Wissen“** (#666, `knowledge-section.tsx`) is the one section on the page of a system or module, in the order in which its parts can be trusted: documents about it (`documentsAbout` of views, so the card above leaves them out), those of its steps, sources. Each part
+  stands only where it exists; without any the section is there for whoever may name a source, but not in Management mode. The server's list has the sources of a system's modules and of a module's system as well; those come last and name their place, and only the own ones count for the limits.
+  `#knowledge` leads to the section (`useArrival`: the router scrolls last, so an effect alone would lose; a section that comes later does it itself, unless the person has gone on). `step-knowledge.tsx` is the way there from „Anleitungen“ of a process: only for the chosen step, and only then it asks for sources.
+- **Who sees the sources:** readers once there is a source, whoever maintains sources (Experts, admins) always, with the sentence that new content waits for the
   container while that is not connected (`container` of the answer). Buttons only outside Management mode, on `main` and scenarios. A source hangs on the element's key, not on a version: every version shows
   what is stored today.
 - **Never „übernehmen“ or „freigeben“:** a new state is „verwendet“ or „verworfen“, and every source says „Nicht freigegeben“ in words.
@@ -13,8 +16,12 @@
 - **A prepared state** is used with what the person saw (`changedAt`, `live`); after a 409 the list is loaded again and the question goes, since
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
+- **The tables of a dictionary** (#666: `dictionary-page.tsx`, `dictionary-data.ts`) are drawn by the route of the source as well, so what is typed into the search stays on the way back from a table; it is sent by `POST` and stands in no address. Only in Expert mode anything is asked for. Never write that a name does not exist: the
+  list need not be complete. `described` with more than one `found`: the model's table fits several of the **list**; all are named, and no column is told. While a search runs (`isSearching`) the page says nothing about the new text, and below three letters only whole names were looked for. Half a prepared list (`filling`) is not shown.
+- **Reading it again** (#663: `site-updates.tsx`): the card asks for `knowledgeUpdates` of a wiki in use. Beside a prepared state no button can start anything, but the schedule stays. Why an update was held stands at the prepared state (`HeldUpdate`); under another
+  licence `UseWithBasis` takes the place of the short question and suggests nothing.
 - **Reading a site** (#662: `site-reading.tsx`, `site-dialog.tsx`, `site-data.ts`): offered on a source of the kind „Wiki“ with both answers and no open state. The dialog looks first and starts what was looked at; another address or
-  wish needs another look. Of a MediaWiki over its interface it shows what there is to choose (`media-wiki-choice.tsx`); a translation is never ticked by itself. Every end of a site has its sentence (`knowledge.site.closed`), some failures one that helps an admin (`FAILURES`), and the zip is named only where it is a way. While pages are read the progress is asked
+  wish needs another look. Of a MediaWiki over its interface it shows what there is to choose (`media-wiki-choice.tsx`); a translation is never ticked by itself, nor that the licence of the wiki covers its pictures. Every end of a site has its sentence (`knowledge.site.closed`), some failures one that helps an admin (`FAILURES`), and the zip is named only where it is a way. While pages are read the progress is asked
   for every 5 s and the state's numbers go along.
 - **A source whose system is gone** has no page to stand on: `homeless-source.tsx` moves or deletes it in [„Zu erledigen“](what-waits.md).
 - **The data dictionary** (`dictionary.tsx`, #664): the kind „Datenlexikon“ is offered on a system without one. Its card has „Liste einlesen“ while the container is connected and nothing is prepared; the dialog

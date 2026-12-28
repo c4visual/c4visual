@@ -42,7 +42,7 @@ import {
   pageKey,
   type Within,
 } from "../knowledge/entrance.ts";
-import { openState, type StateRow } from "../knowledge/rows.ts";
+import { lockState, openState, type StateRow } from "../knowledge/rows.ts";
 import { parentsByAddress } from "../knowledge/tree.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import type { KnowledgeJobHandler, KnowledgeJobRow, TakenPicture } from "./kinds.ts";
@@ -519,13 +519,11 @@ export class KnowledgeSites {
     { look, mediaWiki }: StartKnowledgeSiteRequest,
   ): Promise<KnowledgeSiteResponse> {
     const row = await this.lookRow(source, look);
-    const { looked, start, ...asked } = lookFrom(row);
+    const { looked, start, pictures } = lookFrom(row);
     const age = this.now().getTime() - (row.endedAt?.getTime() ?? 0);
     if (looked === null || looked.onlyQueries || age > LOOK_LIVES_MS)
       throw new ApiProblem("conflict", "This look does not allow a start");
     const run = runOf(looked.mediaWiki, mediaWiki);
-    // Over the interface their licences would have to be asked for first, which nothing does yet.
-    const pictures = asked.pictures && run?.way !== "interface";
     const reading = {
       ...{ start, pictures, pause: Math.ceil(looked.pause), mediaWiki: run },
       ...{ licence: licenceOf(looked), onlyChanged: false },
@@ -607,6 +605,12 @@ export class KnowledgeSites {
       .where(eq(knowledgeSites.state, state.id));
     await this.busy(() =>
       this.db.transaction(async (tx) => {
+        // Somebody acts: „Zu erledigen“ need not tell any more that updates come to nothing. Locked, or the schedule could throw this very reading away meanwhile.
+        await tx
+          .update(knowledgeSources)
+          .set({ updateHaltedAt: null })
+          .where(eq(knowledgeSources.id, source));
+        if ((await lockState(tx, state.id))?.status !== "filling") throw notFound();
         await tx
           .update(knowledgeSites)
           .set({ byPerson: false, closed: null })
@@ -746,10 +750,14 @@ function runOf(
     choice?.nameSpaces.every((id) => looked.nameSpaces.some((space) => space.id === id)) &&
     choice.languages.every((code) =>
       looked.nameSpaces.some((space) => space.languages.some((one) => one.code === code)),
-    )
+    ) &&
+    // Without a licence of the wiki there is nothing that could cover them.
+    (!choice.coversPictures || looked.licence !== null)
   ) {
     const { way, articles, language, home, interface: address } = looked;
-    return { ...choice, way, articles, language, home, interface: address };
+    const { coversPictures, ...rest } = choice;
+    const coveredBy = coversPictures ? looked.licence : null;
+    return { ...rest, coveredBy, way, articles, language, home, interface: address };
   }
   throw new ApiProblem("conflict", "The choice does not fit what the look found");
 }

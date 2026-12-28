@@ -13,7 +13,7 @@ import {
   refKind,
 } from "@c4visual/api-contract";
 import { safeHref } from "@c4visual/markdown";
-import { type CompanyModel, portfolioValue, systemOf } from "@c4visual/model";
+import { type CompanyModel, systemOf } from "@c4visual/model";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ExternalLinkIcon, Trash2Icon } from "lucide-react";
@@ -30,11 +30,13 @@ import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { MarkdownView, type PageLink, useMarkdownTree } from "../documents/document-markdown";
 import { HeaderButtonIcon } from "../element/element-rail";
-import { formatIsoDate, portfolioWord } from "../portfolio/portfolio";
+import { formatIsoDate } from "../portfolio/portfolio";
+import { ReportButton } from "../reader-reports/report-button";
 import { useCompiled } from "../views/compiled";
-import { findElement, usePlainT } from "../views/text";
+import { findElement } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
+import { DictionaryPage } from "./dictionary-page";
 import {
   type KnowledgeReading,
   knowledgePageQuery,
@@ -44,6 +46,7 @@ import {
   useKnowledgeWrites,
 } from "./knowledge-data";
 import { KnowledgeTree, type PageOnTheWay } from "./knowledge-tree";
+import { useLifecycleWord } from "./lifecycle";
 import { originalText } from "./original";
 
 /** Not there, or an address that was cut off and can never be: trying again helps neither. */
@@ -68,6 +71,7 @@ export function KnowledgeReaderPage(props: {
   const { locale } = useLocale();
   const { currentRef, prepared } = props;
   const key = useParams({ strict: false, select: (params) => params.page });
+  const table = useParams({ strict: false, select: (params) => params.table });
   // The demo company has none of the install's sources (ADR-0053 §8).
   const isDemo = refKind(currentRef) === "demo";
   const source = useQuery({ ...knowledgeSourceQuery(props.source), enabled: !isDemo });
@@ -78,7 +82,12 @@ export function KnowledgeReaderPage(props: {
   const hasPages = prepared ? seesState : (details?.live?.pages ?? 0) > 0;
   const page = useQuery({
     ...knowledgePageQuery(reading, key ?? ""),
-    enabled: !isDemo && key !== undefined && source.data !== undefined && hasPages,
+    enabled:
+      !isDemo &&
+      key !== undefined &&
+      source.data !== undefined &&
+      details?.kind !== "dictionary" &&
+      hasPages,
     // The tree keeps its mark until the next page is there; the text does not stay.
     placeholderData: keepPreviousData,
   });
@@ -108,6 +117,15 @@ export function KnowledgeReaderPage(props: {
       <Nothing currentRef={currentRef} source={props.source}>
         {t("knowledge.page.notHere")}
       </Nothing>
+    );
+  if (details?.kind === "dictionary")
+    return (
+      <DictionaryPage
+        currentRef={currentRef}
+        source={source.data}
+        reading={reading}
+        table={table ?? key}
+      />
     );
   const way: PageOnTheWay[] =
     key === undefined || page.data === undefined || isGone(page.error)
@@ -297,6 +315,9 @@ function Reader(props: {
                   </a>
                 </Button>
               )}
+              {!reading.prepared && (
+                <ReportPage currentRef={currentRef} source={source} page={page} />
+              )}
               {edits && (
                 <RemovePage
                   currentRef={currentRef}
@@ -371,6 +392,32 @@ function Reader(props: {
         </article>
       </div>
     </>
+  );
+}
+
+/**
+ * „Stimmt nicht oder fehlt?“ (#572) reports about the system: a page of others is no place of the model. What the page is stands in the text, for the person
+ * to change. Not where the version lacks the system: nobody would find the report.
+ */
+function ReportPage(props: {
+  readonly currentRef: string;
+  readonly source: KnowledgeSource;
+  readonly page: KnowledgePage;
+}) {
+  const { t } = useTranslation();
+  const { currentRef, source, page } = props;
+  const compiled = useCompiled(currentRef).data;
+  const element = compiled && findElement(compiled.model, source.element);
+  if (compiled === undefined || element === undefined) return null;
+  const address = `${window.location.origin}/r/${encodeURIComponent(currentRef)}/e/knowledge/${source.id}/${page.key}`;
+  return (
+    <ReportButton
+      key={page.key}
+      currentRef={currentRef}
+      commit={compiled.commit}
+      places={[{ element: element.key, label: element.name }]}
+      text={t("knowledge.page.reportText", { title: page.title, source: source.name, address })}
+    />
   );
 }
 
@@ -455,23 +502,16 @@ function About(props: {
   readonly model: CompanyModel | undefined;
 }) {
   const { t } = useTranslation();
-  const pt = usePlainT();
   const { locale } = useLocale();
   const { source, page, model } = props;
   const { details } = source;
   const factsId = useId();
   const [showsAll, setShowsAll] = useState(false);
+  const lifecycleOf = useLifecycleWord(model);
   if (details === null) return null;
   const found = model && findElement(model, source.element);
   const element = found?.kind === "system" || found?.kind === "module" ? found : undefined;
   const system = model && element && findElement(model, systemOf(model, element.key));
-  /** The word for a lifecycle; `undefined` when it says none. */
-  const lifecycleOf = (one: typeof system) => {
-    const value = model && one && portfolioValue(model, one, "lifecycle");
-    return value === undefined
-      ? undefined
-      : portfolioWord(pt, model as CompanyModel, "lifecycle", value);
-  };
   const ofModule = element?.kind === "module" ? lifecycleOf(element) : undefined;
   const names =
     element === undefined

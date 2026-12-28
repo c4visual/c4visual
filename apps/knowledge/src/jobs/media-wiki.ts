@@ -3,32 +3,43 @@ import {
   type MediaWikiLooked,
   type MediaWikiRun,
   type SiteJobParameters,
+  type SiteLicence,
 } from "@c4visual/api-contract";
-import type { SitePage } from "../reading/html-page";
-import { articleAddress, isLanguage, MediaWiki } from "../web/media-wiki";
+import type { PictureCredit, SitePage } from "../reading/html-page";
+import {
+  articleAddress,
+  fileNameIn,
+  isLanguage,
+  isPartOfFile,
+  MediaWiki,
+  signOf,
+  type WikiFile,
+} from "../web/media-wiki";
 import { PageUnread, SiteClosed } from "../web/site";
 import type { JobContext } from "./job";
+import type { Pictures } from "./pictures";
 import type { SiteTools } from "./site";
-import { readList, type Step, toInput, withoutPlace } from "./step";
+import { type LostPicture, readList, type Step, toInput, withoutPlace } from "./step";
 
 // A MediaWiki over its interface (#662): its list says which articles there are and in which revision, and each comes finished with one question.
 
 type AskedSite = Parameters<typeof MediaWiki.open>[0];
 type ByInterface = Extract<MediaWikiRun, { way: "interface" }>;
+type LookedAt = Extract<MediaWikiLooked, { way: "interface" }>;
 
 /** Entries of all lists together that are kept in memory; the server keeps no more either. */
 const MOST = 200_000;
 
-/** What there is to choose from. `null` when the interface is closed to us; the wiki is read page by page then. `goesOn`: whether there is time for another question. */
+/** What there is to choose from, and where the pictures lie. `null` when the interface is closed to us; the wiki is read page by page then. `goesOn`: whether there is time for another question. */
 export async function lookAtMediaWiki(
   site: AskedSite,
   head: SitePage["head"]["mediaWiki"],
   goesOn: () => boolean,
-): Promise<Extract<MediaWikiLooked, { way: "interface" }> | null> {
+): Promise<{ readonly mediaWiki: LookedAt; readonly stores: readonly string[] } | null> {
   if (head?.interface === undefined) return null;
   const wiki = await MediaWiki.open(site, head.interface);
   if (wiki === undefined) return null;
-  const { articles, nameSpaces, licence, language } = wiki.facts;
+  const { articles, nameSpaces, licence, language, stores } = wiki.facts;
   const counts = new Map(
     nameSpaces.map(({ id }) => [id, { own: 0, languages: new Map<string, number>() }]),
   );
@@ -53,7 +64,7 @@ export async function lookAtMediaWiki(
       }
     }
   }
-  return {
+  const mediaWiki: LookedAt = {
     ...{ way: "interface", interface: head.interface, articles, language, licence, isWhole },
     home: head.pageName === undefined ? null : articleAddress(articles, head.pageName),
     nameSpaces: nameSpaces
@@ -70,6 +81,7 @@ export async function lookAtMediaWiki(
       .filter(({ count, languages }) => count > 0 || languages.length > 0 || !isWhole)
       .slice(0, 200),
   };
+  return { mediaWiki, stores };
 }
 
 /** Whether an article is written in the language of the wiki, or in none that has a name. */
@@ -84,11 +96,14 @@ export async function readMediaWiki(
     tools,
     site,
     step,
+    shown,
   }: {
     readonly context: JobContext;
     readonly tools: SiteTools;
     readonly site: AskedSite & { mayAsk(address: string): boolean };
     readonly step: Step;
+    /** Missing when nobody wants the pictures. */
+    readonly shown: Pictures | undefined;
   },
 ): Promise<void> {
   const wiki = await MediaWiki.open(site, run.interface);
@@ -123,6 +138,34 @@ export async function readMediaWiki(
     await step.isListed();
   }
 
+  // Only the licence that somebody has seen and confirmed: the wiki may name another one by now.
+  const { licence } = wiki.facts;
+  const isSame =
+    licence?.name === run.coveredBy?.name && licence?.address === run.coveredBy?.address;
+  const covering = isSame ? run.coveredBy : null;
+
+  /** Articles in a row whose pictures could not be asked for: then it is the interface, and each more costs a pause. */
+  let silent = 0;
+  const picturesOf = async (addresses: readonly string[], pageId: number, listed: string) => {
+    if (shown === undefined || addresses.length === 0) return undefined;
+    if (silent >= 3) return { hashes: {}, credits: {}, lost: addresses.map(() => MISSING) };
+    const answer = await wiki.files(pageId, listed, () => step.tell());
+    silent = answer.isWhole || answer.files.size > 0 ? 0 : silent + 1;
+    const { files, lost } = allowed(addresses, answer, covering);
+    const there = await shown.bring([
+      ...new Set([...files.values()].map(({ address }) => address)),
+    ]);
+    const hashes: Record<string, string> = {};
+    const credits: Record<string, PictureCredit> = {};
+    for (const [address, file] of files) {
+      const hash = there.hashes[file.address];
+      if (hash === undefined) continue;
+      hashes[address] = hash;
+      credits[address] = { text: file.licence, address: file.filePage };
+    }
+    return { hashes, credits, lost: [...lost, ...there.lost] };
+  };
+
   await readList(context, step, async (listed, pageId) => {
     if (pageId === undefined) return { leftOut: "unreadable" };
     const article = await wiki.article(pageId, listed);
@@ -144,12 +187,60 @@ export async function readMediaWiki(
         pictures: {},
       };
       const read = await tools.read(page, about, context.signal);
-      return toInput(listed, read, [], { pageId, ...(revision === null ? {} : { revision }) });
+      const there = await picturesOf(read.pictures, pageId, listed);
+      const { hashes: pictures = {}, credits = {}, lost = [] } = there ?? {};
+      const number = { pageId, ...(revision === null ? {} : { revision }) };
+      const names = Object.keys(pictures);
+      if (names.length === 0) return toInput(listed, read, lost, number);
+      // Read once more, now that it is known which pictures there are.
+      const input = await tools
+        .read(page, { ...about, pictures, credits }, context.signal)
+        .then((last) => toInput(listed, last, lost, number))
+        .catch((error: unknown) => {
+          if (!(error instanceof PageUnread)) throw error;
+          return { leftOut: error.leftOut };
+        });
+      // With what is said of its pictures it may be too much. The article is worth more than they are.
+      return "leftOut" in input
+        ? toInput(listed, read, [...lost, ...names.map(() => MISSING)], number)
+        : input;
     } catch (error) {
       if (!(error instanceof PageUnread)) throw error;
       return { leftOut: error.leftOut };
     }
   });
+}
+
+const MISSING = "picture-missing" as const;
+
+/**
+ * Which pictures of an article may come along, each with the licence that is shown below it: its own, or that of the wiki when somebody has said that it covers them, too
+ * (`covering`). What is marked as not free never does. A file that is left out counts once, however often it is shown.
+ */
+export function allowed(
+  addresses: readonly string[],
+  { files, isWhole }: Awaited<ReturnType<MediaWiki["files"]>>,
+  covering: SiteLicence | null,
+): {
+  readonly files: ReadonlyMap<string, WikiFile & { readonly licence: string }>;
+  readonly lost: LostPicture[];
+} {
+  const ofWiki = covering?.name ?? covering?.address ?? null;
+  const taken = new Map<string, WikiFile & { readonly licence: string }>();
+  const lost = new Map<string, LostPicture>();
+  for (const address of addresses) {
+    const name = fileNameIn(address) ?? address;
+    const file = files.get(name);
+    const licence = file?.licence ?? ofWiki;
+    // One that is no file of the wiki has nothing that covers it.
+    if (file === undefined) lost.set(name, isWhole ? "picture-no-licence" : MISSING);
+    else if (!file.isFree) lost.set(name, "picture-not-free");
+    else if (licence === null) lost.set(name, "picture-no-licence");
+    // The first page of a manual in the place of the seventh would be worse than none.
+    else if (isPartOfFile(address)) lost.set(address, MISSING);
+    else taken.set(address, { ...file, licence, address: signOf(address, file) ?? file.address });
+  }
+  return { files: taken, lost: [...lost.values()] };
 }
 
 const escaped = (text: string) => text.replace(/[&<>]/g, (sign) => `&#${sign.charCodeAt(0)};`);

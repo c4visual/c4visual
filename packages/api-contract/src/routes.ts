@@ -182,12 +182,22 @@ import {
   DictionaryTableResponse,
 } from "./knowledge-dictionary";
 import {
+  KnowledgeIndexResponse,
+  KnowledgeSearchRequest,
+  KnowledgeSearchResponse,
+} from "./knowledge-search";
+import {
   KnowledgeSiteLook,
   KnowledgeSiteLookParams,
   KnowledgeSiteResponse,
   LookAtKnowledgeSiteRequest,
   StartKnowledgeSiteRequest,
 } from "./knowledge-site";
+import {
+  KnowledgeUpdates,
+  ScheduleKnowledgeUpdatesRequest,
+  StartKnowledgeUpdateRequest,
+} from "./knowledge-updates";
 import {
   ChangePasswordRequest,
   CreateLocalAccountRequest,
@@ -1497,6 +1507,26 @@ export const ROUTES = {
     response: KnowledgeContainerResponse,
     errors: ["conflict"],
   },
+  /** How far the index of the search in the knowledge base is (#665). Admins only, session only. */
+  knowledgeIndex: {
+    method: "GET",
+    path: "/api/v1/admin/knowledge-index",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: KnowledgeIndexResponse,
+    errors: [],
+  },
+  /** „Suche neu aufbauen“: throws the index away and makes it again. Until it is there, searches find less and say so. */
+  rebuildKnowledgeIndex: {
+    method: "POST",
+    path: "/api/v1/admin/knowledge-index/rebuild",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: KnowledgeIndexResponse,
+    errors: [],
+  },
   /**
    * Email notifications (ADR-0036): whether they are configured, the SMTP host and the
    * sender, how many notifications wait in the outbox, and the last success and failure. Never a
@@ -2738,7 +2768,7 @@ export const ROUTES = {
   },
   // Knowledge sources (ADR-0053): documentation others wrote. Reading follows the source's answer on AI; everything that
   // changes something is an Expert's in a login session.
-  /** The sources of a system or module; none below `demo/*`. */
+  /** The sources of a system and its modules, or of a module and its system; none below `demo/*`. */
   knowledgeSources: {
     method: "GET",
     path: "/api/v1/knowledge/sources",
@@ -2833,6 +2863,20 @@ export const ROUTES = {
     request: { params: KnowledgePageParams, query: KnowledgeWhichQuery },
     response: KnowledgePage,
     errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
+  },
+  /**
+   * The search of the knowledge base (#665, ADR-0053 §10): documents on `main`, dictionaries and pages from outside, each with places of its own. A token
+   * gets only what is open to an AI. It only reads; `POST` for the reason `searchDocuments` gives, and the visitor of a public demo may call it, too.
+   */
+  searchKnowledge: {
+    method: "POST",
+    path: "/api/v1/knowledge/search",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { body: KnowledgeSearchRequest },
+    response: KnowledgeSearchResponse,
+    errors: ["service_unavailable"],
   },
   /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
   searchDictionary: {
@@ -3015,6 +3059,47 @@ export const ROUTES = {
     response: KnowledgeSiteResponse,
     errors: [
       "not_found",
+      "knowledge_no_container",
+      "knowledge_host_not_allowed",
+      "knowledge_site_busy",
+    ],
+  },
+  /** Reading a site again (#663): the schedule, what it waits for, and why a finished update did not go live by itself. */
+  knowledgeUpdates: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/updates",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeUpdates,
+    errors: ["not_found"],
+  },
+  /** `conflict`: what is in use was not read from a site, or the original does not exist any more. */
+  scheduleKnowledgeUpdates: {
+    method: "PUT",
+    path: "/api/v1/knowledge/sources/:id/updates",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: ScheduleKnowledgeUpdatesRequest },
+    response: KnowledgeUpdates,
+    errors: ["not_found", "conflict"],
+  },
+  /** „Jetzt aktualisieren“. As `startKnowledgeSite`, without a look: the site is read as the state in use was. */
+  startKnowledgeUpdate: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/updates/start",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, body: StartKnowledgeUpdateRequest },
+    response: KnowledgeUpdates,
+    errors: [
+      "not_found",
+      "conflict",
+      "knowledge_answers_missing",
+      "knowledge_state_open",
       "knowledge_no_container",
       "knowledge_host_not_allowed",
       "knowledge_site_busy",

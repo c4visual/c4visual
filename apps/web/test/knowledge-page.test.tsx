@@ -592,6 +592,50 @@ test.each([
   );
 });
 
+test("a mistake is reported about the system, with the page named in the text; that alone is no report", async () => {
+  const sent: unknown[] = [];
+  const api = server({});
+  const routes = async (request: ApiRequest) => {
+    if (request.method === "POST" && request.url.endsWith("/reader-reports")) {
+      sent.push(request.body);
+      return new Response(null, { status: 204 });
+    }
+    return api.routes(request);
+  };
+  const { user } = await open({ ...api, routes });
+  await reads("Text of a");
+  await user.click(screen.getByRole("button", { name: "Stimmt nicht oder fehlt?" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const text = dialog.getByRole<HTMLTextAreaElement>("textbox");
+  const given = `Seite „Page a“ der Wissensquelle „Hersteller-Wiki“\n${window.location.origin}${at("a")}\n\n`;
+  expect(text.value).toBe(given);
+  const [kind] = dialog.getAllByRole("radio");
+  if (kind === undefined) throw new Error("no kind");
+  await user.click(kind);
+  const send = dialog.getByRole<HTMLButtonElement>("button", { name: /senden/i });
+  expect(send.disabled).toBe(true);
+  await user.click(text);
+  await user.paste("Der Knopf heißt anders.");
+  await user.click(send);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({
+    element: "element:erp",
+    text: `${given}Der Knopf heißt anders.`,
+  });
+});
+
+test.each([
+  ["a snapshot", "snapshot/alt", "element:erp"],
+  ["a version without the system", "main", "element:weg"],
+])("%s has no button to report a page", async (_, ref, element) => {
+  await open(
+    server({ source: source({}, element) }),
+    at("a").replace("/r/main", `/r/${encodeURIComponent(ref)}`),
+  );
+  await reads("Text of a");
+  expect(screen.queryByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeNull();
+});
+
 test("taking a page out for good asks first, says when it failed, and leaves for the source", async () => {
   const api = server({
     pages: [page("a"), page("b")],

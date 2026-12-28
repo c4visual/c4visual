@@ -25,7 +25,7 @@ department logistik "Lager und Logistik" {
     triggers materialbereitstellung
     notTriggers p2p
     capabilities bestandsfuehrung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Lager und Logistik" }
 
     step annehmen "Lieferung annehmen und gegen die Bestellung prüfen" {
       system wms
@@ -61,7 +61,7 @@ department logistik "Lager und Logistik" {
     stage maschinenauftrag.fertigung
     triggers teile_fertigen
     capabilities bestandsfuehrung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Lager und Logistik" }
 
     step auftrag "Kommissionierauftrag übernehmen" {
       system wms

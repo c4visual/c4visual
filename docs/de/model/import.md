@@ -618,7 +618,7 @@ spielt keine Rolle):
 #### Alle Tabellen und Spalten eines Systems
 
 Das Blatt oben ordnet die wenigen Tabellen zu, die das Modell beschreibt. Damit sich jedes Feld nachschlagen lässt, bringt ein Experte
-die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) des Systems ein: auf dessen Seite „Wissensquelle anlegen“ mit der Art
+die ganze Liste als [Wissensquelle](knowledge-sources.md#die-liste-der-tabellen-und-spalten) des Systems ein: auf dessen Seite „Wissensquelle anlegen“ mit der Art
 „Datenlexikon“, dann „Liste einlesen“. Dafür braucht es den [Wissens-Container](../operate/knowledge-container.md).
 
 - **Die Datei:** `.csv`, auch gepackt als `.csv.gz`, oder `.xlsx` und `.xls` mit höchstens 200.000 Spalten, `.ods` mit höchstens 50.000. Die Überschriften sind die des Blatts
@@ -630,6 +630,8 @@ die ganze Liste als [Wissensquelle](../operate/customization.md#wissensquellen) 
 - **Das Modell wird mit der Liste verglichen,** über die Namen von Datenbank, Schema, Tabelle und Spalte, so wie der Dialekt des Schemas sie liest. Abweichen können
   Datentyp und Schlüssel; genannt werden beide Werte. Zwei Namen, die das Handbuch der Datenbank selbst denselben Typ nennt, etwa `int` und `integer`, sind keine
   Abweichung, eine andere Länge ist eine. Eine Tabelle, die nicht in der Liste steht, muss in der Datenbank nicht fehlen.
+- **Nachschlagen:** Im Modus „Expert“ führt der Name der Quelle auf der Seite des Systems zu ihren Tabellen. Suchen Sie nach einem Namen, einem Teil davon oder einem Wort aus einer Beschreibung. Neben jeder Spalte steht das Feld,
+  das das Modell ihr zuordnet. Experten und Admins öffnen unter der Suche „Abweichungen zum Modell“.
 
 #### Filterabfragen
 

@@ -554,6 +554,20 @@
       "when": 1798489958773,
       "tag": "0078_knowledge_media_wiki",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798491399971,
+      "tag": "0079_knowledge_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798494807056,
+      "tag": "0080_search_passages",
+      "breakpoints": true
     }
   ]
 }

@@ -203,7 +203,7 @@ pnpm ci-runner status|up|prune   # the private archive's runners; never down|rem
   `src/index.ts`, no build step); only apps are bundled.
 - **Names:** packages `@c4visual/<dir>`; files `kebab-case.ts`; types `PascalCase`; no default exports.
 - **Biome only**, no ESLint or Prettier. It leaves out `src/generated/`, Markdown (write it tidily by
-  hand) and `pnpm-workspace.yaml`; pass `process.env` on as a whole
+  hand), the demo's `knowledge/` and `pnpm-workspace.yaml`; pass `process.env` on as a whole
   ([testing.md](docs/process/testing.md)).
 - **Cross-platform scripts:** the main dev machine is Windows: Node scripts, no bash-only npm scripts.
 - **Domain language:** code identifiers are English (`MasterData`, `leadingSystem`). Established German

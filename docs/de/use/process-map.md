@@ -111,7 +111,7 @@ Antworten lässt den Hinweis verschwinden.
 
 ## Den Reifegrad lesen
 
-Das Abzeichen am Anfang der Zeile über der Karte, etwa **Reifegrad 8,4 / 10**, ist der Reifegrad
+Das Abzeichen am Anfang der Zeile über der Karte, etwa **Reifegrad 8,6 / 10**, ist der Reifegrad
 des Wertstroms: wie vollständig und stimmig er beschrieben ist, von 1,0 bis 10,0. C4visual berechnet
 ihn nach festen Regeln aus dem Modell, derselbe Stand ergibt also immer dieselbe Zahl. Ein
 Wertstrom ohne Abschnitte oder ohne zugeordneten Kernprozess zeigt **Reifegrad: noch nicht
@@ -130,9 +130,9 @@ Ein Klick auf das Abzeichen öffnet das Panel unter der Karte:
 Im Modus **Management** zeigt das Panel die Zahl und die Dimensionen; **Key-User** und **Expert**
 sehen auch, was Punkte kostet.
 
-Im Beispielunternehmen hat der Maschinenauftrag 8,4: vollständig bei der **Konsistenz**, hoch bei
+Im Beispielunternehmen hat der Maschinenauftrag 8,6: vollständig bei der **Konsistenz**, hoch bei
 **Abdeckung**, **Durchgängigkeit** und **Zielbild**, niedrig bei der **Steuerung**, weil noch kein
-Prozess Verantwortliche oder einen Lebenszyklus hat.
+Prozess einen Lebenszyklus hat und einer nicht sagt, wer für ihn verantwortlich ist.
 
 Das **Zielbild** zählt die Schritte, die in einem System laufen, das das Zielbild des Wertstroms
 erwartet. Sein Gewicht ist ein Anteil: Neben ihm zählt jede Dimension etwas weniger (**Gewicht 17 %**

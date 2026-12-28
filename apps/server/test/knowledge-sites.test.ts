@@ -1,12 +1,6 @@
 // Reading a site on the internet into a prepared state (#662), with this file in the place of the container: what a person may start, what the container is asked
 // for, and that nothing it says gets around the list.
-import {
-  KNOWLEDGE_JOBS_PATHS,
-  KNOWLEDGE_LEASE_HEADER,
-  KNOWLEDGE_VERSION_HEADER,
-  type KnowledgeJobOffer,
-  type KnowledgeSiteLooked,
-} from "@c4visual/api-contract";
+import type { KnowledgeSiteLooked } from "@c4visual/api-contract";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import {
@@ -20,117 +14,13 @@ import { pageKey } from "../src/knowledge/entrance.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { parentsByAddress } from "../src/knowledge/tree.ts";
 import { KnowledgeSites, siteJob } from "../src/knowledge-jobs/sites.ts";
-import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
-import { knowledgeWorld, page } from "./knowledge-world.ts";
+import { LOOKED, NOTHING, siteWorld as newSiteWorld, read, START } from "./knowledge-site-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
-const TOKEN = "knowledge-test-credential-0123456789";
-const START = "https://wiki.example.com/doku/";
-const LOOKED: KnowledgeSiteLooked = {
-  title: "Wiki",
-  pages: 3,
-  onlyQueries: false,
-  licences: [],
-  pause: 1,
-  reservations: true,
-  mediaWiki: null,
-};
-const NOTHING = { pages: [], unread: [], found: [] };
-
-const read = (listed: string, change: Parameters<typeof page>[1] = {}, address = listed) => ({
-  listed,
-  page: {
-    ...page(address, {
-      original: { kind: "web", url: address },
-      title: `Seite ${address.slice(START.length)}`,
-    }),
-    ...change,
-  },
-});
-
-async function siteWorld(options: { hosts?: string[]; limits?: { pages: number } } = {}) {
-  let now = new Date("2026-12-28T08:00:00Z");
-  const w = await knowledgeWorld(startServer, {
-    container: TOKEN,
-    hosts: options.hosts ?? ["wiki.example.com:443"],
-    now: () => now,
-    ...(options.limits === undefined ? {} : { limits: options.limits }),
-  });
-  /** A request as the container sends it. */
-  const ask = async (url: string, body: unknown, lease?: string) => {
-    const isPicture = Buffer.isBuffer(body);
-    const answer = await w.server.app.inject({
-      method: "POST",
-      url,
-      headers: {
-        authorization: `Bearer ${TOKEN}`,
-        [KNOWLEDGE_VERSION_HEADER]: buildInfo().version,
-        "content-type": isPicture ? "application/octet-stream" : "application/json",
-        ...(lease === undefined ? {} : { [KNOWLEDGE_LEASE_HEADER]: lease }),
-      },
-      payload: isPicture ? body : JSON.stringify(body),
-    });
-    return { status: answer.statusCode, json: answer.body === "" ? undefined : answer.json() };
-  };
-  const { id } = await w.source();
-  const site = (method: "GET" | "POST", step = "", body?: unknown, who = w.expert) =>
-    w.call(who, method, `${id}/site${step}`, body);
-  /** Connects the container; a job that waits is taken. */
-  const take = async (lane: "wiki" | "other") => {
-    const job: KnowledgeJobOffer = (await ask(KNOWLEDGE_JOBS_PATHS.wait, { lane })).json;
-    const at = (path: string, number = 1) =>
-      path.replace(":id", job.id).replace(":number", String(number));
-    let number = job.next;
-    return {
-      job,
-      next: async (): Promise<string[]> =>
-        (await ask(at(KNOWLEDGE_JOBS_PATHS.next), {}, job.lease)).json.addresses,
-      nextRaw: () => ask(at(KNOWLEDGE_JOBS_PATHS.next), {}, job.lease),
-      batch: async (body: object, again = 0) => {
-        const answer = await ask(at(KNOWLEDGE_JOBS_PATHS.batch, number - again), body, job.lease);
-        if (answer.status === 200 && again === 0) number++;
-        return answer.status === 200 ? "stored" : answer.json.refused;
-      },
-      picture: async (bytes: Buffer) =>
-        (await ask(at(KNOWLEDGE_JOBS_PATHS.picture), bytes, job.lease)).json,
-      end: async (body: object = { outcome: "done" }) => {
-        const answer = await ask(at(KNOWLEDGE_JOBS_PATHS.end), body, job.lease);
-        return answer.status === 200 ? "ended" : answer.json.refused;
-      },
-    };
-  };
-  const connect = async () => {
-    // Without a job the request would wait for one.
-    await w.server.app.knowledgeJobs.addSelfTest(null);
-    const { end } = await take("other");
-    await end({ outcome: "failed", reason: "error" });
-    await w.server.app.knowledgeJobs.endAll();
-  };
-  const look = async (body: object = LOOKED, start = START, pictures = false) => {
-    const asked = await site("POST", "/look", { start, pictures });
-    if (asked.status !== 201) throw new Error(JSON.stringify(asked.json));
-    const { batch, end } = await take("other");
-    expect([await batch(body), await end()]).toEqual(["stored", "ended"]);
-    return asked.json.id as string;
-  };
-  const start = async (pictures = false) => {
-    const started = await site("POST", "/start", { look: await look(LOOKED, START, pictures) });
-    expect(started.status, JSON.stringify(started.json)).toBe(200);
-    return take("wiki");
-  };
-  await connect();
-  return {
-    ...{ ...w, id, site, take, look, start },
-    progress: async () => (await site("GET")).json.progress,
-    state: async () => (await w.call(w.expert, "GET", `${id}/state`)).json,
-    now: () => now,
-    later: (ms: number) => {
-      now = new Date(now.getTime() + ms);
-    },
-  };
-}
+const siteWorld = (options?: Parameters<typeof newSiteWorld>[1]) =>
+  newSiteWorld(startServer, options);
 
 describe("before the start", () => {
   test("only an Expert, only an allowed host, and only with the container", async () => {
@@ -541,7 +431,7 @@ describe("a MediaWiki over its interface", () => {
       licence: { name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
     },
   };
-  const CHOICE = { nameSpaces: [0], languages: ["en"] };
+  const CHOICE = { nameSpaces: [0], languages: ["en"], coversPictures: false };
   const at = (title: string) => `https://wiki.example.com/wiki/${title}`;
   type Named = readonly [title: string, pageId: number, revision: number];
   const listed = (...[title, pageId, revision]: Named) => ({
@@ -575,12 +465,43 @@ describe("a MediaWiki over its interface", () => {
     const { job } = await w.take("wiki");
     expect(job.job.parameters).toEqual({
       ...{ start: MAIN, pictures: false, hasRead: false, hasList: false },
-      mediaWiki: { ...WIKI, ...CHOICE },
+      mediaWiki: { ...WIKI, nameSpaces: [0], languages: ["en"], coveredBy: null },
     });
     // The licence of that day stays with the reading, for the next one to compare.
     const [row] = await w.server.db.select().from(knowledgeSites);
     expect(row?.licence).toEqual({
       ...{ name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" },
+    });
+  });
+
+  test("with pictures: the word of a person that the licence of the wiki covers them goes along, but only where there is one", async () => {
+    const w = await siteWorld();
+    const wish = { ...CHOICE, coversPictures: true };
+    // As the person saw it: another licence of the wiki covers nothing.
+    const coveredBy = { name: "CC BY-SA 4.0", address: "https://licence.example.com/by-sa" };
+    const lookedAt = async (found: KnowledgeSiteLooked) => {
+      const asked = await w.site("POST", "/look", { start: MAIN, pictures: true });
+      const { batch, end } = await w.take("other");
+      expect(await batch(found)).toBe("stored");
+      expect(await end()).toBe("ended");
+      return asked.json.id as string;
+    };
+    const none = {
+      ...FOUND,
+      mediaWiki: { ...FOUND.mediaWiki, licence: null },
+    } as KnowledgeSiteLooked;
+    const without = await lookedAt(none);
+    expect((await w.site("POST", "/start", { look: without, mediaWiki: wish })).status).toBe(409);
+    const look = await lookedAt(FOUND);
+    expect((await w.site("POST", "/start", { look, mediaWiki: wish })).status).toBe(200);
+    const { job } = await w.take("wiki");
+    expect(job.job.parameters).toMatchObject({ pictures: true, mediaWiki: { ...WIKI, coveredBy } });
+    // An update without a person begins with the same word (#663); after a stop it still counts.
+    await w.site("POST", "/pause");
+    await w.site("POST", "/continue");
+    expect((await w.take("wiki")).job.job.parameters).toMatchObject({
+      mediaWiki: { coveredBy },
+      pictures: true,
     });
   });
 

@@ -467,7 +467,7 @@ keys, what they hold and on which elements:
 | `lifecycle_until` | date: the planned end of the current phase | system, module, interface, capability, asset, process |
 | `criticality` | `low`, `medium`, `high` or `critical`; the German words `niedrig`, `mittel`, `hoch`, `kritisch` are aliases | system, module, interface, capability, asset |
 | `hosting` | `on_premises`, `private_cloud`, `saas`, `hybrid` or `external_provider` | system |
-| `business_owner` | text: a role or department name | system, module, interface, capability, asset |
+| `business_owner` | text: a role or department name; on a process who answers for it, never checked | system, module, interface, capability, asset, process |
 | `it_owner` | text: a role or department name | system, module, interface, asset |
 | `vendor_support_until` | date | system, asset |
 | `contract_end` | date | system, asset |

@@ -9,7 +9,7 @@ host's `listProcessComments` reads through the same service.
   a flow node of its BPMN file at that head (`ModelService.diagramNodes`: the compile worker
   parses the file, never the request thread; the ids are kept per head). The row keeps the head (`commit`) and
   `processFingerprint` (`comments/fingerprint.ts`: SHA-256 of the process without `provenance`,
-  `key`, `id` and the `review_status` property, plus its BPMN text). The insert runs under the
+  `key`, `id` and the properties `review_status` and `business_owner`, plus its BPMN text; `formerFingerprint` is that of release 0.6.2, for older comments). The insert runs under the
   advisory lock `RENAME_LOCK` that `followRenames` takes too, on the head read again there: a
   process renamed meanwhile is `element_not_found`, never a comment on the old key.
 - **Bounds:** `PROCESS_COMMENT_LIMITS` (api-contract): 500 live comments per process, 100 live

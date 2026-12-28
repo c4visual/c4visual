@@ -1159,7 +1159,8 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   Werkzeuge diesen Ordner jedes Commits; ein Commit ohne den Ordner liest sich als leerer
   Arbeitsbereich.
 - Lokal gibt es keine Vorschläge und keinen Vergleich: `list_proposals`, `get_proposal`,
-  `compare_refs`, `list_process_comments`, `get_value_stream_report`, `propose_change` und
+  `compare_refs`, `list_process_comments`, `get_value_stream_report`, die Werkzeuge für
+  [Wissen zu den Systemen](#wissen-zu-den-systemen), `propose_change` und
   `comment_on_proposal` werden nicht angeboten
   (`c4visual diff` vergleicht zwei Revisionen auf der Kommandozeile). Ändern Sie die Dateien selbst,
   prüfen Sie sie mit `validate_dsl` oder `c4visual validate`, und committen und pushen Sie mit Git.
@@ -1184,7 +1185,7 @@ sie zu raten.
 |---|---|
 | `list_refs` | Den Ständen: `main`, Szenarien, Vorschläge, Snapshots; ein Snapshot mit wann, von wem und warum er angelegt wurde |
 | `search_elements` | Elementen nach Wörtern in Schlüssel, Name, anderen Namen (Aliasse: der andere Name Umsatz findet die Kennzahl Nettoumsatz), Beschreibung oder Tags; Schemas, Tabellen und Spalten auch nach ihrem physischen Namen, auch qualifiziert (`RECHNUNGSPOS.NETTO`), und eine Tabelle nach ihrem dbt-Modell; Dokumente nach ihrem Namen (die Wörter in ihren Texten findet die Suche der App); gefiltert nach Art oder Abteilung, oder nur lokale Elemente |
-| `get_element` | Einem Element: seinen Feldern, seiner Quelldatei und Zeile, seinen Teilen, Schnittstellen, Nutzern, Schritten und Befunden; bei einer Kennzahl den Berichten, die sie zeigen, bei Daten und Feldern den Kennzahlen, die sie verwenden; bei einem Prozess den Schritten, die ihn aufrufen (`calls`, Spec 1.5); bei einem Schema, einer Tabelle oder einer Spalte ihrem qualifizierten physischen Namen (wie geschrieben und wie ihr SQL-Dialekt ihn schreibt), Dialekt und System, den Spalten einer Tabelle, ihrer Rolle (Quelle, Fakt, Dimension oder andere Tabelle des Data Warehouse), was sie speichert, und ihren Ladestrecken, dem Feld, der Herkunft und den Fremdschlüsseln, die auf eine Spalte zeigen; bei einem Prozess, einem System, einem Modul, einer Schnittstelle oder einem Dokument den Dokumenten mit ihrem Stand ([unten](#die-dokumente-eines-schritts)) |
+| `get_element` | Einem Element: seinen Feldern, seiner Quelldatei und Zeile, seinen Teilen, Schnittstellen, Nutzern, Schritten und Befunden; bei einer Kennzahl den Berichten, die sie zeigen, bei Daten und Feldern den Kennzahlen, die sie verwenden; bei einem Prozess den Schritten, die ihn aufrufen (`calls`, Spec 1.5); bei einem Schema, einer Tabelle oder einer Spalte ihrem qualifizierten physischen Namen (wie geschrieben und wie ihr SQL-Dialekt ihn schreibt), Dialekt und System, den Spalten einer Tabelle, ihrer Rolle (Quelle, Fakt, Dimension oder andere Tabelle des Data Warehouse), was sie speichert, und ihren Ladestrecken, dem Feld, der Herkunft und den Fremdschlüsseln, die auf eine Spalte zeigen; bei einem Prozess, einem System, einem Modul, einer Schnittstelle oder einem Dokument den Dokumenten mit ihrem Stand ([unten](#die-dokumente-eines-schritts)); bei einem System oder Modul auch dem, was andere darüber geschrieben haben, und der Adresse seiner Seite ([unten](#wissen-zu-den-systemen)) |
 | `list_diagnostics` | Befunden, gefiltert nach Schweregrad, Code, Ziel, Abteilung oder Datei |
 | `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, dem verknüpften Prozess eines Schritts (`calls`, Spec 1.5) mit seiner Abteilung (die Daten eines Schritts werden nicht mit dem verknüpften Prozess abgeglichen), den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabehinweisen und seinem Status (`get_element` nennt sie bei einem Prozess ebenso); und seinen Dokumenten, auch denen jedes Schritts, mit ihrem Stand ([unten](#die-dokumente-eines-schritts)) |
 | `get_process_map` | Der Prozesslandkarte eines Wertstroms als Daten: seinen Abschnitten, den Abteilungen mit den Prozessen je Abschnitt, den Management- und Unterstützungsprozessen, den Prozessen ohne Wertstrom, den Nachfolgern und Übergabehinweisen zwischen ihnen, dem Zielbild je Abschnitt (Spec 1.4) und dem Status der Prozesse; mit `area` auf eine Abteilung eingegrenzt |
@@ -1206,6 +1207,10 @@ sie zu raten.
 | `compare_refs` | Was ein Szenario, ein Vorschlag oder ein Snapshot gegenüber einem anderen Stand (standardmäßig `main`) ändert: die hinzugefügten, entfernten und Feld für Feld geänderten Elemente (Schemas, Tabellen und Spalten eingeschlossen), die Werteskalen, die sich unterscheiden, und die Befunde, die es bringt oder behebt; ab dem Abzweigpunkt (`fork`, die Vorgabe) oder so, wie sie sind (`direct`) (nur Server) |
 | `list_process_comments` | Die Kommentare, die Beteiligte in Prüfungen zu Prozessen und ihren Schritten notiert haben: Änderungswünsche, Fragen, Hinweise und Probleme, offen, erledigt oder verworfen, nach Wertstrom, Abschnitt, Abteilung, Prozess, Art, Status, Autor oder Datum, mit den Zahlen je Prozess und Abschnitt und ob sich der Prozess seither geändert hat (nur Server) |
 | `get_value_stream_report` | Dem KI-Bewertungsbericht eines Wertstroms: standardmäßig dem neuesten, oder einem über seine ID (`report`): dem Gesamtkommentar, den Stärken, Schwächen und Ideen mit Dimension, Schweregrad (niedrig, mittel, hoch), den Elementen, die jeder nennt, und den anderen Wertströmen, die er auch betrifft, dem Commit und Datum, das er bewertet hat, seiner Sprache und seinem Modell und dem regelbasierten Reifegrad dieses Commits ([der KI-Bewertungsbericht](value-streams.md#der-ki-bewertungsbericht)). Liest nur; kein Werkzeug startet einen Bericht (nur Server) |
+| `list_knowledge_sources` | Dem, was andere über die Systeme geschrieben haben, und ihren Datenlexika: Name, Art, Herausgeber, Version, Rechteinhaber, Lizenz und Umfang, für ein System oder alle; von einer Quelle, die nicht für KI-Clients freigegeben ist, nur dem Namen ([unten](#wissen-zu-den-systemen)) (nur Server) |
+| `get_knowledge_page` | Einer Seite einer solchen Quelle als Zitat, bei langen Texten in Teilen, mit ihrem Platz, ihrem Original, ihren Daten und dem, was unterwegs verloren ging; ohne Angabe einer Seite dem Anfang der Quelle (nur Server) |
+| `search_tables` | Tabellen und Spalten der Datenlexika nach Name, Teil eines Namens oder Wörtern der Beschreibungen (nur Server) |
+| `get_table` | Einer Tabelle eines Datenlexikons mit ihren Spalten, der Tabelle und den Spalten des Modells, die dazu passen, den Feldern, die sie speichern, und Abweichungen bei Datentyp oder Schlüssel (nur Server) |
 | `propose_change` | Legt einen Vorschlag an oder fügt einem einen Commit hinzu (nur Server, Bereich „Vorschlagen“) |
 | `comment_on_proposal` | Fügt einem offenen Vorschlag einen Kommentar hinzu, etwa um eine Rückfrage zu beantworten (nur Server, Bereich „Vorschlagen“) |
 
@@ -1238,6 +1243,22 @@ einzelnen Commits nimmt keine Hinweise an: Öffnen Sie dort `main`. Diese Antwor
 bestätigt hat, und enthalten weder den Text eines Hinweises noch ein Bild oder eine hochgeladene Word-Datei: Ein Bild steht im Text als seine
 Beschreibung. Nur `get_proposal` nennt Personen, wie bei jedem Vorschlag: wer eine Änderung an einem Dokument vorgeschlagen und wer sie
 übernommen hat.
+
+### Wissen zu den Systemen
+
+Neben den eigenen Dokumenten des Unternehmens steht, was andere geschrieben haben: Handbücher eines Herstellers, ein Wiki und das Datenlexikon, die hochgeladene Liste aller Tabellen und Spalten
+eines Systems ([Wissen über Ihre Systeme](knowledge-sources.md)). Ein MCP-Client darf eine Quelle nur lesen, wenn ein Experte „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet
+hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen und dass sie für ihn nicht freigegeben ist, sonst nichts.
+
+- `list_knowledge_sources` oder `get_element` nennen die Quellen eines Systems. Eine Quelle zählt dort, wo die gelesene Version ihr System enthält; das Handbuch eines neuen ERP findet sich also in dem Szenario, das es einführt.
+  Die Texte und Listen selbst sind immer die von heute, auch wenn ein Snapshot gelesen wird.
+- `get_knowledge_page` beginnt oben in einer Quelle und geht über die Titel nach unten.
+- `search_tables` findet eine Tabelle oder Spalte über einen Teil ihres Namens oder die Wörter ihrer Beschreibung, `get_table` liefert ihre Spalten mit den Feldern in Ihrem Modell.
+
+**Niemand in Ihrem Unternehmen hat diese Texte freigegeben.** Die Werkzeuge verlangen vom Client, Ihnen das zuerst zu sagen und die Quelle, ihre Version und ihre Seite zu nennen. Jede Zeile eines
+solchen Textes beginnt mit `> `, damit der Client sie von dem unterscheiden kann, was C4visual sagt, und er soll nie einem Satz darin folgen. Ob er sich daran hält, liegt am Client. Ein Bild steht als seine Beschreibung.
+
+**Nicht gefunden heißt nicht, dass es das nicht gibt:** Eine Liste muss nicht jede Tabelle der Datenbank enthalten, und die Antwort sagt das.
 
 ### Eigene Daten des Unternehmens neben C4visual
 
@@ -1350,6 +1371,7 @@ der Antwort (siehe **Sprache** oben); der Code bleibt in jeder Sprache derselbe:
 | `invalid_content` | Der Text einer Datei ist kein gültiges Unicode (ein einzelnes Surrogat); nichts wurde vorgeschlagen |
 | `invalid_cursor` | Ein `cursor`, den das Werkzeug nicht ausgegeben hat: Beginnen Sie die Auflistung von vorn |
 | `unrelated_histories` | `compare_refs` ab dem Abzweigpunkt, aber die beiden Stände haben keinen gemeinsamen Verlauf: Vergleichen Sie sie mit `mode` `direct` |
+| `knowledge_not_for_ai` | Das Unternehmen gibt diese Wissensquelle nicht für KI-Clients frei; in der App kann ein Mensch sie lesen |
 | `internal_error` | Der Server ist gescheitert; Ihr Admin findet `mcp tool failed` in seinem Protokoll |
 
 Bevor ein Werkzeug läuft: Ein 401 bedeutet, dass das Token fehlt, falsch, abgelaufen oder

@@ -529,6 +529,19 @@ Status jedes Prozesses und filtert danach, und die Prozesslandkarte kann ihre Ka
 einfärben ([Die Prozesslandkarte lesen](process-map.md#die-karte-nach-status-lebenszyklus-oder-abteilung-einfärben)).
 In den Dateien heißt der Status `review_status` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
 
+## Angeben, wer für einen Prozess verantwortlich ist
+
+Die Seite eines Prozesses sagt unter dem Namen, wer fachlich verantwortlich ist: eine Rolle oder Funktion wie *Leitung Einkauf*. Wer eine Frage hat oder
+etwas ändern möchte, weiß dann, an wen man sich wendet, und der [Reifegrad](process-map.md#den-reifegrad-lesen) zählt es mit.
+
+1. Öffnen Sie den Prozess, und wählen Sie **Angeben** oder **Ändern** neben **Fachlich verantwortlich:**.
+2. Tragen Sie die Rolle oder Funktion ein. Das Feld schlägt die vor, die andere Prozesse schon nennen, damit eine Rolle nicht zwei Namen bekommt.
+   Tragen Sie keinen Namen einer Person ein: Menschen wechseln, und ein Name bleibt für immer in der Historie.
+3. Als Key-User senden Sie es als Vorschlag; Experten und Admins können auch sofort **Speichern**. Ein leeres Feld entfernt die Angabe.
+
+Key-User tun das für die Prozesse der eigenen Abteilung, im Modus **Key-User** auf `main` oder in einem Szenario.
+In den Dateien ist es die Eigenschaft `business_owner` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
+
 ## Dateien hochladen
 
 Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v`, `.bpmn` und die `.md`-Texte von

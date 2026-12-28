@@ -91,7 +91,7 @@ const NOBODY: TextApproval = {
   standing: undefined,
 };
 
-type DocumentStates = DocumentStatesResponse["documents"];
+export type DocumentStates = DocumentStatesResponse["documents"];
 
 /**
  * Texts of a version without a record that are looked up in git for the list of its states: each costs a walk, and the sweep makes the

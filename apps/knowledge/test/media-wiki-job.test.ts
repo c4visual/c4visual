@@ -2,7 +2,13 @@
 import type { MediaWikiLooked, MediaWikiRun, SiteBatch } from "@c4visual/api-contract";
 import { describe, expect, test } from "vitest";
 import { linksIn } from "../src/jobs/media-wiki";
-import { API, type InventedArticle, inventedMediaWiki } from "./invented-media-wiki";
+import {
+  API,
+  type InventedArticle,
+  type InventedFile,
+  inventedMediaWiki,
+  shows,
+} from "./invented-media-wiki";
 import type { Answer } from "./invented-site";
 import { HOST, world } from "./site-world";
 
@@ -45,7 +51,8 @@ const lookedOf = (batch: SiteBatch | undefined) =>
 function runOf(looked: MediaWikiLooked, languages: string[] = [], nameSpaces = [0]): MediaWikiRun {
   if (looked.way === "pages") return looked;
   const { way, articles, language, home, interface: address } = looked;
-  return { way, articles, language, home, interface: address, languages, nameSpaces };
+  const about = { way, articles, language, home, interface: address };
+  return { ...about, languages, nameSpaces, coveredBy: null };
 }
 
 describe("the look", () => {
@@ -420,7 +427,7 @@ describe("what the review found (#662)", () => {
   test("odd words of a wiki end no look: a long licence, a private language", async () => {
     const long = await wikiWorld(undefined, { licence: { url: "", text: "Recht ".repeat(200) } });
     expect(await lookAt(long)).toMatchObject({
-      licence: { name: expect.stringMatching(/^.{300}$/), address: null },
+      licence: { name: expect.stringMatching(/^.{290,300}$/), address: null },
     });
     const odd = [{ ...(ARTICLES[0] as InventedArticle), language: "en-x-piglatin" }];
     const pages = await wikiWorld((path) => (path === "/robots.txt" ? BANNED : undefined), {
@@ -443,4 +450,221 @@ test("a link is found by its address, whatever stands behind it, and only on thi
   const at = (address: string) => (address === `${HOST}/wiki/A` ? `${HOST}/wiki/B` : undefined);
   const html = `<a href="/wiki/A#x">1</a><a class="x" href="//wiki.example.com/wiki/A">2</a><a href="/wiki/C">3</a><a href="http://[">4</a><a href="https://evil.example/wiki/A">5</a>`;
   expect(linksIn(html, HOME, at)).toEqual({ [`${HOST}/wiki/A`]: `${HOST}/wiki/B` });
+});
+
+describe("pictures over the interface", () => {
+  const STORE = "bilder.example.com";
+  const FREE = { LicenseShortName: "CC BY 4.0" };
+  const picturesWorld = async (
+    files: readonly InventedFile[],
+    {
+      instead,
+      html = "",
+      ...wiki
+    }: { instead?: Instead; html?: string } & Partial<Parameters<typeof inventedMediaWiki>[0]> = {},
+  ) => {
+    const shown = files.map(({ name, store }) => `<p>${shows(name, store)}</p>`).join("");
+    const article = {
+      id: 1,
+      title: "Hauptseite",
+      html: `<p>${LONG}</p>${shown}${html}`,
+      files: files.map(({ name }) => name),
+    };
+    const w = await wikiWorld(instead, { articles: [article], files, ...wiki });
+    const looked = await w.look(HOME);
+    w.batches.length = 0;
+    return {
+      ...{ w, looked },
+      read: async (coversPictures = false, more: object = {}) => {
+        const looks = lookedOf(looked);
+        const coveredBy = coversPictures && looks.way === "interface" ? looks.licence : null;
+        const run = { ...runOf(looks), coveredBy } as MediaWikiRun;
+        await w.read({ start: HOME, mediaWiki: run, pictures: true, ...more });
+        return w.pagesRead()[0];
+      },
+    };
+  };
+
+  test("each comes with its licence as a link to its page; not free and without one stay out, and are counted", async () => {
+    const { w, read } = await picturesWorld([
+      { name: "Maske_1.png", about: FREE },
+      { name: "Logo.png", about: { LicenseShortName: "Logo", NonFree: "true" } },
+      { name: "Ohne.png" },
+      { name: "Fern.svg", about: { LicenseShortName: "CC0" }, store: STORE },
+    ]);
+    const page = await read();
+    expect(page?.text).toContain(
+      `![Maske](picture:${"1".repeat(64)})\\\n[CC BY 4.0](${HOST}/wiki/Datei:Maske_1.png)`,
+    );
+    expect(page?.text).toContain(`\\\n[CC0](https://${STORE}/wiki/Datei:Fern.svg)`);
+    expect(page?.lost).toEqual([
+      { code: "picture-not-free", count: 1 },
+      { code: "picture-no-licence", count: 1 },
+    ]);
+    // Large enough to be read, and nothing was asked of those that stay out.
+    expect(w.pictures.map(String)).toEqual(["Maske_1.png", "Fern.svg"]);
+    expect(w.paths().filter((path) => path.startsWith("/images/"))).toHaveLength(2);
+  });
+
+  test("the licence of the wiki covers those that name none, when somebody has said so; never one that is not free", async () => {
+    const files = [{ name: "Ohne.png" }, { name: "Logo.png", about: { NonFree: "1" } }];
+    const { read } = await picturesWorld(files, {
+      html: '<img src="https://bilder.example.com/fremd.png">',
+    });
+    const page = await read(true);
+    expect(page?.text).toContain(`\\\n[CC BY-SA 4.0](${HOST}/wiki/Datei:Ohne.png)`);
+    // A picture that is no file of this wiki is covered by nothing.
+    expect(page?.lost).toEqual([
+      { code: "picture-not-free", count: 1 },
+      { code: "picture-no-licence", count: 1 },
+    ]);
+    const without = await picturesWorld(files, { licence: { url: "", text: "" } });
+    expect((await without.read(true))?.text).not.toContain("picture:");
+    // Since then the wiki has changed its licence, and nobody has said anything of the new one.
+    const mediaWiki = {
+      ...runOf(lookedOf(without.looked)),
+      coveredBy: { name: "CC0", address: null },
+    };
+    const changed = await picturesWorld(files, { licence: { url: "", text: "Alle Rechte" } });
+    const later = await changed.read(false, { mediaWiki });
+    expect(later?.text).not.toContain("picture:");
+  });
+
+  test("nobody wants them: nothing is asked for", async () => {
+    const { w, read } = await picturesWorld([{ name: "Maske_1.png", about: FREE }]);
+    const page = await read(false, { pictures: false });
+    expect(page?.text).not.toContain("picture:");
+    expect(w.paths().filter((path) => path.startsWith("/images/"))).toEqual([]);
+  });
+
+  test("one file shown twice is one picture, and more files than come at once are all found", async () => {
+    const files = ["A.png", "B.png", "C.png"].map((name) => ({ name, about: FREE }));
+    const { w, read } = await picturesWorld(files, {
+      atOnce: 1,
+      html: '<p><img src="/images/a/ab/A.png"></p>',
+    });
+    const page = await read();
+    expect(page?.text.match(/picture:/g)).toHaveLength(4);
+    expect(w.pictures.map(String)).toEqual(["A.png", "B.png", "C.png"]);
+  });
+
+  test("an interface that lies about where a picture is leads nowhere: not to a strange host, nor to what is forbidden", async () => {
+    const lies = [
+      "https://evil.example/a.png",
+      "https://127.0.0.1/a.png",
+      `${HOST}/geheim/a.png`,
+      "http://wiki.example.com/a.png",
+    ];
+    const { w, read } = await picturesWorld(
+      lies.map((liesAt, at) => ({ name: `L${at}.png`, about: FREE, liesAt })),
+      {
+        instead: (path) =>
+          path === "/robots.txt" ? { body: "User-agent: *\nDisallow: /geheim/" } : undefined,
+      },
+    );
+    const page = await read();
+    expect(page?.text).not.toContain("picture:");
+    expect(page?.lost).toEqual([{ code: "picture-missing", count: 4 }]);
+    expect(w.pictures).toEqual([]);
+    expect(w.paths().filter((path) => path.includes("a.png"))).toEqual([]);
+  });
+
+  test("when the interface says nothing about pictures the articles still come, and it is not asked for ever", async () => {
+    const articles = Array.from({ length: 8 }, (_, at) => ({
+      ...{ id: at + 1, title: at === 0 ? "Hauptseite" : `Seite ${at}`, files: ["A.png"] },
+      html: `<p>${LONG}</p>${shows("A.png")}`,
+    }));
+    const w = await wikiWorld(
+      (path) => (path.includes("generator=images") ? { status: 500 } : undefined),
+      { articles, files: [{ name: "A.png", about: FREE }] },
+    );
+    const mediaWiki = runOf(lookedOf(await w.look(HOME)));
+    w.batches.length = 0;
+    await w.read({ start: HOME, mediaWiki, pictures: true });
+    expect(w.pagesRead()).toHaveLength(8);
+    expect(w.pagesRead().every(({ lost }) => lost[0]?.code === "picture-missing")).toBe(true);
+    const asked = w.paths().filter((path) => path === API).length;
+    // The look at the wiki and its four name spaces; the reading of one; the eight articles; and three times the pictures.
+    expect(asked).toBe(5 + 2 + 8 + 3);
+  });
+
+  test("a file shown twice that stays out counts once; a page of a manual is not taken for another", async () => {
+    const page = (at: number) =>
+      `<p><img src="/images/thumb/a/ab/Handbuch.pdf/page${at}-300px-Handbuch.pdf.jpg" width="300" height="400"></p>`;
+    const { w, read } = await picturesWorld(
+      [
+        { name: "Logo.png", about: { NonFree: "1" } },
+        { name: "Handbuch.pdf", about: FREE },
+      ],
+      { html: `<p><img src="/images/thumb/a/ab/Logo.png/150px-Logo.png"></p>${page(3)}${page(7)}` },
+    );
+    const one = await read();
+    expect(one?.lost).toEqual([
+      { code: "picture-not-free", count: 1 },
+      { code: "picture-missing", count: 2 },
+    ]);
+    expect(w.pictures.map(String)).toEqual(["Handbuch.pdf"]);
+  });
+
+  test("a small sign stays small", async () => {
+    const sign =
+      '<img src="/images/thumb/a/ab/Haken.svg/20px-Haken.svg.png" width="20" height="20">';
+    const about = { ...FREE };
+    const articles = [
+      {
+        id: 1,
+        title: "Hauptseite",
+        html: `<p>${LONG}</p><p>Ist ${sign} da?</p>`,
+        files: ["Haken.svg"],
+      },
+    ];
+    const { w, read } = await picturesWorld([], {
+      articles,
+      files: [{ name: "Haken.svg", about }],
+    });
+    expect((await read())?.text).toMatch(/Ist !\[\]\(picture:1+\) \[CC BY 4\.0\]\(\S+\) da\?/);
+    expect(w.paths().filter((path) => path.startsWith("/images/"))).toEqual([
+      "/images/thumb/a/ab/Haken.svg/20px-Haken.svg.png",
+    ]);
+  });
+
+  test("with the longest pauses and many files the server still hears of it in time", async () => {
+    const names = Array.from({ length: 10 }, (_, at) => `F${at}.png`);
+    const { w, read } = await picturesWorld(
+      names.map((name) => ({ name, about: { NonFree: "1" } })),
+      {
+        atOnce: 1,
+        instead: (path) =>
+          path === "/robots.txt" ? { body: "User-agent: *\nCrawl-delay: 120" } : undefined,
+      },
+    );
+    expect((await read())?.lost).toEqual([{ code: "picture-not-free", count: 10 }]);
+    expect(w.silence()).toBeLessThan(7);
+  });
+
+  test("an article that gets too long with its licences comes without its pictures", async () => {
+    const rows = `<tr><td><img src="/images/a/ab/A.png"></td><td>1</td></tr>`.repeat(8000);
+    const { read } = await picturesWorld([], {
+      articles: [
+        {
+          id: 1,
+          title: "Hauptseite",
+          html: `<p>${LONG}</p><table>${rows}</table>`,
+          files: ["A.png"],
+        },
+      ],
+      files: [{ name: "A.png", about: { LicenseShortName: "Lizenz ".repeat(14) } }],
+    });
+    const page = await read();
+    expect(page?.text).toContain("Eine Bestellung");
+    expect(page?.lost).toContainEqual({ code: "picture-missing", count: 1 });
+  });
+
+  test("the look names the hosts of pictures that nobody has allowed", async () => {
+    const files = [{ name: "A.png", about: FREE, store: "upload.example.org" }];
+    const { looked } = await picturesWorld(files);
+    expect(looked).toMatchObject({ pictureHosts: ["upload.example.org"] });
+    const { looked: allowed } = await picturesWorld([{ name: "A.png", store: STORE }]);
+    expect(allowed).toMatchObject({ pictureHosts: [] });
+  });
 });

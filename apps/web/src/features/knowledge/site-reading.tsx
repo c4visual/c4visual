@@ -54,7 +54,8 @@ export function SiteProgress({ source }: { readonly source: KnowledgeSource }) {
     if (isReading)
       void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "state", source.id] });
     else if (wasReading.current)
-      void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "list"] });
+      for (const part of ["list", "updates"])
+        void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, part] });
     wasReading.current = isReading;
   }, [client, dataUpdatedAt, isReading, source.id]);
   if (progress === undefined) return null;

@@ -30,6 +30,7 @@ import {
   type InterviewProposalEvidenceRecord,
   KNOWLEDGE_BASES,
   KNOWLEDGE_END_REASONS,
+  KNOWLEDGE_HOLDS,
   KNOWLEDGE_JOB_KINDS,
   KNOWLEDGE_JOB_REASONS,
   KNOWLEDGE_JOB_STATUSES,
@@ -37,6 +38,7 @@ import {
   KNOWLEDGE_OUTDATED_MONTHS,
   KNOWLEDGE_PREPARERS,
   KNOWLEDGE_PUBLISHERS,
+  KNOWLEDGE_RHYTHMS,
   KNOWLEDGE_SOURCE_KINDS,
   KNOWLEDGE_UNREAD_CODES,
   type KnowledgeFileAnswers,
@@ -908,6 +910,11 @@ export const knowledgeSources = pgTable(
     aiAt: timestamptz("ai_at"),
     /** The state in use. No foreign key: states name their source, and the two would hold each other. */
     liveState: uuid("live_state"),
+    /** How often a site is read again by itself, and when the next time is; both or neither. */
+    updateEvery: text("update_every", { enum: KNOWLEDGE_RHYTHMS }),
+    updateDueAt: timestamptz("update_due_at"),
+    /** Since when updates of the schedule come to nothing; it goes when one is in use, or when a person acts. */
+    updateHaltedAt: timestamptz("update_halted_at"),
     createdAt: timestamptz("created_at").notNull(),
     /** Set when it is deleted: nobody reads it from then on, and its rows go in batches. */
     deletedAt: timestamptz("deleted_at"),
@@ -921,6 +928,10 @@ export const knowledgeSources = pgTable(
     check(
       "knowledge_sources_publisher_check",
       sql`${table.publisher} in (${sqlList(KNOWLEDGE_PUBLISHERS)})`,
+    ),
+    check(
+      "knowledge_sources_update_check",
+      sql`(${table.updateEvery} is null and ${table.updateDueAt} is null) or (${table.updateEvery} in (${sqlList(KNOWLEDGE_RHYTHMS)}) and ${table.updateDueAt} is not null)`,
     ),
     check(
       "knowledge_sources_basis_check",
@@ -1043,6 +1054,10 @@ export const knowledgeSites = pgTable("knowledge_sites", {
   isListed: boolean("is_listed").notNull().default(false),
   /** Articles whose revision is that of the state in use are not asked for again. */
   onlyChanged: boolean("only_changed").notNull().default(false),
+  /** It reads again what is in use, and goes live by itself unless something speaks against it (#663). */
+  isUpdate: boolean("is_update").notNull().default(false),
+  /** What does; `null` until that was looked at. */
+  heldFor: text("held_for", { enum: KNOWLEDGE_HOLDS }).array(),
   /** Somebody stopped it; otherwise it came to a stop by itself. */
   byPerson: boolean("by_person").notNull().default(false),
   /** What the site said that ended it. */
@@ -1273,6 +1288,63 @@ export const documentTexts = pgTable("document_texts", {
   /** When a ref last held the text, to about half a day: the sweep deletes a row a day after it. */
   lastUsedAt: timestamptz("last_used_at").notNull().defaultNow(),
 });
+
+/**
+ * The passages the search of the knowledge base looks through (search/index.ts, #665): of the pages of sources, and of the documents
+ * on `main`. Derived: what is missing the server makes itself, so the three tables may be truncated together at any time. They hang on the content, so a page
+ * that stays in the next edition keeps its own, and they go with it.
+ */
+export const searchPassages = pgTable(
+  "search_passages",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    page: bigint("page", { mode: "number" }).references(() => knowledgePages.id, {
+      onDelete: "cascade",
+    }),
+    /** Or a document's text under one name: its content id and the hash of the name, since the name is searched, too. */
+    document: text("document"),
+    /** `PASSAGE_FORMAT` of the build that wrote it: one of another number is used until it is made again. */
+    format: integer("format").notNull(),
+    number: integer("number").notNull(),
+    /** The title of the page and the headings above it. */
+    path: text("path").array().notNull(),
+    /** The number of the heading it stands below, counted in the page's text from 1; 0 before the first. */
+    heading: integer("heading").notNull(),
+    text: text("text").notNull(),
+    /** How many words it has, those of its path twice. */
+    length: integer("length").notNull(),
+    /** Its words in their basic form, each once, and beside each how often it stands there. */
+    terms: text("terms").array().notNull(),
+    times: integer("times").array().notNull(),
+  },
+  (table) => [
+    // Without the list of entries that wait to be sorted in: until it is worked off, every search reads through it.
+    index("search_passages_terms_idx").using("gin", table.terms).with({ fastupdate: false }),
+    index("search_passages_page_idx").on(table.page),
+    index("search_passages_document_idx").on(table.document),
+    check(
+      "search_passages_owner_check",
+      sql`(${table.page} is null) <> (${table.document} is null)`,
+    ),
+  ],
+);
+
+/** In how many passages each word stands. The sweep counts anew once passages have gone, so no word of a deleted page stays. */
+export const searchTerms = pgTable("search_terms", {
+  term: text("term").primaryKey(),
+  passages: integer("passages").notNull(),
+});
+
+/** How many passages {@link searchTerms} has counted, and their words together, in one row. */
+export const searchTotals = pgTable(
+  "search_totals",
+  {
+    id: integer("id").primaryKey().default(1),
+    passages: bigint("passages", { mode: "number" }).notNull(),
+    words: bigint("words", { mode: "number" }).notNull(),
+  },
+  (table) => [check("search_totals_one_row", sql`${table.id} = 1`)],
+);
 
 /** The facts of one step or element as stored: `changed` says whether the version before had others. */
 export interface StoredFactPart extends DocumentFactPart {

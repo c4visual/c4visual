@@ -649,6 +649,19 @@ export {
   WaitForJobRequest,
 } from "./knowledge-jobs";
 export {
+  KNOWLEDGE_HITS_MAX,
+  KNOWLEDGE_LAYERS,
+  KNOWLEDGE_QUERIES_MAX,
+  KNOWLEDGE_QUERY_LENGTH_MAX,
+  KnowledgeDocumentHit,
+  KnowledgeIndexResponse,
+  type KnowledgeLayer,
+  KnowledgePageHit,
+  KnowledgeSearchRequest,
+  KnowledgeSearchResponse,
+  KnowledgeTableHit,
+} from "./knowledge-search";
+export {
   isPageOfReading,
   isPageOfSite,
   KNOWLEDGE_FETCH_FAILURES,
@@ -664,6 +677,7 @@ export {
   MediaWikiChoice,
   MediaWikiLooked,
   MediaWikiRun,
+  PictureHost,
   SITE_BATCH_LIMITS,
   SiteBatch,
   SiteLicence,
@@ -671,6 +685,16 @@ export {
   SiteNext,
   StartKnowledgeSiteRequest,
 } from "./knowledge-site";
+export {
+  KNOWLEDGE_HOLDS,
+  KNOWLEDGE_RHYTHMS,
+  KNOWLEDGE_UPDATE_WAITS,
+  type KnowledgeHold,
+  KnowledgeUpdates,
+  type KnowledgeUpdateWait,
+  ScheduleKnowledgeUpdatesRequest,
+  StartKnowledgeUpdateRequest,
+} from "./knowledge-updates";
 export {
   ChangePasswordRequest,
   CreateLocalAccountRequest,

@@ -7,7 +7,6 @@ import {
   documentConfirmations,
   elementCommentReplies,
   elementComments,
-  knowledgeSources,
   pictures,
   proposals,
   readerReports,
@@ -15,6 +14,7 @@ import {
   valueStreamReports,
 } from "../db/schema.ts";
 import type { CleanedPicture } from "../pictures/service.ts";
+import { type DemoSource, holdsOnlyDemoKnowledge } from "./demo-knowledge.ts";
 import type { DemoStep } from "./demo-layer.ts";
 import { readDemoLayer } from "./demo-layer.ts";
 
@@ -264,9 +264,9 @@ export async function requirePublicDemoContent(
  * Refuses to start a public demo on a database that holds another install's app data a visitor
  * would read (#420): change proposals, comments on processes and their replies (ADR-0044), AI
  * value stream reports and their drafts (ADR-0045), pictures of documents (ADR-0049) other than
- * `demoPictures`, knowledge sources (ADR-0053). The repository check does not see them: with only the repository replaced, or
+ * `demoPictures`, knowledge sources (ADR-0053) other than `demoKnowledge`. The repository check does not see them: with only the repository replaced, or
  * `DATABASE_URL` pointing at an earlier install's database, a visitor would read their titles, texts
- * and authors. The demo's load creates none of them but its own pictures, told by their hashes, and a
+ * and authors. The demo's load creates none of them but its own pictures and sources, told by their hashes, and a
  * public demo has no AI key, so any other row is another install's.
  *
  * @throws PublicDemoRefusal
@@ -274,6 +274,7 @@ export async function requirePublicDemoContent(
 export async function requireNoForeignAppData(
   db: Database,
   demoPictures: readonly Pick<CleanedPicture, "hash">[],
+  demoKnowledge: readonly DemoSource[],
 ): Promise<void> {
   const holds = async (table: AnyPgTable, where?: SQL): Promise<boolean> =>
     (await db.select({ one: sql<number>`1` }).from(table).where(where).limit(1)).length > 0;
@@ -286,7 +287,7 @@ export async function requireNoForeignAppData(
   if (await holds(readerReports)) found.push("reports of readers");
   if (await holds(documentConfirmations)) found.push("confirmations of documents");
   // Also one that is on its way out: its pages may still be there.
-  if (await holds(knowledgeSources)) found.push("knowledge sources");
+  if (!(await holdsOnlyDemoKnowledge(db, demoKnowledge))) found.push("knowledge sources");
   const own = demoPictures.map(({ hash }) => hash);
   if (await holds(pictures, own.length === 0 ? undefined : notInArray(pictures.hash, own)))
     found.push("pictures of documents");

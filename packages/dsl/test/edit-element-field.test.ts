@@ -810,6 +810,47 @@ describe("setProperty", () => {
     }
   });
 
+  test("of a process: who answers for it, beside its review status; nothing else", async () => {
+    const file = "departments/v/v.c4v";
+    const text = [
+      'department v "V" {',
+      '  process p "P" {',
+      '    properties { review_status "approved" } // abgestimmt am Montag',
+      '    step a "A" { manual }',
+      "  }",
+      '  process q "Q" {}',
+      "}",
+      "",
+    ].join("\n");
+    const files = { [file]: text };
+    const linked = await link(files);
+    const set = async (operation: SetProperty) =>
+      (await roundTrip(files, (workspace) => planned(workspace, operation), { linked })).files[
+        file
+      ];
+    expect(await set(property("process:p", "business_owner", "Leitung V"))).toBe(
+      text.replace('"approved" }', '"approved" business_owner "Leitung V" }'),
+    );
+    expect(await set(property("process:q", "business_owner", "Leitung V"))).toBe(
+      text.replace('"Q" {}', '"Q" { properties { business_owner "Leitung V" } }'),
+    );
+    for (const key of ["review_status", "lifecycle"])
+      expect(planOperation(linked, property("process:p", key, "approved"))).toMatchObject({
+        reason: "wrong_kind",
+      });
+    expect(planOperation(linked, property("process:x", "business_owner", "V"))).toMatchObject({
+      reason: "not_found",
+    });
+    // In the folder of another department, whose KeyUsers could change it by its path.
+    const strange = await link({
+      "departments/a/a.c4v": 'department a "A" {}\n',
+      "departments/b/b.c4v": 'department a { process p "P" {} }\n',
+    });
+    expect(planOperation(strange, property("process:p", "business_owner", "A"))).toMatchObject({
+      reason: "not_department_owned",
+    });
+  });
+
   test("the first entry with the key is the one the builder reads", async () => {
     const files = {
       ...FILES,
