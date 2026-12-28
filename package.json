@@ -25,10 +25,11 @@
     "ci-runner": "node scripts/ci-runner.mjs",
     "dbt-parse": "node scripts/dbt-parse.mjs",
     "k8s-smoke": "node scripts/k8s-smoke.mjs",
-    "eval-interview": "node --import ./apps/server/src/resolve-hooks.ts apps/server/src/ai/eval/persona-cli.ts"
+    "eval-interview": "node --import ./apps/server/src/resolve-hooks.ts apps/server/src/ai/eval/persona-cli.ts",
+    "eval-drafts": "node --import ./apps/server/src/resolve-hooks.ts apps/server/src/ai/eval/draft-cli.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "turbo": "^2.11.17",
     "typescript": "^7.1.2",

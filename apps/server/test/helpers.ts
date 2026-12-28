@@ -22,7 +22,7 @@ import { roleAssignments, users } from "../src/db/schema.ts";
 import { type AppDependencies, buildApp, type Config } from "../src/index.ts";
 import { compareDiagramPairs } from "../src/model/compare-diagram-pairs.ts";
 import { CompilePool } from "../src/model/compile-pool.ts";
-import { diagramNodes } from "../src/model/diagram-nodes.ts";
+import { diagramBranches, diagramNodes } from "../src/model/diagram-nodes.ts";
 import { engineVersion } from "../src/model/engine-version.ts";
 import type { RecordAudit } from "../src/write/audit.ts";
 import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
@@ -482,6 +482,7 @@ export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer
               ? compareDiagramPairs
               : compilePool.compareDiagrams,
             diagramNodes: hooks.compileInProcess ? diagramNodes : compilePool.diagramNodes,
+            diagramBranches: hooks.compileInProcess ? diagramBranches : compilePool.diagramBranches,
           }),
       ...(ownInterviewPool ? {} : { interviewPool: compilePool }),
       readImport: async (file, limits) => readImportFile(file, limits),

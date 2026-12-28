@@ -20,9 +20,11 @@ import { INPUT } from "../admin/role-fields";
 import { ReviewTabs } from "../proposals/review-tabs";
 import { compiledQuery } from "../views/compiled";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import { DocumentsLine } from "./interview-documents";
 import { InterviewExpiryText } from "./interview-expiry";
 import { FocusSummary } from "./interview-focus";
 import {
+  type InterviewDocumentChoice,
   type InterviewProcessChoice,
   InviteDialog,
   RevokeInvitationDialog,
@@ -60,6 +62,9 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
   const [opening, setOpening] = useState<{
     readonly department?: string | undefined;
     readonly process?: string | undefined;
+    readonly documents?: readonly InterviewDocumentChoice[] | undefined;
+    /** How many documents the link names: more than `documents` when main lost some. */
+    readonly chosen?: number | undefined;
   }>({});
   const [revoking, setRevoking] = useState<InterviewInvitation>();
   const [created, setCreated] = useState<InterviewInvitationResponse>();
@@ -117,7 +122,19 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
   // then leaves the address, so a reload or Back does not open it again.
   useEffect(() => {
     if (!hasLink || !allowed || session?.aiAvailable !== true || main.isPending) return;
-    setOpening({ department: linkedDepartment, process: linked.inviteProcess });
+    // The chosen documents are read from main: without it the page offers a retry, and the link waits.
+    if (linked.inviteDocuments !== undefined && main.data === undefined) return;
+    setOpening({
+      department: linkedDepartment,
+      process: linked.inviteProcess,
+      documents: linked.inviteDocuments?.flatMap((key) => {
+        const document = main.data?.model.elements[key];
+        return document?.kind === "document" && document.department === linkedDepartment
+          ? [{ key, name: document.name }]
+          : [];
+      }),
+      chosen: linked.inviteDocuments?.length,
+    });
     setInviting(true);
     void navigate({
       to: "/r/$ref/review/interviews",
@@ -126,6 +143,7 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
         ...previous,
         inviteDepartment: undefined,
         inviteProcess: undefined,
+        inviteDocuments: undefined,
       }),
       replace: true,
     });
@@ -136,6 +154,8 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
     main.isPending,
     linkedDepartment,
     linked.inviteProcess,
+    linked.inviteDocuments,
+    main.data,
     navigate,
   ]);
   const processName = (row: { process?: string | null; processName?: string | null }) =>
@@ -276,6 +296,7 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
                           <span className="flex flex-col gap-1">
                             {departmentName(row.department)}
                             <ProcessLine process={row.process} name={processName(row)} />
+                            <DocumentsLine documents={row.documents} />
                             <FocusSummary focus={row.focus} compact />
                           </span>
                         </td>
@@ -365,6 +386,7 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
                         <span className="flex flex-col gap-1">
                           {departmentName(row.department)}
                           <ProcessLine process={row.process} name={processName(row)} />
+                          <DocumentsLine documents={row.documents} />
                           <FocusSummary focus={row.focus} compact />
                         </span>
                       </td>
@@ -416,6 +438,8 @@ export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch
           processes={processes}
           initialDepartment={opening.department}
           initialProcess={opening.process}
+          initialDocuments={opening.documents}
+          missingDocuments={(opening.chosen ?? 0) - (opening.documents?.length ?? 0)}
           departmentsPending={main.isPending || main.isError}
           departmentsError={main.error}
           onRetryDepartments={() => void main.refetch()}

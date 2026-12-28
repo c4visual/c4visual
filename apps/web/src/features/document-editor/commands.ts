@@ -14,7 +14,7 @@ import {
 import { history, redo, undo } from "prosemirror-history";
 import { InputRule, inputRules, wrappingInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
-import { Fragment, type Node, type NodeType, Slice } from "prosemirror-model";
+import { type Node, type NodeType, Slice } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import {
   type Command,
@@ -36,6 +36,7 @@ import {
   nextCell,
   tableEditing,
 } from "prosemirror-tables";
+import { inOneLine, isBlank as isEmptyBlock, lineOf, withMarks } from "./cell-line";
 import { schema } from "./schema";
 import { wordLists } from "./word-lists";
 
@@ -341,26 +342,38 @@ const headRow = new Plugin({
   },
 });
 
-/** What is pasted into a cell becomes one line, or a part of it would stand outside the table. */
-function inOneLine(slice: Slice): Slice {
-  let line = Fragment.empty;
-  let lines = 0;
-  let table = false;
+/**
+ * What is pasted into a cell becomes one line, or a part of it would stand outside the table. Rows and a table alone go
+ * into the cells there. (Several paragraphs come as cells, since ProseMirror fits them to where the cursor stands.)
+ */
+function pastedLine(slice: Slice): Slice {
+  const { firstChild, childCount } = slice.content;
+  if (
+    firstChild === null ||
+    firstChild.isInline ||
+    firstChild.type === nodes.table_row ||
+    (firstChild.type === nodes.table && childCount === 1)
+  )
+    return slice;
+  const blocks: Node[] = [];
   slice.content.descendants((node) => {
-    if (node.type === nodes.table || node.type === nodes.table_row) table = true;
-    if (!node.isTextblock) return true;
-    if (lines++ > 0 && node.content.size > 0) line = line.addToEnd(schema.text(" "));
-    node.forEach((child) => {
-      line = line.append(Fragment.from(child.type === nodes.line_break ? schema.text(" ") : child));
-    });
-    return false;
+    if (node.isTextblock) blocks.push(node);
+    return !node.isTextblock;
   });
-  return table || lines === 0 ? slice : new Slice(line, 0, 0);
+  const full = blocks.filter((block) => !isEmptyBlock(block));
+  // The words of a single entry are no list, and a single space is what was copied.
+  const [words, more] = full.length === 0 ? blocks : full;
+  const line =
+    words !== undefined && more === undefined
+      ? lineOf(words, schema)
+      : inOneLine(slice.content, schema);
+  return new Slice(line, 0, 0);
 }
 
 const pasteIntoCell = new Plugin({
   props: {
-    transformPasted: (slice, view) => (isInTable(view.state) ? inOneLine(slice) : slice),
+    transformPastedHTML: (html, view) => (isInTable(view.state) ? withMarks(html) : html),
+    transformPasted: (slice, view) => (isInTable(view.state) ? pastedLine(slice) : slice),
   },
 });
 

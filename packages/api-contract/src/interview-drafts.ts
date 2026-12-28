@@ -6,6 +6,7 @@ import { ModelElementSchema, StepSequencesSchema } from "./payloads";
 import {
   CommitId,
   DiagnosticCodeSchema,
+  DocumentKeySchema,
   ElementKeySchema,
   OrgKeySchema,
   SafeRelativePath,
@@ -88,6 +89,21 @@ export const InterviewDraftPreview = z.strictObject({
    * interview. Absent when there is none and in older stored drafts.
    */
   generated: z.array(ProcessKeySchema).optional(),
+  /**
+   * The documents this interview reads (ADR-0017, 2026-12-28), sorted by key, and what each is about in
+   * the draft. Absent in an interview without documents; one `main` no longer has is left out.
+   */
+  documents: z
+    .array(
+      z.strictObject({
+        document: DocumentKeySchema,
+        name: z.string(),
+        describes: z.array(
+          z.strictObject({ process: ProcessKeySchema, step: z.string().optional() }),
+        ),
+      }),
+    )
+    .optional(),
   bpmn: z.array(
     z.strictObject({ process: ProcessKeySchema, path: SafeRelativePath, content: z.string() }),
   ),

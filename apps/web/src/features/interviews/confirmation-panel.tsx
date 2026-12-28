@@ -9,6 +9,7 @@ import { useInterviewLaneNames } from "./bpmn-lanes";
 import { InterviewDraftCards } from "./draft-cards";
 import { InterviewDraftFindings } from "./draft-findings";
 import { interviewPreviewNames } from "./draft-names";
+import { InterviewDocumentPlaces } from "./interview-documents";
 import {
   InterviewPoints,
   interviewEvidenceLabels,
@@ -157,6 +158,7 @@ export function InterviewConfirmationPanel(props: {
           <p className="text-[13px] text-text-2">{t("interview.confirmation.gateNote")}</p>
         </div>
       </Panel>
+      <InterviewDocumentPlaces preview={frozen.preview} />
       <InterviewDraftFindings preview={frozen.preview} />
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <InterviewDraftCards preview={frozen.preview} summaries={frozen.summaries} disabled />

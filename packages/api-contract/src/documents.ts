@@ -1,7 +1,6 @@
 import {
   DOCUMENT_FACT_KINDS,
   DOCUMENT_KINDS,
-  type DocumentKey,
   type ElementKey,
   isElementKey,
   type OrgKey,
@@ -10,16 +9,20 @@ import {
 import { z } from "zod";
 import { AuditTransport } from "./audit";
 import { PictureHash, PictureType } from "./pictures";
-import { CommitId, IsoDateTime, RefName, RefOrCommit, RefSlug, WritableRef } from "./primitives";
+import {
+  CommitId,
+  DocumentKeySchema,
+  IsoDateTime,
+  RefName,
+  RefOrCommit,
+  RefSlug,
+  WritableRef,
+} from "./primitives";
 import { ProposalNumber } from "./proposals";
 
 // One document in any version (ADR-0049 §5 to §7, #558): its text, who changed it, and who stands behind it.
 
-/** A `document:` key (`document:einkauf.bestellen`, in the catalog `document:edi_stoerungen`). */
-export const DocumentKeySchema = z.custom<DocumentKey>(
-  (value) => isElementKey(value, "document"),
-  "Expected a document key such as document:einkauf.bestellen",
-);
+export { DocumentKeySchema };
 
 /** Path of the document routes: a document at a ref or commit. */
 export const DocumentParams = z.strictObject({ ref: RefOrCommit, key: DocumentKeySchema });
@@ -165,6 +168,8 @@ export const DocumentTextResponse = z.object({
    * proposal it is the one of the version the proposal is for.
    */
   approval: DocumentApproval.nullable(),
+  /** „Mit KI entworfen“: this very text came from a draft of the AI (#577). Left out by an older server. */
+  aiDraft: z.boolean().optional(),
   /** The branch a proposal is for; `null` for every other ref. */
   target: RefName.nullable(),
   /** One entry for each `describes` line that relates to an element; none without an approval. */
@@ -188,6 +193,8 @@ export const DocumentVersion = z.object({
   /** The document's key in that version, which a rename may have changed since. Left out by a server before 0.6.1. */
   document: DocumentKeySchema.optional(),
   approval: DocumentApproval.nullable(),
+  /** As in `DocumentTextResponse`. */
+  aiDraft: z.boolean().optional(),
 });
 
 export type DocumentVersion = z.infer<typeof DocumentVersion>;

@@ -330,6 +330,7 @@
       "dataFields": {
         "answers": "Your conversation answers",
         "catalog-summary": "A summary of the catalog",
+        "chosen-documents": "For an interview about instructions: their complete texts, pictures only with their description",
         "department-data-fields": "The fields of the data your department maintains or creates",
         "department-excerpt": "Your department excerpt",
         "other-department-kpi-names": "Other departments' KPI names and their other names",
@@ -440,7 +441,7 @@
         },
         "mainOff": "Available once the AI assistant is enabled.",
         "processDraftsEnabled": {
-          "hint": "Draft a process from a department's instructions in the interview.",
+          "hint": "Draft a process from the instructions of a department in the interview. The texts go to the provider again with every answer: with a full set (10 instructions, 100 KB) about 70,000 more tokens per answer. They count towards the limit of the interview and of the month.",
           "label": "Draft processes from instructions"
         },
         "title": "Single AI functions"
@@ -611,6 +612,7 @@
         "colourProfileUpdated": "changed the colour profile “{{name}}”",
         "commentDeleted": "deleted a comment in proposal {{proposal}}",
         "documentConfirmed": "confirmed the document {{document}} (“Still valid”)",
+        "documentDrafted": "asked for an AI draft for {{place}}",
         "interviewCancelled": "cancelled the interview of {{person}} for {{department}}",
         "interviewInvited": "invited {{person}} to an interview for {{department}}",
         "interviewProposalRevoked": "revoked access to the proposal from the interview of {{person}} for {{department}}",
@@ -1946,6 +1948,8 @@
         "testsPart_other": "{{count}} test cases, {{ready}} of them ready",
         "testsReady_one": "{{count}} test case, ready",
         "testsReady_other": "{{count}} test cases, all ready",
+        "testsUncovered_one": "{{count}} step without a test case",
+        "testsUncovered_other": "{{count}} steps without a test case",
         "title": "Changed processes",
         "uncovered": "Work instruction now missing"
       },
@@ -1985,6 +1989,169 @@
         "title": "Instructions for the steps in this system"
       },
       "title": "Affected documents"
+    },
+    "aiDraft": {
+      "about": {
+        "choose": "Please choose",
+        "fixed": "Fixed once a file is uploaded.",
+        "kind": "Kind of document",
+        "place": "Process or system",
+        "processes": "Processes",
+        "step": "Step",
+        "systems": "Systems and interfaces",
+        "title": "What is it about?",
+        "whole": "Whole process"
+      },
+      "action": "Draft with AI",
+      "again": "Try again",
+      "blocked": {
+        "draft": "The limit per draft is too small for a draft. Ask your administrator.",
+        "draft_month": "Drafts have reached their monthly limit. They are available again next month, or your administrator raises the limit.",
+        "month": "The AI functions have reached their monthly limit. They are available again next month, or your administrator raises the limit."
+      },
+      "discard": {
+        "confirm": "Discard",
+        "keep": "Keep",
+        "text": "The draft, the uploaded files and your changes to it are deleted.",
+        "title": "Discard the draft?"
+      },
+      "errors": {
+        "changed": "This draft has changed meanwhile, for example in another tab. Look again at what is sent.",
+        "failed": "That did not work. Try again.",
+        "forbidden": "You may not write this document here.",
+        "full_busy": "Drafts for others are being made right now. Try again in a few minutes.",
+        "full_files": "A draft takes no more than {{max}} files.",
+        "full_open": "You already have {{max}} drafts. Save or discard one first.",
+        "full_running": "Another draft of yours is being made. Wait until it is ready.",
+        "full_sent_bytes": "{{name}} does not fit in any more: PDF files and pictures may have {{max}} MB together.",
+        "full_total": "There are too many drafts on the server right now. Try again later.",
+        "gone": "This draft no longer exists. Drafts are deleted after 24 hours at the latest.",
+        "goneSubject": "The process, the step or the document is no longer in this version.",
+        "off": "AI drafts have been switched off meanwhile.",
+        "pdf_damaged": "{{name}} is damaged or incomplete.",
+        "pdf_encrypted": "{{name}} is protected. Save the PDF file without protection or print it to a new PDF file.",
+        "picture_animated": "{{name}} is a moving picture. Use a single picture.",
+        "picture_broken": "{{name}} cannot be read. Save the picture again, for example as PNG.",
+        "picture_dimensions": "{{name}} is too large. Cut out the part that matters.",
+        "session": "Your session has ended. Sign in again in a new tab, then try again.",
+        "tooLarge": "{{name}} is too large. Up to {{max}} MB are allowed.",
+        "type": "{{name}}: this is no Word, PDF, PNG, JPEG or WebP file.",
+        "word": "{{name}}: {{why}}"
+      },
+      "failed": {
+        "budget_draft": "The files are too long together for one draft. Take one out or split them.",
+        "budget_draft_month": "The monthly limit of drafts does not cover it any more.",
+        "budget_month": "The monthly limit of the AI functions does not cover it any more.",
+        "disabled": "AI drafts have been switched off meanwhile.",
+        "files_refused": "The provider cannot read a file: it is protected, damaged or too long. Save it again or split it.",
+        "interrupted": "The server was restarted. Try again.",
+        "invalid_response": "The answer of the AI could not be used. Try again.",
+        "label": "No draft was made.",
+        "max_tokens": "The text would have been too long. Split the topic into several documents.",
+        "provider": "The provider did not answer. Try again later.",
+        "refusal": "The AI declined this request. Check the files and the note."
+      },
+      "files": {
+        "choose": "Choose files …",
+        "help": "Up to {{count}} files: Word, PDF, PNG, JPEG or WebP. PDF files and pictures up to {{max}} MB together, a Word file up to {{word}} MB.",
+        "lost": "Not everything in this file is used: {{list}}.",
+        "optional": "Without a file the revision follows the model only.",
+        "pages": "A long PDF file can exceed the limit per draft: about 50 dense pages or 120 slides fit.",
+        "remove": "Remove {{name}}",
+        "title": "Files",
+        "type": {
+          "pdf": "PDF",
+          "picture": "Picture",
+          "word": "Word"
+        },
+        "uploading": "Reading {{name}} …"
+      },
+      "fromFiles": "Have it drafted from files",
+      "list": {
+        "discard": "Discard",
+        "discardNamed": "Discard draft: {{name}}",
+        "help": "Only you can see them. The server deletes them after 24 hours at the latest. What you have already changed stays in this browser.",
+        "in": "in {{ref}}",
+        "open": "Open",
+        "openNamed": "Open draft: {{name}}",
+        "state": {
+          "browser": "only in this browser now",
+          "failed": "not made",
+          "open": "not sent yet",
+          "ready": "ready",
+          "running": "being made"
+        },
+        "title": "Your drafts"
+      },
+      "mark": "Drafted with AI",
+      "needs": {
+        "confirm": "Confirm what is sent",
+        "file": "Upload at least one file",
+        "place": "First choose what it is about",
+        "uploading": "A file is still being read"
+      },
+      "newDraft": "Start a new draft",
+      "notHere": "AI drafts are available on main and in a scenario, not in a proposal or an earlier version.",
+      "note": {
+        "example": "Stock items only, no services.",
+        "help": "Optional: what matters, or what to leave out.",
+        "title": "Note to the AI"
+      },
+      "notice": {
+        "changes": "what has changed there since the approval",
+        "confirm": "The files and the note hold no personal or customer data that I may not pass on.",
+        "count": "Counting the tokens already sends this content.",
+        "element": "the system or interface with its name and description",
+        "files": "the files above with their names",
+        "filesTicked": "the files above with their names, of the pictures only the ticked ones",
+        "guide": "More in the guide",
+        "kept": "Anthropic keeps requests for a time of its own.",
+        "leftOut": "Not sent:",
+        "note": "your note",
+        "pdf": "a PDF file always whole, with every picture in it",
+        "process": "the process with its steps, roles, systems and data",
+        "text": "the present text of the document with the descriptions of its pictures",
+        "title": "What is sent to Anthropic"
+      },
+      "off": "AI drafts are not switched on here. You can still write documents yourself.",
+      "panel": {
+        "changes": "Changes",
+        "contradictions": "Contradictions to the model",
+        "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
+        "discard": "Discard draft",
+        "insert": "Insert",
+        "insertHint": "A picture goes where the cursor stands in the text.",
+        "insertNamed": "Insert picture {{number}}",
+        "intro": "Check the text before you save it: numbers, transaction codes, names of fields. The AI can be wrong.",
+        "model": "The model says",
+        "names": "Look for names of people and take them out.",
+        "noOpen": "The text has no open point.",
+        "picturesGone": "The files of the draft are deleted. Pictures from them can no longer be saved: take them out of the text or insert them again.",
+        "presentText": "Present text",
+        "says": "It says",
+        "source": "Source",
+        "title": "Draft by the AI",
+        "unplaced": "Pictures the text does not show"
+      },
+      "pictures": {
+        "help": "The ticked pictures go to the AI, and the draft may show them. Untick those with names or customer data on them: they are not sent.",
+        "notSent": "too large or one too many for the AI, but it can be inserted",
+        "of": "Picture {{number}} from {{file}}",
+        "pdf": "A PDF file always goes to the AI whole, with every picture in it. If it shows names or customer data, take the file out. The draft cannot show pictures from a PDF file: upload a screenshot instead.",
+        "title": "Pictures for the draft"
+      },
+      "revise": "Revise with AI",
+      "running": {
+        "help": "This can take a few minutes. You can leave the page: the draft waits for you under “Your drafts”.",
+        "stop": "Cancel",
+        "title": "The draft is being made …"
+      },
+      "start": "Create draft",
+      "starting": "Sending …",
+      "subtitle": "The AI writes a draft from your files. You check, correct and save it. Nothing changes before that.",
+      "subtitleRevise": "The AI revises the text to match the model as it is now and your files. You check, correct and save it. Nothing changes before that.",
+      "title": "Draft with AI",
+      "titleRevise": "Revise {{name}} with AI"
     },
     "approval": {
       "approved": "Approved by {{person}} on {{date}}",
@@ -2199,6 +2366,8 @@
       "done": "Done",
       "loading": "Loading text …",
       "newTab": "(opens in a new tab)",
+      "notLoaded": "A part of C4visual did not load. The text is shown here as it is written.",
+      "notLoadedRetry": "Try again. If it stays like this, reload the page.",
       "open": "Open",
       "table": "Table"
     },
@@ -2304,6 +2473,10 @@
       "noRows": "No step has been filled in yet in this test case's table.",
       "noTable": "This test case still lacks the table with the steps and their expected results.",
       "notAllowed": "You cannot write documents here. A department's documents are written by its key users, documents about systems by experts, on main, in a scenario or in an open proposal of your own.",
+      "openPointsIn_one": "{{count}} point is still open, in {{names}}.",
+      "openPointsIn_other": "{{count}} points are still open, in {{names}}.",
+      "openPoints_one": "{{count}} point is still open.",
+      "openPoints_other": "{{count}} points are still open.",
       "picture": {
         "apply": "Apply",
         "describe": "Describe picture",
@@ -2328,6 +2501,7 @@
         "title": "Insert picture",
         "uploading": "Inserting …"
       },
+      "quoted": "“{{name}}”",
       "reason": {
         "changed": "First decide which text counts",
         "ended": "No longer possible here",
@@ -2347,6 +2521,7 @@
       "save": {
         "approved": "Approved",
         "approvedText": "The change now applies in {{ref}}. Proposal #{{number}} records that you wrote and approved it.",
+        "draftPictures": "The pictures of the draft are deleted on the server. Take them out of the text or insert them again, then save.",
         "helpAppend": "The text and the details become one more version of this proposal.",
         "helpApprove": "As a key user of {{department}} you can approve the text right away, or show it to somebody else as a proposal.",
         "helpCommit": "The text and the details are saved together.",
@@ -2366,12 +2541,14 @@
           "failed": "Approving did not work. Open the proposal and try again there.",
           "moved": "{{ref}} has just changed. Look at the proposal against the new state and approve it there.",
           "rights": "Your rights have changed. Somebody else has to approve it.",
+          "targetGone": "Your text is saved as proposal #{{number}}. {{ref}} no longer exists, so it cannot be approved.",
           "unknown": "Something went wrong while approving. The page of proposal #{{number}} shows whether the text applies already."
         },
         "title": "Save document",
         "titleHint": "This is how the change is listed in the review and in the version history. At most {{max}} characters."
       },
       "saveButton": "Save …",
+      "savedAsWritten": "A part of C4visual did not load. The text is saved as it stands here. Open points in it are not counted.",
       "sessionEnded": "Your text stays here. Sign in again in a new tab, then save here.",
       "subtitle": "Write as in a word processor. Paste pictures straight from the clipboard.",
       "template": {
@@ -6044,7 +6221,42 @@
       "unresolved": "The submission could not be verified. IT must check this attempt. No successful submission is claimed."
     },
     "dataNotice": {
-      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing, the focus of your invitation and, for an interview about one process, that process with its steps, links, hand-offs and findings go to Anthropic then, no answers or notes yet."
+      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing, the focus of your invitation and, for an interview about one process, that process with its steps, links, hand-offs and findings and, for an interview about instructions, their complete texts go to Anthropic then, no answers or notes yet."
+    },
+    "documents": {
+      "action": "Draft a process from these",
+      "changed": "One of the instructions was changed or linked to a process meanwhile. Choose again.",
+      "choose": "Instructions and test cases without a process",
+      "chooseAgain": "Choose again on the page “Instructions”",
+      "chosen": "{{count}} of at most {{max}} chosen · {{size}} of {{maxSize}} KB of text",
+      "department": "Department",
+      "description": "The assistant reads the chosen texts, drafts the process they describe and asks only about what they leave open. The texts do not change. The result is a proposal that an Expert reviews.",
+      "disabled": "The administration has switched off “Draft processes from instructions”.",
+      "elsewhere": "Kept in another system, its text is not here.",
+      "loadFailed": "The texts could not be loaded.",
+      "noText": "The text is missing or cannot be read.",
+      "notSent": "Nothing goes to Anthropic up to here. The page of the interview says what is sent before it begins.",
+      "openInterview": "You already have an open interview in this department. Finish it before you begin one about these instructions.",
+      "openLink": "Go to the open interview",
+      "place": {
+        "none": "“{{document}}” stays without a process",
+        "process": "“{{document}}” belongs to the process “{{process}}”",
+        "step": "“{{document}}” belongs to the step “{{step}}” in “{{process}}”"
+      },
+      "places": "Instructions",
+      "point": {
+        "document_gone": "The instruction “{{document}}” no longer exists on main. It is not linked to any process.",
+        "process_gone": "The process “{{process}}” is no longer in the draft. The instruction “{{document}}” does not belong to it any more.",
+        "step_gone": "The step “{{step}}” in “{{process}}” is no longer in the draft. The instruction “{{document}}” does not belong to it any more.",
+        "text_changed": "The instruction “{{document}}” was changed since the interview began. The conversation rests on the earlier text."
+      },
+      "size": "{{size}} KB",
+      "sizeSmall": "under 1",
+      "title": "Draft a process from instructions",
+      "toInterview": "Continue to the interview",
+      "toInvitation": "Continue to the invitation",
+      "tooLong": "The texts are too long together. Choose fewer, nothing is cut.",
+      "tooMany": "Choose at most {{max}}."
     },
     "evidence": {
       "approximate": "Review data handovers with IT",
@@ -6122,6 +6334,12 @@
       "created": "Invitation created for {{name}} in {{department}}.",
       "department": "Department",
       "departmentRule": "Only departments of the main state (main) can be invited. A new department gets there through the role mapping, the spreadsheet import, the editor or git.",
+      "documentsAllGone": "Main no longer has the chosen instructions. The invitation is about the whole department, or you choose a process.",
+      "documentsHint": "The assistant reads their texts and drafts the process from them. The complete texts go to Anthropic. Names in the texts go along.",
+      "documentsLabel": "Instructions",
+      "documentsLine_one": "Interview about {{count}} instruction",
+      "documentsLine_other": "Interview about {{count}} instructions",
+      "documentsSomeGone": "Main no longer has all of the chosen instructions. The invitation is about the ones listed.",
       "emailHint": "For someone who has not signed in yet. The invitation waits for this address and starts at their first sign-in with the company login.",
       "emailInvalid": "Enter a valid email address and choose an existing department.",
       "emailLabel": "Email address of their company sign-in",
@@ -6215,6 +6433,12 @@
       "continue": "Continue",
       "conversation": "Proposal conversation",
       "department": "Department",
+      "documentGone": "An instruction that no longer exists",
+      "documentUnreadable": "Not read: the instruction no longer exists, its text is missing, or it belongs to a process by now.",
+      "documentsHint": "First it says which process the texts describe. After your first answer it drafts that process and asks only about what is left open.",
+      "documentsLeaveOut": "Clear the tick of an instruction the assistant should not read.",
+      "documentsTitle": "The assistant reads these instructions",
+      "documentsTooLong": "The texts have grown since the invitation and are too long together ({{size}} of {{maxSize}} KB). Leave an instruction out, nothing is cut.",
       "draft": "Draft summary",
       "empty": "You have no interviews yet.",
       "ended": "This interview has ended. Its conversation and draft are no longer accessible here.",
@@ -6237,6 +6461,7 @@
       "noticeChanged": "The data notice has changed. Read the current notice before beginning again.",
       "noticeConfirm": "Nothing goes into the architecture model without your confirmation: only when you confirm the draft does it become a proposal, and IT reviews it before it is adopted.",
       "noticeContext": "an excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages",
+      "noticeDocuments": "for an interview about instructions: the complete texts of the chosen instructions, pictures only with their description. They go to Anthropic again with every answer. Names in the texts go along.",
       "noticeProcess": "for an interview about one process: that process in full, with its steps, lanes, systems and data, its place on the value stream, its predecessors and follow-ups, open hand-off hints and findings",
       "noticeTitle": "Before you begin",
       "open": "Open interview",
@@ -6258,7 +6483,7 @@
       "replyFailed": "The reply could not be sent. Please try again.",
       "replyHint": "Your reply ends the change request. IT can then continue reviewing the proposal.",
       "replyOnly": "You can read and reply here. IT makes file changes. Replying does not reopen the interview.",
-      "retention": "An invitation you have not started expires after {{invite}} days. Once the proposal is closed, the conversation and the draft are deleted after {{closed}} days.",
+      "retention": "An invitation you have not started expires after {{invite}} days. Once the proposal is closed, the conversation is deleted after {{closed}} days. The summary of the changes and the open points stay with the proposal without a time limit. You see both before you send.",
       "retentionHeading": "How long data is kept",
       "retentionTitle": "Data notice and retention",
       "saved": "Saved",
@@ -6997,9 +7222,11 @@
         "conflict": "It is in conflict with {{target}}. Refresh it first.",
         "errors": "It would bring new errors into the model.",
         "failed": "That did not work. Try again on its own page.",
+        "forbidden": "You do not have the rights for this.",
         "mixed": "It holds more than documents. Accept it on its own page.",
         "nothing": "{{target}} already holds it.",
-        "targetChanged": "Others are changing {{target}} right now. Try again."
+        "targetChanged": "Others are changing {{target}} right now. Try again.",
+        "targetGone": "{{target}} no longer exists."
       },
       "refused": "Still open:",
       "take_one": "Accept {{count}} proposal",
@@ -7028,9 +7255,9 @@
       "title": "From the interview",
       "transcript": "Interview transcript (read only)",
       "transcriptState": {
-        "pruned": "The transcript was deleted. Verified architecture evidence is retained.",
+        "pruned": "The conversation was deleted. The summary of the changes and the open points stay with the proposal without a time limit.",
         "restricted": "You do not have access to this private transcript.",
-        "retention_ended": "The transcript retention period has ended."
+        "retention_ended": "The retention period of the conversation has ended."
       },
       "truncated": "The text is shortened here.",
       "unavailable": "These interview details are no longer accessible."
@@ -8552,6 +8779,92 @@
       "label": "Theme",
       "light": "Light theme",
       "system": "System setting"
+    }
+  },
+  "testCases": {
+    "branchTo": "on to “{{to}}”",
+    "branchUnnamed": "branch without a name",
+    "discard": {
+      "action": "Discard proposals",
+      "help": "The proposals and your corrections are deleted. After that you can have new ones made.",
+      "title": "Discard the proposals?"
+    },
+    "failed": {
+      "budget_draft": "The process and its texts are too long together for one draft. Your administrators can raise the limit.",
+      "max_tokens": "There would have been too many test cases. Try again.",
+      "refusal": "The AI refused this request. Check what the texts say."
+    },
+    "kind": {
+      "branch": "Branch",
+      "exception": "Exception",
+      "normal": "Normal case"
+    },
+    "notice": {
+      "confirm": "These texts hold no personal or customer data that I may not pass on.",
+      "document": "the text of “{{name}}”",
+      "missing": {
+        "elsewhere": "kept in another system",
+        "size": "too long, the texts do not fit together",
+        "unreadable": "cannot be read"
+      },
+      "process": "the process with its steps, branches, roles, systems, data and interfaces, and the names of linked processes",
+      "text": "Text of “{{name}}”"
+    },
+    "open": "Open: {{question}}",
+    "openResult": "clarify the expected result",
+    "page": {
+      "action": "Draft test cases",
+      "noSteps": "This process has no steps yet. Draw or describe it first.",
+      "notAllowed": "You cannot draft test cases here. The department's key users and the experts do that, on main or in a scenario.",
+      "off": "Drafts with AI are switched off.",
+      "subtitle": "The AI proposes test cases. You choose, correct and save.",
+      "title": "Draft test cases: {{process}}"
+    },
+    "pick": {
+      "all": "Select all",
+      "editNone": "Edit test cases",
+      "edit_one": "Edit {{count}} test case",
+      "edit_other": "Edit {{count}} test cases",
+      "help": "Choose what you keep. You correct the text in the next step.",
+      "none": "The AI proposed no further test case.",
+      "openResults_one": "{{count}} result open",
+      "openResults_other": "{{count}} results open",
+      "sources": "Results from: {{names}}",
+      "title": "Proposed test cases",
+      "way": "Path: {{way}}"
+    },
+    "run": {
+      "changed": "The process has changed meanwhile. Read again what is sent.",
+      "failed": "No test cases were made.",
+      "help": "This can take some minutes. You can leave the page: the proposals wait here for up to 24 hours.",
+      "needs": "Confirm what is sent",
+      "others": "Proposals also wait for you for:",
+      "running": "Drafting test cases …",
+      "start": "Propose test cases"
+    },
+    "state": {
+      "covered": "Every step has a test case.",
+      "help": "C4visual tells this from what the test cases describe, without AI.",
+      "step": "{{step}} ({{branch}})",
+      "title": "What is still open",
+      "unchecked": "Not checked: {{branches}}. These branches have no step of their own.",
+      "unknown": "The branches are not known because the diagram cannot be read.",
+      "untested": "Without a test case: {{open}} of {{steps}} steps",
+      "whole": "For the process as a whole: {{names}}. This does not count for single steps."
+    },
+    "write": {
+      "back": "Back to the selection",
+      "cases": "Chosen test cases",
+      "intro": "Check every text before you save it: numbers, transaction codes, names of fields. The AI can be wrong.",
+      "missingName": "Give every test case a name",
+      "missingText": "One test case has no text",
+      "remove": "Remove",
+      "save": "Save …",
+      "sources": "Where the results come from",
+      "sourcesNone": "No result comes from a text. All are open.",
+      "title_one": "{{count}} test case for “{{process}}”",
+      "title_other": "{{count}} test cases for “{{process}}”",
+      "unnamed": "Without a name"
     }
   },
   "time": {

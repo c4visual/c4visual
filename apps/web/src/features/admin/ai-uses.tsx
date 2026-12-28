@@ -5,9 +5,12 @@ import type { SettingsDraft } from "./ai-settings";
 
 /**
  * The AI uses the page offers a switch for, in this order. A use joins with its feature (#577:
- * `documentDraftsEnabled`, #579: `processDraftsEnabled`), so no admin turns on what is not there.
+ * `documentDraftsEnabled`; #579: `processDraftsEnabled`), so no admin turns on what is not there.
  */
-export const OFFERED_AI_USES: readonly AiUseSwitch[] = [];
+export const OFFERED_AI_USES: readonly AiUseSwitch[] = [
+  "documentDraftsEnabled",
+  "processDraftsEnabled",
+];
 
 /**
  * The switches of the single AI uses below the main one. While the main switch in the form is off

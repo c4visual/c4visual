@@ -30,6 +30,10 @@ finds it at a step.
 
 - *With the forms:* **New process**, then **List the steps**. Five to ten steps are enough to start with
   ([Create a new process](keep-your-department-current.md#create-a-new-process)).
+- *From the instructions themselves*, where your admin has switched it on: bring them in first, without a process. Then
+  **Draft a process from these** on the page **Instructions** lets the AI assistant draft the process and put each
+  instruction at its step ([An interview about instructions](interview.md#an-interview-about-instructions)). The texts go
+  to the AI provider: take out names and customer data first.
 - *With the interview*, where the AI assistant is on: start an interview, paste the text of an instruction into **Your
   answer** and ask for the process behind it. Take out names and customer data first: the text goes to the AI provider
   ([The department interview](interview.md#answer-the-questions)).

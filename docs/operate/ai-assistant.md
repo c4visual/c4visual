@@ -1,6 +1,6 @@
 # AI assistant
 
-<p class="lead">Decide whether to switch on the interview assistant and the value stream review, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
+<p class="lead">Decide whether to switch on the interview assistant, the value stream review and drafts of documents, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
 
 The interview assistant lets a department describe its work in a chat instead of writing
 architecture files. An AI model (Anthropic's Claude) asks questions and drafts the department's
@@ -14,9 +14,13 @@ for a report on one value stream of the process map, with its strengths, weaknes
 ([below](#value-stream-review)). The report is a text for people to read; it changes nothing and
 does not set the value stream's maturity score, which C4visual computes by fixed rules.
 
-The assistant is **off** after the install.
+**Drafts of documents** have a switch of their own below the main one: a KeyUser or Expert uploads files and gets a draft of a work
+instruction, a test case or a guide, or a revision of the one that is there, or has test cases proposed for a process ([below](#drafts-of-documents)). It opens in the
+editor; the person corrects and saves it, and the AI saves nothing.
 
-The switch and the key cover the interview assistant and the value stream review only: an MCP client that people connect to
+The assistant is **off** after the install, and drafts of documents are off too, also after an upgrade of an install that uses the assistant.
+
+The switches and the key cover these uses only: an MCP client that people connect to
 C4visual (Claude Code, Claude Desktop, VS Code) runs on their own AI provider, neither this switch
 nor this key allows or stops it, and what it reads within its person's rights may go to that
 provider ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
@@ -65,12 +69,13 @@ has accepted the data notice: once when they choose Begin („Interview beginnen
 opens the conversation with a short greeting, what the department excerpt already holds and its
 first question (no answers or notes yet), and then each time they explicitly send an answer (Send,
 or Ctrl/Command + Enter). Begin stays disabled until the person ticks „I have read the notice and
-want to begin the interview“. Two other occasions send requests: an admin's „Check connection“
+want to begin the interview“. Three other occasions send requests: an admin's „Check connection“
 ([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
 sentence, nothing of your company; and a value stream review that an Expert or admin starts, or
 that an admin's weekly schedule starts, which carries that value stream's model context
 ([Value stream review](#value-stream-review)), as does a draft proposal an Expert or admin makes
-from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)).
+from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)); and a person who has a document or test cases drafted, after
+they confirmed what goes out ([Drafts of documents](#drafts-of-documents)).
 The rest of this section is about interviews.
 
 Each request carries:
@@ -95,6 +100,10 @@ Each request carries:
   streams, its predecessors and follow-ups, open hand-off hints and the check's findings about it,
   so the assistant can walk through it with the people who run it. A finding about linked processes
   names them;
+- in an interview about instructions, the complete texts of the work instructions and test cases that were
+  chosen for it, as `main` held them when the interview began, each with its name and kind: up to ten texts
+  of 100,000 bytes together. Of a picture only its description goes, never the picture. This needs a switch
+  of its own ([below](#draft-processes-from-instructions));
 - the project briefing with the notes on the department and the units above it (its parent
   departments, sites, legal entities and the company), and the interview's focus, when an admin
   or the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
@@ -102,8 +111,8 @@ Each request carries:
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
-Not sent: other departments' files, the API key, user accounts, the texts and pictures of documents and who
-approved them, the reports of readers, and anything outside the department and the catalog summary.
+Not sent: other departments' files, the API key, user accounts, the pictures of documents and who
+approved them, the texts of documents nobody chose for the interview, the reports of readers, and anything outside the department and the catalog summary.
 
 Documents are work instructions, test cases and guides to systems. The name of one, its address in another system and the step it belongs to
 stand in the department's `.c4v` files: they are sent when the assistant looks up such a file. What a person pastes into an answer is sent, also when it is the text of an
@@ -116,6 +125,23 @@ nothing left the server.
 
 The admin page **Administration · AI assistant** (German: „KI-Assistent“,
 `<C4V_PUBLIC_URL>/admin/ai-settings`) shows the same list under „Data notice“.
+
+### Draft processes from instructions
+
+A department that has brought in its work instructions but has no processes yet can let the assistant draft
+the process the texts describe ([how it works](../use/interview.md#an-interview-about-instructions)). It is the
+same interview with the same limits, periods and review. What differs is what is sent: whole texts of your
+documents, again with every call. So it has a switch of its own, „Draft processes from instructions“ below the
+main switch on the admin page, and it is off until you tick it, also after an upgrade.
+
+- **Check the texts first.** An instruction can hold names, phone numbers or customer data. What must not go to
+  the provider has to leave the text before somebody chooses it.
+- **The person sees the list** of the chosen instructions on the start page and can leave some out. Nothing is sent
+  before they accept the data notice, which says that names in the texts go along.
+- **A text is content, never an order.** Whatever a text says, the assistant can only put the chosen documents at
+  processes of the person's department. It cannot change a text, its name, kind or file, nor create or delete one.
+- **Switched off again,** interviews about instructions that are still running get no further reply. What is
+  drafted can still be checked and sent.
 
 ## Value stream review
 
@@ -245,6 +271,65 @@ the previous review, and a link that opens the review on the process map, never 
 the budget mails those of them who are admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
 the assistant off pauses every schedule; the setting stays.
 
+## Drafts of documents
+
+Turn it on under **Administration · AI assistant** with „Draft documents with AI“ („Dokumente mit KI entwerfen“). It works only while the main switch is on
+and a key is configured. While it is off, no page offers a draft and writing documents works as before.
+
+Whoever may write a document may ask for a draft of it, on `main` and in a scenario: KeyUsers for their own department, Experts and admins everywhere,
+guides to systems only Experts and admins. Only from a login session, never with an API token or over MCP.
+
+**What is sent.** Uploading a file sends nothing to Anthropic. The page names what will go out, and the person confirms each time that the files and the note
+hold no personal or customer data they may not pass on. Then one request (and the token count before it, with the same content) carries:
+
+- the uploaded files with their names: the text of a Word file with the pictures the person left ticked, a PDF file always whole, with every picture in it, and ticked pictures (PNG, JPEG,
+  WebP), without place, device and other details. A picture that is not ticked stays here, with its description;
+- the person's note;
+- for a revision the present text, with the descriptions of its pictures but not the pictures;
+- the process the document is about: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, and
+  the names of its predecessors and follow-ups; or the system, module or interface with its description and lifecycle;
+- for a revision what changed there since the text was approved;
+- C4visual's fixed instructions.
+
+Not sent: other documents, comments, reports of readers, findings, user accounts and who approved what.
+
+C4visual does not read PDF files: a protected or incomplete one is refused at the upload, everything else is found by Anthropic, and the person gets a plain
+message. A Word file is sent as the text C4visual reads, so without its author, its comments and its tracked changes; a PDF file may hold such details.
+
+**What comes back** is a text and a list of places where the AI sees the files and the model apart. The call has no tools: whatever a file says, it can neither
+change anything in C4visual nor open an address. What no source says stands in the text as an open point that begins with **Open:**. The page asks the person to check numbers, transaction
+codes and names, and the dialog for saving counts the open points. The person who saves is the author, and the department approves the text like any other.
+The review page and the versions of a document show „Drafted with AI“ („Mit KI entworfen“), for that version of the text only.
+
+**What is kept.** Files, note and draft stand in the database, and only the person who uploaded them sees them. They are deleted when the text is saved or the
+draft is discarded, and after 24 hours at the latest. What the person has changed in a draft stays in their browser until they save, discard or sign out. A backup taken meanwhile holds them until it is rotated out. The audit log records who asked for a
+draft for which document or place, never a file's name, the note or a text.
+
+**Limits.** Up to five files per draft; PDF files and pictures together up to 20 MB; a Word file up to your upload limit; up to 50 pictures are sent. One person
+makes one draft at a time, the whole install three. „Per draft · tokens“ (300,000) and „Monthly limit of drafts · tokens“ (10,000,000) are yours to change; the
+install's monthly limit stays above them. Estimated from the provider's figures, not measured: a PDF page counts about 2,000 to 4,500 tokens, so about 50 dense pages or 120 slides fit into one draft. A draft that is
+discarded while it is being made counts what it read and at most what it can have written; the rest goes back to the limits.
+
+### Test cases from a process
+
+With the same switch, whoever may write a department's documents can have test cases proposed for one of its processes („Draft test cases“, „Testfälle entwerfen“). The page first shows,
+without AI, which steps no test case describes. The person confirms what goes out, chooses from the proposals, corrects the texts and saves them together; the AI saves nothing.
+
+**What is sent**, in one request and the token count before it:
+
+- the process: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, its branches, and which steps no test case describes yet;
+- the texts of its work instructions, of the guides to the systems and interfaces it uses, and of the test cases it has, with the descriptions of their pictures but not the pictures;
+- C4visual's fixed instructions.
+
+The page names every document whose text goes out, and every one whose text does not: kept in another system, unreadable, or too long. All texts together may have 120,000 characters; one that does
+not fit is left out whole. Instructions go first, then the guides, then the test cases. No file and no note is sent.
+
+**What comes back** is a list of at most 12 test cases. An expected result is taken over only when it names a text that was sent; every other one stands in the test case as an open
+point. The page names the documents the results come from.
+
+**What is kept.** The proposals wait in the database for the person who asked, until they are saved or discarded, and for 24 hours at the latest. Once the person has picked some, their browser keeps the proposals with the corrections until
+they are saved or discarded or the person signs out. Limits, audit log and the mark „Drafted with AI“ are those above.
+
 ## Project briefing and focus
 
 Without guidance the assistant knows only the department's excerpt, the catalog names and the
@@ -345,6 +430,13 @@ conversation keeps). A scripted replay of a 16-answer interview of the demo comp
 shows the scale: the first call sends about 81 KB, and each later answer adds about 3 KB (the
 model's own thinking comes on top in a real interview). The per-interview default leaves about
 twice the 40-answer estimate, the monthly one about 15 such interviews.
+
+**An interview about instructions** sends the chosen texts again with every call. Ten texts at the limit of
+100,000 bytes are about 35,000 tokens (an estimate from their size, not a measurement), so about 70,000 more
+for each answer and about 2.8 million more for 40 answers: together about 11 million, which fits the
+per-interview default. At the list prices below that is about USD 1 more when the person answers within five
+minutes each time, and up to about USD 7 more when each answer comes after a longer pause. Fewer or shorter
+texts cost proportionally less.
 
 **Cache reads count at full weight.** The provider stores the repeated start of a conversation for
 a few minutes and bills a repeated read of it at a fraction of the input price; most of an
@@ -646,7 +738,8 @@ Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first
 no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
 already sent keep their review and comments. When you switch it on again, a stopped reply does not
 resume by itself; the person sends their answer again. No new value stream review can be started, and the
-weekly schedules pause; the reports already made stay readable.
+weekly schedules pause; the reports already made stay readable. To stop only the interviews about
+instructions, clear „Draft processes from instructions“ instead.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.

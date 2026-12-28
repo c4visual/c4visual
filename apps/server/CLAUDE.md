@@ -134,7 +134,7 @@ src/routes/          one file per route group; descriptors.ts (addContractRoute,
 src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
 src/mcp/             McpContext of a request
-src/ai/              interview assistant and its eval; the value stream reports and their idea drafts (ADR-0045)
+src/ai/              interview assistant and its eval; value stream reports (ADR-0045); document drafts
 src/audit/           audit_events store and prune
 src/mirror/          push mirror service
 src/mail/            email notifications
@@ -193,14 +193,15 @@ Read the note before changing what its line names.
 - [File-range metadata](../../packages/api-contract/notes/raw-proposal-file-range-metadata.md): the review's `textFiles`.
 - [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): the health probes.
 - [Token setup metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
-- [AI: interview assistant (ADR-0013, ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
+- [AI: interview assistant (ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
 - [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, their routes and tables or the ledger's report counters.
-- [Interview project briefing and focus (ADR-0017)](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, its routes or the interview focus.
+- [AI drafts](notes/document-drafts.md): `ai/document-draft*`, `test-case*`.
+- [Interview briefing and focus](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, its routes or the interview focus.
 - [Interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
 - [Interview provider coordinator](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.
 - [Interview invitations](notes/interview-invitations.md).
 - [Interview sessions](notes/interview-sessions.md): `interview_sessions`, turn claims or retention.
-- [Submitted interview conversation](notes/submitted-interview-conversation.md): `ai/proposal-access.ts`.
+- [Submitted conversation](notes/submitted-interview-conversation.md): `ai/proposal-access.ts`.
 - [Interview drafts](notes/validated-interview-drafts.md): `ai/interview-drafts.ts`.
 - [Participant metadata](notes/identity-scoped-participant-metadata.md): `identitySession`.
 - [Interview confirmation and submit](notes/deterministic-interview-confirmation-and-submit.md): `ai/interview-submit.ts`.
@@ -209,7 +210,7 @@ Read the note before changing what its line names.
 - [Pasted notes](notes/pasted-note-integration.md) in interview turns.
 - [Interview review disclosure](notes/interview-review-disclosure.md): `ai/interview-review.ts`.
 - [Participant findings](notes/consent-bound-participant-findings.md): the draft's `preview.findings`.
-- [Interview list names](notes/interview-list-display-names.md).
+- [List names](notes/interview-list-display-names.md).
 - [Interview scorer](notes/private-offline-interview-scorer.md): `ai/eval/interview-score.ts`.
 - [Workflow scoring](notes/offline-interview-workflow-scoring.md): `ai/eval/interview-workflow.ts`.
 - [Opt-in persona evaluation](notes/opt-in-persona-evaluation.md): `ai/eval/persona-*` or `pnpm eval-interview`.

@@ -6,6 +6,12 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { type FastifyInstance, fastify } from "fastify";
 import { expireBudgetReservations } from "./ai/budget.ts";
 import { scheduleBudgetExpiry } from "./ai/budget-expiry.ts";
+import {
+  DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
+  type DocumentDraftLimits,
+  DocumentDraftService,
+} from "./ai/document-draft.ts";
+import { DOCUMENT_DRAFT_TIMEOUT_MS, DraftRuns } from "./ai/draft-runs.ts";
 import { InterviewAgent } from "./ai/interview-agent.ts";
 import { InterviewAnthropic } from "./ai/interview-anthropic.ts";
 import { InterviewDraftService, interviewPreviewPoolKey } from "./ai/interview-drafts.ts";
@@ -21,6 +27,7 @@ import {
 import { InterviewSessionStore } from "./ai/session-store.ts";
 import type { InterviewReplan } from "./ai/session-types.ts";
 import { aiUses, readAiSettings } from "./ai/settings.ts";
+import { TestCaseDraftService } from "./ai/test-case-drafts.ts";
 import { ValueStreamDraftService } from "./ai/value-stream-draft.ts";
 import {
   followValueStreamRenames,
@@ -78,7 +85,7 @@ import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
 import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
-import type { DiagramNodesFunction } from "./model/diagram-nodes.ts";
+import type { DiagramBranchesFunction, DiagramNodesFunction } from "./model/diagram-nodes.ts";
 import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";
 import {
@@ -108,6 +115,7 @@ import { registerCommitRoutes } from "./routes/commits.ts";
 import { registerCompareRoutes } from "./routes/compare.ts";
 import { registerDemoRoutes } from "./routes/demo.ts";
 import { undeclaredProblem } from "./routes/descriptors.ts";
+import { registerDocumentDraftRoutes } from "./routes/document-drafts.ts";
 import { registerDocumentRoutes } from "./routes/documents.ts";
 import { registerEditRoutes } from "./routes/edits.ts";
 import { registerGitRoutes } from "./routes/git.ts";
@@ -137,6 +145,7 @@ import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
 import { registerScenarioRoutes } from "./routes/scenarios.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
+import { registerTestCaseDraftRoutes } from "./routes/test-case-drafts.ts";
 import { registerUploadRoutes } from "./routes/uploads.ts";
 import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.ts";
 import { registerWaitingRoutes } from "./routes/waiting.ts";
@@ -166,6 +175,9 @@ declare module "fastify" {
     readonly models: ModelService;
     /** Word files on their way to becoming documents; saving one has no route yet (#564). */
     readonly wordImports: WordImportService;
+    /** Drafts of documents by the AI (#577); tests wait for its calls. */
+    readonly documentDrafts: DocumentDraftService;
+    readonly draftRuns: DraftRuns;
     /** Trusted session/worker draft host for the provider loop; not a client-selected transport. */
     readonly interviewDrafts: InterviewDraftService;
     /**
@@ -194,6 +206,10 @@ export interface AppDependencies {
   readonly interviewAnthropic?: InterviewAnthropic;
   /** The same for the value stream reports (ADR-0045); default: a client with their timeout. */
   readonly reportAnthropic?: InterviewAnthropic;
+  /** The provider client of the drafts of documents (#577). Default: `interviewAnthropic`, else its own. */
+  readonly documentDraftAnthropic?: InterviewAnthropic;
+  /** The limits of those drafts. Default: `DOCUMENT_DRAFT_LIMITS`. */
+  readonly documentDraftLimits?: DocumentDraftLimits;
   /** How often the report schedules are checked (#398); default hourly. */
   readonly valueStreamReportScheduleIntervalMs?: number;
   /** Trusted moved-main worker/path/gate adapter; absent means nonempty draft remains stale. */
@@ -258,6 +274,7 @@ export interface AppDependencies {
   readonly compareDiagrams?: CompareDiagramsFunction;
   /** Internal worker port for the flow nodes of one BPMN file; injectable in tests. */
   readonly diagramNodes?: DiagramNodesFunction;
+  readonly diagramBranches?: DiagramBranchesFunction;
   /**
    * Reads an imported spreadsheet. Default: an `ImportReader` that the app closes. Tests read in
    * their own thread: every read of the reader loads the import into a new one.
@@ -626,6 +643,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     applyOperations,
     compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
     diagramNodes: deps.diagramNodes ?? (compilePool ?? interviewPool).diagramNodes,
+    diagramBranches: deps.diagramBranches ?? (compilePool ?? interviewPool).diagramBranches,
     recordAudit,
     recordAppCommit,
     directCommits,
@@ -1027,6 +1045,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     anthropic: interviewAnthropic,
     providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
     compiledCommit: (commit) => models.compiledCommit(commit),
+    readBlobs: (ids) => models.readBlobs(ids),
     diagramNodes: async (commit, path) => {
       const xml = await models.readFile(commit, path);
       return xml === null ? null : models.diagramNodes(xml);
@@ -1175,7 +1194,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
-  registerDocumentRoutes(app, { models, approvals, confirmations, origins, pictures, search });
+  registerDocumentRoutes(app, {
+    db,
+    models,
+    approvals,
+    confirmations,
+    origins,
+    pictures,
+    search,
+  });
   registerRoleMappingRoutes(app, { db, recordAudit });
   registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerLocalAccountRoutes(app, {
@@ -1254,6 +1281,68 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     uploads: config.upload,
     workspaceLocale: workspaceLocaleReader(models, app.log),
     budgetMs: deps.stepsBudgetMs,
+  });
+  // Drafts of documents by the AI (#577): their own client for a longer call, their files through the same reader.
+  const draftsClosing = new AbortController();
+  app.addHook("preClose", async () => draftsClosing.abort());
+  const draftRuns = new DraftRuns({
+    db,
+    anthropic:
+      ai.apiKey === null
+        ? null
+        : (deps.documentDraftAnthropic ??
+          deps.interviewAnthropic ??
+          new InterviewAnthropic({ apiKey: ai.apiKey, timeoutMs: DOCUMENT_DRAFT_TIMEOUT_MS })),
+    log: app.log,
+    providerStatus: aiProviderStatus,
+    signal: draftsClosing.signal,
+    ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const documentDrafts = new DocumentDraftService({
+    db,
+    runs: draftRuns,
+    keyConfigured: ai.apiKey !== null,
+    models,
+    approvals,
+    pictures,
+    readWord: deps.readWord ?? importReader.readWord,
+    uploads: config.upload,
+    pictureLimits: config.pictures,
+    recordAudit,
+    log: app.log,
+    defaultModel: ai.defaultModel,
+    ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("documentDrafts", documentDrafts);
+  app.decorate("draftRuns", draftRuns);
+  registerDocumentDraftRoutes(app, { drafts: documentDrafts, uploads: config.upload });
+  registerTestCaseDraftRoutes(app, {
+    drafts: new TestCaseDraftService({
+      db,
+      models,
+      runs: draftRuns,
+      keyConfigured: ai.apiKey !== null,
+      recordAudit,
+      log: app.log,
+      defaultModel: ai.defaultModel,
+      ...(deps.documentDraftLimits === undefined ? {} : { limits: deps.documentDraftLimits }),
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  });
+  app.addHook("onReady", () => draftRuns.endInterrupted());
+  const documentDraftPrune = schedule({
+    job: async () => {
+      const deleted = await draftRuns.prune();
+      if (deleted > 0) app.log.info({ deleted }, "document drafts deleted: their time was over");
+    },
+    intervalMs: DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "document drafts: prune failed"),
+  });
+  app.addHook("onClose", async () => {
+    documentDraftPrune.stop();
+    await draftRuns.settled();
   });
   const wordImportPrune = schedule({
     job: async () => {

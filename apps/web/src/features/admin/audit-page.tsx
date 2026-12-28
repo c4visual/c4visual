@@ -610,6 +610,7 @@ function whatValues(
     case "pictureRemovedUnused":
     case "pictureAllowed":
       return { hash: what.hash };
+    case "documentDrafted":
     case "readerReportDeleted":
       return { place: what.place };
     case "colourProfileCreated":

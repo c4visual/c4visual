@@ -5,6 +5,7 @@ import {
   AuditBriefing,
   AuditColourProfile,
   AuditDocumentConfirmation,
+  AuditDocumentDraft,
   type AuditEntry,
   AuditInvitationMail,
   type AuditKind,
@@ -253,6 +254,14 @@ function rowOf(event: AuditEvent): NewAuditRow {
         newCommit: event.commit,
         details: { document: event.document, state: event.state },
       };
+    case "document-draft":
+      // The keys only: never a file's name, the note or a text (#577).
+      return {
+        ...acting,
+        ref: event.ref,
+        newCommit: event.commit,
+        details: { element: event.element, step: event.step },
+      };
     case "process-comment-delete":
       // Never the comment's text: its id, its process and the reply's id only (ADR-0044).
       return {
@@ -320,6 +329,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
     "interview-briefing-change",
     "value-stream-report",
     "value-stream-report-schedule",
+    "document-draft",
   ]),
   interviews: inArray(auditEvents.type, [
     "interview-invite",
@@ -590,6 +600,7 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "document-confirmation"
       ? { documentConfirmation: documentConfirmationOf(details) }
       : {}),
+    ...(event.type === "document-draft" ? { documentDraft: documentDraftOf(details) } : {}),
     ...(event.type === "reader-report-delete" ? { readerReport: readerReportOf(details) } : {}),
     ...(event.type === "process-comment-delete"
       ? { processComment: processCommentOf(details) }
@@ -664,6 +675,12 @@ function documentConfirmationOf(
 ): AuditEntry["documentConfirmation"] {
   const confirmation = AuditDocumentConfirmation.safeParse(details);
   return confirmation.success ? confirmation.data : null;
+}
+
+/** What a `document-draft` event was about (#577). */
+function documentDraftOf(details: Record<string, unknown>): AuditEntry["documentDraft"] {
+  const draft = AuditDocumentDraft.safeParse(details);
+  return draft.success ? draft.data : null;
 }
 
 /** The report of a `reader-report-delete` event (ADR-0052): never its text. */

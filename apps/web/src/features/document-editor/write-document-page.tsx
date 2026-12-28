@@ -4,7 +4,13 @@
  * this browser as a draft, through an ended session, against another person's change of the same text, and when nothing can
  * be saved here any more: then the text stays to be copied.
  */
-import { type DocumentPicture, pictureUrl, refKind } from "@c4visual/api-contract";
+import {
+  type DocumentDraft as AiDraft,
+  type DocumentPicture,
+  pictureUrl,
+  ROUTES,
+  refKind,
+} from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type DocumentKey,
@@ -13,17 +19,19 @@ import {
   type ModelDocument,
   newDocumentPlace,
   type ProcessKey,
+  picturesOf,
   takenByDocuments,
   textBytes,
 } from "@c4visual/model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import type { Node } from "prosemirror-model";
 import {
   type ReactNode,
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -34,16 +42,19 @@ import { LeaveDialog } from "../../components/leave-dialog";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, callApi } from "../../lib/api";
 import { useDrafts } from "../../lib/drafts-context";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
 import { CopyButton } from "../account/dialog-parts";
+import { useOffersAiDrafts } from "../documents/ai-draft-links";
 import { approvesDocuments, useDocumentAccess } from "../documents/document-access";
 import { type Block, picturesIn } from "../documents/markdown-tree";
-import { settleInWorker } from "../documents/parse-markdown";
+import { openPoints } from "../documents/open-points";
+import { settleInWorker, WorkerNotLoaded } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";
+import { TextDifference } from "../documents/text-difference-view";
 import { type SettledText, writeMarkdown } from "../documents/write-markdown";
 import type { EditSubmitted } from "../edit/submit";
 import { editPreviewsKey } from "../edit/use-edit";
@@ -61,9 +72,18 @@ import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Panel, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { departmentChoices } from "../word-import/rows";
+import {
+  documentDraftQuery,
+  draftPictureUrl,
+  draftProblem,
+  isDraftGone,
+  picturesOfDraft,
+} from "./ai-draft-data";
+import { useDiscardDraft } from "./ai-draft-discard";
+import { AiDraftPanel } from "./ai-draft-panel";
 import { besideQuery, pathsOf } from "./beside";
 import { ChangedDialog } from "./changed-dialog";
-import { insertTable } from "./commands";
+import { insertPicture, insertTable } from "./commands";
 import { DetailsForm } from "./details-form";
 import {
   addOperation,
@@ -77,6 +97,7 @@ import {
   valueOfDocument,
 } from "./document-change";
 import {
+  aiDraftSlot,
   type DocumentDraft,
   draftSlot,
   type FoundDraft,
@@ -104,6 +125,8 @@ interface PageProps {
   readonly start: NewDocumentStart;
   /** The report of a reader it is written from (ADR-0052). */
   readonly report?: string | undefined;
+  /** The draft of the AI the page opens with (#577), instead of the text that is stored. */
+  readonly aiDraft?: string | undefined;
 }
 
 /** Why nothing can be saved here (any more): the proposal is closed, the version gone, or the right to write there. */
@@ -132,25 +155,39 @@ export function WriteDocumentPage(props: PageProps) {
   const document = opened.current;
   const drafts = useDrafts();
   const user = held.session?.user.id;
-  const slot = draftSlot(
-    currentRef,
-    documentKey === undefined
-      ? ["new", start.system, start.process, start.step]
-      : ["edit", documentKey],
-  );
+  const { aiDraft } = props;
+  const slot =
+    aiDraft !== undefined
+      ? aiDraftSlot(currentRef, aiDraft)
+      : draftSlot(
+          currentRef,
+          documentKey === undefined
+            ? ["new", start.system, start.process, start.step]
+            : ["edit", documentKey],
+        );
+  const ai = useQuery({
+    ...documentDraftQuery(aiDraft ?? ""),
+    enabled: aiDraft !== undefined,
+    // Once: it does not change any more, and the page holds what it opened with.
+    staleTime: Number.POSITIVE_INFINITY,
+  });
   const own = useFoundDraft(drafts, user, slot);
   const renamed = useQuery(
     renamedDraftQuery({
       queryClient,
       drafts,
-      user: own === null ? user : undefined,
+      user: own === null && aiDraft === undefined ? user : undefined,
       currentRef,
       model: compiled.data?.model,
       document,
     }),
   );
   const draft =
-    own === null && document !== undefined ? (renamed.isError ? null : renamed.data) : own;
+    own === null && document !== undefined && aiDraft === undefined
+      ? renamed.isError
+        ? null
+        : renamed.data
+      : own;
   const hasText = document?.file !== undefined;
   const text = useQuery({
     ...documentTextQuery(currentRef, document?.key ?? "document:none"),
@@ -221,20 +258,45 @@ export function WriteDocumentPage(props: PageProps) {
       />
     );
   }
-  const message = (key: "notAllowed" | "gone") => (
+  const message = (key: "notAllowed" | "gone" | "aiGone") => (
     <>
       {header()}
       <Panel>
         <PanelMessage>
-          {key === "gone" ? t("explore.state.notFound") : t("documents.write.notAllowed")}
+          {key === "gone"
+            ? t("explore.state.notFound")
+            : key === "aiGone"
+              ? t("documents.aiDraft.errors.gone")
+              : t("documents.write.notAllowed")}
         </PanelMessage>
       </Panel>
     </>
   );
+  // Nobody knows yet whether the server still has it: opened now, its pictures and its notes would be missing.
+  if (started.current === undefined && ai.isError && !isDraftGone(ai.error))
+    return (
+      <>
+        {header()}
+        <Panel>
+          <PanelMessage
+            action={
+              <Button disabled={ai.isFetching} onClick={() => void ai.refetch()}>
+                {t("documents.aiDraft.again")}
+              </Button>
+            }
+          >
+            {draftProblem(t, ai.error)}
+          </PanelMessage>
+        </Panel>
+      </>
+    );
   if (
     compiled.data === undefined ||
     (started.current === undefined &&
-      (pending || draft === undefined || (hasText && text.data === undefined)))
+      (pending ||
+        draft === undefined ||
+        (hasText && text.data === undefined) ||
+        (aiDraft !== undefined && ai.isPending)))
   ) {
     return (
       <>
@@ -251,6 +313,19 @@ export function WriteDocumentPage(props: PageProps) {
   if (missing) return message("gone");
   if (started.current === undefined) {
     if (places.length === 0) return message("notAllowed");
+    if (aiDraft !== undefined && draft == null) {
+      if (ai.data === undefined) return message("aiGone");
+      // Not ready yet, or failed: its own page says so.
+      if (ai.data.result === null)
+        return (
+          <Navigate
+            to="/r/$ref/instructions/draft"
+            params={{ ref: currentRef }}
+            search={{ draft: aiDraft }}
+            replace
+          />
+        );
+    }
     started.current = { places, found: draft ?? null };
   }
   return (
@@ -267,6 +342,7 @@ export function WriteDocumentPage(props: PageProps) {
       stored={hasText ? (text.data?.text ?? null) : null}
       pictures={text.data?.pictures ?? []}
       found={started.current.found}
+      ai={ai.data}
       slot={slot}
       held={held}
       working={working}
@@ -382,22 +458,63 @@ type LoadedProps = PageProps & {
   readonly stored: string | null;
   readonly pictures: readonly DocumentPicture[];
   readonly found: FoundDraft | null;
+  /** The draft of the AI, while the server has it. */
+  readonly ai: AiDraft | undefined;
   readonly slot: string;
   readonly held: HeldSession;
   readonly working: { current: boolean };
 };
 
-/** Reads the text the page starts with, in the worker that no text holds up. */
+/** The part of the app that reads a text did not load: that says nothing about the text. */
+const NOT_LOADED = "not-loaded";
+/** How the visual editor takes a text; `null`: not at all. */
+type Reading = SettledText | null | typeof NOT_LOADED;
+
+const settledOf = (reading: Reading) => (reading === NOT_LOADED ? null : reading);
+
+/** Reads a text in the worker that no text holds up. */
+async function settleText(text: string, signal = NEVER): Promise<Reading> {
+  if (text === "") return { tree: [], written: "" };
+  try {
+    return await settleInWorker(text, signal);
+  } catch (error) {
+    return error instanceof WorkerNotLoaded ? NOT_LOADED : null;
+  }
+}
+
+/** The text the work takes the place of, and that text as the app would write it: the same again is no change. */
+interface Base {
+  readonly stored: string | null;
+  /** Without the reader the text as it is stored: then another form of it counts as a change, and never the other way round. */
+  readonly settled: string;
+  readonly read: boolean;
+}
+
+const baseOf = (stored: string | null, reading: Reading): Base => ({
+  stored,
+  settled: settledOf(reading)?.written ?? stored ?? "",
+  read: reading !== NOT_LOADED,
+});
+
+/** Reads the text the page starts with. */
 function Loaded(props: LoadedProps) {
   const { t } = useTranslation();
-  const [first] = useState(props.found?.draft.text ?? props.stored ?? "");
-  const [base] = useState(props.found === null ? props.stored : props.found.draft.base);
-  const [read, setRead] = useState<{ first: SettledText | null; base: SettledText | null }>();
+  const [first] = useState(
+    props.found?.draft.text ?? props.ai?.result?.markdown ?? props.stored ?? "",
+  );
+  const [base] = useState(
+    // The text the AI revised: when somebody changed it since, the page asks which one stays.
+    props.found !== null ? props.found.draft.base : (props.ai?.base ?? props.stored),
+  );
+  const [read, setRead] = useState<{ first: Reading; base: Reading }>();
   useEffect(() => {
     const controller = new AbortController();
-    const settle = (text: string) => settleInWorker(text, controller.signal).catch(() => null);
+    const settle = (text: string) => settleText(text, controller.signal);
     void Promise.all([settle(first), settle(base ?? "")]).then(([ofFirst, ofBase]) => {
-      if (!controller.signal.aborted) setRead({ first: ofFirst, base: ofBase });
+      if (controller.signal.aborted) return;
+      // Only together: the editor's form of a text beside the stored form of the other would look like a change.
+      const missing = ofFirst === NOT_LOADED || ofBase === NOT_LOADED;
+      setRead(missing ? { first: NOT_LOADED, base: NOT_LOADED } : { first: ofFirst, base: ofBase });
     });
     return () => controller.abort();
   }, [first, base]);
@@ -428,16 +545,19 @@ type Writing =
   | { readonly mode: "visual"; readonly doc: Node }
   | { readonly mode: "markdown"; readonly text: string };
 
+const whyMarkdown = (reading: Reading) =>
+  reading === NOT_LOADED ? NOT_LOADED : reading === null ? "cannot-hold" : undefined;
+
 /** The visual editor wherever it can hold the text. */
 const writingOf = (text: string, settled: SettledText | null): Writing =>
   settled === null ? { mode: "markdown", text } : { mode: "visual", doc: docOf(settled.tree) };
 
 function Writer(
   props: LoadedProps & {
-    /** The text the page starts with, and how the visual editor takes it (`null`: not at all). */
-    readonly first: { readonly text: string; readonly settled: SettledText | null };
+    /** The text the page starts with. */
+    readonly first: { readonly text: string; readonly settled: Reading };
     /** The text the work started from. */
-    readonly from: { readonly text: string | null; readonly settled: SettledText | null };
+    readonly from: { readonly text: string | null; readonly settled: Reading };
   },
 ) {
   const { t, i18n } = useTranslation();
@@ -457,17 +577,24 @@ function Writer(
   const fresh = () =>
     declared === undefined ? newValue(model, props.start, places) : valueOfDocument(declared);
   const [seed, setSeed] = useState<DocumentValue>(() => found?.draft.seed ?? fresh());
-  const [value, setValue] = useState(found?.draft.value ?? seed);
+  const { ai } = props;
+  const byAi = props.aiDraft !== undefined;
+  const [value, setValue] = useState<DocumentValue>(
+    () => found?.draft.value ?? { ...seed, ...detailsOf(ai) },
+  );
   const writes = value.url === undefined && (document === undefined || from.text !== null);
-  // The text it takes the place of, and that text as the app would write it: the same again is no change.
-  const [base, setBase] = useState({
-    stored: from.text,
-    settled: from.settled?.written ?? from.text ?? "",
-  });
-  const [writing, setWriting] = useState<Writing>(() => writingOf(first.text, first.settled));
+  const [base, setBase] = useState(() => baseOf(from.text, from.settled));
+  const [writing, setWriting] = useState<Writing>(() =>
+    writingOf(first.text, settledOf(first.settled)),
+  );
   // Another number is another editor, with the document it starts from.
   const [edition, setEdition] = useState(0);
-  const [refused, setRefused] = useState(first.settled === null);
+  // „Änderungen“: what the AI changed in a text that is there, first of all.
+  const comparable = byAi && document !== undefined && base.stored !== null;
+  const [changesShown, setChangesShown] = useState(found === null);
+  const inChanges = comparable && changesShown;
+  // Why the text stands there as Markdown though nobody asked for it.
+  const [asMarkdown, setAsMarkdown] = useState(() => whyMarkdown(first.settled));
   const shown = useDeferredValue(writing);
   const text = useMemo(
     () => (shown.mode === "visual" ? writeMarkdown(treeOf(shown.doc)) : shown.text),
@@ -487,9 +614,17 @@ function Writer(
   const handle = useRef<EditorHandle>(undefined);
 
   // ----------------------------------------------------------------------------- draft and leaving
-  const [draftNote, setDraftNote] = useState(found !== null);
+  const [draftNote, setDraftNote] = useState(found !== null && !byAi);
+  // The text the page opened with, in the form it has since it could be read: nobody changed it.
+  const [asOpened, setAsOpened] = useState<string>();
   const draft: DocumentDraft | undefined = dirty
-    ? { seed, value, base: base.stored, text }
+    ? {
+        seed,
+        value,
+        base: base.stored,
+        text: text === asOpened ? first.text : text,
+        ...(byAi && document !== undefined ? { document: document.key } : {}),
+      }
     : undefined;
   const keep = useKeptDraft({
     drafts,
@@ -497,48 +632,102 @@ function Writer(
     slot: props.slot,
     draft,
     stored: found !== null,
+    onlyChanges: byAi,
   });
   const leave = useLeaveGuard(dirty, keep.stop);
   const kept = keep.kept && leave.request?.signOut !== true;
-  const start = (text: string, settled: SettledText | null) => {
-    setWriting(writingOf(text, settled));
-    setRefused(settled === null);
+  const start = (text: string, reading: Reading) => {
+    setWriting(writingOf(text, settledOf(reading)));
+    setAsMarkdown(whyMarkdown(reading));
     setEdition((number) => number + 1);
+  };
+  /**
+   * What reads a text takes a while, and works on the text as it was when it began. So only one runs at a time, and until
+   * it is done nothing else changes the text or puts another one in its place.
+   */
+  const [busy, setBusy] = useState<"show" | "take" | "save">();
+  const reads = useRef(false);
+  const alone = async (what: "show" | "take" | "save", run: () => Promise<void>) => {
+    if (reads.current) return;
+    reads.current = true;
+    setBusy(what);
+    try {
+      await run();
+    } finally {
+      reads.current = false;
+      setBusy(undefined);
+    }
   };
   // -------------------------------------------------------------------- another person's change
   const { stored } = props;
   const changed = !saved && writes && document !== undefined && stored !== base.stored;
   const [comparing, setComparing] = useState(false);
-  const settle = async (take: "mine" | "theirs") => {
-    if (stored === null) return;
-    const settled = await settleInWorker(stored, NEVER).catch(() => null);
-    setBase({ stored, settled: settled?.written ?? stored });
-    if (take === "theirs") start(stored, settled);
-    setComparing(false);
-  };
+  const settle = (take: "mine" | "theirs") =>
+    alone("take", async () => {
+      if (stored === null) return;
+      const reading = await settleText(stored);
+      setBase(baseOf(stored, reading));
+      if (take === "theirs") start(stored, reading);
+      setComparing(false);
+    });
   /** Back to the document as it is now, which may have changed since the draft was written. */
-  const discard = async () => {
-    const settled = await settleInWorker(stored ?? "", NEVER).catch(() => null);
-    const next = fresh();
-    setSeed(next);
-    setValue(next);
-    setBase({ stored, settled: settled?.written ?? stored ?? "" });
-    start(stored ?? "", settled);
-    setDraftNote(false);
+  const discard = () =>
+    alone("take", async () => {
+      const reading = await settleText(stored ?? "");
+      const next = fresh();
+      setSeed(next);
+      setValue(next);
+      setBase(baseOf(stored, reading));
+      start(stored ?? "", reading);
+      setDraftNote(false);
+    });
+
+  /**
+   * The text, and `base` once more when the reader was not there the first time. Only together: the app's form of the one
+   * beside the stored form of the other would look like a change.
+   */
+  const readBoth = async (text: string): Promise<{ mine: Reading; from: Base }> => {
+    const [mine, from] = await Promise.all([
+      settleText(text),
+      base.read
+        ? base
+        : settleText(base.stored ?? "").then((reading) => baseOf(base.stored, reading)),
+    ]);
+    return mine === NOT_LOADED || !from.read ? { mine: NOT_LOADED, from: base } : { mine, from };
   };
 
   // --------------------------------------------------------------------------------- the two views
-  const [switching, setSwitching] = useState(false);
+  const offersAi = useOffersAiDrafts(currentRef);
+  // Another try from the notice, whose button goes away with it: then the focus goes to the text.
+  const focusNext = useRef(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each new editor
+  useLayoutEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    if (writing.mode === "visual") handle.current?.run(() => true);
+    else field.current?.focus();
+  }, [edition]);
   const show = async (mode: Writing["mode"]) => {
-    if (mode === writing.mode || switching) return;
+    setChangesShown(false);
+    if (mode === writing.mode || reads.current) return;
     if (writing.mode === "visual") {
       setWriting({ mode: "markdown", text: writeMarkdown(treeOf(writing.doc)) });
       return;
     }
-    setSwitching(true);
-    const settled = await settleInWorker(writing.text, NEVER).catch(() => null);
-    setSwitching(false);
-    start(writing.text, settled);
+    const { text } = writing;
+    await alone("show", async () => {
+      const { mine, from } = await readBoth(text);
+      if (mine === NOT_LOADED) {
+        // Neither the text nor what is known about it changes.
+        focusNext.current = false;
+        setAsMarkdown(NOT_LOADED);
+        return;
+      }
+      setBase(from);
+      if (text === first.text && mine !== null) setAsOpened(mine.written);
+      start(text, mine);
+    });
   };
 
   // ---------------------------------------------------------------------------------------- saving
@@ -578,11 +767,12 @@ function Writer(
   // What the document lacks of a text only matters for a new one: an emptied one is the person's decision.
   const lacks = missing === "text" && document !== undefined ? undefined : missing;
   /** What is saved; `undefined`: nothing. */
-  const changeToSave = async (): Promise<DocumentChange | undefined> => {
-    const written =
-      writing.mode === "visual"
-        ? writeMarkdown(treeOf(writing.doc))
-        : ((await settleInWorker(writing.text, NEVER).catch(() => null))?.written ?? writing.text);
+  const changeToSave = async (mine: Reading, from: Base): Promise<DocumentChange | undefined> => {
+    // A text that could not be read is saved as it is written, and nothing is said about its open points.
+    const settled = settledOf(mine);
+    const written = settled?.written ?? (writing.mode === "markdown" ? writing.text : "");
+    const open = settled === null || !writes ? {} : { openPoints: openPoints(settled.tree) };
+    const note = mine === NOT_LOADED ? { note: t("documents.write.savedAsWritten") } : {};
     const name = value.name.trim();
     if (document === undefined) {
       const place = await placeOfNew();
@@ -595,9 +785,11 @@ function Writer(
         operations: [operation],
         text: { path: place.file, content: written },
         base: null,
+        ...open,
+        ...note,
       };
     }
-    const inText = writes && written !== base.settled && written !== base.stored;
+    const inText = writes && written !== from.settled && written !== from.stored;
     const operations = changeOperations(
       document.key,
       seed,
@@ -611,27 +803,46 @@ function Writer(
       document: document.key,
       operations,
       text: inText ? { path: file, content: written } : undefined,
-      base: base.stored,
+      base: from.stored,
+      ...open,
+      ...(inText ? note : {}),
     };
   };
-  const [opening, setOpening] = useState(false);
-  const openSave = async () => {
-    if (opening) return;
-    setOpening(true);
-    try {
-      const next = await changeToSave();
+  const openSave = () =>
+    alone("save", async () => {
+      const tree = writing.mode === "visual" ? treeOf(writing.doc) : undefined;
+      const { mine, from } =
+        writing.mode === "markdown"
+          ? await readBoth(writing.text)
+          : { mine: { tree: tree ?? [], written: writeMarkdown(tree ?? []) }, from: base };
+      const next = await changeToSave(mine, from);
       // Planned on the version as it is now, not as it was when the dialog was open before.
       queryClient.removeQueries({ queryKey: editPreviewsKey(currentRef) });
       setChange(next);
+      setBase(from);
       if (next === undefined && document !== undefined && writing.mode === "markdown")
-        setSame({ text: writing.text, base });
-    } finally {
-      setOpening(false);
-    }
-  };
+        setSame({ text: writing.text, base: from });
+    });
   // What is typed while a text is read would be left out of it.
-  const locked = saved || switching || opening;
+  const locked = saved || busy !== undefined;
   const { remove } = keep;
+  const aiHashes = useMemo(() => new Set(ai?.files.flatMap(hashesOf)), [ai]);
+  /** Before a text from the AI is saved: its pictures go into the store, and the server remembers where it came from. */
+  const leaveBehind = useCallback(
+    async (change: DocumentChange) => {
+      const { text: saved, document: there } = change;
+      const key = there ?? sent.current;
+      if (saved === undefined || key === undefined) return;
+      const pictures = picturesOf(saved.content).filter((hash) => aiHashes.has(hash));
+      if (ai !== undefined && pictures.length > 0)
+        await callApi(ROUTES.keepDraftPictures, { params: { id: ai.id }, body: { pictures } });
+      await callApi(ROUTES.markAiTexts, {
+        body: { texts: [{ document: key, text: saved.content }] },
+      });
+    },
+    [ai, aiHashes],
+  );
+  const { mutate: discardAi } = useDiscardDraft();
   const origin = useWrittenFrom(currentRef, props.report);
   const remember = useRef(origin.sent);
   remember.current = origin.sent;
@@ -639,9 +850,11 @@ function Writer(
     (submitted?: EditSubmitted) => {
       setSaved(true);
       void remove();
+      // Saved: neither the files nor the draft are needed any more.
+      if (props.aiDraft !== undefined) discardAi(props.aiDraft);
       if (submitted !== undefined) remember.current(submitted);
     },
-    [remove],
+    [remove, props.aiDraft, discardAi],
   );
   // Saved without a proposal: the report can be closed at once, if the person says so.
   const [closing, setClosing] = useState<{ readonly goOn: () => void }>();
@@ -675,11 +888,16 @@ function Writer(
   const [details, setDetails] = useState(document === undefined || !writes || valueChanged);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens
   useEffect(() => {
-    if (document === undefined && found === null) nameField.current?.focus();
+    // A draft of the AI is read from the top.
+    if (document === undefined && found === null && !byAi) nameField.current?.focus();
   }, []);
   const pictures = useMemo(
-    () => new Map(props.pictures.map((picture) => [picture.hash, picture])),
-    [props.pictures],
+    () =>
+      new Map([
+        ...(ai === undefined ? [] : aiPictures(ai)),
+        ...props.pictures.map((picture) => [picture.hash, picture] as const),
+      ]),
+    [props.pictures, ai],
   );
   const tree = useMemo(() => (shown.mode === "visual" ? treeOf(shown.doc) : undefined), [shown]);
   const lacksInTest =
@@ -713,7 +931,9 @@ function Writer(
       </Button>
       <Button
         variant="primary"
-        disabled={reason !== undefined || waits || modes === undefined || switching}
+        disabled={
+          reason !== undefined || waits || modes === undefined || busy === "show" || busy === "take"
+        }
         aria-describedby={reason === undefined ? undefined : id}
         onClick={() => void openSave()}
       >
@@ -742,7 +962,9 @@ function Writer(
           <Note
             action={
               <>
-                <Button onClick={() => void discard()}>{t("documents.write.draft.discard")}</Button>
+                <Button disabled={locked} onClick={() => void discard()}>
+                  {t("documents.write.draft.discard")}
+                </Button>
                 <Button onClick={() => setDraftNote(false)}>{t("editor.drafts.dismiss")}</Button>
               </>
             }
@@ -793,7 +1015,7 @@ function Writer(
           <Note
             action={
               stored !== null && (
-                <Button onClick={() => setComparing(true)}>
+                <Button disabled={locked} onClick={() => setComparing(true)}>
                   {t("documents.write.changed.open")}
                 </Button>
               )
@@ -802,6 +1024,23 @@ function Writer(
             <b className="text-text">{t("documents.write.changed.label")}</b>{" "}
             {t("documents.write.changed.note")}
           </Note>
+        )}
+        {byAi && writes && (
+          <AiDraftPanel
+            draft={ai}
+            openPoints={tree === undefined ? undefined : openPoints(tree)}
+            shown={new Set(picturesIn(tree ?? []))}
+            disabled={locked}
+            onInsert={
+              writing.mode === "visual" && !inChanges
+                ? (hash) => handle.current?.run(insertPicture({ hash, alt: "" }))
+                : undefined
+            }
+            onDiscard={() => {
+              onSaved();
+              void (document === undefined ? toList() : toDocument(document.key));
+            }}
+          />
         )}
         {details ? (
           <DetailsForm
@@ -833,7 +1072,22 @@ function Writer(
             aria-label={t("documents.write.text")}
             className="min-w-0 rounded-xl border border-border bg-surface"
           >
-            {writing.mode === "visual" ? (
+            {inChanges ? (
+              <div className="px-[18px] py-4" lang={content}>
+                <TextDifference
+                  before={{
+                    title: t("documents.write.changed.theirs"),
+                    text: base.stored ?? "",
+                    pictures: props.pictures,
+                  }}
+                  after={{
+                    title: t("documents.write.changed.mine"),
+                    text,
+                    pictures: shownPictures(tree, pictures),
+                  }}
+                />
+              </div>
+            ) : writing.mode === "visual" ? (
               <VisualEditor
                 key={edition}
                 doc={writing.doc}
@@ -847,14 +1101,57 @@ function Writer(
                   <Templates
                     suggested={props.report === undefined ? undefined : "error"}
                     onChoose={(name) => handle.current?.replace(docOf(templateTree(name, i18n.t)))}
+                    draft={
+                      offersAi && document === undefined ? (
+                        <Button asChild className="min-h-9">
+                          <Link
+                            to="/r/$ref/instructions/draft"
+                            params={{ ref: currentRef }}
+                            search={{
+                              process: props.start.process,
+                              step: props.start.step,
+                              about: props.start.system,
+                            }}
+                            className="no-underline"
+                          >
+                            {t("documents.aiDraft.fromFiles")}
+                          </Link>
+                        </Button>
+                      ) : undefined
+                    }
                   />
                 }
               />
             ) : (
               <div className="flex flex-col gap-3 px-[18px] py-4">
-                {refused && <DialogNote>{t("documents.write.markdownOnly")}</DialogNote>}
+                {asMarkdown === "cannot-hold" && (
+                  <DialogNote id="write-markdown-only">
+                    {t("documents.write.markdownOnly")}
+                  </DialogNote>
+                )}
+                {asMarkdown === NOT_LOADED && (
+                  <div role="alert" className="flex flex-col items-start gap-2 text-sm">
+                    <p className="m-0">
+                      {t("documents.text.notLoaded")} {t("documents.text.notLoadedRetry")}
+                    </p>
+                    <Button
+                      aria-disabled={locked}
+                      onClick={() => {
+                        if (locked) return;
+                        focusNext.current = true;
+                        void show("visual");
+                      }}
+                    >
+                      {t(busy === "show" ? "documents.text.loading" : "edit.panel.retry")}
+                    </Button>
+                  </div>
+                )}
                 <textarea
+                  ref={field}
                   aria-label={t("documents.write.markdown")}
+                  aria-describedby={
+                    asMarkdown === "cannot-hold" ? "write-markdown-only" : undefined
+                  }
                   lang={content}
                   value={writing.text}
                   disabled={locked}
@@ -868,14 +1165,17 @@ function Writer(
             <div className="flex flex-wrap items-center gap-3 border-border border-t px-[18px] py-3">
               <Segmented
                 label={t("documents.write.view")}
-                value={writing.mode}
+                value={inChanges ? "changes" : writing.mode}
                 options={[
+                  ...(comparable
+                    ? [{ value: "changes" as const, label: t("documents.aiDraft.panel.changes") }]
+                    : []),
                   { value: "visual", label: t("documents.write.visual") },
                   { value: "markdown", label: t("documents.write.markdown") },
                 ]}
-                onChange={(mode) => void show(mode)}
+                onChange={(mode) => (mode === "changes" ? setChangesShown(true) : void show(mode))}
               />
-              {lacksInTest !== undefined && (
+              {lacksInTest !== undefined && !inChanges && (
                 <div
                   role="status"
                   className="flex flex-[1_1_320px] flex-wrap items-center gap-3 text-[13px] text-text-2"
@@ -933,6 +1233,7 @@ function Writer(
           modes={modes}
           approves={approvesDocuments(value.place, modes, held.session?.departments)}
           writer={held.session}
+          before={byAi ? leaveBehind : undefined}
           onChanged={onChanged}
           onSaved={onSaved}
           onClose={closed}
@@ -995,6 +1296,21 @@ function Writer(
   );
 }
 
+/** The name and the kind a draft of the AI gives a new document; a revision keeps those that are there. */
+const detailsOf = (ai: AiDraft | undefined): Partial<DocumentValue> =>
+  ai === undefined || "document" in ai.subject
+    ? {}
+    : { name: ai.result?.name ?? "", kind: ai.subject.kind };
+
+const hashesOf = ({ pictures }: AiDraft["files"][number]) => pictures.map(({ hash }) => hash);
+
+/** The pictures of a draft as the editor shows them: from the draft, until the text is saved. */
+const aiPictures = (ai: AiDraft) =>
+  picturesOfDraft(ai).map(({ hash, type, width, height }): readonly [string, DocumentPicture] => [
+    hash,
+    { hash, state: "stored", url: draftPictureUrl(ai.id, hash), type, width, height },
+  ]);
+
 /** The pictures of the text as it is now: also those that were put in and are in no version yet. */
 function shownPictures(
   tree: readonly Block[] | undefined,
@@ -1010,6 +1326,8 @@ function Templates(props: {
   /** The one that fits where the person comes from. */
   readonly suggested: TemplateName | undefined;
   readonly onChoose: (name: TemplateName) => void;
+  /** The way to a draft by the AI, where it is offered (#577). */
+  readonly draft: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -1026,6 +1344,7 @@ function Templates(props: {
             {t(`documents.write.template.names.${name}`)}
           </Button>
         ))}
+        {props.draft}
       </div>
     </div>
   );

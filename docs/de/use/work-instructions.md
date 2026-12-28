@@ -30,6 +30,10 @@ findet sie bei einem Schritt.
 
 - *Mit den Formularen:* **Neuer Prozess**, dann **Schritte auflisten**. Fünf bis zehn Schritte reichen für den Anfang
   ([Einen neuen Prozess anlegen](keep-your-department-current.md#einen-neuen-prozess-anlegen)).
+- *Aus den Anweisungen selbst*, wo Ihr Admin das eingeschaltet hat: Bringen Sie sie zuerst ohne Prozess ein. Dann lässt
+  **Prozess daraus entwerfen** auf der Seite **Anleitungen** den KI-Assistenten den Prozess entwerfen und jede Anweisung an
+  ihren Schritt stellen ([Ein Interview zu Anleitungen](interview.md#ein-interview-zu-anleitungen)). Die Texte gehen an den
+  KI-Anbieter: Nehmen Sie Namen und Kundendaten vorher heraus.
 - *Mit dem Interview*, wo der KI-Assistent eingeschaltet ist: Starten Sie ein Interview, fügen Sie den Text einer
   Anweisung in **Ihre Antwort** ein und bitten Sie um den Prozess dahinter. Nehmen Sie Namen und Kundendaten vorher heraus: Der
   Text geht an den KI-Anbieter ([Das Abteilungsinterview](interview.md#die-fragen-beantworten)).

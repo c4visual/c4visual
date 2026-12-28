@@ -195,8 +195,14 @@ async function mockTurn(
 }
 
 test("the actual public definitions reuse strict shared schemas and remain separate from external MCP", async () => {
-  const { tools, tool } = await setup();
-  expect(tools.map((entry) => entry.name)).toEqual(INTERVIEW_DRAFT_TOOL_NAMES);
+  const { host, tools, tool } = await setup();
+  // `link_document` only in an interview that starts from documents (ADR-0017 update 2026-12-28).
+  expect(tools.map((entry) => entry.name)).toEqual(
+    INTERVIEW_DRAFT_TOOL_NAMES.filter((name) => name !== "link_document"),
+  );
+  expect(
+    createInterviewDraftTools({ ...host, documents: ["document:d.a"] }).map(({ name }) => name),
+  ).toEqual(INTERVIEW_DRAFT_TOOL_NAMES);
   expect(tool("draft_operation").inputSchema).toBeInstanceOf(z.ZodObject);
   const semantic = tool("draft_operation").inputSchema as z.ZodObject;
   const text = tool("write_department_text").inputSchema as z.ZodObject;
@@ -1529,4 +1535,41 @@ test("a process's place and hand-offs: own processes only, a follow-up an existi
       code: "forbidden",
     });
   expect(accepted).toHaveLength(2);
+});
+
+test("link_document places only the interview's documents, on processes of the department", async () => {
+  const { host, applyOperation } = await setup();
+  const link = (outcome?: InterviewDraftOutcome) => {
+    const tool = createInterviewDraftTools({
+      ...host,
+      documents: ["document:d.a"],
+      applyOperation: async (operation) => outcome ?? applyOperation(operation),
+    }).find(({ name }) => name === "link_document");
+    if (!tool) throw new Error("No link_document");
+    return tool;
+  };
+  const input = {
+    document: "document:d.a",
+    describes: [{ process: "process:order", step: "check" }],
+  };
+  expect(error(await link().run({ ...input, document: "document:d.b" }))).toMatchObject({
+    code: "forbidden",
+    issues: [{ field: "document", allowedValues: ["document:d.a"] }],
+  });
+  for (const process of ["process:hidden", "process:unknown"])
+    expect(error(await link().run({ ...input, describes: [{ process }] }))).toMatchObject({
+      code: "forbidden",
+      issues: [{ field: "describes.0.process" }],
+    });
+  expect(applyOperation).not.toHaveBeenCalled();
+  // A step the process has not is told with those it has; what a change took away is passed on.
+  const missing = { element: "process:order", step: "check" };
+  expect(
+    error(await link({ ok: false, failure: { reason: "not_found", params: missing } }).run(input)),
+  ).toMatchObject({ code: "planner_refused", issues: [{ field: "describes" }] });
+  const droppedLinks = [{ document: "document:d.a", process: "Order", step: "Check" }];
+  expect(data(await link({ ok: true, droppedLinks }).run(input))).toMatchObject({
+    accepted: true,
+    droppedLinks,
+  });
 });

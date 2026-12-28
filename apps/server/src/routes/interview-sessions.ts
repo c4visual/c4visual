@@ -92,10 +92,14 @@ export function registerInterviewSessionRoutes(
       loginSessionHash(request),
     );
     const row = current.session;
+    // An interview that reads documents also needs their switch (ADR-0017, 2026-12-28).
+    const aiAvailable =
+      availability.aiAvailable &&
+      (current.interview.documents.length === 0 || availability.settings.processDraftsEnabled);
     const budget = row === null ? undefined : budgetState;
     return {
       invitation: invitationOut(current.interview),
-      aiAvailable: availability.aiAvailable,
+      aiAvailable,
       dataNotice: availability.dataNotice,
       session:
         row === null
@@ -123,7 +127,7 @@ export function registerInterviewSessionRoutes(
                 : { processSummaries: [...row.content.draft.processSummaries] }),
               ...(budget === undefined ? {} : { budget }),
               canOpen:
-                availability.aiAvailable &&
+                aiAvailable &&
                 current.interview.status === "active" &&
                 row.noticeVersion === INTERVIEW_NOTICE_VERSION &&
                 row.content.transcript.length === 0 &&
@@ -153,7 +157,13 @@ export function registerInterviewSessionRoutes(
         "department"
       )
         throw new ApiProblem("not_found", "No such department on main");
-      await deps.sessions.begin(params.id, owner(request), body.noticeVersion, compiled.commit);
+      await deps.sessions.begin(
+        params.id,
+        owner(request),
+        body.noticeVersion,
+        compiled.commit,
+        body.documents,
+      );
       // The participant's own choice beside the notice (ADR-0036, default off): stored on their
       // interview once the begin went through. Left out, an earlier choice stays; with mail off
       // nothing is stored, since the notice offered no choice.

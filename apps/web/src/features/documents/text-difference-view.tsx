@@ -11,16 +11,18 @@ import { BothSides, type Side } from "./compare-dialog";
 import { CELL_LOOK, QUOTE_LOOK } from "./document-look";
 import {
   Blocks,
+  blocksOf,
   columnsOf,
   HeadingFrame,
   Inlines,
   ItemBlocks,
   ItemFrame,
+  isNotLoaded,
   ListFrame,
   RowFrame,
   TableFrame,
   TextFrame,
-  useMarkdownTree,
+  useMarkdownTrees,
 } from "./document-markdown";
 import type { Block, Inline } from "./markdown-tree";
 import {
@@ -53,12 +55,13 @@ export function TextDifference(props: {
   const { t } = useTranslation();
   const [view, setView] = useState<"changes" | "whole">("changes");
   const { before, after, headingLevel = 3 } = props;
-  const old = useMarkdownTree(before.text);
-  const now = useMarkdownTree(after.text);
-  const parts = useMemo(
-    () => (old == null || now == null ? undefined : textDifference(old, now)),
-    [old, now],
-  );
+  const [old, now] = useMarkdownTrees(before.text, after.text);
+  const parts = useMemo(() => {
+    const [former, present] = [blocksOf(old), blocksOf(now)];
+    return former === undefined || present === undefined
+      ? undefined
+      : textDifference(former, present);
+  }, [old, now]);
   const pictures = useMemo(
     () => [...before.pictures, ...after.pictures],
     [before.pictures, after.pictures],
@@ -77,7 +80,10 @@ export function TextDifference(props: {
   if (parts === undefined) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-text-muted">{t("documents.difference.sideBySide")}</p>
+        {/* Not a word about the texts while nobody has read them. */}
+        {!isNotLoaded(old) && !isNotLoaded(now) && (
+          <p className="text-sm text-text-muted">{t("documents.difference.sideBySide")}</p>
+        )}
         <BothSides left={{ ...before, tree: old }} right={{ ...after, tree: now }} />
       </div>
     );

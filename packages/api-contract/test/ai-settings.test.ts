@@ -165,7 +165,7 @@ describe("AI configuration contract", () => {
       availability: "disabled",
       usage: { month: "2026-11", consumedTokens: 0, reservedTokens: 0 },
       dataNotice: {
-        version: "7",
+        version: "8",
         provider: "Anthropic",
         fields: [],
         retention: settings.retention,

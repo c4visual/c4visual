@@ -19,6 +19,7 @@ export function freezeInterviewIntent(content: InterviewSessionContent): Intervi
     openPoints: content.openPoints,
     planHash: content.planHash,
     ...(content.draft === undefined ? {} : { draft: content.draft }),
+    ...(content.documents === undefined ? {} : { documents: content.documents }),
   });
 }
 /** An unrelated main SHA alone is not a different proposed change. Carried evidence still is. */

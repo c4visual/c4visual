@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DiffJson } from "@c4visual/cli";
 import { contentIdOf } from "@c4visual/model";
-import { GitWorkspace, processGitRunner } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { importHistory } from "./git-fixture";
+import { cloneRepository, importHistory, initRepository } from "./git-fixture";
 import { CLEAN_FILES, runCli } from "./helpers";
 
 /**
@@ -76,7 +75,7 @@ const inFolder = (files: Readonly<Record<string, string>>) =>
 
 beforeAll(async () => {
   fixtureDir = await mkdtemp(join(tmpdir(), "c4visual-cli-diff-"));
-  const bare = await GitWorkspace.init(join(fixtureDir, "company.git"));
+  const bare = await initRepository(join(fixtureDir, "company.git"));
   ids = await importHistory(bare, {
     base: { branch: "main", parent: null, upsert: BASE_FILES },
     renamed: {
@@ -161,13 +160,7 @@ beforeAll(async () => {
       upsert: inFolder({ "departments/it/anmelden.md": "1. Karte auflegen\n" }),
     },
   });
-  await processGitRunner.run("git", undefined, [
-    "clone",
-    "--quiet",
-    "--",
-    bare.gitDir,
-    join(fixtureDir, "clone"),
-  ]);
+  await cloneRepository(bare.gitDir, join(fixtureDir, "clone"));
   await mkdir(join(fixtureDir, "clone", "ws"));
 });
 

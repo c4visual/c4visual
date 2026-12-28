@@ -3,8 +3,8 @@ import { InterviewInvitationsPage } from "../features/interviews/invitation-page
 import { parseInviteSearch } from "../features/interviews/invite-link";
 
 /**
- * Expert/admin invitation management, always at main. `inviteDepartment` and `inviteProcess`
- * open the invite dialog filled in (`features/interviews/invite-link.ts`, ADR-0017 2026-12-12).
+ * Expert/admin invitation management, always at main. `inviteDepartment`, `inviteProcess` and
+ * `inviteDocuments` open the invite dialog filled in (`features/interviews/invite-link.ts`, ADR-0017 2026-12-12).
  */
 export const Route = createFileRoute("/r/$ref/review/interviews")({
   validateSearch: parseInviteSearch,
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/r/$ref/review/interviews")({
           compare: undefined,
           inviteDepartment: search.inviteDepartment,
           inviteProcess: search.inviteProcess,
+          inviteDocuments: search.inviteDocuments,
         },
       });
   },
@@ -25,6 +26,6 @@ export const Route = createFileRoute("/r/$ref/review/interviews")({
 });
 
 function InterviewsRoute() {
-  const { inviteDepartment, inviteProcess } = Route.useSearch();
-  return <InterviewInvitationsPage invite={{ inviteDepartment, inviteProcess }} />;
+  const { inviteDepartment, inviteProcess, inviteDocuments } = Route.useSearch();
+  return <InterviewInvitationsPage invite={{ inviteDepartment, inviteProcess, inviteDocuments }} />;
 }

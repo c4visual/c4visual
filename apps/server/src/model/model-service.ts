@@ -61,7 +61,7 @@ import type {
   CompileCachePruneResult,
   CompileCacheStats,
 } from "./compile-cache.ts";
-import type { DiagramNodesFunction } from "./diagram-nodes.ts";
+import type { DiagramBranchesFunction, DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { DirectCommitIntents } from "./direct-commit-intents.ts";
 import { comparableFiles, documentMark } from "./documents.ts";
 import { ByteLruCache, LruCache } from "./lru.ts";
@@ -283,6 +283,8 @@ export interface ModelServiceOptions {
   readonly compareDiagrams?: CompareDiagramsFunction;
   /** Reads a BPMN file's flow nodes; production always supplies the existing worker pool. */
   readonly diagramNodes?: DiagramNodesFunction;
+  /** Reads the branches a BPMN file draws, in the same pool. */
+  readonly diagramBranches?: DiagramBranchesFunction;
   /** The company repository; opened lazily, on first use. */
   readonly workspace: () => Promise<GitWorkspace>;
   readonly cache: CompileCache;
@@ -422,6 +424,7 @@ export class ModelService {
   private readonly plan: ApplyOperationsFunction;
   private readonly diagramComparison: CompareDiagramsFunction | undefined;
   private readonly readDiagramNodes: DiagramNodesFunction | undefined;
+  private readonly readDiagramBranches: DiagramBranchesFunction | undefined;
   private readonly recordAudit: RecordAudit;
   private readonly recordAppCommit: RecordAppCommit;
   private readonly directCommits: DirectCommitIntents | undefined;
@@ -473,6 +476,7 @@ export class ModelService {
     this.plan = options.applyOperations;
     this.diagramComparison = options.compareDiagrams;
     this.readDiagramNodes = options.diagramNodes;
+    this.readDiagramBranches = options.diagramBranches;
     this.recordAudit = options.recordAudit ?? noAudit;
     this.recordAppCommit = options.recordAppCommit ?? noAppCommits;
     this.directCommits = options.directCommits;
@@ -495,6 +499,13 @@ export class ModelService {
     if (this.readDiagramNodes === undefined)
       throw new Error("diagram reading worker is not configured");
     return this.readDiagramNodes(xml);
+  }
+
+  /** The branches a BPMN file's text draws, `null` if it does not parse; parsed by the pool. */
+  diagramBranches(xml: string): ReturnType<DiagramBranchesFunction> {
+    if (this.readDiagramBranches === undefined)
+      throw new Error("diagram reading worker is not configured");
+    return this.readDiagramBranches(xml);
   }
 
   /** The compiler's version (`engineVersion()`), part of every cache key. */

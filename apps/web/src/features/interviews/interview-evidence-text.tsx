@@ -109,6 +109,12 @@ export function interviewPointText(
   labels: DiagnosticLabels,
   t: TFunction,
 ): string {
+  if (point.kind === "document")
+    return t(`interview.documents.point.${point.reason}`, {
+      document: point.documentName,
+      process: point.process,
+      step: point.step,
+    });
   if (point.kind === "unsupported")
     return `${t(`interview.evidence.unsupported.${point.reason}`)}: ${point.statement}`;
   if (point.kind === "approximation")

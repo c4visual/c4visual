@@ -8,7 +8,7 @@ import { createMcpServer } from "@c4visual/mcp";
 import { GitWorkspace, processGitRunner } from "@c4visual/workspace";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { importHistory } from "./git-fixture";
+import { cloneRepository, importHistory, initRepository } from "./git-fixture";
 import {
   CLEAN_FILES,
   collector,
@@ -46,40 +46,57 @@ const IST_2026 = { createdAt: TAGGED_AT, createdBy: "Jörg Müller", note: "Ist 
 
 beforeAll(async () => {
   fixtureDir = await mkdtemp(join(tmpdir(), "c4visual-cli-git-"));
-  bare = await GitWorkspace.init(join(fixtureDir, "company.git"));
-  ids = await importHistory(bare, {
-    clean: { branch: "main", parent: null, upsert: { "c4visual.json": CONFIG_EN, ...CLEAN_FILES } },
-    broken: { branch: "main", parent: "clean", upsert: { "catalog/broken.c4v": "system erp {\n" } },
-    scenario: {
-      branch: "scenario/erp-2027",
-      parent: "clean",
-      upsert: { "catalog/systems.c4v": SYSTEMS },
+  bare = await initRepository(join(fixtureDir, "company.git"));
+  ids = await importHistory(
+    bare,
+    {
+      clean: {
+        branch: "main",
+        parent: null,
+        upsert: { "c4visual.json": CONFIG_EN, ...CLEAN_FILES },
+      },
+      broken: {
+        branch: "main",
+        parent: "clean",
+        upsert: { "catalog/broken.c4v": "system erp {\n" },
+      },
+      scenario: {
+        branch: "scenario/erp-2027",
+        parent: "clean",
+        upsert: { "catalog/systems.c4v": SYSTEMS },
+      },
+      german: { branch: "topic/german", parent: "clean", upsert: { "c4visual.json": CONFIG_DE } },
+      nested: {
+        branch: "topic/nested",
+        parent: "clean",
+        upsert: Object.fromEntries(
+          Object.entries({
+            "c4visual.json": CONFIG_EN,
+            ...CLEAN_FILES,
+            "catalog/broken.c4v": "system erp {\n",
+          }).map(([path, content]) => [`ws/${path}`, content]),
+        ),
+      },
     },
-    german: { branch: "topic/german", parent: "clean", upsert: { "c4visual.json": CONFIG_DE } },
-    nested: {
-      branch: "topic/nested",
-      parent: "clean",
-      upsert: Object.fromEntries(
-        Object.entries({
-          "c4visual.json": CONFIG_EN,
-          ...CLEAN_FILES,
-          "catalog/broken.c4v": "system erp {\n",
-        }).map(([path, content]) => [`ws/${path}`, content]),
-      ),
+    {
+      refs: {
+        "refs/heads/proposal/7": "broken",
+        // A branch named like a demo ref is none (ADR-0035): list_refs never lists it.
+        "refs/heads/demo/main": "clean",
+        "refs/tags/v1": "clean",
+      },
+      tags: {
+        "snapshot/ist-2026": {
+          at: "clean",
+          tagger: "Jörg Müller <joerg.mueller@example.com>",
+          date: new Date(TAGGED_AT),
+          message: "Ist 2026\n",
+        },
+      },
     },
-  });
-  await bare.createBranch("proposal/7", ids.broken);
-  // A branch named like a demo ref is none (ADR-0035): list_refs never lists it.
-  await bare.createBranch("demo/main", ids.clean);
-  await bare.createTag({
-    name: "snapshot/ist-2026",
-    target: ids.clean,
-    tagger: { name: "Jörg Müller", email: "joerg.mueller@example.com", date: new Date(TAGGED_AT) },
-    message: "Ist 2026",
-  });
-  await processGitRunner.run("git", bare.gitDir, ["tag", "v1", ids.clean]);
+  );
   cloneDir = join(fixtureDir, "clone");
-  await processGitRunner.run("git", undefined, ["clone", "--quiet", "--", bare.gitDir, cloneDir]);
+  await cloneRepository(bare.gitDir, cloneDir);
 });
 
 afterAll(async () => {

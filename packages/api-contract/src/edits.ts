@@ -239,7 +239,7 @@ const InterfaceKeySchema = key<InterfaceKey>("Expected an interface key", {
   namespace: "interface",
 });
 /** What a `describes` line may name. */
-const DocumentTargetKeySchema = key<ProcessKey | LandscapeKey | InterfaceKey>(
+export const DocumentTargetKeySchema = key<ProcessKey | LandscapeKey | InterfaceKey>(
   "Expected a process, system, module or interface key",
   { namespace: "process", segments: 1 },
   { namespace: "element" },

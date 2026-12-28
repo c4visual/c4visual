@@ -20,7 +20,7 @@ import type {
 } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
 import type { CompareDiagramPair, CompareDiagramsFunction } from "./compare-diagrams.ts";
-import type { DiagramNodesFunction } from "./diagram-nodes.ts";
+import type { DiagramBranchesFunction, DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { ApplyOperationsFunction, CompileFunction } from "./model-service.ts";
 
 // Both ends of the compile workers: `CompilePool` on the server's thread, `serveCompiles` in each
@@ -69,6 +69,7 @@ interface ThrownError {
 export type WorkerRequest =
   | { readonly kind: "compareDiagrams"; readonly pairs: readonly CompareDiagramPair[] }
   | { readonly kind: "diagramNodes"; readonly xml: string }
+  | { readonly kind: "diagramBranches"; readonly xml: string }
   | { readonly kind: "compile"; readonly files: FileSet; readonly documents?: DocumentList }
   | {
       readonly kind: "apply";
@@ -178,6 +179,7 @@ export function serveCompiles(
   interview?: InterviewWorkerFunctions,
   compareDiagrams?: CompareDiagramsFunction,
   diagramNodes?: DiagramNodesFunction,
+  diagramBranches?: DiagramBranchesFunction,
 ): void {
   const port = parentPort;
   if (port === null) throw new Error("serveCompiles() runs in a worker thread");
@@ -189,6 +191,10 @@ export function serveCompiles(
     if (request.kind === "diagramNodes") {
       if (diagramNodes === undefined) throw new Error("this worker does not read diagrams");
       return diagramNodes(request.xml);
+    }
+    if (request.kind === "diagramBranches") {
+      if (diagramBranches === undefined) throw new Error("this worker does not read diagrams");
+      return diagramBranches(request.xml);
     }
     if (request.kind === "compile") return compile(request.files, request.documents);
     if (request.kind === "interviewApply" || request.kind === "interviewReplay") {
@@ -475,6 +481,9 @@ export class CompilePool {
   /** The flow nodes of one BPMN file: an interactive task like a comparison. */
   readonly diagramNodes: DiagramNodesFunction = (xml) =>
     this.run({ kind: "diagramNodes", xml }) as ReturnType<DiagramNodesFunction>;
+  /** The branches of one BPMN file, in the same way. */
+  readonly diagramBranches: DiagramBranchesFunction = (xml) =>
+    this.run({ kind: "diagramBranches", xml }) as ReturnType<DiagramBranchesFunction>;
   readonly applyOperations: ApplyOperationsFunction = (files, operations, options = {}) =>
     this.run({
       kind: "apply",

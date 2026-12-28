@@ -7,7 +7,7 @@ import type { InterviewSessionContent } from "./session-types.ts";
 export type InterviewFrozenIntent = Readonly<
   Pick<
     InterviewSessionContent,
-    "operations" | "generatedBpmn" | "summaries" | "openPoints" | "planHash" | "draft"
+    "operations" | "generatedBpmn" | "summaries" | "openPoints" | "planHash" | "draft" | "documents"
   >
 >;
 

@@ -43,6 +43,19 @@ import {
 import { CounterChangePreview, CreateCounterChangeRequest } from "./counter-change";
 import { NoContent, Redirect, type RouteDescriptor } from "./descriptor";
 import {
+  AddDocumentDraftFileRequest,
+  CreateDocumentDraftRequest,
+  DocumentDraft,
+  DocumentDraftFile,
+  DocumentDraftFileParams,
+  DocumentDraftParams,
+  DocumentDraftPictureParams,
+  DocumentDraftsResponse,
+  KeepDraftPicturesRequest,
+  MarkAiTextsRequest,
+  StartDocumentDraftRequest,
+} from "./document-drafts";
+import {
   AffectedDocumentsResponse,
   ConfirmDocumentParams,
   ConfirmDocumentRequest,
@@ -121,6 +134,8 @@ import {
 import {
   CreateInterviewInvitationRequest,
   CreatePendingInterviewInvitationRequest,
+  InterviewDocumentChoicesQuery,
+  InterviewDocumentChoicesResponse,
   InterviewInvitation,
   InterviewInvitationResponse,
   InterviewInvitationsResponse,
@@ -255,6 +270,14 @@ import {
   ScenarioRefreshQuery,
 } from "./scenarios";
 import { CreateSnapshotRequest } from "./snapshots";
+import {
+  StartTestCaseDraftRequest,
+  TestCaseDraft,
+  TestCaseDraftBasis,
+  TestCaseDraftIdParams,
+  TestCaseDraftParams,
+  TestCaseDraftQuery,
+} from "./test-case-drafts";
 import {
   CommitUploadRequest,
   CommitUploadResponse,
@@ -1504,7 +1527,17 @@ export const ROUTES = {
     status: 200,
     request: { body: StartOwnInterviewRequest },
     response: OwnInterviewResponse,
-    errors: ["not_found", "service_unavailable"],
+    errors: ["not_found", "conflict", "service_unavailable"],
+  },
+  interviewDocumentChoices: {
+    method: "GET",
+    path: "/api/v1/interviews/documents",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { query: InterviewDocumentChoicesQuery },
+    response: InterviewDocumentChoicesResponse,
+    errors: ["not_found"],
   },
   myInterviews: {
     method: "GET",
@@ -2779,6 +2812,67 @@ export const ROUTES = {
     errors: [],
   },
   /**
+   * „Testfälle entwerfen“ (#578): what the test cases of a process leave open, by the rule, and the documents a draft would send.
+   * It sends nothing. Whoever may write the department's documents on `main` or in the scenario, session only.
+   * `ai_unavailable`: drafts are switched off.
+   */
+  testCaseDraftBasis: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/processes/:process/test-case-draft",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: TestCaseDraftParams, query: TestCaseDraftQuery },
+    response: TestCaseDraftBasis,
+    errors: ["ref_not_found", "element_not_found", "ai_unavailable"],
+  },
+  /**
+   * Asks the AI for test cases, in the background: `testCaseDraft` tells how far it is. It changes nothing. `ref_changed`: the
+   * version is no longer at `commit`, so the texts may be others than the notice named, and nothing was sent. `conflict`: it is
+   * being made, or proposals for the process wait already. `invalid_edit`: a process without steps.
+   */
+  startTestCaseDraft: {
+    method: "POST",
+    path: "/api/v1/refs/:ref/processes/:process/test-case-draft",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: TestCaseDraftParams, body: StartTestCaseDraftRequest },
+    response: TestCaseDraft,
+    errors: [
+      "ref_not_found",
+      "element_not_found",
+      "ref_changed",
+      "conflict",
+      "invalid_edit",
+      "document_draft_full",
+      "ai_unavailable",
+      "ai_budget_exhausted",
+    ],
+  },
+  /** One draft of test cases, of the caller only. */
+  testCaseDraft: {
+    method: "GET",
+    path: "/api/v1/test-case-drafts/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: TestCaseDraftIdParams },
+    response: TestCaseDraft,
+    errors: ["document_draft_not_found"],
+  },
+  /** Deletes a draft of test cases, once they are saved or nobody wants them; a running call ends. */
+  discardTestCaseDraft: {
+    method: "DELETE",
+    path: "/api/v1/test-case-drafts/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: TestCaseDraftIdParams },
+    response: NoContent,
+    errors: ["document_draft_not_found"],
+  },
+  /**
    * Finds documents of a version by their names and the words of their texts (#566). It only reads; `POST`, because
    * what somebody searches for must stand in no address: a server and its proxy log addresses. The one `POST` the
    * visitor of a public demo may call (ADR-0037). 503 `service_unavailable` when the searches before it take too long.
@@ -2986,6 +3080,140 @@ export const ROUTES = {
     request: { params: WordImportParams },
     response: NoContent,
     errors: ["word_import_not_found", "conflict"],
+  },
+  // Drafts of documents made by the AI (#577, ADR-0013): one person's working data, from a login session only. Nothing
+  // goes to the provider before `startDocumentDraft`, and the AI saves nothing.
+  /** The caller's drafts, and whether a new one could start. */
+  documentDrafts: {
+    method: "GET",
+    path: "/api/v1/document-drafts",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    response: DocumentDraftsResponse,
+    errors: [],
+  },
+  /** Opens a draft for a place or for a document that is revised. `invalid_edit`: its text is kept elsewhere (`url`). */
+  createDocumentDraft: {
+    method: "POST",
+    path: "/api/v1/document-drafts",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 201,
+    request: { body: CreateDocumentDraftRequest },
+    response: DocumentDraft,
+    errors: [
+      "ref_not_found",
+      "element_not_found",
+      "forbidden",
+      "invalid_edit",
+      "ai_unavailable",
+      "document_draft_full",
+    ],
+  },
+  /** A draft with its files and, once it is ready, its text. */
+  documentDraft: {
+    method: "GET",
+    path: "/api/v1/document-drafts/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: DocumentDraftParams },
+    response: DocumentDraft,
+    errors: ["document_draft_not_found"],
+  },
+  /** Deletes a draft with everything in it, also while it is being made. */
+  discardDocumentDraft: {
+    method: "DELETE",
+    path: "/api/v1/document-drafts/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: DocumentDraftParams },
+    response: NoContent,
+    errors: ["document_draft_not_found"],
+  },
+  /** Adds a Word, PDF or picture file, told by its content. `conflict` while the draft is being made. */
+  addDocumentDraftFile: {
+    method: "POST",
+    path: "/api/v1/document-drafts/:id/files",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 201,
+    request: { params: DocumentDraftParams, body: AddDocumentDraftFileRequest },
+    response: DocumentDraftFile,
+    errors: [
+      "invalid_draft_file",
+      "document_draft_not_found",
+      "document_draft_full",
+      "conflict",
+      "service_unavailable",
+    ],
+  },
+  /** Takes a file out of a draft. */
+  removeDocumentDraftFile: {
+    method: "DELETE",
+    path: "/api/v1/document-drafts/:id/files/:file",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: DocumentDraftFileParams },
+    response: NoContent,
+    errors: ["document_draft_not_found", "conflict"],
+  },
+  /** A picture of a draft's files. It is in no picture store yet. */
+  documentDraftPicture: {
+    method: "GET",
+    path: "/api/v1/document-drafts/:id/pictures/:hash",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: DocumentDraftPictureParams },
+    response: WordImportPictureFile,
+    errors: ["document_draft_not_found"],
+  },
+  /** Sends the files, the note, the present text and the facts of the model to the provider, and answers at once with `running`: `documentDraft` tells when it is ready or why it failed. `ai_budget_exhausted` and `ai_unavailable`: nothing was sent. `invalid_edit`: a new document without a file. `conflict`: it is being made already. */
+  startDocumentDraft: {
+    method: "POST",
+    path: "/api/v1/document-drafts/:id/start",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: DocumentDraftParams, body: StartDocumentDraftRequest },
+    response: DocumentDraft,
+    errors: [
+      "document_draft_not_found",
+      "ref_not_found",
+      "element_not_found",
+      "forbidden",
+      "conflict",
+      "document_draft_full",
+      "invalid_edit",
+      "ai_unavailable",
+      "ai_budget_exhausted",
+    ],
+  },
+  /** Puts pictures of a draft into the picture store, before the text that names them is saved. */
+  keepDraftPictures: {
+    method: "POST",
+    path: "/api/v1/document-drafts/:id/pictures",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: DocumentDraftParams, body: KeepDraftPicturesRequest },
+    response: NoContent,
+    errors: ["document_draft_not_found", "picture_refused", "picture_store_full"],
+  },
+  /** Remembers that these texts came from an AI draft, before they are saved (`MarkAiTextsRequest`). */
+  markAiTexts: {
+    method: "POST",
+    path: "/api/v1/document-ai-texts",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { body: MarkAiTextsRequest },
+    response: NoContent,
+    errors: ["forbidden"],
   },
   // Comments on processes and steps (ADR-0044): app data, every reading role reads and writes
   // them, so the role is `viewer`; resolving (Experts, admins, the process department's KeyUsers)

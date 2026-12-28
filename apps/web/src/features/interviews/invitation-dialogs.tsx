@@ -6,11 +6,14 @@ import {
   type InterviewProcess,
   type PendingInterviewInvitation,
 } from "@c4visual/api-contract";
+import type { DocumentKey } from "@c4visual/model";
+import { Link } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { useContentLocale } from "../../i18n/use-locale";
 import { INPUT } from "../admin/role-fields";
 import {
   type FocusDraft,
@@ -20,6 +23,7 @@ import {
   NO_FOCUS,
 } from "./interview-focus";
 import {
+  documentRefusalOf,
   invitationProblem,
   knownAccountLabels,
   pendingConflictOf,
@@ -41,6 +45,11 @@ export interface InterviewProcessChoice {
   readonly key: InterviewProcess;
   readonly name: string;
   readonly department: `org:${string}`;
+}
+/** A document the interview starts from (#579), with its name on `main`. */
+export interface InterviewDocumentChoice {
+  readonly key: DocumentKey;
+  readonly name: string;
 }
 export function InviteDialog(props: {
   readonly open: boolean;
@@ -73,8 +82,13 @@ export function InviteDialog(props: {
   /** What the dialog opens with: the deep link's department and process (`invite-link.ts`). */
   readonly initialDepartment?: string | undefined;
   readonly initialProcess?: string | undefined;
+  /** The documents chosen on the page „Anleitungen“ (#579): then no process is offered. */
+  readonly initialDocuments?: readonly InterviewDocumentChoice[] | undefined;
+  /** How many of the chosen documents main no longer has: said, never left out silently. */
+  readonly missingDocuments?: number | undefined;
 }) {
   const { t } = useTranslation();
+  const content = useContentLocale();
   const known = useCreateInvitation(props.viewer, props.onForbidden);
   const pending = useCreatePendingInvitation(props.viewer, props.onForbidden);
   const id = useId();
@@ -87,6 +101,7 @@ export function InviteDialog(props: {
   const [email, setEmail] = useState("");
   const [department, setDepartment] = useState(props.initialDepartment ?? "");
   const [process, setProcess] = useState(props.initialProcess ?? "");
+  const [documents, setDocuments] = useState(props.initialDocuments ?? []);
   const processes = (props.processes ?? []).filter((item) => item.department === department);
   const [focus, setFocus] = useState<FocusDraft>(NO_FOCUS);
   const [submitted, setSubmitted] = useState(false);
@@ -131,7 +146,11 @@ export function InviteDialog(props: {
     const common = {
       department: department as `org:${string}`,
       ...(chosen === undefined ? {} : { focus: chosen }),
-      ...(chosenProcess === "" ? {} : { process: chosenProcess as InterviewProcess }),
+      ...(documents.length > 0
+        ? { documents: documents.map(({ key }) => key) }
+        : chosenProcess === ""
+          ? {}
+          : { process: chosenProcess as InterviewProcess }),
     };
     if (mode === "account") {
       known.mutate({ userId, ...common }, { onSuccess: props.onCreated });
@@ -155,6 +174,12 @@ export function InviteDialog(props: {
   };
   const failure = known.isError ? known.error : pending.isError ? pending.error : null;
   const processRefusal = processRefusalOf(failure);
+  const documentRefusal = documentRefusalOf(failure);
+  const chooseAgain = (
+    <Link to="/r/$ref/instructions" params={{ ref: "main" }}>
+      {t("interview.documents.chooseAgain")}
+    </Link>
+  );
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
       <DialogContent
@@ -294,6 +319,8 @@ export function InviteDialog(props: {
                   setDepartment(event.currentTarget.value);
                   // Another department's processes are never offered.
                   setProcess("");
+                  // Nor its documents.
+                  setDocuments([]);
                 }}
               >
                 <option value="">{t("interview.invitations.chooseDepartment")}</option>
@@ -312,7 +339,24 @@ export function InviteDialog(props: {
             >
               {t("interview.invitations.departmentRule")}
             </p>
-            {departmentValid && (
+            {documents.length > 0 && (
+              <section aria-labelledby={`${id}-documents`} className="flex flex-col gap-1.5">
+                <h3 id={`${id}-documents`} className="m-0 font-semibold text-xs">
+                  {t("interview.invitations.documentsLabel")}
+                </h3>
+                <ul className="m-0 list-disc space-y-1 pl-5 text-sm" data-invite-documents="">
+                  {documents.map(({ key, name }) => (
+                    <li key={key} className="break-words" lang={content}>
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+                <span className="text-sm text-text-3">
+                  {t("interview.invitations.documentsHint")}
+                </span>
+              </section>
+            )}
+            {departmentValid && documents.length === 0 && (
               <div className="flex flex-col gap-1.5">
                 <label className="font-semibold text-xs" htmlFor={`${id}-process`}>
                   {t("interview.invitations.process")}
@@ -364,6 +408,18 @@ export function InviteDialog(props: {
                 }}
               />
             </div>
+            {(props.missingDocuments ?? 0) > 0 && (
+              <DialogNote role="status">
+                <span data-invite-documents-gone="">
+                  {t(
+                    documents.length > 0
+                      ? "interview.invitations.documentsSomeGone"
+                      : "interview.invitations.documentsAllGone",
+                  )}{" "}
+                  {chooseAgain}
+                </span>
+              </DialogNote>
+            )}
             {processGone && (
               <DialogNote role="status">
                 <span data-invite-process-gone="">
@@ -387,14 +443,23 @@ export function InviteDialog(props: {
             {failure !== null && (
               <DialogNote role="alert">
                 {t(
-                  pendingConflict?.reason === "pending_exists"
-                    ? "interview.invitations.error.pendingExists"
-                    : processRefusal === "process_archived"
-                      ? "interview.invitations.error.processArchived"
-                      : processRefusal === "process_not_in_department"
-                        ? "interview.invitations.error.processNotInDepartment"
-                        : invitationProblem(failure),
-                )}
+                  documentRefusal !== null
+                    ? documentRefusal === "documents_disabled"
+                      ? "interview.documents.disabled"
+                      : documentRefusal === "documents_too_long"
+                        ? "interview.documents.tooLong"
+                        : "interview.documents.changed"
+                    : pendingConflict?.reason === "pending_exists"
+                      ? "interview.invitations.error.pendingExists"
+                      : processRefusal === "process_archived"
+                        ? "interview.invitations.error.processArchived"
+                        : processRefusal === "process_not_in_department"
+                          ? "interview.invitations.error.processNotInDepartment"
+                          : invitationProblem(failure),
+                )}{" "}
+                {documentRefusal !== null &&
+                  documentRefusal !== "documents_disabled" &&
+                  chooseAgain}
                 <Button
                   onClick={() => {
                     props.onRetryUsers();

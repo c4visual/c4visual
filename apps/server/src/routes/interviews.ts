@@ -1,13 +1,19 @@
 import {
   AiSettings,
   ROUTES as API,
+  type InterviewDocuments,
   type InterviewFocus,
   type InterviewProcess,
   type InterviewProcessRefusal,
 } from "@c4visual/api-contract";
-import { type CompanyModel, isArchivedProcess } from "@c4visual/model";
+import { type CompanyModel, type DocumentKey, isArchivedProcess } from "@c4visual/model";
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import {
+  interviewDocumentChoices,
+  interviewDocumentSizes,
+  requireInterviewDocuments,
+} from "../ai/interview-documents.ts";
 import { createInvitation, invitationOut, listInvitations } from "../ai/invitations.ts";
 import { participationDepartmentNames, participationMetadata } from "../ai/participation.ts";
 import {
@@ -140,6 +146,8 @@ export function registerInterviewRoutes(
     focus: InterviewFocus | null = null,
     /** The process of a process interview (ADR-0017, 2026-12-12); a KeyUser's own has none. */
     process: InterviewProcess | null = null,
+    /** The documents to draft a process from (ADR-0017, 2026-12-28). */
+    documents: InterviewDocuments | null = null,
   ) {
     const availability = await describeAiSettings(db, deps.keyConfigured, deps.defaultModel, now());
     if (!availability.aiAvailable)
@@ -164,12 +172,15 @@ export function registerInterviewRoutes(
     if (element?.kind !== "department")
       throw new ApiProblem("not_found", "No such department on main");
     if (process !== null) invitationProcessName(compiled?.result.model, id, process);
+    if (documents !== null && compiled !== null)
+      await requireInterviewDocuments(models, compiled.result.model, department, documents);
     const result = await createInvitation(db, {
       userId,
       department: id,
       invitedBy: requireAuth(request).userId,
       focus,
       process,
+      documents,
       keyConfigured: deps.keyConfigured,
       now,
       resumeExisting,
@@ -198,6 +209,7 @@ export function registerInterviewRoutes(
       false,
       body.focus ?? null,
       body.process ?? null,
+      body.documents ?? null,
     );
     return response;
   });
@@ -205,9 +217,26 @@ export function registerInterviewRoutes(
     app,
     API.startOwnInterview,
     async ({ body }, request) =>
-      create(request, body.department, requireAuth(request).userId, true),
+      create(
+        request,
+        body.department,
+        requireAuth(request).userId,
+        true,
+        null,
+        null,
+        body.documents ?? null,
+      ),
     { transport: "interview" },
   );
+  addContractRoute(app, API.interviewDocumentChoices, async ({ query }) => {
+    const compiled = await models.getCompiled("main");
+    const element = compiled?.result.model.elements[query.department];
+    if (compiled === null || element?.kind !== "department")
+      throw new ApiProblem("not_found", "No such department on main");
+    return {
+      documents: await interviewDocumentChoices(models, compiled.result.model, query.department),
+    };
+  });
   addContractRoute(app, API.listInterviewInvitations, async ({ query }, request, reply) => {
     reply.header("cache-control", "no-store");
     const names = await participationDepartmentNames(db, models, query);
@@ -260,7 +289,22 @@ export function registerInterviewRoutes(
         deps.cancelSession,
         params.id,
       );
-      if (page.items.length === 0) throw new ApiProblem("not_found", "No such interview");
+      const [listed] = page.items;
+      if (listed === undefined) throw new ApiProblem("not_found", "No such interview");
+      // Before it begins the person sees what would be read, and may leave documents out (#579).
+      const compiled =
+        listed.status === "invited" && listed.documents !== undefined
+          ? await models.getCompiled("main")
+          : null;
+      const sizes =
+        compiled === null || listed.documents === undefined
+          ? undefined
+          : await interviewDocumentSizes(
+              models,
+              compiled.result.model,
+              listed.department,
+              listed.documents.map(({ document }) => document),
+            );
       const [item] = await participationMetadata(db, names, page.items, now, {
         userId: auth.userId,
         loginSessionHash: auth.sessionHash,
@@ -268,7 +312,15 @@ export function registerInterviewRoutes(
       if ((await livePrincipalOf(request, db, undefined, now)) === null)
         throw new ApiProblem("unauthenticated", "Login session ended");
       if (!item) throw new ApiProblem("not_found", "No such interview");
-      return item;
+      return sizes === undefined || item.documents === undefined
+        ? item
+        : {
+            ...item,
+            documents: item.documents.map((entry) => ({
+              ...entry,
+              bytes: sizes.get(entry.document) ?? null,
+            })),
+          };
     },
     { transport: "interview" },
   );
@@ -312,12 +364,17 @@ export function registerInterviewRoutes(
     if (name === undefined) throw new ApiProblem("not_found", "No such department on main");
     const process = body.process ?? null;
     const processName = process === null ? undefined : invitationProcessName(model, id, process);
+    const documents = body.documents ?? null;
+    if (documents !== null && model !== undefined)
+      await requireInterviewDocuments(models, model, body.department, documents);
+    const documentName = (key: string) => model?.elements[key as DocumentKey]?.name ?? null;
     const row = await createPendingInvitation(db, {
       email: body.email,
       department: id,
       invitedBy: requireAuth(request).userId,
       focus: body.focus ?? null,
       process,
+      documents,
       keyConfigured: deps.keyConfigured,
       now,
     });
@@ -328,7 +385,7 @@ export function registerInterviewRoutes(
       departmentName: name,
       userId: null,
     });
-    return { invitation: pendingOut(row, name, processName) };
+    return { invitation: pendingOut(row, name, processName, documentName) };
   });
   addContractRoute(app, API.listPendingInterviewInvitations, async ({ query }, request, reply) => {
     reply.header("cache-control", "no-store");
@@ -349,6 +406,7 @@ export function registerInterviewRoutes(
           row,
           element?.kind === "department" ? element.name : null,
           process?.kind === "process" ? process.name : null,
+          (key) => compiled?.result.model.elements[key as DocumentKey]?.name ?? null,
         );
       }),
       nextCursor: page.nextCursor,

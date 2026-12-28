@@ -175,6 +175,7 @@ describe("route table", () => {
       revokePendingInterviewInvitation: "none",
       listInterviewInvitations: "none",
       listInterviewKnownUsers: "none",
+      interviewDocumentChoices: "none",
       startOwnInterview: "none",
       myInterviews: "none",
       cancelInterview: "none",
@@ -297,6 +298,17 @@ describe("route table", () => {
       mergeImportProposals: "none",
       createAndMergeProposal: "none",
       discardWordImport: "none",
+      // #577: a person's drafts by the AI, never a token's.
+      documentDrafts: "none",
+      createDocumentDraft: "none",
+      documentDraft: "none",
+      discardDocumentDraft: "none",
+      addDocumentDraftFile: "none",
+      removeDocumentDraftFile: "none",
+      documentDraftPicture: "none",
+      startDocumentDraft: "none",
+      keepDraftPictures: "none",
+      markAiTexts: "none",
       // ADR-0044: process comments are read as every read and written as proposal comments.
       listProcessComments: "read",
       processCommentCounts: "read",
@@ -326,6 +338,10 @@ describe("route table", () => {
       // #399: drafting spends the report budget and proposing from a draft is the AI's
       // proposal, so both need an Expert's session; reading a draft is Expert-only too.
       createValueStreamIdeaDraft: "none",
+      testCaseDraftBasis: "none",
+      startTestCaseDraft: "none",
+      testCaseDraft: "none",
+      discardTestCaseDraft: "none",
       valueStreamIdeaDraft: "read",
       createValueStreamDraftProposal: "none",
       valueStreamReportSchedules: "none",

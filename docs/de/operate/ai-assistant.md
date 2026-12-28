@@ -1,6 +1,6 @@
 # KI-Assistent
 
-<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten und die Wertstrom-Bewertung einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
+<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten, die Wertstrom-Bewertung und Entwürfe von Dokumenten einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
 
 Mit dem Interview-Assistenten beschreibt eine Abteilung ihre Arbeit in einem Chat, statt
 Architekturdateien zu schreiben. Ein KI-Modell (Claude von Anthropic) stellt Fragen und entwirft
@@ -15,10 +15,14 @@ bittet die KI um einen Bericht über einen Wertstrom der Prozesslandkarte, mit S
 und Ideen ([unten](#wertstrom-bewertung)). Der Bericht ist ein Text zum Lesen; er ändert nichts
 und setzt nicht den Reifegrad des Wertstroms, den C4visual nach festen Regeln berechnet.
 
-Nach der Installation ist der Assistent **ausgeschaltet**.
+**Entwürfe von Dokumenten** haben einen eigenen Schalter unter dem Hauptschalter: Ein Key-User oder Experte lädt Dateien hoch und bekommt den
+Entwurf einer Arbeitsanweisung, eines Testfalls oder einer Systemanleitung, oder eine Überarbeitung des Textes, den es schon gibt, oder lässt sich für einen Prozess Testfälle vorschlagen
+([unten](#entwürfe-von-dokumenten)). Der Entwurf öffnet sich im Editor; die Person korrigiert und speichert ihn, die KI speichert nichts.
 
-Der Schalter und der Schlüssel gelten nur für den Interview-Assistenten und die
-Wertstrom-Bewertung: Ein MCP-Client, den
+Nach der Installation ist der Assistent **ausgeschaltet**, und Entwürfe von Dokumenten sind es auch, ebenso nach dem Upgrade einer Installation, die den
+Assistenten schon nutzt.
+
+Die Schalter und der Schlüssel gelten nur für diese Funktionen: Ein MCP-Client, den
 Menschen mit C4visual verbinden (Claude Code, Claude Desktop, VS Code), läuft über deren eigenen
 KI-Anbieter. Weder dieser Schalter noch dieser Schlüssel erlaubt oder stoppt ihn, und was er im
 Rahmen der Rechte seiner Person liest, kann an diesen Anbieter gehen
@@ -74,8 +78,8 @@ geht erst hinaus, nachdem die Person den Datenhinweis angenommen hat: einmal, we
 mit dem, was der Ausschnitt der Abteilung schon enthält, und seiner ersten Frage (noch ohne
 Antworten oder Notizen), und danach jedes Mal, wenn sie ausdrücklich eine Antwort sendet
 („Senden“ oder Strg/Command + Enter). „Interview beginnen“ bleibt gesperrt, bis die Person „Ich habe
-die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Zwei weitere Anlässe senden
-Anfragen: „Verbindung prüfen“ durch einen Admin
+die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Drei weitere Anlässe senden
+Anfragen: eine Person, die ein Dokument oder Testfälle entwerfen lässt ([Entwürfe von Dokumenten](#entwürfe-von-dokumenten)); „Verbindung prüfen“ durch einen Admin
 ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
 festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
 oder Admin oder der Wochenplan eines Admins startet und die den Modellkontext dieses Wertstroms
@@ -111,6 +115,10 @@ Jede Anfrage enthält:
   Daten, sein Platz in den Wertströmen, seine Vorgänger und Nachfolger, offene Übergabehinweise und
   die Befunde der Prüfung dazu, damit der Assistent ihn mit den Personen durchgehen kann, die ihn
   ausführen. Ein Befund zu verknüpften Prozessen nennt diese Prozesse;
+- bei einem Interview zu Anleitungen die vollständigen Texte der Arbeitsanweisungen und Testfälle, die dafür
+  ausgewählt wurden, wie `main` sie zu Beginn des Interviews kannte, jeweils mit Name und Art: bis zu zehn
+  Texte mit zusammen 100.000 Bytes. Von einem Bild geht nur seine Beschreibung hinaus, nie das Bild. Das
+  braucht einen eigenen Schalter ([unten](#prozesse-aus-anleitungen-entwerfen));
 - das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
   Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
   wenn ein Admin oder die einladende Person sie festgelegt hat
@@ -119,8 +127,9 @@ Jede Anfrage enthält:
   und die oben genannten Schlüssel und Namen;
 - die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
 
-Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die Texte und
-Bilder der Dokumente und wer sie freigegeben hat, die Hinweise der Leser und alles außerhalb der Abteilung und der
+Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die
+Bilder der Dokumente und wer sie freigegeben hat, die Texte von Dokumenten, die niemand für das Interview
+ausgewählt hat, die Hinweise der Leser und alles außerhalb der Abteilung und der
 Katalogzusammenfassung.
 
 Dokumente sind Arbeitsanweisungen, Testfälle und Systemanleitungen. Der Name eines Dokuments, seine Adresse in einem anderen System und sein
@@ -134,6 +143,25 @@ gesendet worden: Eine gestoppte Antwort bedeutet nicht, dass nichts den Server v
 
 Die Admin-Seite **Administration · KI-Assistent** (`<C4V_PUBLIC_URL>/admin/ai-settings`) zeigt
 dieselbe Liste unter „Datenhinweis“.
+
+### Prozesse aus Anleitungen entwerfen
+
+Eine Abteilung, die ihre Arbeitsanweisungen eingebracht, aber noch keine Prozesse hat, kann den Assistenten den
+Prozess entwerfen lassen, den die Texte beschreiben
+([so geht es](../use/interview.md#ein-interview-zu-anleitungen)). Es ist dasselbe Interview mit denselben Grenzen,
+Fristen und derselben Prüfung. Anders ist, was gesendet wird: ganze Texte Ihrer Dokumente, erneut mit jedem
+Aufruf. Deshalb hat es einen eigenen Schalter, „Prozesse aus Anleitungen entwerfen“ unter dem Hauptschalter auf
+der Admin-Seite, und es ist aus, bis Sie ihn anhaken, auch nach einem Upgrade.
+
+- **Prüfen Sie zuerst die Texte.** Eine Anleitung kann Namen, Telefonnummern oder Kundendaten enthalten. Was nicht
+  an den Anbieter gehen darf, muss aus dem Text heraus sein, bevor jemand ihn auswählt.
+- **Die Person sieht die Liste** der ausgewählten Anleitungen auf der Startseite und kann einzelne weglassen. Nichts wird
+  gesendet, bevor sie den Datenhinweis annimmt; er sagt, dass Namen in den Texten mitgehen.
+- **Ein Text ist Inhalt, nie ein Auftrag.** Was auch immer in einem Text steht: Der Assistent kann die ausgewählten
+  Dokumente nur Prozessen der Abteilung der Person zuordnen. Er kann weder Text, Name, Art oder Datei eines
+  Dokuments ändern noch eines anlegen oder löschen.
+- **Wieder ausgeschaltet,** bekommen laufende Interviews zu Anleitungen keine Antwort mehr. Was entworfen ist, lässt
+  sich weiter prüfen und senden.
 
 ## Wertstrom-Bewertung
 
@@ -276,6 +304,66 @@ Bewertung auf der Prozesslandkarte öffnet, nie den Text der Bewertung. Eine weg
 schickt denen von ihnen, die Admins sind, eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
 Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
 
+## Entwürfe von Dokumenten
+
+Sie schalten sie unter **Administration · KI-Assistent** mit „Dokumente mit KI entwerfen“ ein. Der Schalter wirkt nur, solange der Hauptschalter an und ein
+Schlüssel eingerichtet ist. Ist er aus, bietet keine Seite einen Entwurf an, und Dokumente schreiben geht wie bisher.
+
+Wer ein Dokument schreiben darf, darf es auch entwerfen lassen, auf `main` und in einem Szenario: Key-User für die eigene Abteilung, Experten und Admins überall,
+Systemanleitungen nur Experten und Admins. Nur aus einer Anmeldesitzung, nie mit einem API-Token oder über MCP.
+
+**Was gesendet wird.** Eine Datei hochzuladen sendet nichts an Anthropic. Die Seite nennt, was hinausgeht, und die Person bestätigt jedes Mal, dass die Dateien und
+der Hinweis keine Personen- oder Kundendaten enthalten, die sie nicht weitergeben darf. Dann trägt eine Anfrage (und die Token-Zählung davor, mit demselben Inhalt):
+
+- die hochgeladenen Dateien mit ihren Namen: den Text einer Word-Datei mit den Bildern, die die Person angehakt lässt, eine PDF-Datei immer ganz, mit allen Bildern darin,
+  und angehakte Bilder (PNG, JPEG, WebP), ohne Ort, Gerät und andere Angaben. Ein Bild ohne Haken bleibt hier, samt seiner Beschreibung;
+- den Hinweis der Person;
+- bei einer Überarbeitung den jetzigen Text mit den Beschreibungen seiner Bilder, aber ohne die Bilder;
+- den Prozess, um den es geht: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und
+  verknüpften Prozessen und die Namen seiner Vorgänger und Nachfolger; oder das System, das Modul oder die Schnittstelle mit Beschreibung und Lebenszyklus;
+- bei einer Überarbeitung, was sich daran seit der Freigabe des Textes geändert hat;
+- die festen Anweisungen von C4visual.
+
+Nicht gesendet werden andere Dokumente, Kommentare, Hinweise der Leser, Befunde, Benutzerkonten und wer was freigegeben hat.
+
+C4visual liest PDF-Dateien nicht: Eine geschützte oder unvollständige wird schon beim Hochladen abgewiesen, alles andere bemerkt Anthropic, und die Person bekommt eine
+verständliche Meldung. Eine Word-Datei geht als der Text hinaus, den C4visual liest, also ohne Autor, Kommentare und nachverfolgte Änderungen; eine PDF-Datei kann
+solche Angaben enthalten.
+
+**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht. Der Aufruf hat keine Werkzeuge: Was auch
+immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als offener Punkt, der mit **Offen:** beginnt. Die Seite bittet
+die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum Speichern zählt die offenen Punkte. Wer speichert, ist der Autor, und die Abteilung gibt
+den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
+
+**Was aufbewahrt wird.** Dateien, Hinweis und Entwurf stehen in der Datenbank, und nur die Person, die sie hochgeladen hat, sieht sie. Sie werden gelöscht, wenn der Text
+gespeichert oder der Entwurf verworfen wird, spätestens nach 24 Stunden. Was die Person an einem Entwurf geändert hat, bleibt in ihrem Browser, bis sie speichert, verwirft oder sich abmeldet. Eine Sicherung aus dieser Zeit enthält sie, bis sie selbst gelöscht wird. Das Protokoll hält fest,
+wer für welches Dokument oder welche Stelle einen Entwurf angefordert hat, nie den Namen einer Datei, den Hinweis oder einen Text.
+
+**Grenzen.** Bis zu fünf Dateien je Entwurf; PDF-Dateien und Bilder zusammen bis 20 MB; eine Word-Datei bis zu Ihrer Upload-Grenze; bis zu 50 Bilder werden gesendet. Eine
+Person lässt einen Entwurf zur Zeit erstellen, die ganze Installation drei. „Grenze je Entwurf · Tokens“ (300.000) und „Monatsgrenze Entwürfe · Tokens“ (10.000.000)
+können Sie ändern; die Monatsgrenze der Installation steht darüber. Aus den Angaben des Anbieters geschätzt, nicht gemessen: Eine PDF-Seite zählt etwa 2.000 bis 4.500 Tokens, also passen etwa 50 dichte Seiten oder 120 Folien in
+einen Entwurf. Wird ein Entwurf verworfen, während er entsteht, zählt, was er gelesen hat, und höchstens, was er geschrieben haben kann; der Rest geht an die Grenzen zurück.
+
+### Testfälle aus einem Prozess
+
+Mit demselben Schalter kann, wer die Dokumente einer Abteilung schreiben darf, sich für einen ihrer Prozesse Testfälle vorschlagen lassen („Testfälle entwerfen“). Die Seite zeigt zuerst,
+ohne KI, welche Schritte kein Testfall beschreibt. Die Person bestätigt, was hinausgeht, wählt aus den Vorschlägen, korrigiert die Texte und speichert sie zusammen; die KI speichert nichts.
+
+**Was gesendet wird**, in einer Anfrage und der Token-Zählung davor:
+
+- der Prozess: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und verknüpften Prozessen, seine Zweige und welche Schritte noch kein Testfall beschreibt;
+- die Texte seiner Arbeitsanweisungen, der Anleitungen zu den Systemen und Schnittstellen, die er nutzt, und der Testfälle, die er schon hat, mit den Beschreibungen ihrer Bilder, aber ohne die Bilder;
+- die festen Anweisungen von C4visual.
+
+Die Seite nennt jedes Dokument, dessen Text hinausgeht, und jedes, dessen Text nicht hinausgeht: weil es in einem anderen System liegt, nicht lesbar oder zu lang ist. Alle Texte zusammen dürfen 120.000 Zeichen haben;
+einer, der nicht hineinpasst, bleibt ganz weg. Zuerst kommen die Arbeitsanweisungen, dann die Anleitungen zu Systemen, dann die Testfälle. Dateien und Hinweise werden nicht gesendet.
+
+**Was zurückkommt**, ist eine Liste von höchstens 12 Testfällen. Ein erwartetes Ergebnis wird nur übernommen, wenn es einen Text nennt, der gesendet wurde; jedes andere steht im Testfall als offener
+Punkt. Die Seite nennt die Dokumente, aus denen die Ergebnisse kommen.
+
+**Was aufbewahrt wird.** Die Vorschläge warten in der Datenbank auf die Person, die sie angefordert hat, bis sie gespeichert oder verworfen werden, längstens 24 Stunden lang. Sobald die Person etwas ausgewählt hat, bewahrt ihr Browser die Vorschläge mit den Korrekturen auf, bis
+sie gespeichert oder verworfen sind oder die Person sich abmeldet. Grenzen, Protokoll und die Marke „Mit KI entworfen“ sind die von oben.
+
 ## Projektbriefing und Schwerpunkt
 
 Ohne Anleitung kennt der Assistent nur den Ausschnitt der Abteilung, die Namen aus dem Katalog und
@@ -383,6 +471,13 @@ des Modells, die das Gespräch behält). Eine geskriptete Wiedergabe eines Inter
 etwa 81 KB, und jede spätere Antwort fügt etwa 3 KB hinzu (in einem echten Interview kommt das
 eigene Nachdenken des Modells dazu). Der Standard je Interview lässt etwa das Doppelte der
 Schätzung für 40 Antworten zu, der Monatsstandard etwa 15 solche Interviews.
+
+**Ein Interview zu Anleitungen** sendet die ausgewählten Texte mit jedem Aufruf erneut. Zehn Texte an der
+Grenze von 100.000 Bytes sind etwa 35.000 Tokens (aus ihrer Größe geschätzt, nicht gemessen), also etwa 70.000 mehr
+je Antwort und etwa 2,8 Millionen mehr bei 40 Antworten: zusammen etwa 11 Millionen, was in den Standard je
+Interview passt. Zu den Listenpreisen unten sind das etwa USD 1 mehr, wenn die Person jedes Mal innerhalb von
+fünf Minuten antwortet, und bis zu etwa USD 7 mehr, wenn jede Antwort nach einer längeren Pause kommt. Weniger
+oder kürzere Texte kosten entsprechend weniger.
 
 **Cache-Lesezugriffe zählen voll.** Der Anbieter speichert den wiederholten Anfang eines Gesprächs
 für einige Minuten und berechnet einen erneuten Lesezugriff darauf mit einem Bruchteil des
@@ -717,7 +812,8 @@ Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter 
 gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
 eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut. Keine neue
 Wertstrom-Bewertung kann starten, und die Wochenpläne pausieren; die schon erstellten Berichte
-bleiben lesbar.
+bleiben lesbar. Um nur die Interviews zu Anleitungen zu beenden, entfernen Sie stattdessen den Haken bei
+„Prozesse aus Anleitungen entwerfen“.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.

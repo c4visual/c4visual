@@ -1208,6 +1208,14 @@ reply, admins always.
   `ORA-00942`, `C_ORDER_ID`), a word by a part of a compound and in its other forms. When no document has all the words,
   those with most of them stand there, and the page says so. A chosen department or role narrows the hits; guides to
   systems stay in. A document with a `url` is found by its name. Words of pictures are not searched.
+- **„Prozess daraus entwerfen“** (#579) stands on the card „Ohne Prozess“, on `main`, in the modes that edit, while an admin has
+  „Prozesse aus Anleitungen entwerfen“ on, for a KeyUser of a department with such documents and for Experts and admins. The
+  dialog takes documents of one department (work instructions and test cases), shows their size, at most ten and 100 KB, and
+  names why one cannot be chosen (it lies in another system, its text is missing). „Weiter zum Interview“ starts the KeyUser's own
+  interview, „Weiter zur Einladung“ opens the invite dialog with the documents filled in. An open interview of the person about
+  something else is named with a link. The interview's start page lists the documents, and the person may leave
+  some out before it begins; one that can no longer be read says so, and texts that grew over the limit hold „Interview beginnen“ back. Beside the draft and in the summary
+  „Anleitungen“ says where each goes, also „bleibt ohne Prozess“.
 - **The command palette** lists the same hits last, „In Anleitungen“, once they arrive; the other results neither
   wait for them nor move.
 - **What people search for** is neither stored nor logged, and stands in no address. „Zurück“ from a document finds the
@@ -1244,7 +1252,8 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   ([below](#who-is-warned-about-missing-work-instructions)).
 - **„Geänderte Prozesse“** below: every active process that is new, whose steps rest on other facts, or that lacks a work instruction only since this change (it lost it, was
   put on a value stream or is no longer archived); whether it has test
-  cases, whether all of them are ready, and its review status.
+  cases, whether all of them are ready, how many of its steps have none („3 Schritte ohne Testfall“, only where the process has a
+  test case at all; a test case for the whole process counts for no step), and its review status.
 - **The numbers** per state stand on top, of the rows shown. `department` (with those below it) and `kind` are in the address.
   „Exportieren“ saves the rows shown as Excel, CSV or picture.
 - It is no finding and blocks nothing.
@@ -1354,7 +1363,7 @@ everywhere, on `main`, in scenarios and in one's own open proposal.
   stored.
 - **Pictures** are pasted, dropped or chosen. Each is shown first and asks for a short description; only then is it sent
   to the store. The dialog reminds of names and customer data.
-- **Three beginnings** over an empty text, headings only: „Arbeitsanweisung“, „Testfall“, „Bekannter Fehler“. A test case
+- **Three beginnings** over an empty text, headings only: „Arbeitsanweisung“, „Testfall“, „Bekannter Fehler“; where it is switched on also the way to a draft by the AI. A test case
   without a filled table of steps and expected results gets a hint; it stops nobody from saving.
 - **„Speichern …“** sends text and „Angaben“ as one change: a Key-User of the department chooses „Speichern und freigeben“ or
   „Als Vorschlag speichern“ (#570), an Expert saves or proposes, on a proposal it is one more version of it. The first makes a
@@ -1363,6 +1372,39 @@ everywhere, on `main`, in scenarios and in one's own open proposal.
 - **What is not saved** stays as a draft in this browser and is back when the page opens again. When somebody else changed
   the text meanwhile, both whole texts stand beside each other and the person decides which one counts.
 - **After a Rückfrage** on a proposal about one document, „Vorschlag ändern“ leads its author to this page.
+
+## A draft by the AI
+
+*The old instructions, the training slides and three screenshots are there. Who writes the new text?* „Mit KI entwerfen“ and „Mit KI überarbeiten“
+(`/r/<ref>/instructions/draft`, #577), for whoever may write the document, on `main` and in scenarios, only while an admin has switched it on
+([Drafts of documents](../operate/ai-assistant.md#drafts-of-documents)).
+
+- **The ways in:** beside a process, a step or a system; „Aus Dateien entwerfen lassen“ beside the three beginnings of an empty text; for a
+  revision on the document's page, in the rail beside a process and on each row of „Betroffene Dokumente“.
+- **The page** asks what it is about, takes up to five files and shows the pictures the text may use, with a box each. A revision needs no file.
+- **„Was an Anthropic gesendet wird“** names the parts of this very request. Nothing starts before the person has ticked it; another file or note is confirmed anew.
+- **It takes a few minutes.** The page may be left: „Ihre Entwürfe“ on top lists what is ready, for 24 hours at the latest. A draft that did not come says why.
+- **The result** opens unsaved on the writing page, a revision with its changes marked („Änderungen“ beside „Text“ and „Markdown“). „Entwurf der KI“ above it says what to
+  check, counts the open points, lists where the AI sees files and model apart (somebody has to find out who is right) and offers the pictures the text does not show.
+- **Saving** is the same as for every text. The dialog says how many points are still open and stops nobody. „Mit KI entworfen“ stands on the review page and beside
+  this version in „Fassungen“.
+
+## Test cases for a process
+
+*The ERP changes in spring. What does purchasing have to test?* „Testfälle entwerfen“ (`/r/<ref>/instructions/test-cases?process=`, #578), for whoever may write
+the department's documents, on `main` and in scenarios, with the same switch as above
+([Test cases from a process](../operate/ai-assistant.md#test-cases-from-a-process)). In the rail of a process, and beside each process of „Geänderte Prozesse“.
+
+- **„Was noch offen ist“** comes from a rule, not from the AI: the steps no test case describes, each with the branch it stands on; the test cases for the whole process,
+  which count for no single step; the branches without a step of their own, as not checked.
+- **„Was an Anthropic gesendet wird“** names every document whose text goes out, and every one whose text does not, with the reason.
+- **The proposals** are a list to pick from: the normal case first, then branches and exceptions, each with its way, the documents its results come from and how many
+  results are open. Nothing is ticked beforehand.
+- **The chosen ones** stand side by side with the editor of every document, in the template of a test case. What no text says is there as „Offen: …“. Taking one out and picking it
+  again keeps its corrections.
+- **„Speichern …“** saves all of them in one go: one proposal, or in one step for whoever approves or commits directly. The dialog counts the open points of all, and each document reads „Mit KI entworfen“.
+- **Nothing is lost by a reload.** The server keeps the proposals for 24 hours at the latest, this browser keeps them with what was picked and corrected. „Vorschläge verwerfen“ asks first, because it deletes both;
+  after that new ones can be made. Proposals for other processes that still wait are named with a link.
 
 ## The page of a document
 

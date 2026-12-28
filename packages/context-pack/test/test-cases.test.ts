@@ -206,6 +206,18 @@ describe("testCaseContext", () => {
     expect(context({}, "process:leer")).toMatchObject({ documents: [], open: { steps: ["a"] } });
   });
 
+  test("a process without steps has an empty list of them", async () => {
+    const files = new Map([
+      ...FILES,
+      ["departments/it/it.c4v", 'department it "IT" {\n  process nichts "Nichts" {}\n}'] as const,
+    ]);
+    const found = testCaseContext(await compile(files), "process:nichts", {
+      locale: "de",
+      texts: {},
+    });
+    expect(found).toMatchObject({ process: { steps: [] }, open: {}, documents: [] });
+  });
+
   test("no such process", () => {
     expect(context({}, "process:nein")).toBeUndefined();
   });

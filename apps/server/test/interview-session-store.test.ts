@@ -55,7 +55,7 @@ async function setup() {
   const makeStore = () =>
     new InterviewSessionStore({ db, now: () => now, keyConfigured: true, cancelLocal, log });
   const store = makeStore();
-  const begin = () => store.begin(id, owner, "7", BASE);
+  const begin = () => store.begin(id, owner, "8", BASE);
   const acquire = async () => {
     const result = await store.acquire(id, owner, { takeover: false });
     expect(result.writable).toBe(true);
@@ -94,14 +94,14 @@ test("first begin persists canonical identity, consent and original base; retry 
     interviewId: s.id,
     firstStartedAt: START,
     noticeAcceptedAt: START,
-    noticeVersion: "7",
+    noticeVersion: "8",
     originalBaseCommit: BASE,
     acceptedBaseCommit: BASE,
     revision: 0,
     generation: 0,
   });
   s.time(new Date("2026-11-09T12:00:00Z"));
-  const retried = await s.store.begin(s.id, s.owner, "7", NEXT);
+  const retried = await s.store.begin(s.id, s.owner, "8", NEXT);
   expect(retried).toEqual(started);
   await expect(s.store.read(s.id, randomUUID())).rejects.toMatchObject({ code: "not_found" });
 });
@@ -135,10 +135,10 @@ test("a session that accepted an older notice gets no turn until it accepts vers
   });
   const later = new Date(START.getTime() + INTERVIEW_LEASE_MS / 2);
   s.time(later);
-  const accepted = await s.store.begin(s.id, s.owner, "7", NEXT);
+  const accepted = await s.store.begin(s.id, s.owner, "8", NEXT);
   expect(accepted.interview.status).toBe("active");
   expect(accepted.session).toMatchObject({
-    noticeVersion: "7",
+    noticeVersion: "8",
     noticeAcceptedAt: later,
     firstStartedAt: START,
     originalBaseCommit: BASE,

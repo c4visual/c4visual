@@ -330,6 +330,7 @@
       "dataFields": {
         "answers": "Ihre Antworten im Gespräch",
         "catalog-summary": "Eine Zusammenfassung des Katalogs",
+        "chosen-documents": "Bei einem Interview zu Anleitungen: ihre vollständigen Texte, Bilder nur mit ihrer Beschreibung",
         "department-data-fields": "Die Felder der Daten, die Ihre Abteilung pflegt oder erzeugt",
         "department-excerpt": "Der Ausschnitt Ihrer Abteilung",
         "other-department-kpi-names": "Die Kennzahlnamen anderer Abteilungen und ihre weiteren Bezeichnungen",
@@ -440,7 +441,7 @@
         },
         "mainOff": "Erst möglich, wenn der KI-Assistent aktiviert ist.",
         "processDraftsEnabled": {
-          "hint": "Im Interview einen Prozess aus den Anleitungen einer Abteilung entwerfen.",
+          "hint": "Im Interview einen Prozess aus den Anleitungen einer Abteilung entwerfen. Die Texte gehen mit jeder Antwort erneut an den Anbieter: mit einem vollen Satz (10 Anleitungen, 100 KB) etwa 70.000 Tokens mehr je Antwort. Sie zählen zum Limit des Interviews und des Monats.",
           "label": "Prozesse aus Anleitungen entwerfen"
         },
         "title": "Einzelne KI-Funktionen"
@@ -611,6 +612,7 @@
         "colourProfileUpdated": "hat das Farbprofil „{{name}}“ geändert",
         "commentDeleted": "hat in Vorschlag {{proposal}} einen Kommentar gelöscht",
         "documentConfirmed": "hat das Dokument {{document}} bestätigt („Gilt weiterhin“)",
+        "documentDrafted": "hat für {{place}} einen Entwurf mit KI angefordert",
         "interviewCancelled": "hat das Interview von {{person}} für {{department}} abgebrochen",
         "interviewInvited": "hat {{person}} zu einem Interview für {{department}} eingeladen",
         "interviewProposalRevoked": "hat den Vorschlagszugriff aus dem Interview von {{person}} für {{department}} widerrufen",
@@ -1946,6 +1948,8 @@
         "testsPart_other": "{{count}} Testfälle, davon {{ready}} fertig",
         "testsReady_one": "{{count}} Testfall, fertig",
         "testsReady_other": "{{count}} Testfälle, alle fertig",
+        "testsUncovered_one": "{{count}} Schritt ohne Testfall",
+        "testsUncovered_other": "{{count}} Schritte ohne Testfall",
         "title": "Geänderte Prozesse",
         "uncovered": "Arbeitsanweisung fehlt jetzt"
       },
@@ -1985,6 +1989,169 @@
         "title": "Anleitungen zu den Schritten in diesem System"
       },
       "title": "Betroffene Dokumente"
+    },
+    "aiDraft": {
+      "about": {
+        "choose": "Bitte wählen",
+        "fixed": "Steht fest, sobald eine Datei hochgeladen ist.",
+        "kind": "Art des Dokuments",
+        "place": "Prozess oder System",
+        "processes": "Prozesse",
+        "step": "Schritt",
+        "systems": "Systeme und Schnittstellen",
+        "title": "Worum geht es?",
+        "whole": "Ganzer Prozess"
+      },
+      "action": "Mit KI entwerfen",
+      "again": "Noch einmal versuchen",
+      "blocked": {
+        "draft": "Die Grenze je Entwurf ist zu klein für einen Entwurf. Wenden Sie sich an Ihre Administration.",
+        "draft_month": "Die Entwürfe haben ihre Monatsgrenze erreicht. Ab dem nächsten Monat geht es weiter, oder Ihre Administration erhöht die Grenze.",
+        "month": "Die KI-Funktionen haben ihre Monatsgrenze erreicht. Ab dem nächsten Monat geht es weiter, oder Ihre Administration erhöht die Grenze."
+      },
+      "discard": {
+        "confirm": "Verwerfen",
+        "keep": "Behalten",
+        "text": "Der Entwurf, die hochgeladenen Dateien und Ihre Änderungen daran werden gelöscht.",
+        "title": "Entwurf verwerfen?"
+      },
+      "errors": {
+        "changed": "Dieser Entwurf hat sich inzwischen geändert, zum Beispiel in einem anderen Tab. Sehen Sie noch einmal nach, was gesendet wird.",
+        "failed": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
+        "forbidden": "Sie dürfen dieses Dokument hier nicht schreiben.",
+        "full_busy": "Gerade werden Entwürfe für andere erstellt. Versuchen Sie es in ein paar Minuten noch einmal.",
+        "full_files": "Mehr als {{max}} Dateien passen nicht in einen Entwurf.",
+        "full_open": "Sie haben schon {{max}} Entwürfe. Speichern oder verwerfen Sie zuerst einen.",
+        "full_running": "Ein anderer Entwurf von Ihnen wird gerade erstellt. Warten Sie, bis er fertig ist.",
+        "full_sent_bytes": "{{name}} passt nicht mehr dazu: PDF und Bilder dürfen zusammen {{max}} MB haben.",
+        "full_total": "Gerade liegen zu viele Entwürfe auf dem Server. Versuchen Sie es später noch einmal.",
+        "gone": "Diesen Entwurf gibt es nicht mehr. Entwürfe werden nach spätestens 24 Stunden gelöscht.",
+        "goneSubject": "Den Prozess, den Schritt oder das Dokument gibt es in dieser Version nicht mehr.",
+        "off": "Entwürfe mit KI wurden inzwischen ausgeschaltet.",
+        "pdf_damaged": "{{name}} ist beschädigt oder nicht vollständig.",
+        "pdf_encrypted": "{{name}} ist geschützt. Speichern Sie die PDF-Datei ohne Schutz oder drucken Sie sie als neue PDF-Datei.",
+        "picture_animated": "{{name}} ist ein bewegtes Bild. Nehmen Sie ein einzelnes Bild.",
+        "picture_broken": "{{name}} lässt sich nicht lesen. Speichern Sie das Bild neu, zum Beispiel als PNG.",
+        "picture_dimensions": "{{name}} ist zu groß. Schneiden Sie den Ausschnitt zu, um den es geht.",
+        "session": "Ihre Sitzung ist beendet. Melden Sie sich in einem neuen Tab wieder an und versuchen Sie es dann noch einmal.",
+        "tooLarge": "{{name}} ist zu groß. Erlaubt sind {{max}} MB.",
+        "type": "{{name}}: Das ist keine Word-, PDF-, PNG-, JPEG- oder WebP-Datei.",
+        "word": "{{name}}: {{why}}"
+      },
+      "failed": {
+        "budget_draft": "Die Dateien sind zusammen zu lang für einen Entwurf. Nehmen Sie eine heraus oder teilen Sie sie auf.",
+        "budget_draft_month": "Dafür reicht die Monatsgrenze der Entwürfe nicht mehr.",
+        "budget_month": "Dafür reicht die Monatsgrenze der KI-Funktionen nicht mehr.",
+        "disabled": "Entwürfe mit KI wurden inzwischen ausgeschaltet.",
+        "files_refused": "Der Anbieter kann eine Datei nicht lesen: Sie ist geschützt, beschädigt oder zu lang. Speichern Sie sie neu oder teilen Sie sie auf.",
+        "interrupted": "Der Server wurde neu gestartet. Versuchen Sie es noch einmal.",
+        "invalid_response": "Die Antwort der KI war nicht brauchbar. Versuchen Sie es noch einmal.",
+        "label": "Es ist kein Entwurf entstanden.",
+        "max_tokens": "Der Text wäre zu lang geworden. Teilen Sie das Thema auf mehrere Dokumente auf.",
+        "provider": "Der Anbieter hat nicht geantwortet. Versuchen Sie es später noch einmal.",
+        "refusal": "Die KI hat diese Anfrage abgelehnt. Prüfen Sie die Dateien und den Hinweis."
+      },
+      "files": {
+        "choose": "Dateien wählen …",
+        "help": "Bis zu {{count}} Dateien: Word, PDF, PNG, JPEG oder WebP. PDF und Bilder zusammen bis {{max}} MB, eine Word-Datei bis {{word}} MB.",
+        "lost": "Nicht alles aus dieser Datei kommt mit: {{list}}.",
+        "optional": "Ohne Datei richtet sich die Überarbeitung nur nach dem Modell.",
+        "pages": "Eine lange PDF-Datei kann die Grenze je Entwurf überschreiten: etwa 50 dichte Seiten oder 120 Folien passen hinein.",
+        "remove": "{{name}} entfernen",
+        "title": "Dateien",
+        "type": {
+          "pdf": "PDF",
+          "picture": "Bild",
+          "word": "Word"
+        },
+        "uploading": "{{name}} wird gelesen …"
+      },
+      "fromFiles": "Aus Dateien entwerfen lassen",
+      "list": {
+        "discard": "Verwerfen",
+        "discardNamed": "Entwurf verwerfen: {{name}}",
+        "help": "Nur Sie sehen sie. Nach spätestens 24 Stunden löscht der Server sie. Was Sie schon geändert haben, bleibt in diesem Browser.",
+        "in": "in {{ref}}",
+        "open": "Öffnen",
+        "openNamed": "Entwurf öffnen: {{name}}",
+        "state": {
+          "browser": "nur noch in diesem Browser",
+          "failed": "nicht entstanden",
+          "open": "noch nicht gesendet",
+          "ready": "fertig",
+          "running": "wird erstellt"
+        },
+        "title": "Ihre Entwürfe"
+      },
+      "mark": "Mit KI entworfen",
+      "needs": {
+        "confirm": "Bestätigen Sie, was gesendet wird",
+        "file": "Laden Sie mindestens eine Datei hoch",
+        "place": "Wählen Sie zuerst, worum es geht",
+        "uploading": "Eine Datei wird noch gelesen"
+      },
+      "newDraft": "Neuen Entwurf beginnen",
+      "notHere": "Entwürfe mit KI gibt es auf main und in einem Szenario, nicht in einem Vorschlag oder einem früheren Stand.",
+      "note": {
+        "example": "Nur Lagerware, keine Dienstleistungen.",
+        "help": "Freiwillig: worauf es ankommt oder was wegbleiben soll.",
+        "title": "Hinweis an die KI"
+      },
+      "notice": {
+        "changes": "was sich daran seit der Freigabe geändert hat",
+        "confirm": "Die Dateien und der Hinweis enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
+        "count": "Schon das Zählen der Tokens sendet diese Inhalte.",
+        "element": "das System oder die Schnittstelle mit Name und Beschreibung",
+        "files": "die Dateien oben mit ihren Namen",
+        "filesTicked": "die Dateien oben mit ihren Namen, von den Bildern nur die angehakten",
+        "guide": "Mehr dazu in der Anleitung",
+        "kept": "Anthropic bewahrt Anfragen eine Zeit lang selbst auf.",
+        "leftOut": "Nicht gesendet wird:",
+        "note": "Ihr Hinweis",
+        "pdf": "eine PDF-Datei immer ganz, mit allen Bildern darin",
+        "process": "der Prozess mit seinen Schritten, Rollen, Systemen und Daten",
+        "text": "der jetzige Text des Dokuments mit den Beschreibungen seiner Bilder",
+        "title": "Was an Anthropic gesendet wird"
+      },
+      "off": "Entwürfe mit KI sind hier nicht eingeschaltet. Sie können Dokumente weiter selbst schreiben.",
+      "panel": {
+        "changes": "Änderungen",
+        "contradictions": "Widersprüche zum Modell",
+        "contradictionsHelp": "So sieht es die KI. Klären Sie, wer recht hat: die Datei oder das Modell.",
+        "discard": "Entwurf verwerfen",
+        "insert": "Einfügen",
+        "insertHint": "Ein Bild kommt dorthin, wo der Cursor im Text steht.",
+        "insertNamed": "Bild {{number}} einfügen",
+        "intro": "Prüfen Sie den Text, bevor Sie ihn speichern: Zahlen, Transaktionscodes, Namen von Feldern. Die KI kann sich irren.",
+        "model": "Im Modell steht",
+        "names": "Suchen Sie nach Namen von Personen und nehmen Sie sie heraus.",
+        "noOpen": "Im Text steht kein offener Punkt.",
+        "picturesGone": "Die Dateien des Entwurfs sind gelöscht. Bilder daraus lassen sich nicht mehr speichern: Nehmen Sie sie aus dem Text oder fügen Sie sie neu ein.",
+        "presentText": "Jetziger Text",
+        "says": "Dort steht",
+        "source": "Quelle",
+        "title": "Entwurf der KI",
+        "unplaced": "Bilder, die der Text nicht zeigt"
+      },
+      "pictures": {
+        "help": "Angehakte Bilder gehen an die KI, und der Entwurf darf sie zeigen. Nehmen Sie Bilder heraus, auf denen Namen oder Kundendaten stehen: Sie werden nicht gesendet.",
+        "notSent": "zu groß oder zu viele für die KI, lässt sich aber einfügen",
+        "of": "Bild {{number}} aus {{file}}",
+        "pdf": "Eine PDF-Datei geht immer ganz an die KI, mit allen Bildern darin. Stehen darauf Namen oder Kundendaten, nehmen Sie die Datei heraus. Der Entwurf kann Bilder aus einer PDF-Datei nicht zeigen: Laden Sie dafür einen Screenshot hoch.",
+        "title": "Bilder für den Entwurf"
+      },
+      "revise": "Mit KI überarbeiten",
+      "running": {
+        "help": "Das kann einige Minuten dauern. Sie können die Seite verlassen: Der Entwurf wartet unter „Ihre Entwürfe“ auf Sie.",
+        "stop": "Abbrechen",
+        "title": "Entwurf wird erstellt …"
+      },
+      "start": "Entwurf erstellen",
+      "starting": "Wird gesendet …",
+      "subtitle": "Die KI schreibt aus Ihren Dateien einen Entwurf. Sie prüfen, korrigieren und speichern ihn. Vorher ändert sich nichts.",
+      "subtitleRevise": "Die KI überarbeitet den Text nach dem heutigen Stand des Modells und nach Ihren Dateien. Sie prüfen, korrigieren und speichern ihn. Vorher ändert sich nichts.",
+      "title": "Mit KI entwerfen",
+      "titleRevise": "{{name}} mit KI überarbeiten"
     },
     "approval": {
       "approved": "Freigegeben von {{person}} am {{date}}",
@@ -2199,6 +2366,8 @@
       "done": "Erledigt",
       "loading": "Text wird geladen …",
       "newTab": "(öffnet in neuem Tab)",
+      "notLoaded": "Ein Teil von C4visual wurde nicht geladen. Deshalb steht der Text hier so, wie er geschrieben ist.",
+      "notLoadedRetry": "Versuchen Sie es noch einmal. Bleibt es dabei, laden Sie die Seite neu.",
       "open": "Offen",
       "table": "Tabelle"
     },
@@ -2304,6 +2473,10 @@
       "noRows": "In der Tabelle dieses Testfalls ist noch kein Schritt eingetragen.",
       "noTable": "Diesem Testfall fehlt noch die Tabelle mit den Schritten und dem erwarteten Ergebnis.",
       "notAllowed": "Sie können hier keine Dokumente schreiben. Dokumente einer Abteilung schreiben ihre Key-User, Dokumente zu Systemen die Experten, auf main, in einem Szenario oder in einem eigenen offenen Vorschlag.",
+      "openPointsIn_one": "{{count}} Punkt ist noch offen, in {{names}}.",
+      "openPointsIn_other": "{{count}} Punkte sind noch offen, in {{names}}.",
+      "openPoints_one": "{{count}} Punkt ist noch offen.",
+      "openPoints_other": "{{count}} Punkte sind noch offen.",
       "picture": {
         "apply": "Übernehmen",
         "describe": "Bild beschreiben",
@@ -2328,6 +2501,7 @@
         "title": "Bild einfügen",
         "uploading": "Wird eingefügt …"
       },
+      "quoted": "„{{name}}“",
       "reason": {
         "changed": "Erst entscheiden, welcher Text gilt",
         "ended": "Hier nicht mehr möglich",
@@ -2347,6 +2521,7 @@
       "save": {
         "approved": "Freigegeben",
         "approvedText": "Die Änderung gilt jetzt in {{ref}}. Vorschlag #{{number}} hält fest, dass Sie sie geschrieben und freigegeben haben.",
+        "draftPictures": "Die Bilder des Entwurfs sind auf dem Server gelöscht. Nehmen Sie sie aus dem Text oder fügen Sie sie neu ein, und speichern Sie dann.",
         "helpAppend": "Der Text und die Angaben kommen als weiterer Stand in diesen Vorschlag.",
         "helpApprove": "Als Key-User von {{department}} können Sie den Text gleich freigeben oder ihn als Vorschlag jemand anderem zeigen.",
         "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
@@ -2366,12 +2541,14 @@
           "failed": "Das Freigeben hat nicht geklappt. Öffnen Sie den Vorschlag und versuchen Sie es dort noch einmal.",
           "moved": "{{ref}} hat sich gerade geändert. Sehen Sie sich den Vorschlag auf dem neuen Stand an und geben Sie ihn dort frei.",
           "rights": "Ihre Rechte haben sich geändert. Jemand anderes muss ihn freigeben.",
+          "targetGone": "Ihr Text ist als Vorschlag #{{number}} gespeichert. {{ref}} gibt es inzwischen nicht mehr, deshalb lässt er sich nicht freigeben.",
           "unknown": "Beim Freigeben ist etwas schiefgegangen. Ob der Text schon gilt, zeigt die Seite des Vorschlags #{{number}}."
         },
         "title": "Dokument speichern",
         "titleHint": "So steht die Änderung in der Prüfung und in der Versionsgeschichte. Höchstens {{max}} Zeichen."
       },
       "saveButton": "Speichern …",
+      "savedAsWritten": "Ein Teil von C4visual wurde nicht geladen. Der Text wird so gespeichert, wie er hier steht. Offene Punkte darin sind nicht gezählt.",
       "sessionEnded": "Ihr Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
       "subtitle": "Schreiben wie in einer Textverarbeitung. Bilder fügen Sie direkt aus der Zwischenablage ein.",
       "template": {
@@ -6044,7 +6221,42 @@
       "unresolved": "Die Übermittlung konnte nicht bestätigt werden. Die IT muss diesen Versuch prüfen. Ein erfolgreicher Versand ist nicht bestätigt."
     },
     "dataNotice": {
-      "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten sowie, falls vorhanden, das Projektbriefing, der Schwerpunkt Ihrer Einladung und bei einem Interview zu einem Prozess dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden an Anthropic, noch keine Antworten oder Notizen."
+      "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten sowie, falls vorhanden, das Projektbriefing, der Schwerpunkt Ihrer Einladung und bei einem Interview zu einem Prozess dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden und bei einem Interview zu Anleitungen deren vollständige Texte an Anthropic, noch keine Antworten oder Notizen."
+    },
+    "documents": {
+      "action": "Prozess daraus entwerfen",
+      "changed": "Eine der Anleitungen wurde inzwischen geändert oder einem Prozess zugeordnet. Wählen Sie erneut aus.",
+      "choose": "Anleitungen und Testfälle ohne Prozess",
+      "chooseAgain": "Auf der Seite „Anleitungen“ neu auswählen",
+      "chosen": "{{count}} von höchstens {{max}} ausgewählt · {{size}} von {{maxSize}} KB Text",
+      "department": "Abteilung",
+      "description": "Der Assistent liest die gewählten Texte, entwirft den Prozess, den sie beschreiben, und fragt nur nach dem, was sie offen lassen. Die Texte ändern sich nicht. Am Ende steht ein Vorschlag, den ein Experte prüft.",
+      "disabled": "Die Administration hat „Prozesse aus Anleitungen entwerfen“ ausgeschaltet.",
+      "elsewhere": "Liegt in einem anderen System, der Text fehlt hier.",
+      "loadFailed": "Die Texte konnten nicht geladen werden.",
+      "noText": "Der Text fehlt oder ist nicht lesbar.",
+      "notSent": "Bis hierhin geht nichts an Anthropic. Was gesendet wird, steht auf der Seite des Interviews, bevor es beginnt.",
+      "openInterview": "Sie haben in dieser Abteilung schon ein offenes Interview. Schließen Sie es ab, bevor Sie eines zu diesen Anleitungen beginnen.",
+      "openLink": "Zum offenen Interview",
+      "place": {
+        "none": "„{{document}}“ bleibt ohne Prozess",
+        "process": "„{{document}}“ gehört zum Prozess „{{process}}“",
+        "step": "„{{document}}“ gehört zum Schritt „{{step}}“ in „{{process}}“"
+      },
+      "places": "Anleitungen",
+      "point": {
+        "document_gone": "Die Anleitung „{{document}}“ gibt es im Hauptstand nicht mehr. Sie wird keinem Prozess zugeordnet.",
+        "process_gone": "Den Prozess „{{process}}“ gibt es im Entwurf nicht mehr. Die Anleitung „{{document}}“ gehört nicht mehr dazu.",
+        "step_gone": "Den Schritt „{{step}}“ in „{{process}}“ gibt es im Entwurf nicht mehr. Die Anleitung „{{document}}“ gehört nicht mehr dazu.",
+        "text_changed": "Die Anleitung „{{document}}“ wurde seit Beginn des Interviews geändert. Das Gespräch beruht auf dem früheren Text."
+      },
+      "size": "{{size}} KB",
+      "sizeSmall": "unter 1",
+      "title": "Prozess aus Anleitungen entwerfen",
+      "toInterview": "Weiter zum Interview",
+      "toInvitation": "Weiter zur Einladung",
+      "tooLong": "Die Texte sind zusammen zu lang. Wählen Sie weniger aus, gekürzt wird nichts.",
+      "tooMany": "Wählen Sie höchstens {{max}} aus."
     },
     "evidence": {
       "approximate": "Datenübergaben bitte mit der IT prüfen",
@@ -6122,6 +6334,12 @@
       "created": "Einladung für {{name}} in {{department}} erstellt.",
       "department": "Abteilung",
       "departmentRule": "Nur Abteilungen des Hauptstands (main) lassen sich einladen. Eine neue Abteilung kommt über die Rollen-Zuordnung, den Tabellen-Import, den Editor oder git dorthin.",
+      "documentsAllGone": "Die gewählten Anleitungen gibt es im Hauptstand nicht mehr. Die Einladung gilt der ganzen Abteilung, oder Sie wählen einen Prozess.",
+      "documentsHint": "Der Assistent liest ihre Texte und entwirft daraus den Prozess. Die Texte gehen vollständig an Anthropic. Stehen in den Texten Namen, gehen sie mit.",
+      "documentsLabel": "Anleitungen",
+      "documentsLine_one": "Interview zu {{count}} Anleitung",
+      "documentsLine_other": "Interview zu {{count}} Anleitungen",
+      "documentsSomeGone": "Nicht alle gewählten Anleitungen gibt es im Hauptstand noch. Die Einladung gilt den genannten.",
       "emailHint": "Für eine Person, die sich noch nicht angemeldet hat. Die Einladung wartet auf diese Adresse und beginnt mit ihrer ersten Anmeldung über die Firmenanmeldung.",
       "emailInvalid": "Geben Sie eine gültige E-Mail-Adresse ein und wählen Sie eine bestehende Abteilung.",
       "emailLabel": "E-Mail-Adresse der Firmenanmeldung",
@@ -6215,6 +6433,12 @@
       "continue": "Fortsetzen",
       "conversation": "Gespräch zum Vorschlag",
       "department": "Abteilung",
+      "documentGone": "Eine Anleitung, die es nicht mehr gibt",
+      "documentUnreadable": "Wird nicht gelesen: Die Anleitung gibt es nicht mehr, ihr Text fehlt oder sie gehört inzwischen zu einem Prozess.",
+      "documentsHint": "Zuerst sagt er, welchen Ablauf die Texte beschreiben. Nach Ihrer ersten Antwort entwirft er ihn und fragt nur nach dem, was offen bleibt.",
+      "documentsLeaveOut": "Nehmen Sie das Häkchen weg, wenn der Assistent eine Anleitung nicht lesen soll.",
+      "documentsTitle": "Diese Anleitungen liest der Assistent",
+      "documentsTooLong": "Die Texte sind seit der Einladung gewachsen und zusammen zu lang ({{size}} von {{maxSize}} KB). Lassen Sie eine Anleitung weg, gekürzt wird nichts.",
       "draft": "Zusammenfassung des Entwurfs",
       "empty": "Sie haben noch keine Interviews.",
       "ended": "Dieses Interview ist beendet. Gespräch und Entwurf sind hier nicht mehr zugänglich.",
@@ -6237,6 +6461,7 @@
       "noticeChanged": "Der Datenhinweis hat sich geändert. Lesen Sie den aktuellen Hinweis, bevor Sie erneut beginnen.",
       "noticeConfirm": "Ohne Ihre Bestätigung kommt nichts ins Architekturmodell: Erst wenn Sie den Entwurf bestätigen, wird er ein Vorschlag, und die IT prüft ihn, bevor er übernommen wird.",
       "noticeContext": "ein Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten",
+      "noticeDocuments": "bei einem Interview zu Anleitungen: die vollständigen Texte der ausgewählten Anleitungen, Bilder nur mit ihrer Beschreibung. Sie gehen mit jeder Antwort erneut an Anthropic. Stehen in den Texten Namen, gehen sie mit.",
       "noticeProcess": "bei einem Interview zu einem Prozess: dieser Prozess vollständig, mit seinen Schritten, Lanes, Systemen und Daten, seinem Platz im Wertstrom, seinen Vorgängern und Nachfolgern, offenen Übergabehinweisen und Befunden",
       "noticeTitle": "Bevor Sie beginnen",
       "open": "Interview öffnen",
@@ -6258,7 +6483,7 @@
       "replyFailed": "Die Antwort konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
       "replyHint": "Ihre Antwort beendet die Rückfrage. Die IT kann den Vorschlag anschließend weiter prüfen.",
       "replyOnly": "Sie können hier lesen und antworten. Dateiänderungen übernimmt die IT. Das Interview wird dadurch nicht wieder geöffnet.",
-      "retention": "Eine nicht begonnene Einladung läuft nach {{invite}} Tagen ab. Ist der Vorschlag abgeschlossen, werden Gespräch und Entwurf nach {{closed}} Tagen gelöscht.",
+      "retention": "Eine nicht begonnene Einladung läuft nach {{invite}} Tagen ab. Ist der Vorschlag abgeschlossen, wird das Gespräch nach {{closed}} Tagen gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Beides sehen Sie vor dem Senden.",
       "retentionHeading": "Wie lange Daten aufbewahrt werden",
       "retentionTitle": "Datenhinweis und Aufbewahrung",
       "saved": "Gespeichert",
@@ -6997,9 +7222,11 @@
         "conflict": "Er steht im Konflikt mit {{target}}. Aktualisieren Sie ihn zuerst.",
         "errors": "Er brächte neue Fehler in das Modell.",
         "failed": "Das hat nicht geklappt. Versuchen Sie es auf seiner Seite noch einmal.",
+        "forbidden": "Dafür fehlen Ihnen die Rechte.",
         "mixed": "Er enthält mehr als Dokumente. Übernehmen Sie ihn auf seiner Seite.",
         "nothing": "{{target}} enthält ihn schon.",
-        "targetChanged": "{{target}} wird gerade von anderen geändert. Versuchen Sie es noch einmal."
+        "targetChanged": "{{target}} wird gerade von anderen geändert. Versuchen Sie es noch einmal.",
+        "targetGone": "{{target}} gibt es nicht mehr."
       },
       "refused": "Offen geblieben:",
       "take_one": "{{count}} Vorschlag übernehmen",
@@ -7028,9 +7255,9 @@
       "title": "Aus dem Interview",
       "transcript": "Interview-Transkript (nur lesen)",
       "transcriptState": {
-        "pruned": "Das Transkript wurde gelöscht. Die verifizierten Architektur-Belege bleiben erhalten.",
+        "pruned": "Das Gespräch wurde gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.",
         "restricted": "Sie haben keinen Zugriff auf dieses private Transkript.",
-        "retention_ended": "Die Aufbewahrungsfrist des Transkripts ist abgelaufen."
+        "retention_ended": "Die Aufbewahrungsfrist des Gesprächs ist abgelaufen."
       },
       "truncated": "Der Text ist hier gekürzt.",
       "unavailable": "Diese Interview-Details sind nicht mehr zugänglich."
@@ -8552,6 +8779,92 @@
       "label": "Design",
       "light": "Helles Design",
       "system": "Systemeinstellung"
+    }
+  },
+  "testCases": {
+    "branchTo": "weiter zu „{{to}}“",
+    "branchUnnamed": "Zweig ohne Namen",
+    "discard": {
+      "action": "Vorschläge verwerfen",
+      "help": "Die Vorschläge und Ihre Korrekturen werden gelöscht. Danach können Sie sich neue machen lassen.",
+      "title": "Vorschläge verwerfen?"
+    },
+    "failed": {
+      "budget_draft": "Der Prozess und seine Texte sind zusammen zu lang für einen Entwurf. Ihre Administration kann die Grenze erhöhen.",
+      "max_tokens": "Es wären zu viele Testfälle geworden. Versuchen Sie es noch einmal.",
+      "refusal": "Die KI hat diese Anfrage abgelehnt. Prüfen Sie, was in den Texten steht."
+    },
+    "kind": {
+      "branch": "Zweig",
+      "exception": "Ausnahme",
+      "normal": "Normalfall"
+    },
+    "notice": {
+      "confirm": "Diese Texte enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
+      "document": "der Text von „{{name}}“",
+      "missing": {
+        "elsewhere": "liegt in einem anderen System",
+        "size": "zu lang, die Texte zusammen passen nicht hinein",
+        "unreadable": "nicht lesbar"
+      },
+      "process": "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
+      "text": "Text von „{{name}}“"
+    },
+    "open": "Offen: {{question}}",
+    "openResult": "erwartetes Ergebnis klären",
+    "page": {
+      "action": "Testfälle entwerfen",
+      "noSteps": "Dieser Prozess hat noch keine Schritte. Zeichnen oder beschreiben Sie ihn zuerst.",
+      "notAllowed": "Sie können hier keine Testfälle entwerfen. Das tun die Key-User der Abteilung und die Experten, auf main oder in einem Szenario.",
+      "off": "Entwürfe mit KI sind ausgeschaltet.",
+      "subtitle": "Die KI schlägt Testfälle vor. Sie wählen aus, korrigieren und speichern.",
+      "title": "Testfälle entwerfen: {{process}}"
+    },
+    "pick": {
+      "all": "Alle auswählen",
+      "editNone": "Testfälle bearbeiten",
+      "edit_one": "{{count}} Testfall bearbeiten",
+      "edit_other": "{{count}} Testfälle bearbeiten",
+      "help": "Wählen Sie aus, was Sie behalten. Den Text korrigieren Sie im nächsten Schritt.",
+      "none": "Die KI hat keinen weiteren Testfall vorgeschlagen.",
+      "openResults_one": "{{count}} Ergebnis offen",
+      "openResults_other": "{{count}} Ergebnisse offen",
+      "sources": "Ergebnisse aus: {{names}}",
+      "title": "Vorgeschlagene Testfälle",
+      "way": "Weg: {{way}}"
+    },
+    "run": {
+      "changed": "Der Prozess wurde inzwischen geändert. Lesen Sie noch einmal, was gesendet wird.",
+      "failed": "Es sind keine Testfälle entstanden.",
+      "help": "Das kann einige Minuten dauern. Sie können die Seite verlassen: Die Vorschläge warten hier bis zu 24 Stunden auf Sie.",
+      "needs": "Bestätigen Sie, was gesendet wird",
+      "others": "Vorschläge warten auf Sie auch zu:",
+      "running": "Testfälle werden entworfen …",
+      "start": "Testfälle vorschlagen lassen"
+    },
+    "state": {
+      "covered": "Jeder Schritt hat einen Testfall.",
+      "help": "Das sagt C4visual aus den Zuordnungen der Testfälle, ohne KI.",
+      "step": "{{step}} ({{branch}})",
+      "title": "Was noch offen ist",
+      "unchecked": "Nicht geprüft: {{branches}}. Diese Zweige haben keinen eigenen Schritt.",
+      "unknown": "Die Zweige sind nicht bekannt, weil sich das Diagramm nicht lesen lässt.",
+      "untested": "Ohne Testfall: {{open}} von {{steps}} Schritten",
+      "whole": "Für den ganzen Prozess: {{names}}. Das zählt nicht für einzelne Schritte."
+    },
+    "write": {
+      "back": "Zurück zur Auswahl",
+      "cases": "Ausgewählte Testfälle",
+      "intro": "Prüfen Sie jeden Text, bevor Sie ihn speichern: Zahlen, Transaktionscodes, Namen von Feldern. Die KI kann sich irren.",
+      "missingName": "Geben Sie jedem Testfall einen Namen",
+      "missingText": "Ein Testfall hat keinen Text",
+      "remove": "Entfernen",
+      "save": "Speichern …",
+      "sources": "Woher die Ergebnisse kommen",
+      "sourcesNone": "Kein Ergebnis kommt aus einem Text. Alle sind offen.",
+      "title_one": "{{count}} Testfall für „{{process}}“",
+      "title_other": "{{count}} Testfälle für „{{process}}“",
+      "unnamed": "Ohne Namen"
     }
   },
   "time": {

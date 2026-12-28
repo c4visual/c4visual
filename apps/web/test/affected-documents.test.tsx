@@ -12,6 +12,7 @@ import {
   affectedRows,
   parseAffectedDocumentsSearch,
   testCasesText,
+  untestedStepsText,
 } from "../src/features/documents/affected-documents";
 import { createI18n } from "../src/i18n";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
@@ -177,7 +178,7 @@ const PROPOSAL_REFS: RefInfo[] = [
 
 async function open(
   url: string,
-  options: { answer?: AffectedDocumentsResponse; audience?: "expert" } = {},
+  options: { answer?: AffectedDocumentsResponse; audience?: "expert"; aiDrafts?: true } = {},
 ) {
   const asked: string[] = [];
   const list = { fails: false };
@@ -186,6 +187,9 @@ async function open(
     session: session({
       role: options.audience === undefined ? "keyuser" : "expert",
       departments: ["org:einkauf"],
+      ...(options.aiDrafts === undefined
+        ? {}
+        : { aiUses: { documentDrafts: true, processDrafts: false } }),
     }),
     workspace: { result, files, commit: COMMIT, documents: texts },
     ...(url.includes("proposal") ? { refs: PROPOSAL_REFS } : {}),
@@ -298,7 +302,20 @@ describe("the page", () => {
     expect(processes.getAllByRole("row").map((row) => row.textContent)).toEqual([
       "ProzessAbteilungÄnderungTestfälleStatus",
       "EinlagernLagerNeukein Testfallohne Status",
-      "Purchase-to-PayEinkaufGeändert1 Testfall, noch nicht fertigAbgestimmt",
+      "Purchase-to-PayEinkaufGeändert1 Testfall, noch nicht fertig1 Schritt ohne TestfallAbgestimmt",
+    ]);
+  });
+
+  test("„Testfälle entwerfen“ stands beside the processes of the own department once it is switched on", async () => {
+    await open(PAGE, { aiDrafts: true });
+    await loaded();
+    const links = screen.getAllByRole("link", { name: /^Testfälle entwerfen/ });
+    // Not beside „Einlagern“, which another department answers for.
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      [
+        "Testfälle entwerfen: Purchase-to-Pay",
+        `/r/${encodeURIComponent(SCENARIO)}/instructions/test-cases?process=process%3Ap2p`,
+      ],
     ]);
   });
 
@@ -505,5 +522,30 @@ describe("the rules", () => {
     expect(words("ready", "ready")).toBe("2 Testfälle, alle fertig");
     // What is kept elsewhere cannot be judged, so it is not ready.
     expect(words("ready", "elsewhere")).toBe("2 Testfälle, davon 1 fertig");
+  });
+
+  test("steps without a test case are told only where the process has one", () => {
+    const t = createI18n("de").t as unknown as Parameters<typeof testCasesText>[0];
+    const [none, some] = ANSWER.processes as [
+      AffectedDocumentsResponse["processes"][number],
+      AffectedDocumentsResponse["processes"][number],
+    ];
+    expect(untestedStepsText(t, result, none)).toBeUndefined();
+    expect(untestedStepsText(t, result, some)).toBe("1 Schritt ohne Testfall");
+    // Every step has one: nothing to say.
+    const covered = {
+      ...result,
+      model: {
+        ...result.model,
+        elements: {
+          ...result.model.elements,
+          "document:einkauf.bestellen": {
+            ...result.model.elements["document:einkauf.bestellen"],
+            documentKind: "test_case" as const,
+          },
+        },
+      } as typeof result.model,
+    };
+    expect(untestedStepsText(t, covered, some)).toBeUndefined();
   });
 });

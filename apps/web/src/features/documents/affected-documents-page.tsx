@@ -24,8 +24,9 @@ import { proposalQuery } from "../proposals/queries";
 import { useRefCompare } from "../scenarios/change-overlay";
 import { ComparePicker, comparisonProblem } from "../scenarios/comparison-panel";
 import { type Comparison, FORK_CHOICE } from "../scenarios/scenarios";
+import { TestCasesLink } from "../test-cases/test-cases-link";
 import { type Compiled, useCompiled } from "../views/compiled";
-import { dslPath, enumLabel, nameOf, usePlainT } from "../views/text";
+import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, type ChipTone, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import {
@@ -43,7 +44,9 @@ import {
   stateHelp,
   stateText,
   testCasesText,
+  untestedStepsText,
 } from "./affected-documents";
+import { AiReviseLink } from "./ai-draft-links";
 import { CompareDialog } from "./compare-dialog";
 import { affectedDocumentsQuery, documentTextQuery } from "./queries";
 
@@ -485,6 +488,13 @@ function DocumentRow(props: {
         {audience === "expert" && document !== undefined && (
           <span className="block font-mono text-text-muted text-xs">{document.document}</span>
         )}
+        {document !== undefined && row.state !== undefined && (
+          <AiReviseRow
+            currentRef={currentRef}
+            compiled={props.compiled}
+            document={document.document}
+          />
+        )}
         {props.narrow && (
           <div className="mt-1.5 flex flex-col items-start gap-1.5">
             {row.state !== undefined && state}
@@ -521,6 +531,21 @@ function DocumentRow(props: {
         {row.kind === undefined ? "" : enumLabel(pt, "documentKind", row.kind)}
       </td>
     </tr>
+  );
+}
+
+/** „Mit KI überarbeiten“ of a row whose document has a text here. */
+function AiReviseRow(props: {
+  readonly currentRef: string;
+  readonly compiled: Compiled;
+  readonly document: string;
+}) {
+  const found = findElement(props.compiled.model, props.document);
+  if (found?.kind !== "document") return null;
+  return (
+    <span className="mt-1 block empty:hidden">
+      <AiReviseLink currentRef={props.currentRef} document={found} inline />
+    </span>
   );
 }
 
@@ -619,7 +644,15 @@ function Processes(props: {
     const { compare } = new Intl.Collator(i18n.language, { numeric: true });
     return props.processes.toSorted((a, b) => compare(a.name, b.name));
   }, [props.processes, i18n.language]);
-  if (processes.length === 0) return null;
+  const rows = useMemo(
+    () =>
+      processes.map((process) => ({
+        process,
+        untested: untestedStepsText(pt, props.compiled, process),
+      })),
+    [processes, pt, props.compiled],
+  );
+  if (rows.length === 0) return null;
   const title = t("documents.affected.processes.title");
   return (
     <Panel
@@ -649,7 +682,7 @@ function Processes(props: {
             </tr>
           </thead>
           <tbody>
-            {processes.map((process) => (
+            {rows.map(({ process, untested }) => (
               <tr
                 key={process.process}
                 data-affected-process={process.process}
@@ -671,7 +704,21 @@ function Processes(props: {
                 <td className={cn(CELL, MIDDLE)}>
                   {t(`documents.affected.processes.${process.change}`)}
                 </td>
-                <td className={cn(CELL, MIDDLE)}>{testCasesText(pt, process)}</td>
+                <td className={cn(CELL, MIDDLE)}>
+                  {testCasesText(pt, process)}
+                  {untested !== undefined && (
+                    <span className="block text-text-muted" data-untested-steps="">
+                      {untested}
+                    </span>
+                  )}
+                  <TestCasesLink
+                    currentRef={props.currentRef}
+                    compiled={props.compiled}
+                    process={process.process}
+                    named
+                    className="block"
+                  />
+                </td>
                 <td className={cn(CELL, LAST)}>{reviewStatusText(t, process.reviewStatus)}</td>
               </tr>
             ))}
