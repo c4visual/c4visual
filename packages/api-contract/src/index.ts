@@ -579,7 +579,6 @@ export {
   KnowledgeJobReason,
   KnowledgeJobStatus,
 } from "./knowledge-container";
-export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   DICTIONARY_EXAMPLES,
   DICTIONARY_HITS,
@@ -601,6 +600,7 @@ export {
   DictionaryTableResponse,
   DictionaryUnread,
 } from "./knowledge-dictionary";
+export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,
   FileJobParameters,
