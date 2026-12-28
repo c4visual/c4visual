@@ -73,7 +73,7 @@ test("the headers of the import's sheet are read, the others are named and nothi
   ]);
 });
 
-test("rows of one table may stand apart, and the same name in another schema or database is another table", async () => {
+test("rows of one table may stand apart, a table comes with its last one, and the same name in another schema or database is another table", async () => {
   const [part] = await read(
     csv(
       "Datenbank;Schema;Tabelle;Spalte",
@@ -91,9 +91,9 @@ test("rows of one table may stand apart, and the same name in another schema or 
       columns.map(({ name }) => name).join(),
     ]),
   ).toEqual([
-    ["D1.S.T", "A,B"],
     ["D2.S.T", "A"],
     ["D1.R.T", "A"],
+    ["D1.S.T", "A,B"],
     ["D1.S.t", "A"],
   ]);
 });
