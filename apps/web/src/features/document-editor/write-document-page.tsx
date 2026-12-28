@@ -547,6 +547,8 @@ function Writer(
     ...commitWorkspaceQuery(compiled.commit),
     enabled: document === undefined,
   });
+  // The note stays while it asks again, and the focus with its button.
+  const [askedAgain, setAskedAgain] = useState(false);
   /** Where the new document goes, also beside those that wait in open proposals. */
   const placeOfNew = async () => {
     if (value.place === "" || files.data === undefined) return undefined;
@@ -729,6 +731,10 @@ function Writer(
   return (
     <>
       {props.header(buttons("write-reason"))}
+      {/* The button that was pressed is off now: said, not only shown. */}
+      <p role="status" className="sr-only">
+        {same !== undefined && reason === "documents.write.reason.unchanged" ? t(reason) : ""}
+      </p>
       <div className="flex flex-col gap-4">
         {held.ended && dirty && <SessionEndedNote text={t("documents.write.sessionEnded")} />}
         <WrittenFromNote report={origin.report} />
@@ -760,10 +766,15 @@ function Writer(
             {t("documents.write.ended.copy")}
           </Note>
         )}
-        {waits && files.isError && (
+        {waits && (files.isError || askedAgain) && (
           <Note
             action={
-              <Button disabled={files.isFetching} onClick={() => void files.refetch()}>
+              <Button
+                onClick={() => {
+                  setAskedAgain(true);
+                  void files.refetch();
+                }}
+              >
                 {t("edit.panel.retry")}
               </Button>
             }

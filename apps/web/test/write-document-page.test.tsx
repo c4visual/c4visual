@@ -328,12 +328,12 @@ describe("a new document", () => {
     );
     await pasteInto(user, await screen.findByRole("textbox", { name: "Name" }), "Ware scannen");
     await write(user, "Neu\n");
-    expect(await screen.findByText("Der Server hat nicht geantwortet.")).toBeDefined();
+    expect(await screen.findByText("Die Liste der Dateien ließ sich nicht laden.")).toBeDefined();
     expect(saveButton().disabled).toBe(true);
     fails = false;
     await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
     await waitFor(() => expect(saveButton().disabled).toBe(false));
-    expect(screen.queryByText("Der Server hat nicht geantwortet.")).toBeNull();
+    expect(screen.queryByText("Die Liste der Dateien ließ sich nicht laden.")).toBeNull();
   });
 
   test("a test case without its table gets a hint that stops nobody", async () => {

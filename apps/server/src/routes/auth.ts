@@ -437,7 +437,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   addContractRoute(app, API.identitySession, async (_input, request, reply) => {
     reply.header("cache-control", "no-store");
     const available = await deps.aiAvailable();
-    const { defaultLocale, ...described } = await describeSession(
+    const { defaultLocale, publicUrl, ...described } = await describeSession(
       deps,
       requireAuth(request),
       available,
@@ -452,6 +452,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       departments: principal.departments.map((id) => `org:${id}` as const),
       // A role withdrawn meanwhile takes the workspace language with it.
       ...(principal.role === null || defaultLocale === undefined ? {} : { defaultLocale }),
+      ...(principal.role === null || publicUrl === undefined ? {} : { publicUrl }),
     };
   });
 

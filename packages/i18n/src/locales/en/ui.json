@@ -2279,7 +2279,7 @@
       "markdown": "Markdown",
       "markdownOnly": "The editor cannot show this text without changing it. Edit it here as Markdown.",
       "noPlace": {
-        "label": "The server did not answer.",
+        "label": "The list of files could not be loaded.",
         "text": "Without it, it is not certain where the new document goes, so you cannot save yet."
       },
       "noRows": "No step has been filled in yet in this test case's table.",

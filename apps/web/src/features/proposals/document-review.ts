@@ -81,8 +81,8 @@ export function textPlaces(
   readonly after: { readonly commit: string; readonly key: DocumentKey } | undefined;
 } {
   const key = entry.key as DocumentKey;
-  // Texts are never merged line by line (ADR-0049 §5): the proposal's own is what a merge brings, also one that was made
-  // outside the app and whose commit the proposal does not name.
+  // Texts are never merged line by line here (ADR-0049 §5): the proposal's own is what a merge brings. Of a merge made
+  // outside the app the proposal does not name the commit; its own text is then the nearest that can be shown.
   const merge = review.compared === "merged" ? mergeCommit(proposal) : undefined;
   const to = merge ?? review.head;
   return {
