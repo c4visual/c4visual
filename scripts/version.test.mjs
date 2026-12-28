@@ -32,6 +32,11 @@ test("compose.yaml, the quick start and the Kubernetes base run the image of the
   expect([...base.matchAll(/^ {10}image: (.+)$/gm)].map(([, reference]) => reference)).toEqual([
     image,
   ]);
+  // The optional knowledge container always has the server's version (ADR-0053).
+  const component = read("deploy/kubernetes/components/knowledge/knowledge.yaml");
+  expect([...component.matchAll(/^ {10}image: (.+)$/gm)].map(([, name]) => name)).toEqual([
+    image.replace(":", "-knowledge:"),
+  ]);
 });
 
 test("a chosen release version has its own changelog heading", () => {

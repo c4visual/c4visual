@@ -1,8 +1,9 @@
-// The Kubernetes reference manifests (deploy/kubernetes/base, ADR-0001's update of 2026-12-12),
+// The Kubernetes reference manifests (deploy/kubernetes/base, ADR-0001's update of 2026-12-12) with the
+// optional component of the knowledge container (deploy/kubernetes/components/knowledge, ADR-0053),
 // checked by CI's job `kubernetes` and locally:
 //
-//   pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--no-build] [--keep]
-//                  [--keep-image] [--render-only]
+//   pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--knowledge-image <tag>] [--no-build]
+//                  [--keep] [--keep-image] [--render-only]
 //
 // 1. Renders the base with kustomize and validates it, with the Secret template
 //    (secret.example.yaml), against the JSON schemas of the kind node's Kubernetes version with
@@ -21,8 +22,11 @@
 //    then checks /api/v1/health = ok, the pod's user and read-only root file system, a sign-in of
 //    the local admin, an upload to main, and a git clone over /git with an API token. Then it
 //    restarts the server (Recreate on the ReadWriteOnce volume) and clones again: main is still
-//    there.
-// 4. Deletes the cluster and the image it built, passed or failed, unless --keep (cluster and
+//    there. Last it adds the component to the running install, as an install would: the container runs
+//    under the same standard with its one key of the Secret, and its NetworkPolicy, which kind enforces,
+//    lets it reach the server and port 443 outside, not PostgreSQL, the cluster's API or port 80, and
+//    lets nothing in.
+// 4. Deletes the cluster and the images it built, passed or failed, unless --keep (cluster and
 //    image stay) or --keep-image (the image stays).
 //
 // kubectl is the one inside the kind node (`docker exec`), so the host needs only Docker with
@@ -74,7 +78,15 @@ const KUBERNETES_DIR = "deploy/kubernetes";
 /** The Dockerfiles that pin the CI-only tools by digest (ADR-0016). */
 export const TOOL_DIRS = { kustomize: "ci-images/kustomize", kubeconform: "ci-images/kubeconform" };
 
-export const DEFAULTS = { cluster: "c4visual-k8s", port: 3990, image: "c4visual:k8s-smoke" };
+/** The optional component of the knowledge container, below deploy/kubernetes. */
+export const KNOWLEDGE_COMPONENT = "components/knowledge";
+
+export const DEFAULTS = {
+  cluster: "c4visual-k8s",
+  port: 3990,
+  image: "c4visual:k8s-smoke",
+  knowledgeImage: "c4visual-knowledge:k8s-smoke",
+};
 /** The namespace of the smoke overlay, and the NodePort kind publishes on 127.0.0.1:<port>. */
 export const NAMESPACE = "c4visual-smoke";
 export const NODE_PORT = 30080;
@@ -95,13 +107,14 @@ export function parseArgs(argv) {
     if (arg === "--cluster") options.cluster = argv[++i];
     else if (arg === "--port") options.port = Number(argv[++i]);
     else if (arg === "--image") options.image = argv[++i];
+    else if (arg === "--knowledge-image") options.knowledgeImage = argv[++i];
     else if (arg === "--no-build") options.build = false;
     else if (arg === "--keep") options.keep = true;
     else if (arg === "--keep-image") options.keepImage = true;
     else if (arg === "--render-only") options.renderOnly = true;
     else
       throw new Error(
-        `unknown argument ${arg}; usage: pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--no-build] [--keep] [--keep-image] [--render-only]`,
+        `unknown argument ${arg}; usage: pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--knowledge-image <tag>] [--no-build] [--keep] [--keep-image] [--render-only]`,
       );
   }
   if (typeof options.cluster !== "string" || !CLUSTER_NAME.test(options.cluster)) {
@@ -110,8 +123,13 @@ export function parseArgs(argv) {
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
     throw new Error("--port needs a port number");
   }
-  if (typeof options.image !== "string" || !IMAGE_TAG.test(options.image)) {
-    throw new Error("--image needs a local image name with a tag, such as c4visual:k8s-mine");
+  for (const [name, image] of [
+    ["--image", options.image],
+    ["--knowledge-image", options.knowledgeImage],
+  ]) {
+    if (typeof image !== "string" || !IMAGE_TAG.test(image)) {
+      throw new Error(`${name} needs a local image name with a tag, such as c4visual:k8s-mine`);
+    }
   }
   return options;
 }
@@ -164,11 +182,19 @@ export function kindConfig(port) {
  * The smoke test's overlay, file by file: the base in a namespace under the "restricted" Pod
  * Security Standard, the image built from this checkout, the public URL, the local admin, the
  * Secret with throwaway values and the Service as a NodePort. As an install's overlay
- * (docs/operate/install.md, "Kubernetes"), with a NodePort in place of an ingress.
+ * (docs/operate/install.md, "Kubernetes"), with a NodePort in place of an ingress. With `knowledgeImage`
+ * the overlay names the component of the knowledge container, too.
  */
-export function smokeOverlay({ image, port, secrets }) {
-  const colon = image.lastIndexOf(":");
+export function smokeOverlay({ image, knowledgeImage, port, secrets }) {
   const quote = (value) => JSON.stringify(value);
+  const replaced = (name, by) => {
+    const colon = by.lastIndexOf(":");
+    return [
+      `  - name: ${name}`,
+      `    newName: ${by.slice(0, colon)}`,
+      `    newTag: ${quote(by.slice(colon + 1))}`,
+    ];
+  };
   return {
     "kustomization.yaml": [
       "apiVersion: kustomize.config.k8s.io/v1beta1",
@@ -178,10 +204,10 @@ export function smokeOverlay({ image, port, secrets }) {
       "  - namespace.yaml",
       "  - ../base",
       "  - secret.yaml",
+      ...(knowledgeImage ? ["components:", `  - ../${KNOWLEDGE_COMPONENT}`] : []),
       "images:",
-      "  - name: ghcr.io/c4visual/c4visual",
-      `    newName: ${image.slice(0, colon)}`,
-      `    newTag: ${quote(image.slice(colon + 1))}`,
+      ...replaced("ghcr.io/c4visual/c4visual", image),
+      ...(knowledgeImage ? replaced("ghcr.io/c4visual/c4visual-knowledge", knowledgeImage) : []),
       "configMapGenerator:",
       "  - name: c4visual-config",
       "    behavior: merge",
@@ -367,8 +393,64 @@ function gitClient(work, port, token) {
   };
 }
 
+/** Prints `open` when a TCP connection to host and port succeeds within 4 seconds, else why not. */
+const CONNECT = `
+  const [host, port] = process.argv.slice(1);
+  const socket = require("node:net").connect({ host, port: Number(port) });
+  const done = (text) => { console.log(text); process.exit(0); };
+  socket.on("connect", () => done("open"));
+  socket.on("error", (error) => done(error.code));
+  setTimeout(() => done("timeout"), 4000);`;
+
+/** What the knowledge container holds and reaches. kind's own network plugin enforces the policies. */
+async function checkKnowledge(kubectl) {
+  const inside = async (workload, command) =>
+    (
+      await kubectl(["exec", `deployment/${workload}`, "--namespace", NAMESPACE, "--", ...command])
+    ).trim();
+  const connect = (workload, host, port) =>
+    inside(workload, ["node", "-e", CONNECT, host, String(port)]);
+  const address = async (component) => {
+    const selector = `app.kubernetes.io/component=${component}`;
+    const path = "jsonpath={.items[0].status.podIP}";
+    const args = ["get", "pod", "--namespace", NAMESPACE, "--selector", selector, "--output", path];
+    const ip = (await kubectl(args)).trim();
+    if (!/^[\d.]+$/.test(ip)) throw new Error(`The pod of ${component} has no address (${ip})`);
+    return ip;
+  };
+  const names = await inside("c4visual-knowledge", [
+    "node",
+    "-p",
+    "Object.keys(process.env).filter((name) => /SECRET|PASSWORD|TOKEN|KEY|DATABASE/.test(name)).join()",
+  ]);
+  check(
+    names === "C4V_KNOWLEDGE_TOKEN",
+    "the container has its one key of the Secret and no other",
+  );
+  const database = await address("database");
+  const results = await Promise.all(
+    [
+      ["the server", "open", "c4visual", 3000],
+      ["port 443 outside", "open", "github.com", 443],
+      ["PostgreSQL by name", "closed", "c4visual-postgres", 5432],
+      ["PostgreSQL by address", "closed", database, 5432],
+      ["the cluster's API", "closed", "kubernetes.default.svc", 443],
+      ["port 80 outside", "closed", "github.com", 80],
+    ].map(async ([what, wanted, ...target]) => {
+      const answer = await connect("c4visual-knowledge", ...target);
+      return { what, wanted, answer };
+    }),
+  );
+  for (const { what, wanted, answer } of results)
+    check((answer === "open") === (wanted === "open"), `knowledge container → ${what}: ${answer}`);
+  check(
+    (await connect("c4visual", "c4visual-postgres", 5432)) === "open",
+    "the server still reaches PostgreSQL",
+  );
+}
+
 async function main(options) {
-  const { cluster, port, image } = options;
+  const { cluster, port, image, knowledgeImage } = options;
   const work = mkdtempSync(path.join(tmpdir(), `${cluster}-`));
   // kind writes the cluster's context into this file, never the user's ~/.kube/config: their
   // kubectl keeps its current context during and after the run (#431).
@@ -395,6 +477,10 @@ async function main(options) {
     const base = await render("base");
     const secretExample = readFileSync(path.join(ROOT, BASE, "secret.example.yaml"), "utf8");
     check(base.includes("\nkind: Deployment\n"), "kustomize renders the base");
+    check(
+      !/knowledge/i.test(base.replace(/C4V_KNOWLEDGE_\w+/g, "")),
+      "the base alone has no knowledge container",
+    );
     await validate(`${base}---\n${secretExample}`, "the base and secret.example.yaml");
     if (options.renderOnly) return 0;
 
@@ -417,25 +503,28 @@ async function main(options) {
     await run(kind, ["create", "cluster", ...clusterArgs, "--config", config, "--wait", "180s"], {
       inherit: true,
     });
-    await run(kind, ["load", "docker-image", image, "--name", cluster], { inherit: true });
+    await run(kind, ["load", "docker-image", image, knowledgeImage, "--name", cluster], {
+      inherit: true,
+    });
 
     // 3. The overlay with throwaway secrets.
     const admin = { username: "admin", password: randomBytes(12).toString("base64url") };
     const overlay = path.join(work, "smoke");
     mkdirSync(overlay);
-    const files = smokeOverlay({
-      image,
-      port,
-      secrets: {
-        POSTGRES_PASSWORD: randomBytes(18).toString("hex"),
-        C4V_SESSION_SECRET: randomBytes(32).toString("base64url"),
-        C4V_ADMIN_PASSWORD: admin.password,
-      },
-    });
-    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(overlay, name), text);
-    const manifests = await render("smoke", overlay);
-    await validate(manifests, "the smoke overlay");
-    process.stdout.write(await kubectl(["apply", "--filename", "-"], { input: manifests }));
+    const secrets = {
+      POSTGRES_PASSWORD: randomBytes(18).toString("hex"),
+      C4V_SESSION_SECRET: randomBytes(32).toString("base64url"),
+      C4V_ADMIN_PASSWORD: admin.password,
+    };
+    const apply = async (settings, what) => {
+      const files = smokeOverlay({ image, port, secrets, ...settings });
+      for (const [name, text] of Object.entries(files))
+        writeFileSync(path.join(overlay, name), text);
+      const manifests = await render("smoke", overlay);
+      await validate(manifests, what);
+      process.stdout.write(await kubectl(["apply", "--filename", "-"], { input: manifests }));
+    };
+    await apply({}, "the smoke overlay");
     for (const workload of ["statefulset/c4visual-postgres", "deployment/c4visual"]) {
       await kubectl(["rollout", "status", workload, "--namespace", NAMESPACE, "--timeout", "300s"]);
       check(true, `${workload} rolls out under the "restricted" Pod Security Standard`);
@@ -515,6 +604,17 @@ async function main(options) {
       (await clone("clone-after-restart")) === committed.json.commit,
       "after a restart, main is still on the repository volume",
     );
+
+    // 6. The knowledge container, switched on in the running install.
+    secrets.C4V_KNOWLEDGE_TOKEN = randomBytes(32).toString("base64url");
+    await apply({ knowledgeImage }, "the smoke overlay with the knowledge container");
+    // A changed Secret reaches the server at its next start (secret.example.yaml).
+    await kubectl(["rollout", "restart", "deployment/c4visual", "--namespace", NAMESPACE]);
+    for (const workload of ["deployment/c4visual", "deployment/c4visual-knowledge"])
+      await kubectl(["rollout", "status", workload, "--namespace", NAMESPACE, "--timeout", "300s"]);
+    check(true, 'the knowledge container runs under the "restricted" Pod Security Standard');
+    await waitHealthy(port, 120);
+    await checkKnowledge(kubectl);
     console.log("Kubernetes smoke test passed.");
   } catch (error) {
     failed = true;
@@ -523,6 +623,7 @@ async function main(options) {
       for (const args of [
         ["get", "all,pvc,events", "--namespace", NAMESPACE],
         ["logs", "deployment/c4visual", "--namespace", NAMESPACE, "--tail", "50"],
+        ["logs", "deployment/c4visual-knowledge", "--namespace", NAMESPACE, "--tail", "30"],
         ["logs", "statefulset/c4visual-postgres", "--namespace", NAMESPACE, "--tail", "30"],
       ]) {
         const output = await kubectl(args).catch((reason) => reason.message);
@@ -544,9 +645,9 @@ async function main(options) {
     }
     rmSync(work, { recursive: true, force: true });
   }
-  // Nothing of the run stays in Docker: the image it built goes last, passed or failed.
+  // Nothing of the run stays in Docker: the images it built go last, passed or failed.
   if (!options.keep && options.build && !options.keepImage && !options.renderOnly) {
-    await removeImage(image);
+    await removeImage([image, knowledgeImage]);
   }
   return failed ? 1 : 0;
 }
