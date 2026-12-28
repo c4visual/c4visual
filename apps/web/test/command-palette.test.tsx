@@ -169,6 +169,23 @@ describe("command palette", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Company landscape");
   });
 
+  test("a pasted text highlights the first entry it brings, so Enter opens it", async () => {
+    const { user, router } = await renderApp({
+      preferences: { audience: "expert" },
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+    });
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("REST-API");
+    const option = await within(palette()).findByRole("option", { name: /^REST-API/ });
+    await waitFor(() => expect(option.getAttribute("aria-selected")).toBe("true"));
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(currentPath(router)).toMatch(/^\/r\/main\/e\//));
+
+    // The next search starts with its own first entry again.
+    await user.keyboard("{Control>}k{/Control}");
+    expect(within(palette()).getAllByRole("option")[0]?.getAttribute("aria-selected")).toBe("true");
+  });
+
   test("Enter runs the highlighted entry", async () => {
     const { user, router } = await renderApp();
     await user.keyboard("{Control>}k{/Control}");
@@ -318,8 +335,7 @@ describe("the diagnostic codes in the palette", () => {
     expect(groupHeadings(palette()).at(-1)).toBe("Befunde");
 
     await user.clear(within(palette()).getByRole("combobox"));
-    // Typed, not pasted: cmdk highlights no entry that a pasted text brings into the list.
-    await user.keyboard("MD-003");
+    await user.paste("MD-003");
     // The only match, so Enter takes it.
     await waitFor(() => {
       const options = within(palette()).getAllByRole("option");

@@ -47,7 +47,7 @@ export function FindingName(props: {
       {/* It takes no room in the line but stands in the button's padding, so it never wraps alone. */}
       <CircleQuestionMarkIcon
         aria-hidden="true"
-        className="-mr-5 mb-0.5 inline-block size-4 align-middle"
+        className="-mr-4 mb-0.5 inline-block size-4 align-middle"
         strokeWidth={1.8}
       />
       <span className="sr-only">{t("review.diagnostics.explanation.label")}</span>
