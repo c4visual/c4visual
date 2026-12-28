@@ -154,7 +154,7 @@ names ghcr.io. Plain HTTP is for that address only.
    what a release's upgrade notes promise for a starting release is asserted there
    (`checkUpgraded` in `scripts/docker-smoke.mjs`). Run the existing **Images** workflow
    on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
-   both images started on a native arm64 runner through the compose smoke test. The no-cache image build applies
+   both images started on a native arm64 runner through the compose smoke test, then on the volumes of the newest release. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
