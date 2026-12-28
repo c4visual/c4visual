@@ -65,6 +65,8 @@ export async function knowledgeWorld(
     /** The credential of a knowledge container. */ readonly container?: string;
     readonly limits?: Partial<KnowledgeConfig>;
     readonly now?: () => Date;
+    /** Files of the model beside the system, on `main`. */
+    readonly files?: Readonly<Record<string, string>>;
   } = {},
 ) {
   const MB = 1024 * 1024;
@@ -96,6 +98,7 @@ export async function knowledgeWorld(
         ["c4visual.json", '{ "dslVersion": "0" }\n'],
         ["catalog/org.c4v", 'company muster "Muster" { }\n'],
         ["catalog/systems.c4v", 'system erp "ERP" {\n  category erp\n  module pps "PPS" { }\n}\n'],
+        ...Object.entries(options.files ?? {}),
       ]),
     },
     author: { name: "Jörg", email: "joerg@example.invalid" },

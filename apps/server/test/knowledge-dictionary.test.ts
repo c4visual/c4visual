@@ -1,5 +1,6 @@
 // The data dictionary of a system (#664): storing, comparing, using and finding tables. Every name is invented.
 import type { DictionaryColumn, DictionaryTable } from "@c4visual/api-contract";
+import { GitWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import { knowledgeStateTables, knowledgeTables, knowledgeTerms } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
@@ -365,4 +366,106 @@ test("of a list that failed only the reason stays, and an upload without a job b
   await tidy();
   expect(await failed()).toMatchObject({ reason: "reader" });
   await w.entrance.open(w.id, w.by(), { uploaded: true });
+});
+
+const SCHEMAS = "catalog/schemas.c4v";
+const schemas = (tables: string) => `data kunde "Kunde" {
+  field nummer "Nummer" { key }
+}
+schema erp_dbo "dbo" {
+  system erp
+  dialect tsql
+${tables}
+}
+`;
+
+test("a table says which one of the model it is, what its columns store and what differs", async () => {
+  const w = await world({
+    files: {
+      [SCHEMAS]: schemas(`  table kunde "KUNDE" {
+    holds kunde
+    column nummer "KUNDEN_NR" { key  datatype "INTEGER"  maps kunde.nummer }
+    column name "NAME" { datatype "NVARCHAR(40)" }
+    column alt "ALT" { }
+  }
+  table werk "WERK" { }
+  table lager "LAGER" { }`),
+    },
+  });
+  await w.fill([
+    table("Kunde", [
+      column("kunden_nr"),
+      column("name", { type: "nvarchar(30)" }),
+      column("neu", { description: "kunden" }),
+    ]),
+    table("Lager", [column("X")]),
+    { ...table("Lager", [column("X")]), database: "ERP2" },
+  ]);
+  await w.use(w.id);
+  const { key } = (await w.find("kunde")).tables[0];
+  const at = `${w.id}/tables/${key}`;
+  const nummer = {
+    column: "schema:erp_dbo.kunde.nummer",
+    found: ["kunden_nr"],
+    key: { model: true, list: false },
+    maps: ["field:kunde.nummer"],
+  };
+  const name = {
+    column: "schema:erp_dbo.kunde.name",
+    found: ["name"],
+    type: { model: "NVARCHAR(40)", list: "nvarchar(30)" },
+    maps: [],
+  };
+  const alt = { column: "schema:erp_dbo.kunde.alt", found: [], maps: [] };
+  const kunde = {
+    table: "schema:erp_dbo.kunde",
+    found: [{ key, database: "ERP", schema: "dbo", name: "Kunde" }],
+  };
+  const { json } = await w.call(w.viewer, "GET", `${at}?ref=main`);
+  expect(json.described).toEqual([{ ...kunde, columns: [alt, name, nummer] }]);
+  expect((await w.call(w.viewer, "GET", at)).json.described).toBeUndefined();
+  expect((await w.call(w.viewer, "GET", `${at}?ref=nowhere`)).json.error.code).toBe(
+    "ref_not_found",
+  );
+
+  const differences = await w.call(w.expert, "GET", `${w.id}/differences?ref=main`);
+  expect(differences.json).toMatchObject({ described: 3 });
+  expect(differences.json.tables).toMatchObject([
+    { ...kunde, columns: [alt, name, nummer] },
+    { table: "schema:erp_dbo.lager", found: [{ database: "ERP" }, { database: "ERP2" }] },
+    { table: "schema:erp_dbo.werk", found: [], columns: [] },
+  ]);
+  // It is for those who maintain the model, in a login session.
+  expect((await w.call(w.viewer, "GET", `${w.id}/differences?ref=main`)).status).toBe(403);
+  expect((await w.call(await w.token(), "GET", `${w.id}/differences?ref=main`)).status).toBe(403);
+  const wiki = await w.source("Wiki");
+  await w.prepare(wiki.id, []);
+  await w.use(wiki.id);
+  expect((await w.call(w.expert, "GET", `${wiki.id}/differences?ref=main`)).status).toBe(404);
+});
+
+test("a scenario is compared with its own model, and the open list only by who sees it", async () => {
+  const w = await world({ files: { [SCHEMAS]: schemas('  table werk "WERK" { }') } });
+  const workspace = await GitWorkspace.open(w.server.repoPath);
+  const made = await workspace.createBranch("scenario/neu", "main");
+  if (made.status !== "created") throw new Error(made.status);
+  await workspace.commit({
+    ref: "scenario/neu",
+    expectedParent: made.commit,
+    changes: { upsert: new Map([[SCHEMAS, schemas('  table halle "HALLE" { }')]]) },
+    author: { name: "Jörg", email: "joerg@example.invalid" },
+    message: "x",
+  });
+  await w.fill([table("WERK", [column("A")])]);
+  const differences = async (ref: string, who = w.expert, more = "") =>
+    w.call(who, "GET", `${w.id}/differences?ref=${encodeURIComponent(ref)}${more}`);
+  expect((await differences("main")).status).toBe(404);
+  const other = await sessionFor(w.server, [{ role: "expert" }]);
+  expect((await differences("main", other, "&prepared=true")).status).toBe(404);
+  expect((await differences("main", w.expert, "&prepared=true")).json.tables).toEqual([]);
+  await w.use(w.id);
+  expect((await differences("main", other)).json.tables).toEqual([]);
+  expect((await differences("scenario/neu")).json.tables).toEqual([
+    { table: "schema:erp_dbo.halle", found: [], columns: [] },
+  ]);
 });
