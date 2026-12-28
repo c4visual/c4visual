@@ -402,7 +402,14 @@ test("a visitor of the public demo searches by the one route they may call, and 
           ...{ ...facts, source: index === 0 ? ID : ID.replace(/.$/, "9"), uploadedAt: AT, table },
         }));
         const tables = { hits, more: false };
-        return json(200, { documents: none, pages: none, systems: [], complete: true, tables });
+        return json(200, {
+          documents: none,
+          pages: none,
+          systems: [],
+          complete: true,
+          by: "words",
+          tables,
+        });
       },
     },
     { visitor: true },
