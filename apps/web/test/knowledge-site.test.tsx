@@ -280,7 +280,7 @@ describe("a MediaWiki", () => {
     const start = await dialog.findByRole<HTMLButtonElement>("button", { name: "Lesen starten" });
     expect(element.textContent).toContain("höchstens 1.000 Seiten");
     await user.click(dialog.getByRole("checkbox", { name: /^Artikel/ }));
-    expect(element.textContent).toContain("Wählen Sie mindestens einen Namensraum.");
+    expect(element.textContent).toContain("Wählen Sie mindestens einen Bereich.");
     expect(start.disabled).toBe(true);
   });
 
@@ -293,7 +293,7 @@ describe("a MediaWiki", () => {
     expect(element.textContent).toContain(
       "über die Links und die Übersicht. Das ist ein MediaWiki, dessen Schnittstelle nicht offen ist. Gelesen werden seine Artikel auf Deutsch, ohne Diskussionen und Übersetzungen.",
     );
-    expect(dialog.queryByText("Namensräume")).toBeNull();
+    expect(dialog.queryByText("Bereiche des Wikis (Namensräume)")).toBeNull();
     await user.click(start);
     await waitFor(() => expect(api.asked.at(-1)?.body).toEqual({ look: LOOK }));
   });
