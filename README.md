@@ -171,12 +171,9 @@ responsible for it.
 
 ## Sponsors
 
-AI coding tools and infrastructure cost real money every month. With five company sponsors those
-costs are covered and the project stays actively maintained: regular releases, quick fixes and new
-features. If your company relies on C4visual, please consider
-[sponsoring it](https://github.com/sponsors/c4visual).
-
-Company sponsors appear here with their logo.
+AI coding tools and infrastructure cost money every month. If C4visual is useful to you, you can help pay
+for them with any amount: [sponsor C4visual](https://github.com/sponsors/c4visual). It is voluntary support
+without a service in return.
 
 ## Start here
 
