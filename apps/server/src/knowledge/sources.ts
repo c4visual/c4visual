@@ -333,7 +333,8 @@ export class KnowledgeSourceService {
   // --------------------------------------------------------------------------------------------------------- reading
 
   /**
-   * The sources of a system or module, by name. The demo company shows none of the install's own.
+   * The sources of a system with those of its modules, or of a module with those of its system, by name: neither is understood without the other. The demo
+   * company shows none of the install's own.
    *
    * @throws ApiProblem `ref_not_found`
    */
@@ -343,7 +344,13 @@ export class KnowledgeSourceService {
   ): Promise<KnowledgeSource[]> {
     if (!(await this.deps.hasRef(ref))) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
     if (refKind(ref) === "demo") return [];
-    return this.views(reader, eq(knowledgeSources.element, element));
+    const root = rootOf(element);
+    return this.views(
+      reader,
+      element === root
+        ? sql`split_part(${knowledgeSources.element}, '.', 1) = ${root}`
+        : inArray(knowledgeSources.element, [element, root]),
+    );
   }
 
   /** Those of several systems and modules, by name. */

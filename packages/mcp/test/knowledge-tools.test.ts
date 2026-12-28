@@ -358,7 +358,7 @@ test("a search asks the open dictionaries only, and without a hit says what that
           found: [{ name: "NR" }],
         },
       ],
-      ...{ page: "app/main/element:erp", state: "not-approved", version: "unknown" },
+      ...{ page: `app/main/${TABLES}/`, state: "not-approved", version: "unknown" },
     },
   ]);
   expect(json.notForAi).toEqual([{ element: "element:erp", name: "Vertraulich" }]);
@@ -392,6 +392,7 @@ test("a table comes 200 columns at a time, with what the model says about them",
   const { call } = await world({ table: async () => ({ ...TABLE_ANSWER, described }) });
   const args = { source: TABLES, table: TABLE };
   const { json } = await call("get_table", args);
+  expect(json.address).toBe(`app/main/${args.source}/tables/${args.table}`);
   expect(json).toMatchObject({ schema: "dbo", name: "KOPF", columnCount: 450, uploadedAt: DAY });
   expect(json.columns).toHaveLength(200);
   expect(json.columns[0]).toEqual({

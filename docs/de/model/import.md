@@ -630,6 +630,8 @@ die ganze Liste als [Wissensquelle](knowledge-sources.md#die-liste-der-tabellen-
 - **Das Modell wird mit der Liste verglichen,** über die Namen von Datenbank, Schema, Tabelle und Spalte, so wie der Dialekt des Schemas sie liest. Abweichen können
   Datentyp und Schlüssel; genannt werden beide Werte. Zwei Namen, die das Handbuch der Datenbank selbst denselben Typ nennt, etwa `int` und `integer`, sind keine
   Abweichung, eine andere Länge ist eine. Eine Tabelle, die nicht in der Liste steht, muss in der Datenbank nicht fehlen.
+- **Nachschlagen:** Im Modus „Expert“ führt der Name der Quelle auf der Seite des Systems zu ihren Tabellen. Suchen Sie nach einem Namen, einem Teil davon oder einem Wort aus einer Beschreibung. Neben jeder Spalte steht das Feld,
+  das das Modell ihr zuordnet. Experten und Admins öffnen unter der Suche „Abweichungen zum Modell“.
 
 #### Filterabfragen
 
