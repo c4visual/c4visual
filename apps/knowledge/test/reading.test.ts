@@ -15,6 +15,7 @@ const MIB = 1024 * 1024;
 const LIMITS: ReadingLimits = {
   memory: 600 * MIB,
   time: 4000,
+  whole: 20_000,
   output: 50 * MIB,
   part: MIB,
   lookMs: 20,
@@ -36,8 +37,10 @@ async function read(
   const parts: unknown[] = [];
   await readFileApart({
     file: file instanceof Readable ? file : Readable.from([file]),
-    bytes: options.bytes ?? (file instanceof Readable ? 0 : file.length),
-    reader: options.reader ?? "probe",
+    parameters: {
+      bytes: options.bytes ?? (file instanceof Readable ? 0 : file.length),
+      reader: options.reader ?? "probe",
+    },
     part: async (part) => void parts.push(part),
     signal: options.signal ?? new AbortController().signal,
     limits: { ...LIMITS, ...options.limits },

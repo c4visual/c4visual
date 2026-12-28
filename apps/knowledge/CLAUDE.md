@@ -23,7 +23,7 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
 - **It never imports `apps/server`,** and gets no variable, mount or route that leads to the company's data.
 - **A job gets a `JobContext` and nothing else:** no address, credential or other job. It keeps nothing between two jobs.
 - **A file from outside is opened in a process of its own only** (`src/reading/`), never in the program itself: empty environment, Node's
-  permission switch, readable is its own program file, no SQLite (which writes files past the switch), a limit on time, whole memory (60 % of the container's) and
+  permission switch, readable is its own program file, no SQLite (which writes files past the switch), a limit on its own working time, whole memory (60 % of the container's) and
   output. What it hands out is foreign input again. A new reader goes into `readers.ts`, and its packages into the notices of the image
   (`vite.config.ts`).
 - **The permission switch holds back neither the network nor signals** in Node 24. `closed-off.ts` takes both away in JavaScript, which stops a reader
@@ -44,7 +44,7 @@ The server needs the same `C4V_KNOWLEDGE_TOKEN`, and both the same build. In Doc
   take longer says so with `alive`.
 
 - **A reader takes the whole file, once** (`FileInput`): `whole()` for formats that are read from their end, `chunks` for lists far larger than the
-  memory. One that stops earlier counts as failed.
+  memory. One that stops earlier counts as failed. It awaits each part it hands out: what is faster than the server piles up in the process.
 
 ## Map
 

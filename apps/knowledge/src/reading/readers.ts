@@ -11,10 +11,17 @@ export interface FileInput {
   readonly chunks: AsyncIterable<Buffer>;
 }
 
-/** Reads one file and hands out what it finds, in parts. Runs in the closed-off process only. */
-export type Reader = (file: FileInput, out: (part: object) => void) => Promise<void>;
+/**
+ * Reads one file and hands out what it finds, in parts. Runs in the closed-off process only. It waits for each part to be taken: the program sends it to
+ * the server first, and what is handed out faster than that piles up in this process.
+ */
+export type Reader<Name extends FileJobParameters["reader"]> = (
+  file: FileInput,
+  out: (part: object) => Promise<void>,
+  parameters: Extract<FileJobParameters, { readonly reader: Name }>,
+) => Promise<void>;
 
-export const READERS: Readonly<Record<FileJobParameters["reader"], Reader>> = {
+export const READERS: { readonly [Name in FileJobParameters["reader"]]: Reader<Name> } = {
   async probe(file, out) {
     const hash = createHash("sha256");
     let bytes = 0;
@@ -22,6 +29,6 @@ export const READERS: Readonly<Record<FileJobParameters["reader"], Reader>> = {
       hash.update(chunk);
       bytes += chunk.length;
     }
-    out({ bytes, sha256: hash.digest("hex") } satisfies ProbeBatch);
+    await out({ bytes, sha256: hash.digest("hex") } satisfies ProbeBatch);
   },
 };
