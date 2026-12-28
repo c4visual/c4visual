@@ -366,8 +366,8 @@ Lassen Sie dort beide Optionen `-f` weg.
 
 Der Proxy terminiert TLS und leitet alles an `http://127.0.0.1:3000` (`C4V_HTTP_PORT`) weiter. Der
 Server braucht keine besonderen Anfrage-Header; er bildet seine eigenen Links (die
-OIDC-Redirect-URLs, die Links in MCP- und Git-Antworten) aus `C4V_PUBLIC_URL`, und `https` dort
-macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
+OIDC-Redirect-URLs, die Links in MCP- und Git-Antworten, den Code auf einem gedruckten Dokument)
+aus `C4V_PUBLIC_URL`, und `https` dort macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
 
 - **Header:** Der Server sendet mit jeder Antwort seine eigenen Header `Content-Security-Policy`,
   `X-Content-Type-Options` und `Referrer-Policy`: Überschreiben Sie sie nicht, und ergänzen Sie am

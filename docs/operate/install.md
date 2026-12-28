@@ -338,8 +338,8 @@ there, leave out both `-f` options.
 
 The proxy terminates TLS and forwards everything to `http://127.0.0.1:3000` (`C4V_HTTP_PORT`). The
 server needs no special request headers; it builds its own links (the OIDC redirect URLs, the
-links in MCP and git answers) from `C4V_PUBLIC_URL`, and `https` there makes the session cookie
-`Secure`. What the proxy must do:
+links in MCP and git answers, the code on a printed document) from `C4V_PUBLIC_URL`, and `https`
+there makes the session cookie `Secure`. What the proxy must do:
 
 - **Headers:** the server sends its own `Content-Security-Policy`, `X-Content-Type-Options` and
   `Referrer-Policy` with every answer: do not override them, and do not add a second CSP or an

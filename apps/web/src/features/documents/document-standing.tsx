@@ -3,6 +3,7 @@
  * geändert“ with each change in plain words, since when, and the click „Gilt weiterhin“. The server decides all of it; a
  * mark is no finding and blocks nothing. Lists ask for all states of a version at once and never wait for them.
  */
+
 import {
   ConfirmDocumentParams,
   type DocumentChangeOriginsResponse,
@@ -10,6 +11,7 @@ import {
   type DocumentTextResponse,
   ROUTES,
 } from "@c4visual/api-contract";
+import type { Locale } from "@c4visual/i18n";
 import type { CompanyModel, ModelDocument } from "@c4visual/model";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -23,7 +25,8 @@ import { shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
-import { formatIsoDate, portfolioWord } from "../portfolio/portfolio";
+import { formatDate } from "../account/api-tokens";
+import { portfolioWord } from "../portfolio/portfolio";
 import { type Translate, usePlainT } from "../views/text";
 import { refreshWaiting } from "../waiting/queries";
 import {
@@ -129,9 +132,9 @@ export function useStandingSheet(
 function confirmedText(
   t: Translate,
   { person, at }: NonNullable<Answer["standing"]["confirmation"]>,
-  locale: string,
+  locale: Locale,
 ): string {
-  const date = formatIsoDate(at.slice(0, 10), locale);
+  const date = formatDate(locale, at);
   return person === null
     ? t("documents.standing.confirmedUnnamed", { date })
     : t("documents.standing.confirmed", { person, date });
@@ -267,7 +270,7 @@ function Since(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const { origin, otherwise } = props;
-  const date = formatIsoDate((origin?.at ?? otherwise.at).slice(0, 10), locale);
+  const date = formatDate(locale, origin?.at ?? otherwise.at);
   return (
     <span className="text-text-muted" data-since={origin?.commit ?? ""}>
       {" · "}

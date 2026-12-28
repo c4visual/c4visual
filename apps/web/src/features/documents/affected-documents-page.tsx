@@ -16,6 +16,7 @@ import { useRefs } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { Note } from "../editor/note";
 import { TableExportMenu } from "../export/export-menu";
 import { reviewStatusText } from "../process-journey/review-status";
 import { FilterSelect } from "../proposals/proposal-list-page";
@@ -199,6 +200,18 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
             </Panel>
           ) : (
             <>
+              {list.isError && (
+                <Note
+                  action={
+                    <Button disabled={list.isFetching} onClick={() => void list.refetch()}>
+                      {t("edit.panel.retry")}
+                    </Button>
+                  }
+                >
+                  <b className="text-text">{t("documents.affected.outdated.label")}</b>{" "}
+                  {t("documents.affected.outdated.text")}
+                </Note>
+              )}
               <Documents
                 rows={rows}
                 shown={shown}
@@ -567,16 +580,24 @@ function Reasons({ reasons }: { readonly reasons: readonly string[] }) {
 /** What each state in the list means, for keyboard and touch as well. */
 function Legend({ rows }: { readonly rows: readonly AffectedRow[] }) {
   const pt = usePlainT();
-  const states = ROW_STATES.filter((state) => rows.some((row) => row.state === state));
+  const states = ROW_STATES.map((state) => ({
+    state,
+    // As the table calls it: of a system, of a step, or both.
+    names: [...new Set(rows.filter((row) => row.state === state).map((row) => stateText(pt, row)))],
+  })).filter(({ names }) => names.length > 0);
   if (states.length === 0) return null;
   return (
     <details className="border-border border-t px-4 py-3 text-[13px]">
       <summary className="cursor-pointer font-semibold">{pt("documents.affected.legend")}</summary>
       <dl className="m-0 mt-2.5 grid gap-x-4 gap-y-1.5 md:grid-cols-[max-content_1fr]">
-        {states.map((state) => (
+        {states.map(({ state, names }) => (
           <Fragment key={state}>
-            <dt>
-              <Chip tone={TONES[state]}>{stateText(pt, { state, department: "org:" })}</Chip>
+            <dt className="flex flex-wrap gap-1.5">
+              {names.map((name) => (
+                <Chip key={name} tone={TONES[state]}>
+                  {name}
+                </Chip>
+              ))}
             </dt>
             <dd className="m-0 mb-1.5 text-text-2 md:mb-0">{stateHelp(pt, state)}</dd>
           </Fragment>

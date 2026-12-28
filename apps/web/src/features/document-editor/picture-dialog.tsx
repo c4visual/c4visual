@@ -24,6 +24,9 @@ import type { PictureValue } from "./commands";
 /** The longest description: it is read out in one go. */
 const DESCRIPTION_MAX = 300;
 
+/** A film or a document that was dropped on the text: not read at all, since it may be of any size. */
+const isNoPicture = ({ type }: File) => type !== "" && !type.startsWith("image/");
+
 /** The picture as an address the page may show (its policy allows no `blob:`) and as the store takes it. */
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -72,7 +75,7 @@ export function PictureDialog(props: {
     there === undefined ? undefined : pictureUrl(there.hash),
   );
   useEffect(() => {
-    if (file === undefined) return;
+    if (file === undefined || isNoPicture(file)) return;
     let live = true;
     readFile(file).then(
       (address) => live && setShown(address),
@@ -93,11 +96,13 @@ export function PictureDialog(props: {
     onSuccess: props.onDone,
   });
   const problem =
-    shown === null
-      ? t("documents.write.picture.errors.broken")
-      : upload.isError
-        ? pictureProblem(upload.error, t)
-        : undefined;
+    file !== undefined && isNoPicture(file)
+      ? t("documents.write.picture.errors.type")
+      : shown === null
+        ? t("documents.write.picture.errors.broken")
+        : upload.isError
+          ? pictureProblem(upload.error, t)
+          : undefined;
   const send = (event: FormEvent) => {
     event.preventDefault();
     if (shown && !upload.isPending) upload.mutate();
