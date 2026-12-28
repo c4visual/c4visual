@@ -33,6 +33,11 @@ monthly limit (`data-report-usage`). The audit page reads `value-stream-report` 
 KI-Bewertung des Wertstroms <id> erstellt (Stand <commit>)“ (`valueStreamReportMade`).
 The data notice renders only the fields in the server response and the named provider.
 
+**The switches of single AI uses** (`ai-uses.tsx`, #577, #579) stand below the main switch. While that
+is off in the form they are disabled and say why, and keep what is stored. `OFFERED_AI_USES` lists the
+uses whose feature exists: a use joins it with its feature, `documentDraftsEnabled` also brings the
+drafts' two limits and their month's use.
+
 Disabling requires the standard Radix dialog: cancellation writes nothing, confirming builds the
 request from the draft at that moment (a reload while the dialog is open has rebased it), focus returns to Save,
 and pending writes prevent duplicate submissions/dismissal. Existing drafts/proposal rights stay

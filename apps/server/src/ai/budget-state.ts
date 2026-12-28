@@ -13,7 +13,31 @@ import {
   interviews,
   users,
 } from "../db/schema.ts";
-import { budgetReservation } from "./budget.ts";
+import { type BudgetPurpose, budgetReservation, ownMonthOf } from "./budget.ts";
+
+/**
+ * The limit that already refuses the smallest call of a report or draft, from the database alone
+ * (nothing is sent; the token count request would send the content too): its lower bound is the
+ * margin and the full output allowance (`budgetReservation` of no input). `null`: it may fit. The
+ * reservation under locks (`reserveBudgetCall`) stays the authoritative check.
+ */
+export async function blockedBudget<P extends Exclude<BudgetPurpose, "interview">>(
+  db: Database,
+  settings: AiSettings,
+  purpose: P,
+  now: Date,
+): Promise<P | `${P}_month` | "month" | null> {
+  const [usage] = await db
+    .select()
+    .from(aiMonthlyUsage)
+    .where(eq(aiMonthlyUsage.month, now.toISOString().slice(0, 7)));
+  const least = budgetReservation(0, settings.maxOutputTokens);
+  const own = ownMonthOf(purpose, settings, usage);
+  if (least > own.limit) return purpose;
+  if (least > own.monthlyLimit - own.used) return `${purpose}_month`;
+  const all = (usage?.consumedTokens ?? 0) + (usage?.reservedTokens ?? 0);
+  return least > settings.monthlyTokenLimit - all ? "month" : null;
+}
 
 /** From this share of its limit on, an interview counts as almost used up. */
 export const BUDGET_WARNING_PERCENT = 80;

@@ -158,6 +158,8 @@ describe.skipIf(!adminUrl)("real PostgreSQL independent-connection budget locks"
         reservedTokens: RESERVE * 2,
         reportConsumedTokens: 0,
         reportReservedTokens: 0,
+        draftConsumedTokens: 0,
+        draftReservedTokens: 0,
       },
     ]);
     expect(await connection().db.select().from(aiBudgetCalls)).toHaveLength(2);
@@ -228,6 +230,8 @@ describe.skipIf(!adminUrl)("real PostgreSQL independent-connection budget locks"
         reservedTokens: 0,
         reportConsumedTokens: 0,
         reportReservedTokens: 0,
+        draftConsumedTokens: 0,
+        draftReservedTokens: 0,
       },
     ]);
     expect(await connection().db.select().from(aiInterviewUsage)).toEqual([

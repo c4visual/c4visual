@@ -36,7 +36,15 @@ export function useUpdateAiSettings() {
       // Only the confirmed server response changes availability; refresh all other session facts too.
       client.setQueryData(
         sessionQuery.queryKey,
-        (session) => session && { ...session, aiAvailable: data.aiAvailable },
+        (session) =>
+          session && {
+            ...session,
+            aiAvailable: data.aiAvailable,
+            aiUses: {
+              documentDrafts: data.aiAvailable && data.settings.documentDraftsEnabled,
+              processDrafts: data.aiAvailable && data.settings.processDraftsEnabled,
+            },
+          },
       );
       void client.invalidateQueries({ queryKey: sessionQuery.queryKey });
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });

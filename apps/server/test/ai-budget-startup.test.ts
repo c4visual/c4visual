@@ -71,6 +71,8 @@ test("startup conservatively charges durable crashed calls even when AI is disab
       reservedTokens: 0,
       reportConsumedTokens: 0,
       reportReservedTokens: 0,
+      draftConsumedTokens: 0,
+      draftReservedTokens: 0,
     },
   ]);
   expect((await fixture.db.select().from(aiBudgetCalls))[0]).toMatchObject({

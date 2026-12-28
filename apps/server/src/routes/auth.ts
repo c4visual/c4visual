@@ -65,7 +65,8 @@ export interface AuthRouteDependencies {
    * Default: the system clock.
    */
   readonly now?: () => Date;
-  readonly aiAvailable: () => Promise<boolean>;
+  /** The session's `aiAvailable` and `aiUses`, read with every answer. */
+  readonly aiState: () => Promise<SessionAi>;
   /** `C4V_GIT_HTTP` (ADR-0024), the session's `gitHttp`. */
   readonly gitHttp: boolean;
   /** Installation MCP OAuth discovery/sign-in is enabled, never an authorization grant. */
@@ -99,6 +100,8 @@ export interface AuthRouteDependencies {
   readonly failedLoginAuditSchedule?: FailedLoginAuditSchedule;
 }
 
+type SessionAi = Pick<Session, "aiAvailable" | "aiUses">;
+
 /**
  * The API's `Session`: departments as org keys (`einkauf` → `org:einkauf`). The workspace
  * language with `locale` and only for a caller with a role: it is workspace content, and a
@@ -118,7 +121,7 @@ async function describeSession(
     | "publicDemoLinks"
   >,
   auth: AuthContext,
-  aiAvailable: boolean,
+  ai: SessionAi,
   locale: boolean,
 ): Promise<Session> {
   const [user] = await deps.db
@@ -129,7 +132,7 @@ async function describeSession(
   return {
     user: { id: auth.userId, displayName: user?.displayName ?? null },
     role: auth.role,
-    aiAvailable,
+    ...ai,
     build: buildInfo(),
     gitHttp: deps.gitHttp,
     mcpOAuth: deps.mcpOAuth === true,
@@ -346,7 +349,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       const auth = await beginSession(request, reply, deps, userId, "local");
       request.log.info({ userId }, "local admin logged in");
       warnDroppedCookie(request, auth.userId);
-      return describeSession(deps, auth, await deps.aiAvailable(), false);
+      return describeSession(deps, auth, await deps.aiState(), false);
     }
     if (outcome.mustChangePassword) {
       // A one-time password starts no session: the person sets their own first.
@@ -363,7 +366,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     if (auth === null) throw refused(request);
     request.log.info({ userId: outcome.userId }, "local account logged in");
     warnDroppedCookie(request, auth.userId);
-    return describeSession(deps, auth, await deps.aiAvailable(), false);
+    return describeSession(deps, auth, await deps.aiState(), false);
   });
 
   // "Neues Passwort festlegen": the sign-in of an account with the password that replaces its
@@ -406,7 +409,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       { userId: outcome.userId, action: "password-change" },
     );
     warnDroppedCookie(request, auth.userId);
-    return describeSession(deps, auth, await deps.aiAvailable(), false);
+    return describeSession(deps, auth, await deps.aiState(), false);
   });
 
   // 204 for local sessions; for an OIDC session at an IdP with an end_session_endpoint, 200 with
@@ -436,7 +439,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
 
   addContractRoute(app, API.identitySession, async (_input, request, reply) => {
     reply.header("cache-control", "no-store");
-    const available = await deps.aiAvailable();
+    const available = await deps.aiState();
     const { defaultLocale, publicUrl, ...described } = await describeSession(
       deps,
       requireAuth(request),
@@ -457,7 +460,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   });
 
   addContractRoute(app, API.session, async (_input, request) =>
-    describeSession(deps, requireAuth(request), await deps.aiAvailable(), true),
+    describeSession(deps, requireAuth(request), await deps.aiState(), true),
   );
 
   // The public demo (ADR-0037): a session of the shared visitor, without credentials. A real
@@ -477,7 +480,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     const live = token === null ? null : await resolveSession(db, token, now);
     if (live !== null) {
       const auth: AuthContext = live.userId === visitorId ? { ...live, visitor: true } : live;
-      return describeSession(deps, auth, await deps.aiAvailable(), true);
+      return describeSession(deps, auth, await deps.aiState(), true);
     }
     for (const [limit, key] of [
       [publicDemo.sessions, clientKey(request.ip)],
@@ -501,6 +504,6 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       // An anonymous visitor's session is no sign-in: not audited.
       null,
     );
-    return describeSession(deps, { ...auth, visitor: true }, await deps.aiAvailable(), true);
+    return describeSession(deps, { ...auth, visitor: true }, await deps.aiState(), true);
   });
 }

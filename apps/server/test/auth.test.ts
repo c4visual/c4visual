@@ -83,6 +83,7 @@ describe("POST /api/v1/auth/login", () => {
       role: "admin",
       departments: [],
       aiAvailable: false,
+      aiUses: { documentDrafts: false, processDrafts: false },
       gitHttp: true,
       mcpOAuth: true,
     });

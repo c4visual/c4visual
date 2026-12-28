@@ -352,6 +352,8 @@ describe("atomic interview token budgeting", () => {
         reservedTokens: 0,
         reportConsumedTokens: 0,
         reportReservedTokens: 0,
+        draftConsumedTokens: 0,
+        draftReservedTokens: 0,
       },
     ]);
   });

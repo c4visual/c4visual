@@ -20,7 +20,7 @@ import {
 } from "./ai/session-maintenance.ts";
 import { InterviewSessionStore } from "./ai/session-store.ts";
 import type { InterviewReplan } from "./ai/session-types.ts";
-import { describeAiSettings, readAiSettings } from "./ai/settings.ts";
+import { aiUses, readAiSettings } from "./ai/settings.ts";
 import { ValueStreamDraftService } from "./ai/value-stream-draft.ts";
 import {
   followValueStreamRenames,
@@ -1134,8 +1134,14 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     oidc,
     sessionTtlHours,
     ...(deps.now ? { now: deps.now } : {}),
-    aiAvailable: async () =>
-      (await describeAiSettings(db, ai.apiKey !== null, ai.defaultModel, deps.now?.())).aiAvailable,
+    aiState: async () => {
+      const settings = await readAiSettings(db, ai.defaultModel);
+      const keyConfigured = ai.apiKey !== null;
+      return {
+        aiAvailable: settings.enabled && keyConfigured,
+        aiUses: aiUses(settings, keyConfigured),
+      };
+    },
     gitHttp: config.gitHttp,
     mcpOAuth: config.mcpOAuth,
     mail: mail.enabled,

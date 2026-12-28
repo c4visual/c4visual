@@ -228,6 +228,15 @@ the detail here. The engineering detail:
   frozen identity/model/month, 10-minute expiry, the startup and minute sweep of at most 1,000
   calls, late usage charged to the original month) is in the bullets above; the ledger holds no
   prompt or transcript text and no credentials.
+- **AI uses with their own switch (#577, #579):** `documentDraftsEnabled` (drafts of documents and of
+  test cases) and `processDraftsEnabled` (a process from instructions) stand below the main switch
+  and are off by default, also in a settings row saved before they existed (`AiSettings` reads the
+  default; a save must name every field). `aiUses` (`ai/settings.ts`) says which are on: main switch,
+  key and own switch; the session carries it as `aiUses`. Drafts have the ledger purpose `draft`
+  (`draftTokenLimit` per draft, `draftMonthlyTokenLimit` per month, `ai_monthly_usage.draft_*`,
+  migration `0066_ai_draft_budget`); `reserveBudgetCall` refuses them while their switch is off,
+  before the count request and again under the lock. A process from instructions is an interview and
+  uses its purpose and limits, so the ledger does not look at its switch: #579 checks it in the interview.
 - **What reaches the provider:** native message and tool history is carried forward on follow-up
   calls, with the fixed system instructions and tool schemas; it is not just the last answer.
   Other departments' files and models, the eval's expected answers and generated BPMN XML are not
