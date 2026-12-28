@@ -77,6 +77,8 @@ function Text({ children }: { readonly children: string }) {
 export function Explanation(props: {
   readonly id: string;
   readonly code: DiagnosticCode;
+  /** The severity of the finding it was opened from: C4V-SRC-003 has two. Default: the one of the spec. */
+  readonly severity?: Severity | undefined;
   readonly onClose: () => void;
   readonly footer?: ReactNode;
   /** Puts the focus on the name when it opens: after a click, not for an address that opens with it. */
@@ -95,7 +97,7 @@ export function Explanation(props: {
     if (focus === true && code !== undefined) heading.current?.focus();
   }, [focus, code]);
   if (texts === undefined || help === undefined) return null;
-  const severity: Severity = texts.severity[code];
+  const severity = props.severity ?? texts.severity[code];
   const guide = diagnosticCodeGuide(code, locale);
   return (
     <aside
@@ -120,6 +122,13 @@ export function Explanation(props: {
           >
             {help.name}
           </h2>
+          <p className="mt-1 mb-0 text-text-3 text-xs">
+            {t(
+              severity === "error"
+                ? "review.diagnostics.explanation.blocks"
+                : "review.diagnostics.explanation.blocksNothing",
+            )}
+          </p>
         </div>
         <button
           type="button"
@@ -224,7 +233,10 @@ export function useExplanations<T extends HTMLElement>() {
   return {
     region,
     /** The name button of a row, and its explanation while it is open. */
-    of(row: number, code: Diagnostic["code"]): { name: ReactNode; explanation: ReactNode } {
+    of(
+      row: number,
+      { code, severity }: Pick<Diagnostic, "code" | "severity">,
+    ): { name: ReactNode; explanation: ReactNode } {
       // A list that changes keeps an explanation only where the same code still stands.
       const expanded = open?.row === row && open.code === code;
       return {
@@ -241,7 +253,13 @@ export function useExplanations<T extends HTMLElement>() {
           />
         ),
         explanation: expanded ? (
-          <Explanation id={id} code={code as DiagnosticCode} onClose={close} focus />
+          <Explanation
+            id={id}
+            code={code as DiagnosticCode}
+            severity={severity}
+            onClose={close}
+            focus
+          />
         ) : undefined,
       };
     },

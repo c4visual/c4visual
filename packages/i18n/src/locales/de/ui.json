@@ -8706,6 +8706,8 @@
       "emptyFiltered": "Keine Befunde für diesen Filter.",
       "error": "Die Diagnosen konnten nicht geladen werden.",
       "explanation": {
+        "blocks": "Ein neuer Fehler hält auf: Die Änderung, die ihn mitbringt, wird nicht gespeichert.",
+        "blocksNothing": "Hält nichts auf: Änderungen werden trotzdem gespeichert.",
         "close": "Erklärung schließen",
         "fix": "So beheben Sie es",
         "help": "In der Hilfe öffnen",

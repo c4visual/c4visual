@@ -173,7 +173,7 @@ function FindingsTable(props: {
               const { diagnostic, state } = row;
               const resolved = state === "resolved";
               const labels = resolved ? props.labels.before : props.labels.after;
-              const { name, explanation } = explanations.of(index, diagnostic.code);
+              const { name, explanation } = explanations.of(index, diagnostic);
               return (
                 // Findings may repeat; the position is their identity here.
                 // biome-ignore lint/suspicious/noArrayIndexKey: see above

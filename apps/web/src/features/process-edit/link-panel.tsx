@@ -18,7 +18,7 @@ import type {
   ProcessStep,
   SourceLocation,
 } from "@c4visual/model";
-import { type Ref, useId } from "react";
+import { Fragment, type Ref, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
@@ -28,6 +28,7 @@ import {
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { OpenInEditorButton, SourceLink } from "../editor/source-link";
 import { calledProcessFindings } from "../process-journey/called-process-findings";
@@ -246,30 +247,39 @@ function Findings(props: {
       props.calls,
     ),
   ];
+  const explanations = useExplanations<HTMLDivElement>();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={explanations.region} className="flex flex-col gap-1.5">
       <span className={FIELD_LABEL}>{t("processEdit.link.findings")}</span>
       {findings.length === 0 ? (
         <p className="text-[13px] text-text-2">{t("processEdit.link.noFindings")}</p>
       ) : (
-        findings.map((diagnostic, index) => (
-          <div
+        findings.map((diagnostic, index) => {
+          const { name, explanation } = explanations.of(index, diagnostic);
+          return (
             // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
-            key={index}
-            data-code={diagnostic.code}
-            className={cn(
-              "rounded-lg border p-3 text-[13px] leading-[19px]",
-              FINDING_CARD[diagnostic.severity],
-            )}
-          >
-            <b className={SEVERITY_TEXT[diagnostic.severity]}>{findingChipLabel(t, diagnostic)}</b>
-            {technical && (
-              <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
-            )}
-            <br />
-            {diagnosticMessage(locale, diagnostic, labels)}
-          </div>
-        ))
+            <Fragment key={index}>
+              <div
+                data-code={diagnostic.code}
+                className={cn(
+                  "rounded-lg border p-3 text-[13px] leading-[19px]",
+                  FINDING_CARD[diagnostic.severity],
+                )}
+              >
+                <b className={SEVERITY_TEXT[diagnostic.severity]}>
+                  {findingChipLabel(t, diagnostic)}
+                </b>
+                {technical && (
+                  <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
+                )}
+                <br />
+                {name}
+                {diagnosticMessage(locale, diagnostic, labels)}
+              </div>
+              {explanation}
+            </Fragment>
+          );
+        })
       )}
     </div>
   );

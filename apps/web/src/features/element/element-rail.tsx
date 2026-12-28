@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { countSeverities, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { SeverityCountChips } from "../diagnostics/severity";
 import { OpenInEditorButton, SourceLink } from "../editor/source-link";
@@ -100,29 +101,35 @@ export function FindingList(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const labels = diagnosticLabels(props.model, audience);
+  const explanations = useExplanations<HTMLUListElement>();
   if (props.diagnostics.length === 0) {
     return <p className="m-0 text-text-3">{t("explore.element.noFindings")}</p>;
   }
   return (
-    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-      {props.diagnostics.map((diagnostic, index) => (
-        <li
-          // Diagnostics have no id; their sorted position is stable for one commit.
-          // biome-ignore lint/suspicious/noArrayIndexKey: see above
-          key={index}
-          className="leading-[19px]"
-          data-code={diagnostic.code}
-        >
-          <span className={cn("font-semibold", SEVERITY_TEXT[diagnostic.severity])}>
-            {t(`diagnostics.severity.${diagnostic.severity}`)}
-          </span>
-          {labels.technical && (
-            <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
-          )}
-          <br />
-          <span className="text-text-3">{diagnosticMessage(locale, diagnostic, labels)}</span>
-        </li>
-      ))}
+    <ul ref={explanations.region} className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {props.diagnostics.map((diagnostic, index) => {
+        const { name, explanation } = explanations.of(index, diagnostic);
+        return (
+          <li
+            // Diagnostics have no id; their sorted position is stable for one commit.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            key={index}
+            className="leading-[19px]"
+            data-code={diagnostic.code}
+          >
+            <span className={cn("font-semibold", SEVERITY_TEXT[diagnostic.severity])}>
+              {t(`diagnostics.severity.${diagnostic.severity}`)}
+            </span>
+            {labels.technical && (
+              <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
+            )}
+            <br />
+            {name}
+            <span className="text-text-3">{diagnosticMessage(locale, diagnostic, labels)}</span>
+            {explanation !== undefined && <div className="mt-2">{explanation}</div>}
+          </li>
+        );
+      })}
     </ul>
   );
 }

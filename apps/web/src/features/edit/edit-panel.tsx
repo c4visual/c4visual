@@ -584,7 +584,7 @@ function PreviewBlock(props: {
       {text.findings.length > 0 && (
         <PreviewPart label={t("edit.preview.findings")}>
           {text.findings.map((finding, index) => {
-            const { name, explanation } = explanations.of(index, finding.diagnostic.code);
+            const { name, explanation } = explanations.of(index, finding.diagnostic);
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
               <Fragment key={index}>

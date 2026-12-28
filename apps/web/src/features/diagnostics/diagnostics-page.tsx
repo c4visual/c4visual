@@ -183,6 +183,7 @@ export function DiagnosticsPage(props: {
       <Explanation
         id={explanationId}
         code={explained}
+        severity={(shown[explainedRow] ?? ofCode[0])?.severity}
         onClose={close}
         focus={openRow !== undefined}
         className={below ? undefined : "sticky top-3 max-h-[calc(100dvh-88px)] overflow-y-auto"}

@@ -8706,6 +8706,8 @@
       "emptyFiltered": "No findings for this filter.",
       "error": "The diagnostics could not be loaded.",
       "explanation": {
+        "blocks": "A new error blocks: the change that brings it is not saved.",
+        "blocksNothing": "Blocks nothing: changes are saved all the same.",
         "close": "Close the explanation",
         "fix": "How to fix it",
         "help": "Open in the help",
