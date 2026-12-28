@@ -1,5 +1,5 @@
 {
-  "id": "8b4b89f1-c51f-4b95-aa8c-448423d95792",
+  "id": "28b75af9-efb9-4de7-aa67-b45690e6bd96",
   "prevId": "04d143c1-71af-494c-9b4e-6fff549b2f3e",
   "version": "7",
   "dialect": "postgresql",
@@ -4549,12 +4549,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "folded_words": {
-          "name": "folded_words",
-          "type": "text[]",
+        "folded_texts": {
+          "name": "folded_texts",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{}'"
+          "default": "''"
         },
         "fingerprint": {
           "name": "fingerprint",
@@ -4578,40 +4578,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "knowledge_tables_columns_idx": {
-          "name": "knowledge_tables_columns_idx",
-          "columns": [
-            {
-              "expression": "folded_columns",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
-        },
-        "knowledge_tables_words_idx": {
-          "name": "knowledge_tables_words_idx",
-          "columns": [
-            {
-              "expression": "folded_words",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {
@@ -4626,46 +4592,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.knowledge_terms": {
-      "name": "knowledge_terms",
-      "schema": "",
-      "columns": {
-        "source": {
-          "name": "source",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "term": {
-          "name": "term",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "knowledge_terms_source_knowledge_sources_id_fk": {
-          "name": "knowledge_terms_source_knowledge_sources_id_fk",
-          "tableFrom": "knowledge_terms",
-          "tableTo": "knowledge_sources",
-          "columnsFrom": ["source"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "knowledge_terms_source_term_pk": {
-          "name": "knowledge_terms_source_term_pk",
-          "columns": ["source", "term"]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

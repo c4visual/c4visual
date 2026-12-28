@@ -299,8 +299,8 @@
     "sha256": "3a92356a1c71647eafe377ad8cc650bf7ba39b25c5887fb30c411d393d9f3130",
     "when": 1798482349303
   },
-  "0075_knowledge_terms": {
-    "when": 1798485080881,
-    "sha256": "cb7413bf238dc2ed483abd8c70981b0476e68ccf32a3b23970a3cf073c7b9702"
+  "0075_knowledge_texts": {
+    "when": 1798485976268,
+    "sha256": "a59a90e62c5c4e33bbe0fbcd438792cf2800d0f57f6be66bf9d845bc881cca94"
   }
 }

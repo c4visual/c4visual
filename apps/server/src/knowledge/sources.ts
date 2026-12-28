@@ -505,7 +505,7 @@ export class KnowledgeSourceService {
   ): Promise<DictionarySearchResponse> {
     const { state } = await this.readable(reader, id, prepared !== undefined);
     return {
-      ...(await findTables(this.db, { source: id, state: state.id }, text)),
+      ...(await findTables(this.db, state.id, text)),
       uploadedAt: state.createdAt.toISOString(),
     };
   }
@@ -527,8 +527,7 @@ export class KnowledgeSourceService {
     const uploadedAt = state.createdAt.toISOString();
     const answer = { key, database, schema, name, columns: [...columns], uploadedAt };
     if (options.ref === undefined) return answer;
-    const matches = await this.matches(source, state, options.ref, name);
-    const described = matches.filter(({ found }) => found.some((one) => one.key === key));
+    const described = await this.matches(source, state, options.ref, { key, name });
     return { ...answer, described };
   }
 
@@ -549,7 +548,12 @@ export class KnowledgeSourceService {
   }
 
   /** The demo company is another one: its systems have no sources here, as in `list`. */
-  private async matches(source: SourceRow, state: StateRow, ref: string, only?: string) {
+  private async matches(
+    source: SourceRow,
+    state: StateRow,
+    ref: string,
+    only?: { key: string; name: string },
+  ) {
     const model = await this.deps.model(ref);
     if (refKind(ref) === "demo") return [];
     const system = source.element as LandscapeKey;

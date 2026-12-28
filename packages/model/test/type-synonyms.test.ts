@@ -21,6 +21,10 @@ test("how a type is written does not matter, its length does", () => {
 test.each<[SqlDialect, string, string]>([
   ["tsql", "INTEGER", "int"],
   ["tsql", "character varying(20)", "varchar(20)"],
+  ["tsql", "numeric(10,2)", "DECIMAL(10,2)"],
+  ["tsql", "real", "float(24)"],
+  ["tsql", "float(53)", "double precision"],
+  ["db2", "FLOAT(53)", "DOUBLE"],
   ["postgres", "varchar(20)", "character varying(20)"],
   ["postgres", "int4", "integer"],
   ["postgres", "timestamptz(6)", "timestamp(6) with time zone"],
@@ -34,6 +38,7 @@ test.each<[SqlDialect, string, string]>([
   ["snowflake", "TEXT", "VARCHAR(16777216)"],
   ["snowflake", "INT", "NUMBER(38,0)"],
   ["databricks", "INTEGER", "INT"],
+  ["databricks", "LONG", "BIGINT"],
   ["bigquery", "BIGINT", "INT64"],
   ["duckdb", "TEXT", "VARCHAR"],
 ])("%s: %s is %s", (dialect, one, other) => {
@@ -53,6 +58,11 @@ test("a synonym with another length, one of another dialect and a type that only
   check("tsql", "int4", "int", false);
   check("tsql", "datetime", "datetime2", false);
   check("postgres", "float(10)", "double precision", false);
+  check("postgres", "float(10)", "real", true);
+  check("tsql", "real", "float", false);
+  check("tsql", "double precision", "float(24)", false);
+  check("snowflake", "CHAR", "VARCHAR(100)", false);
+  check("snowflake", "CHAR(100)", "VARCHAR(100)", true);
   // A name every object has is no synonym.
   check("tsql", "constructor", "int", false);
 });

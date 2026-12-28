@@ -26,7 +26,6 @@ export const UNSEEDED_TABLES = {
     "work in progress of the optional knowledge container; an ended job is history of 30 days",
   knowledge_container:
     "when the knowledge container was last seen; written anew at its next request",
-  knowledge_terms: "names and words out of knowledge_tables, to find a part of one",
 };
 
 /**

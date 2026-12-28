@@ -26,7 +26,6 @@ import {
   pictures,
 } from "../db/schema.ts";
 import type { PictureService, PictureUses } from "../pictures/service.ts";
-import { dropTerms } from "./dictionary.ts";
 import { dropPages } from "./rows.ts";
 
 // What is left of knowledge sources that nobody reads any more (ADR-0053 §8). A state is `gone` in the step that replaces, refuses or deletes it;
@@ -208,7 +207,6 @@ export class KnowledgeTidy {
 
   /** Deletes the rows of a state; `false` when it was stopped before the end. */
   private async letGo(state: string): Promise<boolean> {
-    let hadTables = false;
     for (;;) {
       if (this.stopped) return false;
       const rows = await this.db.transaction(async (tx) => {
@@ -270,15 +268,7 @@ export class KnowledgeTidy {
         return gone.length;
       });
       if (rows === 0) break;
-      hadTables = true;
       await this.deps.rest?.();
-    }
-    if (hadTables) {
-      const [of] = await this.db
-        .select({ source: knowledgeStates.source })
-        .from(knowledgeStates)
-        .where(eq(knowledgeStates.id, state));
-      if (of !== undefined) await dropTerms(this.db, of.source);
     }
     for (;;) {
       if (this.stopped) return false;

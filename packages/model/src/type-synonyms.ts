@@ -2,16 +2,17 @@ import type { SqlDialect } from "./types/values";
 
 /**
  * Names that a database's own manual calls the same type, by dialect: the name, and the one it stands for, both in capitals without spaces. Only what stands
- * there, read on 2026-12-28; two types that merely hold much the same are not on it. A type with a length stands for a fixed one of the other.
+ * there, read on 2026-12-28; two types that merely hold much the same are not on it. A length is the one the name has when none is written.
  */
 const SYNONYMS: Readonly<Record<SqlDialect, Readonly<Record<string, string>>>> = {
-  // learn.microsoft.com, "Data type synonyms (Transact-SQL)"
+  // learn.microsoft.com, "Data type synonyms (Transact-SQL)", "decimal and numeric"
   tsql: {
     BINARYVARYING: "VARBINARY",
     CHARVARYING: "VARCHAR",
     CHARACTER: "CHAR",
     CHARACTERVARYING: "VARCHAR",
     DEC: "DECIMAL",
+    NUMERIC: "DECIMAL",
     DOUBLEPRECISION: "FLOAT",
     INTEGER: "INT",
     NATIONALCHARACTER: "NCHAR",
@@ -103,9 +104,9 @@ const SYNONYMS: Readonly<Record<SqlDialect, Readonly<Record<string, string>>>> =
     DOUBLE: "FLOAT",
     DOUBLEPRECISION: "FLOAT",
     REAL: "FLOAT",
-    CHAR: "VARCHAR",
-    CHARACTER: "VARCHAR",
-    NCHAR: "VARCHAR",
+    CHAR: "VARCHAR(1)",
+    CHARACTER: "VARCHAR(1)",
+    NCHAR: "VARCHAR(1)",
     STRING: "VARCHAR",
     TEXT: "VARCHAR",
     VARCHAR2: "VARCHAR",
@@ -122,8 +123,16 @@ const SYNONYMS: Readonly<Record<SqlDialect, Readonly<Record<string, string>>>> =
     TIMESTAMPTZ: "TIMESTAMP_TZ",
     TIMESTAMPWITHTIMEZONE: "TIMESTAMP_TZ",
   },
-  // docs.databricks.com, the pages of INT, DECIMAL and FLOAT
-  databricks: { INTEGER: "INT", DEC: "DECIMAL", NUMERIC: "DECIMAL", REAL: "FLOAT" },
+  // docs.databricks.com, the page of each type, "Syntax"
+  databricks: {
+    LONG: "BIGINT",
+    SHORT: "SMALLINT",
+    BYTE: "TINYINT",
+    INTEGER: "INT",
+    DEC: "DECIMAL",
+    NUMERIC: "DECIMAL",
+    REAL: "FLOAT",
+  },
   // docs.cloud.google.com, GoogleSQL "Data types"
   bigquery: {
     INT: "INT64",
@@ -165,6 +174,17 @@ const SYNONYMS: Readonly<Record<SqlDialect, Readonly<Record<string, string>>>> =
   },
 };
 
+/**
+ * What `FLOAT(n)` is from 25 on, where the same manuals say that up to 24 it is `REAL` ("float and real", "Numeric Types", "Data Types", "CREATE TABLE").
+ * Elsewhere a length of `FLOAT` stands as it is written.
+ */
+const LONG_FLOAT: Partial<Readonly<Record<SqlDialect, string>>> = {
+  tsql: "FLOAT",
+  postgres: "DOUBLEPRECISION",
+  hana: "DOUBLE",
+  db2: "DOUBLE",
+};
+
 interface TypeParts {
   readonly name: string;
   /** What stands in brackets; empty: nothing. */
@@ -183,12 +203,15 @@ export function isSameType(one: string, other: string, dialect: SqlDialect | und
 
 function canonical(type: string, dialect: SqlDialect | undefined): TypeParts {
   const parts = partsOf(type);
-  const names = dialect === undefined ? undefined : SYNONYMS[dialect];
-  if (names === undefined || !Object.hasOwn(names, parts.name)) return parts;
-  // How many digits `FLOAT(n)` keeps decides which type it is, so only the bare name is a synonym.
-  if (parts.name === "FLOAT" && parts.length !== "") return parts;
-  const of = partsOf(names[parts.name] as string);
-  return { name: of.name, length: of.length || parts.length };
+  if (dialect === undefined) return parts;
+  const { name, length } = parts;
+  const long = LONG_FLOAT[dialect];
+  if (long !== undefined && name === "FLOAT" && /^\d+$/.test(length))
+    return { name: Number(length) <= 24 ? "REAL" : long, length: "" };
+  const names = SYNONYMS[dialect];
+  if (!Object.hasOwn(names, name)) return parts;
+  const of = partsOf(names[name] as string);
+  return { name: of.name, length: length || of.length };
 }
 
 function partsOf(type: string): TypeParts {

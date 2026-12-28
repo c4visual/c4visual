@@ -19,14 +19,23 @@ import { COMPARED, foldName } from "./dictionary.ts";
 /** Names in one query. */
 const NAMES = 1000;
 
-/** The tables the model describes for `system`, each with the tables of the list it can be; `only`: those with this name. */
+/** The tables the model describes for `system`, each with the tables of the list it can be; `only`: those that can be this one of the list. */
 export async function matchState(
   db: Database,
   state: string,
-  { model, system, only }: { model: CompanyModel; system: LandscapeKey; only?: string },
+  {
+    model,
+    system,
+    only,
+  }: {
+    model: CompanyModel;
+    system: LandscapeKey;
+    only?: { readonly key: string; readonly name: string };
+  },
 ): Promise<DictionaryTableMatch[]> {
   const all = new Set(describedTables(model, system).map(({ name }) => foldName(name)));
-  const names = only === undefined ? [...all] : [foldName(only)].filter((name) => all.has(name));
+  const names =
+    only === undefined ? [...all] : [foldName(only.name)].filter((name) => all.has(name));
   const listed = new Map<string, ListedTable & { readonly id: number }>();
   for (let at = 0; at < names.length; at += NAMES) {
     const rows = await db
@@ -53,7 +62,7 @@ export async function matchState(
   );
   await addColumns(db, listed, [...new Set(fitsOnce)]);
   return matchDictionary(model, system, [...listed.values()])
-    .filter(({ found }) => only === undefined || found.length > 0)
+    .filter(({ found }) => only === undefined || found.includes(only.key))
     .map((match) => answerOf(model, listed, match));
 }
 

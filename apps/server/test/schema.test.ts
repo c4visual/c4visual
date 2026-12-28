@@ -67,7 +67,6 @@ describe("migrations", () => {
       "knowledge_state_tables",
       "knowledge_states",
       "knowledge_tables",
-      "knowledge_terms",
       "knowledge_totals",
       "local_accounts",
       "mail_cursor",

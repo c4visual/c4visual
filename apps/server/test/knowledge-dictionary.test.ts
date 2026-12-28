@@ -2,7 +2,7 @@
 import type { DictionaryColumn, DictionaryTable } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
-import { knowledgeStateTables, knowledgeTables, knowledgeTerms } from "../src/db/schema.ts";
+import { knowledgeStateTables, knowledgeTables } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
@@ -177,24 +177,45 @@ test("umlauts are letters like others, and signs mean nothing but themselves", a
     expect((await w.find(text)).total, text).toBe(0);
 });
 
-test("names that no table has any more leave the vocabulary, those of the list in use stay", async () => {
+test("signs belong to a name, and short words count beside others", async () => {
   const w = await world();
-  const terms = async () =>
-    (await w.server.db.select().from(knowledgeTerms)).map(({ term }) => term).sort();
   await w.fill([
-    table("A", [column("ALT", { description: "Altes Feld" })]),
-    table("B", [column("BLEIBT")]),
+    table("/BIC/AZSD01", [column("/BIC/ZKUNDE")]),
+    table("V$SESSION", [column("KUNDEN-NR", { description: "Datum in Tagen" })]),
   ]);
   await w.use(w.id);
-  await w.fill([table("B", [column("BLEIBT")]), table("C", [column("NEU")])]);
+  expect(matches(await w.find("/bic/az"))).toEqual([["/BIC/AZSD01", "begins"]]);
+  expect(matches(await w.find("/bic/zk"))).toEqual([["/BIC/AZSD01", "begins"]]);
+  for (const text of ["v$sess", "kunden-n"])
+    expect(matches(await w.find(text)), text).toEqual([["V$SESSION", "begins"]]);
+  expect(matches(await w.find("datum in tagen"))).toEqual([["V$SESSION", "words"]]);
+  expect(matches(await w.find("kunden nr"))).toEqual([["V$SESSION", "part"]]);
+});
+
+test("a text in very many names finds every table, and a hit names a column for each word", async () => {
+  const w = await world({ limits: { dictionaryColumns: 1000 } });
+  await w.fill([
+    ...Array.from({ length: 6 }, (_, at) =>
+      table(
+        `T${at}`,
+        Array.from({ length: 100 }, (_, index) => column(`DAT_${at}_${index}`)),
+      ),
+    ),
+    table("MARA", [
+      ...["DATUM_1", "DATUM_2", "DATUM_3", "DATUM_LETZTE_AENDERUNG"].map((name) => column(name)),
+      column("X", { description: "Rabatt" }),
+    ]),
+  ]);
   await w.use(w.id);
-  expect(await terms()).toEqual(["alt", "altes", "bleibt", "feld", "neu"]);
-  const tidy = new KnowledgeTidy({ db: w.server.db, pictures: { drop: async () => {} } } as never);
-  await tidy.run();
-  expect(await terms()).toEqual(["bleibt", "neu"]);
-  await w.call(w.expert, "DELETE", w.id);
-  await tidy.run();
-  expect(await terms()).toEqual([]);
+  expect((await w.find("dat")).total).toBe(7);
+  expect(matches(await w.find("mara dat"))).toEqual([["MARA", "begins"]]);
+  const both = await w.find("dat rabatt");
+  expect(matches(both)).toEqual([["MARA", "words"]]);
+  expect(both.tables[0].found.map(({ name }: { name: string }) => name)).toEqual([
+    "DATUM_1",
+    "X",
+    "DATUM_2",
+  ]);
 });
 
 test("a batch is stored once and refused as a whole", async () => {
@@ -399,7 +420,10 @@ test("a table says which one of the model it is, what its columns store and what
       column("neu", { description: "kunden" }),
     ]),
     table("Lager", [column("X")]),
-    { ...table("Lager", [column("X")]), database: "ERP2" },
+    ...Array.from({ length: 51 }, (_, at) => ({
+      ...table("Lager", [column("X")]),
+      database: `ERP${at}`,
+    })),
   ]);
   await w.use(w.id);
   const { key } = (await w.find("kunde")).tables[0];
@@ -424,15 +448,27 @@ test("a table says which one of the model it is, what its columns store and what
   const { json } = await w.call(w.viewer, "GET", `${at}?ref=main`);
   expect(json.described).toEqual([{ ...kunde, columns: [alt, name, nummer] }]);
   expect((await w.call(w.viewer, "GET", at)).json.described).toBeUndefined();
-  expect((await w.call(w.viewer, "GET", `${at}?ref=nowhere`)).json.code).toBe("ref_not_found");
+  expect((await w.call(w.viewer, "GET", `${at}?ref=scenario/fehlt`)).json.code).toBe(
+    "ref_not_found",
+  );
 
   const differences = await w.call(w.expert, "GET", `${w.id}/differences?ref=main`);
   expect(differences.json).toMatchObject({ described: 3 });
   expect(differences.json.tables).toMatchObject([
     { ...kunde, columns: [alt, name, nummer] },
-    { table: "schema:erp_dbo.lager", found: [{ database: "ERP" }, { database: "ERP2" }] },
+    { table: "schema:erp_dbo.lager", columns: [] },
     { table: "schema:erp_dbo.werk", found: [], columns: [] },
   ]);
+  // Fifty of them are named, and each of the others still knows that it can be this one.
+  const fifty: string[] = differences.json.tables[1].found.map((one: { key: string }) => one.key);
+  expect(fifty).toHaveLength(50);
+  const rows = await w.server.db.select().from(knowledgeTables);
+  const others = rows.filter(({ name, key }) => name === "Lager" && !fifty.includes(key));
+  expect(others).toHaveLength(2);
+  for (const other of others) {
+    const one = await w.call(w.viewer, "GET", `${w.id}/tables/${other.key}?ref=main`);
+    expect(one.json.described).toMatchObject([{ table: "schema:erp_dbo.lager" }]);
+  }
   // It is for those who maintain the model, in a login session.
   expect((await w.call(w.viewer, "GET", `${w.id}/differences?ref=main`)).status).toBe(403);
   expect((await w.call(await w.token(), "GET", `${w.id}/differences?ref=main`)).status).toBe(403);
