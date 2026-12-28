@@ -148,6 +148,24 @@
       "term": "Surrogatschlüssel"
     }
   },
+  "knowledge": {
+    "container": {
+      "description": "Der optionale zweite Container, der Dateien und Webseiten liest; ohne ihn bleibt vorhandenes Wissen lesbar",
+      "term": "Wissens-Container"
+    },
+    "dataDictionary": {
+      "description": "Eine hochgeladene Liste der Tabellen und Spalten eines Systems, nie Datensätze",
+      "term": "Datenlexikon"
+    },
+    "knowledge": {
+      "description": "Alles, was es zu einem System zu lesen gibt: eigene Dokumente, Datenlexikon und Dokumentation von außen",
+      "term": "Wissen"
+    },
+    "knowledgeSource": {
+      "description": "Dokumentation von außen zu einem System oder Modul: Dateien oder ein Wiki; sie gilt nie als freigegeben",
+      "term": "Wissensquelle"
+    }
+  },
   "model": {
     "actor": {
       "description": "Kunde, Lieferant, Spediteur und andere Externe",
