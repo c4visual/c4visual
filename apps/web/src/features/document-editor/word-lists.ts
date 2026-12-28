@@ -4,6 +4,7 @@
  * the lists of HTML, before the rules of the schema decide what may stay. What belongs to an entry is decided as in the
  * reader of Word files (`endOfItem` in `packages/import/src/word/markdown.ts`), so both ways lead to the same text.
  */
+import { onlyCell } from "./cell-line";
 
 /** Lists in lists that are still made; deeper ones go on at this depth. */
 const MAX_DEPTH = 12;
@@ -32,10 +33,10 @@ export function wordLists(html: string): string {
       /mso-level-number-format:\s*([\w-]+)/i.exec(rules)?.[1]?.toLowerCase() ?? "decimal",
     );
   const parents = new Set<Element>();
-  // The cell of a table holds a line of text and no list.
+  // The cell of a table holds a line of text and no list; a frame around a text is no table.
   for (const paragraph of page.querySelectorAll("p[style]"))
-    if (paragraph.parentElement !== null && paragraph.closest("td, th") === null)
-      if (ENTRY.test(paragraph.getAttribute("style") ?? "")) parents.add(paragraph.parentElement);
+    if (ENTRY.test(paragraph.getAttribute("style") ?? "") && !isInCell(paragraph))
+      if (paragraph.parentElement !== null) parents.add(paragraph.parentElement);
   for (const parent of parents) {
     const blocks = [...parent.childNodes].filter(
       (node) =>
@@ -47,6 +48,15 @@ export function wordLists(html: string): string {
     for (const block of lists) parent.append(block);
   }
   return page.head.innerHTML + page.body.innerHTML;
+}
+
+/** Whether it stands in a table: one with a single cell is a frame (`isFrame` in `cell-line.ts`). */
+function isInCell(part: Element): boolean {
+  const table = part.closest("table");
+  if (table === null) return false;
+  return (
+    onlyCell(table) === undefined || (table.parentElement !== null && isInCell(table.parentElement))
+  );
 }
 
 class Lists {
