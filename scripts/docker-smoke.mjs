@@ -34,8 +34,8 @@
 // the same volumes: every stored row and ref has to be unchanged once the work of the first start is
 // done, everything usable, and the log without an error. The same env file starts no knowledge container and
 // names no image of it, and with C4V_TRUST_PROXY set to the gateway of the network `default`, as the guide
-// says, the log shows the same client address as before; then the container is switched on, looked at as
-// above, and switched off again as the guide says, with every row and ref still there. `previous` is the newest published release
+// says, the log shows the same client address as before; then the container is switched on, does a job, and
+// is switched off again as the guide says, with every row and ref still there. `previous` is the newest published release
 // before this checkout, `tested` that one and the last of each earlier minor down to the oldest
 // tested release, both from CHANGELOG.md (scripts/upgrade-from.mjs). No provider call in either mode.
 // Needs Docker with Compose v2, git and Node 24+; no shell, so it runs on Windows too.
@@ -1828,6 +1828,27 @@ async function checkWithoutKnowledge(cookie, when) {
   await checkClientAddress(when);
 }
 
+/** The container is connected and does one job; what else it may and may not is the smoke test's (`checkKnowledge`). */
+async function selfTestOnce(cookie) {
+  const page = "/api/v1/admin/knowledge-container";
+  const until = async (ready, what) => {
+    let answer;
+    for (let tries = 0; tries < 60; tries++) {
+      answer = await request("GET", page, { cookie });
+      if (answer.status === 200 && ready(answer.json)) return check(true, `switched on: ${what}`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error(`check failed: ${what} (${answer.status} ${answer.text.slice(0, 300)})`);
+  };
+  await until(
+    (json) => json.state === "connected" && json.version === json.serverVersion,
+    "the container is connected, with the server's version",
+  );
+  const started = await request("POST", `${page}/self-test`, { cookie });
+  check(started.status === 200, "switched on: a self-test starts");
+  await until((json) => json.selfTest?.status === "done", "the self-test went there and back");
+}
+
 /**
  * The knowledge container switched on in the upgraded install and off again, with the two changes of
  * `.env` and the commands of docs/operate/knowledge-container.md. No row and no ref goes with it.
@@ -1840,7 +1861,7 @@ async function switchKnowledge(cookie, image) {
     `COMPOSE_PROFILES=knowledge\nC4V_KNOWLEDGE_IMAGE=${image}\nC4V_KNOWLEDGE_TOKEN=${randomBytes(32).toString("hex")}\n`,
   );
   await waitHealthy();
-  await checkKnowledge(stack, { log: (line) => check(true, `switched on: ${line}`) });
+  await selfTestOnce(cookie);
   await checkClientAddress("switched on");
 
   writeFileSync(stack.envFile, envFile);

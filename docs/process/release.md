@@ -276,7 +276,9 @@ A record, nothing to repeat:
 ## A new image's first publication
 
 The knowledge image is published for the first time with 0.6.3. Two things then differ from every other release,
-and no dry run reaches them, so they run once with a prerelease (`v0.6.3-rc.1`) before the final tag:
+and no dry run reaches them, so they run once with a prerelease (`v0.6.3-rc.1`) before the final tag. A third one,
+the image's first `latest`, runs for the first time on the final tag, because a prerelease moves none; when it stops, nothing
+is written, and [the way by hand](#the-image-tag-latest) is left.
 
 - **The package does not exist yet.** The publisher's first copy creates it. The registry answers "not found" for
   its version tag until then, which the absence check accepts; every other answer stops the job before a write.
@@ -442,12 +444,24 @@ transaction, so stop, inspect the exact digest and report what was written befor
 - **After both version tags** (`gh release create` failed): both images are out, the release is missing. Re-run the failed
   job; it finds its own two tags and creates the release. When it says that a release exists already, a
   draft may be left from the failed attempt: look at it, delete the **draft** by hand and re-run.
+- **The release is out, but the job is red** (GitHub published it and the answer was lost, the job was cancelled right
+  after, or keeping its artifact failed): it is complete when it is no draft and has every asset of `SHA256SUMS`. A re-run
+  is refused for ever, and the jobs `latest` and `extension` wait for this job, so do their work by hand: move
+  [`latest`](#the-image-tag-latest) of both images, and upload the release's own `.vsix` on the
+  [publisher management page](https://marketplace.visualstudio.com/manage) (the extension → *Update*). The same after a release that
+  was created by hand.
 
 **Always *Re-run failed jobs*, never *Re-run all jobs*.** The failed job takes the archives of the first attempt, which
 the artifact `release-preparation` keeps for seven days. A new build has other bytes, and the publisher refuses them as soon as one version
-tag exists ("never replace a published image"). So after seven days, or when a version tag names another digest than `IMAGE-DIGEST` or
-`KNOWLEDGE-IMAGE-DIGEST` (compare with `docker buildx imagetools inspect <image>:<VERSION>`), publish no release of this
-version and go on with the next patch version. A version tag that is left over then belongs to no release; it stays.
+tag exists ("never replace a published image"). So publish no release of this version, and go on with the next patch version,
+
+- when a version tag names another digest than `IMAGE-DIGEST` or `KNOWLEDGE-IMAGE-DIGEST` (compare with
+  `docker buildx imagetools inspect <image>:<VERSION>`), or
+- after seven days, unless both version tags are there with the right digests: then the way by hand below is open for 30 days.
+
+A version tag that is left over then belongs to no release; it stays. When it was the knowledge image's first one, the next
+release's job `latest` stops for both images, because that image has two stable versions and no `latest`: move both
+[by hand](#the-image-tag-latest) then.
 
 **By hand,** when both version tags name the right digests but a re-run cannot create the release: download the run's
 `release-publication` artifact. It holds the folder `assets/`

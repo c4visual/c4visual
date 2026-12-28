@@ -103,10 +103,19 @@ Für hochgeladene Dateien braucht der Container kein Internet. Bringen Sie die I
 docker pull ghcr.io/c4visual/c4visual:<version>
 docker pull ghcr.io/c4visual/c4visual-knowledge:<version>
 docker pull postgres:17@sha256:<Digest aus compose.yaml>
+docker tag postgres:17@sha256:<Digest aus compose.yaml> postgres:17-c4visual
 docker save --output c4visual-<version>.tar ghcr.io/c4visual/c4visual:<version> \
-  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17@sha256:<Digest aus compose.yaml>
+  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17-c4visual
 # auf dem Host ohne Internet:
 docker load --input c4visual-<version>.tar
+```
+
+Ein Digest übersteht den Weg über eine Datei nicht immer, deshalb bekommt PostgreSQL einen eigenen Tag. Nennen Sie ihn in `compose.override.yaml` auf diesem Host:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17-c4visual
 ```
 
 Eine eigene Registry geht auch: Nennen Sie deren Images mit `C4V_IMAGE` und `C4V_KNOWLEDGE_IMAGE` in `.env`.
@@ -254,6 +263,7 @@ Netz. Für den Server ändert die Regel nichts: Er erreicht Ihren Identitätsanb
    ```ini
    [Unit]
    Description=What the knowledge container of C4visual may reach
+   After=network-pre.target
    Before=docker.service
 
    [Service]
@@ -303,8 +313,8 @@ Legen Sie ein Docker-Netz an, und nehmen Sie beide Container hinein, damit der N
 Grenzen aus `compose.yaml` setzt dort niemand für Sie, setzen Sie sie also von Hand:
 
 ```sh
-docker network create --internal c4visual_knowledge
-docker network create c4visual_knowledge-out
+docker network create --internal --opt com.docker.network.bridge.name=c4v-knowledge c4visual_knowledge
+docker network create --opt com.docker.network.bridge.name=c4v-know-out c4visual_knowledge-out
 docker network connect c4visual_knowledge c4visual
 docker create --name c4visual-knowledge --restart unless-stopped --init \
   --network c4visual_knowledge \
@@ -318,6 +328,8 @@ docker start c4visual-knowledge
 ```
 
 Auf Unraid gehören die Optionen ab `--init` in *Extra Parameters* der Vorlage (ohne `--network`, `--env` und das Image, die eigene Felder haben). Es wird kein Port und kein Pfad zugeordnet.
+Die beiden Netze tragen die Namen, nach denen [die Firewall-Regel](#die-firewall-regel) sucht. Auf einer Plattform ohne systemd, wie Unraid, passt Schritt 3 dort nicht:
+Lassen Sie das Skript beim eigenen Start der Plattform laufen, vor ihren Containern. Das haben wir nicht ausprobiert.
 
 **Aktualisieren Sie beide zusammen,** auch wenn ein Werkzeug die Aktualisierungen einzeln anbietet. Zwischen den beiden geht nichts verloren: Der Server gibt dem Container mit der anderen
 Version keine Aufträge, bis beide gleich sind.
@@ -349,7 +361,7 @@ kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
 Es ist ein Deployment `c4visual-knowledge` mit einem Pod und ohne Service. Der Pod erfüllt den Pod Security Standard `restricted`, hat kein Token eines Service-Accounts und
 bekommt genau diesen einen Schlüssel des Secrets. Die Zahl der Prozesse lässt sich am Pod nicht begrenzen; das ist `podPidsLimit` im kubelet der Knoten.
 
-**Seine NetworkPolicy** lässt nichts hinein und hinaus nur das DNS des Clusters, den Server und Port 443 auf öffentlichen Adressen. Sie wirkt nur, wo das Netzwerk-Plugin des Clusters Policies
+**Seine NetworkPolicy** lässt nichts hinein und hinaus nur das DNS des Clusters, den Server und Port 443 auf öffentlichen Adressen (also auch die API des Clusters, wo sie eine öffentliche Adresse hat; der Pod hat kein Token dafür). Sie wirkt nur, wo das Netzwerk-Plugin des Clusters Policies
 durchsetzt: Prüfen Sie das mit einer Verbindung, die scheitern muss, zum Beispiel zu PostgreSQL:
 
 ```sh

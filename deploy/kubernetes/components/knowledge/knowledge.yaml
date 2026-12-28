@@ -86,8 +86,8 @@ spec:
             sizeLimit: 64Mi
 ---
 # What the container may reach, where the cluster's network plugin enforces policies: the cluster's DNS, the
-# server, and port 443 on public addresses. Nothing may connect to it. Not PostgreSQL, not the cluster's API,
-# not the company network. Another port or a proxy: a policy of your own beside this one, since policies add up
+# server, and port 443 on public addresses. Nothing may connect to it. Not PostgreSQL, not the company network,
+# and not the cluster's API unless that has a public address, as on many managed clusters (the pod has no token for it). Another port or a proxy: a policy of your own beside this one, since policies add up
 # (docs/operate/knowledge-container.md, "Kubernetes").
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

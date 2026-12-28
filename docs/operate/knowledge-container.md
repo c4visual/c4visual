@@ -106,10 +106,19 @@ The container needs no internet for uploaded files. Bring the images to the host
 docker pull ghcr.io/c4visual/c4visual:<version>
 docker pull ghcr.io/c4visual/c4visual-knowledge:<version>
 docker pull postgres:17@sha256:<digest of compose.yaml>
+docker tag postgres:17@sha256:<digest of compose.yaml> postgres:17-c4visual
 docker save --output c4visual-<version>.tar ghcr.io/c4visual/c4visual:<version> \
-  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17@sha256:<digest of compose.yaml>
+  ghcr.io/c4visual/c4visual-knowledge:<version> postgres:17-c4visual
 # on the host without internet:
 docker load --input c4visual-<version>.tar
+```
+
+A digest does not always survive the way through a file, so PostgreSQL gets a tag of its own. Name it in `compose.override.yaml` of that host:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17-c4visual
 ```
 
 A registry of your own works, too: name its images with `C4V_IMAGE` and `C4V_KNOWLEDGE_IMAGE` in `.env`.
@@ -259,6 +268,7 @@ company network. Not tried: rootless Docker, Docker Desktop, `firewalld`, and Do
    ```ini
    [Unit]
    Description=What the knowledge container of C4visual may reach
+   After=network-pre.target
    Before=docker.service
 
    [Service]
@@ -308,8 +318,8 @@ Put both containers into one Docker network that you create, so that the name `c
 gets a second network for its way to the internet. Nobody sets the limits of `compose.yaml` for you there, so set them by hand:
 
 ```sh
-docker network create --internal c4visual_knowledge
-docker network create c4visual_knowledge-out
+docker network create --internal --opt com.docker.network.bridge.name=c4v-knowledge c4visual_knowledge
+docker network create --opt com.docker.network.bridge.name=c4v-know-out c4visual_knowledge-out
 docker network connect c4visual_knowledge c4visual
 docker create --name c4visual-knowledge --restart unless-stopped --init \
   --network c4visual_knowledge \
@@ -323,7 +333,8 @@ docker start c4visual-knowledge
 ```
 
 On Unraid the options from `--init` on belong into *Extra Parameters* of the template (without `--network`, `--env` and the image, which have fields of their own). No port and no path
-is mapped.
+is mapped. The two networks carry the names that [the firewall rule](#the-firewall-rule) looks for. On a platform without systemd, such as Unraid, step 3 there does not
+fit: let the script run at the platform's own start, before its containers. We have not tried that.
 
 **Update both together,** also where a tool offers the updates one by one. Between the two updates nothing is lost: the server gives the container of the other
 version no work until both are the same.
@@ -355,7 +366,7 @@ kubectl --namespace c4visual rollout status deployment/c4visual-knowledge
 It is a Deployment `c4visual-knowledge` with one pod and no Service. The pod meets the Pod Security Standard `restricted`, has no service account token and
 gets that one key of the Secret. Number of processes: the pod's own limit cannot be set here; it is `podPidsLimit` of the nodes' kubelet.
 
-**Its NetworkPolicy** lets nothing in, and out only the cluster's DNS, the server and port 443 on public addresses. It works only where the network plugin of the cluster enforces
+**Its NetworkPolicy** lets nothing in, and out only the cluster's DNS, the server and port 443 on public addresses (so also the cluster's API where that has a public address; the pod has no token for it). It works only where the network plugin of the cluster enforces
 policies: check that with a connection that must fail, for example to PostgreSQL:
 
 ```sh

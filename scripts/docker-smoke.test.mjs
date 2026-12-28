@@ -102,7 +102,7 @@ test("the upgraded install starts as one that never heard of the knowledge conta
   // The guide's way back: the env file as before, then the container is taken away.
   const round = between("async function switchKnowledge(", "/** Every branch, tag and archived");
   const order = [
-    "await waitHealthy();\n  await checkKnowledge(stack,",
+    "await waitHealthy();\n  await selfTestOnce(cookie);",
     "writeFileSync(stack.envFile, envFile);",
     '"--profile", "knowledge", "rm", "--stop", "--force", "knowledge"',
     'await checkWithoutKnowledge(cookie, "switched off again");',

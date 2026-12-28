@@ -349,6 +349,31 @@ function successfulRun(repo, workflow, sha) {
   return { ...run, jobs: api(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`).jobs };
 }
 
+/**
+ * The last check before the first write: no GitHub release, also no draft, and no version tag of any image but one
+ * that names the digest this run built, which an earlier attempt of it left there. Answers what it found.
+ */
+export async function requireFreeTargets(metadata, assets, repo, actor, token, fetcher = fetch) {
+  await requireNoGitHubRelease(repo, metadata.ref.slice("refs/tags/".length), token, fetcher, {
+    includeDrafts: true,
+  });
+  const found = [];
+  for (const { id } of metadata.images) {
+    const image = {
+      repo: `${repo}${releaseImage(id).suffix}`,
+      imageTag: metadata.imageTag,
+      digest: imageDigest(assets, id),
+    };
+    const state = await requireFreeRegistryVersion(image, actor, token, fetcher);
+    found.push(
+      state === "same"
+        ? `${image.repo}:${image.imageTag} names this run's image already; it is written again unchanged.`
+        : `${image.repo}:${image.imageTag} does not exist yet.`,
+    );
+  }
+  return found;
+}
+
 async function main(args) {
   const command = args[0];
   const out = resolve(ROOT, "release");
@@ -401,22 +426,8 @@ async function main(args) {
     const [repo, actor] = args.slice(1);
     // biome-ignore lint/suspicious/noUndeclaredEnvVars: root CI script, not a turbo task
     const token = process.env.GH_TOKEN;
-    await requireNoGitHubRelease(repo, metadata.ref.slice("refs/tags/".length), token, fetch, {
-      includeDrafts: true,
-    });
-    for (const { id } of metadata.images) {
-      const image = {
-        repo: `${repo}${releaseImage(id).suffix}`,
-        imageTag: metadata.imageTag,
-        digest: imageDigest(assets, id),
-      };
-      const state = await requireFreeRegistryVersion(image, actor, token);
-      console.log(
-        state === "same"
-          ? `${image.repo}:${image.imageTag} names this run's image already; it is written again unchanged.`
-          : `${image.repo}:${image.imageTag} does not exist yet.`,
-      );
-    }
+    for (const line of await requireFreeTargets(metadata, assets, repo, actor, token))
+      console.log(line);
     console.log("No release or other image is replaced.");
   } else if (command === "first-latest") {
     const [repo, version, actor] = args.slice(1);

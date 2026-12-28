@@ -454,6 +454,20 @@ async function checkKnowledge(kubectl, port, cookie) {
   );
   for (const { what, wanted, answer } of results)
     check((answer === "open") === (wanted === "open"), `knowledge container → ${what}: ${answer}`);
+  // Something listens in the container for a moment, so a closed way in is the policy's.
+  const listener = `require("node:net").createServer((s) => s.end()).listen(8080); setTimeout(() => process.exit(), 9000);`;
+  const own = await address("knowledge");
+  const [, itself, into] = await Promise.all([
+    inside("c4visual-knowledge", ["node", "-e", listener]),
+    new Promise((resolve) => setTimeout(resolve, 2500)).then(() =>
+      connect("c4visual-knowledge", "127.0.0.1", 8080),
+    ),
+    new Promise((resolve) => setTimeout(resolve, 2500)).then(() => connect("c4visual", own, 8080)),
+  ]);
+  check(
+    itself === "open" && into !== "open",
+    `nothing gets into the knowledge container, not even from the server (${into})`,
+  );
   check(
     (await connect("c4visual", "c4visual-postgres", 5432)) === "open",
     "the server still reaches PostgreSQL",

@@ -190,6 +190,8 @@ jobs:
             release/c4visual-knowledge-image.oci.tar
             release/OCI-SHA256SUMS
           if-no-files-found: error
+          # A failed attempt keeps its artifact too: without this the next one could not store its own.
+          overwrite: true
           retention-days: 7
 
       # A self-hosted runner's job-completed hook trims the build cache after every job; a
@@ -261,9 +263,10 @@ jobs:
         run: node scripts/publish-release.mjs publish
 
       # The signed assets, kept so that a failed release creation after the tag can be finished by
-      # hand with the same bytes and signature bundle (docs/process/release.md).
+      # hand with the same bytes and signature bundle (docs/process/release.md). Only signed ones: an attempt
+      # that stops before its signatures must not replace those of an earlier one.
       - name: Keep the signed release assets
-        if: always()
+        if: always() && hashFiles('release/assets/SHA256SUMS.sigstore.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-publication

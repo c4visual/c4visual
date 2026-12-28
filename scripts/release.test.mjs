@@ -21,6 +21,7 @@ import {
   REQUIRED_CI,
   REQUIRED_IMAGES,
   releaseMetadata,
+  requireFreeTargets,
   UPGRADE_NOTE_FIELDS,
   untaggedVersion,
   upgradeNotesOf,
@@ -608,7 +609,10 @@ test("the publisher is the tested script, its signed assets are kept and its con
   expect(workflow).not.toMatch(/cosign sign|skopeo (?:login|copy)|gh release|imagetools/);
   // The signed assets survive a failed release creation.
   const kept = publish.split(/\n(?= {6}- )/).find((step) => step.includes("upload-artifact"));
-  expect(kept).toContain("        if: always()\n");
+  // An attempt that was refused before it signed never replaces the signed ones of an earlier attempt.
+  expect(kept).toContain(
+    "        if: always() && hashFiles('release/assets/SHA256SUMS.sigstore.json') != ''\n",
+  );
   expect(kept).toContain("name: release-publication");
   expect(kept).toContain("release/remote-index-*.json");
 });
@@ -722,12 +726,101 @@ test("the extension job publishes the signed .vsix on the Marketplace after the 
 
 test("only the final publisher enables draft-aware release listing", () => {
   const source = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
-  const [before, publisher] = source.split('} else if (command === "publication-preflight")');
+  const [before, publisher] = source.split("export async function requireFreeTargets(");
   expect(before).not.toContain("includeDrafts: true");
   expect(publisher).toContain("includeDrafts: true");
   expect(publisher.indexOf("includeDrafts: true")).toBeLessThan(
     publisher.indexOf("await requireFreeRegistryVersion"),
   );
+});
+
+const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+test("the publisher's preflight asks for the version tag of both images, each with its own digest", async () => {
+  /** The raw index of an image that this release has built. */
+  const indexOf = (id) => JSON.stringify({ schemaVersion: 2, image: id });
+  const assets = mkdtempSync(join(tmpdir(), "c4visual-release-preflight-"));
+  try {
+    for (const { id, digest } of RELEASE_IMAGES)
+      writeFileSync(join(assets, digest), `${sha256(indexOf(id))}\n`);
+    /** With what the registry has under each tag; everything else is not there. */
+    const preflight = async (tags) => {
+      const asked = [];
+      const json = (status, body) =>
+        new Response(typeof body === "string" ? body : JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json" },
+        });
+      const found = await requireFreeTargets(
+        releaseMetadata(input),
+        assets,
+        "fixture/repo",
+        "fixture-actor",
+        "fictional-token",
+        async (url) => {
+          const { host, pathname } = new URL(url);
+          if (host === "api.github.com")
+            return pathname.endsWith("/releases")
+              ? json(200, [])
+              : json(404, { message: "Not Found" });
+          if (pathname === "/token") return json(200, { token: "fictional" });
+          asked.push(pathname);
+          return pathname in tags
+            ? json(200, tags[pathname])
+            : json(404, { errors: [{ code: "MANIFEST_UNKNOWN", message: "unknown" }] });
+        },
+      );
+      return { asked, found };
+    };
+    const [knowledge, server] = ["fixture/repo-knowledge", "fixture/repo"].map(
+      (image) => `/v2/${image}/manifests/1.2.3`,
+    );
+    const nothing = await preflight({});
+    expect(nothing.asked).toEqual([knowledge, server]);
+    expect(nothing.found).toEqual([
+      "fixture/repo-knowledge:1.2.3 does not exist yet.",
+      "fixture/repo:1.2.3 does not exist yet.",
+    ]);
+    // An earlier attempt of this run left them there: accepted, each by its own bytes, not by the other's.
+    const { found } = await preflight({
+      [knowledge]: indexOf("knowledge"),
+      [server]: indexOf("server"),
+    });
+    for (const line of found) expect(line).toMatch(/names this run's image already/);
+    for (const tags of [
+      { [knowledge]: indexOf("server") },
+      { [knowledge]: indexOf("knowledge"), [server]: indexOf("knowledge") },
+      { [server]: `${indexOf("server")} ` },
+    ])
+      await expect(preflight(tags)).rejects.toThrow(/never replace a published image/);
+  } finally {
+    rmSync(assets, { recursive: true, force: true });
+  }
+});
+
+test("the command first-latest asks for the image it is given", () => {
+  const preload = `globalThis.fetch = async (url) => {
+    console.log("asked " + url);
+    const [status, body] = url.includes("/token?") ? [200, { token: "fictional" }]
+      : url.endsWith("/tags/list?n=1000") ? [200, { tags: ["1.2.3-rc.1", "1.2.3"] }]
+      : [404, { errors: [{ code: "MANIFEST_UNKNOWN", message: "unknown" }] }];
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  };`;
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [
+      ...["--import", `data:text/javascript,${encodeURIComponent(preload)}`],
+      fileURLToPath(new URL("./release.mjs", import.meta.url)),
+      ...["first-latest", "fixture/repo-knowledge", "1.2.3", "fixture-actor"],
+    ],
+    { encoding: "utf8", env: { ...process.env, GH_TOKEN: "fictional-token" } },
+  );
+  expect(stderr).toBe("");
+  expect(status).toBe(0);
+  expect([...stdout.matchAll(/^asked (.+)$/gm)].map(([, url]) => url).slice(1)).toEqual([
+    "https://ghcr.io/v2/fixture/repo-knowledge/manifests/latest",
+    "https://ghcr.io/v2/fixture/repo-knowledge/tags/list?n=1000",
+  ]);
 });
 
 test("OCI and publication share lowercase metadata-derived image references, the server's last", () => {
