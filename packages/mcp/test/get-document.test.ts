@@ -8,7 +8,7 @@ import {
   isDocumentPath,
 } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
-import { DOCUMENT_PART_LENGTH } from "../src/tools/get-document";
+import { PART_LENGTH } from "../src/format/parts";
 import { connect, exampleContext, MAIN_COMMIT, type TestContext } from "./helpers";
 
 // The documents of a step for AI clients (#580): the text with its state, and the documents named beside a process and an element.
@@ -20,7 +20,7 @@ const LONG = Array.from({ length: 3000 }, (_, index) => `Zeile ${index} 😀 mit
   "\n",
 );
 /** One line without any break: it has to be cut inside. */
-const ONE_LINE = "😀".repeat(DOCUMENT_PART_LENGTH);
+const ONE_LINE = "😀".repeat(PART_LENGTH);
 
 const FILES: FileSet = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
@@ -266,7 +266,7 @@ describe("get_document", () => {
           ...(cursor === undefined ? {} : { cursor }),
         });
         expect(json.length).toBe(text.length);
-        expect(json.text.length).toBeLessThanOrEqual(DOCUMENT_PART_LENGTH);
+        expect(json.text.length).toBeLessThanOrEqual(PART_LENGTH);
         expect(json.text.isWellFormed()).toBe(true);
         // Every part says how far it can be relied on.
         expect(json.state).toBe("approved");
