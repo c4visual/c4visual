@@ -21,7 +21,7 @@ customers.
   PostgreSQL and a volume holding the company's git repository. An install that wants documentation about
   its systems in C4visual adds **one optional container** from a second image of the same version
   ([update 2026-12-28](#update-2026-12-28-an-optional-knowledge-container)); without it nothing is missing.
-- A `compose.yaml` reference deployment; TLS at the customer's reverse proxy.
+- A `compose.yaml` reference deployment, and Kubernetes manifests of the same install ([update 2026-12-12](#update-2026-12-12-kubernetes-reference-manifests)); TLS at the customer's reverse proxy.
 - No multi-tenancy code. The data model is still organized around one workspace per install, with
   no global singletons that would block hosting later (e.g. instance-per-customer SaaS).
 - No telemetry. Outbound traffic only to the configured IdP, the optional git mirror, the optional LLM
@@ -97,4 +97,4 @@ database password, the repository and the AI key.
   second database. PostgreSQL stays the only store beside the git volume.
 - **One more outgoing connection,** made by this container only, to hosts named in the environment. The sentence on
   outbound traffic above names it, and the mail server too, which ADR-0036 had added without correcting it here.
-- **Kubernetes:** an optional component beside the base; the base does not change for an install without it.
+- **Kubernetes:** an optional component beside the base; the base only gets new settings with defaults and starts nothing new.

@@ -8,7 +8,7 @@
   [Further decisions](#further-decisions); `dbt parse` in CI runs on dbt Labs' dbt-core image by digest plus one hash-pinned
   `dbt-postgres` install, as no official adapter image carries dbt-core 1.12 (§11; ADR-0016 update
   2026-11-30)
-- **Updated:** 2026-12-28: beside the described schemas a complete data dictionary as app data
+- **Updated:** 2026-12-28: beside the described schemas a data dictionary as app data
   ([update](#update-2026-12-28-the-data-dictionary-beside-the-model))
 - **Builds on:** [ADR-0002](0002-own-dsl-with-langium.md) (minor versions only add),
   [ADR-0003](0003-catalog-departments-local-elements.md) (the catalog is IT's),
@@ -296,7 +296,7 @@ together with `maps`.
 
 ### 13. What stays out
 
-Whole schemas nobody has described (they are the data dictionary's, app data beside the model:
+Schemas as a whole, with tables nobody has described (they are the data dictionary's, app data beside the model:
 [update 2026-12-28](#update-2026-12-28-the-data-dictionary-beside-the-model)).
 A live database connection or scanner; generated queries, ETL jobs or DDL (C4visual gives join
 predicates only); a generated target DWH; Power BI, Qlik or Tableau semantic models (the next
@@ -392,8 +392,7 @@ Following the ADRs above, these points of detail are settled:
 ## Update 2026-12-28 (the data dictionary beside the model)
 
 [ADR-0053](0053-knowledge-base-about-the-systems.md) §9, #657. Schemas, tables and columns stood in `catalog/` and nowhere else.
-From #664 on a system can also have a **data dictionary** („Datenlexikon“): the uploaded list of all its tables and
-columns, in PostgreSQL.
+From #664 on a system can also have a **data dictionary** („Datenlexikon“): an uploaded list of its tables and columns, in PostgreSQL, as broad as IT chooses.
 
 - **The model stays the only place that says what a table means:** what it holds, what a column maps, how tables join, what
   loads from where. The dictionary only says what the database has, and no check, join, lineage, export, view or context pack reads it.
@@ -402,5 +401,5 @@ columns, in PostgreSQL.
   where they differ. A match that is not unique is shown as such, as a join that is not derivable is (§3).
 - **What stays out stays out** (§13): no connection to a database and no scanner. A person exports the list and uploads
   it. Records, samples and row counts are never stored (ADR-0040 §9).
-- **Why not in `catalog/`:** 200,000 columns nobody has described would burden every compile, clone and view, and the few
+- **Why not in `catalog/`:** hundreds of thousands of columns nobody has described would burden every compile, clone and view, and the few
   tables that matter would be lost among them.

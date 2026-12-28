@@ -3,10 +3,10 @@
 - **Status:** Accepted (the owner reviews and merges it before any story that builds on it, #658 to #669)
 - **Date:** 2026-12-28
 - **Builds on:** [ADR-0008](0008-roles-department-scope-oidc.md) (who reads and who maintains),
-  [ADR-0024](0024-api-tokens-and-git-access.md) (login session or API token), [ADR-0040](0040-business-data-model.md) §9
-  (never records, samples or row counts), [ADR-0049](0049-documents-belong-to-processes-and-steps.md) (documents, the
-  closed Markdown subset, the picture store, §9 the five questions) and
-  [ADR-0052](0052-readers-report-mistakes-without-a-name.md) (reports of readers)
+  [ADR-0024](0024-api-tokens-and-git-access.md) (login session or API token; its dated update of the same day narrows
+  the scope `read`), [ADR-0040](0040-business-data-model.md) §9 (never records, samples or row counts),
+  [ADR-0049](0049-documents-belong-to-processes-and-steps.md) (documents, the closed Markdown subset, the picture store,
+  §9 the five questions) and [ADR-0052](0052-readers-report-mistakes-without-a-name.md) (reports of readers)
 - **Amends:** [ADR-0001](0001-self-hosted-single-tenant.md) (an optional second container, a fifth outgoing connection).
   Dated updates of the same day in [ADR-0013](0013-mcp-server-and-ai-assistance.md),
   [ADR-0014](0014-mit-license-dependency-policy.md), [ADR-0032](0032-spreadsheet-import.md) and
@@ -43,9 +43,11 @@ The forces:
   the file name with page or slide.
 - **Everything after that is the same for all kinds:** checking, storing, showing, searching, updating, deleting. A new
   kind of source only adds a reader.
-- Beside the sources stands the **data dictionary** („Datenlexikon“, [section 9](#9-the-data-dictionary)): all tables
-  and columns of one system.
-- „Wissen“ is the name of all of it in the app: the documents about a system, its dictionary and its sources.
+- Beside the sources stands the **data dictionary** („Datenlexikon“, [section 9](#9-the-data-dictionary)): a list of the
+  tables and columns of one system.
+- „Wissen“ is the name of all of it in the app: the documents about a system, its dictionary and its sources. The
+  documents stay what ADR-0049 made them, texts in git with an approval. **This ADR decides about sources and
+  dictionaries only.**
 
 ### 2. One entrance: a prepared new state
 
@@ -60,6 +62,8 @@ The forces:
   wiki names has changed (#663).
 - **An agent has no way in yet.** No API token and no MCP tool prepares a state. Opening one needs an update of this
   ADR.
+- **"Taken over" means here only "put into use".** The app needs another word for it than „übernehmen“, which stands for
+  documents and proposals, for example „Neuen Stand verwenden“.
 - The dictionary has the same pattern: a preview, then replaced in one step.
 
 ### 3. Two containers
@@ -69,9 +73,9 @@ The forces:
 - **The knowledge container** („Wissens-Container“) is optional and off by default. It reads files, fetches pages, cuts
   texts into passages and, if section 11 decides so, computes vectors. It is an image of its own with the server's
   version.
-- **It holds nothing worth stealing:** no access to the database, no repository, no AI key, no open port, no volume. Its
-  only secret is the credential with which it asks the server for jobs, and that opens nothing else. It asks; the server
-  never calls it.
+- **It holds no key to anything else:** no access to the database, no repository, no AI key, no open port, no volume.
+  Its only secret is the credential with which it asks the server for jobs, and that opens nothing else. It asks; the
+  server never calls it. What it works on passes through it, and section 4 says what that means.
 - **The server checks what comes back like foreign input:** known fields, limits, the Markdown subset, references that
   fit the source. It cleans pictures itself, as every picture (ADR-0049 §6).
 - **Without the container** everything C4visual does today works, the Word import included. Knowledge that is there
@@ -81,27 +85,32 @@ The forces:
 
 ### 4. Its limits, stated openly
 
-The security overview and the guides say this in the same words, not smaller:
+The security overview and the guides say this too, without playing it down:
 
 - **A container is not a perfect wall.** Inside it every file is read in a fresh process of its own, without the
   credential and with limits, but a flaw in Node, in a reader with a native part or in the kernel can break through
   both.
 - **Docker does not keep the container away from the company network.** The app refuses private addresses, which binds
   only code that still obeys. The guide names the firewall rule that binds the container itself; the Kubernetes files
-  bring a NetworkPolicy.
+  bring a NetworkPolicy, which works only where the network of the cluster enforces it. Both keep the container out of
+  the company network. Neither stops it from sending something to the internet over port 443.
 - **What a harmful file that took over the container could do:** send out what the container works on, which is files,
-  pages and, with search by meaning, published documents and questions. It could also hand back false pages, and a wiki
-  update that takes itself over would show them. They would still stand under their source and as not approved.
-- **What it could not do from there:** read the database, the repository or the AI key.
+  pages and, with search by meaning, published documents and questions. It could try to reach other machines of the
+  company where no firewall rule stops it. It could also hand back false pages, and a wiki update that takes itself over
+  would show them. They would still stand under their source and as not approved.
+- **What it does not reach from inside the container:** the database, the repository and the AI key. Only a flaw that
+  breaks the container itself, for example in the kernel, opens the way to them.
 - **Text can hold instructions for an AI.** C4visual marks foreign text as foreign for every AI client. No marking stops
   such an instruction for certain.
-- **Deleting reaches the database at once, but no backup that was made before.**
+- **What is deleted can no longer be read at once;** its rows and pictures leave the database shortly after. Backups
+  made before still hold it.
 
 ### 5. The order of trust
 
 1. The published documents of the company (ADR-0049) and the model.
-2. The data dictionary: what the database really has.
-3. External documentation: what the vendor or somebody else says about the standard.
+2. The data dictionary: what the uploaded list says about the database.
+3. External documentation: what the vendor or somebody else says about the standard. A file of the company's own that is
+   brought in as a source stands here too, because nobody approved it in C4visual.
 
 - **The company's own documents win over the vendor's standard.** Where both answer a question, the company's document
   stands first, and a weak hit there hides no strong one below: each layer has places of its own.
@@ -114,7 +123,9 @@ The security overview and the guides say this in the same words, not smaller:
 Both are asked before the first content of a source or a dictionary, and stored with the person and the day.
 
 1. **On what basis may the company keep a copy?** A licence (which one), a contract, a written consent, or its own
-   document: a choice and a text that must not be empty. **Without an answer nothing is stored.**
+   document: a choice and a text that must not be empty. **Without an answer nothing is stored.** For a dictionary one
+   of the choices is „Auszug aus unserer eigenen Datenbank“, with the hint that the contract with the vendor can also
+   cover the names and descriptions of tables.
 2. **„Dürfen Auszüge an eine KI gehen?“** (May excerpts go to an AI?) **The default is no.**
 
 - **The second answer covers both ways to an AI:** the AI provider of C4visual (ADR-0013) and the AI client of a person
@@ -122,9 +133,10 @@ Both are asked before the first content of a source or a dictionary, and stored 
 - **With "no" the content is read in the app in a login session only.** No API token gets it, and no MCP client, however
   it signed in: `/mcp` also takes a session cookie, and there the answer counts, too. A client learns the name of the
   source and that it is not open to AI, not that it had a hit.
-- **A change to "no" holds at once.** What a client has read before cannot be called back.
-- **"Yes" sends nothing by itself.** C4visual's own AI uses get nothing from the knowledge base in 0.6.3. A use that
-  sends excerpts to the provider needs an update of ADR-0013 and its own line in the notice that people confirm.
+- **A change to "no" holds at once.** What an AI client has read before is out, and C4visual cannot call it back. The
+  hint beside the question says so before anybody answers "yes".
+- **"Yes" sends nothing by itself.** C4visual's own AI uses get nothing from sources and dictionaries in 0.6.3. A use
+  that sends excerpts to the provider needs an update of ADR-0013 and its own line in the notice that people confirm.
 - **One answer holds for the whole source.** Files with other rights go into another source. Whoever brings in files
   confirms both answers and the holder of the rights again for exactly these files; a new upload of a dictionary
   suggests the last answers.
@@ -136,7 +148,8 @@ Both are asked before the first content of a source or a dictionary, and stored 
 - The system and its lifecycle; the source; the holder of the rights; the licence or terms; the version covered, or that
   it is unknown; the date; the way to the original; „nicht freigegeben“.
 - **The date says what it means.** A file shows its edition and the day it was brought in, never „Stand“, because an old
-  manual brought in today is not of today. A dictionary shows the day of its upload in the same way.
+  manual brought in today is not of today. A dictionary says „hochgeladen am <Datum>“, for the same reason. A wiki page
+  shows the day it was last read or found unchanged (#663).
 - **„Auszug, vereinfacht“** stands on every wiki page, and wherever something was lost: a drawing, a formula, a merged
   table.
 - All of it in words, not by colour alone. The texts stay in the language of the source; C4visual translates only what
@@ -144,41 +157,47 @@ Both are asked before the first content of a source or a dictionary, and stored 
 - **An Expert can take a page out for good.** Then only its reference and a fingerprint of its content stay, so that no
   update brings it in again.
 
-### 8. Where it lives, who reads it, who maintains it
+### 8. Where sources and dictionaries live, who reads them, who maintains them
 
 - **In PostgreSQL, as app data.** Never in git, the compile, a snapshot, an export, the AI context pack or the push
-  mirror. No finding comes from it, and no model changes because of it. It is therefore no write channel of
+  mirror. No finding comes from them, and no model changes because of them. So this is no write channel of
   [ADR-0021](0021-one-write-path.md): there is no commit and no gate.
 - **Why not in git:** a page that must go has to be deletable for good, thousands of foreign pages would travel with
   every clone and to the git host, and none of them is an architecture fact (invariant 1).
 - **Every version of the model shows what is stored today,** a snapshot too, and says so. Refs below `demo/*` show
   nothing.
-- **It hangs on the key of a system or module,** also of one that exists only in a scenario, so a new ERP can bring its
-  manual before the go-live. It follows a rename made in the app. When no version in use has the element any more, the
-  Experts are asked to move or delete it (#660).
+- **They hang on the key of a system or module,** also of one that exists only in a scenario, so a new ERP can bring its
+  manual before the go-live. They follow a rename made in the app on `main`, and one in a scenario when no other version
+  in use has the element; a rename by git push is not followed. When no version in use has the element any more, the
+  Experts are asked to move or delete them (#660).
 - **Uploaded files are not kept.** They pass through the server to the container, and only the pages stay. A file that
   is needed again is chosen again.
-- **Everyone who reads the model reads it** (ADR-0008). There is no source for some people only, and the dialog says so
-  before the first content. That the app shows the dictionary in Expert mode is presentation, not protection.
-- **Experts and admins maintain it,** from a login session only, never with an API token. The audit log records who did
-  what to which source, without titles or texts of pages.
+- **Everyone who reads the model reads them** (ADR-0008). There is no source for some people only, and the dialog says
+  so before the first content. That the app shows the dictionary in Expert mode is presentation, not protection.
+- **Experts and admins maintain them,** from a login session only, never with an API token. The audit log records who
+  did what to which source, without titles or texts of pages.
 - **Names of authors, page history, comments and file properties are not stored.** A name inside a text can still come
   in; the confirmation asks to look for it.
 - **The public demo** (ADR-0037) does not start on a database that holds any source or dictionary beside those of the
   demo company.
-- **The cost:** a restore from the repository alone brings nothing of it back. It has to be in the backup of the
-  database, which grows by it.
+- **The cost:** a restore from the repository alone brings none of them back. They are in the backup of the database,
+  which grows by them.
 
 ### 9. The data dictionary
 
 - **One per system,** from an uploaded list in the form the schema import reads
   ([ADR-0032](0032-spreadsheet-import.md)): database, schema, table, column, type, key flag and description. Every other
   column of the file is ignored and named. **Never records, samples or row counts** (ADR-0040 §9).
-- **It is complete, the model is chosen.** The model describes the few tables that KPIs, reports and interfaces need and
-  says what they mean ([ADR-0042](0042-physical-sources-and-dwh.md)). The dictionary answers a question about any field
-  and says nothing about meaning beyond the description that came with it.
+- **It need not be complete.** A large ERP has far more tables than a company uses. IT chooses: the tables of the
+  modules in use, and all of the company's own. **The app says what was brought in,** and a search without a hit says
+  that the name is not in this list. "Not found" must never read as "does not exist".
+- **The dictionary is broad, the architecture model is a selection.** The model describes the few tables that KPIs,
+  reports and interfaces need and says what they mean ([ADR-0042](0042-physical-sources-and-dwh.md)). The dictionary
+  answers a question about any field in its list and says nothing about meaning beyond the description that came with
+  it.
 - **It never becomes the model by itself.** Matching shows which columns the model knows and where the two differ, to
-  Experts, and is no finding. A match that is not unique is shown as such, never guessed.
+  Experts, and is no finding. A match that is not unique is shown as such, never guessed. A table of the model that the
+  list does not have reads "not in the list", because the list need not be complete.
 - C4visual still opens no connection to a database of the company (ADR-0042 §13).
 
 ### 10. Search
@@ -188,28 +207,29 @@ Both are asked before the first content of a source or a dictionary, and stored 
 - **It always works by words,** also without the container.
 - **Search by meaning** with a small model in the knowledge container is built only when #658 shows a clear gain
   (section 11). Then:
-  - The model only compares texts: it turns a passage or a question into numbers. It writes nothing and sends nothing
-    out.
+  - This search model only compares texts: it turns a passage or a question into numbers. It writes nothing and sends
+    nothing out.
   - It has a switch of its own, **not the main AI switch** of ADR-0013, which stands for sending content to a provider.
-  - It ships in the image and needs a permissive licence ([ADR-0014](0014-mit-license-dependency-policy.md)). It is
-    never loaded while the container runs.
+  - It ships in the image and needs a permissive licence ([ADR-0014](0014-mit-license-dependency-policy.md)). A running
+    container never downloads it.
 - **What people search for is stored nowhere and logged nowhere,** in neither container. A question reaches the
   container only for search by meaning, through memory, never as a stored job.
 
 ### 11. What the measurements decide
 
-This ADR does not decide the following. #658 does, on invented material, with 70 questions (60 with an answer, 10
-without) and with targets that are fixed before the first run. It runs in a trial container with little memory and two
-processors. A dated update of this ADR then records numbers, machines and choices, and the owner agrees before #659
-starts.
+This ADR does not decide the following. #658 does, with questions and targets that are fixed before the first run, and
+at the size of real systems: the invented pages stand among many real ones, and the lists of columns are as long as
+those of a large ERP. It runs in a trial container with little memory and two processors. A dated update of this ADR
+then records numbers, machines and choices, and the owner agrees before #659 starts.
 
 | Open | How it is decided |
 |---|---|
-| Search by meaning, and with which model | Only if search by words misses one of the targets set for finding the right page, and only if the model finds at least 5 more of the 25 pages with an English answer, within the limits on memory, time and image size. Otherwise words stay |
+| Search by meaning, and with which model | Only if words, with or without the term pairs, miss one of the targets set for finding the right page, and only if a search model answers at least 5 more of the 25 questions with an English answer than the better of the two, within the limits on memory, time and image size. Otherwise words stay |
 | A list of term pairs, German and English | Only if words alone miss one of these targets |
 | An index in PostgreSQL | Only if a plain scan takes longer than a second; then one that every database user may create |
 | The PDF reader | `unpdf`, which has no native part, if it keeps every code intact, notices every scanned page and gives usable headings and tables in 8 of 10 files. Otherwise LiteParse, if it does better |
-| The default memory limit of the container | What reading and, if chosen, the model need in the trial container |
+| The default memory limit of the container | What reading and, if chosen, the search model need in the trial container |
+| How much fits: pages, text, pictures, passages, columns, sizes of files | They are settings, and this ADR names no number. #658 recommends the defaults and the highest values that still work, for a company with an ERP, a CRM and an MES side by side |
 
 ### 12. A fifth outgoing connection
 
@@ -241,16 +261,17 @@ Beside the identity provider, the push mirror, the AI provider and the mail serv
 - C4visual's own AI answering questions from the knowledge base.
 - Wikis behind a sign-in or inside the company network, other than as a zip.
 - An agent that prepares a new state.
-- Text recognition on scanned pages: such a page is kept as a picture and reported (#658 tries it), because a wrong code
-  looks right.
+- Text recognition on scanned pages. This is what we expect, and #658 tries it once: such a page is kept as a picture
+  and reported, because a wrong code looks right.
 - Sources that only some people may read.
 
 ## Consequences
 
 - Somebody who is stuck finds the company's document, the column and the vendor's page in one place, and sees how far
   each can be trusted.
-- **For an install that does not use it nothing changes:** no second container, no new connection, nothing new on any
-  page.
+- **For an install that does not use it nothing changes in what people do:** no second container and no new connection.
+  Readers see nothing new. Experts see an empty section „Wissen“ on the page of a system, and admins see that the
+  container is not set up.
 - An install that uses it has two containers to update together, more memory, a larger database and a larger backup.
 - The project releases, scans and signs two images.
 - The database holds texts of others. The company has to be able to say on what basis, and the two questions make it say
@@ -278,6 +299,6 @@ Beside the identity provider, the push mirror, the AI provider and the mail serv
 - **Everything in the server's image:** one container as today. But a harmful file would be read beside the database
   password, the repository and the AI key, and every install would pay with memory and image size, also those that never
   use it.
-- **The whole schema in the model** instead of a dictionary: one place for tables. But a model with 200,000 columns
-  nobody has described helps nobody, and every compile, view and AI client would carry it.
+- **The whole schema in the model** instead of a dictionary: one place for tables. But a model with hundreds of
+  thousands of columns nobody has described helps nobody, and every compile, view and AI client would carry it.
 - **A second container with access to the database:** simpler jobs. But then a file that took it over reads everything.

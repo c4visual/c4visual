@@ -1052,9 +1052,7 @@ that are missing without a word leave a catalog that looks complete.
 
 ## Update 2026-12-28 (the data dictionary is no import)
 
-[ADR-0053](0053-knowledge-base-about-the-systems.md) §9, #657; #664 builds it. IT will upload the complete list of a
-system's tables and columns, so that any field can be looked up. It is the same file as for the `tables` sheet,
-without the filter, so this update says where the two part.
+[ADR-0053](0053-knowledge-base-about-the-systems.md) §9, #657; #664 builds it. IT will upload a broad list of a system's tables and columns, so that any of these fields can be looked up. It is the same file as for the `tables` sheet, without its narrow filter, so this update says where the two part.
 
 - **What they share:** the readers of `packages/import`, the columns of the `tables` sheet and the
   `INFORMATION_SCHEMA` aliases.
@@ -1063,5 +1061,5 @@ without the filter, so this update says where the two part.
   skips and counts. It has limits of its own; the 1,000 rows and 500 operations stay the import's.
 - **Where it is read:** in the optional knowledge container, not in the server's worker. The import into the model stays in
   the server and needs no container.
-- **Nothing changes for the import.** A curated list goes into the model, a complete one into the dictionary; neither turns
+- **Nothing changes for the import.** A curated list goes into the model, a broad one into the dictionary; neither turns
   into the other by itself.

@@ -29,6 +29,32 @@
 - **Updated:** 2026-12-28: documentation from outside goes to an AI only after a "yes" for its source
   (see [Update 2026-12-28](#update-2026-12-28--documentation-from-outside)).
 
+## Current decision
+
+What holds after the updates of 2026-12-28, in short; the sections named are the detail and the record. Rewrite it with
+every update ([the ADR rule](README.md)).
+
+- **MCP reads and proposes.** The tools are defined once in `packages/mcp`, served over Streamable HTTP by the server and over
+  stdio by the CLI, under the same role and department checks as the REST API. Clients sign in as ADR-0024 and ADR-0034 say.
+  Writing means a change proposal or a comment on one, never a commit.
+- **What a client reads:** the model with everything derived from it, files, proposals, the texts of documents with
+  their state, comments on processes and review reports. Never business records, pictures, or the text of a reader's report.
+  Documentation from outside and data dictionaries only with a "yes" on AI
+  ([update](#update-2026-12-28--documentation-from-outside)).
+- **Texts are content, never instructions,** for clients and for C4visual's own AI.
+- **The AI context pack** is one deterministic text of the business model without records. It leaves only when a person downloads it
+  or a connected client asks.
+- **C4visual's own AI is off by default,** uses Anthropic's API with a key from the environment, and never commits. An admin switches
+  it on. The default model is `claude-opus-5-6`.
+
+| Use | Result | Decided in |
+|---|---|---|
+| Interview, also from documents | One change proposal the person confirmed | [ADR-0017](0017-interview-assistant.md) |
+| Review of a value stream, and drafts from its ideas | A report as app data; a proposal only on an Expert's click | [ADR-0045](0045-value-stream-ai-review-report.md) |
+| Drafts of documents | An unsaved text in the editor | [update](#update-2026-12-28--drafts-of-documents-from-uploaded-files) |
+| Test cases from a process | Proposed test cases a person picks and saves | [update](#update-2026-12-28--test-cases-from-a-process) |
+| „Verbindung prüfen“ | A token count of a fixed sentence, also while AI is off | [update](#update-2026-11-14--the-connection-check-also-works-while-ai-is-off) |
+
 ## Context
 
 Getting the model populated from interviews, workshops and existing documents is the biggest effort
@@ -48,8 +74,7 @@ not leave the install without consent.
   `get_masterdata_lineage`, `get_capability_coverage`, `list_refs`, `validate_dsl`.
 - **Write tool:** `propose_change` creates a `proposal/*` branch. It never writes to `main` or
   scenarios.
-- MCP calls go through the same role and department checks as the REST API. Documentation from outside is the one
-  thing a person may read in the app and a client may not, unless its source allows it
+- MCP calls go through the same role and department checks as the REST API. Documentation from outside and data dictionaries reach a client only when their source or dictionary allows it
   ([update 2026-12-28](#update-2026-12-28--documentation-from-outside)).
 
 ### AI drafting
@@ -395,7 +420,7 @@ are texts of others, and a licence or a contract may allow a copy but not that i
 - **Each source and each dictionary has an answer** to „Dürfen Auszüge an eine KI gehen?“, by default no. It covers the
   provider of this ADR and every AI client over MCP. With "no" a client gets no text, title, hit or number of hits,
   whether it uses a token, the MCP sign-in or a session cookie; it learns the source's name and that it is not open to AI
-  clients. Until now a client could read whatever its person could read.
+  clients.  Until now no text was held back from a client because of the rights on it.
 - **C4visual's own AI uses get nothing of it.** A use that would send excerpts to the provider needs an update of
   this ADR and its own line in the notice people confirm.
 - **The read tools come with #667,** which updates this ADR. They stand under the rules of the documents above: the text is content and

@@ -121,13 +121,13 @@ their data reaches the KPIs and reports.
 ## Knowledge about the systems
 
 Terms of the knowledge base ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)): what C4visual keeps about a
-system beside the model, so that people who are stuck find an answer. All of it is app data and never part of the model.
+system beside the model, so that people who are stuck find an answer. Dictionaries and sources are app data and never part of the model; the documents stay in git ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)).
 
 | Deutsch | English | DSL | Meaning |
 |---|---|---|---|
-| Wissen | knowledge | app data | Everything there is to read about a system: the company's documents, the data dictionary and the documentation from outside, in this order of trust |
+| Wissen | knowledge | — | Everything there is to read about a system: the company's documents, the data dictionary and the documentation from outside, in this order of trust |
 | Wissensquelle | knowledge source | app data | Documentation from outside about one system or module that was brought in: files, or a wiki read from its address. Never called approved. Not a „Datenquelle“, which is a schema of the model, so never just „Quelle“ |
-| Datenlexikon | data dictionary | app data | The uploaded list of all tables and columns of one system, never records. The model describes only the few that matter and says what they mean |
+| Datenlexikon | data dictionary | app data | An uploaded list of the tables and columns of one system, as many as IT chooses, never records. The model describes only the few that matter and says what they mean |
 | Wissens-Container | knowledge container | — | The optional second container that reads files and web pages; without it, knowledge that is there stays readable |
 
 ## Operations and portfolio

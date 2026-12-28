@@ -154,7 +154,7 @@
       "term": "Knowledge container"
     },
     "dataDictionary": {
-      "description": "The uploaded list of all tables and columns of one system, never records",
+      "description": "An uploaded list of the tables and columns of one system, never records",
       "term": "Data dictionary"
     },
     "knowledge": {

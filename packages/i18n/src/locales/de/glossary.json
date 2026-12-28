@@ -154,7 +154,7 @@
       "term": "Wissens-Container"
     },
     "dataDictionary": {
-      "description": "Die hochgeladene Liste aller Tabellen und Spalten eines Systems, nie Datensätze",
+      "description": "Eine hochgeladene Liste der Tabellen und Spalten eines Systems, nie Datensätze",
       "term": "Datenlexikon"
     },
     "knowledge": {
