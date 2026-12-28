@@ -42,6 +42,12 @@ describe("loadConfig", () => {
       repoPath: ".data/repo",
       upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
       pictures: { maxBytes: 10 * 1024 * 1024, maxTotalBytes: 2000 * 1024 * 1024 },
+      knowledge: {
+        pages: 20_000,
+        textBytes: 250 * 1024 * 1024,
+        pictureBytes: 1000 * 1024 * 1024,
+        allPictureBytes: 3000 * 1024 * 1024,
+      },
       compileWorkers: defaultCompileWorkers(),
       compileWorkerMemoryMb: null,
       compileCache: { keepNewest: 100, maxAgeDays: 7 },
@@ -52,7 +58,7 @@ describe("loadConfig", () => {
       gitMaxPushBytes: 100 * 1024 * 1024,
       auditRetentionDays: 365,
       ai: { apiKey: null, defaultModel: "claude-opus-5-6" },
-      knowledge: { token: null },
+      knowledgeContainer: { token: null },
       mirror: { url: null, token: null, username: "x-access-token", caFile: null, proxy: null },
       mail: { smtp: null, from: null },
       branding: { name: null, logo: null, accent: null },
@@ -91,6 +97,25 @@ describe("loadConfig", () => {
       ["C4V_DOCUMENT_PICTURES_MAX_MB", "viel"],
     ] as const)
       expect(() => pictures({ [name]: value }), `${name}=${value}`).toThrow(name);
+  });
+
+  test("reads the limits of knowledge sources; the default is the highest value", () => {
+    const knowledge = (env: Record<string, string>) =>
+      loadConfig({ ...REQUIRED, ...env }).knowledge;
+    const MB = 1024 * 1024;
+    expect(knowledge({ C4V_KNOWLEDGE_MAX_PAGES: "", C4V_KNOWLEDGE_TEXT_MAX_MB: "7" })).toEqual({
+      pages: 20_000,
+      textBytes: 7 * MB,
+      pictureBytes: 1000 * MB,
+      allPictureBytes: 3000 * MB,
+    });
+    for (const [name, value] of [
+      ["C4V_KNOWLEDGE_MAX_PAGES", "20001"],
+      ["C4V_KNOWLEDGE_TEXT_MAX_MB", "0"],
+      ["C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB", "1001"],
+      ["C4V_KNOWLEDGE_PICTURES_MAX_MB", "viel"],
+    ] as const)
+      expect(() => knowledge({ [name]: value }), `${name}=${value}`).toThrow(name);
   });
 
   test("reads the audit retention in days; 0 keeps events forever", () => {
@@ -784,9 +809,15 @@ describe("the knowledge container's credential", () => {
     onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
     const file = join(folder, "token");
     writeFileSync(file, `${TOKEN}\n`);
-    expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: TOKEN }).knowledge.token).toBe(TOKEN);
-    expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN_FILE: file }).knowledge.token).toBe(TOKEN);
-    expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: "" }).knowledge.token).toBeNull();
+    expect(loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: TOKEN }).knowledgeContainer.token).toBe(
+      TOKEN,
+    );
+    expect(
+      loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN_FILE: file }).knowledgeContainer.token,
+    ).toBe(TOKEN);
+    expect(
+      loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN: "" }).knowledgeContainer.token,
+    ).toBeNull();
     writeFileSync(file, "too short");
     expect(() => loadConfig({ ...REQUIRED, C4V_KNOWLEDGE_TOKEN_FILE: file })).toThrow(
       "C4V_KNOWLEDGE_TOKEN_FILE: its content must be at least 32",

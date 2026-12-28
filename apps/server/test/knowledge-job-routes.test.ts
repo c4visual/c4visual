@@ -29,7 +29,7 @@ const SELF_TEST = API.startKnowledgeSelfTest.path;
 const NO_JOB = "11111111-1111-4111-8111-111111111111";
 
 const withContainer = (deps: Parameters<typeof startServer>[0] = {}) =>
-  startServer({ ...deps, config: { knowledge: { token: TOKEN }, ...deps?.config } });
+  startServer({ ...deps, config: { knowledgeContainer: { token: TOKEN }, ...deps?.config } });
 
 const at = (path: string, id = NO_JOB, number = 1) =>
   path.replace(":id", id).replace(":number", String(number));
@@ -109,7 +109,7 @@ describe("the credential", () => {
     ].filter((route) => route.role !== "public" && !("credential" in route));
     expect(others.length).toBeGreaterThan(100);
     for (const route of others) {
-      const url = route.url.replace(/:[A-Za-z]+/g, "1").replace("*", "x");
+      const url = route.url.replace(/:[A-Za-z]+/g, "1").replaceAll("*", "x");
       for (const headers of [
         { authorization: `Bearer ${TOKEN}` },
         { authorization: `Basic ${Buffer.from(`git:${TOKEN}`).toString("base64")}` },

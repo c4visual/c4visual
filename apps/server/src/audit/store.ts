@@ -9,6 +9,7 @@ import {
   type AuditEntry,
   AuditInvitationMail,
   type AuditKind,
+  AuditKnowledgeSource,
   AuditLogin,
   AuditPendingInvitation,
   AuditPicture,
@@ -235,6 +236,16 @@ function rowOf(event: AuditEvent): NewAuditRow {
       };
     case "picture":
       return { ...acting, details: { action: event.action, hash: event.hash } };
+    case "knowledge-source":
+      return {
+        ...acting,
+        details: {
+          action: event.action,
+          source: event.source,
+          element: event.element,
+          name: event.name,
+        },
+      };
     case "reader-report-delete":
       // Never the text (ADR-0052).
       return {
@@ -347,6 +358,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   pictures: eq(auditEvents.type, "picture"),
   documents: eq(auditEvents.type, "document-confirmation"),
   "reader-reports": inArray(auditEvents.type, ["reader-report-delete", "reader-report-help"]),
+  knowledge: eq(auditEvents.type, "knowledge-source"),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -597,6 +609,7 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "local-account" ? { account: accountOf(details, row) } : {}),
     ...(event.type === "colour-profile" ? { colourProfile: colourProfileOf(details) } : {}),
     ...(event.type === "picture" ? { picture: pictureOf(details) } : {}),
+    ...(event.type === "knowledge-source" ? { knowledgeSource: knowledgeSourceOf(details) } : {}),
     ...(event.type === "document-confirmation"
       ? { documentConfirmation: documentConfirmationOf(details) }
       : {}),
@@ -661,6 +674,12 @@ function colourProfileOf(details: Record<string, unknown>): AuditEntry["colourPr
     name: details.name,
   });
   return profile.success ? profile.data : null;
+}
+
+/** The source of a `knowledge-source` event (ADR-0053). */
+function knowledgeSourceOf(details: Record<string, unknown>): AuditEntry["knowledgeSource"] {
+  const source = AuditKnowledgeSource.safeParse(details);
+  return source.success ? source.data : null;
 }
 
 /** The action and hash of a `picture` event (ADR-0049). */

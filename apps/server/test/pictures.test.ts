@@ -544,20 +544,16 @@ describe("the archive of a version's documents", () => {
 });
 
 describe("two purposes", () => {
-  // The next purpose brings its own migration; until then the table knows only `document`.
-  const OTHER = "other" as PicturePurpose;
+  const OTHER: PicturePurpose = "knowledge";
   const ROOM = 1024 * 1024;
 
   async function twoShelves() {
     const server = await startServer();
-    await server.db.execute(
-      sql`alter table pictures drop constraint if exists pictures_purpose_check`,
-    );
     const { userId } = await keyuser(server);
-    const uses = { document: new Map<string, string[]>(), other: new Map<string, string[]>() };
+    const uses = { document: new Map<string, string[]>(), knowledge: new Map<string, string[]>() };
     const shelves = {
       document: { maxTotalBytes: ROOM, uses: async () => uses.document },
-      other: { maxTotalBytes: ROOM, uses: async () => uses.other },
+      knowledge: { maxTotalBytes: ROOM, uses: async () => uses.knowledge },
     };
     let now = new Date();
     const store = new PictureService({
@@ -639,7 +635,7 @@ describe("two purposes", () => {
     const { uses, later, add, listed, remove } = await twoShelves();
     const { hash: own } = await add(files.png);
     const { hash: foreign } = await add(files.webp, OTHER);
-    uses.other.set(own, ["page"]);
+    uses.knowledge.set(own, ["page"]);
     uses.document.set(foreign, ["catalog/a.md"]);
     later(30);
     expect((await listed("unused")).hashes).toEqual([]);

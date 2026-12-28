@@ -1,0 +1,161 @@
+import type { KnowledgeBatch, KnowledgePageInput, KnowledgeSource } from "@c4visual/api-contract";
+import { GitWorkspace } from "@c4visual/workspace";
+import { createApiToken } from "../src/auth/api-tokens.ts";
+import type { KnowledgeConfig } from "../src/config.ts";
+import { type CheckedPage, checkPage, type PageTexts } from "../src/knowledge/check-page.ts";
+import type { Preparer } from "../src/knowledge/entrance.ts";
+import { sessionFor, type useTestServer } from "./helpers.ts";
+
+// An install with one system, and pages handed in without a container: the tests of knowledge sources (ADR-0053).
+
+export const KNOWLEDGE_URL = "/api/v1/knowledge/sources";
+
+/** Checks in the test's own thread, as `PageChecker` does; `slow` as a text stands for a page that takes too long. */
+export const checker = {
+  check: async (pages: readonly PageTexts[], slowest = Number.POSITIVE_INFINITY) => {
+    const found: (CheckedPage | null)[] = [];
+    for (const page of pages) {
+      const checked = page.text === "slow" ? null : checkPage(page);
+      found.push(checked);
+      if (checked?.problem !== undefined) break;
+      if (found.filter((one) => one === null).length >= slowest) break;
+    }
+    return found;
+  },
+  close: async () => {},
+};
+
+export const page = (reference: string, change: Partial<KnowledgePageInput> = {}) => ({
+  reference,
+  parent: null,
+  position: 0,
+  title: `Seite ${reference}`,
+  text: `Text von ${reference}`,
+  original: { kind: "web" as const, url: `https://wiki.example.com/${reference}` },
+  lost: [],
+  ...change,
+});
+
+export const batch = (
+  pages: readonly KnowledgePageInput[],
+  rest: Partial<Omit<KnowledgeBatch, "pages">> = {},
+): KnowledgeBatch => ({ pages: [...pages], stays: [], unread: [], ...rest });
+
+const FACTS = {
+  kind: "wiki" as const,
+  publisher: "vendor" as const,
+  version: "24",
+  language: "en",
+  licence: "CC BY 4.0",
+  rightsHolder: "Beispiel AG",
+  responsible: null,
+  ended: false,
+};
+
+export async function knowledgeWorld(
+  startServer: ReturnType<typeof useTestServer>,
+  options: { readonly limits?: Partial<KnowledgeConfig>; readonly now?: () => Date } = {},
+) {
+  const MB = 1024 * 1024;
+  const server = await startServer({
+    config: {
+      knowledge: {
+        pages: 1000,
+        textBytes: MB,
+        pictureBytes: MB,
+        allPictureBytes: MB,
+        ...options.limits,
+      },
+    },
+    deps: { pageChecker: checker, ...(options.now ? { now: options.now } : {}) },
+  });
+  await server.app.ready();
+  const workspace = await GitWorkspace.open(server.repoPath);
+  await workspace.commit({
+    ref: "main",
+    expectedParent: null,
+    changes: {
+      upsert: new Map([
+        ["c4visual.json", '{ "dslVersion": "0" }\n'],
+        ["catalog/org.c4v", 'company muster "Muster" { }\n'],
+        ["catalog/systems.c4v", 'system erp "ERP" {\n  category erp\n  module pps "PPS" { }\n}\n'],
+      ]),
+    },
+    author: { name: "Jörg", email: "joerg@example.invalid" },
+    message: "x",
+  });
+  const expert = await sessionFor(server, [{ role: "expert" }]);
+  const viewer = await sessionFor(server, [{ role: "viewer" }]);
+
+  type Who = { readonly cookie: string } | { readonly token: string };
+  const call = async (
+    who: Who,
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    url: string,
+    body?: unknown,
+  ) => {
+    const answer = await server.app.inject({
+      method,
+      url: url.startsWith("/") ? url : `${KNOWLEDGE_URL}/${url}`,
+      headers: {
+        ...("cookie" in who ? { cookie: who.cookie } : { authorization: `Bearer ${who.token}` }),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
+    });
+    const isJson = String(answer.headers["content-type"]).startsWith("application/json");
+    return { status: answer.statusCode, json: isJson ? answer.json() : undefined, raw: answer };
+  };
+  const token = async (userId = expert.userId) => ({
+    token: (
+      await createApiToken(server.db, { userId, name: "t", scopes: ["read"], expiresInDays: 1 })
+    ).token,
+  });
+  const entrance = server.app.knowledgeEntrance;
+
+  /** A source whose two questions are answered. */
+  const source = async (
+    name = "Wiki",
+    element = "element:erp",
+    kind: "wiki" | "files" = "wiki",
+  ): Promise<KnowledgeSource> => {
+    const made = await call(expert, "POST", KNOWLEDGE_URL, {
+      ...FACTS,
+      kind,
+      name,
+      element,
+      ref: "main",
+    });
+    if (made.status !== 201) throw new Error(JSON.stringify(made.json));
+    const answered = await call(expert, "PUT", `${made.json.id}/basis`, {
+      basis: "licence",
+      text: "CC BY 4.0",
+    });
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.json));
+    return (await call(expert, "PUT", `${made.json.id}/ai`, { ai: false })).json;
+  };
+  const by = (): Preparer => ({ kind: "person", userId: expert.userId });
+  /** Opens a state, fills it with `batches` and ends it. */
+  const prepare = async (id: string, batches: readonly unknown[], uploaded = false) => {
+    const state = await entrance.open(id, by(), { uploaded });
+    for (const [index, one] of batches.entries()) {
+      const answer = await entrance.addBatch(state, index + 1, one);
+      if (!("stored" in answer)) throw new Error(JSON.stringify(answer));
+    }
+    await entrance.end(state, "complete");
+    return state;
+  };
+  const use = async (id: string, who: Who = expert) => {
+    const { json } = await call(who, "GET", `${id}/state`);
+    return call(who, "POST", `${id}/state/use`, {
+      state: json.id,
+      changedAt: json.changedAt,
+      live: json.live,
+    });
+  };
+  const titles = async (id: string, query = "") =>
+    (await call(viewer, "GET", `${id}/pages${query}`)).json.pages.map(
+      ({ title }: { title: string }) => title,
+    );
+  return { server, expert, viewer, call, token, entrance, source, by, prepare, use, titles, FACTS };
+}

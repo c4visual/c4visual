@@ -33,6 +33,7 @@ Three kinds of setting, three places:
 | Language | Each person (app); `--lang` (command line); the display language (VS Code) | The browser's language, else the workspace's (`defaultLocale`), else German | [Languages](#languages) |
 | Upload limits | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 files | [Uploads](#uploads) |
 | Limits for pictures | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | 10 MB each, 2000 MB together | [Pictures of documents](#pictures-of-documents) |
+| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together | [Knowledge sources](#knowledge-sources) |
 | Git push limit | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git pushes](#git-pushes) |
 | Compiling | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus one (1 to 4), no memory limit, 100 rows, 7 days | [Compiling](#compiling) |
 | Session lifetime | `C4V_SESSION_TTL_HOURS` | 12 hours | [Sessions](#sessions) |
@@ -155,6 +156,20 @@ content.
   side and 100 million in all. SVG and animated WebP are refused.
 - An admin sees how full the store is under **Administration → Pictures** („Bilder“), tidies up the
   pictures no document uses and deletes one for good ([Personal data](running.md#personal-data)).
+
+### Knowledge sources
+
+Documentation about a system that others wrote is kept in the database, apart from the company's own documents. Four limits
+hold for it. Each default is also the highest value.
+
+- `C4V_KNOWLEDGE_MAX_PAGES` (1 to 20000, default 20000) and `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 to 1000, default 1000): what one
+  source may hold. A new state that is prepared counts for itself, beside the one in use.
+- `C4V_KNOWLEDGE_TEXT_MAX_MB` (1 to 250, default 250) and `C4V_KNOWLEDGE_PICTURES_MAX_MB` (1 to 3000, default 3000): what the texts and the
+  pictures of all sources may take together, in MB, prepared states included. A page or picture that stays the same counts once. They
+  do not count against the pictures of documents.
+- When a limit is reached, reading stops, and an Expert decides whether to use what was read. For the two that hold for all sources, deleting
+  one that nobody needs makes room about a minute later. The database and each dump of it grow with the sources, so plan the disk and
+  the backups for them.
 
 ### Git pushes
 

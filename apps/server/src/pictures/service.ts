@@ -18,7 +18,7 @@ import {
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
-import { type PICTURE_PURPOSES, pictures, users } from "../db/schema.ts";
+import { type PICTURE_PURPOSES, pictures, pictureTotals, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { RecordAudit } from "../write/audit.ts";
@@ -36,10 +36,14 @@ interface PictureLog {
 }
 
 /**
- * Whose texts name pictures: every path by the hash of the picture it names, in every current version. Texts that
- * are kept in the database are read through `db`: tidying up asks inside its transaction, under the store's lock.
+ * Whose texts name pictures: the places that name each of `hashes`, in every current version; it may answer others too.
+ * Texts that are kept in the database are read through `db`: tidying up asks inside its transaction, under the store's
+ * lock.
  */
-export type PictureUses = (db: Database) => Promise<ReadonlyMap<string, readonly string[]>>;
+export type PictureUses = (
+  db: Database,
+  hashes: readonly string[],
+) => Promise<ReadonlyMap<string, readonly string[]>>;
 
 /** One kind of text that shows pictures. */
 export interface PictureShelf {
@@ -84,6 +88,9 @@ export interface CleanedPicture {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** How often the running totals are counted anew. */
+export const PICTURE_RECOUNT_INTERVAL_MS = DAY_MS;
+
 /**
  * Taken by every write, so the total holds with uploads at the same time, and a picture uploaded again
  * while an admin tidies up is either seen as used or stored anew.
@@ -117,9 +124,11 @@ export class PictureService {
    * again stores nothing, but counts as an upload; one tidied up comes back.
    */
   async add(
-    principal: Pick<Principal, "userId">,
+    principal: Pick<Principal, "userId"> | null,
     file: Uint8Array,
     purpose: PicturePurpose = "document",
+    /** Runs in the same transaction once it is stored; what it throws takes the picture back. */
+    within?: (tx: Database, picture: UploadedPicture) => Promise<void>,
   ): Promise<UploadedPicture> {
     if (file.length > this.maxBytes) {
       const details: PictureTooLargeDetails = { maxBytes: this.maxBytes };
@@ -127,13 +136,15 @@ export class PictureService {
     }
     const { type, width, height, bytes: content } = cleaned(file);
     const hash = createHash("sha256").update(content).digest("hex");
+    const stored = { hash, type, width, height, bytes: content.length };
     await this.db.transaction(async (tx) => {
       await tx.execute(STORE_LOCK);
       const picture = { hash, type, width, height, content };
       if (!(await this.store(tx, principal, picture, purpose)))
         throw new ApiProblem("picture_refused", "An admin removed this picture");
+      await within?.(tx, stored);
     });
-    return { hash, type, width, height, bytes: content.length };
+    return stored;
   }
 
   /**
@@ -176,7 +187,7 @@ export class PictureService {
    */
   private async store(
     tx: Database,
-    principal: Pick<Principal, "userId">,
+    principal: Pick<Principal, "userId"> | null,
     { hash, type, width, height, content }: CleanedPicture,
     purpose: PicturePurpose,
   ): Promise<boolean> {
@@ -184,6 +195,7 @@ export class PictureService {
     const [known] = await tx
       .select({
         purpose: pictures.purpose,
+        bytes: pictures.bytes,
         removedAt: pictures.removedAt,
         refused: pictures.refused,
       })
@@ -209,7 +221,7 @@ export class PictureService {
       bytes: content.length,
       content,
       createdAt: now,
-      createdBy: principal.userId,
+      createdBy: principal?.userId ?? null,
       uploadedAt: now,
       removedAt: null,
     };
@@ -217,30 +229,41 @@ export class PictureService {
       .insert(pictures)
       .values({ hash, ...values })
       .onConflictDoUpdate({ target: pictures.hash, set: values });
+    if (known !== undefined && known.removedAt === null)
+      await addToTotal(tx, known.purpose, -1, -known.bytes);
+    await addToTotal(tx, purpose, 1, content.length);
     return true;
   }
 
-  /** Whether the picture is stored, was removed or never was, without reading its content. */
-  async stateOf(hash: string): Promise<StoredPicture["state"]> {
+  /**
+   * Whether the picture is stored, was removed or never was, without reading its content. One of another purpose never
+   * was: whoever may read documents may not read everything else (ADR-0053 §6). `any` is for a caller that has
+   * checked what shows it.
+   */
+  async stateOf(
+    hash: string,
+    purpose: PicturePurpose | "any" = "document",
+  ): Promise<StoredPicture["state"]> {
     const [row] = await this.db
       .select({ removedAt: pictures.removedAt })
       .from(pictures)
-      .where(eq(pictures.hash, hash));
+      .where(ofPurpose(hash, purpose));
     if (row === undefined) return "unknown";
     return row.removedAt === null ? "stored" : "removed";
   }
 
-  async read(hash: string): Promise<StoredPicture> {
+  /** The picture itself, by the same rule as {@link stateOf}. */
+  async read(hash: string, purpose: PicturePurpose | "any" = "document"): Promise<StoredPicture> {
     const [row] = await this.db
       .select({ type: pictures.type, content: pictures.content })
       .from(pictures)
-      .where(eq(pictures.hash, hash));
+      .where(ofPurpose(hash, purpose));
     if (row === undefined) return { state: "unknown" };
     if (row.content === null) return { state: "removed" };
     return { state: "stored", type: row.type, content: row.content };
   }
 
-  /** The type of each of `hashes` that is stored, and which were removed; the others are unknown. */
+  /** The type of each of `hashes` that is stored for documents, and which were removed; the others are unknown. */
   async describe(hashes: readonly string[]): Promise<Map<string, PictureDescription>> {
     const found = new Map<string, PictureDescription>();
     for (let at = 0; at < hashes.length; at += 1000) {
@@ -254,7 +277,12 @@ export class PictureService {
           removedAt: pictures.removedAt,
         })
         .from(pictures)
-        .where(inArray(pictures.hash, hashes.slice(at, at + 1000)));
+        .where(
+          and(
+            inArray(pictures.hash, hashes.slice(at, at + 1000)),
+            eq(pictures.purpose, "document"),
+          ),
+        );
       for (const { hash, removedAt, ...picture } of rows)
         found.set(hash, { ...picture, removed: removedAt !== null });
     }
@@ -266,7 +294,7 @@ export class PictureService {
     query: PicturesQuery,
     purpose: PicturePurpose = "document",
   ): Promise<PicturesResponse> {
-    const [rows, uses, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.db
         .select({
           hash: pictures.hash,
@@ -286,9 +314,12 @@ export class PictureService {
           desc(query.list === "removed" ? pictures.removedAt : pictures.uploadedAt),
           pictures.hash,
         ),
-      this.uses(this.db),
       totalOf(this.db, purpose),
     ]);
+    const uses = await this.uses(
+      this.db,
+      rows.map(({ hash }) => hash),
+    );
     const stored = rows.filter(({ removedAt }) => removedAt === null);
     const unused = stored.filter((row) => this.isUnused(row, uses));
     const listed = {
@@ -342,22 +373,29 @@ export class PictureService {
       const rows = await tx
         .select({
           hash: pictures.hash,
+          bytes: pictures.bytes,
           uploadedAt: pictures.uploadedAt,
           removedAt: pictures.removedAt,
           refused: pictures.refused,
         })
         .from(pictures)
         .where(and(inArray(pictures.hash, hashes), eq(pictures.purpose, purpose)));
-      const uses = forGood ? undefined : await this.uses(tx);
-      const gone = rows
-        .filter((row) =>
-          uses === undefined
-            ? // One tidied up earlier can still be refused from now on.
-              !row.refused
-            : row.removedAt === null && this.isUnused(row, uses),
-        )
-        .map(({ hash }) => hash);
+      const uses = forGood ? undefined : await this.uses(tx, hashes);
+      const goneRows = rows.filter((row) =>
+        uses === undefined
+          ? // One tidied up earlier can still be refused from now on.
+            !row.refused
+          : row.removedAt === null && this.isUnused(row, uses),
+      );
+      const gone = goneRows.map(({ hash }) => hash);
       if (gone.length === 0) return gone;
+      const stored = goneRows.filter(({ removedAt }) => removedAt === null);
+      await addToTotal(
+        tx,
+        purpose,
+        -stored.length,
+        -stored.reduce((sum, row) => sum + row.bytes, 0),
+      );
       await tx
         .update(pictures)
         .set({
@@ -406,6 +444,59 @@ export class PictureService {
     });
   }
 
+  /**
+   * Deletes those of `hashes` that no text of `purpose` shows any more, with their rows and without a wait: for texts
+   * whose end the app knows. One that an admin removed for good stays refused.
+   */
+  async drop(
+    hashes: readonly string[],
+    purpose: Exclude<PicturePurpose, "document">,
+  ): Promise<void> {
+    if (hashes.length === 0) return;
+    await this.db.transaction(async (tx) => {
+      await tx.execute(STORE_LOCK);
+      const uses = await this.shelves[purpose].uses(tx, hashes);
+      const unused = hashes.filter((hash) => !uses.has(hash));
+      if (unused.length === 0) return;
+      const gone = await tx
+        .delete(pictures)
+        .where(
+          and(
+            inArray(pictures.hash, unused),
+            eq(pictures.purpose, purpose),
+            eq(pictures.refused, false),
+          ),
+        )
+        .returning({ bytes: pictures.bytes, removedAt: pictures.removedAt });
+      const stored = gone.filter(({ removedAt }) => removedAt === null);
+      await addToTotal(
+        tx,
+        purpose,
+        -stored.length,
+        -stored.reduce((sum, row) => sum + row.bytes, 0),
+      );
+    });
+  }
+
+  /** Counts every purpose anew: the running totals are right after it, whatever happened to them. */
+  async recount(): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.execute(STORE_LOCK);
+      await tx.delete(pictureTotals);
+      await tx.insert(pictureTotals).select(
+        tx
+          .select({
+            purpose: pictures.purpose,
+            count: sql<number>`count(*)::int`.as("count"),
+            bytes: sql<number>`sum(${pictures.bytes})`.as("bytes"),
+          })
+          .from(pictures)
+          .where(isNull(pictures.removedAt))
+          .groupBy(pictures.purpose),
+      );
+    });
+  }
+
   private isUnused(
     row: { readonly hash: string; readonly uploadedAt: Date },
     uses: ReadonlyMap<string, readonly string[]>,
@@ -420,8 +511,13 @@ export class PictureService {
    * The files that name each picture, of every kind of text: a picture is stored once, so one that any text
    * shows is in use, whatever its purpose.
    */
-  private async uses(db: Database): Promise<ReadonlyMap<string, readonly string[]>> {
-    const all = await Promise.all(Object.values(this.shelves).map((shelf) => shelf.uses(db)));
+  private async uses(
+    db: Database,
+    hashes: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    const all = await Promise.all(
+      Object.values(this.shelves).map((shelf) => shelf.uses(db, hashes)),
+    );
     const [only] = all;
     if (all.length === 1 && only !== undefined) return only;
     const merged = new Map<string, string[]>();
@@ -456,14 +552,29 @@ function cleaned(file: Uint8Array): CleanPicture {
   }
 }
 
-/** How many pictures of `purpose` are stored, and what they take together. */
+const ofPurpose = (hash: string, purpose: PicturePurpose | "any") =>
+  and(eq(pictures.hash, hash), purpose === "any" ? undefined : eq(pictures.purpose, purpose));
+
+/** How many pictures of `purpose` are stored, and what they take together: the running total. */
 async function totalOf(db: Database, purpose: PicturePurpose) {
   const [total] = await db
-    .select({
-      count: sql<number>`count(*)`.mapWith(Number),
-      bytes: sql<number>`coalesce(sum(${pictures.bytes}), 0)`.mapWith(Number),
-    })
-    .from(pictures)
-    .where(and(eq(pictures.purpose, purpose), isNull(pictures.removedAt)));
+    .select({ count: pictureTotals.count, bytes: pictureTotals.bytes })
+    .from(pictureTotals)
+    .where(eq(pictureTotals.purpose, purpose));
   return total ?? { count: 0, bytes: 0 };
+}
+
+/** Called in the transaction that changes the pictures, under the store's lock, so both hold or neither. */
+async function addToTotal(tx: Database, purpose: PicturePurpose, count: number, bytes: number) {
+  if (count === 0 && bytes === 0) return;
+  await tx
+    .insert(pictureTotals)
+    .values({ purpose, count, bytes })
+    .onConflictDoUpdate({
+      target: pictureTotals.purpose,
+      set: {
+        count: sql`${pictureTotals.count} + ${count}`,
+        bytes: sql`${pictureTotals.bytes} + ${bytes}`,
+      },
+    });
 }

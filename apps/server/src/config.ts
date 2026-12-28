@@ -108,6 +108,7 @@ export interface Config {
   readonly repoPath: string;
   readonly upload: UploadConfig;
   readonly pictures: PicturesConfig;
+  readonly knowledge: KnowledgeConfig;
   /**
    * Worker threads that compile workspaces (model/compile-pool.ts), so a long compile never holds
    * up other requests. Default: `defaultCompileWorkers()` (the CPUs but one, at most 4).
@@ -168,7 +169,7 @@ export interface Config {
   /** The company branding: from the environment only, checked at startup. */
   readonly branding: BrandingConfig;
   /** The optional knowledge container (ADR-0053 §3): from the environment only, never stored. */
-  readonly knowledge: KnowledgeConfig;
+  readonly knowledgeContainer: KnowledgeContainerConfig;
   /**
    * What an error code that a contract route does not declare does (`routeErrorCodes`):
    * `fail` (tests, `pnpm dev`) logs it at error and answers 500 `internal_error` naming it, so a
@@ -327,13 +328,13 @@ export interface MailConfig {
 export const MAIL_OFF: MailConfig = { smtp: null, from: null };
 
 /** What the server knows about the knowledge container. Holds the credential: never log it. */
-export interface KnowledgeConfig {
+export interface KnowledgeContainerConfig {
   /** `C4V_KNOWLEDGE_TOKEN`, or the content of `C4V_KNOWLEDGE_TOKEN_FILE`; `null`: there is no container. */
   readonly token: string | null;
 }
 
 /** Without a knowledge container (tests, tools). */
-export const KNOWLEDGE_OFF: KnowledgeConfig = { token: null };
+export const KNOWLEDGE_CONTAINER_OFF: KnowledgeContainerConfig = { token: null };
 
 /** Limits of one upload (overview §7 and §10). */
 export interface UploadConfig {
@@ -342,6 +343,26 @@ export interface UploadConfig {
   /** Entries of one upload: files, or zip entries without directories. */
   readonly maxFiles: number;
 }
+
+/** How much documentation from outside may come in (ADR-0053 §11). */
+export interface KnowledgeConfig {
+  /** Pages of one state of a source (`C4V_KNOWLEDGE_MAX_PAGES`). */
+  readonly pages: number;
+  /** Bytes of the texts of all sources together (`C4V_KNOWLEDGE_TEXT_MAX_MB`). */
+  readonly textBytes: number;
+  /** Bytes of the pictures of one state (`C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`). */
+  readonly pictureBytes: number;
+  /** Bytes of the pictures of all sources together (`C4V_KNOWLEDGE_PICTURES_MAX_MB`). */
+  readonly allPictureBytes: number;
+}
+
+/** The highest value of each limit of {@link KnowledgeConfig}, pages and MB, and its default: more is not measured (#658). */
+export const KNOWLEDGE_MAX = {
+  pages: 20_000,
+  textMb: 250,
+  sourcePicturesMb: 1000,
+  picturesMb: 3000,
+} as const;
 
 /** Limits of the picture store (ADR-0049 §6). */
 export interface PicturesConfig {
@@ -619,6 +640,33 @@ const envSchema = z
         `must be between 1 and ${DOCUMENT_PICTURES_MAX_MB_LIMIT}`,
       )
       .default(2000),
+    C4V_KNOWLEDGE_MAX_PAGES: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.pages}`)
+      .max(KNOWLEDGE_MAX.pages, `must be between 1 and ${KNOWLEDGE_MAX.pages}`)
+      .default(20_000),
+    C4V_KNOWLEDGE_TEXT_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.textMb}`)
+      .max(KNOWLEDGE_MAX.textMb, `must be between 1 and ${KNOWLEDGE_MAX.textMb}`)
+      .default(250),
+    C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.sourcePicturesMb}`)
+      .max(
+        KNOWLEDGE_MAX.sourcePicturesMb,
+        `must be between 1 and ${KNOWLEDGE_MAX.sourcePicturesMb}`,
+      )
+      .default(1000),
+    C4V_KNOWLEDGE_PICTURES_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.picturesMb}`)
+      .max(KNOWLEDGE_MAX.picturesMb, `must be between 1 and ${KNOWLEDGE_MAX.picturesMb}`)
+      .default(3000),
     C4V_COMPILE_WORKERS: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -990,6 +1038,12 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       maxBytes: parsed.C4V_PICTURE_MAX_MB * MEGABYTE,
       maxTotalBytes: parsed.C4V_DOCUMENT_PICTURES_MAX_MB * MEGABYTE,
     },
+    knowledge: {
+      pages: parsed.C4V_KNOWLEDGE_MAX_PAGES,
+      textBytes: parsed.C4V_KNOWLEDGE_TEXT_MAX_MB * MEGABYTE,
+      pictureBytes: parsed.C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB * MEGABYTE,
+      allPictureBytes: parsed.C4V_KNOWLEDGE_PICTURES_MAX_MB * MEGABYTE,
+    },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),
     compileWorkerMemoryMb: parsed.C4V_COMPILE_WORKER_MEMORY_MB ?? null,
     compileCache: {
@@ -1006,7 +1060,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     mirror: mirrorConfig(parsed),
     mail: mailConfig(parsed),
     branding: brandingConfig(parsed),
-    knowledge: knowledgeConfig(parsed),
+    knowledgeContainer: knowledgeContainerConfig(parsed),
     undeclaredErrors: parsed.NODE_ENV === "production" ? "log" : "fail",
     publicDemo,
     quickStartLogins: quickStartLogins(parsed, localAccounts, username ?? null),
@@ -1149,7 +1203,7 @@ function mailConfig(env: Env): MailConfig {
 }
 
 /** The knowledge container's credential, from the variable or the file. */
-function knowledgeConfig(env: Env): KnowledgeConfig {
+function knowledgeContainerConfig(env: Env): KnowledgeContainerConfig {
   if (env.C4V_KNOWLEDGE_TOKEN_FILE === undefined) return { token: env.C4V_KNOWLEDGE_TOKEN ?? null };
   let content: string;
   try {

@@ -172,11 +172,11 @@ export const ROUTES = {
     crossOrigin: true,
   },
   // The jobs of the knowledge container (ADR-0053 §3, routes/knowledge-jobs.ts).
-  knowledgeWait: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.wait),
-  knowledgeRenew: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.renew),
-  knowledgePicture: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.picture),
-  knowledgeBatch: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.batch),
-  knowledgeEnd: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.end),
+  knowledgeJobWait: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.wait),
+  knowledgeJobRenew: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.renew),
+  knowledgeJobPicture: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.picture),
+  knowledgeJobBatch: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.batch),
+  knowledgeJobEnd: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.end),
   // The web app's hashed build output; the app shell itself needs no session (it shows the login).
   webAssets: { method: "GET", url: "/assets/*", role: "public", tokenScope: "none" },
   // The company logo (`BRAND_LOGO_PATH`): public like the branding, for the sign-in page.

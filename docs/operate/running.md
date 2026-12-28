@@ -330,6 +330,8 @@ By the types of the „Type“ filter:
 - **„Process comments“** („Prozesskommentare“): each deleted comment on a process or reply: the
   person, the comment's id, the reply's id and the process, never the text
   ([Comments on processes](../adr/0044-comments-on-processes-are-app-data.md)).
+- **„Knowledge sources“** („Wissensquellen“): each source an Expert added, changed or deleted, each answer to its two questions, and each new
+  state put into use or refused, with the source's name and its system, never a page.
 - **„Reports from readers“** („Hinweise von Lesern“): each report deleted for good, with the person who deleted it and the
   place it was about, never the text; and each change of „Where to get help?“. That somebody sent a report is not recorded.
 

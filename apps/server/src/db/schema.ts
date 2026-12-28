@@ -26,10 +26,19 @@ import {
   INTERVIEW_PROCESS_KEY_MAX,
   INTERVIEW_STATUSES,
   type InterviewProposalEvidenceRecord,
+  KNOWLEDGE_BASES,
+  KNOWLEDGE_END_REASONS,
   KNOWLEDGE_JOB_KINDS,
   KNOWLEDGE_JOB_REASONS,
   KNOWLEDGE_JOB_STATUSES,
   KNOWLEDGE_LANES,
+  KNOWLEDGE_PREPARERS,
+  KNOWLEDGE_PUBLISHERS,
+  KNOWLEDGE_SOURCE_KINDS,
+  KNOWLEDGE_UNREAD_CODES,
+  type KnowledgeLost,
+  type KnowledgeOriginal,
+  type KnowledgeReport,
   MAIL_KINDS,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
@@ -791,7 +800,7 @@ export const readerReportHelp = pgTable(
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 
 /** What the pictures of the store belong to; each has a total of its own (ADR-0049). */
-export const PICTURE_PURPOSES = ["document"] as const;
+export const PICTURE_PURPOSES = ["document", "knowledge"] as const;
 
 /**
  * The pictures of texts (ADR-0049 §6), once per content: `hash` is the SHA-256 of the stored bytes,
@@ -828,6 +837,230 @@ export const pictures = pgTable(
       "pictures_removed_check",
       sql`(${table.content} is null) = (${table.removedAt} is not null) and (not ${table.refused} or ${table.removedAt} is not null)`,
     ),
+  ],
+);
+
+/**
+ * How many pictures of a purpose are stored and what they take together, kept by `pictures/service.ts` in the transaction of
+ * every change: adding them all up for each upload would grow with the store. Derived; `recount` corrects it.
+ */
+export const pictureTotals = pgTable(
+  "picture_totals",
+  {
+    purpose: text("purpose", { enum: PICTURE_PURPOSES }).primaryKey(),
+    count: integer("count").notNull(),
+    bytes: bigint("bytes", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    check("picture_totals_purpose_check", sql`${table.purpose} in (${sqlList(PICTURE_PURPOSES)})`),
+  ],
+);
+
+/** The states that are not decided yet: a source has one of them at most. */
+export const KNOWLEDGE_OPEN_STATUSES = ["filling", "complete", "stopped"] as const;
+/** `failed`: ended by itself and cannot be used; `gone`: replaced or refused, on its way out. */
+export const KNOWLEDGE_STATE_STATUSES = [
+  ...KNOWLEDGE_OPEN_STATUSES,
+  "failed",
+  "live",
+  "gone",
+] as const;
+
+/**
+ * Knowledge sources (ADR-0053): documentation about a system that others wrote, hanging on the key of a system or module.
+ * `knowledge/sources.ts` writes it, and `knowledge/entrance.ts` alone `live_state`: every way of reading starts there, so
+ * one change of this row replaces everything a source shows. The two answers name who gave them as an approval does:
+ * the id until that account is gone, and the name of that day for good.
+ */
+export const knowledgeSources = pgTable(
+  "knowledge_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    element: text("element").notNull(),
+    kind: text("kind", { enum: KNOWLEDGE_SOURCE_KINDS }).notNull(),
+    name: text("name").notNull(),
+    publisher: text("publisher", { enum: KNOWLEDGE_PUBLISHERS }).notNull(),
+    version: text("version"),
+    language: text("language"),
+    licence: text("licence"),
+    rightsHolder: text("rights_holder"),
+    /** The key of a department or role. */
+    responsible: text("responsible"),
+    /** The original does not exist any more. */
+    ended: boolean("ended").notNull().default(false),
+    /** On what basis the company keeps a copy; `null` until it is answered, and then nothing may come in. */
+    basis: text("basis", { enum: KNOWLEDGE_BASES }),
+    basisText: text("basis_text"),
+    basisBy: uuid("basis_by").references(() => users.id, { onDelete: "set null" }),
+    basisByName: text("basis_by_name"),
+    basisAt: timestamptz("basis_at"),
+    /** Whether excerpts may go to an AI. */
+    ai: boolean("ai").notNull().default(false),
+    aiBy: uuid("ai_by").references(() => users.id, { onDelete: "set null" }),
+    aiByName: text("ai_by_name"),
+    aiAt: timestamptz("ai_at"),
+    /** The state in use. No foreign key: states name their source, and the two would hold each other. */
+    liveState: uuid("live_state"),
+    createdAt: timestamptz("created_at").notNull(),
+    /** Set when it is deleted: nobody reads it from then on, and its rows go in batches. */
+    deletedAt: timestamptz("deleted_at"),
+  },
+  (table) => [
+    index("knowledge_sources_element_idx").on(table.element),
+    check(
+      "knowledge_sources_kind_check",
+      sql`${table.kind} in (${sqlList(KNOWLEDGE_SOURCE_KINDS)})`,
+    ),
+    check(
+      "knowledge_sources_publisher_check",
+      sql`${table.publisher} in (${sqlList(KNOWLEDGE_PUBLISHERS)})`,
+    ),
+    check(
+      "knowledge_sources_basis_check",
+      sql`(${table.basis} is null and ${table.basisText} is null and ${table.basisAt} is null) or (${table.basis} in (${sqlList(KNOWLEDGE_BASES)}) and ${table.basisText} <> '' and ${table.basisAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * The states of a source: the one in use, at most one that is prepared, and those on their way out. Pages and bytes are counted
+ * with every batch, never added up again. `picture_bytes`: what the pictures of the state take.
+ */
+export const knowledgeStates = pgTable(
+  "knowledge_states",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id),
+    status: text("status", { enum: KNOWLEDGE_STATE_STATUSES }).notNull(),
+    preparedKind: text("prepared_kind", { enum: KNOWLEDGE_PREPARERS }).notNull(),
+    preparedBy: uuid("prepared_by").references(() => users.id, { onDelete: "set null" }),
+    preparedByName: text("prepared_by_name"),
+    /** From files a person uploaded: only that person sees it, and it lives 24 hours. */
+    uploaded: boolean("uploaded").notNull(),
+    /** The state in use when this one was opened: what it is compared with. */
+    base: uuid("base"),
+    lastBatch: integer("last_batch").notNull().default(0),
+    /** Pages that took too long to check: too many of them end the state. */
+    slowPages: integer("slow_pages").notNull().default(0),
+    pages: integer("pages").notNull().default(0),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+    pictureBytes: bigint("picture_bytes", { mode: "number" }).notNull().default(0),
+    report: jsonb("report").$type<KnowledgeReport>().notNull(),
+    /** Why it stopped or failed: a code. */
+    reason: text("reason", { enum: KNOWLEDGE_END_REASONS }),
+    createdAt: timestamptz("created_at").notNull(),
+    changedAt: timestamptz("changed_at").notNull(),
+    endedAt: timestamptz("ended_at"),
+    /** When it came into use. */
+    usedAt: timestamptz("used_at"),
+  },
+  (table) => [
+    uniqueIndex("knowledge_states_open")
+      .on(table.source)
+      .where(sql`${table.status} in (${sqlList(KNOWLEDGE_OPEN_STATUSES)})`),
+    index("knowledge_states_source_idx").on(table.source),
+    index("knowledge_states_status_idx").on(table.status),
+    check(
+      "knowledge_states_status_check",
+      sql`${table.status} in (${sqlList(KNOWLEDGE_STATE_STATUSES)})`,
+    ),
+    check(
+      "knowledge_states_prepared_kind_check",
+      sql`${table.preparedKind} in (${sqlList(KNOWLEDGE_PREPARERS)})`,
+    ),
+  ],
+);
+
+/**
+ * The content of pages, apart from their place: a page that stays costs the next state one short row, not its text. A row goes
+ * when no state has it any more.
+ */
+export const knowledgePages = pgTable(
+  "knowledge_pages",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id),
+    reference: text("reference").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    bytes: integer("bytes").notNull(),
+    original: jsonb("original").$type<KnowledgeOriginal>().notNull(),
+    version: text("version"),
+    date: date("date"),
+    revision: text("revision"),
+    lost: jsonb("lost").$type<readonly KnowledgeLost[]>().notNull(),
+    /** Why this page of a file has no text. */
+    unread: text("unread", { enum: KNOWLEDGE_UNREAD_CODES }),
+    /** The addresses its text names, so that a page that stays brings them along unread. */
+    pictures: text("pictures").array().notNull(),
+    /** The SHA-256 of everything above: a page with another one has changed. */
+    fingerprint: text("fingerprint").notNull(),
+  },
+  (table) => [index("knowledge_pages_source_idx").on(table.source)],
+);
+
+/**
+ * The bytes of the texts of all sources, open states included and each text once, in one row; changed in the transaction that adds or
+ * deletes pages. Derived: `recountTexts` corrects it.
+ */
+export const knowledgeTotals = pgTable(
+  "knowledge_totals",
+  {
+    id: integer("id").primaryKey().default(1),
+    textBytes: bigint("text_bytes", { mode: "number" }).notNull(),
+  },
+  (table) => [check("knowledge_totals_one_row", sql`${table.id} = 1`)],
+);
+
+/** The tree of a state. `key` is made of the page's reference and stays the same from state to state: the page's address. */
+export const knowledgeStatePages = pgTable(
+  "knowledge_state_pages",
+  {
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeStates.id),
+    key: text("key").notNull(),
+    page: bigint("page", { mode: "number" })
+      .notNull()
+      .references(() => knowledgePages.id),
+    /** The key of the page above as it was sent, `null` at the top. */
+    parent: text("parent"),
+    /** Where it stands: as `parent`, but at the top when that page is missing or below this one (`settle`). */
+    below: text("below"),
+    position: integer("position").notNull(),
+    /** Pages right below it, counted once when the state is complete. */
+    children: integer("children").notNull().default(0),
+    /** When it was last read or found unchanged. */
+    readAt: timestamptz("read_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.state, table.key] }),
+    index("knowledge_state_pages_level_idx").on(
+      table.state,
+      table.below,
+      table.position,
+      table.key,
+    ),
+    index("knowledge_state_pages_page_idx").on(table.page),
+  ],
+);
+
+/** The pictures of a state, from the moment they are sent; their content is in {@link pictures}. */
+export const knowledgeStatePictures = pgTable(
+  "knowledge_state_pictures",
+  {
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeStates.id),
+    hash: text("hash").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.state, table.hash] }),
+    index("knowledge_state_pictures_hash_idx").on(table.hash),
   ],
 );
 
