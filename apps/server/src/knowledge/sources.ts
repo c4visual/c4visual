@@ -114,7 +114,19 @@ export class KnowledgeSourceService {
     id: string,
     facts: KnowledgeSourceFacts,
   ): Promise<KnowledgeSource> {
-    return this.change(principal, transport, id, "change", async () => facts);
+    return this.change(principal, transport, id, "change", async (tx) => {
+      const source = await lockSource(tx, id);
+      // How pages are named and compared hangs on the kind: with content of one kind it cannot become the other.
+      if (source !== undefined && source.kind !== facts.kind) {
+        const states = and(
+          eq(knowledgeStates.source, id),
+          inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
+        );
+        if ((await tx.$count(knowledgeStates, states)) > 0)
+          throw new ApiProblem("conflict", "A source with content keeps its kind");
+      }
+      return facts;
+    });
   }
 
   setBasis(

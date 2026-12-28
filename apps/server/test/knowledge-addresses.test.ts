@@ -73,23 +73,26 @@ test("a link leads to the page that stands at its place in the same edition", as
 
 test("the tree and the way up speak of addresses", async () => {
   const { w, id, read } = await world();
-  const chapter = (text: string) =>
+  const chapter = (text: string, parent = "h.pdf#2") =>
     page("h.pdf#2.1", {
-      parent: "h.pdf#2",
+      parent,
       title: "Unterpunkt",
       text,
       original: { kind: "file", file: "h.pdf", page: 9 },
     });
   await w.prepare(id, [batch([...manual("h.pdf", ["a", "b"]), chapter("x")])]);
   await w.use(id);
-  await w.prepare(id, [batch([...manual("h.pdf", ["Neu", "a", "b"]), chapter("x")])]);
+  await w.prepare(id, [batch([...manual("h.pdf", ["Neu", "a", "b"]), chapter("x", "h.pdf#3")])]);
   await w.use(id);
   const top = await w.addressOf(id, "h.pdf");
   const level = (await w.call(w.viewer, "GET", `${id}/pages?parent=${top}`)).json.pages;
   const addresses = await Promise.all([1, 2, 3].map((at) => w.addressOf(id, `h.pdf#${at}`)));
   expect(level.map(({ key }: { key: string }) => key)).toEqual(addresses);
+  // Below a page that moved: its address and its place are two things by now.
+  const below = (await w.call(w.viewer, "GET", `${id}/pages?parent=${addresses[2]}`)).json.pages;
+  expect(below.map(({ title }: { title: string }) => title)).toEqual(["Unterpunkt"]);
   const under = await read(await w.addressOf(id, "h.pdf#2.1"));
-  expect(under.above.map(({ key }: { key: string }) => key)).toEqual([top, addresses[1]]);
+  expect(under.above.map(({ key }: { key: string }) => key)).toEqual([top, addresses[2]]);
 });
 
 test("a file nobody brought in again stays as it is beside a new edition of another one", async () => {
@@ -106,6 +109,97 @@ test("a file nobody brought in again stays as it is beside a new edition of anot
   await w.use(id);
   expect(await w.addressOf(id, "b.pdf#2")).toBe(y);
   expect((await read(y)).text).toBe("y");
+});
+
+test("the chapters of a Word file are found by what they say, not by their number", async () => {
+  const { w, id, read, report } = await world();
+  const original = { kind: "file" as const, file: "w.docx" };
+  const chapters = (titles: readonly string[]) =>
+    batch(
+      titles.map((title, at) =>
+        page(`w.docx#${at + 1}`, { title, text: `Alles über ${title}`, position: at, original }),
+      ),
+    );
+  await w.prepare(id, [chapters(["Einkauf", "Verkauf", "Lager"])]);
+  await w.use(id);
+  const buying = await w.addressOf(id, "w.docx#1");
+  await w.prepare(id, [chapters(["Vorwort", "Einkauf", "Verkauf", "Lager"])]);
+  expect(await report()).toMatchObject({ same: 3, changed: 0, added: 1, gone: 0 });
+  await w.use(id);
+  expect((await read(buying)).title).toBe("Einkauf");
+});
+
+test("a page of a zip is named by its path, whatever it says and is called", async () => {
+  const { w, id, read, report } = await world();
+  const original = { kind: "file" as const, file: "hilfe.zip" };
+  const at = (path: string, title: string) =>
+    page(path, { title, text: `Text: ${title}`, original });
+  await w.prepare(id, [batch([at("start.html", "Start"), at("preise.html", "Preise")])]);
+  await w.use(id);
+  const prices = await w.addressOf(id, "preise.html");
+  await w.prepare(id, [
+    batch([at("start.html", "Start"), at("neu.html", "Neu"), at("preise.html", "Konditionen")]),
+  ]);
+  expect(await report()).toMatchObject({ same: 1, changed: 1, added: 1, gone: 0 });
+  await w.use(id);
+  expect((await read(prices)).title).toBe("Konditionen");
+});
+
+test("one letter in another case is a change, a link to a page that moved is none", async () => {
+  const { w, id, report } = await world();
+  await w.prepare(id, [batch(manual("h.pdf", ["Leistung 5 mW", linkTo("h.pdf#3"), "Ziel"]))]);
+  await w.use(id);
+  await w.prepare(id, [
+    batch(manual("h.pdf", ["Neu", "Leistung 5 MW", linkTo("h.pdf#4"), "Ziel"])),
+  ]);
+  expect(await report()).toMatchObject({ same: 3, changed: 1, added: 1, gone: 0 });
+});
+
+test("of a file of which most pages stay, the one that is sent stands between them", async () => {
+  const { w, id, read, report } = await world();
+  const pages = manual("h.pdf", ["a", "b", "c"]);
+  await w.prepare(id, [batch(pages)]);
+  await w.use(id);
+  const b = await w.addressOf(id, "h.pdf#2");
+  const [top, one, , three] = pages.map(({ reference }) => ({ reference }));
+  const changed = manual("h.pdf", ["a", "b, geändert", "c"]).slice(2, 3);
+  await w.prepare(id, [batch(changed, { stays: [top, one, three] as { reference: string }[] })]);
+  expect(await report()).toMatchObject({ same: 3, changed: 1, added: 0, gone: 0 });
+  await w.use(id);
+  expect((await read(b)).text).toBe("b, geändert");
+});
+
+test("a page that was not read is counted as such and nowhere else, and keeps its address", async () => {
+  const { w, id, read, report } = await world();
+  await w.prepare(id, [batch(manual("h.pdf", ["a", "b", "c"]))]);
+  await w.use(id);
+  const b = await w.addressOf(id, "h.pdf#2");
+  const [top, one, two, three] = manual("h.pdf", ["a", "", "c"]);
+  if (!top || !one || !two || !three) throw new Error("no manual");
+  const { reference, parent, position, title, original } = two;
+  const unread = [
+    { reference, code: "unreadable" as const, page: { parent, position, title, original } },
+  ];
+  await w.prepare(id, [batch([top, one, three], { unread })]);
+  expect(await report()).toMatchObject({
+    ...{ same: 3, changed: 0, added: 0, gone: 0 },
+    unread: { unreadable: 1 },
+  });
+  await w.use(id);
+  expect((await read(b)).unread).toBe("unreadable");
+});
+
+test("a source with content keeps its kind, since addresses hang on it", async () => {
+  const { w, id } = await world();
+  const change = (kind: string) =>
+    w.call(w.expert, "PUT", id, { ...w.FACTS, name: "Handbücher", kind });
+  expect((await change("wiki")).status).toBe(200);
+  expect((await change("files")).status).toBe(200);
+  await w.prepare(id, [batch(manual("h.pdf", ["a"]))]);
+  expect((await change("wiki")).json.code).toBe("conflict");
+  await w.use(id);
+  expect((await change("wiki")).json.code).toBe("conflict");
+  expect((await change("files")).status).toBe(200);
 });
 
 test("in a wiki the web address names the page: another text changes nothing about it", async () => {

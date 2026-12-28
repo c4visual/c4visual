@@ -32,6 +32,7 @@ import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition, newAddress, writeAddresses } from "./addresses.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
+  contentHashOf,
   nameRemoved,
   removedFrom,
   removedPages,
@@ -816,6 +817,7 @@ function pageRow(
     reference,
     pageId: pageId ?? null,
     textHash: textHashOf(text),
+    contentHash: contentHashOf(text),
     bytes: Buffer.byteLength(text),
     pictures: [...shown],
     fingerprint: createHash("sha256").update(JSON.stringify(content)).digest("hex"),

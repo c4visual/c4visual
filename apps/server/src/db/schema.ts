@@ -999,6 +999,8 @@ export const knowledgePages = pgTable(
     pictures: text("pictures").array().notNull(),
     /** The SHA-256 of everything above: a page with another one has changed. */
     fingerprint: text("fingerprint").notNull(),
+    /** The SHA-256 of the text as it is written, but for where its links lead: another one is another text to a reader, too. */
+    contentHash: text("content_hash"),
     /** The SHA-256 of the text alone, spaces aside: finds the page under another name. `null` without a text. */
     textHash: text("text_hash"),
   },
@@ -1040,7 +1042,7 @@ export const knowledgeTotals = pgTable(
   (table) => [check("knowledge_totals_one_row", sql`${table.id} = 1`)],
 );
 
-/** The tree of a state. `key` is made of the page's reference and stays the same from state to state: the page's address. */
+/** The tree of a state: each page with its place in it (`key`) and its address (`address`). */
 export const knowledgeStatePages = pgTable(
   "knowledge_state_pages",
   {

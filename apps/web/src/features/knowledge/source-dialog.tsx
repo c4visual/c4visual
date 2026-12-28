@@ -65,6 +65,8 @@ export function SourceDialog(props: {
   const missing = (value: string) =>
     tried > 0 && value.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const busy = save.isPending;
+  const { live, maintenance } = props.source?.details ?? {};
+  const hasContent = live != null || maintenance?.open != null;
 
   const submit = () => {
     setTried((times) => times + 1);
@@ -134,11 +136,16 @@ export function SourceDialog(props: {
               <FieldError id={`${id}-name-error`} text={missing(facts.name)} />
             </Field>
             <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-              <Field id={`${id}-kind`} label={t("knowledge.field.kind")}>
+              <Field
+                id={`${id}-kind`}
+                label={t("knowledge.field.kind")}
+                help={hasContent ? t("knowledge.dialog.kindStays") : undefined}
+              >
                 <select
                   id={`${id}-kind`}
                   value={facts.kind}
-                  disabled={busy}
+                  disabled={busy || hasContent}
+                  aria-describedby={hasContent ? `${id}-kind-help` : undefined}
                   onChange={(event) =>
                     set({ kind: event.currentTarget.value as KnowledgeSourceFacts["kind"] })
                   }

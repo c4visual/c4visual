@@ -78,9 +78,12 @@ hundreds of thousands of pages.
 - **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one, and nothing has to remember it.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
+- **A reference that ends with `#` and a number** (`handbuch.docx#3`), or a page with a page number, only says where the page stands. Whoever sends pages gives every other one a reference that stays the same from edition to edition.
+- **Same is the same to the letter** (`content_hash`), but for where its links lead: „5 mW“ and „5 MW“ are two texts, although `text_hash`, which only finds pages again, takes them for one. A page that was not read is counted as such and nowhere else.
+- **A source with content keeps its kind** (`conflict`), since the addresses hang on it.
 - **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state.
 
-**Finding a page again** (`editions.ts`, pure): by its place where it has no page number (the page of the file itself, a page of a zip by its path), by its text where that stands alone, by its title below the same page, by its place where as many pages are left on both sides between two
+**Finding a page again** (`editions.ts`, pure): by its text where that stands alone; by its reference where that names it in every edition (the page of the file itself, a page of a zip by its path); by its title below the same page, by its place where as many pages are left on both sides between two
 neighbours that are found, unless a title says otherwise. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
 **Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
 ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.

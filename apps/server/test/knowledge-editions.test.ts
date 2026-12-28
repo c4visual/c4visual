@@ -296,19 +296,13 @@ test("another title or another text is a change, another page number in the titl
   expect(match.changed).toEqual(["n3", "n5"]);
 });
 
-test("a page without a number is the one at the same place, whatever it says", () => {
-  const at = (key: string, text: string): EditionPage => ({
-    key,
-    parent: null,
-    title: text,
-    textHash: text,
+test("a page that is named by its reference is that one, unless its text stands elsewhere", () => {
+  const at = (key: string, text: string, isNamed = true): EditionPage => ({
+    ...{ key, parent: null, title: text, textHash: text, isNamed },
   });
-  const match = matchEdition(
-    [at("handbuch", "Handbuch 7"), at("a.html", "a"), at("b.html", "b")],
-    [at("handbuch", "Handbuch 8"), at("b.html", "a"), at("c.html", "c")],
-  );
-  expect(Object.fromEntries(match.partners)).toEqual({ handbuch: "handbuch", "b.html": "b.html" });
-  expect([match.added, match.gone]).toEqual([["c.html"], ["a.html"]]);
+  const old = [at("a", "a"), at("b", "b"), at("c", "c"), at("d", "d")];
+  const now = [at("b", "a"), at("c", "neu"), at("d", "auch neu", false), at("e", "e")];
+  expect(Object.fromEntries(matchEdition(old, now).partners)).toMatchObject({ b: "a", c: "c" });
 });
 
 test("20,000 pages, also when every one needs its place, take no time worth naming", () => {

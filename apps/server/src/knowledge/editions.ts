@@ -12,6 +12,10 @@ export interface EditionPage {
   readonly number?: number | undefined;
   /** `textHashOf`; `null` without a text. */
   readonly textHash: string | null;
+  /** `contentHashOf`: whether a page that is found says the same; without it the hash of its text tells. */
+  readonly contentHash?: string | null;
+  /** Its reference names it in every edition, such as the path of a page in a zip; a number in it only says where it stands. */
+  readonly isNamed?: boolean;
 }
 
 export interface EditionMatch {
@@ -65,6 +69,8 @@ function alone(
 export function matchEdition(
   oldPages: readonly EditionPage[],
   freshPages: readonly EditionPage[],
+  /** Pages whose partner is known from the start, by their keys: new, old. */
+  known: ReadonlyMap<string, string> = new Map(),
 ): EditionMatch {
   const old = oldPages.map(titled);
   const fresh = freshPages.map(titled);
@@ -82,15 +88,19 @@ export function matchEdition(
   /** Where the partner of the page at `at` stands in the old edition. */
   const partnerAt = (at: number) => places.get(partners.get(fresh[at]?.key ?? "") ?? "");
 
-  // Without a page number the key says more than where it stands: the page of the file itself, or a page of a zip by its path.
   for (const page of fresh) {
-    const before = page.number === undefined ? old[places.get(page.key) ?? -1] : undefined;
-    if (before !== undefined && before.number === undefined) pair(page, before);
+    const before = old[places.get(known.get(page.key) ?? "") ?? -1];
+    if (before !== undefined) pair(page, before);
   }
 
   const texts = alone(left().old, ({ textHash }) => textHash);
   for (const [hash, page] of alone(left().fresh, ({ textHash }) => textHash)) {
     const before = texts.get(hash);
+    if (before !== undefined) pair(page, before);
+  }
+  const rest = new Map(left().old.map((page) => [page.key, page]));
+  for (const page of left().fresh) {
+    const before = page.isNamed === true ? rest.get(page.key) : undefined;
     if (before !== undefined) pair(page, before);
   }
 
@@ -179,14 +189,18 @@ export function matchEdition(
 
   const isSame = (page: Titled) => {
     const partner = old[places.get(partners.get(page.key) ?? "") ?? -1];
-    return partner?.textHash === page.textHash && hasSameTitle(partner, page);
+    return (
+      partner !== undefined &&
+      (partner.contentHash ?? partner.textHash) === (page.contentHash ?? page.textHash) &&
+      hasSameTitle(partner, page)
+    );
   };
   const keys = (pages: readonly EditionPage[]) => pages.map(({ key }) => key);
-  const known = fresh.filter(({ key }) => partners.has(key));
+  const found = fresh.filter(({ key }) => partners.has(key));
   return {
     partners,
-    same: keys(known.filter(isSame)),
-    changed: keys(known.filter((page) => !isSame(page))),
+    same: keys(found.filter(isSame)),
+    changed: keys(found.filter((page) => !isSame(page))),
     added: keys(fresh.filter(({ key }) => !partners.has(key))),
     gone: keys(old.filter(({ key }) => !taken.has(key))),
   };

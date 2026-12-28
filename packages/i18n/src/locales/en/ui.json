@@ -6677,6 +6677,7 @@
       "edit": "Edit the knowledge source",
       "everyone": "Everyone who signs in can read the pages of this source.",
       "help": "Manuals, a wiki or files of your own about this system. None of it counts as approved.",
+      "kindStays": "Stays as long as the source has content.",
       "noAdvice": "C4visual gives no legal advice. Mind contracts, confidentiality, reserved rights and personal data.",
       "required": "Please fill in",
       "source": "Details"

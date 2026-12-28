@@ -34,7 +34,10 @@ const pagesOf = (tx: Database, state: string) =>
       address: knowledgeStatePages.address,
       below: knowledgeStatePages.below,
       title: knowledgePages.title,
+      reference: knowledgePages.reference,
       textHash: knowledgePages.textHash,
+      contentHash: knowledgePages.contentHash,
+      unread: knowledgePages.unread,
       original: knowledgePages.original,
     })
     .from(knowledgeStatePages)
@@ -48,6 +51,9 @@ const fileOf = ({ original }: Row) => (original.kind === "file" ? original.file 
 const numberOf = ({ original }: Row) =>
   original.kind === "file" ? (original.page ?? original.slide) : undefined;
 
+/** A reference that ends with a number, as `handbuch.docx#3`, says where a page stands, and a page with a number stands where the number says. */
+const isNamed = (row: Row) => numberOf(row) === undefined && !/#\d+$/.test(row.reference);
+
 /** The pages of one file in its order: first what has no page of its own, such as the page that stands for the file. */
 function editionOf(rows: readonly Row[]): EditionPage[] {
   const keys = new Set(rows.map(({ key }) => key));
@@ -58,6 +64,8 @@ function editionOf(rows: readonly Row[]): EditionPage[] {
       title: row.title,
       number: numberOf(row),
       textHash: row.textHash,
+      contentHash: row.contentHash,
+      isNamed: isNamed(row),
     }))
     .sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
 }
@@ -71,26 +79,31 @@ export async function compareEdition(
   { id, base }: { readonly id: string; readonly base: string },
 ): Promise<EditionComparison> {
   const [old, fresh] = [await pagesOf(tx, base), await pagesOf(tx, id)];
-  const known = new Map(old.map((row) => [row.address, row]));
-  /** Pages of files nobody brought in again have their address from the start. */
-  const stays = new Set(fresh.flatMap(({ address }) => (known.has(address) ? [address] : [])));
-  const files = (rows: readonly Row[]) =>
-    Map.groupBy(
-      rows.filter(({ address }) => !stays.has(address)),
-      fileOf,
-    );
-  const before = files(old);
-  const now = files(fresh);
+  const before = Map.groupBy(old, fileOf);
+  const now = Map.groupBy(fresh, fileOf);
   const addresses = new Map<string, string>();
-  const counts = { added: 0, changed: 0, same: stays.size, gone: 0 };
+  const counts = { added: 0, changed: 0, same: 0, gone: 0 };
   for (const file of new Set([...before.keys(), ...now.keys()])) {
     const rows = before.get(file) ?? [];
-    const match = matchEdition(editionOf(rows), editionOf(now.get(file) ?? []));
-    const had = new Map(rows.map(({ key, address }) => [key, address]));
-    for (const [key, partner] of match.partners) addresses.set(key, had.get(partner) as string);
-    counts.added += match.added.length;
-    counts.changed += match.changed.length;
-    counts.same += match.same.length;
+    const pages = now.get(file) ?? [];
+    const had = new Map(rows.map((row) => [row.address, row.key]));
+    // A page that stays has its address from the start. The others may stand between two of those.
+    const known = new Map(
+      pages.flatMap(({ key, address }) => {
+        const old = had.get(address);
+        return old === undefined ? [] : [[key, old]];
+      }),
+    );
+    const match = matchEdition(editionOf(rows), editionOf(pages), known);
+    const addressAt = new Map(rows.map(({ key, address }) => [key, address]));
+    for (const [key, partner] of match.partners)
+      if (!known.has(key)) addresses.set(key, addressAt.get(partner) as string);
+    // The report counts these on their own.
+    const unread = new Set(pages.flatMap(({ key, unread }) => (unread === null ? [] : [key])));
+    const read = (keys: readonly string[]) => keys.filter((key) => !unread.has(key)).length;
+    counts.added += read(match.added);
+    counts.changed += read(match.changed);
+    counts.same += read(match.same);
     counts.gone += match.gone.length;
   }
   return { addresses, counts };
