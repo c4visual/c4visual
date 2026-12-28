@@ -162,7 +162,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
     triggers materialbereitstellung
     bpmn "processes/fertigung-planen.bpmn"
     capabilities produktionsplanung, fertigungssteuerung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Arbeitsvorbereitung" }
 
     lane Lane_Disponent { role disponent }
     lane Lane_Fertigungssteuerung { role fertigungssteuerer }

@@ -101,7 +101,7 @@ Melden Sie sich als `management` an.
    der Anfrage bis zur Faktura von links nach rechts, eine Zeile je Abteilung. Klicken Sie in der
    Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein Vorgänger und
    sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Das Abzeichen
-   **Reifegrad 8,4 / 10** über der Karte öffnet, wie vollständig der Wertstrom beschrieben ist und
+   **Reifegrad 8,6 / 10** über der Karte öffnet, wie vollständig der Wertstrom beschrieben ist und
    was ihn Punkte kostet. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
    Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und Service. Im Modus **Key-User** trägt eine
    Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse nahelegen, die aber niemand eingetragen

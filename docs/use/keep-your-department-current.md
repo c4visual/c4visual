@@ -492,6 +492,19 @@ filters by it, and the process map can colour its cards by it
 ([Read the process map](process-map.md#colour-the-map-by-status-lifecycle-or-department)).
 In the files the status is `review_status` ([The .c4v language](../model/language.md#processes-and-bpmn)).
 
+## Say who answers for a process
+
+A process page says below the name who is responsible for it: a role or function such as *Head of Purchasing*. Whoever has a question or
+wants something changed knows whom to turn to, and the [maturity score](process-map.md#read-the-maturity-score) counts it.
+
+1. Open the process and choose **State it** or **Change** beside **Responsible:**.
+2. Enter the role or function. The field suggests those that other processes name already, so that one role does not get two names.
+   Do not enter a person's name: people change, and a name stays in the history for good.
+3. As a key user you send it as a proposal; Experts and admins may also **Save** at once. An empty field removes it.
+
+Key users do this for the processes of their own department, in **Key user** mode on `main` or on a scenario.
+In the files it is the property `business_owner` ([The .c4v language](../model/language.md#processes-and-bpmn)).
+
 ## Upload files
 
 If you write your department's files yourself (`.c4v`, `.bpmn` and the `.md` texts of documents), you

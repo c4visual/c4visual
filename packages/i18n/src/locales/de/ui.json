@@ -3074,6 +3074,7 @@
       "appending": "Wird hinzugefügt …",
       "approve": "Speichern und freigeben",
       "approving": "Wird freigegeben …",
+      "changeFirst": "Erst etwas ändern",
       "commit": "Speichern",
       "committing": "Wird gespeichert …",
       "fillFields": "Erst alle Felder ausfüllen",
@@ -3279,6 +3280,8 @@
       "setProcessStage": "Prozess {{process}} dem Abschnitt {{stage}} zuordnen",
       "setProcessStage_removed": "Prozess {{process}} aus dem Wertstrom {{valueStream}} nehmen",
       "setProperty": "Eigenschaft „{{key}}“ von {{element}} auf „{{value}}“ setzen",
+      "setProperty_processOwner": "„{{value}}“ ist künftig für {{element}} fachlich verantwortlich",
+      "setProperty_processOwner_removed": "Angabe entfernen, wer für {{element}} fachlich verantwortlich ist",
       "setProperty_removed": "Eigenschaft „{{key}}“ von {{element}} entfernen",
       "setReportField": "Bericht {{report}} ändern",
       "setReportField_aliases": "Andere Namen von {{report}} auf {{aliases}} setzen",
@@ -5428,6 +5431,17 @@
       "totals": "In Prozessen",
       "withoutItCell_one": "{{process}}: {{count}} Schritt ohne IT",
       "withoutItCell_other": "{{process}}: {{count}} Schritte ohne IT"
+    },
+    "processOwner": {
+      "add": "Angeben",
+      "change": "Ändern",
+      "changes": "Änderung",
+      "description": "Für {{process}}. Wer das liest, weiß, an wen man sich mit Fragen und Änderungen wendet.",
+      "field": "Rolle oder Funktion",
+      "hint": "Eine Rolle oder Funktion, zum Beispiel „Leitung Einkauf“, kein Name einer Person: Er bliebe für immer in der Historie. Leer entfernt die Angabe.",
+      "label": "Fachlich verantwortlich:",
+      "none": "nicht angegeben",
+      "title": "Wer ist fachlich verantwortlich?"
     },
     "processes": {
       "approved": "davon {{count}} abgestimmt",

@@ -120,6 +120,7 @@ import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
 import { LinkedProcessCard, LinkedProcessChip } from "./linked-process";
 import { ProcessEditMenu } from "./process-edit-menu";
 import { CoverageChip } from "./process-list-page";
+import { ProcessOwner } from "./process-owner";
 import { ProcessRail, RailRow } from "./process-rail";
 import { ReviewHistorySection } from "./review-history-section";
 import { ReviewStatusChip } from "./review-status-chip";
@@ -357,51 +358,64 @@ function JourneyHeader(props: {
       }
       subtitle={
         summary === undefined ? undefined : (
-          <span className="mt-1 flex flex-wrap gap-2">
-            {summary.process.category !== undefined && (
-              <Chip tone="accent">
-                {enumLabel(pt, "processCategory", summary.process.category)}
-              </Chip>
-            )}
-            {props.compiled !== undefined &&
-              isArchivedProcess(props.compiled.model, summary.process) && (
-                <Chip>{t("explore.processes.archived.chip")}</Chip>
+          <>
+            <span className="mt-1 flex flex-wrap gap-2">
+              {summary.process.category !== undefined && (
+                <Chip tone="accent">
+                  {enumLabel(pt, "processCategory", summary.process.category)}
+                </Chip>
               )}
-            {props.compiled !== undefined && process !== undefined && (
-              <ReviewStatusChip
-                model={props.compiled.model}
-                process={process}
+              {props.compiled !== undefined &&
+                isArchivedProcess(props.compiled.model, summary.process) && (
+                  <Chip>{t("explore.processes.archived.chip")}</Chip>
+                )}
+              {props.compiled !== undefined && process !== undefined && (
+                <ReviewStatusChip
+                  model={props.compiled.model}
+                  process={process}
+                  currentRef={props.currentRef}
+                />
+              )}
+              <Chip>
+                {t(
+                  summary.process.bpmnFile === undefined
+                    ? "explore.journey.noBpmn"
+                    : "explore.journey.bpmn",
+                )}
+              </Chip>
+              {props.compiled !== undefined &&
+                process !== undefined &&
+                (processHandOffView(props.compiled.model, process.key)?.places ?? []).map(
+                  (place) => (
+                    <Link
+                      key={place.valueStream}
+                      to="/r/$ref/process"
+                      params={{ ref: props.currentRef }}
+                      search={mapSearchOf(place, process.key)}
+                      className="no-underline"
+                      data-process-place=""
+                    >
+                      <Chip>{placeText(place)}</Chip>
+                    </Link>
+                  ),
+                )}
+              {summary.coverage !== undefined && <CoverageChip coverage={summary.coverage} />}
+              {summary.medienbrueche > 0 && (
+                <Chip tone="warning">
+                  {t("explore.journey.medienbrueche", { count: summary.medienbrueche })}
+                </Chip>
+              )}
+            </span>
+            {props.compiled !== undefined && (
+              <ProcessOwner
+                // Another process or ref starts afresh.
+                key={`${props.currentRef}\n${summary.process.key}`}
+                compiled={props.compiled}
                 currentRef={props.currentRef}
+                process={summary.process}
               />
             )}
-            <Chip>
-              {t(
-                summary.process.bpmnFile === undefined
-                  ? "explore.journey.noBpmn"
-                  : "explore.journey.bpmn",
-              )}
-            </Chip>
-            {props.compiled !== undefined &&
-              process !== undefined &&
-              (processHandOffView(props.compiled.model, process.key)?.places ?? []).map((place) => (
-                <Link
-                  key={place.valueStream}
-                  to="/r/$ref/process"
-                  params={{ ref: props.currentRef }}
-                  search={mapSearchOf(place, process.key)}
-                  className="no-underline"
-                  data-process-place=""
-                >
-                  <Chip>{placeText(place)}</Chip>
-                </Link>
-              ))}
-            {summary.coverage !== undefined && <CoverageChip coverage={summary.coverage} />}
-            {summary.medienbrueche > 0 && (
-              <Chip tone="warning">
-                {t("explore.journey.medienbrueche", { count: summary.medienbrueche })}
-              </Chip>
-            )}
-          </span>
+          </>
         )
       }
       actions={

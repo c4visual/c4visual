@@ -57,6 +57,8 @@
 - **Updated:** 2026-12-27: the document operations `addDocument`, `renameDocument`, `setDocumentField` and
   `removeDocument`, the answer for documents that lose their place (`keepDocuments`, `removeDocuments`), and what a
   deleted file held in the `planHash` (see [Update 2026-12-27](#update-2026-12-27-documents)).
+- **Updated:** 2026-12-28: `setProperty` sets who answers for a process (see
+  [Update 2026-12-28](#update-2026-12-28-who-answers-for-a-process)).
 - **Updated:** 2026-12-27: a setting in `c4visual.json` is no edit operation
   ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md); see
   [Update 2026-12-27 (settings)](#update-2026-12-27-settings)).
@@ -93,7 +95,7 @@ Rewrite it with every update ([the ADR rule](README.md)).
 | Hand-offs | `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff` | by path (the file of the process) |
 | KPIs and reports | `addMeasure`, `addReport`, `setMeasureField`, `setReportField` | by path |
 | Review queue | `promoteLocal`, `mapLocal` (origin `review`, renamed keys as trailers) | Experts and admins |
-| Catalog | `addSystem`, `addInterface`, `addMasterData`, `addMasterDataGroup`, `addTransactionData`, `setOrigin`, `setElementField`, `setProperty`, `addSite`, `addCapability`, `supportCapability`, `setMaintainedBy` | Experts and admins; KeyUsers `setMaintainedBy` per ADR-0026 and `setProperty` by path (their department's own block) |
+| Catalog | `addSystem`, `addInterface`, `addMasterData`, `addMasterDataGroup`, `addTransactionData`, `setOrigin`, `setElementField`, `setProperty`, `addSite`, `addCapability`, `supportCapability`, `setMaintainedBy` | Experts and admins; KeyUsers `setMaintainedBy` per ADR-0026 and `setProperty` by path (their department's own block, and `business_owner` of its processes) |
 | Fields and records | `addField`, `setElementField` kind `field`, `attributesToFields`, `setGrain`, `setPartOf`, `setSnapshot` | on a department's `local` data by path; in the catalog Experts and admins, KeyUsers only the first two per ADR-0041 |
 | Physical | `addSchema`, `addTable`, `addColumn`, `setSchemaField`, `setTableField`, `setColumnField` | Experts and admins only |
 | Value streams | `addValueStream`, `addStage` | Experts and admins only |
@@ -774,6 +776,19 @@ Within this ADR's scope, for the interview from documents
   them does not matter, and a redrawn process keeps its documents. A line whose step or process the draft no longer has is
   dropped before planning and named in an open point of the kind `document`; one just asked for is refused instead.
 - **The provider's tool is `link_document`,** not the operation: `draft_operations` still knows no document operation.
+
+## Update 2026-12-28 (who answers for a process)
+
+This extends the vocabulary (story #727): `setProperty` also addresses a process, `process:<id>`, and there it sets one key only, `business_owner`
+([ADR-0009](0009-first-class-domain-concepts.md#update-2026-12-28-who-answers-for-a-process)); `null` removes it.
+
+- **One key, a closed list** (`PROCESS_PROPERTIES`). The `lifecycle` and the `review_status` of a process have operations of their own, with rules
+  that count and record them (`archiveProcess`, `setProcessReviewStatus`, [ADR-0046](0046-keyusers-commit-process-review-status.md)). Over
+  `setProperty` they would be a way around these. The schema refuses every other key, and so does the planner (`wrong_kind`).
+- **As the other operations on a process** it edits the file of its own department only (`not_department_owned`). An archived process is not refused:
+  nothing reads the value there, the app does not offer it, and somebody may have to take a name out.
+- **Who may:** by path, as every operation. A KeyUser proposes it for the processes of the own department; there is no exception to the write path.
+- **The interview and AI drafts do not get it:** `setProperty` stays a catalog operation, which neither may send.
 
 ## Consequences
 

@@ -117,7 +117,7 @@ system erp "ERP" {
 | `category` | The kind of system: `erp`, `crm`, `mes`, `plm`, `spreadsheet` … It sets the icon. |
 | `owner` | The department accountable for it. Every internal system should have one. |
 | `level` | Its ISA-95 level, 0 to 4: 4 for business systems, 3 for the MES, below that the shop floor |
-| `properties` | Portfolio facts. A set of keys is known and checked: `lifecycle` (also on processes), `review_status` (processes only), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Dates are `YYYY-MM-DD`. |
+| `properties` | Portfolio facts. A set of keys is known and checked: `lifecycle` (also on processes), `review_status` (processes only), `criticality`, `hosting`, `business_owner` (also on processes: a role or function, not a person), `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Dates are `YYYY-MM-DD`. |
 | `module` | A functional part, as users think of it. `supports` names the capabilities it carries. |
 | `container`, `component` | Technical parts, for Experts |
 

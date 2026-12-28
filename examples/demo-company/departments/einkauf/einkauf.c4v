@@ -37,7 +37,7 @@ department einkauf "Einkauf" {
     notTriggers p2p
     bpmn "processes/beschaffung-komponenten.bpmn"
     capabilities beschaffung, lieferantenmanagement
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Einkauf" }
 
     lane Lane_Einkaeufer { role einkaeufer }
     lane Lane_Konstrukteur { role konstruktion.konstrukteur_mechanik }
@@ -88,7 +88,7 @@ department einkauf "Einkauf" {
     capabilities beschaffung
     // Diese Schritte liegen vor der abschließenden Buchung der Lieferantenrechnung.
     notTriggers bestellvorschlaege, beschaffung_komponenten, wareneingang
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Einkauf" }
 
     step bedarf "Bedarf ermitteln" {
       system erp.pps
@@ -227,7 +227,7 @@ department einkauf "Einkauf" {
     triggers beschaffung_komponenten
     notTriggers p2p
     capabilities beschaffung, bestandsfuehrung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Einkauf" }
 
     step pruefen "Bestellvorschläge prüfen" {
       system erp.einkauf
