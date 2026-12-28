@@ -12,7 +12,13 @@ import { type NotRead, type ReadingLimits, readFileApart } from "../src/reading/
 import { fakeServer } from "./fake-server";
 
 const MIB = 1024 * 1024;
-const LIMITS: ReadingLimits = { memory: 600 * MIB, time: 4000, output: 5 * MIB, lookMs: 20 };
+const LIMITS: ReadingLimits = {
+  memory: 600 * MIB,
+  time: 4000,
+  output: 50 * MIB,
+  part: MIB,
+  lookMs: 20,
+};
 const isLinux = existsSync("/proc/self/status");
 const folder = mkdtempSync(join(tmpdir(), "c4v-knowledge-reading-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -82,9 +88,15 @@ test("a process that reads reaches nothing: no secret, file, process, thread, si
       listen: "NOT_ALLOWED",
       name: "NOT_ALLOWED",
       module: "NOT_ALLOWED",
+      debugger: "NOT_ALLOWED",
+      priority: "NOT_ALLOWED",
+      handle: "NOT_ALLOWED",
+      listenHandle: "NOT_ALLOWED",
+      database: "ERR_UNKNOWN_BUILTIN_MODULE",
     });
     expect(server.asked).toEqual([]);
-    expect(existsSync(join(tmpdir(), "left-behind"))).toBe(false);
+    for (const name of ["left-behind", "left-behind.db"])
+      expect(existsSync(join(tmpdir(), name)), name).toBe(false);
   } finally {
     delete process.env.C4V_KNOWLEDGE_TOKEN;
   }
@@ -122,6 +134,21 @@ describe("a process that does not behave is ended, and only that one", () => {
 
   test.each(["chatter", "half", "after-the-end", "no-json", "error"])("%s", async (reader) => {
     await expect(read(file, { reader })).rejects.toEqual(notRead("error"));
+  });
+
+  test("one line without an end is refused long before it is all there", async () => {
+    const before = process.memoryUsage().rss;
+    await expect(read(file, { reader: "one-line" })).rejects.toEqual(notRead("error"));
+    expect(process.memoryUsage().rss - before).toBeLessThan(30 * MIB);
+  });
+
+  test("one that ends while it is being fed is not taken for a broken upload", async () => {
+    // Otherwise the page would send the same file again and again.
+    for (let i = 0; i < 3; i++) {
+      await expect(read(Buffer.alloc(5 * MIB), { reader: "early-exit" })).rejects.toEqual(
+        notRead("error"),
+      );
+    }
   });
 
   test("the container stops, or has lost the job", async () => {

@@ -1,7 +1,7 @@
-// Runs first in the process that reads a file from outside. Node's permission switch keeps files, processes, threads and
+// What the process that reads a file from outside must not do. Node's permission switch keeps files, processes, threads and
 // native parts away from it, but in this version neither the network nor signals. Both are taken away here, in JavaScript:
-// that stops a reader that misbehaves, not somebody who has broken out of one. The wall against those is the
-// firewall rule of the guide.
+// that stops a reader that misbehaves, not somebody who has broken out of one and looks for another way. The wall against
+// those is the firewall rule of the guide, and that the program itself never opens a debugger (`--disable-sigusr1`).
 import { syncBuiltinESMExports } from "node:module";
 
 /** Thrown for everything a reader must not do. */
@@ -28,8 +28,8 @@ export function closeOff(): void {
   const net = builtin("node:net");
   // Everything over TCP goes through this one, http, https, tls and fetch included.
   net.Socket.prototype.connect = network;
-  net.Server.prototype.listen = network;
-  Object.assign(net, { connect: network, createConnection: network });
+  Object.assign(net.Server.prototype, { listen: network, _listen2: network });
+  Object.assign(net, { connect: network, createConnection: network, _createServerHandle: network });
   const dgram = builtin("node:dgram");
   Object.assign(dgram.Socket.prototype, { bind: network, connect: network, send: network });
   const dns = builtin("node:dns");
@@ -44,7 +44,12 @@ export function closeOff(): void {
     }
   }
   const signals = deny("a signal");
-  Object.assign(process, { kill: signals, _kill: signals, getBuiltinModule: deny("a module") });
+  // `_debugProcess` is a signal, too: it opens the debugger of another process.
+  Object.assign(process, {
+    ...{ kill: signals, _kill: signals, _debugProcess: signals, _debugEnd: signals },
+    getBuiltinModule: deny("a module"),
+  });
+  Object.assign(builtin("node:os"), { setPriority: signals });
   for (const name of ["fetch", "WebSocket", "EventSource"]) {
     Object.defineProperty(globalThis, name, { value: network, configurable: false });
   }

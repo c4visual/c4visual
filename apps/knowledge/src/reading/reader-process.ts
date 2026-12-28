@@ -1,9 +1,7 @@
 // The process that reads one file from outside (`reader.mjs`): it gets the file over its input, hands out one JSON line per
 // part and ends. Started by `read-file.ts` with an empty environment and Node's permission switch.
-import { closeOff } from "./closed-off";
+import "./closed-off-now";
 import { READERS } from "./readers";
-
-closeOff();
 
 const [name = "", length = "0"] = process.argv.slice(2);
 // The length is known, so the file stands in memory once, not twice.

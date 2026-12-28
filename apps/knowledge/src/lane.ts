@@ -133,6 +133,8 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
       await sleep(options.renewMs ?? KNOWLEDGE_TIMES.renew, signal);
       try {
         await client.renew(held, signal);
+        // The server looks after the progress of the job; a file on a slow line may take longer than one step here.
+        alive(KNOWLEDGE_TIMES.stall + SLACK_MS);
       } catch (error) {
         // Anything but this may pass; until then the job goes on.
         if (error instanceof Refused && error.refusal === "lease-lost") lost.abort();

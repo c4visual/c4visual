@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+import { KNOWLEDGE_BATCH_BYTES } from "@c4visual/api-contract";
 import { readingMemory } from "./limits";
 
 /** Why nothing or not everything was read. */
@@ -24,7 +25,9 @@ export interface ReadingLimits {
   readonly time: number;
   /** Bytes it may hand out. */
   readonly output: number;
-  /** How often its memory is looked at; 0: never, then only the kernel ends it (a test). */
+  /** Bytes of one part: it stands in the memory of the program itself, which must not be the one that runs out. */
+  readonly part: number;
+  /** How often its memory is looked at; 0: never, then only the kernel ends it (to try that by hand). */
   readonly lookMs: number;
 }
 
@@ -32,6 +35,7 @@ export const readingLimits = (): ReadingLimits => ({
   memory: readingMemory(),
   time: 5 * 60_000,
   output: 512 * 1024 * 1024,
+  part: KNOWLEDGE_BATCH_BYTES,
   lookMs: 50,
 });
 
@@ -64,6 +68,10 @@ export async function readFileApart(options: {
     [
       "--permission",
       `--allow-fs-read=${program}`,
+      // Its own way to files, which the permission switch does not know.
+      "--no-experimental-sqlite",
+      "--no-addons",
+      "--disable-sigusr1",
       "--disallow-code-generation-from-strings",
       "--disable-proto=delete",
       `--max-old-space-size=${Math.max(64, Math.floor((limits.memory * 0.75) / 2 ** 20))}`,
@@ -105,7 +113,7 @@ export async function readFileApart(options: {
         if (error instanceof NotRead) end(error.reason);
       },
     );
-    const isWhole = await receive(child.stdout, limits.output, options.part).catch((error) => {
+    const isWhole = await receive(child.stdout, limits, options.part).catch((error) => {
       end("error");
       throw error;
     });
@@ -131,11 +139,14 @@ export async function readFileApart(options: {
 /** Passes exactly `bytes` on to the process. */
 async function send(file: Readable, to: NodeJS.WritableStream, bytes: number): Promise<void> {
   let seen = 0;
-  // The process may end while it is still being fed; its end says why.
-  to.on("error", () => {});
+  // The process may end while it is still being fed. Then its end says why, and the file is broken off only by that.
+  let isFed = true;
+  to.on("error", () => {
+    isFed = false;
+  });
   let isBroken = false;
   file.once("error", () => {
-    isBroken = true;
+    isBroken = isFed;
   });
   try {
     await pipeline(
@@ -158,25 +169,31 @@ async function send(file: Readable, to: NodeJS.WritableStream, bytes: number): P
 /** Reads the lines of the process, each a part. Answers whether it said that this was all. */
 async function receive(
   from: Readable,
-  most: number,
+  limits: Pick<ReadingLimits, "output" | "part">,
   part: (value: unknown) => Promise<void>,
 ): Promise<boolean> {
   let bytes = 0;
   let rest: Buffer[] = [];
+  let waiting = 0;
   let isWhole = false;
   for await (const chunk of from as AsyncIterable<Buffer>) {
     bytes += chunk.length;
-    if (bytes > most || isWhole) throw new NotRead("error");
+    if (bytes > limits.output || isWhole) throw new NotRead("error");
     let start = 0;
     for (let stop = chunk.indexOf(10); stop !== -1; stop = chunk.indexOf(10, start)) {
+      // Before it is put together: joining and parsing cost a multiple of it.
+      if (waiting + stop - start > limits.part) throw new NotRead("error");
       const line = Buffer.concat([...rest, chunk.subarray(start, stop)]).toString("utf8");
       rest = [];
+      waiting = 0;
       start = stop + 1;
       if (isWhole) throw new NotRead("error");
       if (line === "end") isWhole = true;
       else await part(parsed(line));
     }
     if (start < chunk.length) rest.push(chunk.subarray(start));
+    waiting += chunk.length - start;
+    if (waiting > limits.part) throw new NotRead("error");
   }
   return isWhole && rest.length === 0;
 }

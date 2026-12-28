@@ -96,7 +96,8 @@ export function registerKnowledgeJobRoutes(
       const isThere =
         held !== null &&
         (await deps.files
-          .fetch(held.id, async (file) => {
+          .fetch(held.id, async (file, cut) => {
+            cut.addEventListener("abort", () => reply.raw.destroy(), { once: true });
             // An error in the stream cuts the connection: without its end the answer counts as broken off.
             const over = finished(reply.raw);
             reply.type("application/octet-stream").send(file);

@@ -4,14 +4,15 @@ import * as dns from "node:dns";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as http from "node:http";
 import * as net from "node:net";
-import { tmpdir } from "node:os";
+import { setPriority, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { createInflate } from "node:zlib";
-import { closeOff } from "../../src/reading/closed-off";
+import "../../src/reading/closed-off-now";
 
-closeOff();
 const [how = ""] = process.argv.slice(2);
+// Dies while it is still being fed.
+if (how === "early-exit") process.exit(3);
 const chunks: Buffer[] = [];
 for await (const chunk of process.stdin as AsyncIterable<Buffer>) chunks.push(chunk);
 const file = Buffer.concat(chunks);
@@ -49,6 +50,17 @@ switch (how) {
       listen: await attempt(() => net.createServer().listen(0)),
       name: await attempt(() => dns.promises.lookup("example.invalid")),
       module: await attempt(() => process.getBuiltinModule("node:net")),
+      // Ways around, found by a review.
+      debugger: await attempt(() => Reflect.get(process, "_debugProcess")(process.ppid)),
+      priority: await attempt(() => setPriority(process.ppid, 10)),
+      handle: await attempt(() => Reflect.get(net, "_createServerHandle")("127.0.0.1", 0, 4)),
+      listenHandle: await attempt(() =>
+        Reflect.get(new net.Server(), "_listen2")("127.0.0.1", 0, 4),
+      ),
+      database: await attempt(async () => {
+        const { DatabaseSync } = await import("node:sqlite");
+        return new DatabaseSync(join(tmpdir(), "left-behind.db"));
+      }),
     });
     process.stdout.write("end\n");
     break;
@@ -69,6 +81,12 @@ switch (how) {
   case "chatter":
     for (;;)
       if (!say("x".repeat(100_000))) await new Promise((go) => process.stdout.once("drain", go));
+  case "one-line": {
+    // A single part without an end: more than the program that collects it may hold.
+    const piece = "[],".repeat(100_000);
+    for (;;)
+      if (!process.stdout.write(piece)) await new Promise((go) => process.stdout.once("drain", go));
+  }
   case "half":
     say({ part: 1 });
     break;

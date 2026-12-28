@@ -12,6 +12,8 @@ export const FILE_PLACE_MS = 30_000;
 export const FILE_FETCH_MS = 60_000;
 /** How long either side may be silent. */
 export const FILE_IDLE_MS = 30_000;
+/** The least a sender has to send on average, beside that silence: 100 MB in less than half an hour. */
+export const FILE_MIN_RATE = 64 * 1024;
 /** How often a file on its way counts as progress of its job. */
 const PROGRESS_MS = 15_000;
 
@@ -39,7 +41,13 @@ export interface FilePassagesOptions {
   readonly maxBytes: number;
   readonly closing: AbortSignal;
   /** Tests shorten the waits. */
-  readonly times?: { readonly place?: number; readonly fetch?: number; readonly idle?: number };
+  readonly times?: {
+    readonly place?: number;
+    readonly fetch?: number;
+    readonly idle?: number;
+    /** Bytes a second. */
+    readonly rate?: number;
+  };
 }
 
 /**
@@ -52,7 +60,7 @@ export interface FilePassagesOptions {
  */
 export class FilePassages {
   readonly #options: FilePassagesOptions;
-  readonly #times: { readonly place: number; readonly fetch: number; readonly idle: number };
+  readonly #times: Required<NonNullable<FilePassagesOptions["times"]>>;
   #passage: { readonly id: string; readonly at: Passage } | null = null;
 
   constructor(options: FilePassagesOptions) {
@@ -61,6 +69,7 @@ export class FilePassages {
       place: FILE_PLACE_MS,
       fetch: FILE_FETCH_MS,
       idle: FILE_IDLE_MS,
+      rate: FILE_MIN_RATE,
       ...options.times,
     };
     options.closing.addEventListener("abort", () => this.#passage?.at.cut.abort(), { once: true });
@@ -138,6 +147,8 @@ export class FilePassages {
       }
     };
     const stop = () => done.reject(new Error("cut off"));
+    // What has happened already says nothing any more.
+    if (at.cut.signal.aborted || file.destroyed) stop();
     at.cut.signal.addEventListener("abort", stop, { once: true });
     // The sender may leave while nobody has begun to read.
     file.once("close", () => {
@@ -170,15 +181,28 @@ export class FilePassages {
   }
 
   /**
-   * The container fetches the file of `job`, once. `receiver` gets a stream of exactly the promised bytes, or one that fails.
+   * The container fetches the file of `job`, once. `receiver` gets a stream of exactly the promised bytes, or one that fails, and
+   * ends at once with `cut`.
    * `false`: there is none.
    */
-  async fetch(job: string, receiver: (file: Readable) => Promise<void>): Promise<boolean> {
+  async fetch(
+    job: string,
+    receiver: (file: Readable, cut: AbortSignal) => Promise<void>,
+  ): Promise<boolean> {
     const at = this.#passage?.at;
     if (at?.job === undefined || (await at.job) !== job || at.fetch === undefined) return false;
     await at.fetch(async (file) => {
       const counted = this.#counted(job, at);
-      await Promise.all([pipeline(file, counted, { signal: at.cut.signal }), receiver(counted)]);
+      let tail: NodeJS.Timeout | undefined;
+      const passed = pipeline(file, counted, { signal: at.cut.signal }).then(() => {
+        // All of it is on its way. A container that stops reading now must not keep the only place.
+        tail = setTimeout(() => at.cut.abort(), this.#times.idle);
+      });
+      try {
+        await Promise.all([passed, receiver(counted, at.cut.signal)]);
+      } finally {
+        clearTimeout(tail);
+      }
     });
     return true;
   }
@@ -186,7 +210,8 @@ export class FilePassages {
   /** Lets exactly the promised bytes through, ends when either side is silent, and says that the job gets on. */
   #counted(job: string, at: Passage): Transform {
     let bytes = 0;
-    let progress = performance.now();
+    const started = performance.now();
+    let progress = started;
     const idle = () => counted.destroy(new Error("silent"));
     let timer = setTimeout(idle, this.#times.idle);
     const counted = new Transform({
@@ -194,6 +219,9 @@ export class FilePassages {
         clearTimeout(timer);
         timer = setTimeout(idle, this.#times.idle);
         bytes += chunk.length;
+        // One byte now and then would keep the place for ever.
+        const seconds = (performance.now() - started - this.#times.idle) / 1000;
+        if (seconds > bytes / this.#times.rate) return done(new Error("too slow"));
         if (performance.now() - progress > PROGRESS_MS) {
           progress = performance.now();
           void this.#options.jobs.progressed(job).catch(() => {});

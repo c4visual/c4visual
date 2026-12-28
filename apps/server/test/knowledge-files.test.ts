@@ -138,7 +138,7 @@ test("a slow receiver holds the sender back: the file never stands in the server
     await new Promise((resolve) => setTimeout(resolve, 60));
     return isStill;
   });
-  expect(produced).toBeLessThan(total / 2);
+  expect(produced).toBeLessThan(total / 4);
   await reader?.cancel();
   expect((await sent)?.lost).toBe(true);
 });
@@ -238,6 +238,19 @@ test("nobody waits for ever: a place, a fetch and a silent sender have their tim
     expect(sent?.lost).toBe(true);
     return true;
   });
+  // The sender or the server was gone before it began: nobody waits for what has happened already.
+  const slow = new FilePassages({
+    jobs: server.app.knowledgeJobs,
+    state: async () => ({ state: "connected" }),
+    maxBytes: 100,
+    closing: new AbortController().signal,
+  });
+  const early = await slow.place({ bytes: 4, reader: "probe", by: null });
+  const left = new Readable({ read() {} });
+  left.destroy();
+  const started = performance.now();
+  expect((await slow.send("place" in early ? early.place : "", null, left))?.lost).toBe(true);
+  expect(performance.now() - started).toBeLessThan(2000);
   // Fetched, and then not a byte.
   const mine = await place();
   const add = vi.spyOn(server.app.knowledgeJobs, "add");
@@ -249,4 +262,46 @@ test("nobody waits for ever: a place, a fetch and a silent sender have their tim
   });
   await expect(receiving).rejects.toThrow("silent");
   expect((await sent)?.lost).toBe(true);
+});
+
+test("neither a sender who drips nor a container that stops at the last byte keeps the place", async () => {
+  const { server } = await connected();
+  const files = new FilePassages({
+    jobs: server.app.knowledgeJobs,
+    state: async () => ({ state: "connected" }),
+    maxBytes: 1000,
+    closing: new AbortController().signal,
+    times: { idle: 60, rate: 1000 },
+  });
+  const add = vi.spyOn(server.app.knowledgeJobs, "add");
+  const passes = async (file: Readable, receiver: Parameters<FilePassages["fetch"]>[1]) => {
+    add.mockClear();
+    const answer = await files.place({ bytes: 1000, reader: "probe", by: null });
+    if (!("place" in answer)) throw new Error(answer.none);
+    const sent = track(files.send(answer.place, null, file));
+    await eventually(() => add.mock.settledResults[0]?.type === "fulfilled");
+    const fetched = files.fetch(String(add.mock.settledResults[0]?.value), receiver);
+    return { sent, fetched };
+  };
+  // A byte every 20 ms is never silent, and never done.
+  const drip = new Readable({ read() {} });
+  const dripping = setInterval(() => drip.push("x"), 20);
+  const slow = await passes(drip, async (file) => {
+    for await (const _chunk of file);
+  });
+  await expect(slow.fetched).rejects.toThrow("too slow");
+  clearInterval(dripping);
+  expect((await slow.sent)?.lost).toBe(true);
+
+  const stuck = await passes(
+    Readable.from([Buffer.alloc(1000)]),
+    (file, cut) =>
+      new Promise((_resolve, reject) => {
+        file.resume();
+        cut.addEventListener("abort", () => reject(new Error("cut")));
+      }),
+  );
+  await expect(stuck.fetched).rejects.toThrow("cut");
+  expect((await stuck.sent)?.lost).toBe(true);
+  expect(await files.place({ bytes: 1, reader: "probe", by: null })).toHaveProperty("place");
 });
