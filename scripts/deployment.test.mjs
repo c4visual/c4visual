@@ -643,13 +643,16 @@ test("the knowledge container shares one network with the server, and PostgreSQL
   const networksOf = (name) =>
     serviceOf(name)
       .match(/^ {4}networks:\n((?: {6}- \S+\n?)+)/m)?.[1]
-      .match(/[a-z]+/g);
-  expect(networksOf("knowledge")).toEqual(["knowledge"]);
+      .match(/[a-z][a-z-]*/g);
+  expect(networksOf("knowledge")).toEqual(["knowledge", "knowledge-out"]);
   expect(networksOf("postgres")).toBeUndefined();
   const server = networksOf("c4visual");
   expect(server).toEqual(["default", "knowledge"]);
-  // Docker publishes the port through the first network by name: it has to stay `default`.
-  expect(sorted(server)[0]).toBe("default");
+  // Of two ordinary networks Docker publishes the port through now one, now the other (7 of 50 starts, Engine 29.10),
+  // and C4V_TRUST_PROXY names the gateway of `default`: the shared one is internal, which never carries a port.
+  const networks = compose.slice(compose.indexOf("\nnetworks:\n"), compose.indexOf("\nvolumes:\n"));
+  expect(networks).toMatch(/^ {2}knowledge:\n {4}internal: true$/m);
+  expect(networks.match(/internal: true/g)).toHaveLength(1);
 });
 
 test("the knowledge container's image has a stage of its own before the server's, without git or a port", () => {
@@ -671,11 +674,9 @@ test("the knowledge container's image has a stage of its own before the server's
 
 test("every service rotates its logs and sensitive host backups stay outside source/build inputs", () => {
   const services = compose
-    .split("\nvolumes:")[0]
+    .split("\nnetworks:\n")[0]
     .split(/\n {2}(?:c4visual|postgres|knowledge):\n/)
     .slice(1);
-  // The last piece is the network of the same name.
-  expect(services.pop()).toBe("");
   expect(services).toHaveLength(3);
   for (const service of services) expect(service).toContain("    logging:\n      driver: local\n");
   for (const file of [".gitignore", ".dockerignore"]) {

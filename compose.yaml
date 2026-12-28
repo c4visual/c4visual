@@ -88,8 +88,8 @@ services:
     ports:
       - "${C4V_BIND_ADDRESS:-127.0.0.1}:${C4V_HTTP_PORT:-3000}:3000"
     # `default` reaches PostgreSQL. `knowledge` is shared with the knowledge container alone; without it, it is empty.
-    # Docker publishes the port through the first network by name, so the name has to sort after `default`:
-    # C4V_TRUST_PROXY names the gateway of `default`.
+    # The port has to come in through `default`, whose gateway C4V_TRUST_PROXY names. Of two ordinary networks Docker
+    # takes now one, now the other; through an internal one it never publishes a port.
     networks:
       - default
       - knowledge
@@ -151,6 +151,7 @@ services:
       C4V_KNOWLEDGE_TOKEN_FILE: ${C4V_KNOWLEDGE_TOKEN_FILE:-}
     networks:
       - knowledge
+      - knowledge-out
     # A file from outside may be made to use up everything it can get.
     mem_limit: ${C4V_KNOWLEDGE_MEMORY:-1g}
     memswap_limit: ${C4V_KNOWLEDGE_MEMORY:-1g}
@@ -165,8 +166,11 @@ services:
       - no-new-privileges:true
 
 networks:
-  # The server and the knowledge container, nobody else.
+  # The server and the knowledge container, nobody else, and no way out.
   knowledge:
+    internal: true
+  # The knowledge container's own way to the internet. It exists only while the container is switched on.
+  knowledge-out:
 
 volumes:
   # The company repository (bare git): the source of truth. Back it up with `git bundle`.
