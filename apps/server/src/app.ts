@@ -93,6 +93,7 @@ import {
   KnowledgeJobs,
   type KnowledgeJobsOptions,
 } from "./knowledge-jobs/service.ts";
+import { KnowledgeSites } from "./knowledge-jobs/sites.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
@@ -1343,12 +1344,23 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
+  const isKnowledgeConnected = async () => (await knowledgePresence.state()).state === "connected";
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
   registerKnowledgeRoutes(app, {
     files: knowledgeFiles,
     dictionaryBytes: config.knowledge.dictionaryBytes,
-    container: async () => (await knowledgePresence.state()).state === "connected",
+    container: isKnowledgeConnected,
     entrance,
+    stopFilling: (state) => knowledgeJobs.stop(state),
+    sites: new KnowledgeSites({
+      db,
+      entrance,
+      jobs: knowledgeJobs,
+      hosts: config.knowledgeContainer.hosts,
+      isConnected: isKnowledgeConnected,
+      recordAudit,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
     sources: new KnowledgeSourceService({
       db,
       model: async (ref) => {

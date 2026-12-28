@@ -621,6 +621,9 @@ test("the knowledge container is off by default, closed in, and holds nothing bu
     "C4V_KNOWLEDGE_SERVER_URL",
     "C4V_KNOWLEDGE_TOKEN",
     "C4V_KNOWLEDGE_TOKEN_FILE",
+    "C4V_KNOWLEDGE_HOSTS",
+    "C4V_KNOWLEDGE_CONTACT",
+    "C4V_KNOWLEDGE_PROXY",
   ]);
   expect(knowledge).not.toMatch(
     /^ {4}(?:ports|expose|volumes|env_file|depends_on|privileged|secrets|command|entrypoint):/m,

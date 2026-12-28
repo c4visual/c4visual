@@ -202,8 +202,9 @@ export class KnowledgeSourceService {
   }
 
   /** From this moment nobody reads it; its rows and pictures go in batches (`tidy.ts`). */
-  async delete(principal: Principal, transport: Transport, id: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  /** Answers its states: a job may still fill one of them. */
+  async delete(principal: Principal, transport: Transport, id: string): Promise<string[]> {
+    return this.db.transaction(async (tx) => {
       const [row] = await tx
         .update(knowledgeSources)
         .set({ deletedAt: this.now(), liveState: null })
@@ -211,11 +212,13 @@ export class KnowledgeSourceService {
         .returning();
       if (row === undefined) throw notFound();
       await lockStates(tx, { source: id });
-      await tx
+      const states = await tx
         .update(knowledgeStates)
         .set({ status: "gone" })
-        .where(eq(knowledgeStates.source, id));
+        .where(eq(knowledgeStates.source, id))
+        .returning({ id: knowledgeStates.id });
       await this.record(tx, principal, transport, "delete", row);
+      return states.map((state) => state.id);
     });
   }
 

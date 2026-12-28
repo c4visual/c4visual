@@ -37,7 +37,8 @@ export interface ReadPage {
 
 export type PageAnswer<Page> =
   | { readonly page: Page; readonly address: string; readonly headers: ReadonlyMap<string, string> }
-  | { readonly leftOut: LeftOut };
+  /** `again`: it did not work this time, or somebody said no to us; another time it may be there. */
+  | { readonly leftOut: LeftOut; readonly again?: true };
 
 export interface SiteOptions<Page extends ReadPage> {
   readonly client: Pick<WebClient, "get">;
@@ -61,12 +62,14 @@ export class PageUnread extends Error {
   }
 }
 
-/** A run has to hand something in every 5 minutes, so it cannot wait longer than this between two pages. */
-export const LONGEST_PAUSE_MS = 4 * 60_000;
+/** The server takes a job back that hands nothing in for 10 minutes, and one page may cost two pauses and two requests. */
+export const LONGEST_PAUSE_MS = 2 * 60_000;
 /** So many pages in a row that say no, or do not answer, and the run ends. */
 const IN_A_ROW = 3;
 const REST_AFTER_ERROR_MS = 10_000;
 const PAGE_BYTES = 10 * 1024 * 1024;
+const PICTURE_BYTES = 10 * 1024 * 1024;
+const PICTURES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const HTML = ["text/html", "application/xhtml+xml"];
 
 export class Site<Page extends ReadPage> {
@@ -74,21 +77,23 @@ export class Site<Page extends ReadPage> {
   readonly #tdm: string | undefined;
   readonly robots: Robots;
   readonly origin: string;
+  /** Whether the file with reservations of rights could be asked for: somebody should hear it when an error kept us from it. */
+  readonly hasAskedReservations: boolean;
+  /** The rules of other hosts, where pictures lie. */
+  readonly #others = new Map<string, Robots | undefined>();
+  /** Hosts whose pictures did not come, and how often in a row. */
+  readonly #silent = new Map<string, number>();
   #refused = 0;
   #failed = 0;
   /** Whether the site has answered as sites do: a "no" before that is one to all. */
   #hasRead: boolean;
 
-  private constructor(
-    options: SiteOptions<Page>,
-    origin: string,
-    robots: Robots,
-    tdm: string | undefined,
-  ) {
+  private constructor(options: SiteOptions<Page>, origin: string, robots: Robots, tdm: SmallFile) {
     this.#options = options;
     this.origin = origin;
     this.robots = robots;
-    this.#tdm = tdm;
+    this.#tdm = tdm.text;
+    this.hasAskedReservations = tdm.isKnown;
     this.#hasRead = options.hasRead ?? false;
   }
 
@@ -107,9 +112,9 @@ export class Site<Page extends ReadPage> {
     if (!robots.allows(pathname + search)) throw new SiteClosed("robots");
     const pause = (robots.pauseSeconds ?? 0) * 1000;
     if (pause > LONGEST_PAUSE_MS) throw new SiteClosed("too-slow");
-    options.pace.atLeast(pause);
+    options.pace.askedFor(pause);
     const tdm = await smallFile(`${origin}/.well-known/tdmrep.json`, options);
-    if (tdm !== undefined && isReservedByFile(tdm, pathname + search))
+    if (tdm.text !== undefined && isReservedByFile(tdm.text, pathname + search))
       throw new SiteClosed("reserved");
     return new Site(options, origin, robots, tdm);
   }
@@ -168,6 +173,72 @@ export class Site<Page extends ReadPage> {
     return this.#answered({ page, address: answer.address, headers });
   }
 
+  /** The bytes of a picture, or why there are none. It never ends the run: a page is worth reading without it. */
+  async picture(address: string): Promise<Buffer | "missing" | "too-large" | "type"> {
+    const { client, signal } = this.#options;
+    const { origin } = new URL(address);
+    // Each one that hangs costs a minute, and a page may show hundreds.
+    const silent = this.#silent.get(origin) ?? 0;
+    if (silent >= IN_A_ROW) return "missing";
+    const isAllowed = async (to: string) => {
+      const { pathname, search } = new URL(to);
+      return (await this.#rulesOf(new URL(to).origin))?.allows(pathname + search) === true;
+    };
+    if (origin === this.origin ? this.#isForbidden(address) : !(await isAllowed(address)))
+      return "missing";
+    try {
+      const answer = await client.get(address, {
+        ...{ bytes: PICTURE_BYTES, types: PICTURES, signal },
+        // Other rules hold elsewhere, and a redirect cannot wait for them.
+        mayFollow: (to) =>
+          new URL(to).origin === origin && (origin !== this.origin || !this.#isForbidden(to)),
+      });
+      this.#silent.delete(origin);
+      if (answer.status !== 200 || isReservedByHeaders(answer.headers)) return "missing";
+      return answer.body;
+    } catch (error) {
+      if (!(error instanceof NotFetched)) throw error;
+      if (error.reason === "too-large" || error.reason === "type") return error.reason;
+      if (error.reason !== "elsewhere") this.#silent.set(origin, silent + 1);
+      return "missing";
+    }
+  }
+
+  /** `undefined` when the host cannot be asked for its rules: then nothing is taken from it. */
+  async #rulesOf(origin: string): Promise<Robots | undefined> {
+    if (origin === this.origin) return this.robots;
+    if (!this.#others.has(origin)) {
+      const rules = await robotsOf(origin, this.#options).catch((error: unknown) => {
+        if (error instanceof SiteClosed) return undefined;
+        throw error;
+      });
+      this.#others.set(origin, rules?.isReserved === true ? undefined : rules);
+    }
+    return this.#others.get(origin);
+  }
+
+  /** Any other file of the site, as a map of its pages; `undefined` when there is none to be had. */
+  async file(address: string, bytes: number): Promise<Buffer | undefined> {
+    const { client, signal } = this.#options;
+    if (
+      !URL.canParse(address) ||
+      new URL(address).origin !== this.origin ||
+      this.#isForbidden(address)
+    )
+      return undefined;
+    try {
+      const answer = await client.get(address, {
+        bytes,
+        signal,
+        mayFollow: (to) => new URL(to).origin === this.origin && !this.#isForbidden(to),
+      });
+      return answer.status === 200 ? answer.body : undefined;
+    } catch (error) {
+      if (error instanceof NotFetched) return undefined;
+      throw error;
+    }
+  }
+
   #isForbidden(address: string): boolean {
     const { pathname, search } = new URL(address);
     const path = pathname + search;
@@ -204,7 +275,7 @@ export class Site<Page extends ReadPage> {
   #refusedOnce(): PageAnswer<Page> {
     this.#refused++;
     if (!this.#hasRead || this.#refused >= IN_A_ROW) throw new SiteClosed("bot-check");
-    return { leftOut: "forbidden" };
+    return { leftOut: "forbidden", again: true };
   }
 
   #notFetched({ reason }: NotFetched): PageAnswer<Page> {
@@ -220,7 +291,7 @@ export class Site<Page extends ReadPage> {
     this.#failed++;
     if (!this.#hasRead || this.#failed >= IN_A_ROW) throw new SiteClosed("unreachable", failure);
     this.#options.pace.rest(REST_AFTER_ERROR_MS * 2 ** (this.#failed - 1));
-    return { leftOut };
+    return { leftOut, again: true };
   }
 
   #answered(answer: PageAnswer<Page>): PageAnswer<Page> {
@@ -252,16 +323,23 @@ async function robotsOf(
   return readRobots(body.toString("utf8"));
 }
 
+/** `isKnown`: the site has answered, also that there is none. */
+interface SmallFile {
+  readonly text: string | undefined;
+  readonly isKnown: boolean;
+}
+
 /** A file that need not be there. An error that keeps us from it counts as none: the page itself and `robots.txt` can say the same. */
 async function smallFile(
   address: string,
   { client, signal }: Pick<SiteOptions<ReadPage>, "client" | "signal">,
-): Promise<string | undefined> {
+): Promise<SmallFile> {
   try {
-    const answer = await client.get(address, { bytes: 1024 * 1024, signal });
-    return answer.status === 200 ? answer.body.toString("utf8") : undefined;
+    const { status, body } = await client.get(address, { bytes: 1024 * 1024, signal });
+    if (status === 200) return { text: body.toString("utf8"), isKnown: true };
+    return { text: undefined, isKnown: status === 404 || status === 410 };
   } catch (error) {
-    if (error instanceof NotFetched) return undefined;
+    if (error instanceof NotFetched) return { text: undefined, isKnown: false };
     throw error;
   }
 }

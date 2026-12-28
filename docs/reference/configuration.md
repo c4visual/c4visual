@@ -206,6 +206,9 @@ then not pulled, nothing of it runs and nothing new leaves the install. The guid
 | `C4V_KNOWLEDGE_IMAGE` | `ghcr.io/c4visual/c4visual-knowledge:<version>` | The image, always of the server's version: another version gets no work. |
 | `C4V_KNOWLEDGE_MEMORY` | `1g` | The most memory the container may use. |
 | `C4V_KNOWLEDGE_CPUS` | `2` | The most processors it may use, not more than the host has. |
+| `C4V_KNOWLEDGE_HOSTS` | empty | The hosts whose pages the container may read on the internet, separated by commas: exact names without `https://`, path or `*`, with a port when it is not 443 (`wiki.example.com, images.example.com:8443`). The same value for both containers; the container goes by its own. Empty: nothing on the internet is read. A name with other letters is written as `xn--…`. See [Read a wiki on the internet](../operate/knowledge-container.md#read-a-wiki-on-the-internet). |
+| `C4V_KNOWLEDGE_CONTACT` | empty | Read by the container alone: a mail or web address that goes out with every request to a site, so that its operator can reach you. |
+| `C4V_KNOWLEDGE_PROXY` | empty | Read by the container alone: `http://[user:password@]host[:port]`, the way to the internet over your proxy. The proxy has to refuse private addresses then. |
 | `C4V_KNOWLEDGE_SERVER_URL` | `http://c4visual:3000` | Read by the container alone: the server's address as the container reaches it. `compose.yaml` sets it; set it yourself where you start the two containers one by one. |
 
 ## Set by the image

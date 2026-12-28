@@ -61,6 +61,8 @@ describe("migrations", () => {
       "knowledge_jobs",
       "knowledge_pages",
       "knowledge_removed_pages",
+      "knowledge_site_pages",
+      "knowledge_sites",
       "knowledge_sources",
       "knowledge_state_pages",
       "knowledge_state_pictures",

@@ -12,11 +12,13 @@ import {
   type BrandLogoType,
   brandAccentProblems,
   KNOWLEDGE_TOKEN_MIN_LENGTH,
+  type KnowledgeHost,
   LOCAL_ACCOUNT_SETTINGS,
   type LocalAccountSetting,
   localAccountsEnabled,
   OIDC_PROVIDERS,
   type OidcProvider,
+  readKnowledgeHosts,
   SIGNED_OUT_PAGE,
 } from "@c4visual/api-contract";
 import { checkMirrorProxy, checkMirrorUrl, DEFAULT_MIRROR_USERNAME } from "@c4visual/workspace";
@@ -331,10 +333,12 @@ export const MAIL_OFF: MailConfig = { smtp: null, from: null };
 export interface KnowledgeContainerConfig {
   /** `C4V_KNOWLEDGE_TOKEN`, or the content of `C4V_KNOWLEDGE_TOKEN_FILE`; `null`: there is no container. */
   readonly token: string | null;
+  /** `C4V_KNOWLEDGE_HOSTS`: what the container may read on the internet. It checks its own copy; the server names them and refuses others. */
+  readonly hosts: readonly KnowledgeHost[];
 }
 
 /** Without a knowledge container (tests, tools). */
-export const KNOWLEDGE_CONTAINER_OFF: KnowledgeContainerConfig = { token: null };
+export const KNOWLEDGE_CONTAINER_OFF: KnowledgeContainerConfig = { token: null, hosts: [] };
 
 /** Limits of one upload (overview §7 and §10). */
 export interface UploadConfig {
@@ -842,6 +846,14 @@ const envSchema = z
       .refine((value) => parseSmtpUrl(value) !== null, SMTP_URL_PROBLEM)
       .optional(),
     C4V_SMTP_URL_FILE: z.string().regex(FILE_PATH, "must be a file path").optional(),
+    C4V_KNOWLEDGE_HOSTS: z
+      .string()
+      .default("")
+      .transform((value, context) => {
+        const { hosts, problems } = readKnowledgeHosts(value);
+        for (const message of problems) context.addIssue({ code: "custom", message });
+        return { hosts };
+      }),
     C4V_KNOWLEDGE_TOKEN: z.string().regex(KNOWLEDGE_TOKEN, KNOWLEDGE_TOKEN_PROBLEM).optional(),
     C4V_KNOWLEDGE_TOKEN_FILE: z.string().regex(FILE_PATH, "must be a file path").optional(),
     C4V_MAIL_FROM: z
@@ -1240,7 +1252,9 @@ function mailConfig(env: Env): MailConfig {
 
 /** The knowledge container's credential, from the variable or the file. */
 function knowledgeContainerConfig(env: Env): KnowledgeContainerConfig {
-  if (env.C4V_KNOWLEDGE_TOKEN_FILE === undefined) return { token: env.C4V_KNOWLEDGE_TOKEN ?? null };
+  const { hosts } = env.C4V_KNOWLEDGE_HOSTS;
+  if (env.C4V_KNOWLEDGE_TOKEN_FILE === undefined)
+    return { token: env.C4V_KNOWLEDGE_TOKEN ?? null, hosts };
   let content: string;
   try {
     content = readFileSync(env.C4V_KNOWLEDGE_TOKEN_FILE.trim(), "utf8").trim();
@@ -1250,7 +1264,7 @@ function knowledgeContainerConfig(env: Env): KnowledgeContainerConfig {
   if (!KNOWLEDGE_TOKEN.test(content)) {
     throw new ConfigError([`C4V_KNOWLEDGE_TOKEN_FILE: its content ${KNOWLEDGE_TOKEN_PROBLEM}`]);
   }
-  return { token: content };
+  return { token: content, hosts };
 }
 
 /** Key sources are exclusive; failures reveal only variable names, never paths or file contents. */

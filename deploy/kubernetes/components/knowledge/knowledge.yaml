@@ -51,6 +51,26 @@ spec:
                 secretKeyRef:
                   name: c4visual-secrets
                   key: C4V_KNOWLEDGE_TOKEN
+            # What it may read on the internet: the same list as the server's.
+            - name: C4V_KNOWLEDGE_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  name: c4visual-config
+                  key: C4V_KNOWLEDGE_HOSTS
+                  optional: true
+            - name: C4V_KNOWLEDGE_CONTACT
+              valueFrom:
+                configMapKeyRef:
+                  name: c4visual-config
+                  key: C4V_KNOWLEDGE_CONTACT
+                  optional: true
+            # From the Secret, because it may hold a password.
+            - name: C4V_KNOWLEDGE_PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: c4visual-secrets
+                  key: C4V_KNOWLEDGE_PROXY
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

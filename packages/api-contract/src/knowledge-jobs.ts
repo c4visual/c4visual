@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { KnowledgeSiteParameters } from "./knowledge-site";
 import { PictureHash } from "./pictures";
 
 // What the knowledge container and the server say to each other (ADR-0053 §3). The container asks, the server
@@ -11,6 +12,7 @@ export const KNOWLEDGE_JOBS_PREFIX = "/internal/knowledge";
 export const KNOWLEDGE_JOBS_PATHS = {
   wait: `${KNOWLEDGE_JOBS_PREFIX}/jobs/wait`,
   renew: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/renew`,
+  next: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/next`,
   /** The one request that is a GET: the file that passes through, as raw bytes, once. */
   input: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/input`,
   picture: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/pictures`,
@@ -50,7 +52,7 @@ export const KnowledgeLane = z.enum(KNOWLEDGE_LANES);
 
 export type KnowledgeLane = z.infer<typeof KnowledgeLane>;
 
-export const KNOWLEDGE_JOB_KINDS = ["self-test", "file"] as const;
+export const KNOWLEDGE_JOB_KINDS = ["self-test", "file", "site-look", "site"] as const;
 
 export const KnowledgeJobKind = z.enum(KNOWLEDGE_JOB_KINDS);
 
@@ -99,6 +101,11 @@ export const ProbeBatch = z.strictObject({
 
 export type ProbeBatch = z.infer<typeof ProbeBatch>;
 
+/** The reading of a site; `hasRead`: a run before this one has read pages of it. */
+export const SiteJobParameters = KnowledgeSiteParameters.extend({ hasRead: z.boolean() });
+
+export type SiteJobParameters = z.infer<typeof SiteJobParameters>;
+
 export const WaitForJobRequest = z.strictObject({ lane: KnowledgeLane });
 
 /** A job for the container. `next` is the number of the batch it goes on with. */
@@ -109,6 +116,8 @@ export const KnowledgeJobOffer = z.object({
   job: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("self-test"), parameters: SelfTestParameters }),
     z.object({ kind: z.literal("file"), parameters: FileJobParameters }),
+    z.object({ kind: z.literal("site-look"), parameters: KnowledgeSiteParameters }),
+    z.object({ kind: z.literal("site"), parameters: SiteJobParameters }),
   ]),
 });
 
@@ -122,7 +131,13 @@ export const KnowledgeBatchParams = z.strictObject({
 });
 
 /** Why the server kept no picture; the job goes on without it. */
-export const KNOWLEDGE_PICTURE_LOSSES = ["type", "broken", "animated", "dimensions"] as const;
+export const KNOWLEDGE_PICTURE_LOSSES = [
+  "type",
+  "broken",
+  "animated",
+  "dimensions",
+  "refused",
+] as const;
 
 export const KnowledgePictureAnswer = z.union([
   z.object({ hash: PictureHash }),

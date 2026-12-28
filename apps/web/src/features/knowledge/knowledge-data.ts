@@ -21,14 +21,14 @@ import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
 
-const KEY = ["knowledge-sources"] as const;
+export const KNOWLEDGE_KEY = ["knowledge-sources"] as const;
 
 const FILLING_MS = 3000;
 
 /** Every version shows what is stored today; the ref only tells the demo company, which has none. */
 export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
   queryOptions({
-    queryKey: [...KEY, "list", ref, element],
+    queryKey: [...KNOWLEDGE_KEY, "list", ref, element],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSources, { query: { ref, element }, signal }),
     // While something comes in, its numbers grow and its end shows without a reload.
     refetchInterval: ({ state }) =>
@@ -41,14 +41,14 @@ export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
 
 export const knowledgeStateQuery = (id: string, state: string) =>
   queryOptions({
-    queryKey: [...KEY, "state", id, state],
+    queryKey: [...KNOWLEDGE_KEY, "state", id, state],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeState, { params: { id }, signal }),
   });
 
 /** One source by the id in the address of its pages, wherever it hangs today. */
 export const knowledgeSourceQuery = (id: string) =>
   queryOptions({
-    queryKey: [...KEY, "one", id],
+    queryKey: [...KNOWLEDGE_KEY, "one", id],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSource, { params: { id }, signal }),
   });
 
@@ -63,7 +63,7 @@ const which = ({ prepared }: KnowledgeReading) => (prepared ? { prepared: true a
 /** The pages below `parent`, without it the top, in parts. */
 export const knowledgeLevelQuery = (reading: KnowledgeReading, parent: string | undefined) =>
   infiniteQueryOptions({
-    queryKey: [...KEY, "level", reading.source, reading.prepared, parent ?? null],
+    queryKey: [...KNOWLEDGE_KEY, "level", reading.source, reading.prepared, parent ?? null],
     queryFn: ({ signal, pageParam }) =>
       callApi(ROUTES.knowledgeTree, {
         params: { id: reading.source },
@@ -80,7 +80,7 @@ export const knowledgeLevelQuery = (reading: KnowledgeReading, parent: string | 
 
 export const knowledgePageQuery = (reading: KnowledgeReading, page: string) =>
   queryOptions({
-    queryKey: [...KEY, "page", reading.source, reading.prepared, page],
+    queryKey: [...KNOWLEDGE_KEY, "page", reading.source, reading.prepared, page],
     queryFn: ({ signal }) =>
       callApi(ROUTES.knowledgePage, {
         params: { id: reading.source, page },
@@ -198,7 +198,7 @@ export function useDictionaryUpload() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: Parameters<typeof sendDictionary>[0]) => sendDictionary(input),
-    onSettled: () => client.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY }),
   });
 }
 
@@ -213,14 +213,14 @@ interface RemovePageInput {
 export function useFreshTree(source: string, isStale: boolean) {
   const client = useQueryClient();
   useEffect(() => {
-    if (isStale) void client.invalidateQueries({ queryKey: [...KEY, "level", source] });
+    if (isStale) void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "level", source] });
   }, [client, source, isStale]);
 }
 
 /** Each loads the lists again, also after a refusal: somebody else may have been faster. */
 export function useKnowledgeWrites() {
   const client = useQueryClient();
-  const onSettled = () => client.invalidateQueries({ queryKey: KEY });
+  const onSettled = () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
   /** „Zu erledigen“ lists a source without a system; busy until its row is gone. */
   const onPlaceSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({

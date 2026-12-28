@@ -167,6 +167,11 @@ export class KnowledgeTidy {
                 eq(knowledgeStates.uploaded, true),
                 lt(knowledgeStates.changedAt, new Date(now - UPLOADED_MS)),
               ),
+              // Somebody has stopped it, or it came to a stop, and nobody has let it go on.
+              and(
+                eq(knowledgeStates.status, "filling"),
+                lt(knowledgeStates.changedAt, new Date(now - UNDECIDED_MS)),
+              ),
               and(
                 inArray(knowledgeStates.status, ["complete", "stopped", "failed"]),
                 lt(knowledgeStates.endedAt, new Date(now - UNDECIDED_MS)),

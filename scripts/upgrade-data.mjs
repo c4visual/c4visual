@@ -24,6 +24,9 @@ export const UNSEEDED_TABLES = {
   document_draft_pictures: "the pictures of its files",
   knowledge_jobs:
     "work in progress of the optional knowledge container; an ended job is history of 30 days",
+  knowledge_sites:
+    "the reading of a site that is still going on; what it leaves is a prepared state",
+  knowledge_site_pages: "the list of pages of such a reading",
   knowledge_container:
     "when the knowledge container was last seen; written anew at its next request",
 };

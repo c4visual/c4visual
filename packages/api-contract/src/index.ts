@@ -639,8 +639,27 @@ export {
   ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,
+  SiteJobParameters,
   WaitForJobRequest,
 } from "./knowledge-jobs";
+export {
+  isPageOfSite,
+  KNOWLEDGE_FETCH_FAILURES,
+  KNOWLEDGE_SITE_ENDS,
+  KnowledgeSiteClosed,
+  KnowledgeSiteLook,
+  KnowledgeSiteLooked,
+  KnowledgeSiteLookParams,
+  KnowledgeSiteParameters,
+  KnowledgeSiteProgress,
+  KnowledgeSiteResponse,
+  LookAtKnowledgeSiteRequest,
+  SITE_BATCH_LIMITS,
+  SiteBatch,
+  SiteLookBatch,
+  SiteNext,
+  StartKnowledgeSiteRequest,
+} from "./knowledge-site";
 export {
   ChangePasswordRequest,
   CreateLocalAccountRequest,

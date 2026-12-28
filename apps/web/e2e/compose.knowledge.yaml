@@ -1,0 +1,19 @@
+# The knowledge container of `pnpm e2e` (#662): scripts/e2e.mjs layers this file over compose.yaml. It is the real program
+# (apps/knowledge/src/run.ts) started by apps/knowledge/test/e2e/start.ts, which hands an invented wiki over in code; the
+# product's image has no such file and no setting for it. Built on the stack's own server image, because the server
+# gives work only to a container of exactly its version. `pnpm docker-smoke` runs the real image.
+services:
+  knowledge:
+    build:
+      # What scripts/e2e.mjs has bundled: start.mjs, reader.mjs and health.mjs.
+      context: apps/knowledge/dist/e2e
+      dockerfile_inline: |
+        FROM ${C4V_IMAGE:?Set the image of the stack}
+        WORKDIR /knowledge
+        COPY start.mjs reader.mjs health.mjs ./
+        CMD ["node", "--disable-sigusr1", "start.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "health.mjs"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

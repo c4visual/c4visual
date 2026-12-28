@@ -61,7 +61,7 @@ describe("loadConfig", () => {
       gitMaxPushBytes: 100 * 1024 * 1024,
       auditRetentionDays: 365,
       ai: { apiKey: null, defaultModel: "claude-opus-5-6" },
-      knowledgeContainer: { token: null },
+      knowledgeContainer: { token: null, hosts: [] },
       mirror: { url: null, token: null, username: "x-access-token", caFile: null, proxy: null },
       mail: { smtp: null, from: null },
       branding: { name: null, logo: null, accent: null },

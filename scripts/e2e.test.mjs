@@ -8,6 +8,8 @@ import {
   INTERVIEW_COMPOSE_FILE,
   INTERVIEW_TEST_KEY,
   interviewMockSettings,
+  KNOWLEDGE_COMPOSE_FILE,
+  knowledgeSettings,
   OIDC_COMPOSE_FILE,
   oidcSettings,
   PUBLIC_DEMO_SETTINGS,
@@ -100,6 +102,24 @@ test("the compose file of the mock IdP shares the server's network and waits on 
   expect(file).toContain("healthcheck:");
   // Its issuer is the one oidcSettings gives the server.
   expect(file).toContain(`MOCK_OIDC_ORIGIN: http://127.0.0.1:${PORT_VARIABLE}`);
+});
+
+test("the knowledge container of the suite is the real program with an invented wiki, and no setting leads there", () => {
+  expect(knowledgeSettings("c4visual-e2e-7")).toEqual({
+    COMPOSE_PROFILES: "knowledge",
+    C4V_KNOWLEDGE_IMAGE: "c4visual-e2e-7-knowledge",
+    C4V_KNOWLEDGE_TOKEN: expect.stringMatching(/^\S{40,}$/),
+    C4V_KNOWLEDGE_HOSTS: "wiki.example.com",
+  });
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  // It changes nothing of the service but its build and its look at its own health.
+  expect(read(KNOWLEDGE_COMPOSE_FILE).match(/^ {4}\w+:/gm)).toEqual([
+    "    build:",
+    "    healthcheck:",
+  ]);
+  // The program as it is shipped hands nothing over, and nothing in it names the way to.
+  expect(read("apps/knowledge/src/main.ts")).toMatch(/^await runContainer\(\);$/m);
+  expect(read("Dockerfile")).not.toContain("test/e2e");
 });
 
 test("the CI job runs the suite and keeps the report on failure", () => {
