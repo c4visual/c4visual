@@ -80,9 +80,9 @@ export function rehearsalTarget(address, metadata) {
   };
 }
 
-/** The rehearsal's runner: Docker only (no cosign, no gh), and no command that names ghcr.io. */
+/** The rehearsal's runner: Docker only (no cosign, no gh), and no command with "ghcr" anywhere in it. */
 export const rehearsalRunner = (run) => (command, args, options) => {
-  if (command !== "docker" || args.some((arg) => arg.includes(REGISTRY)))
+  if (command !== "docker" || args.some((arg) => arg.includes("ghcr")))
     throw new Error(`A rehearsal must not run: ${command} ${args[0]}`);
   return run(command, args, options);
 };
