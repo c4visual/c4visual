@@ -31,6 +31,18 @@ export {
   exportDbt,
   isDbtPrefix,
 } from "./dbt";
+export {
+  DOCUMENT_DRAFT_MAX_STEPS,
+  type DocumentDraftContext,
+  type DocumentDraftInput,
+  type DocumentDraftPlace,
+  type DraftChange,
+  type DraftElement,
+  type DraftProcess,
+  type DraftStep,
+  documentDraftContext,
+  documentDraftJson,
+} from "./document-draft";
 export type { MetricFlowSkip, MetricFlowSkipReason } from "./metricflow";
 export {
   type ContextPack,

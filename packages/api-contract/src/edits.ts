@@ -235,7 +235,7 @@ export const LandscapeKeySchema = key<LandscapeKey>(
 const DataKeySchema = key<DataKey>("Expected a data key such as data:material.dispo", {
   namespace: "data",
 });
-const InterfaceKeySchema = key<InterfaceKey>("Expected an interface key", {
+export const InterfaceKeySchema = key<InterfaceKey>("Expected an interface key", {
   namespace: "interface",
 });
 /** What a `describes` line may name. */

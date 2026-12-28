@@ -1,0 +1,258 @@
+import { DOCUMENT_KINDS } from "@c4visual/model";
+import { z } from "zod";
+import { DocumentKeySchema } from "./documents";
+import { InterfaceKeySchema, LandscapeKeySchema, ProcessKeySchema, StepId } from "./edits";
+import { PictureHash, UploadedPicture } from "./pictures";
+import { UiLocale } from "./preferences";
+import { IsoDateTime, WritableRef } from "./primitives";
+import { ValueStreamReportBlock } from "./value-stream-reports";
+import { InvalidWordFileReason, WordLost } from "./word-files";
+
+// Drafts of documents made by the AI from uploaded files (#577): working data of one person, in PostgreSQL until the
+// text is saved, the draft is discarded or its time is over. The AI saves nothing: the text opens in the editor.
+
+export const DOCUMENT_DRAFT_LIMITS = {
+  /** Files of one draft. */
+  files: 5,
+  /** PDF and picture files of one draft together: as base64 still a request every platform of the provider takes. */
+  sentBytes: 20 * 1024 * 1024,
+  /** Pictures sent, of Word files and picture files together, in their order. */
+  pictures: 50,
+  /** Bytes of one picture that is sent: the provider takes 10 MB as base64. */
+  pictureBytes: 7 * 1024 * 1024,
+  /** The longest side of a picture that is sent; with more than `manyPictures` files and pictures, `manySide`. */
+  pictureSide: 8000,
+  manyPictures: 20,
+  manySide: 3000,
+  /** Characters of the person's note. */
+  note: 2000,
+  /** Drafts one person has at a time. */
+  open: 5,
+  /** Bytes of all drafts of an install. */
+  totalBytes: 500 * 1024 * 1024,
+  /** After this many hours at the latest everything of a draft is deleted. */
+  hours: 24,
+  /** Characters of a file's name. */
+  fileName: 255,
+} as const;
+
+const DocumentDraftId = z.uuid();
+
+export const DocumentDraftParams = z.strictObject({ id: DocumentDraftId });
+export const DocumentDraftFileParams = z.strictObject({ id: DocumentDraftId, file: z.uuid() });
+export const DocumentDraftPictureParams = z.strictObject({
+  id: DocumentDraftId,
+  hash: PictureHash,
+});
+
+/** What a draft is about: a document that is there and is revised, or the place a new one is written for. */
+export const DocumentDraftSubject = z.union([
+  z.strictObject({ document: DocumentKeySchema }),
+  z
+    .strictObject({
+      kind: z.enum(DOCUMENT_KINDS),
+      process: ProcessKeySchema.optional(),
+      step: StepId.optional(),
+      /** A system, a module or an interface. */
+      about: LandscapeKeySchema.or(InterfaceKeySchema).optional(),
+    })
+    .refine((subject) => (subject.process === undefined) !== (subject.about === undefined), {
+      message: "A process or a system",
+    })
+    .refine((subject) => subject.step === undefined || subject.process !== undefined, {
+      message: "A step needs its process",
+      path: ["step"],
+    }),
+]);
+export type DocumentDraftSubject = z.infer<typeof DocumentDraftSubject>;
+
+/** Body of `createDocumentDraft`. Nothing is sent to the provider yet. */
+export const CreateDocumentDraftRequest = z.strictObject({
+  ref: WritableRef,
+  subject: DocumentDraftSubject,
+});
+export type CreateDocumentDraftRequest = z.infer<typeof CreateDocumentDraftRequest>;
+
+/** Body of `addDocumentDraftFile`. The name is shown and sent; what the file is, its content says. */
+export const AddDocumentDraftFileRequest = z.strictObject({
+  name: z
+    .string()
+    .min(1)
+    .max(DOCUMENT_DRAFT_LIMITS.fileName)
+    .regex(/^\P{Cc}+$/u, "Expected a file name"),
+  data: z.base64().min(1),
+});
+export type AddDocumentDraftFileRequest = z.infer<typeof AddDocumentDraftFileRequest>;
+
+/**
+ * Why a file is not taken: `details.reason` of `invalid_draft_file`. Stable codes. Append only. `type`: neither Word,
+ * PDF, PNG, JPEG nor WebP by its content; `pdf_encrypted`: protected, also one that only forbids printing;
+ * `pdf_damaged`: cut off; `picture_*` as `INVALID_PICTURE_REASONS`. A Word file has its own reasons (`word`).
+ */
+export const INVALID_DRAFT_FILE_REASONS = [
+  "type",
+  "pdf_encrypted",
+  "pdf_damaged",
+  "picture_broken",
+  "picture_animated",
+  "picture_dimensions",
+] as const;
+export const InvalidDraftFileReason = z.enum(INVALID_DRAFT_FILE_REASONS);
+export type InvalidDraftFileReason = z.infer<typeof InvalidDraftFileReason>;
+export const InvalidDraftFileDetails = z.union([
+  z.object({ reason: InvalidDraftFileReason }),
+  z.object({ word: InvalidWordFileReason }),
+]);
+export type InvalidDraftFileDetails = z.infer<typeof InvalidDraftFileDetails>;
+
+/**
+ * `details` of `document_draft_full`: `files`, `sent_bytes` or `open` when this draft or this person has as much as one
+ * may; `total` when the drafts of the install do, which passes by itself.
+ */
+export const DocumentDraftFullDetails = z.object({
+  limit: z.enum(["files", "sent_bytes", "open", "total"]),
+  max: z.int().positive(),
+});
+export type DocumentDraftFullDetails = z.infer<typeof DocumentDraftFullDetails>;
+
+/** A picture of an uploaded file that may go into the text. */
+export const DocumentDraftPicture = UploadedPicture.extend({
+  /** `false`: too large for the provider or beyond `pictures`, so the AI does not see it; it can still be inserted. */
+  sent: z.boolean(),
+});
+export type DocumentDraftPicture = z.infer<typeof DocumentDraftPicture>;
+
+export const DocumentDraftFile = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  type: z.enum(["word", "pdf", "picture"]),
+  bytes: z.int().positive(),
+  /** Of a Word file each once, of a picture file itself; none of a PDF, whose pictures cannot be taken out. */
+  pictures: z.array(DocumentDraftPicture),
+  /** What the Word file holds and the text that is sent does not. */
+  lost: z.array(WordLost),
+});
+export type DocumentDraftFile = z.infer<typeof DocumentDraftFile>;
+
+/**
+ * Body of `startDocumentDraft`: from here on the files, the note, the document's text and the facts of the model go to
+ * the provider. `confirmed`: the person has read what is sent and that nothing in it may not be shared.
+ */
+export const StartDocumentDraftRequest = z.strictObject({
+  note: z.string().max(DOCUMENT_DRAFT_LIMITS.note),
+  /** The pictures the text may show. */
+  pictures: z.array(PictureHash).max(2000),
+  /** The language of a new text; a revision keeps the one it is written in. */
+  locale: UiLocale,
+  confirmed: z.literal(true),
+});
+export type StartDocumentDraftRequest = z.infer<typeof StartDocumentDraftRequest>;
+
+/** The limits a draft of a document or of test cases can hit. */
+export const DOCUMENT_DRAFT_BLOCKS = ["draft", "draft_month", "month"] as const;
+export const DocumentDraftBlock = z.enum(DOCUMENT_DRAFT_BLOCKS);
+export type DocumentDraftBlock = z.infer<typeof DocumentDraftBlock>;
+
+/**
+ * Why no draft came: `files_refused` (the provider could not read a file: protected, damaged or too long), `budget` (a
+ * token limit, after the token count), `refusal`, `max_tokens` (the text would be too long), `invalid_response`,
+ * `provider`, `disabled` (switched off meanwhile), `interrupted` (the server stopped meanwhile).
+ */
+export const DOCUMENT_DRAFT_FAILURES = [
+  "files_refused",
+  "budget",
+  "refusal",
+  "max_tokens",
+  "invalid_response",
+  "provider",
+  "disabled",
+  "interrupted",
+] as const;
+export const DocumentDraftFailure = z.object({
+  reason: z.enum(DOCUMENT_DRAFT_FAILURES),
+  /** With `budget`. */
+  scope: DocumentDraftBlock.optional(),
+});
+export type DocumentDraftFailure = z.infer<typeof DocumentDraftFailure>;
+
+/** A passage of a file or of the text that says something else than the model. */
+export const DocumentDraftContradiction = z.object({
+  /** Where it stands: a file's name, or empty for the text that is revised. */
+  source: z.string(),
+  says: z.string(),
+  model: z.string(),
+});
+export type DocumentDraftContradiction = z.infer<typeof DocumentDraftContradiction>;
+
+export const DocumentDraftResult = z.object({
+  /** A name for a new document; empty for a revision. */
+  name: z.string(),
+  /** Names its pictures as a document does, `picture:<hash>`; those of the files are here until the text is saved. */
+  markdown: z.string(),
+  contradictions: z.array(DocumentDraftContradiction),
+  /** Chosen pictures the text does not show. */
+  unplaced: z.array(PictureHash),
+});
+export type DocumentDraftResult = z.infer<typeof DocumentDraftResult>;
+
+export const DOCUMENT_DRAFT_STATES = ["open", "running", "ready", "failed"] as const;
+
+/** A draft as its list shows it. */
+export const DocumentDraftSummary = z.object({
+  id: DocumentDraftId,
+  ref: WritableRef,
+  subject: DocumentDraftSubject,
+  state: z.enum(DOCUMENT_DRAFT_STATES),
+  createdAt: IsoDateTime,
+  /** From then on it is gone. */
+  expiresAt: IsoDateTime,
+});
+export type DocumentDraftSummary = z.infer<typeof DocumentDraftSummary>;
+
+export const DocumentDraft = DocumentDraftSummary.extend({
+  /** The text the draft revises, as it was when it was made; `null` for a new document. */
+  base: z.string().nullable(),
+  files: z.array(DocumentDraftFile),
+  note: z.string(),
+  /** With `failed`: it can be started again. */
+  failure: DocumentDraftFailure.nullable(),
+  /** With `ready`. */
+  result: DocumentDraftResult.nullable(),
+});
+export type DocumentDraft = z.infer<typeof DocumentDraft>;
+
+/** Answer of `documentDrafts`: the caller's own, newest first, and whether a new one could start now. */
+export const DocumentDraftsResponse = z.object({
+  drafts: z.array(DocumentDraftSummary),
+  /** The limit that refuses even the smallest draft; told without a request to the provider. */
+  blocked: DocumentDraftBlock.nullable(),
+  /** The largest Word file a draft takes. */
+  maxWordBytes: z.int().positive(),
+});
+export type DocumentDraftsResponse = z.infer<typeof DocumentDraftsResponse>;
+
+/** Body of `keepDraftPictures`: the pictures of the draft that the text to be saved names. */
+export const KeepDraftPicturesRequest = z.strictObject({
+  pictures: z.array(PictureHash).min(1).max(2000),
+});
+export type KeepDraftPicturesRequest = z.infer<typeof KeepDraftPicturesRequest>;
+
+/**
+ * Body of `markAiTexts` (#577, #578), sent before the texts are saved: these texts came from an AI draft. A text that is
+ * never saved is marked for nothing.
+ */
+export const MarkAiTextsRequest = z.strictObject({
+  texts: z
+    .array(z.strictObject({ document: DocumentKeySchema, text: z.string().min(1) }))
+    .min(1)
+    .max(50),
+});
+export type MarkAiTextsRequest = z.infer<typeof MarkAiTextsRequest>;
+
+/** `details` of `ai_budget_exhausted`, for every use beside the interview. */
+export const AiBudgetExhaustedDetails = z.strictObject({
+  scope: ValueStreamReportBlock.or(DocumentDraftBlock),
+  /** The refusal came after the token count, so the content did go to the provider. Absent: nothing was sent. */
+  sent: z.literal(true).optional(),
+});
+export type AiBudgetExhaustedDetails = z.infer<typeof AiBudgetExhaustedDetails>;
