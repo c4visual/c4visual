@@ -18,6 +18,8 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
+import { KnowledgeEverywhere } from "../knowledge/hits";
+import { useKnowledgeEverywhere } from "../knowledge/search-data";
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { LostReportsPanel } from "../reader-reports/report-cards";
 import { type Compiled, useCompiled } from "../views/compiled";
@@ -52,6 +54,8 @@ import { WriteDocumentButton } from "./write-document-button";
 
 /** At most this many documents found in the texts. */
 const HITS_SHOWN = 30;
+/** Of each layer of „Wissen zu Systemen“: the way on is the search inside a system. */
+const KNOWLEDGE_SHOWN = 8;
 
 const stateLabel = (state: InstructionState, list: InstructionList) =>
   state === "taken-over"
@@ -205,6 +209,7 @@ function Instructions({
     without: shown.size === 0 ? undefined : ([...shown] as DocumentKey[]),
     limit: HITS_SHOWN,
   });
+  const everywhere = useKnowledgeEverywhere(currentRef, compiled, query, KNOWLEDGE_SHOWN);
   const hits = (found.found?.hits ?? []).flatMap((hit) => {
     const document = findElement(model, hit.document);
     return document?.kind === "document" && !shown.has(document.key) ? [{ ...hit, document }] : [];
@@ -325,6 +330,14 @@ function Instructions({
           alone={shown.size === 0}
           compiled={compiled}
           currentRef={currentRef}
+        />
+      )}
+      {everywhere.found !== undefined && (
+        <KnowledgeEverywhere
+          currentRef={currentRef}
+          compiled={compiled}
+          found={everywhere.found}
+          text={query.trim()}
         />
       )}
       <LostReportsPanel currentRef={currentRef} />

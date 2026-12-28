@@ -125,7 +125,24 @@ need not be missing in the database: the list need not be complete. Experts and 
 
 When something on a page is wrong, choose the button for reports. The report goes to the system, with title and address of the page in it already.
 
-<!-- #668: the search (#665): how it orders what it finds, and what it does not find -->
+## Search it
+
+At the top of **Knowledge** on the page of a system or module stands one search field for everything about it. The results come in the order in which you can trust them:
+
+1. **Documents of the company**, always in the version you have open.
+2. **Tables and columns**, in **Expert** mode only.
+3. **Knowledge sources**. Each result says „Not approved“, and names the source, the chapter and the page or slide it stands on, the version, and when it was read or brought in.
+
+A result opens the page at the chapter with the passage. When other systems have something for the same words, they are named below, and a click searches there.
+
+**Instructions** and the search with Ctrl+K have a group **Knowledge about systems** below their own results. It names the systems first: a search inside one system finds the right page much more often than one over everything.
+
+- **It compares words, not meaning.** It knows their forms („order“, „orders“), and codes such as `ORD-REL` count most. A German word finds hardly any English page. Search a source in another language with a word of that language.
+- **It does not see what a page has only in a picture**, or what was not read. The page says so.
+- **After a new state** the search is prepared for a moment. Until then it says that results may be missing, and they appear by themselves.
+- **When nothing is found**, you can report what is missing right there.
+
+What you search for is stored nowhere and stands in no address or log.
 
 ## Keep it in order
 

@@ -66,6 +66,8 @@ export function KnowledgeReaderPage(props: {
   readonly currentRef: string;
   readonly source: string;
   readonly prepared: boolean;
+  /** The heading a hit of the search leads to. */
+  readonly at: number | undefined;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -143,6 +145,7 @@ export function KnowledgeReaderPage(props: {
       pageKey={key}
       way={way}
       page={shown}
+      at={props.at}
       removed={key === undefined && removed !== undefined}
       onRemoved={setRemoved}
     >
@@ -243,6 +246,7 @@ function Reader(props: {
   readonly pageKey: string | undefined;
   readonly way: readonly PageOnTheWay[];
   readonly page: KnowledgePage | undefined;
+  readonly at: number | undefined;
   readonly removed: boolean;
   readonly onRemoved: (page: string) => void;
   /** What stands in the card while there is no page. */
@@ -385,6 +389,7 @@ function Reader(props: {
                 currentRef={currentRef}
                 reading={reading}
                 page={page}
+                at={props.at}
                 lang={lang}
               />
             </div>
@@ -634,6 +639,7 @@ function PageText(props: {
   readonly currentRef: string;
   readonly reading: KnowledgeReading;
   readonly page: KnowledgePage;
+  readonly at: number | undefined;
   readonly lang: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -679,6 +685,7 @@ function PageText(props: {
             tree={tree}
             pictures={page.pictures}
             PageLink={PageLinkHere}
+            at={props.at}
           />
         </div>
       )}

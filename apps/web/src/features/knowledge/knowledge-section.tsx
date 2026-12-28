@@ -1,8 +1,8 @@
 /**
  * „Wissen“ on the page of a system or module (#666): everything there is about it in one place, in the order in which it can be trusted (ADR-0053 §7). The
- * company's own documents about it, those of the steps that run in it, then what others wrote. Each part stands only where it exists.
+ * company's own documents about it, those of the steps that run in it, then what others wrote. Each part stands only where it exists. Above them the search.
  */
-import { refKind } from "@c4visual/api-contract";
+import type { KnowledgeSource } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type DocumentKey,
@@ -24,11 +24,12 @@ import { SystemStepDocuments, useSystemStepDocuments } from "../documents/system
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { knowledgeSourcesQuery, useKnowledgeRights } from "./knowledge-data";
+import { KnowledgeSearch } from "./knowledge-search";
+import { KNOWLEDGE_ID } from "./knowledge-section-id";
 import { KnowledgeSourcesPanel } from "./knowledge-sources-panel";
 import { useLifecycleWord } from "./lifecycle";
 
-/** Of the section, for the links that lead to it (`#knowledge`). */
-export const KNOWLEDGE_ID = "knowledge";
+const NONE: readonly KnowledgeSource[] = [];
 
 export function KnowledgeSection(props: {
   readonly currentRef: string;
@@ -43,8 +44,17 @@ export function KnowledgeSection(props: {
   const about = useDocumentsAbout(compiled, element);
   const steps = useSystemStepDocuments(model, element.key);
   const { maintains } = useKnowledgeRights(currentRef);
-  const { data, isError } = useQuery(knowledgeSourcesQuery(currentRef, element.key));
+  const { data, isError, isPending } = useQuery(knowledgeSourcesQuery(currentRef, element.key));
   const lifecycle = useLifecycleWord(model);
+  const documents = useMemo(
+    () => [
+      ...new Set([
+        ...about,
+        ...steps.flatMap((step) => step.documents.map(({ document }) => document)),
+      ]),
+    ],
+    [about, steps],
+  );
   const system = findElement(model, systemOf(model, element.key));
   const isModule = system !== undefined && system.key !== element.key;
   const hasSources = (data?.sources.length ?? 0) > 0;
@@ -91,24 +101,33 @@ export function KnowledgeSection(props: {
           </p>
         )}
       </div>
-      {about.length > 0 && (
-        <AboutDocuments
-          documents={about}
-          title={
-            isModule
-              ? t("knowledge.section.documentsOfModule", {
-                  name: element.name,
-                  system: system.name,
-                })
-              : t("knowledge.section.documents", { name: element.name })
-          }
-          currentRef={currentRef}
-        />
-      )}
-      {steps.length > 0 && <SystemStepDocuments groups={steps} currentRef={currentRef} />}
-      {(hasSources || offersSources) && (
-        <KnowledgeSourcesPanel currentRef={currentRef} model={model} element={element.key} />
-      )}
+      <KnowledgeSearch
+        currentRef={currentRef}
+        compiled={compiled}
+        element={element}
+        documents={documents}
+        sources={data?.sources ?? NONE}
+        isLoading={isPending}
+      >
+        {about.length > 0 && (
+          <AboutDocuments
+            documents={about}
+            title={
+              isModule
+                ? t("knowledge.section.documentsOfModule", {
+                    name: element.name,
+                    system: system.name,
+                  })
+                : t("knowledge.section.documents", { name: element.name })
+            }
+            currentRef={currentRef}
+          />
+        )}
+        {steps.length > 0 && <SystemStepDocuments groups={steps} currentRef={currentRef} />}
+        {(hasSources || offersSources) && (
+          <KnowledgeSourcesPanel currentRef={currentRef} model={model} element={element.key} />
+        )}
+      </KnowledgeSearch>
     </section>
   );
 }
@@ -187,6 +206,3 @@ export function useKnowledgeDocuments(compiled: Compiled, element: System | Modu
     ...steps.flatMap(({ documents }) => documents.map(({ document }) => document.key)),
   ]).size;
 }
-
-/** Whether a version shows the install's sources at all (ADR-0053 §8). */
-export const hasKnowledgeSources = (ref: string) => refKind(ref) !== "demo";

@@ -59,6 +59,8 @@ export function DocumentPage(props: {
   readonly documentKey: string;
   /** The scenario a printed code came from, on `main` only. */
   readonly printedFrom: string | undefined;
+  /** The heading a hit of the search leads to. */
+  readonly at?: number | undefined;
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
@@ -125,6 +127,7 @@ export function DocumentPage(props: {
 function DocumentDetails(props: {
   readonly currentRef: string;
   readonly printedFrom: string | undefined;
+  readonly at?: number | undefined;
   readonly document: ModelDocument;
   readonly compiled: NonNullable<ReturnType<typeof useCompiled>["data"]>;
   readonly header: (buttons: ReactNode) => ReactNode;
@@ -283,7 +286,7 @@ function DocumentDetails(props: {
             />
           )}
           {text !== null && answer.data !== undefined && (
-            <DocumentMarkdown text={text} pictures={answer.data.pictures} />
+            <DocumentMarkdown text={text} pictures={answer.data.pictures} at={props.at} />
           )}
           {(answer.data === undefined ? !hasText && document.url === undefined : text === null) && (
             <p className="text-sm text-text-muted">{t("documents.page.noText")}</p>

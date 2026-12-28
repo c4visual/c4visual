@@ -387,14 +387,38 @@ test.each([
   expect(api.asked).toEqual([]);
 });
 
-test("a visitor of the public demo gets no field that could only fail", async () => {
-  const api = server({ hits: () => [hit("a", "KNA1")] });
-  await open(api, { visitor: true });
-  expect(document.body.textContent).toContain(MARK);
-  expect(document.body.textContent).toContain(
-    "Besucher dieser Demo können die Tabellen nicht durchsuchen.",
+test("a visitor of the public demo searches by the one route they may call, and is told to type", async () => {
+  const facts = { sourceName: "Tabellen", element: "element:erp", lifecycle: null, ai: false };
+  const asked: unknown[] = [];
+  const api = server({});
+  const { user } = await open(
+    {
+      ...api,
+      routes: (request) => {
+        if (request.url !== "/api/v1/knowledge/search") return api.routes(request);
+        asked.push(request.body);
+        const none = { hits: [], more: false };
+        const hits = [hit("a", "KNA1"), hit("b", "FREMD")].map((table, index) => ({
+          ...{ ...facts, source: index === 0 ? ID : ID.replace(/.$/, "9"), uploadedAt: AT, table },
+        }));
+        const tables = { hits, more: false };
+        return json(200, { documents: none, pages: none, systems: [], complete: true, tables });
+      },
+    },
+    { visitor: true },
   );
-  expect([screen.queryByRole("searchbox"), screen.queryByRole("alert")]).toEqual([null, null]);
+  expect(document.body.textContent).toContain(MARK);
+  expect(document.body.textContent).toContain("Geben Sie eine Tabelle, eine Spalte");
+  expect([api.asked, asked]).toEqual([[], []]);
+  await user.click(screen.getByRole("searchbox"));
+  await user.paste("KNA");
+  await screen.findByRole("link", { name: "ERPDB.dbo.KNA1" });
+  // What another list of the system has does not stand here.
+  expect(screen.queryByText(/FREMD/)).toBeNull();
+  expect(screen.getByText("1 Tabelle")).toBeDefined();
+  expect(asked).toEqual([
+    { queries: ["KNA"], element: "element:erp", layers: ["tables"], limit: 50 },
+  ]);
   expect(api.asked).toEqual([]);
 });
 

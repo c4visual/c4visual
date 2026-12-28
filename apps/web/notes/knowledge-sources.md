@@ -30,6 +30,20 @@
 - **A failed reload keeps the list** and the dialog somebody is writing in.
 - Tests: `test/knowledge-sources.test.tsx`, `test/knowledge-site.test.tsx`, `test/knowledge-dictionary.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
 
+## The search
+
+`knowledge-search.tsx` (the field at the top of „Wissen“ and its results), `hits.tsx` (one hit; „Wissen zu Systemen“ on „Anleitungen“), `knowledge-command.tsx` (the same in the palette), `search-data.ts` (what is asked, and when). The server's side: [knowledge-search](../../server/notes/knowledge-search.md).
+
+- **Documents are those of the open version:** on `main` the layer `documents` of `searchKnowledge`, everywhere else `searchDocuments` in that version, over the documents „Wissen“ shows. A document of `main` is never asked for there. Sources are the install's, so hits
+  are kept only for systems and modules the open version has (`hitsHere`), with their lifecycle in it.
+- **No word in an address:** what is typed stands in the body, and in `knowledgeQuery` of the history's entry, for „Zurück“ and for the way from „Anleitungen“ and the palette. The entry is written when somebody pauses, without the router's scroll to `#knowledge`.
+- **Never „nichts gefunden“** while the sources load, the index is made (`complete: false`, asked again every 3 s) or the answer is one to other words.
+- **While somebody searches the parts of the section are hidden, not taken away,** so a dialog or a running reading in them goes on.
+- **The way to the passage** is `?at=`, the number of a heading (`documents/arrive-at-heading.ts`), for pages and documents alike: the headings of the text itself, not those in lists or quotations. The server counts the same (`passagesOf`).
+- **The two groups elsewhere wait for nothing and nobody waits for them:** a request of their own beside that of the documents, shown only with a hit, so an install without a source sees none.
+- **A visitor of the public demo** searches the tables through `searchKnowledge` too, since that is a route they may call (ADR-0037); it gives nothing without a word, so they are told to type.
+- Tests: `test/knowledge-search.test.tsx`.
+
 ## The pages of a source
 
 `/r/$ref/e/knowledge/$source` and below it `/$page` (#666): `knowledge-page.tsx`, the tree in `knowledge-tree.tsx`.
