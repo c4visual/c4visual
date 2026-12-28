@@ -55,9 +55,14 @@ again, after an answer that was lost, carries the same `requestId` (`useRequestI
 30 days. The dialog shows the file as a `data:` address, since the CSP allows no `blob:`. A paste with words in it is text,
 though Word puts a picture beside it.
 
+**Lists from Word** (`word-lists.ts`, #655). Word puts paragraphs with `mso-list` in their style on the clipboard, never `<ul>` or `<ol>`.
+They become lists in `transformPastedHTML`: later is too late, since ProseMirror writes the rules of the page's `<style>` into
+each element's style through the CSSOM, which drops `mso-list`. The new HTML goes through the schema like any other, so nothing
+more gets in. What belongs to an entry follows the Word reader (`endOfItem`). Lists in a table's cell stay text, as there.
+
 **Keyboard:** Tab moves in lists and tables; Escape lets the next Tab leave the text. Enter in a table goes one row down,
 since a cell is one line.
 
 Tests: `write-markdown`, `document-commands` (keys and commands on a document alone), `document-change`,
-`write-document-page` (jsdom, the text written in the Markdown view), `e2e/writes/write-document.spec.ts` (typing, pasting,
+`document-paste` (what is left of a clipboard), `write-document-page` (jsdom, the text written in the Markdown view), `e2e/writes/write-document.spec.ts` (typing, pasting,
 the CSP).
