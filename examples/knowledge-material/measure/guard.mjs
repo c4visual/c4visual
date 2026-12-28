@@ -11,7 +11,8 @@ const cut = rest.indexOf("--");
 const script = fileURLToPath(new URL("./read-pdf.mjs", import.meta.url));
 const begin = performance.now();
 const child = spawn(process.execPath, [...rest.slice(0, cut), script, ...rest.slice(cut + 1)], {
-  env: { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX },
+  // An empty environment: nothing of the container is handed on.
+  env: {},
   stdio: ["ignore", "pipe", "pipe"],
 });
 const out = [];

@@ -47,9 +47,7 @@
     "question": "An meiner Maschine zeigt der Bildschirm MES-305 an, was muss ich da jetzt machen?",
     "questionEn": "The screen at my machine is showing MES-305. What do I have to do now?",
     "page": "mes-manual/mes-manual-de.pdf#7",
-    "also": [
-      "mes-manual/mes-manual-en.pdf#7"
-    ]
+    "also": ["mes-manual/mes-manual-en.pdf#7"]
   },
   {
     "id": "C08",
@@ -57,9 +55,7 @@
     "question": "Bei uns steht MES-312 am Terminal, muss ich sofort jemanden holen oder reicht das nach der Schicht?",
     "questionEn": "Our terminal says MES-312. Do I have to get someone right away, or is after the shift soon enough?",
     "page": "mes-manual/mes-manual-de.pdf#8",
-    "also": [
-      "mes-manual/mes-manual-en.pdf#8"
-    ]
+    "also": ["mes-manual/mes-manual-en.pdf#8"]
   },
   {
     "id": "C09",
@@ -81,9 +77,7 @@
     "question": "Der Kollege von der Frühschicht hat S13 als Grund für den Stillstand eingegeben, wofür steht das?",
     "questionEn": "The colleague from the early shift entered S13 as the reason for the stop. What does it stand for?",
     "page": "mes-manual/mes-manual-de.pdf#4",
-    "also": [
-      "mes-manual/mes-manual-en.pdf#4"
-    ]
+    "also": ["mes-manual/mes-manual-en.pdf#4"]
   },
   {
     "id": "C12",
@@ -91,9 +85,7 @@
     "question": "Bin in der Konfiguration über erp.retry.max gestolpert, was bewirkt der Wert und kann ich den hochsetzen?",
     "questionEn": "I came across erp.retry.max in the configuration. What does the value do, and can I increase it?",
     "page": "mes-manual/mes-manual-de.pdf#6",
-    "also": [
-      "mes-manual/mes-manual-en.pdf#6"
-    ]
+    "also": ["mes-manual/mes-manual-en.pdf#6"]
   },
   {
     "id": "C13",

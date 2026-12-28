@@ -67,14 +67,14 @@ if (reader === "unpdf") {
     ocrEnabled: reader === "liteparse-ocr",
     ocrBackend: "tesseract",
     ocrLanguage: file.includes("-en") ? "eng" : "deu",
-    tessdataPath: process.env.TESSDATA_PREFIX,
+    tessdataPath: "/tessdata",
     numWorkers: 1,
   });
   const about = await parser.isComplex(data);
   const parsed = await parser.parse(data);
   result.pages = parsed.pages.map((page) => page.markdown ?? page.text ?? "");
   for (const [index, { imageCoverage, fullPageImage }] of about.entries())
-    if (isScan(imageCoverage, fullPageImage ? 0 : result.pages[index].length))
+    if (fullPageImage || isScan(imageCoverage, result.pages[index].length))
       result.scanned.push(index + 1);
   result.whole = parsed.text;
   result.outline = parsed.outline?.length;
