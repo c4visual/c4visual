@@ -43,9 +43,9 @@ export interface Held {
 
 /** The requests of the container (ADR-0053 §3). It only asks; the credential goes to the configured address and nowhere else. */
 export class ServerClient {
-  readonly #config: KnowledgeContainerConfig;
+  readonly #config: Pick<KnowledgeContainerConfig, "serverUrl" | "token" | "version">;
 
-  constructor(config: KnowledgeContainerConfig) {
+  constructor(config: Pick<KnowledgeContainerConfig, "serverUrl" | "token" | "version">) {
     this.#config = config;
   }
 

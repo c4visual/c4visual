@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import {
   buildInfoProblems,
   KNOWLEDGE_TOKEN_MIN_LENGTH,
+  type KnowledgeHost,
   readBuildInfo,
+  readKnowledgeHosts,
 } from "@c4visual/api-contract";
 import packageJson from "../../../package.json" with { type: "json" };
 
@@ -13,6 +15,14 @@ export interface KnowledgeContainerConfig {
   readonly token: string | null;
   /** Sent with every request; the server compares it with its own. */
   readonly version: string;
+  /** What may be read on the internet. Empty: nothing, and no connection is ever made there. */
+  readonly web: {
+    readonly hosts: readonly KnowledgeHost[];
+    /** How a site reaches somebody of the company; `null`: it is not told. */
+    readonly contact: string | null;
+    /** May hold a password: never log it. */
+    readonly proxy: URL | null;
+  };
 }
 
 export class ConfigError extends Error {
@@ -63,10 +73,37 @@ export function loadConfig(
     );
   }
 
+  const { hosts, problems } = readKnowledgeHosts(value("C4V_KNOWLEDGE_HOSTS"));
+  issues.push(...problems.map((problem) => `C4V_KNOWLEDGE_HOSTS: ${problem}`));
+  const contact = value("C4V_KNOWLEDGE_CONTACT") ?? null;
+  // It becomes a part of a header.
+  if (contact !== null && !/^[!-'*-~]{3,200}$/.test(contact))
+    issues.push("C4V_KNOWLEDGE_CONTACT: must be a mail or web address without spaces or brackets");
+  const proxy = value("C4V_KNOWLEDGE_PROXY") ?? null;
+  if (proxy !== null && !isProxy(proxy))
+    issues.push(
+      "C4V_KNOWLEDGE_PROXY: must be an http address without a path; write a % in the password as %25",
+    );
+
   const build = { C4V_VERSION: value("C4V_VERSION"), C4V_COMMIT: value("C4V_COMMIT") };
   issues.push(...buildInfoProblems(build, packageJson.version));
   if (issues.length > 0) throw new ConfigError(issues);
-  return { serverUrl, token, version: readBuildInfo(build, packageJson.version).version };
+  return {
+    ...{ serverUrl, token, version: readBuildInfo(build, packageJson.version).version },
+    web: { hosts, contact, proxy: proxy === null ? null : new URL(proxy) },
+  };
+}
+
+function isProxy(value: string): boolean {
+  if (!URL.canParse(value) || /[?#]/.test(value)) return false;
+  const { protocol, pathname, hostname, username, password } = new URL(value);
+  try {
+    // A bare `%` in a password is no address, and would be found only with the first page.
+    decodeURIComponent(username + password);
+  } catch {
+    return false;
+  }
+  return protocol === "http:" && pathname === "/" && hostname !== "";
 }
 
 function isOrigin(value: string): boolean {
