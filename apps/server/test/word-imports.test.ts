@@ -261,7 +261,13 @@ describe("files that are refused", () => {
   });
 
   test("more than an import, or all of them, may hold", async () => {
-    const small = { files: 2, bytes: 1_000_000, totalBytes: 2_000_000, open: 3 };
+    const small = {
+      files: 2,
+      bytes: 1_000_000,
+      personBytes: 2_000_000,
+      totalBytes: 2_000_000,
+      open: 3,
+    };
     const text = { body: p("x") };
     const size = wordFile(text).byteLength + 2;
     for (const [limits, details] of [
@@ -269,6 +275,10 @@ describe("files that are refused", () => {
       [
         { ...small, files: 9, bytes: 2.5 * size },
         { limit: "bytes", max: 2.5 * size },
+      ],
+      [
+        { ...small, files: 9, personBytes: 2.5 * size },
+        { limit: "person", max: 2.5 * size },
       ],
       [
         { ...small, files: 9, totalBytes: 2.5 * size },
@@ -284,11 +294,16 @@ describe("files that are refused", () => {
       expect(answer.statusCode).toBe(409);
       expect(answer.json()).toMatchObject({ code: "word_import_full", details });
       expect(await server.db.$count(wordImportFiles)).toBe(2);
-      if (details.limit !== "total") continue;
+      if (details.limit !== "total" && details.limit !== "person") continue;
+      // A second import of the same person takes none either; one of another person only when all are full.
+      const again = await opened(server, cookie);
+      const more = await call(server, cookie, "POST", `${URL}/${again}/files`, body(text));
+      expect(more.json()).toMatchObject({ details });
       const other = await keyuser(server);
       const second = await opened(server, other.cookie);
-      const full = await call(server, other.cookie, "POST", `${URL}/${second}/files`, body(text));
-      expect(full.json()).toMatchObject({ details });
+      const theirs = await call(server, other.cookie, "POST", `${URL}/${second}/files`, body(text));
+      if (details.limit === "total") expect(theirs.json()).toMatchObject({ details });
+      else expect(theirs.statusCode).toBe(201);
     }
   });
 });

@@ -1706,6 +1706,7 @@
       "semiAdditive": "semi-additiv: über alle Dimensionen außer der Zeit summierbar (ein Bestand)"
     },
     "chunk": {
+      "documents": "Dokumente",
       "fact": "Fakt",
       "masterData": "Stammdaten",
       "measure": "Kennzahl",
@@ -1755,6 +1756,7 @@
       "conformed": "gemeinsam mit anderen Fakten",
       "via": "über {{path}}"
     },
+    "documentsIntro": "Arbeitsanweisungen, Testfälle und Systemanleitungen: Name, Art und wozu sie gehören. Ihre Texte und ob sie freigegeben sind, stehen in C4visual.",
     "field": {
       "keyField": "Schlüsselfeld",
       "references": "verweist auf {{target}}",
@@ -6627,7 +6629,7 @@
       "commentProposalMoved": "Vorschlag #{{number}} hat sich während der Prüfung des Kommentars geändert; nichts wurde gespeichert. Rufen Sie get_proposal auf und kommentieren Sie erneut.",
       "compileErrors_one": "Die Änderung bringt {{count}} neuen Fehler; nichts wurde vorgeschlagen. Beheben Sie ihn (siehe diagnostics) und prüfen Sie die Dateien mit validate_dsl.",
       "compileErrors_other": "Die Änderung bringt {{count}} neue Fehler; nichts wurde vorgeschlagen. Beheben Sie sie (siehe diagnostics) und prüfen Sie die Dateien mit validate_dsl.",
-      "contextPackNoChunk": "„{{key}}“ hat keinen Abschnitt im Kontextpaket: Abschnitte gibt es für den Kopf (header), Stammdaten, Fakten (Bewegungsdaten mit Feldern), Kennzahlen und je Fakt und System die physischen Tabellen (physical:<Fakt>@<System>).",
+      "contextPackNoChunk": "„{{key}}“ hat keinen Abschnitt im Kontextpaket: Abschnitte gibt es für den Kopf (header), Stammdaten, Fakten (Bewegungsdaten mit Feldern), Kennzahlen, je Fakt und System die physischen Tabellen (physical:<Fakt>@<System>) und die Liste der Dokumente (documents).",
       "documentNotUtf8": "Der Text des Dokuments „{{path}}“ ist nicht als UTF-8 gespeichert und lässt sich nicht lesen. propose_change kann ihn ganz ersetzen (`content`) oder löschen, mit dem `commit` von list_files als `base`.",
       "documentTooLarge": "Der Text des Dokuments „{{path}}“ ist zu groß: Erlaubt sind höchstens {{max}} Bytes (1 MB).",
       "documentTooLargeToRead": "Der Text des Dokuments „{{path}}“ ist größer als {{max}} Bytes (1 MB) und lässt sich nicht lesen. propose_change kann ihn ganz ersetzen (`content`) oder löschen, mit dem `commit` von list_files als `base`.",
@@ -6653,6 +6655,7 @@
         "valueNotKnown": "{{field}}: „{{value}}“ ist kein bekannter Wert, liegt aber nahe an „{{suggestion}}“. Bekannte Werte: {{values}}. Verwenden Sie den gemeinten bekannten Wert; ist es der eigene Wert des Unternehmens, senden Sie ihn unverändert noch einmal."
       },
       "invalidCursor": "Unbekannter Cursor; übergeben Sie den nextCursor der vorigen Antwort.",
+      "invalidCursorDocument": "Unbekannter Cursor, oder der Text hat sich seither geändert; lesen Sie das Dokument ohne Cursor von vorn.",
       "invalidCursorFilters": "Unbekannter Cursor; übergeben Sie den nextCursor der vorigen Antwort, mit denselben Filtern.",
       "invalidPath": "„{{path}}“ ist kein Workspace-Pfad: Verwenden Sie einen relativen Pfad mit „/“, ohne „..“, z. B. departments/einkauf/einkauf.c4v.",
       "listedTwice": "„{{path}}“ steht doppelt in der Liste.",
@@ -9353,6 +9356,7 @@
       "encrypted": "Die Datei ist mit einem Passwort geschützt. Entfernen Sie das Passwort in Word und speichern Sie sie neu.",
       "full_bytes": "Dieser Import enthält so viel, wie einer darf ({{max}} MB). Speichern Sie ihn und öffnen Sie einen weiteren.",
       "full_files": "Ein Import nimmt höchstens {{max}} Dateien auf.",
+      "full_person": "Ihre offenen Importe enthalten so viel, wie die einer Person dürfen ({{max}} MB). Speichern oder verwerfen Sie einen davon.",
       "full_total": "Im Moment werden zu viele Word-Dateien eingebracht. Versuchen Sie es später noch einmal.",
       "macros": "Die Datei enthält Makros. Speichern Sie sie als Word-Dokument ohne Makros (.docx).",
       "not_word": "Das ist kein Word-Dokument (.docx).",

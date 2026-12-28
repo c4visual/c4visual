@@ -329,3 +329,16 @@ test("a first change that uses up the bound leaves the second for the next look"
   expect(await found()).toEqual({ bestellen: undefined, pruefen: undefined });
   expect(await found()).toEqual({ bestellen: undefined, pruefen: commits[1] });
 });
+
+test("what was found for a text that no branch holds any more goes with the hourly look", async () => {
+  const s = await start();
+  await commit(s, "main", { [EINKAUF]: einkauf({ order: "system neu" }) });
+  const found = await originsAt(s);
+  const kept = () => s.db.select().from(documentChangeOrigins);
+  await s.app.documentSearch.sweep();
+  expect(await kept()).toHaveLength(1);
+  await commit(s, "main", { [TEXT]: "Neu.\n" });
+  await s.app.documentSearch.sweep();
+  expect(await kept()).toEqual([]);
+  expect(found).toHaveLength(1);
+});

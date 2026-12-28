@@ -617,11 +617,12 @@ export class ReaderReportService {
 
   /** Once a day: deletes what was closed {@link READER_REPORT_LIMITS}.keptDays ago; answers how many. */
   async upkeep(): Promise<number> {
-    await this.followMissedDepartments();
+    // First: nothing else may keep a closed report longer than ADR-0052 promises.
     const deleted = await this.db
       .delete(readerReports)
       .where(lt(readerReports.closedOn, this.day(READER_REPORT_LIMITS.keptDays)))
       .returning({ id: readerReports.id });
+    await this.followMissedDepartments();
     return deleted.length;
   }
 

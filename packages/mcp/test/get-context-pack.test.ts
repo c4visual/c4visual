@@ -91,7 +91,7 @@ describe("get_context_pack", () => {
     expect(none.json.error).toEqual({
       code: "not_found",
       message:
-        '"data:angebot" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs and, per fact and system, the physical tables (physical:<fact>@<system>).',
+        '"data:angebot" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs, per fact and system the physical tables (physical:<fact>@<system>), and the list of documents (documents).',
     });
     const german = await connect(exampleContext({ locale: "de" }));
     const localized = await german.call("get_context_pack", { chunk: "angebot" });

@@ -342,7 +342,11 @@ export interface AppDependencies {
    * The approvals of documents (ADR-0049 §7): how often texts without a record are looked for after the first
    * time at startup (hourly), and how long that waits for a write to finish its own record (30 s).
    */
-  readonly documentApprovals?: { readonly sweepIntervalMs?: number; readonly settleMs?: number };
+  readonly documentApprovals?: {
+    readonly sweepIntervalMs?: number;
+    readonly settleMs?: number;
+    readonly retryAfterMs?: readonly number[];
+  };
   /** How long a search in documents waits for those before it (#566). Default: ten seconds. */
   readonly documentSearchWaitMs?: number;
   /** How long a proposal list waits for its merge checks. Default: `CONFLICT_CHECK_WAIT_MS`. */
@@ -596,6 +600,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.documentApprovals?.settleMs === undefined
       ? {}
       : { settleMs: deps.documentApprovals.settleMs }),
+    ...(deps.documentApprovals?.retryAfterMs === undefined
+      ? {}
+      : { retryAfterMs: deps.documentApprovals.retryAfterMs }),
     ...(deps.now ? { now: deps.now } : {}),
   });
   const settled = settledAudit(
@@ -1355,6 +1362,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     publicUrl: config.publicUrl,
     valueStreamReports,
+    approvals,
+    readerReports,
   });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {

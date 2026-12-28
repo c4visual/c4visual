@@ -14,7 +14,7 @@ tables stay as they are, and the guides say that people may guess.
   with somebody's first report.
 - Answers are sorted by day, then by the random id. `POST` answers nothing, no id either.
 
-`upkeep`, daily, deletes what was closed 90 days ago.
+`upkeep`, daily, deletes what was closed 90 days ago, before anything that can fail.
 
 **Who answers** (`owner.ts`): the department of the element, of its parent or of its file; `null`, the Experts, for systems with their
 parts and interfaces (a `local` one as well) and for the rest. `readable` is the one rule for reading, changing and deleting, part of
@@ -25,7 +25,8 @@ every statement; whatever it excludes is `not_found`, like an unknown id. A depa
 of today through `RefHistory` (`DocumentApprovals.historyOf`), across the merge base when the version does not hold the
 commit (an archived scenario). Its answers stay in memory until the next recorded ref update (`forget`): before that nobody knows the
 commit's renames. `standingAt` is enough for `open`; `at` adds the names. `gone` is `element` or `step`; `open` counts one of a
-gone step at its process.
+gone step at its process. Only a commit that is not there or can never be read counts as gone; when git fails for the moment the read fails, too,
+and nothing of it is kept. The same holds for `settle`: a read that cannot move the reports fails and shows none at an ended version.
 
 **When a version ends** `settle` moves its rows by the state of the proposal or scenario, before every read: nothing depends on
 having heard of the end. `settledAudit` also settles when a branch is deleted, since a scenario of the same name may follow. Of a

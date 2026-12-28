@@ -12,6 +12,9 @@ export type {
   McpCompareRefused,
   McpCompiled,
   McpContext,
+  McpDocumentRecord,
+  McpDocumentStanding,
+  McpDocumentState,
   McpFile,
   McpFileChange,
   McpFileInfo,
@@ -66,6 +69,7 @@ export {
   GetContextPackOutputSchema,
 } from "./tools/get-context-pack";
 export { type GetDataObjectOutput, GetDataObjectOutputSchema } from "./tools/get-data-object";
+export { type GetDocumentOutput, GetDocumentOutputSchema } from "./tools/get-document";
 export { type GetElementOutput, GetElementOutputSchema } from "./tools/get-element";
 export { type GetFactOutput, GetFactOutputSchema } from "./tools/get-fact";
 export { type GetFileOutput, GetFileOutputSchema } from "./tools/get-file";

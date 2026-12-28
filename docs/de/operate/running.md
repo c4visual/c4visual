@@ -30,7 +30,7 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   fehlgeschlagen; die Meldung nennt die Ursache, z. B. eine volle Festplatte oder eine
   Sperrdatei), `repository maintenance failed` (warn, siehe
   [Pflege des Repositorys](#pflege-des-repositorys)) und `compile cache: prune failed` (warn).
-- Einen Blick wert, wenn sie sich wiederholen (alle error; kein Text geht verloren): `document approvals not recorded`, `document
+- Einen Blick wert, wenn sie sich wiederholen (alle error; kein Text geht verloren): `document approvals not recorded` (wird bis zu viermal erneut versucht), `document
   approvals: some documents not recorded` und `document approvals: sweep failed` (ein von der Abteilung freigegebener Text kann als
   „Übernommen“ erscheinen, bis ein Key-User „Gilt weiterhin“ wählt); `pushed merges not recorded` (bei den Fassungen eines Dokuments
   kann stehen, dass die Liste unvollständig sein kann); `document search: sweep failed` und `document search: texts not

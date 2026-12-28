@@ -1,6 +1,7 @@
 import type { ReaderReport } from "@c4visual/api-contract";
 import type { CompanyModel, ElementKey, Process } from "@c4visual/model";
 import { WorkspaceError } from "@c4visual/workspace";
+import { isUnreadable } from "../documents/document-walk.ts";
 import type { RefHistory } from "../documents/history.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { elementAt } from "./owner.ts";
@@ -26,7 +27,10 @@ export interface PlaceToday extends Standing {
 }
 
 export interface PlaceDependencies {
-  readonly models: Pick<ModelService, "compiledAside" | "readFile" | "diagramNodes" | "mergeBase">;
+  readonly models: Pick<
+    ModelService,
+    "compiledAside" | "readFile" | "diagramNodes" | "mergeBase" | "holdsCommit"
+  >;
   readonly history: (head: string) => Promise<RefHistory>;
 }
 
@@ -134,7 +138,7 @@ export class Places {
       }
       return await this.namesAcross(head, history, read);
     } catch (error) {
-      if (error instanceof WorkspaceError) return [read.element];
+      if (await this.isGone(error, read)) return [read.element];
       throw error;
     }
   }
@@ -181,6 +185,16 @@ export class Places {
     return reading;
   }
 
+  /**
+   * Whether the version that was read is gone or can never be read. A git that is busy or fails for now says nothing about where a report
+   * stands; but it fails the same way for a commit it has cleaned up since the server saw it (after a force push), so that is asked.
+   */
+  private async isGone(error: unknown, { commit }: ReadPlace): Promise<boolean> {
+    if (!(error instanceof WorkspaceError)) return false;
+    if (error.code === "not-found" || isUnreadable(error)) return true;
+    return error.code === "git-failed" && !(await this.deps.models.holdsCommit(commit));
+  }
+
   /** The names in the version that was read; the key where that cannot be read any more. */
   private async asRead(read: ReadPlace): Promise<Names> {
     try {
@@ -192,7 +206,7 @@ export class Places {
           : await this.stepOf(read.commit, element, read.step);
       return named(element.name, step?.name);
     } catch (error) {
-      if (error instanceof WorkspaceError) return named(read.element);
+      if (await this.isGone(error, read)) return named(read.element);
       throw error;
     }
   }

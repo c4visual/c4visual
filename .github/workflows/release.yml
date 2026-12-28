@@ -1,7 +1,8 @@
 name: Release
 
-# A manual run ALWAYS rehearses: no login, registry write, release, OIDC or signature request.
-# Only a real owner-created v tag can reach the isolated publishing job after every gate passes.
+# A manual run ALWAYS rehearses: no login at ghcr.io, no write outside its own job, no release, OIDC or
+# signature request. It publishes to a throwaway registry inside the job instead. Only a real
+# owner-created v tag can reach the isolated publishing job after every gate passes.
 on:
   push:
     tags: ["v*"]
@@ -131,6 +132,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 5
 
+      # The dry run executes the publisher: the jobs `publish` and `latest` below call the same script.
+      # It writes to a registry that the script starts on this job's loopback address and refuses any
+      # other; the job has no write permission and passes no token.
+      - name: Rehearse the publication against a throwaway registry
+        id: rehearsal
+        if: steps.metadata.outputs.publish != 'true'
+        env:
+          # The job `latest` sets up no builder of its own either.
+          BUILDX_BUILDER: default
+        run: |
+          docker build --tag "c4visual-release-registry:$GITHUB_RUN_ID" ci-images/registry
+          node scripts/publish-release.mjs rehearse
+
+      # Not continue-on-error: the publisher cleans up with the same command, so a fault shows here.
+      - name: Remove the throwaway registry and the copy containers
+        if: always() && steps.rehearsal.outcome != 'skipped'
+        run: node scripts/publish-release.mjs cleanup "c4visual-release-registry:$GITHUB_RUN_ID"
+
       - name: Keep the rehearsal and exact publication inputs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -201,53 +220,15 @@ jobs:
         with:
           cosign-release: v3.1.4
 
-      # Order: push by digest with no tag, verify, sign, only then add the version tag, and
-      # create the release last. Until the tag exists, the registry absence check still holds, so a
-      # failure before it (Sigstore, OIDC, the registry) leaves no pullable version and a rerun of
-      # the job is safe. After the tag only the release is left: see docs/process/release.md,
-      # "Failed or withdrawn release".
+      # The script keeps the order: push by digest with no tag, compare, sign, only then add the version
+      # tag, compare, and create the release last. Until the tag exists, the registry absence check
+      # still holds, so a failure before it (Sigstore, OIDC, the registry) leaves no pullable version
+      # and a rerun of the job is safe. After the tag only the release is left: see
+      # docs/process/release.md, "Failed or withdrawn release".
       - name: Push by digest, sign, add the version tag, then create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(node -p 'JSON.parse(require("fs").readFileSync("release/metadata.json", "utf8")).version')
-          image=$(node -p 'JSON.parse(require("fs").readFileSync("release/metadata.json", "utf8")).imageReference')
-          tag=$(node -p 'JSON.parse(require("fs").readFileSync("release/metadata.json", "utf8")).imageTag')
-          name=${image%":$tag"}
-          test "$name:$tag" = "$image"
-          digest=$(cat release/assets/IMAGE-DIGEST)
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-          node scripts/release.mjs publication-preflight "$GITHUB_REPOSITORY" "$GITHUB_ACTOR"
-          # Copy one source to one destination in the isolated tool container, the token on stdin,
-          # and require the destination's raw index to hash to the verified digest.
-          copy_verified() {
-            local task=$1 source=$2 destination=$3 id remote
-            id=$(docker create --interactive --network host --label "c4visual.release.run=$GITHUB_RUN_ID" --label "c4visual.release.task=$task" --entrypoint /bin/sh "c4visual-release-skopeo:$GITHUB_RUN_ID" -ec '
-              IFS= read -r token
-              printf "%s" "$token" | skopeo login --authfile /tmp/auth.json --username "$1" --password-stdin ghcr.io
-              skopeo copy --all --preserve-digests --authfile /tmp/auth.json "$2" "docker://$3"
-              skopeo inspect --raw --authfile /tmp/auth.json "docker://$3" > /tmp/remote-index.json
-            ' "release-$task" "$GITHUB_ACTOR" "$source" "$destination")
-            [[ "$id" =~ ^[a-f0-9]{64}$ ]]
-            if [[ "$source" == oci-archive:* ]]; then
-              docker cp release/c4visual-image.oci.tar "$id:/tmp/image.oci.tar"
-            fi
-            printf '%s\n' "$GH_TOKEN" | docker start --attach --interactive "$id"
-            test "$(docker inspect --format '{{.State.ExitCode}}' "$id")" = 0
-            docker cp "$id:/tmp/remote-index.json" "release/remote-index-$task.json"
-            docker rm --force "$id"
-            remote=$(sha256sum "release/remote-index-$task.json" | cut -d' ' -f1)
-            test "sha256:$remote" = "$digest"
-          }
-          copy_verified publication-copy oci-archive:/tmp/image.oci.tar "$name@$digest"
-          cosign sign --yes "$name@$digest"
-          cosign sign-blob --yes --bundle release/assets/SHA256SUMS.sigstore.json release/assets/SHA256SUMS
-          copy_verified publication-tag "docker://$name@$digest" "$name:$tag"
-          release_flags=()
-          if node -e 'process.exit(JSON.parse(require("fs").readFileSync("release/metadata.json", "utf8")).prerelease ? 0 : 1)'; then
-            release_flags=(--prerelease)
-          fi
-          gh release create "$GITHUB_REF_NAME" release/assets/* --verify-tag --title "C4visual $version" --notes-file release/assets/RELEASE-NOTES.md "${release_flags[@]}"
+        run: node scripts/publish-release.mjs publish
 
       # The signed assets, kept so that a failed release creation after the tag can be finished by
       # hand with the same bytes and signature bundle (docs/process/release.md).
@@ -266,13 +247,7 @@ jobs:
       - name: Remove only the owned copy container and tool image
         if: always()
         continue-on-error: true
-        run: |
-          for task in publication-copy publication-tag; do
-            for id in $(docker ps --all --quiet --filter "label=c4visual.release.run=$GITHUB_RUN_ID" --filter "label=c4visual.release.task=$task"); do
-              [[ "$id" =~ ^[a-f0-9]{12,64}$ ]] && docker rm --force "$id"
-            done
-          done
-          docker image rm "c4visual-release-skopeo:$GITHUB_RUN_ID"
+        run: node scripts/publish-release.mjs cleanup "c4visual-release-skopeo:$GITHUB_RUN_ID"
 
   # The moving image tag `latest`, for platforms that find an update by watching one tag. After the
   # release and in a job of its own: a failure here leaves the release complete, and the job can be
@@ -310,34 +285,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd release/assets && sha256sum --check SHA256SUMS)
-          field() { node -p "JSON.parse(require('fs').readFileSync('release/assets/BUILD-METADATA.json', 'utf8')).$1"; }
-          version=$(field version)
-          image=$(field imageReference)
-          name=${image%":$(field imageTag)"}
-          digest=$(cat release/assets/IMAGE-DIGEST)
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::notice::$version is not a stable version: the image tag latest stays where it is."
-            exit 0
-          fi
-          newest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          if [[ "$newest" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::GitHub's latest release is $newest, not $GITHUB_REF_NAME: the image tag latest was not moved."
-            exit 1
-          fi
-          # Never to a lower version: an install that follows the tag would refuse its own database.
-          # What latest names cannot be read, or is higher: nothing is written.
-          if ! images=$(docker buildx imagetools inspect --format '{{json .Image}}' "$name:latest") ||
-            ! step=$(node scripts/release.mjs latest "$version" <<< "$images"); then
-            echo "::error::The image tag latest stays where it is (the reason is above). The release $version is complete without it."
-            exit 1
-          fi
-          # One index as the only source is copied unchanged, so latest has the signed digest.
-          if [[ "$step" == move ]]; then
-            docker buildx imagetools create --tag "$name:latest" "$name@$digest"
-          fi
-          remote=$(docker buildx imagetools inspect --raw "$name:latest" | sha256sum | cut -d' ' -f1)
-          test "sha256:$remote" = "$digest"
+          node scripts/publish-release.mjs latest
 
   # The VS Code extension on the Visual Studio Marketplace (ADR-0047), once the GitHub release
   # exists. A job of its own, so that it can be re-run alone after a Marketplace failure: the

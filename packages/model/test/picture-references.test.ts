@@ -35,6 +35,8 @@ describe("replacePictures", () => {
       `![x](picture:${A.slice(1)})`,
       `\\![x](picture:${A.slice(1)}0) \\\\`,
       `![x\n\ny](picture:${A})`,
+      `a\n\n    ![x](picture:${A})\n`,
+      `# a\n\t![x](picture:${A})\n`,
     ])
       expect(mark(text), text).toBe(text);
   });
@@ -44,6 +46,16 @@ describe("replacePictures", () => {
     expect(mark(`a \` b ![x](picture:${A}) \`\` c`)).toBe("a ` b <x|a> `` c");
     expect(mark(`\`\`\` x \`\`\` ![x](picture:${A})`)).toBe("``` x ``` <x|a>");
     expect(mark(`\`c\` ![x](picture:${A}) \`d\``)).toBe("`c` <x|a> `d`");
+  });
+
+  test("a heading's underline and a line across the page end what a backtick opened", () => {
+    for (const rule of ["===", "---", "***", "_ _ _"])
+      expect(mark(`a \` b\n${rule}\n![x](Picture:${A}) \``), rule).toBe(
+        `a \` b\n${rule}\n<x|a> \``,
+      );
+    // In a paragraph an indented line is text; behind a line with `|` it counts as one.
+    expect(mark(`a\n    ![x](picture:${A})`)).toBe("a\n    <x|a>");
+    expect(mark(`| a |\n|---|\n    ![x](picture:${A})`)).toBe("| a |\n|---|\n    <x|a>");
   });
 
   test("reads an alternative text with brackets in brackets and in code", () => {

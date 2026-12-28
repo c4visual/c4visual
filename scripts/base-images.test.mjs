@@ -1,7 +1,8 @@
 // The base images of the deployment:
 // - the Dockerfile's Node image and compose.yaml's PostgreSQL image are pinned by digest, and the
-//   Trivy image of the weekly scan, the Skopeo image of the release and the dbt-core image of
-//   CI's `dbt parse` too (ci-images/trivy, ci-images/skopeo, ci-images/dbt; the dbt image's adapter is
+//   Trivy image of the weekly scan, the Skopeo image of the release, the registry of its dry run and
+//   the dbt-core image of CI's `dbt parse` too (ci-images/trivy, ci-images/skopeo, ci-images/registry,
+//   ci-images/dbt; the dbt image's adapter is
 //   pinned by wheel hash, ADR-0016's update of 2026-11-30), and the kustomize and kubeconform
 //   images of CI's job `kubernetes` (ci-images/kustomize, ci-images/kubeconform, ADR-0016's update of
 //   2026-12-12); the quick start's two pins (compose.quickstart.yaml) are held to compose.yaml's
@@ -58,6 +59,7 @@ test("no Dockerfile pulls a frontend image: the pinned BuildKit's built-in one b
     ".github/runner/Dockerfile",
     "ci-images/dbt/Dockerfile",
     "ci-images/skopeo/Dockerfile",
+    "ci-images/registry/Dockerfile",
     "ci-images/trivy/Dockerfile",
     "ci-images/kustomize/Dockerfile",
     "ci-images/kubeconform/Dockerfile",
@@ -116,6 +118,12 @@ test("the OCI materializer is the official Skopeo stable image, pinned by versio
     expect.stringMatching(
       new RegExp(`^FROM quay.io/skopeo/stable:v\\d+\\.\\d+\\.\\d+-immutable${DIGEST}$`),
     ),
+  ]);
+});
+
+test("the dry run's throwaway registry is the Docker Official Image, pinned by version and digest", () => {
+  expect(froms(read("ci-images/registry/Dockerfile"))).toEqual([
+    expect.stringMatching(new RegExp(`^FROM registry:\\d+\\.\\d+\\.\\d+${DIGEST}$`)),
   ]);
 });
 

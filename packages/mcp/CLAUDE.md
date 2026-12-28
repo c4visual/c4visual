@@ -80,7 +80,8 @@ src/
   interview-tools.ts  createInterviewDraftTools (internal interview draft tools)
   format/             compact, names, diagnostics (DiagnosticOutput), source, proposals,
                       business (the derived business model per compiled model, fields, steps),
-                      physical (physical names, stored tables and columns, lineage, joins)
+                      physical (physical names, stored tables and columns, lineage, joins),
+                      documents (an element's documents with their state)
   tools/              tool.ts (defineTool, runner, pagination, tool name lists), output.ts
                       (shared output schemas, Answer), one file per tool
 test/                 one *.test.ts per tool, plus permissions, server, output-schema, index,
@@ -100,7 +101,7 @@ test/                 one *.test.ts per tool, plus permissions, server, output-s
   ranking and aliases, DiagnosticOutput, journey order, lineage, `validate_dsl`, files,
   `propose_change`'s check order, proposals, `compare_refs`, `comment_on_proposal`, the error
   envelope and localization, the KPI and data-model tools, `get_context_pack`,
-  the physical tools `get_join_path` and `find_source` and the physical blocks).
+  the physical tools `get_join_path` and `find_source` and the physical blocks, the documents with their state).
 - [Layout](notes/layout.md): the original source layout.
 - [Tests](notes/tests.md): read before changing tests, `test/helpers.ts`'s fake hosts or the
   shared `beforeAll` setup.

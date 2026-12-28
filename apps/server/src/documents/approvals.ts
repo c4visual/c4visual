@@ -18,7 +18,7 @@ import type { Schedule } from "../schedule.ts";
 import type { RecordAudit, RefUpdateEvent } from "../write/audit.ts";
 import { type ApprovalLog, ApprovalSweep } from "./approval-sweep.ts";
 import { CommitRecords, fromCommit, isoDate, isSharedRef, placeOf } from "./commit-records.ts";
-import { cameFromElsewhere, documentChanges } from "./document-walk.ts";
+import { cameFromElsewhere, documentChanges, isUnreadable } from "./document-walk.ts";
 import { Histories } from "./histories.ts";
 import type { RefHistory } from "./history.ts";
 import {
@@ -64,6 +64,8 @@ export interface DocumentApprovalsDeps {
   readonly now?: () => Date;
   /** How long a sweep waits before it judges a branch (`ApprovalSweepDeps.settleMs`). */
   readonly settleMs?: number;
+  /** When a record that failed is tried again: {@link RETRY_AFTER_MS}. */
+  readonly retryAfterMs?: readonly number[];
 }
 
 /** What `documentText` tells beside the text. */
@@ -104,6 +106,13 @@ const STATES = 16;
 const MAX_WRITER_LOOKUPS = 20;
 
 /**
+ * How long after a failure the record of an update is tried again. The commit alone does not tell that a KeyUser approved the text, and a
+ * busy git or a database that restarts must not turn their word into „Übernommen“ for good. Three of them before a sweep reads the commit
+ * (`SETTLE_MS`), whose records count when the update brought several.
+ */
+const RETRY_AFTER_MS = [2_000, 6_000, 12_000, 60_000];
+
+/**
  * The audit port, telling the approvals about every ref update first (as `mirroredAudit` tells the mirror):
  * each update of every channel reaches it once, after its compare-and-swap (ADR-0021). It is waited for,
  * so whoever reads the document after a save sees who let it in; it never fails the write.
@@ -130,6 +139,10 @@ export class DocumentApprovals {
   private readonly commits: CommitRecords;
   private readonly sweeper: ApprovalSweep;
   private readonly states = new LruCache<string, Promise<DocumentStates>>(STATES);
+  private readonly retryAfterMs: readonly number[];
+  /** Records that failed and wait for their next try, each with what starts it at once. */
+  private readonly waiting = new Map<Promise<void>, () => void>();
+  private stopped = false;
 
   constructor(deps: DocumentApprovalsDeps) {
     const { db, models, log } = deps;
@@ -137,6 +150,7 @@ export class DocumentApprovals {
     this.models = models;
     this.log = log;
     this.now = deps.now ?? (() => new Date());
+    this.retryAfterMs = deps.retryAfterMs ?? RETRY_AFTER_MS;
     this.records = new TextRecordStore(db);
     this.histories = new Histories(() => ({ models: models(), db }));
     this.commits = new CommitRecords(db, models);
@@ -154,28 +168,57 @@ export class DocumentApprovals {
 
   // ------------------------------------------------------------------------------- recording
 
-  /** Records what a ref update let in. Never fails: the write it follows has happened. */
-  async refUpdated(event: RefUpdateEvent): Promise<void> {
+  /** Records what a ref update let in. Never fails: the write it follows has happened. What failed is tried again in the background. */
+  refUpdated(event: RefUpdateEvent): Promise<void> {
+    return this.record(event, 0);
+  }
+
+  private async record(event: RefUpdateEvent, tries: number): Promise<void> {
     const { ref, new: head } = event;
     if (head === null) return;
+    const errors: unknown[] = [];
     try {
       // Before any history of the head is read for good.
       await recordPushedMerges(this.db, this.models(), event);
     } catch (error) {
+      errors.push(error);
       this.log.error({ err: error, ref, commit: head }, "pushed merges not recorded");
     }
     // Somebody may have looked at the head before the app had noted its own commit with the renames in it.
-    this.histories.forget(head);
-    if (refKind(ref) === "main") this.histories.mainAt(head);
+    if (tries === 0) this.histories.forget(head);
+    // Later versions were read without what is stored only now.
+    else this.histories.clear();
+    // A later update may have moved `main` on before a second try.
+    if (refKind(ref) === "main" && tries === 0) this.histories.mainAt(head);
     this.records.changed(head);
     try {
       if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
       // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
-      else if (isSharedRef(ref))
+      else if (isSharedRef(ref) && tries === 0)
         this.sweeper.later([head], refKind(ref) === "demo" ? 0 : undefined);
     } catch (error) {
+      errors.push(error);
       this.log.error({ err: error, ref, commit: head }, "document approvals not recorded");
     }
+    // A version that cannot be read stays so.
+    if (errors.some((error) => !isUnreadable(error))) this.retry(event, tries);
+  }
+
+  private retry(event: RefUpdateEvent, tries: number): void {
+    const wait = this.retryAfterMs[tries];
+    if (wait === undefined || this.stopped) return;
+    let now = () => {};
+    const due = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, wait);
+      timer.unref();
+      now = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    const again = due.then(() => this.record(event, tries + 1));
+    this.waiting.set(again, now);
+    void again.finally(() => this.waiting.delete(again));
   }
 
   private async recordUpdate(event: RefUpdateEvent, head: string): Promise<void> {
@@ -729,8 +772,11 @@ export class DocumentApprovals {
     return this.sweeper.run(heads, settleMs);
   }
 
-  stop(): Promise<void> {
-    return this.sweeper.stop();
+  /** Records that wait for their next try get it now: after a restart only the commit would tell. */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    for (const now of this.waiting.values()) now();
+    await Promise.all([...this.waiting.keys(), this.sweeper.stop()]);
   }
 
   /** The history of a version, kept for the last heads. */

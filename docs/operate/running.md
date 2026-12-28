@@ -27,7 +27,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   does not log it), `git failed` (error: a git command failed; the message names the cause, e.g.
   a full disk or a lock file), `repository maintenance failed` (warn, see
   [Repository upkeep](#repository-upkeep)) and `compile cache: prune failed` (warn).
-- Worth a look when they repeat (all error; no text is lost): `document approvals not recorded`, `document approvals: some
+- Worth a look when they repeat (all error; no text is lost): `document approvals not recorded` (tried again up to four times), `document approvals: some
   documents not recorded` and `document approvals: sweep failed` (a text the department approved can read „Taken over“ until a key user
   chooses „Still valid“); `pushed merges not recorded` (the versions of a document can say that the list may be incomplete); `document search: sweep failed` and `document search: texts not indexed` (the next search takes longer);
   `document search: text not searchable` (this one text is found by its name only); `reader reports: upkeep failed` (closed reports stay

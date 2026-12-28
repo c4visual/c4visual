@@ -30,6 +30,7 @@ const CALLS: Readonly<Record<(typeof READ_TOOL_NAMES)[number], Record<string, un
   get_context_pack: { chunk: "nettoumsatz" },
   get_join_path: { fact: "rechnungsposition" },
   find_source: { field: "rechnungsposition.nettowert" },
+  get_document: { document: "logistik.lieferung_annehmen" },
 };
 
 describe("every tool checks the permission through ctx", () => {
