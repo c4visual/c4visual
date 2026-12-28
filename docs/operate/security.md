@@ -131,8 +131,9 @@ it does for every extension; VS Code's own policies control that
   (`get_document`, `list_files`, `get_file`). Work instructions, test cases and system guides are free text: they can
   hold whatever people wrote, names and examples from real orders included. The promise above,
   *never business records, samples or row counts*, is about the model and does not cover them. With a text an MCP client also reads
-  whether and when it was approved, what of its step has changed since, and how many reports of readers are open with the day of the last one. It does not
-  read who wrote, approved or confirmed it, the text of a report, a picture or an uploaded original.
+  whether and when it was approved, what of its step has changed since, and how many reports of readers are open with the day of the last one. With them
+  it does not read who wrote, approved or confirmed it, the text of a report, a picture or an uploaded original; a proposal names who made and who
+  merged it (`get_proposal`), also one that changes a document.
 
 ## What is stored where
 

@@ -146,8 +146,9 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   freier Text: Sie können alles enthalten, was jemand hineingeschrieben hat, auch Namen und Beispiele
   aus echten Aufträgen. Die Zusage oben, *nie Geschäftsdatensätze, Stichproben oder Zeilenzahlen*, gilt
   für das Modell und nicht für sie. Zu einem Text liest ein MCP-Client auch, ob und wann er freigegeben wurde, was sich an seinem Schritt
-  seither geändert hat, und wie viele Hinweise von Lesern offen sind, mit dem Tag des letzten. Er liest nicht, wer ihn geschrieben,
-  freigegeben oder bestätigt hat, und weder den Text eines Hinweises noch ein Bild oder ein hochgeladenes Original.
+  seither geändert hat, und wie viele Hinweise von Lesern offen sind, mit dem Tag des letzten. Dabei liest er nicht, wer ihn geschrieben,
+  freigegeben oder bestätigt hat, und weder den Text eines Hinweises noch ein Bild oder ein hochgeladenes Original; ein Vorschlag nennt, wer ihn
+  gemacht und wer ihn übernommen hat (`get_proposal`), auch einer, der ein Dokument ändert.
 
 ## Was wo gespeichert ist
 

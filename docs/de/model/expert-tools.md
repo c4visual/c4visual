@@ -1217,7 +1217,7 @@ sie zu raten.
 2. `get_document` liefert den Text eines Dokuments. Die Anleitungen zum System, auf dem ein Schritt läuft, nennt `get_element` mit diesem
    System oder Modul; die eines Schritts, den ein anderer Prozess beschreibt (`calls`), `get_process_journey` mit diesem Prozess.
 
-Zu jedem Dokument gehört sein Stand in der gelesenen Version, so wie seine Seite ihn zeigt:
+Zu jedem Dokument gehört sein Stand in der gelesenen Version:
 
 | Stand | Bedeutet |
 |---|---|
@@ -1233,8 +1233,11 @@ zum Beispiel das System des Schritts vorher und jetzt. Die Werkzeuge verlangen v
 sich sein Schritt geändert hat und wenn Hinweise von Lesern offen sind. Ob er es tut, liegt am Client: Fragen Sie ihn danach.
 
 Einen Fehler melden kann der Client nicht. Er nennt Ihnen die Adresse der Seite des Dokuments oder des Prozesses, und Sie melden ihn dort
-([Sagen, dass etwas nicht stimmt oder fehlt](../use/read-the-architecture.md#sagen-dass-etwas-nicht-stimmt-oder-fehlt)). Keine Antwort nennt, wer ein Dokument geschrieben, freigegeben oder bestätigt hat, und keine
-enthält den Text eines Hinweises, ein Bild oder eine hochgeladene Word-Datei: Ein Bild steht im Text als seine Beschreibung.
+([Sagen, dass etwas nicht stimmt oder fehlt](../use/read-the-architecture.md#sagen-dass-etwas-nicht-stimmt-oder-fehlt)). Die Seite eines Snapshots oder eines
+einzelnen Commits nimmt keine Hinweise an: Öffnen Sie dort `main`. Diese Antworten nennen nicht, wer ein Dokument geschrieben, freigegeben oder
+bestätigt hat, und enthalten weder den Text eines Hinweises noch ein Bild oder eine hochgeladene Word-Datei: Ein Bild steht im Text als seine
+Beschreibung. Nur `get_proposal` nennt Personen, wie bei jedem Vorschlag: wer eine Änderung an einem Dokument vorgeschlagen und wer sie
+übernommen hat.
 
 ### Kennzahlen und das Datenmodell
 

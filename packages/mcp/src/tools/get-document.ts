@@ -54,7 +54,9 @@ export const GetDocumentOutputSchema = z.strictObject({
         page: appPage.describe("The process's page in the app, at the step."),
       }),
     )
-    .describe("The processes, steps, systems, modules and interfaces it describes."),
+    .describe(
+      "The processes, steps, systems, modules and interfaces it describes. Empty: none, so nobody can tell whether the text is outdated.",
+    ),
   changes: z
     .array(
       z.strictObject({
@@ -92,7 +94,9 @@ export const GetDocumentOutputSchema = z.strictObject({
     .describe(
       "Open reports of readers that something is wrong or missing in it, and the day of the last one; never their texts. Absent: this version (a snapshot, a commit) takes none.",
     ),
-  page: appPage.describe("Its page in the app, where a person reads it and reports a mistake."),
+  page: appPage.describe(
+    "Its page in the app, where a person reads it and, on main, a scenario or a proposal, reports a mistake.",
+  ),
   url: z.string().optional().describe("Where it is kept, for `elsewhere`."),
   length: out.count.optional().describe("Characters of the whole text."),
   text: z

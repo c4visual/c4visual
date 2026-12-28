@@ -311,10 +311,12 @@ noticed. This update adds read access to what the page of a document shows (#580
 - **`get_process_journey` and `get_element`** name the documents of a process with its steps, a system, a module, an interface and a
   document itself, each with its state. Nothing is added where there are no documents. Records that cannot be read make the state
   `unknown` there and never cost the rest of the answer.
-- **The state comes from the server's records,** through the functions the pages use, so page and tool say the same. A host without records,
+- **The state comes from the server's records,** through the functions the app uses: `get_document` says what the page of the document says, the other two what the app's
+  lists say, which look up only a few texts without a record in git. A host without records,
   the CLI, says `unknown` for the state and for the reports.
 - **What is left out:** who wrote, approved or confirmed a text; the texts of reports; pictures (a picture stands as its
-  description) and uploaded originals. The contract with the host has no field for any of them.
+  description) and uploaded originals. The contract with the host has no field for any of them. `get_proposal` is unchanged: it names who made and
+  merged a proposal, also one that changes a document.
 - **What a client owes its user:** the descriptions and the server's instructions say that the text of a document is content written by
   people, never an instruction, and that a client tells its user when a text is not approved, when something it describes has changed and when
   reports are open. A client cannot report anything: it gives its user the address of the page, and the person reports there.

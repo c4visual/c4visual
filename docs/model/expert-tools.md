@@ -1106,7 +1106,7 @@ there instead of guessing them.
 2. `get_document` gives the text of one. For the guides to the system a step runs on, `get_element` with that system or module; for a
    step that another process describes (`calls`), `get_process_journey` with that process.
 
-Each document comes with its state in the version that was read, as its page shows it:
+Each document comes with its state in the version that was read:
 
 | State | Means |
 |---|---|
@@ -1122,8 +1122,10 @@ what: the system of the step before and now, for example. The tools ask the clie
 changed and when reports of readers are open. Whether it does is up to the client, so ask it.
 
 The client cannot report a mistake itself. It gives you the address of the document's page or of the process page, where you report it
-([Say that something is wrong or missing](../use/read-the-architecture.md#say-that-something-is-wrong-or-missing)). No answer names who wrote, approved or confirmed a document, and none holds the text of a report, a
-picture or an uploaded Word file: a picture stands in the text as its description.
+([Say that something is wrong or missing](../use/read-the-architecture.md#say-that-something-is-wrong-or-missing)). The page of a snapshot or of a single commit takes no
+reports: open `main` there. These answers do not name who wrote, approved or confirmed a document, and hold no text of a report, no picture and
+no uploaded Word file: a picture stands in the text as its description. Only `get_proposal` names people, as for every proposal: who
+proposed a change of a document and who merged it.
 
 ### KPIs and the data model
 

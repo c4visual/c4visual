@@ -146,7 +146,7 @@ describe("the state of a text", () => {
     expect(elsewhere).not.toHaveProperty("text");
   });
 
-  test("a scenario, its commit and a proposal each have their own state and pages", async () => {
+  test("a scenario, its commit, a snapshot and a proposal each have their own state and pages", async () => {
     const s = await start();
     await confirm(s);
     await scenario(s);
@@ -168,6 +168,20 @@ describe("the state of a text", () => {
     const atCommit = await read(s, head);
     expect(atCommit).toMatchObject({ ref: head, state: "approved", text: "Alt.\n" });
     expect(atCommit).not.toHaveProperty("openReports");
+
+    // A snapshot keeps the state of its commit, and takes no reports either.
+    const taken = await call(s, { cookie: s.expert.cookie }, "POST", "/api/v1/snapshots", {
+      name: "vor-golive",
+      ref: SCENARIO,
+    });
+    expect(taken.status, JSON.stringify(taken.body)).toBe(201);
+    const snapshot = await read(s, "snapshot/vor-golive");
+    expect(snapshot).toMatchObject({
+      state: "approved",
+      describes: [{ changed: true }],
+      page: `${APP}/snapshot%2Fvor-golive/e/documents/document%3Aeinkauf.bestellen`,
+    });
+    expect(snapshot).not.toHaveProperty("openReports");
 
     const { ref } = await propose(s, { [TEXT]: "Vorgeschlagen.\n" });
     const proposed = await read(s, ref);
