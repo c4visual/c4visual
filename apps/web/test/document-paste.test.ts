@@ -61,6 +61,13 @@ test("a picture from elsewhere is left out, one of the store stays", () => {
   ).toBe(`vor nach\n\n![Maske](picture:${HASH})\n`);
 });
 
+test("a picture of the store is one by its hash only: any other word would become an address of this app", () => {
+  const picture = (hash: string) => `<p>vor <img data-picture="${hash}" alt="Maske">nach</p>`;
+  for (const hash of ["../../../auth/logout?x", "", HASH.slice(1), `${HASH}0`])
+    expect(pasted(picture(hash)), hash).toBe("vor nach\n");
+  expect(pasted(picture(HASH.toUpperCase()))).toBe(`vor ![Maske](picture:${HASH})nach\n`);
+});
+
 test("a list goes on with its number, and a start that is none is 1", () => {
   const list = (start: string) => `<ol start="${start}"><li><p>vier</p></li><li>fünf</li></ol>`;
   expect(pasted(list("4"))).toBe("4. vier\n5. fünf\n");

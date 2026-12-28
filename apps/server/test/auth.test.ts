@@ -247,6 +247,25 @@ describe("sessions", () => {
     }
   });
 
+  test.each([
+    ["https://c4visual.example.com/", "https://c4visual.example.com"],
+    // What only this server can open is no address for a sheet of paper.
+    ["http://localhost:3000", undefined],
+  ])("names C4V_PUBLIC_URL %s in the session as %s", async (publicUrl, expected) => {
+    const { app } = await startServer({ config: { publicUrl } });
+    const loggedIn = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { username: ADMIN.username, password: ADMIN.password },
+    });
+    expect(loggedIn.json().publicUrl).toBe(expected);
+    const cookie = `${loggedIn.cookies[0]?.name}=${loggedIn.cookies[0]?.value}`;
+    for (const url of [ROUTES.session.path, ROUTES.identitySession.path]) {
+      const response = await app.inject({ method: "GET", url, headers: { cookie } });
+      expect(response.json().publicUrl, url).toBe(expected);
+    }
+  });
+
   test("rejects an expired session and clears its cookie", async () => {
     const { app, db } = await startServer();
     const cookie = await login(app);

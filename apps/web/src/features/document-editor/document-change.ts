@@ -181,23 +181,26 @@ export function withPlace(value: DocumentValue, place: Place | ""): DocumentValu
 }
 
 /**
- * Whether a test case still lacks what makes it one: a table that names expected results and has a row filled in
- * (ADR-0049 §5). A hint for the author, never a reason not to save.
+ * What a test case still lacks of what makes it one: a table that names expected results (`table`), or a row in it that
+ * is filled in (`rows`; ADR-0049 §5). A hint for the author, never a reason not to save.
  */
-export function lacksExpectedResults(tree: readonly Block[]): boolean {
+export function lacksExpectedResults(tree: readonly Block[]): "table" | "rows" | undefined {
   const says = (value: unknown): string => JSON.stringify(value);
-  const inside = (blocks: readonly Block[]): boolean =>
-    blocks.some((block) => {
-      if (block.kind === "quote") return inside(block.blocks);
-      if (block.kind === "list") return block.items.some((item) => inside(item.blocks));
-      return (
-        block.kind === "table" &&
+  const tablesIn = (blocks: readonly Block[]): Extract<Block, { kind: "table" }>[] =>
+    blocks.flatMap((block) => {
+      if (block.kind === "quote") return tablesIn(block.blocks);
+      if (block.kind === "list") return block.items.flatMap((item) => tablesIn(item.blocks));
+      return block.kind === "table" &&
         block.head.length > 1 &&
-        /erwartet|expected/i.test(says(block.head)) &&
-        block.rows.some((row) => row.some((cell) => cell.length > 0))
-      );
+        /erwartet|expected/i.test(says(block.head))
+        ? [block]
+        : [];
     });
-  return !inside(tree);
+  const tables = tablesIn(tree);
+  if (tables.length === 0) return "table";
+  return tables.some(({ rows }) => rows.some((row) => row.some((cell) => cell.length > 0)))
+    ? undefined
+    : "rows";
 }
 
 /** What an address may name as the system a guide is about: only the catalog's, never a `local` one. */

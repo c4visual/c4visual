@@ -1140,6 +1140,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     mcpOAuth: config.mcpOAuth,
     mail: mail.enabled,
     workspaceLocale: workspaceLocaleReader(models, app.log),
+    publicUrl: config.publicUrl,
     publicDemo,
     publicDemoLinks: publicDemoLinksOf(config.publicDemo),
     secureCookie: secure,

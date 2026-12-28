@@ -1910,6 +1910,10 @@
       "missing": "No work instruction",
       "more_one": "{{count}} more change",
       "more_other": "{{count}} more changes",
+      "outdated": {
+        "label": "The list may be out of date.",
+        "text": "The new state could not be loaded. You see the one before."
+      },
       "processes": {
         "added": "New",
         "change": "Change",
@@ -2274,6 +2278,11 @@
       },
       "markdown": "Markdown",
       "markdownOnly": "The editor cannot show this text without changing it. Edit it here as Markdown.",
+      "noPlace": {
+        "label": "The list of files could not be loaded.",
+        "text": "Without it, it is not certain where the new document goes, so you cannot save yet."
+      },
+      "noRows": "No step has been filled in yet in this test case's table.",
       "noTable": "This test case still lacks the table with the steps and their expected results.",
       "notAllowed": "You cannot write documents here. A department's documents are written by its key users, documents about systems by experts, on main, in a scenario or in an open proposal of your own.",
       "picture": {
