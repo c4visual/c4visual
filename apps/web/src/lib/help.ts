@@ -125,6 +125,8 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       de ? "de/operate/git-and-mirror#push-spiegelung" : "operate/git-and-mirror#push-mirror",
       locale,
     );
+  if (pathname.startsWith("/admin/knowledge-container"))
+    return guide("reference/configuration#knowledge-container", locale);
   if (pathname.startsWith("/admin/work-instructions"))
     return guide(
       de

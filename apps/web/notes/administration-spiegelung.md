@@ -1,7 +1,7 @@
 # Administration: Spiegelung
 
 `/admin/mirror` (`features/admin/mirror-page.tsx`, `mirror-query.ts`; docs/design/README.md
-"Administration · Spiegelung", ADR-0031) is the last Administration tab. `mirrorStatusQuery` reads
+"Administration · Spiegelung", ADR-0031) is an Administration tab. `mirrorStatusQuery` reads
 `ROUTES.mirrorStatus` (admins only; non-admins get the "Nur für Administratoren." note and fetch
 nothing) and polls every `MIRROR_POLL_MS` (2 s) while the state is `running`
 (`mirrorPollInterval`). `useSyncMirror` posts `ROUTES.syncMirror`, puts the answer (`running`) into
@@ -13,3 +13,12 @@ landscapes). "Jetzt spiegeln" is the header's primary action while configured, d
 push runs. Every chip is neutral. The audit page names `mirror-sync` "hat „Jetzt spiegeln“
 ausgelöst" (kind "Spiegelung"). Texts: `admin.mirror.*`, `admin.tabs.mirror`. Tests:
 `test/admin-mirror.test.tsx` (each state, the sync, its failure, polling, de/en, non-admins).
+
+## Administration: Wissens-Container
+
+`/admin/knowledge-container` (`knowledge-page.tsx`, `knowledge-query.ts`; ADR-0053 §3) is built like the page above:
+`knowledgeContainerQuery` reads `ROUTES.knowledgeContainer`, every 2 s while a job waits or runs, else every 15 s, and not
+at all without a container. A note under the tabs says what is wrong and what to do: not set up, not in touch yet, not
+reachable since, another version, and, from `refusedAt`, somebody who asks with a wrong credential. Connected: no note, and
+„Selbsttest starten“ is the header's primary action, disabled while one is open. A new kind of job needs its name under
+`admin.knowledge.kind.*`, a new reason one in `REASON_LABELS`. Tests: `test/admin-knowledge.test.tsx`.

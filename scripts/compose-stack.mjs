@@ -29,6 +29,9 @@ export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /** The compose file that builds the image from this checkout, layered over compose.yaml. */
 export const BUILD_FILE = "compose.build.yaml";
 
+/** The same for the optional knowledge container (ADR-0053), layered over {@link BUILD_FILE}. */
+export const KNOWLEDGE_BUILD_FILE = "compose.build.knowledge.yaml";
+
 /**
  * The environment of the compose commands, without the deployment's variables (and the E2E's mock
  * IdP's): in Compose's interpolation they would win over the env file.
@@ -36,7 +39,9 @@ export const BUILD_FILE = "compose.build.yaml";
 export function composeEnv(env = process.env) {
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([name]) => !/^(C4V_|POSTGRES_|MOCK_OIDC_|ANTHROPIC_)/.test(name) && name !== "DATABASE_URL",
+      ([name]) =>
+        !/^(C4V_|POSTGRES_|MOCK_OIDC_|ANTHROPIC_|COMPOSE_PROFILES$)/.test(name) &&
+        name !== "DATABASE_URL",
     ),
   );
 }
@@ -213,6 +218,8 @@ export function envFileContents({
  * again with the password its database was created with. `adminUsername` is the local admin's
  * user name (default `admin`; the demo gives that name to a local account, ADR-0038). `runner`
  * runs the compose commands (as `run`; tests pass one that records them).
+ * `knowledgeImage` switches the knowledge container on (ADR-0053: the profile `knowledge`) with this image and a
+ * fresh credential; `build` and `remove` then take both images.
  */
 export function createStack({
   project,
@@ -226,6 +233,7 @@ export function createStack({
   work: lasting,
   secrets = {},
   adminUsername = "admin",
+  knowledgeImage,
   runner = run,
 }) {
   if (lasting !== undefined) mkdirSync(lasting, { recursive: true });
@@ -244,7 +252,16 @@ export function createStack({
     sessionSecret: secrets.sessionSecret ?? randomBytes(32).toString("base64url"),
     adminUsername: admin.username,
     adminPasswordHash: secrets.adminPasswordHash,
-    extra: env,
+    extra: {
+      ...env,
+      ...(knowledgeImage === undefined
+        ? {}
+        : {
+            COMPOSE_PROFILES: "knowledge",
+            C4V_KNOWLEDGE_IMAGE: knowledgeImage,
+            C4V_KNOWLEDGE_TOKEN: randomBytes(32).toString("base64url"),
+          }),
+    },
   };
   writeFileSync(envFile, envFileContents(settings));
 
@@ -255,7 +272,13 @@ export function createStack({
       : [composeFile, ...files].flatMap((f) => ["-f", f]);
   // The build adds compose.build.yaml, the build from this checkout (compose.yaml pulls the
   // released image), after compose.yaml and before the stack's own files.
-  const buildFileArgs = ["compose.yaml", BUILD_FILE, ...files].flatMap((f) => ["-f", f]);
+  const buildFileArgs = [
+    "compose.yaml",
+    BUILD_FILE,
+    ...(knowledgeImage === undefined ? [] : [KNOWLEDGE_BUILD_FILE]),
+    ...files,
+  ].flatMap((f) => ["-f", f]);
+  const images = [image, ...(knowledgeImage === undefined ? [] : [knowledgeImage])];
   /** `docker compose -p <project> [-f …] --env-file <envFile> …args` (options as for `run`). */
   const compose = (args, extra) =>
     runner(
@@ -275,6 +298,8 @@ export function createStack({
     work,
     envFile,
     compose,
+    /** The stack's runner, for commands beside compose. */
+    run: runner,
     /** Builds `image` from the Dockerfile of this checkout (compose.build.yaml). */
     async build(extra) {
       // .git is deliberately outside Docker's context; stamp the exact checked-out source here.
@@ -294,6 +319,7 @@ export function createStack({
           "--build-arg",
           `C4V_COMMIT=${commit}`,
           "c4visual",
+          ...(knowledgeImage === undefined ? [] : ["knowledge"]),
         ],
         extra,
       );
@@ -353,8 +379,10 @@ export function createStack({
       const listed = await compose(["config", "--images"]).catch(() => undefined);
       const own = (listed?.stdout.toString("utf8") ?? "")
         .split(/\r?\n/)
-        .filter((name) => name !== image && name.startsWith(`${project}-`) && !/[:/@]/.test(name));
-      await removeImage([...own, ...(withImage ? [image] : [])], runner);
+        .filter(
+          (name) => !images.includes(name) && name.startsWith(`${project}-`) && !/[:/@]/.test(name),
+        );
+      await removeImage([...own, ...(withImage ? images : [])], runner);
     },
     /** Stops the stack and removes its containers; the volumes and their data stay. */
     stop: (extra) => compose(["down", "--remove-orphans"], extra),

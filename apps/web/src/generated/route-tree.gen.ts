@@ -23,6 +23,7 @@ import { Route as AdminAiSettingsRouteImport } from "./../routes/admin.ai-settin
 import { Route as AdminApiTokensRouteImport } from "./../routes/admin.api-tokens";
 import { Route as AdminAuditRouteImport } from "./../routes/admin.audit";
 import { Route as AdminColoursRouteImport } from "./../routes/admin.colours";
+import { Route as AdminKnowledgeContainerRouteImport } from "./../routes/admin.knowledge-container";
 import { Route as AdminLocalAccountsRouteImport } from "./../routes/admin.local-accounts";
 import { Route as AdminMailRouteImport } from "./../routes/admin.mail";
 import { Route as AdminMirrorRouteImport } from "./../routes/admin.mirror";
@@ -148,6 +149,11 @@ const AdminAuditRoute = AdminAuditRouteImport.update({
 const AdminColoursRoute = AdminColoursRouteImport.update({
   id: "/colours",
   path: "/colours",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminKnowledgeContainerRoute = AdminKnowledgeContainerRouteImport.update({
+  id: "/knowledge-container",
+  path: "/knowledge-container",
   getParentRoute: () => AdminRoute,
 } as any);
 const AdminLocalAccountsRoute = AdminLocalAccountsRouteImport.update({
@@ -448,6 +454,7 @@ export interface FileRoutesByFullPath {
   "/admin/api-tokens": typeof AdminApiTokensRoute;
   "/admin/audit": typeof AdminAuditRoute;
   "/admin/colours": typeof AdminColoursRoute;
+  "/admin/knowledge-container": typeof AdminKnowledgeContainerRoute;
   "/admin/local-accounts": typeof AdminLocalAccountsRoute;
   "/admin/mail": typeof AdminMailRoute;
   "/admin/mirror": typeof AdminMirrorRoute;
@@ -517,6 +524,7 @@ export interface FileRoutesByTo {
   "/admin/api-tokens": typeof AdminApiTokensRoute;
   "/admin/audit": typeof AdminAuditRoute;
   "/admin/colours": typeof AdminColoursRoute;
+  "/admin/knowledge-container": typeof AdminKnowledgeContainerRoute;
   "/admin/local-accounts": typeof AdminLocalAccountsRoute;
   "/admin/mail": typeof AdminMailRoute;
   "/admin/mirror": typeof AdminMirrorRoute;
@@ -588,6 +596,7 @@ export interface FileRoutesById {
   "/admin/api-tokens": typeof AdminApiTokensRoute;
   "/admin/audit": typeof AdminAuditRoute;
   "/admin/colours": typeof AdminColoursRoute;
+  "/admin/knowledge-container": typeof AdminKnowledgeContainerRoute;
   "/admin/local-accounts": typeof AdminLocalAccountsRoute;
   "/admin/mail": typeof AdminMailRoute;
   "/admin/mirror": typeof AdminMirrorRoute;
@@ -662,6 +671,7 @@ export interface FileRouteTypes {
     | "/admin/api-tokens"
     | "/admin/audit"
     | "/admin/colours"
+    | "/admin/knowledge-container"
     | "/admin/local-accounts"
     | "/admin/mail"
     | "/admin/mirror"
@@ -731,6 +741,7 @@ export interface FileRouteTypes {
     | "/admin/api-tokens"
     | "/admin/audit"
     | "/admin/colours"
+    | "/admin/knowledge-container"
     | "/admin/local-accounts"
     | "/admin/mail"
     | "/admin/mirror"
@@ -801,6 +812,7 @@ export interface FileRouteTypes {
     | "/admin/api-tokens"
     | "/admin/audit"
     | "/admin/colours"
+    | "/admin/knowledge-container"
     | "/admin/local-accounts"
     | "/admin/mail"
     | "/admin/mirror"
@@ -970,6 +982,13 @@ declare module "@tanstack/react-router" {
       path: "/colours";
       fullPath: "/admin/colours";
       preLoaderRoute: typeof AdminColoursRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/knowledge-container": {
+      id: "/admin/knowledge-container";
+      path: "/knowledge-container";
+      fullPath: "/admin/knowledge-container";
+      preLoaderRoute: typeof AdminKnowledgeContainerRouteImport;
       parentRoute: typeof AdminRoute;
     };
     "/admin/local-accounts": {
@@ -1389,6 +1408,7 @@ interface AdminRouteChildren {
   AdminApiTokensRoute: typeof AdminApiTokensRoute;
   AdminAuditRoute: typeof AdminAuditRoute;
   AdminColoursRoute: typeof AdminColoursRoute;
+  AdminKnowledgeContainerRoute: typeof AdminKnowledgeContainerRoute;
   AdminLocalAccountsRoute: typeof AdminLocalAccountsRoute;
   AdminMailRoute: typeof AdminMailRoute;
   AdminMirrorRoute: typeof AdminMirrorRoute;
@@ -1406,6 +1426,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminApiTokensRoute: AdminApiTokensRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminColoursRoute: AdminColoursRoute,
+  AdminKnowledgeContainerRoute: AdminKnowledgeContainerRoute,
   AdminLocalAccountsRoute: AdminLocalAccountsRoute,
   AdminMailRoute: AdminMailRoute,
   AdminMirrorRoute: AdminMirrorRoute,

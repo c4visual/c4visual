@@ -149,7 +149,7 @@ Read the note before changing what its line names.
 - [Account: API tokens](notes/account-api-tokens.md).
 - [Administration: AI assistant](notes/administration-ai-assistant.md).
 - [Interview project briefing (ADR-0017)](notes/interview-project-briefing.md): the Projektbriefing panels or their audit and notice texts.
-- [Administration: Spiegelung](notes/administration-spiegelung.md).
+- [Spiegelung, Wissens-Container](notes/administration-spiegelung.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): their pages.
 - [Scenarios and snapshots](notes/scenarios-and-snapshots.md): the ref switcher or scenario dialogs.
 - [Scenario diff view](notes/scenario-diff-view.md): comparison, the change overlay or ghosts.
