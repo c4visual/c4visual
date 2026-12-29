@@ -803,6 +803,27 @@ test("a word blackened or wiped out in the pixels of a scan does not come out of
   }
 });
 
+test("a short word below a bar that ends with it does not come out, on grey paper with nothing over it it stays", async () => {
+  // "Max" is 16 points wide; what a scanner has recognised stands a point beside its place.
+  const scan = async (paper: number, bar: readonly [number, number, number] | undefined) => {
+    const pixels = Buffer.from(PAPER.map((dot) => (dot === 40 ? 40 : paper)));
+    const [from, to, colour] = bar ?? [0, 0, 0];
+    for (let y = 58; y < 73; y++) pixels.fill(colour, 200 * y + from, 200 * y + to);
+    const draw = `q 200 0 0 200 0 0 cm /A Do Q 3 Tr ${line("Protokoll der Sitzung vom Montag", 10, 170, 8)}${line("Max", 41.2, 130, 8)}`;
+    const { pages } = await read([draw], {
+      objects: [image(200, 200, pixels, "/ColorSpace /DeviceGray")],
+      resources: "/XObject << /A 5 0 R >>",
+    });
+    return pages[0]?.text;
+  };
+  for (const colour of [255, 200, 120, 0]) {
+    const text = await scan(200, [40, 52, colour]);
+    expect(text).toContain("Protokoll der Sitzung vom Montag");
+    expect(text).not.toContain("Max");
+  }
+  for (const paper of [255, 200, 150]) expect(await scan(paper, undefined)).toContain("Max");
+});
+
 test("a picture of one colour over a scanned page is a cover, not another scan", async () => {
   const { pages, pictures } = await read(
     [`q 200 0 0 200 0 0 cm /A Do Q ${RECOGNISED} q 200 0 0 200 0 0 cm /B Do Q`],
