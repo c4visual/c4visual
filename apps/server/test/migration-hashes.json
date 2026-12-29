@@ -326,5 +326,9 @@
   "0081_search_vectors": {
     "sha256": "9ae4453e37d437819a867aa5f31d322a0b0d8b14fbc24fb19a11c5d2e506783e",
     "when": 1798494978378
+  },
+  "0082_knowledge_files": {
+    "sha256": "f0fc35961dce52b14e51015ea0f5fc5422ae7ce5483379470408985eabe8b836",
+    "when": 1798503793991
   }
 }

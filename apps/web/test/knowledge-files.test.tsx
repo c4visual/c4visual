@@ -1,0 +1,330 @@
+// The files of one upload on the card of their source (#661): choosing them with both answers, what became of each, and the decision.
+import type {
+  KnowledgeFile,
+  KnowledgeFilesResponse,
+  KnowledgeOpenState,
+  KnowledgeSource,
+} from "@c4visual/api-contract";
+import { type CompileResult, compile } from "@c4visual/engine";
+import { screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, expect, test } from "vitest";
+import { type ApiRequest, json, REFS, renderApp, session } from "./helpers";
+import { queriesSettled } from "./settle";
+
+const STATE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
+const PLACE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0003";
+const PAGE = "ab".repeat(16);
+const AT = "2026-11-03T08:00:00.000Z";
+const FILES = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  ["catalog/catalog.c4v", 'company muster "Muster" {}\nsystem erp "ERP" { category erp }\n'],
+]);
+let result: CompileResult;
+beforeAll(async () => {
+  result = await compile(FILES);
+});
+
+/** Each test has a source of its own: the queue of this page outlives it. */
+let sources = 0;
+const nextId = () => `0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5b${String(++sources).padStart(4, "0")}`;
+
+const file = (name: string, over: Partial<KnowledgeFile> = {}): KnowledgeFile => ({
+  ...{ id: `0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5c${name.length.toString(16).padStart(4, "0")}`, name },
+  ...{
+    bytes: 5,
+    title: name.replace(".pdf", ""),
+    version: null,
+    edition: null,
+    status: "read",
+    reason: null,
+  },
+  ...{ pictures: true, restricted: false, copyConfirmed: false, pages: 240, textless: 0 },
+  ...{ tables: 0, pictureCount: 0, lost: [], page: PAGE },
+  ...over,
+});
+const waiting: Partial<KnowledgeFile> = { status: "waiting", pages: 0, page: null, reason: null };
+
+async function open(
+  files: readonly KnowledgeFile[] | null,
+  options: {
+    readonly confirmed?: KnowledgeFilesResponse["confirmed"];
+    readonly container?: boolean;
+    readonly fallingAway?: string[];
+    readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
+    readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
+  } = {},
+) {
+  const id = nextId();
+  const list = `/api/v1/knowledge/sources/${id}`;
+  const asked: ApiRequest[] = [];
+  let there = files === null ? null : files.map((one) => ({ ...one }));
+  const answers = {
+    ...({ basis: "contract", text: "Wartungsvertrag 12", ai: false } as const),
+    rightsHolder: "Beispiel ERP AG",
+  };
+  const prepared: KnowledgeOpenState = {
+    ...{ id: STATE, status: "filling", reason: null, preparedBy: "Eva Beispiel" },
+    ...{ preparedKind: "person", since: AT, changedAt: AT, visible: true },
+  };
+  const source = (): KnowledgeSource => ({
+    ...{ id, element: "element:erp", name: "Handbücher", ai: false },
+    details: {
+      ...{ kind: "files", publisher: "vendor", version: null, language: null, licence: null },
+      ...{ rightsHolder: null, responsible: null, ended: false, outdatedMonths: 12 },
+      live:
+        options.confirmed == null
+          ? null
+          : { state: STATE, pages: 3, since: AT, incomplete: false, dictionary: null },
+      maintenance: {
+        basis: { basis: "licence", text: "CC BY 4.0", by: "Eva Beispiel", at: AT },
+        aiAnswer: { by: "Eva Beispiel", at: AT },
+        open: there === null ? null : prepared,
+        failed: null,
+      },
+    },
+  });
+  const listed = (): KnowledgeFilesResponse => ({
+    open:
+      there === null
+        ? null
+        : {
+            ...{ state: STATE, changedAt: AT, live: null, answers, files: there },
+            fallingAway: options.fallingAway ?? [],
+            counts:
+              options.counts === undefined
+                ? { added: 241, changed: 0, same: 0, gone: 0 }
+                : options.counts,
+          },
+    confirmed: options.confirmed ?? null,
+    limits: { files: 200, bytes: 100 * 2 ** 20 },
+  });
+  const app = await renderApp({
+    url: "/r/main/e/element%3Aerp",
+    session: session({ role: "expert" }),
+    refs: REFS,
+    workspace: { result, files: FILES, commit: "2".repeat(40) },
+    routes: (request) => {
+      if (!request.url.startsWith("/api/v1/knowledge")) return undefined;
+      if (request.method !== "GET") asked.push(request);
+      const answer = options.answer?.(request, there ?? []);
+      if (answer !== undefined) return answer;
+      if (request.url === `${list}/files`) {
+        if (request.method === "POST")
+          there = (request.body as { files: { name: string }[] }).files.map(({ name }) =>
+            file(name, waiting),
+          );
+        return json(request.method === "POST" ? 201 : 200, listed());
+      }
+      if (request.url.includes("?"))
+        return json(200, { sources: [source()], container: options.container ?? true });
+      if (request.url === `${list}/state`)
+        return json(200, {
+          ...{ ...prepared, pages: 241, live: null, dictionary: null },
+          report: {
+            ...{ added: 241, changed: 0, same: 0, gone: 0, removed: 0, samePlace: 0 },
+            ...{ lost: {}, unread: {}, unreadExamples: [], samePlaces: [] },
+          },
+        });
+      return undefined;
+    },
+  });
+  await queriesSettled(app.queryClient);
+  const region = await screen.findByRole("region", { name: "Wissensquellen" });
+  const row = (name: string) =>
+    within(within(region).getByText(name).closest("li") as HTMLLIElement);
+  return { ...app, list, asked, region, row };
+}
+
+const pdf = (name: string) => new File(["%PDF-"], name, { type: "application/pdf" });
+
+test("files are chosen with both answers, and go one after the other", async () => {
+  const world = await open(null, {
+    answer: ({ method, url }, files) => {
+      if (method === "POST" && url.endsWith("/place")) return json(201, { place: PLACE });
+      if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+      const next = files.find(({ status }) => status === "waiting");
+      Object.assign(next as object, { status: "read", pages: 2 });
+      return json(200, { job: STATE, lost: false });
+    },
+  });
+  const { user, region, list, asked } = world;
+  await user.click(await within(region).findByRole("button", { name: "Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Dateien einbringen" }));
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
+  await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
+  await user.upload(dialog.getByLabelText("PDF-Dateien wählen"), [
+    pdf("kurz.pdf"),
+    pdf("lang24.pdf"),
+  ]);
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  await waitFor(() => expect(asked).toHaveLength(5));
+  expect(asked.map(({ method, url }) => `${method} ${url.replace(list, "")}`)).toEqual([
+    "POST /files",
+    `POST /files/${file("kurz.pdf").id}/place`,
+    `PUT /api/v1/knowledge/uploads/${PLACE}`,
+    `POST /files/${file("lang24.pdf").id}/place`,
+    `PUT /api/v1/knowledge/uploads/${PLACE}`,
+  ]);
+  expect(asked[0]?.body).toMatchObject({
+    ...{ basis: "licence", text: "CC BY 4.0", ai: false, rightsHolder: "Beispiel AG" },
+    files: [{ name: "kurz.pdf", title: "kurz", pictures: true, version: null, edition: null }, {}],
+  });
+  expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
+});
+
+test("two files of one name are refused before anything is sent", async () => {
+  const { user, region, asked } = await open(null);
+  await user.click(await within(region).findByRole("button", { name: "Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.upload(dialog.getByLabelText("PDF-Dateien wählen"), [pdf("a.pdf"), pdf("a.pdf")]);
+  expect(dialog.getByText(/Zwei Dateien haben denselben Namen/)).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  expect(asked).toEqual([]);
+});
+
+test("each file says what was read, what is missing and why it was not", async () => {
+  const { row } = await open([
+    file("handbuch.pdf", {
+      ...{ version: "24.1", edition: "2024-03-01", textless: 12, tables: 1, pictureCount: 30 },
+      lost: [
+        { code: "scanned", count: 12 },
+        { code: "table-printed", count: 3 },
+      ],
+    }),
+    file("scan.pdf", { status: "no-text", pages: 2, textless: 2 }),
+    file("kaputt.pdf", { status: "failed", reason: "damaged", pages: 0, page: null }),
+    file("spaeter.pdf", waiting),
+  ]);
+  // The name brings its "von" along.
+  expect(document.body.textContent).toContain("Neue Dateien, vorbereitet von Eva Beispiel seit");
+  const text = (name: string) => row(name).getByText(name).closest("li")?.textContent;
+  expect(text("handbuch.pdf")).toContain(
+    "Titel: handbuch, Version 24.1, Ausgabe vom 01.03.2024240 Seiten, 12 von 240 Seiten sind Bilder ohne Text, 1 Tabelle, 30 Bilder",
+  );
+  expect(text("handbuch.pdf")).toContain("Anders als im Original: 3 Tabellen wie gedruckt.");
+  expect(text("scan.pdf")).toContain("Nicht als Text lesbar");
+  expect(text("scan.pdf")).toContain("Diese Datei besteht nur aus Bildern");
+  expect(text("kaputt.pdf")).toContain("Nicht gelesenDie Datei ist beschädigt.");
+  // Once more it would fail once more, so another file is asked for.
+  expect(
+    row("kaputt.pdf").getByLabelText(/berichtigte Datei mit dem Namen „kaputt.pdf“/),
+  ).toBeTruthy();
+  expect(row("kaputt.pdf").queryByRole("button", { name: /noch einmal/ })).toBeNull();
+  // Its bytes were with a page that is closed by now.
+  expect(text("spaeter.pdf")).toContain("Noch nicht gesendet");
+  expect(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/)).toBeTruthy();
+});
+
+test("a PDF that forbids the copy is read after a confirmation nobody ticks beforehand", async () => {
+  const { user, row, asked } = await open(
+    [
+      file("a.pdf", {
+        status: "failed",
+        reason: "restricted",
+        restricted: true,
+        pages: 0,
+        page: null,
+      }),
+    ],
+    {
+      answer: ({ method, url }, files) => {
+        if (method === "POST" && url.endsWith("/place")) return json(201, { place: PLACE });
+        if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+        Object.assign(files[0] as object, { status: "read", reason: null, copyConfirmed: true });
+        return json(200, { job: STATE, lost: false });
+      },
+    },
+  );
+  expect(row("a.pdf").getByText("Im PDF steht: Kopieren nicht erlaubt.")).toBeTruthy();
+  await user.upload(row("a.pdf").getByLabelText(/hat „a.pdf“ nicht mehr/), pdf("anders.pdf"));
+  expect(row("a.pdf").getByText(/Diese Datei heißt anders/)).toBeTruthy();
+  await user.upload(row("a.pdf").getByLabelText(/hat „a.pdf“ nicht mehr/), pdf("a.pdf"));
+  const read = await row("a.pdf").findByRole("button", { name: "„a.pdf“ trotzdem einlesen" });
+  const tick = row("a.pdf").getByRole<HTMLInputElement>("checkbox");
+  expect([tick.checked, (read as HTMLButtonElement).disabled]).toEqual([false, true]);
+  await user.click(tick);
+  await user.click(read);
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[0]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: true });
+});
+
+test("title and edition are corrected, and a file is left out", async () => {
+  const { user, row, asked, list } = await open([file("a.pdf")], {
+    answer: ({ method }) =>
+      method === "PUT" ? json(409, { code: "conflict", message: "" }) : undefined,
+  });
+  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText("Version"), "3");
+  await user.type(dialog.getByLabelText("Tag der Ausgabe"), "2026-03-01");
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  // What was typed stays there when it was not saved.
+  expect(await dialog.findByRole("alert")).toBeTruthy();
+  expect(asked[0]).toMatchObject({
+    url: `${list}/files/${file("a.pdf").id}`,
+    body: { title: "a", version: "3", edition: "2026-03-01", leftOut: false },
+  });
+  await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" }));
+  await waitFor(() => expect(asked[1]?.body).toMatchObject({ leftOut: true }));
+});
+
+test("the decision says for which files which answers are confirmed", async () => {
+  const { user, region, asked } = await open([file("a.pdf"), file("bb.pdf", waiting)], {
+    fallingAway: ["alt.pdf", "preise.pdf"],
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
+  expect(dialog.textContent).toContain(
+    "Sie bestätigen für 1 Datei von Beispiel ERP AG: Vertrag (Wartungsvertrag 12). Auszüge an eine KI: Nein.",
+  );
+  // Nobody forgets one of forty manuals without being told.
+  expect(dialog.textContent).toContain(
+    "2 Dateien, die jetzt in Verwendung sind, fallen weg:alt.pdfpreise.pdf",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
+  await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE, changedAt: AT, live: null }));
+});
+
+test("while a file is being read nothing can be decided or changed", async () => {
+  const { region, row } = await open(
+    [file("a.pdf"), file("bb.pdf", { status: "reading", pages: 3, page: null })],
+    { counts: null },
+  );
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+  const leaveOut = row("a.pdf").getByRole<HTMLButtonElement>("button", { name: /weglassen/ });
+  expect(leaveOut.disabled).toBe(true);
+  expect(within(region).getByText(/1 von 2 Dateien sind fertig/)).toBeTruthy();
+});
+
+test("who confirmed the files in use stays to be seen", async () => {
+  const { region } = await open(null, {
+    confirmed: {
+      ...{
+        by: "Eva Beispiel",
+        at: AT,
+        answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+      },
+      files: [{ name: "a.pdf", version: "3", edition: null, copyConfirmed: true }],
+    },
+  });
+  await within(region).findByText("1 Datei, bestätigt von Eva Beispiel am 03.11.2026");
+  expect(region.textContent).toContain(
+    "a.pdf, Version 3. Im PDF steht: Kopieren nicht erlaubt. Dass das Unternehmen den Text kopieren darf, hat Eva Beispiel bestätigt.",
+  );
+});
+
+test("without the container nothing new comes in, and what is there stays to be read", async () => {
+  const { region } = await open(null, {
+    container: false,
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+      files: [{ name: "a.pdf", version: null, edition: null, copyConfirmed: false }],
+    },
+  });
+  expect(within(region).getByRole("link", { name: "Handbücher" })).toBeTruthy();
+  expect(within(region).queryByRole("button", { name: "Neue Dateien einbringen" })).toBeNull();
+  expect(region.textContent).toContain("Neuer Inhalt kommt über den Wissens-Container");
+});

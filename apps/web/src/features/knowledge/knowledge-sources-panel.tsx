@@ -28,11 +28,15 @@ import {
   DictionaryInUse,
   DictionaryUploadDialog,
 } from "./dictionary";
+import { ConfirmedFiles, FallingAway, FilesDialog, PreparedFiles, useFilesQuestion } from "./files";
 import {
+  knowledgeFilesQuery,
   knowledgeSourcesQuery,
   knowledgeStateQuery,
+  useFileQueue,
   useKnowledgeRights,
   useKnowledgeWrites,
+  useSameAge,
 } from "./knowledge-data";
 import { originalText } from "./original";
 import { siteQuery } from "./site-data";
@@ -171,9 +175,12 @@ function SourceCard(props: {
   const [asking, setAsking] = useState<{ readonly what: Question; readonly of?: string }>();
   const [bringing, setBringing] = useState(false);
   const { remove, use, refuse } = useKnowledgeWrites();
+  const queue = useFileQueue(source.id);
+  const takesFiles = details?.kind === "files" && edits && props.container;
+  const { data: uploaded } = useQuery({ ...knowledgeFilesQuery(source.id), enabled: takesFiles });
   const failed = use.isError || refuse.isError;
   /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
-  const decided = { onSettled: () => setAsking(undefined) };
+  const decided = { onSettled: () => setAsking(undefined), onSuccess: queue.end };
   const ask = (what: Question, of?: string) => {
     use.reset();
     refuse.reset();
@@ -282,6 +289,14 @@ function SourceCard(props: {
           {t(live === null ? "knowledge.dictionary.bringIn" : "knowledge.dictionary.replace")}
         </Button>
       )}
+      {takesFiles && maintenance?.open === null && uploaded !== undefined && (
+        <Button className="mt-2 min-h-9" onClick={() => setBringing(true)}>
+          {t(live === null ? "knowledge.files.bringIn" : "knowledge.files.replace")}
+        </Button>
+      )}
+      {details.kind === "files" && maintenance !== null && live !== null && (
+        <ConfirmedFiles source={source.id} />
+      )}
       {maintenance?.failed != null && maintenance.open === null && (
         <DialogNote className="mt-2">
           {t("knowledge.failed", {
@@ -349,7 +364,12 @@ function SourceCard(props: {
           busy={use.isPending || refuse.isPending}
         />
       )}
-      {bringing && <DictionaryUploadDialog source={source} onClose={() => setBringing(false)} />}
+      {bringing && details.kind === "dictionary" && (
+        <DictionaryUploadDialog source={source} onClose={() => setBringing(false)} />
+      )}
+      {bringing && details.kind === "files" && uploaded !== undefined && (
+        <FilesDialog source={source} limits={uploaded.limits} onClose={() => setBringing(false)} />
+      )}
       {asking?.what === "delete" && (
         <Confirm
           title={t("knowledge.deleteTitle", { name: source.name })}
@@ -463,6 +483,13 @@ function PreparedState(props: {
         ? t("knowledge.state.someone")
         : t("knowledge.state.person", { name: open.preparedBy });
   const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
+  const { data: uploaded } = useQuery({
+    ...knowledgeFilesQuery(source.id),
+    enabled: open.visible && source.details?.kind === "files",
+  });
+  const files = uploaded?.open ?? undefined;
+  useSameAge(source.id, open.changedAt, files?.changedAt);
+  const filesQuestion = useFilesQuestion(files);
   const done = open.status !== "filling";
   const isSite = !done && source.details?.kind === "wiki";
   const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
@@ -474,6 +501,14 @@ function PreparedState(props: {
   // Only then it is known which question comes before the use.
   const isAsked = source.details?.kind !== "wiki" || updates.data !== undefined;
   const isPaused = isSite && site.data?.progress?.status === "paused";
+  // Files are corrected until the state is used: it is ready once one is there and none is on its way.
+  const isReady =
+    done ||
+    (files !== undefined &&
+      files.counts !== null &&
+      files.changedAt === open.changedAt &&
+      files.files.some(({ status }) => status === "read" || status === "no-text"));
+  const changes = { ...state?.report, ...files?.counts };
   const number = new Intl.NumberFormat(locale);
   return (
     <div
@@ -481,10 +516,17 @@ function PreparedState(props: {
       data-knowledge-state={open.status}
     >
       <p className="m-0 font-semibold">
-        {t(isPaused ? "knowledge.state.paused" : `knowledge.state.${open.status}`, {
-          by,
-          date: formatDate(locale, open.since),
-        })}
+        {t(
+          files !== undefined
+            ? "knowledge.files.prepared"
+            : isPaused
+              ? "knowledge.state.paused"
+              : `knowledge.state.${open.status}`,
+          {
+            by,
+            date: formatDate(locale, open.since),
+          },
+        )}
       </p>
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
       {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
@@ -499,12 +541,12 @@ function PreparedState(props: {
       {state !== undefined && state.dictionary === null && (
         <p className="m-0 mt-1">
           {/* What is gone is known at the end only. */}
-          {t(done ? "knowledge.state.report" : "knowledge.state.soFar", {
+          {t(isReady ? "knowledge.state.report" : "knowledge.state.soFar", {
             count: state.pages,
             pages: number.format(state.pages),
-            added: number.format(state.report.added),
-            changed: number.format(state.report.changed),
-            gone: number.format(state.report.gone),
+            added: number.format(changes.added ?? 0),
+            changed: number.format(changes.changed ?? 0),
+            gone: number.format(changes.gone ?? 0),
           })}
           {unread > 0 &&
             ` ${t("knowledge.state.unread", { count: unread, number: number.format(unread) })}`}
@@ -514,6 +556,9 @@ function PreparedState(props: {
               number: number.format(state.report.removed),
             })}`}
         </p>
+      )}
+      {files !== undefined && edits && (
+        <PreparedFiles currentRef={currentRef} source={source.id} open={files} />
       )}
       {state !== undefined && state.report.samePlace > 0 && (
         <SamePlaces
@@ -537,7 +582,7 @@ function PreparedState(props: {
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {done && state !== undefined && isAsked && (
+          {isReady && state !== undefined && isAsked && (
             <Button className="min-h-9" onClick={() => props.onAsk("use", seen)}>
               {t("knowledge.state.use")}
             </Button>
@@ -564,12 +609,16 @@ function PreparedState(props: {
       {asking === "use" && state !== undefined && held?.for.includes("licence") !== true && (
         <Confirm
           title={t("knowledge.state.use")}
-          text={t("knowledge.state.useText", { name: source.name })}
+          text={[t("knowledge.state.useText", { name: source.name }), filesQuestion]
+            .filter((text) => text !== undefined)
+            .join(" ")}
           action={t("knowledge.state.use")}
           busy={busy}
           onConfirm={() => props.onUse(state)}
           onClose={props.onClose}
-        />
+        >
+          <FallingAway names={files?.fallingAway ?? []} />
+        </Confirm>
       )}
       {asking === "refuse" && (
         <Confirm

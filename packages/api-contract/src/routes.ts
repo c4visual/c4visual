@@ -182,6 +182,13 @@ import {
   DictionaryTableResponse,
 } from "./knowledge-dictionary";
 import {
+  ChangeKnowledgeFileRequest,
+  KnowledgeFileParams,
+  KnowledgeFilesResponse,
+  OpenKnowledgeFilesRequest,
+  PlaceKnowledgeFileRequest,
+} from "./knowledge-files";
+import {
   KnowledgeIndexResponse,
   KnowledgeSearchRequest,
   KnowledgeSearchResponse,
@@ -3125,6 +3132,53 @@ export const ROUTES = {
       "payload_too_large",
     ],
   },
+  /** The files of the prepared state, each with what was read of it, and who confirmed the ones in use. A login session only. */
+  knowledgeFiles: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/files",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams },
+    response: KnowledgeFilesResponse,
+    errors: ["not_found"],
+  },
+  /**
+   * Opens a prepared state for these files, with both answers for them; nothing is read yet. `conflict`: the source is none of files.
+   * `payload_too_large`: more files than one upload may have.
+   */
+  openKnowledgeFiles: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/files",
+    role: "expert",
+    tokenScope: "none",
+    status: 201,
+    request: { params: KnowledgeSourceParams, body: OpenKnowledgeFilesRequest },
+    response: KnowledgeFilesResponse,
+    errors: ["not_found", "conflict", "knowledge_state_open", "payload_too_large"],
+  },
+  /** A place for one of these files, as `placeDictionaryFile`. Sent again, what was read of it before goes. */
+  placeKnowledgeFile: {
+    method: "POST",
+    path: "/api/v1/knowledge/sources/:id/files/:file/place",
+    role: "expert",
+    tokenScope: "none",
+    status: 201,
+    request: { params: KnowledgeFileParams, body: PlaceKnowledgeFileRequest },
+    response: KnowledgeFilePlace,
+    errors: ["not_found", "knowledge_no_container", "knowledge_busy", "payload_too_large"],
+  },
+  /** Corrects title and edition of a file, or leaves it out. `conflict`: a file is being read. */
+  changeKnowledgeFile: {
+    method: "PUT",
+    path: "/api/v1/knowledge/sources/:id/files/:file",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeFileParams, body: ChangeKnowledgeFileRequest },
+    response: KnowledgeFilesResponse,
+    errors: ["not_found", "conflict"],
+  },
   /**
    * The bytes of one file (`application/octet-stream`), whatever it is for: it passes through the server into the knowledge container and is
    * kept nowhere. The small request before it said how long the file is and got the place, for this person and half a minute;
@@ -3138,7 +3192,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeUploadParams },
     response: KnowledgeUploadResponse,
-    errors: ["not_found", "knowledge_state_open", "knowledge_answers_missing"],
+    errors: ["not_found", "conflict", "knowledge_state_open", "knowledge_answers_missing"],
   },
   // The pictures of documents (ADR-0049 §6), stored outside git once per content.
   /**

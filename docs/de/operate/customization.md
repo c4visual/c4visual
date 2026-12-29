@@ -36,7 +36,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
-| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
+| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -187,6 +187,7 @@ Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellu
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 bis 200, Voreinstellung 100): die größte Datei, die jemand einbringen darf. Der Reverse-Proxy muss eine Anfrage
   dieser Größe durchlassen. Eine Datei wird in einem Teil des Speichers des Wissens-Containers gelesen: Erhöhen Sie bei Dateien über 100 MB auch
   `C4V_KNOWLEDGE_MEMORY`.
+- `C4V_KNOWLEDGE_FILES_MAX` (1 bis 1000, Voreinstellung 200): wie viele Dateien jemand auf einmal einbringen darf. Sie werden nacheinander gelesen.
 - `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 bis 250, Voreinstellung 100) und `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 bis 3000000, Voreinstellung 1000000): die Datei mit
   [allen Tabellen und Spalten eines Systems](../model/import.md#alle-tabellen-und-spalten-eines-systems) und was sie enthalten darf. Eine Liste mit mehr Spalten
   wird als Ganzes abgewiesen. Ihre Tabellen zählen zu keiner der Grenzen oben. Der Reverse-Proxy muss die Datei durchlassen; mit gzip gepackt ist sie viel kleiner. Eine
@@ -194,6 +195,12 @@ Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellu
 - Ist eine der ersten vier erreicht, endet das Lesen, und ein Experte entscheidet, ob das Gelesene verwendet wird. Bei den beiden Grenzen für alle
   Quellen schafft es nach etwa einer Minute Platz, eine Quelle zu löschen, die niemand mehr braucht. Die Datenbank und jeder Dump wachsen
   mit den Quellen; planen Sie Speicherplatz und Sicherungen dafür ein.
+
+**Was aus einer PDF-Datei wird.** Überschriften, Listen, Tabellen und Bilder kommen aus den Angaben in der Datei, sonst aus der Anordnung des Textes. Eine Tabelle, die nicht eindeutig ist, bleibt Zeile für Zeile so stehen, wie
+sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt.
+Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
+Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
 
 ### Git-Pushs
 

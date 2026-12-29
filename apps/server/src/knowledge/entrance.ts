@@ -9,6 +9,7 @@ import {
   type KnowledgeBatchRefusal,
   type KnowledgeEndReason,
   type KnowledgeFileAnswers,
+  type KnowledgeFilesAnswers,
   type KnowledgeHold,
   type KnowledgeLost,
   type KnowledgeOpenState,
@@ -24,11 +25,14 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
+  type ConfirmedFiles,
   KNOWLEDGE_OPEN_STATUSES,
+  knowledgeConfirmations,
   knowledgePages,
   knowledgeRemovedPages,
   knowledgeSites,
   knowledgeSources,
+  knowledgeStateFiles,
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
@@ -114,7 +118,9 @@ const FAILED_THIS_TIME: ReadonlySet<KnowledgeUnread["code"]> = new Set([
 
 type LostCode = KnowledgeLost["code"];
 export type PictureAnswer =
-  { readonly hash: string } | { readonly lost: LostCode } | { readonly limit: true };
+  | { readonly hash: string }
+  | { readonly lost: LostCode }
+  | { readonly limit: "limit-all-pictures" | "limit-pictures" };
 
 export interface KnowledgeEntranceDeps {
   readonly db: Database;
@@ -126,7 +132,7 @@ export interface KnowledgeEntranceDeps {
   readonly now?: () => Date;
 }
 
-const EMPTY_REPORT: KnowledgeReport = {
+export const EMPTY_REPORT: KnowledgeReport = {
   added: 0,
   changed: 0,
   same: 0,
@@ -161,6 +167,7 @@ function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
   if (answers === null) return {};
   const isNewer = (at: Date | null) => at !== null && at > createdAt;
   return {
+    ...("rightsHolder" in answers ? { rightsHolder: answers.rightsHolder } : {}),
     ...(isNewer(source.basisAt)
       ? {}
       : {
@@ -257,7 +264,7 @@ export class KnowledgeEntrance {
     options: {
       readonly uploaded: boolean;
       /** Both questions of ADR-0053 §6, answered for these very files. Without them those of the source hold. */
-      readonly answers?: KnowledgeFileAnswers;
+      readonly answers?: KnowledgeFileAnswers | KnowledgeFilesAnswers;
     },
     within?: (tx: Database, state: string) => Promise<void>,
   ): Promise<string> {
@@ -303,9 +310,13 @@ export class KnowledgeEntrance {
 
   /**
    * Stores a picture for pages of a later batch: cleaned by the store, which gives it its address. One the store does not take is
-   * lost, and the page comes without it. `limit`: the state is full and has ended.
+   * lost, and the page comes without it. `limit`: the state is full and has ended, unless it stays open for other files.
    */
-  async addPicture(stateId: string, file: Uint8Array, ending?: Ending): Promise<PictureAnswer> {
+  async addPicture(
+    stateId: string,
+    file: Uint8Array,
+    ending?: Ending | "stays-open",
+  ): Promise<PictureAnswer> {
     const state = await this.filling(stateId);
     if (state === undefined) throw notFound();
     const by = state.preparedBy === null ? null : { userId: state.preparedBy };
@@ -330,13 +341,9 @@ export class KnowledgeEntrance {
     } catch (error) {
       const isFull = error instanceof ApiProblem && error.code === "picture_store_full";
       if (isFull || error instanceof TooManyPictures) {
-        await this.end(
-          stateId,
-          "stopped",
-          isFull ? "limit-all-pictures" : "limit-pictures",
-          ending,
-        );
-        return { limit: true };
+        const limit = isFull ? "limit-all-pictures" : "limit-pictures";
+        if (ending !== "stays-open") await this.end(stateId, "stopped", limit, ending);
+        return { limit };
       }
       if (!(error instanceof ApiProblem)) throw error;
       const lost = lostCodeOf(error);
@@ -347,14 +354,15 @@ export class KnowledgeEntrance {
 
   /**
    * Stores one batch as a whole or refuses it as a whole. The same number again answers as before and changes nothing, so a sender that
-   * did not hear the answer may send it once more. `within` runs only when the batch is stored now.
+   * did not hear the answer may send it once more. `within` runs only when the batch is stored now. `stays-open`: a limit ends the file that is read and
+   * not the state, which has others (`files.ts`).
    */
   async addBatch(
     stateId: string,
     number: number,
     input: unknown,
     within?: Within,
-    ending?: Ending,
+    ending?: Ending | "stays-open",
   ): Promise<BatchAnswer> {
     const parsed = KnowledgeBatch.safeParse(input);
     if (!parsed.success) return { refused: { code: "schema" } };
@@ -383,7 +391,7 @@ export class KnowledgeEntrance {
       else pages.push({ input, pictures: page.pictures, index });
     }
     if (before.slowPages + slow.length >= SLOW_PAGES_MAX) {
-      await this.end(stateId, "failed", "slow-pages", ending);
+      if (ending !== "stays-open") await this.end(stateId, "failed", "slow-pages", ending);
       return { refused: { code: "slow-pages" } };
     }
     if (problem !== undefined) {
@@ -402,8 +410,8 @@ export class KnowledgeEntrance {
       if (!(error instanceof Refused)) throw error;
       const { refusal } = error;
       const { code } = refusal;
-      if (code === "limit-pages" || code === "limit-text" || code === "limit-pictures")
-        await this.end(stateId, "stopped", code, ending);
+      const isLimit = code === "limit-pages" || code === "limit-text" || code === "limit-pictures";
+      if (isLimit && ending !== "stays-open") await this.end(stateId, "stopped", code, ending);
       return { refused: refusal };
     }
   }
@@ -747,7 +755,7 @@ export class KnowledgeEntrance {
     sourceId: string,
     seen: UseKnowledgeStateRequest,
   ): Promise<void> {
-    await this.db.transaction(async (tx) => {
+    const shownNoMore = await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
       if (source === undefined) throw notFound();
       // The one in use as well, always in the same order.
@@ -755,8 +763,10 @@ export class KnowledgeEntrance {
       const state = await openState(tx, sourceId);
       if (state === undefined || state.id !== seen.state) throw changed();
       if (!seesState(state, principal)) throw notFound();
+      // Files are corrected and left out until this moment, so their state is completed now.
+      const files = state.status === "filling" ? await readFiles(tx, state.id) : undefined;
       if (
-        state.status === "filling" ||
+        (state.status === "filling" && files === undefined) ||
         state.changedAt.toISOString() !== seen.changedAt ||
         source.liveState !== seen.live ||
         state.base !== source.liveState
@@ -779,13 +789,40 @@ export class KnowledgeEntrance {
             }),
       };
       requireAnswers({ ...source, ...answered });
+      const shownNoMore = files === undefined ? [] : await this.complete(tx, state);
+      if (files !== undefined && state.answers !== null && "rightsHolder" in state.answers)
+        await tx.insert(knowledgeConfirmations).values({
+          source: sourceId,
+          by: principal.userId,
+          byName: await nameOf(tx, principal.userId),
+          at: this.now(),
+          answers: state.answers,
+          files,
+        });
       await this.putInUse(tx, source, state.id, answered);
       await this.record(tx, principal, transport, "use", source);
       if (answered.basis !== undefined)
         await this.record(tx, principal, transport, "basis", source);
       if (answered.ai !== undefined)
         await this.record(tx, principal, transport, answered.ai ? "ai-yes" : "ai-no", source);
+      return shownNoMore;
     });
+    await this.dropPictures(shownNoMore);
+  }
+
+  /** Completes a state of files in the transaction that puts it into use. Answers the pictures nobody shows. */
+  private async complete(tx: Database, state: StateRow): Promise<string[]> {
+    await settle(tx, state.id);
+    const { hashes, bytes } = await dropUnshown(tx, state.id);
+    await tx
+      .update(knowledgeStates)
+      .set({
+        report: { ...state.report, ...(await this.compare(tx, state)) },
+        pictureBytes: state.pictureBytes - bytes,
+        endedAt: this.now(),
+      })
+      .where(eq(knowledgeStates.id, state.id));
+    return hashes;
   }
 
   /**
@@ -963,6 +1000,21 @@ export class KnowledgeEntrance {
 
 // ------------------------------------------------------------------------------------------------------- a batch
 
+/** The files of a state that may be used: one at least is there, and none is being read. */
+async function readFiles(tx: Database, state: string): Promise<ConfirmedFiles | undefined> {
+  const rows = await tx
+    .select()
+    .from(knowledgeStateFiles)
+    .where(eq(knowledgeStateFiles.state, state))
+    .orderBy(knowledgeStateFiles.position);
+  const read = rows.filter(({ status }) => status === "read");
+  if (read.length === 0 || rows.some(({ status }) => status === "reading")) return undefined;
+  return read.map(({ name, version, edition, restricted, copyConfirmed }) => ({
+    ...{ name, version, edition },
+    copyConfirmed: restricted && copyConfirmed,
+  }));
+}
+
 /** Every short text of an entry: people read them, a token may, and each could hide something. */
 function named(entry: KnowledgePageInput | KnowledgeStay | KnowledgeUnread): string[] {
   const page = "title" in entry ? entry : "page" in entry ? entry.page : undefined;
@@ -1015,14 +1067,8 @@ export function pageRow(
   const { reference, pageId, title, text, original, version, date, revision } = input;
   const lost = [...input.lost].sort((a, b) => (a.code < b.code ? -1 : 1));
   const content = {
-    title,
-    text,
-    original,
-    version: version ?? null,
-    date: date ?? null,
-    revision: revision ?? null,
-    lost,
-    unread,
+    ...{ title, text, original, lost, unread },
+    ...{ version: version ?? null, date: date ?? null, revision: revision ?? null },
   };
   return {
     ...content,
@@ -1033,8 +1079,21 @@ export function pageRow(
     contentHash: contentHashOf(text),
     bytes: Buffer.byteLength(text),
     pictures: [...shown],
-    fingerprint: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+    fingerprint: fingerprintOf(content),
   };
+}
+
+type PageContent = Pick<
+  typeof knowledgePages.$inferSelect,
+  "title" | "text" | "original" | "version" | "date" | "revision" | "lost" | "unread"
+>;
+
+/** What tells whether a page has changed in anything. */
+export function fingerprintOf(page: PageContent): string {
+  // In this order for good: it is compared with what is stored.
+  const { title, text, original, version, date, revision, lost, unread } = page;
+  const content = { title, text, original, version, date, revision, lost, unread };
+  return createHash("sha256").update(JSON.stringify(content)).digest("hex");
 }
 
 /** Adds pictures of the state in use to the new one and answers the bytes they add. */

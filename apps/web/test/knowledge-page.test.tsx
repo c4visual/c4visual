@@ -302,6 +302,49 @@ test("a scan says that it is only a picture, and a page that was not read says w
   );
 });
 
+test("text a scanner has recognised is not called missing, but uncertain", async () => {
+  const api = server({
+    source: source({ kind: "files" }),
+    pages: [
+      page("a", {
+        original: { kind: "file", file: "archiv.pdf", page: 1 },
+        text: "Meldung DMS-4711",
+        lost: [
+          { code: "scanned", count: 1 },
+          { code: "recognised-text", count: 1 },
+          { code: "table-printed", count: 2 },
+        ],
+      }),
+    ],
+    levels: { top: [[row("a")]] },
+  });
+  await open(api);
+  expect(article().textContent).toContain(
+    "automatisch erkannt: Buchstaben und Zahlen können falsch sein",
+  );
+  expect(article().textContent).not.toContain("ein Bild ohne Text");
+  expect(document.body.textContent).toContain("2 Tabellen wie gedruckt");
+});
+
+test("a page whose order is uncertain says so above its text, and where to look", async () => {
+  const api = server({
+    source: source({ kind: "files" }),
+    pages: [
+      page("a", {
+        original: { kind: "file", file: "stoerungen.pdf", page: 4 },
+        text: "Pumpe steht",
+        lost: [{ code: "layout-doubtful", count: 1 }],
+      }),
+    ],
+    levels: { top: [[row("a")]] },
+  });
+  await open(api);
+  expect(article().textContent).toContain(
+    "Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: stoerungen.pdf, Seite 4.",
+  );
+  expect(document.body.textContent).not.toContain("Anders als im Original");
+});
+
 test("the tree opens down to the page, loads a level when it is opened, and more pages on request", async () => {
   const above = [{ key: key("a"), title: "Page a" }];
   const api = server({

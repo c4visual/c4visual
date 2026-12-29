@@ -613,12 +613,28 @@ export {
   DictionaryTableResponse,
   DictionaryUnread,
 } from "./knowledge-dictionary";
+export {
+  ChangeKnowledgeFileRequest,
+  KNOWLEDGE_FILE_REASONS,
+  KNOWLEDGE_FILE_STATUSES,
+  KNOWLEDGE_FILES_MAX,
+  KnowledgeConfirmation,
+  KnowledgeFile,
+  KnowledgeFileParams,
+  KnowledgeFileReason,
+  KnowledgeFilesAnswers,
+  KnowledgeFilesResponse,
+  OpenKnowledgeFilesRequest,
+  PlaceKnowledgeFileRequest,
+} from "./knowledge-files";
 export { type KnowledgeHost, knowledgeHostOf, readKnowledgeHosts } from "./knowledge-hosts";
 export {
   EndJobRequest,
   FileJobParameters,
   KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_FAILURES,
+  KNOWLEDGE_FILE_PAGES,
+  KNOWLEDGE_FILE_PROBLEMS,
   KNOWLEDGE_FILE_READERS,
   KNOWLEDGE_JOB_KINDS,
   KNOWLEDGE_JOBS_PATHS,
@@ -638,6 +654,8 @@ export {
   KnowledgePictureAnswer,
   KnowledgeRefusal,
   KnowledgeVersion,
+  PdfBatch,
+  PdfPage,
   ProbeBatch,
   SelfTestBatch,
   SelfTestParameters,

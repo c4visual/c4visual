@@ -630,9 +630,13 @@ function Lost({ lost }: { readonly lost: readonly KnowledgeLost[] }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const number = new Intl.NumberFormat(locale);
-  const parts = lost.map(({ code, count }) =>
-    t(`knowledge.page.lost.${code}`, { count, number: number.format(count) }),
-  );
+  // An uncertain order has a sentence of its own above the text.
+  const parts = lost
+    .filter(({ code }) => code !== "layout-doubtful")
+    .map(({ code, count }) =>
+      t(`knowledge.page.lost.${code}`, { count, number: number.format(count) }),
+    );
+  if (parts.length === 0) return null;
   return <> {t("knowledge.page.lostList", { parts: parts.join(", ") })}</>;
 }
 
@@ -667,7 +671,9 @@ function PageText(props: {
     },
     [links, currentRef, reading],
   );
-  const isScan = page.lost.some(({ code }) => code === "scanned");
+  const isLost = (code: KnowledgeLost["code"]) => page.lost.some((one) => one.code === code);
+  // What a scanner has read itself is found by the search, but not certain.
+  const scan = isLost("recognised-text") ? "recognised" : isLost("scanned") ? "scan" : undefined;
   if (page.unread !== null)
     return (
       <p className="m-0 text-sm">
@@ -677,7 +683,12 @@ function PageText(props: {
     );
   return (
     <>
-      {isScan && <p className="m-0 mb-4 text-sm">{t("knowledge.page.scan")}</p>}
+      {scan !== undefined && <p className="m-0 mb-4 text-sm">{t(`knowledge.page.${scan}`)}</p>}
+      {isLost("layout-doubtful") && (
+        <p className="m-0 mb-4 text-sm">
+          {t("knowledge.page.doubtful", { place: originalText(t, page.original) })}
+        </p>
+      )}
       {page.text.trim() === "" ? (
         <p className="m-0 text-sm text-text-muted">{t("knowledge.page.noText")}</p>
       ) : (

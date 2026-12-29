@@ -1,0 +1,78 @@
+# PDF files (#661)
+
+`readPdf(file, options)` (`src/pdf/`, entry `@c4visual/import/pdf`) reads a PDF file from outside page by page into the closed Markdown subset, with its
+pictures and with what is lost. It stands on `unpdf` (pdf.js without a native part), chosen in #658, which gives letters with positions and no
+more. **The file is hostile: call this only in a process that can be ended** (`apps/knowledge/src/reading/`).
+
+| File | Does |
+|---|---|
+| `open.ts` | Tells by the content whether it is a PDF file; refuses a damaged, encrypted, too long one, and one that forbids copying its text until a person has confirmed the right to do so |
+| `drawing.ts` | One pass over what the page draws: each piece of text with its place, colour and tag, pictures, lines, curves |
+| `covers.ts` | What lies over a letter or over the picture of the page: whether a person can still see it |
+| `shape.ts` | Filled paths and clips as they are, holes and round corners included, not only the box around them |
+| `blocks.ts` | Pieces to words and lines; a cut word becomes whole, the hyphen of a code stays |
+| `tags.ts` | Headings, lists and tables as the file itself names them |
+| `layout.ts` | The same from positions, for files without tags: columns, what may be a table, paragraphs |
+| `grid.ts` | Tables without tags, only those whose every cell drawn lines close; whether a first row is written as a head |
+| `cells.ts` | The texts of a line, cut at its gaps |
+| `pictures.ts` | A part of a page as PNG, put together from everything drawn there |
+| `write.ts` | Blocks to Markdown, by the writer of the Word files |
+| `read.ts` | `readPdf`: titles and chapters, repeated headers, scans, what is lost |
+
+- **Tags first.** They count where they know nine tenths of the page's text and name a heading or a table; what they leave out comes behind. A tag's text is read in
+  the order the file writes it, because it may go on in the next column. Only the boxes of a slide are put in order when the file names them backwards (`inReadingOrder`). What the file calls decoration is left out at the edges only.
+- **Where the page can be read in two ways, it says so** (`isDoubtful`, counted as `layout-doubtful`), and what belongs together in a line stays in it. This comes before every rule below: a shape nobody thought of has to end as printed lines or with the
+  mark, never as something certain. The measure is `wrong` without a mark, which has to be 0.
+- **A value never stands beside a name it does not belong to.** The burden of proof is on the table: one doubt anywhere, and all of its lines stay as they are printed, in a block of
+  code with each text at its own place, so that a missing value leaves a gap; they count as `table-printed`. With tags, which do not name merged cells, each text has to
+  stand above or below the others of its column (`placedIn`, `isInPlace`). Without tags there is one way (`gridsOf`): **drawn lines close every cell on all four sides**, no cell
+  spans rows or columns, and each holds one line, or several whose words prove that they go on (`isOneText`: a hyphen between small letters, "und"; a comma, a small first letter or a name like "Pumpe A" proves nothing).
+  Lines around a group of rows look like those around one, and a missing value leaves no trace. Everything else is printed. Four reviews found a new way each time in which a table
+  without such lines came out wrong; whoever wants more tables back has to bring a proof, not another case.
+- **Two columns below one head stay two**, with tags only (`partsBelowHead`), the second one with "(2)" behind the head: "yes" on the left and "no" on the right would both be an x. Browsers do not tag an empty cell, so tags do not tell. Counts as doubtful. A text over both ("entfällt") is a cell over two columns: printed. Without tags, and where the lines close the cells, such a column is a doubt as well (`partsOf`).
+- **A head is one only when the file writes it so** (`isProven`: bold, larger, another colour or ground, for all of it). Else a table closed by lines gets an empty head, and one without is printed.
+  Whether an embedded font is bold says its name alone, and pdf.js hands that out only with `fontExtraProperties`.
+- **A gap without a sign for a space** is told apart from a space by whether the file writes such signs at all (`Run.signed`): most do, TeX and Ghostscript do not. Several spaces in a row are a gap.
+- Loosen none of this without the random tables of `examples/knowledge-material/measure/random-tables.ts`: they found what no written sample had shown. A small fixed set is
+  `test/pdf-random-tables.test.ts`. And read the results as well: `sheets-plain.pdf` was wrong when both said nothing.
+- **A cell over several rows or columns is repeated only when tags and drawn lines say the same** (`mergedTable`), with tags only: the tags do not name such a cell, and an empty one looks the same. Both have to agree about every cell of the table: as many
+  rows, each text alone in one cell, each cell in the row where it begins, not a piece of a line inside a wide one, and none of those empty. One difference anywhere, and the table is printed; so is one whose lines go around groups of rows. A printed table stays printed: the page is not read again without its tags, where it would look more certain.
+- **A table that goes on on the next page keeps its head,** which the file calls decoration there (`headAbove`). A table inside a cell comes as its text, row by row,
+  and counts as `table-simplified`.
+- **A raised or lowered figure stays one** (`withScripts`): 10⁵ is not 105, and the sign of a footnote is no digit.
+- **Texts beside each other never become one sentence,** and two sides are read one after the other only when both are running text (`areRunningText`): most lines fill their column, none
+  begins with a bullet or a number, both are equally wide, and nothing speaks for rows. In a list of faults and remedies, read column by column, a remedy stands beside the wrong fault.
+  Everything else stays in its lines from edge to edge and gets the mark.
+  `gutter` and `areColumns` find where they may part, for each part of the page anew (`sectionsOf`). What goes across them ends the columns above it.
+- **Text nobody sees is left out and counted:** drawn as invisible, hardly different from its ground, beside the page or cut away, too small or
+  squeezed, on a layer that is off, a sign of a font that stands for a whole sentence, and below something drawn later. **For that the burden of proof is on the letter** (`covers.ts`): it counts as
+  seen only when nothing drawn later touches it, but for a closed list of what leaves it readable: something that lets more than half of the light through (several of them add up), a light
+  colour that is multiplied (a text marker), a thin line that touches less than a fifth of the letter, and other letters of an ordinary font beside it. Whatever else is there hides with its box, the width of a stroke included: curves,
+  gradients, patterns, stencils, pictures, notes without an appearance of their own. When one letter of a word is covered, the whole word is left out. A page with more shapes than can be worked out in time hides more, never less.
+  **Not known:** a soft mask of the graphics state, and a font that calls its signs by other letters than it draws.
+- **What is covered comes out neither as text nor in a picture.** Whatever is drawn over a picture and is not on that list is painted onto it (`bars`), and a slanted edge cuts it. A weak coat is painted as weak as it is, so that several of them hide in the picture what they hide on the page. A picture is the scan of a page only when it covers most of it, or is a strip of
+  such a one, and has more than one colour; any other one laid over it is a cover. Text is a scanner's (`recognised`) only when it is drawn as invisible, lies wholly on the scan, and nothing touches it; text drawn as usual below a photo is covered.
+  Where the scan itself shows one colour below two thirds of a word, or for longer than a letter is wide (`isBlank`), somebody has blackened or wiped it out there and left the old text: the word is left out and counted.
+- **A scanned page** (pictures over more than half of it, fewer than 20 letters) comes as one picture with at most 150 dots per inch. What a scanner has recognised
+  comes behind it as plain paragraphs in its own order and counts as `recognised-text`.
+- **Repeated headers** are texts at the edge that stand at the same place on most of the four pages before and behind; a number in them counts as the same when it
+  grows with the pages. Whatever else stands on that line stays. A header stands clearly apart from the text (`apartFromText`): the rows of a table at the edge of the
+  page do not, and a head that does is told by its columns (`isLikeHead`) or by the lines around it. A line that stands as far from the next one as rows do, with two texts above or below theirs, is a row and stays (`rowsAtEdge`). What tags name is never a header.
+- **Memory does not grow with the pages:** at most nine are held, without their pixels. The sizes that make a heading come from forty pages spread over the file.
+- **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
+
+Measured on 2026-12-29, after the sixth review. **Random files with a known truth** (`random-tables.ts`, and the generators of the reviewer), about 10,000: tables with tags and without, pages in columns, lists of faults,
+lists of parts over several pages. None is wrong without a mark. **Hidden text:** 294 files with something drawn over a name; a second reader (MuPDF) says that nobody sees it in 291 of them, and in none of these it comes out, neither as text nor in the picture. On 379 pages of
+manuals and samples no visible letter is lost for it. In 300 scans made from pages of the MES manual, with noise, one bit or grey paper and the recognised text slightly out of place, none of about 600 words blackened or wiped out in the picture comes out, and fewer than one visible word in a hundred is lost. **What it costs:** of 900 random tables without tags 45 come as tables, of 800 with them 471; the rest is printed. Of invented pages in two columns with many short paragraphs and headings somewhat more than half stay in their lines, with the mark.
+None of the 20 pages of the MES manuals and of 2,260 pages of the large ones has the mark, of the 99 pages of the other samples 14, all of them in two columns. In 3,000 more tagged tables with merged cells no value stands in a wrong row or column, and of 1,600 of them every cell was compared: the 793 with lines around every cell came as they were written; a cell that the end of a page cuts goes on there as a row of its own.
+On the 33 files of #658's second and third set 40 of 165 rows are tables, none wrong: most of their heads are not written as heads.
+Before the fourth review a container with 1 GB and 2 processors read 2,000 pages in 17 s with a peak of 312 MB; 260 pages with a large picture each (90 MB) took 54 s and 290 MB. The rules of the fourth review add nothing to the first on the machine they were written on, and a fifth to the second.
+On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
+Files made with python-pptx, openpyxl and by hand, turned into PDF by LibreOffice, came right with tags and without: a Word file (merged and nested tables, a table
+over three pages, footnotes, a text box, two columns), slides (boxes drawn in an odd order, lists beside each other, a table, notes below the slide), sheets
+(a table over pages, numbers on the right: printed, not a table). **A sheet split over the width of two pages stays split:** the second page has values without the names of
+their rows. **Not tried:** files saved by Microsoft Office itself, scans stored as JBIG2 or JPEG 2000. **Known and left:** a name painted over in the pixels in yellow or dark blue, blurred or pixelated, still comes out of the old recognised text; a drawn table wider than the page loses its last column to a sentence behind it, without a mark (1 of 580);
+a list of three or four rows of long texts in two equally wide columns, without lines and with its texts in the middle or at the bottom of their cells, is read column by column without a mark (4 of 300 made for it);
+two cells whose gap is no wider than a space become one sentence; a table drawn as
+turned text on a page that is not turned comes as loose paragraphs; a text struck through is left out or stays, by where the line falls; a missing page object ends the whole file with `error`; the
+number of pages is what the file says; the accents of TeX stay beside their letters.

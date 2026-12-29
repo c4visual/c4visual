@@ -113,6 +113,9 @@ test("the image's notices and list of components cover all programs, and nothing
   const notices = readFileSync(join(inject("dist"), "THIRD-PARTY-NOTICES.txt"), "utf8");
   expect(notices).toContain("knowledge.mjs, reader.mjs and model.mjs");
   expect(notices).toMatch(/^ {2}zod \d/m);
+  // Only the reading process has it, with the code it has bundled itself.
+  expect(notices).toMatch(/^ {2}unpdf \d/m);
+  expect(notices).toContain("dist/licenses/LICENSE_PDFJS");
   expect(notices).toMatch(/^ {2}onnxruntime-node 1\.31\.1 \(MIT; libonnxruntime.*MPL-2\.0\)$/m);
   expect(notices).toMatch(/^ {2}@huggingface\/tokenizers \d/m);
   // The two that only its installation needs are not in the image.
@@ -121,6 +124,6 @@ test("the image's notices and list of components cover all programs, and nothing
     readFileSync(join(inject("dist"), "c4visual-knowledge.cdx.json"), "utf8"),
   ) as { components: { name: string }[] };
   expect(components.map(({ name }) => name)).toEqual(
-    expect.arrayContaining(["Snowflake/snowflake-arctic-embed-m-v2.0", "eigen", "zod"]),
+    expect.arrayContaining(["Snowflake/snowflake-arctic-embed-m-v2.0", "eigen", "unpdf", "zod"]),
   );
 });

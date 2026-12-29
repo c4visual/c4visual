@@ -56,7 +56,7 @@ async function world() {
   const jobs = new KnowledgeJobs({
     db,
     log: { info() {}, warn() {}, error() {} },
-    handlers: knowledgeJobHandlers(db, entrance),
+    handlers: knowledgeJobHandlers(db, entrance, undefined as never),
   });
   await jobs.watch();
   const sites = new KnowledgeSites({

@@ -24,7 +24,7 @@ export const KNOWLEDGE_BATCH_LIMITS = {
 } as const;
 
 /** One line of text without control characters and half characters, which no database takes. */
-const line = (max: number) =>
+export const line = (max: number) =>
   z
     .string()
     .min(1)
@@ -59,17 +59,27 @@ export type KnowledgeOriginal = z.infer<typeof KnowledgeOriginal>;
 /** What the original has and the page does not, or has only in a simpler form. New readers add codes. */
 export const KNOWLEDGE_LOST_CODES = [
   "table-simplified",
+  /** A table whose cells were not certain: its lines stand there as they are printed. */
+  "table-printed",
+  /** The page can be read in another way, too: whoever reads its text, a person or an AI, has to look at the original. */
+  "layout-doubtful",
   "chart",
   "drawing",
   "formula",
   "embedded-file",
   "unseen-text",
   "scanned",
+  /** The text of a scanned page as a scanner has recognised it: letters and numbers may be wrong. */
+  "recognised-text",
+  /** The file does not say which letter is which. */
+  "unreadable-text",
   "strikethrough",
   "button",
   "link",
   "picture-type",
   "picture-too-large",
+  /** It came with fewer dots than the original has. */
+  "picture-reduced",
   "picture-animated",
   "picture-unreadable",
   "picture-refused",

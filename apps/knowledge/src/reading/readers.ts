@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FileJobParameters, ProbeBatch } from "@c4visual/api-contract";
 import { readDictionary } from "./dictionary";
 import { htmlReader } from "./html-reader";
+import { readPdfFile } from "./pdf";
 
 /** The file as it comes in. A reader takes all of it, once: whole or piece by piece. One that stops earlier counts as failed. */
 export interface FileInput {
@@ -46,4 +47,5 @@ export const READERS: { readonly [Name in ReadingParameters["reader"]]: Reader<N
     await out({ bytes, sha256: hash.digest("hex") } satisfies ProbeBatch);
   },
   dictionary: readDictionary,
+  pdf: readPdfFile,
 };
