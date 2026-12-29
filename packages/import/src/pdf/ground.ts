@@ -50,6 +50,12 @@ export function standsOut(colour: number, ground: number, alpha: number): boolea
   );
 }
 
+/** How much a colour differs from its ground, 0 to 255: in the one of red, green and blue where it does most. */
+export function difference(colour: number, ground: number): number {
+  const [own, below] = [parts(colour), parts(ground)];
+  return Math.max(...own.map((part, at) => Math.abs(part - (below[at] as number))));
+}
+
 /** What is seen where a colour lets a part of its ground through. */
 function mixed(colour: number, ground: number, alpha: number): number {
   if (alpha > 1 - LIGHTEST) return colour;
@@ -63,7 +69,7 @@ function mixed(colour: number, ground: number, alpha: number): number {
 }
 
 /** A colour laid on with a marker: multiplied, or the darker one of both; `UNKNOWN` where that makes a difference. */
-function darkened(colour: number, ground: number): number {
+export function darkened(colour: number, ground: number): number {
   if (ground < 0) return UNKNOWN;
   const below = parts(ground);
   const both = parts(colour).map((part, at) => {
@@ -102,12 +108,14 @@ type Gradient = readonly [
   radiusTo: number,
 ];
 
-/** The colours of a gradient on the page; `matrix`: from its own places to those of the page. `undefined`: it is of a kind that cannot be worked out. */
-export function gradientOf(given: unknown, [a, b, c, d, e, f]: Matrix): Paint | undefined {
+/** A gradient that may be laid on the page in many places; `matrix`: from its own places to those of the page. */
+export type GradientAt = (matrix: Matrix) => Paint | undefined;
+
+/** What pdf.js hands out for a gradient, made ready once. `undefined`: it is of a kind that cannot be worked out. */
+export function gradientOf(given: unknown): GradientAt | undefined {
   if (!Array.isArray(given) || given[0] !== "RadialAxial") return undefined;
   const [, type, box, stops, from, to, radius, radiusTo] = given as unknown as Gradient;
-  const by = a * d - b * c;
-  if (Math.abs(by) < 1e-12 || stops.length === 0) return undefined;
+  if (stops.length === 0) return undefined;
   const [x0, y0] = [from[0] as number, from[1] as number];
   const [wide, high] = [(to[0] as number) - x0, (to[1] as number) - y0];
   const [grows, long] = [radiusTo - radius, wide * wide + high * high];
@@ -129,7 +137,7 @@ export function gradientOf(given: unknown, [a, b, c, d, e, f]: Matrix): Paint | 
   };
   const colours = stops.map(([at, colour]) => ({ at, colour: colourOf(colour) }));
   const nothing = { colour: WHITE, alpha: 0 };
-  return (pageX, pageY) => {
+  const colourOn = ([a, b, c, d, e, f]: Matrix, by: number, pageX: number, pageY: number) => {
     const [x, y] = [
       ((pageX - e) * d - (pageY - f) * c) / by,
       ((pageY - f) * a - (pageX - e) * b) / by,
@@ -154,6 +162,12 @@ export function gradientOf(given: unknown, [a, b, c, d, e, f]: Matrix): Paint | 
     const room = behind.at - before.at;
     const share = room > 0 ? Math.min(1, Math.max(0, (part - before.at) / room)) : 0;
     return { colour: mixedAt(before.colour, behind.colour, share), alpha: 1 };
+  };
+  return (matrix) => {
+    const by = matrix[0] * matrix[3] - matrix[1] * matrix[2];
+    // Not a number is neither smaller nor larger.
+    if (!(Math.abs(by) >= 1e-12)) return undefined;
+    return (x, y) => colourOn(matrix, by, x, y);
   };
 }
 
@@ -181,14 +195,19 @@ export class Ground {
   readonly #coats: Laid[] = [];
   #laid = 0;
   #looked = 0;
+  /** The number of the coat for places nobody can say anything about. */
+  #unknown = 0;
+  /** The rows in which any coat lies. */
+  #coated = [Infinity, -Infinity];
   #work = 0;
 
-  constructor(width: number, height: number) {
+  /** `base`: the colour of the page before anything is drawn. */
+  constructor(width: number, height: number, base = WHITE) {
     this.#cell = Math.max(width, height, 1) / CELLS;
     this.#columns = Math.max(1, Math.ceil(width / this.#cell));
     this.#rows = Math.max(1, Math.ceil(height / this.#cell));
     const cells = this.#columns * this.#rows;
-    this.#colours = new Int32Array(cells).fill(WHITE);
+    this.#colours = new Int32Array(cells).fill(base);
     this.#pictures = new Uint8Array(cells);
   }
 
@@ -210,6 +229,11 @@ export class Ground {
     const { colour, alpha } = isTooMuch ? { colour: TOO_MUCH, alpha: 1 } : coat;
     if (real !== undefined && !isTooMuch) this.#tops ??= new Int32Array(this.#colours.length);
     const lay = isTooMuch ? undefined : this.#layer(real ?? { paint: colour, alpha }, real);
+    if (lay !== undefined && real !== undefined)
+      this.#coated = [
+        Math.min(this.#coated[0] as number, bottom),
+        Math.max(this.#coated[1] as number, top - 1),
+      ];
     for (let row = bottom; row < top; row++) {
       const y = (row + 0.5) * cell;
       let inside: readonly number[] = [box[0], box[2]];
@@ -224,7 +248,13 @@ export class Ground {
         );
         if (first >= last) continue;
         if (this.#tops !== undefined) {
-          if (typeof lay !== "function") this.#tops.fill(lay ?? 0, start + first, start + last);
+          const isBare =
+            real === undefined &&
+            (row < (this.#coated[0] as number) || row > (this.#coated[1] as number));
+          if (isBare) {
+            // Only its one colour changes.
+          } else if (typeof lay !== "function")
+            this.#tops.fill(lay ?? 0, start + first, start + last);
           else for (let place = start + first; place < start + last; place++) lay(place);
         }
         if (picture > 0) this.#pictures.fill(picture, start + first, start + last);
@@ -258,20 +288,21 @@ export class Ground {
   ): ((place: number) => void) | number | undefined {
     const tops = this.#tops;
     if (tops === undefined || (real === undefined && alpha > 1 - LIGHTEST)) return undefined;
-    const isTooMuch = this.#laid > LAID_MAX;
-    if (isSolid === true || isTooMuch)
-      return this.#coats.push({
-        ...{ paint: isTooMuch ? UNKNOWN : paint, alpha: 1 },
-        ...{ below: 0, ground: UNKNOWN },
-      });
+    const unknown = () => {
+      if (this.#unknown === 0)
+        this.#unknown = this.#coats.push({ paint: UNKNOWN, alpha: 1, below: 0, ground: UNKNOWN });
+      return this.#unknown;
+    };
+    if (this.#laid > LAID_MAX || this.#coats.length > COATS_MAX) return unknown();
+    if (isSolid === true) return this.#coats.push({ paint, alpha: 1, below: 0, ground: UNKNOWN });
     const colours = this.#colours;
     const known = new Map<number, number>();
     // Cells beside each other nearly always lie on the same.
     let [last, lastOwn] = [Number.NaN, 0];
     return (place) => {
       const below = tops[place] as number;
-      if (below === 0 && real === undefined) return;
       this.#laid++;
+      if (below === 0 && real === undefined) return;
       const ground = colours[place] as number;
       const key = below > 0 ? below : -3 - ground;
       if (key === last) {
@@ -280,9 +311,10 @@ export class Ground {
       }
       let own = known.get(key);
       if (own === undefined) {
-        if (this.#coats.length < COATS_MAX)
-          own = this.#coats.push({ paint, alpha, isMarker, below, ground });
-        else own = this.#coats.push({ paint: UNKNOWN, alpha: 1, below: 0, ground: UNKNOWN });
+        own =
+          this.#coats.length < COATS_MAX
+            ? this.#coats.push({ paint, alpha, isMarker, below, ground })
+            : unknown();
         known.set(key, own);
       }
       [last, lastOwn] = [key, own];

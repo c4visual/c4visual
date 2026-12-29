@@ -1,4 +1,4 @@
-import { joinLines, linesOf, OWN_HYPHEN, type PdfBlock, type Run } from "./blocks";
+import { areHalves, joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
 import type { Box } from "./drawing";
 
 // Tables without tags, and only those whose every cell is closed by drawn lines on all four sides: there a text lies inside one cell or it does not. A cell
@@ -328,7 +328,7 @@ function isOneText(lines: readonly (readonly Run[])[], width: number): boolean {
     const before = texts[at] ?? "";
     // "24V-" above "PE" are two entries, "Sicherheits-" above "ventil" is one.
     const isCut =
-      /\p{Ll}[-\u2010]$/u.test(before) && /^\p{Ll}/u.test(next) && !OWN_HYPHEN.test(next);
+      /\p{Ll}[-\u2010]$/u.test(before) && /^\p{Ll}/u.test(next) && !areHalves(before, next);
     if (isCut || GOES_ON.test(before)) return "certain";
     return before.split(/\s+/).length > 2 && /^\p{Ll}+(?![\p{L}\d_-])/u.test(next)
       ? "likely"

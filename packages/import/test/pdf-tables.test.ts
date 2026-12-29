@@ -343,4 +343,9 @@ test("a word with a hyphen of its own below another one is no end of it", async 
   const both = await cell("ein-", "aus-");
   expect(both.text).not.toContain("einaus");
   expect(both.lost).toEqual({ "table-printed": 1 });
+  // A word that is cut in front of another one with a hyphen is still one word.
+  const { text } = await only(
+    `${row(180, [12, "Hier gelten die Vorschriften der Arbeitssicher-"])}${row(170, [12, "heits- und Gesundheitsschutzunterweisung."])}`,
+  );
+  expect(text).toContain("Arbeitssicherheits- und");
 });

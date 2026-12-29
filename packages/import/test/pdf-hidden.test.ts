@@ -42,6 +42,17 @@ test("text in the colour of the picture below it is left out, a caption on a pho
   expect(await over(many, WHITE)).toEqual(SEEN);
   // It goes over a bright cloud: a word that stands out anywhere stays as a whole.
   expect(await over((x) => grey(x > 0.12 && x < 0.2 ? 255 : 40), WHITE)).toEqual(SEEN);
+  // One letter that can be seen does not vouch for the others.
+  expect(await over((x) => grey(x < 0.09 ? 40 : 255), WHITE)).toEqual([
+    "Geheimer",
+    { "unseen-text": 1, "doubtful-text": 1 },
+  ]);
+  // Its shadow makes a white heading visible, and so does a thick line or a disc below a text.
+  const shadow = `0 0 0 rg ${line("Geheimer Satz", 21.5, 98.5)}`;
+  expect((await over(() => grey(255), WHITE, `${DRAW} ${shadow}`))[0]).toBe("Geheimer Satz");
+  expect(
+    await over(() => grey(255), WHITE, `${DRAW} 0 0 0.5 RG 20 w 15 104 m 180 104 l S`),
+  ).toEqual(SEEN);
   // A veil over a white picture: white on nearly white, and on dark.
   const veil = (colour: string) => `${DRAW} /Half gs ${colour} rg 10 80 180 60 re f /Full gs`;
   const states = {
@@ -91,13 +102,17 @@ test("text in the colour of a gradient at its place is left out, and one on a gr
 });
 
 test("a mask that lets nothing through hides the text, one that is open there does not, any other one gets a mark", async () => {
-  const masked = async (draw: string, kind = "Luminosity") => {
+  const tiles = stream(
+    "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 9 9] /XStep 9 /YStep 9 /Resources << >>",
+    "1 g 0 0 9 9 re f",
+  );
+  const masked = async (draw: string, kind = "Luminosity", box = "/BBox [0 0 200 200]") => {
     const form = stream(
-      "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /CS /DeviceGray >>",
+      `/Type /XObject /Subtype /Form ${box} /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Pattern << /P 6 0 R >> >>`,
       draw,
     );
     return on("/M gs", BLACK, {
-      objects: [form],
+      objects: [form, tiles],
       resources: `/ExtGState << /M << /SMask << /Type /Mask /S /${kind} /G 5 0 R >> >> >>`,
     });
   };
@@ -109,8 +124,22 @@ test("a mask that lets nothing through hides the text, one that is open there do
   // Only how strong it is counts there, and black is as strong as white.
   expect(await masked("0 g 0 0 200 200 re f", "Alpha")).toEqual(SEEN);
   expect(await masked("", "Alpha")).toEqual(HIDDEN);
-  for (const draw of ["0.5 g 0 0 200 200 re f", "1 g 0 0 200 200 re f 0 g 0 90 200 30 re f"])
-    expect(await masked(draw)).toEqual(["Geheimer Satz", { "doubtful-text": 1 }]);
+  // Half of it is left, and that can be read.
+  expect(await masked("0.5 g 0 0 200 200 re f")).toEqual(SEEN);
+  // Closed again, open in two halves, with a thick line, by a layer below.
+  expect(await masked("1 g 0 0 200 200 re f 0 g 0 90 200 30 re f")).toEqual(HIDDEN);
+  expect(await masked("1 g 0 0 60 200 re f 60 0 140 200 re f")).toEqual(SEEN);
+  expect(await masked("1 G 60 w 0 100 m 200 100 l S")).toEqual(SEEN);
+  // Smaller than the text, and upside down: what is light there closes.
+  expect(await masked("1 g 0 0 200 200 re f", "Luminosity", "/BBox [0 0 9 9]")).toEqual(HIDDEN);
+  const inverse = "/TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>";
+  expect(await masked("1 g 0 0 200 200 re f", `Luminosity ${inverse}`)).toEqual(HIDDEN);
+  expect(await masked("", `Luminosity ${inverse}`)).toEqual(SEEN);
+  // Tiles: nobody has looked at them.
+  expect(await masked("/Pattern cs /P scn 0 0 200 200 re f")).toEqual([
+    "Geheimer Satz",
+    { "doubtful-text": 1 },
+  ]);
 });
 
 test("what comes after a mask is not drawn through it", async () => {
@@ -125,7 +154,7 @@ test("what comes after a mask is not drawn through it", async () => {
 
 test("a blot of a thick pen and signs like # hide what lies below them, an outline makes a letter visible", async () => {
   const name = line("Mustermann", 20, 100);
-  expect(await only(`${name} 1 Tr 9 w ${line("..........", 20, 100, 30)}`)).toMatchObject({
+  expect(await only(`${name} 1 Tr 13 w ${line("..........", 20, 100, 30)}`)).toMatchObject({
     text: "",
   });
   expect((await only(`${name} ${line("############", 20, 100)}`)).text).not.toContain("Muster");
@@ -133,10 +162,19 @@ test("a blot of a thick pen and signs like # hide what lies below them, an outli
     text: "Mustermann",
     lost: {},
   });
-  expect(await only(`1 1 1 rg 1 1 1 RG 0.5 w 2 Tr ${name}`)).toMatchObject({
-    text: "",
-    lost: { "unseen-text": 1 },
+  const strong = { resources: "/ExtGState << /None << /CA 0 >> >>" };
+  for (const draw of ["1 1 1 RG", "0 0 0 RG /None gs"])
+    expect(await only(`1 1 1 rg ${draw} 0.5 w 2 Tr ${name}`, strong)).toMatchObject({
+      text: "",
+      lost: { "unseen-text": 1 },
+    });
+  // A thick heading is still read, and so are letters that are drawn onto their own halo one by one.
+  expect((await only(`1 Tr 10 w ${line("Halle", 20, 100, 36)}`)).text).toContain("Halle");
+  const halo = [..."Hagen"].map((letter, at) => {
+    const [x, size] = [20 + 14 * at, 20];
+    return `1 Tr 1 1 1 RG 6 w ${line(letter, x, 100, size)} 0 Tr 0 0 0 rg ${line(letter, x, 100, size)}`;
   });
+  expect((await only(halo.join(" "))).text.replaceAll(" ", "")).toBe("Hagen");
 });
 
 test("a name that somebody has blurred, pixelated or painted over in colour does not come out of the old text of a scan", async () => {
@@ -168,4 +206,73 @@ test("a name that somebody has blurred, pixelated or painted over in colour does
   const blurry = (x: number, y: number) => 50 * noise(x, y);
   expect(await scan((x, y) => [230, 200, blurry(x, y)])).toBe(false);
   expect(await scan((x, y) => [20, 30, 90 + blurry(x, y)])).toBe(false);
+});
+
+test("a dark page with a faint sheen drawn through a mask keeps its white text", async () => {
+  const form = stream(
+    "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /CS /DeviceGray >>",
+    "0.1 g 0 0 200 200 re f",
+  );
+  const sheen = "0 0 0.3 rg 0 0 200 200 re f q /M gs 1 1 1 rg 0 0 200 200 re f Q";
+  const parts = {
+    objects: [form],
+    resources: "/ExtGState << /M << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >>",
+  };
+  expect(await on(sheen, WHITE, parts)).toEqual(SEEN);
+  expect(await on(sheen, "0.05 0.05 0.35", parts)).toEqual(HIDDEN);
+});
+
+test("short codes and red print on green are read in a clear scan", async () => {
+  // Strokes a point wide, few of them and far apart, as in "L-1".
+  const scan = async (ink: Dot, paper: Dot) => {
+    const dot = (x: number, y: number): Dot => {
+      const [left, up] = [x * 200, 200 - y * 200];
+      const isStroke = [23.5, 30].some((at) => left > at && left < at + 1);
+      // The line above, so that there is something to read.
+      const isLine = up > 168 && up < 178 && left > 18 && left < 110 && left % 2.5 < 1;
+      return isLine || (isStroke && up > 100 && up < 107) ? ink : paper;
+    };
+    const draw = `q 200 0 0 200 0 0 cm /Im Do Q 3 Tr ${line("Protokoll der Sitzung", 20, 170, 8)}${line("L-1", 20, 100, 10)}`;
+    const { text } = await only(draw, {
+      objects: [picture(400, dot)],
+      resources: "/XObject << /Im 5 0 R >>",
+    });
+    return text;
+  };
+  expect(await scan(grey(30), grey(240))).toContain("L-1");
+  expect(await scan([200, 60, 60], [60, 130, 60])).toContain("L-1");
+});
+
+test("a page made to cost time and memory costs little of both", async () => {
+  // Strips that part the page into a quarter of a million places, and see-through pictures over them.
+  const strips = Array.from(
+    { length: 200 },
+    (_, at) => `0 ${at} 200 0.5 re f ${at} 0 0.5 200 re f`,
+  );
+  const draw = `/H gs ${"q 180 0 0 180 10 10 cm /Im Do Q ".repeat(12)}${strips.join(" ")}${"/S sh ".repeat(300)}`;
+  const start = performance.now();
+  const { lost } = await only(`${draw} 1 1 1 rg ${line("Geheimer Satz")}`, {
+    objects: [picture(20, (x, y) => grey(255 * noise(x, y)))],
+    resources:
+      "/XObject << /Im 5 0 R >> /ExtGState << /H << /ca 0.3 >> >> /Shading << /S << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 200 0] /Extend [true true] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 1 1] /C1 [0 0 0.4] /N 1 >> >> >>",
+  });
+  // It may be hidden or not: nobody can say, and that is what the page says.
+  expect(lost["doubtful-text"]).toBe(1);
+  expect(performance.now() - start).toBeLessThan(4000);
+});
+
+test("white letters that are multiplied onto a dark ground are not there, black ones on paper are", async () => {
+  const parts = { resources: "/ExtGState << /M << /BM /Multiply >> >>" };
+  expect(await on("0 0 0.4 rg 0 60 200 80 re f /M gs", WHITE, parts)).toEqual(HIDDEN);
+  expect(await on("/M gs", BLACK, parts)).toEqual(SEEN);
+  // A card that is multiplied onto the page as a whole keeps the white text on it.
+  const card = stream(
+    "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /I true >> /Resources << /Font << /F1 3 0 R >> >>",
+    `0 0 0.4 rg 0 60 200 80 re f 1 1 1 rg ${line("Geheimer Satz")}`,
+  );
+  const page = await only("/M gs /F Do", {
+    objects: [card],
+    resources: "/XObject << /F 5 0 R >> /ExtGState << /M << /BM /Multiply >> >>",
+  });
+  expect([page.text, page.lost]).toEqual(SEEN);
 });

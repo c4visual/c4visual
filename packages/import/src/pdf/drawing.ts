@@ -3,6 +3,9 @@ import { type Bar, type Blend, CONTRAST, type Coat, Covers } from "./covers";
 import {
   type Coating,
   colourOf,
+  darkened,
+  difference,
+  type GradientAt,
   Ground,
   gradientOf,
   LIGHTEST,
@@ -181,14 +184,34 @@ interface State {
   lineY: number;
 }
 
-/** A soft mask: where it is light, what is drawn with it is seen. */
+/** A soft mask: where it is light, or strong, what is drawn with it is seen. It is worked out like a page of its own. */
 interface Mask {
-  /** Where it certainly lets everything through. */
-  readonly open: Box[];
-  /** Whether it may let something through elsewhere, too. */
-  isUnsure: boolean;
+  /** `undefined`: a page has more masks than are worked out. */
+  readonly ground: Ground | undefined;
   /** Not how bright something is counts in it, but how strong. */
   readonly isAlpha: boolean;
+  /** What becomes of each strength, 0 to 255. */
+  readonly map: ArrayLike<number> | undefined;
+}
+
+/** How much of what is drawn at a point a mask lets through, 0 to 1; `undefined`: nobody can say. */
+function strengthAt({ ground, map }: Mask, x: number, y: number): number | undefined {
+  const colour = ground?.sight(x, y) ?? UNKNOWN;
+  if (colour < 0) return undefined;
+  const light = Math.round(brightness(colour));
+  return (map === undefined ? light : (map[light] ?? 0)) / 255;
+}
+
+/** The same for all masks together. */
+function throughAll(masks: readonly Mask[], x: number, y: number): number | undefined {
+  let left: number | undefined = 1;
+  for (const mask of masks) {
+    const own = strengthAt(mask, x, y);
+    // One that is closed there is enough.
+    if (own !== undefined && own < LIGHTEST) return 0;
+    left = own === undefined || left === undefined ? undefined : left * own;
+  }
+  return left;
 }
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
@@ -203,8 +226,20 @@ const AGAIN = 0.12;
 const LOOKS = 4;
 /** The part of them that may differ although nobody reads anything there: dust, and what JPEG makes of an edge. */
 const SPECKS = 0.05;
-/** A pen as thick as this part of a letter makes a blot of it; programs that have no bold font use a tenth of that. */
-const BLOT = 0.25;
+/** The part of them that has to differ for a word to be read. */
+const ENOUGH = 1 / 3;
+/** A colour that differs by less than this, of 255, is that of its ground. Between this and {@link CONTRAST} a large heading can still be read. */
+const FAINT = 20;
+/** A shadow lies closer to its letter than this part of its size. */
+const SHADOW = 0.9;
+/** Masks of one page that are worked out. */
+const MASKS_MAX = 60;
+/** A line at least this many points wide may have a text on it. */
+const BROAD = 4;
+/** A pen as thick as this part of a letter fills it, so that it hides what lies below; programs that have no bold font use a tenth of that. */
+const FILLED = 0.25;
+/** With one as thick as this nobody can read the letter itself. */
+const BLOT = 0.4;
 /** An outline thinner than this part of a letter is hardly seen. */
 const THINNEST = 0.01;
 const CLIPS_MAX = 20;
@@ -281,10 +316,8 @@ interface Letter {
   readonly coat: Coat;
   /** That of the ground where it is drawn. */
   readonly ground: number;
-  /** How it stands out from a picture or a gradient below it, at some places of its box. */
+  /** How it stands out from a picture or a gradient below it, or through a mask, at some places of its box. */
   readonly sight: Standing | undefined;
-  /** A mask may hide it. */
-  readonly isVeiled: boolean;
 }
 
 /** So many places where a letter hardly differs from its ground, where it does, and where nobody can say. */
@@ -467,22 +500,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   let around: Around = { alpha: 1, blend: "over", masks: [] };
   /** The mask that was drawn last, for whoever says that it holds from now on. */
   let lastMask: Mask | undefined;
-  /** What is drawn into the mask that is open now. */
-  const intoMask = (box: Box | undefined, colour: number, alpha: number) => {
-    const mask = groups.at(-1)?.mask;
-    if (mask === undefined) return;
-    const light = mask.isAlpha
-      ? alpha
-      : colour === UNKNOWN
-        ? 0.5
-        : (brightness(colour) / 255) * alpha;
-    if (light > 0.95 && box !== undefined) mask.open.push(box);
-    // A darker one closes what was open before it, or a part of it.
-    else if (light > LIGHTEST || mask.open.length > 0) {
-      mask.open.length = 0;
-      mask.isUnsure = true;
-    }
-  };
+  let maskCount = 0;
   const strength = () => now.alpha * around.alpha;
   const blendNow = (): Blend =>
     now.blend === "over" ? around.blend : around.blend === "over" ? now.blend : "other";
@@ -490,27 +508,82 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     ...{ colour: colour === UNKNOWN ? undefined : colour, alpha, blend: blendNow() },
   });
 
-  /** Lays something over the page that is no picture. */
+  const maskOf = ({ subtype, backdrop, transferMap }: MaskOptions): Mask => {
+    const isAlpha = subtype === "Alpha";
+    const base = isAlpha || !backdrop ? 0 : colourOf(backdrop);
+    return {
+      isAlpha,
+      ground: ++maskCount > MASKS_MAX ? undefined : new Ground(width, height, base),
+      map: transferMap ?? undefined,
+    };
+  };
+  /** Where what is drawn now goes: onto the page, into the mask that is open, or nowhere, on a layer that is switched off. */
+  const floorNow = (): { readonly on: Ground; readonly isAlpha: boolean } | undefined => {
+    if (off === 0) return { on: ground, isAlpha: false };
+    const masks = groups.filter(({ mask }) => mask !== undefined);
+    const own = masks.at(-1)?.mask;
+    if (own?.ground === undefined || off > masks.length) return undefined;
+    return { on: own.ground, isAlpha: own.isAlpha };
+  };
+  /** Lays a coat onto the ground. `paint`: its colours where it has several; `picture`: 1, or 2 for one that shows something. */
+  const layDown = (
+    box: Box,
+    shape: Shape | undefined,
+    { colour, alpha, blend }: Coat,
+    { paint, picture = 0, isSolid = false }: Covering = {},
+  ) => {
+    const floor = floorNow();
+    if (floor === undefined) return;
+    const { on, isAlpha } = floor;
+    const masks = [...now.masks, ...around.masks];
+    // Into a mask of the other kind goes how strong something is, whatever its colour.
+    const flat = isAlpha && colour !== undefined ? WHITE : colour;
+    if (flat !== undefined && paint === undefined && blend === "over" && masks.length === 0) {
+      on.paint(box, shape, now.clips, { colour: flat, alpha }, picture);
+      return;
+    }
+    // A mask begins as nothing: what is mixed there is mixed with nobody knows what.
+    const isMixed = blend === "other" || (blend === "marker" && on !== ground);
+    const plain = isMixed ? undefined : (paint ?? flat);
+    const own: Paint | number =
+      typeof plain !== "function"
+        ? (plain ?? UNKNOWN)
+        : isAlpha
+          ? (x, y) => {
+              const found = plain(x, y);
+              return found && { ...found, colour: WHITE };
+            }
+          : plain;
+    const real: Coating = {
+      paint:
+        masks.length === 0
+          ? own
+          : (x, y) => {
+              const through = throughAll(masks, x, y);
+              if (through === 0) return { colour: WHITE, alpha: 0 };
+              const found = typeof own === "number" ? { colour: own, alpha: 1 } : own(x, y);
+              if (through === undefined || found === undefined || found.colour < 0)
+                return undefined;
+              return { ...found, alpha: found.alpha * through };
+            },
+      alpha: blend === "other" ? 1 : alpha,
+      isMarker: blend === "marker",
+      isSolid: isSolid && masks.length === 0 && blend === "over" && alpha > 1 - LIGHTEST,
+    };
+    const isWeak = picture === 0 && blend === "over" && masks.length === 0;
+    on.paint(box, shape, now.clips, { colour: UNKNOWN, alpha: isWeak ? alpha : 1 }, picture, real);
+  };
+  /** Lays something over the page, or into a mask, that is no picture. */
   const layOver = (
     box: Box,
     shape: Shape | undefined,
     coat: Coat,
     at: number,
-    { paint, fills = 1 }: { readonly paint?: Paint | undefined; readonly fills?: number } = {},
+    paint?: Paint | undefined,
   ) => {
-    const isOver = coat.blend === "over";
-    const flat = { colour: isOver ? (coat.colour ?? UNKNOWN) : UNKNOWN, alpha: coat.alpha };
-    ground.paint(
-      ...[box, shape, now.clips, isOver ? flat : { ...flat, alpha: 1 }, 0],
-      flat.colour === UNKNOWN ? coatingOf(coat, paint) : undefined,
-    );
-    covers.add(box, shape, now.clips, coat, at, fills);
+    layDown(box, shape, coat, { paint });
+    if (off === 0) covers.add(box, shape, now.clips, coat, at);
   };
-
-  const coatingOf = ({ colour, alpha, blend }: Coat, paint?: Paint): Coating =>
-    blend === "other"
-      ? { paint: UNKNOWN, alpha: 1 }
-      : { paint: paint ?? colour ?? UNKNOWN, alpha, isMarker: blend === "marker" };
 
   /** Lays a line over the page, of whatever form: cut into pieces, each with its width. */
   const layLine = (data: ArrayLike<number> | null | undefined, outline: Box, at: number) => {
@@ -522,11 +595,19 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     if (pieces === undefined || covers.isFull) {
       const [x0, y0, x1, y1] = outline;
       const whole: Box = [x0 - wide / 2, y0 - wide / 2, x1 + wide / 2, y1 + wide / 2];
-      covers.add(both(whole, now.clip), undefined, now.clips, coat, at);
+      if (off > 0) layDown(both(whole, now.clip), undefined, { ...coat, colour: undefined });
+      else covers.add(both(whole, now.clip), undefined, now.clips, coat, at);
       return;
     }
-    for (const { box, fills } of pieces)
-      covers.add(both(box, now.clip), undefined, now.clips, coat, at, fills);
+    for (const { box, fills } of pieces) {
+      const own = both(box, now.clip);
+      // A thick line is a ground as a filled box is: that of a label, or of a row. A slanted one fills only a part of its boxes.
+      if (wide >= BROAD)
+        layDown(own, undefined, fills === 1 ? coat : { ...coat, colour: undefined }, {
+          paint: fills === 1 ? now.strokePaint : undefined,
+        });
+      if (off === 0) covers.add(own, undefined, now.clips, coat, at, fills);
+    }
   };
 
   const move = (x: number, y: number) => {
@@ -593,17 +674,21 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     const pen =
       now.line * Math.max(Math.hypot(...sideOf(now.matrix)), Math.hypot(...upOf(now.matrix)));
     // Drawn with so thick a pen, no letter is left of it, and whatever lies there is below a blot.
-    const isBlot = isDrawn && isOutlined && pen > BLOT * tall;
-    const coat = isBlot
-      ? coatOf(now.stroke, now.strokeAlpha * around.alpha)
-      : coatOf(colour, isDrawn ? alpha : 0);
+    const penAlpha = now.strokeAlpha * around.alpha;
+    const isFilled = isDrawn && isOutlined && pen > FILLED * tall && penAlpha >= 0.5;
+    const coat = isFilled ? coatOf(now.stroke, penAlpha) : coatOf(colour, isDrawn ? alpha : 0);
+    // Letters are drawn onto their own halo one by one: it reaches the ones before by little. Only a pen as thick as this makes blots of dots.
+    const spread = isFilled && pen > BLOT * tall ? pen / 2 : 0;
     const inks = [
       ...(drawn === 1 ? [] : [{ colour: now.fill, paint: now.fillPaint, alpha }]),
       // An outline of another colour makes a letter visible that has the colour of its ground.
       ...(isOutlined && (drawn === 1 || pen > THINNEST * tall)
-        ? [{ colour: now.stroke, paint: now.strokePaint, alpha }]
+        ? [{ colour: now.stroke, paint: now.strokePaint, alpha: penAlpha }]
         : []),
     ];
+    const masks = [...now.masks, ...around.masks];
+    // Its own way of mixing: a group is mixed with the page when it is finished, with its letters on its ground.
+    const mixing = now.blend;
     const standingOf = ([x0, y0, x1, y1]: Box): Standing => {
       let [same, other, unknown] = [0, 0, 0];
       for (let i = 0; i < LOOKS; i++)
@@ -611,17 +696,27 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
           const x = x0 + ((i + 0.5) / LOOKS) * (x1 - x0);
           const y = y0 + ((j + 0.5) / LOOKS) * (y1 - y0);
           const below = ground.sight(x, y);
-          const own = inks.map((ink) => ({
-            colour: ink.colour === UNKNOWN ? (ink.paint?.(x, y)?.colour ?? UNKNOWN) : ink.colour,
-            alpha: ink.alpha,
-          }));
-          if (below < 0 || own.some((ink) => ink.colour < 0)) unknown++;
-          else if (own.some((ink) => standsOut(ink.colour, below, ink.alpha))) other++;
-          else same++;
+          const through = throughAll(masks, x, y);
+          let [most, isKnown] = [0, below >= 0 && through !== undefined];
+          for (const ink of inks) {
+            const colour =
+              ink.colour === UNKNOWN ? (ink.paint?.(x, y)?.colour ?? UNKNOWN) : ink.colour;
+            // White multiplied onto anything leaves it as it is.
+            const own =
+              mixing === "over" || colour < 0
+                ? colour
+                : mixing === "marker"
+                  ? darkened(colour, below)
+                  : UNKNOWN;
+            if (own < 0 || below < 0) isKnown = false;
+            else most = Math.max(most, difference(own, below) * ink.alpha * (through ?? 1));
+          }
+          if (most < FAINT && (isKnown || through === 0)) same++;
+          else if (isKnown && most >= CONTRAST) other++;
+          else unknown++;
         }
       return { same, other, unknown };
     };
-    const masks = [...now.masks, ...around.masks];
     for (const glyph of glyphs) {
       if (typeof glyph === "number") {
         const step = (-glyph * size) / 1000;
@@ -661,30 +756,29 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         Math.max(startX, to[0]) + Math.max(0, liftX),
         Math.max(startY, to[1]) + Math.max(0, liftY),
       ];
-      const closed = masks.filter(({ open }) => !open.some((one) => holds(one, box)));
       const isSeen =
         isDrawn &&
-        !isBlot &&
+        !(isFilled && pen > BLOT * tall) &&
         isShown &&
         text.length <= SIGN_LETTERS &&
-        closed.every(({ isUnsure }) => isUnsure) &&
         inks.some((ink) => standsOut(ink.colour, below, ink.alpha));
-      const isOnMany = below === UNKNOWN || inks.some((ink) => ink.colour === UNKNOWN);
+      const isOnMany =
+        mixing !== "over" ||
+        masks.length > 0 ||
+        below === UNKNOWN ||
+        inks.some((ink) => ink.colour === UNKNOWN);
       letters.push({
         ...{ text, x: Math.min(startX, endX), end: Math.max(startX, endX), y: startY },
         ...{ size: tall, bold, turned: turned || isVertical, mark, middle, from, to, at },
         seen: isSeen,
         sight: isSeen && isOnMany && text.trim() !== "" ? standingOf(box) : undefined,
-        isVeiled: closed.length > 0,
         isOnPage: isShown && off === 0 && tall >= SMALLEST,
         isInvisible: drawn === 3,
         look: `${colour} ${below}`,
-        box: isBlot
-          ? [box[0] - pen / 2, box[1] - pen / 2, box[2] + pen / 2, box[3] + pen / 2]
-          : box,
+        box: isFilled ? [box[0] - spread, box[1] - spread, box[2] + spread, box[3] + spread] : box,
         isSolid:
           isDrawn &&
-          (isBlot ||
+          (isFilled ||
             font?.isType3Font === true ||
             text === "" ||
             SOLID.test(text) ||
@@ -692,16 +786,22 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         coat,
         ground: below,
       });
+      // A disc, a box or a huge letter is the ground of a text on it, and where it is filled only its font knows.
+      // In a mask every letter opens a place of its own form.
+      const isForm = off > 0 ? drawn !== 3 : isDrawn && (SOLID.test(text) || tall > 4 * HUGE);
+      if (isShown && isForm) layDown(box, undefined, { ...coatOf(UNKNOWN), alpha });
     }
   };
 
+  const gradients = new Map<string, GradientAt | undefined>();
+  const gradientNamed = async (id: string): Promise<GradientAt | undefined> => {
+    if (!gradients.has(id)) gradients.set(id, gradientOf(await objectOf(page, id)));
+    return gradients.get(id);
+  };
   /** The colours of a gradient that something is filled with; `undefined`: a pattern, or one that nobody can work out. */
   const paintOf = async ([kind, id, own]: readonly unknown[]): Promise<Paint | undefined> =>
     kind === "Shading" && typeof id === "string"
-      ? gradientOf(
-          await objectOf(page, id),
-          own ? times(now.base, own as ArrayLike<number>) : now.base,
-        )
+      ? (await gradientNamed(id))?.(own ? times(now.base, own as ArrayLike<number>) : now.base)
       : undefined;
 
   /** What the pictures of the page show, in their order. */
@@ -712,11 +812,11 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     at: number,
     ink: number | null = null,
   ) => {
-    intoMask(undefined, UNKNOWN, 1);
-    if (off > 0 || strength() < LIGHTEST) return;
+    if (floorNow() === undefined || strength() < LIGHTEST) return;
     const box = both(boxAfter(put, [0, 0, 1, 1]), now.clip);
     if (!(box[0] < box[2] && box[1] < box[3])) return;
-    pictures.push({ box, matrix: put, ink, source, mark: markNow(), at, clips: now.clips });
+    if (off === 0)
+      pictures.push({ box, matrix: put, ink, source, mark: markNow(), at, clips: now.clips });
     const pixels = typeof source === "string" ? await objectOf<Pixels>(page, source) : source;
     const look = pixels === undefined ? undefined : lookAt(pixels, ink, ImageKind);
     const isEmpty = look === undefined || look.isPlain;
@@ -730,11 +830,15 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     const coat = { ...coatOf(look?.colour ?? UNKNOWN), alpha: strength() };
     // A pattern that is painted through a stencil has no colour of its own.
     const paint = ink !== null && now.fill === UNKNOWN ? undefined : look?.paintIn(put);
-    const coating = coatingOf({ ...coat, colour: undefined }, paint);
-    ground.paint(...[box, undefined, now.clips, { colour: UNKNOWN, alpha: 1 }, isEmpty ? 1 : 2], {
-      ...coating,
-      isSolid: look?.solid === 1 && coat.blend === "over" && coat.alpha > 1 - LIGHTEST,
-    });
+    layDown(
+      box,
+      undefined,
+      { ...coat, colour: undefined },
+      {
+        ...{ paint, picture: isEmpty ? 1 : 2, isSolid: look?.solid === 1 },
+      },
+    );
+    if (off > 0) return;
     if (isScan && coat.blend === "over" && coat.alpha > 0.5) covers.addScan(box, now.clips, at);
     else if (look === undefined || look.solid === 1 || coat.blend !== "over" || coat.alpha < 0.5)
       covers.add(box, undefined, now.clips, coat, at);
@@ -791,20 +895,24 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         break;
       }
       case OPS.beginGroup: {
-        const { smask } = (args[0] ?? {}) as { readonly smask?: MaskOptions };
-        const mask = smask
-          ? { open: [], isUnsure: isLit(smask), isAlpha: smask.subtype === "Alpha" }
-          : undefined;
-        // One that is drawn into a mask is not worked out.
-        intoMask(undefined, UNKNOWN, 1);
+        const { smask, matrix: own, bbox } = (args[0] ?? {}) as GroupOptions;
+        const box = bbox ? (Array.from(bbox) as unknown as Box) : undefined;
+        const mask = smask ? maskOf(smask) : undefined;
         groups.push({ ...around, mask });
-        around = {
-          ...{ alpha: strength(), blend: blendNow() },
-          masks: [...around.masks, ...now.masks],
-        };
-        now.masks = [];
-        if (mask) off++;
         kept.push({ ...now });
+        // A mask is drawn for itself, whatever holds around the place where it is named.
+        if (mask) {
+          off++;
+          around = { alpha: 1, blend: "over", masks: [] };
+          now.clip = [0, 0, width, height];
+          now.clips = [];
+        } else
+          around = {
+            ...{ alpha: strength(), blend: blendNow() },
+            masks: [...around.masks, ...now.masks],
+          };
+        now.masks = [];
+        if (box) now.clip = both(now.clip, boxAfter(times(now.matrix, own ?? IDENTITY), box));
         now.alpha = 1;
         now.strokeAlpha = 1;
         now.blend = "over";
@@ -868,10 +976,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         clipNext = "evenOdd";
         break;
       case OPS.shadingFill:
-        intoMask(undefined, UNKNOWN, 1);
-        if (off === 0) {
-          const paint = gradientOf(await objectOf(page, args[0] as string), now.matrix);
-          layOver(now.clip, undefined, coatOf(UNKNOWN), at, { paint });
+        if (floorNow() !== undefined) {
+          const paint = (await gradientNamed(args[0] as string))?.(now.matrix);
+          layOver(now.clip, undefined, coatOf(UNKNOWN), at, paint);
         }
         break;
       case OPS.setLineWidth:
@@ -889,13 +996,13 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         // Whatever is no mere line is taken for something that fills.
         const isFilled = how !== stroke && how !== closeStroke && how !== endPath;
         const isEvenOdd = EVEN_ODD.has(how);
-        if (box && how !== endPath && groups.at(-1)?.mask !== undefined) {
-          const shape = isFilled ? shapeOf(data, now.matrix, isEvenOdd) : undefined;
-          const isWhole = shape?.isBox === true && now.clips.length === 0;
-          intoMask(
-            isWhole ? both(outline, now.clip) : undefined,
-            ...([isFilled ? now.fill : now.stroke, strength()] as const),
-          );
+        if (off > 0 && box && how !== endPath && floorNow() !== undefined) {
+          const whole = both(outline, now.clip);
+          if (isFilled && strength() >= LIGHTEST)
+            layDown(whole, shapeOf(data, now.matrix, isEvenOdd), coatOf(now.fill), {
+              paint: now.fillPaint,
+            });
+          if (STROKES.has(how)) layLine(data, outline, at);
         }
         if (off === 0 && box && how !== endPath) {
           if (isFilled && strength() >= LIGHTEST) {
@@ -906,7 +1013,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
             if (thin.length > 1)
               for (const one of thin)
                 covers.add(both(one, now.clip), undefined, now.clips, coatOf(now.fill), at);
-            layOver(whole, shape, coatOf(now.fill), at, { paint: now.fillPaint });
+            layOver(whole, shape, coatOf(now.fill), at, now.fillPaint);
           }
           if (STROKES.has(how)) layLine(data, outline, at);
           const isLevel = now.matrix[1] === 0 || now.matrix[0] === 0;
@@ -970,7 +1077,6 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         move(0, now.leading);
         break;
       case OPS.showText:
-        intoMask(undefined, now.fill, strength());
         showText(args[0] as never, at);
         break;
 
@@ -1034,14 +1140,13 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         break;
       }
       case OPS.paintSolidColorImageMask:
-        intoMask(undefined, now.fill, strength());
-        if (off === 0)
+        if (floorNow() !== undefined)
           layOver(
             both(boxAfter(now.matrix, [0, 0, 1, 1]), now.clip),
             undefined,
             coatOf(now.fill),
             at,
-            { paint: now.fillPaint },
+            now.fillPaint,
           );
         break;
       default:
@@ -1067,6 +1172,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   }
   layLetters(letters, covers);
   covers.settle();
+  const hasShadow = shadowsOf(letters);
   const huge = letters.filter(({ size, coat }) => size > 4 * HUGE && coat.alpha >= 0.5);
   const isCovered = ({ box, at, size, coat, ground: below }: Letter) =>
     covers.isHidden(box, at, coat.colour, below < 0 ? undefined : below) ||
@@ -1079,7 +1185,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     return covers.scanAt([x0 - 1, y0 - room, x1 + 1, y1 + room]) !== undefined;
   };
   for (const word of wordsOf(letters)) {
-    const standing = standingOut(word);
+    const found = standingOut(word);
+    // Its shadow makes a white heading visible on a bright sky.
+    const standing = found === "yes" || !hasShadow(word) ? found : "yes";
     if (standing === "no") {
       unseen.push(...word);
       continue;
@@ -1089,7 +1197,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     if (seen.length > 0 && !seen.some(isCovered)) {
       texts.push(...seen);
       unseen.push(...below);
-      if (standing === "perhaps" || seen.some((one) => one.isVeiled)) doubtful.push(...seen);
+      if (standing === "perhaps") doubtful.push(...seen);
     } else if (word.every(isScanners))
       for (const part of partedAt(word, SPACE))
         (isBlank(part, sights) ? unseen : recognised).push(...part);
@@ -1109,35 +1217,79 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
  * anywhere.
  */
 function standingOut(word: readonly Letter[]): "yes" | "no" | "perhaps" {
-  const seen = word.filter((one) => one.seen && one.text.trim() !== "");
   let [same, other, unknown] = [0, 0, 0];
-  for (const { sight } of seen) {
-    if (sight === undefined) return "yes";
-    same += sight.same;
-    other += sight.other;
-    unknown += sight.unknown;
+  for (const { seen, text, sight } of word) {
+    if (!seen || text.trim() === "") continue;
+    same += sight?.same ?? 0;
+    other += sight?.other ?? LOOKS * LOOKS;
+    unknown += sight?.unknown ?? 0;
   }
   const all = same + other + unknown;
-  if (all === 0 || other > SPECKS * all) return "yes";
-  return unknown > 0 ? "perhaps" : "no";
+  // One letter that can be seen does not vouch for the others.
+  if (all === 0 || other > ENOUGH * all) return "yes";
+  return same >= (1 - SPECKS) * all ? "no" : "perhaps";
+}
+
+/** Answers whether the same letters were drawn a little beside a word before it, in a colour that stands out from it. */
+function shadowsOf(letters: readonly Letter[]): (word: readonly Letter[]) => boolean {
+  const SQUARE = 16;
+  let places: Map<string, Letter[]> | undefined;
+  const keyOf = (text: string, x: number, y: number) => `${x} ${y} ${text}`;
+  const squareOf = (value: number) => Math.floor(value / SQUARE);
+  return (word) => {
+    if (places === undefined) {
+      places = new Map();
+      for (const letter of letters) {
+        if (!letter.seen) continue;
+        const key = keyOf(letter.text, squareOf(letter.from[0]), squareOf(letter.from[1]));
+        const own = places.get(key);
+        if (own === undefined) places.set(key, [letter]);
+        // So many of one letter at one place are no shadow.
+        else if (own.length < 20) own.push(letter);
+      }
+    }
+    const own = places;
+    return word.every((letter) => {
+      const { text, from, at, size, coat } = letter;
+      if (text.trim() === "") return true;
+      const near = SHADOW * size;
+      for (let x = squareOf(from[0] - near); x <= squareOf(from[0] + near); x++)
+        for (let y = squareOf(from[1] - near); y <= squareOf(from[1] + near); y++)
+          for (const other of own.get(keyOf(text, x, y)) ?? [])
+            if (
+              other.at < at &&
+              Math.abs(other.size - size) < 0.1 * size &&
+              Math.hypot(other.from[0] - from[0], other.from[1] - from[1]) < near &&
+              other.coat.colour !== undefined &&
+              coat.colour !== undefined &&
+              difference(other.coat.colour, coat.colour) * other.coat.alpha >= 2 * CONTRAST &&
+              (other.sight === undefined || other.sight.other > other.sight.same)
+            )
+              return true;
+      return false;
+    });
+  };
 }
 
 interface MaskOptions {
   readonly subtype?: string;
-  /** `#rrggbb`. */
+  /** `#rrggbb`: its colour where nothing is drawn. */
   readonly backdrop?: unknown;
-  readonly transferMap?: unknown;
+  readonly transferMap?: ArrayLike<number> | null;
 }
 
-/** Whether a mask may let something through where nothing is drawn into it: its ground is not black, or its light is turned into something else. */
-const isLit = ({ subtype, backdrop, transferMap }: MaskOptions): boolean =>
-  Boolean(transferMap) || (subtype !== "Alpha" && Boolean(backdrop) && colourOf(backdrop) !== 0);
+interface GroupOptions {
+  readonly smask?: MaskOptions | null;
+  readonly matrix?: ArrayLike<number> | null;
+  readonly bbox?: ArrayLike<number> | null;
+}
 
-const holds = (outer: Box, inner: Box): boolean =>
-  outer[0] <= inner[0] + 0.5 &&
-  outer[1] <= inner[1] + 0.5 &&
-  outer[2] >= inner[2] - 0.5 &&
-  outer[3] >= inner[3] - 0.5;
+/** How something is laid down beside its colour. */
+interface Covering {
+  readonly paint?: Paint | undefined;
+  readonly picture?: number;
+  readonly isSolid?: boolean;
+}
 
 const sideOf = ([a, b]: Matrix) => [a, b] as const;
 const upOf = ([, , c, d]: Matrix) => [c, d] as const;
@@ -1172,13 +1324,16 @@ const ACROSS = 12;
 const HUE = 3;
 /** Strokes: looked for with so many of these places taken together, as wide as these parts of the letters' size, and stronger than the noise of a scan. */
 const TOGETHER = 4;
+const NARROW_STROKE = 0.1;
 const STROKE = 0.14;
 /** Of the thick letters of headings, which are larger than this. */
 const WIDE_STROKE = 0.22;
 const HEADING = 13;
 const NOISE = 8;
-/** The mean strength of the strokes of a word, as a part of its contrast. Measured: 0.08 and more in 997 of 1,000 visible words, 0.05 and less in blurred ones. */
+/** The mean strength of the strokes of a word, as a part of its contrast, and that of the strongest few. One of both is enough: see the note for what was measured. */
 const STROKES = 0.06;
+const FEW = 0.98;
+const STRONG = 0.4;
 /** With fewer dots than this for the size of a letter its strokes run into each other. */
 const DOTS = 9;
 
@@ -1205,6 +1360,7 @@ function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
   const size = Math.max(...word.map((one) => one.size));
   const steps = Math.min(ALONG, Math.max(ACROSS, Math.ceil(6 * long)));
   const seen = new Int32Array(steps * ACROSS);
+  let isSharp = true;
   for (let step = 0; step < steps; step++) {
     const along = 0.05 + (0.9 * (step + 0.5)) / steps;
     for (let at = 0; at < ACROSS; at++) {
@@ -1213,10 +1369,11 @@ function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
       const x = box[0] + (isUpright ? across : along) * wide;
       const y = box[1] + (isUpright ? along : across) * high;
       let colour = WHITE;
-      for (const { colourAt } of own) {
+      for (const { colourAt, dots } of own) {
         const found = colourAt(x, y);
         if (found === undefined) continue;
         colour = found;
+        isSharp &&= dots * size >= DOTS;
         break;
       }
       seen[step * ACROSS + at] = colour;
@@ -1224,7 +1381,6 @@ function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
   }
   if (showsOneColour(seen, long / size)) return true;
   const letters = word.reduce((sum, { text }) => sum + text.length, 0);
-  const isSharp = own.every(({ dots }) => dots * size >= DOTS);
   return letters > 2 && isSharp && !showsStrokes(seen, (0.9 * long) / steps, size);
 }
 
@@ -1275,27 +1431,42 @@ function showsOneColour(seen: Int32Array, long: number): boolean {
   return false;
 }
 
+/** What is looked at in a colour: how bright it is, and its red, green and blue, because red print on green is no brighter than its ground. */
+const VIEWS: readonly ((colour: number) => number)[] = [
+  brightness,
+  (colour) => colour >> 16,
+  (colour) => (colour >> 8) & 255,
+  (colour) => colour & 255,
+];
+
 /** Whether there are places darker, or brighter, than those a little before and a little behind them, as the strokes of letters are. `step`: from one place to the next. */
-function showsStrokes(seen: Int32Array, step: number, size: number): boolean {
-  const steps = seen.length / ACROSS;
+const showsStrokes = (seen: Int32Array, step: number, size: number): boolean =>
+  VIEWS.some((view, at) =>
+    // A single colour is noisy where JPEG has blurred it: only strong strokes count there.
+    hasPeaks(Float64Array.from(seen, view), step, size, at === 0 ? CONTRAST : HUE * CONTRAST),
+  );
+
+function hasPeaks(values: Float64Array, step: number, size: number, least: number): boolean {
+  const steps = values.length / ACROSS;
   const lines = ACROSS - TOGETHER + 1;
   // Line after line, each place the mean of a few above each other.
   const rows = new Float64Array(lines * steps);
   for (let at = 0; at < steps; at++)
     for (let line = 0; line < lines; line++) {
       let sum = 0;
-      for (let one = line; one < line + TOGETHER; one++)
-        sum += brightness(seen[at * ACROSS + one] as number);
+      for (let one = line; one < line + TOGETHER; one++) sum += values[at * ACROSS + one] as number;
       rows[line * steps + at] = sum / TOGETHER;
     }
   const sorted = Float64Array.from(rows).sort();
   const valueAt = (part: number) => sorted[Math.floor(part * (sorted.length - 1))] as number;
-  const contrast = Math.max(20, valueAt(0.97) - valueAt(0.03));
-  return (size > HEADING ? [STROKE, WIDE_STROKE] : [STROKE]).some((part) => {
+  const contrast = Math.max(least, valueAt(0.97) - valueAt(0.03));
+  const widths = [STROKE, NARROW_STROKE, ...(size > HEADING ? [WIDE_STROKE] : [])];
+  return widths.some((part) => {
     const away = Math.max(1, Math.round((part * size) / step));
     // Too short to be told.
     if (steps <= 2 * away) return true;
-    let sum = 0;
+    const peaks = new Float64Array(lines * (steps - 2 * away));
+    let [sum, count] = [0, 0];
     for (let line = 0; line < lines; line++)
       for (let at = line * steps + away; at < (line + 1) * steps - away; at++) {
         const here = rows[at] as number;
@@ -1304,9 +1475,14 @@ function showsStrokes(seen: Int32Array, step: number, size: number): boolean {
           here > before
             ? Math.min(here - before, here - behind)
             : Math.min(before - here, behind - here);
-        if (peak > NOISE) sum += peak - NOISE;
+        const own = Math.max(0, peak - NOISE);
+        sum += own;
+        peaks[count++] = own;
       }
-    return sum / (lines * (steps - 2 * away)) / contrast >= STROKES;
+    if (sum / count / contrast >= STROKES) return true;
+    // "L-1" has few strokes, and they are as strong as any.
+    peaks.sort();
+    return (peaks[Math.floor(FEW * (count - 1))] as number) / contrast >= STRONG;
   });
 }
 
