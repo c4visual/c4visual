@@ -91,6 +91,11 @@ test("three steps, one is done, the next takes its place, and one is put aside",
       .locator("h4, select, li, li button, li a, details")
       .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
     expect(widest).toBeLessThanOrEqual(width);
+    // The table scrolls instead of breaking a stage's name: every one stands on one line.
+    const lines = await section
+      .locator("[data-standing] > td:first-child > span")
+      .evaluateAll((names) => names.map((name) => name.getClientRects().length));
+    expect(new Set(lines)).toEqual(new Set([1]));
     const whole = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(whole).toBeLessThanOrEqual(width);
   }

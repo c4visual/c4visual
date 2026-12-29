@@ -643,7 +643,7 @@ function StandingTable(props: {
       <div className="relative mt-2 overflow-x-auto overflow-y-hidden">
         <table
           aria-label={t("explore.processMap.nextSteps.table.title")}
-          className="w-full min-w-[960px] table-fixed border-collapse"
+          className="w-full min-w-[1080px] table-fixed border-collapse"
         >
           <colgroup>
             <col className="w-[9%]" />
