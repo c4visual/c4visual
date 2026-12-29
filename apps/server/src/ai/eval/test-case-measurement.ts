@@ -19,17 +19,21 @@ export interface TestCaseMeasurement {
   readonly sourced: number;
   readonly open: number;
   readonly branches: number;
+  /** A document of a called process that at least one result has to come from. */
+  readonly called?: DocumentKey;
   readonly lacks: readonly string[];
 }
 
 export const TEST_CASE_MEASUREMENTS: readonly TestCaseMeasurement[] = [
-  // Two instructions, a guide with known errors, and a test case that must not come again.
+  // Two instructions, a guide with known errors, a test case that must not come again, and the instruction of the goods
+  // receipt, which a step calls.
   {
     id: "instructions-and-guide",
     process: "process:p2p",
     sourced: 3,
     open: 0,
     branches: 0,
+    called: "document:logistik.lieferung_annehmen",
     lacks: ["Testfall: Bestellung anlegen"],
   },
   {
@@ -120,6 +124,9 @@ export function testCaseProblems(
   return [
     ...(cases[0]?.kind === "normal" ? [] : ["has no normal case"]),
     ...(rows.length - open < one.sourced ? ["takes too few results from the texts"] : []),
+    ...(one.called !== undefined && !rows.some(({ source }) => source === one.called)
+      ? [`takes nothing from ${one.called}`]
+      : []),
     ...(open < one.open ? ["leaves too few results open"] : []),
     ...(cases.filter(({ branches }) => branches.length > 0).length < one.branches
       ? ["takes no branch"]

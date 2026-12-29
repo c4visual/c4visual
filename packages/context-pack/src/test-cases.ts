@@ -81,7 +81,7 @@ export interface TestCaseStep {
   readonly reads?: readonly DataKey[];
   readonly writes?: readonly DataKey[];
   readonly via?: readonly InterfaceKey[];
-  /** The process that describes the step in full; its own documents are not part of the context. */
+  /** The process that describes the step in full; of it the context has the name and the work instructions, nothing else. */
   readonly calls?: ProcessKey;
 }
 
@@ -95,6 +95,8 @@ export interface TestCaseDocument {
   readonly key: DocumentKey;
   readonly name: string;
   readonly source: TestCaseSource;
+  /** An instruction of this process, which a step `calls`: without the steps it describes, and never of a process called in turn. */
+  readonly calledProcess?: ProcessKey;
   /** An instruction or a test case for the process as a whole. */
   readonly wholeProcess?: true;
   /** The steps it describes. */
@@ -134,7 +136,7 @@ export interface TestCaseContext {
   readonly systems: readonly ReviewSystem[];
   readonly interfaces: readonly ReviewInterface[];
   readonly data: readonly ReviewData[];
-  /** Instructions, then guides, then test cases, each by key. Every one is named, also without its text. */
+  /** Instructions, then guides, then test cases, each by key, then the instructions of called processes. Every one is named, also without its text. */
   readonly documents: readonly TestCaseDocument[];
   /** The name of every element key above. */
   readonly names: Readonly<Record<string, string>>;
@@ -145,7 +147,7 @@ const SOURCES: readonly TestCaseSource[] = ["instruction", "guide", "testCase"];
 /**
  * The documents a context for `process` names, without their texts: the instructions and test cases of the process and
  * its steps, and the guides to the systems and modules its steps run in and the interfaces they use. A guide to a module
- * no step names is not among them.
+ * no step names is not among them. Behind them the work instructions of the processes its steps call (#695).
  */
 export function testCaseDocuments(model: CompanyModel, process: ProcessKey): TestCaseDocument[] {
   const element = model.elements[process];
@@ -180,7 +182,7 @@ export function testCaseDocuments(model: CompanyModel, process: ProcessKey): Tes
   for (const key of [...used].sort(compareStrings))
     for (const { document } of described[key] ?? []) add(document, "guide").about.push(key);
 
-  return [...found]
+  const own = [...found]
     .map(([key, { source, whole, steps, about }]) =>
       compact<TestCaseDocument>({
         key,
@@ -195,12 +197,30 @@ export function testCaseDocuments(model: CompanyModel, process: ProcessKey): Tes
       (a, b) =>
         SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source) || compareStrings(a.key, b.key),
     );
+  const named = new Set(found.keys());
+  const called: TestCaseDocument[] = [];
+  const calls = new Set(element.steps.flatMap(({ calls }) => (calls === undefined ? [] : [calls])));
+  for (const calledProcess of [...calls].sort(compareStrings)) {
+    if (calledProcess === process || model.elements[calledProcess]?.kind !== "process") continue;
+    const keys = (described[calledProcess] ?? [])
+      .map(({ document }) => document)
+      .filter((key) => model.elements[key]?.documentKind === "work_instruction");
+    for (const key of [...new Set(keys)].sort(compareStrings)) {
+      // What describes this process as well is one of its own.
+      if (named.has(key)) continue;
+      named.add(key);
+      const name = model.elements[key]?.name ?? key;
+      called.push({ key, name, source: "instruction", calledProcess });
+    }
+  }
+  return [...own, ...called];
 }
 
 /**
  * The context of `process` on `compiled`, or `undefined` when there is no such process. The texts are taken in the order
  * of `documents`, each whole or not at all, while they fit the limit: the instructions first, because the expected
- * results come from them, and the test cases last, because their names and steps already say what exists.
+ * results come from them, then the guides and the test cases, whose names and steps already say what exists. Those of
+ * the called processes come last: they never take the place of an own text.
  */
 export function testCaseContext(
   compiled: TestCaseContextInput,

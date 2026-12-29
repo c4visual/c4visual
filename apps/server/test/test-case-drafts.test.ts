@@ -49,6 +49,7 @@ document erp_fehler "Bekannte Fehler" {
   }
   process leer "Ohne Anleitung" { step a "Prüfen" { manual } }
   process nichts "Ohne Schritte" {}
+  process abruf "Abruf" { step holen "Holen" { manual calls empfang } }
   document anlegen "Bestellung anlegen" {
     kind work_instruction
     file "anlegen.md"
@@ -65,6 +66,13 @@ document erp_fehler "Bekannte Fehler" {
     describes p2p step "senden"
   }
 }`,
+  "departments/lager/lager.c4v": `department lager "Lager" {
+  process empfang "Wareneingang" { step a "A" { manual } }
+  document annehmen "Lieferung annehmen" { kind work_instruction file "annehmen.md" describes empfang }
+  document test "Testfall Lager" { kind test_case file "test.md" describes empfang }
+}`,
+  "departments/lager/annehmen.md": "Teillieferung einzeln buchen\n",
+  "departments/lager/test.md": "Testtext des Lagers\n",
   "departments/einkauf/p2p.bpmn": BPMN,
   "departments/einkauf/anlegen.md": "Geheimtext der Anweisung\n",
   "departments/einkauf/test-senden.md": "| Schritt | Erwartetes Ergebnis |\n",
@@ -306,6 +314,37 @@ describe("the draft", () => {
       { action: "Prüfen", expected: "", open: true },
       { action: "Ablegen", expected: "Wo wird abgelegt?", open: true },
     ]);
+  });
+
+  test("a called process: its instruction is named with the process, sent and a source; nothing else of it (#695)", async () => {
+    const rows = [
+      { action: "Buchen", expected: "Einzeln", source: "document:lager.annehmen" },
+      { action: "Prüfen", expected: "Alles gut", source: "document:lager.test" },
+    ];
+    const { server, provider } = await start(
+      answer({ cases: [{ ...CASE, kind: "normal", steps: ["holen"], branches: [], rows }] }),
+    );
+    // A KeyUser of the calling department only.
+    const { cookie } = await keyUser(server);
+    const basis = (await read(server, cookie, "process:abruf")).json();
+    expect(basis.documents).toEqual([
+      {
+        key: "document:lager.annehmen",
+        name: "Lieferung annehmen",
+        source: "instruction",
+        calledProcess: "Wareneingang",
+      },
+    ]);
+    const response = await create(server, { cookie }, undefined, "process:abruf");
+    expect(response.statusCode, response.body).toBe(200);
+    const draft = await ended(server, cookie, "process:abruf");
+    expect(draft?.result?.cases[0]?.rows).toEqual([
+      { ...rows[0], open: false },
+      { action: "Prüfen", expected: "", open: true },
+    ]);
+    const sent = JSON.stringify(provider.requests.map(({ body }) => body));
+    expect(sent).toContain("Teillieferung einzeln buchen");
+    expect(sent).not.toMatch(/Testtext des Lagers|Testfall Lager|document:lager.test/);
   });
 
   test.each([

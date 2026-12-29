@@ -323,3 +323,120 @@ describe("the branches of a drawn process", () => {
     expect(blind?.process.branches).toBeUndefined();
   });
 });
+
+describe("the processes a step calls (#695)", () => {
+  // Purchasing calls the goods receipt of another department twice, and that calls the inspection in turn.
+  const called = new Map<string, string>([
+    ...[...FILES].filter(([path]) => !path.startsWith("departments/")),
+    [
+      "departments/einkauf/einkauf.c4v",
+      `department einkauf "Einkauf" {
+  process p2p "Beschaffung" {
+    step anlegen "Anlegen" { manual }
+    step empfangen "Empfangen" { manual calls wareneingang }
+    step nachliefern "Nachlieferung" { manual calls wareneingang }
+  }
+  document anlegen "Anlegen" { kind work_instruction file "a.md" describes p2p step "anlegen" }
+  document test "Testfall" { kind test_case file "t.md" describes p2p }
+}`,
+    ],
+    [
+      "departments/lager/lager.c4v",
+      `department lager "Lager" {
+  role lagerist "SENTINEL_ROLE"
+  process wareneingang "Wareneingang" {
+    description "SENTINEL_DESCRIPTION"
+    step annehmen "SENTINEL_STEP" { system edi role lagerist }
+    step pruefen "Prüfen" { manual calls pruefung }
+  }
+  process pruefung "Prüfung" { step messen "Messen" { manual } }
+  document teil "Teillieferung" { kind work_instruction file "b.md" describes wareneingang step "annehmen" }
+  document ganz "Lieferung annehmen" {
+    kind work_instruction
+    file "c.md"
+    describes wareneingang
+    describes wareneingang step "pruefen"
+  }
+  document dms "Im DMS" { kind work_instruction url "https://dms.example/1" describes wareneingang }
+  document test "SENTINEL_TEST" { kind test_case file "d.md" describes wareneingang }
+  document messen "SENTINEL_IN_TURN" { kind work_instruction file "e.md" describes pruefung }
+}`,
+    ],
+    ["departments/it/it.c4v", 'department it "IT" {}'],
+    [
+      "catalog/edi-guide.c4v",
+      'document edi_guide "SENTINEL_GUIDE" { kind system_guide file "g.md" describes edi }',
+    ],
+    ...["departments/einkauf/a", "departments/einkauf/t", "catalog/g"].map(
+      (path) => [`${path}.md`, "x"] as const,
+    ),
+    ...["b", "c", "d", "e"].map((name) => [`departments/lager/${name}.md`, "x"] as const),
+  ]);
+  const texts: Record<DocumentKey, string> = {
+    "document:einkauf.anlegen": "OWN_INSTRUCTION",
+    "document:einkauf.test": "OWN_TEST",
+    "document:lager.teil": "Teillieferung buchen.",
+    "document:lager.ganz": "Lieferung annehmen.",
+    // Even handed over, they stay out.
+    "document:lager.test": "SENTINEL_TEXT",
+    "document:lager.messen": "SENTINEL_TEXT",
+    "document:edi_guide": "SENTINEL_TEXT",
+  };
+  const contextOf = async (textLimit?: number) => {
+    const compiled = await compile(called);
+    expect(compiled.diagnostics.filter(({ severity }) => severity === "error")).toEqual([]);
+    const found = testCaseContext(compiled, "process:p2p", {
+      locale: "de",
+      texts,
+      ...(textLimit === undefined ? {} : { textLimit }),
+    });
+    if (found === undefined) throw new Error("no context");
+    return found;
+  };
+
+  test("their work instructions go along, last and once, with the process and without its steps; nothing else of it", async () => {
+    const found = await contextOf();
+    const calledProcess = "process:wareneingang";
+    expect(found.documents.slice(0, 2).map(({ key }) => key)).toEqual([
+      "document:einkauf.anlegen",
+      "document:einkauf.test",
+    ]);
+    expect(found.documents.slice(2)).toEqual([
+      {
+        key: "document:lager.dms",
+        name: "Im DMS",
+        source: "instruction",
+        calledProcess,
+        missing: "elsewhere",
+      },
+      {
+        key: "document:lager.ganz",
+        name: "Lieferung annehmen",
+        source: "instruction",
+        calledProcess,
+        text: "Lieferung annehmen.",
+      },
+      {
+        key: "document:lager.teil",
+        name: "Teillieferung",
+        source: "instruction",
+        calledProcess,
+        text: "Teillieferung buchen.",
+      },
+    ]);
+    expect(found.names["process:wareneingang"]).toBe("Wareneingang");
+    expect(testCaseContextJson(found)).not.toMatch(/SENTINEL|pruefung|lagerist/);
+  });
+
+  test("an own text comes first: a called one never takes its place, and is named when it does not fit", async () => {
+    const own = "OWN_INSTRUCTION".length + "OWN_TEST".length;
+    const found = await contextOf(own + "Lieferung annehmen.".length);
+    expect(found.documents.map(({ key, missing }) => [key, missing])).toEqual([
+      ["document:einkauf.anlegen", undefined],
+      ["document:einkauf.test", undefined],
+      ["document:lager.dms", "elsewhere"],
+      ["document:lager.ganz", undefined],
+      ["document:lager.teil", "size"],
+    ]);
+  });
+});

@@ -63,7 +63,8 @@ Bevor eine Änderung live geht, sollte jemand jeden Schritt ausprobiert haben, u
 1. Wählen Sie **Testfälle entwerfen**: im Bereich neben dem Diagramm des Prozesses, unter **Anleitungen**, oder in **Betroffene Dokumente** unter
    **Geänderte Prozesse**.
 2. **Was noch offen ist** zeigt, welche Schritte kein Testfall beschreibt. Das ermittelt C4visual selbst, ohne KI.
-3. Lesen Sie, was gesendet wird: der Prozess, seine Anweisungen, die Anleitungen zu seinen Systemen und seine Testfälle. Bestätigen Sie und wählen Sie
+3. Lesen Sie, was gesendet wird: der Prozess, seine Anweisungen, die Anleitungen zu seinen Systemen und seine Testfälle. Ruft ein Schritt einen anderen Prozess auf,
+   gehen auch dessen Anweisungen mit; jede steht dort mit ihrem Prozess. Bestätigen Sie und wählen Sie
    **Testfälle vorschlagen lassen**. Die Vorschläge warten auf dieser Seite des Prozesses, nicht unter **Ihre Entwürfe**.
 4. Wählen Sie aus, was Sie behalten, und gehen Sie zum Bearbeiten. Ein guter Testfall für eine Ausnahme ist mehr wert als fünf für den Normalfall.
 5. Korrigieren Sie die Texte und speichern Sie sie zusammen.

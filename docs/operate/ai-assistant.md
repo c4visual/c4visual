@@ -13,7 +13,7 @@ switch alone is on as soon as that switch is.
 | [Interview](#what-is-sent-to-anthropic): a department describes its work in a chat; the result is one change proposal | The conversation with pasted notes; the department's own model; names from the catalog and of other departments; the project briefing and the focus | The conversation and the working draft until 90 days after the proposal is merged or declined. The summary of the changes and the open points stay with the proposal without a time limit. Of an interview that was not sent, everything until 30 days after its end. Who was interviewed and when, who invited them, the focus and the token counts: without a time limit | Key users for their own department, and whoever an Expert or admin invites | The main switch alone |
 | [Value stream review](#value-stream-review): a report on one value stream, and a draft proposal from one of its ideas | The model of that value stream with its findings and its score, also the free texts in it: descriptions and the owner named at a process; for a draft proposal also the idea | The report, which everyone who can read the value stream may read, the drafts from its ideas and who asked for them: without a time limit | Experts and admins; also the weekly schedule an admin sets | The main switch alone |
 | [Draft or revise a document](#drafts-of-documents): a work instruction, a test case or a guide to a system | The uploaded files and the note; for a revision the present text and what has changed since its approval; the process, system or interface it is about | Files, note and draft until the text is saved or the draft discarded, 24 hours at most. What the person has changed stays in their own browser until they save, discard or sign out. For a saved text the mark „Drafted with AI“, without a name: without a time limit | Key users for their own department, Experts and admins; guides to systems only Experts and admins | „Draft documents with AI“ |
-| [Draft test cases](#test-cases-from-a-process) for a process | The process; the texts of its instructions, of the guides to its systems and of the test cases it has | The proposals, and the mark, as in the row above | Key users for their own department, Experts and admins | „Draft documents with AI“ |
+| [Draft test cases](#test-cases-from-a-process) for a process | The process; the texts of its instructions, of the guides to its systems and of the test cases it has; the work instructions of a process that one of its steps calls | The proposals, and the mark, as in the row above | Key users for their own department, Experts and admins | „Draft documents with AI“ |
 | [Draft a process from instructions](#draft-processes-from-instructions), in an interview | What an interview sends, and the complete texts of the chosen instructions and test cases | As for an interview; the texts are part of it | As for an interview | „Draft processes from instructions“ |
 | *Planned for later, not in this release:* questions to the model in a chat | – | – | – | – |
 
@@ -347,10 +347,13 @@ without AI, which steps no test case describes. The person confirms what goes ou
 
 - the process: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, its branches, and which steps no test case describes yet;
 - the texts of its work instructions, of the guides to the systems and interfaces it uses, and of the test cases it has, with the descriptions of their pictures but not the pictures;
+- the texts of the work instructions of each process that one of its steps calls, also when another department owns that process. Of that process nothing else goes out but its name:
+  not its test cases and guides, its steps and roles, or what it calls in turn;
 - C4visual's fixed instructions.
 
-The page names every document whose text goes out, and every one whose text does not: kept in another system, unreadable, or too long. All texts together may have 120,000 characters; one that does
-not fit is left out whole. Instructions go first, then the guides, then the test cases.
+The page names every document whose text goes out, one of a called process together with that process, and every one whose text does not: kept in another system, unreadable, or too long. All texts together may have 120,000 characters; one that does
+not fit is left out whole. Instructions go first, then the guides, then the test cases, and last the
+instructions of called processes, so that they never take the place of an own text.
 
 Not sent: files, a note, pictures, other documents, comments, reports of readers, findings, user accounts and who approved what.
 

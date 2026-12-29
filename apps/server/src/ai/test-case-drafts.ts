@@ -311,10 +311,13 @@ export class TestCaseDraftService {
           branches: [...coverage.branches],
           uncheckedBranches: [...coverage.uncheckedBranches],
         },
-        documents: context.documents.map(({ key, name, source, missing }) => ({
+        documents: context.documents.map(({ key, name, source, calledProcess, missing }) => ({
           key,
           name,
           source,
+          ...(calledProcess === undefined
+            ? {}
+            : { calledProcess: model.elements[calledProcess]?.name ?? calledProcess }),
           ...(missing === undefined ? {} : { missing }),
         })),
       },

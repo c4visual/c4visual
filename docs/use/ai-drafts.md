@@ -61,7 +61,8 @@ Before a change goes live, somebody should have tried every step, and the except
 1. Choose **Draft test cases**: in the panel beside the diagram of the process, under **Instructions**, or in **Affected documents** under
    **Changed processes**.
 2. **What is still open** shows which steps no test case describes. C4visual works that out itself, without the AI.
-3. Read what is sent: the process, its instructions, the guides to its systems and its test cases. Confirm and choose **Propose test cases**. The
+3. Read what is sent: the process, its instructions, the guides to its systems and its test cases. When a step calls another process, that process's
+   instructions go along; each stands there with its process. Confirm and choose **Propose test cases**. The
    proposals wait on this page of the process, not under **Your drafts**.
 4. Pick what you keep, and choose to edit it. One good test case for an exception is worth more than five for the normal case.
 5. Correct the texts and save them together.

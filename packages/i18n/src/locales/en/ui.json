@@ -9915,13 +9915,15 @@
     "notice": {
       "confirm": "These texts hold no personal or customer data that I may not pass on.",
       "document": "the text of “{{name}}”",
+      "documentCalled": "the text of “{{name}}” from the process “{{process}}”, which a step calls",
       "missing": {
         "elsewhere": "kept in another system",
         "size": "too long, the texts do not fit together",
         "unreadable": "cannot be read"
       },
       "process": "the process with its steps, branches, roles, systems, data and interfaces, and the names of linked processes",
-      "text": "Text of “{{name}}”"
+      "text": "Text of “{{name}}”",
+      "textCalled": "Text of “{{name}}” from the process “{{process}}”, which a step calls"
     },
     "open": "Open: {{question}}",
     "openResult": "clarify the expected result",

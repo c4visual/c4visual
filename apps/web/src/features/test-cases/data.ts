@@ -57,7 +57,7 @@ export const discardTestCaseDraft = (id: string) =>
     if (!isDraftGone(error)) throw error;
   });
 
-/** The notice's two lists: every document whose text goes, and every one whose text does not, by name. */
+/** The notice's two lists: every document whose text goes, and every one whose text does not, by name; one of a called process with that process. */
 export function noticeOf(
   documents: readonly TestCaseDraftDocument[],
   t: TFunction,
@@ -76,10 +76,23 @@ export function noticeOf(
   return {
     sent: [
       t("testCases.notice.process"),
-      ...sent.map((document) => t("testCases.notice.document", { name: named(document) })),
+      ...sent.map((document) =>
+        document.calledProcess === undefined
+          ? t("testCases.notice.document", { name: named(document) })
+          : t("testCases.notice.documentCalled", {
+              name: named(document),
+              process: document.calledProcess,
+            }),
+      ),
     ],
     leftOut: leftOut.map((document) => ({
-      what: t("testCases.notice.text", { name: named(document) }),
+      what:
+        document.calledProcess === undefined
+          ? t("testCases.notice.text", { name: named(document) })
+          : t("testCases.notice.textCalled", {
+              name: named(document),
+              process: document.calledProcess,
+            }),
       why: t(`testCases.notice.missing.${document.missing ?? "unreadable"}`),
     })),
   };

@@ -1466,7 +1466,7 @@ the department's documents, on `main` and in scenarios, with the same switch as 
 
 - **„Was noch offen ist“** comes from a rule, not from the AI: the steps no test case describes, each with the branch it stands on; the test cases for the whole process,
   which count for no single step; the branches without a step of their own, as not checked.
-- **„Was an Anthropic gesendet wird“** names every document whose text goes out, and every one whose text does not, with the reason.
+- **„Was an Anthropic gesendet wird“** names every document whose text goes out, and every one whose text does not, with the reason. An instruction of a process that a step calls stands there with that process.
 - **The proposals** are a list to pick from: the normal case first, then branches and exceptions, each with its way, the documents its results come from and how many
   results are open. Nothing is ticked beforehand.
 - **The chosen ones** stand side by side with the editor of every document, in the template of a test case. What no text says is there as „Offen: …“. Taking one out and picking it

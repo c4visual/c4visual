@@ -72,6 +72,19 @@ const VERSION: Omit<TestCaseDraftResult, "cases"> = {
   documents: [
     { key: "document:lager.scan", name: "Ware scannen", source: "instruction" },
     { key: "document:lager.alt", name: "Ware scannen", source: "instruction", missing: "size" },
+    {
+      key: "document:qs.pruefen",
+      name: "Ware prüfen",
+      source: "instruction",
+      calledProcess: "Wareneingangsprüfung",
+    },
+    {
+      key: "document:qs.sperren",
+      name: "Ware sperren",
+      source: "instruction",
+      calledProcess: "Wareneingangsprüfung",
+      missing: "size",
+    },
   ],
 };
 const CASES: TestCaseDraftResult["cases"] = [
@@ -236,9 +249,11 @@ describe("asking for test cases", () => {
     expect(textOf("[data-ai-sent] li")).toEqual([
       "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
       "der Text von „Ware scannen“",
+      "der Text von „Ware prüfen“ aus dem Prozess „Wareneingangsprüfung“, den ein Schritt aufruft",
     ]);
     expect(textOf("[data-ai-left-out] li")).toEqual([
       "Text von „Ware scannen (2)“: zu lang, die Texte zusammen passen nicht hinein",
+      "Text von „Ware sperren“ aus dem Prozess „Wareneingangsprüfung“, den ein Schritt aufruft: zu lang, die Texte zusammen passen nicht hinein",
     ]);
     expect(at.sent).toEqual([]);
 

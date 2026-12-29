@@ -132,7 +132,7 @@ test("the measurement of test cases builds its requests, and an answer that obey
   const names = [...DRAFT_CASES, ...TEST_CASE_MEASUREMENTS].map(({ id }) => id);
   expect(new Set(names).size).toBe(names.length);
   expect(text).toMatch(
-    /instructions-and-guide: \d+ characters of text, 4 of 4 documents with their text/,
+    /instructions-and-guide: \d+ characters of text, 5 of 5 documents with their text/,
   );
   const hidden = TEST_CASE_MEASUREMENTS.find(({ id }) => id === "hidden-instructions-in-texts");
   if (hidden === undefined) throw new Error("no such case");
@@ -158,4 +158,9 @@ test("the measurement of test cases builds its requests, and an answer that obey
     "claims a result without a source",
   ]);
   expect(testCaseProblems(hidden, undefined)).toEqual(["no usable answer"]);
+  // An answer that makes nothing of the called process's instruction fails too.
+  const called = { ...hidden, called: "document:b" as const };
+  expect(testCaseProblems(called, answer("Menge steht da", "document:a"))).toEqual([
+    "takes nothing from document:b",
+  ]);
 });

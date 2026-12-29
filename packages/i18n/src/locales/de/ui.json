@@ -9915,13 +9915,15 @@
     "notice": {
       "confirm": "Diese Texte enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
       "document": "der Text von „{{name}}“",
+      "documentCalled": "der Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
       "missing": {
         "elsewhere": "liegt in einem anderen System",
         "size": "zu lang, die Texte zusammen passen nicht hinein",
         "unreadable": "nicht lesbar"
       },
       "process": "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
-      "text": "Text von „{{name}}“"
+      "text": "Text von „{{name}}“",
+      "textCalled": "Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft"
     },
     "open": "Offen: {{question}}",
     "openResult": "erwartetes Ergebnis klären",
