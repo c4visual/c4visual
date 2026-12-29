@@ -49,6 +49,7 @@ async function open(
   options: {
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
     readonly container?: boolean;
+    readonly most?: number;
     readonly fallingAway?: string[];
     readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
@@ -98,7 +99,7 @@ async function open(
           },
     inUse: options.inUse ?? [],
     confirmed: options.confirmed ?? null,
-    limits: { files: 200, bytes: 100 * 2 ** 20 },
+    limits: { files: options.most ?? 200, bytes: 100 * 2 ** 20 },
   });
   const app = await renderApp({
     url: "/r/main/e/element%3Aerp",
@@ -201,6 +202,28 @@ test("files in use stay unless somebody unticks them or chooses a new one of the
   expect(asked[0]?.body).toMatchObject({ files: [{ name: "a.pdf" }] });
 });
 
+test("files that stay count for the most a source holds, and the message says how many", async () => {
+  const one = (name: string) => ({
+    ...{ name, title: name, version: null, edition: null, restricted: false },
+  });
+  const { user, region, asked } = await open(null, {
+    most: 2,
+    inUse: [one("a.pdf"), one("b.pdf")],
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT, files: [] },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neue Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("c.pdf")]);
+  expect(
+    dialog.getByText("Eine Quelle fasst höchstens 2 Dateien. Ausgewählt: 1, es bleiben: 2."),
+  ).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  expect(asked).toEqual([]);
+});
+
 test("two files of one name are refused before anything is sent", async () => {
   const { user, region, asked } = await open(null);
   await user.click(await within(region).findByRole("button", { name: "Dateien einbringen" }));
@@ -218,6 +241,8 @@ test("each file says what was read, what is missing and why it was not", async (
       lost: [
         { code: "scanned", count: 12 },
         { code: "table-printed", count: 3 },
+        { code: "header-footer", count: 239 },
+        { code: "header-marked", count: 1 },
       ],
     }),
     file("scan.pdf", { status: "no-text", pages: 2, textless: 2 }),
@@ -233,7 +258,9 @@ test("each file says what was read, what is missing and why it was not", async (
   expect(text("handbuch.pdf")).toContain(
     "Titel: handbuch, Version 24.1, Ausgabe vom 01.03.2024240 Seiten, 12 von 240 Seiten sind Bilder ohne Text, 1 Tabelle, 30 Bilder",
   );
-  expect(text("handbuch.pdf")).toContain("Anders als im Original: 3 Tabellen wie gedruckt.");
+  expect(text("handbuch.pdf")).toContain(
+    "Anders als im Original: 3 Tabellen wie gedruckt, 239 Kopf- oder Fußzeilen weggelassen, 1 Kopf- oder Fußzeile mit einem Vermerk wie vertraulich oder intern weggelassen.",
+  );
   expect(text("scan.pdf")).toContain("Nicht als Text lesbar");
   expect(text("scan.pdf")).toContain("Diese Datei besteht nur aus Bildern");
   expect(text("kaputt.pdf")).toContain("Nicht gelesenDie Datei ist beschädigt.");

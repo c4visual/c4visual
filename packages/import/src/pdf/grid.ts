@@ -1,4 +1,4 @@
-import { joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
+import { areHalves, joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
 import type { Box } from "./drawing";
 
 // Tables without tags, and only those whose every cell is closed by drawn lines on all four sides: there a text lies inside one cell or it does not. A cell
@@ -10,6 +10,8 @@ const SAME = 2.5;
 /** A page with more lines is a drawing. */
 const LINES_MAX = 4000;
 const CELLS_MAX = 20_000;
+/** Level lines that go on for so many points beyond the last upright one lead to another column, which nothing closes there. */
+const BEYOND = 10;
 
 /** A drawn table: where it stands, and how its texts become one. */
 export interface Grid {
@@ -180,7 +182,21 @@ function gridOf(uprights: readonly Line[], drawn: readonly Line[]): Grid | undef
     for (let column = 0; column < columns; column++)
       if ((column > 0 && !isDrawn.left(row, column)) || (row > 0 && !isDrawn.above(row, column)))
         isClosed = false;
-  const box: Box = [at(xs, 0), at(ys, rows), at(xs, columns), at(ys, 0)];
+  // A table wider than the page, or without lines at its sides: its level lines say how far it goes.
+  const levelsAt = ys.map((y) => drawn.filter((line) => Math.abs(line.at - y) <= SAME));
+  const reach = (edge: number, side: "from" | "to") => {
+    const far = levelsAt.flatMap((lines) => {
+      const all = lines.map((line) => line[side]);
+      if (all.length === 0) return [];
+      const last = side === "from" ? Math.min(...all) : Math.max(...all);
+      return Math.abs(last - edge) > BEYOND && last < edge === (side === "from") ? [last] : [];
+    });
+    if (far.length <= ys.length / 2) return edge;
+    return side === "from" ? Math.min(...far) : Math.max(...far);
+  };
+  const [first, last] = [at(xs, 0), at(xs, columns)];
+  const box: Box = [reach(first, "from"), at(ys, rows), reach(last, "to"), at(ys, 0)];
+  const isInside = ({ x, end }: Run) => x > first - SAME && end < last + SAME;
   const isOpen = {
     left: (row: number, column: number) =>
       !isTouched(uprights, at(xs, column), at(ys, row + 1), at(ys, row)),
@@ -190,7 +206,12 @@ function gridOf(uprights: readonly Line[], drawn: readonly Line[]): Grid | undef
   return {
     ...{ box, xs, ys },
     merged: isClosed ? null : mergedOf(rows, columns, isDrawn, isOpen),
-    read: (runs) => (runs.length < 2 ? null : isClosed ? readGrid(runs, xs, ys) : undefined),
+    read: (runs) =>
+      runs.length < 2
+        ? null
+        : isClosed && runs.every(isInside)
+          ? readGrid(runs, xs, ys)
+          : undefined,
   };
 }
 
@@ -306,7 +327,8 @@ function isOneText(lines: readonly (readonly Run[])[], width: number): boolean {
   const ends = texts.slice(1).map((next, at) => {
     const before = texts[at] ?? "";
     // "24V-" above "PE" are two entries, "Sicherheits-" above "ventil" is one.
-    const isCut = /\p{Ll}[-\u2010]$/u.test(before) && /^\p{Ll}/u.test(next);
+    const isCut =
+      /\p{Ll}[-\u2010]$/u.test(before) && /^\p{Ll}/u.test(next) && !areHalves(before, next);
     if (isCut || GOES_ON.test(before)) return "certain";
     return before.split(/\s+/).length > 2 && /^\p{Ll}+(?![\p{L}\d_-])/u.test(next)
       ? "likely"
@@ -337,6 +359,6 @@ export function isProven(head: readonly Run[], others: readonly Run[]): boolean 
   return (
     (looks.size === 1 && others.length > 0 && !others.some((run) => looks.has(run.look))) ||
     (head.every((run) => run.bold) && bold <= 0.5 * others.length) ||
-    head.every((run) => run.size > 1.05 * size)
+    (others.length > 0 && head.every((run) => run.size > 1.05 * size))
   );
 }

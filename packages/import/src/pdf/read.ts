@@ -1,4 +1,5 @@
 import { extractOutline, registerImageDecoders } from "unpdf";
+import { countMargins } from "../document/margins";
 import {
   hasSigns,
   inOwnOrder,
@@ -33,6 +34,9 @@ export type PdfLost =
   | "layout-doubtful"
   | "drawing"
   | "unseen-text"
+  | "doubtful-text"
+  | "header-footer"
+  | "header-marked"
   | "scanned"
   | "recognised-text"
   | "unreadable-text"
@@ -65,6 +69,8 @@ export interface PdfOptions {
   readonly page: (page: PdfPageText) => Promise<void>;
 }
 
+/** Texts at the edges of one page that are looked at for a mark. */
+const MARGINS_MAX = 200;
 /** Pages on each side a line at the edge is compared with, to tell a running header. */
 const NEIGHBOURS = 4;
 /** The part of a page's height at its top and bottom where headers and footers stand. */
@@ -478,11 +484,17 @@ async function textOfPage(
     running.some(
       ({ run }) => Math.abs(run.y - y) < 0.5 * run.size && x > run.x - 1 && end < run.end + 1,
     );
+  const margins: TextPiece[] = [];
   const texts = drawing.texts.flatMap((piece) => {
-    if (isRunning(piece)) return [];
+    if (isRunning(piece)) {
+      margins.push(piece);
+      return [];
+    }
     if (piece.mark !== "artifact") return [piece];
     // The file calls it decoration. At the edge that is a header; elsewhere people read it all the same.
-    return isAtEdge(piece, drawing.height, 1.25 * EDGE) ? [] : [{ ...piece, mark: null }];
+    if (!isAtEdge(piece, drawing.height, 1.25 * EDGE)) return [{ ...piece, mark: null }];
+    margins.push(piece);
+    return [];
   });
   const runningPictures = runningOf(near, (page) => page.pictures.map(({ key }) => key));
 
@@ -506,6 +518,7 @@ async function textOfPage(
   }
   const hidden = isScanned ? drawing.unseen : [...drawing.unseen, ...drawing.recognised];
   lose("unseen-text", linesOf(runsOf(hidden)).length);
+  lose("doubtful-text", linesOf(runsOf(drawing.doubtful)).length);
   if (isGarbled(read)) {
     lose("unreadable-text", 1);
     read = [];
@@ -560,14 +573,22 @@ async function textOfPage(
   const heading = blocks.find(({ kind }) => kind === "heading") as
     | { readonly text: string }
     | undefined;
+  const text = writePage(blocks, (at) => {
+    const name = names[at];
+    return name === undefined ? undefined : `picture:${name}`;
+  });
+  // The head of a table that goes on stands at the edge as well, and it came along with its table.
+  countMargins(
+    lost,
+    runsOf(margins)
+      .slice(0, MARGINS_MAX)
+      .flatMap((run) => (text.includes(run.text) ? [] : [run.text])),
+  );
   return {
     number,
     chapter: chapter === undefined || chapter === number ? null : chapter,
     title: outline.titles.get(number) ?? heading?.text ?? null,
-    text: writePage(blocks, (at) => {
-      const name = names[at];
-      return name === undefined ? undefined : `picture:${name}`;
-    }),
+    text,
     tables: blocks.filter(({ kind }) => kind === "table" || kind === "printed").length,
     pictures: names.filter((name) => name !== undefined).length,
     lost,

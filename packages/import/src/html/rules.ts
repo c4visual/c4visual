@@ -1,5 +1,5 @@
 import type { KnowledgeLost } from "@c4visual/api-contract";
-import { attribute, type Element, hasClass } from "./dom";
+import { attribute, type Element, hasClass, isElement, isText } from "./dom";
 
 // Which elements are what (#661, #662). An element named nowhere here gives its text and nothing else.
 
@@ -12,11 +12,11 @@ const DROPPED = list(
   "head script style template noscript select textarea datalist option optgroup progress meter nav search",
 );
 const DROPPED_ROLES = list(
-  "navigation banner contentinfo search dialog alertdialog menu menubar toolbar tablist",
+  "navigation banner contentinfo search dialog alertdialog menu menubar toolbar",
 );
 /** What wikis and documentation sites add to a text: links to edit it, its contents, boxes that lead elsewhere, numbers beside code. */
 const DROPPED_CLASSES = list(
-  "mw-editsection mw-jump-link mw-empty-elt mw-indicators toc navbox printfooter catlinks linenos linenodiv lineno gutter line-numbers-rows",
+  "mw-editsection mw-jump-link mw-empty-elt mw-indicators toc navbox printfooter catlinks linenos linenodiv lineno line-numbers-rows",
 );
 const DROPPED_IDS = list("toc dw__toc catlinks");
 
@@ -61,7 +61,25 @@ export const isDropped = (element: Element) =>
   DROPPED.has(element.tagName) ||
   DROPPED_ROLES.has(attribute(element, "role") ?? "") ||
   hasClass(element, DROPPED_CLASSES) ||
+  (hasClass(element, GUTTERS) && isNumbers(element)) ||
   idIn(element, DROPPED_IDS);
+
+/** The margin beside a code, and also the space between two columns of a page, which may hold anything. */
+const GUTTERS = list("gutter");
+/** Each element is asked several times, and one may stand in the other. */
+const numbers = new WeakMap<Element, boolean>();
+function isNumbers(element: Element): boolean {
+  const known = numbers.get(element);
+  if (known !== undefined) return known;
+  const isIt = element.childNodes.every((node) =>
+    isText(node) ? /^[\s\d]*$/.test(node.value) : !isElement(node) || isNumbers(node),
+  );
+  numbers.set(element, isIt);
+  return isIt;
+}
+
+/** The label of a tab is a text of the page, however it is made. */
+export const isTab = (element: Element) => attribute(element, "role") === "tab";
 
 /** The head, foot or margin of the page itself, when it does not stand in a text; a margin that is a note stays. */
 export const isFrame = (element: Element) =>
@@ -81,7 +99,13 @@ const isSmall = (element: Element, most: number) =>
 /** A picture nobody looks at: it counts readers or keeps a space open. */
 export const isPixel = (element: Element) => isSmall(element, 2);
 
-/** A sign beside a text, no drawing anybody misses. */
+/** A sign beside a text, no drawing anybody misses. One that says it is large is a drawing, also when it is hidden from those who listen. */
 export const isIcon = (element: Element) =>
   element.tagName === "svg" &&
-  (attribute(element, "aria-hidden") === "true" || isSmall(element, 48));
+  (isSmall(element, 48) || (attribute(element, "aria-hidden") === "true" && !isLarge(element)));
+
+const isLarge = (element: Element) =>
+  ["width", "height"].every(
+    (name) =>
+      Number(/^\s*(\d{1,5})(?:\.\d+)?(?:px)?\s*$/.exec(attribute(element, name) ?? "")?.[1]) > 48,
+  );

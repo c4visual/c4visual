@@ -78,15 +78,15 @@ describe("a push refused by authorizeChange", () => {
       scope: "propose",
     });
     expect(lines(proposal)).toEqual([
-      "refs/heads/proposal/crm: Your API token lacks the propose scope. (rule token-scope)",
-      "refs/heads/proposal/crm: Ihrem API-Token fehlt der Scope propose. (Regel token-scope)",
+      "refs/heads/proposal/crm: Your API token lacks the permission “Propose”. (rule token-scope)",
+      "refs/heads/proposal/crm: Ihrem API-Token fehlt die Berechtigung „Vorschlagen“. (Regel token-scope)",
     ]);
 
     const main = await refusalOf("refs/heads/main", context(pusher("expert", ["read", "propose"])));
     expect(main).toEqual({ ref: "refs/heads/main", rule: "token-scope", scope: "commit" });
     expect(lines(main)).toEqual([
-      "refs/heads/main: Your API token lacks the commit scope. (rule token-scope)",
-      "refs/heads/main: Ihrem API-Token fehlt der Scope commit. (Regel token-scope)",
+      "refs/heads/main: Your API token lacks the permission “Commit”. (rule token-scope)",
+      "refs/heads/main: Ihrem API-Token fehlt die Berechtigung „Ändern“. (Regel token-scope)",
     ]);
   });
 

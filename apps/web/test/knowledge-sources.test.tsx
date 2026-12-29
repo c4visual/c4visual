@@ -372,7 +372,9 @@ test("somebody else's upload can be refused only, and a full install says what h
   const api = server([prepared({ visible: false, status: "stopped", reason: "limit-text" })]);
   const { user } = await open(api);
   const region = await panel();
-  expect(region.textContent).toContain("Nur diese Person sieht, was darin steht.");
+  expect(region.textContent).toContain(
+    "Öffnen kann ihn nur diese Person; Bilder daraus sehen auch Admins.",
+  );
   expect(region.textContent).toContain("eine Quelle zu löschen, die niemand braucht");
   expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
   await user.click(within(region).getByRole("button", { name: "Neuen Stand verwerfen" }));

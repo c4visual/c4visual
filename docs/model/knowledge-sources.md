@@ -100,7 +100,7 @@ That entry stays until somebody acts or an update succeeds.
 PDF, PowerPoint (`.pptx`), Word (`.docx`) or a zip file with HTML or Markdown pages, for example a saved wiki. How many and how large they may be stands in [Limits and disk space](../operate/customization.md#knowledge-sources).
 
 ::: danger What nobody may read has to be out of the file before
-**Never rely on C4visual to black something out.** It does not find every covered place. Only in PDF and PowerPoint does it leave out text below a bar, and there only as far as it can tell: coloured bars on a scanned page, and names that were blurred or pixelated, can still come out as text.
+**Never rely on C4visual to black something out.** It does not find every covered place. Only in PDF and PowerPoint does it leave out text below a bar, and there only as far as it can tell: on a scanned page names can still come out as text, above all short names and numbers that are only blurred or pixelated, and whatever a bar does not cover completely.
 **From PowerPoint a text comes along as a whole when the bar covers only a part of its box, or when a picture lies over it.** The page says so then, but the name is there. **From Word everything below a bar or a picture comes along,** without a mark. And of a cropped picture the part that was cut off comes along, too.
 Remove such places in the file itself before, with a program that really deletes them and does not just cover them. Check it: if the place can still be selected, copied or found by the search in the new file, it is still there.
 :::
@@ -134,8 +134,10 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 | „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
 | „1 cropped picture is there as a whole“ | The part that was cut off can be seen now, too. If nobody may see it, really cut the picture before, and bring the file in again |
-| „1 text is there in full, in the original it may not be visible“ | On the slide a shape, a table or a picture lies over the text or a part of it. Often it is just a picture at its edge. **Look whether something was meant to be covered there:** if so, delete it in the file and bring the file in again |
-| „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide or wholly below a shape, in Word marked as hidden. **This is no proof that everything covered is gone** |
+| „1 text is there in full, in the original it may not be visible“ | On the slide a shape, a table or a picture lies over the text or a part of it; in a PDF it was not certain whether it stands out from its ground or was made unreadable. Often it is harmless, such as a picture at its edge or a shadow. **Look whether something was meant to be covered there:** if so, delete it in the file and bring the file in again |
+| „240 headers or footers left out“ | They stand on every page, on a slide or in Word, and do not come along. This stands at the file only, while you decide on the state. Page numbers alone are not counted |
+| „240 headers or footers with a mark such as confidential or internal left out“ | **Find out for whom the file is meant** before you use the state. Only a few words in German and English are looked for: without this mark there may still be one, for example in a picture |
+| „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide or wholly below a shape, in Word marked as hidden. **This is no proof that everything covered is gone, and text that a website hides only through its styling comes along** |
 
 ## The list of tables and columns
 

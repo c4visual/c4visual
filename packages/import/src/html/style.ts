@@ -1,4 +1,5 @@
 import { attribute, type Element } from "./dom";
+import { BLOCKS } from "./rules";
 
 // What an element says of itself about being seen: by `hidden` and by its own style. What a style sheet hides or paints over is not known here.
 
@@ -10,12 +11,19 @@ export interface Inherited {
   readonly isTiny: boolean;
   readonly isClear: boolean;
   readonly isAway: boolean;
+  /** In the colour of what lies behind them: white on white. */
+  readonly isBlank: boolean;
+  /** What lies behind them, where that is known. */
+  readonly paper?: Color | undefined;
 }
 
-export const SEEN: Inherited = { isVisible: true, isTiny: false, isClear: false, isAway: false };
+export const SEEN: Inherited = {
+  ...{ isVisible: true, isTiny: false, isClear: false, isAway: false },
+  isBlank: false,
+};
 
 export const showsText = (look: Inherited) =>
-  look.isVisible && !look.isTiny && !look.isClear && !look.isAway;
+  look.isVisible && !look.isTiny && !look.isClear && !look.isAway && !look.isBlank;
 
 interface OwnStyle {
   /** Neither this element nor anything in it is seen. */
@@ -30,7 +38,15 @@ interface OwnStyle {
   /** It is a box of its own in the line. */
   readonly isBox: boolean;
   readonly inherited: Partial<Inherited>;
+  /** The colour of the letters, when it alone may hide them: no shadow or line is around them. */
+  readonly ink?: Color | undefined;
+  /** What lies behind the element around lies behind this one too, and nothing else does. */
+  readonly isPlain: boolean;
+  /** How its children stand, when its own `display` says that. */
+  readonly layout?: Layout;
 }
+
+type Layout = "block" | "row" | "column" | "grid";
 
 /** So far to the left or above, in pixels, and something is off the page; to the right it has to be farther. */
 const AWAY = -500;
@@ -53,8 +69,15 @@ export function styleOf(element: Element): OwnStyle {
 export const isGone = (element: Element) => styleOf(element).isGone;
 
 export const below = (look: Inherited, element: Element): Inherited => {
-  const { inherited } = styleOf(element);
-  return { ...look, ...inherited };
+  const { inherited, ink, isPlain } = styleOf(element);
+  const paper = inherited.paper ?? (isPlain ? look.paper : undefined);
+  const isBlank =
+    ink === undefined ? isPlain && look.isBlank : paper !== undefined && isSame(ink, paper);
+  // A browser gives it a colour of its own.
+  const isInked =
+    /^(?:mark|button)$/.test(element.tagName) ||
+    (element.tagName === "a" && attribute(element, "href") !== undefined);
+  return { ...look, ...(isInked ? { isClear: false } : {}), ...inherited, paper, isBlank };
 };
 
 function read(element: Element): OwnStyle {
@@ -67,9 +90,10 @@ function read(element: Element): OwnStyle {
     hidden !== undefined && hidden.trim().toLowerCase() !== "until-found" && display === undefined;
   const isClosed = element.tagName === "dialog" && attribute(element, "open") === undefined;
   if (isHidden || (isClosed && display === undefined)) return GONE;
-  if (style.size === 0) return PLAIN;
+  const isPlain = isPlainPart(element, style);
+  if (style.size === 0) return isPlain ? PLAIN : NOT_PLAIN;
   return {
-    isGone: display === "none" || isOffThePage(style, /^t[dh]$/.test(element.tagName)),
+    isGone: display === "none" || isOffThePage(element, style),
     isRemoved: display === "none",
     isLine: /^(?:block|flex|grid|table|table-row|list-item|flow-root)\b/.test(display ?? ""),
     isRow: /^(?:inline-|block |inline )?(?:flex|grid)$/.test(display ?? ""),
@@ -79,7 +103,13 @@ function read(element: Element): OwnStyle {
     isBox:
       /^(?:inline-(?:block|table|flex|grid)|table-cell)$/.test(display ?? "") ||
       /^(?:left|right|inline-(?:start|end))$/.test(style.get("float") ?? ""),
-    inherited: inheritedOf(style),
+    inherited: inheritedOf(element, style),
+    ink:
+      style.has("text-shadow") || style.has("-webkit-text-stroke") || isCutOut(style)
+        ? undefined
+        : inkOf(style),
+    isPlain,
+    ...(display === undefined ? {} : { layout: layoutOf(display, style) }),
   };
 }
 
@@ -89,10 +119,12 @@ const PLAIN: OwnStyle = {
   ...{ isGone: false, isRemoved: false, isStruck: false, isLine: false, isRow: false },
   isBox: false,
   inherited: {},
+  isPlain: true,
 };
+const NOT_PLAIN: OwnStyle = { ...PLAIN, isPlain: false };
 const GONE: OwnStyle = { ...PLAIN, isGone: true, isRemoved: true };
 
-function inheritedOf(style: Style): Partial<Inherited> {
+function inheritedOf(element: Element, style: Style): Partial<Inherited> {
   const own: { -readonly [Name in keyof Inherited]?: Inherited[Name] } = {};
   const visibility = style.get("visibility");
   if (visibility !== undefined && !COPIED.has(visibility)) own.isVisible = visibility === "visible";
@@ -102,70 +134,206 @@ function inheritedOf(style: Style): Partial<Inherited> {
   if (pixels !== undefined) {
     if (pixels < TINY) own.isTiny = true;
     // A part of nothing is nothing.
-    else if (!/(?:em|%|ex|ch)$/.test(size ?? "") || /rem$/.test(size ?? "")) own.isTiny = false;
-  } else if (/^(?:x*-?(?:small|large)|medium|math)$/.test(size ?? "")) own.isTiny = false;
+    else if (!/^(?:em|%|ex|ch)$/.test(measureOf(size)?.unit ?? "")) own.isTiny = false;
+  } else if (
+    /^(?:x*-?(?:small|large)|medium|math)$/.test(size ?? "") ||
+    // A sum with something in it that does not depend on the letters around.
+    /^calc\(.*[\d.](?:px|pt|pc|mm|cm|in|rem|v[wh])/.test(size ?? "")
+  )
+    own.isTiny = false;
 
   const indent = lengthOf(style.get("text-indent"));
-  if (indent !== undefined) own.isAway = isFar(indent);
+  // It moves the first line of a block, not a part of a line.
+  if (indent !== undefined && !isPartOfLine(element, style)) own.isAway = isFar(indent);
 
-  const color = colorOf(style.get("-webkit-text-fill-color") ?? style.get("color"));
-  const paper = colorOf(style.get("background-color") ?? style.get("background"));
-  const clip = style.get("background-clip") ?? style.get("-webkit-background-clip");
-  // Letters cut out of a picture or a gradient have no colour of their own.
-  if (clip === "text") own.isClear = false;
-  else if (color !== undefined)
-    own.isClear = color.alpha <= FAINT || (paper !== undefined && isSame(color, paper));
-  else if (paper !== undefined && paper.alpha > FAINT && style.has("color") === false)
-    own.isClear = false;
+  const color = inkOf(style);
+  const paper = paperOf(style);
+  if (isCutOut(style)) own.isClear = false;
+  else if (color !== undefined) own.isClear = color.alpha <= FAINT;
+  const isPicture = /url\(|gradient\(|image/.test(
+    `${style.get("background") ?? ""} ${style.get("background-image") ?? ""}`,
+  );
+  // What shines through a background is not known here.
+  if (paper !== undefined && paper.alpha >= SOLID && !isPicture) own.paper = paper;
   return own;
 }
 
+const inkOf = (style: Style) => colorOf(style.get("-webkit-text-fill-color") ?? style.get("color"));
+const paperOf = (style: Style) => colorOf(style.get("background-color") ?? style.get("background"));
+/** Letters cut out of a picture or a gradient have no colour of their own. */
+const isCutOut = (style: Style) =>
+  (style.get("background-clip") ?? style.get("-webkit-background-clip")) === "text";
+
+/** Elements a style sheet gives no colours as a rule, unless they have a name for it. */
+const PLAIN_PARTS = new Set("div p span font b strong i em u small big center".split(" "));
+/** What a style may say of them without moving them, or putting something else behind or around the letters. */
+const HARMLESS =
+  /^(?:color|-webkit-text-fill-color|font|font-(?:size|weight|style|family)|line-height|letter-spacing|text-(?:align|decoration|indent)|mso-.*)$/;
+
+const isPlainPart = (element: Element, style: Style) =>
+  PLAIN_PARTS.has(element.tagName) &&
+  !isNamed(element) &&
+  [...style].every(
+    ([name, value]) =>
+      HARMLESS.test(name) ||
+      (/^background(?:-color|-image)?$/.test(name) &&
+        (value === "none" || (colorOf(value)?.alpha ?? 1) === 0)),
+  );
+
+function layoutOf(display: string, style: Style): Layout {
+  if (/\bgrid$/.test(display)) return "grid";
+  if (!/(?:flex|-webkit-(?:inline-)?box)$/.test(display)) return "block";
+  return /\bcolumn/.test(`${style.get("flex-direction") ?? ""} ${style.get("flex-flow") ?? ""}`)
+    ? "column"
+    : "row";
+}
+
+/** How the element around puts this one. `unknown`: a style sheet may say it. */
+function layoutAround({ parentNode }: Element): Layout | "unknown" {
+  if (parentNode === null || !("tagName" in parentNode)) return "block";
+  return styleOf(parentNode).layout ?? (isNamed(parentNode) ? "unknown" : "block");
+}
+
+/** A style sheet can say anything about it. */
+const isNamed = (element: Element) =>
+  attribute(element, "class") !== undefined || attribute(element, "id") !== undefined;
+
 const isFar = (pixels: number) => pixels < AWAY || pixels >= FAR;
 
-function isOffThePage(style: Style, isCell: boolean): boolean {
+function isOffThePage(element: Element, style: Style): boolean {
   const pixels = (name: string) => lengthOf(style.get(name));
   if (style.get("content-visibility") === "hidden") return true;
   if ((partOf(style.get("opacity")) ?? 1) <= FAINT) return true;
   if ((partOf(inside(style.get("filter"), "opacity")) ?? 1) <= FAINT) return true;
-  const transform = style.get("transform");
+  // A part of a line is neither moved nor made smaller.
+  const isPart = isPartOfLine(element, style);
+  const transform = isPart ? undefined : style.get("transform");
   for (const text of [
-    style.get("zoom"),
-    ...split(style.get("scale"), " "),
-    ...["scale", "scalex", "scaley"].flatMap((name) => split(inside(transform, name), ",")),
-  ])
-    if ((partOf(text) ?? 1) === 0) return true;
-  // A percentage is of its own size: that centres things as often as it hides them.
-  for (const text of [
-    ...split(style.get("translate"), " "),
-    ...["translate", "translatex", "translatey", "translate3d"].flatMap((name) =>
+    // Nothing is as much as everything there.
+    partOf(style.get("zoom")) === 0 ? undefined : style.get("zoom"),
+    ...split(isPart ? undefined : style.get("scale"), " ").slice(0, 2),
+    ...["scale", "scalex", "scaley", "scale3d"].flatMap((name) =>
       split(inside(transform, name), ","),
     ),
   ])
-    if (!text.endsWith("%") && isFar(lengthOf(text) ?? 0)) return true;
+    if (Math.abs(partOf(text) ?? 1) * (lengthOf(style.get("font-size")) || 16) < 0.5) return true;
+  // A percentage is of its own size: that centres things as often as it hides them.
+  const moved = (text: string | undefined) =>
+    text === undefined || text.endsWith("%") ? 0 : (lengthOf(text) ?? 0);
   const position = style.get("position");
+  /** Down is where one scrolls, but for what stays in its place on the screen. */
+  const isAbove = (down: number) => down < AWAY || (position === "fixed" && down >= FAR);
+  for (const [across, down] of [
+    split(isPart ? undefined : style.get("translate"), " "),
+    split(inside(transform, "translate"), ","),
+    split(inside(transform, "translate3d"), ","),
+    [inside(transform, "translatex")],
+    [undefined, inside(transform, "translatey")],
+  ])
+    if (isFar(moved(across)) || isAbove(moved(down))) return true;
   if (position !== undefined && position !== "static") {
     const [top = 0, right = top, bottom = top, left = right] = split(style.get("inset"), " ").map(
       (text) => lengthOf(text) ?? 0,
     );
-    if (isFar(pixels("left") ?? left) || isFar(pixels("right") ?? right)) return true;
-    // Down is where one scrolls, but for what stays in its place on the screen.
-    const [down, up] = [pixels("top") ?? top, pixels("bottom") ?? bottom];
-    if (down < AWAY || up >= FAR || (position === "fixed" && (down >= FAR || up < AWAY)))
+    const [block, inline] = [flow(style, "inset", "block"), flow(style, "inset", "inline")];
+    const [fromLeft, fromRight] = [
+      pixels("left") ?? inline[0] ?? left,
+      pixels("right") ?? inline[1] ?? right,
+    ];
+    if (isFar(fromLeft) || isFar(fromRight)) return true;
+    const [down, up] = [pixels("top") ?? block[0] ?? top, pixels("bottom") ?? block[1] ?? bottom];
+    if (isAbove(down) || up >= FAR || (position === "fixed" && up < AWAY)) return true;
+    // All of its width, when nothing puts it elsewhere; a long word may still reach out of it.
+    const isWhole = (from: number) => from + (pixels("width") ?? 0) <= -50;
+    if (
+      pixels("width") !== undefined &&
+      ![...style.keys()].some((name) => /^(?:margin|padding|min-|trans|white-space)/.test(name)) &&
+      ((position === "fixed" && (isWhole(fromLeft) || isWhole(fromRight))) ||
+        (position === "absolute" && isWhole(fromLeft) && isAtEdge(element)))
+    )
       return true;
   }
-  const [marginTop, , , marginLeft] = sides(style, "margin");
-  const [paddingTop, , , paddingLeft] = sides(style, "padding");
-  if ((marginTop ?? 0) + (paddingTop ?? 0) < AWAY || (marginLeft ?? 0) + (paddingLeft ?? 0) < AWAY)
-    return true;
+  const [marginTop, , , marginOfLeft = 0] = sides(style, "margin");
+  // A column of a page is often moved by the width of another one.
+  const marginLeft =
+    style.has("float") && /%(?: |$)/.test(style.get("margin-left") ?? style.get("margin") ?? "")
+      ? 0
+      : marginOfLeft;
+  const [paddingTop, paddingRight, paddingBottom, paddingLeft = 0] = sides(style, "padding");
+  if ((marginTop ?? 0) + (paddingTop ?? 0) < AWAY || marginLeft + paddingLeft < AWAY) return true;
   if (isCutAway(style)) return true;
   const overflow = `${style.get("overflow") ?? ""} ${style.get("overflow-x") ?? ""} ${style.get("overflow-y") ?? ""}`;
-  // A cell is as wide and high as its text, whatever it says.
-  if (isCell || !/\b(?:hidden|clip)\b/.test(overflow)) return false;
-  return ["width", "height"].some((name) => {
-    const least = pixels(`min-${name}`) ?? (style.has(`min-${name}`) ? 100 : 0);
-    const most = Math.min(pixels(name) ?? 100, pixels(`max-${name}`) ?? 100);
-    return Math.max(least, most) <= 1;
+  // One that scrolls shows nothing either when it has no size.
+  if (!/\b(?:hidden|clip|auto|scroll)\b/.test(overflow) || !hasSize(element, style)) return false;
+  const around = layoutAround(element);
+  const isScrolled = !/\b(?:hidden|clip)\b/.test(overflow);
+  // Between others in a row or column it may grow, also when only a style sheet says so, as of the part of a page that scrolls.
+  const mayGrow = isFlexible(style) || (isScrolled && isNamed(element));
+  const size = (name: string) => {
+    // A part of a height nobody has given is as high as the text.
+    const text = style.get(name);
+    return name.endsWith("height") && text?.endsWith("%") ? undefined : lengthOf(text);
+  };
+  return (
+    [
+      ["width", "row", paddingRight],
+      ["height", "column", paddingBottom],
+    ] as const
+  ).some(([name, axis, behind = 0]) => {
+    const least = size(`min-${name}`) ?? (style.has(`min-${name}`) ? 100 : 0);
+    const grows = mayGrow && (around === axis || around === "unknown");
+    const own = grows ? 100 : (size(name) ?? 100);
+    // What stands in it reaches into the space behind it.
+    return Math.max(least, Math.min(own, size(`max-${name}`) ?? 100)) + behind <= 1;
   });
+}
+
+function isFlexible(style: Style): boolean {
+  const [grow = "0", ...more] = split(style.get("flex"), " ");
+  const basis = style.get("flex-basis") ?? more.find((part) => !/^[\d.]+$/.test(part));
+  return (
+    grow === "auto" ||
+    (partOf(style.get("flex-grow") ?? grow) ?? 1) > 0 ||
+    (basis !== undefined && basis !== "auto" && lengthOf(basis) !== 0)
+  );
+}
+
+/** At least as large as their text, whatever they say. */
+const AS_LARGE_AS_TEXT = new Set("table caption thead tbody tfoot tr td th fieldset".split(" "));
+
+const isOutOfFlow = (style: Style) =>
+  /^(?:absolute|fixed)$/.test(style.get("position") ?? "") ||
+  /^(?:left|right|inline-(?:start|end))$/.test(style.get("float") ?? "");
+
+/** Whether a width and a height count for it. */
+function hasSize(element: Element, style: Style): boolean {
+  const { tagName } = element;
+  if (isOutOfFlow(style)) return tagName !== "table" && tagName !== "fieldset";
+  const display = style.get("display");
+  if (display !== undefined && /^(?:contents|(?:inline-)?table.*)$/.test(display)) return false;
+  if (display === undefined && AS_LARGE_AS_TEXT.has(tagName)) return false;
+  return !isPartOfLine(element, style);
+}
+
+/** Neither a block nor a box: it has no size, and nothing moves it. */
+function isPartOfLine(element: Element, style: Style): boolean {
+  if (isOutOfFlow(style) || element.tagName === "button") return false;
+  const display = style.get("display");
+  if (display === undefined ? BLOCKS.has(element.tagName) : display !== "inline") return false;
+  // Between others in a row, a column or a grid everything is a block.
+  return !/^(?:row|column|grid)$/.test(layoutAround(element));
+}
+
+/** Whether nothing around can have put it in the middle of the page, where a note beside the text stands left of its own place. */
+function isAtEdge(element: Element): boolean {
+  for (let at = element.parentNode; at !== null && "tagName" in at; at = at.parentNode)
+    if (
+      !(PLAIN_PARTS.has(at.tagName) || at.tagName === "body" || at.tagName === "html") ||
+      isNamed(at) ||
+      attribute(at, "style") !== undefined
+    )
+      return false;
+  return true;
 }
 
 /** `clip` and `clip-path` that leave nothing, as the usual way to speak to those who listen only. */
@@ -176,8 +344,11 @@ function isCutAway(style: Style): boolean {
   if (top !== undefined && bottom !== undefined && bottom - top <= 1) return true;
   if (left !== undefined && right !== undefined && right - left <= 1) return true;
   const path = style.get("clip-path");
-  const [edge] = split(inside(path, "inset"), " ");
-  if (edge?.endsWith("%") && Number.parseFloat(edge) >= 50) return true;
+  const edges = split(inside(path, "inset")?.split(" round ", 1)[0], " ").map((edge) =>
+    edge.endsWith("%") ? Number.parseFloat(edge) : 0,
+  );
+  const [above = 0, after = above, under = above, ahead = after] = edges;
+  if (above + under >= 100 || after + ahead >= 100) return true;
   if ((lengthOf(split(inside(path, "circle"), " ")[0]) ?? 9) <= 1) return true;
   const corners = split(inside(path, "polygon"), ",").map((corner) => corner.trim());
   return corners.length > 0 && corners.every((corner) => corner === corners[0]);
@@ -187,10 +358,23 @@ function isCutAway(style: Style): boolean {
 function sides(style: Style, name: string): (number | undefined)[] {
   const short = split(style.get(name), " ").map(lengthOf);
   const [top, right = top, bottom = top, left = right] = short;
-  return [top, right, bottom, left].map(
-    (value, at) =>
-      lengthOf(style.get(`${name}-${["top", "right", "bottom", "left"][at]}`)) ?? value,
-  );
+  const [block, inline] = [flow(style, name, "block"), flow(style, name, "inline")];
+  const own = (side: string) => lengthOf(style.get(`${name}-${side}`));
+  return [
+    own("top") ?? block[0] ?? top,
+    own("right") ?? inline[1] ?? right,
+    own("bottom") ?? block[1] ?? bottom,
+    own("left") ?? inline[0] ?? left,
+  ];
+}
+
+/** Start and end of the names that go with the direction of the text. To which side it goes makes no difference here. */
+function flow(style: Style, name: string, axis: "block" | "inline"): (number | undefined)[] {
+  const [start, end = start] = split(style.get(`${name}-${axis}`), " ").map(lengthOf);
+  return [
+    lengthOf(style.get(`${name}-${axis}-start`)) ?? start,
+    lengthOf(style.get(`${name}-${axis}-end`)) ?? end,
+  ];
 }
 
 // ---------------------------------------------------------------------------------------------------------- values
@@ -204,16 +388,71 @@ const PIXELS: Readonly<Record<string, number>> = {
 };
 const NUMBER = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d{1,3})?)([a-z%]*)$/;
 
+interface Measure {
+  readonly value: number;
+  readonly unit: string;
+}
+
 /** A length in pixels, about; `undefined` when it is none or not known here. */
 function lengthOf(text: string | undefined): number | undefined {
-  if (text === undefined || text.length > 60) return undefined;
-  const [, number, unit = ""] =
-    NUMBER.exec(/^calc\(([^()]*)\)$/.exec(text)?.[1]?.trim() ?? text) ?? [];
-  if (number === undefined) return undefined;
-  const value = Number(number);
+  const measure = measureOf(text);
+  if (measure === undefined) return undefined;
+  const { value, unit } = measure;
   if (unit === "") return value === 0 ? 0 : undefined;
   const factor = PIXELS[unit];
   return factor === undefined ? undefined : value * factor;
+}
+
+function measureOf(text: string | undefined): Measure | undefined {
+  if (text === undefined || text.length > 60) return undefined;
+  const sum = /^calc\((.*)\)$/.exec(text)?.[1];
+  if (sum !== undefined) {
+    const measure = calculated(sum);
+    // A number is no length, not even nothing.
+    return measure?.unit === "" ? undefined : measure;
+  }
+  const [, number, unit = ""] = NUMBER.exec(text) ?? [];
+  return number === undefined ? undefined : { value: Number(number), unit };
+}
+
+/** What a short `calc` comes to. Two units in one sum are not known here: how much a part of the page is depends on the screen. */
+function calculated(text: string): Measure | undefined {
+  const parts =
+    text.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d{1,3})?[a-z%]*|[-+*/()]|\S/g) ?? [];
+  let at = 0;
+  const single = (): Measure | undefined => {
+    const part = parts[at++] ?? "";
+    if (part !== "(") {
+      const [, number, unit = ""] = NUMBER.exec(part) ?? [];
+      return number === undefined ? undefined : { value: Number(number), unit };
+    }
+    const inner = sum();
+    return parts[at++] === ")" ? inner : undefined;
+  };
+  const product = (): Measure | undefined => {
+    let left = single();
+    while (parts[at] === "*" || parts[at] === "/") {
+      const isTimes = parts[at++] === "*";
+      const right = single();
+      if (left === undefined || right === undefined) return undefined;
+      if (right.unit !== "" && (left.unit !== "" || !isTimes)) return undefined;
+      const value: number = isTimes ? left.value * right.value : left.value / right.value;
+      left = { value, unit: left.unit || right.unit };
+    }
+    return left;
+  };
+  const sum = (): Measure | undefined => {
+    let left = product();
+    while (parts[at] === "+" || parts[at] === "-") {
+      const sign = parts[at++] === "+" ? 1 : -1;
+      const right = product();
+      if (left === undefined || right === undefined || left.unit !== right.unit) return undefined;
+      left = { value: left.value + sign * right.value, unit: left.unit };
+    }
+    return left;
+  };
+  const found = sum();
+  return at === parts.length && Number.isFinite(found?.value) ? found : undefined;
 }
 
 /** Where the address in `url(` ends that begins at `at`. */
@@ -252,6 +491,8 @@ const split = (text: string | undefined, by: string | RegExp): string[] =>
         .filter((part) => part !== "");
 
 interface Color {
+  /** In which way it is written: two are compared only when that is the same. Without one nothing but {@link alpha} is known. */
+  readonly space?: "rgb" | "hsl";
   readonly parts: readonly number[];
   readonly alpha: number;
 }
@@ -285,15 +526,17 @@ function colorOf(text: string | undefined): Color | undefined {
     const long = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
     if (long.length !== 6 && long.length !== 8) return undefined;
     const all = (long.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16));
-    return { parts: all.slice(0, 3), alpha: (all[3] ?? 255) / 255 };
+    return { space: "rgb", parts: all.slice(0, 3), alpha: (all[3] ?? 255) / 255 };
   }
-  const [, name, list] = /^(rgb|hsl)a?\(([^()]*)\)$/.exec(text) ?? [];
+  const [, name, list] = /^(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\(([^()]*)\)$/.exec(text) ?? [];
   if (list === undefined) return undefined;
+  const faint = /\/\s*(\S+)$/.exec(list)?.[1];
+  if (faint === "none") return { parts: [], alpha: 0 };
+  if (name !== "rgb" && name !== "hsl") return { parts: [], alpha: partOf(faint) ?? 1 };
   const [first, second, third, fourth] = split(list, /[\s,/]+/);
   const parts = [first, second, third].map((part) => Number.parseFloat(part ?? ""));
   if (parts.some(Number.isNaN)) return undefined;
-  // The two ways to write a colour are not compared with each other.
-  return { parts: name === "hsl" ? [-1, ...parts] : parts, alpha: partOf(fourth) ?? 1 };
+  return { space: name, parts, alpha: partOf(fourth) ?? 1 };
 }
 
 /** What shines through a background is not known here, so a transparent one hides no text. */
@@ -301,7 +544,8 @@ const SOLID = 0.9;
 
 const isSame = (one: Color, other: Color) =>
   other.alpha >= SOLID &&
-  one.parts.length === other.parts.length &&
+  one.space !== undefined &&
+  one.space === other.space &&
   one.parts.every((part, at) => Math.abs(part - (other.parts[at] as number)) <= 3);
 
 // ----------------------------------------------------------------------------------------------------- declarations
@@ -408,6 +652,10 @@ function declare(
   if (name === "font-size" && /^[a-z-]+$/.test(value) && !SIZES.test(value)) return;
   if (isImportant) important.add(name);
   found.set(name, value);
+  // The short name says all of it anew.
+  if (name === "background")
+    for (const part of ["background-color", "background-image", "background-clip"])
+      if (!important.has(part)) found.delete(part);
   if (name === "font") {
     // `font: 0/0 a`: the size is the first length in it.
     const size = value

@@ -81,7 +81,11 @@ export function FilesDialog(props: {
         ? t("knowledge.files.none")
         : undefined
       : files.length + stay.length > limits.files
-        ? t("knowledge.files.tooMany", { number: number.format(limits.files) })
+        ? t("knowledge.files.tooMany", {
+            number: number.format(limits.files),
+            chosen: number.format(files.length),
+            stay: number.format(stay.length),
+          })
         : names.size < files.length
           ? t("knowledge.files.sameName")
           : files.some(({ size }) => size === 0)

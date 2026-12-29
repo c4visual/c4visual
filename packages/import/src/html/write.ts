@@ -1,5 +1,5 @@
 import type { TextInline } from "../word/blocks";
-import { atLineStart, indented, picture, words } from "../word/markdown";
+import { atLineStart, indented, picture as pictureAlone, words } from "../word/markdown";
 import type { Block, Cell, Inline } from "./tree";
 
 // Writes a page's blocks as Markdown of the closed subset (ADR-0049 §5). What stands in the text comes out as text, as from a Word file.
@@ -118,6 +118,11 @@ function table(rows: readonly (readonly Cell[])[]): string {
   return all.join("\n");
 }
 
+function picture(inline: Extract<Inline, { kind: "picture" }>): string {
+  const text = pictureAlone(inline);
+  return inline.link === undefined ? text : `[${text}](${inline.link})`;
+}
+
 type CellMode = "head" | "cell";
 
 const joined = (parts: readonly string[], by: string) =>
@@ -134,10 +139,13 @@ const REPEATED = 200;
 function cell(blocks: Cell, mode: CellMode): string {
   const known = written[mode].get(blocks);
   if (known !== undefined) return known.length > REPEATED ? "" : known;
-  const text = joined(
-    blocks.map((block) => inCell(block, mode)),
-    " ",
-  );
+  const write = (as: CellMode) =>
+    joined(
+      blocks.map((block) => inCell(block, as)),
+      " ",
+    );
+  let text = write(mode);
+  if (mode === "cell" && hasTooManyMarks(text)) text = write("head");
   written[mode].set(blocks, text);
   return text;
 }
@@ -175,6 +183,13 @@ function inCell(block: Block, mode: CellMode): string {
   }
 }
 
+/**
+ * Marks of bold and italic in one paragraph or cell. With many of them that touch letters on both sides every parser of Markdown takes four times as long for twice
+ * the text, minutes in the end; no text for people has a thousand such places. Above that the letters stay as they are, neither bold nor italic.
+ */
+const MARKS_MAX = 2000;
+const hasTooManyMarks = (text: string) => (text.match(/\*+/g)?.length ?? 0) > MARKS_MAX;
+
 /** A paragraph: its line breaks stay. */
 function lines(inlines: readonly Inline[]): string {
   const all: Inline[][] = [[]];
@@ -182,21 +197,28 @@ function lines(inlines: readonly Inline[]): string {
     if (inline.kind === "break") all.push([]);
     else all.at(-1)?.push(inline);
   }
-  return all
-    .map((one) => atLineStart(line(one, "paragraph")))
-    .filter((text) => text !== "")
-    .join("\\\n");
+  const write = (mode: "paragraph" | "heading") =>
+    all
+      .map((one) => atLineStart(line(one, mode)))
+      .filter((text) => text !== "")
+      .join("\\\n");
+  const text = write("paragraph");
+  return hasTooManyMarks(text) ? write("heading") : text;
 }
 
 /** A heading and the head of a table are neither bold nor italic. */
 function line(inlines: readonly Inline[], mode: "paragraph" | "heading" | CellMode): string {
   const isPlain = mode === "heading" || mode === "head";
-  let text = "";
+  // In parts: to look at the end of a long text again and again takes its time.
+  const parts: string[] = [];
   let pending: TextInline[] = [];
   const add = (next: string) => {
+    if (next === "") return;
+    const last = parts.at(-1);
     // "!" before a link would make a picture of it.
-    if (next.startsWith("[") && text.endsWith("!")) text = `${text.slice(0, -1)}\\!`;
-    text += next;
+    if (next.startsWith("[") && last?.endsWith("!"))
+      parts[parts.length - 1] = `${last.slice(0, -1)}\\!`;
+    parts.push(next);
   };
   const flush = () => {
     if (pending.length > 0) add(words(pending, isPlain));
@@ -215,7 +237,10 @@ function line(inlines: readonly Inline[], mode: "paragraph" | "heading" | CellMo
     else add(mode === "head" || mode === "cell" ? codeInCell(inline.text) : codeSpan(inline.text));
   }
   flush();
-  return text.replace(/[ \t\r\n]+/g, " ").trim();
+  return parts
+    .join("")
+    .replace(/[ \t\r\n]+/g, " ")
+    .trim();
 }
 
 function codeSpan(text: string): string {

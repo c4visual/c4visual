@@ -181,6 +181,39 @@ test("a link leads only where a browser may go, and what looks like Markdown is 
   expect(page.text).toBe("[r1 \\*x\\*](https://a.example/x)\n\nr2 \\*x\\*\n\nr3 \\*x\\*");
 });
 
+test("a link that shows its own address shows it without the password, in the notes, too", async () => {
+  const secret = "https://erika:geheim@a.example/x";
+  const run = (text: string, id = "r1") =>
+    `<a:r><a:rPr><a:hlinkClick r:id="${id}"/></a:rPr><a:t>${text}</a:t></a:r>`;
+  const lines = [
+    `<a:p>${run(secret)}</a:p>`,
+    // PowerPoint cuts a text wherever something about it changed.
+    `<a:p>${run("https://erika:ge")}${run("heim@a.example/x")}</a:p>`,
+    `<a:p>${run("Zur Anleitung")}</a:p>`,
+    // No password, and no link.
+    `<a:p>${run("https://a.example/y", "r2")}</a:p>`,
+    para("erika:geheim@a.example"),
+  ];
+  const { page } = await slide({
+    shapes: shape(lines.join("")),
+    relations: {
+      r1: ["hyperlink", secret, "External"],
+      r2: ["hyperlink", "https://a.example/y", "External"],
+    },
+  });
+  const clean = "https://a.example/x";
+  expect(page.text.split("\n\n")).toEqual([
+    ...[`[${clean}](${clean})`, `[${clean}](${clean})`, `[Zur Anleitung](${clean})`],
+    ...["[https://a.example/y](https://a.example/y)", "erika:geheim@a.example"],
+  ]);
+  const parts = deckParts([{ shapes: "", notes: lines[0] }]);
+  const relations = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${secret}" TargetMode="External"/></Relationships>`;
+  const { pages } = await readFile(
+    zipped({ ...parts, "ppt/notesSlides/_rels/slide1.xml.rels": relations }),
+  );
+  expect(pages[0]?.text).toBe("## Notizen / Notes\n\nhttps://a.example/x");
+});
+
 test("the decks of the example are read as their README says", async () => {
   const file = (name: string) =>
     new Uint8Array(
