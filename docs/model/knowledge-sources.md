@@ -133,7 +133,7 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
 | „1 cropped picture is there as a whole“ | The part that was cut off can be seen now, too. If nobody may see it, really cut the picture before, and bring the file in again |
 | „1 text is there in full, in the original it may not be visible“ | On the slide a shape, a table or a picture lies over the text or a part of it. Often it is just a picture at its edge. **Look whether something was meant to be covered there:** if so, delete it in the file and bring the file in again |
-| „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide or wholly below a shape, in Word marked as hidden. **This is no proof that everything covered is gone** |
+| „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide or wholly below a shape, in Word marked as hidden. **This is no proof that everything covered is gone, and text that a website hides only through its styling comes along** |
 
 ## The list of tables and columns
 

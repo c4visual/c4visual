@@ -321,7 +321,6 @@ describe("what the review found (#662)", () => {
       "transform:rotate(3deg) scale(0)",
       "translate:-9999px",
       "scale:0",
-      "zoom:0",
       "position:absolute;clip:rect(0px,0px,0px,0px)",
       "clip-path:polygon(0 0,0 0,0 0)",
       "clip-path:inset(50%)",
@@ -379,6 +378,123 @@ describe("what the review found (#662)", () => {
     const page = body(html);
     expect(page.text).toContain("DA");
     expect(page.lost).toEqual([]);
+  });
+
+  // What a browser (Chromium) draws of each of these pages, #718.
+  test.each([
+    ...[
+      "height:0;overflow:auto",
+      "max-height:0;overflow:scroll",
+      "width:0;overflow:auto",
+      "height:0;overflow:hidden;padding-top:40px",
+      "flex:none;height:0;overflow:hidden",
+      "flex:1;height:0;overflow:hidden",
+      "position:fixed;left:-300px;width:200px",
+      "position:absolute;left:-300px;width:200px",
+      "margin-inline-start:-9999px",
+      "margin-inline:-9999px 0",
+      "margin-block-start:-9999px",
+      "position:absolute;inset-inline-start:-9999px",
+      "margin-top:calc(-1 * 9999px)",
+      "transform:scale(0.001)",
+      "transform:scale(1,.01)",
+      "scale:.01",
+      "zoom:.01",
+      "clip-path:inset(0 100% 0 0)",
+      "clip-path:inset(0 60% 0 40%)",
+      "clip-path:inset(0 0 100% round 4px)",
+      "font-size:calc(1px*0)",
+      "font-size:calc(1em - 1em)",
+      "color:oklch(0 0 0 / 0)",
+      "color:lab(20% 0 0 / 0%)",
+      "color:color(srgb 0 0 0 / 0)",
+      "color:rgb(0 0 0 / none)",
+      "transform:translateY(-9999px)",
+      "position:fixed;transform:translateY(9999px)",
+    ].map((style) => `<p style="${style}">GEHEIM</p>`),
+    '<div style="background:#fff"><span style="color:#fff">GEHEIM</span></div>',
+    '<div style="background:white"><p style="background:none"><b style="color:white">GEHEIM</b></p></div>',
+    '<p style="font-size:0"><span style="font-size:calc(1em * 2)">GEHEIM</span></p>',
+    '<table><tr style="display:block;height:0;overflow:auto"><td>GEHEIM</table>',
+    '<span style="display:inline-block;height:0;overflow:hidden">GEHEIM</span>',
+    '<math style="font-size:0"><mi>GEHEIM</mi></math>',
+    // Between others in a row or a grid a part of a line is a block.
+    '<div style="display:flex"><span style="width:0;overflow:hidden">GEHEIM</span></div>',
+    '<div style="display:grid"><span style="height:0;overflow:hidden">GEHEIM</span></div>',
+    '<div style="display:flex"><p style="flex:1;height:0;overflow:hidden">GEHEIM</p></div>',
+    '<div style="color:transparent"><p style="background:#eee">GEHEIM</p></div>',
+  ])("a browser shows nothing of it, and it is counted: %s", (html) => {
+    const page = body(`<p>da</p>${html}`);
+    expect(page.text).toBe("da\n");
+    expect(page.lost).toEqual([{ code: "unseen-text", count: 1 }]);
+  });
+
+  test.each([
+    ...[
+      "transform:translateY(9999px)",
+      "transform:translate(0,9999px)",
+      "translate:0 9999px",
+      "transform:scale(-1,1)",
+      "clip-path:inset(60% 0 0 0)",
+      "clip-path:inset(0 20% 0 0)",
+      "height:0;overflow:hidden;padding-bottom:40px",
+      "overflow:auto;height:0;min-height:50px",
+      "overflow:auto;height:100%",
+      "zoom:0",
+      "height:0%;overflow:hidden",
+      "font-size:calc(1 - 1)",
+      "display:inline;height:0;overflow:hidden",
+      "font-size:calc(1em + 2px)",
+      "font-size:calc((1rem + 4px) * 1.1)",
+      "margin-left:calc(50% - 50vw)",
+      "margin-left:-30px;width:20px",
+      "color:oklch(0.2 0.1 20);background:oklch(0.9 0.1 20)",
+    ].map((style) => `<div style="${style}">DA</div>`),
+    ...["", "line-height:0;", "max-height:0;"].map(
+      (style) => `<table><tr style="height:0;${style}overflow:hidden"><td>DA</table>`,
+    ),
+    '<table style="height:0;overflow:hidden"><tr><td>DA</table>',
+    '<span style="height:0;overflow:hidden">DA</span>',
+    '<p style="font-size:0"><span style="font-size:calc(8px * 2)">DA</span></p>',
+    // What scrolls in a column gets its height from there, also by the style sheet.
+    '<div style="display:flex;flex-direction:column"><div style="flex:1;height:0;overflow:auto">DA</div></div>',
+    '<div style="display:flex;flex-flow:column"><div style="flex:0 0 100px;height:0;overflow:auto">DA</div></div>',
+    '<div class="pane"><div class="grow" style="height:0;overflow:auto">DA</div></div>',
+    '<span style="transform:scale(0)">DA</span>',
+    '<span style="text-indent:-9999px">DA</span>',
+    '<fieldset style="height:0;overflow:hidden">DA</fieldset>',
+    '<div style="float:left;width:180px;margin-left:-100%">DA</div>',
+    '<div style="font-size:0"><span style="font-size:calc(1em + 14px)">DA</span></div>',
+    // A note beside the text, and one whose place nobody knows.
+    '<div style="margin-left:400px;position:relative"><p style="position:absolute;left:-200px;width:150px">DA</p></div>',
+    '<div class="text"><p style="position:absolute;left:-200px;width:150px">DA</p></div>',
+    '<section><p style="position:absolute;left:-200px;width:150px">DA</p></section>',
+    '<p style="position:absolute;left:-200px;width:150px;margin-left:400px">DA</p>',
+    '<p style="position:fixed;left:-200px;width:150px;transform:translateX(400px)">DA</p>',
+    // White on a colour, which often only the style sheet knows.
+    '<div style="background:#fff"><p style="background:#000"><span style="color:#fff">DA</span></p></div>',
+    '<div style="background:#fff"><span class="badge" style="color:#fff">DA</span></div>',
+    '<div style="background:#fff"><p class="card"><span style="color:#fff">DA</span></p></div>',
+    '<table style="background:#fff"><tr><th style="color:#fff">DA</table>',
+    '<div style="background:#fff"><div style="background-image:linear-gradient(#114,#114)"><span style="color:#fff">DA</span></div></div>',
+    '<div style="background:#fff"><span style="color:#fff;text-shadow:0 0 2px #000">DA</span></div>',
+    '<div style="background:#fff"><span style="color:#fff"><b style="background:#000">DA</b></span></div>',
+    '<div style="background:#fff"><div style="margin-top:-60px;color:#fff">DA</div></div>',
+    '<p style="background-color:#fff;background:#036;color:#fff">DA</p>',
+  ])("a browser shows it: %s", (html) => {
+    const page = body(html);
+    expect(page.text).toContain("DA");
+    expect(page.lost).toEqual([]);
+  });
+
+  test("what has a colour of its own is seen among white letters on white, and among clear ones", () => {
+    for (const part of ['<a href="/x">DA</a>', '<span class="badge">DA</span>', "<mark>DA</mark>"])
+      expect(
+        text(`<div style="background:#fff"><p style="color:#fff">x ${part}</p></div>`),
+      ).toContain("DA");
+    expect(text('<p style="color:transparent">x <a href="/x">DA</a> <b>y</b></p>')).toBe(
+      "[DA](https://wiki.example.com/x)\n",
+    );
   });
 
   test("a picture among letters of no size is seen", () => {
@@ -938,6 +1054,124 @@ describe("a page that means harm", () => {
       for (const word of words)
         if (!all.includes(word)) expect.fail(`${word} is lost: ${html}\n${all}`);
       expect(cleanForeignText(page.text)).toBe(page.text);
+    }
+  });
+});
+
+describe("what was left for later (#718)", () => {
+  const pictures = new Map([["https://wiki.example/p.png", "a".repeat(64)]]);
+  const drawn = (html: string) => {
+    const page = readHtml(
+      new TextEncoder().encode(`<!doctype html><title>T</title><body>${html}`),
+      {
+        address: "https://wiki.example/seite",
+        charset: "utf-8",
+        pictures,
+      },
+    );
+    return { ...page, text: page.text.replaceAll("a".repeat(64), "HASH").trim() };
+  };
+  const PICTURE = '<img src="/p.png" alt="Maske">';
+
+  test("the labels of tabs stand above what they belong to, however they are made", () => {
+    const panels = '<div role="tabpanel">Setup starten</div><div role="tabpanel" hidden>apt</div>';
+    for (const [tag, more] of [
+      ["button", ""],
+      ["a", ' href="#w"'],
+      ["span", ""],
+    ]) {
+      const tab = (name: string) => `<${tag} role="tab"${more}>${name}</${tag}>`;
+      const page = drawn(`<div role="tablist">${tab("Windows")}${tab("Linux")}</div>${panels}`);
+      expect(page.text, tag).toBe("Windows Linux\n\nSetup starten");
+      expect(page.lost).toEqual([{ code: "unseen-text", count: 1 }]);
+    }
+    expect(drawn('<nav><div role="tablist"><a role="tab">Artikel</a></div></nav><p>x').text).toBe(
+      "x",
+    );
+  });
+
+  test("a margin goes only when it holds nothing but the numbers of lines", () => {
+    expect(drawn('<div class="gutter"><p>Seite 42</div>').text).toBe("Seite 42");
+    expect(
+      drawn('<table><tr><td class="gutter"><pre>1\n2</pre><td><pre>a\nb</pre></table>').text,
+    ).toBe("```\na\nb\n```");
+  });
+
+  test("a large drawing is missed also when it is hidden from those who listen", () => {
+    const svg = (size: string) => drawn(`<p>a<svg aria-hidden="true" ${size}></svg>`).lost;
+    expect(svg('width="600" height="400"')).toEqual([{ code: "drawing", count: 1 }]);
+    for (const size of ["", 'width="24" height="24"', 'width="1em" height="1em"'])
+      expect(svg(size), size).toEqual([]);
+  });
+
+  test("a picture keeps where it leads to, unless that is the picture again", () => {
+    const page = drawn(`<p>Zur Maske!<a href="/z(1)">${PICTURE}</a>`);
+    expect(page.text).toBe("Zur Maske\\![![Maske](picture:HASH)](https://wiki.example/z%281%29)");
+    expect(page.links).toEqual(["https://wiki.example/z(1)"]);
+    for (const address of ["/p.png", "/gross/p.PNG?x=1", "/wiki/Datei:P.png", "#oben"])
+      expect(drawn(`<a href="${address}">${PICTURE}</a>`).text, address).toBe(
+        "![Maske](picture:HASH)",
+      );
+    expect(drawn('<p>a <a href="/z"><img src="/fehlt.png" alt="x"></a>').text).toBe("a");
+  });
+
+  test("a picture in a code or above the line follows it", () => {
+    const own = "![Maske](picture:HASH)";
+    expect(drawn(`<pre>eins ${PICTURE}\nzwei</pre>`).text).toBe(
+      `\`\`\`\neins \nzwei\n\`\`\`\n\n${own}`,
+    );
+    expect(drawn(`<p>x<sup>2${PICTURE}</sup> y`).text).toBe(`x²${own} y`);
+    expect(drawn(`<p><code>ab${PICTURE}</code> c`).text).toBe(`\`ab\`${own} c`);
+    // One nobody sees, and the sign on a button to copy the code.
+    expect(
+      drawn(`<pre>x<b hidden>${PICTURE}</b><button>${PICTURE}</button></pre>`).pictures,
+    ).toEqual([]);
+  });
+
+  test("a link that shows its own address shows no password", () => {
+    const at = "https://erika:geh%C3%A4im@intern.example/a_(b)";
+    const link = "(https://intern.example/a_%28b%29)";
+    for (const [shown, expected] of [
+      [at, "https://intern.example/a\\_(b)"],
+      ["https://erika:gehäim@intern.example/a_(b)", "https://intern.example/a\\_(b)"],
+      ["<b>https://erika:</b>geh%C3%A4im<i>@intern.example</i>", "**https:/**/*intern.example*"],
+      ["Intern", "Intern"],
+      ["erika:geh%C3%A4im@", "https://intern.example/a\\_(b)"],
+    ]) {
+      const page = drawn(`<p>x <a href="${at}">${shown}</a>`);
+      expect(page.text, shown).toBe(`x [${expected}]${link}`);
+      // The address by which another page is known is as it was.
+      expect(page.links).toEqual(["https://intern.example/a_(b)"]);
+    }
+    // A long address keeps no password either, a name alone is no secret, and other text is as it is written.
+    const long = `https://e:geheim@intern.example/${"(".repeat(900)}`;
+    expect(drawn(`<h2><a href="${long}">${long}</a></h2>`).text).not.toContain("geheim");
+    expect(drawn('<a href="//e:geheim@intern.example/">//e:geheim@intern.example/</a>').text).toBe(
+      "[//intern.example/](https://intern.example/)",
+    );
+    expect(drawn('<a href="mailto:e@x.example">e@x.example</a> e:geheim@x').text).toBe(
+      "[e@x.example](mailto:e@x.example) e:geheim@x",
+    );
+  });
+
+  test("a formula of no size counts once, also in a text of no size", () => {
+    const math = '<math style="font-size:0"><mi>x</mi></math>';
+    expect(drawn(`<div style="font-size:0">${math} b</div>`).lost).toEqual([
+      { code: "unseen-text", count: 1 },
+    ]);
+  });
+
+  test("more changes to bold than a text has: the letters stay, and reading it does not take minutes", () => {
+    const few = drawn(`<p>${"a<b>b</b>".repeat(900)}`).text;
+    expect(few).toBe("a**b**".repeat(900));
+    for (const html of [
+      `<p>${"a<b>b</b>".repeat(1100)}`,
+      `<p>${"a<b>b</b><br>".repeat(1100)}`,
+      `<table><tr><th>k<th>k<tr><td>1<td>${"<p>a<i>b</i></p>".repeat(1100)}</table>`,
+    ]) {
+      const { text } = drawn(html);
+      expect(text).not.toContain("*");
+      expect(text.match(/ab/g)).toHaveLength(1100);
     }
   });
 });

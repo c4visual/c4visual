@@ -383,8 +383,8 @@ describe("in the closed-off process", () => {
   });
 
   test("a page that takes the reader too long costs itself: the process is ended at the limit", async () => {
-    // Nothing in it is large or deep, but the Markdown parser takes 18 seconds for it (#718).
-    const html = Buffer.from(`<p>${"a<b>b</b>".repeat(19_000)}`);
+    // Each paragraph has as many changes to bold as are written at all (#718): together they keep the Markdown parser busy for seconds.
+    const html = Buffer.from(`<p>${"a<b>b</b>".repeat(990)}`.repeat(160));
     // That it says so is the proof: read to its end it would have been a page, and the signal has another word.
     await expect(
       readHtmlPage(html, about, AbortSignal.timeout(20_000), {

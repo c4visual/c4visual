@@ -18,6 +18,8 @@ export interface Formula {
   readonly text: string;
   /** It is only a picture, which letters of no size do not hide. */
   readonly isPicture: boolean;
+  /** Its own style hides all of it. */
+  readonly isUnseen?: true;
 }
 
 /** The text of a formula, without what is not to be seen in it. */
@@ -34,7 +36,11 @@ export function formulaOf(element: Element): Formula {
       : { text: oneLine(bare(alt)), isPicture: true };
   }
   const look = below(SEEN, math);
-  const seen = oneLine(math.childNodes.map((node) => written(node, look)).join(""));
+  const read = (around: Inherited) =>
+    oneLine(math.childNodes.map((node) => written(node, around)).join(""));
+  const seen = read(look);
+  if (seen === "" && !showsText(look) && read(SEEN) !== "")
+    return { text: "", isPicture: false, isUnseen: true };
   const source = [...elementsBelow(math)].find(
     (one) => one.tagName === "annotation" && attribute(one, "encoding") === "application/x-tex",
   );

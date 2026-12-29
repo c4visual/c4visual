@@ -1,8 +1,12 @@
-import type { Inline as WordInline } from "../word/blocks";
+import type { PictureInline, Inline as WordInline } from "../word/blocks";
 
 // What a page's text is made of, between reading its HTML (`read.ts`) and writing Markdown (`write.ts`). Closed: whatever else a page has, it has no name here.
 
-export type Inline = WordInline | { readonly kind: "code"; readonly text: string };
+export type Inline =
+  | Exclude<WordInline, PictureInline>
+  /** `link`: where a click on it leads, when that is somewhere else than the picture itself. */
+  | (PictureInline & { readonly link?: string })
+  | { readonly kind: "code"; readonly text: string };
 
 export type Block =
   | { readonly kind: "paragraph"; readonly inlines: readonly Inline[] }
