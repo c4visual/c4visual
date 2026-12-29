@@ -84,6 +84,8 @@ export async function knowledgeWorld(
         dictionaryBytes: MB,
         dictionaryColumns: 100,
         fileBytes: MB,
+        files: 200,
+        zip: { files: 1000, unpackedBytes: MB },
         ...options.limits,
       },
       ...(options.meaning === undefined ? {} : { searchByMeaning: options.meaning }),
@@ -209,6 +211,8 @@ export async function knowledgeWorld(
     server,
     expert,
     viewer,
+    /** Another person who maintains sources. */
+    another: () => sessionFor(server, [{ role: "expert" }]),
     call,
     token,
     entrance,

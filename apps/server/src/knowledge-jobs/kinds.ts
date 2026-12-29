@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
 import {
+  DocumentBatch,
   FileJobParameters,
   type KNOWLEDGE_PICTURE_LOSSES,
+  KNOWLEDGE_ZIP_FILES_MAX,
   type KnowledgeEndReason,
+  type KnowledgeFileReason,
   type KnowledgeJobKind,
   type KnowledgeJobOffer,
   type KnowledgeJobReason,
   type KnowledgeLane,
+  type KnowledgeLost,
   type KnowledgePictureAnswer,
   ProbeBatch,
   SelfTestBatch,
@@ -16,6 +20,7 @@ import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgeJobs } from "../db/schema.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
+import type { KnowledgeFiles } from "../knowledge/files.ts";
 import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
 import { type OnSiteRest, type SiteEntrance, siteJob, siteLookJob } from "./sites.ts";
 
@@ -163,6 +168,45 @@ const probe = (db: Database): FileReaderHandler => ({
   },
 });
 
+/** What people read about a file that did not come through. */
+const FILE_REASONS: Readonly<Partial<Record<KnowledgeJobReason, KnowledgeFileReason>>> = {
+  "file-too-large": "too-large",
+  "file-too-slow": "too-slow",
+  "file-needed-again": "needed-again",
+};
+
+/** What a lost picture is called on a page, and what the container hears. */
+const PICTURE_LOSSES: Readonly<
+  Partial<Record<KnowledgeLost["code"], (typeof KNOWLEDGE_PICTURE_LOSSES)[number]>>
+> = {
+  "picture-type": "type",
+  "picture-animated": "animated",
+  "picture-too-large": "dimensions",
+};
+
+/** One file of an upload (#661): its pages go into the prepared state that is the job's subject, beside those of the other files. */
+export const documentFile = (
+  files: Pick<KnowledgeFiles, "addPages" | "addPicture" | "end" | "giveUp">,
+): FileReaderHandler => ({
+  // A batch for each page at most, and one that says how many there are.
+  limits: () => ({ batches: 2 * KNOWLEDGE_ZIP_FILES_MAX + 1, pictures: 100_000 }),
+  async addPicture(job, bytes) {
+    const state = subjectOf(job);
+    const taken = await files.addPicture(state, bytes);
+    if ("hash" in taken) return { answer: { hash: taken.hash } };
+    if ("lost" in taken) return { answer: { lost: PICTURE_LOSSES[taken.lost] ?? "broken" } };
+    await files.giveUp(state, taken.limit);
+    return "ended";
+  },
+  async addBatch(job, number, body, counted) {
+    const parsed = DocumentBatch.safeParse(body);
+    if (!parsed.success) return "refused";
+    return files.addPages(subjectOf(job), number, parsed.data, counted);
+  },
+  end: (job, how, settled, reason) =>
+    files.end(subjectOf(job), how, FILE_REASONS[reason ?? "error"] ?? "error", settled),
+});
+
 /** What people read about a list that did not come through: the job's own words are for admins. */
 const LIST_REASONS: Readonly<Partial<Record<KnowledgeJobReason, KnowledgeEndReason>>> = {
   "file-too-large": "list-too-large",
@@ -220,10 +264,15 @@ export const fileJob = (readers: FileReaderHandlers): KnowledgeJobHandler => {
 export const knowledgeJobHandlers = (
   db: Database,
   entrance: SiteEntrance & Parameters<typeof dictionaryFile>[0],
+  files: Parameters<typeof documentFile>[0],
   onSiteRest?: OnSiteRest,
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
-  file: fileJob({ probe: probe(db), dictionary: dictionaryFile(entrance) }),
+  file: fileJob({
+    probe: probe(db),
+    dictionary: dictionaryFile(entrance),
+    document: documentFile(files),
+  }),
   "site-look": siteLookJob(db),
   site: siteJob(db, entrance, onSiteRest),
 });

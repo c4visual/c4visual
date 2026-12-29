@@ -1,9 +1,11 @@
 /** Knowledge sources (ADR-0053, #660): the queries and writes of a system's or module's page. */
 import {
+  type ChangeKnowledgeFileRequest,
   type KnowledgeMaintenance,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   type KnowledgeStateResponse,
+  type OpenKnowledgeFilesRequest,
   ROUTES,
   refKind,
   roleAllows,
@@ -15,11 +17,12 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
+import { FileQueue, type FileQueueApi, NO_QUEUE } from "./file-queue";
 
 export const KNOWLEDGE_KEY = ["knowledge-sources"] as const;
 
@@ -33,8 +36,21 @@ export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
     // While something comes in, its numbers grow and its end shows without a reload.
     refetchInterval: ({ state }) =>
       state.data?.sources.some(
-        ({ details }) => details?.maintenance?.open?.status === "filling",
+        // Files wait for a person for hours; their own query looks after them.
+        ({ details }) =>
+          details?.kind !== "files" && details?.maintenance?.open?.status === "filling",
       ) === true
+        ? FILLING_MS
+        : false,
+  });
+
+/** The files of a prepared state. While one is read its numbers grow. */
+export const knowledgeFilesQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...KNOWLEDGE_KEY, "files", id],
+    queryFn: ({ signal }) => callApi(ROUTES.knowledgeFiles, { params: { id }, signal }),
+    refetchInterval: ({ state }) =>
+      state.data?.open?.files.some(({ status }) => status === "reading") === true
         ? FILLING_MS
         : false,
   });
@@ -192,6 +208,75 @@ export async function sendDictionary(
     if (!(await isLost(place, file, pauseMs))) return;
   }
   throw new FileLost();
+}
+
+/** The queues of this page by source. They stay while somebody reads on elsewhere in the app. */
+const queues = new Map<string, FileQueue>();
+const listeners = new Set<() => void>();
+
+const queueApi: FileQueueApi = {
+  list: (id) => callApi(ROUTES.knowledgeFiles, { params: { id } }),
+  place: async (id, file, body) =>
+    (await callApi(ROUTES.placeKnowledgeFile, { params: { id, file }, body })).place,
+  isLost: (place, file) => isLost(place, file, BROKEN_MS),
+};
+
+/** What this page sends for a source, and the ways to give it files. */
+export function useFileQueue(source: string) {
+  const client = useQueryClient();
+  const subscribe = useCallback((listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  }, []);
+  const state = useSyncExternalStore(subscribe, () => queues.get(source)?.state ?? NO_QUEUE);
+  const queue = () => {
+    const known = queues.get(source);
+    if (known !== undefined) return known;
+    const made = new FileQueue(source, queueApi, () => {
+      for (const listener of listeners) listener();
+      void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "files", source] });
+    });
+    queues.set(source, made);
+    return made;
+  };
+  return {
+    state,
+    add: (files: Iterable<File>) => queue().add(files),
+    again: (...args: Parameters<FileQueue["again"]>) => queue().again(...args),
+    /** The state was used or refused: its files are nobody's any more. */
+    end: () => {
+      queues.get(source)?.stop();
+      queues.delete(source);
+    },
+  };
+}
+
+/** The list of sources and that of the files are loaded apart: the older one is loaded again, or a decision would be about what stood there before. */
+export function useSameAge(source: string, list: string, files: string | undefined) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (files === undefined || files === list) return;
+    void client.invalidateQueries({
+      queryKey: files > list ? [...KNOWLEDGE_KEY, "list"] : [...KNOWLEDGE_KEY, "files", source],
+    });
+  }, [client, source, list, files]);
+}
+
+export function useKnowledgeFileWrites(source: string) {
+  const client = useQueryClient();
+  const params = { id: source };
+  const onSettled = () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
+  const open = useMutation({
+    mutationFn: (body: OpenKnowledgeFilesRequest) =>
+      callApi(ROUTES.openKnowledgeFiles, { params, body }),
+    onSettled,
+  });
+  const change = useMutation({
+    mutationFn: ({ file, ...body }: ChangeKnowledgeFileRequest & { readonly file: string }) =>
+      callApi(ROUTES.changeKnowledgeFile, { params: { id: source, file }, body }),
+    onSettled,
+  });
+  return { open, change };
 }
 
 export function useDictionaryUpload() {

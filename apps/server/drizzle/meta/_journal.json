@@ -575,6 +575,13 @@
       "when": 1798494978378,
       "tag": "0081_search_vectors",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798503793991,
+      "tag": "0082_knowledge_files",
+      "breakpoints": true
     }
   ]
 }

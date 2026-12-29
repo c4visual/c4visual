@@ -77,6 +77,7 @@ import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./er
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import { KnowledgeAnchors } from "./knowledge/anchors.ts";
 import { KnowledgeEntrance } from "./knowledge/entrance.ts";
+import { KnowledgeFiles } from "./knowledge/files.ts";
 import { PageChecker } from "./knowledge/page-checker.ts";
 import { KnowledgeSourceService } from "./knowledge/sources.ts";
 import {
@@ -824,6 +825,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("knowledgeEntrance", entrance);
+  const uploadedFiles = new KnowledgeFiles({
+    db,
+    entrance,
+    pictures,
+    limits: config.knowledge,
+    held: () => knowledgeJobs.heldSubjects(),
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   const knowledgeAnchors = new KnowledgeAnchors({ db, models });
   models.onKeysRenamedOnMain((renamed) => knowledgeAnchors.followOnMain(renamed));
   models.onKeysRenamedInScenario((renamed) => knowledgeAnchors.followInScenario(renamed));
@@ -950,7 +960,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     isUpdating: () => knowledgePresence.isUpdating,
     ...(deps.now ? { now: deps.now } : {}),
-    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance, onSiteRest),
+    handlers:
+      deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance, uploadedFiles, onSiteRest),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
   const isKnowledgeConnected = async () => (await knowledgePresence.state()).state === "connected";
@@ -1432,6 +1443,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   registerKnowledgeRoutes(app, {
     files: knowledgeFiles,
+    uploaded: uploadedFiles,
+    fileBytes: config.knowledge.fileBytes,
+    pictureBytes: config.pictures.maxBytes,
+    zip: config.knowledge.zip,
     dictionaryBytes: config.knowledge.dictionaryBytes,
     container: isKnowledgeConnected,
     entrance,

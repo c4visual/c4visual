@@ -4,6 +4,7 @@ import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { clientKey } from "../auth/client-key.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
+import type { KnowledgeFiles } from "../knowledge/files.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
 import type { SiteUpdates } from "../knowledge-jobs/site-updates.ts";
@@ -25,6 +26,14 @@ export function registerKnowledgeRoutes(
     readonly sources: KnowledgeSourceService;
     readonly entrance: KnowledgeEntrance;
     readonly files: FilePassages;
+    /** The files of a prepared state. */
+    readonly uploaded: KnowledgeFiles;
+    /** Bytes of one of them. */
+    readonly fileBytes: number;
+    /** Bytes of one picture. */
+    readonly pictureBytes: number;
+    /** What a zip may hold. */
+    readonly zip: { readonly files: number; readonly unpackedBytes: number };
     /** Bytes of the file of a dictionary. */
     readonly dictionaryBytes: number;
     /** Whether the knowledge container is connected. */
@@ -38,7 +47,7 @@ export function registerKnowledgeRoutes(
     readonly stopFilling: (state: string) => Promise<void>;
   },
 ): void {
-  const { sources, entrance, sites, updates } = deps;
+  const { sources, entrance, sites, updates, uploaded } = deps;
 
   addContractRoute(app, API.knowledgeSources, async ({ query }, request) => {
     const principal = principalOf(request);
@@ -126,6 +135,44 @@ export function registerKnowledgeRoutes(
     if (!answers.ai) await sources.setAi(principal, transportOf(request), id, false);
     return { place };
   });
+
+  addContractRoute(app, API.knowledgeFiles, ({ params }, request) =>
+    uploaded.list(principalOf(request), params.id),
+  );
+
+  addContractRoute(app, API.openKnowledgeFiles, async ({ params: { id }, body }, request) => {
+    const principal = principalOf(request);
+    await uploaded.open(principal, id, body);
+    // As for a dictionary: the answers hold once the files are in use, only a "no" holds at once.
+    if (!body.ai) await sources.setAi(principal, transportOf(request), id, false);
+    return uploaded.list(principal, id);
+  });
+
+  addContractRoute(app, API.placeKnowledgeFile, async ({ params: { id, file }, body }, request) => {
+    const principal = principalOf(request);
+    const { name, begin } = await uploaded.sending(principal, id, file, body);
+    const { bytes, pictures, copyConfirmed: copyAllowed } = body;
+    const place = await requirePlace(deps.files, {
+      parameters: {
+        ...{ reader: "document", name, bytes, pictures, copyAllowed },
+        ...{ pictureBytes: deps.pictureBytes, zip: deps.zip },
+      },
+      maxBytes: deps.fileBytes,
+      by: principal.userId,
+      subject: begin,
+    });
+    return { place };
+  });
+
+  addContractRoute(
+    app,
+    API.changeKnowledgeFile,
+    async ({ params: { id, file }, body }, request) => {
+      const principal = principalOf(request);
+      await uploaded.correct(principal, id, file, body);
+      return uploaded.list(principal, id);
+    },
+  );
 
   addContractRoute(app, API.searchDictionary, ({ params, body }, request) =>
     sources.tables({ principal: principalOf(request) }, params.id, body),

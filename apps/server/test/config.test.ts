@@ -50,6 +50,8 @@ describe("loadConfig", () => {
         dictionaryBytes: 100 * 1024 * 1024,
         dictionaryColumns: 1_000_000,
         fileBytes: 100 * 1024 * 1024,
+        files: 200,
+        zip: { files: 50_000, unpackedBytes: 1024 * 1024 * 1024 },
       },
       compileWorkers: defaultCompileWorkers(),
       compileWorkerMemoryMb: null,
@@ -115,6 +117,8 @@ describe("loadConfig", () => {
       dictionaryBytes: 100 * MB,
       dictionaryColumns: 1_000_000,
       fileBytes: 100 * MB,
+      files: 200,
+      zip: { files: 50_000, unpackedBytes: 1024 * 1024 * 1024 },
     });
     expect(knowledge({ C4V_KNOWLEDGE_FILE_MAX_MB: "200" }).fileBytes).toBe(200 * MB);
     for (const [name, value] of [
@@ -123,6 +127,9 @@ describe("loadConfig", () => {
       ["C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB", "1001"],
       ["C4V_KNOWLEDGE_PICTURES_MAX_MB", "viel"],
       ["C4V_KNOWLEDGE_FILE_MAX_MB", "201"],
+      ["C4V_KNOWLEDGE_FILES_MAX", "1001"],
+      ["C4V_KNOWLEDGE_ZIP_MAX_FILES", "200001"],
+      ["C4V_KNOWLEDGE_ZIP_MAX_MB", "4097"],
     ] as const)
       expect(() => knowledge({ [name]: value }), `${name}=${value}`).toThrow(name);
   });

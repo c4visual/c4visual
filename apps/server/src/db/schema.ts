@@ -30,6 +30,7 @@ import {
   type InterviewProposalEvidenceRecord,
   KNOWLEDGE_BASES,
   KNOWLEDGE_END_REASONS,
+  KNOWLEDGE_FILE_REASONS,
   KNOWLEDGE_HOLDS,
   KNOWLEDGE_JOB_KINDS,
   KNOWLEDGE_JOB_REASONS,
@@ -41,7 +42,9 @@ import {
   KNOWLEDGE_RHYTHMS,
   KNOWLEDGE_SOURCE_KINDS,
   KNOWLEDGE_UNREAD_CODES,
+  type KnowledgeConfirmation,
   type KnowledgeFileAnswers,
+  type KnowledgeFilesAnswers,
   type KnowledgeLost,
   type KnowledgeOriginal,
   type KnowledgeReport,
@@ -972,7 +975,7 @@ export const knowledgeStates = pgTable(
     /** Of a dictionary, whose `report` stays empty. */
     dictionary: jsonb("dictionary").$type<DictionaryReport>(),
     /** What whoever prepared it said about these very files; the source says it from the moment the state is in use. */
-    answers: jsonb("answers").$type<KnowledgeFileAnswers>(),
+    answers: jsonb("answers").$type<KnowledgeFileAnswers | KnowledgeFilesAnswers>(),
     /** Why it stopped or failed: a code. */
     reason: text("reason", { enum: KNOWLEDGE_END_REASONS }),
     createdAt: timestamptz("created_at").notNull(),
@@ -1218,6 +1221,86 @@ export const knowledgeStateTables = pgTable(
     primaryKey({ columns: [table.state, table.key] }),
     index("knowledge_state_tables_table_idx").on(table.table),
   ],
+);
+
+/** What stands in the database of the status of a file; that it has no text is told by its numbers. */
+export const KNOWLEDGE_FILE_ROW_STATUSES = [
+  "waiting",
+  "reading",
+  "read",
+  "failed",
+  "left-out",
+] as const;
+
+/** What a state held before one of its files was read: with it a file that fails leaves no trace. */
+export interface BeforeFile {
+  readonly lastBatch: number;
+  readonly slowPages: number;
+  readonly report: KnowledgeReport;
+}
+
+/** The files of one upload (#661), in the order they were chosen. Never their bytes: these pass through. */
+export const knowledgeStateFiles = pgTable(
+  "knowledge_state_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeStates.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+    bytes: bigint("bytes", { mode: "number" }).notNull(),
+    title: text("title").notNull(),
+    version: text("version"),
+    edition: date("edition"),
+    pictures: boolean("pictures").notNull(),
+    status: text("status", { enum: KNOWLEDGE_FILE_ROW_STATUSES }).notNull(),
+    reason: text("reason", { enum: KNOWLEDGE_FILE_REASONS }),
+    /** The PDF says that its text must not be copied. */
+    restricted: boolean("restricted").notNull().default(false),
+    /** The person confirmed for this file that they may copy it all the same. */
+    copyConfirmed: boolean("copy_confirmed").notNull().default(false),
+    /** Pages the reader sent, and how many it says there are. */
+    pages: integer("pages").notNull().default(0),
+    total: integer("total"),
+    textless: integer("textless").notNull().default(0),
+    tables: integer("tables").notNull().default(0),
+    pictureCount: integer("picture_count").notNull().default(0),
+    /** While it is read. */
+    before: jsonb("before").$type<BeforeFile>(),
+    /** What it brought into the report of the state. */
+    report: jsonb("report").$type<KnowledgeReport>(),
+  },
+  (table) => [
+    uniqueIndex("knowledge_state_files_name_idx").on(table.state, table.name),
+    check(
+      "knowledge_state_files_status_check",
+      sql`${table.status} in (${sqlList(KNOWLEDGE_FILE_ROW_STATUSES)})`,
+    ),
+  ],
+);
+
+/** The files a confirmation names. */
+export type ConfirmedFiles = KnowledgeConfirmation["files"];
+
+/**
+ * Who used which files on what answers, and for which of them a person confirmed the right to a copy the PDF forbids. One row for each state that came into
+ * use; it goes with the source and with nothing else.
+ */
+export const knowledgeConfirmations = pgTable(
+  "knowledge_confirmations",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    source: uuid("source")
+      .notNull()
+      .references(() => knowledgeSources.id, { onDelete: "cascade" }),
+    by: uuid("by").references(() => users.id, { onDelete: "set null" }),
+    byName: text("by_name"),
+    at: timestamptz("at").notNull(),
+    answers: jsonb("answers").$type<KnowledgeFilesAnswers>().notNull(),
+    files: jsonb("files").$type<ConfirmedFiles>().notNull(),
+  },
+  (table) => [index("knowledge_confirmations_source_idx").on(table.source)],
 );
 
 /** The pictures of a state, from the moment they are sent; their content is in {@link pictures}. */

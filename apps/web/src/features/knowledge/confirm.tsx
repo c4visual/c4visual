@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
@@ -7,6 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 export function Confirm(props: {
   readonly title: string;
   readonly text: string;
+  /** What a person has to see before they decide, below the text. */
+  readonly children?: ReactNode;
   readonly action: string;
   /** It failed; a text says what did when that is not the deletion of a source. */
   readonly error?: boolean | string;
@@ -21,6 +24,7 @@ export function Confirm(props: {
         <div className="flex flex-col gap-3 px-[18px] py-4">
           <DialogTitle>{props.title}</DialogTitle>
           <DialogDescription>{props.text}</DialogDescription>
+          {props.children}
           {props.error !== undefined && props.error !== false && (
             <DialogNote role="alert">
               {props.error === true ? t("knowledge.error.delete") : props.error}

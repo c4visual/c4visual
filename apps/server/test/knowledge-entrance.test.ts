@@ -290,7 +290,7 @@ test("the limits of the install stop a state, and what is there stays to be look
   await refuse(await stopped(second(long), { refused: { code: "limit-text" } }, "limit-text"));
   await stopped(
     (state) => w.entrance.addPicture(state, bytes(files.png)),
-    { limit: true },
+    { limit: "limit-pictures" },
     "limit-pictures",
   );
   // Neither the picture nor its bytes stay behind.

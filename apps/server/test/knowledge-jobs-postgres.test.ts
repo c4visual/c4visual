@@ -47,7 +47,7 @@ async function service() {
   const jobs = new KnowledgeJobs({
     db,
     log: { info() {}, warn() {}, error() {} },
-    handlers: knowledgeJobHandlers(db, undefined as never),
+    handlers: knowledgeJobHandlers(db, undefined as never, undefined as never),
   });
   await jobs.watch();
   return jobs;

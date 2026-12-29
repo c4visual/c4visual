@@ -1,0 +1,585 @@
+// The files of one upload from the page to the state in use (#661): each on its own, read whole or without a trace, corrected and left out until the
+// state is used. The container is a few lines of `fetch` here; its reader has tests of its own (packages/import, apps/knowledge).
+import {
+  KNOWLEDGE_JOBS_PATHS,
+  KNOWLEDGE_LEASE_HEADER,
+  KNOWLEDGE_VERSION_HEADER,
+  type KnowledgeFile,
+  type KnowledgeFilesResponse,
+  KnowledgeJobOffer,
+} from "@c4visual/api-contract";
+import { sql } from "drizzle-orm";
+import { expect, test } from "vitest";
+import { buildInfo } from "../src/version.ts";
+import * as files from "./fixtures/pictures.ts";
+import { useInflight, useTestServer } from "./helpers.ts";
+import { knowledgeWorld } from "./knowledge-world.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+const track = useInflight();
+const TOKEN = "knowledge-test-credential-0123456789";
+const ANSWERS = {
+  ...{ basis: "contract", text: "Wartungsvertrag 12", ai: true },
+  rightsHolder: "Beispiel ERP AG",
+};
+const BYTES = "%PDF-1.7";
+const PNG = Buffer.from(files.png, "base64");
+
+/** Page `number` of a file as the container hands it out. */
+const page = (number: number, more: object = {}) => ({
+  ...{ kind: "page", number, below: null, title: `Abschnitt ${number}`, text: `Text ${number}` },
+  ...{ tables: 0, lost: [] },
+  ...more,
+});
+
+async function world(limits: object = {}) {
+  const w = await knowledgeWorld(startServer, { container: TOKEN, limits });
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const address = await w.server.app.listen({ host: "127.0.0.1", port: 0 });
+  const headers = {
+    authorization: `Bearer ${TOKEN}`,
+    [KNOWLEDGE_VERSION_HEADER]: buildInfo().version,
+  };
+  const post = (path: string, body: object | Uint8Array, lease?: string) =>
+    fetch(`${address}${path}`, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "content-type":
+          body instanceof Uint8Array ? "application/octet-stream" : "application/json",
+        ...(lease === undefined ? {} : { [KNOWLEDGE_LEASE_HEADER]: lease }),
+      },
+      body: body instanceof Uint8Array ? Buffer.from(body) : JSON.stringify(body),
+    });
+  await post(KNOWLEDGE_JOBS_PATHS.wait, { lane: "none" });
+  const file = (name: string, more: object = {}) => ({
+    ...{
+      name,
+      bytes: BYTES.length,
+      title: name.replace(".pdf", ""),
+      version: null,
+      edition: null,
+      pictures: true,
+    },
+    ...more,
+  });
+  const open = (files: readonly object[], who = w.expert, more: object = {}) =>
+    w.call(who, "POST", `${id}/files`, { ...ANSWERS, files, ...more });
+  const list = async (who = w.expert) =>
+    (await w.call(who, "GET", `${id}/files`)).json as KnowledgeFilesResponse;
+  const named = async (name: string) =>
+    (await list()).open?.files.find((one) => one.name === name) as KnowledgeFile;
+  const place = async (name: string, more: object = {}, who = w.expert) =>
+    w.call(who, "POST", `${id}/files/${(await named(name)).id}/place`, {
+      ...{ bytes: BYTES.length, pictures: true, copyConfirmed: false },
+      ...more,
+    });
+  /** Sends a file and lets the container take it; answers what that may do next. */
+  const send = async (name: string, more: object = {}) => {
+    const { json, status } = await place(name, more);
+    if (status !== 201) throw new Error(JSON.stringify(json));
+    const sent = track(
+      fetch(`${address}/api/v1/knowledge/uploads/${json.place}`, {
+        method: "PUT",
+        headers: { cookie: w.expert.cookie, "content-type": "application/octet-stream" },
+        body: BYTES,
+      }),
+    );
+    const offered = await (await post(KNOWLEDGE_JOBS_PATHS.wait, { lane: "other" })).json();
+    const { id: job, lease, job: what } = KnowledgeJobOffer.parse(offered);
+    const to = (path: string) => path.replace(":id", job);
+    const input = await fetch(`${address}${to(KNOWLEDGE_JOBS_PATHS.input)}`, {
+      headers: { ...headers, [KNOWLEDGE_LEASE_HEADER]: lease },
+    });
+    await input.text();
+    expect((await sent).status).toBe(200);
+    return {
+      what,
+      picture: async (png: Uint8Array) =>
+        (await post(to(KNOWLEDGE_JOBS_PATHS.picture), png, lease)).json(),
+      batch: async (number: number, body: object) =>
+        (await post(to(KNOWLEDGE_JOBS_PATHS.batch).replace(":number", String(number)), body, lease))
+          .status,
+      end: async (body: object) => (await post(to(KNOWLEDGE_JOBS_PATHS.end), body, lease)).status,
+    };
+  };
+  /** A file that is read to its end. */
+  const read = async (name: string, pages: readonly object[], more: object = {}) => {
+    const { batch, end } = await send(name, more);
+    expect(await batch(1, { pages })).toBe(200);
+    expect(await batch(2, { total: pages.length })).toBe(200);
+    expect(await end({ outcome: "done" })).toBe(200);
+  };
+  const change = async (name: string, body: object) => {
+    const { id: fileId, title, version, edition } = await named(name);
+    return w.call(w.expert, "PUT", `${id}/files/${fileId}`, {
+      ...{ title, version, edition, leftOut: false },
+      ...body,
+    });
+  };
+  const tree = async (query = "") =>
+    (await w.call(w.expert, "GET", `${id}/pages${query}`)).json.pages as {
+      key: string;
+      title: string;
+      children: number;
+    }[];
+  return { ...w, id, file, open, list, named, place, send, read, change, tree };
+}
+
+test("two files come one after the other, and both are in use together, with who confirmed what", async () => {
+  const w = await world();
+  expect((await w.open([w.file("a.pdf"), w.file("b.pdf", { version: "3" })])).status).toBe(201);
+  expect((await w.list()).open?.files.map(({ name, status }) => [name, status])).toEqual([
+    ["a.pdf", "waiting"],
+    ["b.pdf", "waiting"],
+  ]);
+  await w.read("a.pdf", [page(1), page(2, { below: 1, title: null })]);
+  await w.read("b.pdf", [page(1)]);
+  const { open } = await w.list();
+  expect(open?.files).toMatchObject([
+    { status: "read", pages: 2 },
+    { status: "read", pages: 1, version: "3" },
+  ]);
+  // The page that stands for each file counts, too.
+  expect(open?.counts).toEqual({ added: 5, changed: 0, same: 0, gone: 0 });
+  expect((await w.use(w.id)).status).toBe(200);
+  const top = await w.tree();
+  expect(top.map(({ title, children }) => [title, children])).toEqual([
+    ["a", 1],
+    ["b", 1],
+  ]);
+  const [chapter] = await w.tree(`?parent=${top[0]?.key}`);
+  expect((await w.tree(`?parent=${chapter?.key}`)).map(({ title }) => title)).toEqual([
+    "Abschnitt 1, 2",
+  ]);
+  const { json } = await w.call(w.expert, "GET", w.id);
+  expect(json.details).toMatchObject({
+    rightsHolder: "Beispiel ERP AG",
+    maintenance: { basis: { basis: "contract" } },
+  });
+  const { confirmed, open: none } = await w.list();
+  expect(none).toBeNull();
+  expect(confirmed).toMatchObject({
+    answers: ANSWERS,
+    files: [
+      { name: "a.pdf", version: null, edition: null, copyConfirmed: false },
+      { name: "b.pdf", version: "3", edition: null, copyConfirmed: false },
+    ],
+  });
+});
+
+test("a file that fails half-way leaves no trace, and the others stay", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1, { lost: [{ code: "link", count: 2 }] })]);
+  const { batch, end } = await w.send("b.pdf");
+  await batch(1, { pages: [page(1, { lost: [{ code: "link", count: 5 }] }), page(2)] });
+  await end({ outcome: "failed", reason: "file-too-slow" });
+  expect((await w.list()).open).toMatchObject({
+    files: [{ status: "read" }, { status: "failed", reason: "too-slow", pages: 0, page: null }],
+    counts: { added: 2 },
+  });
+  expect((await w.call(w.expert, "GET", `${w.id}/state`)).json).toMatchObject({
+    ...{ pages: 2, status: "filling" },
+    report: { lost: { link: 2 } },
+  });
+  // Sent once more it is read from its beginning.
+  await w.read("b.pdf", [page(1)]);
+  expect(await w.named("b.pdf")).toMatchObject({ status: "read", reason: null, pages: 1 });
+  expect((await w.use(w.id)).status).toBe(200);
+});
+
+test("a PDF that forbids the copy is read only after somebody has confirmed it for this file", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  const first = await w.send("a.pdf");
+  expect(first.what).toMatchObject({ parameters: { reader: "document", copyAllowed: false } });
+  expect(await first.batch(1, { problem: "restricted" })).toBe(200);
+  expect(await first.batch(2, { pages: [page(1)] })).toBe(422);
+  expect(await first.end({ outcome: "done" })).toBe(200);
+  expect(await w.named("a.pdf")).toMatchObject({
+    ...{ status: "failed", reason: "restricted", restricted: true, copyConfirmed: false },
+  });
+  // Nothing to use yet.
+  expect((await w.use(w.id)).status).toBe(409);
+  const second = await w.send("a.pdf", { copyConfirmed: true });
+  expect(second.what).toMatchObject({ parameters: { copyAllowed: true } });
+  await second.batch(1, { pages: [page(1)] });
+  await second.batch(2, { total: 1 });
+  await second.end({ outcome: "done" });
+  expect((await w.use(w.id)).status).toBe(200);
+  expect((await w.list()).confirmed?.files).toEqual([
+    { name: "a.pdf", version: null, edition: null, copyConfirmed: true },
+  ]);
+});
+
+test("title and edition can be corrected, and a file left out, until the state is used", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  await w.read("b.pdf", [page(1)]);
+  const seen = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  expect(
+    (await w.change("a.pdf", { title: "Handbuch", version: "24.1", edition: "2024-03-01" })).status,
+  ).toBe(200);
+  expect((await w.change("b.pdf", { leftOut: true })).json.open.counts).toMatchObject({ added: 2 });
+  // Whoever still has the old numbers on the screen uses nothing.
+  const { id: state, changedAt, live } = seen;
+  const late = await w.call(w.expert, "POST", `${w.id}/state/use`, { state, changedAt, live });
+  expect(late.json).toMatchObject({ code: "knowledge_state_changed" });
+  await w.use(w.id);
+  const [top, more] = await w.tree();
+  expect([top?.title, more]).toEqual(["Handbuch", undefined]);
+  const [below] = await w.tree(`?parent=${top?.key}`);
+  const { json } = await w.call(w.viewer, "GET", `${w.id}/pages/${below?.key}`);
+  expect(json).toMatchObject({
+    version: "24.1",
+    date: "2024-03-01",
+    outdated: true,
+    original: { file: "a.pdf", page: 1 },
+  });
+});
+
+test("the next edition keeps the addresses of its pages, and a correction leaves the one in use as it is", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1), page(2)]);
+  await w.use(w.id);
+  const [top] = await w.tree();
+  const before = await w.tree(`?parent=${top?.key}`);
+  await w.open([w.file("a.pdf")]);
+  // One page put in at the front.
+  await w.read(
+    "a.pdf",
+    [page(1, { title: "Neu", text: "Neu" }), page(2, page(1)), page(3, page(2))].map((one, at) => ({
+      ...one,
+      number: at + 1,
+    })),
+  );
+  expect((await w.list()).open?.counts).toEqual({ added: 1, changed: 0, same: 3, gone: 0 });
+  await w.change("a.pdf", { title: "Zweite Ausgabe", version: "2" });
+  expect((await w.tree())[0]?.title).toBe("a");
+  await w.use(w.id);
+  const [now] = await w.tree();
+  expect(now).toMatchObject({ key: top?.key, title: "Zweite Ausgabe" });
+  const after = await w.tree(`?parent=${now?.key}`);
+  expect(after.slice(1).map(({ key }) => key)).toEqual(before.map(({ key }) => key));
+});
+
+test("a scan is not called read, and its pictures go with it", async () => {
+  const w = await world();
+  await w.open([w.file("scan.pdf")]);
+  const { picture, batch, end } = await w.send("scan.pdf");
+  const { hash } = (await picture(PNG)) as { hash: string };
+  await batch(1, {
+    pages: [page(1, { text: `![](picture:${hash})`, lost: [{ code: "scanned", count: 1 }] })],
+  });
+  await batch(2, { total: 1 });
+  await end({ outcome: "done" });
+  expect(await w.named("scan.pdf")).toMatchObject({
+    ...{ status: "no-text", pages: 1, textless: 1, pictureCount: 1 },
+    lost: [{ code: "scanned", count: 1 }],
+  });
+  const kept = () =>
+    w.server.db.execute(sql`select count(*)::int as n from pictures where removed_at is null`);
+  expect((await kept()).rows[0]).toEqual({ n: 1 });
+  await w.change("scan.pdf", { leftOut: true });
+  expect((await kept()).rows[0]).toEqual({ n: 0 });
+});
+
+test("a limit of the install ends the file and not the others", async () => {
+  const w = await world({ pages: 4 });
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  const { batch } = await w.send("b.pdf");
+  expect(await batch(1, { pages: [page(1), page(2)] })).toBe(422);
+  expect((await w.list()).open?.files).toMatchObject([
+    { status: "read" },
+    { status: "failed", reason: "limit-pages" },
+  ]);
+  expect((await w.use(w.id)).status).toBe(200);
+});
+
+test("while a file is being read nothing is corrected, nothing used, and no second one begins", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  const { batch } = await w.send("b.pdf");
+  await batch(1, { pages: [page(1)] });
+  expect((await w.list()).open).toMatchObject({ files: [{}, { status: "reading" }], counts: null });
+  expect((await w.change("a.pdf", { leftOut: true })).status).toBe(409);
+  expect((await w.use(w.id)).status).toBe(409);
+  expect((await w.place("a.pdf")).json).toMatchObject({ code: "knowledge_busy" });
+});
+
+test("a container that miscounts or jumps is not believed", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  const { batch, end } = await w.send("a.pdf");
+  expect(await batch(1, { pages: [page(2)] })).toBe(422);
+  expect(await batch(1, { pages: [page(1)] })).toBe(200);
+  expect(await end({ outcome: "done" })).toBe(422);
+  expect(await batch(2, { total: 7 })).toBe(422);
+  expect(await batch(2, { total: 1 })).toBe(200);
+  expect(await batch(3, { pages: [page(2)] })).toBe(422);
+  expect(await end({ outcome: "done" })).toBe(200);
+});
+
+test("only the person who chose the files sees them, and only files of a source of files are taken", async () => {
+  const w = await world({ files: 2 });
+  await w.open([w.file("a.pdf")]);
+  const other = await w.another();
+  expect((await w.list(other)).open).toBeNull();
+  expect((await w.place("a.pdf", {}, other)).status).toBe(404);
+  expect((await w.open([w.file("b.pdf")])).json).toMatchObject({ code: "knowledge_state_open" });
+  expect((await w.call(w.viewer, "GET", `${w.id}/files`)).status).toBe(403);
+  expect((await w.call(await w.token(), "GET", `${w.id}/files`)).status).toBe(403);
+  const many = ["a.pdf", "b.pdf", "c.pdf"].map((name) => w.file(name));
+  expect((await w.open(many)).json).toMatchObject({
+    code: "payload_too_large",
+    details: { limit: "maxFiles", maxFiles: 2 },
+  });
+  expect((await w.open([w.file("a.pdf"), w.file("a.pdf")])).status).toBe(400);
+  expect((await w.open([w.file("a.pdf#3")])).status).toBe(400);
+  expect((await w.place("a.pdf", { bytes: 2 * 1024 * 1024 })).status).toBe(413);
+  const { id: wiki } = await w.source("Wiki");
+  const body = { ...ANSWERS, files: [w.file("a.pdf")] };
+  expect((await w.call(w.expert, "POST", `${wiki}/files`, body)).status).toBe(409);
+});
+
+test("a no on AI for the files holds at once, the other answer once they are in use", async () => {
+  const w = await world();
+  await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: true });
+  await w.call(w.expert, "POST", `${w.id}/files`, {
+    ...ANSWERS,
+    ai: false,
+    files: [w.file("a.pdf")],
+  });
+  const { json } = await w.call(w.expert, "GET", w.id);
+  expect(json).toMatchObject({
+    ai: false,
+    details: { maintenance: { basis: { basis: "licence" } } },
+  });
+});
+
+test("a file that a stop of the server left behind bars nothing", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  // Its row says so, and the job was never made.
+  await w.server.db.execute(
+    sql`update knowledge_state_files set status = 'reading' where name = 'b.pdf'`,
+  );
+  expect(await w.named("b.pdf")).toMatchObject({ status: "failed", reason: "needed-again" });
+  expect((await w.change("b.pdf", { leftOut: true })).status).toBe(200);
+  expect(await w.named("b.pdf")).toMatchObject({ status: "left-out" });
+  expect((await w.use(w.id)).status).toBe(200);
+});
+
+test("files in use that were not chosen again, or were not read, are named before they fall away", async () => {
+  const w = await world();
+  const names = ["a.pdf", "b.pdf", "c.pdf"];
+  await w.open(names.map((name) => w.file(name)));
+  for (const name of names) await w.read(name, [page(1, { text: `Text von ${name}` })]);
+  expect((await w.list()).open?.fallingAway).toEqual([]);
+  await w.use(w.id);
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  expect((await w.list()).open?.fallingAway).toEqual(names);
+  await w.read("a.pdf", [page(1)]);
+  const { batch, end } = await w.send("b.pdf");
+  await batch(1, { problem: "damaged" });
+  await end({ outcome: "done" });
+  expect((await w.list()).open?.fallingAway).toEqual(["b.pdf", "c.pdf"]);
+});
+
+test("a name with a number sign never meets the page of another file", async () => {
+  const w = await world();
+  // Page 2 of `a.pdf` is `a.pdf#2`.
+  for (const name of ["a.pdf#2", "#1", "a#22"])
+    expect((await w.open([w.file("a.pdf"), w.file(name)])).status).toBe(400);
+  const others = ["a.pdf", "a.pdf#2.pdf", "C#.pdf"];
+  await w.open(others.map((name) => w.file(name)));
+  for (const name of others)
+    await w.read(name, [page(1, { text: `${name} eins` }), page(2, { text: `${name} zwei` })]);
+  expect((await w.list()).open?.counts).toMatchObject({ added: 9 });
+  await w.change("a.pdf", { leftOut: true });
+  expect((await w.list()).open?.files.map(({ pages }) => pages)).toEqual([0, 2, 2]);
+  const top = await w.tree("?prepared=true");
+  expect(top.map(({ title }) => title)).toEqual(["a#2.pdf", "C#"]);
+});
+
+/** A page of a zip, and a folder in it. */
+const entry = (number: number, path: string, above: string | null, more: object = {}) => {
+  const { below: _, ...rest } = page(number);
+  const title = path.replace(/\/$/, "").split("/").at(-1);
+  return { ...rest, kind: "entry", path, above, title, ...more };
+};
+
+test("a zip keeps its folders, slides and chapters their order, and a page of a zip its address by its path", async () => {
+  const w = await world();
+  await w.open([w.file("wiki.zip"), w.file("folien.pptx"), w.file("anleitung.docx")]);
+  const wiki = [
+    entry(1, "lager/", null, { text: "" }),
+    entry(2, "lager/platz.html", "lager/", { text: "Platz" }),
+    entry(3, "start.html", null, { text: "Start" }),
+  ];
+  const { batch, end } = await w.send("wiki.zip");
+  const lost = [{ code: "documents-inside", count: 2 }];
+  expect(await batch(1, { pages: wiki.slice(0, 1), lost })).toBe(200);
+  // What is missing in the file is said once.
+  expect(await batch(2, { pages: wiki.slice(1), lost })).toBe(422);
+  expect(await batch(2, { pages: wiki.slice(1) })).toBe(200);
+  await batch(3, { total: 3 });
+  await end({ outcome: "done" });
+  await w.read("folien.pptx", [
+    page(1, { kind: "slide", text: "" }),
+    page(2, { kind: "slide", title: null, text: "", lost: [{ code: "scanned", count: 1 }] }),
+  ]);
+  await w.read("anleitung.docx", [
+    page(1, { kind: "chapter", title: null }),
+    page(2, { kind: "chapter" }),
+  ]);
+  expect((await w.list()).open?.files).toMatchObject([
+    { pages: 3, textless: 0, lost },
+    // The first is only a title, the second only a picture.
+    { pages: 2, textless: 1 },
+    { pages: 2, textless: 0 },
+  ]);
+  await w.use(w.id);
+  const [top, slides, word] = await w.tree();
+  const inside = await w.tree(`?parent=${top?.key}`);
+  expect(inside.map(({ title, children }) => [title, children])).toEqual([
+    ["lager", 1],
+    ["start.html", 0],
+  ]);
+  const original = async (parent: string | undefined, at: number) => {
+    const key = (await w.tree(`?parent=${parent}`))[at]?.key;
+    return (await w.call(w.viewer, "GET", `${w.id}/pages/${key}`)).json.original;
+  };
+  expect(await original(inside[0]?.key, 0)).toEqual({
+    ...{ kind: "file", file: "wiki.zip", path: "lager/platz.html" },
+  });
+  expect(await original(slides?.key, 1)).toEqual({ kind: "file", file: "folien.pptx", slide: 2 });
+  expect(await original(word?.key, 1)).toEqual({ kind: "file", file: "anleitung.docx" });
+  expect((await w.tree(`?parent=${word?.key}`)).map(({ title }) => title)).toEqual([
+    "anleitung, 1",
+    "Abschnitt 2",
+  ]);
+
+  // The next edition has a page before it, and another text on it: its path says that it is the same.
+  await w.open([w.file("wiki.zip")]);
+  await w.read("wiki.zip", [
+    entry(1, "aktuelles.html", null, { text: "Neu" }),
+    entry(2, "lager/", null, { text: "" }),
+    entry(3, "lager/platz.html", "lager/", { text: "Ganz anders" }),
+  ]);
+  await w.change("wiki.zip", { title: "Wiki", version: "2" });
+  await w.use(w.id);
+  const [again] = await w.tree();
+  const now = await w.tree(`?parent=${again?.key}`);
+  expect(now.map(({ key }) => key)).toEqual([expect.any(String), inside[0]?.key]);
+  expect(await original(now[1]?.key, 0)).toMatchObject({ path: "lager/platz.html" });
+});
+
+test("a file in use can stay without being sent again: with its pages, its picture, its addresses and its day", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf", { version: "3" }), w.file("b.pdf"), w.file("c.pdf")]);
+  const { picture, batch, end } = await w.send("a.pdf");
+  const { hash } = (await picture(PNG)) as { hash: string };
+  await batch(1, { pages: [page(1, { text: `Maske\n\n![](picture:${hash})` })] });
+  await batch(2, { total: 1 });
+  await end({ outcome: "done" });
+  await w.read("b.pdf", [page(1, { text: "Alt" })]);
+  await w.read("c.pdf", [page(1, { text: "Weg damit" })]);
+  await w.use(w.id);
+  await w.server.db.execute(sql`update knowledge_state_pages set read_at = '2026-01-02'`);
+  const before = await w.tree();
+  const { inUse, open: none } = await w.list();
+  expect(none).toBeNull();
+  expect(inUse).toMatchObject([
+    { name: "a.pdf", version: "3" },
+    { name: "b.pdf" },
+    { name: "c.pdf" },
+  ]);
+
+  expect((await w.open([], w.expert, { stay: ["d.pdf"] })).status).toBe(409);
+  expect((await w.open([], w.expert, { stay: [] })).status).toBe(400);
+  expect((await w.open([w.file("a.pdf")], w.expert, { stay: ["a.pdf"] })).status).toBe(400);
+  expect(
+    (await w.open([w.file("b.pdf"), w.file("n.pdf")], w.expert, { stay: ["a.pdf"] })).status,
+  ).toBe(201);
+  await w.read("b.pdf", [page(1, { text: "Neu" })]);
+  await w.read("n.pdf", [page(1, { text: "Noch eine" })]);
+  const { open } = await w.list();
+  expect(open).toMatchObject({
+    files: [
+      { name: "a.pdf", status: "kept", version: "3", pages: 1, pictureCount: 1 },
+      { name: "b.pdf", status: "read" },
+      { name: "n.pdf", status: "read" },
+    ],
+    fallingAway: ["c.pdf"],
+    counts: { added: 2, changed: 1, same: 3, gone: 2 },
+  });
+  await w.use(w.id);
+  const after = await w.tree();
+  expect(after.map(({ title }) => title)).toEqual(["a", "b", "n"]);
+  expect(after.slice(0, 2).map(({ key }) => key)).toEqual(before.slice(0, 2).map(({ key }) => key));
+  const [kept] = await w.tree(`?parent=${after[0]?.key}`);
+  const { json } = await w.call(w.viewer, "GET", `${w.id}/pages/${kept?.key}`);
+  expect(json).toMatchObject({ readAt: expect.stringMatching(/^2026-01-0[12]/) });
+  expect(json.text).toContain(hash);
+  expect((await w.list()).confirmed?.files).toHaveLength(3);
+});
+
+test("only pages that nobody has any more are remembered as gone: none of a file that stays or is replaced", async () => {
+  const w = await world();
+  // A title that only says the number of its page would prove nothing (#663).
+  const two = (one: string, other: string) => [
+    page(1, { title: "Anmelden", text: one }),
+    page(2, { title: "Buchen", text: other }),
+  ];
+  await w.open(["a.pdf", "b.pdf", "c.pdf"].map((name) => w.file(name)));
+  for (const name of ["a.pdf", "b.pdf", "c.pdf"])
+    await w.read(name, two(`${name} eins`, `${name} zwei`));
+  await w.use(w.id);
+  const keysOf = async (at: number) => {
+    const top = (await w.tree())[at]?.key as string;
+    return [top, ...(await w.tree(`?parent=${top}`)).map(({ key }) => key)];
+  };
+  const [a, b, c] = [await keysOf(0), await keysOf(1), await keysOf(2)];
+  const gone = async () =>
+    (
+      await w.server.db.execute(sql`select address from knowledge_gone_pages order by address`)
+    ).rows.map(({ address }) => address);
+  // The new edition of b has another text on both pages, c is not chosen again.
+  await w.open([w.file("b.pdf")], w.expert, { stay: ["a.pdf"] });
+  await w.read("b.pdf", two("ganz neu", "auch neu"));
+  await w.use(w.id);
+  expect([await keysOf(0), await keysOf(1)]).toEqual([a, b]);
+  expect(await gone()).toEqual([...c].sort());
+  // Brought in once more it is not gone any longer.
+  await w.open([w.file("c.pdf")], w.expert, { stay: ["a.pdf", "b.pdf"] });
+  await w.read("c.pdf", [page(1, { text: "c.pdf eins" })]);
+  await w.use(w.id);
+  expect([await keysOf(0), await keysOf(1)]).toEqual([a, b]);
+  expect((await gone()).filter((address) => [...a, ...b].includes(address as string))).toEqual([]);
+});
+
+test("a file that stays can still be left out, and taking one away needs no new file", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  for (const name of ["a.pdf", "b.pdf"]) await w.read(name, [page(1, { text: name })]);
+  await w.use(w.id);
+  await w.open([], w.expert, { stay: ["a.pdf", "b.pdf"] });
+  expect((await w.list()).open?.counts).toEqual({ added: 0, changed: 0, same: 4, gone: 0 });
+  await w.change("a.pdf", { leftOut: true });
+  expect(await w.named("a.pdf")).toMatchObject({ status: "left-out", pages: 0 });
+  expect((await w.call(w.expert, "GET", `${w.id}/state`)).json).toMatchObject({
+    ...{ pages: 2, report: { same: 2 } },
+  });
+  expect((await w.use(w.id)).status).toBe(200);
+  expect((await w.tree()).map(({ title }) => title)).toEqual(["b"]);
+  // And once more from there.
+  await w.open([], w.expert, { stay: ["b.pdf"] });
+  expect((await w.list()).open?.files).toMatchObject([{ name: "b.pdf", status: "kept" }]);
+});
