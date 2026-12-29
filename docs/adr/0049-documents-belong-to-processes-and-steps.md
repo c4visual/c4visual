@@ -353,7 +353,7 @@ that names the token.
 
 So since 0.6.1 (#568), and until now only in a note of the web app; settled with the owner on 2026-12-29. A `.c4v` file keeps its
 author's formatting in every edit. A text does not, once it is saved in the app's editor, which holds the text as a tree and
-writes that tree back in one form, the one the Word import writes as well. The first save of a hand-formatted text can therefore
+writes that tree back in one form. The first save of a hand-formatted text can therefore
 change lines nobody touched. A text that would not say the same in that form, or that cannot be drawn, is edited as Markdown and
 saved as it is. Before, this ADR said nothing about the form.
 
