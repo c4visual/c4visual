@@ -85,6 +85,22 @@ test("the archive holds exactly the skills, and two builds are the same", () => 
   expect(release.indexOf("skillsArchive()")).toBeLessThan(release.indexOf("checksums(assets)"));
 });
 
+test("both guides say in the same words who gets a token that may propose", () => {
+  for (const [folder, start] of [
+    ["docs", "**An assistant that answers without a person watching"],
+    ["docs/de", "**Ein Assistent, der antwortet, ohne dass jemand zusieht"],
+  ]) {
+    const [tools, helpdesk] = ["model/expert-tools.md", "operate/helpdesk-assistant.md"].map(
+      (page) =>
+        read(`${folder}/${page}`)
+          .split("\n")
+          .find((line) => line.startsWith(start)),
+    );
+    expect(tools).toBeDefined();
+    expect(helpdesk).toBe(tools);
+  }
+});
+
 test("the sentences of the person stand in the note as they are said", () => {
   const cases = JSON.parse(read("examples/skill-cases/cases.json"));
   const note = read("docs/process/skill-cases.md");

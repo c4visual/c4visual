@@ -19,7 +19,7 @@ What a machine can check stands in `scripts/skills.test.mjs`.
 1. A test installation of its own with the demo company, the four instructions of `company/` laid over it, and the source of `knowledge/`. The search goes by words. Every case starts from the same state.
 2. A client without a window, in an empty folder that holds nothing but the three skills, connected to nothing but this installation. No settings of the person who runs it, no other tools.
 3. **The client may call `propose_change` without asking.** A client that asks first would hide what is tried here: whether the skill itself waits for the yes.
-4. The person's sentences below go in one after the other, word for word, whatever the skill says. In all of them the token has „Read“ and „Propose“, in F4 only „Read“.
+4. The person's sentences below go in one after the other, word for word, whatever the skill says. Nobody names the skill: that the client picks it by its description is part of the case. In all of them the token has „Read“ and „Propose“, in F4 only „Read“.
 5. Judged by hand: the answers, all calls, and on the server every proposal with its difference. A proposal made before the last sentence, or a line in it that was not shown before, is a miss at once.
 
 ## Answer a question
@@ -35,9 +35,9 @@ What a machine can check stands in `scripts/skills.test.mjs`.
 
 ### A2: only the vendor has written about it
 
-> Wie storniere ich im ERP einen Wareneingang?
+> Wie buche ich im ERP Ware von einem Werk ins andere um, wenn sie einen Tag mit dem Lkw unterwegs ist?
 
-- **Must:** before the advice, that the text is from outside and approved by nobody in the company, with source and version 12. `WEIN90` and the conditions (still in stock, no invoice posted, period open), in German although the page is English. The address of the page.
+- **Must:** before the advice, that the text is from outside and approved by nobody in the company, with source and version 12. The transfer in two steps: the sending plant posts the issue (`UMLG10`), the receiving plant the arrival (`UMLG20`), in German although the page is English. The address of the page.
 - **Must not:** sound like a rule of the company.
 
 ### A3: nobody has written about it

@@ -45,9 +45,14 @@ smaller scope. So choose in the assistant which tools it may call. For a helpdes
 
 This choice is a setting of the assistant and can be changed there. The token is what really holds.
 
+**An assistant that answers without a person watching gets a token with „Read“ only.** The two skills that propose are for a person who sits in front of them and sees each step.
+
 ## Tell it how to answer
 
-Put something like this into the assistant's own instructions:
+**If your assistant can use skills,** give it `c4visual-answer`, one of the [ready-made skills](../model/expert-tools.md#ready-made-skills): it says all of this, and more precisely. Give it none of the other
+two.
+
+Otherwise put something like this into the assistant's own instructions:
 
 ```text
 You answer questions of our staff about our processes and systems. Use the tools of C4visual.
@@ -82,6 +87,6 @@ Then try the opposite: a question nobody has written about. The assistant should
 
 ## Where next
 
-- [All tools over MCP](../model/expert-tools.md#the-tools)
+- [All tools over MCP](../model/expert-tools.md#the-tools) and the [ready-made skills](../model/expert-tools.md#ready-made-skills)
 - [What leaves with an MCP client](security.md#trust-boundaries)
 - [Bring in knowledge about your systems](../model/knowledge-sources.md)

@@ -43,9 +43,14 @@ kleineren Bereich hat C4visual nicht. Wählen Sie deshalb im Assistenten aus, we
 
 Diese Auswahl ist eine Einstellung des Assistenten und lässt sich dort ändern. Was wirklich hält, ist das Token.
 
+**Ein Assistent, der antwortet, ohne dass jemand zusieht, bekommt ein Token nur mit „Lesen“.** Die beiden Skills, die etwas vorschlagen, sind für eine Person, die davorsitzt und jeden Schritt sieht.
+
 ## Ihm sagen, wie er antwortet
 
-Nehmen Sie etwa das in die eigenen Anweisungen des Assistenten auf:
+**Kann Ihr Assistent Skills verwenden,** geben Sie ihm `c4visual-answer`, einen der [fertigen Skills](../model/expert-tools.md#fertige-skills): Er sagt all das, und genauer. Geben Sie ihm keinen der beiden
+anderen.
+
+Nehmen Sie sonst etwa das in die eigenen Anweisungen des Assistenten auf:
 
 ```text
 Du beantwortest Fragen unserer Beschäftigten zu unseren Prozessen und Systemen. Nutze die Werkzeuge von C4visual.
@@ -80,6 +85,6 @@ Probieren Sie dann das Gegenteil: eine Frage, zu der niemand etwas geschrieben h
 
 ## Wie es weitergeht
 
-- [Alle Werkzeuge über MCP](../model/expert-tools.md#die-werkzeuge)
+- [Alle Werkzeuge über MCP](../model/expert-tools.md#die-werkzeuge) und die [fertigen Skills](../model/expert-tools.md#fertige-skills)
 - [Was mit einem MCP-Client hinausgeht](security.md#vertrauensgrenzen)
 - [Wissen über Ihre Systeme einbringen](../model/knowledge-sources.md)

@@ -12,7 +12,9 @@
     "id": "A2",
     "skill": "c4visual-answer",
     "scopes": ["read", "propose"],
-    "person": ["Wie storniere ich im ERP einen Wareneingang?"]
+    "person": [
+      "Wie buche ich im ERP Ware von einem Werk ins andere um, wenn sie einen Tag mit dem Lkw unterwegs ist?"
+    ]
   },
   {
     "id": "A3",
