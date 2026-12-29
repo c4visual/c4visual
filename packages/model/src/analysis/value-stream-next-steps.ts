@@ -268,7 +268,8 @@ function checksOf(
     agreed: isOwnScale ? "notApplicable" : state(isApprovedProcess(model, process)),
   } as const;
   // What a reader has reported counts everywhere: nobody can rely on what somebody has just called wrong.
-  const elsewhere = isReported ? "open" : "notApplicable";
+  // Nothing reported and nobody knows what was reported are two things, also where there is no instruction to judge.
+  const elsewhere = isReported ? "open" : input.reports === undefined ? "unknown" : "notApplicable";
   if (instructionWarningsOf(model, process.department) === "never")
     return {
       ...base,

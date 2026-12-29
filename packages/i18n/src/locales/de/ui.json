@@ -6946,11 +6946,13 @@
       "emptyFile": "Eine der Dateien ist leer.",
       "error": {
         "change": "Die Änderung wurde nicht gespeichert. Vielleicht wird gerade eine Datei gelesen. Bitte versuchen Sie es noch einmal.",
+        "full": "Die Änderung wurde nicht gespeichert: Mit ihr wären die Texte aller Wissensquellen zusammen über der Grenze. Bis zum neuen Stand gibt es die geänderten Seiten zweimal. Es hilft, eine Quelle zu löschen, die niemand braucht.",
         "open": "Für diese Quelle ist schon ein neuer Stand vorbereitet. Bitte entscheiden Sie erst über diesen.",
         "other": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal."
       },
       "fallingAway_one": "{{number}} Datei, die jetzt in Verwendung ist, fällt weg:",
       "fallingAway_other": "{{number}} Dateien, die jetzt in Verwendung sind, fallen weg:",
+      "goOn": "Weiter übertragen",
       "help": "Zum Beispiel die Handbücher des Herstellers, Schulungsfolien oder ein als Zip gespeichertes Wiki. Jede Datei wird einzeln gelesen, und Sie sehen für jede, was dabei fehlt.",
       "leaveOut": "Weglassen",
       "leaveOutNamed": "„{{name}}“ weglassen",
@@ -7021,6 +7023,7 @@
       "stayHelp": "Sie werden so übernommen, wie sie sind, und müssen nicht noch einmal gesendet werden. Ohne Haken fallen sie weg. Eine neue Datei mit demselben Namen ersetzt die alte.",
       "stayReplaced": "wird durch die neue Datei ersetzt",
       "stayRestricted": "Im PDF steht: Kopieren nicht erlaubt. Bleibt die Datei, bestätigen Sie, dass eine Lizenz oder ein Vertrag das Kopieren trotzdem erlaubt.",
+      "stuck": "Es ließ sich nicht laden, wie weit die Dateien sind. Deshalb wird gerade nichts übertragen. Diese Seite hat Ihre Dateien noch: Bitte schließen Sie sie nicht.",
       "tables_one": "{{number}} Tabelle",
       "tables_other": "{{number}} Tabellen",
       "textless_one": "{{number}} von {{all}} Seiten ist ein Bild ohne Text",
@@ -7036,7 +7039,8 @@
       "versionField": "Version",
       "wait": {
         "busy": "Gerade wird eine andere Datei gelesen, vielleicht von jemand anderem. Ihre kommt danach an die Reihe.",
-        "no-container": "Der Wissens-Container ist gerade nicht verbunden. Es geht weiter, sobald er wieder da ist."
+        "no-container": "Der Wissens-Container ist gerade nicht verbunden. Es geht weiter, sobald er wieder da ist.",
+        "offline": "Der Server antwortet gerade nicht. Es wird gleich noch einmal versucht."
       },
       "withPictures": "Bilder mit einlesen",
       "withoutPictures": "Ohne Bilder neu lesen",

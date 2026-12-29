@@ -51,7 +51,12 @@ export interface KnowledgeFilesDeps {
   readonly db: Database;
   readonly entrance: KnowledgeEntrance;
   readonly pictures: Pick<PictureService, "drop">;
-  readonly limits: { readonly files: number; readonly fileBytes: number };
+  readonly limits: {
+    readonly files: number;
+    readonly fileBytes: number;
+    /** Of the texts of all sources. */
+    readonly textBytes: number;
+  };
   /** The states a job is filling now. */
   readonly held: () => Promise<ReadonlySet<string>>;
   readonly log?: { error(object: object, message: string): void };
@@ -302,8 +307,23 @@ export class KnowledgeFiles {
         row.status === "read" &&
         (row.title !== title || row.version !== version || row.edition !== edition)
       )
-        await renamePages(tx, state.id, { ...row, title, version, edition });
+        await this.rename(tx, state.id, { ...row, title, version, edition });
     });
+  }
+
+  /**
+   * Corrects a file on its pages. Those the state in use has as well are written once more for this one, so the texts may grow; what does not fit takes the whole
+   * change back. One that adds nothing goes through, also after a limit was lowered.
+   *
+   * @throws ApiProblem `knowledge_texts_full`
+   */
+  private async rename(tx: Database, state: string, file: Parameters<typeof renamePages>[2]) {
+    const { added, total } = await renamePages(tx, state, file);
+    if (added > 0 && total > this.deps.limits.textBytes)
+      throw new ApiProblem(
+        "knowledge_texts_full",
+        "With this change the texts of all knowledge sources would be over the limit",
+      );
   }
 
   // ------------------------------------------------------------------------------------------------------ the container
@@ -687,12 +707,14 @@ const filePage = ({ position, ...row }: FileRow): KnowledgePageInput => ({
 
 /**
  * Writes the title of a file, its version and the day of its edition on its pages. A page the state in use shares gets a row of its own: what is in use stays as it is.
+ * Answers how many bytes the texts have grown by that, and all of them now.
  */
 async function renamePages(
   tx: Database,
   state: string,
   { name, title, version, edition }: Pick<FileRow, "name" | "title" | "version" | "edition">,
-): Promise<void> {
+): Promise<{ readonly added: number; readonly total: number }> {
+  let [added, total] = [0, 0];
   const keys = (await ofFile(tx, state, name)).map(({ key }) => key).sort();
   for (let at = 0; at < keys.length; at += 100) {
     const rows = await tx
@@ -734,15 +756,16 @@ async function renamePages(
         .update(knowledgeStatePages)
         .set({ page: ids.get(key) as number })
         .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.key, key)));
-    await addToTexts(
-      tx,
-      changed.reduce((sum, { row }) => sum + row.bytes, 0),
-    );
-    await dropPages(
+    const bytes = changed.reduce((sum, { row }) => sum + row.bytes, 0);
+    const grown = await addToTexts(tx, bytes);
+    const dropped = await dropPages(
       tx,
       changed.map(({ id }) => id),
     );
+    added += bytes - dropped;
+    total = grown - dropped;
   }
+  return { added, total };
 }
 
 type Counts = Partial<Record<string, number>>;

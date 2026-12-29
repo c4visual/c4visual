@@ -62,6 +62,7 @@ export const API_ERROR_CODES = [
   "knowledge_state_changed",
   "knowledge_answers_missing",
   "knowledge_sources_full",
+  "knowledge_texts_full",
   "knowledge_not_for_ai",
   "knowledge_host_not_allowed",
   "knowledge_site_busy",
@@ -314,6 +315,8 @@ export const API_ERROR_STATUS = {
   knowledge_answers_missing: 422,
   /** The system or module has `KNOWLEDGE_SOURCES_MAX` sources. */
   knowledge_sources_full: 409,
+  /** The change would take the texts of all sources over `C4V_KNOWLEDGE_TEXT_MAX_MB`: nothing of it is kept. */
+  knowledge_texts_full: 409,
   /** The answer to „Dürfen Auszüge an eine KI gehen?“ is no, and the request came with an API token (ADR-0053 §6). */
   knowledge_not_for_ai: 403,
   /** The address is on none of the hosts the install may read from. */

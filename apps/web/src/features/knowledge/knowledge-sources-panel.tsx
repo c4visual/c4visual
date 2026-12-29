@@ -33,6 +33,7 @@ import {
   ConfirmedFiles,
   FallingAway,
   FilesDialog,
+  isUsable,
   PreparedFiles,
   useFilesQuestion,
 } from "./files";
@@ -519,7 +520,7 @@ function PreparedState(props: {
     (files !== undefined &&
       files.counts !== null &&
       files.changedAt === open.changedAt &&
-      files.files.some(({ status }) => status === "read" || status === "no-text"));
+      files.files.some(isUsable));
   const changes = { ...state?.report, ...files?.counts };
   const number = new Intl.NumberFormat(locale);
   return (
