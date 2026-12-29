@@ -19,7 +19,11 @@ import { ReviewAddedElements } from "./review-additions";
 // Experts who send it for review: a new proposal onto `main` or a scenario, or a commit onto an
 // open proposal's branch).
 
-/** One uploaded file: workspace path and UTF-8 text. */
+/**
+ * One uploaded file: workspace path and UTF-8 text. A client that cannot read a document's file as UTF-8 sends `content`
+ * as `"\\ud800"`, a lone surrogate, which no UTF-8 text holds: the server then leaves that document out and lists it as
+ * `encoding` (`skippedDocuments`). Any other file with such a text refuses the upload (`not-utf8`).
+ */
 export const UploadFile = z.strictObject({
   path: SafeRelativePath,
   content: z.string(),

@@ -502,6 +502,14 @@ describe("an upload", () => {
         { path: "departments/einkauf/latin1.md", reason: "encoding" },
       ],
     });
+    // One that only the branch's spelling keeps out is refused the same way.
+    const path = "departments/einkauf/Anleitungen/neu.md";
+    const twin = await stage(app, cookie, "main", filesBody({ [path]: TEXT }));
+    expect(twin).toMatchObject({ status: 422, body: { code: "invalid_upload" } });
+    expect(twin.body.details).toEqual({
+      reason: "no-workspace-files",
+      skippedDocuments: [{ path, reason: "name" }],
+    });
     // Without a text of a document the refusal stays as it was.
     const none = await stage(app, cookie, "main", filesBody({ "README.md": "# Workspace\n" }));
     expect(none.body.details).toEqual({ reason: "no-workspace-files" });
