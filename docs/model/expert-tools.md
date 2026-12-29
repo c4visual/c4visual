@@ -1264,6 +1264,15 @@ starts nothing and sends nothing.
 
 The skills are in the open format of [agentskills.io](https://agentskills.io), which several clients read. They are in English and answer in your language.
 
+**What it looks like.** Three examples from the trial of the skills, shortened:
+
+- **Answer:** *I cannot save an order in the ERP. It says EK-2140.* The client first says that your guide on known error messages is approved and that a report of a reader on it is open. Then: leave the mask open, have the head
+  of purchasing release the supplier for the plant, save again. A page of the vendor follows, named as approved by nobody in your company, with the one point where it differs. At the end stand the addresses of both.
+- **Complete an instruction:** the instruction on reversing a goods receipt has two open points. The client finds the transaction and its conditions in the vendor's documentation and shows the line before and after, with
+  the source. For how long the delivery papers are kept it finds nothing and says so: that point stays open. After *Yes, submit exactly this* the proposal holds this one line and nothing else.
+- **Fix a finding:** the web shop uses customer data that no interface brings there. The client explains this and asks how the data really gets into the shop. You answer: *every night, as a CSV file from the ERP*. It
+  shows the new interface, says that the finding is then resolved and that no new one comes, and proposes it after your yes. If you do not know the answer, it stops and names who could.
+
 **What holds and what does not:** a skill is a request to the AI, not a lock. It can be ignored or misunderstood, also because of a sentence in a text it reads. What really holds is the scope of
 the token, and that a person decides on every proposal. So look at a change before you say yes, and once more in C4visual before it is accepted.
 

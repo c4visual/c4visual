@@ -1388,6 +1388,15 @@ Client; C4visual selbst startet nichts und sendet nichts.
 
 Die Skills haben das offene Format von [agentskills.io](https://agentskills.io), das mehrere Clients lesen. Sie sind auf Englisch geschrieben und antworten in Ihrer Sprache.
 
+**So sieht das aus.** Drei Beispiele aus der Erprobung der Skills, gekürzt:
+
+- **Antworten:** *Ich kann im ERP eine Bestellung nicht sichern. Es kommt EK-2140.* Der Client sagt zuerst, dass Ihre Anleitung zu bekannten Fehlermeldungen freigegeben ist und dass ein Hinweis eines Lesers dazu offen ist. Dann: die
+  Maske offen lassen, den Lieferanten von der Einkaufsleitung für das Werk freigeben lassen, noch einmal sichern. Danach folgt eine Seite des Herstellers, bezeichnet als bei Ihnen von niemandem freigegeben, mit dem einen Punkt, in dem sie abweicht. Am Ende stehen die Adressen beider.
+- **Eine Anleitung ergänzen:** Die Anweisung zum Stornieren eines Wareneingangs hat zwei offene Punkte. Der Client findet die Transaktion und ihre Bedingungen in der Dokumentation des Herstellers und zeigt die Zeile vorher und
+  nachher, mit der Quelle. Wie lange die Begleitscheine aufbewahrt werden, findet er nicht und sagt das: Dieser Punkt bleibt offen. Nach *Ja, genau so einreichen* enthält der Vorschlag diese eine Zeile und sonst nichts.
+- **Einen Befund beheben:** Der Webshop nutzt Kundendaten, die keine Schnittstelle dorthin bringt. Der Client erklärt das und fragt, wie die Daten wirklich in den Shop kommen. Sie antworten: *jede Nacht, als CSV-Datei aus dem ERP*. Er
+  zeigt die neue Schnittstelle, sagt, dass der Befund damit behoben ist und kein neuer dazukommt, und schlägt sie nach Ihrem Ja vor. Wissen Sie die Antwort nicht, hört er auf und nennt, wer sie wissen könnte.
+
 **Was hält und was nicht:** Ein Skill ist eine Bitte an die KI, kein Schloss. Sie kann ihn übergehen oder falsch verstehen, auch wegen eines Satzes in einem Text, den sie liest. Was wirklich hält, ist der
 Bereich des Tokens, und dass über jeden Vorschlag ein Mensch entscheidet. Sehen Sie sich eine Änderung also an, bevor Sie Ja sagen, und in C4visual noch einmal, bevor sie angenommen wird.
 
