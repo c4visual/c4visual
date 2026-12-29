@@ -173,8 +173,6 @@ outside, and reaches neither PostgreSQL nor the cluster's API nor port 80.
 
 For trying it out on Windows or macOS, as [Docker Desktop in general](install.md#platforms), not for a whole company. You need the folder with `compose.yaml` and `.env` in which C4visual runs already.
 
-<!-- #668: Docker Desktop, tried with the rc -->
-
 1. **Give Docker Desktop enough memory:** what C4visual has now and 2 GB more ([Sizing](#sizing)). With WSL 2, Windows sets the limit; elsewhere it stands in Docker Desktop under *Settings* · *Resources*.
 2. **Create the credential.** Windows has no `openssl` of its own; the image of C4visual can do it. In PowerShell or a terminal, in that folder:
 
