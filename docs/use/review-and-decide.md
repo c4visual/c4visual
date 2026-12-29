@@ -18,7 +18,7 @@ department ([Who approved a text](../operate/documents.md#who-approved-a-text-is
 ## Find what waits for you
 
 1. Open **Review** in the navigation; its badge counts what is new for you, without the proposals a department approves itself. The page has the tabs
-   **Proposals**, **To do** (below), **Local elements** and, for Experts and admins while the AI assistant is on,
+   **Proposals**, **Local elements** and, for Experts and admins, **To do** (below, not in **Management** mode) and, while the AI assistant is on,
    **Interviews** (with the assistant off it stays as long as an invitation is still open, so you
    can revoke it). If your admin has set up email, a new proposal and an author's reply to your Rückfrage also reach you by mail;
    you turn these off in the account menu under **Notifications**. A proposal that a department approves goes to its key users instead; you get one mail if it
@@ -33,6 +33,17 @@ department ([Who approved a text](../operate/documents.md#who-approved-a-text-is
 **To do** lists what no department answers for: proposals and changed texts about systems and of departments without a key user, reports of readers about
 systems and interfaces, document proposals whose conflict only you can resolve, and proposals for which the department has no second key user to look at them. It works like the list a department has in **My area**
 ([Work through what waits](keep-your-department-current.md#work-through-what-waits)).
+
+It also lists the [knowledge sources](../model/knowledge-sources.md#keep-it-in-order) that need somebody. They belong to no version, so every
+version shows them, and the weekly mail leaves them out:
+
+- **Knowledge sources without a system**: neither `main` nor a scenario has the system or module any more. **Move** the source to another one, or
+  **Delete** it. Deleting cannot be undone.
+- **Knowledge sources: update**: an update failed, did not come to its end or is overdue, a new state waits for a decision, or the last update is
+  longer ago than the source allows. **View** leads to the system.
+
+A knowledge source follows its system when you rename, promote or map the system in the app. It does not follow a rename pushed
+with git, and deleting a system does not delete its sources: both then stand here.
 
 The status chips:
 
@@ -56,7 +67,7 @@ The header names the proposal's number, title, target (*into main*) and author, 
 | **Changes to the model** | Each element under **New**, **Changed** or **Removed**, one line per changed field (old → new, added and removed items). A renamed ID shows as **Renamed**, one change; the references that only follow the new ID are not listed. A changed order of a property's values follows as a block of its own. |
 | **Changes to the flow** | For a changed BPMN diagram, the proposed drawing (read-only) and its added, moved, renamed and relinked steps. A step newly linked to the process that describes it names that process; the process editor also draws it as a call activity, so its type changes with it ([Linked processes](../model/linked-processes.md)). |
 | **Files** | The changed files, each **new**, **changed** or **deleted**. **Show changes** opens a read-only text comparison, comments and formatting included, between two fixed commits; **Open in editor** opens the file. |
-| **Diagnostics** | The findings the merge would bring (**new**) and remove (**fixed**). A proposal with a new error cannot be merged. |
+| **Diagnostics** | The findings the merge would bring (**new**) and remove (**fixed**). A proposal with a new error cannot be merged. Click a finding's name to read what it means and how to fix it. |
 | **Merge** | The merge check, such as *Checked against main, commit 3f2a91c*, **No conflicts**, **No new errors** |
 | **Conversation**, **History** | The comments, and who created, changed, updated, merged or declined the proposal, with every commit |
 
@@ -109,8 +120,8 @@ new state and merge again.
 
 ### Merge the proposals of a Word import together
 
-Someone who brings in many Word files makes many proposals at once. You get one mail about them, and its link opens
-the list with only this import. **See the proposals** on the import page does the same.
+Someone who brings in many Word files makes many proposals at once. If email is set up, you get one mail about those that no department approves itself, and its link opens
+the list with only this import; the key users get one about theirs. **See the proposals** on the import page does the same.
 
 1. Open one or two proposals and look at the texts and pictures.
 2. Switch to **Expert** mode and mark the proposals in the list, or all with the box in the head of the table.
@@ -382,7 +393,7 @@ process page; **rejected** says it will not be done. MCP clients read the same l
 | Comment on processes and steps, reply | ✓ | ✓ | ✓ |
 | Set a process comment's state | | Processes of own department | ✓ |
 | Set a process's review status, without a proposal | | Processes of own department | ✓ |
-| Read the overview **Comments** | | | ✓ |
+| Open the overview **Comments** (everyone may read the comments themselves) | | | ✓ |
 | Report with **Wrong or missing?** without a name | ✓ | ✓ | ✓ |
 | Read, settle, pass on and delete those reports | | Own department | ✓ |
 

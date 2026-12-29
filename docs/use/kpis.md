@@ -230,6 +230,10 @@ CRM, but no interface brings the customer data there.
 A system's page lists its tables under **Tables** in **Expert** mode, grouped by database and
 schema; **Show in data sources** opens the list filtered to the system.
 
+This list holds the tables the model describes. Any other table or column may stand in the data dictionary of the system, once IT has
+brought one in: in **Expert** mode under **Knowledge** on the system's page
+([The list of tables and columns](../model/knowledge-sources.md#the-list-of-tables-and-columns)).
+
 ## See what depends on a system
 
 Before a platform is replaced or its contract ends, **What depends on this system?** on the

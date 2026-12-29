@@ -154,7 +154,8 @@ zwei Durchgängen arbeitet:
 2. Ergänzen: Danach fragt er nach dem, was fehlt, das Wichtigste zuerst: Schritte ohne
    System, Daten, die ein Schritt liest oder schreibt, Daten, die zwischen Systemen von Hand neu
    erfasst werden, was vor und nach dem Prozess kommt, die Kennzahlen, die ihn messen, und wer für
-   ihn verantwortlich ist.
+   ihn verantwortlich ist. Wer verantwortlich ist, wird ein offener Punkt; tragen Sie es danach auf der Prozessseite ein
+   ([Angeben, wer für einen Prozess verantwortlich ist](keep-your-department-current.md#angeben-wer-für-einen-prozess-verantwortlich-ist)).
 
 Erwähnen Sie dabei einen anderen Prozess Ihrer Abteilung, nimmt der Assistent auch das auf, und die
 Prüfung markiert es als außerhalb des Interviewprozesses. Hat der Prozess ein von der IT
@@ -168,7 +169,7 @@ Ihre Abteilung hat ihre Arbeitsanweisungen eingebracht, aber noch keinen Prozess
 entwirft den Prozess, den sie beschreiben, und stellt jede Anleitung an ihren Schritt. Ihr Administrator muss das
 eingeschaltet haben.
 
-1. Öffnen Sie **Anleitungen** und suchen Sie die Karte **Ohne Prozess**. Wählen Sie **Prozess daraus entwerfen**.
+1. Öffnen Sie auf `main` **Anleitungen** und suchen Sie die Karte **Ohne Prozess**. Wählen Sie **Prozess daraus entwerfen**.
 2. Haken Sie die Anleitungen und Testfälle an, die zusammengehören, bis zu zehn aus einer Abteilung. Die Zeile
    darunter zeigt, wie viel Text das ist. Gekürzt wird nichts: Ist es zu viel, wählen Sie weniger. Eine Anleitung, die
    in einem anderen System liegt, lässt sich nicht wählen, weil ihr Text hier fehlt.
@@ -244,7 +245,7 @@ Angaben, die nicht zusammenpassen, und Änderungen, die der Entwurf nicht übern
 
 ::: info Ein liegen gelassenes Interview endet
 Ein Interview ohne Aktivität über längere Zeit, ob aktiv oder pausiert, endet als
-**Nicht fortgesetzt**. Die Fristen stehen unter **Datenhinweis und Aufbewahrung**.
+**Nicht fortgesetzt**. Jedes Interview hat außerdem einen letzten Tag, gerechnet ab dem Beginn; danach steht dort **Abgelaufen**. Die Fristen stehen unter **Datenhinweis und Aufbewahrung**.
 :::
 
 ## Prüfen und senden
@@ -343,13 +344,14 @@ Die KI ändert selbst nichts: Sie schlägt nur vor, was Sie prüfen und senden. 
 Bis Sie senden, sehen nur Sie sie in der App; nach dem Senden sehen die Experten und Administratoren
 das Gespräch mit dem Vorschlag, und Sie selbst sehen es, solange der Vorschlag offen ist. Das
 Gespräch wird nach den Fristen unter **Datenhinweis und Aufbewahrung** gelöscht. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag.
+Anthropic bewahrt Anfragen eine Zeit lang selbst auf ([KI in C4visual](../operate/ai-assistant.md#ki-in-c4visual)).
 :::
 
 ## Als Key-User ein Interview starten
 
 Key-User können für die eigene Abteilung selbst ein Interview starten, ohne Einladung.
 
-1. Öffnen Sie **Mein Bereich**. Ist der KI-Assistent eingeschaltet, steht dort
+1. Öffnen Sie **Mein Bereich** auf `main`. Ist der KI-Assistent eingeschaltet, steht dort
    **Abteilungsinterview**.
 2. **Interview beginnen** legt das Interview an und führt hinein; weiter geht es wie unter
    [Den Datenhinweis lesen](#den-datenhinweis-lesen). Haben Sie schon ein offenes Interview, steht

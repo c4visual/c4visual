@@ -14,6 +14,7 @@ it, and a scenario carries the new text until the go-live.
 | *How to do a step in the system* | Here, as a **Work instruction** at the step |
 | *How to test a step after a change* | Here, as a **Test case** at the step |
 | *Known errors and settings of a system* | Here, as a **System guide** at the system. IT looks after it |
+| *What others wrote about a system*: the vendor's manual, a wiki | At the system, as a knowledge source, which an Expert creates ([Knowledge about your systems](../model/knowledge-sources.md)). Nobody approves it, and every page says so |
 | *A controlled document*: with a document number, an expiry date, a signature or proof that people read it | In your document control. Here only the link to it |
 
 ::: warning C4visual is no document control
@@ -30,7 +31,7 @@ finds it at a step.
 
 - *With the forms:* **New process**, then **List the steps**. Five to ten steps are enough to start with
   ([Create a new process](keep-your-department-current.md#create-a-new-process)).
-- *From the instructions themselves*, where your admin has switched it on: bring them in first, without a process. Then
+- *From the instructions themselves*, where your admin has switched it on: bring them in first, without a process. Once they are on `main`,
   **Draft a process from these** on the page **Instructions** lets the AI assistant draft the process and put each
   instruction at its step ([An interview about instructions](interview.md#an-interview-about-instructions)). The texts go
   to the AI provider: take out names and customer data first.
@@ -156,7 +157,8 @@ what changes on its day, and each goes to `main` on its day.
 - While one plant works in the old system and the other in the new one, both instructions are valid. Give them
   two documents with the plant in the name, *Create a purchase order (plant south)*, rather than one text with two halves.
 - After the first go-live, update the second scenario from `main`.
-- With the last go-live, an Expert removes the documents of the old system in the **Editor**.
+- With the last go-live, delete the documents of the old system: open each, choose **Edit**, then **Delete document**. A key user of the
+  department can do it, or an Expert.
 
 ## After the import: close the old folder
 

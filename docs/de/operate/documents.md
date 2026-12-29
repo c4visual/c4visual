@@ -116,13 +116,16 @@ die vor mindestens 30 Tagen zuletzt hochgeladen wurden. Einer älteren Fassung e
 
 Ist der Speicher voll, werden neue Bilder abgelehnt, und alles andere geht weiter.
 
+Die Bilder von [Wissensquellen](customization.md#wissensquellen) haben eine eigene Grenze (3000 MB) und eigene Listen: Wählen Sie oben auf der Seite
+„Wissensquellen“. Sie zählen nicht zu den 2000 MB, aber die Datenbank und ihre Dumps wachsen auch mit ihnen.
+
 ## Das Archiv der Dokumente, neben der Sicherung
 
 Ein Experte lädt alle Dokumente eines Stands mit ihren Bildern herunter: Architektur, „Katalog exportieren“, „Dokumente
 mit Bildern (.zip)“. Darin liegen Textdateien (`.md`) mit den Bildern daneben, die sich ohne C4visual öffnen lassen.
 
 - *Gut dafür:* bei einem Ausfall lesen, einem Prüfer einen Stand übergeben, den Stand eines Go-live aufheben.
-- *Kein Ersatz für die Sicherung:* Es enthält keine Geschichte, keine Freigaben und keine Prozesse und lässt sich nicht
+- *Kein Ersatz für die Sicherung:* Es enthält keine Geschichte, keine Freigaben, keine Prozesse und keine Wissensquellen und lässt sich nicht
   wieder einbringen. Die [Sicherung](backup.md) braucht beide Hälften, das Repository und die Datenbank: Ohne die Datenbank
   kommen die Texte ohne ihre Bilder zurück und ohne die Angabe, wer sie freigegeben hat.
 

@@ -305,7 +305,8 @@ Steering (no process has a lifecycle yet, two of the Maschinenauftrag and most o
 description), the Aftermarket-Auftrag also in Coverage (several of its processes are not approved
 yet).
 
-**How to raise it:** the panel lists the elements that cost points, each with its reason.
+**How to raise it:** the panel lists the elements that cost points, each with its reason. Above them **What helps next?** names at most three steps to begin with
+([See what helps next](../use/process-map.md#see-what-helps-next)).
 
 - Place a process on every stage, and the departments' core processes on a value stream; draw a
   BPMN diagram for the processes; agree on them and set their status to approved.
@@ -329,7 +330,8 @@ report: „Create AI review“ in the maturity panel of the process map.
 It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.md#value-stream-review)).
 
 - **What it reads:** the value stream's model context on the current `main` and nothing else: its
-  stages; its core processes with their steps, lanes, systems, the data they read and write, the
+  stages and its [target](#state-the-target) with the guidelines; its core processes with their descriptions, who answers for them
+  (`business_owner`), their lifecycle, their steps, lanes, systems, the data they read and write, the
   linked process of a step (its key and name), follow-ups, predecessors, declines, open hand-off
   hints and Medienbrüche; the systems, interfaces, data and KPIs those use; the findings about the stream and its processes; and the
   score with its dimensions. Never data records.

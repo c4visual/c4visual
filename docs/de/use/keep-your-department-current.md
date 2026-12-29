@@ -34,6 +34,9 @@ zwischen Systemen) in einem Ihrer Prozesse oder ein eigenes Werkzeug, das die IT
 **Diagnosen** öffnet **Datenfluss erfassen** bei einem Medienbruch das Formular, Systeme und Daten sind schon ausgefüllt. **Nachfolge prüfen**
 öffnet einen vorgeschlagenen Folgeprozess, den Sie bestätigen oder ablehnen.
 
+Sie wissen nicht, was ein Befund bedeutet? Klicken Sie auf seinen Namen: Dort steht, was er heißt, warum er wichtig ist und wie Sie ihn beheben. Bei den
+Befunden in der Vorschau eines Formulars geht das genauso ([Die Befunde abarbeiten](read-the-architecture.md#die-befunde-abarbeiten)).
+
 ## Abarbeiten, was wartet
 
 **Zu erledigen** oben in **Mein Bereich** listet auf, worum sich Ihre Abteilung kümmern muss. Die Zahl neben **Mein Bereich** in der Navigation
@@ -111,7 +114,7 @@ herein.
 1. **Aus Tabelle übernehmen** steht oben auf **Landschaft** und **Diagnosen** und in der
    Befehlspalette (<kbd>Strg K</kbd>). Es öffnet **Lokale Werkzeuge aus Tabelle übernehmen**.
 2. Betreuen Sie mehrere Abteilungen, wählen Sie zuerst die **Abteilung**.
-3. **Datei auswählen**: eine `.xlsx`-Arbeitsmappe oder eine `.csv`-Datei, deren erste Zeile die
+3. **Datei auswählen**: eine Arbeitsmappe (`.xlsx`, `.xls` oder `.ods`) oder eine `.csv`-Datei, deren erste Zeile die
    Spalten benennt.
    - Ein Blatt mit `Name`, `ID`, `Category`, `Description` und `External` listet Ihre Werkzeuge, eine
      Zeile je Werkzeug. Deutsche Überschriften wie `Kategorie` und `Beschreibung` gehen auch.
@@ -262,6 +265,9 @@ Ein Prozess ohne Diagramm, nur mit einer Liste von Schritten, wird in seinem Abl
 Klicken Sie auf einen Schritt und in seinen Details auf **Verknüpfung bearbeiten**, wählen Sie
 System, Rolle und Daten und **Vorschlag senden**. Auch **Beschrieben in Prozess** steht dort.
 
+Möchten Sie ein Diagramm dazu? **Diagramm erzeugen** oben auf der Prozessseite öffnet den Prozess-Editor, und **Diagramm erzeugen** dort zeichnet
+eines aus den Schritten. Jeder Schritt braucht vorher eine Rolle. Prüfen Sie die Zeichnung, und speichern Sie sie wie jede andere Änderung.
+
 ### Einen Schritt mit dem Prozess verknüpfen, der ihn beschreibt
 
 Manchmal steht ein Schritt für einen ganzen Ablauf: Der Wareneingang lässt die Ware prüfen, und das
@@ -311,7 +317,8 @@ Zwischenablage. Was einen Text hilfreich macht, steht auf einer Seite: [Eine Anw
 3. Fangen Sie mit Überschriften an, **Arbeitsanweisung**, **Testfall** oder **Bekannter Fehler**, oder schreiben Sie einfach
    los. Ein Strich oder eine Zahl mit Punkt am Anfang einer Zeile beginnt eine Liste.
 4. Fügen Sie ein Bildschirmfoto mit Strg+V ein, ziehen Sie eine Datei in den Text oder wählen Sie **Bild einfügen**.
-   Beschreiben Sie in wenigen Worten, was das Bild zeigt. Nehmen Sie Bilder ohne Namen und Kundendaten.
+   Beschreiben Sie in wenigen Worten, was das Bild zeigt. Nehmen Sie Bilder ohne Namen und Kundendaten. Ein Bild ist
+   PNG, JPEG oder WebP und höchstens 10 MB groß, wenn Ihr Admin nichts anderes eingestellt hat.
 5. **Speichern …**, dann **Speichern und freigeben**: Der Text gilt sofort, mit Ihrem Namen als Freigabe. **Als Vorschlag
    speichern** zeigt ihn vorher jemand anderem.
 
@@ -326,7 +333,7 @@ Klappt das Freigeben nicht, etwa weil sich `main` gerade geändert hat, geht Ihr
 und der Dialog nennt den Grund. Ein Experte speichert einen Text direkt; dann steht **Übernommen von … am …** darüber, bis Ihre
 Abteilung ihn bestätigt.
 
-Was Sie noch nicht gespeichert haben, bleibt als Entwurf in diesem Browser. Hat inzwischen jemand anders den Text
+Was Sie noch nicht gespeichert haben, bleibt als Entwurf in diesem Browser, bis Sie sich abmelden: Dabei wird es gelöscht. Hat inzwischen jemand anders den Text
 geändert, zeigt C4visual beide Fassungen, und Sie entscheiden, welche gilt.
 
 ::: tip Ein Testfall braucht eine Tabelle
@@ -411,7 +418,7 @@ ihren Bildern. Abtippen müssen Sie nichts. Für ein ganzes Projekt, alte `.doc`
 
 1. Wählen Sie unter **Anleitungen** in der Navigation **Word-Dateien einbringen**. **Die Dokumente kommen in** nennt den
    Stand, `main` oder ein Szenario; ändern Sie ihn, bevor Sie Dateien wählen.
-2. **Dateien wählen** und alle markieren. C4visual liest eine nach der anderen. Kann es eine Datei nicht lesen, steht der
+2. **Dateien wählen** und alle markieren, jede höchstens 20 MB groß, wenn Ihr Admin nichts anderes eingestellt hat. C4visual liest eine nach der anderen. Kann es eine Datei nicht lesen, steht der
    Grund dabei, zum Beispiel weil es eine alte `.doc`-Datei ist; die anderen gehen weiter.
 3. Sagen Sie, was aus jeder wird: **Name**, **Art** und die Abteilung mit Prozess und Schritt. Betrifft das Dokument die
    ganze Abteilung, lassen Sie **Ohne Prozess** stehen. Für mehrere auf einmal markieren Sie sie und nutzen die Leiste über
@@ -472,8 +479,8 @@ wird auf seiner Seite gelöscht:
    Ein Experte löscht den Prozess, wenn er den Vorschlag übernimmt; die Prüfung listet das
    Diagramm als gelöschte Datei.
 
-Experten und Admins können das Löschen auch sofort **Speichern**. Die Geschichte des Prozesses
-bleibt in den Ständen (Snapshots) erhalten.
+Experten und Admins können das Löschen auch sofort **Speichern**. In der Versionsgeschichte und in jedem
+Snapshot, der vorher entstanden ist, bleibt der Prozess erhalten.
 
 ## Einen Prozess archivieren und wiederherstellen
 
@@ -514,7 +521,7 @@ Ein Prozess ohne Status zeigt **ohne Status**; er gilt nie als abgestimmt.
    wählen Sie einen Status oder **Status entfernen**.
 3. Der Status wird sofort gespeichert, ohne Vorschlag, wenn Sie Key-User der Abteilung des
    Prozesses, Experte oder Admin sind. Eine kurze Zeile bestätigt es; **Rückgängig** setzt ihn
-   innerhalb von 10 Sekunden zurück. Wählen Sie **Abgestimmt**, während der Prozess noch offene
+   innerhalb von 10 Sekunden zurück. Wählen Sie auf `main` **Abgestimmt**, während der Prozess noch offene
    Kommentare hat, fragt die App zuerst, ob Sie trotzdem abstimmen (**Trotzdem abstimmen** oder
    **Abbrechen**).
 
@@ -540,6 +547,7 @@ etwas ändern möchte, weiß dann, an wen man sich wendet, und der [Reifegrad](p
 3. Als Key-User senden Sie es als Vorschlag; Experten und Admins können auch sofort **Speichern**. Ein leeres Feld entfernt die Angabe.
 
 Key-User tun das für die Prozesse der eigenen Abteilung, im Modus **Key-User** auf `main` oder in einem Szenario.
+Bei welchen Prozessen die Angabe noch fehlt, zeigt **Was hilft als Nächstes?** auf der Prozesslandkarte ([Sehen, was als Nächstes hilft](process-map.md#sehen-was-als-nächstes-hilft)).
 In den Dateien ist es die Eigenschaft `business_owner` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
 
 ## Dateien hochladen

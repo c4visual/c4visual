@@ -30,7 +30,7 @@ users their own department's. In **Expert** mode the **Editor** is added.
 
 The bar along the top holds, from left to right: the version you are looking at (usually `main`
 · **As-is**), the search field, the **View mode**, DE / EN, the theme and your initials. Your
-initials show who you are signed in as and offer **Sign out**.
+initials show who you are signed in as and offer **Sign out**. The question mark beside a page's title opens the help for that page.
 
 **Collapse menu** at the bottom of the navigation shrinks it to its icons, and **Expand menu**
 brings the names back; <kbd>Ctrl B</kbd> (<kbd>⌘ B</kbd> on a Mac) does the same. Your browser
@@ -76,7 +76,8 @@ a line or the line is selected. That keeps a large picture readable.
 
 ::: info The view mode is not a permission
 What you may see and change is decided by your role on the server, the same in every mode.
-Switching to **Expert** shows more detail, not more rights.
+Switching to **Expert** shows more detail, not more rights. **Management** mode leaves out the buttons for changing the
+architecture, whatever your role; switch to **Key user** or **Expert** to see yours.
 :::
 
 ## Start with the company landscape
@@ -164,7 +165,8 @@ same colours.
 lists what still hangs on it; [See what depends on a system](kpis.md#see-what-depends-on-a-system)
 explains it. Between the two, **Knowledge** has everything there is to read about the system: the guides to it, under **Instructions
 for the steps in this system** the work instructions and test cases of every step that runs in it, and the knowledge sources, which
-others wrote and nobody in your company has approved. In a process, choose a step and open **Instructions**: the link **Knowledge about …** below
+others wrote and nobody in your company has approved. The field at its top searches all of it at once
+([Search it](../model/knowledge-sources.md#search-it)). Where there is nothing about a system, readers do not see **Knowledge**. In a process, choose a step and open **Instructions**: the link **Knowledge about …** below
 them leads here.
 
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
@@ -212,6 +214,9 @@ streams ([Read the process map](process-map.md)).
    **reads** and **writes**, and **via** which interface.
 3. The **System path** below shows which systems and interfaces the process touches, one after the
    other. Clicking a system highlights its steps in the flow.
+
+Below the name of the process, **Responsible:** says who answers for it, a role or function such as *Head of Purchasing*
+([Say who answers for a process](keep-your-department-current.md#say-who-answers-for-a-process)).
 
 **Present** beside **Show system names** shows only the flow, full screen and whole, for a
 workshop: the page header, the step details and the system path are hidden. The small bar at the
@@ -518,12 +523,12 @@ compare scenarios and snapshots is in [Scenarios: Ist and Soll](scenarios.md).
 IT, manual interfaces, master data with no or several leading systems, machines that systems reach
 past the operations level.
 
-- Each row names the **Severity**, the **Finding** and the **Element**. An **Error** must be fixed
+- Each row names the **Severity**, the **Finding** (in **Management** mode the **Message**) and the **Element**. An **Error** must be fixed
   by IT, a **Warning** deserves a look, an **Info** is for your information.
 - In **Key user** and **Expert** mode the name of each finding stands above its message. Click it for an
   explanation: **What it means**, **Why it matters** and **How to fix it**. There you can also show only the
   findings of this kind, and **Open in the help** leads to the entry in [Diagnostics](../reference/diagnostics.md).
-  <kbd>Esc</kbd> closes the explanation. Everywhere else a finding stands, its name opens it in the same way.
+  <kbd>Esc</kbd> closes the explanation. On the pages of elements and processes, in **My area**, in the editor and in a comparison the name opens it in the same way.
 - **All**, **Errors**, **Warnings** and **Info** filter by severity; under **Department** you pick
   one department instead of **All departments**. In **Key user** mode the list opens on your own
   department.
@@ -538,33 +543,36 @@ The same findings appear on the elements themselves: as badges in the diagrams a
 ## Jump anywhere with Ctrl+K
 
 Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, to open the
-**Command palette**. Type a few letters, choose with the arrow keys and press <kbd>Enter</kbd>;
+**Command palette**. Type a few letters, or paste a code or a message number: the first result is highlighted. Choose
+another with the arrow keys and press <kbd>Enter</kbd>;
 <kbd>Esc</kbd> closes it.
 
 | Group | Holds |
 |---|---|
-| **Elements** | Systems, modules, processes, master data and attribute groups, capabilities, departments, sites, legal entities, roles, external actors, interfaces, transaction data, OT zones and assets, KPIs, reports, fields and documents. In **Expert** mode also containers, components and the database tables and columns. |
+| **Elements** | Systems, modules, processes, master data and attribute groups, capabilities, departments, sites, legal entities, roles, external actors, interfaces, transaction data, OT zones and assets, KPIs, reports, fields, value streams with their stages, and documents. In **Expert** mode also containers, components and the database tables and columns. |
 | **Views** | Every page of the navigation, with a short explanation. **Manual handovers** and **Shadow IT** open the diagnostics filtered to them. |
 | **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
 | **Help** | The guide for your view mode, opened in a new tab |
-| **Account** | Your API tokens; admins also find the **Administration** pages here |
+| **Account** | Your API tokens |
+| **Administration** | For admins: many pages of the administration, such as **People** and **Audit log** |
+| **Actions** | **Upload files** and **Import from spreadsheet**, where you may use them |
 | **Findings** | Every kind of finding, by its code (`MD-003`) or a word of its name, with how many this version has. Opens the list with the explanation |
-| **In instructions** | Last: documents that hold your words in their text, with the passage. They appear a moment after the rest |
+| **In instructions** | Documents that hold your words in their text, with the passage. They appear a moment after the rest |
 | **Knowledge about systems** | Below them, when a system has [knowledge sources](../model/knowledge-sources.md#search-it): the systems first, then tables in **Expert** mode and pages of manuals and wikis |
 
 Each element says what it is and, where useful, its department or endpoints, such as
 *Interface · CRM → ERP*. A process opens its journey, master data its map, a KPI or report its
 page under **KPIs**, every other element its page in **Architecture**.
 
-The palette searches the version you are looking at, by name or ID, best matches first. Every word
-you type must appear, in any order; upper and lower case do not matter, accents do
+The palette searches the version you are looking at. It finds elements by name or ID, best matches first. Every word
+you type must appear in them, in any order; upper and lower case do not matter, accents do
 (*geschaftskritisch* does not find *geschäftskritisch*). A KPI, report, master data object or
 field is also found by its other names: *Net sales* finds *Nettoumsatz*. A database table is found
 by its physical name (*RECHNUNGSKOPF*) or its ID, a column also as *TABLE.COLUMN*.
 
 ::: tip Find a vendor's systems
 Type a vendor's name, such as *SAP*. Elements that match only by their description, vendor,
-category, tags or property values appear last, under **More elements**, so <kbd>Enter</kbd> still
+category, tags or property values appear below the pages, under **More elements**, so <kbd>Enter</kbd> still
 opens the page whose name you typed.
 :::
 

@@ -230,7 +230,7 @@ c4visual diff main scenario/soll-2027 --json > changes.json
 c4visual import <file> [folder] [options]
 ```
 
-Imports a spreadsheet (`.xlsx`, `.xls`, `.ods` or `.csv`) into a workspace folder, as the app's
+Imports a spreadsheet (`.xlsx`, `.xls`, `.ods`, `.csv`, `.tsv` or `.txt`) into a workspace folder, as the app's
 import does: additive, at most 500 changes, and refused when it would add an error. Without
 `--apply` it only prints the preview. The sheets and their columns: [Import from
 spreadsheets](../model/import.md).
@@ -265,9 +265,9 @@ exists, it writes nothing.
 | Option | Does |
 |---|---|
 | `--example` | Writes the reference workspace Muster Fertigung GmbH instead: German content with findings on purpose. |
-| `--name <name>` | The company's display name. Default: “My company”. |
+| `--name <name>` | The company's display name. Default: “My company”. Not together with `--example`. |
 | `--json` | Prints JSON on stdout; messages go to stderr. |
-| `--lang de\|en` | Here: the language of the new workspace, its `defaultLocale` and its comments. |
+| `--lang de\|en` | Here: the language of the new workspace, its `defaultLocale` and its comments. With `--example` it sets the language of the messages only. |
 
 ```sh
 c4visual init my-company --name "Muster GmbH" --lang de
@@ -281,7 +281,8 @@ c4visual mcp [folder] [options]
 ```
 
 Serves the C4visual MCP tools over stdio for a local folder, for an MCP client on your machine.
-There is no sign-in: every tool may read the folder. Logs go to stderr.
+There is no sign-in: every tool may read the folder. Logs go to stderr. The tools for proposals, comparisons, comments, reports and
+[knowledge about the systems](../model/expert-tools.md#knowledge-about-the-systems) exist on the server only.
 
 | Option | Does |
 |---|---|

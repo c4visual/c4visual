@@ -132,7 +132,7 @@ and AD FS: [Sign-in](../operate/sign-in.md#connect-the-identity-provider).
 | `C4V_OIDC_POST_LOGOUT_REDIRECT_URL` | `<C4V_PUBLIC_URL>/login?signedOut=true` | Where the provider sends the browser after signing out. |
 | `C4V_OIDC_SCOPES` | `openid profile email` | Space- or comma-separated; must include `openid`. |
 | `C4V_OIDC_GROUPS_CLAIM` | `groups` | The claim with the user's groups or app roles, matched against the role mappings. A dotted path reaches a nested claim: `realm_access.roles` for Keycloak's realm roles. |
-| `NODE_EXTRA_CA_CERTS` | – | A PEM file inside the container with your company's CA, trusted beside the public ones for the server's own connections: the identity provider, the mail server and the AI provider, also behind a TLS-inspecting proxy. Not for the push mirror (`C4V_MIRROR_CA_FILE`). See [an internal CA](../operate/sign-in.md#idp-with-an-internal-ca) and [a TLS-inspecting proxy](../operate/install.md#behind-a-tls-inspecting-proxy). |
+| `NODE_EXTRA_CA_CERTS` | – | A PEM file inside the container with your company's CA, trusted beside the public ones for the server's own connections: the identity provider, the mail server and the AI provider, also behind a TLS-inspecting proxy. Not for the push mirror (`C4V_MIRROR_CA_FILE`). The [knowledge container](../operate/knowledge-container.md#read-a-wiki-on-the-internet) needs it on its own service when a proxy inspects its connections. See [an internal CA](../operate/sign-in.md#idp-with-an-internal-ca) and [a TLS-inspecting proxy](../operate/install.md#behind-a-tls-inspecting-proxy). |
 
 ## AI assistant
 
@@ -189,7 +189,7 @@ demo](../operate/public-demo.md).
 
 | Variable | Default | What it does |
 |---|---|---|
-| `C4V_PUBLIC_DEMO` | `false` | `true`: anyone who opens the address reads the demo company without signing in and changes nothing. Refuses to start together with a company login, a mirror, an AI key, mail, local accounts, git access or MCP sign-in. |
+| `C4V_PUBLIC_DEMO` | `false` | `true`: anyone who opens the address reads the demo company without signing in and changes nothing. Refuses to start together with a company login, a mirror, an AI key, mail, local accounts, git access, MCP sign-in or the credential of the knowledge container. |
 | `C4V_PUBLIC_DEMO_ADMIN_LOGIN` | `false` | `true`: the local admin may sign in, to load the demo company. Empty it again afterwards. |
 | `C4V_PUBLIC_DEMO_NOINDEX` | `true` | `false`: search engines may index the demo. |
 | `C4V_PUBLIC_DEMO_IMPRINT_URL` | – | The operator's Impressum (legal notice), linked from the demo's banner: an http(s) URL or a path starting with `/`. Only with `C4V_PUBLIC_DEMO=true`. |

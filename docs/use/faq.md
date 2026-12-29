@@ -63,9 +63,23 @@ is settled. If you need help now, the dialog may say where to get it
 ## Do we need AI to model the company?
 
 No. Forms, the process editor, spreadsheet imports and architecture files work without the
-assistant, and so do instructions and test cases. Interviews and [drafts of texts](ai-drafts.md) require it to be enabled. Read the data notice before starting; it explains
+assistant, and so do instructions and test cases. Interviews and [drafts of texts](ai-drafts.md) require it to be enabled, the drafts with a switch of their own. Read the data notice before starting; it explains
 what is sent and the configured retention. IT handles the
 [assistant setup](../operate/ai-assistant.md), not the department contact.
+
+## Does what stands under **Knowledge** count, and do we need a second container for it?
+
+Your company's own documents count. Manuals, wikis and lists of tables from others stand below them, marked
+**Not approved**. Reading them and searching them by words needs no second container; bringing new ones in and
+searching by meaning does ([The knowledge container](../operate/knowledge-container.md#do-you-need-it)). No
+search goes to an AI provider, and an AI client reads a source only after somebody has said yes for it
+([Knowledge about your systems](../model/knowledge-sources.md)).
+
+## What does a finding mean, and does it block us?
+
+In **Key user** and **Expert** mode click its name: it says what it means, why it matters and how to fix it.
+Only a change that adds a new error is refused; warnings and info block nothing
+([Work through the findings](read-the-architecture.md#work-through-the-findings)).
 
 ## Can we import Visio, draw.io or Structurizr diagrams?
 
@@ -97,10 +111,10 @@ different corrections; repeating the same request does not repair them. See
 
 ## Why is a page in English?
 
-The guides are German and English; the reference pages (the language, the CLI, the configuration,
-the diagnostics and the glossary) are English only. Help opens the guide for your current view mode
+The guides and the [diagnostics](../reference/diagnostics.md) are German and English; the other reference pages (the language, the CLI,
+the configuration and the glossary) are English only. Help opens the guide for your current view mode
 in your interface language, and its language switch changes to the other version of a page. The
-German help shows a reference page in its own German frame and says that the text is English.
+German help shows an English reference page in its own German frame and says that the text is English.
 
 The help files and their pictures belong to this installation and work without internet; external
 reference links may still need it.

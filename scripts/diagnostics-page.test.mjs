@@ -30,4 +30,5 @@ test("both pages have the same areas in the same order", () => {
 
 test("a message shows … for the names of the model, and no markup", () => {
   expect(messageText("„{{consumer}}“ nutzt „{{data}}“ (->).")).toBe("„…“ nutzt „…“ (-&gt;).");
+  expect(messageText("<b> schreibt `a.b -> c`.")).toBe("&lt;b&gt; schreibt `a.b -> c`.");
 });

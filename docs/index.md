@@ -49,6 +49,7 @@ title: C4visual documentation
       <li><a href="operate/install">Install and upgrade</a></li>
       <li><a href="model/concepts">Concepts</a></li>
       <li><a href="use/review-and-decide">Review and decide</a></li>
+      <li><a href="model/knowledge-sources">Knowledge about your systems</a></li>
     </ul>
   </div>
 </div>

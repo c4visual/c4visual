@@ -37,7 +37,12 @@ const WORDS = {
   },
 };
 
-const plain = (text) => text.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+/** Escaped for Markdown, except between backticks: there the page would show the entity itself. */
+const plain = (text) =>
+  text
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replaceAll("<", "&lt;").replaceAll(">", "&gt;")))
+    .join("");
 
 /** A message with "…" where the app puts the names of the model. */
 export const messageText = (message) =>
