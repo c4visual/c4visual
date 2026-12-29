@@ -692,6 +692,8 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     }
   };
 
+  /** What the pictures of the page show, in their order. */
+  const sights: Sight[] = [];
   const addPicture = async (
     source: DrawnPicture["source"],
     put: Matrix,
@@ -718,11 +720,13 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     else if (look === undefined || look.solid === 1 || coat.blend !== "over" || coat.alpha < 0.5)
       covers.add(box, undefined, now.clips, coat, at);
     else {
-      const isSolid = look.isSolidIn(put);
-      if (isSolid === undefined) covers.add(box, undefined, now.clips, coat, at);
-      else covers.addSampled(box, isSolid, at);
+      const colourAt = look.colourIn(put);
+      if (colourAt === undefined) covers.add(box, undefined, now.clips, coat, at);
+      else covers.addSampled(box, (x, y) => colourAt(x, y) !== undefined, at);
     }
     covers.addPicture(box);
+    const colourAt = look?.colourIn(put);
+    if (colourAt !== undefined && coat.alpha >= 0.5) sights.push({ box, colourAt });
   };
   /** The colour a form is filled with; black for a pattern. */
   const ink = () => (now.fill === UNKNOWN ? 0 : now.fill);
@@ -1013,14 +1017,12 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   const isCovered = ({ box, at, size, coat, ground: below }: Letter) =>
     covers.isHidden(box, at, coat.colour, below < 0 ? undefined : below) ||
     huge.some((other) => other.at > at && other.size > HUGE * size && touches(other.box, box));
-  const isWhole = covers.scanned > PAGE;
   /** Whether a scanner has recognised it: with room around it, because it stands only roughly where the picture shows it. */
-  const isScanners = ({ box: [x0, y0, x1, y1], size, at, isOnPage, isInvisible }: Letter) => {
-    if (!isOnPage) return false;
+  const isScanners = ({ box: [x0, y0, x1, y1], size, isOnPage, isInvisible }: Letter) => {
+    // What is drawn as usual and lies below a picture is what somebody has covered.
+    if (!isOnPage || !isInvisible) return false;
     const room = 0.3 * size;
-    const scan = covers.scanAt([x0 - 1, y0 - room, x1 + 1, y1 + room]);
-    // What is drawn as usual, and lies below a picture, is a scanner's only when that is all of the page.
-    return scan !== undefined && (isInvisible || (isWhole && at < scan));
+    return covers.scanAt([x0 - 1, y0 - room, x1 + 1, y1 + room]) !== undefined;
   };
   for (const word of wordsOf(letters)) {
     const [seen, below] = [word.filter((one) => one.seen), word.filter((one) => !one.seen)];
@@ -1028,7 +1030,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     if (seen.length > 0 && !seen.some(isCovered)) {
       texts.push(...seen);
       unseen.push(...below);
-    } else if (word.every(isScanners)) recognised.push(...word);
+    } else if (word.every(isScanners))
+      for (const part of partedAt(word, SPACE))
+        (isBlank(part, sights) ? unseen : recognised).push(...part);
     else unseen.push(...word);
   }
   return {
@@ -1037,6 +1041,95 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     texts: joined(once(texts)),
     ...{ unseen: joined(unseen), recognised: joined(recognised) },
   };
+}
+
+/** A gap as wide as a space, in parts of the size: some scanners write none between their words. */
+const SPACE = 0.2;
+
+/** A line of letters cut where a gap is wider than this part of their size. */
+function partedAt(letters: readonly Letter[], gap: number): Letter[][] {
+  const parted: Letter[][] = [];
+  for (const [at, letter] of letters.entries()) {
+    const before = letters[at - 1];
+    if (before !== undefined && letter.x - before.end <= gap * letter.size)
+      parted.at(-1)?.push(letter);
+    else parted.push([letter]);
+  }
+  return parted;
+}
+
+/** A picture as one looks at it. */
+interface Sight {
+  readonly box: Box;
+  colourAt(x: number, y: number): number | undefined;
+}
+
+/** So many places along a word are looked at, and so many across it. */
+const ALONG = 400;
+const ACROSS = 12;
+
+/**
+ * Whether the picture shows nothing where a scanner has recognised a word, or not all of it: somebody has blackened or wiped it out in the picture itself and
+ * left the text. It shows one colour there, below the whole word or for longer than any letter is wide.
+ */
+function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
+  if (!word.some(({ text }) => /[\p{L}\p{N}]/u.test(text))) return false;
+  const box: Box = [
+    Math.min(...word.map((one) => one.box[0])),
+    Math.min(...word.map((one) => one.box[1])),
+    Math.max(...word.map((one) => one.box[2])),
+    Math.max(...word.map((one) => one.box[3])),
+  ];
+  const own = sights.filter((sight) => touches(sight.box, box)).reverse();
+  const [wide, high] = [box[2] - box[0], box[3] - box[1]];
+  const isUpright = high > wide;
+  const long = Math.max(wide, high);
+  const size = Math.max(...word.map((one) => one.size));
+  const steps = Math.min(ALONG, Math.max(ACROSS, Math.ceil(6 * long)));
+  let run = 0;
+  let [least, most] = [
+    [255, 255, 255],
+    [0, 0, 0],
+  ];
+  for (let step = 0; step < steps; step++) {
+    const along = 0.05 + (0.9 * (step + 0.5)) / steps;
+    // Only the middle of its height: above and below may be other lines, or the end of the bar.
+    const colours = Array.from({ length: ACROSS }, (_, at) => {
+      const across = 0.25 + (0.5 * (at + 0.5)) / ACROSS;
+      const [x, y] = isUpright
+        ? [box[0] + across * wide, box[1] + along * high]
+        : [box[0] + along * wide, box[1] + across * high];
+      for (const { colourAt } of own) {
+        const colour = colourAt(x, y);
+        if (colour !== undefined) return parts(colour);
+      }
+      return parts(WHITE);
+    });
+    const [low, up] = [0, 1, 2].reduce<[number[], number[]]>(
+      ([lows, ups], channel) => {
+        const all = colours.map((colour) => colour[channel] as number);
+        return [
+          [...lows, Math.min(...all)],
+          [...ups, Math.max(...all)],
+        ];
+      },
+      [[], []],
+    );
+    const isPlain = (from: readonly number[], to: readonly number[]) =>
+      to.every((part, channel) => part - (from[channel] as number) < CONTRAST);
+    const [nextLeast, nextMost] = [
+      least.map((part, channel) => Math.min(part, low[channel] as number)),
+      most.map((part, channel) => Math.max(part, up[channel] as number)),
+    ];
+    if (isPlain(nextLeast, nextMost)) {
+      [least, most] = [nextLeast, nextMost];
+      run++;
+    } else [least, most, run] = isPlain(low, up) ? [low, up, 1] : [[255, 255, 255], [0, 0, 0], 0];
+    // A dark place is a bar sooner than a bright one: no letter is dark all over, but paper shows between two of them.
+    const widest = Math.max(...most) < 0.4 * 255 ? 0.9 : 1.5;
+    if (run === steps || (run / steps) * 0.9 * long > widest * size) return true;
+  }
+  return false;
 }
 
 /** Letters in their order, cut at spaces and where the line changes. */
@@ -1187,8 +1280,8 @@ interface PictureLook {
   readonly colour: number;
   /** The part of its pixels that let nothing through. */
   readonly solid: number;
-  /** Where it lets nothing through, on the page; `undefined`: its place cannot be worked out. */
-  isSolidIn(matrix: Matrix): ((x: number, y: number) => boolean) | undefined;
+  /** Its colour at a point of the page, `undefined` where it lets through what is below. `undefined` itself: its place cannot be worked out. */
+  colourIn(matrix: Matrix): Sight["colourAt"] | undefined;
 }
 
 /** Looks at some of the pixels of a picture. `undefined`: they are of a kind nobody knows, or missing. */
@@ -1244,15 +1337,14 @@ function lookAt(
   return {
     isPlain: solid === 0 || (isOneColour && (ink === null || solid === all)),
     ...{ colour, solid: solid / Math.max(1, all) },
-    isSolidIn([a, b, c, d, e, f]) {
+    colourIn([a, b, c, d, e, f]) {
       const by = a * d - b * c;
       if (Math.abs(by) < 1e-9) return undefined;
       return (x, y) => {
         const across = Math.floor((((x - e) * d - (y - f) * c) / by) * width);
         const down = Math.floor((1 - ((y - f) * a - (x - e) * b) / by) * height);
-        return (
-          across >= 0 && down >= 0 && across < width && down < height && isSolidAt(across, down)
-        );
+        const isIn = across >= 0 && down >= 0 && across < width && down < height;
+        return isIn && isSolidAt(across, down) ? colourAt(across, down) : undefined;
       };
     },
   };

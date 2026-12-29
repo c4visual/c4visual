@@ -289,9 +289,12 @@ function mayBeSeveral(row: readonly (readonly Run[])[], xs: readonly number[]): 
   });
 }
 
-/** Words no entry of a table ends with, German and English. "Ventil zu" and "Motor aus" are whole entries. */
+/**
+ * Words no entry of a table ends with, German and English, in small letters only: "Pumpe A" and "Pumpe B" are two. "Ventil zu", "Motor aus", "Druck von" and
+ * "Druck bis" are whole entries, too.
+ */
 const GOES_ON =
-  /(?:^|\s)(?:und|oder|der|die|das|den|dem|des|eine|einen|einem|einer|eines|im|am|beim|bei|mit|von|vom|zum|zur|f\u00fcr|fuer|als|wie|bis|sowie|dass|wenn|the|a|of|and|or|with|for|from|by|to)$/i;
+  /(?:^|\s)(?:und|oder|der|die|das|den|dem|des|eine|einen|einem|einer|eines|im|am|beim|bei|mit|vom|zum|zur|f\u00fcr|fuer|als|wie|sowie|dass|wenn|the|of|and|or|with|for)$/;
 
 /**
  * Whether lines below each other are one text that goes on: no line has room for the first word of the next one, and its words say at every end that more
@@ -302,7 +305,9 @@ function isOneText(lines: readonly (readonly Run[])[], width: number): boolean {
   const texts = lines.map((line) => line.map(({ text }) => text.trim()).join(" "));
   const ends = texts.slice(1).map((next, at) => {
     const before = texts[at] ?? "";
-    if (/[\p{L}\d][-\u2010]$|,$/u.test(before) || GOES_ON.test(before)) return "certain";
+    // "24V-" above "PE" are two entries, "Sicherheits-" above "ventil" is one.
+    const isCut = /\p{Ll}[-\u2010]$/u.test(before) && /^\p{Ll}/u.test(next);
+    if (isCut || GOES_ON.test(before)) return "certain";
     return before.split(/\s+/).length > 2 && /^\p{Ll}+(?![\p{L}\d_-])/u.test(next)
       ? "likely"
       : "no";

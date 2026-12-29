@@ -78,14 +78,15 @@ class Sheet {
   readonly #canvas: Canvas;
   /** Red, green and blue of what is there, each as strong as it covers. */
   readonly #data: Uint8Array;
-  readonly #covered: Uint8Array;
+  /** How much of the red, green and blue below still comes through, 0 to 255. */
+  readonly #through: Uint8Array;
   /** The points of each line that still let something through. */
   readonly #left: Uint32Array;
 
   constructor(canvas: Canvas) {
     this.#canvas = canvas;
     this.#data = new Uint8Array(canvas.width * canvas.height * 3);
-    this.#covered = new Uint8Array(canvas.width * canvas.height);
+    this.#through = new Uint8Array(canvas.width * canvas.height * 3).fill(255);
     this.#left = new Uint32Array(canvas.height).fill(canvas.width);
   }
 
@@ -94,27 +95,37 @@ class Sheet {
   }
 
   isCovered(row: number, column: number): boolean {
-    return this.#covered[row * this.#canvas.width + column] === 255;
+    const at = 3 * (row * this.#canvas.width + column);
+    return this.#through[at] === 0 && this.#through[at + 1] === 0 && this.#through[at + 2] === 0;
   }
 
-  /** `share`: how much of what lies below it hides, 0 to 1. */
-  lay(row: number, column: number, red: number, green: number, blue: number, share: number): void {
-    const at = row * this.#canvas.width + column;
-    const above = this.#covered[at] as number;
-    const part = (1 - above / 255) * share;
-    this.#data[3 * at] = (this.#data[3 * at] as number) + red * part;
-    this.#data[3 * at + 1] = (this.#data[3 * at + 1] as number) + green * part;
-    this.#data[3 * at + 2] = (this.#data[3 * at + 2] as number) + blue * part;
-    const covered = share >= 1 ? 255 : Math.min(255, Math.round(above + 255 * part));
-    this.#covered[at] = covered;
-    if (covered === 255) this.#left[row] = (this.#left[row] as number) - 1;
+  /** `share`: how much of what lies below it hides, 0 to 1. `isMarker`: it darkens that instead of lying over it. */
+  lay(
+    row: number,
+    column: number,
+    colour: readonly [number, number, number],
+    share: number,
+    isMarker = false,
+  ): void {
+    if (this.isCovered(row, column)) return;
+    const at = 3 * (row * this.#canvas.width + column);
+    for (let one = 0; one < 3; one++) {
+      const part = colour[one] as number;
+      const through = this.#through[at + one] as number;
+      const left = isMarker ? 1 - share * (1 - part / 255) : 1 - share;
+      if (!isMarker)
+        this.#data[at + one] = (this.#data[at + one] as number) + (part * share * through) / 255;
+      // Each one takes something, however weak: many of them hide.
+      this.#through[at + one] =
+        left >= 1 ? through : Math.max(0, Math.min(through - 1, Math.round(through * left)));
+    }
+    if (this.isCovered(row, column)) this.#left[row] = (this.#left[row] as number) - 1;
   }
 
   /** The points with the paper below them. */
   onWhite(): Uint8Array {
-    for (const [at, covered] of this.#covered.entries())
-      for (let one = 3 * at; covered < 255 && one < 3 * at + 3; one++)
-        this.#data[one] = Math.min(255, (this.#data[one] as number) + 255 - covered);
+    for (const [at, through] of this.#through.entries())
+      if (through > 0) this.#data[at] = Math.min(255, (this.#data[at] as number) + through);
     return this.#data;
   }
 }
@@ -146,10 +157,10 @@ function isWithin(stretches: readonly number[], x: number): boolean {
 
 /** Lays something over the canvas. A point it covers in part is covered. */
 function cover({ width, height }: Canvas, sheet: Sheet, box: Box, scale: number, bar: Bar) {
-  const { box: own, shape, clips, colour } = bar;
+  const { box: own, shape, clips, colour, alpha, isMarker } = bar;
   const top = Math.max(0, Math.floor((box[3] - own[3]) * scale));
   const bottom = Math.min(height, Math.ceil((box[3] - own[1]) * scale));
-  const [red, green, blue] = [colour >> 16, (colour >> 8) & 255, colour & 255];
+  const parts = [colour >> 16, (colour >> 8) & 255, colour & 255] as const;
   for (let row = top; row < bottom; row++) {
     if (sheet.isFull(row)) continue;
     // Its first and last line may lie beside the middle of a row.
@@ -162,7 +173,7 @@ function cover({ width, height }: Canvas, sheet: Sheet, box: Box, scale: number,
       const first = Math.max(0, Math.floor(((inside[at] as number) - box[0]) * scale));
       const last = Math.min(width, Math.ceil(((inside[at + 1] as number) - box[0]) * scale));
       for (let column = first; column < last; column++)
-        if (!sheet.isCovered(row, column)) sheet.lay(row, column, red, green, blue, 1);
+        if (!sheet.isCovered(row, column)) sheet.lay(row, column, parts, alpha, isMarker);
     }
   }
 }
@@ -222,7 +233,7 @@ function draw(
       }
       if (covers === 0) continue;
       sheet.lay(
-        ...([row, column, red / covers, green / covers, blue / covers] as const),
+        ...([row, column, [red / covers, green / covers, blue / covers]] as const),
         covers / (samples * samples * 255),
       );
     }

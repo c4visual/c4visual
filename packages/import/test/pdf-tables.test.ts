@@ -187,6 +187,10 @@ test("a cell whose words say that they go on is one text, one that only may is n
     ["Druck am Eingang", "ist zu niedrig"],
     ["Lampe blinkt", "aus"],
     ["24 V +", "0 V"],
+    ["Pumpe A", "Pumpe B"],
+    ["24V-", "PE"],
+    ["Dichtung,", "Feder"],
+    ["Druck von", "bis"],
   ] as const)
     expect((await drawn(above, below)).lost).toEqual({ "table-printed": 1 });
 });

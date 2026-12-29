@@ -116,15 +116,15 @@ test("rows in groups are not certain: two lines close together may be one row or
 test("a line that goes on in a cell joins it only where lines close every cell", async () => {
   const cells =
     head(150, [20, "Code"], [90, "Ursache"]) +
-    row(135, [20, "E1"], [90, "Druck bis"]) +
+    row(135, [20, "E1"], [90, "Druck der"]) +
     row(126, [90, "niedrig"]) +
     row(111, [20, "E2"], [90, "Klappe"]) +
     row(96, [20, "E3"], [90, "Motor"]);
   const drawn = await only(cells + box([160, 145, 121, 106, 91], [15, 85, 126]));
-  expect(drawn.text).toContain("| E1 | Druck bis niedrig |");
+  expect(drawn.text).toContain("| E1 | Druck der niedrig |");
   const open = await only(cells + [145, 121, 106].map((y) => `20 ${y} 110 0.5 re f `).join(""));
   expect(gaps(open.text)).toBe(
-    "```\nCode … Ursache\nE1 … Druck bis\n … niedrig\nE2 … Klappe\nE3 … Motor\n```",
+    "```\nCode … Ursache\nE1 … Druck der\n … niedrig\nE2 … Klappe\nE3 … Motor\n```",
   );
 });
 
@@ -615,7 +615,7 @@ function look(png: Uint8Array | undefined) {
 
 /** A page a scanner has taken: bright, with some dark points. One colour alone is a cover, not a scan. */
 const PAPER = Buffer.alloc(40_000, 200);
-for (let at = 0; at < PAPER.length; at += 7) if (at % 200 < 20) PAPER[at] = 40;
+for (let at = 0; at < PAPER.length; at += 7) PAPER[at] = 40;
 
 test("a picture stands between the lines it stands between, with its own dots and colours", async () => {
   const pixels = Buffer.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]);
@@ -744,6 +744,63 @@ test("a picture shows no more than the page does where a slanted edge cuts it", 
   const { width, height, lines } = look(pictures[0]);
   expect(lines[Math.floor(0.9 * height)]?.[Math.floor(0.1 * width)]).toBe(0);
   expect(lines[Math.floor(0.1 * height)]?.[Math.floor(0.9 * width)]).toBe(255);
+});
+
+test("several weak marks over a scan hide in the picture what they hide on the page", async () => {
+  const marks = (count: number) =>
+    read([`q 200 0 0 200 0 0 cm /A Do Q 0.3 g /M gs ${"20 120 100 20 re f ".repeat(count)}`], {
+      objects: [image(200, 200, PAPER, "/ColorSpace /DeviceGray")],
+      resources: "/XObject << /A 5 0 R >> /ExtGState << /M << /ca 0.45 >> >>",
+    });
+  const contrast = async (count: number) => {
+    const { lines } = look((await marks(count)).pictures[0]);
+    const dots = lines.slice(62, 78).flatMap((one) => [...one.slice(22, 118)]);
+    return Math.max(...dots) - Math.min(...dots);
+  };
+  // The ink of the scan is 40 and its paper 200: each mark lets 55 of 100 through.
+  expect(await contrast(0)).toBe(160);
+  expect(Math.abs((await contrast(1)) - 88)).toBeLessThan(3);
+  expect(await contrast(5)).toBeLessThan(12);
+});
+
+test("text drawn as usual below a photo that fills the page is covered, not recognised by a scanner", async () => {
+  const { pages } = await read(
+    [`${line("Alter Text im alten Feld", 20, 150, 8)}q 200 0 0 200 0 0 cm /A Do Q`],
+    {
+      objects: [image(200, 200, PAPER, "/ColorSpace /DeviceGray")],
+      resources: "/XObject << /A 5 0 R >>",
+    },
+  );
+  expect(pages[0]?.text).toBe("![](picture:P1)");
+  expect(pages[0]?.lost).toEqual({ scanned: 1, "unseen-text": 1 });
+});
+
+test("a word blackened or wiped out in the pixels of a scan does not come out of its old text", async () => {
+  const words = [
+    ["Protokoll der Sitzung vom Montag", 10, 170],
+    ["Zeuge", 10, 130],
+    ["Mustermann", 40, 130],
+    ["Halle", 100, 130],
+  ] as const;
+  const draw = `q 200 0 0 200 0 0 cm /A Do Q 3 Tr ${words.map(([text, x, y]) => line(text, x, y, 8)).join("")}`;
+  // All of the name, its second half, and white instead of black.
+  for (const [from, to, colour] of [
+    [38, 90, 0],
+    [62, 90, 0],
+    [38, 90, 200],
+  ] as const) {
+    const pixels = Buffer.from(PAPER);
+    for (let y = 59; y < 73; y++) pixels.fill(colour, 200 * y + from, 200 * y + to);
+    const { pages } = await read([draw], {
+      objects: [image(200, 200, pixels, "/ColorSpace /DeviceGray")],
+      resources: "/XObject << /A 5 0 R >>",
+    });
+    expect(pages[0]?.text).toContain("Protokoll der Sitzung vom Montag");
+    expect(pages[0]?.text).toContain("Zeuge");
+    expect(pages[0]?.text).toContain("Halle");
+    expect(pages[0]?.text).not.toMatch(/Muster|mann/);
+    expect(pages[0]?.lost).toMatchObject({ "recognised-text": 1, "unseen-text": 1 });
+  }
 });
 
 test("a picture of one colour over a scanned page is a cover, not another scan", async () => {

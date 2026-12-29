@@ -11,6 +11,10 @@ export interface Bar {
   readonly clips: readonly Shape[];
   /** 0xRRGGBB. */
   readonly colour: number;
+  /** 0 to 1: several weak ones hide together what each of them leaves. */
+  readonly alpha: number;
+  /** It darkens what is below it instead of lying over it. */
+  readonly isMarker: boolean;
   /** Where it stands among everything the page draws. */
   readonly at: number;
 }
@@ -39,6 +43,8 @@ export const CONTRAST = 32;
 /** More pieces of lines, or things over a picture, than this are a map; then each path counts with its whole box. */
 const THIN_MAX = 60_000;
 const BARS_MAX = 60_000;
+/** Of a pattern or a gradient. */
+const GREY = 0x808080;
 /** Weak coats that are looked at one by one; any more of them hide. */
 const SOFT_MAX = 2000;
 /** Shapes of one page that are more than their box; one with many corners counts for several. */
@@ -99,7 +105,8 @@ export class Covers {
 
   /** What is to be painted onto the pictures; `null`: more than anybody can. */
   get bars(): readonly Bar[] | null {
-    return this.#bars.length > BARS_MAX ? null : this.#bars;
+    if (this.#bars.length > BARS_MAX) return null;
+    return [...this.#bars].sort((a, b) => a.at - b.at);
   }
 
   /** The part of the page the picture of a scan covers. */
@@ -143,6 +150,7 @@ export class Covers {
     this.#last = Math.max(this.#last, at);
     if (isLight(coat) && this.#soft.length < SOFT_MAX) {
       this.#soft.push({ box, at, coat });
+      this.#addBar(box, given, clips, coat, at);
       return;
     }
     // Of a drawing with thousands of shapes only the box of each counts.
@@ -156,9 +164,20 @@ export class Covers {
         lay: (into) =>
           this.#stretch(box, shape, clips, (row, from, to) => into.fill(row, from, to, at)),
       });
+    this.#addBar(box, shape, clips, { ...coat, alpha: 1, blend: "over" }, at);
+  }
+
+  /** Whatever lies over a picture is painted onto it, a weak one as weak as it is. */
+  #addBar(
+    box: Box,
+    shape: Shape | undefined,
+    clips: readonly Shape[],
+    { colour = GREY, alpha, blend }: Coat,
+    at: number,
+  ): void {
     const [x0, y0, x1, y1] = this.#pictures;
     if (box[0] < x1 && box[2] > x0 && box[1] < y1 && box[3] > y0 && this.#bars.length <= BARS_MAX)
-      this.#bars.push({ box, shape, clips, colour: coat.colour ?? 0, at });
+      this.#bars.push({ box, shape, clips, colour, alpha, isMarker: blend === "marker", at });
   }
 
   /** A picture that lets light through in places: covers where `isSolid` says so. */
