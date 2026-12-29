@@ -521,7 +521,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     now = kept.pop() ?? now;
   };
   let clipNext: "winding" | "evenOdd" | undefined;
-  const { closeFillStroke, closeEOFillStroke, eoFill, eoFillStroke, fill, fillStroke } = OPS;
+  const { closeFillStroke, closeEOFillStroke, eoFill, eoFillStroke, fillStroke } = OPS;
   const { endPath, stroke, closeStroke } = OPS;
   const EVEN_ODD = new Set([eoFill, eoFillStroke, closeEOFillStroke]);
   const STROKES = new Set([

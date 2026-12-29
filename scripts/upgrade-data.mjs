@@ -30,6 +30,8 @@ export const UNSEEDED_TABLES = {
   search_passages: "the index of the search in the knowledge base, made anew by itself",
   search_terms: "the words of that index",
   search_totals: "how much it holds",
+  search_vectors:
+    "the numbers of its passages for the search by meaning, computed anew by the container",
   knowledge_container:
     "when the knowledge container was last seen; written anew at its next request",
 };

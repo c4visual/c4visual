@@ -47,15 +47,16 @@ test("it does not start when a signal could open its debugger", async () => {
   expect(run.output()).toContain("--disable-sigusr1");
 });
 
-test("it asks for both lanes and is healthy while the server is away", async () => {
+test("it asks for both lanes and for texts, and is healthy while the server is away", async () => {
   const server = await fakeServer(() => null);
   const run = start("knowledge.mjs", {
     C4V_KNOWLEDGE_SERVER_URL: server.url,
     C4V_KNOWLEDGE_TOKEN: TOKEN,
   });
-  await until(() => server.asked.length === 2);
-  expect(server.asked.map(({ body }) => JSON.parse(String(body)).lane).sort()).toEqual([
+  await until(() => server.asked.length === 3);
+  expect(server.asked.map(({ body }) => JSON.parse(String(body)).lane ?? "texts").sort()).toEqual([
     "other",
+    "texts",
     "wiki",
   ]);
   const check = run.again("health.mjs");
@@ -69,7 +70,7 @@ test("without a credential it goes on, asks without one and is not healthy", asy
     C4V_KNOWLEDGE_SERVER_URL: server.url,
     C4V_KNOWLEDGE_TOKEN: "",
   });
-  await until(() => server.asked.length === 2);
+  await until(() => server.asked.length === 3);
   expect(server.asked[0]?.headers.authorization).toBeUndefined();
   const check = run.again("health.mjs");
   expect(await check.ended).toBe(1);
@@ -99,22 +100,30 @@ test("a loop that does not come back in time is named", () => {
   expect(pulse.problem()).toBeNull();
 });
 
-test("the image's notices and list of components cover both programs, and nothing else is left behind", () => {
+test("the image's notices and list of components cover all programs, and nothing else is left behind", () => {
   const files = readdirSync(inject("dist")).filter((name) => name !== "prober.mjs");
   expect(files.sort()).toEqual([
     "THIRD-PARTY-NOTICES.txt",
     "c4visual-knowledge.cdx.json",
     "health.mjs",
     "knowledge.mjs",
+    "model.mjs",
     "reader.mjs",
   ]);
   const notices = readFileSync(join(inject("dist"), "THIRD-PARTY-NOTICES.txt"), "utf8");
-  expect(notices).toContain("knowledge.mjs and reader.mjs");
+  expect(notices).toContain("knowledge.mjs, reader.mjs and model.mjs");
   expect(notices).toMatch(/^ {2}zod \d/m);
   // Only the reading process has it, with the code it has bundled itself.
   expect(notices).toMatch(/^ {2}unpdf \d/m);
   expect(notices).toContain("dist/licenses/LICENSE_PDFJS");
-  expect(readFileSync(join(inject("dist"), "c4visual-knowledge.cdx.json"), "utf8")).toContain(
-    "unpdf",
+  expect(notices).toMatch(/^ {2}onnxruntime-node 1\.31\.1 \(MIT; libonnxruntime.*MPL-2\.0\)$/m);
+  expect(notices).toMatch(/^ {2}@huggingface\/tokenizers \d/m);
+  // The two that only its installation needs are not in the image.
+  expect(notices).not.toMatch(/^ {2}(?:adm-zip|global-agent) /m);
+  const { components } = JSON.parse(
+    readFileSync(join(inject("dist"), "c4visual-knowledge.cdx.json"), "utf8"),
+  ) as { components: { name: string }[] };
+  expect(components.map(({ name }) => name)).toEqual(
+    expect.arrayContaining(["Snowflake/snowflake-arctic-embed-m-v2.0", "eigen", "unpdf", "zod"]),
   );
 });

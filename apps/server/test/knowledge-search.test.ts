@@ -338,12 +338,17 @@ test("an admin sees how far the index is and has it made anew", async () => {
   const { passageIndex } = w.server.app;
   await passageIndex.sweep();
   const url = "/api/v1/admin/knowledge-index";
-  expect((await w.call(admin, "GET", url)).json).toEqual({ passages: 7, complete: true });
+  expect((await w.call(admin, "GET", url)).json).toEqual({
+    passages: 7,
+    complete: true,
+    meaning: "no-container",
+    vectors: 0,
+  });
   expect((await w.call(w.expert, "GET", url)).status).toBe(403);
   expect((await w.call(admin, "POST", `${url}/rebuild`)).status).toBe(200);
   // By itself, or by the first search.
   await vi.waitFor(async () =>
-    expect((await w.call(admin, "GET", url)).json).toEqual({ passages: 7, complete: true }),
+    expect((await w.call(admin, "GET", url)).json).toMatchObject({ passages: 7, complete: true }),
   );
   expect(await w.titles("Vollmacht")).toEqual(["Bestellfreigabe"]);
 });

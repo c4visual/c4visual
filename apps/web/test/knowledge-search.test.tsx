@@ -74,7 +74,7 @@ const page = (over: Partial<KnowledgePageHit> = {}): KnowledgePageHit => ({
   ...{ source: WIKI, sourceName: "Handbuch Einkauf", element: "element:erp", lifecycle: null },
   ...{ ai: false, key: PAGE, title: "Bestellungen", version: "7.1", date: "2020-05-01" },
   original: { kind: "file", file: "einkauf.pdf", page: 12 },
-  ...{ readAt: AT, outdated: true, heading: 3 },
+  ...{ readAt: AT, outdated: true, heading: 3, weak: false },
   path: ["Bestellungen", "Freigabe", "Grenzen"],
   passage: [
     { text: "Die ", found: false },
@@ -85,12 +85,12 @@ const page = (over: Partial<KnowledgePageHit> = {}): KnowledgePageHit => ({
 });
 const NONE = { hits: [], more: false };
 const answer = (over: Partial<KnowledgeSearchResponse> = {}): KnowledgeSearchResponse => ({
-  ...{ documents: NONE, tables: NONE, pages: NONE, systems: [], complete: true },
+  ...{ documents: NONE, tables: NONE, pages: NONE, systems: [], complete: true, by: "words" },
   ...over,
 });
 const DOCUMENT = {
   ...{ document: "document:erpguide", name: "ERP im Überblick", state: "taken-over" },
-  ...{ path: ["ERP im Überblick", "Rechte"], heading: 1 },
+  ...{ path: ["ERP im Überblick", "Rechte"], heading: 1, weak: false },
   passage: [{ text: "Freigabe im ERP", found: false }],
 } as KnowledgeSearchResponse["documents"]["hits"][number];
 const TABLE = {

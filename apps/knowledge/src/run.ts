@@ -4,8 +4,10 @@ import { KNOWLEDGE_LANES } from "@c4visual/api-contract";
 import { ConfigError, loadConfig } from "./config";
 import { HEARTBEAT_MS, Pulse, writeHeartbeat } from "./heartbeat";
 import type { SiteTools } from "./jobs/site";
-import { runLane } from "./lane";
+import { PAUSES, runLane } from "./lane";
 import { createLog } from "./log";
+import { hasMemory, Room, runTexts } from "./meaning/loop";
+import { Model } from "./meaning/model";
 import { readHtmlPage } from "./reading/html-page";
 import { ServerClient } from "./server-client";
 import { webAccess } from "./web/access";
@@ -66,18 +68,38 @@ export async function runContainer(wiki?: {
     web: webAccess(config, wiki?.connect, wiki?.pauseMs),
     read: (html, about, signal) => readHtmlPage(html, about, signal),
   } satisfies SiteTools;
-  await Promise.all(
-    KNOWLEDGE_LANES.map((lane) =>
+  const model = new Model();
+  const room = new Room(model);
+  const isEnough = hasMemory();
+  if (!isEnough)
+    log.info(
+      {},
+      "too little memory for the search model (1.5 GB at least): the search goes by words",
+    );
+  await Promise.all([
+    runTexts({
+      client,
+      model,
+      room,
+      hasMemory: isEnough,
+      log,
+      signal: stop.signal,
+      alive: (ms) => pulse.alive("texts", ms),
+      pauses: PAUSES,
+    }),
+    ...KNOWLEDGE_LANES.map((lane) =>
       runLane({
         lane,
         client,
         log,
         site,
+        alone: room.alone,
         signal: stop.signal,
         alive: (ms) => pulse.alive(lane, ms),
       }),
     ),
-  );
+  ]);
+  await model.end();
   // Everything is sent or given up; an idle connection must not hold the process.
   process.exit(0);
 }

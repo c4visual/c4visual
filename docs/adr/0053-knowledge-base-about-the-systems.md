@@ -369,8 +369,8 @@ The 40 new questions count, because nothing was chosen on them:
   between 3 and 4 hours and 200 pages 2 minutes.
 - **The library sends usage data to Microsoft unless `ORT_DISABLE_TELEMETRY=1` is set.** Recorded in a network that
   answers every address: 7 connections without the switch, no attempt with it, over five and a half minutes and the
-  end of the process. The image and the process that runs the model have to set it, and a test has to repeat the
-  recording (#665).
+  end of the process. The process that runs the model sets it, and the Docker job repeats the recording
+  (`scripts/search-model-smoke.mjs`).
 - **A new passage at every heading.** Joining short sections up to 200 tokens or more brought nothing: 74 instead of
   83 of 120 by vectors alone (with `granite`), and no difference together with the words. Each text is computed for
   itself, so that the same text always gets the same vector.
@@ -384,7 +384,7 @@ The 40 new questions count, because nothing was chosen on them:
   table that is not certain stays as printed lines: that gave no wrong cell in 33 unseen files, but left 69 of 165
   rows as plain lines. Text recognition turned `S10` into `510`.
 - **Memory:** 1 GB is enough for reading, 440 MB at the highest with a manual of 2,000 pages. With the model we
-  recommend 2 GB; it needs 0.8 GB itself, and reading and the model never run at the same time.
+  recommend 2 GB; it needs 0.8 GB itself, and a file is never read while it runs. A single wiki page is, with 384 MB at most.
 - **An index for the words.** The scan that „Anleitungen“ uses takes 1.16 s for a whole question at 100,000 passages
   (95 of 100 searches), more than the second allowed. With a GIN index over an array of words, asked for the rarest
   words first, it takes 0.18 s, at 500,000 0.25 s. Up to 200,000 the first five hits were those of the full ranking in

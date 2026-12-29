@@ -2,7 +2,8 @@
 
 `search/`: `passages.ts` (cuts a text), `words.ts` (words, codes, language), `passage-index.ts` (`PassageIndex`, the one writer of
 `search_passages`, `search_terms`, `search_totals`) and `knowledge-search.ts` (`KnowledgeSearch`, the order and the layers). Route `searchKnowledge`; #667 calls
-`KnowledgeSearch.search` with `ai: true`. By words only so far; the search by meaning is the second part of #665.
+`KnowledgeSearch.search` with `ai: true`. The search by meaning: `meaning.ts` (`Meaning`, the texts for the container and the questions that wait), `vector-index.ts`
+(`VectorIndex`, the worker with all vectors) and `vectors.ts` (the comparing).
 
 **What was asked for stands nowhere:** as in [document-search.md](document-search.md) it travels in the body, is given to PostgreSQL as parameters, and is
 in no log, no error and no table.
@@ -42,12 +43,27 @@ always looked for, not only when the whole code stands nowhere. What remains: ho
 candidates are found in a step of their own (`found`), with `enable_seqscan` off for this transaction. And `fastupdate` is off: with it, new entries wait in a list that every
 search reads through until a vacuum, and right after filling a question took 1.3 s instead of 0.4 s. A list that takes over 5 s ends with 503.
 
+**By meaning, when the knowledge container is there** ([its side](../../knowledge/notes/search-model.md)). It asks with one request that waits, `knowledgeTexts`: a question goes out before any passage, a passage is
+any without a row of `SEARCH_MODEL` in `search_vectors`, so nothing has to be planned or repeated. A question has a random number as its name, stands in memory for 0.7 s at most, and is in no table, log or
+error. When its numbers are not there in time (the container is away, reads a file, or its model starts), the search goes by words and says `by: "words"`. A request with only empty queries starts the model and
+reads the vectors: a page sends it when its field opens. The wait is before the line of searches, so nobody waits for the numbers of another. A text the model cannot do comes back as zeros and is near to nothing.
+What the container says of its model (`ready`, `memory`, `busy`, `broken`) is what an admin sees.
+
+**The vectors are compared in a worker thread,** all of them in memory (256 bytes each), read at the first search and added to as they come. After passages have gone they are read anew beside the old ones, which answer meanwhile; when that fails, the next search tries again. Only owners the reader may
+see are compared, so nothing about a closed source shows.
+
+**One list of the two:** pages with a code first, then by turns one found by meaning and one found by words, meaning first. Several queries are joined after that. The passage with the words is shown when a page has both. `weak`
+is a hit that only meaning found, with a nearness below 0.40: 2 of 77 right first hits, and 8 of 10 questions that nothing answered. Weak hits count for no system and name no closed source, since something is always the nearest. While many passages still lack
+their numbers `by` is "meaning" all the same: the rest is found by words.
+
 **One at a time,** in a line of its own beside that of „Anleitungen“; the visitors of a public demo queue by address.
 
 ## Measured
 
 PostgreSQL 17 with 2 processors and 2 GB, the server's own code, 22,644 pages (107 of ours among real ones) in 167,312 passages; the questions of #658
 (118 without the two about dictionaries, and the 40 last ones).
+
+**By words alone**
 
 | | Time in the middle / 95 of 100 | Right page first / among the first 10 / 50 |
 |---|---|---|
@@ -56,8 +72,17 @@ PostgreSQL 17 with 2 processors and 2 GB, the server's own code, 22,644 pages (1
 | A question and four short searches, inside a system | 193 / 372 ms; 184 / 281 ms | 52 / 95 / 108; 9 / 34 / 39 |
 | The same over everything | 0.6 / 1.1 s; 0.6 / 1.3 s | 55 / 79 / 95; 11 / 28 / 37 |
 
-As good as the measurement of #658 (48 / 59 / 62 and 6 / 8 / 15), which did not look inside other words. **Words alone find hardly any English page for a German
-question;** that is what the second part is for.
+**By meaning and words,** with the model of the finished image on 2 processors, which computes the question within the time given
+
+| | Time in the middle / 95 of 100 | Right page first / among the first 10 / 50 |
+|---|---|---|
+| One question inside a system | 78 / 137 ms; the 40: 104 / 165 ms | 68 / 95 / 109 of 118; 13 / 29 / 38 of 40 |
+| One question over everything | 240 / 425 ms; 207 / 390 ms | 59 / 83 / 96; 10 / 17 / 32 |
+| A question and four short searches, inside a system | 354 / 575 ms; 414 / 519 ms | 89 / 113 / 116; 24 / 37 / 40 |
+| The same over everything | 1.0 / 1.4 s; 0.9 / 1.3 s | 83 / 106 / 115; 22 / 37 / 40 |
+
+Inside a system as good as the measurement of #658 (97 of 120 and 30 of 40 among the first ten). Over everything a little less (86 and 21), among 2,200 more pages. The numbers of all 1,740 passages compared were the
+same byte for byte as those of #658. 165,845 vectors take 59 MB on disk, and reading them all at the first search takes 1.3 s.
 
 - Making the index: 109 s, 0.65 ms for each passage. Disk: 266 MB for the passages (43 MB of it their indexes), 25 MB for the words, beside 64 MB for the pages.
 - Pages of 1 MB made to harm (one endless heading above 1,000 sections, headings alone, a table of 100,000 rows, one word): 0.1 to 1.5 s each, the main thread never held

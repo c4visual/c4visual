@@ -27,6 +27,7 @@ beforeAll(async () => {
   await migrateDatabase(connection.db);
 });
 
+const WORDS_ONLY = { ask: async () => null, nearest: async () => null, warm: () => {} };
 const PASSAGES = 20_000;
 
 /** Pages of 10 passages. A passage has about 40 words, the commonest in every second one, and a code of its own. */
@@ -70,7 +71,13 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
     const { db } = connection as DatabaseConnection;
     const models = () => ({ getCompiled: async () => null }) as never;
     const index = new PassageIndex({ db, models, log: { error: () => {} } });
-    const search = new KnowledgeSearch({ db, models, index, statesOnMain: async () => [] });
+    const search = new KnowledgeSearch({
+      db,
+      models,
+      index,
+      meaning: WORDS_ONLY,
+      statesOnMain: async () => [],
+    });
     const reader = { principal: { userId: "a", role: "viewer", tokenId: null } } as const;
     const ask = async (query: string) => {
       const begin = performance.now();

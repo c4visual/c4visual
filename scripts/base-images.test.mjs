@@ -47,6 +47,7 @@ test("the Dockerfile pins its one base image by digest, and every stage starts f
   expect(froms(dockerfile)).toEqual([
     expect.stringMatching(new RegExp(`^FROM ${NODE}${DIGEST} AS base$`)),
     "FROM base AS build",
+    "FROM base AS search-model",
     "FROM base AS knowledge",
     // The last one: a build without a target gives the server.
     "FROM base AS runtime",
