@@ -189,7 +189,12 @@
   and about twice its loaded one. `vitest.config.ts` runs at most 8 test processes and passes
   `--liftoff-only` (no TurboFan for PGlite's WebAssembly: about a tenth less CPU, no slower).
   Several servers in one test that need no data of their own share one `database`: each further
-  test database boots PGlite (the login methods in `test/oidc.test.ts`).
+  test database boots PGlite (the login methods in `test/oidc.test.ts`). Several settings of the server are one case each
+  (`test.each`), not a loop of servers in one test.
+- **The same workspace is compiled once per file** (`test/answering-repeats.ts`, used by `useTestServer`): every test has a
+  server and a database of its own, so each compiled the seeded workspace again, more than a second for the demo
+  company. Every caller gets a copy, as from the worker. A test that counts compiles or wants a real one passes its
+  own `compile` or `compilePool`.
 - **Hook timeout:** every hook has vitest's default 10 s, under `pnpm test`,
   in CI's `server` job and for a file run directly: the `test` script is `vitest run`, and
   `vitest.config.ts` sets no `hookTimeout`. `test/database.setup.ts` migrates once per run
@@ -785,6 +790,9 @@
   A limit that several writes share (the picture store, open reports, all Word imports) is proven here only: PGlite runs
   transactions one after the other, so such a test passes there without the lock. `meeting` holds the table until every
   write waits, so the outcome does not depend on the machine's speed.
+- Every such file creates its database with `createOwnedPostgresDatabase` (`test/owned-postgres.ts`), whose commits do not wait
+  for the disk (`synchronous_commit = off`): that wait was most of the time of the tests with many writes. Other
+  connections see a commit at the same moment as before.
 - CI runs the server's tests in a job of their own, `server`, with at most 8 Vitest workers,
  and sets `C4V_TEST_DATABASE_URL` there, against a disposable `postgres:17`
   service (docs/process/ci-runner.md), so `test/postgres.test.ts`, every

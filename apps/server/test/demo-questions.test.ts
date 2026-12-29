@@ -43,15 +43,21 @@ async function ask({ call, viewer }: World, { question, asked }: Question) {
   };
 }
 
-/** The ids of the questions whose answer is not among the first hits of its layer. */
-async function notFound(w: World, some: readonly Question[], first = 5) {
-  const missed: string[] = [];
-  for (const one of some) {
-    const found = (await ask(w, one))[one.layer].slice(0, first);
-    if (!one.right.some((right) => found.includes(right))) missed.push(one.id);
-  }
-  return missed;
+type Answer = Awaited<ReturnType<typeof ask>>;
+
+/** What the search answers to each of the questions. */
+async function askAll(w: World, some: readonly Question[]): Promise<Map<Question, Answer>> {
+  const answers = new Map<Question, Answer>();
+  for (const one of some) answers.set(one, await ask(w, one));
+  return answers;
 }
+
+/** The ids of the questions whose answer is not among the first hits of its layer. */
+const notFound = (answers: ReadonlyMap<Question, Answer>, first = 5) =>
+  [...answers].flatMap(([{ id, layer, right }, answer]) => {
+    const found = answer[layer].slice(0, first);
+    return right.some((one) => found.includes(one)) ? [] : [id];
+  });
 
 test("the five answered by a document of the company", async () => {
   // Of the company only the documents with a text: the search needs nothing else of it, and compiling the rest takes seconds.
@@ -64,10 +70,11 @@ test("the five answered by a document of the company", async () => {
   const w = await knowledgeWorld(startServer, { files: Object.fromEntries(files) });
   const documents = questions.filter(({ layer }) => layer === "documents");
   expect(documents).toHaveLength(5);
-  expect(await notFound(w, documents)).toEqual([]);
+  const answers = await askAll(w, documents);
+  expect(notFound(answers)).toEqual([]);
   // Where the vendor says something else about it (below), the company's own document stands first.
   const [message] = documents;
-  expect(message && (await ask(w, message)).documents[0]).toBe("document:erp_fehlermeldungen");
+  expect(message && answers.get(message)?.documents[0]).toBe("document:erp_fehlermeldungen");
 });
 
 test("the 16 answered by the documentation from outside or the list of tables", async () => {
@@ -79,11 +86,14 @@ test("the 16 answered by the documentation from outside or the list of tables", 
     ({ layer, language }) => layer !== "documents" && language === "de",
   );
   expect(byWords).toHaveLength(16);
-  expect(await notFound(w, byWords)).toEqual([]);
+  const answers = await askAll(w, byWords);
+  expect(notFound(answers)).toEqual([]);
   // The manual has ten pages and the slides are eight: five of them would say little.
-  const small = byWords.filter(({ asked }) => ["element:mes", "element:crm"].includes(asked));
+  const small = [...answers].filter(([{ asked }]) =>
+    ["element:mes", "element:crm"].includes(asked),
+  );
   expect(small).toHaveLength(9);
-  expect(await notFound(w, small, 1)).toEqual([]);
+  expect(notFound(new Map(small), 1)).toEqual([]);
   // What the English questions ask for is there, for whoever measures them.
   const titles = new Set(demo.flatMap(({ pages = [] }) => pages.map(({ title }) => title)));
   const english = questions.filter(({ language }) => language === "en");

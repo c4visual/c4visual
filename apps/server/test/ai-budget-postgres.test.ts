@@ -10,7 +10,7 @@ import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { aiBudgetCalls, aiInterviewUsage, aiMonthlyUsage, aiSettings } from "../src/db/schema.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_budget_${randomBytes(6).toString("hex")}`;
@@ -32,16 +32,6 @@ function connection(index = 0) {
   const found = connections[index];
   if (!found) throw new Error("No opt-in PostgreSQL connection");
   return found;
-}
-async function admin(statement: string) {
-  if (!/^c4v_budget_[0-9a-f]{12}$/.test(name)) throw new Error("Invalid disposable database name");
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
 }
 function input(interviewId = randomUUID(), callId = randomUUID()) {
   return { interviewId, callId, request, count: async () => 100, now: () => NOW };
@@ -86,7 +76,7 @@ async function holding<T>(
 
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   url.searchParams.set("application_name", "c4visual-budget-1006-test");

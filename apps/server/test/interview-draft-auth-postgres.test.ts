@@ -24,7 +24,7 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { CompilePool } from "../src/model/compile-pool.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 import { awaitedLater, eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
@@ -48,16 +48,6 @@ function connection(index = 0) {
   if (!pool) throw Error("Missing disposable PostgreSQL pool");
   return pool;
 }
-async function admin(statement: string) {
-  if (!/^c4v_draft_auth_[0-9a-f]{12}$/.test(name)) throw Error("Invalid owned database name");
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
-}
 async function blocked() {
   let found: number[] = [];
   // No deadline but the test's own timeout.
@@ -76,7 +66,7 @@ async function blocked() {
 }
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   created = true;
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;

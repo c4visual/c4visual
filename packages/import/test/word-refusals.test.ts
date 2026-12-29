@@ -38,6 +38,13 @@ function refusal(data: Uint8Array, limits: WordReadLimits = TEST_LIMITS): string
   return "read";
 }
 
+/** How many columns each line of a table has. */
+const columnsOf = (body: string) =>
+  markdownOf(body)
+    .trimEnd()
+    .split("\n")
+    .map((line) => line.split("|").length - 2);
+
 const refused = (input: WordInput, limits?: WordReadLimits) => refusal(wordFile(input), limits);
 
 /** The sizes a zip declares for its parts, overwritten with `size`: its directory and local headers. */
@@ -212,13 +219,14 @@ describe("hostile files", () => {
 
   test("cells that a few bytes claim by the million", () => {
     const wide = tc(p("x"), '<w:gridSpan w:val="999999999"/>');
-    expect(refused({ body: tbl(tr(wide), tr(wide)) })).toBe("read");
+    // A cell spans 63 columns at most, as in Word.
+    expect(columnsOf(tbl(tr(wide), tr(wide)))).toEqual([63, 63, 63]);
     expect(refused({ body: tbl(tr(...Array.from({ length: 100 }, () => wide))) })).toBe("damaged");
     // Refused at the 501st column, not once all thirty million are there.
     const empty = tc("", '<w:gridSpan w:val="63"/>');
     expect(refused({ body: tbl(tr(empty.repeat(500_000))) })).toBe("damaged");
     const skipped = '<w:tr><w:trPr><w:gridBefore w:val="63"/></w:trPr>';
-    expect(refused({ body: tbl(`${skipped}${tc(p("x")).repeat(437)}</w:tr>`) })).toBe("read");
+    expect(columnsOf(tbl(`${skipped}${tc(p("x")).repeat(437)}</w:tr>`))).toEqual([500, 500]);
     expect(refused({ body: tbl(`${skipped}${tc(p("x")).repeat(438)}</w:tr>`) })).toBe("damaged");
     const rows = Array.from({ length: 20_000 }, () => tr(tc("")));
     const row = tr(...Array.from({ length: 7 }, () => wide), tc(p("x")));
@@ -234,14 +242,15 @@ describe("hostile files", () => {
       (_, at) =>
         `<w:style w:type="paragraph" w:styleId="s${at}"><w:basedOn w:val="s${at + 1}"/></w:style>`,
     ).join("");
-    expect(refused({ body: p("x", '<w:pStyle w:val="s0"/>'), styles })).toBe("read");
+    expect(markdownOf(p("x", '<w:pStyle w:val="s0"/>'), { styles })).toBe("x\n");
     const lists = numbering(
       list(1, [["decimal", "%1."]], {
         1: '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="999999999"/></w:lvlOverride>',
       }),
     );
     const body = p("a", inList(1)) + p("b", inList(1)) + p("c", inList(1, 8));
-    expect(refused({ body, numbering: lists })).toBe("read");
+    // Nine digits are what Markdown takes for the number of a list.
+    expect(markdownOf(body, { numbering: lists })).toBe("999999999. a\n999999999) b\n\nc\n");
   });
 
   // Together about half a second; the square of any of them would be minutes, past the test's timeout.

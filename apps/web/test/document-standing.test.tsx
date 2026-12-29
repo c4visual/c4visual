@@ -11,7 +11,9 @@ import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { DOCUMENT_SEARCH_DELAY_MS } from "../src/features/documents/document-search";
 import { type ApiRequest, json, pasteInto, renderApp, session } from "./helpers";
+import { macrotask } from "./settle";
 
 const COMMIT = "4d2882ba4f8cc7f7c056a168adf69de1b942039c";
 const KEY = "document:einkauf.bestellen";
@@ -416,6 +418,8 @@ test("no text is searched as long as nobody knows which ones have the state", as
   expect(await screen.findByText(/Der Stand der Texte wird ermittelt/)).toBeTruthy();
   // Nor how many they are.
   expect(screen.queryByText(/0 Dokumente/)).toBeNull();
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  // The input has come to rest once its timer has run, and one set after it as well.
+  await new Promise((resolve) => setTimeout(resolve, DOCUMENT_SEARCH_DELAY_MS));
+  await macrotask();
   expect(searched).toEqual([]);
 });

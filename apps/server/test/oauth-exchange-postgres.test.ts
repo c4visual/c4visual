@@ -10,7 +10,7 @@ import { connectionLockKey, issueCode, redeemCode, registerClient } from "../src
 import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { apiTokens, users } from "../src/db/schema.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_oauth_${randomBytes(6).toString("hex")}`;
@@ -30,17 +30,6 @@ function pool(index: number): DatabaseConnection {
   return found;
 }
 
-async function admin(statement: string) {
-  if (!/^c4v_oauth_[0-9a-f]{12}$/.test(name)) throw new Error("Invalid owned database name");
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
-}
-
 function pkce() {
   const verifier = randomBytes(32).toString("base64url");
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
@@ -48,7 +37,7 @@ function pkce() {
 
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   created = true;
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;

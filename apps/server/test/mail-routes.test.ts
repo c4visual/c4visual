@@ -389,8 +389,15 @@ describe("the switches, the audit log and the interview's consent", () => {
     );
   });
 
-  test("an interview's begin stores the participant's mail choice, and only while mail is on", async () => {
-    const invited = async (config: MailConfig, mailNotifications: boolean | undefined) => {
+  // Default off: a begin without the field (every client before ADR-0036) agrees to nothing. Mail off: the notice
+  // offered no choice, so none is stored.
+  test.each([
+    ["without a choice", CONFIG, undefined, false],
+    ["with a yes", CONFIG, true, true],
+    ["with a yes while mail is off", MAIL_OFF, true, false],
+  ] as const)(
+    "an interview's begin stores the participant's mail choice, and only while mail is on: %s",
+    async (_, config, mailNotifications, stored) => {
       const { server, admin } = await serverWith(config);
       await server.db
         .insert(aiSettings)
@@ -426,12 +433,7 @@ describe("the switches, the audit log and the interview's consent", () => {
       // Konto → "Benachrichtigungen" of the participant shows their switch only with it.
       const mine = MyMailResponse.parse((await get(server, MINE, invitee.cookie)).json());
       expect(mine.interviewConsent).toBe(row?.mailNotifications);
-      return row?.mailNotifications;
-    };
-    // Default off: a begin without the field (every client before ADR-0036) agrees to nothing.
-    expect(await invited(CONFIG, undefined)).toBe(false);
-    expect(await invited(CONFIG, true)).toBe(true);
-    // Mail off: the notice offered no choice, so none is stored.
-    expect(await invited(MAIL_OFF, true)).toBe(false);
-  });
+      expect(row?.mailNotifications).toBe(stored);
+    },
+  );
 });

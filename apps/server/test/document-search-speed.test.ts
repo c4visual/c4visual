@@ -6,13 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DocumentSearchResponse } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
-import { Client } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp, connectDatabase, migrateDatabase } from "../src/index.ts";
 import { createBareRepository, type SeedCommit, writeCommits } from "./git-seed.ts";
 import { FAST_SCRYPT, sessionFor, testConfig, useTestServer } from "./helpers.ts";
 import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const DOCUMENTS = 500;
 const SIZE = 20 * 1024;
@@ -107,9 +106,7 @@ test("500 documents of 20 KB answer within one second", { timeout: 30_000 }, asy
 test.skipIf(!adminUrl)("and so they do on PostgreSQL", { timeout: 30_000 }, async () => {
   const url = new URL(adminUrl as string);
   const name = `c4v_search_${randomBytes(6).toString("hex")}`;
-  const admin = new Client({ connectionString: adminUrl });
-  await admin.connect();
-  await admin.query(`create database ${name}`).finally(() => admin.end());
+  await createOwnedPostgresDatabase(adminUrl as string, name);
   url.pathname = `/${name}`;
   const connection = connectDatabase(url.toString());
   try {

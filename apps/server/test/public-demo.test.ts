@@ -164,53 +164,56 @@ describe("the content rule", () => {
     });
   });
 
-  test("another repository, another ref, another file, a changed file or one more commit is not the demo", async () => {
+  const DIFFERS = "refs/heads/main differs from the demo company of this version";
+
+  test("another repository is not the demo", async () => {
     expect(await publicDemoContent(other().shared.workspace, DEMO_DIR)).toEqual({
       kind: "other",
       reason: expect.stringContaining("refs/heads/main differs from the demo company"),
     });
+  });
 
-    // The seed's entries: the predecessor commit, the snapshot, main's head, the scenario's head.
-    const mainHead = () => demo().commits[2] as string;
-    const reasonAfter = async (entries: readonly SeedEntry[]) => {
-      const { repoPath, workspace } = await demo().copy();
-      await writeCommits(repoPath, entries);
-      const content = await publicDemoContent(workspace, DEMO_DIR);
-      return content.kind === "other" ? content.reason : content.kind;
-    };
-    const [main] = [...example.keys()].filter((path) => path.endsWith(".c4v"));
-    const file = main as string;
-    // A proposal branch and an archive ref: refs beside the demo's, named in the refusal.
-    expect(
-      await reasonAfter([
+  // The seed's entries: the predecessor commit, the snapshot, main's head, the scenario's head.
+  const onMain = (files: Record<string, string>): SeedEntry => ({
+    ref: "main",
+    parent: demo().commits[2] as string,
+    files,
+  });
+  const source = () => [...example.keys()].find((path) => path.endsWith(".c4v")) as string;
+  test.each<[string, () => SeedEntry[], string]>([
+    [
+      // A proposal branch and an archive ref: refs beside the demo's, named in the refusal.
+      "other refs",
+      () => [
         { ref: "proposal/1", parent: null, files: { "c4visual.json": "{}\n" } },
         { ref: "refs/archive/scenario/alt", at: 0 },
-      ]),
-    ).toBe(
+      ],
       "it holds refs the demo company does not have: refs/archive/scenario/alt, refs/heads/proposal/1",
-    );
-    // A file that is no workspace file counts too.
-    expect(
-      await reasonAfter([{ ref: "main", parent: mainHead(), files: { "NOTES.md": "x\n" } }]),
-    ).toBe("refs/heads/main differs from the demo company of this version");
-    expect(
-      await reasonAfter([{ ref: "main", parent: mainHead(), files: { [file]: "// changed\n" } }]),
-    ).toBe("refs/heads/main differs from the demo company of this version");
-    // So does a document's text, which no compile reads.
-    const [text] = companyTexts.keys();
-    expect(
-      await reasonAfter([
-        { ref: "main", parent: mainHead(), files: { [text as string]: "changed\n" } },
-      ]),
-    ).toBe("refs/heads/main differs from the demo company of this version");
+    ],
+    ["a file that is no workspace file", () => [onMain({ "NOTES.md": "x\n" })], DIFFERS],
+    ["a changed file", () => [onMain({ [source()]: "// changed\n" })], DIFFERS],
+    // A document's text, which no compile reads.
+    [
+      "a changed text",
+      () => [onMain({ [[...companyTexts.keys()][0] as string]: "changed\n" })],
+      DIFFERS,
+    ],
     // The same files again after a commit that held something else: the history still holds it.
-    expect(
-      await reasonAfter([
-        { ref: "main", parent: mainHead(), files: { [file]: "// changed\n" } },
-        { ref: "main", parent: 0, files: { [file]: example.get(file) as string } },
-      ]),
-    ).toBe("refs/heads/main has commits beyond the demo company's");
-    // A history of the same length whose older commit held other files.
+    [
+      "one more commit",
+      () => [
+        onMain({ [source()]: "// changed\n" }),
+        { ref: "main", parent: 0, files: { [source()]: example.get(source()) as string } },
+      ],
+      "refs/heads/main has commits beyond the demo company's",
+    ],
+  ])("a repository with %s is not the demo", async (_, entries, reason) => {
+    const { repoPath, workspace } = await demo().copy();
+    await writeCommits(repoPath, entries());
+    expect(await publicDemoContent(workspace, DEMO_DIR)).toEqual({ kind: "other", reason });
+  });
+
+  test("nor is a history of the same length whose older commit held other files", async () => {
     const layerMain = demoRefsOf(await readDemoLayer(DEMO_DIR)).find(
       (ref) => ref.ref === "refs/heads/main",
     );
@@ -220,7 +223,7 @@ describe("the content rule", () => {
       {
         ref: null,
         parent: null,
-        files: { ...Object.fromEntries(first?.files ?? []), [file]: "// x\n" },
+        files: { ...Object.fromEntries(first?.files ?? []), [source()]: "// x\n" },
       },
       { ref: null, parent: 0, files: Object.fromEntries(head?.files ?? []) },
     ]);
@@ -879,75 +882,86 @@ describe("what the visitor may call", () => {
     }
   });
 
-  test("on the running demo: the visitor reads every view route and is refused on every write, token, admin, interview, MCP and git route", async () => {
-    // git over HTTP and MCP sign-in on, which loadConfig refuses in a public demo: the routes
-    // are registered here so that their refusal of the visitor is tested too.
-    const server = await demoServer(VISITORS_ONLY, { config: { gitHttp: true, mcpOAuth: true } });
-    const { app } = server;
-    const { cookie } = await visit(app);
-    // The web app's assets are served only with a built app; they are public either way.
-    const unserved = EVERY_ROUTE.filter(
-      (route) =>
-        route.role !== "public" &&
-        !app.hasRoute({ method: route.method as "GET", url: route.path }),
-    ).map((route) => route.name);
-    expect(unserved).toEqual([]);
-
-    const answers = new Map<string, { status: number; code: string | undefined }>();
-    for (const route of EVERY_ROUTE) {
-      if (route.role === "public") continue;
-      const response = await app.inject({
-        method: route.method as "GET",
-        url: pathOf(route.path) + (route.name === "importTemplate" ? "?format=xlsx&locale=de" : ""),
-        headers: { cookie },
-      });
-      if (route.name === "importTemplate") {
-        expect(response.statusCode).toBe(200);
-        expect(response.headers["content-type"]).toContain(
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        );
-        expect([...response.rawPayload.subarray(0, 4)]).toEqual([80, 75, 3, 4]);
+  describe("on the running demo", () => {
+    /** What the visitor is answered on each of the routes that `of` takes. */
+    async function answersOf(of: (route: (typeof EVERY_ROUTE)[number]) => boolean) {
+      // git over HTTP and MCP sign-in on, which loadConfig refuses in a public demo: the routes
+      // are registered here so that their refusal of the visitor is tested too.
+      const server = await demoServer(VISITORS_ONLY, { config: { gitHttp: true, mcpOAuth: true } });
+      const { app } = server;
+      const { cookie } = await visit(app);
+      const answers = new Map<string, { status: number; code: string | undefined }>();
+      for (const route of EVERY_ROUTE) {
+        if (route.role === "public" || !of(route)) continue;
+        const isTemplate = route.name === "importTemplate";
+        const response = await app.inject({
+          method: route.method as "GET",
+          url: pathOf(route.path) + (isTemplate ? "?format=xlsx&locale=de" : ""),
+          headers: { cookie },
+        });
+        if (isTemplate) {
+          expect(response.statusCode).toBe(200);
+          expect(response.headers["content-type"]).toContain(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          );
+          expect([...response.rawPayload.subarray(0, 4)]).toEqual([80, 75, 3, 4]);
+        }
+        const body = ApiError.safeParse(jsonOf(response.body));
+        answers.set(route.name, {
+          status: response.statusCode,
+          code: body.success ? body.data.code : undefined,
+        });
       }
-      const body = ApiError.safeParse(jsonOf(response.body));
-      answers.set(route.name, {
-        status: response.statusCode,
-        code: body.success ? body.data.code : undefined,
+      return { app, answers };
+    }
+    const isRead = ({ name }: { readonly name: string }) => VISITOR_READS.includes(name);
+
+    test("the visitor reads every view route", async () => {
+      const { answers } = await answersOf(isRead);
+      const read = [...answers].filter(([, { status }]) => ![401, 403, 429].includes(status));
+      expect(read.map(([name]) => name).sort()).toEqual(VISITOR_READS);
+      // The views themselves answer: the model, its findings, the files and the refs.
+      for (const name of [
+        ...["identitySession", "session", "refs", "model", "diagnostics"],
+        ...["workspace", "file", "listProposals", "importTemplate"],
+      ]) {
+        expect(answers.get(name), name).toEqual({ status: 200, code: undefined });
+      }
+    });
+
+    test("and is refused on every write, token, admin, interview, MCP and git route", async () => {
+      const { app, answers } = await answersOf((route) => !isRead(route));
+      // The web app's assets are served only with a built app; they are public either way.
+      const unserved = EVERY_ROUTE.filter(
+        (route) =>
+          route.role !== "public" &&
+          !app.hasRoute({ method: route.method as "GET", url: route.path }),
+      ).map((route) => route.name);
+      expect(unserved).toEqual([]);
+
+      // 403 from access control; git takes no cookie at all (401, HTTP Basic), and the routes of the
+      // knowledge container only its credential (401 with a code of their own, ADR-0053).
+      expect(answers.size).toBeGreaterThan(80);
+      for (const [name, answer] of answers) {
+        const route = EVERY_ROUTE.find((candidate) => candidate.name === name);
+        expect(answer, name).toEqual(
+          route?.transport === "git"
+            ? { status: 401, code: "unauthenticated" }
+            : route?.path.startsWith(KNOWLEDGE_JOBS_PREFIX)
+              ? { status: 401, code: undefined }
+              : { status: 403, code: "forbidden" },
+        );
+      }
+      for (const name of [
+        ...["mcp", "createApiToken", "listApiTokens", "updateUserPreferences"],
+        ...["createComment", "stageUpload", "loadDemo", "listAuditEvents"],
+      ]) {
+        expect(answers.get(name)?.status, name).toBe(403);
+      }
+      // Nothing was written: no token, no comment, no ref beside the demo's.
+      expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toMatchObject({
+        kind: "demo",
       });
-    }
-
-    const read = [...answers].filter(([, answer]) => ![401, 403, 429].includes(answer.status));
-    expect(read.map(([name]) => name).sort()).toEqual(VISITOR_READS);
-    // The views themselves answer: the model, its findings, the files and the refs.
-    for (const name of ["identitySession", "session", "refs", "model", "diagnostics"]) {
-      expect(answers.get(name), name).toEqual({ status: 200, code: undefined });
-    }
-    for (const name of ["workspace", "file", "listProposals", "importTemplate"]) {
-      expect(answers.get(name), name).toEqual({ status: 200, code: undefined });
-    }
-
-    // Everything else: 403 from access control; git takes no cookie at all (401, HTTP Basic), and the
-    // routes of the knowledge container only its credential (401 with a code of their own, ADR-0053).
-    const refused = [...answers].filter(([name]) => !VISITOR_READS.includes(name));
-    expect(refused.length).toBeGreaterThan(80);
-    for (const [name, answer] of refused) {
-      const route = EVERY_ROUTE.find((candidate) => candidate.name === name);
-      expect(answer, name).toEqual(
-        route?.transport === "git"
-          ? { status: 401, code: "unauthenticated" }
-          : route?.path.startsWith(KNOWLEDGE_JOBS_PREFIX)
-            ? { status: 401, code: undefined }
-            : { status: 403, code: "forbidden" },
-      );
-    }
-    for (const name of ["mcp", "createApiToken", "listApiTokens", "updateUserPreferences"]) {
-      expect(answers.get(name)?.status, name).toBe(403);
-    }
-    for (const name of ["createComment", "stageUpload", "loadDemo", "listAuditEvents"]) {
-      expect(answers.get(name)?.status, name).toBe(403);
-    }
-    // Nothing was written: no token, no comment, no ref beside the demo's.
-    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toMatchObject({
-      kind: "demo",
     });
   });
 

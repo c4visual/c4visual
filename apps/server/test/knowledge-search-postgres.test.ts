@@ -3,13 +3,12 @@
 import { randomBytes } from "node:crypto";
 import { KNOWLEDGE_QUERY_LENGTH_MAX } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
-import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { KnowledgeSearch } from "../src/search/knowledge-search.ts";
 import { PASSAGE_FORMAT, PassageIndex } from "../src/search/passage-index.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_test_${randomBytes(6).toString("hex")}`;
@@ -17,10 +16,7 @@ let connection: DatabaseConnection | undefined;
 
 beforeAll(async () => {
   if (!adminUrl) return;
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  await client.query(`create database ${name}`);
-  await client.end();
+  await createOwnedPostgresDatabase(adminUrl, name);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   connection = connectDatabase(url.toString());

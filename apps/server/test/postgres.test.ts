@@ -40,7 +40,7 @@ import * as pictureFiles from "./fixtures/pictures.ts";
 import { createBareRepository, unflushed, writeCommits } from "./git-seed.ts";
 import { FAST_SCRYPT, login, testConfig } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 import { awaitedLater, eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
@@ -57,19 +57,9 @@ function databaseUrl(): string {
   return url.toString();
 }
 
-async function admin(statement: string): Promise<void> {
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
-}
-
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   connection = connectDatabase(databaseUrl());
   await migrateDatabase(connection.db);
 });

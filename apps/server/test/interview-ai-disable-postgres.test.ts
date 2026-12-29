@@ -25,6 +25,7 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { registerAiSettingsRoutes } from "../src/routes/ai-settings.ts";
+import { createOwnedPostgresDatabase } from "./owned-postgres.ts";
 import { eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
@@ -78,7 +79,7 @@ async function capture<T>(pending: PromiseLike<T>) {
 }
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   created = true;
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;

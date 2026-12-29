@@ -2,7 +2,6 @@
 // unless C4V_TEST_DATABASE_URL points at a server (see postgres.test.ts).
 import { randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Principal } from "../src/auth/permissions.ts";
 import { connectDatabase, type Database, type DatabaseConnection } from "../src/db/client.ts";
@@ -17,7 +16,7 @@ import { KnowledgeEntrance, pageKey } from "../src/knowledge/entrance.ts";
 import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { batch, page } from "./knowledge-world.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_test_${randomBytes(6).toString("hex")}`;
@@ -26,10 +25,7 @@ let world: Awaited<ReturnType<typeof seeded>> | undefined;
 
 beforeAll(async () => {
   if (!adminUrl) return;
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  await client.query(`create database ${name}`);
-  await client.end();
+  await createOwnedPostgresDatabase(adminUrl, name);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   connection = connectDatabase(url.toString());
