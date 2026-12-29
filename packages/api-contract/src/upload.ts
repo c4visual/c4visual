@@ -1,3 +1,4 @@
+import { DOCUMENT_PROBLEMS } from "@c4visual/model";
 import { z } from "zod";
 import { FILE_CHANGES_MAX } from "./changes";
 import { DiagnosticSchema, ModelDiffSchema } from "./payloads";
@@ -21,7 +22,7 @@ import { ReviewAddedElements } from "./review-additions";
 
 /**
  * One uploaded file: workspace path and UTF-8 text. A client that cannot read a document's file as UTF-8 sends `content`
- * as `"\\ud800"`, a lone surrogate, which no UTF-8 text holds: the server then leaves that document out and lists it as
+ * as `"\ud800"`, a lone surrogate, which no UTF-8 text holds: the server then leaves that document out and lists it as
  * `encoding` (`skippedDocuments`). Any other file with such a text refuses the upload (`not-utf8`).
  */
 export const UploadFile = z.strictObject({
@@ -159,7 +160,7 @@ export const UploadDelta = z.object({
 export type UploadDelta = z.infer<typeof UploadDelta>;
 
 /** Why an upload leaves a document's text out: not UTF-8, above 1 MiB, or a refused name. */
-export const SKIPPED_DOCUMENT_REASONS = ["encoding", "size", "name"] as const;
+export const SKIPPED_DOCUMENT_REASONS = DOCUMENT_PROBLEMS;
 
 export const SkippedDocumentReason = z.enum(SKIPPED_DOCUMENT_REASONS);
 

@@ -412,6 +412,29 @@ describe("pictures", () => {
     expect(/^!\[(.*)]\(/.exec(markdown)?.[1]).toBe(expected);
   });
 
+  test.each([
+    ["PNG", png(1), true],
+    ["JPEG", new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]), true],
+    ["WebP", new TextEncoder().encode("RIFF1234WEBPVP8 "), true],
+    ["a sound, which is a RIFF file too", new TextEncoder().encode("RIFF1234WAVEfmt "), false],
+    ["a GIF", new TextEncoder().encode("GIF89a"), false],
+  ])("told by its first bytes: %s", (_, data, isTaken) => {
+    const text = read({
+      body: p(r("x") + drawing("a")),
+      links,
+      parts: { "word/media/a.png": data },
+    });
+    expect(text.pictures).toHaveLength(isTaken ? 1 : 0);
+    expect(lost(text)).toEqual(isTaken ? {} : { picture_type: 1 });
+  });
+
+  test("an empty picture is a broken one", () => {
+    const empty = { "word/media/a.png": new Uint8Array() };
+    expect(lostOf({ body: p(r("x") + drawing("a")), links, parts: empty })).toEqual({
+      picture_broken: 1,
+    });
+  });
+
   test("what cannot be shown is counted", () => {
     const linked = '<w:r><w:drawing><pic:pic><a:blip r:link="fremd"/></pic:pic></w:drawing></w:r>';
     const body = p(
@@ -504,6 +527,42 @@ describe("what is left out", () => {
       "oben\n\nEin Ende\n",
     );
     expect(lostOf({ body: p("oben") + p("Ende", joined) })).toEqual({ tracked_change: 1 });
+  });
+
+  test("what a left out row or table of contents holds is not missed a second time", () => {
+    const inside = p(
+      `<w:ins>${r("neu")}</w:ins><w:r><w:commentReference w:id="0"/></w:r>${r("x", "<w:strike/>")}${drawing("a")}`,
+      "<w:rPr><w:ins/></w:rPr><w:pPrChange/>",
+    );
+    const links = { a: ["image", "media/a.png"] } as const;
+    const parts = { "word/media/a.png": png(1) };
+    const taken: string[] = [];
+    const readAll = (body: string, limits = TEST_LIMITS) =>
+      readWordFile(wordFileOf({ body: p("Text") + body, links, parts }), limits, (_, part) => {
+        taken.push(part);
+        return { address: "bild" };
+      });
+    const row = (property: string) =>
+      tbl(
+        `<w:tr><w:trPr>${property}</w:trPr>${tc(inside)}${tc(tbl(tr(tc(inside), tc(inside))))}</w:tr>`,
+      );
+    const contents = `<w:sdt><w:sdtPr><w:docPartGallery w:val="Table of Contents"/></w:sdtPr><w:sdtContent>${inside}</w:sdtContent></w:sdt>`;
+    for (const [body, kind] of [
+      [row("<w:del/>"), "tracked_change"],
+      [row("<w:hidden/>"), "hidden_text"],
+      [contents, "table_of_contents"],
+    ] as const) {
+      const text = readAll(body);
+      expect(text).toEqual({ markdown: "Text\n", pictures: [], lost: [{ kind, count: 1 }] });
+      // Nor does it count towards the length of the text.
+      const long = body.replaceAll("neu", "x".repeat(600));
+      expect(readAll(long, { ...TEST_LIMITS, maxTextBytes: 500 }).markdown).toBe("Text\n");
+    }
+    expect(taken).toEqual([]);
+    // What stands behind them counts again.
+    const behind = readAll(row("<w:del/>") + contents + inside);
+    expect(behind.lost).toContainEqual({ kind: "comment", count: 1 });
+    expect(taken).toEqual(["word/media/a.png"]);
   });
 
   test("a sentence that was moved stands in its new place only", () => {

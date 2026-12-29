@@ -4,12 +4,12 @@
 
 import {
   type AddDocument,
-  CATALOG_DOCUMENT_KINDS,
-  DEPARTMENT_DOCUMENT_KINDS,
   DOCUMENT_FIELDS,
   type DocumentKey,
   type DocumentKind,
   type DocumentTarget,
+  documentFolder,
+  documentKindsAt,
   type EditFailure,
   isDocumentPath,
   isPortableWorkspacePath,
@@ -22,7 +22,7 @@ import type { AstNode } from "langium";
 import * as ast from "../../generated/ast.js";
 import type { LinkedWorkspace } from "../../link.js";
 import { resolveRelativePath } from "../../model-builder.js";
-import { compareStrings, isIdentifier } from "../../names.js";
+import { compareStrings, enclosingDepartment, isIdentifier } from "../../names.js";
 import { describesPosition } from "../../reference-positions.js";
 import {
   childrenOf,
@@ -251,14 +251,14 @@ function departmentOf(node: AstNode): string | undefined {
 }
 
 function fitsPlace(kind: DocumentKind, department: string | undefined): boolean {
-  const kinds: readonly DocumentKind[] =
-    department === undefined ? CATALOG_DOCUMENT_KINDS : DEPARTMENT_DOCUMENT_KINDS;
-  return kinds.includes(kind);
+  return documentKindsAt(department).includes(kind);
 }
 
 /** Whether `file` may be the text of a document there (C4V-DOC-001: `.md`, below its own folder). */
 function isOwnText(file: string, department: string | undefined): boolean {
-  const folder = department === undefined ? "catalog/" : `departments/${department}/`;
+  const folder = documentFolder(
+    department === undefined ? {} : { department: `org:${department}` },
+  );
   return (
     isSafeWorkspacePath(file) &&
     isPortableWorkspacePath(file) &&
@@ -395,7 +395,9 @@ function describesText(
   // A process of another department, a `local` element, a step of a system: `describes` relates none of them.
   const accepted =
     department === undefined
-      ? step === undefined && isCatalogFile(match.file) && !isLocal(match.node)
+      ? step === undefined &&
+        isCatalogFile(match.file) &&
+        enclosingDepartment(match.node) === undefined
       : ast.isProcess(match.node) && match.node.$container.name === department;
   if (!accepted) return editFailure("wrong_kind", { element: target });
   const type = isInterface ? "Interface" : "DescribedElement";
@@ -406,13 +408,6 @@ function describesText(
     return editFailure("not_found", { element: target, step });
   }
   return `describes ${text} step ${stringLiteral(step)}`;
-}
-
-/** `true` inside a department block: a catalog document describes nothing there. */
-function isLocal(node: AstNode): boolean {
-  let current: AstNode | undefined = node;
-  while (current !== undefined && !ast.isDepartment(current)) current = current.$container;
-  return current !== undefined;
 }
 
 function describesEdits(

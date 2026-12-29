@@ -8,11 +8,14 @@ import type { ModelDocument } from "./types/document";
 // their names and content ids as a list of its own, never their texts.
 
 /**
- * Why a document's text cannot be read: it is not UTF-8 (`encoding`), it is larger than
- * {@link MAX_DOCUMENT_BYTES} (`size`), or its path is one the server refuses to write (`name`:
- * unsafe, impossible to check out on Windows, or a case twin of another document).
+ * What is wrong with a document's text file: it is not UTF-8 (`encoding`) or larger than
+ * {@link MAX_DOCUMENT_BYTES} (`size`), so its text cannot be read; or its path is one the server refuses to
+ * write (`name`: unsafe, impossible to check out on Windows, or a case twin of another document), and the text
+ * is read all the same.
  */
-export type DocumentProblem = "encoding" | "size" | "name";
+export const DOCUMENT_PROBLEMS = ["encoding", "size", "name"] as const;
+
+export type DocumentProblem = (typeof DOCUMENT_PROBLEMS)[number];
 
 /** One Markdown file of a workspace, as the compile gets it. */
 export interface DocumentFile {
@@ -20,12 +23,27 @@ export interface DocumentFile {
   readonly path: string;
   /** The content id ({@link contentIdOf}); `null` for a text that is not UTF-8 or too large. */
   readonly id: string | null;
-  /** Set when the text cannot be read; the model and all other files are read as usual. */
+  /**
+   * What is wrong with the file; the model and all other files are read as usual. Whether the text can be read is
+   * told by `id`: with `name` alone it can.
+   */
   readonly unreadable?: DocumentProblem;
 }
 
 /** The Markdown files of a workspace, sorted by path, each once ({@link documentList}). */
 export type DocumentList = readonly DocumentFile[];
+
+/** Whether two lists name the same files with the same texts and the same problems, so that a compile sees no difference. */
+export function sameDocumentList(a: DocumentList, b: DocumentList): boolean {
+  if (a === b) return true;
+  return (
+    a.length === b.length &&
+    a.every(({ path, id, unreadable }, index) => {
+      const other = b[index];
+      return path === other?.path && id === other.id && unreadable === other.unreadable;
+    })
+  );
+}
 
 /** The largest text of a document, in UTF-8 bytes as it is stored: 1 MiB (spec §3). */
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
@@ -68,8 +86,8 @@ export function documentFolder(document: Pick<ModelDocument, "department">): str
 
 /**
  * The model with the content id of each document's text (`ModelDocument.content`), looked up in the
- * Markdown files of the workspace: only a file below the document's own folder counts, and one that
- * cannot be read has none. The same model when no document has one.
+ * Markdown files of the workspace: only a file below the document's own folder counts, and one whose text
+ * cannot be read has none (one with a refused name alone has its own). The same model when no document has one.
  */
 export function withDocumentContents(model: CompanyModel, files: DocumentList): CompanyModel {
   let ids: Map<string, string | null> | undefined;

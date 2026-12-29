@@ -193,6 +193,37 @@ describe("affectedDocuments", () => {
     });
   });
 
+  describe("renames as the comparison follows them", () => {
+    const named = (id: string, name: string) =>
+      b.process(id, { name, department: "einkauf", steps: [{ id: "s", name: `Schritt ${name}` }] });
+    const about = (id: string, process: string) =>
+      instruction(id, "s", { describes: [{ target: `process:${process}`, step: "s" }] });
+    const of = (...elements: ModelElement[]) => version(elements, {});
+
+    test("a chain: the key one process gave up is another's now", () => {
+      const before = of(named("x", "X"), named("b", "B"), about("dx", "x"), about("db", "b"));
+      const after = of(named("a", "X"), named("x", "B"), about("dx", "a"), about("db", "x"));
+      const renamedKeys = { "process:x": "process:a", "process:b": "process:x" } as const;
+      expect(compare(before, after, { renamedKeys })).toEqual({ documents: [], processes: [] });
+    });
+
+    test("a key that a new process took after the rename", () => {
+      const before = of(named("a", "A"), about("d", "a"));
+      const after = of(named("b", "A"), named("a", "Neu"), about("d", "b"));
+      const found = compare(before, after, { renamedKeys: { "process:a": "process:b" } });
+      expect(found.documents).toEqual([]);
+      expect(found.processes).toMatchObject([{ process: "process:a", change: "added" }]);
+    });
+
+    test("a target that was there before is no rename", () => {
+      const before = of(named("a", "A"), named("b", "B"), about("d", "a"));
+      const after = of(named("b", "B"), about("d", "b"));
+      const found = compare(before, after, { renamedKeys: { "process:a": "process:b" } });
+      expect(reasonsOf(found)).toEqual({ "document:einkauf.d": ["facts"] });
+      expect(found.processes).toEqual([]);
+    });
+  });
+
   test("a drawing that was only moved, and another order of the steps, touch nothing", () => {
     const documents = [instruction("a", "bestellen"), instruction("b")];
     const [first, second] = p2p().steps;

@@ -83,14 +83,46 @@ export function documentFacts(
       ];
       return [{ target: element.key, parts: [{ facts }] }];
     }
-    const sequence = Object.hasOwn(sequences, element.key) ? sequences[element.key] : undefined;
-    const parts = stepParts(model, element, sequence);
+    const parts = stepParts(model, element, sequenceOf(sequences, element));
     const { step } = target;
     return step === undefined
       ? [{ target: element.key, parts }]
       : [{ target: element.key, step, parts: parts.filter((part) => part.step === step) }];
   });
 }
+
+/**
+ * What a step of a process is called, declared or only drawn: its own name, else the drawing's, else its id.
+ * `undefined` for one the process does not have.
+ */
+export function stepNameOf(
+  model: CompanyModel,
+  sequences: StepSequences,
+  process: Process,
+  step: string,
+): string | undefined {
+  const part = stepParts(model, process, sequenceOf(sequences, process)).find(
+    (one) => one.step === step,
+  );
+  return part && ownName(part);
+}
+
+/** The roles that perform a step `document` describes, or one of the steps of a process it describes as a whole. */
+export function documentPerformers(
+  model: CompanyModel,
+  sequences: StepSequences,
+  document: Pick<ModelDocument, "department" | "describes">,
+): ReadonlySet<ElementKey> {
+  const facts = documentFacts(model, sequences, document).flatMap(({ parts }) =>
+    parts.flatMap((part) => part.facts),
+  );
+  return new Set(
+    facts.flatMap(({ fact, key }) => (fact === "performer" && key !== undefined ? [key] : [])),
+  );
+}
+
+const sequenceOf = (sequences: StepSequences, { key }: Process): StepSequence | undefined =>
+  Object.hasOwn(sequences, key) ? sequences[key] : undefined;
 
 /** The steps of a process, declared or drawn, with their facts, by step id. */
 function stepParts(
@@ -214,8 +246,7 @@ export function documentChanges(
     }
     const element = model.elements[target];
     if (before.step === undefined || element?.kind !== "process") return [];
-    const sequence = Object.hasOwn(sequences, element.key) ? sequences[element.key] : undefined;
-    const steps = stepParts(model, element, sequence);
+    const steps = stepParts(model, element, sequenceOf(sequences, element));
     const parts = before.parts
       .filter((part) => steps.every(({ step: id }) => id !== part.step))
       .map(gonePart);

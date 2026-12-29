@@ -12,7 +12,7 @@ import {
   type WordLost,
 } from "@c4visual/api-contract";
 import { WordFileError, wordReadLimits } from "@c4visual/import";
-import { picturesOf, replacePictures } from "@c4visual/model";
+import { MAX_DOCUMENT_BYTES, picturesOf, replacePictures } from "@c4visual/model";
 import { and, asc, desc, eq, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { Principal } from "../auth/permissions.ts";
 import type { PicturesConfig, UploadConfig } from "../config.ts";
@@ -33,9 +33,6 @@ export const WORD_IMPORT_PRUNE_INTERVAL_MS = HOUR_MS / 2;
 
 /** An hour less than promised, so that the next prune is still within the promise. */
 const LIFETIME_MS = (WORD_IMPORT_LIMITS.hours - 1) * HOUR_MS;
-
-/** The longest text of one document (ADR-0049 §5). */
-const MAX_TEXT_BYTES = 1024 * 1024;
 
 type Person = Pick<Principal, "userId">;
 
@@ -455,7 +452,7 @@ export class WordImportService {
         wordReadLimits({
           maxBytes: uploads.maxBytes,
           maxPictureBytes: pictureLimits.maxBytes,
-          maxTextBytes: MAX_TEXT_BYTES,
+          maxTextBytes: MAX_DOCUMENT_BYTES,
         }),
       );
     } catch (error) {

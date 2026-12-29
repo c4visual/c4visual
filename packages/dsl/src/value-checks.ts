@@ -14,8 +14,7 @@
 
 import {
   ASSET_KINDS,
-  CATALOG_DOCUMENT_KINDS,
-  DEPARTMENT_DOCUMENT_KINDS,
+  documentKindsAt,
   FIELD_TYPES,
   HISTORY_ROLES,
   ISA_LEVELS,
@@ -169,9 +168,7 @@ export function closedValueSet(node: AstNode): ClosedValueSet | undefined {
     return { keyword: "kind", values: TABLE_KINDS };
   }
   if (ast.isKindStatement(node) && ast.isDocument(node.$container)) {
-    const values =
-      enclosingDepartment(node) === undefined ? CATALOG_DOCUMENT_KINDS : DEPARTMENT_DOCUMENT_KINDS;
-    return { keyword: "kind", values };
+    return { keyword: "kind", values: documentKindsAt(enclosingDepartment(node)?.name) };
   }
   if (ast.isCategoryStatement(node) && ast.isProcess(node.$container)) {
     return { keyword: "category", values: PROCESS_CATEGORIES };

@@ -14,7 +14,7 @@ import {
   type DocumentKey,
   departmentUsage,
   describedTarget,
-  documentFacts,
+  documentPerformers,
   documentsByElement,
   type ElementKey,
   elementsOfKind,
@@ -275,13 +275,7 @@ export function documentsAbout(
 ): DocumentKey[] {
   if (element.kind === "role") {
     return elementsOfKind(model, "document")
-      .filter((document) =>
-        documentFacts(model, stepSequences, document).some(({ parts }) =>
-          parts.some(({ facts }) =>
-            facts.some(({ fact: kind, key }) => kind === "performer" && key === element.key),
-          ),
-        ),
-      )
+      .filter((document) => documentPerformers(model, stepSequences, document).has(element.key))
       .map(({ key }) => key);
   }
   const about: ElementKey[] = [element.key];

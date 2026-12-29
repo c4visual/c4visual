@@ -299,6 +299,23 @@ function documentEntries<T extends ListedEntry>(listing: readonly T[]): T[] {
   return [...byPath.values()].sort((a, b) => comparePaths(a.path, b.path));
 }
 
+/** `items` in their order, in batches of at most `DOCUMENT_BATCH_BYTES`; a larger one stands alone. */
+function* batchesBySize<T>(items: Iterable<T>, sizeOf: (item: T) => number): Generator<T[]> {
+  let batch: T[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    const size = sizeOf(item);
+    if (batch.length > 0 && bytes + size > DOCUMENT_BATCH_BYTES) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(item);
+    bytes += size;
+  }
+  if (batch.length > 0) yield batch;
+}
+
 function textOrNull(content: Buffer, path: string): string | null {
   try {
     return decodeText(content, path);
@@ -616,40 +633,27 @@ export class GitWorkspace {
     const commit = await this.resolveOrThrow(rev);
     const entries = documentEntries(parseTreeListing(await this.listTreeOf(commit)));
     const sizes = await this.blobSizes(entries.map(({ oid }) => oid));
-    let batch: typeof entries = [];
-    let bytes = 0;
-    const read = async () => {
-      const wanted = new Set(
-        batch
-          .filter(({ oid }) => (sizes.get(oid) ?? 0) <= MAX_DOCUMENT_FILE_BYTES)
-          .map(({ oid }) => oid),
-      );
-      const objects =
-        wanted.size === 0
-          ? new Map()
-          : parseCatFileBatch(
-              (await this.git(["cat-file", "--batch"], { input: `${[...wanted].join("\n")}\n` }))
-                .stdout,
-            );
-      return batch.map(({ path, oid }) => {
+    const isReadable = (oid: string) => (sizes.get(oid) ?? 0) <= MAX_DOCUMENT_FILE_BYTES;
+    // A file that is too large is not read, so it takes no room in its batch.
+    const sizeOf = ({ oid }: ListedEntry) => (isReadable(oid) ? (sizes.get(oid) ?? 0) : 0);
+    for (const batch of batchesBySize(entries, sizeOf)) {
+      const wanted = new Set(batch.map(({ oid }) => oid).filter(isReadable));
+      const objects = await this.readDocumentBlobs(wanted);
+      for (const { path, oid } of batch) {
         const object = objects.get(oid);
         if (object === undefined && wanted.has(oid))
           throw this.corrupt(`missing blob ${oid} for ${path}`);
         const text = object === undefined ? null : textOrNull(object.content, path);
-        return { path, text: text === null || isLargeDocument(text) ? null : text };
-      });
-    };
-    for (const entry of entries) {
-      const size = Math.min(sizes.get(entry.oid) ?? 0, MAX_DOCUMENT_FILE_BYTES);
-      if (bytes + size > DOCUMENT_BATCH_BYTES) {
-        yield* await read();
-        batch = [];
-        bytes = 0;
+        yield { path, text: text === null || isLargeDocument(text) ? null : text };
       }
-      batch.push(entry);
-      bytes += size;
     }
-    yield* await read();
+  }
+
+  /** The blobs `oids`, from one `cat-file --batch`, without a place in the memory of objects. */
+  private async readDocumentBlobs(oids: ReadonlySet<string>): Promise<Map<string, GitObject>> {
+    if (oids.size === 0) return new Map();
+    const input = `${[...oids].join("\n")}\n`;
+    return parseCatFileBatch((await this.git(["cat-file", "--batch"], { input })).stdout);
   }
 
   /**
@@ -738,29 +742,17 @@ export class GitWorkspace {
       this.remembered.set(`document\0${id}`, description, id.length);
     };
     const sizes = await this.blobSizes(unknown);
-    let batch: string[] = [];
-    let bytes = 0;
-    const read = async () => {
-      if (batch.length === 0) return;
-      const result = await this.git(["cat-file", "--batch"], { input: `${batch.join("\n")}\n` });
-      for (const [id, object] of parseCatFileBatch(result.stdout)) {
-        keep(id, describeDocument(object.content, contentId, id));
-      }
-      batch = [];
-      bytes = 0;
-    };
+    const readable: string[] = [];
     for (const id of unknown) {
       const size = sizes.get(id);
       if (size === undefined) continue;
-      if (size > MAX_DOCUMENT_FILE_BYTES) {
-        keep(id, LARGE_DOCUMENT);
-        continue;
-      }
-      if (bytes + size > DOCUMENT_BATCH_BYTES) await read();
-      batch.push(id);
-      bytes += size;
+      if (size > MAX_DOCUMENT_FILE_BYTES) keep(id, LARGE_DOCUMENT);
+      else readable.push(id);
     }
-    await read();
+    for (const batch of batchesBySize(readable, (id) => sizes.get(id) ?? 0)) {
+      for (const [id, object] of await this.readDocumentBlobs(new Set(batch)))
+        keep(id, describeDocument(object.content, contentId, id));
+    }
     return described;
   }
 
@@ -907,13 +899,7 @@ export class GitWorkspace {
     const ids = [...new Set(oids)].map((oid) => assertObjectId(oid, "blob"));
     const texts = new Map<string, string | null>();
     for (const [oid, object] of await this.readObjects(ids)) {
-      if (object.type !== "blob") continue;
-      try {
-        texts.set(oid, decodeText(object.content, oid));
-      } catch (error) {
-        if (!(error instanceof WorkspaceError && error.code === "invalid-encoding")) throw error;
-        texts.set(oid, null);
-      }
+      if (object.type === "blob") texts.set(oid, textOrNull(object.content, oid));
     }
     return texts;
   }

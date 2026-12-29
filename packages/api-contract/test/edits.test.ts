@@ -1043,6 +1043,7 @@ describe("EditOperationSchema", () => {
       for (const file of [
         "departments/it/it.c4v",
         "catalog/systems.bpmn",
+        "catalog/anleitung.md",
         "catalog/../systems.c4v",
         "/catalog/systems.c4v",
         "",

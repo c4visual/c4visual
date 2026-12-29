@@ -323,7 +323,7 @@ class BodyReader {
     else if (name === "mc:Choice" || name === "mc:Fallback") this.alternative(name, attrs);
     else if (this.drawing !== undefined) this.openInDrawing(this.drawing, name, attrs);
     else if (BEFORE_CHANGE.has(name)) {
-      this.lost.add("tracked_change");
+      this.miss("tracked_change");
       this.skip();
     } else if (this.properties !== undefined) {
       this.properties.depth++;
@@ -347,8 +347,7 @@ class BodyReader {
     }
     if (name === "mc:AlternateContent") {
       const alternative = this.alternatives.pop();
-      if (alternative?.skipped === true && !alternative.chosen && !this.leftOut())
-        this.lost.add("shape");
+      if (alternative?.skipped === true && !alternative.chosen) this.miss("shape");
       return;
     }
     if (name === "mc:Choice" || name === "mc:Fallback") return;
@@ -430,8 +429,13 @@ class BodyReader {
 
   private leaveOut(kind: WordLostKind): void {
     // What a table of contents or a file name leaves out is not missed a second time.
-    if (!this.leftOut()) this.lost.add(kind);
+    this.miss(kind);
     this.skip();
+  }
+
+  /** Counts what is lost here, unless the place itself is left out: that is counted already. */
+  private miss(kind: WordLostKind): void {
+    if (!this.leftOut()) this.lost.add(kind);
   }
 
   /** Counted once, however many paragraphs, fields and controls a table of contents is made of. */
@@ -517,11 +521,11 @@ class BodyReader {
         return;
       case "w:ins":
       case "w:moveTo":
-        this.lost.add("tracked_change");
+        this.miss("tracked_change");
         return;
       case "w:del":
       case "w:moveFrom":
-        if (!this.leftOut()) this.lost.add("tracked_change");
+        this.miss("tracked_change");
         this.skip({
           // A field may end in a text that was deleted.
           open: (inside, attributes) => {
@@ -540,10 +544,10 @@ class BodyReader {
         return;
       case "w:footnoteReference":
       case "w:endnoteReference":
-        if (!this.leftOut()) this.lost.add("footnote");
+        this.miss("footnote");
         return;
       case "w:commentReference":
-        this.lost.add("comment");
+        this.miss("comment");
         return;
       case "m:oMath":
       case "m:oMathPara":
@@ -618,9 +622,9 @@ class BodyReader {
       const style = wordAttribute(attrs(), "val");
       if (style !== undefined) paragraph.style = style;
     } else if (name === "w:del" || name === "w:moveFrom") {
-      this.lost.add("tracked_change");
+      this.miss("tracked_change");
       paragraph.joined = true;
-    } else if (name === "w:ins" || name === "w:moveTo") this.lost.add("tracked_change");
+    } else if (name === "w:ins" || name === "w:moveTo") this.miss("tracked_change");
     else if (name === "w:headerReference" || name === "w:footerReference") {
       const id = attrs()["r:id"];
       if (id !== undefined) this.margins.add(id);
@@ -631,12 +635,12 @@ class BodyReader {
     const table = this.tables.at(-1);
     if (table?.row === undefined) return;
     if (name === "w:del") {
+      this.miss("tracked_change");
       table.rowLeftOut = "deleted";
-      this.lost.add("tracked_change");
-    } else if (name === "w:ins") this.lost.add("tracked_change");
+    } else if (name === "w:ins") this.miss("tracked_change");
     else if (name === "w:hidden" && onOff(attrs())) {
+      this.miss("hidden_text");
       table.rowLeftOut ??= "hidden";
-      this.lost.add("hidden_text");
     } else if (name === "w:gridBefore")
       addCells(
         table.row,
@@ -644,10 +648,15 @@ class BodyReader {
       );
   }
 
-  /** Whether the place being read belongs to a field whose result is left out, or to its instruction. */
+  /**
+   * Whether the place being read belongs to a field whose result is left out, or to its instruction, to a content control
+   * that is left out, or to a deleted or hidden row.
+   */
   private leftOut(): boolean {
     return (
-      this.controlsLeftOut > 0 || this.fields.some(({ result, leftOut }) => leftOut || !result)
+      this.controlsLeftOut > 0 ||
+      this.fields.some(({ result, leftOut }) => leftOut || !result) ||
+      this.tables.some(({ rowLeftOut }) => rowLeftOut !== undefined)
     );
   }
 
@@ -736,7 +745,7 @@ class BodyReader {
   private addSymbol(font: string, code: number): void {
     const symbol = SYMBOLS[font.toLowerCase()]?.[code & 0xff];
     if (symbol !== undefined) this.addText(symbol, true);
-    else if (!this.leftOut()) this.lost.add("symbol");
+    else this.miss("symbol");
   }
 
   private endParagraph(): void {
@@ -888,7 +897,7 @@ class BodyReader {
     const anchor = wordAttribute(attributes, "anchor");
     const target = id === undefined ? undefined : this.context.link(id);
     const address = target === undefined ? undefined : linkAddress(withPlace(target, anchor));
-    if (address === undefined && !this.leftOut()) this.lost.add("link");
+    if (address === undefined) this.miss("link");
     return address;
   }
 
@@ -947,7 +956,7 @@ class BodyReader {
         if (name === "o:OLEObject" && /^Equation\./i.test(attrs().ProgID ?? "")) kind = "equation";
       },
       end: () => {
-        if (!this.leftOut()) this.lost.add(kind);
+        this.miss(kind);
       },
     });
   }
@@ -977,7 +986,7 @@ class BodyReader {
         return;
       case "a:hlinkClick":
         // The link of a picture.
-        this.lost.addAt("link", drawing);
+        if (!this.leftOut()) this.lost.addAt("link", drawing);
         return;
       case "wp:docPr":
         drawing.alternative = attrs().descr ?? "";
@@ -1163,6 +1172,7 @@ class BodyReader {
     if (table?.row === undefined) return;
     if (table.rowLeftOut === undefined && table.row.length > 0) table.rows.push(table.row);
     table.row = undefined;
+    table.rowLeftOut = undefined;
   }
 
   private endTable(): void {

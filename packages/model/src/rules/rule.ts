@@ -1,6 +1,7 @@
 import type { ProcessRuleContext } from "../analysis/journey";
 import type { Diagnostic, DiagnosticCode, DiagnosticParams, Severity } from "../diagnostic";
 import type { DocumentList } from "../document-files";
+import type { ElementKey } from "../keys";
 import type { CompanyModel, ModelElement } from "../model";
 import { selectionOf } from "../source";
 
@@ -16,6 +17,11 @@ export interface RuleContext extends ProcessRuleContext {
    * says that one is missing or that nobody names it.
    */
   readonly documents?: DocumentList;
+  /**
+   * The documents that may have lost a statement to a syntax error (`file x.md` without quotes): the syntax error
+   * is the finding, so no rule says that such a document has no text, or that nobody names a text of its folder.
+   */
+  readonly documentsWithLostStatements?: ReadonlySet<ElementKey>;
 }
 
 export interface Rule {

@@ -1,5 +1,8 @@
-/** The UTF-8 bytes of `text`; a lone surrogate becomes U+FFFD, as every UTF-8 encoder writes it. */
-function utf8Bytes(text: string): Uint8Array {
+/**
+ * The UTF-8 bytes of `text`; a lone surrogate becomes U+FFFD, as every UTF-8 encoder writes it. Without
+ * `TextEncoder`, which the isomorphic packages have no types for.
+ */
+export function encodeUtf8(text: string): Uint8Array {
   // At most 3 bytes per UTF-16 code unit (a pair of them takes 4).
   const bytes = new Uint8Array(text.length * 3);
   let length = 0;
@@ -41,7 +44,7 @@ export function storedText(text: string): string {
   return (text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n");
 }
 
-/** The UTF-8 length of `text` in bytes, as a file with it has. */
+/** The UTF-8 length of `text` in bytes, as a file with it has; a lone surrogate counts as U+FFFD, 3 bytes. */
 export function textBytes(text: string): number {
   let bytes = 0;
   for (let i = 0; i < text.length; i++) {
@@ -126,8 +129,8 @@ function sha1Hex(message: Uint8Array): string {
  * or browser API.
  */
 export function contentIdOf(text: string): string {
-  const content = utf8Bytes(text);
-  const header = utf8Bytes(`blob ${content.length}\0`);
+  const content = encodeUtf8(text);
+  const header = encodeUtf8(`blob ${content.length}\0`);
   const blob = new Uint8Array(header.length + content.length);
   blob.set(header);
   blob.set(content, header.length);

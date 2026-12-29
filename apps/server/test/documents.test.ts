@@ -2,8 +2,14 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ScenarioConflicts, UploadPreview, WorkspaceResponse } from "@c4visual/api-contract";
-import { contentIdOf, documentFileOf, isDocumentPath, MAX_DOCUMENT_BYTES } from "@c4visual/model";
-import { FolderWorkspace, isDocumentFile } from "@c4visual/workspace";
+import {
+  contentIdOf,
+  documentFileOf,
+  isDocumentPath,
+  MAX_DOCUMENT_BYTES,
+  storedText,
+} from "@c4visual/model";
+import { FolderWorkspace, isDocumentFile, toStoredText } from "@c4visual/workspace";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { CompilePool } from "../src/model/compile-pool.ts";
@@ -548,6 +554,20 @@ test("a text of exactly the limit is stored and readable: both packages have the
   expect(await workspace.readDocuments("main", contentIdOf)).toEqual([
     { path: DOCUMENT, id: contentIdOf(content) },
   ]);
+});
+
+test("the workspace package stores a text as the model does", () => {
+  for (const text of [
+    "",
+    "a\r\nb\n",
+    "a\rb\r\n",
+    "\r\r\n",
+    "\ufeffa",
+    "\ufeff\ufeffa",
+    "a\ufeff\r\n",
+    "Übergabe 😀",
+  ])
+    expect(toStoredText(text), JSON.stringify(text)).toBe(storedText(text));
 });
 
 test("the workspace package judges a document's path as the model does", () => {

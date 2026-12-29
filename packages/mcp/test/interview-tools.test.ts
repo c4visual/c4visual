@@ -29,7 +29,6 @@ import {
   type CompanyModel,
   EDIT_OPERATION_KINDS,
   type InterviewOperation,
-  isCatalogOperationKind,
   KNOWN_DATA_FORMATS,
   KNOWN_INTERFACE_PROTOCOLS,
   KNOWN_SYSTEM_CATEGORIES,
@@ -215,11 +214,41 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // 2026-12-06). Deleting a process (`removeProcess`, ADR-0022 update 2026-12-06) is not. A
   // process's review status only as `draft` or `in_review` (ADR-0017 update 2026-12-12).
   // `linkStep` in its interview form, without a step's called process (ADR-0022 update 2026-12-23).
-  const interviewKind = (kind: string) =>
-    !isCatalogOperationKind(kind) &&
-    !["removeProcess", "archiveProcess", "restoreProcess"].includes(kind) &&
-    // The document operations follow in 0.6.2 (#562).
-    !["addDocument", "renameDocument", "setDocumentField", "removeDocument"].includes(kind);
+  // Written out: what reaches the AI is decided here, never by a new operation kind alone.
+  const INTERVIEW_KINDS: readonly string[] = [
+    "setDescription",
+    "ensureDepartment",
+    "addRole",
+    "updateRole",
+    "addUsage",
+    "removeUsage",
+    "addLocalSystem",
+    "addLocalInterface",
+    "addProcess",
+    "removeDeclaration",
+    "linkStep",
+    "setLanePerformer",
+    "removeStep",
+    "setProcessBpmn",
+    "mapLocal",
+    "promoteLocal",
+    "setMaintainedBy",
+    "setDepartmentPartOf",
+    "setDepartmentSites",
+    "setProcessCategory",
+    "setProcessCapabilities",
+    "renameProcess",
+    "addMeasure",
+    "addReport",
+    "setMeasureField",
+    "setReportField",
+    "setProcessStage",
+    "addFollowUp",
+    "removeFollowUp",
+    "declineHandOff",
+    "setProcessReviewStatus",
+  ];
+  const interviewKind = (kind: string) => INTERVIEW_KINDS.includes(kind);
   const semanticOptions = (semantic.shape.operation as typeof EditOperationSchema).options;
   expect(semanticOptions).toEqual([
     ...EditOperationSchema.options
@@ -243,9 +272,7 @@ test("the actual public definitions reuse strict shared schemas and remain separ
     "addField",
     "setElementField",
   ]);
-  expect(EDIT_OPERATION_KINDS.filter(interviewKind)).toEqual(
-    expect.arrayContaining(["addMeasure", "addReport", "setMeasureField", "setReportField"]),
-  );
+  expect(EDIT_OPERATION_KINDS.filter(interviewKind)).toEqual(INTERVIEW_KINDS);
   expect(text.shape.operation).toBe(WriteDepartmentTextSchema);
   expect(InterviewOperationSchema.options).toContain(WriteDepartmentTextSchema);
   expect(process.shape.description).toBe(ProcessDescriptionSchema);

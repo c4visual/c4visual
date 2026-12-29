@@ -1,3 +1,5 @@
+import { textBytes } from "./content-id";
+
 /**
  * The security rules for workspace-relative file paths, in one place: uploads
  * (`api-contract`, `server`), the `FileChanges` check (`api-contract`), the server's authorization
@@ -85,16 +87,6 @@ const WINDOWS_FORBIDDEN_CHARACTER = /[<>"|?*]/;
  */
 export const MAX_PATH_SEGMENT_BYTES = 255;
 
-/** The UTF-8 length of `text` in bytes (a lone surrogate counts as 3, as WTF-8 writes it). */
-function utf8Length(text: string): number {
-  let bytes = 0;
-  for (const character of text) {
-    const code = character.codePointAt(0) as number;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
-}
-
 /**
  * True for a file or folder name that every checkout can create, Windows included: at most
  * {@link MAX_PATH_SEGMENT_BYTES} UTF-8 bytes, no Windows device name
@@ -106,7 +98,7 @@ function utf8Length(text: string): number {
 export function isPortablePathSegment(segment: string): boolean {
   return (
     segment.length <= MAX_PATH_SEGMENT_BYTES &&
-    utf8Length(segment) <= MAX_PATH_SEGMENT_BYTES &&
+    textBytes(segment) <= MAX_PATH_SEGMENT_BYTES &&
     !WINDOWS_DEVICE_NAME.test(segment) &&
     !WINDOWS_FORBIDDEN_CHARACTER.test(segment) &&
     !segment.endsWith(".") &&

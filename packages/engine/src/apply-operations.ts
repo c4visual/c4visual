@@ -349,7 +349,7 @@ interface DocumentsAfter {
 function documentsAfter(
   documents: DocumentList | undefined,
   extra: ExtraChanges | undefined,
-  planned: ReadonlySet<string> = new Set(),
+  planned: ReadonlySet<string>,
 ): DocumentsAfter {
   const byPath = new Map((documents ?? []).map((file) => [file.path, file]));
   const deleted = [...planned, ...(extra?.delete ?? [])].filter((path) => byPath.delete(path));
@@ -404,7 +404,7 @@ function changeBetween(before: ReadonlyMap<string, string>, after: ReadonlyMap<s
 function fileChanges(
   before: ReadonlyMap<string, string>,
   after: ReadonlyMap<string, string>,
-  documents: Pick<DocumentsAfter, "unchanged" | "deleted"> = { unchanged: new Set(), deleted: [] },
+  documents: Pick<DocumentsAfter, "unchanged" | "deleted">,
 ): FileChangeSet {
   const upsert = [...after]
     .filter(([path, content]) => before.get(path) !== content && !documents.unchanged.has(path))
