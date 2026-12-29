@@ -49,6 +49,9 @@ der Fachbereiche und die Prüfung der Vorschläge.
   Abteilung `department finanzen "Finanzen" {}` in `departments/finanzen/finanzen.c4v`, und ein
   Werk ist `site werk_a "Werk A" { city "…" }` im Block `company … { }` von
   `catalog/organization.c4v`.
+- **Nicht zum Nachschlagen.** Dieser Import bringt herein, was das Modell beschreibt. Die Liste aller Tabellen und Spalten eines Systems
+  ([Datenlexikon](#alle-tabellen-und-spalten-eines-systems)), Handbücher und Wikis eines Herstellers sind [Wissensquellen](knowledge-sources.md);
+  Arbeitsanweisungen in Word haben [ihren eigenen Weg](../use/keep-your-department-current.md#word-dateien-einbringen).
 
 ### Mit einer leeren Installation beginnen
 
@@ -623,12 +626,14 @@ die ganze Liste als [Wissensquelle](knowledge-sources.md#die-liste-der-tabellen-
 
 - **Die Datei:** `.csv`, auch gepackt als `.csv.gz`, oder `.xlsx` und `.xls` mit höchstens 200.000 Spalten, `.ods` mit höchstens 50.000. Die Überschriften sind die des Blatts
   oben; nötig sind nur Tabelle und Spalte. Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere wird ausgelassen und genannt.
+  Höchstens 100 MB je Datei und 1.000.000 Spalten je Liste, wenn [der Admin nichts anderes eingestellt hat](../operate/customization.md#wissensquellen).
 - **Jede Zeile zählt,** auch ohne Schlüssel und ohne „Bildet ab“.
 - **Die Abfragen unten ohne ihren letzten Filter:** Lassen Sie die Zeile `AND … TABLE_NAME IN (…)` weg, dann kommen alle Tabellen des Schemas heraus. Mehrere Schemas oder Datenbanken fügen Sie in einer Datei zusammen.
 - **Die Liste muss nicht vollständig sein.** Die Tabellen der genutzten Module und alle eigenen reichen. Die Zahl der Zeilen kann bei der Auswahl helfen; eingelesen wird sie nie.
-- **Eine neue Liste ersetzt die alte** als Ganzes, nach einer Vorschau auf Neues, Geändertes und Wegfallendes.
-- **Das Modell wird mit der Liste verglichen,** über die Namen von Datenbank, Schema, Tabelle und Spalte, so wie der Dialekt des Schemas sie liest. Abweichen können
-  Datentyp und Schlüssel; genannt werden beide Werte. Zwei Namen, die das Handbuch der Datenbank selbst denselben Typ nennt, etwa `int` und `integer`, sind keine
+- **Eine neue Liste ersetzt die alte** als Ganzes, nach einer Vorschau auf Neues, Geändertes und Wegfallendes. Die Vorschau sehen nur Sie. Wählen Sie innerhalb von
+  24 Stunden „Neuen Stand verwenden“, sonst wird die neue Liste gelöscht.
+- **Das Modell wird mit der Liste verglichen,** über die Namen von Datenbank, Schema, Tabelle und Spalte, so wie der Dialekt des Schemas sie liest. Genannt werden ein
+  abweichender Datentyp oder Schlüssel mit beiden Werten sowie Tabellen und Spalten, die nicht in der Liste stehen oder zu mehreren passen. Zwei Namen, die das Handbuch der Datenbank selbst denselben Typ nennt, etwa `int` und `integer`, sind keine
   Abweichung, eine andere Länge ist eine. Eine Tabelle, die nicht in der Liste steht, muss in der Datenbank nicht fehlen.
 - **Nachschlagen:** Im Modus „Expert“ führt der Name der Quelle auf der Seite des Systems zu ihren Tabellen. Suchen Sie nach einem Namen, einem Teil davon oder einem Wort aus einer Beschreibung. Neben jeder Spalte steht das Feld,
   das das Modell ihr zuordnet. Experten und Admins öffnen unter der Suche „Abweichungen zum Modell“.

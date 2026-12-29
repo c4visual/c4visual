@@ -345,6 +345,9 @@ process q2o "Quote-to-Order" {
 }
 ```
 
+Who answers for a process is `business_owner`, a role or function and never a person: `properties { business_owner "Head of Sales" }`.
+Key users propose it on the process page ([Keep your department current](../use/keep-your-department-current.md#say-who-answers-for-a-process)).
+
 ## Documents
 
 A **document** is a work instruction, a test case or a guide to a system. Its text is a Markdown file (`.md`) beside the `.c4v` files, or it
@@ -380,7 +383,8 @@ document erp_errors "ERP: known error messages" {
 - **`kind`** is `work_instruction` or `test_case` in a department, `system_guide` in the catalog.
 - **`file`** is relative to the `.c4v` file, inside the department's own folder or `catalog/`. **`url`** takes its place for a text that
   stays elsewhere.
-- **Without `describes`** the document belongs to the whole department. The line can stand several times.
+- **Without `describes`** the document belongs to the whole department. The line can stand several times. A guide in the catalog names a system or module,
+  or an interface with `describes interface <id>`.
 - **Pictures and approvals** are not in the files: C4visual keeps them in its database.
 
 Most people write documents in the app, which makes these lines for them

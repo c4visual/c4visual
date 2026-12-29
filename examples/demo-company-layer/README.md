@@ -199,8 +199,8 @@ What others wrote about the ERP, the MES and the CRM ([ADR-0053](../../docs/adr/
 
 | File | System | Source | Content |
 |---|---|---|---|
-| `erp-wiki-en.json` | `erp` | „Beispiel ERP: Wiki des Herstellers (englisch)“ | 40 pages in six folders |
-| `erp-wiki-de.json` | `erp` | „Beispiel ERP: Wiki des Herstellers (deutsch)“ | 10 pages in four folders |
+| `erp-wiki-en.json` | `erp` | „Beispiel ERP: Wiki des Herstellers (englisch)“ | 40 pages in six folders; each folder is a page too, 46 in all |
+| `erp-wiki-de.json` | `erp` | „Beispiel ERP: Wiki des Herstellers (deutsch)“ | 10 pages in four folders; each folder is a page too, 14 in all |
 | `erp-datenbank.json` | `erp` | „ERP-Datenbank“ | 300 tables with 3,062 columns |
 | `mes-handbuch.json` | `mes` | „Beispiel MES: Bedienhandbuch“ | a PDF manual of 10 pages; page 9 is a scan, which no search finds |
 | `crm-schulung.json` | `crm` | „Beispiel CRM: Schulungsunterlagen“ | 8 PowerPoint slides with their notes, one hidden, one only a picture |

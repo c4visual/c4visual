@@ -319,7 +319,8 @@ am meisten bei der Steuerung (noch kein Prozess hat einen Lebenszyklus, und zwei
 den Daten (die meisten Felder haben keine Beschreibung), der Aftermarket-Auftrag auch bei der
 Abdeckung (mehrere seiner Prozesse sind noch nicht abgestimmt).
 
-**So steigt er:** Das Panel nennt die Elemente, die Punkte kosten, jeweils mit dem Grund.
+**So steigt er:** Das Panel nennt die Elemente, die Punkte kosten, jeweils mit dem Grund. Darüber nennt **Was hilft als Nächstes?** höchstens drei Schritte für den Anfang
+([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)).
 
 - Ordnen Sie jedem Abschnitt einen Prozess zu und die Kernprozesse der Abteilungen einem
   Wertstrom; zeichnen Sie für die Prozesse ein BPMN-Diagramm; stimmen Sie sie ab und setzen Sie
@@ -346,13 +347,14 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 ([KI-Assistent](../operate/ai-assistant.md#wertstrom-bewertung)).
 
 - **Was sie liest:** den Modellkontext des Wertstroms auf dem aktuellen `main` und sonst nichts:
-  seine Abschnitte; seine Kernprozesse mit ihren Schritten, Lanes, Systemen, den Daten, die sie lesen
+  seine Abschnitte und sein [Zielbild](#das-zielbild-festhalten) mit den Leitlinien; seine Kernprozesse mit ihren Beschreibungen, wer für sie
+  verantwortlich ist (`business_owner`), ihrem Lebenszyklus, ihren Schritten, Lanes, Systemen, den Daten, die sie lesen
   und schreiben, dem verknüpften Prozess eines Schritts (Schlüssel und Name), Nachfolgern,
   Vorgängern, Ablehnungen, offenen Übergabehinweisen und Medienbrüchen; die Systeme, Schnittstellen, Daten und Kennzahlen, die diese nutzen; die Befunde
   zum Wertstrom und seinen Prozessen; und den Reifegrad mit seinen Dimensionen. Nie Datensätze.
 - **Was sie sagt:** einen kurzen Gesamtkommentar, dann *Stärken*, *Schwächen* und *Ideen*. Jeder
   Punkt steht unter einer der Dimensionen des Wertstroms oben (sechs, oder sieben mit **Zielbild**,
-  wenn der Wertstrom ein Ziel nennt), wiegt niedrig, mittel oder hoch und nennt die
+  wenn der Wertstrom ein Ziel nennt), wiegt gering, mittel oder hoch und nennt die
   Elemente, um die es geht, verlinkt auf ihre Seiten. C4visual behält einen Punkt nur, wenn jedes
   Element, das er nennt, zum Kontext des Wertstroms gehört, sodass ein Punkt nie auf etwas
   verweist, das das Modell nicht hat; ein Bericht ohne einen solchen Punkt wird nicht aufbewahrt.

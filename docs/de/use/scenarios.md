@@ -23,7 +23,7 @@ Szenarios ein Link auf dieses Szenario bleibt.
 |---|---|
 | *Ihre Rolle* | Szenarien und Snapshots anlegen, ein Szenario archivieren, es aus `main` aktualisieren und für `main` vorschlagen brauchen die Rolle Experte oder Admin. Betrachter und Key-User lesen und vergleichen jedes Szenario und jeden Snapshot, und Key-User schlagen in einem Szenario Änderungen vor wie auf `main`; ihr Vorschlag zielt dann auf das Szenario. |
 | *Modus Expert* | Wählen Sie unter **Ansichtsmodus** **Expert**. Die Aktionen der Standliste stehen in jedem Modus, aber **Aus main aktualisieren** nur im Modus **Expert**, und nur dieser Modus zeigt Elementschlüssel und die verglichenen Commits. |
-| *Die Standliste* | Der Knopf oben links nennt den Stand, den Sie offen haben, etwa `main` · **Ist-Stand** oder `scenario/soll-2027` · **Soll**. Er öffnet **Stand wählen** mit den Gruppen **Ist-Stand**, **Szenarien**, **Snapshots** und **Vorschläge**; ein Eintrag öffnet dieselbe Seite in diesem Stand. |
+| *Die Standliste* | Der Knopf oben links nennt den Stand, den Sie offen haben, etwa `main` · **Ist-Stand** oder `scenario/soll-2027` · **Soll**. Er öffnet **Stand wählen** mit den Gruppen **Ist-Stand**, **Szenarien**, **Snapshots** und **Vorschläge** (und **Demo**, wenn das Beispielunternehmen daneben geladen ist); ein Eintrag öffnet dieselbe Seite in diesem Stand. |
 
 ## Ein Szenario anlegen
 
@@ -310,7 +310,8 @@ Archivieren Sie ein Szenario, wenn es fertig ist oder nicht mehr gebraucht wird.
 
 Ein Vorschlag *aus* dem Szenario für `main` hindert das Archivieren nicht. Archivieren löscht nichts:
 Die Commits des Szenarios und die daraus angelegten Snapshots bleiben, und sein Name ist wieder frei.
-Ein archiviertes Szenario verschwindet auch aus der Push-Spiegelung und aus Git-Klonen
+Auch die Wissensquelle eines Systems, das es nur in diesem Szenario gibt, bleibt. Sie steht dann aber unter **Zu erledigen** als Quelle ohne System
+([Prüfen und entscheiden](review-and-decide.md#finden-was-auf-sie-wartet)). Ein archiviertes Szenario verschwindet auch aus der Push-Spiegelung und aus Git-Klonen
 ([Push-Spiegelung](../operate/git-and-mirror.md#push-spiegelung)).
 
 ### Ein archiviertes Szenario öffnen oder wiederherstellen
@@ -336,7 +337,7 @@ sagt das und bietet **Zu main wechseln**.
 |---|:-:|:-:|:-:|
 | Szenarien und Snapshots öffnen, Änderungen zeigen, vergleichen | ✓ | ✓ | ✓ |
 | In einem Szenario Änderungen vorschlagen | | Eigene Abteilung | ✓ |
-| Direkt in einem Szenario speichern | | Nur den Status eines Prozesses, eigene Abteilung | ✓ |
+| Direkt in einem Szenario speichern | | Nur den Status eines Prozesses und Dokumente mit **Speichern und freigeben**, eigene Abteilung | ✓ |
 | Ein Szenario oder einen Snapshot anlegen, ein Szenario archivieren oder wiederherstellen | | | ✓ |
 | Aus `main` aktualisieren | | | ✓ (im Modus **Expert**) |
 | Aus einem anderen Szenario aktualisieren | | | ✓ |

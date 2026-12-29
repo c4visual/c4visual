@@ -481,7 +481,7 @@ dieselben zwei Befunde aus.
 - **Die Sprache und die Konzepte** eines echten Arbeitsbereichs lernen:
   [Die Sprache .c4v](language.md) und [Konzepte](concepts.md).
 - **Ein ganzes Unternehmen erkunden:** `c4visual init muster --example` schreibt Muster Fertigung, den
-  Referenz-Arbeitsbereich mit jedem Konstrukt der Sprache und seinen Befunden, erklärt in seinem
+  Referenz-Arbeitsbereich mit fast jedem Konstrukt der Sprache und seinen Befunden, erklärt in seinem
   [README](../../../examples/muster-fertigung/README.md).
 - **Nachschlagen** in der [Sprachspezifikation](../../reference/language-specification.md) und im
   [Glossar](../../reference/glossary.md) (Deutsch ↔ Englisch ↔ DSL-Begriffe).

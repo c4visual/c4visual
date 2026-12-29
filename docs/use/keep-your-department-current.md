@@ -32,6 +32,9 @@ between systems) in one of your processes, or a tool of your own that IT does no
 **Diagnostics**, **Record data flow** at a manual handover opens the form with the systems and data filled in, and **Review successor** opens a
 suggested follow-up process, which you confirm or decline.
 
+You do not know what a finding means? Click its name: it says what it means, why it matters and how to fix it. The findings in the preview of a
+form work the same way ([Work through the findings](read-the-architecture.md#work-through-the-findings)).
+
 ## Work through what waits
 
 **To do** at the top of **My area** lists what your department has to settle. The number beside **My area** in the navigation counts it, for all
@@ -105,7 +108,7 @@ If your department keeps its tools in a list already, bring the whole list in at
 1. **Import from spreadsheet** sits at the top of **Landscape** and **Diagnostics**, and in the
    command palette (<kbd>Ctrl K</kbd>). It opens **Import local tools from a spreadsheet**.
 2. If you look after several departments, choose the **Department** first.
-3. **Choose file**: an `.xlsx` workbook or a `.csv` file whose first row names the columns.
+3. **Choose file**: a workbook (`.xlsx`, `.xls` or `.ods`) or a `.csv` file whose first row names the columns.
    - A sheet with `Name`, `ID`, `Category`, `Description` and `External` lists your tools, one row
      each. German headers such as `Kategorie` and `Beschreibung` work too.
    - A sheet with `Name`, `Source`, `Target` and, if you like, `ID`, `Bidirectional`, `Protocol`,
@@ -245,6 +248,9 @@ A process without a diagram, only a list of steps, is linked in its journey: cli
 **Edit link** in its details, then system, role and data, and **Send proposal**. **Described in
 process** is there as well.
 
+Do you want a diagram of it? **Generate diagram** at the top of the process page opens the process editor, and **Generate diagram** there draws
+one from the steps. Every step needs a role first. Check the drawing, then save it like any other change.
+
 ### Link a step to the process that describes it
 
 Sometimes a step stands for a whole procedure: the goods receipt has the goods inspected, and Quality
@@ -288,7 +294,7 @@ What makes a text helpful is on one page: [Write an instruction that helps](writ
 3. Start with headings, **Work instruction**, **Test case** or **Known error**, or just start writing. A dash or a
    number with a full stop at the start of a line begins a list.
 4. Paste a screenshot with Ctrl+V, drag a file into the text or choose **Insert picture**. Say in a few words what the
-   picture shows. Take pictures without names and customer data.
+   picture shows. Take pictures without names and customer data. A picture is a PNG, JPEG or WebP of up to 10 MB, unless your admin set another limit.
 5. **Save …**, then **Save and approve**: the text applies at once, with your name as the approval. **Save as proposal**
    shows it to somebody else first.
 
@@ -302,7 +308,7 @@ adapts one to a changed step ([Have the AI draft instructions and test cases](ai
 If approving does not work, for example because `main` has just changed, your text is not lost: it waits as a proposal, and
 the dialog says why. An Expert saves a text directly; it then reads **Taken over by … on …** until your department confirms it.
 
-What you have not saved yet stays in this browser as a draft. When somebody else changed the text in the meantime,
+What you have not saved yet stays in this browser as a draft, until you sign out: that deletes it. When somebody else changed the text in the meantime,
 C4visual shows both versions, and you decide which one counts.
 
 ::: tip A test case needs a table
@@ -381,7 +387,7 @@ pictures. Nothing needs to be typed again. For a whole project, old `.doc` files
 
 1. Under **Instructions** in the navigation choose **Bring in Word files**. **The documents go to** names the version,
    `main` or a scenario; change it before you choose files.
-2. **Choose files** and select them all. C4visual reads one after the other. A file it cannot read says why, for example
+2. **Choose files** and select them all, each up to 20 MB unless your admin set another limit. C4visual reads one after the other. A file it cannot read says why, for example
    because it is an old `.doc` file; the others go on.
 3. Say what each becomes: the **Name**, the **Kind** and the department with its process and step. If the document is about
    the whole department, leave **No process**. To set several at once, mark them and use the bar above the table.
@@ -438,8 +444,8 @@ page:
 4. Check the **Change** and the **Proposal title**, then **Send proposal**. An Expert deletes the
    process when the proposal is merged; the review lists the diagram as a deleted file.
 
-Experts and admins may also **Save** the delete at once. A process your department still runs but
-no longer changes is not deleted: its history stays in the snapshots either way.
+Experts and admins may also **Save** the delete at once. The process stays in the version history and in every
+snapshot made before.
 
 ## Archive a process and restore it
 
@@ -478,7 +484,7 @@ A process without one shows **no status**; it never counts as approved.
    **Remove the status**.
 3. The status is saved at once, without a proposal, if you are a key user of the process's
    department, an Expert or an admin. A short line confirms it; **Undo** sets it back within
-   10 seconds. Choosing **Approved** while the process still has open comments first asks
+   10 seconds. Choosing **Approved** on `main` while the process still has open comments first asks
    whether to approve it anyway (**Approve anyway** or **Cancel**).
 
 You set the status on `main` or on a scenario, in **Key user** or **Expert** mode. On a snapshot,
@@ -503,6 +509,7 @@ wants something changed knows whom to turn to, and the [maturity score](process-
 3. As a key user you send it as a proposal; Experts and admins may also **Save** at once. An empty field removes it.
 
 Key users do this for the processes of their own department, in **Key user** mode on `main` or on a scenario.
+Which processes still lack it, **What helps next?** on the process map shows ([See what helps next](process-map.md#see-what-helps-next)).
 In the files it is the property `business_owner` ([The .c4v language](../model/language.md#processes-and-bpmn)).
 
 ## Upload files

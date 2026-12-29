@@ -150,7 +150,7 @@
   },
   "knowledge": {
     "container": {
-      "description": "The optional second container that reads files and web pages; without it, knowledge that is there stays readable",
+      "description": "The optional second container that reads files and web pages and, with enough memory, lets the search go by meaning; without it, knowledge that is there stays readable and is searched by words",
       "term": "Knowledge container"
     },
     "dataDictionary": {
@@ -306,6 +306,10 @@
       "description": "Functional part of a system (FiBu, PPS)",
       "term": "Module"
     },
+    "nextSteps": {
+      "description": "At most three steps that help a value stream most, chosen by fixed rules; not part of the maturity score",
+      "term": "What helps next?"
+    },
     "plc": {
       "description": "Programmable logic controller",
       "term": "PLC"
@@ -420,6 +424,10 @@
     }
   },
   "portfolio": {
+    "businessOwner": {
+      "description": "The role or function that answers for a system or a process, never a person (property “business_owner”)",
+      "term": "Business owner"
+    },
     "criticality": {
       "description": "How much an outage of the system hurts (property “criticality”)",
       "term": "Criticality"

@@ -33,6 +33,11 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   `document search: text not searchable` (this one text is found by its name only); `reader reports: upkeep failed` (closed reports stay
   longer than 90 days); `reader reports not moved` (reports of an ended scenario or proposal move at the next look); `word imports: prune
   failed` (Word files stay longer than a day).
+- For the [knowledge sources](../model/knowledge-sources.md): `knowledge search: index not brought up to date` (error: the search may miss new
+  pages); `knowledge: update not begun` and `knowledge: looking for updates failed` (error: a wiki is not read again); `knowledge: tidying up
+  failed` (error: deleted content stays in the database longer); `knowledge job failed` (warn, with the `reason`); `the knowledge container is
+  of another version …` (warn: upgrade both); `somebody asks for jobs of the knowledge container with a wrong credential …` (warn). The
+  container has a log of its own: `docker compose logs knowledge` ([When it does not work](knowledge-container.md#when-it-does-not-work)).
 - A start that fails logs `startup failed` (fatal) and the container restarts. For the usual
   database causes the line says what is wrong in plain words: a refused password (changed in
   `.env` after the database volume was created), a database that does not exist, a host that
@@ -56,7 +61,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   gathered until then. Only the route pattern is logged, never the path's ids or the request's
   content. Event streams (the interview) are left out.
 
-Compose gives **both services** Docker's `local` logging driver: automatic rotation/compression,
+Compose gives **every service** Docker's `local` logging driver: automatic rotation/compression,
 by default five 20 MB files per container. Use `docker compose logs`, not the daemon's private
 log files ([Docker local driver](https://docs.docker.com/engine/logging/drivers/local/)). Recreate
 existing containers after changing logging settings. Optional per-service memory and PID budgets
@@ -92,6 +97,8 @@ are documented beside [Sizing](install.md#sizing); they need to fit your model a
 - Its `compilePool` part counts the compile workers and their queue (busy workers, queued work,
   failures, timeouts, `crashes`, waiting and running times since the start); it holds no model
   content, paths or names. Busy workers never make the server unhealthy.
+- It says nothing about the optional [knowledge container](knowledge-container.md), without which the server works on. That one has a health check of its own
+  (`docker compose ps`), and Administration · „Knowledge container“ („Wissens-Container“) shows whether it is connected.
 - When the compile workers are overloaded, a request answers 503 `service_unavailable` with
   `dependency: compile_pool`, a reason and whether trying again is safe. A compile waits at most
   30 seconds for a worker and runs at most 60. Views and saves go ahead of the interview
@@ -460,6 +467,13 @@ without the text. Database backups made before still hold it until they are rota
 People may still guess who wrote a report, from its words or its moment. The server log names who opened which page and when, so an admin
 who watches a page live and reads the log could work it out as well. Say so when you introduce it, also to the works council. If a reverse proxy stands in front, check what its access
 log keeps.
+
+### In a page of a knowledge source
+
+A manual or a wiki can name people, too. An Expert or admin opens the page and chooses „Remove page for good“ („Seite endgültig entfernen“)
+([Knowledge about your systems](../model/knowledge-sources.md#keep-it-in-order)). It disappears at once from all sources of the system and its modules, with every page of the
+same text. When a new edition of the file comes in, look again: with another text the page counts as a new one. Database backups made
+before still hold it until they are rotated out.
 
 ### Git keeps its history
 

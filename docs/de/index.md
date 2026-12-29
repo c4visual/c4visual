@@ -6,8 +6,8 @@ title: C4visual-Dokumentation
 
 <!--
   Die deutsche Startseite der Dokumentation (apps/docs). Die Links sind relativ, damit sie auf
-  GitHub Pages und unter /help in der App gleich funktionieren. Die Referenz gibt es nur auf Englisch;
-  die deutsche Seite zeigt sie im deutschen Rahmen.
+  GitHub Pages und unter /help in der App gleich funktionieren. Die Referenz gibt es bis auf die Diagnosen
+  nur auf Englisch; die deutsche Seite zeigt sie im deutschen Rahmen.
 -->
 
 <div class="c4v-home">
@@ -50,6 +50,7 @@ title: C4visual-Dokumentation
       <li><a href="operate/install">Installieren und aktualisieren</a></li>
       <li><a href="model/concepts">Konzepte</a></li>
       <li><a href="use/review-and-decide">Prüfen und entscheiden</a></li>
+      <li><a href="model/knowledge-sources">Wissen über Ihre Systeme</a></li>
     </ul>
   </div>
 </div>

@@ -135,7 +135,8 @@ accounts: its password is the one in `.env`, and it keeps working when local acc
 - **The client address** is the browser's only when `C4V_TRUST_PROXY` names your reverse proxy
   ([Reverse proxy](install.md#reverse-proxy)). Without it every browser arrives with the
   proxy's address, so the limit counts for the whole install: ten failures by anyone refuse
-  everyone's local sign-in for up to ten minutes. Set `C4V_TRUST_PROXY`.
+  everyone's local sign-in for up to ten minutes. Set `C4V_TRUST_PROXY`, and name your
+  proxy only: a wide range that covers the network of the [knowledge container](knowledge-container.md#your-own-compose-file-or-networks) would let that container invent client addresses.
 - **In the audit log:** every sign-in (who, with the local admin's password or single sign-on)
   and the failed local admin attempts, as one entry per minute with their number
   ([What it records](running.md#what-it-records)). The server log's `local login failed` and
@@ -150,10 +151,10 @@ app refer to them by name.
 
 | Role | May | Typical people |
 |---|---|---|
-| `viewer` | Read every view, diagnostic and proposal, on every branch and snapshot; comment on proposals and processes; report a mistake without a name | Management, everyone who only reads |
+| `viewer` | Read every view, diagnostic and proposal, on every branch and snapshot, and the knowledge sources of the systems; comment on proposals and processes; report a mistake without a name | Management, everyone who only reads |
 | `keyuser` | Read everything; propose changes to the files of **their own departments** (`departments/<id>/`) by form, process editor, upload or interview, and add and describe the fields of their departments' data ([ADR-0041](../adr/0041-keyuser-fields-of-department-data.md)); set the review status of their departments' processes directly and the state of the comments on them; approve proposals that change nothing but **their departments' documents** ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)); read and settle the reports of readers about their departments | One or two people per department who know its processes |
-| `expert` | Change the whole model: the editor, uploads, commits, merging proposals, scenarios and snapshots; approve guides to systems; read and settle every report of readers | IT architects, the people who keep the catalog |
-| `admin` | Everything an Expert may, plus Administration: role mapping, direct roles, local accounts, everyone's API tokens, the audit log, the AI assistant and its weekly reviews, email, colour profiles, who gets warnings about missing work instructions, the pictures of documents (deleting one for good), where readers get help, the mirror | Two or three IT admins |
+| `expert` | Change the whole model: the editor, uploads, commits, merging proposals, scenarios and snapshots; approve guides to systems; bring in, update and delete [knowledge sources](../model/knowledge-sources.md) and decide whether an AI may read them; read and settle every report of readers | IT architects, the people who keep the catalog |
+| `admin` | Everything an Expert may, plus Administration: role mapping, direct roles, local accounts, everyone's API tokens, the audit log, the AI assistant and its weekly reviews, email, colour profiles, who gets warnings about missing work instructions, the pictures of documents and knowledge sources (deleting one for good), the knowledge container, where readers get help, the mirror | Two or three IT admins |
 
 Every signed-in person with a role reads the whole company model; C4visual has no per-department
 read restriction. The audience modes (Management, KeyUser, Expert) in the top bar are presentation
@@ -183,7 +184,7 @@ How a person's role is worked out, on every request:
   token; it asks the userinfo endpoint only when the ID token carries no groups, so with the groups
   in the ID token, `email_verified` must be there too. The IdP must issue `email` from a directory
   attribute people cannot change themselves: with AD FS the AD mail attribute (the claim rule
-  above), with Entra ID only for member accounts of verified domains, with Keycloak only verified
+  [below](#ad-fs)), with Entra ID only for member accounts of verified domains, with Keycloak only verified
   addresses. C4visual cannot check this; if people can edit their own address in your directory,
   invite known accounts only.
 
