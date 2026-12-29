@@ -73,6 +73,8 @@ describe("who reported is stored nowhere", () => {
     for (const { name } of tables) {
       const { rows } = await s.server.client.query(`select t::text from "${name}" t`);
       expect(JSON.stringify(rows), name).not.toContain("XK01");
+      // An id beside a person or a time would tell who it was as well.
+      expect(JSON.stringify(rows), name).not.toContain(row?.id);
     }
   });
 

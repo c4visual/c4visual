@@ -7216,6 +7216,8 @@
         "chart_other": "{{number}} charts are missing",
         "documents-inside_one": "{{number}} other file in the zip file not read; choose it directly",
         "documents-inside_other": "{{number}} other files in the zip file not read; choose them directly",
+        "doubtful-text_one": "{{number}} text is there in full, in the original it may not be visible",
+        "doubtful-text_other": "{{number}} texts are there in full, in the original they may not be visible",
         "drawing_one": "{{number}} drawing is missing",
         "drawing_other": "{{number}} drawings are missing",
         "embedded-file_one": "{{number}} embedded file is missing",

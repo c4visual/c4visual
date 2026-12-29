@@ -11,7 +11,7 @@ image and files, also of the releases that came out after yours.
 
 Read the entry of every release between yours and the new one. An entry says when an upgrade
 needs a step of its own, such as a setting to change before the new version starts. Then take a
-backup and follow [Upgrade](install.md#upgrade). Unreleased lists what the next release brings,
+backup and follow [Upgrade](upgrade.md). Unreleased lists what the next release brings,
 as far as it is done.
 
 <!-- c4v:changelog -->

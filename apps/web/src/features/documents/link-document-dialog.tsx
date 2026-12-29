@@ -22,6 +22,7 @@ import {
   type LinkDocumentValue,
   type LinkedKind,
   linkDocumentOperation,
+  offersProcess,
   processChoices,
   stepChoices,
 } from "./link-document";
@@ -62,13 +63,14 @@ export function LinkDocumentButton(
 ) {
   const { t } = useTranslation();
   const { process } = props;
-  const { choices } = useOffer(props);
+  const { access } = useDocumentAccess(props.currentRef);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const offered =
-    process === undefined
-      ? choices.length > 0
-      : choices.some(({ processes }) => processes.some(({ key }) => key === process));
+  const { model } = props.compiled;
+  const offered = useMemo(
+    () => offersProcess(model, (department) => access(department) !== undefined, process),
+    [model, access, process],
+  );
   // An open dialog stays, whatever the save it made changed.
   if (!offered && !open) return null;
   const label = t("documents.link.action");

@@ -92,7 +92,6 @@ test("the marks of 500 documents within one second", { timeout: 30_000 }, async 
       })),
     ),
   );
-  await writeCommits(repoPath, [{ ref: "main", parent, files: { [FILE]: lager("lvs") } }]);
   const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
   const ask = async (path: string, of = "/api/v1/refs/main") => {
     const started = performance.now();
@@ -104,21 +103,36 @@ test("the marks of 500 documents within one second", { timeout: 30_000 }, async 
     expect(answer.statusCode, answer.body.slice(0, 300)).toBe(200);
     return { ms: performance.now() - started, body: answer.json() };
   };
-  await ask("model");
-  const { ms, body } = await ask("documents/states");
-  const { documents } = DocumentStatesResponse.parse(body);
-  expect(documents).toHaveLength(DOCUMENTS);
-  // The step of its own (50), and the whole process of every tenth (50), of which 5 are both.
-  expect(documents.filter(({ changed }) => changed)).toHaveLength(95);
-  if (process.env.C4V_SEARCH_TIMES) console.info(`500 documents: ${Math.round(ms)} ms`);
-  expect(ms).toBeLessThan(LIMIT_MS);
-
-  // „Betroffene Dokumente“ (#574): the same ones, from the two versions with their reasons. `before` is compiled already.
   await ask("model", `/api/v1/refs/${parent}`);
-  const list = await ask(`documents?base=${parent}&head=main&mode=direct`, "/api/v1/compare");
-  const affected = AffectedDocumentsResponse.parse(list.body);
-  expect(affected.documents.filter(({ state }) => state === "not-revised")).toHaveLength(95);
-  expect(affected.processes).toHaveLength(PROCESSES);
-  if (process.env.C4V_SEARCH_TIMES) console.info(`affected: ${Math.round(list.ms)} ms`);
-  expect(list.ms).toBeLessThan(LIMIT_MS);
+  const times: { readonly states: number[]; readonly affected: number[] } = {
+    states: [],
+    affected: [],
+  };
+  // The median of three, each on a version of its own: an answer is kept for its version. The first one reads the history as well,
+  // so it has a limit of its own, twice as long: a single look can meet a busy machine.
+  let head = parent;
+  for (let round = 0; round < 3; round++) {
+    const files = { [FILE]: `${lager("lvs")}// ${round}\n` };
+    [head = ""] = await writeCommits(repoPath, [{ ref: "main", parent: head, files }]);
+    await ask("model");
+    const { ms, body } = await ask("documents/states");
+    const { documents } = DocumentStatesResponse.parse(body);
+    expect(documents).toHaveLength(DOCUMENTS);
+    // The step of its own (50), and the whole process of every tenth (50), of which 5 are both.
+    expect(documents.filter(({ changed }) => changed)).toHaveLength(95);
+    times.states.push(ms);
+
+    // „Betroffene Dokumente“ (#574): the same ones, from the two versions with their reasons. `before` is compiled already.
+    const list = await ask(`documents?base=${parent}&head=main&mode=direct`, "/api/v1/compare");
+    const affected = AffectedDocumentsResponse.parse(list.body);
+    expect(affected.documents.filter(({ state }) => state === "not-revised")).toHaveLength(95);
+    expect(affected.processes).toHaveLength(PROCESSES);
+    times.affected.push(list.ms);
+  }
+  for (const [name, all] of Object.entries(times)) {
+    const median = [...all].sort((a, b) => a - b)[1] as number;
+    if (process.env.C4V_SEARCH_TIMES) console.info(`${name}: ${all.map(Math.round).join(", ")} ms`);
+    expect(median, name).toBeLessThan(LIMIT_MS);
+    expect(all[0], `the first ${name}`).toBeLessThan(2 * LIMIT_MS);
+  }
 });

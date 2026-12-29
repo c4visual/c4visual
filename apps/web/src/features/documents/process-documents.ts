@@ -11,9 +11,9 @@ import {
   type ElementKey,
   type ModelDocument,
   type Process,
-  type ProcessKey,
   processesWithoutInstruction,
   type StepSequences,
+  sequenceOf,
 } from "@c4visual/model";
 
 /** A document as one place of the process shows it. */
@@ -60,7 +60,7 @@ export function processDocuments(
 ): ProcessDocuments {
   const described = documentsByElement(model);
   const own = described[process.key] ?? [];
-  const sequence = sequenceOf(stepSequences, process.key);
+  const sequence = sequenceOf({ stepSequences }, process.key);
   const declared = new Map(process.steps.toReversed().map((step) => [step.id, step]));
   const drawn = new Map(Object.entries(sequence?.tasks ?? {}));
   const order = stepIds(process, stepSequences);
@@ -118,13 +118,9 @@ export function processDocuments(
   };
 }
 
-function sequenceOf(sequences: StepSequences, key: ProcessKey) {
-  return Object.hasOwn(sequences, key) ? sequences[key] : undefined;
-}
-
 /** The ids of a process's steps as it runs, those missing in the drawing last. */
-function stepIds(process: Process, sequences: StepSequences): string[] {
-  const order = sequenceOf(sequences, process.key)?.order ?? [];
+function stepIds(process: Process, stepSequences: StepSequences): string[] {
+  const order = sequenceOf({ stepSequences }, process.key)?.order ?? [];
   return [...new Set([...order, ...process.steps.map(({ id }) => id)])];
 }
 

@@ -16,7 +16,11 @@ one, whatever the format calls them. It runs in the closed-off process of `apps/
 
 ## Decisions
 
-- **PowerPoint: what whoever sees the show sees, and the notes.** Shapes beside the slide and switched-off ones are left out and counted. A cropped picture comes as a whole and counts as `picture-cropped`, as in Word. **Not known:** a text below another shape, such as a name below a black rectangle; it comes along without a mark. Page number, footer and day are dropped. A place the slide does not say comes from its layout, then from
+- **PowerPoint: what whoever sees the show sees, and the notes.** Shapes beside the slide and switched-off ones are left out and counted. A cropped picture comes as a whole and counts as `picture-cropped`, as in Word. 
+- **A text below another shape** (`slides/covers.ts`, #753). A slide says where the box of a text stands, not where its letters do. So the text is left out only when its whole box lies below **one** later shape that certainly lets nothing through: a fill without transparency, of its own, its style, its group or its layout, and a rectangle, an ellipse or the inside of round corners. Everything
+  else over it is marked, `doubtful-text`, and the text stays: a part, a picture (many let something through), a table, a chart, a pen, another form, two shapes side by side. Only marked, too, is what an animation moves or takes away, because on training slides an answer is often uncovered with a click; a text that by its length runs out of its box; and a note, which can be read below
+  the slide whatever is drawn over it. A veil of less than 75 % is no cover, and boxes that only touch are not looked at. **Not known:** lines and thick outlines, and a picture below a shape: it comes along as it is. Word says nothing: its file does not say where the text stands.
+- **More of a slide.** Page number, footer and day are dropped. A place the slide does not say comes from its layout, then from
   the master. Order: rows from top to bottom; columns about equally wide are read one after the other, also over several rows, because each has a text of its own; a narrow column beside a wide one is read row by row, because it names what stands beside it.
 - **A body is a list** unless the paragraph or the master says that there is no sign.
 - **Word is cut at the highest headings there are several of.** The only one above them is the title of the whole. What is missing the reader counts for the file, not for a chapter.

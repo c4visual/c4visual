@@ -23,8 +23,8 @@ spec:
       storage: 5Gi
 ---
 # Plain HTTP on port 3000 inside the cluster. TLS terminates at your ingress or gateway, which
-# must stream /git and pass text/event-stream unbuffered (docs/operate/install.md, "Reverse
-# proxy"). The base has no ingress: installs differ.
+# must stream /git and pass text/event-stream unbuffered
+# (docs/operate/reverse-proxy.md). The base has no ingress: installs differ.
 apiVersion: v1
 kind: Service
 metadata:
@@ -84,7 +84,7 @@ spec:
         - name: c4visual
           # The released, signed image of this version (amd64 and arm64). A release moves the
           # tag with the root package.json version (scripts/version.test.mjs); pin the digest the
-          # release names in your overlay (`images:`, docs/operate/install.md, "Kubernetes").
+          # release names in your overlay (`images:`, docs/operate/kubernetes.md).
           image: ghcr.io/c4visual/c4visual:0.6.2
           ports:
             - name: http

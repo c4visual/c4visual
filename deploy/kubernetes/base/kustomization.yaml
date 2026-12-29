@@ -1,6 +1,6 @@
 # C4visual's Kubernetes reference manifests: a kustomize base for one install, beside compose.yaml
 # and with the same single instance (ADR-0001, update 2026-12-12). Guide:
-# docs/operate/install.md, "Kubernetes". An install keeps an overlay of its own (namespace,
+# docs/operate/kubernetes.md. An install keeps an overlay of its own (namespace,
 # hostname, the Secret, storage class, ingress, CA bundle, resources) that names this base of the
 # release it runs; an upgrade is the base of the new release.
 #

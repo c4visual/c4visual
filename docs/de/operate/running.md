@@ -2,7 +2,7 @@
 
 <p class="lead">C4visual im Alltag betreiben: Logs, Zustand, Kompilieren und Härtung, API-Tokens, MCP-Clients, das Protokoll und Anfragen zu personenbezogenen Daten.</p>
 
-Installation und Upgrades stehen unter [Installieren und aktualisieren](install.md),
+Installation und Upgrades stehen unter [C4visual installieren](install.md),
 Sicherungen unter [Sichern und wiederherstellen](backup.md), der Git-Zugriff und die
 Push-Spiegelung unter [Git-Zugriff, VS Code und die Push-Spiegelung](git-and-mirror.md),
 Anmeldung, Rollen und ausscheidende Personen unter [Anmeldung und Rollen](sign-in.md).
@@ -18,7 +18,7 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   `trace` oder `silent`).
 - Die Logs enthalten Benutzer-IDs, nie Namen, Passwörter, Tokens oder Modellinhalte. Die
   `remoteAddress` jeder Anfrage ist die verbindende Adresse: hinter dem Reverse Proxy die des
-  Proxys, es sei denn, `C4V_TRUST_PROXY` nennt ihn ([Reverse Proxy](install.md#reverse-proxy)).
+  Proxys, es sei denn, `C4V_TRUST_PROXY` nennt ihn ([Reverse Proxy](reverse-proxy.md)).
 - Ein [Hinweis eines Lesers](#in-einem-hinweis-eines-lesers) hinterlässt keine Zeile für seine Anfrage. Ein abgelehnter oder
   fehlgeschlagener steht als `refused` mit Route und Status im Log, ohne Person und Adresse.
 - Eine Warnung wert sind: `audit record failed` (error: ein Protokolleintrag konnte nicht
@@ -57,7 +57,7 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   beide mit der `clientAddress`. Viele davon von einer Adresse bedeuten, dass jemand rät
   ([Der lokale Admin](sign-in.md#der-lokale-administrator)). `cross-origin request refused`
   (warn) ist eine Änderung, die von einer Seite eines anderen Ursprungs gesendet wurde, mit diesem
-  Ursprung ([Reverse Proxy](install.md#reverse-proxy)).
+  Ursprung ([Reverse Proxy](reverse-proxy.md)).
 - Eine Antwort, die länger als eine Sekunde gedauert hat, wird auf der Stufe info als
   `slow request` protokolliert, mit dem, worauf sie gewartet hat: `eventLoopLagMs` (der Server war
   beschäftigt), `poolWaitMs` (alle 10 Datenbankverbindungen waren belegt; `poolUsedUp` nennt dann

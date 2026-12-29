@@ -6,8 +6,8 @@ C4visual reads its configuration from the environment at startup. With the refer
 `compose.yaml`, you write the variables into a file `.env` beside it; the
 [`.env.example`](../../.env.example) in the repository is the commented template. On Kubernetes,
 the same variables go into the ConfigMap `c4visual-config` and the Secret `c4visual-secrets` of
-the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to install:
-[Install and upgrade](../operate/install.md).
+the reference manifests ([Kubernetes](../operate/kubernetes.md)). How to install:
+[Install C4visual](../operate/install.md).
 
 ## How the values work
 

@@ -12,6 +12,7 @@ import {
   type DocumentKey,
   type DocumentKind,
   describedTarget,
+  documentKey,
   elementsOfKind,
   isArchivedProcess,
   type LandscapeKey,
@@ -239,9 +240,8 @@ export function openProposalsOf(
 ): number[] {
   if (isIncomplete(row)) return [];
   const { name, kind, department } = row.value;
-  const prefix = kind === "system_guide" ? undefined : `document:${department.slice(4)}.`;
   const inPlace = (key: string) =>
-    prefix === undefined ? !key.includes(".") : key.startsWith(prefix);
+    kind === "system_guide" ? !key.includes(".") : key.startsWith(documentKey(department, ""));
   const numbers = proposed
     .filter(
       (entry) =>

@@ -1,6 +1,7 @@
 /**
  * Writes the tree of a text (`@c4visual/markdown`) as Markdown, in the one form the app writes (#568): `-` for lists,
- * `**` and `*`, `\` at a line that breaks, one line per paragraph, tables without padding, as the Word reader does.
+ * `**` and `*`, `\` at a line that breaks, one line per paragraph, tables without padding. The Word reader uses the
+ * same marks and escapes other characters (`notes/writing-documents.md`).
  * Reading what was written gives a tree that says the same (`saysTheSame`), and writing that gives the same text.
  */
 

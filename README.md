@@ -182,7 +182,8 @@ without a service in return.
 ## Start here
 
 - **Admins** install and run C4visual: start with
-  [Deployment, upgrades and backups](docs/operate/install.md); for a security review, the
+  [Install C4visual](docs/operate/install.md), later [upgrade](docs/operate/upgrade.md) and
+  [back up](docs/operate/backup.md); for a security review, the
   [security and data-flow overview](docs/operate/security.md); to plan the introduction, the
   [rollout guide](docs/getting-started/rollout.md) ([Deutsch](docs/de/getting-started/rollout.md)).
 - **Experts** keep the catalog and review changes: start with the

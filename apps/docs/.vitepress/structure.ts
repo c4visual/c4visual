@@ -191,10 +191,13 @@ export const PARTS: readonly Part[] = [
     pages: [
       {
         path: "operate/install",
-        en: "Install and upgrade",
-        de: "Installieren und aktualisieren",
+        en: "Install C4visual",
+        de: "C4visual installieren",
         german: true,
       },
+      { path: "operate/reverse-proxy", en: "Reverse proxy", de: "Reverse Proxy", german: true },
+      { path: "operate/kubernetes", en: "Kubernetes", de: "Kubernetes", german: true },
+      { path: "operate/upgrade", en: "Upgrade", de: "Aktualisieren", german: true },
       { path: "operate/changelog", en: "Changelog", de: "Änderungen", german: true },
       { path: "operate/sign-in", en: "Sign-in", de: "Anmeldung", german: true },
       { path: "operate/ai-assistant", en: "AI assistant", de: "KI-Assistent", german: true },

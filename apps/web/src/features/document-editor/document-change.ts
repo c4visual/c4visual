@@ -13,7 +13,6 @@ import {
   type DocumentKind,
   type DocumentTarget,
   type EditOperation,
-  isElementKey,
   type ModelDocument,
   type OrgKey,
   type ProcessKey,
@@ -202,16 +201,4 @@ export function lacksExpectedResults(tree: readonly Block[]): "table" | "rows" |
   return tables.some(({ rows }) => rows.some((row) => row.some((cell) => cell.length > 0)))
     ? undefined
     : "rows";
-}
-
-/** What an address may name as the system a guide is about: only the catalog's, never a `local` one. */
-export function catalogTarget(
-  model: CompanyModel,
-  key: string,
-): DocumentTarget["target"] | undefined {
-  if (!isElementKey(key, "element") && !isElementKey(key, "interface")) return undefined;
-  const element = model.elements[key];
-  if (element?.kind !== "system" && element?.kind !== "module" && element?.kind !== "interface")
-    return undefined;
-  return element.provenance.local === true ? undefined : (key as DocumentTarget["target"]);
 }

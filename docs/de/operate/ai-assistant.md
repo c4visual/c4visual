@@ -729,7 +729,7 @@ Admin-Seite zeigt nur, ob einer eingerichtet ist. Setzen Sie genau eine dieser V
   `ANTHROPIC_API_KEY` leer, machen Sie die Datei für den Benutzer `node` des Images (UID 1000)
   lesbar und starten Sie mit `docker compose up -d`. Starten Sie nicht stattdessen mit Optionen
   `-f`: Sie schalten das Lesen von `compose.override.yaml` ab, und ein späteres
-  `docker compose up -d` (eine [Aktualisierung](install.md#aktualisieren)) startete ohne die
+  `docker compose up -d` (eine [Aktualisierung](upgrade.md)) startete ohne die
   Einbindung, sodass der Server den Start verweigert.
 
 Starten Sie den Dienst neu, nachdem Sie den Schlüssel oder seine Datei geändert haben. Sind beide
@@ -757,7 +757,7 @@ Firmenanmeldung, die diese Adresse im Claim `email` melden muss
 
 Eine KI-Bewertung eines Wertstroms („KI-Bewertung erstellen“) und ein Entwurf aus einer ihrer Ideen
 sind je eine Anfrage, die bis zu zwei Minuten dauert: Ihr Reverse Proxy muss mindestens 180 Sekunden
-auf eine Antwort warten, sonst antwortet er mit `504` ([Reverse Proxy](install.md#reverse-proxy)).
+auf eine Antwort warten, sonst antwortet er mit `504` ([Reverse Proxy](reverse-proxy.md)).
 
 Das Kontingent je Antwort (`maxOutputTokens`, 16.000 Tokens) und der Aufwand des Modells
 (`effort`, `medium`; einer von `low`, `medium`, `high`, `xhigh`, `max`) stehen nicht auf der Seite;

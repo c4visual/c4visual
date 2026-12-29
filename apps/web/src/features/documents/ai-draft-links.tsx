@@ -4,7 +4,7 @@
  * (`Session.aiUses`). The page is a chunk of its own, so this file must not import it.
  */
 import { refKind } from "@c4visual/api-contract";
-import type { DocumentTarget, ModelDocument, OrgKey, ProcessKey } from "@c4visual/model";
+import type { DocumentTarget, ModelDocument, ProcessKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { SparklesIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import { HeaderButtonIcon } from "../element/element-rail";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { useDocumentAccess } from "./document-access";
+import { documentPlaceOf } from "./document-place";
 
 /** Whether drafts are offered in this version at all: switched on, and on `main` or in a scenario. */
 export function useOffersAiDrafts(currentRef: string): boolean {
@@ -39,12 +40,7 @@ export function AiDraftLink(props: {
   const { access } = useDocumentAccess(props.currentRef);
   const key = props.about ?? props.process;
   const found = key === undefined ? undefined : findElement(props.compiled.model, key);
-  const place: OrgKey | "catalog" | undefined =
-    found === undefined || found.provenance.local === true
-      ? undefined
-      : found.kind === "process"
-        ? found.department
-        : "catalog";
+  const place = found === undefined ? undefined : documentPlaceOf(props.compiled.model, found);
   if (!offers || place === undefined || access(place) === undefined) return null;
   const link = (
     <Link

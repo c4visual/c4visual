@@ -61,7 +61,7 @@ spec:
         - name: postgres
           # compose.yaml's image, pinned by the same digest (scripts/base-images.test.mjs holds
           # them together; Dependabot proposes new digests for compose.yaml only). A major
-          # (17 -> 18) needs a dump and restore (docs/operate/install.md, "Upgrade").
+          # (17 -> 18) needs a dump and restore (docs/operate/upgrade.md).
           image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
           ports:
             - name: postgres

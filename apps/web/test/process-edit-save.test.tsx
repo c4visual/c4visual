@@ -76,7 +76,7 @@ import {
 } from "./helpers";
 import { clickWhenReady } from "./pointer";
 import { page, proposal } from "./proposal-fixtures";
-import { macrotask, queriesSettled, shown, until } from "./settle";
+import { holds, macrotask, queriesSettled, shown, until } from "./settle";
 import { workingCopyFiles, workingCopySettled } from "./working-copy-probe";
 
 const surfaces = vi.hoisted(() => ({
@@ -1130,7 +1130,8 @@ describe("saving", () => {
       const menu = await shown(() => document.querySelector<HTMLElement>('[role="listbox"]'));
       await user.click(within(menu).getByRole("option", { name }));
       await settled();
-      expect(saveButton().disabled).toBe(true);
+      // The page hears of the applied change one render later (`linksDirty`): on a busy machine that is still to come.
+      await holds(() => saveButton().disabled);
       expect(document.body.textContent).not.toContain("ungespeicherte Änderung");
     }
   });

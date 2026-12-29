@@ -7216,6 +7216,8 @@
         "chart_other": "{{number}} Diagramme fehlen",
         "documents-inside_one": "{{number}} andere Datei in der Zip-Datei nicht gelesen; wählen Sie sie direkt",
         "documents-inside_other": "{{number}} andere Dateien in der Zip-Datei nicht gelesen; wählen Sie sie direkt",
+        "doubtful-text_one": "{{number}} Text steht ganz da, im Original ist er vielleicht nicht zu sehen",
+        "doubtful-text_other": "{{number}} Texte stehen ganz da, im Original sind sie vielleicht nicht zu sehen",
         "drawing_one": "{{number}} Zeichnung fehlt",
         "drawing_other": "{{number}} Zeichnungen fehlen",
         "embedded-file_one": "{{number}} eingebettete Datei fehlt",

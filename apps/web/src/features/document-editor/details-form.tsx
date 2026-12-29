@@ -12,6 +12,7 @@ import { type RefObject, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { catalogTarget } from "../documents/document-place";
 import { documentAddress, processChoices, stepChoices } from "../documents/link-document";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import type { Compiled } from "../views/compiled";
@@ -31,7 +32,7 @@ const CONTROL = "min-h-10 px-2.5";
 export function catalogChoices(model: CompanyModel, locale: string) {
   const { compare } = new Intl.Collator(locale);
   return elementsOfKind(model, "system", "module", "interface")
-    .filter(({ provenance }) => provenance.local !== true)
+    .filter(({ key }) => catalogTarget(model, key) !== undefined)
     .map(({ key }) => ({
       key: key as DocumentTarget["target"],
       name: qualifiedName(model, key),
@@ -113,7 +114,11 @@ export function DetailsForm(props: {
             <select
               id={`${id}-place`}
               value={value.place}
-              disabled={disabled || props.places === undefined || props.places.length < 2}
+              disabled={
+                disabled ||
+                props.places === undefined ||
+                (props.places.length < 2 && value.place !== "")
+              }
               onChange={(event) =>
                 props.onChange(withPlace(value, event.currentTarget.value as Place | ""))
               }

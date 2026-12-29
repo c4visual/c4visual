@@ -228,8 +228,19 @@ export function useReportWorld() {
         delete: [LAGER, SCAN, "departments/lager/annehmen.bpmn"],
       },
     });
+    /** A second server on the same database and repository. */
+    const restarted = async (deps: Pick<AppDependencies, "now">) => {
+      const again = await startServer({
+        database: server,
+        config: { ...options.config, repoPath },
+        deps: { ...options.deps, ...deps, workspace },
+      });
+      await again.app.ready();
+      return again;
+    };
     return {
       renamedDepartment,
+      restarted,
       server,
       workspace,
       repoPath,

@@ -13,7 +13,7 @@ Image und die Dateien jedes Release, auch der Releases, die nach Ihrem erschiene
 Lesen Sie den Eintrag jedes Release zwischen Ihrem und dem neuen. Ein Eintrag sagt, wann ein
 Update einen eigenen Schritt braucht, etwa eine Einstellung, die Sie ändern müssen, bevor die neue
 Version startet. Erstellen Sie dann eine Sicherung und folgen Sie
-[Aktualisieren](install.md#aktualisieren). Unreleased nennt, was das nächste Release bringt,
+[Aktualisieren](upgrade.md). Unreleased nennt, was das nächste Release bringt,
 soweit es fertig ist.
 
 <!-- c4v:changelog -->

@@ -2,14 +2,7 @@
  * „Word-Dateien einbringen“ (`/r/$ref/instructions/import`, #564): up to 50 Word files become documents in one go. The
  * table says what each becomes and what of it is lost; saving makes change proposals, for an Expert as well.
  */
-import {
-  hasRole,
-  ROUTES,
-  routeUrl,
-  type Session,
-  WORD_IMPORT_LIMITS,
-  WritableRef,
-} from "@c4visual/api-contract";
+import { ROUTES, routeUrl, WORD_IMPORT_LIMITS, WritableRef } from "@c4visual/api-contract";
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
@@ -23,11 +16,9 @@ import { useRefNavigation } from "../../components/shell/use-ref-navigation";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { useRefs, useSession } from "../../lib/api";
+import { useRefs } from "../../lib/api";
 import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
 import { wordWritingHelp } from "../../lib/help";
-import { showsEditEntries } from "../../preferences/audience";
-import { useAudience } from "../../preferences/audience-provider";
 import { DocumentMarkdown } from "../documents/document-markdown";
 import { fieldClass, LABEL } from "../edit/fields";
 import { type HeldSession, useHeldSession } from "../process-edit/held-session";
@@ -38,7 +29,6 @@ import { StateMessage } from "../views/view-frame";
 import { proposedDocumentsQuery } from "./queries";
 import {
   type DepartmentOption,
-  departmentChoices,
   type ImportRow,
   isIncomplete,
   openProposalsOf,
@@ -48,57 +38,11 @@ import {
   systemChoices,
 } from "./rows";
 import { type SentImport, useWordImport } from "./use-word-import";
+import { useImportDepartments } from "./word-import-button";
 import { BulkBar, kindsOf, LostList, ProblemText, WordImportTable } from "./word-import-table";
 
 /** What the file picker offers; the server decides what it can read. */
 const ACCEPT = ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-/**
- * The departments the user may bring documents in for here, by role and scope; empty: the page is not for them. The
- * page follows the role, whatever mode shows it: changing the mode must not take a filled table away.
- */
-function useImportDepartments(
-  currentRef: string,
-  compiled: Compiled | undefined,
-  session: Session | undefined,
-) {
-  const { locale } = useLocale();
-  const writable = WritableRef.safeParse(currentRef).success;
-  const role = session?.role ?? undefined;
-  const expert = role !== undefined && hasRole(role, "expert");
-  const scope = session?.departments;
-  const departments = useMemo(() => {
-    if (compiled === undefined || !writable || role === undefined || !hasRole(role, "keyuser")) {
-      return [];
-    }
-    return departmentChoices(
-      compiled.model,
-      (department) => expert || scope?.includes(department) === true,
-      locale,
-    );
-  }, [compiled, writable, role, expert, scope, locale]);
-  return { departments, expert, writable };
-}
-
-/** The button on „Anleitungen“ that opens the page. */
-export function WordImportButton(props: {
-  readonly currentRef: string;
-  readonly compiled: Compiled;
-}) {
-  const { t } = useTranslation();
-  const { audience } = useAudience();
-  const session = useSession().data;
-  const { departments } = useImportDepartments(props.currentRef, props.compiled, session);
-  if (departments.length === 0 || !showsEditEntries(audience)) return null;
-  return (
-    <Button asChild>
-      <Link to="/r/$ref/instructions/import" params={{ ref: props.currentRef }}>
-        <FileUpIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-        {t("wordImport.page.action")}
-      </Link>
-    </Button>
-  );
-}
 
 export function WordImportPage({ currentRef }: { readonly currentRef: string }) {
   const { t } = useTranslation();

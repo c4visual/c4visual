@@ -47,7 +47,8 @@ title: C4visual-Dokumentation
     <h3>IT und Experten</h3>
     <p>C4visual installieren, den Katalog modellieren, Vorschläge prüfen und den Soll-Zustand in Szenarien planen.</p>
     <ul>
-      <li><a href="operate/install">Installieren und aktualisieren</a></li>
+      <li><a href="operate/install">C4visual installieren</a></li>
+      <li><a href="operate/upgrade">Aktualisieren</a></li>
       <li><a href="model/concepts">Konzepte</a></li>
       <li><a href="use/review-and-decide">Prüfen und entscheiden</a></li>
       <li><a href="model/knowledge-sources">Wissen über Ihre Systeme</a></li>

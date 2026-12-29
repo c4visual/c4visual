@@ -16,11 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
-import {
-  type DocumentAnswers,
-  LastDocumentsQuestion,
-  lastLineAnswer,
-} from "../documents/last-documents";
+import { LastDocumentsQuestion, useLastDocuments } from "../documents/last-documents";
 import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
@@ -87,9 +83,7 @@ export function OperationDialog(props: {
   );
   // The documents the server asks about: they would lose their last `describes` line (#562). The operation carries the
   // answer once every one of them has it; until then it is refused and names them.
-  const [asked, setAsked] = useState<readonly DocumentKey[]>([]);
-  const [answers, setAnswers] = useState<DocumentAnswers>({});
-  const answer = lastLineAnswer(asked, answers);
+  const { asked, answers, answer, ask, onAnswer } = useLastDocuments();
   const { state, retry } = useEditPreview({
     ref: currentRef,
     operations:
@@ -100,12 +94,8 @@ export function OperationDialog(props: {
   });
   const refused = state.status === "failed" ? unansweredDocuments(state.problem) : undefined;
   useEffect(() => {
-    if (refused === undefined) return;
-    setAsked((before) => {
-      const more = refused.filter((key) => !before.includes(key));
-      return more.length === 0 ? before : [...before, ...more];
-    });
-  }, [refused]);
+    if (refused !== undefined) ask(refused.map((key) => ({ key })));
+  }, [refused, ask]);
   const submit = useEditSubmit({ ref: currentRef, context });
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
@@ -164,14 +154,14 @@ export function OperationDialog(props: {
               {props.sections?.({ busy, changed: submit.reset })}
               {asked.length > 0 && (
                 <LastDocumentsQuestion
-                  documents={asked.map((key) => ({
+                  documents={asked.map(({ key }) => ({
                     key,
                     name: compiled.model.elements[key]?.name ?? dslPath(key),
                   }))}
                   answers={answers}
                   onAnswer={(key, next) => {
                     submit.reset();
-                    setAnswers((before) => ({ ...before, [key]: next }));
+                    onAnswer(key, next);
                   }}
                   disabled={busy}
                 />

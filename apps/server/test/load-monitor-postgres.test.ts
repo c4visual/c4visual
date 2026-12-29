@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { Client } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { POOL_SIZE } from "../src/db/client.ts";
 import {
@@ -18,7 +17,7 @@ import {
 } from "../src/index.ts";
 import { LoadMonitor } from "../src/load-monitor.ts";
 import { FAST_SCRYPT, login, testConfig } from "./helpers.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_load_${randomBytes(6).toString("hex")}`;
@@ -29,20 +28,9 @@ let app: FastifyInstance | undefined;
 let repoPath: string | undefined;
 const lines: { readonly msg: string; readonly [key: string]: unknown }[] = [];
 
-async function admin(statement: string): Promise<void> {
-  if (!/^c4v_load_[0-9a-f]{12}$/.test(name)) throw new Error("Invalid owned database name");
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
-}
-
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const monitor = new LoadMonitor({ slowMs: HOLD_MS / 2 });

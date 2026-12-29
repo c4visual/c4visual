@@ -107,7 +107,7 @@ IPv6-Client zählt nach seinem /64, dem Netz, das ein Anschluss für sich hat):
   dem Proxy vor dem Server eine Anfragebegrenzung je Client-Adresse (nginx: `limit_req_zone` und
   `limit_req`; Traefik: die Middleware `rateLimit`; IIS: Dynamic IP Restrictions), oder schalten
   Sie ein CDN mit DDoS-Schutz davor. Die Einrichtung des Proxys selbst ist die aus der
-  [Installationsanleitung](install.md#reverse-proxy).
+  [Installationsanleitung](reverse-proxy.md).
 - **Lesen per Commit-ID.** Besucher können die beim Start oder Laden der Demo geprüften Commits
   lesen. Spätere Änderungen eines Admins sind ebenfalls lesbar, solange ein aktueller Ref auf den
   Commit oder einen seiner Nachfolger zeigt und der Commit von einer geprüften Demo-Wurzel
@@ -119,7 +119,7 @@ IPv6-Client zählt nach seinem /64, dem Netz, das ein Anschluss für sich hat):
 
 Die Seiten tragen `<meta name="robots" content="noindex">`, sodass Suchmaschinen die Demo auslassen.
 `C4V_PUBLIC_DEMO_NOINDEX=false` entfernt das Tag, für eine Demo, die gefunden werden soll. Die
-Sicherheits-Header der [Installationsanleitung](install.md#sicherheits-header) sind
+Sicherheits-Header der [Installationsanleitung](reverse-proxy.md#sicherheits-header) sind
 dieselben wie in jeder Installation.
 
 ## Rechtliche Seiten

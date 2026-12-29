@@ -4,7 +4,7 @@
 
 Das Unternehmens-Repository liegt in C4visual
 ([ADR-0004](../../adr/0004-app-managed-git-repository.md)). Installation und Upgrades stehen unter
-[Installieren und aktualisieren](install.md), Sicherungen unter
+[C4visual installieren](install.md), Sicherungen unter
 [Sichern und wiederherstellen](backup.md); API-Tokens, Logs und das Protokoll unter
 [C4visual betreiben](running.md).
 Wie Experten mit Git, VS Code, der Kommandozeile und MCP-Clients arbeiten, steht im
@@ -96,12 +96,12 @@ und wie Admins sie widerrufen: [API-Tokens](running.md#api-tokens).
   zwischen zwei Lesevorgängen (ein großer erster Klon oder Push dauert Minuten). Ein Proxy, der
   eine eigene Basic-Authentifizierung ausführt, muss `/git` C4visual überlassen. Der
   Installationsleitfaden enthält für jeden Proxy eine vollständige Konfiguration, `/git`
-  eingeschlossen: [Caddy](install.md#caddy) (streamt in der Voreinstellung; fügen Sie
-  keine Direktive `encode` hinzu), [Traefik](install.md#traefik) (das `readTimeout`
+  eingeschlossen: [Caddy](reverse-proxy.md#caddy) (streamt in der Voreinstellung; fügen Sie
+  keine Direktive `encode` hinzu), [Traefik](reverse-proxy.md#traefik) (das `readTimeout`
   seines Entry Points für einen großen Push erhöht, keine Middleware `buffering` oder `compress`),
-  [nginx](install.md#nginx) (eine eigene `location /git/` mit
+  [nginx](reverse-proxy.md#nginx) (eine eigene `location /git/` mit
   `proxy_http_version 1.1`, ohne die nginx einen Push nicht streamt) und
-  [IIS](install.md#iis) (die Grenze des Antwortpuffers von ARR auf 0).
+  [IIS](reverse-proxy.md#iis) (die Grenze des Antwortpuffers von ARR auf 0).
 - **Logs** enthalten den Pfad und die Benutzer-ID jeder Git-Anfrage, nie den Header `Authorization`
   oder das Token. Das Widerrufen eines Tokens stoppt dessen Holen und Pushen ab der nächsten Anfrage.
 
@@ -282,7 +282,7 @@ starten Sie mit `docker compose up -d`. Die CA-Datei liegt außerhalb des Checko
 ([Hinter einem TLS-prüfenden Proxy](install.md#hinter-einem-tls-prüfenden-proxy); lassen Sie ihre
 Zeile hier weg, wenn der Override sie schon einbindet). Starten Sie nicht stattdessen mit Optionen
 `-f`: Sie schalten das Lesen von `compose.override.yaml` ab, und ein späteres
-`docker compose up -d` (eine [Aktualisierung](install.md#aktualisieren)) startete ohne die
+`docker compose up -d` (eine [Aktualisierung](upgrade.md)) startete ohne die
 Token-Datei, sodass der Server den Start verweigert.
 
 ### Prüfen: Administration → „Spiegelung“

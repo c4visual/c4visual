@@ -70,6 +70,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "formula",
   "embedded-file",
   "unseen-text",
+  /** Perhaps nobody sees it in the original, or not all of it, and the file does not say so for certain: the text is there as a whole. */
+  "doubtful-text",
   "scanned",
   /** The slide is not shown in the presentation. */
   "hidden-slide",

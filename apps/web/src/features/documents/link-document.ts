@@ -38,6 +38,20 @@ export interface ProcessChoice {
   readonly processes: readonly Process[];
 }
 
+/** Whether the form offers `process`, or any at all: the same ones as {@link processChoices}, without the list. */
+export function offersProcess(
+  model: CompanyModel,
+  may: (department: OrgKey) => boolean,
+  process: ProcessKey | undefined,
+): boolean {
+  return elementsOfKind(model, "process").some(
+    (one) =>
+      (process === undefined || one.key === process) &&
+      !isArchivedProcess(model, one) &&
+      may(one.department),
+  );
+}
+
 /** The processes that are not archived, of the departments `may` allows. */
 export function processChoices(
   model: CompanyModel,

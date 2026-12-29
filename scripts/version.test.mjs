@@ -27,7 +27,7 @@ test("compose.yaml, the quick start and the Kubernetes base run the image of the
     ).toEqual([image]);
   }
   // The Kubernetes base (deploy/kubernetes, ADR-0001): the tag alone; an install's overlay pins
-  // the digest the release names (docs/operate/install.md, "Kubernetes").
+  // the digest the release names (docs/operate/kubernetes.md).
   const base = read("deploy/kubernetes/base/c4visual.yaml");
   expect([...base.matchAll(/^ {10}image: (.+)$/gm)].map(([, reference]) => reference)).toEqual([
     image,

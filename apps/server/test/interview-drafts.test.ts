@@ -437,71 +437,93 @@ describe("a participant's manual correction", () => {
   });
 });
 
-test("Expert roles still cannot write another department or arbitrary catalog metadata through an interview", async () => {
-  const s = await setup({ expert: true });
-  for (const operation of [
-    { op: "addRole", department: "org:other", id: "forbidden", name: "Forbidden" },
-    { op: "setDescription", element: "data:customer", description: "forbidden" },
-    // The catalog operations of the import (ADR-0032) are Experts', never an interview's.
-    { op: "addSystem", id: "forbidden", name: "Forbidden" },
-    { op: "addInterface", name: "Forbidden", source: "element:erp", target: "element:erp" },
-    { op: "addMasterData", name: "Forbidden" },
-    { op: "addMasterDataGroup", object: "data:customer", leading: "element:erp" },
-    { op: "setElementField", element: "element:erp", vendor: "Forbidden" },
-    { op: "setProperty", element: "element:erp", key: "lifecycle", value: "forbidden" },
-    { op: "addTransactionData", name: "Forbidden", origin: "element:erp" },
-    { op: "setOrigin", data: "data:auftrag", origin: "element:erp" },
-    { op: "addSite", name: "Forbidden" },
-    { op: "addCapability", name: "Forbidden" },
-    { op: "supportCapability", element: "element:erp", capability: "capability:sales" },
-    // KPIs and reports are the own department's: another department's are not.
-    { op: "addMeasure", department: "org:other", name: "Forbidden" },
-    { op: "addReport", department: "org:other", name: "Forbidden" },
-    // The field and record structure operations are catalog operations; ADR-0041's two
-    // field ones pass only in their key-user form on data the department maintains or writes
-    // (interview-agent-kpi-focus.test.ts), and nobody maintains data:customer's group.
-    { op: "addField", data: "data:customer", name: "Forbidden" },
-    { op: "addField", data: "data:customer.contact", name: "Forbidden" },
-    { op: "addField", data: "data:customer.contact", name: "Forbidden", type: "text" },
-    { op: "attributesToFields", data: "data:customer" },
-    { op: "setElementField", element: "field:customer.number", description: "Forbidden" },
-    { op: "setGrain", data: "data:auftrag", grain: "Forbidden" },
-    { op: "setPartOf", data: "data:auftrag", partOf: null },
-    { op: "setSnapshot", data: "data:auftrag", snapshot: "periodic" },
-    // The physical layer is IT's: no exception covers a schema operation.
-    { op: "addSchema", name: "staging", system: "element:erp" },
-    { op: "addTable", schema: "schema:erp_dbo", name: "POS" },
-    { op: "addColumn", table: "schema:erp_dbo.head", name: "DATUM" },
-    { op: "setSchemaField", schema: "schema:erp_dbo", database: "ERPDB" },
-    { op: "setTableField", table: "schema:erp_dbo.head", dbt: "stg_head" },
-    { op: "setColumnField", column: "schema:erp_dbo.head.nr", key: true },
-    // Value streams are catalog text; another department's process is never placed or changed,
-    // only named read-only as a follow-up (ADR-0017 update 2026-12-06).
-    { op: "addValueStream", name: "Forbidden" },
-    { op: "addFollowUp", process: "process:liefern", followUp: "process:liefern" },
-    {
-      op: "setProcessStage",
-      process: "process:liefern",
-      valueStream: "valueStream:o2c",
-      stage: "stage:o2c.auftrag",
-    },
-    { op: "declineHandOff", process: "process:liefern", followUp: "process:liefern" },
-    // A step's called process is the process page's and the editor's (ADR-0022 update 2026-12-23).
-    { op: "linkStep", process: "process:own", step: "a", name: "A", calls: "process:liefern" },
-    { op: "linkStep", process: "process:own", step: "a", calls: null },
-    // A KPI's data links are the Expert's modelling, never an interview's.
-    { op: "setMeasureField", measure: "measure:forbidden", from: "field:customer.number" },
-    { op: "setMeasureField", measure: "measure:forbidden", by: [["field:customer.number"]] },
-    {
-      op: "setMeasureField",
-      measure: "measure:forbidden",
-      formula: { operands: [{ number: "1" }, { number: "2" }], operators: ["+"] },
-    },
-  ] as const) {
-    const response = await s.correction([operation as never], 0);
-    expect(response.statusCode, response.body).toBe(403);
-    expect((await s.current()).revision).toBe(0);
-  }
+describe("Expert roles still cannot write another department or arbitrary catalog metadata through an interview", () => {
+  test.each<[string, readonly object[]]>([
+    [
+      "another department and the catalog",
+      [
+        { op: "addRole", department: "org:other", id: "forbidden", name: "Forbidden" },
+        { op: "setDescription", element: "data:customer", description: "forbidden" },
+        // The catalog operations of the import (ADR-0032) are Experts', never an interview's.
+        { op: "addSystem", id: "forbidden", name: "Forbidden" },
+        { op: "addInterface", name: "Forbidden", source: "element:erp", target: "element:erp" },
+        { op: "addMasterData", name: "Forbidden" },
+        { op: "addMasterDataGroup", object: "data:customer", leading: "element:erp" },
+        { op: "setElementField", element: "element:erp", vendor: "Forbidden" },
+        { op: "setProperty", element: "element:erp", key: "lifecycle", value: "forbidden" },
+        { op: "addTransactionData", name: "Forbidden", origin: "element:erp" },
+        { op: "setOrigin", data: "data:auftrag", origin: "element:erp" },
+        { op: "addSite", name: "Forbidden" },
+        { op: "addCapability", name: "Forbidden" },
+        { op: "supportCapability", element: "element:erp", capability: "capability:sales" },
+      ],
+    ],
+    [
+      "KPIs and reports, fields and records",
+      [
+        // KPIs and reports are the own department's: another department's are not.
+        { op: "addMeasure", department: "org:other", name: "Forbidden" },
+        { op: "addReport", department: "org:other", name: "Forbidden" },
+        // The field and record structure operations are catalog operations; ADR-0041's two
+        // field ones pass only in their key-user form on data the department maintains or writes
+        // (interview-agent-kpi-focus.test.ts), and nobody maintains data:customer's group.
+        { op: "addField", data: "data:customer", name: "Forbidden" },
+        { op: "addField", data: "data:customer.contact", name: "Forbidden" },
+        { op: "addField", data: "data:customer.contact", name: "Forbidden", type: "text" },
+        { op: "attributesToFields", data: "data:customer" },
+        { op: "setElementField", element: "field:customer.number", description: "Forbidden" },
+        { op: "setGrain", data: "data:auftrag", grain: "Forbidden" },
+        { op: "setPartOf", data: "data:auftrag", partOf: null },
+        { op: "setSnapshot", data: "data:auftrag", snapshot: "periodic" },
+      ],
+    ],
+    [
+      "the physical layer and value streams",
+      [
+        // The physical layer is IT's: no exception covers a schema operation.
+        { op: "addSchema", name: "staging", system: "element:erp" },
+        { op: "addTable", schema: "schema:erp_dbo", name: "POS" },
+        { op: "addColumn", table: "schema:erp_dbo.head", name: "DATUM" },
+        { op: "setSchemaField", schema: "schema:erp_dbo", database: "ERPDB" },
+        { op: "setTableField", table: "schema:erp_dbo.head", dbt: "stg_head" },
+        { op: "setColumnField", column: "schema:erp_dbo.head.nr", key: true },
+        // Value streams are catalog text; another department's process is never placed or changed,
+        // only named read-only as a follow-up (ADR-0017 update 2026-12-06).
+        { op: "addValueStream", name: "Forbidden" },
+        { op: "addFollowUp", process: "process:liefern", followUp: "process:liefern" },
+        {
+          op: "setProcessStage",
+          process: "process:liefern",
+          valueStream: "valueStream:o2c",
+          stage: "stage:o2c.auftrag",
+        },
+        { op: "declineHandOff", process: "process:liefern", followUp: "process:liefern" },
+      ],
+    ],
+    [
+      "a called process and a KPI's data",
+      [
+        // A step's called process is the process page's and the editor's (ADR-0022 update 2026-12-23).
+        { op: "linkStep", process: "process:own", step: "a", name: "A", calls: "process:liefern" },
+        { op: "linkStep", process: "process:own", step: "a", calls: null },
+        // A KPI's data links are the Expert's modelling, never an interview's.
+        { op: "setMeasureField", measure: "measure:forbidden", from: "field:customer.number" },
+        { op: "setMeasureField", measure: "measure:forbidden", by: [["field:customer.number"]] },
+        {
+          op: "setMeasureField",
+          measure: "measure:forbidden",
+          formula: { operands: [{ number: "1" }, { number: "2" }], operators: ["+"] },
+        },
+      ],
+    ],
+  ])("%s", async (_, operations) => {
+    const s = await setup({ expert: true });
+    for (const operation of operations) {
+      const response = await s.correction([operation as never], 0);
+      expect(response.statusCode, response.body).toBe(403);
+      expect((await s.current()).revision).toBe(0);
+    }
+  });
 });
 
 test("only own-department actual setMaintainedBy plans receive the catalog exception", async () => {

@@ -1,6 +1,7 @@
 // The mark „Schritt seit der Freigabe geändert“ and the click „Gilt weiterhin“ (#571) on the document's page, on its
 // printed sheet, in „Anleitungen“ with its filter, among the documents found and in the palette.
 import type {
+  Audience,
   DocumentApproval,
   DocumentChangeOriginsResponse,
   DocumentStanding,
@@ -10,7 +11,9 @@ import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { DOCUMENT_SEARCH_DELAY_MS } from "../src/features/documents/document-search";
 import { type ApiRequest, json, pasteInto, renderApp, session } from "./helpers";
+import { macrotask } from "./settle";
 
 const COMMIT = "4d2882ba4f8cc7f7c056a168adf69de1b942039c";
 const KEY = "document:einkauf.bestellen";
@@ -103,6 +106,7 @@ async function open(
   options: {
     url?: string;
     role?: "viewer" | "keyuser" | "expert";
+    audience?: Audience;
     standing?: Partial<DocumentStanding>;
     approval?: DocumentApproval;
     origins?: DocumentChangeOriginsResponse["origins"];
@@ -118,6 +122,7 @@ async function open(
   const rendered = await renderApp({
     url: options.url ?? `/r/main/e/documents/${encodeURIComponent(KEY)}`,
     session: session({ role: options.role ?? "keyuser", departments: ["org:einkauf"] }),
+    ...(options.audience === undefined ? {} : { preferences: { audience: options.audience } }),
     workspace: { result, files, commit: COMMIT, documents: texts },
     routes: async ({ url, body }: ApiRequest) => {
       const path = decodeURIComponent(url);
@@ -270,6 +275,13 @@ test("„Gilt weiterhin“ sends what the page was given, clears the mark and na
   expect(document.activeElement).toBe(standing());
 });
 
+test("Management mode reads the mark and is offered no click", async () => {
+  const standing = { changes: SYSTEM, confirm: "seal" };
+  await open({ standing, audience: "management" });
+  expect((await note()).textContent).toBe("Schritt seit der Freigabe geändert");
+  expect(screen.queryByRole("button", { name: "Gilt weiterhin" })).toBeNull();
+});
+
 test("a refusal says that something changed, and the page shows it", async () => {
   const { user } = await open({
     standing: { changes: SYSTEM, confirm: "seal" },
@@ -406,6 +418,8 @@ test("no text is searched as long as nobody knows which ones have the state", as
   expect(await screen.findByText(/Der Stand der Texte wird ermittelt/)).toBeTruthy();
   // Nor how many they are.
   expect(screen.queryByText(/0 Dokumente/)).toBeNull();
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  // The input has come to rest once its timer has run, and one set after it as well.
+  await new Promise((resolve) => setTimeout(resolve, DOCUMENT_SEARCH_DELAY_MS));
+  await macrotask();
   expect(searched).toEqual([]);
 });

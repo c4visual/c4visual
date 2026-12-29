@@ -3,7 +3,7 @@
 <p class="lead">C4visual mit einem erfundenen Beispielunternehmen auf dem eigenen Rechner starten. Drei Befehle, nichts einzustellen.</p>
 
 Das ist zum Umsehen gedacht. Um C4visual für Ihr Unternehmen zu installieren, folgen Sie
-[Installieren und aktualisieren](../operate/install.md).
+[C4visual installieren](../operate/install.md).
 
 ## Was Sie brauchen
 
@@ -215,7 +215,7 @@ docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
 
 - *Keine Installation für ein Unternehmen.* Er antwortet auf `127.0.0.1` über einfaches http, die
   Passwörter liegen in einem Docker-Volume und im Log, und nichts wird gesichert. Für Ihr Unternehmen
-  folgen Sie [Installieren und aktualisieren](../operate/install.md): eigener Hostname und TLS,
+  folgen Sie [C4visual installieren](../operate/install.md): eigener Hostname und TLS,
   Anmeldung über Ihre Unternehmensanmeldung, Sicherungen. Eine Installation aus `compose.yaml` legt
   keine Anmeldungen der Demo-Personen an.
 - *Nicht die vorbereitete Demo.* `pnpm demo` im Repository ergänzt offene Vorschläge und ein fertiges

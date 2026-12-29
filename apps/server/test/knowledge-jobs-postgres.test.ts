@@ -2,13 +2,12 @@
 // other tests runs one transaction after the other and shows neither a race nor a deadlock. Skipped unless C4V_TEST_DATABASE_URL
 // points at a server (as test/postgres.test.ts). Each run creates and drops its own database.
 import { randomBytes } from "node:crypto";
-import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { knowledgeJobs } from "../src/db/schema.ts";
 import { connectDatabase, type DatabaseConnection, migrateDatabase } from "../src/index.ts";
 import { knowledgeJobHandlers, selfTestAnswer } from "../src/knowledge-jobs/kinds.ts";
 import { KnowledgeJobs, KnowledgeRefused } from "../src/knowledge-jobs/service.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_test_${randomBytes(6).toString("hex")}`;
@@ -18,13 +17,7 @@ const ROUNDS = 15;
 
 beforeAll(async () => {
   if (!adminUrl) return;
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(`create database ${name}`);
-  } finally {
-    await client.end();
-  }
+  await createOwnedPostgresDatabase(adminUrl, name);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   connection = connectDatabase(url.toString());

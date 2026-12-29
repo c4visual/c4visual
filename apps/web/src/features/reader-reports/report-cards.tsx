@@ -24,6 +24,7 @@ import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { useDocumentAccess } from "../documents/document-access";
+import { catalogTarget } from "../documents/document-place";
 import { fieldClass, LABEL } from "../edit/fields";
 import { editorSearchAt, revealState } from "../editor/editor-search";
 import { formatIsoDate } from "../portfolio/portfolio";
@@ -353,12 +354,7 @@ function Corrections(props: {
     );
   }
   if (access("catalog") === undefined) return null;
-  // Only what stands in the catalog can have a document there (ADR-0049 §4).
-  const about =
-    (element.kind === "system" || element.kind === "module" || element.kind === "interface") &&
-    !element.provenance.local
-      ? element.key
-      : undefined;
+  const about = catalogTarget(compiled.model, element.key);
   return (
     <>
       {about !== undefined && <WriteLink currentRef={ref} report={report.id} about={about} />}

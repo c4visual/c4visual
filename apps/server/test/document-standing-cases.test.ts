@@ -147,17 +147,8 @@ test("one id and one text on two branches: the list says what the page says, als
     { renamedKeys: { "document:einkauf.pruefen": "document:einkauf.pruefen_neu" } },
   );
   await goLive(s);
-  const parent = (await s.workspace.resolve("main")) as string;
-  const written = await writeCommits(
-    s.repoPath,
-    Array.from({ length: 9 }, (_, i) => ({
-      ref: "scenario/andere",
-      parent: i === 0 ? parent : i - 1,
-      files: { "x.txt": `${i}` },
-    })),
-  );
-  // Nine other versions are looked at: the history of main's head leaves the memory (or a restart).
-  for (const one of written) await states(s, one);
+  // Nothing of main's history is in memory any more, as after a restart.
+  s.app.documentApprovals.histories.clear();
   const list = await agree(s, "main");
   expect(list["document:einkauf.pruefen_neu"]).toBe("taken-over");
 });
