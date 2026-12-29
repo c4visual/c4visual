@@ -1347,6 +1347,20 @@
       "unusable": "The file c4visual.json cannot be read. An Expert can correct it in the editor."
     }
   },
+  "areas": {
+    "names": {
+      "capabilities": "Capabilities",
+      "knowledge": "Knowledge about systems",
+      "kpis": "KPIs and reports",
+      "processComments": "Comments on processes",
+      "valueStreams": "Value streams"
+    },
+    "off": {
+      "description": "Your company does not use it right now. What is in it is still there. An admin can switch it on under Administration → Features.",
+      "element": "“{{name}}” is still in the model:",
+      "title": "The area “{{area}}” is switched off"
+    }
+  },
   "audience": {
     "expert": {
       "label": "Expert",

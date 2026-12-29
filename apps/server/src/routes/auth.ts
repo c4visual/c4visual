@@ -1,5 +1,6 @@
 import {
   ROUTES as API,
+  type Area,
   EndSessionUrl,
   type PublicDemoLinks,
   passwordProblem,
@@ -67,6 +68,8 @@ export interface AuthRouteDependencies {
   readonly now?: () => Date;
   /** The session's `aiAvailable` and `aiUses`, read with every answer. */
   readonly aiState: () => Promise<SessionAi>;
+  /** The session's `areasOff` (ADR-0055), read with every answer. */
+  readonly areasOff: () => Promise<readonly Area[]>;
   /** `C4V_GIT_HTTP` (ADR-0024), the session's `gitHttp`. */
   readonly gitHttp: boolean;
   /** Installation MCP OAuth discovery/sign-in is enabled, never an authorization grant. */
@@ -119,6 +122,7 @@ async function describeSession(
     | "publicUrl"
     | "publicDemo"
     | "publicDemoLinks"
+    | "areasOff"
   >,
   auth: AuthContext,
   ai: SessionAi,
@@ -129,6 +133,8 @@ async function describeSession(
     .from(users)
     .where(eq(users.id, auth.userId));
   const defaultLocale = locale && auth.role !== null ? await deps.workspaceLocale() : undefined;
+  // A public demo shows everything there is.
+  const areasOff = auth.role === null || deps.publicDemo ? [] : await deps.areasOff();
   return {
     user: { id: auth.userId, displayName: user?.displayName ?? null },
     role: auth.role,
@@ -147,6 +153,7 @@ async function describeSession(
     ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
     // Only a local account changes its password in the app (Konto · Passwort ändern).
     ...(user?.provider === LOCAL_ACCOUNT_PROVIDER ? { localAccount: true } : {}),
+    ...(areasOff.length === 0 ? {} : { areasOff: [...areasOff] }),
   };
 }
 

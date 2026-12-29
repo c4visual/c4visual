@@ -34,6 +34,7 @@ describe("migrations", () => {
       "ai_settings",
       "api_tokens",
       "app_commits",
+      "areas_off",
       "audit_events",
       "colour_profiles",
       "compiled_models",

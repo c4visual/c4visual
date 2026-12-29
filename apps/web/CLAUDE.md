@@ -46,8 +46,7 @@ pnpm e2e                               # root: Playwright E2E (e2e/) against the
 - **Bundle guard** (`vite-plugins/editor-bundle-guard.ts`): Management and KeyUser pages
   never download the editor or the modeler; Monaco, Langium, the LSP packages and the bpmn-js
   Modeler load only lazily, never from the entry or its static imports. Raising a budget
-  (`EDITOR_BUDGETS`) is a decision: say why in the PR with measured numbers and update the table in
-  [notes/editor.md](notes/editor.md).
+  (`EDITOR_BUDGETS`) is a decision: measured numbers in the PR and in [notes/editor.md](notes/editor.md).
 - **Monaco** ([ADR-0028](../../docs/adr/0028-monaco-without-monaco-languageclient.md), imports, worker,
   grammar and diff rules in [notes/editor.md](notes/editor.md)): no monaco-languageclient or
   `@codingame/monaco-vscode-*` (LGPL `jschardet`), nothing that needs `wasm-unsafe-eval`; every new
@@ -136,6 +135,7 @@ Read the note before changing what its line names.
 - [Run](notes/run.md): the package's commands.
 - [Structure](notes/structure.md): before adding or moving a module.
 - [Routes](notes/routes.md): routes, navigation or the palette.
+- [Areas](notes/areas.md): a new page.
 - [Review: diagnostics and upload](notes/review-diagnostics-and-upload.md): diagnostics, upload or import.
 - [Prüfung: the proposal list](notes/pruefung-the-proposal-list.md): the proposal list, its filters or rows.
 - [Prüfung: the badge and the unread markers](notes/pruefung-the-badge-and-the-unread-markers.md): proposal activity, the badge or unread dots.

@@ -330,5 +330,9 @@
   "0082_knowledge_files": {
     "sha256": "f0fc35961dce52b14e51015ea0f5fc5422ae7ce5483379470408985eabe8b836",
     "when": 1798503793991
+  },
+  "0083_areas_off": {
+    "sha256": "ce90c75811fc83a794ca7469b01aefd0cd2807d3e4df14db3756c56c58a8f4fb",
+    "when": 1798533128921
   }
 }

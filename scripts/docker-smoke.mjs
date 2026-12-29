@@ -1788,6 +1788,20 @@ async function settledTables(startedAt, documents) {
   throw new Error("check failed: the work of the first start ends within a minute");
 }
 
+/**
+ * The areas an admin can switch off (ADR-0055): the upgrade hides none, and what is stored reaches the app. Nothing in the app
+ * can switch one off yet, so the row is written here.
+ */
+async function showsEveryArea(cookie) {
+  const areasOff = async () => (await request("GET", "/api/v1/session", { cookie })).json.areasOff;
+  check((await areasOff()) === undefined, "upgrade: every area of the app is on");
+  await fixtureSql("INSERT INTO areas_off (area) VALUES ('capabilities');");
+  check(
+    isDeepStrictEqual(await areasOff(), ["capabilities"]),
+    "upgrade: an area that is switched off reaches the app",
+  );
+}
+
 /** „Wo gibt es Hilfe?“ (ADR-0052); `null` from a release before 0.6.1, which has no such route. */
 async function sayWhereHelpIs(cookie) {
   const body = { text: "Schichtleitung fragen", link: null };
@@ -2116,6 +2130,7 @@ async function checkUpgraded(before, knowledgeImage) {
   check((await sayWhereHelpIs(cookie)) !== null, "upgrade: and the dialog shows it");
 
   await switchKnowledge(cookie, knowledgeImage);
+  await showsEveryArea(cookie);
   // What only the new version stores is seeded as well by now.
   const unseeded = unseededTables(await readTables(fixtureSql));
   check(

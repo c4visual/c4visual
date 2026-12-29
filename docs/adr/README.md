@@ -81,6 +81,7 @@ sentence is no longer true.
 | [0052](0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: at any element or step, as app data with the day only; read by the department that answers, the Experts and admins; a report moves with its version | Accepted |
 | [0053](0053-knowledge-base-about-the-systems.md) | C4visual's own knowledge base about the systems: documentation from outside as pages through one entrance, a data dictionary per system, two questions before the first content, never approved; app data, never in git; an optional second container reads, one search inside the install | Accepted |
 | [0054](0054-eigen-inside-onnx-runtime.md) | MPL-2.0 for Eigen as a part of the unmodified ONNX Runtime library, in the image of the knowledge container only | Accepted |
+| [0055](0055-areas-switched-off.md) | Areas that a company does not use can be switched off | Accepted |
 
 ## Template
 
