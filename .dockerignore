@@ -40,3 +40,6 @@ compose.backup.yaml
 
 # Invented files for measuring the readers and the search (#658).
 examples/knowledge-material
+
+# The cases of the ready-made skills, with a hidden instruction to an AI (#754): never in an installation.
+examples/skill-cases

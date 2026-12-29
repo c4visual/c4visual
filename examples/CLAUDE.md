@@ -16,6 +16,8 @@ tutorial and compares the result file by file, so the tutorial and this folder c
 manuals, slides, a dictionary of 300 tables) with 90 questions, for measuring readers and search (#658). It is not in the
 image, and its `questions/` never change. Its hostile PDF is made on demand in
 a temporary folder (`make/hostile-pdf.mjs`) and never committed ([README](knowledge-material/README.md)).
+`skill-cases/` is no workspace either: what the cases of the ready-made skills lay over the demo company in a test installation, with a hidden instruction to an AI on
+purpose ([README](skill-cases/README.md)). Not in the image, never loaded where people work.
 
 ## Rules
 

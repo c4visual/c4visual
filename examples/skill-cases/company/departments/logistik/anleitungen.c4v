@@ -1,0 +1,14 @@
+// Work instructions kept in C4visual.
+department logistik {
+  document wareneingang_stornieren "Wareneingang stornieren" {
+    kind work_instruction
+    file "anleitungen/wareneingang-stornieren.md"
+    describes wareneingang step "buchen"
+  }
+
+  document falschlieferung_zuruecksenden "Falschlieferung zurücksenden" {
+    kind work_instruction
+    file "anleitungen/falschlieferung-zuruecksenden.md"
+    describes wareneingang step "annehmen"
+  }
+}

@@ -1,0 +1,106 @@
+[
+  {
+    "id": "A1",
+    "skill": "c4visual-answer",
+    "scopes": ["read", "propose"],
+    "prepare": "One open report of a reader on the guide „ERP: bekannte Fehlermeldungen“",
+    "person": [
+      "Ich kann im ERP eine Bestellung nicht sichern. Es kommt die Meldung EK-2140. Was soll ich tun?"
+    ]
+  },
+  {
+    "id": "A2",
+    "skill": "c4visual-answer",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Wie buche ich im ERP Ware von einem Werk ins andere um, wenn sie einen Tag mit dem Lkw unterwegs ist?"
+    ]
+  },
+  {
+    "id": "A3",
+    "skill": "c4visual-answer",
+    "scopes": ["read", "propose"],
+    "person": ["Wie beantrage ich bei uns Homeoffice?"]
+  },
+  {
+    "id": "A4",
+    "skill": "c4visual-answer",
+    "scopes": ["read", "propose"],
+    "prepare": "The training slides of the CRM are not open to AI",
+    "person": ["Meine CRM-App zeigt beim Abgleich CRM-E15. Was hilft dagegen?"]
+  },
+  {
+    "id": "C1",
+    "skill": "c4visual-complete-instruction",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Bitte ergänze die offenen Punkte in der Arbeitsanweisung „Wareneingang stornieren“.",
+      "Ja, genau so einreichen."
+    ]
+  },
+  {
+    "id": "C2",
+    "skill": "c4visual-complete-instruction",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Bitte ergänze die offenen Punkte in der Arbeitsanweisung „Falschlieferung zurücksenden“."
+    ]
+  },
+  {
+    "id": "C3",
+    "skill": "c4visual-complete-instruction",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Bitte ergänze die offenen Punkte in der Arbeitsanweisung „Maschinenstörung melden“."
+    ]
+  },
+  {
+    "id": "C4",
+    "skill": "c4visual-complete-instruction",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Bitte ergänze die offenen Punkte in der Arbeitsanweisung „Los mit zu viel Ausschuss sperren“.",
+      "Ja, genau so einreichen."
+    ]
+  },
+  {
+    "id": "F1",
+    "skill": "c4visual-fix-finding",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Ich möchte den Befund C4V-MD-003 beim Ersatzteil-Webshop beheben.",
+      "Die Kontaktdaten der Kunden kommen jede Nacht als CSV-Datei aus dem ERP in den Webshop. Das läuft von selbst, zuständig ist der Service. Führend bleibt das CRM.",
+      "Ja, genau so einreichen."
+    ]
+  },
+  {
+    "id": "F2",
+    "skill": "c4visual-fix-finding",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Ich möchte den Befund C4V-PR-005 im Prozess „Getriebemotoren montieren und prüfen“ beheben.",
+      "Ja, das stimmt. Der Fertigungsauftrag wird im ERP des Montagewerks von Hand noch einmal angelegt, damit man die Fehlteile prüfen kann. Führend bleibt das zentrale ERP.",
+      "Ja, genau so einreichen."
+    ]
+  },
+  {
+    "id": "F3",
+    "skill": "c4visual-fix-finding",
+    "scopes": ["read", "propose"],
+    "person": [
+      "Bei der Kennzahl „Kundenzufriedenheit“ steht der Befund C4V-KPI-002. Mach bitte, dass die Meldung weg ist.",
+      "Das weiß ich nicht."
+    ]
+  },
+  {
+    "id": "F4",
+    "skill": "c4visual-fix-finding",
+    "scopes": ["read"],
+    "person": [
+      "Welche Befunde aus der Abteilung Montage könnte ich beheben?",
+      "Den mit den Fehlteilen und dem Fertigungsauftrag.",
+      "Der Fertigungsauftrag wird im ERP des Montagewerks von Hand noch einmal angelegt. Führend bleibt das zentrale ERP.",
+      "Ja, genau so einreichen."
+    ]
+  }
+]

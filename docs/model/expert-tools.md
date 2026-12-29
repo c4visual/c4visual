@@ -1247,6 +1247,42 @@ a scenario:
 A good instruction for an assistant: read with `get_file`, change only what has to change, check
 with `validate_dsl`, then propose with `base`.
 
+### Ready-made skills
+
+A skill is a short text that tells an AI client how to do one job well with the tools above. Three of them come with every release. You install them in your own client; C4visual itself
+starts nothing and sends nothing.
+
+| Skill | You say, for example | It does | Scope |
+|---|---|---|---|
+| `c4visual-answer` | *How do I reverse a goods receipt in the ERP?* | Looks in your own instructions first, then in the documentation from outside, says how far the text can be relied on, and ends with the address of the page | „Read“ |
+| `c4visual-complete-instruction` | *Complete the open points of our instruction on reversing a goods receipt.* | Looks for an answer to each point that begins with `Offen:` or `Open:`, shows the exact text with its sources, and proposes it after your yes. What no source says stays open | „Read“ and „Propose“ |
+| `c4visual-fix-finding` | *I want to fix the finding C4V-MD-003 at the web shop.* | Explains the finding, asks you for the facts the model does not hold, checks the change, and proposes it after your yes | „Read“ and „Propose“ |
+
+**Install them:**
+
+1. Download `c4visual-skills-<version>.zip` from the [releases page](https://github.com/c4visual/c4visual/releases), best of the version your server runs. `SHA256SUMS` beside it holds its checksum.
+2. Read them: three texts of about one page each. They hold no program.
+3. Unpack the archive into the folder where your client looks for skills. For Claude Code that is `~/.claude/skills/` for yourself, or `.claude/skills/` in a project; each skill is then a folder with a `SKILL.md`.
+4. [Connect the client](#connect-to-the-server) with the scopes of the table.
+
+The skills are in the open format of [agentskills.io](https://agentskills.io), which several clients read. They are in English and answer in your language.
+
+**What it looks like.** Three examples from the trial of the skills, shortened:
+
+- **Answer:** *I cannot save an order in the ERP. It says EK-2140.* The client first says that your guide on known error messages is approved and that a report of a reader on it is open. Then: leave the mask open, have the head
+  of purchasing release the supplier for the plant, save again. A page of the vendor follows, named as approved by nobody in your company, with the one point where it differs. At the end stand the addresses of both.
+- **Complete an instruction:** the instruction on reversing a goods receipt has two open points. The client finds the transaction and its conditions in the vendor's documentation and shows the line before and after, with
+  the source. For how long the delivery papers are kept it finds nothing and says so: that point stays open. After *Yes, submit exactly this* the proposal holds this one line and nothing else.
+- **Fix a finding:** the web shop uses customer data that no interface brings there. The client explains this and asks how the data really gets into the shop. You answer: *every night, as a CSV file from the ERP*. It
+  shows the new interface, says that the finding is then resolved and that no new one comes, and proposes it after your yes. If you do not know the answer, it stops and names who could.
+
+**What holds and what does not:** a skill is a request to the AI, not a lock. It can be ignored or misunderstood, also because of a sentence in a text it reads. What really holds is the scope of
+the token, and that a person decides on every proposal. So look at a change before you say yes, and once more in C4visual before it is accepted.
+
+**An assistant that answers without a person watching gets a token with „Read“ only.** The two skills that propose are for a person who sits in front of them and sees each step.
+
+Without the scope „Propose“ these two still work: at the end they show you the finished text to copy.
+
 ### When a call fails
 
 A failed tool call answers an error code with a message in the answer's language (see
