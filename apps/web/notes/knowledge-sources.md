@@ -46,6 +46,7 @@
 - **Never „nichts gefunden“** while the sources load, the index is made (`complete: false`, asked again every 3 s) or the answer is one to other words.
 - **By meaning** (`by`, `weak`, #665): `weak` is a hint and no verdict. On the demo company 4 of 7 right English pages carried it, so a weak hit is never hidden, moved or put behind a click: it stands where the server puts it and says „Passt vielleicht nur lose“. When all are weak, the line
   above says that there may be nothing. Only the palette leaves them out below three words, or it would show something for every name. The field wakes the model when it gets the focus (`useWakeKnowledgeSearch`, at most once in five minutes), and so does that of „Anleitungen“. After `by: "words"` the page never asks again by itself.
+- **By words a question finds no page in another language,** and the hits do not show it: so the line above them names the languages of the sources that have none (`useOtherLanguages`). By meaning only when there is nothing at all.
 - **While somebody searches the parts of the section are hidden, not taken away,** so a dialog or a running reading in them goes on.
 - **The way to the passage** is `?at=`, the number of a heading (`documents/arrive-at-heading.ts`), for pages and documents alike. The server counts the lines of the
   text (`numberedHeadings` of `packages/markdown` counts the same), the page finds the drawn heading by its words, since it may draw one more or less. Each way there counts (`useHeadingToReach`), also one to the page that is open.
