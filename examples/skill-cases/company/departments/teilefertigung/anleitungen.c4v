@@ -1,0 +1,14 @@
+// Work instructions kept in C4visual.
+department teilefertigung {
+  document stoerung_melden "Maschinenstörung melden" {
+    kind work_instruction
+    file "anleitungen/stoerung-melden.md"
+    describes stoerung_beheben
+  }
+
+  document los_sperren "Los mit zu viel Ausschuss sperren" {
+    kind work_instruction
+    file "anleitungen/los-sperren.md"
+    describes teile_fertigen
+  }
+}

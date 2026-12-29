@@ -448,6 +448,9 @@ async function main(args) {
       ["release/metadata.json", "BUILD-METADATA.json"],
     ])
       copyFileSync(join(ROOT, from), join(assets, name));
+    // Here and not above: the publishing job runs this file without installing any package.
+    const { skillsArchive, skillsArchiveName } = await import("./skills-archive.mjs");
+    writeFileSync(join(assets, skillsArchiveName(version)), skillsArchive());
     writeFileSync(join(assets, "SHA256SUMS"), checksums(assets));
   } else
     throw new Error(
