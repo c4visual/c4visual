@@ -74,13 +74,7 @@ import { approvedAudit, DocumentApprovals } from "./documents/approvals.ts";
 import { ChangeOrigins } from "./documents/change-origins.ts";
 import { DocumentConfirmations } from "./documents/confirmations.ts";
 import { DocumentSearch } from "./documents/search.ts";
-import {
-  ApiProblem,
-  apiError,
-  codeForStatus,
-  compilePoolProblem,
-  unreadableFileDetails,
-} from "./errors.ts";
+import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import { KnowledgeAnchors } from "./knowledge/anchors.ts";
 import { KnowledgeEntrance } from "./knowledge/entrance.ts";
@@ -117,6 +111,7 @@ import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
 import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
+import { compilePoolProblem } from "./model/compile-pool-problem.ts";
 import type { DiagramBranchesFunction, DiagramNodesFunction } from "./model/diagram-nodes.ts";
 import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";

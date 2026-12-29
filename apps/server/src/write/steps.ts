@@ -1,7 +1,8 @@
 import { type ApiError, apiError } from "@c4visual/api-contract";
 import type { FastifyBaseLogger } from "fastify";
-import { ApiProblem, compilePoolProblem } from "../errors.ts";
+import { ApiProblem } from "../errors.ts";
 import { CompilePoolError } from "../model/compile-pool.ts";
+import { compilePoolProblem } from "../model/compile-pool-problem.ts";
 
 // Several writes in one request (ADR-0049, ADR-0023 update 2026-12-27): the proposals of an import, and
 // their merges. Each is a write of its own; one that is refused stops no other.
