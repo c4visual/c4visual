@@ -177,7 +177,7 @@ Unternehmens.
 Was sich einzubringen lohnt, was Sie vor dem Kopieren klären und wie es geht: [Wissen über Ihre Systeme](../model/knowledge-sources.md). Neue Inhalte brauchen den
 [Wissens-Container](knowledge-container.md).
 
-Für die Quellen gelten acht Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
+Für die Quellen gelten diese Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
 
 - `C4V_KNOWLEDGE_MAX_PAGES` (1 bis 20000, Voreinstellung 20000) und `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 bis 1000, Voreinstellung
   1000): was eine Quelle enthalten darf. Ein neuer Stand, der vorbereitet wird, zählt für sich, neben dem verwendeten.
