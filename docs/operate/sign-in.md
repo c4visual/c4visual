@@ -133,7 +133,7 @@ accounts: its password is the one in `.env`, and it keeps working when local acc
   the local admin nor a local account: a lockout would let anyone block another person's sign-in
   or your break-glass access.
 - **The client address** is the browser's only when `C4V_TRUST_PROXY` names your reverse proxy
-  ([Reverse proxy](install.md#reverse-proxy)). Without it every browser arrives with the
+  ([Reverse proxy](reverse-proxy.md)). Without it every browser arrives with the
   proxy's address, so the limit counts for the whole install: ten failures by anyone refuse
   everyone's local sign-in for up to ten minutes. Set `C4V_TRUST_PROXY`, and name your
   proxy only: a wide range that covers the network of the [knowledge container](knowledge-container.md#your-own-compose-file-or-networks) would let that container invent client addresses.

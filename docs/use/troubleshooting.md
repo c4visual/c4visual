@@ -19,7 +19,7 @@ explains the checks.
 
 If the local login says that the browser did not keep the session, use the company's correct HTTPS
 address. Do not work around it by weakening the browser's cookie settings. IT checks the public URL
-and the proxy configuration in the [installation guide](../operate/install.md#reverse-proxy).
+and the proxy configuration in the [installation guide](../operate/reverse-proxy.md).
 
 ## I cannot see a form or a save action
 

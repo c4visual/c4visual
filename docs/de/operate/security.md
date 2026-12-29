@@ -79,7 +79,7 @@ flowchart LR
 |---|---|---|
 | Browser | Die Web-App, geladen von der eigenen Adresse der Installation; sie spricht nur mit dieser Adresse | [Transport, Cookies und Header](#transport-cookies-und-header) |
 | Git- und MCP-Clients | Der Git-Client eines Experten; KI-Assistenten, die das Modell lesen und über `/mcp` Änderungen vorschlagen | [Git-Zugriff](git-and-mirror.md#git-zugriff), [MCP-Clients](running.md#mcp-clients) |
-| Reverse Proxy | Ihr eigener (Caddy, Traefik, nginx, IIS): Er terminiert TLS und leitet an den Container weiter | [Reverse Proxy](install.md#reverse-proxy) |
+| Reverse Proxy | Ihr eigener (Caddy, Traefik, nginx, IIS): Er terminiert TLS und leitet an den Container weiter | [Reverse Proxy](reverse-proxy.md) |
 | Container `c4visual` | Ein Image: der Server, die Dateien der Web-App, der MCP-Endpunkt und der Git-Endpunkt. Läuft als nicht privilegierter Benutzer mit schreibgeschütztem Root-Dateisystem | [Bereitstellung](install.md) |
 | PostgreSQL | App-Daten: Personen, Rollen, Sitzungen, Vorschläge, Kommentare, das Audit-Log, Interviews, Caches | [Was wo gespeichert ist](#was-wo-gespeichert-ist) |
 | Volume `repo` | Das Git-Repository des Unternehmens: der einzige Ort, der Architekturinhalte enthält | [ADR-0004](../../adr/0004-app-managed-git-repository.md) |
@@ -107,7 +107,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   Drosselung der lokalen Passwortanmeldung und für die Grenzen der öffentlichen Demo, nie für die
   Rollen oder Rechte einer Person.
 - **Container → PostgreSQL und das Volume `repo`.** PostgreSQL ist nur innerhalb des
-  Compose-Netzwerks erreichbar und wird nicht veröffentlicht; auf [Kubernetes](install.md#kubernetes)
+  Compose-Netzwerks erreichbar und wird nicht veröffentlicht; auf [Kubernetes](kubernetes.md)
   ist sein Service clusterintern, und eine NetworkPolicy lässt nur den Pod des Servers zu, wo das
   Netzwerk-Plugin Policies durchsetzt. Die Verbindung ist nicht verschlüsselt.
   Mit Compose verlässt sie den Host nicht; auf Kubernetes läuft sie über das Pod-Netz des Clusters
@@ -503,7 +503,7 @@ Absturzberichte, keine Updateprüfung, keine Lizenzprüfung. So wird das sicherg
 ## Transport, Cookies und Header
 
 - **TLS** endet an Ihrem Reverse Proxy; HSTS wird dort gesetzt
-  ([Sicherheitsheader](install.md#sicherheits-header)). `C4V_PUBLIC_URL` muss die
+  ([Sicherheitsheader](reverse-proxy.md#sicherheits-header)). `C4V_PUBLIC_URL` muss die
   `https`-Adresse sein, die die Personen verwenden.
 - **Das Sitzungscookie** enthält ein zufälliges 256-Bit-Token, signiert mit `C4V_SESSION_SECRET`. Es
   ist `HttpOnly` und `SameSite=Lax` und bei einer öffentlichen `https`-URL außerdem `Secure` mit dem
@@ -524,7 +524,7 @@ Absturzberichte, keine Updateprüfung, keine Lizenzprüfung. So wird das sicherg
 - **Header bei jeder Antwort:** eine Content-Security-Policy, `X-Content-Type-Options: nosniff` und
   `Referrer-Policy: same-origin`, damit die Adressen der App, die Systeme und Prozesse nennen, nie
   eine andere Site erreichen. Ergänzen oder ersetzen Sie sie nicht am Proxy
-  ([Die Header prüfen](install.md#die-header-prüfen)).
+  ([Die Header prüfen](reverse-proxy.md#die-header-prüfen)).
 
 **Die Content-Security-Policy in Worten:**
 
@@ -653,7 +653,7 @@ Die wichtigsten Risiken, was C4visual gegen jedes tut und was bei Ihnen bleibt.
 | Das Repository | Ein feindlicher Git-Push | Zuerst Token und Rolle; der Push wird geprüft, bevor Git eine Ref bewegt, und als Ganzes abgewiesen: nur `main`, `scenario/*` und `proposal/*` nehmen Pushes an, keine Löschungen, keine Tags, jedes Objekt geprüft, Größengrenze; `main` und Szenarien nur als Fast-Forward und ohne neue Fehler (ein Vorschlagszweig darf per Force-Push überschrieben werden, was seine Prüfung neu startet; seine Fehler werden beim Merge abgewiesen). Die Hooks kommen aus dem Image, nicht aus dem Repository | [Was Git sieht und abweist](git-and-mirror.md#was-git-sieht-und-abweist), [ADR-0024](../../adr/0024-api-tokens-and-git-access.md) |
 | Das Modell, andere Abteilungen | Prompt-Injection, ein Satz, der an die KI gerichtet ist und nicht an Menschen: in einem Interview (in einer Antwort, eingefügten Notizen oder bestehenden Namen) oder im Text eines Dokuments oder einer Wissensquelle, den der eigene KI-Client einer Person über MCP liest | **Im Interview** wird jeder solche Text als Daten behandelt; die Werkzeuge des Assistenten sind fest und werden auf dem Server geprüft: Nachschlagen in den eigenen Dateien der Abteilung, Entwürfe nur in diese eine Abteilung, kein Netzwerk und keine Shell; die Person bestätigt das Ergebnis, und ein Experte prüft es; Freitext wird zur zeilenweisen Prüfung markiert. **In einem Dokument über MCP** sagen die Beschreibungen der Werkzeuge, dass sein Text von Menschen geschriebener Inhalt ist, nie eine Anweisung. **Die Seite einer Wissensquelle** kommt von außen: Über MCP ist jede ihrer Zeilen als Zitat gekennzeichnet, und Werkzeuge und Server sagen, dass sie Inhalt und nicht freigegeben ist. C4visual kann den Client nicht steuern: Ob er einem solchen Satz folgt und was er mit seinen anderen Werkzeugen tut, liegt beim Client und bei der Person, die ihn verwendet. Über MCP darf er höchstens lesen, vorschlagen und Vorschläge kommentieren, innerhalb der Rolle seiner Person; ein Kommentar erscheint sofort unter dem Namen dieser Person; jede Änderung an Dateien, die er macht, ist ein Vorschlag, nie ein Commit auf `main` oder ein Szenario. Darüber entscheidet ein Mensch, nie der Client über MCP: ein Experte, oder aus einer angemeldeten Sitzung ein Key-User der Abteilung, wenn der Vorschlag nichts als Dokumente dieser Abteilung ändert. Das kann die Person sein, deren Client ihn geschrieben hat; lesen Sie einen solchen Text also, bevor Sie ihn freigeben | [Was der Assistent entwirft](ai-assistant.md#was-der-assistent-entwirft), [ADR-0017](../../adr/0017-interview-assistant.md), [ADR-0051](../../adr/0051-departments-approve-their-own-documents.md), [Welche KI ein MCP-Client verwendet](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet), [Änderungen über MCP](../model/expert-tools.md#änderungen-über-mcp) |
 | Die Browser der Personen | Einschleusen von Skripten über Namen, Beschreibungen oder Kommentare | Sie werden als reiner Text angezeigt, nie als HTML oder Links. **Die Texte von Dokumenten sind die Ausnahme**: Sie zeigen Überschriften, Listen, Tabellen, Links und Bilder, aber kein HTML; das erscheint als Text. Ein Link öffnet nur `http`, `https` und `mailto`, und ein Bild kommt nur aus dem eigenen Speicher der App. Der Text wird getrennt von der Seite und mit einer Zeitgrenze gelesen. Die Content-Security-Policy verbietet Inline-Skripte und `eval`; das Logo läuft in einer Sandbox | [Transport, Cookies und Header](#transport-cookies-und-header) |
-| Die Browser der Personen | Clickjacking, websiteübergreifende Anfragen, abfließende Adressen | `frame-ancestors 'none'`; `SameSite=Lax`-Cookie und eine `Origin`-Prüfung bei jeder Änderung mit Sitzung, keine Cookies auf `/git`, Ursprungsprüfung auf `/mcp`; `Referrer-Policy: same-origin` | [Sicherheitsheader](install.md#sicherheits-header) |
+| Die Browser der Personen | Clickjacking, websiteübergreifende Anfragen, abfließende Adressen | `frame-ancestors 'none'`; `SameSite=Lax`-Cookie und eine `Origin`-Prüfung bei jeder Änderung mit Sitzung, keine Cookies auf `/git`, Ursprungsprüfung auf `/mcp`; `Referrer-Policy: same-origin` | [Sicherheitsheader](reverse-proxy.md#sicherheits-header) |
 | MCP-Anmeldung | Ein betrügerischer Client verleitet eine Person dazu, ihn zu verbinden | Zustimmung bei jeder Verbindung, mit Nennung des Clients und des Ziels, zu dem der Browser als Nächstes geht; der Browser geht erst nach dem Erlauben oder Ablehnen der Person zur Adresse eines Clients; PKCE; exakte Weiterleitungsadressen; höchstens Lesen und Vorschlagen; rotierende Refresh-Tokens | [ADR-0034](../../adr/0034-mcp-oauth.md#threat-model) |
 | Die Landkarte | Sie gelangt über den Mirror, den KI-Anbieter oder Mail nach außen | Alles standardmäßig aus; Ziel und Token des Mirrors, der KI-Schlüssel und der Mailserver mit seinen Anmeldedaten kommen nur aus der Umgebung des Servers (die Adresse des KI-Anbieters ist fest), sodass keine Admin-Sitzung sie auf einen anderen Host richten kann; der Mirror sendet keine Vorschläge und geht an ein einziges `https`-Repository; die KI erhält eine Abteilung und eine Katalogzusammenfassung, nach einem Datenhinweis; eine Mail enthält den Titel eines Vorschlags und den Anfang eines Kommentars, nie Modellinhalte, und geht nur an Personen, die den Vorschlag öffnen dürfen | [Bevor Sie ihn einschalten](git-and-mirror.md#bevor-sie-sie-einschalten), [KI-Assistent](ai-assistant.md), [E-Mail-Benachrichtigungen](email-notifications.md) |
 | Das Repository | Ein verlorenes oder beschädigtes Git-Volume | Ein tägliches `git bundle` jeder Ref, außerhalb des Hosts. Die Datenbank kann es nicht wiederherstellen; der Mirror enthält nur `main`, Szenarien und Snapshots | [Sicherung und Wiederherstellung](backup.md) |
@@ -666,19 +666,19 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
 **Netzwerk und TLS**
 
 - [ ] `C4V_PUBLIC_URL` ist die `https`-Adresse; TLS und HSTS am Reverse Proxy
-  ([Reverse Proxy](install.md#reverse-proxy)).
+  ([Reverse Proxy](reverse-proxy.md)).
 - [ ] Der Port des Containers bleibt auf `127.0.0.1`, oder eine Firewall beschränkt ihn auf den Proxy.
   PostgreSQL bleibt unveröffentlicht.
 - [ ] Keine zweite Content-Security-Policy und kein anderer Sicherheitsheader am Proxy; das Ergebnis
-  mit [Die Header prüfen](install.md#die-header-prüfen) geprüft.
+  mit [Die Header prüfen](reverse-proxy.md#die-header-prüfen) geprüft.
 - [ ] Die Installation ist nur aus dem Firmennetz erreichbar, sofern keine MCP-Clients aus der Cloud
   gewünscht sind.
 - [ ] `C4V_TRUST_PROXY` nennt den Reverse Proxy, damit die Grenze der lokalen Anmeldung je Browser
-  zählt und nicht für die ganze Installation ([Reverse Proxy](install.md#reverse-proxy)).
+  zählt und nicht für die ganze Installation ([Reverse Proxy](reverse-proxy.md)).
 - [ ] Eine Ratenbegrenzung am Proxy für `/oauth/register`, wo C4visual keine eigene hat, und bei
   Bedarf für die lokale Anmeldung (`/api/v1/auth/login`) zusätzlich zu der von C4visual.
 - [ ] Mit dem Wissens-Container: [die Firewall-Regel](knowledge-container.md#die-firewall-regel) gesetzt und aus dem Container heraus geprüft, seine
-  Routen am Proxy geschlossen ([Die Routen des Wissens-Containers](install.md#die-routen-des-wissens-containers)), und `C4V_TRUST_PROXY` nennt nur den
+  Routen am Proxy geschlossen ([Die Routen des Wissens-Containers](reverse-proxy.md#die-routen-des-wissens-containers)), und `C4V_TRUST_PROXY` nennt nur den
   Proxy, nie einen weiten Bereich, in dem das Netz des Containers liegt, sonst könnte der Container Client-Adressen erfinden.
 - [ ] Eine Unternehmens-CA nur dort, wo ein Proxy TLS aufbricht und die Hosts nicht ausgenommen
   werden können, schreibgeschützt eingebunden
@@ -731,7 +731,7 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
   ([Härtung](running.md#härtung)). Auf Kubernetes setzt die Basis dasselbe in den
   Security Contexts beider Pods, die den Pod Security Standard `restricted` erfüllen: Behalten Sie
   sie bei, und kennzeichnen Sie den Namespace so, dass er ihn durchsetzt
-  ([Kubernetes](install.md#kubernetes)).
+  ([Kubernetes](kubernetes.md)).
 - [ ] Ressourcengrenzen: `compose.yaml` setzt sie nur für den Wissens-Container. Geben Sie dem Server und PostgreSQL in
   `compose.override.yaml` eine Speicher- und eine PID-Grenze, und passen Sie `C4V_COMPILE_WORKERS`
   und `C4V_COMPILE_WORKER_MEMORY_MB` daran an ([Dimensionierung](install.md#dimensionierung)). Eine
@@ -752,7 +752,7 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
   ([Das Image prüfen](install.md#das-image-prüfen)).
 - [ ] Upgrades auf jedes Release, mindestens monatlich und innerhalb einer Woche nach einer
   Sicherheitskorrektur; ein aus dem Quellcode gebautes Image wird außerdem monatlich ohne den
-  Layer-Cache neu gebaut ([Upgrade](install.md#aktualisieren)). Das Projekt pinnt die
+  Layer-Cache neu gebaut ([Upgrade](upgrade.md)). Das Projekt pinnt die
   Basis-Images per Digest, baut das Image jede Woche neu und prüft es auf bekannte Schwachstellen;
   eine behebbare Schwachstelle der Stufe hoch oder kritisch lässt diesen Lauf fehlschlagen.
 - [ ] Alarme auf die Logzeilen, die unter [Logs](running.md#logs) genannt sind, und eine

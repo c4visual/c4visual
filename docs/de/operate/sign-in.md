@@ -145,7 +145,7 @@ lokale Konten ausgeschaltet sind.
   abgewiesen. Nichts sperrt ein Konto selbst, weder den lokalen Administrator noch ein lokales
   Konto: Eine Sperre ließe jeden die Anmeldung einer anderen Person oder Ihren Notzugang blockieren.
 - **Die Client-Adresse** ist nur dann die des Browsers, wenn `C4V_TRUST_PROXY` Ihren Reverse Proxy
-  nennt ([Reverse Proxy](install.md#reverse-proxy)). Ohne diese Einstellung kommt
+  nennt ([Reverse Proxy](reverse-proxy.md)). Ohne diese Einstellung kommt
   jeder Browser mit der Adresse des Proxys an, und die Grenze zählt für die ganze Installation:
   Zehn Fehlversuche irgendeiner Person sperren die lokale Anmeldung aller für bis zu zehn Minuten.
   Setzen Sie `C4V_TRUST_PROXY`, und nennen Sie nur Ihren Proxy: Ein weiter Bereich, der das Netz des

@@ -18,7 +18,7 @@
 # All stages start from `base`: Node 24 on Debian trixie, pinned by digest, so every build
 # gets the same base image. Dependabot (.github/dependabot.yml, `docker`) proposes the new digest
 # when the tag is rebuilt with Debian or Node fixes; majors are bumped by hand
-# (docs/operate/install.md, "Upgrade"). The E2E's mock images (apps/web/e2e/compose.*.yaml)
+# (docs/operate/upgrade.md). The E2E's mock images (apps/web/e2e/compose.*.yaml)
 # and the CI runner (.github/runner/Dockerfile) use the same tag.
 FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
 

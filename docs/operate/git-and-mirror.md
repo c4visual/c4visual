@@ -86,11 +86,11 @@ and how admins revoke them: [API tokens](running.md#api-tokens).
   Allow at least `C4V_GIT_MAX_PUSH_MB` as the request body and 300 seconds between two reads (a
   large first clone or push takes minutes). A proxy that runs its own Basic authentication must
   leave `/git` to C4visual. The install guide has a complete configuration for each proxy,
-  `/git` included: [Caddy](install.md#caddy) (streams by default; do not add an `encode`
-  directive), [Traefik](install.md#traefik) (its entry point's `readTimeout` raised for a
-  large push, no `buffering` or `compress` middleware), [nginx](install.md#nginx) (its own
+  `/git` included: [Caddy](reverse-proxy.md#caddy) (streams by default; do not add an `encode`
+  directive), [Traefik](reverse-proxy.md#traefik) (its entry point's `readTimeout` raised for a
+  large push, no `buffering` or `compress` middleware), [nginx](reverse-proxy.md#nginx) (its own
   `location /git/` with `proxy_http_version 1.1`, without which nginx does not stream a push) and
-  [IIS](install.md#iis) (ARR's response buffer limit 0).
+  [IIS](reverse-proxy.md#iis) (ARR's response buffer limit 0).
 - **Logs** carry the path and the user id of each git request, never the `Authorization` header or
   the token. Revoking a token stops its fetches and pushes from the next request.
 
@@ -259,7 +259,7 @@ start with `docker compose up -d`. The CA file stays outside the checkout
 ([Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy); leave out its line here
 when the override mounts it already). Do not start with `-f` options instead: they switch off
 reading `compose.override.yaml`, and a later `docker compose up -d` (an
-[upgrade](install.md#upgrade)) would start without the token file, so the server refuses to start.
+[upgrade](upgrade.md)) would start without the token file, so the server refuses to start.
 
 ### Check it: Administration → „Mirror“
 

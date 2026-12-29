@@ -2,7 +2,7 @@
 
 <p class="lead">Legen Sie fest, wie C4visual in Ihrem Unternehmen aussieht und sich verhält: wer was darf, Ansichtsmodi und Sprachen, Grenzen, Sitzungen und das Protokoll, Git und die MCP-Anmeldung, womit der Arbeitsbereich beginnt, Farben und das Erscheinungsbild Ihres Unternehmens.</p>
 
-Die Installation selbst steht unter [Installieren und aktualisieren](install.md), die
+Die Installation selbst steht unter [C4visual installieren](install.md), die
 Anmeldung unter [Anmeldung und Rollen](sign-in.md), jede Variable unter
 [Konfiguration](../../reference/configuration.md).
 
@@ -174,7 +174,7 @@ Ein Upload ist ein Ordner oder ein Zip mit Dateien des Arbeitsbereichs, aus der 
   einbringt, und die Datei eines Tabellen-Imports.
 - `C4V_UPLOAD_MAX_FILES` (1 bis 100000, Voreinstellung 2000): die Zahl der Dateien oder Zip-Einträge.
 - **Der Reverse Proxy** muss Request-Bodys von zweimal `C4V_UPLOAD_MAX_MB` plus 1 MB zulassen (41 MB
-  mit der Voreinstellung), siehe [Reverse Proxy](install.md#reverse-proxy).
+  mit der Voreinstellung), siehe [Reverse Proxy](reverse-proxy.md).
 - **`/tmp`:** Ein Commit schreibt seine Dateien in das `/tmp`-tmpfs des Containers. Geben Sie ihm
   eine Größenbegrenzung (in `compose.yaml` oder einem Override), muss sie mindestens
   `C4V_UPLOAD_MAX_MB` betragen, sonst schlagen Commits fehl.

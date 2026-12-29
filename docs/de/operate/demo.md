@@ -65,7 +65,7 @@ weder die Rollenkonten der eigenen Demo noch deren vorbereitete Vorschläge und 
 Legen Sie Konten an oder verwenden Sie den Identity Provider des Unternehmens, wie unter
 [Anmeldung und Rollen](sign-in.md) beschrieben. Soll diese Testinstallation zu einer
 echten Unternehmensinstallation werden, folgen Sie **Neu beginnen** in
-[Installieren und aktualisieren](install.md#installieren), mit einer vorherigen Sicherung für alles, was
+[C4visual installieren](install.md#installieren), mit einer vorherigen Sicherung für alles, was
 wichtig ist. Es gibt keine Aktion zum Entfernen der Demo, die die Historie löscht.
 
 ## Schreibgeschützt neben einem bestehenden Unternehmensmodell

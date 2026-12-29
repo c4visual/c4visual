@@ -58,7 +58,7 @@ It does not seed the dedicated demo's role accounts or prepared proposals/interv
 
 Create accounts or use the company identity provider as described in [sign-in and roles](sign-in.md).
 If this test install is to become a real company install, follow **Starting over** in
-[Install and upgrade](install.md#install), with a backup first for anything that matters. There is no
+[Install C4visual](install.md#install), with a backup first for anything that matters. There is no
 remove-demo action that erases history.
 
 ## Read-only beside an existing company model

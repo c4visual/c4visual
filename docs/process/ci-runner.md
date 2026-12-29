@@ -277,7 +277,7 @@ the layers, so a later run downloads nothing.
 
 The CI job `kubernetes` runs [`scripts/k8s-smoke.mjs`](../../scripts/k8s-smoke.mjs)
 (`pnpm k8s-smoke`) on the Kubernetes base `deploy/kubernetes/base`
-([install.md](../operate/install.md#kubernetes), ADR-0001): it renders the base with kustomize
+([kubernetes.md](../operate/kubernetes.md), ADR-0001): it renders the base with kustomize
 and validates it with kubeconform (both as the CI-only images of `ci-images/kustomize` and
 `ci-images/kubeconform`, ADR-0016; the files reach the containers by `docker cp`), builds the image
 as `docker` does, creates a one-node kind cluster in the runner's Docker daemon (the kind binary

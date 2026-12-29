@@ -6,7 +6,7 @@ connections. That map is useful to attackers too, so we take reports about weakn
 ## Supported versions
 
 Security fixes go into the **latest release** only; an older release gets none, so please upgrade
-([Upgrade](docs/operate/install.md#upgrade)). A fix comes as a new patch
+([Upgrade](docs/operate/upgrade.md)). A fix comes as a new patch
 release with signed images, `ghcr.io/c4visual/c4visual:<version>` and, for the optional knowledge container,
 `ghcr.io/c4visual/c4visual-knowledge:<version>`
 ([releases](https://github.com/c4visual/c4visual/releases)).

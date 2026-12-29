@@ -62,7 +62,7 @@ Mit Docker Compose auf einem Linux-Server. Sie brauchen C4visual 0.6.3 oder neue
    ```
 
 3. **Schließen Sie seine Routen am Reverse Proxy**, damit sie nur innerhalb des Hosts antworten:
-   [Die Routen des Wissens-Containers](install.md#die-routen-des-wissens-containers).
+   [Die Routen des Wissens-Containers](reverse-proxy.md#die-routen-des-wissens-containers).
 
 4. **Halten Sie ihn aus dem Firmennetz heraus**, mit der [Firewall-Regel](#die-firewall-regel) weiter unten. Docker allein tut das nicht.
 
@@ -88,7 +88,7 @@ mit `C4V_KNOWLEDGE_TOKEN_FILE=/run/secrets/knowledge-token` in `.env`. Der Benut
 
 ## Kubernetes
 
-Die Schritte 1, 3 und 5 aus [Einschalten](#einschalten) gelten auch hier: die Zugangsdaten erzeugen, die Routen am Ingress schließen und am Ende den Selbsttest starten. Die [Referenzmanifeste](install.md#kubernetes) enthalten den Container als optionale
+Die Schritte 1, 3 und 5 aus [Einschalten](#einschalten) gelten auch hier: die Zugangsdaten erzeugen, die Routen am Ingress schließen und am Ende den Selbsttest starten. Die [Referenzmanifeste](kubernetes.md) enthalten den Container als optionale
 kustomize-Komponente. In Ihrem Overlay:
 
 ```yaml
@@ -423,7 +423,7 @@ eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Do
 ## Beide zusammen aktualisieren
 
 Beide Images tragen dieselbe Version, und der Server gibt einem Container mit einer anderen Version keine Aufträge: Die Seite in der Administration nennt beide Versionen.
-`docker compose pull` und `docker compose up -d` aus [Aktualisieren](install.md#aktualisieren) nehmen beide mit.
+`docker compose pull` und `docker compose up -d` aus [Aktualisieren](upgrade.md) nehmen beide mit.
 
 Wenn `.env` das Image des Servers nennt (`C4V_IMAGE`), zum Beispiel mit einem Digest, nennen Sie dort auch dieses, und ändern Sie bei jeder Aktualisierung beide Zeilen:
 

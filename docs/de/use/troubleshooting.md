@@ -20,7 +20,7 @@ Einladung zum Interview gibt nur den Zugriff auf dieses Interview und seinen Vor
 Meldet die lokale Anmeldung, dass der Browser die Sitzung nicht behalten hat, verwenden Sie die
 korrekte HTTPS-Adresse des Unternehmens. Schwächen Sie nicht die Cookie-Einstellungen des Browsers
 ab. Die IT prüft öffentliche Adresse und Proxy nach der
-[Installationsanleitung](../operate/install.md#reverse-proxy).
+[Installationsanleitung](../operate/reverse-proxy.md).
 
 ## Ich sehe kein Formular oder keine Aktion zum Speichern
 

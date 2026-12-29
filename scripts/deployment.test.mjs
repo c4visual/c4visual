@@ -114,7 +114,7 @@ test("every image build stamps the commit it builds; .env never holds it", () =>
   expect(dockerfile).toContain("ARG C4V_COMMIT\n");
   const stamp = "--build-arg C4V_COMMIT=$(git rev-parse HEAD)";
   const build = "docker compose -f compose.yaml -f compose.build.yaml build";
-  const guide = read("docs/operate/install.md");
+  const guide = read("docs/operate/install.md") + read("docs/operate/upgrade.md");
   const builds = [...guide.matchAll(/^ *(docker compose (?:-f \S+ )*build\b.*)$/gm)].map(
     ([, line]) => line,
   );
@@ -407,14 +407,14 @@ test("the install guide states the platforms and the sizing", () => {
     "by default one per CPU of the container minus one (a `cpus:` limit counts), at most 4",
   );
   // The install's step 6 points at the examples.
-  expect(guideSection(guide, "## Install")).toContain("[Reverse proxy](#reverse-proxy)");
+  expect(guideSection(guide, "## Install")).toContain("[Reverse proxy](reverse-proxy.md)");
 });
 
 test("the Caddy, nginx and IIS examples are complete, /git and the body limits included", () => {
-  const proxy = guideSection(read("docs/operate/install.md"), "## Reverse proxy");
+  const proxy = read("docs/operate/reverse-proxy.md");
   const examples = [];
 
-  const caddy = fenced(guideSection(proxy, "### Caddy"), "caddy");
+  const caddy = fenced(guideSection(proxy, "## Caddy"), "caddy");
   expect(caddy).toHaveLength(1);
   expect(caddy[0]).toMatch(/^c4visual\.example\.com \{\n[\s\S]*\n\}\n$/);
   expect(caddy[0]).toContain("\treverse_proxy 127.0.0.1:3000\n");
@@ -422,7 +422,7 @@ test("the Caddy, nginx and IIS examples are complete, /git and the body limits i
   expect(caddy[0]).not.toMatch(/^\s*encode\b/m);
   examples.push(caddy[0]);
 
-  const nginx = fenced(guideSection(proxy, "### nginx"), "nginx");
+  const nginx = fenced(guideSection(proxy, "## nginx"), "nginx");
   expect(nginx).toHaveLength(1);
   const conf = nginx[0];
   expect(conf.split("{").length).toBe(conf.split("}").length);
@@ -456,7 +456,7 @@ test("the Caddy, nginx and IIS examples are complete, /git and the body limits i
   expect(bodyLimit(git)).toBeGreaterThanOrEqual(pushMiB);
   examples.push(conf);
 
-  const iis = guideSection(proxy, "### IIS");
+  const iis = guideSection(proxy, "## IIS");
   const appcmd = fenced(iis, "bat");
   expect(appcmd).toHaveLength(1);
   for (const part of [
@@ -490,14 +490,14 @@ test("the Caddy, nginx and IIS examples are complete, /git and the body limits i
     expect(example).not.toMatch(/Content-Security-Policy|X-Frame-Options/i);
   }
   // The general rules name the server's defaults.
-  const rules = proxy.slice(0, proxy.indexOf("### Caddy")).replace(/\n */g, " ");
+  const rules = proxy.slice(0, proxy.indexOf("## Caddy")).replace(/\n */g, " ");
   expect(rules).toContain(`(${uploadBodyMiB} MB with the default of ${(uploadBodyMiB - 1) / 2};`);
   expect(rules).toContain(`\`C4V_GIT_MAX_PUSH_MB\` (default ${pushMiB}) on \`/git\``);
 });
 
 test("the Traefik example streams /git, keeps encoded slashes and sends only HSTS", () => {
-  const proxy = guideSection(read("docs/operate/install.md"), "## Reverse proxy");
-  const traefik = guideSection(proxy, "### Traefik");
+  const proxy = read("docs/operate/reverse-proxy.md");
+  const traefik = guideSection(proxy, "## Traefik");
   const [entryPoints, routes, ...rest] = fenced(traefik, "yaml");
   expect(rest).toHaveLength(0);
   // The static configuration: HTTP redirects to HTTPS, the ref names' encoded slashes pass, and a
@@ -523,7 +523,7 @@ test("the Traefik example streams /git, keeps encoded slashes and sends only HST
 });
 
 test("the header check shows the security headers the server sends", () => {
-  const proxy = guideSection(read("docs/operate/install.md"), "## Reverse proxy");
+  const proxy = read("docs/operate/reverse-proxy.md");
   const source = read("apps/server/src/web/security-headers.ts");
   const headers = source.slice(source.indexOf("export const SECURITY_HEADERS = {"));
   const sent = Object.fromEntries(
@@ -539,7 +539,7 @@ test("the header check shows the security headers the server sends", () => {
   const policy = source.match(/export const CONTENT_SECURITY_POLICY = \[\n([\s\S]*?)\]\.join/)[1];
   const directives = [...policy.matchAll(/^ {2}"([^"]+)",$/gm)].map(([, directive]) => directive);
 
-  const check = guideSection(proxy, "### Check the headers");
+  const check = guideSection(proxy, "## Check the headers");
   expect(fenced(check, "sh")).toEqual(["curl -sI https://c4visual.example.com/\n"]);
   const [lines] = fenced(check, "text");
   const expected = Object.fromEntries(
@@ -560,7 +560,7 @@ test("the header check shows the security headers the server sends", () => {
   expect(shown.slice(0, -1)).toEqual(directives.slice(0, shown.length - 1));
 
   // The section on the headers names the same values and what to leave out.
-  const rules = guideSection(proxy, "### Security headers").replace(/\n */g, " ");
+  const rules = guideSection(proxy, "## Security headers").replace(/\n */g, " ");
   expect(rules).toContain(
     `| \`X-Content-Type-Options\` | \`${expected["x-content-type-options"]}\` |`,
   );
