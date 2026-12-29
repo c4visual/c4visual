@@ -60,7 +60,10 @@ answer 405 (`Allow: POST`). Body limit `MCP_BODY_LIMIT` (8 MiB; `validate_dsl` t
   `payload_too_large` → `too_large`,
   `compile_errors` → `compile_errors` with `introduced`; anything else throws
   (`internal_error`, logged). The tool is listed for every caller; a viewer, a `[read]` token
-  and a keyuser outside their departments get `forbidden` and nothing is created. An Expert's
+  and a keyuser outside their departments get `forbidden` and nothing is created. `authorizeMcp` alone decides; after its no,
+  `whyDeniedMcp` says which it is (#760): the token first, then what is left with every scope, since a viewer's token never has
+  `propose`; of the paths only those the caller sent. A refusal of the service (`outsideScopeDepartment`,
+  `outsideScopeProposal`) names no path, as a proposal may hold other people's. An Expert's
   MCP change is a proposal too, also on the catalog.
 - **Follow-up on a proposal** (`test/mcp-proposals.test.ts`): `propose_change` with
   `proposal: <n>` reaches `ctx.propose` with `request.proposal`; the context then calls

@@ -314,6 +314,9 @@ describe("propose_change with proposal over Streamable HTTP", () => {
     // Only the author or a reviewer adds commits (ADR-0023); a viewer may not propose at all.
     expect(await errorOf(colleague, answer)).toMatchObject({ code: "forbidden" });
     expect(await errorOf(viewer, answer)).toMatchObject({ code: "forbidden" });
+    expect((await errorOf(colleague, answer)).message).toContain(
+      "Only its author, Experts and admins add to this proposal",
+    );
     expect(await errorOf(author, { ...answer, proposal: 99 })).toMatchObject({
       code: "not_found",
     });
@@ -431,6 +434,10 @@ describe("comment_on_proposal over Streamable HTTP", () => {
     expect(await errorOf(viewer, { proposal: 1, body: ANSWER })).toMatchObject({
       code: "forbidden",
     });
+    // Only the token is the reason: a viewer may comment (#760).
+    expect((await errorOf(viewer, { proposal: 1, body: ANSWER })).message).toBe(
+      'You may not call comment_on_proposal on proposal #1. This connection lacks the permission "Propose".',
+    );
     const detail = await fixture.server.app.proposals.get(1);
     expect(detail?.commentCount).toBe(0);
   });

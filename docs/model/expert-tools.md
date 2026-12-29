@@ -1254,7 +1254,7 @@ A failed tool call answers an error code with a message in the answer's language
 
 | Code | Meaning |
 |---|---|
-| `forbidden` | Your role, department scope or the token's scopes do not allow it |
+| `forbidden` | You may not do this. For a proposal the message names each reason: the connection lacks the permission „Propose“ („Vorschlagen“), your role may not propose, or a file is outside your departments |
 | `unknown_ref` | No such ref (see `list_refs`) |
 | `not_found` | No element, file, proposal, knowledge source, page or table by that name or id; `candidates` lists similar ones where there are any |
 | `ambiguous_key`, `wrong_kind` | The id matches several elements, or an element or knowledge source of another kind |

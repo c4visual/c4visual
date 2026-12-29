@@ -292,10 +292,20 @@ describe("propose_change over Streamable HTTP", () => {
         changes: [{ path, content: "// fremd\n" }],
       });
       expect(error, path).toMatchObject({ code: "forbidden" });
+      expect(error.message).toBe(
+        `You may not call propose_change on ref "main". This file is outside your departments: "${path}".`,
+      );
     }
     // A [read] token and a viewer: no propose right.
     expect(await errorOf(readOnly.authorization, einkaufEdit)).toMatchObject({ code: "forbidden" });
     expect(await errorOf(viewer.authorization, einkaufEdit)).toMatchObject({ code: "forbidden" });
+    // Each names its reason (#760); a viewer's token never has the scope, so both are named, the token first.
+    const token = 'This connection lacks the permission "Propose".';
+    const denied = 'You may not call propose_change on ref "main".';
+    expect((await errorOf(readOnly.authorization, einkaufEdit)).message).toBe(`${denied} ${token}`);
+    expect((await errorOf(viewer.authorization, einkaufEdit)).message).toBe(
+      `${denied} ${token} Your role may not propose changes.`,
+    );
 
     // An added error: the gate refuses with the introduced findings.
     const added = await errorOf(keyuser.authorization, {
@@ -499,7 +509,11 @@ describe("propose_change over Streamable HTTP", () => {
 
 describe("propose_change with an OAuth connection (ADR-0034)", () => {
   /** Registers a client, approves it with `cookie` on the consent API and redeems the code. */
-  async function oauthAccessToken(server: TestServer, cookie: string): Promise<string> {
+  async function oauthAccessToken(
+    server: TestServer,
+    cookie: string,
+    scope = "read propose",
+  ): Promise<string> {
     const redirectUri = "https://claude.ai/api/mcp/auth_callback";
     const registered = await server.app.inject({
       method: "POST",
@@ -520,7 +534,7 @@ describe("propose_change with an OAuth connection (ADR-0034)", () => {
         code_challenge: createHash("sha256").update(verifier).digest("base64url"),
         code_challenge_method: "S256",
         state: "s",
-        scope: "read propose",
+        scope,
         decision: "allow",
       },
     });
@@ -539,9 +553,27 @@ describe("propose_change with an OAuth connection (ADR-0034)", () => {
       }).toString(),
     });
     expect(tokens.statusCode, tokens.body).toBe(200);
-    expect(tokens.json().scope).toBe("read propose");
+    expect(tokens.json().scope).toBe(scope);
     return tokens.json().access_token as string;
   }
+
+  test("a person who gave only „Read“ gets the answer of a token without the scope (#760)", async () => {
+    const fixture = await setup();
+    const { cookie } = await sessionFor(fixture.server, [
+      { role: "keyuser", department: "einkauf" },
+    ]);
+    const authorization = `Bearer ${await oauthAccessToken(fixture.server, cookie, "read")}`;
+    const answer = await fixture.call({ authorization }, "propose_change", einkaufEdit);
+    expect(answer.isError).toBe(true);
+    expect(jsonOf(answer)).toEqual({
+      error: {
+        code: "forbidden",
+        message:
+          'You may not call propose_change on ref "main". This connection lacks the permission "Propose".',
+      },
+    });
+    expect(await fixture.rows()).toEqual([]);
+  });
 
   test("the access token acts with the user's current role and department scope", async () => {
     const fixture = await setup();
