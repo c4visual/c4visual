@@ -573,13 +573,13 @@ A draft, a revision and a set of test cases are one call each. Every start is a 
 
 | Draft | Tokens (measured) | Cost (list price) |
 |---|---|---|
-| An instruction from a short Word file with one screenshot | 3,181 sent, 1,560 received | about USD 0.04 |
-| An instruction from a PDF file of 8 slides with few words | 14,932 sent, 1,460 received | about USD 0.09 |
-| A guide to a system from two screenshots and a note | 3,089 sent, 2,031 received | about USD 0.05 |
-| A test case from a short Word file | 2,033 sent, 1,397 received | about USD 0.04 |
-| A revision of an instruction, without a file | 2,679 sent, 1,546 received | about USD 0.04 |
+| An instruction from a short Word file with one screenshot | 3,488 sent, 1,917 received | about USD 0.05 |
+| An instruction from a PDF file of 8 slides with few words | 15,239 sent, 1,385 received | about USD 0.09 |
+| A guide to a system from two screenshots and a note | 3,396 sent, 1,757 received | about USD 0.05 |
+| A test case from a short Word file | 2,340 sent, 1,233 received | about USD 0.03 |
+| A revision of an instruction, without a file | 3,026 sent, 1,475 received | about USD 0.04 |
 
-Measured on 2026-12-28 with `claude-opus-5-6` at effort medium: one run each, with small made-up files of the demo company. These are no averages; your files
+Measured on 2026-12-29 with `claude-opus-5-6` at effort medium: one run each, with small made-up files of the demo company. These are no averages; your files
 and texts may be longer.
 
 *PDF files cost the most.* A slide with few words counted about 1,600 tokens. A page full of text was not measured: estimated from the provider's figures, it counts
@@ -589,11 +589,11 @@ up to about 4,500. So about 50 dense pages or 120 slides fit into one draft. By 
 
 | Process | Tokens (measured) | Cost (list price) |
 |---|---|---|
-| The dearest of five: 12 test cases, the most allowed | 6,566 sent, 8,852 received | about USD 0.20 |
-| The cheapest of five: 9 test cases | 5,629 sent, 4,898 received | about USD 0.12 |
+| The dearest of five: 12 test cases, the most allowed | 7,490 sent, 7,797 received | about USD 0.19 |
+| The cheapest of five: 8 test cases | 6,211 sent, 4,682 received | about USD 0.12 |
 
-Measured once on 2026-12-28 with `claude-opus-5-6` at effort medium, on five processes of the demo company with short texts. By calculation, a process whose texts reach
-the limit of 120,000 characters sends about 55,000 tokens and costs about USD 0.40. In this run 157 of 222 expected results came back as open questions,
+Measured once on 2026-12-29 with `claude-opus-5-6` at effort medium, on five processes of the demo company with short texts. By calculation, a process whose texts reach
+the limit of 120,000 characters sends about 55,000 tokens and costs about USD 0.40. In this run 119 of 187 expected results came back as open questions,
 because no text said them: the more the instructions say, the fewer are left.
 
 The default limits leave room for all of this. „Usage“ on the admin page shows what the month's drafts used: look there after the first ones.

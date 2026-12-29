@@ -627,13 +627,13 @@ Ein Entwurf, eine Überarbeitung und ein Satz Testfälle sind je ein Aufruf. Jed
 
 | Entwurf | Tokens (gemessen) | Kosten (Listenpreis) |
 |---|---|---|
-| Eine Arbeitsanweisung aus einer kurzen Word-Datei mit einem Bildschirmfoto | 3.181 gesendet, 1.560 empfangen | etwa 0,04 USD |
-| Eine Arbeitsanweisung aus einer PDF-Datei mit 8 Folien und wenig Text | 14.932 gesendet, 1.460 empfangen | etwa 0,09 USD |
-| Eine Systemanleitung aus zwei Bildschirmfotos und einem Hinweis | 3.089 gesendet, 2.031 empfangen | etwa 0,05 USD |
-| Ein Testfall aus einer kurzen Word-Datei | 2.033 gesendet, 1.397 empfangen | etwa 0,04 USD |
-| Die Überarbeitung einer Arbeitsanweisung, ohne Datei | 2.679 gesendet, 1.546 empfangen | etwa 0,04 USD |
+| Eine Arbeitsanweisung aus einer kurzen Word-Datei mit einem Bildschirmfoto | 3.488 gesendet, 1.917 empfangen | etwa 0,05 USD |
+| Eine Arbeitsanweisung aus einer PDF-Datei mit 8 Folien und wenig Text | 15.239 gesendet, 1.385 empfangen | etwa 0,09 USD |
+| Eine Systemanleitung aus zwei Bildschirmfotos und einem Hinweis | 3.396 gesendet, 1.757 empfangen | etwa 0,05 USD |
+| Ein Testfall aus einer kurzen Word-Datei | 2.340 gesendet, 1.233 empfangen | etwa 0,03 USD |
+| Die Überarbeitung einer Arbeitsanweisung, ohne Datei | 3.026 gesendet, 1.475 empfangen | etwa 0,04 USD |
 
-Gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel: je ein Lauf, mit kleinen erfundenen Dateien des Beispielunternehmens. Das sind keine Durchschnittswerte;
+Gemessen am 29.12.2026 mit `claude-opus-5-6` bei Aufwand mittel: je ein Lauf, mit kleinen erfundenen Dateien des Beispielunternehmens. Das sind keine Durchschnittswerte;
 Ihre Dateien und Texte sind vielleicht länger.
 
 *Am meisten kosten PDF-Dateien.* Eine Folie mit wenig Text zählte etwa 1.600 Tokens. Eine Seite voller Text wurde nicht gemessen: Aus den Angaben des Anbieters geschätzt, zählt
@@ -644,11 +644,11 @@ rechnerisch etwa 1,40 USD.
 
 | Prozess | Tokens (gemessen) | Kosten (Listenpreis) |
 |---|---|---|
-| Der teuerste von fünf: 12 Testfälle, mehr sind nicht erlaubt | 6.566 gesendet, 8.852 empfangen | etwa 0,20 USD |
-| Der günstigste von fünf: 9 Testfälle | 5.629 gesendet, 4.898 empfangen | etwa 0,12 USD |
+| Der teuerste von fünf: 12 Testfälle, mehr sind nicht erlaubt | 7.490 gesendet, 7.797 empfangen | etwa 0,19 USD |
+| Der günstigste von fünf: 8 Testfälle | 6.211 gesendet, 4.682 empfangen | etwa 0,12 USD |
 
-Einmal gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel, an fünf Prozessen des Beispielunternehmens mit kurzen Texten. Ein Prozess, dessen Texte die Grenze
-von 120.000 Zeichen erreichen, sendet rechnerisch etwa 55.000 Tokens und kostet etwa 0,40 USD. In diesem Lauf kamen 157 von 222 erwarteten Ergebnissen als
+Einmal gemessen am 29.12.2026 mit `claude-opus-5-6` bei Aufwand mittel, an fünf Prozessen des Beispielunternehmens mit kurzen Texten. Ein Prozess, dessen Texte die Grenze
+von 120.000 Zeichen erreichen, sendet rechnerisch etwa 55.000 Tokens und kostet etwa 0,40 USD. In diesem Lauf kamen 119 von 187 erwarteten Ergebnissen als
 offene Fragen zurück, weil kein Text sie nennt: Je mehr in den Anweisungen steht, desto weniger bleiben offen.
 
 Die Standardgrenzen lassen für all das Platz. „Nutzung“ auf der Admin-Seite zeigt, was die Entwürfe des Monats verbraucht haben: Sehen Sie nach den ersten
