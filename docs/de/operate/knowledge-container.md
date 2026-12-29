@@ -50,8 +50,9 @@ Mit Docker Compose auf einem Linux-Server. Sie brauchen C4visual 0.6.3 oder neue
    C4V_KNOWLEDGE_TOKEN=<der erzeugte Wert>
    ```
 
-   Dieser Wert ist das Einzige, was beide Container gemeinsam haben. Damit darf der Container nach Aufträgen fragen, und er öffnet sonst nichts: keine Seite, keine andere
-   Route, keine Daten. Keine Sitzung und kein API-Token öffnet die Routen des Containers.
+   Dieser Wert ist das Einzige, was beide Container gemeinsam haben. Er öffnet die Pfade unter `/internal/knowledge/`, auf denen der Container nach
+   Aufträgen fragt, und sonst nichts. **Schützen Sie ihn wie ein Passwort:** Mit der [Suche nach Sinn](#suche-nach-sinn)
+   kann, wer ihn hat und diese Pfade erreicht, Texte von Dokumenten und Wissensquellen bekommen und die Fragen, die gestellt werden. Keine Sitzung und kein API-Token öffnet die Routen des Containers.
 
 2. **Laden und starten:**
 
@@ -194,8 +195,8 @@ Programm nicht erreichen darf, erreicht auch der Container nicht. Bringen Sie do
 | `C4V_KNOWLEDGE_MEMORY` | `2g` | Speicher, einschließlich der 64 MB für sein `/tmp`. Das Suchmodell braucht 0,8 GB, solange es arbeitet. Er liest eine große Datei zur Zeit: Ein PDF mit 2.000 Seiten brauchte in unserer Messung 400 MB und zehn Sekunden |
 | `C4V_KNOWLEDGE_CPUS` | `2` | Prozessoren. Nicht mehr, als der Host hat, sonst startet Docker den Container nicht |
 
-- **Zu wenig Speicher** beendet das Lesen einer Datei, nicht den Container: Der Auftrag wird noch einmal versucht und endet nach drei Fehlschlägen ohne Fortschritt mit ihrem
-  Grund. Dateien, die mehr als die Grenze brauchen, brauchen eine höhere Grenze.
+- **Zu wenig Speicher** beendet das Lesen einer Datei, nicht den Container. Eine hochgeladene Datei endet mit ihrem Grund, und Sie senden sie mit einer höheren Grenze noch einmal, denn C4visual bewahrt sie nicht
+  auf. Das Lesen einer Website wird noch einmal versucht und endet nach drei Fehlschlägen ohne Fortschritt mit seinem Grund.
 - Er darf bis zu 256 Prozesse haben. Sein Root-Dateisystem ist schreibgeschützt, und er behält zwischen den Aufträgen nichts; Platz braucht nur sein Image.
 - Rechnen Sie seinen Speicher zu dem des Hosts dazu: bei einer [Mindestinstallation](install.md#dimensionierung) mit 2 GB also 4 GB.
 - **Zum Lesen allein reicht 1 GB** (`C4V_KNOWLEDGE_MEMORY=1g`). Unter 1,5 GB startet der Container das Suchmodell nicht, und die Suche geht nach Wörtern.

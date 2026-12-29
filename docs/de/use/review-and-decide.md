@@ -105,7 +105,7 @@ die eigenen Commits des Vorschlags behalten ihre Autoren im Verlauf. Der Status 
 die Ansichten zeigen die Änderung sofort, und das Protokoll hält sie fest. Eine zweite Freigabe ist
 nicht nötig: Der übernehmende Experte ist die Prüfung.
 
-Ändert der Vorschlag den Text eines Dokuments einer Abteilung, sagt es der Dialog: Über dem Text steht danach **Übernommen von
+Ändert der Vorschlag den Text eines Dokuments einer Abteilung, sagt es der Dialog: Über dem Text steht danach **Übernommen von … am
 …**, bis die Abteilung ihn bestätigt. Soll lieber die Abteilung entscheiden, lassen Sie den Vorschlag offen; die Zeile unter dem
 Titel nennt sie. Ist Ihre Übernahme die Freigabe, bei einer Systemanleitung oder weil Sie auch Key-User der Abteilung
 sind, heißt der Knopf **Freigeben**.

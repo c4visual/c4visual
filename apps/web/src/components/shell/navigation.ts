@@ -5,14 +5,29 @@ import {
   CodeIcon,
   DatabaseIcon,
   FileCodeIcon,
+  FileWarningIcon,
+  FolderSyncIcon,
   GaugeIcon,
+  HistoryIcon,
   HouseIcon,
+  ImageIcon,
+  KeyRoundIcon,
   LayersIcon,
   LayoutGridIcon,
+  LibraryIcon,
   ListChecksIcon,
   type LucideIcon,
+  MailIcon,
+  MessageCircleWarningIcon,
   NetworkIcon,
+  PaletteIcon,
+  ShieldIcon,
+  SparklesIcon,
   Table2Icon,
+  ToggleRightIcon,
+  UserCogIcon,
+  UserPlusIcon,
+  UserSearchIcon,
   WorkflowIcon,
 } from "lucide-react";
 import type { Areas } from "../../lib/areas";
@@ -383,3 +398,138 @@ export function isFullScreen(match: {
   const search = match.search as { readonly full?: unknown } | undefined;
   return search?.full === 1;
 }
+
+/**
+ * The pages of the Administration, in the order of the design (docs/design/README.md, "Access and administration"): its tabs
+ * (`tab`) and the command palette (`title`, `hint`) both come from here, so a new page stands in both. Every route
+ * below `/admin/` has its entry (test/admin-pages.test.ts). For admins only: the server refuses their routes to others.
+ */
+export const ADMIN_PAGES = [
+  {
+    id: "role-mappings",
+    to: "/admin/role-mappings",
+    tab: "admin.tabs.roleMappings",
+    title: "shell.palette.roleMappings",
+    hint: "shell.palette.roleMappingsHint",
+    icon: ShieldIcon,
+  },
+  {
+    id: "role-assignments",
+    to: "/admin/role-assignments",
+    tab: "admin.tabs.roleAssignments",
+    title: "shell.palette.roleAssignments",
+    hint: "shell.palette.roleAssignmentsHint",
+    icon: UserCogIcon,
+  },
+  {
+    id: "local-accounts",
+    to: "/admin/local-accounts",
+    tab: "admin.tabs.localAccounts",
+    title: "shell.palette.localAccounts",
+    hint: "shell.palette.localAccountsHint",
+    icon: UserPlusIcon,
+  },
+  {
+    id: "people",
+    to: "/admin/people",
+    tab: "admin.tabs.people",
+    title: "shell.palette.people",
+    hint: "shell.palette.peopleHint",
+    icon: UserSearchIcon,
+  },
+  {
+    id: "audit",
+    to: "/admin/audit",
+    tab: "admin.tabs.audit",
+    title: "shell.palette.audit",
+    hint: "shell.palette.auditHint",
+    icon: HistoryIcon,
+  },
+  {
+    id: "api-tokens",
+    to: "/admin/api-tokens",
+    tab: "admin.tabs.apiTokens",
+    title: "shell.palette.allApiTokens",
+    hint: "shell.palette.allApiTokensHint",
+    icon: KeyRoundIcon,
+  },
+  {
+    id: "areas",
+    to: "/admin/areas",
+    tab: "admin.tabs.areas",
+    title: "admin.areas.title",
+    hint: "admin.areas.subtitle",
+    icon: ToggleRightIcon,
+  },
+  {
+    id: "ai-settings",
+    to: "/admin/ai-settings",
+    tab: "admin.tabs.aiSettings",
+    title: "admin.tabs.aiSettings",
+    hint: "shell.palette.aiSettingsHint",
+    icon: SparklesIcon,
+  },
+  {
+    id: "mirror",
+    to: "/admin/mirror",
+    tab: "admin.tabs.mirror",
+    title: "admin.tabs.mirror",
+    hint: "shell.palette.mirrorHint",
+    icon: FolderSyncIcon,
+  },
+  {
+    id: "mail",
+    to: "/admin/mail",
+    tab: "admin.tabs.mail",
+    title: "shell.palette.mail",
+    hint: "shell.palette.mailHint",
+    icon: MailIcon,
+  },
+  {
+    id: "colours",
+    to: "/admin/colours",
+    tab: "admin.tabs.colours",
+    title: "admin.tabs.colours",
+    hint: "shell.palette.coloursHint",
+    icon: PaletteIcon,
+  },
+  {
+    id: "work-instructions",
+    to: "/admin/work-instructions",
+    tab: "admin.tabs.workInstructions",
+    title: "admin.tabs.workInstructions",
+    hint: "admin.workInstructions.title",
+    icon: FileWarningIcon,
+  },
+  {
+    id: "pictures",
+    to: "/admin/pictures",
+    tab: "admin.tabs.pictures",
+    title: "admin.tabs.pictures",
+    hint: "shell.palette.picturesHint",
+    icon: ImageIcon,
+  },
+  {
+    id: "reader-reports",
+    to: "/admin/reader-reports",
+    tab: "admin.tabs.readerReports",
+    title: "admin.tabs.readerReports",
+    hint: "admin.readerReports.title",
+    icon: MessageCircleWarningIcon,
+  },
+  {
+    id: "knowledge-container",
+    to: "/admin/knowledge-container",
+    tab: "admin.tabs.knowledge",
+    title: "admin.tabs.knowledge",
+    hint: "shell.palette.knowledgeHint",
+    icon: LibraryIcon,
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly tab: string;
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+}[];

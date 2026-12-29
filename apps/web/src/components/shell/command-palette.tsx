@@ -6,23 +6,14 @@ import {
   BellIcon,
   BookOpenIcon,
   FileSearchIcon,
-  FileWarningIcon,
-  HistoryIcon,
   KeyRoundIcon,
   LanguagesIcon,
   LockKeyholeIcon,
-  MailIcon,
-  MessageCircleWarningIcon,
   MonitorIcon,
   MoonIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
-  ShieldIcon,
   SunIcon,
-  ToggleRightIcon,
-  UserCogIcon,
-  UserPlusIcon,
-  UserSearchIcon,
   UsersIcon,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -53,6 +44,7 @@ import {
 import { useCommandPalette } from "./command-palette-context";
 import { AUDIENCE_LABELS } from "./mode-switcher";
 import {
+  ADMIN_PAGES,
   ARCHITECTURE_ENTRY_ID,
   ARCHITECTURE_TABLES,
   DIAGNOSTICS_ENTRY_ID,
@@ -120,9 +112,8 @@ const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as c
  * "Architektur" ("Schnittstellen", "Prozesse × Systeme") at the current ref, start
  * an upload (experts), open the API tokens ("API-Tokens
  * verwalten", every role), the notifications ("Benachrichtigungen", while the server sends mails:
- * ADR-0036) and, for admins, the Administration pages ("Rollen-Zuordnung",
- * "Direkte Rollen", "Personen", "Protokoll", "Alle API-Tokens", "E-Mail"), switch the audience
- * mode, the theme and the language, and, from 780px, collapse or expand the navigation ("Menü
+ * ADR-0036) and, for admins, every page of the Administration (`ADMIN_PAGES`, the list of its tabs),
+ * switch the audience mode, the theme and the language, and, from 780px, collapse or expand the navigation ("Menü
  * ein-/ausklappen", Ctrl/⌘ B). The visitor of a public demo (ADR-0037) has no account
  * pages, so no "Konto" group: the server refuses the token list for it.
  */
@@ -308,119 +299,23 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
         )}
         {admin && (
           <CommandGroup heading={t("shell.palette.administration")}>
-            <CommandItem
-              value="admin:role-mappings"
-              keywords={[t("shell.palette.roleMappings"), t("shell.palette.roleMappingsHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/role-mappings" });
-              })}
-            >
-              <ShieldIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.roleMappings")}</b>
-              <CommandItemHint>{t("shell.palette.roleMappingsHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:role-assignments"
-              keywords={[
-                t("shell.palette.roleAssignments"),
-                t("shell.palette.roleAssignmentsHint"),
-              ]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/role-assignments" });
-              })}
-            >
-              <UserCogIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.roleAssignments")}</b>
-              <CommandItemHint>{t("shell.palette.roleAssignmentsHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:local-accounts"
-              keywords={[t("shell.palette.localAccounts"), t("shell.palette.localAccountsHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/local-accounts" });
-              })}
-            >
-              <UserPlusIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.localAccounts")}</b>
-              <CommandItemHint>{t("shell.palette.localAccountsHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:people"
-              keywords={[t("shell.palette.people"), t("shell.palette.peopleHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/people" });
-              })}
-            >
-              <UserSearchIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.people")}</b>
-              <CommandItemHint>{t("shell.palette.peopleHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:audit"
-              keywords={[t("shell.palette.audit"), t("shell.palette.auditHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/audit" });
-              })}
-            >
-              <HistoryIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.audit")}</b>
-              <CommandItemHint>{t("shell.palette.auditHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:api-tokens"
-              keywords={[t("shell.palette.allApiTokens"), t("shell.palette.allApiTokensHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/api-tokens" });
-              })}
-            >
-              <KeyRoundIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.allApiTokens")}</b>
-              <CommandItemHint>{t("shell.palette.allApiTokensHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:areas"
-              keywords={[t("admin.areas.title"), t("admin.areas.subtitle")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/areas" });
-              })}
-            >
-              <ToggleRightIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("admin.areas.title")}</b>
-              <CommandItemHint>{t("admin.areas.subtitle")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:mail"
-              keywords={[t("shell.palette.mail"), t("shell.palette.mailHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/mail" });
-              })}
-            >
-              <MailIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.mail")}</b>
-              <CommandItemHint>{t("shell.palette.mailHint")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:work-instructions"
-              keywords={[t("admin.tabs.workInstructions"), t("admin.workInstructions.title")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/work-instructions" });
-              })}
-            >
-              <FileWarningIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("admin.tabs.workInstructions")}</b>
-              <CommandItemHint>{t("admin.workInstructions.title")}</CommandItemHint>
-            </CommandItem>
-            <CommandItem
-              value="admin:reader-reports"
-              keywords={[t("admin.tabs.readerReports"), t("admin.readerReports.title")]}
-              onSelect={run(() => {
-                void navigate({ to: "/admin/reader-reports" });
-              })}
-            >
-              <MessageCircleWarningIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("admin.tabs.readerReports")}</b>
-              <CommandItemHint>{t("admin.readerReports.title")}</CommandItemHint>
-            </CommandItem>
+            {ADMIN_PAGES.map((page) => {
+              const Icon = page.icon;
+              return (
+                <CommandItem
+                  key={page.id}
+                  value={`admin:${page.id}`}
+                  keywords={[t(page.title), t(page.tab), t(page.hint)]}
+                  onSelect={run(() => {
+                    void navigate({ to: page.to });
+                  })}
+                >
+                  <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                  <b>{t(page.title)}</b>
+                  <CommandItemHint>{t(page.hint)}</CommandItemHint>
+                </CommandItem>
+              );
+            })}
           </CommandGroup>
         )}
         {navigation.available && (
