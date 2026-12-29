@@ -629,3 +629,20 @@ test("an answer by words is not asked for again by itself", async () => {
     vi.useRealTimers();
   }
 });
+
+test("a module without a lifecycle has that of its system, and a system without one says nothing of it", async () => {
+  const hits = [
+    page({ element: "element:erp.pps" }),
+    page({ element: "element:mes", key: "d".repeat(32), title: "Terminal" }),
+  ];
+  const { type } = await open({
+    path: "/instructions",
+    answers: () => answer({ pages: { hits, more: false } }),
+  });
+  await type("freigabe", /./);
+  const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
+  const text = (title: string) =>
+    within(group).getByRole("link", { name: title }).closest("li")?.textContent;
+  expect(text("Bestellungen")).toContain("ERP · PPS · Lebenszyklus: Aktiv · Version 7.1");
+  expect(text("Terminal")).toContain("MES · Version 7.1");
+});
