@@ -776,6 +776,7 @@
         "tokenRevoked": "hat {{token}} widerrufen",
         "tokenRevokedOf": "hat {{token}} von {{owner}} widerrufen",
         "unknown": "hat etwas geändert",
+        "valueStreamIdeaDrafted": "hat aus einer Idee der KI-Bewertung des Wertstroms {{stream}} einen Vorschlagsentwurf mit KI angefordert (Stand {{commit}})",
         "valueStreamReportMade": "hat eine KI-Bewertung des Wertstroms {{stream}} erstellt (Stand {{commit}})",
         "valueStreamScheduleOff": "hat die geplante KI-Bewertung des Wertstroms {{stream}} ausgeschaltet",
         "valueStreamScheduleSet": "hat die KI-Bewertung des Wertstroms {{stream}} wöchentlich am {{weekday}} geplant"

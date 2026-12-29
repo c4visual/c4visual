@@ -101,6 +101,7 @@ export {
   AuditTransport,
   AuditUser,
   AuditUsersResponse,
+  AuditValueStreamIdeaDraft,
   AuditValueStreamReport,
   AuditValueStreamReportSchedule,
 } from "./audit";

@@ -20,6 +20,7 @@ import {
   AuditReviewStatus,
   type AuditTransport,
   type AuditUser,
+  AuditValueStreamIdeaDraft,
   AuditValueStreamReport,
   AuditValueStreamReportSchedule,
   isTokenScope,
@@ -173,6 +174,8 @@ function rowOf(event: AuditEvent): NewAuditRow {
           commit: event.commit,
         },
       };
+    case "value-stream-idea-draft":
+      return { ...acting, details: { valueStream: event.valueStream, commit: event.commit } };
     case "value-stream-report-schedule":
       // The value stream and the weekday (`null`: off), nothing else (#398).
       return {
@@ -343,6 +346,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
     "interview-briefing-change",
     "value-stream-report",
     "value-stream-report-schedule",
+    "value-stream-idea-draft",
     "document-draft",
   ]),
   interviews: inArray(auditEvents.type, [
@@ -612,6 +616,9 @@ function entryOf(row: JoinedRow): AuditEntry {
       : {}),
     ...(event.type === "local-account" ? { account: accountOf(details, row) } : {}),
     ...(event.type === "colour-profile" ? { colourProfile: colourProfileOf(details) } : {}),
+    ...(event.type === "value-stream-idea-draft"
+      ? { valueStreamIdeaDraft: AuditValueStreamIdeaDraft.safeParse(details).data ?? null }
+      : {}),
     ...(event.type === "area-switch"
       ? { areaSwitch: AuditAreaSwitch.safeParse(details).data ?? null }
       : {}),

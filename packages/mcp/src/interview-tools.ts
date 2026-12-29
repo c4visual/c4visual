@@ -195,6 +195,11 @@ export interface InterviewDraftTool {
   readonly inputSchema: z.ZodType;
   readonly outputSchema: typeof InterviewToolResultSchema;
   run(input: unknown): Promise<InterviewToolResult>;
+  /**
+   * Several calls of this tool in a row, planned as one change instead of one each, with an answer for each in
+   * their order. Only a tool that gains by it has this; the answers are those `run` would give.
+   */
+  runTogether?(inputs: readonly unknown[]): Promise<readonly InterviewToolResult[]>;
 }
 /**
  * `true` for an operation name the interview drafts with in its full shared form: every one but
@@ -739,6 +744,16 @@ function derivesId(operation: InterviewOperation): boolean {
   const id = "id" in operation ? operation.id : undefined;
   return ID_FROM_NAME.has(operation.op) && typeof id !== "string";
 }
+/** `draft_process` takes the key of the process for its id as well (`process:order` for `order`), as every other tool names it. */
+function withProcessId(input: unknown): unknown {
+  if (typeof input !== "object" || input === null) return input;
+  const { description } = input as { readonly description?: unknown };
+  if (typeof description !== "object" || description === null) return input;
+  const { id } = description as { readonly id?: unknown };
+  return typeof id === "string" && id.startsWith("process:")
+    ? { ...input, description: { ...description, id: id.slice("process:".length) } }
+    : input;
+}
 export function createInterviewDraftTools(host: InterviewDraftHost): readonly InterviewDraftTool[] {
   if (
     !/^org:[A-Za-z_][A-Za-z0-9_]*$/.test(host.department) ||
@@ -1002,23 +1017,43 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     }
     return allowedReferences(operation, current);
   }
+  /** The answer to a call that threw. */
+  function failed(error: unknown): InterviewToolResult {
+    if (
+      error instanceof McpToolError &&
+      ["forbidden", "too_large", "not_found"].includes(error.code)
+    )
+      return refused(
+        error.code as "forbidden" | "too_large" | "not_found",
+        "input",
+        "Requested data is unavailable in the bounded interview context",
+      );
+    return refused(
+      "internal_error",
+      "interview",
+      "Tool failed; the draft remains subject to the host's atomic update contract",
+    );
+  }
   function tool<T extends z.ZodType>(
     name: InterviewDraftToolName,
     description: string,
     inputSchema: T,
     execute: (input: z.output<T>, current: Scope) => Promise<InterviewToolResult>,
+    /** What the tool takes beside its advertised schema, brought into it. */
+    normalize: (input: unknown) => unknown = (input) => input,
   ): InterviewDraftTool {
     return {
       name,
       description,
       inputSchema,
       outputSchema: InterviewToolResultSchema,
-      async run(input) {
+      async run(given) {
         try {
           if ((await host.authorize()) !== true)
             return refused("forbidden", "interview", "No live interview permission");
-          if (!bounded(input, INTERVIEW_TOOL_LIMITS.input))
+          if (!bounded(given, INTERVIEW_TOOL_LIMITS.input))
             return refused("too_large", "input", "Input must be bounded, well-formed JSON");
+          const input = normalize(given);
           const parsed = inputSchema.safeParse(input);
           if (!parsed.success)
             return {
@@ -1050,27 +1085,156 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             );
           return InterviewToolResultSchema.parse(result);
         } catch (error) {
-          if (
-            error instanceof McpToolError &&
-            ["forbidden", "too_large", "not_found"].includes(error.code)
-          )
-            return refused(
-              error.code as "forbidden" | "too_large" | "not_found",
-              "input",
-              "Requested data is unavailable in the bounded interview context",
-            );
-          return refused(
-            "internal_error",
-            "interview",
-            "Tool failed; the draft remains subject to the host's atomic update contract",
-          );
+          return failed(error);
         }
+      },
+    };
+  }
+  type LinkInput = z.output<typeof LinkDocumentInput>;
+  /** Why a document gets no place, before anything is planned. */
+  function linkRefusal(
+    { document, describes }: LinkInput,
+    current: Scope,
+  ): InterviewToolResult | undefined {
+    if (!documents.has(document))
+      return {
+        ok: false,
+        error: {
+          code: "forbidden",
+          issues: [
+            {
+              field: "document",
+              reason: "Only the documents this interview starts from can get a place",
+              allowedValues: [...documents].map((key) => key.slice(0, 200)),
+            },
+          ],
+        },
+      };
+    for (const [index, { process }] of describes.entries())
+      if (
+        !current.own.has(process) ||
+        current.compiled.result.model.elements[process]?.kind !== "process"
+      )
+        return refused(
+          "forbidden",
+          `describes.${index}.process`,
+          "Expected a process of this department in this draft; send draft_process first",
+        );
+    return undefined;
+  }
+  const linkOperation = ({ document, describes }: LinkInput): InterviewOperation => ({
+    op: "setDocumentField",
+    document,
+    // A place said twice is one; the stored operation takes each once.
+    describes: describes
+      .filter(
+        ({ process, step }, index) =>
+          describes.findIndex((other) => other.process === process && other.step === step) ===
+          index,
+      )
+      .map(({ process, step }) => ({
+        target: process,
+        ...(step === undefined ? {} : { step }),
+      })),
+  });
+  function linkDocument(): InterviewDraftTool {
+    const single = tool(
+      "link_document",
+      "Say which process of this department, or which steps of it, a document from INTERVIEW DOCUMENTS explains. Send the process with draft_process first; its step ids are the ids of its tasks. The list replaces the places this interview gave the document before; an empty list leaves it out. A place follows its step when the diagram is drawn again; droppedLinks in a tool answer names one whose step or process is gone: place that document again. The document's text, name, kind and file never change here. Never submits or commits. Example: {document:'document:einkauf.bestellen',describes:[{process:'process:beschaffung',step:'bestellen'}]}.",
+      LinkDocumentInput,
+      async (input, current) => {
+        const refusal = linkRefusal(input, current);
+        if (refusal !== undefined) return refusal;
+        const operation = linkOperation(input);
+        const result = await host.applyOperation(operation);
+        if (!result.ok && "failure" in result && result.failure.reason === "not_found") {
+          const missing = input.describes.find(
+            ({ process }) => process === result.failure.params.element,
+          );
+          const element = missing && current.compiled.result.model.elements[missing.process];
+          const steps = element?.kind === "process" ? element.steps.map(({ id }) => id) : [];
+          return {
+            ok: false,
+            error: {
+              code: "planner_refused",
+              issues: [
+                {
+                  field: "describes",
+                  reason:
+                    "The process has no such step; use the id of one of its steps, or no step for the process as a whole",
+                  ...(steps.length === 0
+                    ? {}
+                    : { allowedValues: steps.slice(0, 32).map((id) => id.slice(0, 200)) }),
+                },
+              ],
+            },
+          };
+        }
+        return plannerResult(result, operation, ownPath);
+      },
+    );
+    /** The calls as one change, or `undefined` when only one by one gives each its own answer. */
+    async function asOne(
+      inputs: readonly unknown[],
+    ): Promise<readonly InterviewToolResult[] | undefined> {
+      if ((await host.authorize()) !== true) return undefined;
+      const links: LinkInput[] = [];
+      for (const input of inputs) {
+        if (!bounded(input, INTERVIEW_TOOL_LIMITS.input)) return undefined;
+        const parsed = LinkDocumentInput.safeParse(input);
+        if (!parsed.success) return undefined;
+        links.push(parsed.data);
+      }
+      // The later of two places for one document wins, and the first may still be refused.
+      if (new Set(links.map(({ document }) => document)).size < links.length) return undefined;
+      const current = await scope();
+      if (links.some((link) => linkRefusal(link, current) !== undefined)) return undefined;
+      if ((await host.authorize()) !== true) return undefined;
+      const operations = links.map(linkOperation);
+      const result = await host.applyOperations(operations);
+      if (!result.ok) {
+        // The draft is as it was. Without capacity, permission or revision no single call fares better; anything else
+        // may be the fault of one of them, or of their number.
+        if (
+          "code" in result &&
+          (result.code === "service_unavailable" ||
+            result.code === "forbidden" ||
+            result.code === "ref_changed")
+        )
+          return operations.map((operation) => plannerResult(result, operation, ownPath));
+        return undefined;
+      }
+      if ((await host.authorize()) !== true)
+        return links.map(() =>
+          refused(
+            "forbidden",
+            "interview",
+            "Interview permission changed before returning tool data",
+          ),
+        );
+      return operations.map((operation, index) =>
+        // What the change dropped is told once.
+        plannerResult(index === 0 ? result : { ok: true }, operation, ownPath),
+      );
+    }
+    return {
+      ...single,
+      async runTogether(inputs) {
+        try {
+          const results = await asOne(inputs);
+          if (results !== undefined) return results;
+        } catch (error) {
+          return inputs.map(() => failed(error));
+        }
+        const results: InterviewToolResult[] = [];
+        for (const input of inputs) results.push(await single.run(input));
+        return results;
       },
     };
   }
   const readDescriptions: Record<"search_elements" | "list_files" | "get_file", string> = {
     search_elements:
-      "Search the current interview department, shared catalog key/kind/name summaries (catalog fields only of this department's data: the groups it keeps and the records its own steps write), other departments, their roles, their KPIs and their processes (key/kind/name only, nothing else from other departments) by query, kind and local flag. Results give keys for draft_operations/draft_process; another department's role is only a performer or report recipient reference (linkStep/setLanePerformer performer, draft_process lane, a report's recipients), another department itself only a report recipient, another department's KPI only an entry of an own report's measures and another department's process only a follow-up (addFollowUp followUp), never a change target. Omit department to include catalog summaries, or pass only the interview department key/id. Returns {ref,total,items:[{key,kind,name,local?}],nextCursor?}; use nextCursor for another page. Context is fixed to the current interview. Example: search_elements {query:'ERP',limit:20}. Complete results above 32,000 UTF-16 units are refused; reduce the page size.",
+      "Search the current interview department, shared catalog key/kind/name summaries (catalog fields only of this department's data: the groups it keeps and the records its own steps write), other departments, their roles, their KPIs and their processes (key/kind/name only, nothing else from other departments) by query, kind and local flag. Results give keys for draft_operations/draft_process; another department's role is only a performer or report recipient reference (linkStep/setLanePerformer performer, draft_process lane, a report's recipients), another department itself only a report recipient, another department's KPI only an entry of an own report's measures and another department's process only a follow-up (addFollowUp followUp), never a change target. Omit department to include catalog summaries, or pass a department's key/id for only what that department declares. Returns {ref,total,items:[{key,kind,name,local?}],nextCursor?}; use nextCursor for another page. Context is fixed to the current interview. Example: search_elements {query:'ERP',limit:20}. Complete results above 32,000 UTF-16 units are refused; reduce the page size.",
     list_files:
       "List only the current interview department's .c4v file paths and UTF-8 byte sizes. Paths are sorted; prefix can narrow a folder inside that department. Returns {ref,total,files:[{path,size}],nextCursor?}. Pass a listed path to get_file. Context is fixed to the current interview, with at most 50 own files; oversized context is refused whole. Example: list_files {limit:20}.",
     get_file:
@@ -1090,17 +1254,6 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         if (definition.name === "get_file" && !ownPath(String(input.path)))
           return refused("forbidden", "path", "Only own-department .c4v paths are readable");
         if (
-          definition.name === "search_elements" &&
-          input.department !== undefined &&
-          input.department !== department &&
-          input.department !== department.slice(4)
-        )
-          return refused(
-            "forbidden",
-            "department",
-            "Search scope is fixed to the interview context",
-          );
-        if (
           definition.name === "list_files" &&
           typeof input.prefix === "string" &&
           !input.prefix.startsWith(prefix)
@@ -1110,6 +1263,18 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             "prefix",
             "Only the interview department's files may be listed",
           );
+        if (definition.name === "search_elements" && typeof input.department === "string") {
+          const { elements } = current.compiled.result.model;
+          const named = input.department.startsWith("org:")
+            ? input.department
+            : `org:${input.department}`;
+          if (elements[named as OrgKey]?.kind !== "department")
+            return refused(
+              "not_found",
+              "department",
+              "Expected the key or id of a department, such as org:einkauf; omit it to search everything",
+            );
+        }
         const args = z.strictObject(definition.input).parse({ ...input, ref: "interview" });
         const call: ToolCall = {
           ctx: current.ctx,
@@ -1180,6 +1345,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           );
         return plannerResult(await host.setProcess(description), undefined, ownPath);
       },
+      withProcessId,
     ),
     tool(
       "draw_process_diagram",
@@ -1335,73 +1501,6 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         return plannerResult(await host.applyOperation(operation), operation, ownPath);
       },
     ),
-    ...(documents.size === 0
-      ? []
-      : [
-          tool(
-            "link_document",
-            "Say which process of this department, or which steps of it, a document from INTERVIEW DOCUMENTS explains. Send the process with draft_process first; its step ids are the ids of its tasks. The list replaces the places this interview gave the document before; an empty list leaves it out. A place follows its step when the diagram is drawn again; droppedLinks in a tool answer names one whose step or process is gone: place that document again. The document's text, name, kind and file never change here. Never submits or commits. Example: {document:'document:einkauf.bestellen',describes:[{process:'process:beschaffung',step:'bestellen'}]}.",
-            LinkDocumentInput,
-            async ({ document, describes }, current) => {
-              if (!documents.has(document))
-                return {
-                  ok: false,
-                  error: {
-                    code: "forbidden",
-                    issues: [
-                      {
-                        field: "document",
-                        reason: "Only the documents this interview starts from can get a place",
-                        allowedValues: [...documents].map((key) => key.slice(0, 200)),
-                      },
-                    ],
-                  },
-                };
-              for (const [index, { process }] of describes.entries())
-                if (
-                  !current.own.has(process) ||
-                  current.compiled.result.model.elements[process]?.kind !== "process"
-                )
-                  return refused(
-                    "forbidden",
-                    `describes.${index}.process`,
-                    "Expected a process of this department in this draft; send draft_process first",
-                  );
-              const operation: InterviewOperation = {
-                op: "setDocumentField",
-                document,
-                describes: describes.map(({ process, step }) => ({
-                  target: process,
-                  ...(step === undefined ? {} : { step }),
-                })),
-              };
-              const result = await host.applyOperation(operation);
-              if (!result.ok && "failure" in result && result.failure.reason === "not_found") {
-                const missing = describes.find(
-                  ({ process }) => process === result.failure.params.element,
-                );
-                const element = missing && current.compiled.result.model.elements[missing.process];
-                const steps = element?.kind === "process" ? element.steps.map(({ id }) => id) : [];
-                return {
-                  ok: false,
-                  error: {
-                    code: "planner_refused",
-                    issues: [
-                      {
-                        field: "describes",
-                        reason:
-                          "The process has no such step; use the id of one of its steps, or no step for the process as a whole",
-                        ...(steps.length === 0
-                          ? {}
-                          : { allowedValues: steps.slice(0, 32).map((id) => id.slice(0, 200)) }),
-                      },
-                    ],
-                  },
-                };
-              }
-              return plannerResult(result, operation, ownPath);
-            },
-          ),
-        ]),
+    ...(documents.size === 0 ? [] : [linkDocument()]),
   ];
 }
