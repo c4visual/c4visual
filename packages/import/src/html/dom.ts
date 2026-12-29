@@ -5,10 +5,10 @@ import type { DefaultTreeAdapterTypes } from "parse5";
 export type Node = DefaultTreeAdapterTypes.ChildNode;
 export type Element = DefaultTreeAdapterTypes.Element;
 export type Parent = DefaultTreeAdapterTypes.ParentNode;
+export type Text = DefaultTreeAdapterTypes.TextNode;
 
 export const isElement = (node: Node): node is Element => "tagName" in node;
-export const isText = (node: Node): node is DefaultTreeAdapterTypes.TextNode =>
-  node.nodeName === "#text";
+export const isText = (node: Node): node is Text => node.nodeName === "#text";
 
 export const attribute = (element: Element, name: string): string | undefined =>
   element.attrs.find((one) => one.name === name)?.value;
@@ -54,18 +54,24 @@ export function outermost(
 
 /** The text below `from` as it is written, without what `enter` refuses. */
 export function textBelow(from: Parent, enter: (element: Element) => boolean = all): string {
-  return [...textsBelow(from, enter)].join("");
+  return textNodesBelow(from, enter)
+    .map(({ value }) => value)
+    .join("");
 }
 
+export const textNodesBelow = (from: Parent, enter: (element: Element) => boolean): Text[] => [
+  ...textsBelow(from, enter),
+];
+
 export function hasTextBelow(from: Parent, enter: (element: Element) => boolean = all): boolean {
-  for (const text of textsBelow(from, enter)) if (/\S/.test(text)) return true;
+  for (const { value } of textsBelow(from, enter)) if (/\S/.test(value)) return true;
   return false;
 }
 
-function* textsBelow(from: Parent, enter: (element: Element) => boolean): Generator<string> {
+function* textsBelow(from: Parent, enter: (element: Element) => boolean): Generator<Text> {
   const open: Node[] = [...from.childNodes].reverse();
   for (let node = open.pop(); node !== undefined; node = open.pop()) {
-    if (isText(node)) yield node.value;
+    if (isText(node)) yield node;
     else if (isElement(node) && enter(node))
       for (let at = node.childNodes.length - 1; at >= 0; at--)
         open.push(node.childNodes[at] as Node);

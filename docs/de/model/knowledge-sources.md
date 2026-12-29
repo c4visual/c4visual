@@ -131,7 +131,7 @@ Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist,
 | „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
 | „1 zugeschnittenes Bild steht ganz da“ | Auch der abgeschnittene Teil ist jetzt zu sehen. Darf das niemand, schneiden Sie das Bild vorher wirklich zu, und bringen Sie die Datei neu ein |
 | „1 Text steht ganz da, im Original ist er vielleicht nicht zu sehen“ | Auf der Folie liegt eine Form, eine Tabelle oder ein Bild über dem Text oder einem Teil davon. Oft ist das nur ein Bild am Rand. **Sehen Sie nach, ob dort etwas verdeckt werden sollte:** Dann löschen Sie es in der Datei, und bringen Sie sie neu ein |
-| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie oder ganz unter einer Form, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
+| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie oder ganz unter einer Form, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist, und Text, den eine Website nur durch ihre Gestaltung versteckt, kommt mit** |
 
 ## Die Liste der Tabellen und Spalten
 

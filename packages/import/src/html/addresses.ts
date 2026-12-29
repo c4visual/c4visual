@@ -1,4 +1,6 @@
 import { KNOWLEDGE_BATCH_LIMITS } from "@c4visual/api-contract";
+import { safeHref } from "@c4visual/markdown";
+import { type LinkTarget, linkTarget } from "../link-target";
 import type { Block, Cell, Inline } from "./tree";
 
 // The addresses in a page: what may stand in a text, and what becomes of each in the end.
@@ -9,11 +11,24 @@ export function absolute(href: string | undefined, base: string): string | undef
   if (!text || text.length > KNOWLEDGE_BATCH_LIMITS.reference * 4) return undefined;
   if (!URL.canParse(text, base)) return undefined;
   const url = new URL(text, base);
-  if (!["http:", "https:", "mailto:"].includes(url.protocol)) return undefined;
+  if (safeHref(url.href) === undefined) return undefined;
   // A name and password in an address are nobody's business.
   url.username = "";
   url.password = "";
   return url.href.length > KNOWLEDGE_BATCH_LIMITS.reference ? undefined : url.href;
+}
+
+/** A link with a user name and a password in it: how its text may show them. Its address stays as {@link absolute} has it, since pages are known by theirs. */
+export function signInOf(href: string, base: string): LinkTarget | undefined {
+  const text = href.trim();
+  const address = absolute(text, base);
+  if (address === undefined) return undefined;
+  // Up to the host, as it is written there and as a browser reads it: what comes behind may be too long for a link of Markdown.
+  const signIns = [text, new URL(text, base).href].flatMap((whole) => {
+    const start = /^[^/?#]*\/\/[^/?#]*/.exec(whole)?.[0];
+    return start === undefined ? [] : (linkTarget(start)?.signIns ?? []);
+  });
+  return signIns.length === 0 ? undefined : { address, hadSignIn: true, signIns };
 }
 
 /** Without the place on the page it leads to. */
@@ -48,8 +63,7 @@ export function addressesIn(blocks: readonly Block[]): { links: string[]; pictur
   const pictures = new Set<string>();
   walk(blocks, (inline) => {
     if (inline.kind === "picture") pictures.add(inline.address);
-    else if (inline.kind === "text" && inline.link?.startsWith("http"))
-      links.add(pageOf(inline.link));
+    if ("link" in inline && inline.link?.startsWith("http")) links.add(pageOf(inline.link));
   });
   return { links: [...links], pictures: [...pictures] };
 }
@@ -74,20 +88,25 @@ function walk(blocks: readonly Block[], see: (inline: Inline) => void): void {
 
 /** The blocks with their real addresses. Done in the tree, not in the text: what a picture leaves behind must not become a mark of Markdown. */
 export function placed(blocks: readonly Block[], { link, pictures, credits }: Places): Block[] {
+  const target = (address: string) =>
+    written(address.startsWith("http") ? (link?.(address) ?? address) : address);
   const inlines = (all: readonly Inline[]): Inline[] =>
     all.flatMap((inline): Inline[] => {
       if (inline.kind === "picture") {
         const hash = pictures?.get(inline.address);
-        return hash === undefined ? [] : [{ ...inline, address: `picture:${hash}` }];
+        if (hash === undefined) return [];
+        const { link: around, ...picture } = inline;
+        return [
+          {
+            ...picture,
+            address: `picture:${hash}`,
+            ...(around === undefined ? {} : { link: target(around) }),
+          },
+        ];
       }
       if (inline.kind !== "text" || inline.link === undefined) return [inline];
       const { link: address, ...text } = inline;
-      return [
-        {
-          ...text,
-          link: written(address.startsWith("http") ? (link?.(address) ?? address) : address),
-        },
-      ];
+      return [{ ...text, link: target(address) }];
     });
   /** Each picture with its credit: on the next line, or right behind it where the line has a text, which would fall apart otherwise. */
   const credited = (all: readonly Inline[]): Inline[] => {

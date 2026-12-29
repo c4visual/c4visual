@@ -1,7 +1,8 @@
 import { KNOWLEDGE_BATCH_LIMITS } from "@c4visual/api-contract";
 import { cleanForeignText } from "@c4visual/markdown";
 import { MAX_PARTS } from "@c4visual/markdown/parse";
-import { absolute, isEmpty } from "./addresses";
+import { withoutSignIn } from "../link-target";
+import { absolute, isEmpty, signInOf } from "./addresses";
 import {
   attribute,
   type Element,
@@ -12,6 +13,7 @@ import {
   type Node,
   type Parent,
   textBelow,
+  textNodesBelow,
 } from "./dom";
 import { formulaOf } from "./formulas";
 import { HtmlRefused } from "./refused";
@@ -28,6 +30,7 @@ import {
   isIcon,
   isMarkedText,
   isPixel,
+  isTab,
   LISTS,
   PREFORMATTED,
   STRUCK,
@@ -206,7 +209,8 @@ export class TextReader {
       return;
     }
     if (!isElement(node) || this.isLeftOut(node, look)) return;
-    if (node.tagName === "button" && !look.isInText && !look.isInWords && !this.isWord(node)) {
+    const isButton = node.tagName === "button" || isTab(node);
+    if (isButton && !isTab(node) && !look.isInText && !look.isInWords && !this.isWord(node)) {
       if (showsText(below(look, node)) && !isGone(node) && hasTextBelow(node)) this.count("button");
       return;
     }
@@ -215,8 +219,7 @@ export class TextReader {
     const isLine = styleOf(node).isLine && !BLOCKS.has(node.tagName);
     const { isBox } = styleOf(node);
     if (isLine) into.end();
-    // A button has space around it, whatever stands there.
-    const isButton = node.tagName === "button";
+    // A button or tab has space around it, whatever stands there.
     if (isButton) into.edge("end");
     if (isBox || isButton) into.edge("start");
     this.element(node, into, inner);
@@ -243,6 +246,11 @@ export class TextReader {
       );
     this.withWords.set(parentNode, isIt);
     return isIt;
+  }
+
+  /** Counts what a style of its own hides in a place that is seen; what stands in a hidden one is counted there. */
+  private unseenIn(look: Look): void {
+    this.isSeen("x", { ...look, isTiny: true, unseen: look.unseen ?? { isCounted: false } });
   }
 
   /** Whether somebody sees this text. If not, it is counted, once for each place that hides some. */
@@ -309,7 +317,8 @@ export class TextReader {
       )
         this.say(attribute(element, "checked") === undefined ? "☐ " : "☑ ", into, look);
     } else if (isFormula(element)) {
-      const { text, isPicture } = formulaOf(element);
+      const { text, isPicture, isUnseen } = formulaOf(element);
+      if (isUnseen) this.unseenIn(look);
       if (text === "" || !(isPicture ? look.isVisible : this.isSeen(text, look))) return;
       this.count("formula");
       into.add({ kind: "code", text: this.taken(text) });
@@ -318,6 +327,7 @@ export class TextReader {
     else if (CODE.has(tagName) && look.link === undefined) {
       const text = this.written(element, look).replace(/\s+/g, " ").trim();
       if (text !== "") into.add({ kind: "code", text }, tagName === "kbd");
+      this.picturesIn(element, into, look);
     } else if (tagName === "q") {
       if (showsText(look)) this.say("“", into, look);
       this.children(element, into, look);
@@ -341,6 +351,7 @@ export class TextReader {
         .replace(/^\n+/, "")
         .trimEnd();
       if (text !== "") into.push({ kind: "code", text });
+      this.picturesIn(element, into, look);
     } else if (tagName === "blockquote") {
       const blocks = this.inside(element, look);
       if (blocks.length > 0) into.push({ kind: "quote", blocks });
@@ -372,6 +383,7 @@ export class TextReader {
   private link(element: Element, into: Blocks, look: Look): void {
     const href = attribute(element, "href")?.trim();
     const { link: _, ...plain } = look;
+    if (href?.includes("@")) this.hideSignIn(element, href);
     // The sign beside a heading that leads to itself.
     if (
       look.isInHeading &&
@@ -388,6 +400,18 @@ export class TextReader {
     if (address === undefined && hasTextBelow(element, isPageText) && showsText(look))
       this.count("link");
     this.children(element, into, address === undefined ? plain : { ...plain, link: address });
+  }
+
+  /** A link that shows its own address shows the password in it, too. It is taken out before anything is read, wherever in the link it stands. */
+  private hideSignIn(element: Element, href: string): void {
+    const target = signInOf(href, this.base);
+    if (target === undefined) return;
+    const parts = textNodesBelow(element, (one) => isPageText(one) && !isGone(one)).map((node) => ({
+      node,
+      text: cleanForeignText(node.value),
+    }));
+    const left = new Map(withoutSignIn(parts, target).map(({ node, text }) => [node, text]));
+    for (const { node } of parts) node.value = left.get(node) ?? "";
   }
 
   private picture(element: Element, into: Blocks, look: Look): void {
@@ -407,6 +431,7 @@ export class TextReader {
       kind: "picture",
       address: address.split("#", 1)[0] as string,
       alt: this.taken(alt),
+      ...(look.link === undefined || leadsToPicture(look.link) ? {} : { link: look.link }),
     });
   }
 
@@ -418,7 +443,28 @@ export class TextReader {
       [...elementsBelow(element)].some(({ tagName }) => tagName === "a");
     const moved = shiftedText(text, element.tagName);
     if (moved === text) this.children(element, into, look);
-    else this.say(this.taken(isNote ? `[${text}]` : moved), into, look);
+    else {
+      this.say(this.taken(isNote ? `[${text}]` : moved), into, look);
+      this.picturesIn(element, into, look);
+    }
+  }
+
+  /** The pictures of a code or of signs above the line, which can hold none: they follow it. */
+  private picturesIn(element: Element, into: Blocks, look: Look): void {
+    const open: [Element, Look][] = [[element, look]];
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      const [parent, around] = next;
+      if (parent.tagName === "img") this.picture(parent, into, around);
+      for (let at = parent.childNodes.length - 1; at >= 0; at--) {
+        const node = parent.childNodes[at] as Node;
+        if (!isElement(node) || !isPageText(node) || isGone(node) || node.tagName === "button")
+          continue;
+        const href = node.tagName === "a" ? attribute(node, "href") : undefined;
+        const link = href === undefined ? around.link : absolute(href, this.base);
+        const { link: _, ...plain } = { ...around, ...below(around, node) };
+        open.push([node, link === undefined ? plain : { ...plain, link }]);
+      }
+    }
   }
 
   /** The lines of a code; what is not seen or embedded in it is counted, as elsewhere. */
@@ -667,6 +713,10 @@ export class TextReader {
     return grid;
   }
 }
+
+/** The same picture larger, or the page about it as a wiki has one, `Datei:Maske.png`: no other place, and here a picture can be enlarged by itself. */
+const leadsToPicture = (address: string) =>
+  /\.(?:png|jpe?g|gif|svg|webp|avif|bmp|tiff?)$/i.test(address.split(/[?#]/, 1)[0] as string);
 
 const SPACE: Inline = { kind: "text", text: " ", bold: false, italic: false };
 const EMPTY: Cell = [];
