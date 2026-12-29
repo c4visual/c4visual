@@ -2200,7 +2200,7 @@ async function checkInstructions(before, main) {
 }
 
 /**
- * The upgrade of docs/operate/install.md, once per release of `options.upgradeFrom`, one after the other
+ * The upgrade of docs/operate/upgrade.md, once per release of `options.upgradeFrom`, one after the other
  * on the same port: the image is built once, and a failed one does not hide the next.
  */
 async function upgradeSmoke(options) {

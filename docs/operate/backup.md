@@ -4,8 +4,8 @@
 
 C4visual keeps its data in two places: the company's architecture in the git repository (the
 `repo` volume) and everything else in PostgreSQL. Back up both in the same maintenance window,
-and restore both. This page uses the reference install of [Install and upgrade](install.md); on
-Kubernetes, take the same pair as [Run it on Kubernetes](install.md#run-it-on-kubernetes) shows.
+and restore both. This page uses the reference install of [Install C4visual](install.md); on
+Kubernetes, take the same pair as [Run it on Kubernetes](kubernetes.md#run-it-on-kubernetes) shows.
 
 ## What to back up
 
@@ -103,7 +103,7 @@ never in the dump.
 
 Restore onto a new host, or to replace the current data:
 
-1. Install as in [Install and upgrade](install.md#install) with the same `.env` (the same
+1. Install as in [Install C4visual](install.md#install) with the same `.env` (the same
    `C4V_SESSION_SECRET` keeps existing sessions valid), but do not start the stack yet.
 2. Set `PAIR` to the absolute path of the completed backup directory. On an existing installation,
    keep users out for the maintenance window and record its current Compose project name.
@@ -145,7 +145,7 @@ restore up -d --wait c4visual
 The commands verify both files and restore into a new Compose project. The original volumes stay
 available, so the host needs room for both sets. Record the printed project name. The new project has a network of its own
 (`<restore-project>_default`): with the reverse proxy on the same host, set `C4V_TRUST_PROXY` to
-its gateway ([Reverse proxy](install.md#reverse-proxy)). After checking health, proposal history and a login,
+its gateway ([Reverse proxy](reverse-proxy.md)). After checking health, proposal history and a login,
 set `COMPOSE_PROJECT_NAME` in the install's `.env` to that name for subsequent commands and backups.
 If startup fails at cutover, stop the new app with `docker compose -p <restore-project> stop c4visual`,
 then start the original with `docker compose -p <original-project> up -d --wait c4visual`.
@@ -174,7 +174,7 @@ Use its absolute path as `PAIR`. A newly calculated checksum only protects again
   bundle ([Operations](running.md#operations), hardening).
 
 **A new PostgreSQL major version** (17 to 18, say) also needs a restore: take a backup, change the
-image in `compose.yaml`, then restore into the new, empty volume ([Upgrade](install.md#upgrade)).
+image in `compose.yaml`, then restore into the new, empty volume ([Upgrade](upgrade.md)).
 
 ## When only one half was restored
 

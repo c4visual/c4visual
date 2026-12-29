@@ -102,7 +102,7 @@ The server limits what visitors can ask of it, per client address (an IPv6 clien
   memory, and a flood from many addresses passes them. Give the proxy a request limit per client
   address in front of the server (nginx: `limit_req_zone` and `limit_req`; Traefik: the
   `rateLimit` middleware; IIS: Dynamic IP Restrictions), or put a CDN with DDoS protection in
-  front. The proxy setup itself is the one of the [install guide](install.md#reverse-proxy).
+  front. The proxy setup itself is the one of the [install guide](reverse-proxy.md).
 - **Reading by commit ID.** Visitors can read the commits verified at startup or when the demo
   was loaded. They can also read a later admin save while a current ref reaches it and it
   descends from a verified demo root. The server caches compiled models for reuse.
@@ -113,7 +113,7 @@ The server limits what visitors can ask of it, per client address (an IPv6 clien
 
 The pages carry `<meta name="robots" content="noindex">`, so search engines leave the demo out.
 `C4V_PUBLIC_DEMO_NOINDEX=false` removes the tag, for a demo you want to be found. The security
-headers of the [install guide](install.md#security-headers) are the same as in every install.
+headers of the [install guide](reverse-proxy.md#security-headers) are the same as in every install.
 
 ## Legal pages
 

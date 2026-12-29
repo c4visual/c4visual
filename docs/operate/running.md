@@ -2,7 +2,7 @@
 
 <p class="lead">Run C4visual day to day: logs, health, compiling and hardening, API tokens, MCP clients, the audit log and requests about personal data.</p>
 
-The install and upgrades are in [Install and upgrade](install.md), backups in [Backup and
+The install and upgrades are in [Install C4visual](install.md), backups in [Backup and
 restore](backup.md), git access and the push mirror in [Git access, VS Code and the push
 mirror](git-and-mirror.md), sign-in, roles and leavers in [Sign-in and roles](sign-in.md).
 
@@ -17,7 +17,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   `trace` or `silent`).
 - Logs carry user ids, never names, passwords, tokens or model content. Each request's
   `remoteAddress` is the connecting address: behind the reverse proxy the proxy's, unless
-  `C4V_TRUST_PROXY` names it ([Reverse proxy](install.md#reverse-proxy)).
+  `C4V_TRUST_PROXY` names it ([Reverse proxy](reverse-proxy.md)).
 - A [report of a reader](#in-a-report-of-a-reader) leaves no request line. One that was refused or failed is logged as `refused`
   with the route and the status, without a person or an address.
 - Worth an alert: `audit record failed` (error: an audit event could not be stored, the change it
@@ -51,7 +51,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   `clientAddress`. Many of them from one address is someone guessing
   ([The local admin](sign-in.md#the-local-admin)). `cross-origin request refused` (warn) is a
   change sent from a page of another origin, with that origin
-  ([Reverse proxy](install.md#reverse-proxy)).
+  ([Reverse proxy](reverse-proxy.md)).
 - An answer that took longer than a second is logged at info as `slow request`, with what it
   waited for: `eventLoopLagMs` (the server was busy), `poolWaitMs` (all 10 database connections
   were in use; `poolUsedUp` then names the routes that held them), `poolHeldMs` (the time it held

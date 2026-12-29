@@ -3,7 +3,7 @@
 <p class="lead">Run C4visual with a fictional demo company on your own machine. Three commands, nothing to configure.</p>
 
 This is for looking around. To install C4visual for your company, follow
-[Install and upgrade](../operate/install.md).
+[Install C4visual](../operate/install.md).
 
 ## What you need
 
@@ -208,8 +208,7 @@ docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
 ## What the quick start is not
 
 - *Not an install for a company.* It answers on `127.0.0.1` over plain http, the passwords sit in a
-  Docker volume and in the log, and nothing is backed up. For your company, follow [Install and
-  upgrade](../operate/install.md): your own host name and TLS, sign-in through your company login,
+  Docker volume and in the log, and nothing is backed up. For your company, follow [Install C4visual](../operate/install.md): your own host name and TLS, sign-in through your company login,
   backups. An install from `compose.yaml` creates no logins of the demo's people.
 - *Not the place to bring in manuals or a wiki.* It runs without the [knowledge container](../operate/knowledge-container.md) that
   reads them, and its search goes by words only.

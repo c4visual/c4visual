@@ -12,7 +12,7 @@
 // carries no agent specifics. The admin guides describe API tokens through the app,
 // not through the token routes. The AI assistant admin guide carries no issue
 // numbers or internals, and the detail it carried is in apps/server/CLAUDE.md. The
-// reverse-proxy configurations live in install.md (and its German version) only, and
+// reverse-proxy configurations live in reverse-proxy.md (and its German version) only, and
 // git-and-mirror.md links them.
 // The Expert tools guide covers the editor, git, VS Code, the command line in CI and MCP clients, with
 // every MCP tool and error code and every CLI command, so setting up a client needs no CLAUDE.md;
@@ -311,24 +311,61 @@ describe("docs links", () => {
     expect(running).toContain(`„${en.admin.allTokens.revokeAll}“`);
   });
 
-  test("the reverse-proxy configurations live in install.md only", () => {
+  // These sections moved to pages of their own with 0.6.3 (#761). Changelogs, release notes and pages people saved still name
+  // the old addresses, so each has to stay in the install guide, with the link to the new place behind it.
+  test.each([
+    [
+      "docs/operate/",
+      { "reverse-proxy": "reverse-proxy", kubernetes: "kubernetes", upgrade: "upgrade" },
+      {
+        "reverse-proxy":
+          "security-headers caddy traefik nginx iis check-the-headers the-knowledge-containers-routes",
+        kubernetes:
+          "what-the-cluster-needs install-on-kubernetes run-it-on-kubernetes upgrade-on-kubernetes",
+      },
+    ],
+    [
+      "docs/de/operate/",
+      { "reverse-proxy": "reverse-proxy", kubernetes: "kubernetes", aktualisieren: "upgrade" },
+      {
+        "reverse-proxy":
+          "sicherheits-header caddy traefik nginx iis die-header-prüfen die-routen-des-wissens-containers",
+        kubernetes:
+          "was-der-cluster-braucht auf-kubernetes-installieren auf-kubernetes-betreiben auf-kubernetes-aktualisieren",
+      },
+    ],
+  ])("the old addresses of the install guide in %s lead on", (folder, sections, parts) => {
+    const install = read(`${folder}install.md`);
+    const headings = [...install.matchAll(/^## (.+)$/gm)].map(([, heading]) => slug(heading));
+    for (const [anchor, page] of Object.entries(sections)) {
+      expect(headings).toContain(anchor);
+      expect(install).toContain(`](${page}.md)`);
+    }
+    for (const [page, anchors] of Object.entries(parts))
+      for (const anchor of anchors.split(" "))
+        expect(install.replace(/\s+/g, " ")).toMatch(
+          new RegExp(`<a id="${anchor}"></a>\\[[^\\]]+\\]\\(${page}\\.md#${anchor}\\)`),
+        );
+  });
+
+  test("the reverse-proxy configurations live in reverse-proxy.md only", () => {
     // A second copy drifts: git-and-mirror.md's nginx block once lacked `proxy_http_version 1.1`,
-    // without which nginx buffers a chunked push. The git guide links the install guide instead.
+    // without which nginx buffers a chunked push. The git guide links that page instead.
     const userDocs = DOCS.filter((file) => !isInternal(file));
     const configs = userDocs.filter((file) =>
       /^ {0,3}(`{3,}|~{3,})[ \t]*(nginx|caddy)\b|proxy_pass\b|reverse_proxy\b/m.test(read(file)),
     );
-    // The German install guide is its translation, with the same blocks.
-    expect(configs).toEqual(["docs/de/operate/install.md", "docs/operate/install.md"]);
+    // The German page is its translation, with the same blocks.
+    expect(configs).toEqual(["docs/de/operate/reverse-proxy.md", "docs/operate/reverse-proxy.md"]);
     const gitLinks = ALL_LINKS.filter((link) => link.file === "docs/operate/git-and-mirror.md");
     expect(gitLinks.map(key)).toEqual(
       expect.arrayContaining([
-        "docs/operate/install.md#caddy",
-        "docs/operate/install.md#nginx",
-        "docs/operate/install.md#iis",
+        "docs/operate/reverse-proxy.md#caddy",
+        "docs/operate/reverse-proxy.md#nginx",
+        "docs/operate/reverse-proxy.md#iis",
       ]),
     );
-    const gitLocation = read("docs/operate/install.md").match(/location \/git\/ \{[^}]*\}/);
+    const gitLocation = read("docs/operate/reverse-proxy.md").match(/location \/git\/ \{[^}]*\}/);
     expect(gitLocation?.[0]).toContain("proxy_http_version 1.1;");
   });
 
@@ -1297,7 +1334,7 @@ describe("the operator guides agree with the code (#430)", () => {
       /VALUE_STREAM_REPORT_TIMEOUT_MS = ([\d_]+)/.exec(source)[1].replaceAll("_", ""),
     );
     for (const { prefix } of GUIDE_LOCALES) {
-      const install = read(`${prefix}operate/install.md`);
+      const install = read(`${prefix}operate/reverse-proxy.md`);
       const root = /location \/ \{([^}]*)\}/.exec(install);
       expect(root, prefix).not.toBeNull();
       const timeout = /proxy_read_timeout (\d+)s;/.exec(root[1]);
@@ -1308,9 +1345,9 @@ describe("the operator guides agree with the code (#430)", () => {
 
   test("the Kubernetes CA step names the mirror's own CA file", () => {
     for (const { prefix } of GUIDE_LOCALES) {
-      const install = read(`${prefix}operate/install.md`);
-      const kubernetes = install.slice(install.indexOf("## Kubernetes"));
-      expect(kubernetes, prefix).toContain("C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem");
+      expect(read(`${prefix}operate/kubernetes.md`), prefix).toContain(
+        "C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem",
+      );
     }
   });
 
@@ -1439,10 +1476,10 @@ describe("the operator guides agree with the code (#430)", () => {
     }
   });
 
-  test("the install guide and the release runbook name the oldest release the upgrade is tested from", () => {
+  test("the upgrade guide and the release runbook name the oldest release the upgrade is tested from", () => {
     for (const [page, sentence] of [
-      ["docs/operate/install.md", `is tested from version ${OLDEST_TESTED_RELEASE} on`],
-      ["docs/de/operate/install.md", `ist ab Version ${OLDEST_TESTED_RELEASE} getestet`],
+      ["docs/operate/upgrade.md", `is tested from version ${OLDEST_TESTED_RELEASE} on`],
+      ["docs/de/operate/upgrade.md", `ist ab Version ${OLDEST_TESTED_RELEASE} getestet`],
       ["docs/process/release.md", `**oldest tested release**, today ${OLDEST_TESTED_RELEASE}:`],
     ]) {
       expect(read(page).replace(/\s+/g, " "), page).toContain(sentence);

@@ -68,7 +68,7 @@ test("the base lists the server and PostgreSQL, and the ConfigMap from config.en
   const kinds = (file) => documents(file).map((text) => /^kind: (\w+)$/m.exec(text)?.[1]);
   expect(kinds("c4visual.yaml")).toEqual(["PersistentVolumeClaim", "Service", "Deployment"]);
   expect(kinds("postgres.yaml")).toEqual(["Service", "StatefulSet", "NetworkPolicy"]);
-  // No ingress in the base: installs differ (docs/operate/install.md shows one).
+  // No ingress in the base: installs differ (docs/operate/kubernetes.md shows one).
   expect(read(`${BASE}/c4visual.yaml`)).not.toMatch(/^kind: Ingress$/m);
 });
 

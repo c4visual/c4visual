@@ -46,7 +46,8 @@ title: C4visual documentation
     <h3>IT and Experts</h3>
     <p>Install C4visual, model the catalog, review proposals and plan the to-be state in scenarios.</p>
     <ul>
-      <li><a href="operate/install">Install and upgrade</a></li>
+      <li><a href="operate/install">Install C4visual</a></li>
+      <li><a href="operate/upgrade">Upgrade</a></li>
       <li><a href="model/concepts">Concepts</a></li>
       <li><a href="use/review-and-decide">Review and decide</a></li>
       <li><a href="model/knowledge-sources">Knowledge about your systems</a></li>

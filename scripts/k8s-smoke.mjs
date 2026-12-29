@@ -173,7 +173,7 @@ export function kindConfig(port) {
  * The smoke test's overlay, file by file: the base in a namespace under the "restricted" Pod
  * Security Standard, the image built from this checkout, the public URL, the local admin, the
  * Secret with throwaway values and the Service as a NodePort. As an install's overlay
- * (docs/operate/install.md, "Kubernetes"), with a NodePort in place of an ingress. With `knowledgeImage`
+ * (docs/operate/kubernetes.md), with a NodePort in place of an ingress. With `knowledgeImage`
  * the overlay names the component of the knowledge container, too.
  */
 export function smokeOverlay({ image, knowledgeImage, port, secrets }) {

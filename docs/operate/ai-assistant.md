@@ -666,7 +666,7 @@ configured. Set exactly one of these in `.env`:
   make the file readable by the image's `node` user (uid 1000) and start with
   `docker compose up -d`. Do not start with `-f` options instead: they switch off reading
   `compose.override.yaml`, and a later `docker compose up -d` (an
-  [upgrade](install.md#upgrade)) would start without the mount, so the server refuses to start.
+  [upgrade](upgrade.md)) would start without the mount, so the server refuses to start.
 
 Restart the service after changing the key or its file. If both variables are set, the file cannot
 be read or the key is malformed, the server does not start and its log names the variable (never
@@ -690,7 +690,7 @@ their first single sign-on, which must report that address in the `email` claim
 
 An AI review of a value stream („Create AI review“) and a draft from one of its ideas are one
 request each that takes up to two minutes: your reverse proxy must wait at least 180 seconds for
-an answer, or it answers `504` ([Reverse proxy](install.md#reverse-proxy)).
+an answer, or it answers `504` ([Reverse proxy](reverse-proxy.md)).
 
 The reply allowance (`maxOutputTokens`, 16,000 tokens) and the model's effort (`effort`, `medium`;
 one of `low`, `medium`, `high`, `xhigh`, `max`) are not on the page; they can be changed through
