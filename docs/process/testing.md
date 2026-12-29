@@ -25,6 +25,8 @@ its `notes/tests.md`.
 - `examples/demo-company` is the larger demo company everyone sees. It compiles with exactly its
   README's expected diagnostics (`packages/engine/test/demo-layer.test.ts`); a rule change that moves
   one of its findings updates that README in the same change.
+- `examples/skill-cases` lies over the demo company for the twelve cases of the ready-made skills ([skill-cases.md](skill-cases.md)); `packages/engine/test/skill-cases.test.ts`
+  keeps the findings and the step they speak of.
 - `apps/cli/test/tutorial.test.ts` replays [docs/model/tutorial.md](../model/tutorial.md) (every
   command's output, file by file onto `examples/tutorial`): change them together.
 - The spec's examples compile with zero diagnostics: `packages/engine/test/spec-example.test.ts` (§17),

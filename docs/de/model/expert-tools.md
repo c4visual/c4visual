@@ -1371,6 +1371,42 @@ trotzdem mit ihrer Definition, ohne Additivität und Ursprung.
 Eine gute Anweisung für einen Assistenten: mit `get_file` lesen, nur ändern, was sich ändern muss,
 mit `validate_dsl` prüfen, dann mit `base` vorschlagen.
 
+### Fertige Skills
+
+Ein Skill ist ein kurzer Text, der einem KI-Client sagt, wie er eine Aufgabe mit den Werkzeugen oben gut erledigt. Drei davon liegen jeder Version bei. Sie installieren sie in Ihrem eigenen
+Client; C4visual selbst startet nichts und sendet nichts.
+
+| Skill | Sie sagen zum Beispiel | Er macht | Bereich des Tokens |
+|---|---|---|---|
+| `c4visual-answer` | *Wie storniere ich im ERP einen Wareneingang?* | Sucht zuerst in Ihren eigenen Anleitungen, dann in der Dokumentation von außen, sagt, wie weit auf den Text Verlass ist, und endet mit der Adresse der Seite | „Lesen“ |
+| `c4visual-complete-instruction` | *Ergänze die offenen Punkte in unserer Anweisung zum Stornieren eines Wareneingangs.* | Sucht zu jedem Punkt, der mit `Offen:` oder `Open:` beginnt, eine Antwort, zeigt den genauen Text mit seinen Quellen und schlägt ihn nach Ihrem Ja vor. Was keine Quelle sagt, bleibt offen | „Lesen“ und „Vorschlagen“ |
+| `c4visual-fix-finding` | *Ich möchte den Befund C4V-MD-003 beim Webshop beheben.* | Erklärt den Befund, fragt Sie nach den Tatsachen, die nicht im Modell stehen, prüft die Änderung und schlägt sie nach Ihrem Ja vor | „Lesen“ und „Vorschlagen“ |
+
+**So installieren Sie sie:**
+
+1. Laden Sie `c4visual-skills-<version>.zip` von der [Seite mit den Versionen](https://github.com/c4visual/c4visual/releases) herunter, am besten in der Version Ihres Servers. Die Prüfsumme steht daneben in `SHA256SUMS`.
+2. Lesen Sie sie: drei Texte von je etwa einer Seite. Sie enthalten kein Programm.
+3. Entpacken Sie das Archiv in den Ordner, in dem Ihr Client nach Skills sucht. Bei Claude Code ist das `~/.claude/skills/` für Sie selbst oder `.claude/skills/` in einem Projekt; jeder Skill ist dann ein Ordner mit einer `SKILL.md`.
+4. [Verbinden Sie den Client](#mit-dem-server-verbinden) mit den Bereichen aus der Tabelle.
+
+Die Skills haben das offene Format von [agentskills.io](https://agentskills.io), das mehrere Clients lesen. Sie sind auf Englisch geschrieben und antworten in Ihrer Sprache.
+
+**So sieht das aus.** Drei Beispiele aus der Erprobung der Skills, gekürzt:
+
+- **Antworten:** *Ich kann im ERP eine Bestellung nicht sichern. Es kommt EK-2140.* Der Client sagt zuerst, dass Ihre Anleitung zu bekannten Fehlermeldungen freigegeben ist und dass ein Hinweis eines Lesers dazu offen ist. Dann: die
+  Maske offen lassen, den Lieferanten von der Einkaufsleitung für das Werk freigeben lassen, noch einmal sichern. Danach folgt eine Seite des Herstellers, bezeichnet als bei Ihnen von niemandem freigegeben, mit dem einen Punkt, in dem sie abweicht. Am Ende stehen die Adressen beider.
+- **Eine Anleitung ergänzen:** Die Anweisung zum Stornieren eines Wareneingangs hat zwei offene Punkte. Der Client findet die Transaktion und ihre Bedingungen in der Dokumentation des Herstellers und zeigt die Zeile vorher und
+  nachher, mit der Quelle. Wie lange die Begleitscheine aufbewahrt werden, findet er nicht und sagt das: Dieser Punkt bleibt offen. Nach *Ja, genau so einreichen* enthält der Vorschlag diese eine Zeile und sonst nichts.
+- **Einen Befund beheben:** Der Webshop nutzt Kundendaten, die keine Schnittstelle dorthin bringt. Der Client erklärt das und fragt, wie die Daten wirklich in den Shop kommen. Sie antworten: *jede Nacht, als CSV-Datei aus dem ERP*. Er
+  zeigt die neue Schnittstelle, sagt, dass der Befund damit behoben ist und kein neuer dazukommt, und schlägt sie nach Ihrem Ja vor. Wissen Sie die Antwort nicht, hört er auf und nennt, wer sie wissen könnte.
+
+**Was hält und was nicht:** Ein Skill ist eine Bitte an die KI, kein Schloss. Sie kann ihn übergehen oder falsch verstehen, auch wegen eines Satzes in einem Text, den sie liest. Was wirklich hält, ist der
+Bereich des Tokens, und dass über jeden Vorschlag ein Mensch entscheidet. Sehen Sie sich eine Änderung also an, bevor Sie Ja sagen, und in C4visual noch einmal, bevor sie angenommen wird.
+
+**Ein Assistent, der antwortet, ohne dass jemand zusieht, bekommt ein Token nur mit „Lesen“.** Die beiden Skills, die etwas vorschlagen, sind für eine Person, die davorsitzt und jeden Schritt sieht.
+
+Ohne den Bereich „Vorschlagen“ funktionieren diese beiden trotzdem: Am Ende zeigen sie Ihnen den fertigen Text zum Kopieren.
+
 ### Wenn ein Aufruf fehlschlägt
 
 Ein fehlgeschlagener Werkzeugaufruf antwortet mit einem Fehlercode und einer Meldung in der Sprache

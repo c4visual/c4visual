@@ -49,7 +49,7 @@ The workflow keeps `release-preparation` for seven days:
   Debian updates. The arm64 images are scanned here and started by the **Images** workflow only;
 - the publisher's comparison files (`remote-index-*.json`) of its rehearsal;
 - `c4visual.mjs`, its notices and npm inventory; the `.vsix` and its inventory (also inside the
-  package), the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
+  package); the [ready-made skills](../../skills/) as `c4visual-skills-<version>.zip` (`scripts/skills-archive.mjs`); the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
 
 Download and retain these inputs and the run URL/head for review before any real publication.
 `scripts/sbom.mjs` writes the npm inventories: deterministic CycloneDX 1.6 with npm purls, from the
