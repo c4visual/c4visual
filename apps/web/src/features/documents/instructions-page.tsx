@@ -341,7 +341,11 @@ function Instructions({
           currentRef={currentRef}
         />
       )}
-      {!found.pending && <WordsOnly state={everywhere.wordsOnly} />}
+      {everywhere.wordsOnly !== undefined && (
+        <WordsOnly
+          state={found.pending ? { ...everywhere.wordsOnly, why: undefined } : everywhere.wordsOnly}
+        />
+      )}
       {knowledge !== undefined && (
         <KnowledgeEverywhere
           currentRef={currentRef}

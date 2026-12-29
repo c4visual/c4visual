@@ -48,7 +48,7 @@ export function LooseMark() {
 
 /**
  * A search that went by words although the install searches by meaning. The paragraph is there without a text, too: it is read out when it gets one, and the
- * keyboard stays in it when the button goes.
+ * keyboard stays in it when the button goes. The status of the page is another one, which says how much was found.
  */
 export function WordsOnly(props: { readonly state: WordsOnlyState; readonly className?: string }) {
   const { t } = useTranslation();
@@ -57,7 +57,8 @@ export function WordsOnly(props: { readonly state: WordsOnlyState; readonly clas
   return (
     <p
       ref={place}
-      role="status"
+      aria-live="polite"
+      aria-atomic
       tabIndex={-1}
       data-words-only={why}
       className={cn(

@@ -189,7 +189,11 @@ export function useKnowledgeEverywhere(
     here !== undefined && here.systems.length + here.tables.hits.length + pages.length > 0;
   return {
     pending: isAsked && isSearchable(typed) && !isCurrent,
-    wordsOnly: isCurrent ? wordsOnly : { ...wordsOnly, why: undefined },
+    /** Nothing while no knowledge is searched. */
+    wordsOnly:
+      isAsked && isSearchable(typed)
+        ? { ...wordsOnly, why: isCurrent ? wordsOnly.why : undefined }
+        : undefined,
     found: isFound
       ? {
           ...here,

@@ -655,7 +655,7 @@ test("where the search by meaning was not in time the page says so, and asks aga
   expect(asked.length).toBe(before + 2);
   expect(screen.getByRole("link", { name: "Bestellungen" })).toBeTruthy();
   // Whoever uses the keyboard is still there.
-  expect(document.activeElement?.getAttribute("role")).toBe("status");
+  expect(document.activeElement?.getAttribute("aria-live")).toBe("polite");
 });
 
 test("while a file is read nobody is sent to ask again, and the tip with the language stays", async () => {
@@ -684,8 +684,13 @@ test("„Anleitungen“ says it also when no page about a system was found", asy
     documents: { hits: [], total: 0, everyWord: true },
     answers: () => answer({ withoutMeaning: "late" }),
   });
+  expect(document.querySelector("p[aria-live]")).toBeNull();
   await type("freigabe", /./);
-  expect((await screen.findByText(LATE, { exact: false })).tagName).toBe("P");
+  // The page has one status, the number of documents.
+  expect((await screen.findByText(LATE, { exact: false })).getAttribute("aria-live")).toBe(
+    "polite",
+  );
+  expect(screen.getAllByRole("status")).toHaveLength(1);
 });
 
 test("while the index is made, loose hits are no reason to say that there may be nothing", async () => {
