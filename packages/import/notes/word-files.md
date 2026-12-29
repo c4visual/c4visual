@@ -18,7 +18,8 @@ XML reader without them, writes HTML first and does not say what it left out.
 
 - **Nothing is lost in silence.** Whatever a reader of the Word file sees and the text does not have is counted in
   `lost` (`WORD_LOST_KINDS`). A new element that is passed over gets a kind, a text in `wordImport.lost` (de, en)
-  and a test. Never read in part: a file that cannot be read to its end is refused.
+  and a test. What stands in a place that is left out itself (a table of contents, a deleted or hidden row) is not
+  counted a second time, nor towards the length of the text (`miss`, `leftOut` in `body.ts`). Never read in part: a file that cannot be read to its end is refused.
 - **Text stays text.** Every character that Markdown would read as a mark is escaped, and only those.
   `test/word-markdown.test.ts` writes thousands of random mixes and reads them back with a strict CommonMark
   reader (`micromark`, a dev dependency). Change `markdown.ts` only with that test at hand; for a larger change
@@ -40,3 +41,13 @@ XML reader without them, writes HTML first and does not say what it left out.
 
 `test/fixtures/word*.docx` are saved by Word. **Not checked with files of LibreOffice or Google Docs themselves**;
 `test/word-quirks.test.ts` builds what they are known to write.
+
+| Test | Covers |
+|---|---|
+| `word.test.ts` | the files saved by Word, then one part per topic: headings, lists, tables, pictures, what is left out |
+| `word-quirks.test.ts` | what single programs write in their own way: content controls, fields, two ways to say the same |
+| `word-refusals.test.ts` | every refusal, damaged and hostile files, the cost |
+| `word-markdown.test.ts` | blocks → Markdown, read back |
+| `word-templates.test.ts` | the Word templates the guide offers, read without a loss |
+| `word-chapters.test.ts` | a Word file as pages of a knowledge source |
+| `word-texts.test.ts` | every loss has its text in both languages |
