@@ -107,6 +107,24 @@ test("what nobody sees on the slide is left out and counted: beside it, and swit
   expect(page).toMatchObject({ text: "sichtbar", lost: { "unseen-text": 2 } });
 });
 
+test("a cropped picture comes as a whole, and is counted", async () => {
+  const crop = (rect: string) =>
+    pictureShape("r1", "Bild").replace("</p:blipFill>", `${rect}</p:blipFill>`);
+  const read = async (rect: string) =>
+    (
+      await slide(
+        { relations: { r1: ["image", "../media/a.png"] }, shapes: title + crop(rect) },
+        { "ppt/media/a.png": webPicture(1) },
+      )
+    ).page;
+  const cut = await read('<a:srcRect r="40000"/>');
+  expect(cut.text).toContain(`picture:${pictureName(1)}`);
+  expect(cut.lost).toEqual({ "picture-cropped": 1 });
+  // Nothing is cut away: zero, or beyond the edge.
+  for (const rect of ["<a:srcRect/>", '<a:srcRect l="0" t="-5"/>'])
+    expect((await read(rect)).lost).toEqual({});
+});
+
 test("a picture comes along with its text, once however often it stands there; one from elsewhere is never fetched", async () => {
   const relations: SlideInput["relations"] = {
     r1: ["image", "../media/a.png"],

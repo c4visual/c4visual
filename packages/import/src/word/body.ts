@@ -1201,6 +1201,6 @@ function addCells(
 }
 
 /** Whether a side of a picture is cut off: thousandths of a percent, a fraction or a length. */
-function isCut(value: string | undefined): boolean {
+export function isCut(value: string | undefined): boolean {
   return value !== undefined && Number.parseFloat(value) > 0;
 }

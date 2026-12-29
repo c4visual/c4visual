@@ -81,7 +81,7 @@ async function slideOf(
     tables += shape.blocks.filter(({ kind }) => kind === "table").length;
     blocks.push(...shape.blocks);
     if (shape.picture === undefined || !pictures.areWanted) continue;
-    const { id, alt } = shape.picture;
+    const { id, alt, isCropped } = shape.picture;
     // One that lies elsewhere is never fetched.
     const target = relationships.get(id)?.external === false ? relationships.get(id)?.target : "";
     const found = await pictures.named(
@@ -89,14 +89,17 @@ async function slideOf(
         ? undefined
         : { key: target, size: file.size(target) ?? 0, bytes: () => file.bytes(target) },
     );
-    if ("lost" in found) count(lost, found.lost);
-    else
-      blocks.push({
-        ...{ kind: "paragraph", heading: 0, quote: false },
-        inlines: [
-          { kind: "picture", address: `picture:${found.name}`, alt: titleOf(alt, 300) ?? "" },
-        ],
-      });
+    if ("lost" in found) {
+      count(lost, found.lost);
+      continue;
+    }
+    if (isCropped) count(lost, "picture-cropped");
+    blocks.push({
+      ...{ kind: "paragraph", heading: 0, quote: false },
+      inlines: [
+        { kind: "picture", address: `picture:${found.name}`, alt: titleOf(alt, 300) ?? "" },
+      ],
+    });
   }
   const isOnlyPicture =
     title === null &&

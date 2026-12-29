@@ -3,6 +3,7 @@ import type { LostCode } from "../document/page";
 import { OFFICE_RELATIONSHIPS_NAMESPACES } from "../ooxml";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "../word/blocks";
+import { isCut } from "../word/body";
 
 // The shapes of a slide, a layout or a page of notes, in the order of the file, each with its place on the slide.
 
@@ -25,6 +26,13 @@ const NAMESPACES = {
 /** Left, top, right and bottom, in the units of the slide. */
 export type Place = readonly [number, number, number, number];
 
+export interface ShapePicture {
+  readonly id: string;
+  readonly alt: string;
+  /** The slide shows a part of it, and the file holds all of it. */
+  readonly isCropped: boolean;
+}
+
 export interface Shape {
   /** What it is on the slide (`title`, `body`, `sldNum`), when it fills a place of the layout. */
   readonly role: string | undefined;
@@ -33,7 +41,7 @@ export interface Shape {
   readonly place: Place | undefined;
   readonly blocks: readonly Block[];
   /** The relationship of its picture, and the text that stands for it. */
-  readonly picture: { readonly id: string; readonly alt: string } | undefined;
+  readonly picture: ShapePicture | undefined;
   /** Switched off by the author: nobody who sees the slide sees it. */
   readonly isHidden: boolean;
   readonly lost: readonly LostCode[];
@@ -56,7 +64,7 @@ interface OpenShape {
   index: string | undefined;
   place: Place | undefined;
   blocks: Block[];
-  picture: { id: string; alt: string } | undefined;
+  picture: ShapePicture | undefined;
   alt: string;
   isHidden: boolean;
   lost: LostCode[];
@@ -253,7 +261,14 @@ export function readShapes(
           return;
         case "a:blip": {
           const id = attrs()["r:embed"] ?? attrs()["r:link"];
-          if (shape !== undefined && id !== undefined) shape.picture ??= { id, alt: shape.alt };
+          if (shape !== undefined && id !== undefined)
+            shape.picture ??= { id, alt: shape.alt, isCropped: false };
+          return;
+        }
+        case "a:srcRect": {
+          const cut = attrs();
+          if (shape?.picture !== undefined && [cut.l, cut.t, cut.r, cut.b].some(isCut))
+            shape.picture = { ...shape.picture, isCropped: true };
           return;
         }
         case "a:tbl":

@@ -16,7 +16,7 @@ one, whatever the format calls them. It runs in the closed-off process of `apps/
 
 ## Decisions
 
-- **PowerPoint: what whoever sees the show sees, and the notes.** Shapes beside the slide and switched-off ones are left out and counted. Page number, footer and day are dropped. A place the slide does not say comes from its layout, then from
+- **PowerPoint: what whoever sees the show sees, and the notes.** Shapes beside the slide and switched-off ones are left out and counted. A cropped picture comes as a whole and counts as `picture-cropped`, as in Word. **Not known:** a text below another shape, such as a name below a black rectangle; it comes along without a mark. Page number, footer and day are dropped. A place the slide does not say comes from its layout, then from
   the master. Order: rows from top to bottom; columns about equally wide are read one after the other, also over several rows, because each has a text of its own; a narrow column beside a wide one is read row by row, because it names what stands beside it.
 - **A body is a list** unless the paragraph or the master says that there is no sign.
 - **Word is cut at the highest headings there are several of.** The only one above them is the title of the whole. What is missing the reader counts for the file, not for a chapter.
