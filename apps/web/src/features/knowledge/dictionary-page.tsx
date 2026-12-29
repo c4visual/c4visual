@@ -40,7 +40,7 @@ import {
   visitorDictionaryQuery,
 } from "./dictionary-data";
 import { type KnowledgeReading, useKnowledgeRights } from "./knowledge-data";
-import { useLifecycleWord } from "./lifecycle";
+import { useLifecycleText } from "./lifecycle";
 
 const CARD = "min-w-0 rounded-xl border border-border bg-surface";
 const HEAD = "px-3 py-2 text-left font-semibold text-text-muted text-xs first:pl-[18px]";
@@ -173,7 +173,7 @@ function About(props: {
   const { locale } = useLocale();
   const { source, model, uploadedAt } = props;
   const element = model && findElement(model, source.element);
-  const lifecycle = useLifecycleWord(model)(element);
+  const lifecycleText = useLifecycleText(model);
   return (
     <div className={cn(CARD, "px-[18px] py-3.5 text-[13px]")} data-dictionary-about="">
       <p className="m-0 font-semibold">
@@ -186,7 +186,7 @@ function About(props: {
         {model !== undefined &&
           (element === undefined
             ? `${t("knowledge.notHere")}. `
-            : `${t("knowledge.section.lifecycle", { name: element.name, lifecycle: lifecycle ?? t("knowledge.unknown") })}. `)}
+            : `${lifecycleText(element, element.name)}. `)}
         {t("knowledge.tables.incomplete")}
       </p>
     </div>

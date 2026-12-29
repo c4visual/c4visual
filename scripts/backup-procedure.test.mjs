@@ -106,7 +106,7 @@ describe("a restore", () => {
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     cpSync(made, join(dir, "backups"), { recursive: true });
     const [pair] = pairs();
-    return { dir, pair, run: (fail) => run(restore, fail, pair) };
+    return { dir, pair, run: (fail, name = pair) => run(restore, fail, name) };
   }
 
   test("that fails leaves the source running and never starts the target app", () => {
@@ -118,6 +118,14 @@ describe("a restore", () => {
       expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
       if (fail === "restore") expect(result.calls).not.toContain("git init");
     }
+  });
+
+  test("says what is missing, and takes a path that ends with a slash", () => {
+    const { pair, run } = restored();
+    expect(run("", `${pair}/`).status).toBe(0);
+    const missing = run("", "2026-01-01.nothing");
+    expect([missing.status, missing.calls]).toEqual([1, ""]);
+    expect(missing.stderr).toMatch(/No complete backup in .*2026-01-01\.nothing/);
   });
 
   test("starts the target app when all went well, and touches nothing with a damaged dump", () => {
