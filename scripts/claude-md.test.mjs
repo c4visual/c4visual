@@ -132,3 +132,20 @@ test("docs/process/workflow.md names the same options with the scripts' defaults
     expect(bullet).toContain(String(defaults.port));
   }
 });
+
+test("the notes on the structure name every folder of the server and every feature of the web app", () => {
+  const foldersOf = (path) =>
+    readdirSync(new URL(`../${path}/`, import.meta.url), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => name);
+  for (const [app, source, prefix] of [
+    ["server", "apps/server/src", ""],
+    ["web", "apps/web/src/features", "features/"],
+  ]) {
+    const note = read(`apps/${app}/notes/structure.md`);
+    const missing = foldersOf(source).filter(
+      (name) => !note.split("\n").some((line) => line.trimStart().startsWith(`${prefix}${name}/ `)),
+    );
+    expect(missing, `apps/${app}/notes/structure.md`).toEqual([]);
+  }
+});

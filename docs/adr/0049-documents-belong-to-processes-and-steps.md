@@ -23,6 +23,8 @@
   ([below](#update-2026-12-27-approved-for-this-state-of-the-step))
 - **Updated:** 2026-12-27, with an API token over REST a text is only taken over
   ([below](#update-2026-12-27-an-api-token-gives-nobodys-word))
+- **Updated:** 2026-12-29, the one form in which the editor writes a text
+  ([below](#update-2026-12-29-the-editor-writes-one-form))
 
 ## Context
 
@@ -141,6 +143,8 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 - **The text is no compile input.** The compile gets the list of the files with their content ids. The
   content id is the git blob id of the stored text (UTF-8, no BOM, LF). A changed text shows as a changed
   document in every comparison, without 500 texts in every compile.
+- **The editor writes one form of Markdown.** Its first save of a text that was written elsewhere brings the whole text into it; what
+  readers see stays the same ([update 2026-12-29](#update-2026-12-29-the-editor-writes-one-form)). Nothing else reformats a text.
 - One text holds at most 1 MiB, the size up to which a refresh shows a conflicting text today (ADR-0023).
 - **A bad file never stops the model.** A Markdown file that is not UTF-8, is too large or has a name the
   server would refuse is marked as unreadable (C4V-DOC-005); the model and all other files load. Only a
@@ -344,6 +348,14 @@ that names the token.
   into an approved one with one click („Gilt weiterhin“).
 - One function says whose word approves, for the record, for „Gilt weiterhin“ and for what a proposal tells its reader before the merge
   (`approval.approves`).
+
+## Update 2026-12-29 (the editor writes one form)
+
+So since 0.6.1 (#568), and until now only in a note of the web app; settled with the owner on 2026-12-29. A `.c4v` file keeps its
+author's formatting in every edit. A text does not, once it is saved in the app's editor, which holds the text as a tree and
+writes that tree back in one form. The first save of a hand-formatted text can therefore
+change lines nobody touched. A text that would not say the same in that form, or that cannot be drawn, is edited as Markdown and
+saved as it is. Before, this ADR said nothing about the form.
 
 ## Consequences
 

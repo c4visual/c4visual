@@ -42,6 +42,7 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Verknüpfter Prozess | linked process | `calls` | A process that describes a step of another process in full; it runs inside that step ([spec §13](language-specification.md#linked-processes-spec-15)) |
 | Genutzt von | used by | derived from `calls` | The steps that call a process, with their process and department. On a system, „Genutzt von“ lists the departments, roles and actors that use it |
 | Dokument | document | `document` | A text that belongs to a process, a step, a department or a system: a Markdown file in the workspace or a link to another system ([spec §13](language-specification.md#documents-spec-16)) |
+| Anleitung | instruction | derived | The word of the app for the texts that say how something is done: work instructions, test cases and system guides together, for example on the page „Anleitungen“ and beside a diagram |
 | Arbeitsanweisung | work instruction | `kind work_instruction` | A document that says how a step or a process is done: which screen, which field, which button |
 | Testfall | test case | `kind test_case` | A document that says how a step or a process is tested: starting state, test data and steps with their expected results |
 | Systemanleitung | system guide | `kind system_guide` | A document of the catalog about a system, a module or an interface: how something is set up, known errors and what helps |

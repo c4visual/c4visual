@@ -258,6 +258,10 @@
       "description": "Prozess, der Daten liest, die dieser schreibt, aber nicht als Nachfolger eingetragen ist",
       "term": "Übergabehinweis"
     },
+    "instruction": {
+      "description": "Oberbegriff der App für Texte, die sagen, wie etwas gemacht wird: Arbeitsanweisung, Testfall und Systemanleitung",
+      "term": "Anleitung"
+    },
     "interface": {
       "description": "Datenaustausch zwischen zwei Elementen",
       "term": "Schnittstelle"

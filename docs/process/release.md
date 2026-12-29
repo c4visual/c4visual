@@ -161,6 +161,9 @@ names ghcr.io. Plain HTTP is for that address only.
    both images started on a native arm64 runner through the compose smoke test, then on the volumes of the newest release. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
+   Start the **Workspace coverage** workflow by hand on that commit (about 20 minutes) and have it green, so that no release goes
+   out unmeasured: `gh workflow run coverage.yml --ref main`. The preflight does not check it; what a red one means stands in
+   [workflow.md](workflow.md#measuring-workspace-test-coverage).
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
    both architecture inventories, labels and image attestations. Keep the actual logs/artifacts.
    The release preflight checks version/notes and the exact CI/Images run jobs before any write.
@@ -377,7 +380,8 @@ Marketplace page alone.
 
 ## The documentation site
 
-Every release deploys the documentation site: a release commit always changes `CHANGELOG.md`,
+The site is built from `main`, so it may describe what no release has yet: a line above every page says so, and the help in the
+app, which is built with its release, has none. Every release deploys the documentation site: a release commit always changes `CHANGELOG.md`,
 one of the paths that start the **Docs** workflow (`.github/workflows/docs.yml`) on a push to
 `main`. That run starts after the release pull request is merged, so it is no check of the pull
 request, and the release preflight does not wait for it. Check it in step 7 with the release
