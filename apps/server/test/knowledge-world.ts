@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { cp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
   KnowledgeBatch,
   KnowledgePageInput,
@@ -6,12 +10,20 @@ import type {
 } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { and, eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, onTestFinished } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import type { KnowledgeConfig } from "../src/config.ts";
 import { knowledgeStatePages, knowledgeStates } from "../src/db/schema.ts";
 import { type CheckedPage, checkPage, type PageTexts } from "../src/knowledge/check-page.ts";
 import { type Preparer, pageKey } from "../src/knowledge/entrance.ts";
-import { sessionFor, type useTestServer } from "./helpers.ts";
+import {
+  removeRepository,
+  restoreTables,
+  sessionFor,
+  snapshotTables,
+  type TestServer,
+  type useTestServer,
+} from "./helpers.ts";
 
 // An install with one system, and pages handed in without a container: the tests of knowledge sources (ADR-0053).
 
@@ -71,11 +83,15 @@ export async function knowledgeWorld(
     readonly meaning?: boolean;
     /** Files of the model beside the system, on `main`. */
     readonly files?: Readonly<Record<string, string>>;
+    /** Starts as a copy of this one instead ({@link useArrangedWorld}). */
+    readonly from?: Arranged;
   } = {},
 ) {
+  const { from } = options;
   const MB = 1024 * 1024;
   const server = await startServer({
     config: {
+      ...(from === undefined ? {} : { repoPath: await copyOf(from.repoPath) }),
       knowledge: {
         pages: 1000,
         textBytes: MB,
@@ -98,23 +114,10 @@ export async function knowledgeWorld(
     deps: { pageChecker: checker, ...(options.now ? { now: options.now } : {}) },
   });
   await server.app.ready();
-  const workspace = await GitWorkspace.open(server.repoPath);
-  await workspace.commit({
-    ref: "main",
-    expectedParent: null,
-    changes: {
-      upsert: new Map([
-        ["c4visual.json", '{ "dslVersion": "0" }\n'],
-        ["catalog/org.c4v", 'company muster "Muster" { }\n'],
-        ["catalog/systems.c4v", 'system erp "ERP" {\n  category erp\n  module pps "PPS" { }\n}\n'],
-        ...Object.entries(options.files ?? {}),
-      ]),
-    },
-    author: { name: "Jörg", email: "joerg@example.invalid" },
-    message: "x",
-  });
-  const expert = await sessionFor(server, [{ role: "expert" }]);
-  const viewer = await sessionFor(server, [{ role: "viewer" }]);
+  if (from === undefined) await firstCommit(server, options.files);
+  else await restoreTables(server.client, from.tables);
+  const expert = from?.expert ?? (await sessionFor(server, [{ role: "expert" }]));
+  const viewer = from?.viewer ?? (await sessionFor(server, [{ role: "viewer" }]));
 
   type Who = { readonly cookie: string } | { readonly token: string };
   const call = async (
@@ -223,5 +226,74 @@ export async function knowledgeWorld(
     addressOf,
     titles,
     FACTS,
+  };
+}
+
+async function firstCommit(
+  { repoPath }: TestServer,
+  files: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  const workspace = await GitWorkspace.open(repoPath);
+  await workspace.commit({
+    ref: "main",
+    expectedParent: null,
+    changes: {
+      upsert: new Map([
+        ["c4visual.json", '{ "dslVersion": "0" }\n'],
+        ["catalog/org.c4v", 'company muster "Muster" { }\n'],
+        ["catalog/systems.c4v", 'system erp "ERP" {\n  category erp\n  module pps "PPS" { }\n}\n'],
+        ...Object.entries(files),
+      ]),
+    },
+    author: { name: "Jörg", email: "joerg@example.invalid" },
+    message: "x",
+  });
+}
+
+export type KnowledgeWorld = Awaited<ReturnType<typeof knowledgeWorld>>;
+
+type Session = Awaited<ReturnType<typeof sessionFor>>;
+
+/** An install as it was kept: its repository, the rows of its tables and who is signed in. */
+interface Arranged {
+  readonly repoPath: string;
+  readonly tables: string;
+  readonly expert: Session;
+  readonly viewer: Session;
+}
+
+/** A copy for one test, gone after it. */
+async function copyOf(repoPath: string): Promise<string> {
+  const copy = join(tmpdir(), `c4v-test-repo-${randomUUID()}`);
+  onTestFinished(() => removeRepository(copy));
+  await cp(repoPath, copy, { recursive: true });
+  return copy;
+}
+
+/**
+ * Arranges an install once for the file, through the real requests, and gives each test a copy of it with what `arrange` answered (notes/tests.md, „Arranged once
+ * per file"). What a search leaves in the database goes along: the compiled models and the index.
+ */
+export function useArrangedWorld<T>(
+  startServer: ReturnType<typeof useTestServer>,
+  options: Omit<NonNullable<Parameters<typeof knowledgeWorld>[1]>, "from">,
+  arrange: (world: KnowledgeWorld) => Promise<T>,
+): () => Promise<KnowledgeWorld & T> {
+  const repoPath = join(tmpdir(), `c4v-test-repo-${randomUUID()}`);
+  let kept: { readonly from: Arranged; readonly answered: T } | undefined;
+  beforeAll(async () => {
+    const world = await knowledgeWorld(startServer, options);
+    const answered = await arrange(world);
+    const { expert, viewer, server } = world;
+    const tables = await snapshotTables(server.client);
+    await cp(server.repoPath, repoPath, { recursive: true });
+    kept = { from: { repoPath, tables, expert, viewer }, answered };
+    await startServer.recycle();
+  });
+  afterAll(() => removeRepository(repoPath));
+  return async () => {
+    if (kept === undefined) throw new Error("useArrangedWorld: call it inside a test");
+    const { from, answered } = kept;
+    return { ...(await knowledgeWorld(startServer, { ...options, from })), ...answered };
   };
 }
