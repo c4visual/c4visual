@@ -1070,7 +1070,7 @@ const ACROSS = 12;
 
 /**
  * Whether the picture shows nothing where a scanner has recognised a word, or not all of it: somebody has blackened or wiped it out in the picture itself and
- * left the text. It shows one colour there, below the whole word or for longer than any letter is wide.
+ * left the text. It shows one colour there, below most of the word (a bar may end a little before it) or for longer than any letter is wide.
  */
 function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
   if (!word.some(({ text }) => /[\p{L}\p{N}]/u.test(text))) return false;
@@ -1127,7 +1127,7 @@ function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
     } else [least, most, run] = isPlain(low, up) ? [low, up, 1] : [[255, 255, 255], [0, 0, 0], 0];
     // A dark place is a bar sooner than a bright one: no letter is dark all over, but paper shows between two of them.
     const widest = Math.max(...most) < 0.4 * 255 ? 0.9 : 1.5;
-    if (run === steps || (run / steps) * 0.9 * long > widest * size) return true;
+    if (run > 0.65 * steps || (run / steps) * 0.9 * long > widest * size) return true;
   }
   return false;
 }

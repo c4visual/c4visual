@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DOCUMENT_APPROVAL_STATES, DocumentSearchPiece } from "./documents";
 import { KnowledgeOriginal, KnowledgePageKey } from "./knowledge";
 import { DictionaryHit } from "./knowledge-dictionary";
-import { DocumentKeySchema, ElementKeySchema, IsoDateTime } from "./primitives";
+import { DocumentKeySchema, ElementKeySchema, IsoDateTime, RefOrCommit } from "./primitives";
 
 // The search of the knowledge base (#665, ADR-0053 §10): the company's documents, the dictionaries and the pages from outside, in this order of trust.
 
@@ -23,6 +23,11 @@ export const KnowledgeSearchRequest = z.strictObject({
   queries: z.array(z.string().max(KNOWLEDGE_QUERY_LENGTH_MAX)).min(1).max(KNOWLEDGE_QUERIES_MAX),
   /** A system with its modules, or a module with its system; absent: everything, where the right page is found much less often. */
   element: ElementKeySchema.optional(),
+  /**
+   * The version somebody looks at: only sources of systems and modules it has, with the lifecycle it says, `main` included. Its documents are found when it is
+   * the text of `main`, otherwise that layer is empty (`searchDocuments` has them). A version of the demo company (`demo/*`) has nothing here. Absent: all sources, and what `main` says of them.
+   */
+  ref: RefOrCommit.optional(),
   /** Only these layers; absent: all. */
   layers: z.array(z.enum(KNOWLEDGE_LAYERS)).min(1).max(KNOWLEDGE_LAYERS.length).optional(),
   /** Hits of each layer. */
