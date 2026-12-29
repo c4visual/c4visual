@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { KNOWLEDGE_HITS_MAX, type KnowledgePageGoneDetails, refKind } from "@c4visual/api-contract";
 import type {
+  McpCompiled,
   McpContext,
   McpDocumentHit,
   McpKnowledge,
@@ -62,9 +63,9 @@ export function mcpKnowledge(
     tables: (source, text) => refusable(sources.tables(reader, source, { text })),
     table: (source, table, ref) =>
       refusable(sources.table(reader, source, table, { ...inUse, ref })),
-    search: async (ref, query) => {
+    search: async (compiled, query) => {
       try {
-        return await found(deps, reader, ref, query);
+        return await found(deps, reader, compiled, query);
       } catch (error) {
         // Too many others wait, or too many texts have these words: neither is a failure.
         if (error instanceof ApiProblem && error.code === "service_unavailable") return "busy";
@@ -80,34 +81,43 @@ export function mcpKnowledge(
 }
 
 /**
- * Tables and pages of the systems `ref` has, documents as it has them: from the search on „Anleitungen“, unless it is the text of `main`. The demo company's
- * versions have documents of their own and none of the sources.
+ * Tables and pages as they are today, of the systems the version has, and its documents as **this** version has them: the tool names its commit and says of each
+ * how it stands there. So the commit is asked for and never the name, which may stand for another one by now. The search over all layers has the documents of
+ * `main` as it is when it looks; when that is another commit, those of the version come from the search on „Anleitungen“. The demo company's versions have
+ * documents of their own and none of the sources; they go by their name, since the company may have the same commit.
  */
 async function found(
   { search, documents, models, isGone }: McpKnowledgeDependencies,
   reader: { readonly principal: Principal; readonly ai: true },
-  ref: string,
+  { ref, commit, result }: McpCompiled,
   query: McpKnowledgeQuery,
 ): Promise<McpKnowledgeFound> {
-  const version = ref === "main" ? null : await models.getCompiled(ref);
-  const isMain = version === null || version.commit === (await models.getCompiled("main"))?.commit;
-  const layers = query.layers.filter((layer) => layer !== "documents" || isMain);
+  if (commit === undefined) throw new Error("a version of the server has a commit");
+  const isDemo = refKind(ref) === "demo";
+  const isMain = async () => (await models.getCompiled("main"))?.commit === commit;
+  const wantsDocuments = query.layers.includes("documents");
+  const wasMain = wantsDocuments && !isDemo && (await isMain());
+  const layers = query.layers.filter((layer) => layer !== "documents" || wasMain);
   const user = reader.principal.userId;
   const answer =
     layers.length === 0
       ? NOTHING
       : await search.search(
           reader,
-          { ...query, queries: [...query.queries], layers, ref },
+          { ...query, queries: [...query.queries], layers, ref: isDemo ? ref : commit },
           user,
           isGone,
         );
   const names = layers.includes("tables") ? namesOf(query.queries) : [];
-  if (isMain || !query.layers.includes("documents")) return { ...answer, names };
+  // `main` never comes back to a commit it has left: what it is afterwards, it was while the search looked.
+  if (!wantsDocuments || (wasMain && (await isMain()))) return { ...answer, names };
+  const version = { commit, result };
   return {
     ...answer,
     names,
     documents: await documentsIn(documents, version, query, user, isGone),
+    // These are found by words.
+    by: layers.includes("pages") ? answer.by : "words",
   };
 }
 

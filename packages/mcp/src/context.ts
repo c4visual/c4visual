@@ -474,8 +474,11 @@ export interface McpKnowledge {
     table: string,
     ref: string,
   ): Promise<DictionaryTableResponse | McpKnowledgeRefused>;
-  /** Documents of the version `ref`, and tables and pages about its systems, the best first; none of a source with a "no", and nothing that tells of it. */
-  search(ref: string, query: McpKnowledgeQuery): Promise<McpKnowledgeFound | "busy">;
+  /**
+   * Documents of the version, and tables and pages about its systems, the best first; none of a source with a "no", and nothing that tells of it. The passages of
+   * documents are those of `compiled.commit`, also when the ref has moved since: the tool names this commit and says how each document stands there.
+   */
+  search(compiled: McpCompiled, query: McpKnowledgeQuery): Promise<McpKnowledgeFound | "busy">;
   /** The address of a source in the app, or of what is `below` it: `<page>` or `tables/<table>`. */
   address(ref: string, source: string, below?: string): string;
 }

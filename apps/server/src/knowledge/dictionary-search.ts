@@ -40,6 +40,19 @@ export async function findTables(
   state: string,
   text: string | undefined,
 ): Promise<{ readonly tables: DictionaryHit[]; readonly total: number }> {
+  const { hits, total } = await findTablesIn(db, [state], text);
+  return { tables: hits.map(({ table }) => table), total };
+}
+
+/** The same in several dictionaries at once: one list, the best first wherever it stands. Tables of one name come in the order of `states`. */
+export async function findTablesIn(
+  db: Database,
+  states: readonly string[],
+  text: string | undefined,
+): Promise<{
+  readonly hits: { readonly state: string; readonly table: DictionaryHit }[];
+  readonly total: number;
+}> {
   const whole = foldName(text ?? "");
   // A short text is only a whole name. In a longer one every word counts, a short one too: "kunden nr", "Datum in Tagen".
   const words =
@@ -51,15 +64,17 @@ export async function findTables(
       ? sql`0`
       : sql`case when folded_name = ${whole} then 0 when ${whole} = any(folded_keys) then 1 when strpos(folded_names, ${`\n${whole}\n`}) > 0 then 2
           else ${words.length === 0 ? NONE_SQL : sql`greatest(${sql.join(words.map(rankOf), sql`, `)})`} end`;
+  const ids = sql`${sql.param([...states])}::uuid[]`;
   const { rows } = (await db.execute(sql`
-    select id, key, database, schema, name, columns, rank, count(*) over () as total
+    select id, state, key, database, schema, name, columns, rank, count(*) over () as total
     from (
-      select t.id, t.key, t.database, t.schema, t.name, t.column_count as columns, t.folded_name, ${rank} as rank
-      from ${knowledgeStateTables} s join ${knowledgeTables} t on t.id = s."table" where s.state = ${state}) ranked
+      select t.id, s.state, array_position(${ids}, s.state) as place, t.key, t.database, t.schema, t.name, t.column_count as columns, t.folded_name, ${rank} as rank
+      from ${knowledgeStateTables} s join ${knowledgeTables} t on t.id = s."table" where s.state = any(${ids})) ranked
     where rank < ${NONE_SQL}
-    order by rank, ${text === undefined ? sql`` : sql`length(folded_name), `}folded_name, key limit ${DICTIONARY_HITS}`)) as unknown as {
+    order by rank, ${text === undefined ? sql`` : sql`length(folded_name), `}folded_name, place, key limit ${DICTIONARY_HITS}`)) as unknown as {
     rows: (Omit<DictionaryHit, "match" | "found"> & {
       readonly id: string | number;
+      readonly state: string;
       readonly rank: number;
       readonly total: string | number;
     })[];
@@ -75,10 +90,13 @@ export async function findTables(
             : (name) => words.map((word) => name.includes(word)),
         );
   return {
-    tables: rows.map(({ id, rank, total: _, ...hit }) => ({
-      ...hit,
-      match: text === undefined ? null : (RANKS[rank] ?? null),
-      found: found.get(Number(id)) ?? [],
+    hits: rows.map(({ id, state, rank, total: _, ...hit }) => ({
+      state,
+      table: {
+        ...hit,
+        match: text === undefined ? null : (RANKS[rank] ?? null),
+        found: found.get(Number(id)) ?? [],
+      },
     })),
     total: Number(rows[0]?.total ?? 0),
   };

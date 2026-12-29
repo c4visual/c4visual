@@ -39,6 +39,10 @@ exists only in a scenario works too), the systems of the version when the reques
 that one had a hit: how long a search takes would tell of it. **Nothing may depend on whether a word stands in a source the reader may not see:** parts of a code are
 always looked for, not only when the whole code stands nowhere. What remains: how rare a word is counts over everything, so a closed source can change the order of two open pages.
 
+**Tables: all dictionaries are asked at once, one list for each name** (`findTablesIn`), never one after another until enough is found: then the name of a source decided, and a longer name took
+the place of the exact one. A table called exactly like one of the names stands before everything else, then comes name after name, each by how well it fits, a shorter name first; tables of one name stand in the order of the sources. Of one name at most
+50 come with how many there are, which `more` needs. Ten dictionaries with 2,000,000 columns and five names take 0.75 s, one after another it was 2.3 s (PostgreSQL 17, 2 processors).
+
 **The index has to be used.** PostgreSQL takes the comparison of two lists of words (`&&`) for as cheap as that of two numbers and would rather read all passages, which takes seconds. So the
 candidates are found in a step of their own (`found`), with `enable_seqscan` off for this transaction. And `fastupdate` is off: with it, new entries wait in a list that every
 search reads through until a vacuum, and right after filling a question took 1.3 s instead of 0.4 s. A list that takes over 5 s ends with 503.
@@ -60,6 +64,8 @@ their numbers `by` is "meaning" all the same: the rest is found by words.
 
 **Over MCP** (`search_knowledge`, `mcp/knowledge.ts`) the reader is always an AI, a login session too. It always passes the `ref`, `main` too. Documents of a version whose text is not that of `main` come from the search on „Anleitungen“, each query
 on its own and joined the same way; that search goes by words only. A search that waits or takes too long is `busy`, not a failure.
+**A text belongs to the commit the answer names:** the tool hands over the version it has compiled, and from there on its commit is asked for, never its name again. This search has the documents of `main` as it is when it looks. When that is
+another commit before or after it, because somebody merged, the documents come from the search of „Anleitungen“ in exactly that version, by words.
 
 ## Measured
 
