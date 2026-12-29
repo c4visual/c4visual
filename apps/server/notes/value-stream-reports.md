@@ -108,6 +108,9 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   `ai_budget_exhausted` from the report service's `blocked()`. The call is a report call on the
   ledger (`purpose: "report"`, the draft's id as accounting id); provider failures are
   `ai_report_failed` with the report's reasons.
+- **Audit:** `value-stream-idea-draft` (kind `ai-settings`, #690): value stream and commit, recorded right before the call, so also
+  when it fails or is refused; never the idea or the draft. A `cached` answer records nothing, and requests that share one call
+  (`running`) are one entry, the first person's.
 - **Checking the answer (`checkDraftAnswer`):** not the schema's JSON: `invalid_response` (502,
   nothing stored). Otherwise a stored draft, refused on the first fault: no operation, more than
   40, an `op` outside `VALUE_STREAM_DRAFT_OPERATIONS` or a `linkStep` with `calls` (both

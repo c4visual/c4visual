@@ -350,7 +350,8 @@ Nach den Arten des Filters „Art“:
   eines Wertstroms (durch eine Person oder den Wochenplan) und jede Änderung des Bewertungsplans
   eines Wertstroms ([KI-Assistent](ai-assistant.md)).
   Außerdem jeder Entwurf eines Dokuments oder von Testfällen, den jemand von der KI angefordert hat (die Person, das Dokument oder der
-  Prozess mit Schritt und der Stand; nie der Name einer Datei, der Hinweis oder ein Text).
+  Prozess mit Schritt und der Stand; nie der Name einer Datei, der Hinweis oder ein Text), und jeder Vorschlagsentwurf, den jemand
+  aus einer Idee einer Bewertung angefordert hat (die Person, der Wertstrom und der Stand; nie die Idee oder der Entwurf).
 - **„Spiegelung“:** jedes „Jetzt spiegeln“ ([Push-Spiegelung](git-and-mirror.md#push-spiegelung)).
 - **„E-Mail“:** jede Benachrichtigungs-Mail, die für eine Person in die Warteschlange gestellt
   wurde (ihre Art, der Vorschlag und der Empfänger, nie die Adresse oder der Text), und jede

@@ -776,6 +776,7 @@
         "tokenRevoked": "revoked {{token}}",
         "tokenRevokedOf": "revoked {{token}} of {{owner}}",
         "unknown": "made a change",
+        "valueStreamIdeaDrafted": "asked the AI for a draft proposal from an idea of the review of the value stream {{stream}} (commit {{commit}})",
         "valueStreamReportMade": "created an AI review of the value stream {{stream}} (commit {{commit}})",
         "valueStreamScheduleOff": "turned off the scheduled AI review of the value stream {{stream}}",
         "valueStreamScheduleSet": "scheduled the AI review of the value stream {{stream}} weekly on {{weekday}}"

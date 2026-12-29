@@ -41,6 +41,7 @@ import { proposals, users, valueStreamReportDrafts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { CompiledRef } from "../model/model-service.ts";
 import { KeyedLock } from "../proposals/keyed-lock.ts";
+import { type AuditActor, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import {
   type EditDependencies,
   type EditPlan,
@@ -476,6 +477,7 @@ export interface ValueStreamDraftServiceOptions {
   readonly now?: () => Date;
   /** Aborted when the server closes: a running draft call stops. */
   readonly signal?: AbortSignal;
+  readonly recordAudit: RecordAudit;
   readonly log: { error(object: object, message: string): void };
 }
 
@@ -579,7 +581,7 @@ export class ValueStreamDraftService {
     readonly reportId: string;
     readonly idea: number;
     readonly locale: Locale;
-    readonly userId: string;
+    readonly actor: AuditActor;
   }): Promise<CreateValueStreamIdeaDraftResponse> {
     const report = await this.options.reports.report(input.reportId);
     if (report === undefined) throw new ApiProblem("not_found", "No such report");
@@ -652,7 +654,7 @@ export class ValueStreamDraftService {
     readonly main: CompiledRef;
     readonly context: ValueStreamReviewContext;
     readonly settings: AiSettings;
-    readonly input: { readonly userId: string };
+    readonly input: { readonly actor: AuditActor };
   }): Promise<CreateValueStreamIdeaDraftResponse> {
     const { db, anthropic } = this.options;
     const { settings, context } = work;
@@ -668,6 +670,17 @@ export class ValueStreamDraftService {
       throw new ApiProblem("ai_budget_exhausted", "A token limit refuses the draft", {
         scope: blocked,
       });
+    // Before the call, since also one that fails has sent the context.
+    await recordAuditSafely(
+      this.options.recordAudit,
+      {
+        type: "value-stream-idea-draft",
+        actor: work.input.actor,
+        valueStream: work.report.valueStream,
+        commit: work.identity.baseCommit,
+      },
+      this.options.log,
+    );
     const signal = this.options.signal ?? new AbortController().signal;
     const draftId = randomUUID();
     const counter = reportCounter(anthropic, signal, this.options.providerStatus, () => this.now());
@@ -759,7 +772,7 @@ export class ValueStreamDraftService {
           impact: ready?.impact ?? [],
         },
         planHash: ready?.plan.applied.planHash ?? null,
-        authorId: work.input.userId,
+        authorId: work.input.actor.userId,
         createdAt: this.now(),
         ...tokens,
       })
