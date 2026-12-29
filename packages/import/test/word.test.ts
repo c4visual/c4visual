@@ -29,10 +29,15 @@ const lost = (text: WordText) =>
 
 const PICTURE = "15734acf1adefd453b256eedf8536be2138e071a8731a3b751c1eeb788d1c2da";
 
-describe("a document saved by Word", () => {
+describe("a document saved by Word and by LibreOffice", () => {
   // Title, contents, headings, bold, italic, a link, an arrow of a symbol font, both kinds of list, a picture,
   // a table with merged cells, a footnote, a comment, a text box, a header and a tracked change.
-  test.each(["word.docx", "word-strict.docx"])("%s", (name) => {
+  // LibreOffice writes the one header into two parts, so it is missed twice.
+  test.each([
+    ["word.docx", 1],
+    ["word-strict.docx", 1],
+    ["word-libreoffice.docx", 2],
+  ] as const)("%s", (name, headers) => {
     const text = readWordFile(fixture(name), TEST_LIMITS);
     expect(text.markdown).toBe(`# Bestellung im ERP anlegen
 
@@ -67,7 +72,7 @@ Der zweite Satz mit einer Fußnote.
       text_box: 1,
       footnote: 1,
       comment: 1,
-      header_footer: 1,
+      header_footer: headers,
       table_of_contents: 1,
       tracked_change: 2,
       table_layout: 1,

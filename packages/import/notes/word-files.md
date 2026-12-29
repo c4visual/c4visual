@@ -39,12 +39,13 @@ XML reader without them, writes HTML first and does not say what it left out.
   The heap limit of a worker does not cover the pictures' bytes, so the unpacked size is limited before.
 - `take` gets each PNG, JPEG or WebP once and names it, or says why it is left out. The server cleans it there.
 
-`test/fixtures/word*.docx` are saved by Word. **Not checked with files of LibreOffice or Google Docs themselves**;
-`test/word-quirks.test.ts` builds what they are known to write.
+`test/fixtures/word*.docx` are saved by Word for Microsoft 365, one by LibreOffice: the same text comes out. **Not checked
+with files of older versions of Word or of Google Docs themselves**; `test/word-quirks.test.ts` builds what they are known
+to write.
 
 | Test | Covers |
 |---|---|
-| `word.test.ts` | the files saved by Word, then one part per topic: headings, lists, tables, pictures, what is left out |
+| `word.test.ts` | the files saved by Word and LibreOffice, then one part per topic: headings, lists, tables, pictures, what is left out |
 | `word-quirks.test.ts` | what single programs write in their own way: content controls, fields, two ways to say the same |
 | `word-refusals.test.ts` | every refusal, damaged and hostile files, the cost |
 | `word-markdown.test.ts` | blocks → Markdown, read back |
