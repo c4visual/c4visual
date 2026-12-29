@@ -52,7 +52,7 @@ C4visual asks these questions, but it does not check the answers. When you are n
 
 ## Create a source
 
-1. Open the page of the system or module and choose „Add a knowledge source“ („Wissensquelle anlegen“).
+1. Switch to **Key user** or **Expert** mode at the top: in **Management** mode, where an admin begins, the button is missing. Then open the page of the system or module and choose „Add a knowledge source“ („Wissensquelle anlegen“).
 2. Name it so that people recognise it, choose the kind, and say who published it, which version of the product it covers and in which language it is. A version nobody knows is shown as „Unknown“; that is better
    than a guess.
 3. Answer the two questions; without them the source cannot be saved. For files and lists of tables they are asked again at each upload, with your last answers filled in. The new answers hold

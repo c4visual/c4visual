@@ -183,6 +183,7 @@ Zum Ausprobieren unter Windows oder macOS, wie [Docker Desktop allgemein](instal
    ```
 
 5. **Prüfen Sie es:** „Administration“ · „Wissens-Container“ zeigt „Verbunden“. „Selbsttest starten“ schickt einen kleinen Auftrag über den ganzen Weg.
+6. **Bringen Sie die erste Datei ein:** Wo das geht, steht unter [Eine Quelle anlegen](../model/knowledge-sources.md#eine-quelle-anlegen), was Sie vorher prüfen, unter [Dateien einbringen](../model/knowledge-sources.md#dateien-einbringen).
 
 **Die Firewall-Regel passt hier nicht,** denn sie ist für einen Linux-Host gemacht. Docker Desktop führt die Container in einer eigenen virtuellen Maschine aus, und was sie senden,
 [geht als Verkehr Ihres Rechners hinaus](https://docs.docker.com/desktop/features/networking/), vom Prozess `com.docker.backend`. Ihr Netz schützt deshalb die Firewall Ihres Unternehmens für diesen Rechner: Was dieses
@@ -395,6 +396,8 @@ Netz. Für den Server ändert die Regel nichts: Er erreicht Ihren Identitätsanb
    reach github.com 443
    ```
 
+Bei [zwei einzelnen Containern](#zwei-einzelne-container-ohne-compose) gibt es kein Compose: Schreiben Sie `docker exec c4visual-knowledge` statt `docker compose exec -T knowledge`.
+
 Auch der Selbsttest aus Schritt 5 oben muss danach noch gut ausgehen.
 
 ## Die Zugangsdaten wechseln
@@ -417,7 +420,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Die Seite sagt dann, dass der Container nicht erreichbar ist. Ohne Zugangsdaten sagt sie, dass er nicht
+Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Bis zu 90 Sekunden lang steht auf der Seite noch „Verbunden“, dann, dass der Container nicht erreichbar ist. Ohne Zugangsdaten sagt sie, dass er nicht
 eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Docker-Netze `c4visual_knowledge` und `c4visual_knowledge-out` bleiben übrig und tun nichts.
 
 ## Beide zusammen aktualisieren

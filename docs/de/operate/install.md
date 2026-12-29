@@ -82,7 +82,7 @@ und eine Handvoll Experten.
   Platz können die Bilder von Dokumenten brauchen: bis zu
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten) (Standard 2000 MB) in PostgreSQL und
   etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Mehr können die [Wissensquellen](customization.md#wissensquellen) brauchen:
-  standardmäßig bis zu 3000 MB Bilder und 250 MB Texte, dazu ein Suchindex, etwa viermal so groß wie die Texte, und etwa 120 MB für eine Liste mit
+  standardmäßig bis zu 3000 MB Bilder und 250 MB Texte, dazu ein Suchindex, der ein Mehrfaches der Texte belegt, und etwa 120 MB für eine Liste mit
   1.000.000 Spalten. Während Personen Word-Dateien einbringen, brauchen
   die Dateien und was daraus gelesen wurde für höchstens 24 Stunden bis zu 2000 MB mehr. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
   Compile-Cache (eine Zeile je kompiliertem Commit, Megabytes bei einem großen Modell, standardmäßig
