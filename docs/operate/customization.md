@@ -170,7 +170,7 @@ Eight limits hold for the sources. For the first four each default is also the h
   source may hold. A new state that is prepared counts for itself, beside the one in use.
 - `C4V_KNOWLEDGE_TEXT_MAX_MB` (1 to 250, default 250) and `C4V_KNOWLEDGE_PICTURES_MAX_MB` (1 to 3000, default 3000): what the texts and the
   pictures of all sources may take together, in MB, prepared states included. A page or picture that stays the same counts once. They
-    do not count against the pictures of documents. One picture may be as large as `C4V_PICTURE_MAX_MB` allows. **Administration → Pictures** shows
+  do not count against the pictures of documents. One picture may be as large as `C4V_PICTURE_MAX_MB` allows. **Administration → Pictures** shows
   them under „Knowledge sources“.
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 to 200, default 100): the largest file somebody may bring in. The reverse proxy must let a request of this size
   through. A file is read in a part of the knowledge container's memory: with files over 100 MB, raise `C4V_KNOWLEDGE_MEMORY`, too.

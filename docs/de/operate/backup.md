@@ -110,7 +110,7 @@ Wiederherstellen auf einem neuen Host oder um die aktuellen Daten zu ersetzen:
    derselben `.env` (dasselbe `C4V_SESSION_SECRET` hält bestehende Sitzungen gültig), starten Sie
    den Stack aber noch nicht.
 2. Setzen Sie `PAIR` auf den absoluten Pfad zum fertigen Sicherungsverzeichnis. Sperren Sie bei
-      einer bestehenden Installation den Benutzerzugang für das Wartungsfenster und notieren Sie
+   einer bestehenden Installation den Benutzerzugang für das Wartungsfenster und notieren Sie
    den bisherigen Compose-Projektnamen.
    **Nur wenn auf diesem Host die [Firewall-Regel](knowledge-container.md#die-firewall-regel) des Wissens-Containers gilt:**
    Führen Sie zuerst `docker compose down` aus, ohne `-v`, damit die Volumes bleiben. Die Regel gibt zwei Netzen feste Namen, die nur ein

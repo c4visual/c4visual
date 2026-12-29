@@ -341,7 +341,7 @@ without a proposal ([Keep your department current](../use/keep-your-department-c
 ```c4v
 process q2o "Quote-to-Order" {
   category core
-    properties { review_status "approved" }
+  properties { review_status "approved" }
 }
 ```
 

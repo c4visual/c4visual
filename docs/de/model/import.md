@@ -48,7 +48,7 @@ der Fachbereiche und die Prüfung der Vorschläge.
   nennt, muss bestehen oder auf dem Systemblatt derselben Datei genannt sein. In der DSL ist eine
   Abteilung `department finanzen "Finanzen" {}` in `departments/finanzen/finanzen.c4v`, und ein
   Werk ist `site werk_a "Werk A" { city "…" }` im Block `company … { }` von
-    `catalog/organization.c4v`.
+  `catalog/organization.c4v`.
 - **Nicht zum Nachschlagen.** Dieser Import bringt herein, was das Modell beschreibt. Die Liste aller Tabellen und Spalten eines Systems
   ([Datenlexikon](#alle-tabellen-und-spalten-eines-systems)), Handbücher und Wikis eines Herstellers sind [Wissensquellen](knowledge-sources.md);
   Arbeitsanweisungen in Word haben [ihren eigenen Weg](../use/keep-your-department-current.md#word-dateien-einbringen).

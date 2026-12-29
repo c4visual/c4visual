@@ -101,7 +101,7 @@ Then hold review sessions along the **Process map**, one value stream or one are
    ([Note remarks during a review](../use/read-the-architecture.md#note-remarks-during-a-review)).
 2. Set the process's review status as the discussion ends: **In review** while it is being agreed,
    **Approved** once it matches how the department works, **Needs rework** when something has to
-     change ([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
+  change ([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
    Also state who answers for it, a role or function and never a person
    ([Say who answers for a process](../use/keep-your-department-current.md#say-who-answers-for-a-process)).
    When two departments describe the same work, one describes it and the other links its step to

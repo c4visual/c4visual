@@ -347,7 +347,7 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 ([KI-Assistent](../operate/ai-assistant.md#wertstrom-bewertung)).
 
 - **Was sie liest:** den Modellkontext des Wertstroms auf dem aktuellen `main` und sonst nichts:
-    seine Abschnitte und sein [Zielbild](#das-zielbild-festhalten) mit den Leitlinien; seine Kernprozesse mit ihren Beschreibungen, wer für sie
+  seine Abschnitte und sein [Zielbild](#das-zielbild-festhalten) mit den Leitlinien; seine Kernprozesse mit ihren Beschreibungen, wer für sie
   verantwortlich ist (`business_owner`), ihrem Lebenszyklus, ihren Schritten, Lanes, Systemen, den Daten, die sie lesen
   und schreiben, dem verknüpften Prozess eines Schritts (Schlüssel und Name), Nachfolgern,
   Vorgängern, Ablehnungen, offenen Übergabehinweisen und Medienbrüchen; die Systeme, Schnittstellen, Daten und Kennzahlen, die diese nutzen; die Befunde

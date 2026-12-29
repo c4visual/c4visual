@@ -49,7 +49,7 @@ title: C4visual-Dokumentation
     <ul>
       <li><a href="operate/install">Installieren und aktualisieren</a></li>
       <li><a href="model/concepts">Konzepte</a></li>
-            <li><a href="use/review-and-decide">Prüfen und entscheiden</a></li>
+      <li><a href="use/review-and-decide">Prüfen und entscheiden</a></li>
       <li><a href="model/knowledge-sources">Wissen über Ihre Systeme</a></li>
     </ul>
   </div>

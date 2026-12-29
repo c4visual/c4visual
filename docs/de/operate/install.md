@@ -81,7 +81,7 @@ und eine Handvoll Experten.
   (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Viel
   Platz können die Bilder von Dokumenten brauchen: bis zu
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten) (Standard 2000 MB) in PostgreSQL und
-    etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Mehr können die [Wissensquellen](customization.md#wissensquellen) brauchen:
+  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Mehr können die [Wissensquellen](customization.md#wissensquellen) brauchen:
   standardmäßig bis zu 3000 MB Bilder und 250 MB Texte, dazu ein Suchindex, etwa viermal so groß wie die Texte, und etwa 120 MB für eine Liste mit
   1.000.000 Spalten. Während Personen Word-Dateien einbringen, brauchen
   die Dateien und was daraus gelesen wurde für höchstens 24 Stunden bis zu 2000 MB mehr. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
@@ -385,7 +385,7 @@ aus `C4V_PUBLIC_URL`, und `https` dort macht das Sitzungscookie `Secure`. Was de
 - **Größe des Anfrageinhalts:** Erlauben Sie Anfrageinhalte von mindestens dem Doppelten von
   `C4V_UPLOAD_MAX_MB` plus 1 MB für Uploads (41 MB beim Standard von 20; die Beispiele nutzen
   64 MB als Reserve), vom 1,4-Fachen von `C4V_PICTURE_MAX_MB` plus 1 MB für Bilder (15 MB beim Standard
-    von 10) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`. Mit dem Wissens-Container außerdem mindestens
+  von 10) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`. Mit dem Wissens-Container außerdem mindestens
   `C4V_KNOWLEDGE_FILE_MAX_MB` und `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (Standard je 100); dafür brauchen die Beispiele eine Änderung
   ([Große Dateien für den Container](#die-routen-des-wissens-containers)).
 - **`/git`** ([Git-Zugriff](git-and-mirror.md#git-zugriff)): in beide Richtungen
@@ -1324,7 +1324,7 @@ probieren Sie die Aktualisierung nach Möglichkeit zuerst an einer wiederhergest
    `The database was migrated by a newer C4visual than this build`. Starten Sie wieder die neuere
    Version, oder stellen Sie die Sicherung wieder her.
 2. Holen Sie das neue Release, setzen Sie `C4V_IMAGE` in `.env` auf seine Version
-      (`ghcr.io/c4visual/c4visual:<new version>`), ebenso `C4V_KNOWLEDGE_IMAGE`, falls es dort steht, laden Sie sein Image,
+   (`ghcr.io/c4visual/c4visual:<new version>`), ebenso `C4V_KNOWLEDGE_IMAGE`, falls es dort steht, laden Sie sein Image,
    [prüfen](#das-image-prüfen) Sie es und starten Sie es:
 
    ```sh
@@ -1336,7 +1336,7 @@ probieren Sie die Aktualisierung nach Möglichkeit zuerst an einer wiederhergest
 
    [Aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) gebaut: Setzen Sie `C4V_VERSION` in
    `.env` auf die neue Version (oder ihren Tag) und bauen Sie neu, statt zu laden; der Build-Befehl
-   stempelt den neuen Commit ein.    Eine Zeile `C4V_COMMIT` in `.env` wirkt nicht; Sie können sie
+   stempelt den neuen Commit ein. Eine Zeile `C4V_COMMIT` in `.env` wirkt nicht; Sie können sie
    löschen. Mit dem Wissens-Container bauen Sie [beide Images](knowledge-container.md#beide-aus-dem-quellcode-bauen).
 
    ```sh

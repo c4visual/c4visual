@@ -44,7 +44,7 @@ place this import before department input and proposal review.
   exist, or be named on the systems sheet of the same file. In the DSL a department is
   `department finanzen "Finanzen" {}` in `departments/finanzen/finanzen.c4v`, and a site is
   `site werk_a "Werk A" { city "…" }` inside the `company … { }` block of
-    `catalog/organization.c4v`.
+  `catalog/organization.c4v`.
 - **Not for looking things up.** This import brings in what the model describes. The list of all tables and columns of a system
   ([data dictionary](#all-tables-and-columns-of-a-system)), a vendor's manuals and wikis are [knowledge sources](knowledge-sources.md);
   work instructions in Word have [their own way in](../use/keep-your-department-current.md#bring-in-word-files).

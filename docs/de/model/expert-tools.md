@@ -42,7 +42,7 @@ wechseln Sie oben rechts (DE / EN).
   MCP-Clients und Git verwenden ein API-Token. Öffnen Sie das Kontomenü (Ihre Initialen, oben
   rechts) → „API-Tokens“ → „Token anlegen“, geben Sie ihm einen Namen, der sagt, wofür es ist
   (`Laptop git`, `Claude Code`, `CI pipeline`), eine Gültigkeit („Gültig“, 1 bis 365 Tage) und
-    nur die Berechtigungen, die es braucht:
+  nur die Berechtigungen, die es braucht:
 
   | Berechtigung | Erlaubt dem Token |
   |---|---|
@@ -1361,7 +1361,7 @@ trotzdem mit ihrer Definition, ohne Additivität und Ursprung.
 - **In Worten antworten:** `comment_on_proposal` fügt dem Prüfgespräch eines offenen Vorschlags
   einen Kommentar hinzu, wahlweise an einem Element verankert, das der Vorschlag ändert. Es ändert
   keine Dateien. Wie in der App darf jeder, der einen Vorschlag liest, ihn kommentieren (ein Token
-    braucht die Berechtigung „Vorschlagen“), und Ihr Kommentar zu Ihrem eigenen Vorschlag beantwortet
+  braucht die Berechtigung „Vorschlagen“), und Ihr Kommentar zu Ihrem eigenen Vorschlag beantwortet
   seine Rückfrage: Der Vorschlag zeigt sie nicht mehr als offen. Geschlossene Vorschläge nehmen
   keine Kommentare an.
 

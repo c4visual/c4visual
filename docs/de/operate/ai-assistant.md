@@ -35,7 +35,7 @@ Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald
 - **Der eigene KI-Client einer Person** (Claude Code, Claude Desktop, VS Code), über MCP verbunden, nutzt weder diesen Schalter noch diesen
   Schlüssel. Er läuft über den KI-Anbieter dieser Person, und was er im Rahmen ihrer Rechte liest, kann dorthin gehen
   ([Welche KI ein MCP-Client nutzt](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet),
-    [Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)). Von einer [Wissensquelle](../model/knowledge-sources.md#bevor-sie-kopieren) bekommt er nur Name und
+  [Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)). Von einer [Wissensquelle](../model/knowledge-sources.md#bevor-sie-kopieren) bekommt er nur Name und
   System, bis ein Experte oder Admin „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet.
 - **Das Wissen über Ihre Systeme** (Wissensquellen und Datenlexikon) sendet keine dieser Funktionen an Anthropic, und die Suche darin fragt
   keinen KI-Anbieter. Mit dem optionalen Wissens-Container vergleicht ein kleines Modell in Ihrer eigenen Installation Fragen und Texte

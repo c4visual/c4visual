@@ -110,7 +110,7 @@ nach dem anderen:
 2. Setzen Sie am Ende der Besprechung den Status des Prozesses: **In Abstimmung**, solange er
    abgestimmt wird, **Abgestimmt**, sobald er der Arbeit der Abteilung entspricht,
    **Überarbeitung nötig**, wenn sich etwas ändern muss
-      ([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
+   ([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
    Geben Sie auch an, wer für ihn verantwortlich ist, eine Rolle oder Funktion und nie eine Person
    ([Angeben, wer für einen Prozess verantwortlich ist](../use/keep-your-department-current.md#angeben-wer-für-einen-prozess-verantwortlich-ist)).
    Beschreiben zwei Abteilungen dieselbe Arbeit, beschreibt sie eine, und die andere verknüpft ihren
@@ -224,7 +224,7 @@ von Feldern: Lassen Sie die Nutzung die Arbeit ziehen, in dieser Reihenfolge.
    Typ, Schlüssel und Verweise legt die IT fest. Listet ein Stammdaten-Objekt noch nur Attribute,
    macht ein Experte mit **Attribute in Felder umwandeln** auf seiner Seite auf einmal Felder
    daraus. Danach verknüpft ein Experte jede Kennzahl mit ihren Daten
-      ([Dateiaufbau](../model/concepts.md#die-kennzahlen-mit-ihren-daten-verknüpfen)). Der Reiter **Datenmodell** unter **Stammdaten** (in den
+   ([Dateiaufbau](../model/concepts.md#die-kennzahlen-mit-ihren-daten-verknüpfen)). Der Reiter **Datenmodell** unter **Stammdaten** (in den
    Modi Key-User und Expert) zeigt unter **Busmatrix**, wie weit Sie sind, etwa **14 Kennzahlen**
    und **8 mit Daten verknüpft**; **Nur ohne Daten** im Kennzahlenkatalog listet den Rest.
 3. *Die technischen Quellen, wo die Kennzahlen sie brauchen.* Sind die Kennzahlen mit ihren Daten
@@ -241,16 +241,16 @@ von Feldern: Lassen Sie die Nutzung die Arbeit ziehen, in dieser Reihenfolge.
      ([Import-Leitfaden](../model/import.md#filterabfragen)).
    - *Der Import.* Der BI-Partner oder die IT füllt **Bildet ab** für jede Spalte, die ein Feld
      hält, und ein Experte übernimmt die Datei mit **Aus Tabelle übernehmen** und nennt dabei das
-          System, zu dem die Tabellen gehören ([Import-Leitfaden](../model/import.md#tabellen-physische-spalten)). Danach ergänzt
+     System, zu dem die Tabellen gehören ([Import-Leitfaden](../model/import.md#tabellen-physische-spalten)). Danach ergänzt
      ein Experte im Editor, was eine Liste nicht sagen kann: was jede Tabelle hält, die Ladungen ins
      DWH und die Schlüssel, über die sich die Tabellen verknüpfen
-          ([Dateiaufbau](../model/concepts.md#physische-quellen-und-das-data-warehouse)); die Diagnosen nennen, was noch fehlt, etwa eine Ladung,
+     ([Dateiaufbau](../model/concepts.md#physische-quellen-und-das-data-warehouse)); die Diagnosen nennen, was noch fehlt, etwa eine Ladung,
      die keine Schnittstelle trägt.
    - *Der dbt-Download.* Für ein DWH, das mit dbt gebaut wird, lädt der BI-Partner die dbt-Datei
      des DWH-Systems aus dem Menü **Exportieren** (**dbt für das DWH-System**,
      **dbt-Datei (_c4visual.yml)**) und legt sie ins dbt-Projekt: die Quellen mit ihren Tests, die
      Berichte und die Kennzahlen, einmal aufgeschrieben
-          ([Experten-Werkzeuge](../model/expert-tools.md#die-dbt-datei-exportieren)).
+     ([Experten-Werkzeuge](../model/expert-tools.md#die-dbt-datei-exportieren)).
 
    Bis der Weg einer Kennzahl eine Spalte im Quellsystem erreicht, sagt ein Hinweis an der
    Kennzahl, aus welchem System oder welcher Liste ihre Zahl heute kommt.

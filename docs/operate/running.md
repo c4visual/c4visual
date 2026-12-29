@@ -31,7 +31,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   documents not recorded` and `document approvals: sweep failed` (a text the department approved can read „Taken over“ until a key user
   chooses „Still valid“); `pushed merges not recorded` (the versions of a document can say that the list may be incomplete); `document search: sweep failed` and `document search: texts not indexed` (the next search takes longer);
   `document search: text not searchable` (this one text is found by its name only); `reader reports: upkeep failed` (closed reports stay
-    longer than 90 days); `reader reports not moved` (reports of an ended scenario or proposal move at the next look); `word imports: prune
+  longer than 90 days); `reader reports not moved` (reports of an ended scenario or proposal move at the next look); `word imports: prune
   failed` (Word files stay longer than a day).
 - For the [knowledge sources](../model/knowledge-sources.md): `knowledge search: index not brought up to date` (error: the search may miss new
   pages); `knowledge: update not begun` and `knowledge: looking for updates failed` (error: a wiki is not read again); `knowledge: tidying up
@@ -96,7 +96,7 @@ are documented beside [Sizing](install.md#sizing); they need to fit your model a
   consistency or a guarantee that a later save will succeed.
 - Its `compilePool` part counts the compile workers and their queue (busy workers, queued work,
   failures, timeouts, `crashes`, waiting and running times since the start); it holds no model
-    content, paths or names. Busy workers never make the server unhealthy.
+  content, paths or names. Busy workers never make the server unhealthy.
 - It says nothing about the optional [knowledge container](knowledge-container.md), without which the server works on. That one has a health check of its own
   (`docker compose ps`), and Administration · „Knowledge container“ („Wissens-Container“) shows whether it is connected.
 - When the compile workers are overloaded, a request answers 503 `service_unavailable` with

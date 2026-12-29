@@ -111,7 +111,7 @@ Sign in as `management`.
    each step, below it the **System path**. The process runs through six departments, from the
    Vertriebsinnendienst to Versand. The step from the order in the ERP to the assembly order in the
    assembly plant's own ERP (ERP Montagewerk) is a **Manual handover**: the order is typed in again
-      by hand. **Responsible:** below the name says who answers for the process, here the Vertriebsleitung. The chip **Status: Approved** in the header says that the process has been agreed;
+   by hand. **Responsible:** below the name says who answers for the process, here the Vertriebsleitung. The chip **Status: Approved** in the header says that the process has been agreed;
    in a review session, everyone notes remarks under **Comments** beside the flow. A step can also be
    described in a process of its own: open Wareneingang buchen und einlagern and click Ware prüfen
    lassen; **Linked process** leads to the inspection that Quality describes.

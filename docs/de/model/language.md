@@ -351,7 +351,7 @@ abgestimmt. Key-User der Abteilung setzen ihn auf der Prozessseite ohne Vorschla
 ```c4v
 process q2o "Quote-to-Order" {
   category core
-    properties { review_status "approved" }
+  properties { review_status "approved" }
 }
 ```
 

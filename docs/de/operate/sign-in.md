@@ -148,7 +148,7 @@ lokale Konten ausgeschaltet sind.
   nennt ([Reverse Proxy](install.md#reverse-proxy)). Ohne diese Einstellung kommt
   jeder Browser mit der Adresse des Proxys an, und die Grenze zählt für die ganze Installation:
   Zehn Fehlversuche irgendeiner Person sperren die lokale Anmeldung aller für bis zu zehn Minuten.
-    Setzen Sie `C4V_TRUST_PROXY`, und nennen Sie nur Ihren Proxy: Ein weiter Bereich, der das Netz des
+  Setzen Sie `C4V_TRUST_PROXY`, und nennen Sie nur Ihren Proxy: Ein weiter Bereich, der das Netz des
   [Wissens-Containers](knowledge-container.md#eigene-compose-datei-oder-eigene-netze) einschließt, ließe diesen Container Client-Adressen erfinden.
 - **Im Protokoll:** jede Anmeldung (wer, mit dem Passwort des lokalen Administrators oder per
   Single Sign-on) und die fehlgeschlagenen Versuche beim lokalen Administrator, als ein Eintrag je

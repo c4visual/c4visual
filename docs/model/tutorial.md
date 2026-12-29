@@ -464,7 +464,7 @@ findings.
 - **Learn the language and the concepts** of a real workspace: [The .c4v language](language.md)
   and [Concepts](concepts.md).
 - **Explore a full company:** `c4visual init muster --example` writes Muster Fertigung, the
-    reference workspace with nearly every construct of the language and its findings explained in its
+  reference workspace with nearly every construct of the language and its findings explained in its
   [README](../../examples/muster-fertigung/README.md).
 - **Look things up** in the [language specification](../reference/language-specification.md) and the
   [glossary](../reference/glossary.md) (German ↔ English ↔ DSL terms).

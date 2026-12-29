@@ -112,7 +112,7 @@ Melden Sie sich als `management` an.
    Daten jedes Schritts, darunter der **Systemweg**. Der Prozess läuft durch sechs Abteilungen, vom
    Vertriebsinnendienst bis zum Versand. Der Schritt vom Auftrag im ERP zum Montageauftrag im eigenen
    ERP des Montagewerks (ERP Montagewerk) ist ein **Medienbruch**: Der Auftrag wird von Hand neu
-      eingetippt. **Fachlich verantwortlich:** unter dem Namen sagt, wer für den Prozess verantwortlich ist, hier die Vertriebsleitung. Die Anzeige **Status: Abgestimmt** im Kopf sagt, dass der Prozess abgestimmt ist; in
+   eingetippt. **Fachlich verantwortlich:** unter dem Namen sagt, wer für den Prozess verantwortlich ist, hier die Vertriebsleitung. Die Anzeige **Status: Abgestimmt** im Kopf sagt, dass der Prozess abgestimmt ist; in
    einer Prüfrunde halten alle Anmerkungen unter **Kommentare** neben dem Ablauf fest. Ein Schritt
    kann auch in einem eigenen Prozess beschrieben sein: Öffnen Sie Wareneingang buchen und einlagern
    und klicken Sie auf Ware prüfen lassen; **Verknüpfter Prozess** führt zur Prüfung, die das

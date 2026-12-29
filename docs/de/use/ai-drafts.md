@@ -16,7 +16,7 @@ Eine Datei hochzuladen sendet noch nichts. Vor jedem Entwurf nennt die Seite, wa
   wird es nicht gesendet.
 - *Eine PDF-Datei geht immer ganz hinaus*, mit allen Bildern darin. Darf eine Seite davon nicht hinaus, laden Sie die Datei nicht hoch.
 - *Nur Sie sehen Ihre Dateien und den Entwurf.* Der Server löscht sie, wenn Sie speichern oder verwerfen, spätestens nach 24 Stunden. Was Sie
-    korrigiert haben, bleibt in diesem Browser, bis Sie speichern, verwerfen oder sich abmelden.
+  korrigiert haben, bleibt in diesem Browser, bis Sie speichern, verwerfen oder sich abmelden.
 - *Anthropic bewahrt Anfragen eine Zeit lang selbst auf.* Dass der Entwurf hier gelöscht wird, verkürzt das nicht.
 - *Die [Wissensquellen](../model/knowledge-sources.md) eines Systems liest die KI nicht.* Sie hat nur, was die Seite nennt.
 

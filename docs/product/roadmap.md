@@ -22,7 +22,7 @@ next. It is a direction, not a promise of dates.
   weaknesses and ideas, an idea drafted as a change proposal ([value streams](../model/value-streams.md)).
   Each process carries a review status from draft to approved, which key users set for their own
   department without a proposal; comments on processes and steps collect what a review session
-  finds;   a process the department no longer runs is archived. A process says who answers for it, and the map names at most three steps
+  finds; a process the department no longer runs is archived. A process says who answers for it, and the map names at most three steps
   that help a value stream next.
 - **Process hierarchies.** A step that a process of its own describes, in the same department or
   another one, is linked to it, with or without a BPMN diagram; the process page shows the link in
@@ -41,7 +41,7 @@ next. It is a direction, not a promise of dates.
   scenario or a proposal C4visual lists the instructions, test cases and guides it touches and which are ready. What waits for a
   department, or for the Experts, stands in one list, and a weekly mail says when something is new.
 - **Knowledge about the systems.** What others wrote about a system, a vendor's wiki or manuals, and the list of its tables and columns stand
-  beside the company's own documents,   marked as not approved, with their source, version and licence; an optional second container reads them. One search goes through all of it, by words and,
+  beside the company's own documents, marked as not approved, with their source, version and licence; an optional second container reads them. One search goes through all of it, by words and,
   with that container, by meaning, inside the install. AI clients read these sources over MCP only when an Expert allows it ([guide](../model/knowledge-sources.md)).
 - **Findings that explain themselves.** Each has a name in plain words and says what it means, why it matters and how to fix it, in German and
   English ([diagnostics](../reference/diagnostics.md)).

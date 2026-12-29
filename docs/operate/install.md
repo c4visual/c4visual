@@ -75,7 +75,7 @@ Experts.
   pnpm store and the build cache: keep 10 GB free for Docker (`docker image prune` and
   `docker builder prune` reclaim space after upgrades). The pictures of documents can take much room: up to
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#pictures-of-documents) (2000 MB by default) in PostgreSQL and
-    about as much again in every dump you keep. [Knowledge sources](customization.md#knowledge-sources) can take more: by default up to
+  about as much again in every dump you keep. [Knowledge sources](customization.md#knowledge-sources) can take more: by default up to
   3000 MB of pictures and 250 MB of texts, with a search index of about four times the texts, and about 120 MB for a list of 1,000,000 columns.
   While people bring in Word files, the files and what was read from
   them take up to 2000 MB more for at most 24 hours. The rest is small: the company
@@ -356,7 +356,7 @@ there makes the session cookie `Secure`. What the proxy must do:
 - **Body size:** allow request bodies of at least twice `C4V_UPLOAD_MAX_MB` plus 1 MB for uploads
   (41 MB with the default of 20; the examples use 64 MB for headroom), at least 1.4 times
   `C4V_PICTURE_MAX_MB` plus 1 MB for pictures (15 MB with the default of 10), and at least
-    `C4V_GIT_MAX_PUSH_MB` (default 100) on `/git`. With the knowledge container also at least
+  `C4V_GIT_MAX_PUSH_MB` (default 100) on `/git`. With the knowledge container also at least
   `C4V_KNOWLEDGE_FILE_MAX_MB` and `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (default 100 each); the examples need a change for that
   ([Large files for the container](#the-knowledge-containers-routes)).
 - **`/git`** ([Git access](git-and-mirror.md#git-access)): streamed in both directions, unbuffered
@@ -1258,7 +1258,7 @@ tested, so take the backup of step 1 and, if you can, try the upgrade on a resto
    and `docker compose logs c4visual` shows `startup failed` with `The database was migrated by a
    newer C4visual than this build`. Start the newer version again, or restore the backup.
 2. Get the new release, set `C4V_IMAGE` in `.env` to its version
-      (`ghcr.io/c4visual/c4visual:<new version>`), and `C4V_KNOWLEDGE_IMAGE` too if it is set there, pull its image and
+   (`ghcr.io/c4visual/c4visual:<new version>`), and `C4V_KNOWLEDGE_IMAGE` too if it is set there, pull its image and
    [verify](#verify-the-image) it, then start it:
 
    ```sh
@@ -1270,7 +1270,7 @@ tested, so take the backup of step 1 and, if you can, try the upgrade on a resto
 
    Built [from source](#build-the-image-from-source): set `C4V_VERSION` in `.env` to the new
    version (or its tag) and rebuild instead of pulling; the build command stamps the new commit.
-      A `C4V_COMMIT` line in `.env` has no effect; you can delete it. With the knowledge container, build
+   A `C4V_COMMIT` line in `.env` has no effect; you can delete it. With the knowledge container, build
    [both images](knowledge-container.md#build-both-from-source).
 
    ```sh

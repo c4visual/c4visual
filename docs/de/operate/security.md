@@ -160,7 +160,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 - **Texte von Wissensquellen gehen mit einem MCP-Client oder einem API-Token hinaus** (`search_knowledge`, `get_knowledge_page`, `search_tables`, `get_table`), aber nur von Quellen, bei denen ein Experte Auszüge an eine KI
   erlaubt hat, von den anderen nur Name und System; bis dahin gilt Nein, auch für eine angemeldete Sitzung an `/mcp`. Bilder gehen nie mit einem MCP-Client hinaus; ein API-Token bekommt die einer Quelle mit Ja. Was ein Client vor einem Wechsel auf Nein gelesen hat, ist draußen.
 - **Die Texte von Dokumenten gehen auf denselben Wegen hinaus,** mit einem Klon, dem Mirror und einem
-    MCP-Client (`get_document`, `search_knowledge`, `list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
+  MCP-Client (`get_document`, `search_knowledge`, `list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
   freier Text: Sie können alles enthalten, was jemand hineingeschrieben hat, auch Namen und Beispiele
   aus echten Aufträgen. Die Zusage oben, *nie Geschäftsdatensätze, Stichproben oder Zeilenzahlen*, gilt
   für das Modell und nicht für sie. Zu einem Text liest ein MCP-Client auch, ob und wann er freigegeben wurde, was sich an seinem Schritt
@@ -374,7 +374,7 @@ Mit den Standardwerten aus `.env.example` verbindet sich der Server mit PostgreS
   Die Benachrichtigungen in der App funktionieren mit und ohne Mail.
 - **Beim Installieren** lädt der Host das veröffentlichte Image von `ghcr.io` und PostgreSQL von
   Docker Hub; ein Host, der das Image aus dem Quellcode baut, braucht Docker Hub,
-    `registry.npmjs.org` und `deb.debian.org`, für das Image des Wissens-Containers auch `github.com` ([Plattformen](install.md#plattformen)). Der laufende
+  `registry.npmjs.org` und `deb.debian.org`, für das Image des Wissens-Containers auch `github.com` ([Plattformen](install.md#plattformen)). Der laufende
   Server braucht keinen davon.
 - **Eine Unternehmens-CA ist zusätzliches Vertrauen.** Hinter einem Proxy, der TLS aufbricht, kann
   der Server angewiesen werden, neben den öffentlichen CAs der CA Ihres Unternehmens zu vertrauen:

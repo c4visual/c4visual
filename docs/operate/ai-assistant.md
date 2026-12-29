@@ -32,7 +32,7 @@ switch alone is on as soon as that switch is.
 - **A person's own AI client** (Claude Code, Claude Desktop, VS Code) connected over MCP is no use of this switch and this key. It runs on
   that person's AI provider, and what it reads within the person's rights may go there
   ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
-    [What leaves with people](security.md#trust-boundaries)). Of a [knowledge source](../model/knowledge-sources.md#before-you-copy) it gets only the name and the
+  [What leaves with people](security.md#trust-boundaries)). Of a [knowledge source](../model/knowledge-sources.md#before-you-copy) it gets only the name and the
   system until an Expert or admin answers „May excerpts go to an AI?“ with yes.
 - **The knowledge about your systems** (knowledge sources and the data dictionary) is sent to Anthropic by none of these uses, and the search in it
   asks no AI provider. With the optional knowledge container, a small model inside your install compares questions and texts
@@ -70,7 +70,7 @@ approved for this use. The assistant cannot tell what is confidential.
 - *The data notice* names the texts of chosen instructions as well. Whoever has an interview running accepts it once more before the next answer.
 - *Nothing is kept longer than before.* The summary of the changes and the open points stay with the proposal without a time limit.
   It has always been so. Until 0.6.1 this guide said that they are deleted, and the data notice did not name them;
-    that was wrong. Check whether your agreement repeats it.
+  that was wrong. Check whether your agreement repeats it.
 
 **And with 0.6.3?** Nothing new goes to Anthropic, and the data notice stays as it is. New are the knowledge about your systems and the search in it,
 which run inside your install ([above](#ai-in-c4visual)). Whether a person's own AI client may read a knowledge source is decided for each source; the

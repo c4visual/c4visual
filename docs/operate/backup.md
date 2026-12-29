@@ -106,7 +106,7 @@ Restore onto a new host, or to replace the current data:
 1. Install as in [Install and upgrade](install.md#install) with the same `.env` (the same
    `C4V_SESSION_SECRET` keeps existing sessions valid), but do not start the stack yet.
 2. Set `PAIR` to the absolute path of the completed backup directory. On an existing installation,
-      keep users out for the maintenance window and record its current Compose project name.
+   keep users out for the maintenance window and record its current Compose project name.
    **Only if this host has the [firewall rule](knowledge-container.md#the-firewall-rule) of the knowledge container:**
    run `docker compose down` first, without `-v`, so that the volumes stay. The rule gives two networks fixed names, which only one
    project can have; otherwise the restore stops with `networks have same bridge name`. The app is then away until the restore

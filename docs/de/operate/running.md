@@ -109,7 +109,7 @@ beschrieben; sie müssen zu Ihrem Modell und Ihren Workern passen.
   Sicherungen oder eine Garantie, dass ein späteres Speichern gelingt.
 - Sein Teil `compilePool` zählt die Compile-Worker und ihre Warteschlange (beschäftigte Worker,
   wartende Arbeit, Fehler, Zeitüberschreitungen, `crashes`, Warte- und Laufzeiten seit dem Start);
-    er enthält keine Modellinhalte, Pfade oder Namen. Beschäftigte Worker machen den Server nie
+  er enthält keine Modellinhalte, Pfade oder Namen. Beschäftigte Worker machen den Server nie
   ungesund.
 - Über den optionalen [Wissens-Container](knowledge-container.md) sagt er nichts; ohne ihn arbeitet der Server weiter. Der Container hat eine eigene
   Zustandsprüfung (`docker compose ps`), und Administration · „Wissens-Container“ zeigt, ob er verbunden ist.
