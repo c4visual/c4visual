@@ -258,6 +258,10 @@
       "description": "A process that reads data this one writes but is not declared as its follow-up",
       "term": "Hand-off hint"
     },
+    "instruction": {
+      "description": "The word of the app for texts that say how something is done: work instruction, test case and system guide",
+      "term": "Instruction"
+    },
     "interface": {
       "description": "Data exchange between two elements",
       "term": "Interface"
