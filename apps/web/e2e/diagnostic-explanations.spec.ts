@@ -7,8 +7,16 @@ import { LOCALE, t } from "./support/texts";
 const CODE = "C4V-MD-003";
 const { name, fix } = diagnosticHelp[LOCALE][CODE];
 
+// Management mode, the admin's own, has no names in the list.
+test.beforeEach(({ page }) =>
+  page.route("**/api/v1/me/preferences", (route) =>
+    route.fulfill({ json: { audience: "expert" } }),
+  ),
+);
+
 test("a code is found by the search, explained, and leads to its element", async ({ page }) => {
-  await page.goto("/r/main/landscape");
+  await page.goto("/r/main/diagnostics");
+  await expect(page.locator("tr[data-code]").first()).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: t("shell.palette.title") });
   // `fill` brings the text in at once, as pasting does.

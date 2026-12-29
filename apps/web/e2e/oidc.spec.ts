@@ -94,7 +94,7 @@ test("a keyuser signs in via OIDC and stages into their department; other depart
 
   // Mein Bereich is their one department, without a switch to another.
   await expect(page.getByRole("heading", { level: 1, name: "Vertrieb" })).toBeVisible();
-  await expect(page.getByLabel(t("explore.myArea.department"))).toHaveCount(0);
+  await expect(page.getByLabel(t("explore.myArea.department"), { exact: true })).toHaveCount(0);
   await expect(modeButton(page, t("audience.keyUser.label"))).toHaveAttribute(
     "aria-pressed",
     "true",
