@@ -2,7 +2,7 @@
   "name": "c4visual-vscode",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.6.2",
+  "version": "0.6.3-rc.1",
   "publisher": "c4visual",
   "private": true,
   "type": "module",

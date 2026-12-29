@@ -42,7 +42,7 @@ spec:
           # Always the server's version: the server gives another one no job. A release moves both tags
           # (scripts/version.test.mjs); pin the digest KNOWLEDGE-IMAGE-DIGEST of the release in your
           # overlay (`images:`) beside the server's.
-          image: ghcr.io/c4visual/c4visual-knowledge:0.6.2
+          image: ghcr.io/c4visual/c4visual-knowledge:0.6.3-rc.1
           env:
             - name: C4V_KNOWLEDGE_SERVER_URL
               value: http://c4visual:3000

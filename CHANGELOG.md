@@ -30,56 +30,100 @@ headings, leaving out the empty ones:
 
 An entry names what changed for a reader (an admin, an Expert, a KeyUser) and says when an
 upgrade needs a step of its own, such as a configuration change (see
-[Upgrade](docs/operate/install.md#upgrade) in the deployment guide). An entry also says when
+[Upgrade](docs/operate/upgrade.md)). An entry also says when
 a release changes the `.c4v` language: what was added, and for a breaking change (a new major
 version of the [language reference](docs/reference/language-specification.md)) the migration note with the step for
 existing files.
 
 ## Unreleased
 
+## [0.6.3-rc.1] - 2026-12-29
+
 ### Upgrade notes
 
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
-- Configuration: none needed. All new variables are optional: `COMPOSE_PROFILES=knowledge` and `C4V_KNOWLEDGE_TOKEN` (or `C4V_KNOWLEDGE_TOKEN_FILE`) switch the new second container on, `C4V_KNOWLEDGE_HOSTS` lets it read sites on the internet; the others are limits and sizes ([Configuration](docs/reference/configuration.md))
-- Manual steps: company installs: none. Without the new settings no second image is pulled, no second container runs and no new connection goes out. Readers see two changes: the documents of a system stand in a section „Knowledge“ on its page, with a search field, and a step of a process leads there; and each finding has a name that explains it. Knowledge sources show only once there is one. In Key user and Expert mode, Experts and admins find an empty section „Knowledge sources“ on the page of a system; admins find the page „Knowledge container“; Docker Compose creates one more network, which stays empty. If you keep a compose file of your own, it works as before. If an override names networks for the server and `C4V_TRUST_PROXY` is set, look at `remoteAddress` in the log after the upgrade ([Your own compose file or networks](docs/operate/knowledge-container.md#your-own-compose-file-or-networks)). A public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)). Reconnect AI clients that stay connected over MCP
-
-### Added
-
-- **Knowledge about your systems, beside your own instructions.** On the page of a system or module an Expert adds what others wrote about it. People read the pages in the app, with a table of contents, links and pictures. Above each stands in words
-  that nobody in the company has approved it, whose it is, which version it covers, how old it is and what was lost on the way. The company's own documents always come first. Before the first content comes in, C4visual asks on what basis the company
-  may keep a copy, and whether excerpts may go to an AI; the answer to the second is no until somebody says yes. The guide says what is worth bringing in and what to clear before
-  ([Knowledge about your systems](docs/model/knowledge-sources.md)) (#657, #660, #666, #668).
-- **Read a wiki on the internet.** Off until an admin names the hosts in `C4V_KNOWLEDGE_HOSTS`. An Expert gives an address and first sees how many pages there are, how long it takes, which licence the site names and whether it allows reading. It is
-  read slowly, in the background, and survives restarts. A site that forbids it, reserves its rights or asks whether a person is reading is not read, and nobody can override that. Pictures come along only if somebody asks for them; those of a MediaWiki
-  that is asked over its interface each show their licence (#662).
-- **A wiki stays up to date.** „Update now“, or by itself every week or month; it is „Never“ until an Expert chooses. An Expert decides when an update is incomplete, has fewer than half as many pages as before or names another licence. Pages say
-  „Possibly out of date“ after 12 months, or after the time set for a source. What needs a decision stands under „To do“ (#663).
-- **The data dictionary of a system.** IT brings in the list of its tables and columns from the database, as CSV or a spreadsheet; names, types, keys and descriptions only, never data. It is searched by a part of a name or the words of a description, and
-  compared with the model: which table it is, which field a column stores, where data type or key differ. A name that is not found is not in the uploaded list, which need not be complete (#664).
-- **An optional second container reads files and sites,** so that harmful input meets no database, no repository and no key. It is off after the upgrade. Without it, everything that is there stays readable. Administration · „Knowledge container“ shows
-  whether it is connected. The guide begins with whether you need it, what it costs and which way is yours: Compose, Kubernetes, Docker Desktop or single containers
-  ([The knowledge container](docs/operate/knowledge-container.md)) (#659, #668).
-- **Your AI client reads it too, where you allow it.** Four new tools over MCP: `list_knowledge_sources`, `get_knowledge_page`, `search_tables` and `get_table`. Of a source with a „no“ a client learns the name and nothing else, whether it uses a
-  token or a login session. Every text is marked as a quotation from outside that nobody approved. `get_element` names the sources of a system or module and gives the address of its page (#667).
-- **A helpdesk assistant of your own:** a guide for connecting it over MCP, with an account that only reads, the tools it needs and what stays a risk ([guide](docs/operate/helpdesk-assistant.md)) (#668).
-- **Who answers for a process** stands on its page, a role or function such as „Head of Purchasing“. KeyUsers propose it for their department, Experts and admins save it. Until now only the editor could set it (`business_owner`) (#727).
-- The demo company brings knowledge about its ERP: the invented wiki of the vendor and the list of its 300 tables. It needs no second container. An install that has loaded the demo before gets nothing of it by the upgrade (#668).
+- Configuration: none needed. All new variables are optional. `COMPOSE_PROFILES=knowledge` together with `C4V_KNOWLEDGE_TOKEN` (or `C4V_KNOWLEDGE_TOKEN_FILE`) switches on a second container that reads files and sites; `C4V_KNOWLEDGE_HOSTS` then lets it read the sites you name on the internet. The others set its image, a contact address, a proxy, the search by meaning, and limits ([Configuration](docs/reference/configuration.md#knowledge-container))
+- Manual steps: none for most company installs; what people notice stands right below. **If drafts by the AI are switched on,** more goes to the AI provider for test cases: the work instructions of a process that a step calls, also another department's, each named before the person confirms. Check whether your agreement with the works council or data protection covers that ([AI in C4visual](docs/operate/ai-assistant.md#ai-in-c4visual)). **If AI clients stay connected over MCP,** reconnect them, so that they learn the new tools. **If an override names networks for the server and `C4V_TRUST_PROXY` is set,** check `remoteAddress` in the log after the upgrade ([Your own compose file or networks](docs/operate/knowledge-container.md#your-own-compose-file-or-networks)). **On Kubernetes** the base has twelve new, empty settings in `config.env`, and the second container is a component you add yourself ([Kubernetes](docs/operate/kubernetes.md)). **A public demo** (`C4V_PUBLIC_DEMO=true`) does not start on its old data, because its demo company changed: empty both volumes and load it again ([Upgrades](docs/operate/public-demo.md#upgrades))
 
 ### Changed
 
-- **Texts from outside are never part of the model,** of git, a snapshot, an export or the AI context pack, and no finding comes from them. They are in the backup of the database, which grows with them ([Backup](docs/operate/backup.md#take-a-backup)) (#657, #660).
+- **What people notice after the upgrade,** without anybody switching something on:
+  - The documents of a system stand in a section „Knowledge“ on its page, with a search field, and no longer among its details. A step of a process leads there (#666).
+  - In Key user and Expert mode each finding has a name that explains it (#739), and a process says „Responsible: not stated“ until somebody names a role (#727).
+  - Where there are value streams, the maturity badge also leads to what helps next (#727).
+  - In Key user and Expert mode, Experts and admins find an empty section „Knowledge sources“ on the page of a system. Admins find the pages „Features“ and „Knowledge container“ (#660, #659, #751).
+- **What happens by itself:** after the start the server builds the index of the new search from your documents, in the background. The database and each dump grow by about four times the size of their texts ([Backup](docs/operate/backup.md#take-a-backup)). Docker Compose creates one more network, which stays empty (#665, #659).
+- **What stays as it is:** without the new settings no second image is pulled, no second container runs, and the server makes no new connection. Every area of the app stays switched on, and a compose file of your own works as before (#659, #751).
+- **A page of C4visual can hold texts from outside now.** They are never part of the model, of git, of a snapshot, of an export or of the AI context pack, and no finding comes from them. They are in the backup of the database, which grows with them
+  ([Backup](docs/operate/backup.md#take-a-backup)) (#657, #660).
 - A release has two images with the same version, `ghcr.io/c4visual/c4visual` and `ghcr.io/c4visual/c4visual-knowledge`, both signed and for `linux/amd64` and `linux/arm64`. Installs without the second container need only the first, as before (#659).
 - Demo company: most processes of the Maschinenauftrag name who answers for them, so its maturity score is 8.6 instead of 8.4 (#727).
+- **A process from instructions is linked faster:** putting ten instructions at their steps took the server about 8 seconds, now about 1. The assistant is also refused less often, which saves tokens (#695).
+- **Drafted test cases are easier to work with:** each open question asks for one thing, two variants are two cases, and a result says what one can see. When a step calls another process, the AI reads the work instructions of that process, too, and no longer asks for what is written there. The notice names each of them, with its process, before anything is sent (#695).
+- **An AI client is told why it may not propose:** the connection lacks the permission „Propose“, the role may not propose, or files are outside the person's departments, with their paths. Nobody may do more or less than before (#760).
+- The switch „Draft documents with AI“ says which stored texts go to the AI provider: the text that is revised and, for test cases, existing instructions, guides and test cases, also instructions of other departments (#669).
+- A push over git that is refused because its token lacks a permission names the permission as the page of the tokens does (#669).
+- The install guide is in parts: the reverse proxy, Kubernetes and upgrades have pages of their own. Old links lead to them (#761).
+- **A draft from files says when a file speaks to an AI:** such sentences stand above the draft as a quotation. Without that hint a file need not be harmless (#695).
+- The mail library nodemailer is updated to 11.4.1. Mail settings stay as they are.
+
+### Added
+
+- **Knowledge about your systems, beside your own instructions.** On the page of a system or module an Expert adds what others wrote about it: a vendor's manuals, a wiki, training slides. People read the pages in
+  the app, with a table of contents, links and pictures. Above each stands in words that nobody in the company has approved it, whose it is, which version it covers, how old it is and what was lost on the way. The company's
+  own documents always come first. Before the first content comes in, C4visual asks on what basis the company may keep a copy, and whether excerpts may go to an AI; the answer to the second is no until somebody says yes. The guide says
+  what is worth bringing in and what to clear before ([Knowledge about your systems](docs/model/knowledge-sources.md)) (#657, #660, #666, #668).
+- **One search for all of it.** „Knowledge“ on the page of a system finds the documents of the company, tables and columns, and pages from outside, each in a list of its own, so that a weak hit in one hides no
+  strong one in another. A message number such as `EK-2140` stands in front. With the search by meaning a German question also finds an English page, and a result that fits only loosely says so. It runs inside your install: no question goes to an AI provider, and what people
+  search for is neither stored nor logged. Without the second container, or with `C4V_KNOWLEDGE_MEANING=false`, the search goes by words, and when it does so only this once, it says that and offers to search again. „Instructions“ and the search with Ctrl K name the systems that have something for the same words (#665, #666, #759).
+- **Files into a knowledge source.** PDF, PowerPoint, Word, and zip files with HTML or Markdown pages, up to 200 at once. For each file the app says how many pages, tables and pictures were read, what is missing, or why
+  it was not read. A scanned page comes as a picture, without text. PowerPoint notes and hidden slides come along. You look at the new state before it is used, and correct title, version and the day of the edition. A new edition replaces the
+  old one, the other files stay without being sent again, and links to its pages stay right. **Never rely on C4visual to black something out:** it does not find every covered place, so what nobody may read has to be out of the file before. Headers and footers are left out, and the list of files says how many; it also says when one of them holds a word such as „confidential“, but only a few words are looked for. Files of up to 100 MB have to get through your reverse proxy
+  ([Bring in files](docs/model/knowledge-sources.md#bring-in-files)) (#661, #663, #668).
+- **Read a wiki on the internet.** Off until an admin names the hosts in `C4V_KNOWLEDGE_HOSTS`. An Expert gives an address and first sees how many pages there are, how long it takes, which licence the site names and whether it allows reading. It is
+  read slowly, in the background, and survives restarts. A site that forbids it, reserves its rights or asks whether a person is reading is not read, and nobody can override that. Pictures come along only if somebody asks for them; those of a MediaWiki
+  each show their licence (#662).
+- **A wiki stays up to date.** „Update now“, or by itself every week or month; it is „Never“ until an Expert chooses. An Expert decides when an update is incomplete, has lost more than half of its pages or names another licence.
+  Pages say „Possibly out of date“ after 12 months, or after the time set for a source. What needs a decision stands under „To do“ (#663).
+- **Look up what is behind a field name.** The data dictionary of a system: IT brings in the list of its tables and columns from the database, as CSV or a spreadsheet; names, types, keys and descriptions only, never data. It is searched by a part of a name
+  or the words of a description. In Expert mode the tables stand beside what the model says about them, and Experts see which table of the model it is, and where data type or key differ. A name that is not found is not in the uploaded list, which need not be complete; the app does not say that it does not exist (#664).
+- **An optional second container reads files and sites,** so that harmful input meets no database, no repository and no key. It is off after the upgrade and takes 2 GB of memory, or 1 GB (`C4V_KNOWLEDGE_MEMORY=1g`) without the search by meaning. Without it, everything that is there stays readable and is found by its words. Administration · „Knowledge
+  container“ shows whether it is connected. The guide begins with whether you need it, what it costs and which way is yours: Compose, Kubernetes, Docker Desktop or single containers
+  ([The knowledge container](docs/operate/knowledge-container.md)) (#659, #668).
+- **Your AI client reads it too, where you allow it.** Five new tools over MCP. With `search_knowledge` it asks one question over your documents, the data dictionaries and the documentation from outside, and learns for each hit how far to trust it and where it stands in the app; of a page from a file it hears the edition, or that nobody knows it, and which file of a zip the page is from; `list_knowledge_sources`, `get_knowledge_page`, `search_tables` and `get_table` read the rest. Of a source with a „no“ a client learns the name, the system and the address of its page, and nothing of its content, whether it uses a token
+  or a login session. Every text is marked as a quotation from outside that nobody approved. `get_element` names the sources of a system or module and gives the address of its page (#667).
+- **A helpdesk assistant of your own:** a guide for connecting it over MCP, with an account that only reads, the tools it needs and what stays a risk ([guide](docs/operate/helpdesk-assistant.md)) (#668).
+- **Three ready-made skills for your own AI client:** one answers questions from your instructions and the knowledge sources, one closes the open points of an instruction, one takes a finding to a correction. Download `c4visual-skills-<version>.zip` from the release and install them, for example in Claude Code or opencode, as the [guide](docs/model/expert-tools.md#ready-made-skills) says. The two that change something show you the exact change first, and a person decides on the proposal in C4visual. A skill is a request to the AI and no lock: what holds is the scope of the token (#754).
+- **Who answers for a process** stands on its page, a role or function such as „Head of Purchasing“. KeyUsers propose it for their department, Experts and admins save it. Until now only the editor could set it (`business_owner`) (#727).
+- **The process map says what helps a value stream next:** at most three steps, who does each and what it is good for, with a button to the place. A table shows for each process whether it is described, has somebody responsible, is approved and has an approved instruction; where a point cannot be judged, the reason stands there. Click the maturity badge above the map (#727).
+- **Every finding says what it means and what to do.** Each has a name in plain words, such as „Master data without an interface“, and an explanation: what it means, why it matters, how to fix it. It opens beside the list of findings. The search (Ctrl K) finds a code by its number or by a word of its name, and the help page „Diagnostics“ explains every code in German, too (#739).
+- **Switch off what your company does not use.** On the page „Features“ of the administration an admin switches five areas off and on: value streams, KPIs and reports, capabilities, comments on processes, and knowledge about systems. An area that is off is gone from menu, pages, search and „To do“, for everybody, and an old link says so. The page shows how much is in an area before somebody switches it off, and nothing is deleted: switched on again, everything is there as before. While value streams are off, the weekly AI review rests; the updates of websites go on. **It is no protection:** who may do what stays with the roles, and git, the API and AI clients give what they gave before ([Features on or off](docs/operate/customization.md#features-on-or-off)) (#751).
+- **The audit log now also names draft proposals from an idea.** When an Expert asks the AI for a draft proposal from an idea of a value stream review, the log now records who, when, the value stream and the version, never the idea or the draft. Requests made before the upgrade are not added (#690).
+- The search (Ctrl K) finds every page of the administration. AI assistant, mirror, colours and pictures were missing (#761).
+- The demo company brings knowledge about three of its systems: the invented wiki of the ERP's vendor and the list of its 300 tables, a manual of the MES as PDF and training slides of the CRM. It needs no second container. An install that has loaded the demo before gets nothing of it by the upgrade (#668).
 
 ### Fixed
 
+- Two messages gave the wrong advice: an unreadable file no longer blames a long text (C4V-SYN-006), and a dimension table of sites or legal entities is told which column it lacks (C4V-SRC-012) (#739).
+- A text pasted into the search (Ctrl K) highlighted no entry, so Enter did nothing (#739).
+- The restore commands in the backup guide ended without a word when the path of the backup ended with a slash. They work now, and with an incomplete backup they name what is missing (#669).
+- VS Code extension: the preview could ask a language server that had just been stopped (#669).
+- The guides were read page by page in English and German and compared with the app. Among other things German pages name eleven labels as the app shows them, and the upgrade and restore guides name steps that were missing. The public documentation says at its top that it describes the version in development; the help in your install fits your version (#669, #635).
+- In a repository that was just adopted or restored, a document in a proposal could have another state in the list than on its page until the server had given it a record. All places now say what the page says (#635).
+- The Word import also points to an open proposal for a document when that proposal was made in the editor (#635).
+- The status history of a process follows a file that was moved when its path has a space in it (#635).
+- A kept draft of a new document whose department somebody may no longer write for says so, and another one can be chosen. Until now „Save“ was off without a reason (#635).
+- A Word file that is brought in no longer reports losses that lie in a table of contents, a deleted or a hidden row one by one: these places are left out as a whole and reported once. The text itself is the same (#635).
+- An upload of nothing but documents whose names differ only in letter case from files that are there is refused at once, with the list of those files. Before, the check showed an empty preview that could not be saved (#635).
+- The list of affected documents follows renames as the comparison does, also when a key was given up and taken by another element in between (#635).
 - Word import: bold text right behind an emoji showed its asterisks when it began with a quotation mark (#662).
 
 ### Security
 
-- **One more connection can leave your network, and only if you want it:** with `C4V_KNOWLEDGE_HOSTS` set, the second container reads the named hosts over https, never private addresses. The server itself makes no new connection. The security overview
-  says what goes out, and the guide has a firewall rule that keeps the container out of your company network ([Security](docs/operate/security.md)) (#659, #662).
+- **What can leave your network is one connection more, and only if you want it:** with `C4V_KNOWLEDGE_HOSTS` set, the second container reads the named hosts over https and refuses private addresses. Behind a proxy of your company (`C4V_KNOWLEDGE_PROXY`) it cannot see these; the proxy has to refuse them. The server itself makes no new connection. The security
+  overview says what goes out, and the guide has a firewall rule that keeps the container out of your company network ([Security](docs/operate/security.md)) (#659, #662).
+- **A user name or a password in the address of a link no longer comes in with a Word file.** The link stays without them, and where it shows its own address, the password goes there as well. The import says so. Files for a knowledge source, PowerPoint and PDF included, are read in the same way. Two limits: a password in an address that is written as plain text and is no link comes in, as does one that can be read in a picture; and texts that were brought in before are not changed. Look for passwords there yourself (#635, #669).
 - `C4V_TRUST_PROXY` should name your reverse proxy only. With the second container on, a wide range that covers its network would let it invent addresses of clients (#659).
 
 ## [0.6.2] - 2026-12-28
