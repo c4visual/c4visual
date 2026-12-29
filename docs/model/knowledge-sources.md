@@ -99,7 +99,7 @@ That entry stays until somebody acts or an update succeeds.
 PDF, PowerPoint (`.pptx`), Word (`.docx`) or a zip file with HTML or Markdown pages, for example a saved wiki. How many and how large they may be stands in [Limits and disk space](../operate/customization.md#knowledge-sources).
 
 ::: danger What nobody may read has to be out of the file before
-**Never rely on C4visual to black something out.** It does not find every covered place. Only in PDF and PowerPoint does it leave out text below a bar, and there only as far as it can tell: coloured bars on a scanned page, and names that were blurred or pixelated, can still come out as text.
+**Never rely on C4visual to black something out.** It does not find every covered place. Only in PDF and PowerPoint does it leave out text below a bar, and there only as far as it can tell: on a scanned page a name can still come out as text, for example when it is blurred only a little or pixelated finely, or when the bar is too short.
 **From PowerPoint a text comes along as a whole when the bar covers only a part of its box, or when a picture lies over it.** The page says so then, but the name is there. **From Word everything below a bar or a picture comes along,** without a mark. And of a cropped picture the part that was cut off comes along, too.
 Remove such places in the file itself before, with a program that really deletes them and does not just cover them. Check it: if the place can still be selected, copied or found by the search in the new file, it is still there.
 :::

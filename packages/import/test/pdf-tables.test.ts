@@ -305,3 +305,42 @@ test("a list of faults whose remedies leave holes stays in its lines, and the pa
   expect(lines).toHaveLength(15);
   expect(lines.flatMap((one, at) => (one.length > 60 ? [at] : []))).toEqual([0, 1, 6, 9, 10, 12]);
 });
+
+test("a table wider than the page, or open at its sides, never loses a column to a sentence behind it", async () => {
+  const cells = (y: number, ...texts: readonly string[]) =>
+    row(y, ...texts.map((text, at) => [18 + 60 * at, text] as const));
+  const texts =
+    head(182, [18, "Code"], [78, "Ort"], [138, "Wert"]) +
+    cells(162, "E1", "Halle", "5 bar") +
+    cells(142, "E2", "Lager", "7 bar");
+  const levels = (from: number, to: number) =>
+    [196, 176, 156, 136].map((y) => `${from} ${y} m ${to} ${y} l S `).join("");
+  const uprights = (...xs: readonly number[]) => xs.map((x) => `${x} 136 m ${x} 196 l S `).join("");
+  // Its last line is cut off with the edge of the page, or was never drawn.
+  for (const lines of [
+    levels(12, 260) + uprights(12, 72, 132),
+    levels(12, 192) + uprights(12, 72, 132),
+  ]) {
+    const page = await only(lines + texts);
+    expect(page.lost).toEqual({ "table-printed": 1 });
+    expect(gaps(page.text)).toContain("Code … Ort … Wert\nE1 … Halle … 5 bar\nE2 … Lager … 7 bar");
+  }
+  // Lines that are drawn a little too long lead nowhere.
+  const long = await only(levels(12, 196) + uprights(12, 72, 132, 192) + texts);
+  expect(long).toMatchObject({ lost: {} });
+  expect(long.text).toContain("| E1 | Halle | 5 bar |");
+});
+
+test("a word with a hyphen of its own below another one is no end of it", async () => {
+  const lines = box([196, 176, 146], [12, 90, 180]);
+  const cell = (first: string, second: string) =>
+    only(
+      lines +
+        head(182, [18, "Taste"], [96, "Wert"]) +
+        row(164, [18, first], [96, "1"]) +
+        row(154, [18, second]),
+    );
+  const both = await cell("ein-", "aus-");
+  expect(both.text).not.toContain("einaus");
+  expect(both.lost).toEqual({ "table-printed": 1 });
+});

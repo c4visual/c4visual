@@ -148,6 +148,9 @@ export function asPrinted(lines: readonly (readonly Reach[])[]): string[] {
 /** Words behind which a hyphen stands for the rest of a word: "Ein- und Ausgang". */
 const LEFT_OPEN = /^(?:und|oder|bzw|sowie|bis|and|or|to)\b/;
 
+/** "ein-" above "aus-" are two, however they are meant: the second one is no end of a word. */
+export const OWN_HYPHEN = /^\S+[-\u2010](?:\s|$)/u;
+
 /** Joins two lines of a text: a word cut at the end of a line becomes whole again, a hyphen that belongs to a name stays. */
 export function joinLines(before: string, after: string): string {
   if (before === "" || after === "") return before + after;
@@ -158,7 +161,8 @@ export function joinLines(before: string, after: string): string {
     if (before.endsWith("-") && /[\d_\\/@]|\.\p{L}/u.test(name)) return before + after;
     // "MES-" + "305" is a code; "Auf-" + "trag" is a word.
     if (/^[\d\p{Lu}]/u.test(after)) return before + after;
-    if (/\p{Ll}.$/u.test(before) && /^\p{Ll}/u.test(after)) return before.slice(0, -1) + after;
+    if (/\p{Ll}.$/u.test(before) && /^\p{Ll}/u.test(after) && !OWN_HYPHEN.test(after))
+      return before.slice(0, -1) + after;
   }
   return `${before} ${after}`;
 }

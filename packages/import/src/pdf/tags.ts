@@ -514,9 +514,11 @@ function tableOf(
     // A page that goes on with a table begins with a row like any other.
     const own = runsOf(top.flatMap(({ pieces }) => pieces));
     const others = runsOf(filled.slice(1).flatMap((row) => row.flatMap(({ pieces }) => pieces)));
+    // Above empty rows it is one; alone on a page it is the last of a table that began before.
+    const isHead = isProven(own, others) || (others.length === 0 && rows.length > 1);
     const head =
       headAbove(top, spans, decoration) ??
-      (isProven(own, others) ? undefined : Array.from({ length: width }, () => ""));
+      (isHead ? undefined : Array.from({ length: width }, () => ""));
     if (head !== undefined) {
       table.unshift(head);
       sources.unshift([]);

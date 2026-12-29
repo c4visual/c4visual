@@ -373,6 +373,20 @@ test("a table that goes on from the page before keeps its head, which the file c
   }
 });
 
+test("one row alone on the last page of a table is no head", async () => {
+  const row = (...marks: readonly number[]): Tag => [
+    "TR",
+    ...marks.map((mark): Tag => ["TD", mark]),
+  ];
+  const alone = [
+    ["KST-9", 20, 178],
+    ["melden", 90, 178],
+  ] as const;
+  expect(await textWith(["Table", row(0, 1)], alone)).toBe(
+    "|  |  |\n| --- | --- |\n| KST-9 | melden |",
+  );
+});
+
 test("a table inside a cell comes row by row, and is counted", async () => {
   const inner: Tag = ["Table", ["TR", ["TD", 3], ["TD", 4]], ["TR", ["TD", 5], ["TD", 6]]];
   const { pages } = await readAll(

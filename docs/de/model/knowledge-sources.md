@@ -97,7 +97,7 @@ die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder 
 PDF, PowerPoint (`.pptx`), Word (`.docx`) oder eine Zip-Datei mit HTML- oder Markdown-Seiten, zum Beispiel ein gespeichertes Wiki. Wie viele und wie groß sie sein dürfen, steht unter [Grenzen und Speicherplatz](../operate/customization.md#wissensquellen).
 
 ::: danger Was niemand lesen darf, muss vorher aus der Datei heraus
-**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Es findet nicht jede verdeckte Stelle. Nur in PDF und PowerPoint lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Farbige Balken auf einer gescannten Seite und unscharf oder grob gerastert gemachte Namen können trotzdem als Text herauskommen.
+**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Es findet nicht jede verdeckte Stelle. Nur in PDF und PowerPoint lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Auf einer gescannten Seite kann ein Name trotzdem als Text herauskommen, zum Beispiel wenn er nur leicht unscharf oder fein gerastert ist oder der Balken zu kurz.
 **Aus PowerPoint kommt ein Text ganz mit, wenn der Balken nur einen Teil seines Kastens verdeckt oder ein Bild darüber liegt.** Die Seite sagt es dann, aber der Name steht da. **Aus Word kommt alles mit, was unter einem Balken oder Bild liegt,** ohne Hinweis. Und von einem zugeschnittenen Bild kommt auch der abgeschnittene Teil.
 Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das sie wirklich löscht und nicht nur überdeckt. Prüfen Sie es: Lässt sich die Stelle in der neuen Datei noch markieren, kopieren oder über die Suche finden, ist sie noch da.
 :::
