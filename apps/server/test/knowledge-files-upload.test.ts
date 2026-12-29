@@ -583,3 +583,29 @@ test("a file that stays can still be left out, and taking one away needs no new 
   await w.open([], w.expert, { stay: ["b.pdf"] });
   expect((await w.list()).open?.files).toMatchObject([{ name: "b.pdf", status: "kept" }]);
 });
+
+test("a correction keeps to the limit of all texts: over it nothing of it is kept, and one that adds nothing goes through", async () => {
+  // A page has six bytes.
+  const w = await world({ textBytes: 8 });
+  const texts = async () =>
+    (
+      await w.server.db.execute(sql`
+        select text_bytes::int as counted, (select sum(bytes)::int from knowledge_pages) as there
+        from knowledge_totals`)
+    ).rows;
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  // No other state has these pages, so they are written in place of the old ones.
+  expect((await w.change("a.pdf", { version: "1" })).status).toBe(200);
+  expect(await texts()).toEqual([{ counted: 6, there: 6 }]);
+  expect((await w.use(w.id)).status).toBe(200);
+  // The state in use keeps its own from now on, so there would be twelve bytes.
+  expect((await w.open([], w.expert, { stay: ["a.pdf"] })).status).toBe(201);
+  const refused = await w.change("a.pdf", { version: "2", title: "Neu" });
+  expect([refused.status, refused.json.code]).toEqual([409, "knowledge_texts_full"]);
+  expect(await texts()).toEqual([{ counted: 6, there: 6 }]);
+  expect(await w.named("a.pdf")).toMatchObject({ version: "1", title: "a", status: "kept" });
+  // Without a change of what stands on its pages there is nothing to write.
+  expect((await w.change("a.pdf", {})).status).toBe(200);
+  expect((await w.use(w.id)).status).toBe(200);
+});

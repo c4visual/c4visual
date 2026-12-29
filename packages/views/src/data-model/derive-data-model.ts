@@ -74,7 +74,7 @@ export function deriveDataModel(
   diagnostics: readonly Diagnostic[],
 ): ViewGraph {
   const focus = focusRecord(model, request);
-  const view = new DataModel(model, AUDIENCE_PRESETS[request.audience]);
+  const view = new DataModel(model, AUDIENCE_PRESETS[request.audience], request.measures !== false);
   if (focus === undefined) view.overview();
   else view.star(focus);
   const graph = view.build(diagnostics);
@@ -112,6 +112,7 @@ class DataModel {
   constructor(
     private readonly model: CompanyModel,
     private readonly preset: AudiencePreset,
+    private readonly withMeasures: boolean,
   ) {
     this.facts = new Map(semanticModel(model).facts.map((fact) => [fact.fact, fact]));
   }
@@ -152,7 +153,7 @@ class DataModel {
     this.addRecord(focus, undefined, "focus");
     const fact = this.facts.get(focus);
     // Its KPIs stand inside the record's card.
-    for (const measure of fact?.measures ?? []) {
+    for (const measure of this.withMeasures ? (fact?.measures ?? []) : []) {
       if (this.model.elements[measure] === undefined || this.graph.hasNode(measure)) continue;
       this.graph.addNode({ ...this.nodeOf(measure), parent: focus });
     }

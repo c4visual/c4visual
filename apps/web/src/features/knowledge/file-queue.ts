@@ -16,8 +16,8 @@ export interface FileQueueApi {
   isLost(place: string, file: Blob): Promise<boolean>;
 }
 
-/** Why the next file waits, though it is here. */
-export type FileWait = "busy" | "no-container";
+/** Why the next file waits, though it is here. `offline`: the server does not say how far it is; it is asked again. */
+export type FileWait = "busy" | "no-container" | "offline";
 /** Why a file was not even sent. */
 export type FileProblem = "too-large" | "proxy" | "other" | "lost";
 
@@ -28,10 +28,14 @@ export interface QueueState {
   readonly sending: string | null;
   readonly wait: FileWait | null;
   readonly problems: ReadonlyMap<string, FileProblem>;
+  /** The server did not answer for long: nothing goes on before a person says so ({@link FileQueue.goOn}). */
+  readonly stuck: boolean;
 }
 
 const TRIES = 3;
 export const QUEUE_PAUSE = { reading: 1500, busy: 5000, "no-container": 10_000 } as const;
+/** Before the list of files is asked for again when it did not come; after the last one the queue is stuck. */
+export const LIST_PAUSES: readonly number[] = [2000, 5000, 15_000, 30_000];
 
 type Choice = Pick<PlaceKnowledgeFileRequest, "pictures" | "copyConfirmed">;
 
@@ -47,6 +51,7 @@ export const NO_QUEUE: QueueState = {
   sending: null,
   wait: null,
   problems: new Map(),
+  stuck: false,
 };
 
 export class FileQueue {
@@ -58,6 +63,8 @@ export class FileQueue {
   private readonly entries = new Map<string, Entry>();
   private running = false;
   private stopped = false;
+  /** The prepared state the files are for. */
+  private prepared: string | undefined;
   state: QueueState = NO_QUEUE;
 
   constructor(
@@ -95,10 +102,21 @@ export class FileQueue {
     void this.run();
   }
 
+  /** Goes on after the server did not answer for long. */
+  goOn(): void {
+    void this.run();
+  }
+
   /** Nothing more is sent: the state was used or refused. */
   stop(): void {
     this.stopped = true;
+    this.letGo();
+  }
+
+  /** The files are nobody's any more. */
+  private letGo(): void {
     this.entries.clear();
+    this.prepared = undefined;
     this.set({ ...NO_QUEUE });
   }
 
@@ -110,10 +128,16 @@ export class FileQueue {
   private async run(): Promise<void> {
     if (this.running || this.stopped) return;
     this.running = true;
+    if (this.state.stuck) this.set({ stuck: false });
     try {
       while (!this.stopped) {
-        const { open } = await this.api.list(this.source);
-        if (open === null) return this.stop();
+        const list = await this.list();
+        if (list === undefined || this.stopped) return;
+        const { open } = list;
+        // Used or refused elsewhere, perhaps while nobody answered: files of the same name in another state are not these.
+        if (open === null || (this.prepared !== undefined && open.state !== this.prepared))
+          return this.letGo();
+        this.prepared = open.state;
         if (open.files.some(({ status }) => status === "reading")) {
           await this.pause(QUEUE_PAUSE.reading);
           continue;
@@ -122,13 +146,30 @@ export class FileQueue {
         if (next === undefined) return;
         await this.send(next);
       }
-    } catch {
-      // The list did not load: what is here stays, and the next choice goes on.
-      if (this.state.sending !== null || this.state.wait !== null)
-        this.set({ sending: null, wait: null });
     } finally {
       this.running = false;
     }
+  }
+
+  /** How far the files are. Asked for a few times when no answer comes; then the queue is stuck, and that is said. */
+  private async list(): Promise<KnowledgeFilesResponse | undefined> {
+    for (let failed = 0; !this.stopped; failed++) {
+      try {
+        const list = await this.api.list(this.source);
+        if (this.state.wait === "offline") this.set({ wait: null });
+        return list;
+      } catch (error) {
+        const pause = mayPass(error) ? LIST_PAUSES[failed] : undefined;
+        if (this.stopped) return undefined;
+        if (pause === undefined) {
+          this.set({ wait: null, stuck: true });
+          return undefined;
+        }
+        this.set({ wait: "offline" });
+        await this.pause(pause);
+      }
+    }
+    return undefined;
   }
 
   private isNext({ name, status, reason }: KnowledgeFile): boolean {
@@ -166,7 +207,14 @@ export class FileQueue {
   }
 }
 
-function waitOf(error: unknown): FileWait | undefined {
+/** Whether it may be better in a moment: no answer, or the server is in trouble. What it refuses (the session has ended, the source is gone) stays so. */
+const mayPass = (error: unknown): boolean =>
+  !(error instanceof ApiRequestError) ||
+  error.status < 400 ||
+  error.status >= 500 ||
+  error.status === 429;
+
+function waitOf(error: unknown): Exclude<FileWait, "offline"> | undefined {
   if (!(error instanceof ApiRequestError)) return undefined;
   if (error.code === "knowledge_busy") return "busy";
   return error.code === "knowledge_no_container" ? "no-container" : undefined;

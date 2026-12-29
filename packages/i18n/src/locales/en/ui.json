@@ -4432,9 +4432,12 @@
       "empty": "This version describes no transaction data with fields yet.",
       "fileName": "Bus matrix",
       "hint": "Click a record: its star · Click master data or a KPI: details",
+      "hintWithoutKpis": "Click a record: its star · Click master data: details",
       "show": "Show in the data model",
       "starSubtitle": "The record with its KPIs, around it its master data with their roles, its header and its lines",
+      "starSubtitleWithoutKpis": "The record, around it its master data with their roles, its header and its lines",
       "subtitle": "Which master data, sites, legal entities and dates the transaction data reaches, and how far the KPIs are linked to data",
+      "subtitleWithoutKpis": "Which master data, sites, legal entities and dates the transaction data reaches",
       "title": "Data model",
       "viaHeader": "through the header {{header}}",
       "views": {
@@ -5803,6 +5806,7 @@
         "noMeasures": "no KPI"
       },
       "subtitle": "What one record is, where it is created, which fields it has and which KPIs read it",
+      "subtitleWithoutKpis": "What one record is, where it is created and which fields it has",
       "title": "Transaction data",
       "withFields_one": "{{count}} with fields",
       "withFields_other": "{{count}} with fields"
@@ -6173,6 +6177,7 @@
     },
     "palette": {
       "hint": "Systems, interfaces, master data and capabilities from Excel or CSV",
+      "hintWithoutCapabilities": "Systems, interfaces and master data from Excel or CSV",
       "label": "Import from spreadsheet"
     },
     "sheet": {
@@ -7069,11 +7074,13 @@
       "emptyFile": "One of the files is empty.",
       "error": {
         "change": "The change was not saved. Perhaps a file is being read right now. Please try again.",
+        "full": "The change was not saved: with it the texts of all knowledge sources together would be over the limit. Until the new state is in use, the changed pages exist twice. It helps to delete a source nobody needs.",
         "open": "A new state is already prepared for this source. Please decide on that one first.",
         "other": "That did not work. Please try again."
       },
       "fallingAway_one": "{{number}} file in use now falls away:",
       "fallingAway_other": "{{number}} files in use now fall away:",
+      "goOn": "Go on sending",
       "help": "For example the vendor’s manuals, training slides or a wiki saved as a zip file. Each file is read on its own, and you see for each what is missing.",
       "leaveOut": "Leave out",
       "leaveOutNamed": "Leave out “{{name}}”",
@@ -7144,6 +7151,7 @@
       "stayHelp": "They are taken over as they are and need not be sent again. Without a tick they fall away. A new file of the same name replaces the old one.",
       "stayReplaced": "is replaced by the new file",
       "stayRestricted": "The PDF says: copying not allowed. If the file stays, you confirm that a licence or a contract allows copying all the same.",
+      "stuck": "How far the files are could not be loaded, so nothing is being sent right now. This page still has your files: please do not close it.",
       "tables_one": "{{number}} table",
       "tables_other": "{{number}} tables",
       "textless_one": "{{number}} of {{all}} pages is a picture without text",
@@ -7159,7 +7167,8 @@
       "versionField": "Version",
       "wait": {
         "busy": "Another file is being read right now, perhaps somebody else's. Yours comes next.",
-        "no-container": "The knowledge container is not connected right now. It goes on as soon as it is back."
+        "no-container": "The knowledge container is not connected right now. It goes on as soon as it is back.",
+        "offline": "The server does not answer right now. It is tried again in a moment."
       },
       "withPictures": "Read pictures, too",
       "withoutPictures": "Read again without pictures",
@@ -10542,6 +10551,7 @@
     "page": {
       "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
       "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources that have no system any more or need an update",
+      "subtitleWithoutKnowledge": "Documents about systems and of departments without a key user, and document proposals whose conflict you resolve",
       "version": "Nothing is approved in this version. Open main or a scenario."
     },
     "question": {

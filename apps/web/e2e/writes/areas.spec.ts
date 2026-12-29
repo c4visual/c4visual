@@ -1,22 +1,25 @@
 // Administration · Funktionen (ADR-0055, #751): an admin switches areas off and on again; menu, old links and the pages of others follow, and nothing is lost.
 
 import { SWITCHABLE_AREAS } from "@c4visual/api-contract";
+import type { Page } from "@playwright/test";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
 
-const title = (area: "processComments" | "valueStreams") =>
+const title = (area: (typeof SWITCHABLE_AREAS)[number]) =>
   t("areas.off.title", { area: t(`areas.names.${area}`) });
 
-test.afterEach(async ({ page, baseURL }) => {
-  // The specs after this one need every area.
-  for (const area of ["processComments", "valueStreams"]) {
+async function switchAll(page: Page, baseURL: string | undefined, on: boolean) {
+  for (const area of SWITCHABLE_AREAS) {
     const answer = await page.request.put(`/api/v1/admin/areas/${area}`, {
-      data: { on: true },
+      data: { on },
       headers: { origin: new URL(baseURL as string).origin },
     });
     expect(answer.ok()).toBe(true);
   }
-});
+}
+
+// The specs after this one need every area.
+test.afterEach(({ page, baseURL }) => switchAll(page, baseURL, true));
 
 test("an admin switches areas off and on again", async ({ page }) => {
   const toggle = (area: "processComments" | "valueStreams") =>
@@ -59,6 +62,48 @@ test("an admin switches areas off and on again", async ({ page }) => {
   );
   await page.goto("/r/main/process");
   await expect(page.locator("[data-maturity-badge]")).toBeVisible();
+});
+
+test("with every area off the others stand, and on again all is back", async ({
+  page,
+  baseURL,
+}) => {
+  const heading = page.getByRole("heading", { level: 1 });
+  const menu = page.getByRole("navigation", { name: t("shell.nav.label") });
+  const own = { kpis: "/r/main/kpis", capabilities: "/r/main/capabilities" } as const;
+  await switchAll(page, baseURL, false);
+
+  await page.goto("/admin/areas");
+  await expect(page.getByRole("switch", { checked: false })).toHaveCount(SWITCHABLE_AREAS.length);
+  for (const path of [
+    ...["landscape", "my-area", "process", "process/o2c", "instructions", "e"],
+    ...["masterdata/data-ownership", "masterdata/data-model", "masterdata/transaction-data"],
+    ...[
+      "e/element:erp",
+      "e/interfaces",
+      "e/data-sources",
+      "diagnostics",
+      "review",
+      "review/waiting",
+    ],
+  ]) {
+    await page.goto(`/r/main/${path}`);
+    await expect(heading, path).toBeVisible();
+    for (const area of SWITCHABLE_AREAS) await expect(heading, path).not.toHaveText(title(area));
+  }
+  for (const area of ["kpis", "capabilities"] as const) {
+    await expect(menu.getByRole("link", { name: t(`nav.${area}`) })).toHaveCount(0);
+    await page.goto(own[area]);
+    await expect(heading).toHaveText(title(area));
+  }
+
+  await switchAll(page, baseURL, true);
+  for (const area of ["kpis", "capabilities"] as const) {
+    await page.goto(own[area]);
+    await expect(heading).toBeVisible();
+    await expect(heading).not.toHaveText(title(area));
+    await expect(menu.getByRole("link", { name: t(`nav.${area}`) })).toBeVisible();
+  }
 });
 
 test("the page fits a phone, and every switch can be reached with the keyboard", async ({

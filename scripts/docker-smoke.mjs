@@ -1719,7 +1719,7 @@ async function fillRelease(publicUrl) {
   // The first search makes the index, which the old version would else make 10 seconds after a start.
   if (document !== null) await findsDocument(cookie, "documents");
   const help = await sayWhereHelpIs(cookie);
-  const areasOff = await switchAreaOff(cookie);
+  const areasOff = await switchAreasOff(cookie);
   await readMailEvents(proposals.open.number);
   // Last, so that no restart of the old version finishes it.
   const pending = await submitHalfway(cookie, interview.process);
@@ -1791,27 +1791,42 @@ async function settledTables(startedAt, documents) {
   throw new Error("check failed: the work of the first start ends within a minute");
 }
 
-/** An admin switches an area off (ADR-0055); `null` from a release before 0.6.3, which has no such route. */
-async function switchAreaOff(cookie) {
-  const path = "/api/v1/admin/areas/processComments";
-  const switched = await request("PUT", path, { cookie, body: { on: false } });
-  if (switched.status === 404) return null;
-  check(switched.status === 204, "an admin switches an area of the app off");
-  return ["processComments"];
+/**
+ * Two of the areas an admin can switch off (ADR-0055): of one the server only passes on that it is off, with the other its own
+ * lists change. `null` from a release without the page.
+ */
+async function switchAreasOff(cookie) {
+  const areas = ["processComments", "knowledge"];
+  for (const area of areas) {
+    const path = `/api/v1/admin/areas/${area}`;
+    const switched = await request("PUT", path, { cookie, body: { on: false } });
+    if (switched.status === 404) return null;
+    check(switched.status === 204, `an admin switches an area of the app off (${area})`);
+  }
+  return areas;
 }
 
 /** The upgrade hides nothing and shows nothing again: what is off is what an admin switched off before. */
 async function checkAreas(cookie, before) {
   const areasOff = async () => (await request("GET", "/api/v1/session", { cookie })).json.areasOff;
+  // The prepared state of the seeded source waits for an Expert.
+  const listsSources = async () => {
+    const waiting = await request("GET", "/api/v1/refs/main/waiting?for=experts", { cookie });
+    check(waiting.status === 200, "upgrade: what waits for the Experts is listed");
+    return waiting.json.entries.some(({ kind }) => kind === "update");
+  };
   check(
     isDeepStrictEqual(await areasOff(), before ?? undefined),
-    `upgrade: ${before === null ? "every area of the app is on" : "the area that was off is off, and no other"}`,
+    `upgrade: ${before === null ? "every area of the app is on" : "the areas that were off are off, and no other"}`,
   );
-  if (before !== null) return;
-  check(
-    isDeepStrictEqual(await switchAreaOff(cookie), await areasOff()),
-    "upgrade: an area that is switched off reaches the app",
-  );
+  if (before === null) {
+    check(await listsSources(), "upgrade: a knowledge source waits for a decision");
+    check(
+      isDeepStrictEqual(await switchAreasOff(cookie), await areasOff()),
+      "upgrade: areas that are switched off reach the app",
+    );
+  }
+  check(!(await listsSources()), "upgrade: while knowledge is off, none of its sources waits");
 }
 
 /** „Wo gibt es Hilfe?“ (ADR-0052); `null` from a release before 0.6.1, which has no such route. */

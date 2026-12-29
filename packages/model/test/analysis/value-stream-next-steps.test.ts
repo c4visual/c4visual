@@ -298,6 +298,10 @@ test("what a reader has reported counts also where nobody judges the instruction
       ),
     ).toBe(false);
     expect(steps(built, { documents, reports })).toEqual([["reportOpen", "a"]]);
+    // Nobody knows whether something was reported: not the same as nothing.
+    expect(checksOf(built, "a", { documents, reports: undefined as never })?.at(-1)).toBe("?");
+    expect(next(built, { documents, reports: undefined as never }).unknown).toBe(true);
+    expect(checksOf(built, "a", { documents, reports: new Map() })?.at(-1)).toBe("/");
   }
 });
 

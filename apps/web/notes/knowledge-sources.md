@@ -31,6 +31,8 @@
   (`beforeunload` asks). It holds the `File` objects, which nobody else has, so everything that sends a file again first asks whether this page still has it, and else lets the person choose it. It asks the server for the state of the files between two of them and
   never believes its own memory. The list of sources and that of the files are loaded apart; `useSameAge` loads the older one again, and „Neuen Stand verwenden“ waits until both speak of the same moment.
   Files in use (`inUse`) are ticked to stay (`stay` in the request); one that is chosen anew loses its tick by its name. When nothing is chosen and all stay, there is nothing to do and the dialog says so. The answers are those of the source, so new ones hold for the files that stay, too: when they differ from those these were confirmed with, the question before using the state names the old ones (`AnswersChange`).
+- **When the list of files does not come,** the queue asks again after `LIST_PAUSES` and is then `stuck`: the page says so and a click goes on (`goOn`). What the server refuses is not asked for again. The queue knows the prepared state its files are for (`prepared`):
+  another one that has files of the same name never gets them.
 - **A failed reload keeps the list** and the dialog somebody is writing in.
 - Tests: `test/knowledge-sources.test.tsx`, `test/knowledge-site.test.tsx`, `test/knowledge-dictionary.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
 

@@ -1,6 +1,6 @@
 import type { KnowledgeFile, KnowledgeFilesResponse } from "@c4visual/api-contract";
 import { expect, test, vi } from "vitest";
-import { FileQueue, type FileQueueApi } from "../src/features/knowledge/file-queue";
+import { FileQueue, type FileQueueApi, LIST_PAUSES } from "../src/features/knowledge/file-queue";
 import { ApiRequestError } from "../src/lib/api";
 
 const blob = (name: string) => Object.assign(new Blob(["x"]), { name });
@@ -103,4 +103,79 @@ test("a file that must not be copied goes again only when somebody says so", asy
   await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
   // And only once.
   expect(log).toHaveLength(2);
+});
+
+/** Lets the list of files fail so many times, with this error. */
+const failing = (api: FileQueueApi, times: number, error: Error) => {
+  const list = vi.spyOn(api, "list");
+  for (let count = 0; count < times; count++) list.mockRejectedValueOnce(error);
+  return list;
+};
+
+test("while the server does not say how far the files are, it is asked again with longer pauses", async () => {
+  const { api, log } = server(["a.pdf"]);
+  failing(api, 3, new Error("offline"));
+  const seen: unknown[] = [];
+  const one = new FileQueue(
+    "s",
+    api,
+    () => seen.push(one.state.wait),
+    async (ms) => {
+      waits.push(ms);
+    },
+  );
+  waits.length = 0;
+  one.add([blob("a.pdf")]);
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf"]));
+  expect(waits).toEqual(LIST_PAUSES.slice(0, 3));
+  expect(seen).toContain("offline");
+  expect(one.state).toMatchObject({ wait: null, stuck: false });
+});
+
+test("after that it says that it is stuck, keeps the files and goes on when somebody says so", async () => {
+  const { api, log } = server(["a.pdf", "b.pdf"]);
+  const list = failing(
+    api,
+    LIST_PAUSES.length + 1,
+    new ApiRequestError("service_unavailable", 503, "x"),
+  );
+  const one = queue(api);
+  one.add([blob("a.pdf"), blob("b.pdf")]);
+  await vi.waitFor(() => expect(one.state.stuck).toBe(true));
+  expect(list).toHaveBeenCalledTimes(LIST_PAUSES.length + 1);
+  expect([log, one.state.wait, [...one.state.here]]).toEqual([[], null, ["a.pdf", "b.pdf"]]);
+  one.goOn();
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf", "b.pdf"]));
+  expect(one.state.stuck).toBe(false);
+});
+
+test("what the server refuses is not asked for again by itself", async () => {
+  const { api } = server(["a.pdf"]);
+  const list = failing(api, 1, new ApiRequestError("forbidden", 403, "x"));
+  const one = queue(api);
+  one.add([blob("a.pdf")]);
+  await vi.waitFor(() => expect(one.state.stuck).toBe(true));
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(waits).toEqual([]);
+});
+
+test("files never go into another prepared state that has some of the same name", async () => {
+  const { api, log } = server(["a.pdf", "b.pdf"]);
+  const plain = api.list;
+  let state = "one";
+  vi.spyOn(api, "list").mockImplementation(async (source) => {
+    const { open, ...rest } = await plain(source);
+    return { ...rest, open: open && { ...open, state } };
+  });
+  const one = queue(api);
+  one.add([blob("a.pdf")]);
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf"]));
+  // Somebody refused it in another window and brought new files in.
+  state = "two";
+  one.add([blob("b.pdf")]);
+  await vi.waitFor(() => expect(one.state.here.size).toBe(0));
+  expect(log).toEqual(["a.pdf"]);
+  // Chosen for that one, they go.
+  one.add([blob("b.pdf")]);
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf", "b.pdf"]));
 });

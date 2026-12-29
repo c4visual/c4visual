@@ -331,6 +331,14 @@ describe("with other companies", () => {
     return { result: await compile(files), files, commit: "4".repeat(40) };
   };
 
+  test("reports that could not be loaded leave a process unknown, also without an instruction to judge", async () => {
+    const workspace = await company(process("a", "Anfragen", "angebot"), 'stage angebot "Angebot"');
+    const element = await section(await open({ workspace, reports: "fails" }));
+    expect(element.querySelector("[data-next-steps-met]")).toBeNull();
+    expect(element.querySelector('[data-check="unknown"]')).not.toBeNull();
+    expect(within(element).getByRole("button", { name: "Noch einmal laden" })).toBeTruthy();
+  });
+
   test("every check met: one sentence with what comes after, and a way to the test cases", async () => {
     const workspace = await company(process("a", "Anfragen", "angebot"), 'stage angebot "Angebot"');
     const element = await section(await open({ workspace }));

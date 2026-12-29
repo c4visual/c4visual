@@ -21,7 +21,10 @@ export type Area = z.infer<typeof Area>;
 /** The areas with a switch: those of which everything can be hidden in the app. The page does not name the others, and they are on. */
 export const SWITCHABLE_AREAS = [
   "valueStreams",
+  "kpis",
+  "capabilities",
   "processComments",
+  "knowledge",
 ] as const satisfies readonly Area[];
 
 /** What there is of an area, for whoever is about to switch it off: on `main`, or in the database. */

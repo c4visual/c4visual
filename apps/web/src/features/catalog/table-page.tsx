@@ -48,6 +48,7 @@ import { Fragment, type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { ELEMENT_CARD, ElementRail, ElementRow } from "../element/element-rail";
@@ -88,6 +89,7 @@ export function TablePage(props: { readonly currentRef: string; readonly tableKe
   // Management reads the table and its columns in business words.
   const business = audience === "management";
   const { currentRef } = props;
+  const kpis = useAreas(currentRef).isOn("kpis");
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
   const diagnostics = compiled.data?.diagnostics;
@@ -104,7 +106,7 @@ export function TablePage(props: { readonly currentRef: string; readonly tableKe
   }, [model, diagnostics, props.tableKey]);
   // „Herkunft als Diagramm“: the lineage of the first KPI the table feeds.
   const lineageFocus =
-    view === undefined ? undefined : tableMeasures(view.semantic, view.table.key)[0];
+    view === undefined || !kpis ? undefined : tableMeasures(view.semantic, view.table.key)[0];
   const side = view?.row.side ?? "source";
   const kind = pt(`explore.dataSources.page.kind.${side}`);
   const facts: string[] = [];
@@ -256,6 +258,7 @@ function TableDetails(props: {
   const t = usePlainT();
   const { locale } = useLocale();
   const { view, model, currentRef, technical, business } = props;
+  const kpis = useAreas(currentRef).isOn("kpis");
   const { row, table, sources } = view;
   const label = (name: string) => t(`explore.dataSources.page.fact.${name}`);
   const systems = useMemo(
@@ -442,7 +445,7 @@ function TableDetails(props: {
             <span className="font-mono text-xs">{row.dbt}</span>
           </Fact>
         )}
-        {measures.length > 0 && (
+        {kpis && measures.length > 0 && (
           <Fact name="measures" label={label("measures")} t={t}>
             <KpiLinks model={model} currentRef={currentRef} elements={measures} />
           </Fact>

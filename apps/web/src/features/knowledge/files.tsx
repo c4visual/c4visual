@@ -254,7 +254,7 @@ export function PreparedFiles(props: {
   const id = useId();
   const { source, open } = props;
   const queue = useFileQueue(source);
-  const { here, sending, wait } = queue.state;
+  const { here, sending, wait, stuck } = queue.state;
   const number = new Intl.NumberFormat(locale);
   const { files } = open;
   const missing = files.filter(
@@ -284,6 +284,14 @@ export function PreparedFiles(props: {
           : t("knowledge.files.done", { count: files.length, number: number.format(files.length) })}
         {wait !== null && ` ${t(`knowledge.files.wait.${wait}`)}`}
       </p>
+      {stuck && (
+        <DialogNote role="alert">
+          {t("knowledge.files.stuck")}
+          <Button className="mt-2 block min-h-9" onClick={queue.goOn}>
+            {t("knowledge.files.goOn")}
+          </Button>
+        </DialogNote>
+      )}
       {missing.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-more`} className="font-medium">
@@ -646,7 +654,14 @@ function CorrectDialog(props: {
             />
           </Field>
           {change.isError && (
-            <DialogNote role="alert">{t("knowledge.files.error.change")}</DialogNote>
+            <DialogNote role="alert">
+              {t(
+                change.error instanceof ApiRequestError &&
+                  change.error.code === "knowledge_texts_full"
+                  ? "knowledge.files.error.full"
+                  : "knowledge.files.error.change",
+              )}
+            </DialogNote>
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -699,6 +714,10 @@ export function FallingAway({ names }: { readonly names: readonly string[] }) {
   );
 }
 
+/** A file of a prepared state that comes into use with it: read, a file of pictures only, or one that stays as it is. */
+export const isUsable = ({ status }: Pick<KnowledgeFile, "status">): boolean =>
+  status === "read" || status === "no-text" || status === "kept";
+
 /** What the person confirms once more with „Neuen Stand verwenden“: for which files, and what they said about them. */
 export function useFilesQuestion(
   open: KnowledgeFilesResponse["open"] | undefined,
@@ -706,9 +725,7 @@ export function useFilesQuestion(
   const { t } = useTranslation();
   const { locale } = useLocale();
   if (open == null) return undefined;
-  const count = open.files.filter(({ status }) =>
-    ["read", "no-text", "kept"].includes(status),
-  ).length;
+  const count = open.files.filter(isUsable).length;
   const { basis, text, ai, rightsHolder } = open.answers;
   return t("knowledge.files.useText", {
     ...{ count, number: new Intl.NumberFormat(locale).format(count) },

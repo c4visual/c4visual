@@ -151,6 +151,18 @@ describe("the star of a record", () => {
   const request = dataModel({ focus: "data:rechnungsposition" });
   const graph = deriveView(exampleModel(), request, exampleDiagnostics());
 
+  test("without the KPIs it is the same star but for them, for a company that has switched them off", () => {
+    const without = deriveView(
+      exampleModel(),
+      dataModel({ focus: "data:rechnungsposition", measures: false }),
+      exampleDiagnostics(),
+    );
+    const ids = ({ nodes }: typeof graph) => nodes.map(({ id }) => id);
+    expect(ids(graph).filter((id) => id.startsWith("measure:"))).not.toEqual([]);
+    expect(ids(without)).toEqual(ids(graph).filter((id) => !id.startsWith("measure:")));
+    expect(without.edges).toEqual(graph.edges);
+  });
+
   test("shows the record with its KPIs, its header, its dimensions with roles and related records", () => {
     expect(node(graph, "data:rechnungsposition").emphasis).toBe("focus");
     // The KPI over its Nettowert stands inside the record's card.

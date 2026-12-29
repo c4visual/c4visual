@@ -29,16 +29,18 @@ export interface DescribableGroup {
  * The elements whose description the department's form changes: every declaration in the
  * department's folder (`departments/<id>/`: the department itself, its roles, processes and local
  * elements), never a catalog element (a Key-User proposal stays in the department's files). The
- * department first, then roles, processes and the other kinds, each by name.
+ * department first, then roles, processes and the other kinds, each by name. `isShown`: all kinds but
+ * those of an area that is switched off (ADR-0055).
  */
 export function describableElements(
   model: CompanyModel,
   department: OrgKey,
   locale: string,
+  isShown: (kind: ModelElement["kind"]) => boolean = () => true,
 ): DescribableGroup[] {
   const groups = new Map<ModelElement["kind"], ModelElement[]>();
   for (const element of Object.values(model.elements) as ModelElement[]) {
-    if (element.provenance.department !== department) continue;
+    if (element.provenance.department !== department || !isShown(element.kind)) continue;
     if (element.kind === "department" && element.key !== department) continue;
     const list = groups.get(element.kind) ?? [];
     list.push(element);
