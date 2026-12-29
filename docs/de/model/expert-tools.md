@@ -1120,6 +1120,23 @@ Header und den Befehl für Claude Code.
   }
   ```
 
+- **opencode** (`~/.config/opencode/opencode.json`), mit dem Token in der Umgebungsvariablen `C4VISUAL_TOKEN`. Von sich aus ruft opencode jedes Werkzeug auf, ohne zu fragen; mit der letzten Zeile fragt es vor einem Vorschlag:
+
+  ```json
+  {
+    "$schema": "https://opencode.ai/config.json",
+    "mcp": {
+      "c4visual": {
+        "type": "remote",
+        "url": "https://c4visual.example.com/mcp?lang=de",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {env:C4VISUAL_TOKEN}" }
+      }
+    },
+    "permission": { "c4visual_propose_change": "ask" }
+  }
+  ```
+
 - **Andere Clients** brauchen die Adresse und einen eigenen Header. Ein Client, der sich weder mit
   OAuth anmelden noch einen Header senden kann, oder einer, der den Server nicht selbst erreicht
   (Connectors von claude.ai verbinden sich aus der Cloud von Anthropic), braucht eine lokale
@@ -1387,9 +1404,10 @@ Client; C4visual selbst startet nichts und sendet nichts.
 1. Laden Sie `c4visual-skills-<version>.zip` von der [Seite mit den Versionen](https://github.com/c4visual/c4visual/releases) herunter, am besten in der Version Ihres Servers. Die Prüfsumme steht daneben in `SHA256SUMS`.
 2. Lesen Sie sie: drei Texte von je etwa einer Seite. Sie enthalten kein Programm.
 3. Entpacken Sie das Archiv in den Ordner, in dem Ihr Client nach Skills sucht. Bei Claude Code ist das `~/.claude/skills/` für Sie selbst oder `.claude/skills/` in einem Projekt; jeder Skill ist dann ein Ordner mit einer `SKILL.md`.
+   **opencode** liest dieselben beiden Ordner, mehr ist dort nicht zu tun; `opencode debug skill` zeigt, was es gefunden hat.
 4. [Verbinden Sie den Client](#mit-dem-server-verbinden) mit den Bereichen aus der Tabelle.
 
-Die Skills haben das offene Format von [agentskills.io](https://agentskills.io), das mehrere Clients lesen. Sie sind auf Englisch geschrieben und antworten in Ihrer Sprache.
+Die Skills haben das offene Format von [agentskills.io](https://agentskills.io), das mehrere Clients lesen. Erprobt sind sie mit Claude Code und in drei Fällen mit opencode 1.19.6, beide mit Claude Opus 5.6. Sie sind auf Englisch geschrieben und antworten in Ihrer Sprache.
 
 **So sieht das aus.** Drei Beispiele aus der Erprobung der Skills, gekürzt:
 
