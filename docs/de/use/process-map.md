@@ -37,6 +37,9 @@ Kopieren Sie sie, um jemandem genau das Bild zu schicken, das Sie gerade sehen.
 Solange die IT keinen Wertstrom angelegt hat, erklärt die Karte, was sie braucht. Experten und
 Admins können dort mit einer Vorlage beginnen: [Wertströme und Übergaben](../model/value-streams.md)
 zeigt, wie.
+
+Zeigt **Prozesse** nur eine Liste mit dem Titel **Alle Prozesse**? Dann hat Ihr Unternehmen die Wertströme ausgeschaltet
+([Eine Seite fehlt](troubleshooting.md#eine-seite-oder-ein-eintrag-im-menü-fehlt)).
 :::
 
 ## Das Raster lesen

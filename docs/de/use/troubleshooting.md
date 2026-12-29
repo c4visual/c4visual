@@ -35,6 +35,13 @@ Prüfen Sie Stand und Ansichtsmodus:
 Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
 [den Plan und frühere Stände](read-the-architecture.md#den-plan-oder-einen-früheren-stand-ansehen).
 
+## Eine Seite oder ein Eintrag im Menü fehlt
+
+Eine Anleitung nennt eine Seite, eine Schaltfläche oder ein Formular, das Sie nicht haben? Vielleicht hat Ihr Unternehmen diesen
+Bereich ausgeschaltet: Wertströme, Kennzahlen und Berichte, Fähigkeiten, Kommentare an Prozessen oder Wissen zu Systemen. Ein
+alter Link auf eine solche Seite sagt das. Gelöscht ist nichts. Ein Admin kann den Bereich wieder einschalten
+([Funktionen ein oder aus](../operate/customization.md#funktionen-ein-oder-aus)).
+
 ## Ein Vorschlag, Speichern oder Import wurde abgelehnt
 
 Behalten Sie die Meldung und, falls angezeigt, den Diagnosecode: In die Suche getippt (<kbd>Strg K</kbd>), führt er zu dem, was er heißt und wie Sie

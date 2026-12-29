@@ -13,7 +13,7 @@ Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald
 | [Interview](#was-an-anthropic-gesendet-wird): Eine Abteilung beschreibt ihre Arbeit im Chat; heraus kommt ein Änderungsvorschlag | Das Gespräch mit eingefügten Notizen; das eigene Modell der Abteilung; Namen aus dem Katalog und von anderen Abteilungen; Projektbriefing und Schwerpunkt | Das Gespräch und der Arbeitsentwurf bis 90 Tage, nachdem der Vorschlag übernommen oder abgelehnt ist. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Von einem Interview, das nicht gesendet wurde, alles bis 30 Tage nach seinem Ende. Wer wann interviewt wurde, wer eingeladen hat, der Schwerpunkt und die Token-Zahlen: ohne Frist | Key-User für die eigene Abteilung, und wen ein Experte oder Admin einlädt | Nur der Hauptschalter |
 | [Wertstrom-Bewertung](#wertstrom-bewertung): ein Bericht über einen Wertstrom und ein Vorschlagsentwurf aus einer seiner Ideen | Das Modell dieses Wertstroms mit seinen Befunden und seinem Reifegrad, auch die freien Texte darin: Beschreibungen und der Verantwortliche, der bei einem Prozess eingetragen ist; für einen Vorschlagsentwurf auch die Idee | Der Bericht, den alle lesen dürfen, die den Wertstrom lesen dürfen, die Entwürfe aus seinen Ideen und wer sie angefordert hat: ohne Frist | Experten und Admins; auch der Wochenplan, den ein Admin setzt | Nur der Hauptschalter |
 | [Ein Dokument entwerfen oder überarbeiten](#entwürfe-von-dokumenten): Arbeitsanweisung, Testfall oder Systemanleitung | Die hochgeladenen Dateien und der Hinweis; bei einer Überarbeitung der jetzige Text und was sich seit seiner Freigabe geändert hat; der Prozess, das System oder die Schnittstelle, um die es geht | Dateien, Hinweis und Entwurf, bis der Text gespeichert oder der Entwurf verworfen ist, höchstens 24 Stunden. Was die Person geändert hat, bleibt in ihrem eigenen Browser, bis sie speichert, verwirft oder sich abmeldet. Zu einem gespeicherten Text die Kennzeichnung „Mit KI entworfen“, ohne Namen: ohne Frist | Key-User für die eigene Abteilung, Experten und Admins; Systemanleitungen nur Experten und Admins | „Dokumente mit KI entwerfen“ |
-| [Testfälle entwerfen](#testfälle-aus-einem-prozess) für einen Prozess | Der Prozess; die Texte seiner Anweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat; die Arbeitsanweisungen eines Prozesses, den einer seiner Schritte aufruft | Die Vorschläge und die Kennzeichnung, wie in der Zeile darüber | Key-User für die eigene Abteilung, Experten und Admins | „Dokumente mit KI entwerfen“ |
+| [Testfälle entwerfen](#testfälle-aus-einem-prozess) für einen Prozess | Der Prozess; die Texte seiner Anweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat; die Arbeitsanweisungen jedes Prozesses, den einer seiner Schritte aufruft, auch wenn er einer anderen Abteilung gehört | Die Vorschläge und die Kennzeichnung, wie in der Zeile darüber | Key-User für die eigene Abteilung, Experten und Admins | „Dokumente mit KI entwerfen“ |
 | [Einen Prozess aus Anleitungen entwerfen](#prozesse-aus-anleitungen-entwerfen), in einem Interview | Was ein Interview sendet, und die vollständigen Texte der ausgewählten Arbeitsanweisungen und Testfälle | Wie bei einem Interview; die Texte gehören dazu | Wie bei einem Interview | „Prozesse aus Anleitungen entwerfen“ |
 | *Geplant für später, nicht in dieser Version:* Fragen an das Modell in einem Chat | – | – | – | – |
 
@@ -78,7 +78,14 @@ was vertraulich ist.
   war schon immer so. Bis 0.6.1 stand in dieser Anleitung, dass sie gelöscht
   werden, und der Datenhinweis nannte sie nicht; das war falsch. Prüfen Sie, ob Ihre Vereinbarung das übernommen hat.
 
-**Und mit 0.6.3?** Es geht nichts Neues an Anthropic, und der Datenhinweis bleibt, wie er ist. Neu sind das Wissen über Ihre Systeme und die Suche darin;
+**Und mit 0.6.3?** Für eine Vereinbarung, die Sie schon haben, ändern sich zwei Dinge:
+
+- *Testfälle senden mehr.* Ruft ein Schritt des Prozesses einen anderen Prozess auf, gehen auch die Texte von dessen Arbeitsanweisungen an Anthropic, auch wenn er
+  einer anderen Abteilung gehört ([was gesendet wird](#testfälle-aus-einem-prozess)). Einen eigenen Schalter gibt es dafür nicht: Wo „Dokumente mit KI entwerfen“ an ist, gilt es ab dem
+  Upgrade. Die Seite nennt jeden dieser Texte, und nichts geht hinaus, bevor die Person bestätigt.
+- *Das Protokoll hält eines mehr fest:* wer einen Vorschlagsentwurf aus einer Idee einer Wertstrom-Bewertung angefordert hat.
+
+Der Datenhinweis der Interviews bleibt, wie er ist. Neu sind außerdem das Wissen über Ihre Systeme und die Suche darin;
 beides läuft in Ihrer eigenen Installation ([oben](#ki-in-c4visual)). Ob der eigene KI-Client einer Person eine Wissensquelle lesen darf, wird für jede
 Quelle entschieden; die Antwort ist Nein, bis jemand Ja sagt.
 
@@ -107,7 +114,7 @@ mit dem, was der Ausschnitt der Abteilung schon enthält, und seiner ersten Frag
 Antworten oder Notizen), und danach jedes Mal, wenn sie ausdrücklich eine Antwort sendet
 („Senden“ oder Strg/Command + Enter). „Interview beginnen“ bleibt gesperrt, bis die Person „Ich habe
 die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Drei weitere Anlässe senden
-Anfragen: eine Person, die ein Dokument oder Testfälle entwerfen lässt ([Entwürfe von Dokumenten](#entwürfe-von-dokumenten)); „Verbindung prüfen“ durch einen Admin
+Anfragen: eine Person, die ein Dokument oder Testfälle entwerfen lässt, nachdem sie bestätigt hat, was hinausgeht ([Entwürfe von Dokumenten](#entwürfe-von-dokumenten)); „Verbindung prüfen“ durch einen Admin
 ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
 festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
 oder Admin oder der Wochenplan eines Admins startet und die den Modellkontext dieses Wertstroms
@@ -359,7 +366,7 @@ C4visual liest PDF-Dateien nicht: Eine geschützte oder unvollständige wird sch
 verständliche Meldung. Eine Word-Datei geht als der Text hinaus, den C4visual liest, also ohne Autor, Kommentare und nachverfolgte Änderungen; eine PDF-Datei kann
 solche Angaben enthalten.
 
-**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht, dazu die Sätze, die sie in den Dateien gefunden hat und die sich an eine KI richten. Der Aufruf hat keine Werkzeuge: Was auch
+**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht, dazu die Sätze, die sie in den Dateien oder im jetzigen Text gefunden hat und die sich an eine KI richten. Der Aufruf hat keine Werkzeuge: Was auch
 immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als offener Punkt, der mit **Offen:** beginnt. Die Seite bittet
 die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum Speichern zählt die offenen Punkte. Wer speichert, ist der Autor, und die Abteilung gibt
 den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
@@ -381,8 +388,8 @@ ohne KI, welche Schritte kein Testfall beschreibt. Die Person bestätigt, was hi
 
 - der Prozess: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und verknüpften Prozessen, seine Zweige und welche Schritte noch kein Testfall beschreibt;
 - die Texte seiner Arbeitsanweisungen, der Anleitungen zu den Systemen und Schnittstellen, die er nutzt, und der Testfälle, die er schon hat, mit den Beschreibungen ihrer Bilder, aber ohne die Bilder;
-- die Texte der Arbeitsanweisungen jedes Prozesses, den einer seiner Schritte aufruft, auch wenn dieser Prozess einer anderen Abteilung gehört, aber nicht die eines archivierten. Von ihm geht sonst nur der Name hinaus:
-  nicht seine Testfälle und Anleitungen zu Systemen, seine Schritte und Rollen oder was er selbst wieder aufruft;
+- die Texte der Arbeitsanweisungen jedes Prozesses, den einer seiner Schritte aufruft, auch wenn er einer anderen Abteilung gehört. Sonst geht von einem aufgerufenen Prozess nur der Name hinaus:
+  nicht seine Testfälle und Anleitungen zu Systemen, seine Schritte und Rollen oder was er selbst wieder aufruft. Von einem archivierten geht nur der Name hinaus;
 - die festen Anweisungen von C4visual.
 
 Die Seite nennt jedes Dokument, dessen Text hinausgeht, eines aus einem aufgerufenen Prozess zusammen mit diesem Prozess, und jedes, dessen Text nicht hinausgeht: weil es in einem anderen System liegt, nicht lesbar oder zu lang ist. Alle Texte zusammen dürfen 120.000 Zeichen haben;

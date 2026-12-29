@@ -64,12 +64,12 @@ the reference manifests ([Kubernetes](../operate/kubernetes.md)). How to install
 | `C4V_UPLOAD_MAX_FILES` | `2000` | The most files or zip entries in one upload (1–100000). |
 | `C4V_PICTURE_MAX_MB` | `10` | The largest picture of a document, in MB (1–50). The reverse proxy must allow request bodies of 1.4 times this plus 1 MB, which the default of `C4V_UPLOAD_MAX_MB` covers. |
 | `C4V_DOCUMENT_PICTURES_MAX_MB` | `2000` | What the pictures of all documents may take together in the database, in MB (1–3500). A new picture over it is refused; stored ones stay. |
-| `C4V_KNOWLEDGE_MAX_PAGES` | `20000` | The most pages one state of a knowledge source may have (1–20000). Reading stops there, and what was read can be used as incomplete. |
+| `C4V_KNOWLEDGE_MAX_PAGES` | `20000` | The most pages one state of a knowledge source may have (1–20000). Reading a site stops there, and what was read can be used as incomplete; a file that no longer fits is not read at all. |
 | `C4V_KNOWLEDGE_TEXT_MAX_MB` | `250` | What the texts of all knowledge sources may take together, in MB (1–250), a new state that is being prepared included. |
 | `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` | `1000` | What the pictures of one state of a source may take together, in MB (1–1000). |
 | `C4V_KNOWLEDGE_PICTURES_MAX_MB` | `3000` | What the pictures of all knowledge sources may take together in the database, in MB (1–3000), apart from the pictures of documents. |
 | `C4V_KNOWLEDGE_FILE_MAX_MB` | `100` | The largest file somebody may bring into a knowledge source, in MB (1–200). The reverse proxy must allow request bodies of this size. The highest value is reckoned, not measured: a file has to fit into a part of `C4V_KNOWLEDGE_MEMORY`, so raise that with it. |
-| `C4V_KNOWLEDGE_FILES_MAX` | `200` | The most files somebody may bring into a knowledge source at once (1–1000). Each is sent and read on its own, one after the other. |
+| `C4V_KNOWLEDGE_FILES_MAX` | `200` | The most files one knowledge source may hold (1–1000), those that stay with a new edition included. Each new one is sent and read on its own, one after the other. |
 | `C4V_KNOWLEDGE_ZIP_MAX_FILES` | `50000` | The most files in one zip of web pages (1–200000), checked before anything is unpacked. |
 | `C4V_KNOWLEDGE_ZIP_MAX_MB` | `1024` | What a zip, PowerPoint or Word file may hold once it is unpacked, in MB (1–4096). |
 | `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` | `100` | The largest file with the tables and columns of a system, in MB as it is sent (1–250). The reverse proxy must allow request bodies of this size. A CSV packed with gzip is about a sixth to a tenth of the plain one. |
@@ -205,7 +205,7 @@ then not pulled, nothing of it runs and nothing new leaves the install. The guid
 | Variable | Default | What it does |
 |---|---|---|
 | `COMPOSE_PROFILES` | empty | `knowledge` switches the container on. Docker Compose reads this variable itself. |
-| `C4V_KNOWLEDGE_TOKEN` | empty | The credential with which the container asks the server for work, the same for both: at least 32 characters. It opens nothing else. Without it the server gives no work, and both logs and the page **Administration → Knowledge container** say so. Refused in a [public demo](#public-demo). |
+| `C4V_KNOWLEDGE_TOKEN` | empty | The credential with which the container asks the server for work, the same for both: at least 32 characters. It opens only the container's own routes. With the search by meaning these give out texts of documents and knowledge sources and the questions people ask, so guard it like a password. Without it the server gives no work, and both logs and the page **Administration → Knowledge container** say so. Refused in a [public demo](#public-demo). |
 | `C4V_KNOWLEDGE_TOKEN_FILE` | empty | Or the file inside both containers that holds it. |
 | `C4V_KNOWLEDGE_IMAGE` | `ghcr.io/c4visual/c4visual-knowledge:<version>` | The image, always of the server's version: another version gets no work. |
 | `C4V_KNOWLEDGE_MEMORY` | `2g` | The most memory the container may use. Below 1.5 GB there is no search by meaning; `1g` is enough for reading alone. |

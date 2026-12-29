@@ -260,8 +260,8 @@ and login answers report it as `gitHttp`, so the token dialog drops its git line
   target, those paths, transport `git`; its `role` is `proposal-role` without a number here,
   whose text names key users, experts and admins) and `changeOf` as for `main`. A
   `token-scope` refusal carries the scope it lacks (`PushRefusal.scope`, the action's: `commit`
-  on `main` and scenarios, `propose` here), which `ui:gitPush.rule.tokenScope` names as
-  `{{scope}}` (pinned in `test/git-push-authorization.test.ts`). **No ADR-0026 replay**
+  on `main` and scenarios, `propose` here), which `ui:gitPush.rule.tokenScope` names by its label
+  (`ui:scope.*`, "Propose" / „Vorschlagen“; pinned in `test/git-push-authorization.test.ts`). **No ADR-0026 replay**
   (ADR-0026 "What stays path-limited"): the push rules pass no `maintainedBy`
   and `authorizeChange` ignores it over `git`, so below `expert` a push to a proposal whose
   change since the base holds a `setMaintainedBy` change in the catalog is `forbidden`
