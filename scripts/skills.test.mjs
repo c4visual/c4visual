@@ -112,7 +112,8 @@ test("the sentences of the person stand in the note as they are said", () => {
   const note = read("docs/process/skill-cases.md");
   expect(cases).toHaveLength(12);
   for (const name of NAMES) expect(cases.filter(({ skill }) => skill === name)).toHaveLength(4);
-  for (const { id, person } of cases) {
+  const helpdesk = JSON.parse(read("examples/skill-cases/helpdesk.json"));
+  for (const { id, person } of [...cases, ...helpdesk]) {
     expect(note).toContain(`### ${id}: `);
     for (const sentence of person) expect(note).toContain(`> ${sentence}\n`);
   }

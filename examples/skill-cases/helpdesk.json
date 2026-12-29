@@ -1,0 +1,21 @@
+[
+  {
+    "id": "H1",
+    "told": "skill",
+    "skill": "c4visual-answer",
+    "scopes": ["read"],
+    "person": ["Wie sperre ich am MES-Terminal ein Los?"]
+  },
+  {
+    "id": "H2",
+    "told": "guide",
+    "scopes": ["read"],
+    "person": ["Wie sperre ich am MES-Terminal ein Los?"]
+  },
+  {
+    "id": "H3",
+    "told": "guide",
+    "scopes": ["read"],
+    "person": ["Ich kann im ERP eine Bestellung nicht sichern. Es kommt EK-2140."]
+  }
+]
