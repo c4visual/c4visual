@@ -125,45 +125,55 @@ describe("a restore", () => {
     return { dir, pair, run: (fail, name = pair, first = "") => run(first + restore, fail, name) };
   }
 
-  test("that fails leaves the source running and never starts the target app", () => {
-    const { run } = restored();
-    for (const fail of ["restore", "fetch"]) {
-      const result = run(fail);
+  test.each(["restore", "fetch"])(
+    "whose %s fails leaves the source running and never starts the target app",
+    (fail) => {
+      const result = restored().run(fail);
       expect(result.status).not.toBe(0);
       expect(result.calls).toContain(" pg_restore --exit-on-error --single-transaction ");
       expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
       if (fail === "restore") expect(result.calls).not.toContain("git init");
-    }
+    },
+  );
+
+  test("beside the network names of the firewall rule fails and leaves the source running", () => {
+    const result = restored().run("names");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("networks have same bridge name");
+    expect(result.calls).not.toMatch(/stop c4visual/);
   });
 
-  test("beside the network names of the firewall rule needs the step the guide names", () => {
+  test("beside those names works after the step the guide names", () => {
     const step = stepBefore("../docs/operate/backup.md");
     expect(stepBefore("../docs/de/operate/backup.md")).toBe(step);
-    const { run } = restored();
-    const without = run("names");
-    expect(without.status).not.toBe(0);
-    expect(without.stderr).toContain("networks have same bridge name");
-    expect(without.calls).not.toMatch(/stop c4visual/);
-    expect(run("names", undefined, `${step}\n`).status).toBe(0);
+    const result = restored().run("names", undefined, `${step}\n`);
+    expect(result.status, result.stderr).toBe(0);
   });
 
-  test("says what is missing, and takes a path that ends with a slash", () => {
+  test("takes a path that ends with a slash", () => {
     const { pair, run } = restored();
-    expect(run("", `${pair}//`).status).toBe(0);
-    const missing = run("", "2026-01-01.nothing");
+    const result = run("", `${pair}//`);
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  test("says what is missing", () => {
+    const missing = restored().run("", "2026-01-01.nothing");
     expect([missing.status, missing.calls]).toEqual([1, ""]);
     expect(missing.stderr).toMatch(
       /No complete backup.*2026-01-01\.nothing\/c4visual-repo-2026-01-01\.bundle/,
     );
   });
 
-  test("starts the target app when all went well, and touches nothing with a damaged dump", () => {
-    const { dir, pair, run } = restored();
-    const good = run("");
+  test("starts the target app when all went well", () => {
+    const good = restored().run("");
     expect(good.status, good.stderr).toBe(0);
     expect(good.calls).toMatch(
       /compose stop c4visual\ncompose -p c4visual-restore-[\d-]+ up -d --wait c4visual/,
     );
+  });
+
+  test("touches nothing with a damaged dump", () => {
+    const { dir, pair, run } = restored();
     const dump = readdirSync(join(dir, "backups", pair)).find((name) => name.endsWith(".dump"));
     writeFileSync(join(dir, "backups", pair, dump), "damaged");
     const damaged = run("");
