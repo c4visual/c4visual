@@ -93,6 +93,7 @@ Die KI kann sich irren und trotzdem sicher klingen. Lesen Sie den Entwurf deshal
 | *Sätze, die einleuchten* | Die KI ergänzt Schlüsse, die in keiner Ihrer Dateien stehen, zum Beispiel einen weiteren Schritt in einem Testfall. Lassen Sie sie nur stehen, wenn sie stimmen |
 | *Namen von Personen* | Sie gehören nicht in eine Anweisung. Schreiben Sie die Rolle |
 | **Widersprüche zum Modell** | Entweder ist die Datei veraltet oder das Modell. Finden Sie heraus, was von beiden, und korrigieren Sie auch das |
+| **Sätze, die sich an eine KI richten** | Jemand hat sie in die Datei geschrieben, damit eine KI etwas anderes tut. Die KI soll ihnen nicht folgen. Prüfen Sie den Entwurf besonders genau, und fragen Sie, woher die Datei kommt. Steht der Hinweis nicht da, heißt das nicht, dass die Datei harmlos ist |
 | *Bilder* | Zeigt das Bild die heutige Maske? Eine Überarbeitung lässt das alte vielleicht weg: Fügen Sie ein neues ein |
 | *Den Schritt, zu dem er gehört*, bei einem Testfall | Prüft er wirklich diese Schritte, und sagt jedes erwartete Ergebnis, was man sehen kann? Teilen Sie einen Fall, der zwei Dinge auf einmal prüft |
 

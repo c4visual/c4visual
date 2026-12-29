@@ -91,6 +91,7 @@ The AI can be wrong and still sound sure. So read the draft beside the real scre
 | *Sentences that sound right* | The AI adds conclusions that stand in none of your files, for example an extra step in a test case. Keep them only if they are true |
 | *Names of people* | They do not belong in an instruction. Write the role |
 | **Contradictions to the model** | Either the file is old or the model is. Find out which, and correct that one as well |
+| **Sentences that speak to an AI** | Somebody wrote them into the file to make an AI do something else. The AI is told not to follow them. Check the draft with special care, and ask where the file comes from. When the hint is not there, that does not mean the file is harmless |
 | *Pictures* | Does the picture show today's screen? A revision may have dropped the old one: paste a new one |
 | *The step it belongs to*, for a test case | Does it test these steps, and does each expected result say what one can see? Split a case that tests two things |
 

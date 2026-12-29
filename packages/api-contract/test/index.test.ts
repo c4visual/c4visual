@@ -280,6 +280,7 @@ test("the package exports exactly the documented runtime API", () => {
     "DocumentDraftFileParams",
     "DocumentDraftFullDetails",
     "DocumentDraftParams",
+    "DocumentDraftPassage",
     "DocumentDraftPicture",
     "DocumentDraftPictureParams",
     "DocumentDraftResult",

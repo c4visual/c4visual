@@ -271,6 +271,7 @@ export {
   DocumentDraftFileParams,
   DocumentDraftFullDetails,
   DocumentDraftParams,
+  DocumentDraftPassage,
   DocumentDraftPicture,
   DocumentDraftPictureParams,
   DocumentDraftResult,

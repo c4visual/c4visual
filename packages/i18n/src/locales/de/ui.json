@@ -2362,6 +2362,8 @@
       },
       "off": "Entwürfe mit KI sind hier nicht eingeschaltet. Sie können Dokumente weiter selbst schreiben.",
       "panel": {
+        "addressedToAi": "Sätze, die sich an eine KI richten",
+        "addressedToAiHelp": "Die KI hat sie gemeldet und soll ihnen nicht folgen. Lesen Sie den Entwurf darauf durch und fragen Sie nach, woher sie kommen.",
         "changes": "Änderungen",
         "contradictions": "Widersprüche zum Modell",
         "contradictionsHelp": "So sieht es die KI. Klären Sie, wer recht hat: die Datei oder das Modell.",

@@ -33,6 +33,8 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
   `documentDraftContext` (`packages/context-pack`), the changes from `DocumentApprovals.approvalAt`.
 - **The answer** (`documentDraftResult`): only chosen pictures and those of the present text keep an address, every other picture is taken out, also one with
   an address elsewhere. A file can make the AI write anything, so whatever reads the answer is linear in its length (`document-draft-answer.test.ts`). `OPEN_POINT` begins an open point; the web finds them by it.
+  `addressedToAi` quotes what in the files speaks to an AI (#695), cut and counted, and is shown as text only. The AI finds it, because a PDF and a picture have no text here; its absence
+  says nothing about a file, and no page may say so.
 - **Each start is a draft of its own for the ledger** (a new accounting id), so a second try is not refused for what the first one used.
 - **Saving is the normal save.** Before it the web sends `keepDraftPictures` (pictures into the store) and `markAiTexts` (key and text). The mark is
   the text's git content id with the document's key, so nothing in the write path knows of it. `aiTextsAmong` answers for `documentText` and

@@ -2362,6 +2362,8 @@
       },
       "off": "AI drafts are not switched on here. You can still write documents yourself.",
       "panel": {
+        "addressedToAi": "Sentences that speak to an AI",
+        "addressedToAiHelp": "The AI reported them and is told not to follow them. Read the draft with that in mind, and ask where they come from.",
         "changes": "Changes",
         "contradictions": "Contradictions to the model",
         "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
