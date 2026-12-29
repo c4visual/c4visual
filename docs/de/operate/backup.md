@@ -13,14 +13,14 @@ stellen Sie beide wieder her. Diese Seite verwendet die Referenzinstallation aus
 | Was | Enthält | Ohne die Sicherung |
 |---|---|---|
 | Volume `repo`, als `git bundle` | Den gesamten Architekturinhalt mit seiner vollständigen Historie, jede Ref unter `refs/`: `main`, die Szenarien (`refs/heads/scenario/*`), die offenen Vorschläge (`refs/heads/proposal/<n>`), die Snapshot-Tags (`refs/tags/snapshot/*`), die Heads abgeschlossener Vorschläge (`refs/archive/proposal/<n>`) und die schreibgeschützte Demo neben echten Daten (`refs/demo/*`) | Nichts kann es ersetzen |
-| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; lokale Konten; MCP-Verbindungen; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; Kommentare zu Prozessen und ihre Antworten; die Hinweise von Lesern, ohne wer sie gegeben hat; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing (mit seinen Notizen zur Organisation), Gesprächsschritten und Nachweisen der Übermittlung; Interview-Einladungen, die auf eine erste Anmeldung warten; KI-Bewertungen von Wertströmen, ihre Vorschlagsentwürfe und wöchentlichen Zeitpläne; die Bilder von Dokumenten; wer welchen Text eines Dokuments freigegeben, übernommen oder bestätigt hat und die Fakten seines Schritts damals; Word-Dateien, die gerade jemand einbringt; Dateien und Entwürfe von Personen, die gerade ein Dokument mit KI entwerfen lassen; welche Texte aus einem solchen Entwurf kamen; der Postausgang der E-Mails; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Konten, Berechtigungen, Vorschläge, Kommentare, Hinweise von Lesern, Interviews, KI-Bewertungen, die Bilder von Dokumenten und das Protokoll lassen sich daraus nicht wiederherstellen: Die Dokumente kommen als Texte ohne ihre Bilder zurück, und jeder Text gilt dann als übernommen, nicht als freigegeben, und ohne Namen, da auch die Konten fehlen. Auch die Bestätigungen mit „Gilt weiterhin“ sind verloren; ein Text kann also wieder sagen, dass sich sein Schritt geändert hat. Auch die Marke „Mit KI entworfen“ ist verloren. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
+| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; lokale Konten; MCP-Verbindungen; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; Kommentare zu Prozessen und ihre Antworten; die Hinweise von Lesern, ohne wer sie gegeben hat; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing (mit seinen Notizen zur Organisation), Gesprächsschritten und Nachweisen der Übermittlung; Interview-Einladungen, die auf eine erste Anmeldung warten; KI-Bewertungen von Wertströmen, ihre Vorschlagsentwürfe und wöchentlichen Zeitpläne; die Bilder von Dokumenten; die Wissensquellen mit ihren Seiten, Bildern und Listen der Tabellen und Spalten; wer welchen Text eines Dokuments freigegeben, übernommen oder bestätigt hat und die Fakten seines Schritts damals; Word-Dateien, die gerade jemand einbringt; Dateien und Entwürfe von Personen, die gerade ein Dokument mit KI entwerfen lassen; welche Texte aus einem solchen Entwurf kamen; der Postausgang der E-Mails; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Konten, Berechtigungen, Vorschläge, Kommentare, Hinweise von Lesern, Interviews, KI-Bewertungen, die Bilder von Dokumenten, die Wissensquellen und das Protokoll lassen sich daraus nicht wiederherstellen: Die Dokumente kommen als Texte ohne ihre Bilder zurück, und jeder Text gilt dann als übernommen, nicht als freigegeben, und ohne Namen, da auch die Konten fehlen. Auch die Bestätigungen mit „Gilt weiterhin“ sind verloren; ein Text kann also wieder sagen, dass sich sein Schritt geändert hat. Auch die Marke „Mit KI entworfen“ ist verloren. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
 | `.env` und jede Secret-Datei, die eine `_FILE`-Variable nennt | Die Secrets und Einstellungen der Installation. Ein `_FILE`-Pfad sichert das Secret, auf das er zeigt, nicht mit | Bewahren Sie Kopien im Passwortmanager oder Secret-Speicher des Unternehmens auf, getrennt von den Daten der App |
 
 ## Einmal vorbereiten
 
 Ein git-Bundle und ein Datenbank-Dump sind jeweils für sich konsistent, aber getrennte Befehle
 ergeben keinen atomaren Snapshot über beide Speicher hinweg. Deshalb hält die Sicherung die
-Anwendung kurz an, lässt PostgreSQL weiterlaufen und liest das Repository über einen einmaligen
+Anwendung an, solange sie läuft (je mehr Bilder und Wissensquellen die Datenbank enthält, desto länger), lässt PostgreSQL weiterlaufen und liest das Repository über einen einmaligen
 Hilfscontainer, der das Volume `repo` schreibgeschützt einhängt, ohne den Server zu starten.
 
 Legen Sie das Verzeichnis `/var/backups/c4visual` mit Modus 700 an, lesbar nur für die Person, die
@@ -112,6 +112,10 @@ Wiederherstellen auf einem neuen Host oder um die aktuellen Daten zu ersetzen:
 2. Setzen Sie `PAIR` auf den absoluten Pfad zum fertigen Sicherungsverzeichnis. Sperren Sie bei
    einer bestehenden Installation den Benutzerzugang für das Wartungsfenster und notieren Sie
    den bisherigen Compose-Projektnamen.
+   **Nur wenn auf diesem Host die [Firewall-Regel](knowledge-container.md#die-firewall-regel) des Wissens-Containers gilt:**
+   Führen Sie zuerst `docker compose down` aus, ohne `-v`, damit die Volumes bleiben. Die Regel gibt zwei Netzen feste Namen, die nur ein
+   Projekt haben kann; sonst bricht die Wiederherstellung mit `networks have same bridge name` ab. Die App ist dann weg, bis die
+   Wiederherstellung fertig ist.
 3. Führen Sie aus:
 
 ```sh
@@ -144,7 +148,7 @@ restore up -d --wait c4visual
 ```
 
 Die Befehle prüfen beide Dateien und stellen sie in einem neuen Compose-Projekt wieder her.
-Die bisherigen Volumes bleiben erhalten. Notieren Sie den ausgegebenen Projektnamen. Das neue
+Die bisherigen Volumes bleiben erhalten, der Host braucht also Platz für beide Paare. Notieren Sie den ausgegebenen Projektnamen. Das neue
 Projekt hat ein eigenes Netz (`<neues-projekt>_default`): Läuft der Reverse Proxy auf demselben
 Host, setzen Sie `C4V_TRUST_PROXY` auf dessen Gateway ([Reverse Proxy](install.md#reverse-proxy)).
 Prüfen
@@ -152,8 +156,18 @@ Sie Zustand, Vorschlagshistorie und Anmeldung. Setzen Sie anschließend `COMPOSE
 in der `.env` für künftige Befehle und Sicherungen auf den neuen Namen. Schlägt der Start bei
 der Umschaltung fehl, stoppen Sie die neue Anwendung mit
 `docker compose -p <neues-projekt> stop c4visual`. Starten Sie dann die ursprüngliche mit
-`docker compose -p <bisheriges-projekt> up -d --wait c4visual`. Behalten Sie beide Volume-Paare
-bis zur Abnahme der Wiederherstellung.
+`docker compose -p <bisheriges-projekt> up -d --wait c4visual`. Haben Sie in Schritt 2 `docker compose down`
+ausgeführt, entfernen Sie vorher Container und Netze des neuen Projekts (`docker compose -p <neues-projekt> down`, ohne `-v`). Danach startet `docker compose -p <bisheriges-projekt> up -d` auch den
+bisherigen Wissens-Container wieder.
+Behalten Sie beide Volume-Paare bis zur Abnahme der Wiederherstellung.
+
+**Mit dem [Wissens-Container](knowledge-container.md):** Die Befehle oben starten ihn im neuen Projekt nicht. Ist
+`COMPOSE_PROJECT_NAME` gesetzt, halten Sie den alten an, falls er noch läuft, und starten Sie den neuen:
+
+```sh
+docker compose -p <bisheriges-projekt> --profile knowledge stop knowledge
+docker compose up -d
+```
 
 Für ältere Sicherungen kopieren Sie das zusammengehörige Bundle und den Dump mit ihren
 datierten Namen in ein neues Verzeichnis `YYYY-MM-DD.legacy`. Prüfen Sie beide anhand Ihrer

@@ -35,7 +35,8 @@ See [the key user guide](keep-your-department-current.md) and
 
 ## A proposal, save or import was refused
 
-Keep the message, and the diagnostic code if one is shown. Then check what changed:
+Keep the message, and the diagnostic code if one is shown: typed into the search (<kbd>Ctrl K</kbd>), it leads to what it means and how
+to fix it. Then check what changed:
 
 | What the refusal says | What to do |
 |---|---|
@@ -59,6 +60,14 @@ The message says why. These are the usual reasons:
 | No text that can be read | The text stands in text boxes. Move it into the page itself. |
 | The file or the picture is too large | Make the pictures smaller or crop them. If the message names a limit in MB, your admin can raise it. |
 | The store for pictures is full | Only an admin can help: [pictures and their limits](../operate/documents.md#pictures-and-their-limits). |
+
+## I find nothing under **Knowledge**, or a file is not read
+
+- Without the knowledge container the search goes by words only, and a German question finds hardly any
+  English page: search with a word in the language of the source.
+- Tables and columns show in **Expert** mode only. The search does not find a page that is only a picture.
+- New files and wikis come in only while the knowledge container is connected. An admin sees that under
+  **Administration**, **Knowledge container** ([When it does not work](../operate/knowledge-container.md#when-it-does-not-work)).
 
 ## I cannot find **Approve**
 
@@ -100,8 +109,8 @@ fails, give IT the ref, the view mode and the active filters, with the error tex
 
 ## Help opens an English page or a reference is unavailable
 
-The guides are German and English; the reference pages are English only. The German help shows a
-reference page in its own German frame and says that the text is English, and the language switch
+The guides and the diagnostics are German and English; the other reference pages are English only. The German help shows such a
+page in its own German frame and says that the text is English, and the language switch
 leads to the other version of a guide.
 
 The installed guides and their pictures need no internet. An external reference can still need it,

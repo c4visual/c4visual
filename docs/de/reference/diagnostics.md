@@ -19,13 +19,14 @@ App: Klicken Sie auf den Namen eines Befunds, oder suchen Sie den Code mit Strg+
 | Schwere | Bedeutet | Was geschieht |
 |---|---|---|
 | **Fehler** | Das Modell ist hier falsch oder unvollständig | Eine Änderung, die einen Fehler hinzufügt, wird abgelehnt, auf jedem Weg: Editor, Formular, Hochladen, Import, MCP oder git push. Fehler, die schon da sind, halten andere Änderungen nicht auf. |
-| **Warnung** | Wahrscheinlich ist etwas falsch oder fehlt | Überall sichtbar, hält nie eine Änderung auf. `c4visual validate --max-warnings <n>` lässt einen CI-Lauf ab einer Anzahl scheitern. |
+| **Warnung** | Wahrscheinlich ist etwas falsch oder fehlt | Überall sichtbar, hält nie eine Änderung auf. `c4visual validate --max-warnings <n>` lässt einen CI-Lauf scheitern, wenn es mehr als `n` Warnungen sind. |
 | **Hinweis** | Gut zu wissen, oft eine Lücke für später | Hält nie eine Änderung auf. |
 
 ## Wo Befunde stehen
 
-- **„Diagnosen“** in der App listet jeden Befund der Version, die Sie ansehen, nach Schwere oder Abteilung
-  gefiltert. Das Management sieht die Zahlen, Key-User die Befunde ihrer Abteilung, Experten alle. In einer
+- **„Diagnosen“** in der App listet jeden Befund der Version, die Sie ansehen, nach Schwere, Abteilung oder Code
+  gefiltert. Der Modus „Key-User“ beginnt mit Ihrer eigenen Abteilung; mit „Alle Abteilungen“ sehen Sie auch die anderen. Der Modus „Expert“
+  zeigt dazu den Code und die Stelle in der Datei. Der Modus „Management“ zeigt die Meldungen ohne die Namen, die die Erklärung öffnen. In einer
   Version, die Sie ändern dürfen, öffnet „Datenfluss erfassen“ das Formular der zuständigen Abteilung; beide
   Systeme und die Daten sind schon eingetragen. Wer eine Übertragung von Hand erfasst, behält die Warnung.
   „Nachfolge prüfen“ öffnet die vorgeschlagene Übergabe an ihrem Prozess, um sie zu bestätigen oder zu verwerfen.
@@ -247,7 +248,7 @@ Ein Name in einer Datei zeigt ins Leere oder auf etwas von der falschen Art. Die
 
 **Fehler.** C4visual meldet: Eine Beziehung im System „…“ verweist auf „…“, einen Teil eines anderen Systems. Eine Beziehung (-&gt;) verbindet nur Teile des eigenen Systems; Systeme werden über eine Schnittstelle verbunden.
 
-**Was das heißt:** Im Block eines Systems zeigen Pfeile (`-&gt;`), wie seine eigenen Teile zusammenhängen. Dieser Pfeil beginnt oder endet an einem Teil eines anderen Systems.
+**Was das heißt:** Im Block eines Systems zeigen Pfeile (`->`), wie seine eigenen Teile zusammenhängen. Dieser Pfeil beginnt oder endet an einem Teil eines anderen Systems.
 
 **Warum es wichtig ist:** Zwei Systeme verbindet eine Schnittstelle. Nur dort steht, welche Daten übertragen werden, und nur so findet C4visual fehlende Verbindungen und Medienbrüche.
 
@@ -538,7 +539,7 @@ Einem System fehlt, wonach eine Prüfung der Architektur zuerst fragt. Die Regel
 
 ## VAL: Werte und Eigenschaften
 
-Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlaubt. VAL-008 und VAL-009 hängen von einem Datum ab: Sie erscheinen auf der Seite „Diagnosen“ und mit `c4visual validate` (`--today` setzt das Datum), nie beim Übersetzen der Dateien allein. Die VS-Code-Erweiterung zeigt sie darum nicht. Die Regeln: [Spezifikation](../../reference/language-specification.md#5-common-attributes) (englisch).
+Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlaubt. VAL-008 und VAL-009 hängen von einem Datum ab: Die App zeigt sie unter „Architektur“ › „Überblick“ als „Hinweise zu Terminen“ und bei den Details des Systems oder der Anlage, nicht auf der Seite „Diagnosen“. Auch `c4visual validate` gibt sie aus (`--today` setzt das Datum). Beim Übersetzen der Dateien allein entstehen sie nie. Die VS-Code-Erweiterung zeigt sie darum nicht. Die Regeln: [Spezifikation](../../reference/language-specification.md#5-common-attributes) (englisch).
 
 <!-- codes: VAL, written by scripts/diagnostics-page.mjs -->
 
@@ -1488,7 +1489,7 @@ Kennzahlen (`measure`) und Berichte (`report`): ihre Definitionen, ihre Verbindu
 
 **So beheben Sie es:**
 
-- Beginnen Sie den Pfad bei den Daten der Kennzahl, und folgen Sie von dort den Verweisen mit `-&gt;`, zum Beispiel von der Rechnung zum Kunden und zu dessen Kundengruppe.
+- Beginnen Sie den Pfad bei den Daten der Kennzahl, und folgen Sie von dort den Verweisen mit `->`, zum Beispiel von der Rechnung zum Kunden und zu dessen Kundengruppe.
 - Nennt `from` die falschen Daten, berichtigen Sie es dort.
 - Gehören die Daten als Positionen zu einem Kopf, und ist das nicht erfasst, ergänzen Sie bei ihnen `partOf`.
 - Wird die Angabe nicht gebraucht, entfernen Sie sie.
@@ -1740,7 +1741,7 @@ Quelltabellen, das Data Warehouse und seine Ladungen, verglichen mit den führen
 
 - Enthält die Tabelle diese Daten auch, ergänzen Sie sie bei `holds`. Fehlt `holds` ganz, tragen Sie es nach.
 - Gehören die Daten der Tabelle als Positionen zu einem Kopf, und ist das nicht erfasst, ergänzen Sie bei den Daten `partOf`.
-- Kommt der Wert über einen Verweis, schreiben Sie den ganzen Weg ab dem Inhalt der Tabelle, zum Beispiel bei einer Rechnungstabelle `rechnung.kunde -&gt; branche` statt `kunde.branche`.
+- Kommt der Wert über einen Verweis, schreiben Sie den ganzen Weg ab dem Inhalt der Tabelle, zum Beispiel bei einer Rechnungstabelle `rechnung.kunde -> branche` statt `kunde.branche`.
 - Speichert die Spalte ein anderes Feld, berichtigen Sie `maps`.
 - Enthält die Tabelle nur Werke, Gesellschaften oder Kalendertage, entfernen Sie `maps`. Dort bildet keine Spalte ein Feld ab.
 

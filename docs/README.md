@@ -91,8 +91,8 @@ the decisions and the design; they are not user guides, and the pages above do n
 
 ## Languages
 
-Every guide (Getting started, Use, Model and Operate) is in German and English: the German page
+Every guide (Getting started, Use, Model and Operate) and the page on the diagnostics are in German and English: the German page
 sits below `de/` at the English page's path, `de/use/interview.md` for `use/interview.md`. The
-reference pages (the language specification, configuration, command line, diagnostics and glossary)
+other reference pages (the language specification, configuration, command line and glossary)
 are in English; the German help shows them in its own frame ([ADR-0011](adr/0011-i18n-de-en.md)). German domain terms are kept
 where they are established in the target market (see the [glossary](reference/glossary.md)).

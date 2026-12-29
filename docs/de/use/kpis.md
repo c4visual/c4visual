@@ -51,7 +51,7 @@ sales). Die Liste darunter nennt immer:
 |---|---|
 | **Definition** | Was die Zahl misst und wie sie berechnet wird |
 | **Einheit**, **Richtung**, **Ziel** | Etwa **Höher ist besser** |
-| **Eigentümer** | Die Abteilung |
+| **Verantwortlich** | Die Abteilung |
 | **Berichte** | Die Berichte, die sie zeigen, oder **in keinem Bericht** |
 
 Ein Wert, den niemand erfasst hat, lautet **nicht angegeben**. Wo sie erfasst sind, folgen:
@@ -61,7 +61,7 @@ Ein Wert, den niemand erfasst hat, lautet **nicht angegeben**. Wo sie erfasst si
   Kundengruppe.
 - **Filter**: was sie auslässt, etwa Rechnungen zwischen Konzerngesellschaften.
 - **Formel**: für eine aus anderen Kennzahlen berechnete Kennzahl, jede davon ein Link.
-- **Vorsicht** und **Beispielfragen**.
+- **Hinweise** und **Beispielfragen**.
 
 Die eigenen Befunde der Kennzahl stehen neben der Liste unter **Befunde**.
 
@@ -96,7 +96,7 @@ Befunde auf dem Weg, etwa ein in Excel gebauter Bericht, stehen unter der Kette.
 
 ### Dieselbe Kette in jedem Modus
 
-- Der Modus **Management** liest sie in fachlichen Worten: Die Systemzeile heißt **Quelle** und sagt
+- Der Modus **Management** liest sie in fachlichen Worten: Die Systemzeile heißt **Herkunft** und sagt
   **aus dem führenden System**, die Schritte lassen weg, welchen Beleg sie schreiben, und der Name
   von Bewegungsdaten ist reiner Text.
 - In den Modi **Management** und **Key-User** nennen **Gespeichert in** und **Im DWH** die Systeme
@@ -119,7 +119,7 @@ Befunde auf dem Weg, etwa ein in Excel gebauter Bericht, stehen unter der Kette.
 | **Kennzahlen**, **Empfänger**, **Rhythmus** | Was er zeigt, für wen und wie oft |
 
 Er hat dieselbe Suche und denselben Filter **Abteilung** wie die Kennzahlen. Die Seite eines Berichts
-nennt **Beschreibung**, **Eigentümer**, **Werkzeug**, **Kennzahlen**, **Empfänger** und
+nennt **Beschreibung**, **Verantwortlich**, **Werkzeug**, **Kennzahlen**, **Empfänger** und
 **Rhythmus**.
 
 Im Beispielunternehmen laufen der Monatsbericht Geschäftsführung des Controllings und der
@@ -234,7 +234,7 @@ DIM_CUSTOMER).
 Der Name einer Tabelle öffnet ihre Seite: **System**, **Datenbank / Schema**, **Rolle**, **Bildet
 ab**, **Körnung**, **Lädt aus**, **Geladen in**, **Geladen über** (die Schnittstelle mit ihrem
 Rhythmus, oder **ohne Schnittstelle**), **Verknüpft mit** (die Tabellen, mit denen sie sich
-verknüpfen lässt, und über welche Spalten), **dbt-Modell**, **Kennzahlen** und **Vorsicht**, jeweils
+verknüpfen lässt, und über welche Spalten), **dbt-Modell**, **Kennzahlen** und **Hinweise**, jeweils
 wo es einen Wert gibt. Ihre **Befunde** stehen daneben, ihre **Spalten** darunter: jede mit Typ,
 Schlüssel, Verweis, dem abgebildeten Feld und woher sie geladen wird. Im Beispielunternehmen trägt
 DIM_CUSTOMER im DWH eine Warnung: Sie wird aus dem CRM geladen, aber keine Schnittstelle bringt die
@@ -242,6 +242,10 @@ Kundendaten dorthin.
 
 Die Seite eines Systems listet seine Tabellen im Modus **Expert** unter **Tabellen**, nach Datenbank
 und Schema gruppiert; **In Datenquellen zeigen** öffnet die Liste, auf das System gefiltert.
+
+Diese Liste enthält die Tabellen, die das Modell beschreibt. Jede andere Tabelle oder Spalte kann im Datenlexikon des Systems stehen, sobald die IT eines
+eingelesen hat: im Modus **Expert** unter **Wissen** auf der Seite des Systems
+([Die Liste der Tabellen und Spalten](../model/knowledge-sources.md#die-liste-der-tabellen-und-spalten)).
 
 ## Sehen, was an einem System hängt
 
@@ -302,7 +306,7 @@ eine Definition und wie viele einen Zeitbezug haben: im Beispielunternehmen begi
 Kennzahlen* und *18 mit Daten verknüpft*.
 
 Die Matrix hat eine Zeile je Art von Bewegungsdaten mit Feldern und eine Spalte je Dimension, die eine
-Zeile erreicht: Stammdaten-Objekte wie Kundenstamm und Materialstamm, dann **Standort**,
+Zeile erreicht: Stammdaten-Objekte wie Kundenstamm und Materialstamm, dann **Werk**,
 **Gesellschaft** und **Zeit**. Eine Zelle nennt die Rollen, die Felder, über die der Beleg die
 Dimension erreicht: Die Ausgangsrechnung erreicht den Kundenstamm als Rechnungsempfänger und darüber
 als Rechnungsempfänger → Konzernzentrale.

@@ -24,6 +24,7 @@ install per company, and is open source under the MIT license.
 | *Where every number comes from* | Each KPI with its owner, its definition and the way of its number from the source table through the data warehouse to the report. |
 | *Departments keep their own part current* | A key user proposes a change in a guided form, the process editor or an interview with an optional AI assistant. IT sees what it would change in the model before merging it, like a pull request. |
 | *Work instructions where the work happens* | Instructions and test cases stand at the step of the process, guides at the system. They come from Word files or are written in the app, and the department approves them. They print with a QR code that opens the version valid today, and every reader can say that something is wrong or missing. |
+| *What others wrote about your systems* | A vendor's manuals and wiki and the list of a database's tables stand at the system, below your own documents and marked as not approved. One search goes through all of it. |
 | *The to-be state beside today's* | A scenario changes a copy of the model, and the landscape shows what it adds, changes and removes. A snapshot keeps an earlier state to compare with later. |
 | *Your data stays with you* | Your own server, the model in a git repository inside it, sign-in through your company login, no telemetry. |
 
@@ -42,7 +43,7 @@ install per company, and is open source under the MIT license.
    data; **Expert** mode the interfaces, the data lineage, the findings and the drill-down from a
    system's context to its modules.
 4. *Change, reviewed.* Changes come in through guided forms, the process editor, the department
-   interview, the document editor, Word files, the editor, a spreadsheet import or git. Each one is checked against the whole model,
+   interview, the document editor, Word files, the editor, a spreadsheet import, git or, as proposals, your own AI client over MCP. Each one is checked against the whole model,
    and a key user's change waits as a proposal until IT merges it. A department approves its own documents itself.
 
 ## Who does what

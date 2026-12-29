@@ -121,8 +121,10 @@ Vertrieb, and a change Julia proposes there waits for `expert` or `admin` under 
   step, across six departments.
 - *An instruction.* **Instructions**, then Bestellung anlegen: the text with its picture, who took it over and the step it
   belongs to. **Print** adds a QR code; on your company's server it opens the version valid that day.
+- *What others wrote.* <kbd>Ctrl K</kbd>, then ERP: under **Knowledge** its page has the company's own guide and, not approved, the
+  wiki of an invented vendor.
 - *Search.* <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac) finds every system, process and master data
-  object.
+  object, words inside the instructions and the code of a finding.
 
 [A tour with the demo company](tour.md) ([Rundgang mit dem Beispielunternehmen](../de/getting-started/tour.md)
 in German) takes about 30 minutes and also covers proposals, the review, the editor and the import.
@@ -209,6 +211,8 @@ docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
   Docker volume and in the log, and nothing is backed up. For your company, follow [Install and
   upgrade](../operate/install.md): your own host name and TLS, sign-in through your company login,
   backups. An install from `compose.yaml` creates no logins of the demo's people.
+- *Not the place to bring in manuals or a wiki.* It runs without the [knowledge container](../operate/knowledge-container.md) that
+  reads them, and its search goes by words only.
 - *Not the prepared demo.* `pnpm demo` in the repository adds open proposals and a finished
   interview of the same people, and needs Node and pnpm ([A demo for your
   team](../operate/demo.md#a-dedicated-seeded-demo-from-a-checkout)).

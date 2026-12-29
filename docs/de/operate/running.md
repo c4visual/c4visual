@@ -37,6 +37,12 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   indexed` (die nächste Suche dauert länger); `document search: text not searchable` (diesen einen Text findet die Suche nur an seinem
   Namen); `reader reports: upkeep failed` (geschlossene Hinweise bleiben länger als 90 Tage); `reader reports not moved` (Hinweise eines
   beendeten Szenarios oder Vorschlags ziehen beim nächsten Ansehen um); `word imports: prune failed` (Word-Dateien bleiben länger als einen Tag).
+- Zu den [Wissensquellen](../model/knowledge-sources.md): `knowledge search: index not brought up to date` (error: neue Seiten können in der
+  Suche fehlen); `knowledge: update not begun` und `knowledge: looking for updates failed` (error: ein Wiki wird nicht erneut gelesen);
+  `knowledge: tidying up failed` (error: Gelöschtes bleibt länger in der Datenbank); `knowledge job failed` (warn, mit dem `reason`);
+  `the knowledge container is of another version …` (warn: beide aktualisieren); `somebody asks for jobs of the knowledge container with a
+  wrong credential …` (warn). Der Container hat ein eigenes Log: `docker compose logs knowledge`
+  ([Wenn es nicht klappt](knowledge-container.md#wenn-es-nicht-klappt)).
 - Ein Start, der fehlschlägt, schreibt `startup failed` (fatal), und der Container startet neu.
   Für die üblichen Ursachen bei der Datenbank sagt die Zeile in einfachen Worten, was nicht
   stimmt: ein abgelehntes Passwort (in `.env` geändert, nachdem das Datenbank-Volume angelegt
@@ -63,7 +69,7 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   Route, nie die IDs im Pfad oder der Inhalt der Anfrage. Ereignisströme (das Interview) bleiben
   außen vor.
 
-Compose gibt **beiden Diensten** Dockers Logging-Treiber `local`: automatische Rotation und
+Compose gibt **jedem Dienst** Dockers Logging-Treiber `local`: automatische Rotation und
 Kompression, in der Voreinstellung fünf Dateien zu 20 MB je Container. Verwenden Sie
 `docker compose logs`, nicht die internen Logdateien des Daemons
 ([Docker local driver](https://docs.docker.com/engine/logging/drivers/local/)). Legen Sie
@@ -105,6 +111,8 @@ beschrieben; sie müssen zu Ihrem Modell und Ihren Workern passen.
   wartende Arbeit, Fehler, Zeitüberschreitungen, `crashes`, Warte- und Laufzeiten seit dem Start);
   er enthält keine Modellinhalte, Pfade oder Namen. Beschäftigte Worker machen den Server nie
   ungesund.
+- Über den optionalen [Wissens-Container](knowledge-container.md) sagt er nichts; ohne ihn arbeitet der Server weiter. Der Container hat eine eigene
+  Zustandsprüfung (`docker compose ps`), und Administration · „Wissens-Container“ zeigt, ob er verbunden ist.
 - Sind die Compile-Worker überlastet, antwortet eine Anfrage 503 `service_unavailable` mit
   `dependency: compile_pool`, einem Grund und der Angabe, ob ein neuer Versuch gefahrlos ist. Ein
   Kompiliervorgang wartet höchstens 30 Sekunden auf einen Worker und läuft höchstens 60. Ansichten
@@ -505,6 +513,13 @@ enthalten ihn noch, bis sie ausrotiert sind.
 Wer einen Hinweis geschrieben hat, lässt sich trotzdem erraten, an seinen Worten oder am Zeitpunkt. Das Server-Log nennt, wer wann welche Seite
 geöffnet hat: Auch ein Admin, der eine Seite live beobachtet und das Log liest, könnte darauf kommen. Sagen Sie das bei der Einführung, auch dem Betriebsrat. Steht ein Reverse
 Proxy davor, prüfen Sie, was dessen Zugriffslog aufbewahrt.
+
+### In einer Seite einer Wissensquelle
+
+Auch ein Handbuch oder ein Wiki kann Personen nennen. Ein Experte oder Admin öffnet die Seite und wählt „Seite endgültig entfernen“
+([Wissen über Ihre Systeme](../model/knowledge-sources.md#ordnung-halten)). Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, mit jeder Seite, die
+denselben Text hat. Kommt eine neue Ausgabe der Datei herein, sehen Sie noch einmal nach: Mit einem anderen Text gilt die Seite als neu.
+Datenbanksicherungen von vorher enthalten sie noch, bis sie ausrotiert sind.
 
 ### Git behält seine Historie
 

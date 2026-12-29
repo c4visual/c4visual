@@ -20,6 +20,14 @@ function commands(file) {
   return [...guide.matchAll(/^```sh\n([\s\S]*?)^```$/gm)].slice(0, 2).map((match) => match[1]);
 }
 const [backup, restore] = commands("../docs/operate/backup.md");
+/** What the guide says before the restore to a host with the firewall rule of the knowledge container. */
+function stepBefore(file) {
+  const guide = readFileSync(new URL(file, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const before = guide.slice(0, guide.indexOf('RESTORE_PROJECT="'));
+  const paragraph = before.slice(before.lastIndexOf("(knowledge-container.md#"));
+  expect(paragraph).toContain("networks have same bridge name");
+  return /`(docker compose [^`]+)`/.exec(paragraph)?.[1];
+}
 const shell =
   process.platform === "win32"
     ? resolve(
@@ -48,9 +56,16 @@ docker() {
     *"bundle create"*) echo bundle; test "$FAIL" != bundle ;;
     *" pg_dump "*) echo dump; test "$FAIL" != dump ;;
     *" pg_restore "*) cat >/dev/null; test "$FAIL" != restore ;;
-    *" git init --bare "*) cat >/dev/null; test "$FAIL" != fetch ;;
+    *" git init --bare "*)
+      cat >/dev/null
+      # Docker gives a network name of the firewall rule to one project only.
+      if test "$FAIL" = names && ! grep -qx "compose down" "$CALLS"; then
+        echo "networks have same bridge name" >&2
+        return 1
+      fi
+      test "$FAIL" != fetch ;;
     "volume ls "*) return 0 ;;
-    *"up -d --wait"*|*"stop c4visual") return 0 ;;
+    *"up -d --wait"*|*"stop c4visual"|"compose down") return 0 ;;
     *) return 99 ;;
   esac
 }
@@ -106,7 +121,7 @@ describe("a restore", () => {
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     cpSync(made, join(dir, "backups"), { recursive: true });
     const [pair] = pairs();
-    return { dir, pair, run: (fail, name = pair) => run(restore, fail, name) };
+    return { dir, pair, run: (fail, name = pair, first = "") => run(first + restore, fail, name) };
   }
 
   test("that fails leaves the source running and never starts the target app", () => {
@@ -118,6 +133,17 @@ describe("a restore", () => {
       expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
       if (fail === "restore") expect(result.calls).not.toContain("git init");
     }
+  });
+
+  test("beside the network names of the firewall rule needs the step the guide names", () => {
+    const step = stepBefore("../docs/operate/backup.md");
+    expect(stepBefore("../docs/de/operate/backup.md")).toBe(step);
+    const { run } = restored();
+    const without = run("names");
+    expect(without.status).not.toBe(0);
+    expect(without.stderr).toContain("networks have same bridge name");
+    expect(without.calls).not.toMatch(/stop c4visual/);
+    expect(run("names", undefined, `${step}\n`).status).toBe(0);
   });
 
   test("says what is missing, and takes a path that ends with a slash", () => {

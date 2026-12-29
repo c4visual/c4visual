@@ -2,8 +2,8 @@
 
 Invented documentation about the systems of the [demo company](../demo-company/README.md): what a vendor writes about its
 ERP, the manual of the MES, training slides of the CRM, and the list of all tables in the ERP's database. It exists to
-measure how well such documents can be read and found ([#658](https://github.com/c4visual/c4visual/issues/658)), and later
-stories take the demo's sources and their tests from it.
+measure how well such documents can be read and found ([#658](https://github.com/c4visual/c4visual/issues/658)), and the
+demo's knowledge sources are made from it (`scripts/demo-knowledge.mjs`, [the demo layer](../demo-company-layer/README.md#the-knowledge-sources)).
 
 **Everything is invented:** vendors, products, screens, message numbers, transaction codes, tables. Nothing comes from a real
 vendor, product, company or person. Only the shape of the cryptic names (short German abbreviations, `__c`, a message as

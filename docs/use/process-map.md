@@ -130,11 +130,11 @@ a process without an instruction for **Still right**, or a company with its own 
 2. *What is nearly done:* the process with the fewest open points, and of two alike the earlier in the flow. One that people can rely on helps more than five half done.
 3. *A stage without a process.*
 
-**What is it about just now?** changes only the order within these rules. **A system is being replaced** puts the processes with a step in that system
+**What is it about just now?** changes only the order within these rules. **A system is being replaced** puts the processes with a step in the system you choose under **Which system?**
 first, **Knowledge sits with single people** those with a step of a role of only one person. The choice stands in the address, so a link shows others the same.
 
-**Put aside** hides a step for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes. Whoever may not
-do a step reads who can. **Management** mode and snapshots show the steps and the table without buttons.
+**Put aside** hides a step for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes; **Show again** brings back all of them at once. Whoever may not
+do a step reads who can. **Management** mode, snapshots and proposals show the steps and the table without buttons.
 
 The steps are no grade: there is no figure for a department or the company, and the maturity score below stays as it is.
 
@@ -147,7 +147,7 @@ value stream without stages or without a placed core process shows **Maturity: n
 yet**. [Value streams and hand-offs](../model/value-streams.md#the-maturity-score) explains
 every rule.
 
-Below the next steps the panel shows the score:
+The score stands at the top of the panel; below the next steps follow its parts:
 
 | Part | Shows |
 |---|---|
