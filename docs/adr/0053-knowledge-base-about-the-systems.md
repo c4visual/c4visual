@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (2026-12-28)
 - **Date:** 2026-12-28
-- **Updated:** 2026-12-28 ([what #658 measured and what was chosen](#update-2026-12-28-what-658-measured-and-what-was-chosen))
+- **Updated:** 2026-12-28 ([what #658 measured and what was chosen](#update-2026-12-28-what-658-measured-and-what-was-chosen)),
+  2026-12-29 ([what readers see without a source](#update-2026-12-29-what-readers-see-without-a-source))
 - **Builds on:** [ADR-0008](0008-roles-department-scope-oidc.md) (who reads and who maintains),
   [ADR-0024](0024-api-tokens-and-git-access.md) (login session or API token; its dated update of the same day narrows
   the scope `read`), [ADR-0040](0040-business-data-model.md) §9 (never records, samples or row counts),
@@ -267,8 +268,9 @@ Beside the identity provider, the push mirror, the AI provider and the mail serv
 - Somebody who is stuck finds the company's document, the column and the vendor's page in one place, and sees how far
   each can be trusted.
 - **For an install that does not use it nothing changes in what people do:** no second container and no new connection.
-  Readers see nothing new. Experts see an empty section „Wissen“ on the page of a system, and admins see that the
-  container is not set up.
+  Readers find the documents of a system in a section „Wissen“ with a search field and see nothing of knowledge
+  sources ([update](#update-2026-12-29-what-readers-see-without-a-source)). Experts and admins see an empty section
+  „Wissensquellen“ there, except in Management mode, and admins see that the container is not set up.
 - An install that uses it has two containers to update together, more memory, a larger database and a larger backup.
 - The project releases, scans and signs two images.
 - The database holds texts of others. The company has to be able to say on what basis, and the two questions make it say
@@ -422,3 +424,11 @@ These rows use the full vectors, inside one system. The best anything reached fo
 - PDF and PowerPoint files made with Microsoft Office.
 - Real people and their questions. The questions were written by us and by an AI that had only the pages, and the term
   pairs by somebody who knew the material.
+
+## Update 2026-12-29 (what readers see without a source)
+
+A correction, no new decision. The consequences said "Readers see nothing new" about an install that does not use the
+knowledge base. An upgrade from 0.6.2, tried before the release, showed that this is not so: since #666 the documents of
+a system stand in a section „Wissen“ on its page, with one search field for everything about the system, and a step
+leads there. Every role sees that, with or without a knowledge source. The rest held: no second image, no second
+container, no new connection.

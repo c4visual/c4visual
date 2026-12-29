@@ -518,7 +518,7 @@ docker start c4visual-knowledge
 
 Auf Unraid gehören die Optionen ab `--init` in *Extra Parameters* der Vorlage (ohne `--network`, `--env` und das Image, die eigene Felder haben). Es wird kein Port und kein Pfad zugeordnet.
 Die beiden Netze tragen die Namen, nach denen [die Firewall-Regel](#die-firewall-regel) sucht. Auf einer Plattform ohne systemd, wie Unraid, passt Schritt 3 dort nicht:
-Lassen Sie das Skript beim eigenen Start der Plattform laufen, vor ihren Containern. Das haben wir nicht ausprobiert.
+Lassen Sie das Skript beim eigenen Start der Plattform laufen, vor ihren Containern. Auf einem echten Unraid sind diese Schritte noch nicht ausprobiert.
 
 **Aktualisieren Sie beide zusammen,** auch wenn ein Werkzeug die Aktualisierungen einzeln anbietet. Dazwischen zeigt die Seite in der Administration „Verschiedene Versionen“ mit
 beiden Nummern. Das ist normal, und es geht nichts verloren: Die Aufträge warten, bis beide gleich sind, danach gehen sie weiter.

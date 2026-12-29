@@ -1,0 +1,40 @@
+{
+  "element": "element:crm",
+  "facts": {
+    "kind": "files",
+    "language": "de",
+    "publisher": "vendor",
+    "version": "2026.1",
+    "rightsHolder": "Beispiel CRM GmbH",
+    "licence": "Für die Demo erfunden (MIT, wie C4visual)",
+    "name": "Beispiel CRM: Schulungsunterlagen",
+    "responsible": null,
+    "ended": false,
+    "outdatedMonths": 24
+  },
+  "basis": {
+    "basis": "own",
+    "text": "Für das Beispielunternehmen erfunden, Teil von C4visual und wie C4visual unter der MIT-Lizenz."
+  },
+  "ai": true,
+  "files": [
+    {
+      "name": "crm-grundlagen-de.pptx",
+      "bytes": 52314,
+      "title": "CRM: Grundlagen für den Außendienst",
+      "version": "2026.1",
+      "edition": null,
+      "lost": [],
+      "pages": [
+        {"number":1,"kind":"slide","below":null,"title":"CRM: Grundlagen für den Außendienst","tables":0,"text":"Schulungsunterlage, Version 2026.1 · Beispiel CRM GmbH","lost":[]},
+        {"number":2,"kind":"slide","below":null,"title":"Kundenkonto finden","tables":0,"text":"- Suche oben rechts: Name, Ort oder Kundennummer\n- Drei Buchstaben genügen, Groß- und Kleinschreibung ist egal\n  - „mei han“ findet Meier in Hannover\n- Nichts gefunden: erst mit weniger Buchstaben suchen, dann neu anlegen\n\n## Notizen / Notes\n\nDie häufigste Ursache für doppelte Kunden ist eine zu genaue Suche. Bitte zeigen: Rechtsform weglassen, also „Muster“ statt „Muster GmbH & Co. KG“. Ein neues Konto prüft das CRM beim Sichern auf ähnliche Namen.","lost":[{"code":"unseen-text","count":1}]},
+        {"number":3,"kind":"slide","below":null,"title":"Besuchsbericht erfassen","tables":0,"text":"- Konto öffnen → Aktivität → Besuchsbericht\n- Pflicht: Datum, Gesprächspartner, Ergebnis\n- Nächster Schritt mit Termin, daraus wird eine Aufgabe\n- Diktieren mit dem Mikrofon am Textfeld\n\n## Notizen / Notes\n\nDer Bericht ist nach dem Sichern sieben Tage lang änderbar. Danach nur noch durch die Vertriebsleitung. Fotos vom Besuch werden beim Hochladen verkleinert.","lost":[]},
+        {"number":4,"kind":"slide","below":null,"title":"Phasen einer Verkaufschance","tables":1,"text":"| Phase | Aussicht | Was vorliegen muss |\n| --- | --- | --- |\n| 1 Kontakt | 10 % | Bedarf ist bekannt |\n| 2 Klärung | 30 % | Technische Daten vollständig |\n| 3 Angebot | 50 % | Angebot ist verschickt |\n| 4 Verhandlung | 75 % | Preis und Termin besprochen |\n| 5 Abschluss | 100 % oder 0 % | Auftrag oder Absage mit Grund |\n\n## Notizen / Notes\n\nEine Chance ohne Aktivität seit 60 Tagen färbt sich orange. Sie wird nicht von selbst geschlossen. Eine verlorene Chance braucht einen Verlustgrund, sonst lässt sie sich nicht sichern.","lost":[]},
+        {"number":5,"kind":"slide","below":null,"title":"Unterwegs ohne Netz arbeiten","tables":0,"text":"- Vor der Fahrt: App öffnen → Offline-Paket laden\n- Enthalten sind die eigenen Konten der letzten zwölf Monate\n- Änderungen gehen beim nächsten Netz von allein zum Server\n\nDas Paket gilt 14 Tage. Danach fragt die App nach einer neuen Anmeldung.\n\n## Notizen / Notes\n\nWer in der Fertigungshalle des Kunden kein Netz hat, kann trotzdem Berichte schreiben. Haben zwei Personen dasselbe Feld geändert, gewinnt die spätere Änderung; die frühere steht im Verlauf.","lost":[]},
+        {"number":6,"kind":"slide","below":null,"title":"Wenn der Abgleich hakt","tables":1,"text":"| Meldung | Bedeutung | Abhilfe |\n| --- | --- | --- |\n| CRM-E12 | Anmeldung abgelaufen | In der App abmelden und neu anmelden |\n| CRM-E15 | Speicher des Geräts voll | Offline-Paket auf sechs Monate verkleinern |\n| CRM-E19 | Version der App zu alt | App aktualisieren |\n| Bleibt die Meldung, Protokoll über Menü → Hilfe → Protokoll senden verschicken | Bleibt die Meldung, Protokoll über Menü → Hilfe → Protokoll senden verschicken | Bleibt die Meldung, Protokoll über Menü → Hilfe → Protokoll senden verschicken |\n\n## Notizen / Notes\n\nCRM-E15 tritt vor allem auf älteren Telefonen auf. Fotos zuerst übertragen, dann das Paket verkleinern.","lost":[]},
+        {"number":7,"kind":"slide","below":null,"title":"Alte Phasen bis 2025","tables":0,"text":"- Früher gab es sieben Phasen\n- Phase 6 und 7 wurden in Phase 5 zusammengelegt\n\n## Notizen / Notes\n\nNur zeigen, wenn jemand nach den alten Auswertungen fragt.","lost":[{"code":"hidden-slide","count":1}]},
+        {"number":8,"kind":"slide","below":null,"title":null,"tables":0,"text":"![Bildschirmfoto der Einstellung](picture:eebb7cc2ed24d9b5007f24600c26e501a0a14f251436a17db9af2f58d5e57c49)","lost":[{"code":"scanned","count":1}]}
+      ]
+    }
+  ]
+}

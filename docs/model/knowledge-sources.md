@@ -13,6 +13,8 @@ company's own documents: as a **knowledge source** („Wissensquelle“) of the 
 
 Labels in `„…“` are quoted as the English interface shows them, with the German one beside it where it helps.
 
+You only want to read and search what is there already? Then go straight to [Where everybody finds this](#where-everybody-finds-this). Everything before that is for those who bring knowledge in.
+
 ## What fits which system
 
 | You have | Take | Notes |
@@ -25,8 +27,6 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 
 Start with one system people ask about often. Put a source on a **module** when it is about that module only. The data dictionary always belongs to the system.
 
-<!-- #668: files (725, 730): formats and limits, what a good export looks like, adding text to scans with the company's own software, PowerPoint notes, zip -->
-
 ## Before you copy
 
 **A page that anybody can read may still not be copied.** Whoever wrote it decides about copies. So clear this first:
@@ -36,7 +36,8 @@ Start with one system people ask about often. Put a source on a **module** when 
 3. **Nothing there? Ask the publisher,** and keep the answer. A short email with a yes is enough for the field „Which one exactly?“.
 4. **Look for personal data.** Names, phone numbers and pictures of people are often in training slides and in tickets. C4visual leaves out authors, comments and properties of files, but not a
    name in the middle of a text.
-5. **Remember who can read it:** everybody who signs in to C4visual. There is no source for some people only.
+5. **Take out what nobody may read,** and do it before, in the file itself. A black or coloured bar or a blurred name is not enough: C4visual blacks nothing out, and the text below can [come out all the same](#bring-in-files).
+6. **Remember who can read it:** everybody who signs in to C4visual. There is no source for some people only.
 
 Before the first content comes in, C4visual asks two questions and keeps who answered them and when:
 
@@ -56,7 +57,7 @@ C4visual asks these questions, but it does not check the answers. When you are n
    than a guess.
 3. Answer the two questions, or let somebody else do it later. Until then no content comes in.
 4. Bring in the content, as described below for each kind.
-5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. A list you uploaded is seen **only by you, and is deleted after 24 hours** when you have not decided. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them. Then
+5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is seen **only by you, and is deleted after 24 hours** when you have not decided. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them. Then
    „Use the new state“ („Neuen Stand verwenden“) or „Refuse the new state“ („Neuen Stand verwerfen“).
 
 Bringing in content needs the [knowledge container](../operate/knowledge-container.md). Reading what is there does not.
@@ -90,8 +91,48 @@ A finished update is used by itself. It waits for an Expert
 - when another text stands where a page was once removed for good,
 - when somebody has said meanwhile that the original does not exist any more.
 
-When an update is due while the knowledge container is off, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
+When an update is due while the knowledge container is off, its host is no longer allowed, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
 That entry stays until somebody acts or an update succeeds.
+
+## Bring in files
+
+PDF, PowerPoint (`.pptx`), Word (`.docx`) or a zip file with HTML or Markdown pages, for example a saved wiki. How many and how large they may be stands in [Limits and disk space](../operate/customization.md#knowledge-sources).
+
+::: danger What nobody may read has to be out of the file before
+**Never rely on C4visual to black something out.** Only in a PDF file does it leave out text below a bar, and there only as far as it can tell: coloured bars on a scanned page, and names that were blurred or pixelated, can still come out as text.
+**From PowerPoint and Word, text below a bar or a picture comes along, too,** and of a cropped picture also the part that was cut off.
+Remove such places in the file itself before, with a program that really deletes them and does not just cover them. Check it: if the place can still be selected, copied or found by the search in the new file, it is still there.
+:::
+
+1. **Take the best version.** Best is the file the publisher saved as a PDF: headings and tables are often marked as such in it. A printout somebody scanned is made of pictures only.
+2. **Only a scan?** C4visual recognises no text in pictures, and the search finds nothing in them. Let the program of your scanner or your PDF software recognise the text before, and bring in the new file.
+3. Choose „Bring in files“ („Dateien einbringen“), then the files. Say who holds the rights to them, and answer the two questions from above for exactly these files. Files with other rights belong in a source of their own.
+4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
+5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Correct title, version and edition under „Change details“.
+
+**A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
+
+**The PDF says that copying is not allowed?** Then it is read only after you confirm for this file that a licence or a contract allows it all the same.
+
+| Kind | What you should know |
+|---|---|
+| PowerPoint | One page per slide. **The notes come along,** and so do hidden slides, with a mark. Both often hold what was not meant for everybody |
+| Word | One page per main chapter. Text boxes, footnotes and formulas are missing and are counted |
+| Zip | The folders become the table of contents. PDF, PowerPoint and Word files in it are not read; choose these directly |
+| `.ppt`, `.doc`, `.chm`, files with macros or a password | Are refused, and the app says how to save them |
+
+### What the marks on the pages mean
+
+A page rather shows less than something wrong. What is missing or uncertain stands with it:
+
+| Mark | What it means |
+|---|---|
+| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. The original counts |
+| „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
+| „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
+| „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
+| „1 cropped picture is there as a whole“ | The part that was cut off can be seen now, too. If nobody may see it, really cut the picture before, and bring the file in again |
+| „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide, in Word marked as hidden. **This is no proof that everything covered is gone** |
 
 ## The list of tables and columns
 

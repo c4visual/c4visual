@@ -41,3 +41,30 @@ They were checked against the real documentation, five were written again, and t
 `last-questions.json` holds 40 more, again 15 and 25, for the one last run after the model and the way of joining were chosen.
 They were written in the same way, were not read before that run, and are in no result that a choice was made on. Three of the
 25 "English" ones are about the MES, whose German manual says the same; its page counts as well (`also`).
+
+## On the demo company
+
+`demo-questions.json` holds 29 questions for the demo company as people load it
+([#668](https://github.com/c4visual/c4visual/issues/668)), whose sources are part of this material: 20 written before the first search ran on it, and 9 on the
+MES manual and the CRM slides, written before these were in the demo. Whoever wrote them had read the pages, and the questions are unchanged since. After the first run the
+file was corrected, not the questions: the keys of five documents lacked their department, and documents are asked for over everything, since three of them belong to
+no step of the ERP. For the 9 the titles of the right pages were filled in once the sources were there.
+
+Found among the first five of its layer (2026-12-29, on a real stack; the target was 17 of the first 20):
+
+| Where the answer stands | Questions | With the knowledge container | By words alone |
+|---|---|---|---|
+| A document of the company | 5 | 5 | 5 |
+| A German page of the vendor | 4 | 4 | 4 |
+| The list of tables | 3 | 3 | 3 |
+| **An English page of the vendor** | 8 | 7 | 0 |
+| **The first 20** | 20 | **19** | 12 |
+| The MES manual | 5 | 5 | 5 |
+| The CRM slides | 4 | 4 | 4 |
+| All | 29 | **28** | 21 |
+
+The manual has only 10 pages and the slides are 8, so "among the first five" says little about these nine. Counted strictly, 8 of the 9 stand very first with the
+container and all 9 by words; of the first 20 it is 14 and 11.
+
+By words a German question finds no English page. `apps/server/test/demo-questions.test.ts` holds the 21 found by words, the nine as the very first hit. Asked only inside the ERP the first 20
+come to 16 and 9, because the ERP leaves out the three documents. One more question is recorded and not counted (`notCounted`): its page is only a scan, and says so.
