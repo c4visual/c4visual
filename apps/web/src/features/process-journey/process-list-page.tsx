@@ -23,9 +23,11 @@ import {
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AreaOffNote } from "../../components/shell/area-gate";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { NewProcessDialog } from "../edit/new-process-dialog";
@@ -62,30 +64,34 @@ export function ProcessListPage({
 }) {
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
+  // A form in the map stays while its area is switched off elsewhere (ADR-0055).
+  const hasMap = useAreasOnArrival(currentRef).isOn("valueStreams");
   const area = useMemo(() => {
-    if (model === undefined || search.area === undefined) return undefined;
+    // The map has the only control for it: without one nobody could undo what an old link filters.
+    if (model === undefined || search.area === undefined || !hasMap) return undefined;
     const key = `org:${search.area}` as OrgKey;
     return model.elements[key]?.kind === "department" ? departmentsBelow(model, key) : undefined;
-  }, [model, search.area]);
+  }, [model, search.area, hasMap]);
   return (
     <PresentationFrame>
       {/* The Landscape's pattern (#265): the section as the eyebrow, the leading view as the
           title, the chosen stream's facts and the map's buttons in the header (the map section
           fills them in once the model is there). */}
-      {compiled.data === undefined && <ProcessesHeader />}
+      {(compiled.data === undefined || !hasMap) && <ProcessesHeader hasMap={hasMap} />}
+      {!hasMap && leadsToMap(search) && <AreaOffNote area="valueStreams" />}
       <StateMessage
         loading={compiled.isPending}
         error={compiled.error}
         step="model"
         currentRef={currentRef}
       />
-      {compiled.data !== undefined && (
+      {compiled.data !== undefined && hasMap && (
         <ProcessMapSection
           compiled={compiled.data}
           currentRef={currentRef}
           search={search}
           onSearch={onSearch}
-          header={(parts) => <ProcessesHeader {...parts} />}
+          header={(parts) => <ProcessesHeader hasMap {...parts} />}
         />
       )}
       {compiled.data !== undefined && (
@@ -109,17 +115,26 @@ export function ProcessListPage({
   );
 }
 
+/** Whether an address was made for the map: a stream or stage, a report of the AI, „Was hilft als Nächstes?“. */
+const leadsToMap = ({ stream, stage, report, goal, process }: ProcessMapSearch): boolean =>
+  [stream, stage, report, goal, process].some((part) => part !== undefined);
+
 /**
  * The Processes page's header: „Prozesse“ as the eyebrow (the navigation's section), „Wertströme“
  * as the title (the page's leading view, the process map), the browser tab named after the
- * section. The map section passes the chosen stream's facts as the subtitle and its buttons.
+ * section. The map section passes the chosen stream's facts as the subtitle and its buttons. Without
+ * the map (value streams are switched off) the cards are the page.
  */
-function ProcessesHeader(props: { readonly subtitle?: string; readonly actions?: ReactNode }) {
+function ProcessesHeader(props: {
+  readonly hasMap: boolean;
+  readonly subtitle?: string;
+  readonly actions?: ReactNode;
+}) {
   const { t } = useTranslation();
   return (
     <PageHeader
       eyebrow={t("nav.processes")}
-      title={t("explore.processes.title")}
+      title={t(props.hasMap ? "explore.processes.title" : "explore.processes.allTitle")}
       documentTitle={t("shell.pages.processes")}
       {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
       {...(props.actions === undefined ? {} : { actions: props.actions })}

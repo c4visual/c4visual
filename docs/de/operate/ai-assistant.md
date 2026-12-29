@@ -331,7 +331,8 @@ Bewertung den Experten und Admins, die „Aktivität zu meinen Vorschlägen“ e
 Wertstroms, seinen Reifegrad und die Änderung seit der vorigen Bewertung und einen Link, der die
 Bewertung auf der Prozesslandkarte öffnet, nie den Text der Bewertung. Eine wegen des Budgets übersprungene Bewertung
 schickt denen von ihnen, die Admins sind, eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
-Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
+Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt. Dasselbe gilt, wenn Sie die Wertströme ausschalten
+([Funktionen ein oder aus](customization.md#funktionen-ein-oder-aus)).
 
 ## Entwürfe von Dokumenten
 

@@ -173,10 +173,15 @@ function render(options: {
   readonly role: "viewer" | "keyuser" | "expert";
   readonly department?: OrgKey;
   readonly routes?: (request: ApiRequest) => Response | undefined;
+  readonly areasOff?: string[];
 }) {
   return renderApp({
     url: options.url,
-    session: session({ role: options.role, departments: [options.department ?? "org:vertrieb"] }),
+    session: session({
+      role: options.role,
+      departments: [options.department ?? "org:vertrieb"],
+      ...(options.areasOff === undefined ? {} : { areasOff: options.areasOff }),
+    }),
     workspace: { result: small, files: FILES, commit: COMMIT },
     ...(options.routes === undefined ? {} : { routes: options.routes }),
   });
@@ -225,6 +230,27 @@ describe("the process page's status chip", () => {
         queryClient.getQueryState(["valueStreamReports", "valueStream:o2c"])?.isInvalidated ===
         true,
     );
+  });
+
+  test("„Abgestimmt“ asks nothing while comments are switched off (ADR-0055)", async () => {
+    const { sets, routes } = recording();
+    const asked: string[] = [];
+    const { user } = await render({
+      ...{ url: "/r/main/process/angebot", role: "keyuser", areasOff: ["processComments"] },
+      routes: (request) => {
+        asked.push(request.url);
+        return request.url.endsWith("/process-comments/open-counts")
+          ? json(200, { open: { "process:angebot": 3 } })
+          : routes(request);
+      },
+    });
+    const chip = await shown(() =>
+      screen.queryByRole("button", { name: "Status ändern, jetzt: Entwurf" }),
+    );
+    await user.click(chip);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    await holds(() => sets.length === 1);
+    expect(asked.filter((url) => url.includes("process-comments"))).toEqual([]);
   });
 
   test("„Abgestimmt“ with open comments asks first (#401)", async () => {

@@ -200,6 +200,7 @@ of their own like a file; the small files that say what may be read (`robots.txt
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
 | PostgreSQL: reports of readers | What readers report with „Wrong or missing?“ ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)): the kind, the text, the element or step, the version that was read, **the day without the time**, the department that answers, the state and the proposal or commit made from it. **Not who reported, closed or passed one on.** And the text and link „Where to get help?“ | Until deleted for good; a closed one goes after 90 days |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
+| PostgreSQL: areas that are off | Which areas an admin switched off, and since when ([Features on or off](customization.md#features-on-or-off)). No personal data | Until an admin switches them on |
 | PostgreSQL: jobs of the knowledge container | Only with the [container](../reference/configuration.md#knowledge-container): the kind of each job, who started it, when, how far it got and why it failed, as fixed words; the container's version and last contact; of a look at a site also its address, title and licence links. No file, no text of a page and no picture | 30 days after a job ended |
 | PostgreSQL: readings of sites | While a site is read into a knowledge source: the address it starts from, the list of the addresses of its pages and which of them are read, whether somebody stopped it, and why the site was closed | The list goes when the reading is complete or its prepared state is gone |
 | PostgreSQL: Word files being brought in | For each open import of one person: the Word files as they are, so also with authors, comments and tracked changes; the text and the cleaned pictures read from them; the files' names. Only that person can open them, no admin and no API token. Nothing of it is a document yet, and no picture is in the store of the pictures | Until the import is saved or discarded, and 24 hours after it was opened at the latest. A server that was stopped deletes them when it starts. A fourth open import of a person discards their oldest |
@@ -260,6 +261,9 @@ so a removed mapping or direct role applies at once.
 
 **Department scope** limits what a KeyUser may *change* (the files of their departments), not
 what they read: everyone with a role reads the whole model and every proposal.
+
+**An area that is switched off is not protected.** An admin can hide areas the company does not use ([Features on or off](customization.md#features-on-or-off)). That tidies the app and changes no right:
+whoever may read the model still gets everything in the editor and through git, the API and MCP.
 
 **Who writes where.** Experts and admins commit to `main` and scenarios directly. KeyUsers, MCP
 clients, the interview and the AI always produce a change proposal, which an Expert merges or
@@ -545,7 +549,7 @@ text; a scheduled one without a person), each draft of a document or of test cas
 and the version, never a file's name, the note or a text), each change of a value stream's review schedule (the
 value stream and the weekday), redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
-each change of a colour profile (its name, never its colours), each deleted comment on a
+each change of a colour profile (its name, never its colours), each area switched off or on, each deleted comment on a
 process (its id, the process and the reply, never the text), each change of a process's
 review status (the process key, the old and new status, the actor's role and the commit), each
 picture of a document an admin deleted or allowed again (its hash), each confirmation that the text of a document still holds

@@ -133,6 +133,13 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
     );
   if (pathname.startsWith("/admin/knowledge-container"))
     return guide("operate/knowledge-container", locale);
+  if (pathname.startsWith("/admin/areas"))
+    return guide(
+      de
+        ? "de/operate/customization#funktionen-ein-oder-aus"
+        : "operate/customization#features-on-or-off",
+      locale,
+    );
   if (pathname.startsWith("/admin/work-instructions"))
     return guide(
       de

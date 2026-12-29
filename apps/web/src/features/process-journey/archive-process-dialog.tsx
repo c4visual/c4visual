@@ -11,6 +11,7 @@ import type { ProcessKey } from "@c4visual/model";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogSection } from "../../components/dialog-parts";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import type { EditSubmitModes } from "../edit/submit";
 import { OperationDialog } from "../proposals/operation-dialog";
 import type { Compiled } from "../views/compiled";
@@ -29,12 +30,26 @@ export function ArchiveProcessDialog(props: {
 }) {
   const { t } = useTranslation();
   const { restore } = props;
+  const hasMap = useAreasOnArrival(props.currentRef).isOn("valueStreams");
   // What the process was when the dialog opened: once saved, it is archived or restored.
   const [view] = useState(() => archiveProcessView(props.compiled.model, props.process));
   const texts = restore ? "explore.archiveProcess.restore" : "explore.archiveProcess.archive";
   const effects = restore
-    ? [t("explore.archiveProcess.restore.returns")]
-    : [t("explore.archiveProcess.archive.stays"), t("explore.archiveProcess.archive.leaves")];
+    ? [
+        t(
+          hasMap
+            ? "explore.archiveProcess.restore.returns"
+            : "explore.archiveProcess.restore.returnsNoMap",
+        ),
+      ]
+    : [
+        t("explore.archiveProcess.archive.stays"),
+        t(
+          hasMap
+            ? "explore.archiveProcess.archive.leaves"
+            : "explore.archiveProcess.archive.leavesNoMap",
+        ),
+      ];
 
   return (
     <OperationDialog

@@ -213,6 +213,7 @@ in einem eigenen Prozess; die kleinen Dateien, die sagen, was gelesen werden dar
 | PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden (mit seinen Antworten); der Text wird sofort geleert, die Zeile bleibt ohne ihn. Höchstens 500 Kommentare je Prozess und 100 Antworten je Kommentar. Kein automatisches Ablaufen |
 | PostgreSQL: Hinweise von Lesern | Was Leser mit „Stimmt nicht oder fehlt?“ melden ([ADR-0052](../../adr/0052-readers-report-mistakes-without-a-name.md)): die Art, der Text, das Element oder der Schritt, die gelesene Version, **der Tag ohne Uhrzeit**, die zuständige Abteilung, der Status und der Vorschlag oder Commit, der daraus entstand. **Nicht, wer einen Hinweis gegeben, geschlossen oder weitergegeben hat.** Dazu Text und Link „Wo gibt es Hilfe?“ | Bis zum endgültigen Löschen; ein geschlossener verschwindet nach 90 Tagen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
+| PostgreSQL: ausgeschaltete Bereiche | Welche Bereiche ein Admin ausgeschaltet hat und seit wann ([Funktionen ein oder aus](customization.md#funktionen-ein-oder-aus)). Keine personenbezogenen Daten | Bis ein Admin sie einschaltet |
 | PostgreSQL: Aufträge des Wissens-Containers | Nur mit dem [Container](../../reference/configuration.md#knowledge-container): die Art jedes Auftrags, wer ihn gestartet hat, wann, wie weit er kam und warum er fehlschlug, in festen Wörtern; Version und letzter Kontakt des Containers; von einem Blick auf eine Website auch Adresse, Titel und Lizenzlinks. Keine Datei, kein Text einer Seite, kein Bild | 30 Tage nach dem Ende eines Auftrags |
 | PostgreSQL: Lesen von Websites | Während eine Website in eine Wissensquelle gelesen wird: die Adresse, von der es ausgeht, die Liste der Adressen ihrer Seiten und welche davon gelesen sind, ob jemand es angehalten hat und warum die Website nicht mehr gelesen wird | Die Liste verschwindet, wenn alles gelesen oder der vorbereitete Stand weg ist |
 | PostgreSQL: Word-Dateien beim Übernehmen | Je offenem Import einer Person: die Word-Dateien, wie sie sind, also auch mit Autoren, Kommentaren und nachverfolgten Änderungen; der Text und die bereinigten Bilder daraus; die Namen der Dateien. Nur diese Person kann sie öffnen, kein Admin und kein API-Token. Nichts davon ist schon ein Dokument, und kein Bild liegt im Bildspeicher | Bis der Import gespeichert oder verworfen wird, spätestens 24 Stunden nach dem Öffnen. Ein angehaltener Server löscht sie beim Start. Ein vierter offener Import einer Person verwirft ihren ältesten |
@@ -280,6 +281,9 @@ aufgelöst, sodass eine entfernte Zuordnung oder direkte Rolle sofort wirkt.
 
 **Der Abteilungsbereich** begrenzt, was ein Key-User *ändern* darf (die Dateien seiner Abteilungen),
 nicht, was er liest: Alle mit einer Rolle lesen das ganze Modell und jeden Vorschlag.
+
+**Ein ausgeschalteter Bereich ist nicht geschützt.** Ein Admin kann Bereiche ausblenden, die das Unternehmen nicht nutzt ([Funktionen ein oder aus](customization.md#funktionen-ein-oder-aus)). Das räumt die App auf und ändert kein
+Recht: Wer das Modell lesen darf, bekommt im Editor und über git, die API und MCP weiterhin alles.
 
 **Wer wohin schreibt.** Experten und Admins committen direkt auf `main` und in Szenarien. Key-User,
 MCP-Clients, das Interview und die KI erzeugen immer einen Änderungsvorschlag, den ein Experte
@@ -586,7 +590,7 @@ jeder Entwurf eines Dokuments oder von Testfällen, den jemand von der KI angefo
 und der Stand, nie der Name einer Datei, der Hinweis oder ein Text), jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag), Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
-Name, nie seine Farben), jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
+Name, nie seine Farben), jeder aus- oder eingeschaltete Bereich, jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
 Antwort, nie der Text), jede Änderung des Status eines Prozesses (der Schlüssel des
 Prozesses, alter und neuer Status, die Rolle der Person und der Commit), jedes Bild eines
 Dokuments, das ein Admin gelöscht oder wieder erlaubt hat (sein Hash), jede Bestätigung, dass der Text eines Dokuments

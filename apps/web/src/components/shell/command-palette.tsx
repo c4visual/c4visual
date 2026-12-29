@@ -19,6 +19,7 @@ import {
   PanelLeftOpenIcon,
   ShieldIcon,
   SunIcon,
+  ToggleRightIcon,
   UserCogIcon,
   UserPlusIcon,
   UserSearchIcon,
@@ -375,6 +376,17 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
               <KeyRoundIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
               <b>{t("shell.palette.allApiTokens")}</b>
               <CommandItemHint>{t("shell.palette.allApiTokensHint")}</CommandItemHint>
+            </CommandItem>
+            <CommandItem
+              value="admin:areas"
+              keywords={[t("admin.areas.title"), t("admin.areas.subtitle")]}
+              onSelect={run(() => {
+                void navigate({ to: "/admin/areas" });
+              })}
+            >
+              <ToggleRightIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              <b>{t("admin.areas.title")}</b>
+              <CommandItemHint>{t("admin.areas.subtitle")}</CommandItemHint>
             </CommandItem>
             <CommandItem
               value="admin:mail"

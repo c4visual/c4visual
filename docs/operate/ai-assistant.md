@@ -298,7 +298,7 @@ With [email notifications](email-notifications.md) set up, a scheduled review ma
 admins who keep „Activity on my proposals“ on: the value stream's name, its maturity score and the change since
 the previous review, and a link that opens the review on the process map, never the review's text. A review skipped for
 the budget mails those of them who are admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
-the assistant off pauses every schedule; the setting stays.
+the assistant off pauses every schedule; the setting stays. So does switching value streams off ([Features on or off](customization.md#features-on-or-off)).
 
 ## Drafts of documents
 

@@ -21,7 +21,9 @@ import { useTranslation } from "react-i18next";
 import { LeaveDialog } from "../../components/leave-dialog";
 import { useLastRef } from "../../components/shell/last-ref";
 import { Button } from "../../components/ui/button";
+import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
+import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { colourProfilesQuery, useColourProfile } from "../../preferences/colour-profile";
 import { useCompiled } from "../views/compiled";
@@ -359,6 +361,11 @@ function ProfileRow(props: {
   );
 }
 
+const ONLY_ON_THE_MAP: ReadonlySet<string> = new Set([
+  PROCESS_MAP_DEPARTMENT_PROPERTY,
+  "review_status",
+]);
+
 /**
  * The chosen profile's colours: „Standard“ read-only, a saved one as a draft (held by the page)
  * with „Alles auf Standard zurücksetzen“, and the save bar below the panel.
@@ -377,10 +384,13 @@ function ProfileEditor(props: {
   readonly onDuplicate: () => void;
 }) {
   const { t } = useTranslation();
+  // The two that colour only the map; what is saved for them stays.
+  const hasMap = useAreas(DEFAULT_REF).isOn("valueStreams");
   const update = useUpdateColourProfile();
   const { profile, colours: draft, changed } = props;
   const readOnly = profile === undefined;
   const properties = colourProperties(props.model, draft);
+  const shown = properties.filter(({ key }) => hasMap || !ONLY_ON_THE_MAP.has(key));
   const problem = update.isError ? profileProblem(update.error) : undefined;
   const edit = (next: ProfileColours) => {
     update.reset();
@@ -420,7 +430,7 @@ function ProfileEditor(props: {
         ) : (
           <p className="text-[13px] text-text-3">{t("admin.colours.editorHint")}</p>
         )}
-        {properties.map((property) => (
+        {shown.map((property) => (
           <PropertySection
             key={property.key}
             property={property}

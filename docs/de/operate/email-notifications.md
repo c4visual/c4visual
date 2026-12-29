@@ -80,7 +80,7 @@ E-Mail.
   Administratoren sind, eine E-Mail, jedem höchstens einmal pro Woche, mit dem Wertstrom, der Grenze, die
   sie abgelehnt hat, und einem Link zu „KI-Assistent“. Eine von Hand gestartete Bewertung schickt
   keine E-Mail, ebenso wenig eine ruhige Woche (`main` unverändert) oder ein Zeitplan, der ruht,
-  solange der Assistent aus ist. Beide sind in der Sprache der Person, sonst in der des
+  solange der Assistent oder die Wertströme aus sind. Beide sind in der Sprache der Person, sonst in der des
   Arbeitsbereichs.
 
 Die Benachrichtigungen in der App (die Zahlen an „Prüfung“ und „Mein Bereich“, „Zu erledigen“, die Ungelesen-Markierungen, „Meine

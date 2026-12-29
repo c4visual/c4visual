@@ -359,6 +359,8 @@ Nach den Arten des Filters „Art“:
 - **„Farbprofile“:** jedes angelegte, geänderte oder gelöschte Farbprofil und jede Änderung des
   Unternehmensstandards, mit dem Namen des Profils, nie seinen Farben
   ([Farben](customization.md#farben)).
+- **„Funktionen“:** jeder Bereich, den ein Admin aus- oder eingeschaltet hat, mit seinem Namen
+  ([Funktionen ein oder aus](customization.md#funktionen-ein-oder-aus)).
 - **„Prozessstatus“:** jede Änderung des Status eines Prozesses über die App (der Status auf der
   Prozessseite, ein Formular-Commit, ein übernommener Vorschlag): die Person und ihre Rolle, der
   Schlüssel des Prozesses (nie sein Name), alter und neuer Status, die Referenz, der Commit und
