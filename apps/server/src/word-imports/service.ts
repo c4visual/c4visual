@@ -1,7 +1,9 @@
 import {
   type InvalidWordFileDetails,
+  lossesOf,
   type PayloadTooLargeDetails,
   type PictureType,
+  sentLosses,
   type UploadedPicture,
   WORD_IMPORT_LIMITS,
   WORD_LOST_KINDS,
@@ -209,6 +211,7 @@ export class WordImportService {
           bytes: content.byteLength,
         })),
         ...text,
+        ...sentLosses(text.lost),
       };
     });
   }
@@ -299,7 +302,9 @@ export class WordImportService {
           const refused = await this.deps.pictures.refusedOf([...new Set(hashes)]);
           return new Map(
             files
-              .filter((file) => isEmpty(withoutPictures(file, refused)))
+              .filter((file) =>
+                isEmpty(withoutPictures({ markdown: file.markdown, lost: [] }, refused)),
+              )
               .map((file) => [file.id, nothingLeft(file)]),
           );
         },
@@ -344,12 +349,13 @@ export class WordImportService {
       return picture;
     });
     return files.map((file) => {
-      const text = withoutPictures(file, refused);
+      const text = withoutPictures({ markdown: file.markdown, lost: lossesOf(file) }, refused);
       // As when it was read: a page that was one scanned picture is no document without it.
       if (isEmpty(text)) throw nothingLeft(file);
       return {
         ...file,
         ...text,
+        ...sentLosses(text.lost),
         pictures: file.pictures.filter(({ hash }) => !refused.has(hash)),
       };
     });
@@ -494,6 +500,7 @@ export class WordImportService {
     );
     return files.map((row) => ({
       ...row,
+      ...sentLosses(row.lost),
       pictures: picturesOf(row.markdown).flatMap((hash) => known.get(hash) ?? []),
     }));
   }

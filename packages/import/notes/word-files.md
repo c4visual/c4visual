@@ -17,7 +17,7 @@ XML reader without them, writes HTML first and does not say what it left out.
 | `read.ts` | `readWordFile`: puts them together; pictures by `take` |
 
 - **Nothing is lost in silence.** Whatever a reader of the Word file sees and the text does not have is counted in
-  `lost` (`WORD_LOST_KINDS`). A new element that is passed over gets a kind, a text in `wordImport.lost` (de, en)
+  `lost` (`WORD_LOST_KINDS`). A new element that is passed over gets a kind (in `LATER_KINDS`: an open page of an older version refuses unknown ones in `lost`), a text in `wordImport.lost` (de, en)
   and a test. What stands in a place that is counted as a whole (a table of contents, a deleted or hidden row) is not
   counted a second time, nor towards the length of the text (`miss` and `missMark` in `body.ts`). Never read in part: a file that cannot be read to its end is refused.
 - **Text stays text.** Every character that Markdown would read as a mark is escaped, and only those.

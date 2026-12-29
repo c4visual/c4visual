@@ -95,6 +95,28 @@ async function kept({ db }: TestServer) {
 const NOTHING = { imports: 0, files: 0, importPictures: 0, stored: 0 };
 
 describe("one person's import", () => {
+  test("a password in a link's address is not stored, and a page of an older version still reads the answer", async () => {
+    const server = await startServer();
+    const { cookie, userId } = await keyuser(server);
+    const id = await opened(server, cookie);
+    const link = `<w:hyperlink r:id="a">${r("Portal")}</w:hyperlink>`;
+    const links = { a: ["hyperlink", "https://erika:geheim@example.com/x"] } as const;
+    const file = await added(server, cookie, id, { body: p(link), links });
+    // Beside `lost`, whose kinds an open page of 0.6.2 has as a closed list.
+    const losses = { lost: [], laterLost: [{ kind: "link_sign_in", count: 1 }] };
+    expect(file).toMatchObject({ markdown: "[Portal](https://example.com/x)\n", ...losses });
+    const one = await call(server, cookie, "GET", `${URL}/${id}/files/${file.id}`);
+    expect(one.json()).toMatchObject(losses);
+    const all = await call(server, cookie, "GET", `${URL}/${id}`);
+    expect(all.json().files).toMatchObject([losses]);
+    const [stored] = await server.db.select().from(wordImportFiles);
+    expect(stored).toMatchObject({ lost: [{ kind: "link_sign_in", count: 1 }] });
+    expect(stored?.markdown).not.toContain("geheim");
+    await server.app.wordImports.save({ userId }, id, async ({ take }) => {
+      expect(await take([file.id])).toMatchObject([losses]);
+    });
+  });
+
   test("a KeyUser brings in a file and gets its text, its cleaned pictures and the file back", async () => {
     const server = await startServer();
     const { cookie } = await keyuser(server);

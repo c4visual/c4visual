@@ -7,7 +7,7 @@ import { PictureHash, UploadedPicture } from "./pictures";
 import { UiLocale } from "./preferences";
 import { CommitId, IsoDateTime, WritableRef } from "./primitives";
 import { ProposalNumber } from "./proposals";
-import { InvalidWordFileReason, WordLost } from "./word-files";
+import { InvalidWordFileReason, WORD_LOSSES } from "./word-files";
 
 // Word files on their way to becoming documents (ADR-0049): the server reads each into Markdown and
 // pictures and keeps both, with the file, for the person who brought them in, until they save or discard
@@ -58,8 +58,7 @@ export const WordImportFile = z.object({
   bytes: z.int().positive(),
   /** The pictures its text shows, each once, as they will be stored. */
   pictures: z.array(UploadedPicture),
-  /** What the Word file holds and the text does not. */
-  lost: z.array(WordLost),
+  ...WORD_LOSSES,
 });
 
 export type WordImportFile = z.infer<typeof WordImportFile>;
