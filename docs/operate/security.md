@@ -74,7 +74,7 @@ flowchart LR
 |---|---|---|
 | Browser | The web app, loaded from the install's own address; it talks only to that address | [Transport, cookies and headers](#transport-cookies-and-headers) |
 | git and MCP clients | An Expert's git client; AI assistants that read the model and propose changes through `/mcp` | [Git access](git-and-mirror.md#git-access), [MCP clients](running.md#mcp-clients) |
-| Reverse proxy | Yours (Caddy, Traefik, nginx, IIS): it terminates TLS and forwards to the container | [Reverse proxy](install.md#reverse-proxy) |
+| Reverse proxy | Yours (Caddy, Traefik, nginx, IIS): it terminates TLS and forwards to the container | [Reverse proxy](reverse-proxy.md) |
 | `c4visual` container | One image: the server, the web app's files, the MCP endpoint and the git endpoint. Runs as an unprivileged user with a read-only root file system | [Deployment](install.md) |
 | PostgreSQL | App data: people, roles, sessions, proposals, comments, the audit log, interviews, caches | [What is stored where](#what-is-stored-where) |
 | `repo` volume | The company's git repository: the only place that holds architecture content | [ADR-0004](../adr/0004-app-managed-git-repository.md) |
@@ -100,7 +100,7 @@ it does for every extension; VS Code's own policies control that
   ([Install, step 6](install.md#install)). Network access restrictions belong to that firewall; client addresses also key the
   local password throttle and the public demo limits, never a person's roles or rights.
 - **Container → PostgreSQL and the `repo` volume.** PostgreSQL is reachable only inside the
-  compose network and is not published; on [Kubernetes](install.md#kubernetes) its Service is
+  compose network and is not published; on [Kubernetes](kubernetes.md) its Service is
   internal to the cluster and a NetworkPolicy admits only the server's pod, where the network
   plugin enforces policies. The connection is not encrypted. With Compose it does not leave the
   host; on Kubernetes it runs over the cluster's pod network and crosses nodes when the two pods
@@ -467,7 +467,7 @@ reports, no update check, no licence check. How that is kept:
 ## Transport, cookies and headers
 
 - **TLS** ends at your reverse proxy; HSTS is set there
-  ([Security headers](install.md#security-headers)). `C4V_PUBLIC_URL` must be the `https`
+  ([Security headers](reverse-proxy.md#security-headers)). `C4V_PUBLIC_URL` must be the `https`
   address people use.
 - **The session cookie** holds a random 256-bit token, signed with `C4V_SESSION_SECRET`. It is
   `HttpOnly` and `SameSite=Lax`, and with an `https` public URL also `Secure` with the `__Host-`
@@ -486,7 +486,7 @@ reports, no update check, no licence check. How that is kept:
 - **Headers on every answer:** a Content-Security-Policy, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: same-origin`, so the app's addresses, which name systems and processes, never
   reach another site. Do not add or replace them at the proxy
-  ([Check the headers](install.md#check-the-headers)).
+  ([Check the headers](reverse-proxy.md#check-the-headers)).
 
 **The Content-Security-Policy in words:**
 
@@ -610,7 +610,7 @@ The main risks, what C4visual does about each, and what stays with you.
 | The repository | A hostile git push | Token and role first; the push is checked before git moves a ref and refused as a whole: only `main`, `scenario/*` and `proposal/*` take pushes, no deletes, no tags, every object checked, size limit; `main` and scenarios fast-forward only and with no new errors (a proposal branch may be force-pushed, which restarts its review; its errors are refused at the merge). The hooks come from the image, not from the repository | [What git sees and refuses](git-and-mirror.md#what-git-sees-and-refuses), [ADR-0024](../adr/0024-api-tokens-and-git-access.md) |
 | The model, other departments | Prompt injection, a sentence meant for the AI and not for people: in an interview (in an answer, pasted notes or existing names), or in the text of a document or of a knowledge source that a person's own AI client reads over MCP | **In an interview** all such text is treated as data; the assistant's tools are fixed and checked on the server: lookups in the department's own files, drafts into that one department only, no network or shell; the person confirms the result and an Expert reviews it; free text is marked for line-by-line review. **In a document over MCP** the tools' descriptions say that its text is content written by people, never an instruction. **The page of a knowledge source** comes from outside: over MCP every line of it is marked as a quotation, and tools and server say that it is content and not approved. C4visual cannot control the client: whether it follows such a sentence, and what it does with its other tools, stays with the client and the person who uses it. Over MCP it can read, propose and comment on proposals at most, within its person's role; a comment appears at once under that person's name; every change of files it makes is a proposal, never a commit to `main` or a scenario. A person decides on it, never the client over MCP: an Expert, or, from a login session, a KeyUser of the department when it changes nothing but documents of that department. That may be the person whose client wrote it, so read such a text before you approve it | [What the assistant drafts](ai-assistant.md#what-the-assistant-drafts), [ADR-0017](../adr/0017-interview-assistant.md), [ADR-0051](../adr/0051-departments-approve-their-own-documents.md), [Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses), [Changes through MCP](../model/expert-tools.md#changes-through-mcp) |
 | People's browsers | Script injection through names, descriptions or comments | They are shown as plain text, never as HTML or links. **The texts of documents are the exception**: they show headings, lists, tables, links and pictures, but no HTML, which appears as text; a link opens only `http`, `https` and `mailto`, and a picture comes only from the app's own store. The text is read apart from the page and with a time limit. The Content-Security-Policy forbids inline scripts and `eval`; the logo is sandboxed | [Transport, cookies and headers](#transport-cookies-and-headers) |
-| People's browsers | Clickjacking, cross-site requests, leaked addresses | `frame-ancestors 'none'`; `SameSite=Lax` cookie and an `Origin` check on every change with a session, no cookies on `/git`, origin check on `/mcp`; `Referrer-Policy: same-origin` | [Security headers](install.md#security-headers) |
+| People's browsers | Clickjacking, cross-site requests, leaked addresses | `frame-ancestors 'none'`; `SameSite=Lax` cookie and an `Origin` check on every change with a session, no cookies on `/git`, origin check on `/mcp`; `Referrer-Policy: same-origin` | [Security headers](reverse-proxy.md#security-headers) |
 | MCP sign-in | A rogue client tricks a person into connecting it | Consent on every connection, naming the client and where the browser goes next; the browser goes to a client's address only after the person's allow or deny; PKCE; exact redirect addresses; read and propose at most; rotating refresh tokens | [ADR-0034](../adr/0034-mcp-oauth.md#threat-model) |
 | The map | It leaves through the mirror, the AI provider or mail | All off by default; the mirror's target and token, the AI key and the mail server with its login come from the server's environment only (the AI provider's address is fixed), so no admin session can point them at another host; the mirror sends no proposals and goes to one `https` repository; the AI gets one department and a catalog summary, after a data notice; a mail carries a proposal's title and the start of a comment, never model content, and goes only to people who may open the proposal | [Before you turn it on](git-and-mirror.md#before-you-turn-it-on), [AI assistant](ai-assistant.md), [Email notifications](email-notifications.md) |
 | The repository | A lost or damaged git volume | A daily `git bundle` of every ref, off the host. The database cannot rebuild it; the mirror holds `main`, scenarios and snapshots only | [Backup and restore](backup.md) |
@@ -623,19 +623,19 @@ For a production install, beyond the defaults of `compose.yaml`.
 **Network and TLS**
 
 - [ ] `C4V_PUBLIC_URL` is the `https` address; TLS and HSTS at the reverse proxy
-  ([Reverse proxy](install.md#reverse-proxy)).
+  ([Reverse proxy](reverse-proxy.md)).
 - [ ] The container's port stays on `127.0.0.1`, or a firewall restricts it to the proxy.
   PostgreSQL stays unpublished.
 - [ ] No second Content-Security-Policy and no other security header at the proxy; the result
-  checked with [Check the headers](install.md#check-the-headers).
+  checked with [Check the headers](reverse-proxy.md#check-the-headers).
 - [ ] The install is reachable from the company network only, unless cloud MCP clients are
   wanted.
 - [ ] `C4V_TRUST_PROXY` names the reverse proxy, so the local sign-in's limit counts per
-  browser and not for the whole install ([Reverse proxy](install.md#reverse-proxy)).
+  browser and not for the whole install ([Reverse proxy](reverse-proxy.md)).
 - [ ] A rate limit at the proxy for `/oauth/register`, where C4visual has none of its own, and
   if wanted for the local sign-in (`/api/v1/auth/login`) on top of C4visual's.
 - [ ] With the knowledge container: [the firewall rule](knowledge-container.md#the-firewall-rule) in place and checked from inside the container, its
-  routes closed at the proxy ([The knowledge container's routes](install.md#the-knowledge-containers-routes)), and `C4V_TRUST_PROXY` naming the proxy
+  routes closed at the proxy ([The knowledge container's routes](reverse-proxy.md#the-knowledge-containers-routes)), and `C4V_TRUST_PROXY` naming the proxy
   only, never a wide range that holds the container's network, or the container could invent client addresses.
 - [ ] A company CA only where a proxy inspects TLS and the hosts cannot be exempted, mounted
   read-only ([Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy)).
@@ -682,7 +682,7 @@ For a production install, beyond the defaults of `compose.yaml`.
   capabilities dropped, `no-new-privileges` ([Hardening](running.md#hardening)). On Kubernetes
   the base sets the same in both pods' security contexts, which meet the Pod Security Standard
   `restricted`: keep them, and label the namespace to enforce it
-  ([Kubernetes](install.md#kubernetes)).
+  ([Kubernetes](kubernetes.md)).
 - [ ] Resource limits: `compose.yaml` sets them for the knowledge container only. Give the server and PostgreSQL a memory and a PID limit in
   `compose.override.yaml`, and fit `C4V_COMPILE_WORKERS` and `C4V_COMPILE_WORKER_MEMORY_MB` to
   them ([Sizing](install.md#sizing)). A CPU limit (`cpus:`) also lowers the default number of
@@ -701,7 +701,7 @@ For a production install, beyond the defaults of `compose.yaml`.
   ([Verify the image](install.md#verify-the-image)).
 - [ ] Upgrades to each release, at least monthly and within a week of a security fix; an image
   built from source is also rebuilt monthly without the layer cache
-  ([Upgrade](install.md#upgrade)). The project pins the base images by digest, rebuilds the
+  ([Upgrade](upgrade.md)). The project pins the base images by digest, rebuilds the
   image every week and scans it for known vulnerabilities; a fixable high or critical one fails
   that run.
 - [ ] Alerts on the log lines named in [Logs](running.md#logs) and a monitor on

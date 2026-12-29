@@ -64,7 +64,7 @@ With Docker Compose on a Linux server. You need C4visual 0.6.3 or newer and the 
    ```
 
 3. **Close its routes at the reverse proxy**, so that they answer inside the host only:
-   [The knowledge container's routes](install.md#the-knowledge-containers-routes).
+   [The knowledge container's routes](reverse-proxy.md#the-knowledge-containers-routes).
 
 4. **Keep it out of the company network** with the firewall rule [below](#the-firewall-rule). Docker alone does not do that.
 
@@ -91,7 +91,7 @@ with `C4V_KNOWLEDGE_TOKEN_FILE=/run/secrets/knowledge-token` in `.env`. The imag
 
 ## Kubernetes
 
-Steps 1, 3 and 5 of [Switch it on](#switch-it-on) count here as well: generate the credential, close the routes at your ingress, and start the self-test at the end. The [reference manifests](install.md#kubernetes) hold the container as an optional
+Steps 1, 3 and 5 of [Switch it on](#switch-it-on) count here as well: generate the credential, close the routes at your ingress, and start the self-test at the end. The [reference manifests](kubernetes.md) hold the container as an optional
 kustomize component. In your overlay:
 
 ```yaml
@@ -428,7 +428,7 @@ it is not set up. What was brought in stays in both cases. The empty Docker netw
 ## Upgrade both together
 
 Both images carry the same version, and the server gives a container of another version no work: the page in the administration names both versions.
-`docker compose pull` and `docker compose up -d` of the [upgrade](install.md#upgrade) take both.
+`docker compose pull` and `docker compose up -d` of the [upgrade](upgrade.md) take both.
 
 When `.env` names the server's image (`C4V_IMAGE`), for example with a digest, name this one as well and change both lines at every upgrade:
 

@@ -23,7 +23,7 @@
 # fetcher and updater, read on 2026-11-15; the test holds the names and lines to that form).
 # No digest PR has come yet to show it: should one leave the file behind, copy the digest by hand.
 # Majors are ignored: a Node major moves with .node-version and engines, and a PostgreSQL major
-# needs a dump and restore (docs/operate/install.md, "Upgrade"); both are bumped by hand.
+# needs a dump and restore (docs/operate/upgrade.md); both are bumped by hand.
 # The images that keep only the tag (compose.dev.yaml, ci.yml's postgres service, the E2E's mock
 # images in apps/web/e2e/compose.*.yaml, .github/runner/Dockerfile) follow the same majors
 # (scripts/base-images.test.mjs).

@@ -110,7 +110,7 @@ export type McpMessageParams = Readonly<Record<string, string | number | readonl
  * when the error becomes a tool result. With `count` the key names a `_one` / `_other` pair (enough
  * for German and English) and `{{count}}` is the number.
  */
-export type McpMessage =
+export type McpMessage = (
   | {
       readonly key: Exclude<McpErrorTextKey, `${string}_one` | `${string}_other`>;
       readonly params?: McpMessageParams;
@@ -119,7 +119,11 @@ export type McpMessage =
       readonly key: McpErrorCountKey;
       readonly count: number;
       readonly params?: McpMessageParams;
-    };
+    }
+) & {
+  /** Sentences with the reasons, after this one and in their order. */
+  readonly because?: readonly McpMessage[];
+};
 
 const QUOTES: Readonly<Record<Locale, readonly [string, string]>> = {
   de: ["„", "“"],
@@ -142,9 +146,10 @@ export function renderMcpMessage(message: McpMessage, locale: Locale): string {
     values.count = String(message.count);
   }
   const template = lookup(getResources(locale, "ui").mcp.errors, key) ?? `mcp.errors.${key}`;
-  return template.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (placeholder, name: string) =>
+  const text = template.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (placeholder, name: string) =>
     Object.hasOwn(values, name) ? (values[name] as string) : placeholder,
   );
+  return [text, ...(message.because ?? []).map((next) => renderMcpMessage(next, locale))].join(" ");
 }
 
 function lookup(tree: unknown, key: string): string | undefined {

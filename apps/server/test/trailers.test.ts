@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { appCommitsOf, proposalMoves } from "../src/proposals/review.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import {
+  arrowOf,
   MOVED_PATH_TRAILER,
   RENAMED_KEY_TRAILER,
   recordedMovesOf,
@@ -377,4 +378,19 @@ describe("proposalMoves", () => {
     expect(await proposalMoves(workspace, { from: "base", to: "head" }, new Map())).toEqual([]);
     expect(calls).toEqual([]);
   });
+});
+
+test.each([
+  ["element:erp -> element:sap", ["element:erp", "element:sap"]],
+  [
+    "departments/lager/Neue Anleitung.md -> departments/lager/a b.md",
+    ["departments/lager/Neue Anleitung.md", "departments/lager/a b.md"],
+  ],
+  ["a -> b -> c", undefined],
+  ["a->b", undefined],
+  [" -> b", undefined],
+  ["a -> ", undefined],
+  ["", undefined],
+])("a trailer value %j", (value, arrow) => {
+  expect(arrowOf(value)).toEqual(arrow);
 });

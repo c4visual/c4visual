@@ -2,7 +2,7 @@
 
 <p class="lead">Decide what C4visual looks like and how it behaves in your company: who may do what, view modes and languages, limits, sessions and the audit log, git and MCP sign-in, where the workspace starts, colours and your company's branding.</p>
 
-The install itself is in [Install and upgrade](install.md), the sign-in in [Sign-in and
+The install itself is in [Install C4visual](install.md), the sign-in in [Sign-in and
 roles](sign-in.md), every variable in [Configuration](../reference/configuration.md).
 
 Labels in `„…“` are quoted as the English interface shows them, with the German one beside it.
@@ -165,7 +165,7 @@ An upload is a folder or a zip of workspace files, from the app („Upload“, �
   import.
 - `C4V_UPLOAD_MAX_FILES` (1 to 100000, default 2000): the number of files or zip entries.
 - **The reverse proxy** must allow request bodies of twice `C4V_UPLOAD_MAX_MB` plus 1 MB (41 MB
-  with the default), see [Reverse proxy](install.md#reverse-proxy).
+  with the default), see [Reverse proxy](reverse-proxy.md).
 - **`/tmp`:** a commit writes its files to the container's `/tmp` tmpfs. If you give it a size
   limit (in `compose.yaml` or an override), make it at least `C4V_UPLOAD_MAX_MB`, or commits fail.
 - What an upload may change depends on the role: a Key-User's upload stays inside their own
@@ -222,7 +222,7 @@ the names of their rows.
 
 **What comes out of the other files.**
 
-- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. A cropped picture comes whole, and the app says so. A text below another shape, such as a name below a black rectangle, comes along without a word: take it out of the file before. Charts, drawings and formulas are missing, and the app says how many.
+- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. A cropped picture comes whole, and the app says so. A text whose box lies wholly below a shape that lets nothing through is left out and counted. When the shape covers only a part, or a picture lies over it, the whole text comes along, and the app says so: take out of the file before what nobody may read. Charts, drawings and formulas are missing, and the app says how many.
 - *Word* (`.docx`): one page per main chapter. Text boxes, footnotes and formulas are missing and counted, hidden text too.
 - *Zip* with HTML or Markdown pages and their pictures, such as a wiki saved as files: the folders become the table of contents, and links between the pages work. PDF, PowerPoint and Word files in it are not read; the app gives their number, and you choose them directly.
 

@@ -27,7 +27,7 @@ import {
   renamesSince,
 } from "../model/compare.ts";
 import { documentUpdates } from "../model/document-updates.ts";
-import { LruCache } from "../model/lru.ts";
+import { LruCache, remembered } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { loadProposalByRef, noPendingInterviewSubmission } from "../proposals/store.ts";
 import type { DocumentApprovals } from "./approvals.ts";
@@ -343,22 +343,6 @@ function differAlike(change: ProposedChange, other: ProposedChange | undefined):
   const { fields } = other;
   if (fields === undefined || change.fields === undefined) return true;
   return [...change.fields].some((field) => fields.has(field));
-}
-
-/** What `cache` has for `key`, else what `read` gives: once for everybody who asks meanwhile, and not kept when it fails. */
-function remembered<T>(
-  cache: LruCache<string, Promise<T>>,
-  key: string,
-  read: () => Promise<T>,
-): Promise<T> {
-  const kept = cache.get(key);
-  if (kept !== undefined) return kept;
-  const reading = read();
-  cache.set(key, reading);
-  reading.catch(() => {
-    if (cache.get(key) === reading) cache.delete(key);
-  });
-  return reading;
 }
 
 const modelOf = (documents: readonly ModelDocument[]): CompanyModel => ({

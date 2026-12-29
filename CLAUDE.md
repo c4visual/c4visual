@@ -29,7 +29,7 @@ It takes the C4 idea "one model, many views" with its own DSL (`.c4v`). Self-hos
 | [docs/reference/language-specification.md](docs/reference/language-specification.md) | The language: constructs, scoping, merge semantics, diagnostics |
 | [docs/product/views.md](docs/product/views.md) · [docs/design/README.md](docs/design/README.md) | Audience modes, views and editing screens · the approved designs |
 | [docs/reference/glossary.md](docs/reference/glossary.md) | German ↔ English domain terms ↔ DSL keywords |
-| [docs/operate/install.md](docs/operate/install.md) | Install and upgrade; its neighbours cover backup, running, sign-in, AI, git and mirror. Update [security.md](docs/operate/security.md) when storage, an outbound connection, a header or a limit changes |
+| [docs/operate/install.md](docs/operate/install.md) | Install; the pages beside it cover the rest of operating it. Update [security.md](docs/operate/security.md) when storage, an outbound connection, a header or a limit changes |
 | [docs/process/workflow.md](docs/process/workflow.md) | Stories, parallel sessions, shared files, Definition of Done |
 | [docs/process/testing.md](docs/process/testing.md) | Test rules, task inputs, **which files a test holds together** |
 | [docs/process/dependencies.md](docs/process/dependencies.md) | Licences, overrides and patches, what a version bump needs |

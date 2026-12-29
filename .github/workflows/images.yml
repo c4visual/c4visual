@@ -7,7 +7,7 @@ run-name: Image checks on ${{ github.ref_name }}
 # - the C4visual image, rebuilt without the layer cache, so the runtime stage applies Debian security
 #   updates to base packages and installs git and ca-certificates again, as a fresh install would. A HIGH or CRITICAL vulnerability
 #   with a fix available fails the run: merge Dependabot's digest or npm PR, or bump by hand
-#   (docs/operate/install.md, "Upgrade");
+#   (docs/operate/upgrade.md);
 # - the knowledge container's image (ADR-0053), an optional one of its own: the same rebuild and rule;
 # - compose.yaml's PostgreSQL image, report only: the official image ships its own binaries (gosu)
 #   whose findings only a new digest of the image fixes.

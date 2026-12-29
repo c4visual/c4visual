@@ -18,6 +18,8 @@ import {
   type McpCompareRefused,
   type McpCompiled,
   type McpContext,
+  type McpDenial,
+  type McpDenialReason,
   type McpFile,
   type McpFileChange,
   type McpFileListing,
@@ -41,7 +43,9 @@ import {
   authorizeChange,
   type ChangeAction,
   type PrincipalSource,
+  pathsOutsideDepartments,
   principalFromAuth,
+  TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
 import type { ProcessCommentService } from "../comments/service.ts";
@@ -95,6 +99,30 @@ export function authorizeMcp(auth: PrincipalSource, request: McpAccessRequest): 
     paths: request.paths ?? [],
     transport: MCP_TRANSPORT,
   }).allowed;
+}
+
+/**
+ * Why {@link authorizeMcp} denied `request`, for the answer to the caller only (#760): asked after a "no", it decides nothing.
+ * The missing token scope comes first; then what `authorizeChange` would still say with every scope, since a new token would
+ * not help a viewer. `false` when none of the three is the reason (an unsafe path, a ref that takes no proposals).
+ */
+export function whyDeniedMcp(auth: PrincipalSource, request: McpAccessRequest): McpDenial | false {
+  if (request.permission !== "propose" && request.permission !== "comment") return false;
+  const principal = principalFromAuth(auth, MCP_TRANSPORT);
+  const reasons: McpDenialReason[] = principal.scopes.includes("propose") ? [] : ["token"];
+  // A comment asks for no more than reading (ADR-0023), which every role may.
+  if (request.permission === "comment") return reasons.length > 0 && { reasons };
+  const paths = request.paths ?? [];
+  const verdict = authorizeChange(
+    { ...principal, scopes: TOKEN_SCOPES },
+    { action: "propose", target: request.ref, paths, transport: MCP_TRANSPORT },
+  );
+  const reason = verdict.allowed ? undefined : verdict.reason;
+  if (reason === "role") reasons.push("role");
+  if (reason !== "department") return reasons.length > 0 && { reasons };
+  const transport = { transport: MCP_TRANSPORT };
+  const outside = [...new Set(pathsOutsideDepartments(paths, principal.departments, transport))];
+  return { reasons: [...reasons, "department"], outside };
 }
 
 /**
@@ -160,6 +188,9 @@ export function proposeRefusal(error: unknown, target: string): McpProposeRefuse
       return refused("not_found", { key: "proposalCommitsMissing" });
     case "forbidden": {
       const reason = (error.details as { reason?: unknown } | undefined)?.reason;
+      if (reason === "department") return refused("forbidden", { key: "outsideScopeDepartment" });
+      // The role may propose, or the tool had refused: it is somebody else's proposal, or one of an interview.
+      if (reason === "role") return refused("forbidden", { key: "outsideScopeProposal" });
       return refused(
         "forbidden",
         typeof reason === "string"
@@ -232,11 +263,14 @@ export function commentRefusal(
           });
     case "proposal_changed":
       return refusal("ref_changed", { key: "commentProposalMoved", params: { number } });
-    case "forbidden":
+    case "forbidden": {
+      const isToken = (error.details as { reason?: unknown } | undefined)?.reason === "token-scope";
       return refusal("forbidden", {
         key: "forbiddenProposal",
         params: { tool: "comment_on_proposal", number },
+        ...(isToken ? { because: [{ key: "denied.token" as const }] } : {}),
       });
+    }
     default:
       return undefined;
   }
@@ -456,7 +490,7 @@ export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
   return {
     locale: options.locale,
     defaultRef: MCP_DEFAULT_REF,
-    authorize: (request) => authorizeMcp(auth, request),
+    authorize: (request) => authorizeMcp(auth, request) || whyDeniedMcp(auth, request),
     async listRefs(): Promise<readonly McpRef[]> {
       const refs = await models.listRefs();
       // A snapshot's tag details as the ref switcher shows them; a note of `null` is left

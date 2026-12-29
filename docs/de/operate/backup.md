@@ -5,8 +5,8 @@
 C4visual hält seine Daten an zwei Stellen: die Architektur des Unternehmens im git-Repository (das
 Volume `repo`) und alles andere in PostgreSQL. Sichern Sie beide im selben Wartungsfenster und
 stellen Sie beide wieder her. Diese Seite verwendet die Referenzinstallation aus
-[Installation und Upgrade](install.md); auf Kubernetes nehmen Sie dasselbe Paar, wie
-[Auf Kubernetes betreiben](install.md#auf-kubernetes-betreiben) zeigt.
+[C4visual installieren](install.md); auf Kubernetes nehmen Sie dasselbe Paar, wie
+[Auf Kubernetes betreiben](kubernetes.md#auf-kubernetes-betreiben) zeigt.
 
 ## Was gesichert wird
 
@@ -106,7 +106,7 @@ Sie auch `.env` auf Modus 600 und den KI-Schlüssel im Secret-Speicher, niemals 
 
 Wiederherstellen auf einem neuen Host oder um die aktuellen Daten zu ersetzen:
 
-1. Installieren Sie wie unter [Installation und Upgrade](install.md#installieren) mit
+1. Installieren Sie wie unter [C4visual installieren](install.md#installieren) mit
    derselben `.env` (dasselbe `C4V_SESSION_SECRET` hält bestehende Sitzungen gültig), starten Sie
    den Stack aber noch nicht.
 2. Setzen Sie `PAIR` auf den absoluten Pfad zum fertigen Sicherungsverzeichnis. Sperren Sie bei
@@ -150,7 +150,7 @@ restore up -d --wait c4visual
 Die Befehle prüfen beide Dateien und stellen sie in einem neuen Compose-Projekt wieder her.
 Die bisherigen Volumes bleiben erhalten, der Host braucht also Platz für beide Paare. Notieren Sie den ausgegebenen Projektnamen. Das neue
 Projekt hat ein eigenes Netz (`<neues-projekt>_default`): Läuft der Reverse Proxy auf demselben
-Host, setzen Sie `C4V_TRUST_PROXY` auf dessen Gateway ([Reverse Proxy](install.md#reverse-proxy)).
+Host, setzen Sie `C4V_TRUST_PROXY` auf dessen Gateway ([Reverse Proxy](reverse-proxy.md)).
 Prüfen
 Sie Zustand, Vorschlagshistorie und Anmeldung. Setzen Sie anschließend `COMPOSE_PROJECT_NAME`
 in der `.env` für künftige Befehle und Sicherungen auf den neuen Namen. Schlägt der Start bei
@@ -182,7 +182,7 @@ aus. Verwenden Sie den absoluten Pfad als `PAIR`. Die neue Prüfsumme schützt a
 
 **Eine neue PostgreSQL-Hauptversion** (etwa von 17 auf 18) braucht ebenfalls eine
 Wiederherstellung: Erstellen Sie eine Sicherung, ändern Sie das Image in `compose.yaml` und stellen
-Sie dann in das neue, leere Volume wieder her ([Upgrade](install.md#aktualisieren)).
+Sie dann in das neue, leere Volume wieder her ([Upgrade](upgrade.md)).
 
 ## Wenn nur eine Hälfte wiederhergestellt wurde
 

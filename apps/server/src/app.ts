@@ -111,6 +111,7 @@ import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
 import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
+import { compilePoolProblem } from "./model/compile-pool-problem.ts";
 import type { DiagramBranchesFunction, DiagramNodesFunction } from "./model/diagram-nodes.ts";
 import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";
@@ -1051,17 +1052,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       return reply.code(error.statusCode).send(error.body);
     }
     if (error instanceof CompilePoolError) {
-      const message =
-        error.reason === "execution_timeout"
-          ? "The content is too complex: compiling it took longer than the time limit"
-          : "Compiler temporarily unavailable";
-      return reply.code(503).send(
-        apiError("service_unavailable", message, {
-          dependency: "compile_pool",
-          reason: error.reason,
-          retryable: error.retryable,
-        }),
-      );
+      return reply.code(503).send(compilePoolProblem(error));
     }
     if (
       error instanceof DrizzleQueryError &&

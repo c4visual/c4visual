@@ -4,6 +4,7 @@ import { OFFICE_RELATIONSHIPS_NAMESPACES } from "../ooxml";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "../word/blocks";
 import { isCut } from "../word/body";
+import { type Box, type Cover, coverOf, type Form, onSlide, type Turn, UNTURNED } from "./covers";
 
 // The shapes of a slide, a layout or a page of notes, in the order of the file, each with its place on the slide.
 
@@ -21,6 +22,7 @@ const NAMESPACES = {
   "http://schemas.openxmlformats.org/officeDocument/2006/math": "m",
   "http://purl.oclc.org/ooxml/officeDocument/math": "m",
   "http://schemas.openxmlformats.org/markup-compatibility/2006": "mc",
+  "http://schemas.microsoft.com/office/powerpoint/2010/main": "p14",
 } as const;
 
 /** Left, top, right and bottom, in the units of the slide. */
@@ -39,12 +41,35 @@ export interface Shape {
   readonly index: string | undefined;
   /** `undefined`: the layout says where it stands. */
   readonly place: Place | undefined;
+  /** Its four corners where the slide shows them, turned as it is. */
+  readonly box: Box | undefined;
+  /** What it hides of all that was drawn before it; `undefined`: the layout says it. */
+  readonly cover: Cover | undefined;
+  readonly form: Form;
+  /** The numbers an animation calls it by: its own and those of its groups. */
+  readonly ids: readonly string[];
+  /** Drawn in space or with its text at an angle: its corners do not say what it hides or shows. */
+  readonly isAskew: boolean;
+  readonly print: Print;
   readonly blocks: readonly Block[];
   /** The relationship of its picture, and the text that stands for it. */
   readonly picture: ShapePicture | undefined;
   /** Switched off by the author: nobody who sees the slide sees it. */
   readonly isHidden: boolean;
   readonly lost: readonly LostCode[];
+}
+
+/** What says how much room a text takes. */
+export interface Print {
+  /** The largest letters, in points; `undefined`: the layout says it. */
+  readonly size: number | undefined;
+  /** By how much PowerPoint has shrunk them to fit. */
+  readonly scale: number;
+  readonly wraps: boolean;
+  /** The lines run from top to bottom. */
+  readonly isUpright: boolean;
+  /** The rows of its tables together, in the units of the slide. */
+  readonly rows: number;
 }
 
 export interface ShapesOptions {
@@ -63,6 +88,12 @@ interface OpenShape {
   role: string | undefined;
   index: string | undefined;
   place: Place | undefined;
+  box: Box | undefined;
+  cover: Cover | undefined;
+  form: Form;
+  readonly ids: string[];
+  isAskew: boolean;
+  print: Print;
   blocks: Block[];
   picture: ShapePicture | undefined;
   alt: string;
@@ -96,6 +127,18 @@ interface Group {
   ext?: readonly [number, number];
   childOff?: readonly [number, number];
   childExt?: readonly [number, number];
+  turn?: Turn;
+  id?: string;
+  isHidden?: boolean;
+  cover?: Cover;
+}
+
+/** The fill of a shape while it is read: how much it lets through, in percent. */
+interface OpenFill {
+  readonly name: string;
+  readonly depth: number;
+  colours: number;
+  readonly alphas: number[];
 }
 
 interface OpenTable {
@@ -106,13 +149,32 @@ interface OpenTable {
   merged: "above" | "left" | undefined;
 }
 
-const SHAPES: ReadonlySet<string> = new Set(["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp"]);
+const SHAPES: ReadonlySet<string> = new Set([
+  ...["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp"],
+  // Drawn with a pen.
+  "p:contentPart",
+]);
+/** What a table, a chart or a pen covers the file does not say. */
+const UNCERTAIN: ReadonlySet<string> = new Set(["p:graphicFrame", "p:contentPart"]);
+const FILLS: ReadonlySet<string> = new Set(
+  ["noFill", "solidFill", "gradFill", "pattFill", "blipFill", "grpFill"].map((one) => `a:${one}`),
+);
+const COLOURS = /^a:(?:srgb|scheme|sys|prst|scrgb|hsl)Clr$/;
 /** The body of a slide is a list unless something says otherwise. */
 const LISTS: ReadonlySet<string> = new Set(["body", "obj"]);
 const MAX_LEVEL = 8;
 /** A row of a table that asks for more columns is no table anybody reads. */
 const MAX_COLUMNS = 200;
+const FORMS: ReadonlyMap<string, Form> = new Map([
+  ["rect", "rectangle"],
+  ["roundRect", "rounded"],
+  ["ellipse", "ellipse"],
+]);
 const TRUE = new Set(["1", "true", "on"]);
+
+/** "50000" and "50%" are the same. */
+const percent = (value: string | undefined): number =>
+  value === undefined ? 0 : value.endsWith("%") ? Number.parseFloat(value) : Number(value) / 1000;
 
 const pair = (x: string | undefined, y: string | undefined): readonly [number, number] => [
   Number(x) || 0,
@@ -124,7 +186,12 @@ export function readShapes(
   xml: string,
   part: string,
   { link, plainLevels = new Set() }: ShapesOptions,
-): { readonly shapes: Shape[]; readonly hidden: boolean } {
+): {
+  readonly shapes: Shape[];
+  readonly hidden: boolean;
+  /** What comes, goes or moves during the show. */
+  readonly moving: ReadonlySet<string>;
+} {
   const shapes: Shape[] = [];
   const open: OpenShape[] = [];
   const groups: Group[] = [];
@@ -136,6 +203,28 @@ export function readShapes(
   let inText = false;
   /** How many elements are open below the one that is passed over. */
   let skipped = 0;
+  const path: string[] = [];
+  const moving = new Set<string>();
+  let turn: Turn = UNTURNED;
+  let fill: OpenFill | undefined;
+
+  const endFill = () => {
+    if (fill === undefined) return;
+    const { name, colours, alphas } = fill;
+    fill = undefined;
+    const shape = open.at(-1);
+    const group = groups.at(-1);
+    const cover =
+      name === "a:grpFill"
+        ? (groups.findLast((one) => one.cover !== undefined)?.cover ?? "nothing")
+        : coverOf(name, colours, alphas);
+    if (shape === undefined) {
+      if (group !== undefined && name !== "a:grpFill") group.cover = cover;
+    } else if (path.at(-2) === "p:pic" || path.at(-3) === "p:pic") {
+      // What a picture lets through its own fill may close.
+      if (shape.cover !== "all" && cover !== "nothing") shape.cover = cover;
+    } else shape.cover ??= cover;
+  };
 
   const placeOf = (off: readonly [number, number], ext: readonly [number, number]): Place => {
     let [x0, y0, x1, y1] = [off[0], off[1], off[0] + ext[0], off[1] + ext[1]];
@@ -149,6 +238,13 @@ export function readShapes(
     return [x0, y0, x1, y1];
   };
   let off: readonly [number, number] | undefined;
+
+  const enlarge = (size: string | undefined) => {
+    const shape = open.at(-1);
+    if (shape === undefined || size === undefined) return;
+    const { print } = shape;
+    shape.print = { ...print, size: Math.max(print.size ?? 0, (Number(size) || 0) / 100) };
+  };
 
   const endParagraph = () => {
     const shape = open.at(-1);
@@ -186,6 +282,20 @@ export function readShapes(
         return;
       }
       const shape = open.at(-1);
+      const parent = path.at(-1);
+      path.push(name);
+      if (fill === undefined) {
+        const isFill =
+          (FILLS.has(name) && (parent === "p:spPr" || parent === "p:grpSpPr")) ||
+          (name === "p:blipFill" && parent === "p:pic") ||
+          (name === "a:fillRef" &&
+            parent === "p:style" &&
+            !/^(?:0|1000)$/.test(attrs().idx ?? "0"));
+        if (isFill) fill = { name, depth: path.length, colours: 0, alphas: [] };
+      } else if (COLOURS.test(name)) fill.colours++;
+      else if (name === "a:alpha" || name === "a:alphaMod") fill.alphas.push(percent(attrs().val));
+      else if (name === "a:alphaOff") fill.alphas.push(0);
+      else if (name === "a:alphaModFix") fill.alphas.push(percent(attrs().amt ?? "100%"));
       if (SHAPES.has(name)) {
         // A drawing between two shapes says something no text here says.
         open.push({
@@ -193,11 +303,21 @@ export function readShapes(
             role: undefined,
             index: undefined,
             place: undefined,
+            box: undefined,
             blocks: [],
             picture: undefined,
           },
-          ...{ alt: "", isHidden: shape?.isHidden ?? false, numbers: [] },
-          lost: name === "p:cxnSp" ? ["drawing"] : [],
+          ...{ alt: "", numbers: [], form: "rectangle", isAskew: false },
+          isHidden: shape?.isHidden ?? groups.some((one) => one.isHidden),
+          ids: groups.flatMap(({ id }) => id ?? []),
+          print: { size: undefined, scale: 1, wraps: true, isUpright: false, rows: 0 },
+          cover:
+            name === "p:sp" && TRUE.has(attrs().useBgFill ?? "")
+              ? "all"
+              : UNCERTAIN.has(name)
+                ? "something"
+                : undefined,
+          lost: name === "p:cxnSp" || name === "p:contentPart" ? ["drawing"] : [],
         });
         return;
       }
@@ -215,10 +335,18 @@ export function readShapes(
           hidden = attrs().show !== undefined && !TRUE.has(attrs().show as string);
           return;
         case "p:grpSp":
-          groups.push({});
+          groups.push({ isHidden: groups.at(-1)?.isHidden });
           return;
         case "p:cNvPr":
-          if (shape === undefined) return;
+          if (shape === undefined) {
+            const group = groups.at(-1);
+            if (group !== undefined) {
+              group.id = attrs().id;
+              group.isHidden ||= TRUE.has(attrs().hidden ?? "");
+            }
+            return;
+          }
+          shape.ids.push(attrs().id ?? "");
           shape.alt = attrs().descr ?? "";
           shape.isHidden ||= TRUE.has(attrs().hidden ?? "");
           return;
@@ -228,6 +356,42 @@ export function readShapes(
           shape.role = attrs().type ?? "body";
           shape.index = attrs().idx;
           return;
+        case "p:spTgt":
+          moving.add(attrs().spid ?? "");
+          return;
+        case "a:prstGeom":
+          if (shape !== undefined && parent === "p:spPr")
+            shape.form = FORMS.get(attrs().prst ?? "") ?? "other";
+          return;
+        case "a:custGeom":
+          if (shape !== undefined && parent === "p:spPr") shape.form = "other";
+          return;
+        case "a:camera":
+          if (shape !== undefined) shape.isAskew ||= attrs().prst !== "orthographicFront";
+          return;
+        case "a:bodyPr": {
+          if (shape === undefined) return;
+          const { rot, vert, wrap } = attrs();
+          shape.isAskew ||= (Number(rot) || 0) !== 0;
+          const isUpright = vert !== undefined && vert !== "horz";
+          shape.print = { ...shape.print, isUpright, wraps: wrap !== "none" };
+          return;
+        }
+        case "a:normAutofit":
+          if (shape !== undefined && attrs().fontScale !== undefined)
+            shape.print = { ...shape.print, scale: percent(attrs().fontScale) / 100 };
+          return;
+        case "a:xfrm":
+        case "p:xfrm":
+        case "p14:xfrm": {
+          const { rot, flipH, flipV } = attrs();
+          turn = {
+            degrees: (Number(rot) || 0) / 60_000,
+            ...{ flipsX: TRUE.has(flipH ?? ""), flipsY: TRUE.has(flipV ?? "") },
+          };
+          if (shape === undefined && groups.length > 0) (groups.at(-1) as Group).turn = turn;
+          return;
+        }
         case "a:off":
           off = pair(attrs().x, attrs().y);
           if (shape === undefined && groups.length > 0) (groups.at(-1) as Group).off = off;
@@ -238,7 +402,10 @@ export function readShapes(
           const ext = pair(cx, cy);
           if (shape === undefined) {
             if (groups.length > 0) (groups.at(-1) as Group).ext = ext;
-          } else if (off !== undefined) shape.place ??= placeOf(off, ext);
+          } else if (off !== undefined) {
+            shape.place ??= placeOf(off, ext);
+            shape.box ??= onSlide(off, ext, turn, groups);
+          }
           return;
         }
         case "a:chOff":
@@ -276,6 +443,8 @@ export function readShapes(
           return;
         case "a:tr":
           if (tables.length > 0) (tables.at(-1) as OpenTable).row = [];
+          if (shape !== undefined)
+            shape.print = { ...shape.print, rows: shape.print.rows + (Number(attrs().h) || 0) };
           return;
         case "a:tc": {
           const table = tables.at(-1);
@@ -324,8 +493,12 @@ export function readShapes(
           run.bold = TRUE.has(b ?? "");
           run.italic = TRUE.has(i ?? "");
           run.struck = strike !== undefined && strike !== "noStrike";
+          enlarge(attrs().sz);
           return;
         }
+        case "a:defRPr":
+          enlarge(attrs().sz);
+          return;
         case "a:hlinkClick": {
           const id = attrs()["r:id"];
           if (run !== undefined && id !== undefined && id !== "") run.link = link(id);
@@ -351,8 +524,11 @@ export function readShapes(
     close(name) {
       if (skipped > 0) {
         skipped--;
+        if (skipped === 0) path.pop();
         return;
       }
+      if (fill !== undefined && fill.depth === path.length) endFill();
+      path.pop();
       if (SHAPES.has(name)) {
         const shape = open.pop();
         off = undefined;
@@ -387,7 +563,7 @@ export function readShapes(
       }
     },
   });
-  return { shapes, hidden };
+  return { shapes, hidden, moving };
 }
 
 /** The levels of the body the master shows without a sign in front, from 0. */

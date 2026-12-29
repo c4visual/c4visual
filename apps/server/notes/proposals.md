@@ -745,6 +745,8 @@ opened that proposal's review. A new kind of timeline event that changes the bra
   client that saw an error would send the text again. An error that is no refusal answers `internal_error`, since the target may have moved; `mergedAlready`
   (`merge-import.ts`) asks the proposal first. A repeated request (`requestId`, of operations or of a
   change set) finds its proposal and never merges a commit somebody added since.
+- **Which documents open proposals change** (`proposed-documents.ts`): `proposedDocuments` tells people, from the stored operations and, for a commit of files, from the
+  stored change summary; `openDocuments` knows the operations only, and the Word import chooses its ids and file names by that one (ADR-0023, update 2026-12-27).
 - **`contents: "documents"`** of a list entry, and its filter (`aboutDocumentsOnly` in `store.ts`): one SQL expression over the kept answer, the stored
   change summary (up to 50 lines when all are documents) and the stored operations. For showing only. It is made of scalar
   subqueries on purpose: as `exists`, PostgreSQL read every stored summary for each list.

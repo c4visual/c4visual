@@ -77,6 +77,8 @@ export class CompileCache {
   private readonly now: () => Date;
   private readonly memory: LruCache<string, MemoryEntry>;
   private readonly pending = new Map<string, Promise<CompileResult>>();
+  /** The same for {@link getAside}, whose results do not enter the memory. */
+  private readonly pendingAside = new Map<string, Promise<CompileResult>>();
   private counts = { memoryHits: 0, databaseHits: 0, compiles: 0 };
 
   constructor(options: CompileCacheOptions) {
@@ -129,6 +131,15 @@ export class CompileCache {
    */
   async getAside(commit: string, compile: () => Promise<CompileResult>): Promise<CompileResult> {
     if (this.memory.has(commit)) return this.get(commit, compile);
+    let loading = this.pending.get(commit) ?? this.pendingAside.get(commit);
+    if (loading === undefined) {
+      loading = this.loadAside(commit, compile).finally(() => this.pendingAside.delete(commit));
+      this.pendingAside.set(commit, loading);
+    }
+    return loading;
+  }
+
+  private async loadAside(commit: string, compile: () => Promise<CompileResult>) {
     const stored = await this.fetch(commit);
     if (stored !== undefined) {
       this.counts.databaseHits++;

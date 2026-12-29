@@ -7214,6 +7214,8 @@
         "chart_other": "{{number}} charts are missing",
         "documents-inside_one": "{{number}} other file in the zip file not read; choose it directly",
         "documents-inside_other": "{{number}} other files in the zip file not read; choose them directly",
+        "doubtful-text_one": "{{number}} text is there in full, in the original it may not be visible",
+        "doubtful-text_other": "{{number}} texts are there in full, in the original they may not be visible",
         "drawing_one": "{{number}} drawing is missing",
         "drawing_other": "{{number}} drawings are missing",
         "embedded-file_one": "{{number}} embedded file is missing",
@@ -7761,6 +7763,12 @@
       "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix it (see diagnostics) and check the files with validate_dsl.",
       "compileErrors_other": "The change introduces {{count}} errors; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
       "contextPackNoChunk": "\"{{key}}\" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs, per fact and system the physical tables (physical:<fact>@<system>), and the list of documents (documents).",
+      "denied": {
+        "department_one": "This file is outside your departments: {{paths}}.",
+        "department_other": "These files are outside your departments: {{paths}}.",
+        "role": "Your role may not propose changes.",
+        "token": "This connection lacks the permission \"Propose\"."
+      },
       "documentNotUtf8": "The text of the document \"{{path}}\" is not stored as UTF-8 and cannot be read. propose_change can replace it as a whole (`content`) or delete it, with the `commit` of list_files as `base`.",
       "documentTooLarge": "The text of the document \"{{path}}\" is too large: at most {{max}} bytes (1 MB) are allowed.",
       "documentTooLargeToRead": "The text of the document \"{{path}}\" is larger than {{max}} bytes (1 MB) and cannot be read. propose_change can replace it as a whole (`content`) or delete it, with the `commit` of list_files as `base`.",
@@ -7814,6 +7822,8 @@
       "notTargetBranch": "Ref \"{{ref}}\" is not a branch a proposal can target; call list_refs for the refs.",
       "notWorkspaceFile": "\"{{path}}\" is not a workspace file: c4visual.json, catalog/**/*.c4v and *.md, or departments/<id>/**/*.c4v, *.bpmn and *.md.",
       "outsideScope": "The change is outside what you may propose; nothing was proposed.",
+      "outsideScopeDepartment": "The proposal also changes files outside your departments; nothing was proposed.",
+      "outsideScopeProposal": "Only its author, Experts and admins add to this proposal; to a proposal from an interview only Experts and admins do. Nothing was proposed.",
       "outsideScopeReason": "The change is outside what you may propose ({{reason}}); nothing was proposed.",
       "proposalClosed": {
         "declined": "Proposal #{{number}} is declined: closed proposals take no commits, so nothing was proposed. Leave out `proposal` to open a new one.",

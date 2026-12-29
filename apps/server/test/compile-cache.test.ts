@@ -307,3 +307,21 @@ describe("CompileCache.prune", () => {
     expect(await storedCommits(db)).toEqual(["a"]);
   });
 });
+
+test("asked for aside twice at once, a version is read and compiled once, and does not enter the memory", async () => {
+  const { db } = await newDatabase();
+  const cache = cacheOn(db);
+  const { compile, calls } = counter();
+  const [one, two] = await Promise.all([
+    cache.getAside(SHA("a"), compile),
+    cache.getAside(SHA("a"), compile),
+  ]);
+  expect(one).toBe(two);
+  expect(calls()).toBe(1);
+  expect(cache.has(SHA("a"))).toBe(false);
+  // One that failed is tried again.
+  const broken = () => Promise.reject(new Error("no worker"));
+  await expect(cache.getAside(SHA("b"), broken)).rejects.toThrow("no worker");
+  await cache.getAside(SHA("b"), compile);
+  expect(calls()).toBe(2);
+});

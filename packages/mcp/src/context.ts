@@ -45,6 +45,20 @@ import type { McpErrorCode, McpMessage } from "./errors";
  */
 export type McpPermission = "read" | "propose" | "comment";
 
+/**
+ * Why a host denies a call, for the answer only (#760): the token of the connection lacks the scope `propose` (`token`), the
+ * caller's role may not propose (`role`), files of the call lie outside the caller's departments (`department`).
+ */
+export type McpDenialReason = "token" | "role" | "department";
+
+/** A "no" that says why. A tool takes nothing but `true` as a "yes", so this denies like `false`. */
+export interface McpDenial {
+  /** Every reason that applies, in the order they are named: `token` first, since nothing else matters without the scope. */
+  readonly reasons: readonly McpDenialReason[];
+  /** With `department`: the paths outside, as the caller sent them, and no others. */
+  readonly outside?: readonly string[];
+}
+
 /** One permission check, made before a tool touches any model data. */
 export interface McpAccessRequest {
   readonly permission: McpPermission;
@@ -518,7 +532,7 @@ export type McpCompareRefused =
  * process): `authorize` and `locale` describe that caller.
  *
  * - **Permissions:** every tool calls `authorize` before it reads anything, with the ref it is
- *   about to read. Return `false` to deny: the tool answers `forbidden` and reads nothing. The
+ *   about to read. Return `false` or an {@link McpDenial} to deny: the tool answers `forbidden` and reads nothing. The
  *   server maps `read` to the viewer role and checks department scope for `propose`, exactly
  *   like the REST API; the CLI (a local folder) may allow everything.
  * - **Refs:** `compiled` and `compileOverlay` answer `undefined` for a ref that does not exist;
@@ -537,8 +551,11 @@ export interface McpContext {
    * `mine` flags of proposals and comments. Optional: a host without proposals has none.
    */
   readonly userId?: string;
-  /** May the caller do this? Called once per tool call, before any other method. */
-  authorize(request: McpAccessRequest): boolean | Promise<boolean>;
+  /**
+   * May the caller do this? Called once per tool call, before any other method. Only `true` allows it;
+   * a {@link McpDenial} denies and says why.
+   */
+  authorize(request: McpAccessRequest): boolean | McpDenial | Promise<boolean | McpDenial>;
   /** The refs the caller can read, in display order (main, scenarios, proposals, snapshots). */
   listRefs(): Promise<readonly McpRef[]>;
   /** The compiled model of `ref` (from the host's compile cache), or `undefined` if unknown. */

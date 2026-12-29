@@ -11,6 +11,7 @@ import {
   proposalsQueryOf,
   proposeRefusal,
   serverMcpContext,
+  whyDeniedMcp,
 } from "../src/mcp/context.ts";
 import type { ModelService } from "../src/model/model-service.ts";
 import type { ProposalService } from "../src/proposals/proposal-service.ts";
@@ -123,6 +124,96 @@ describe("authorizeMcp", () => {
   });
 });
 
+describe("whyDeniedMcp (#760)", () => {
+  const token = (
+    role: AuthContext["role"],
+    scopes: AuthContext["scopes"],
+    departments: string[] = [],
+  ): AuthContext => ({ ...caller(role, departments), via: "token", tokenId: "t1", scopes });
+  const own = "departments/einkauf/einkauf.c4v";
+  const foreign = "departments/vertrieb/vertrieb.c4v";
+  const comment: McpAccessRequest = {
+    permission: "comment",
+    tool: "comment_on_proposal",
+    proposal: 42,
+  };
+
+  test("each reason alone, and the token first", () => {
+    expect(whyDeniedMcp(token("keyuser", ["read"], ["einkauf"]), propose([own]))).toEqual({
+      reasons: ["token"],
+    });
+    expect(whyDeniedMcp(token("expert", ["read", "commit"]), propose([foreign]))).toEqual({
+      reasons: ["token"],
+    });
+    expect(whyDeniedMcp(caller("viewer"), propose([own]))).toEqual({ reasons: ["role"] });
+    expect(whyDeniedMcp(token("viewer", ["read"]), propose([own]))).toEqual({
+      reasons: ["token", "role"],
+    });
+    expect(whyDeniedMcp(token("viewer", ["read"]), comment)).toEqual({ reasons: ["token"] });
+  });
+
+  test("a department: only the paths outside, as they were sent, each once", () => {
+    const einkauf = caller("keyuser", ["einkauf"]);
+    const odd = "departments//vertrieb/x.c4v";
+    expect(
+      whyDeniedMcp(einkauf, propose([own, foreign, "catalog/systems.c4v", odd, foreign])),
+    ).toEqual({ reasons: ["department"], outside: [foreign, "catalog/systems.c4v", odd] });
+    expect(whyDeniedMcp(token("keyuser", ["read"], ["einkauf"]), propose([own, foreign]))).toEqual({
+      reasons: ["token", "department"],
+      outside: [foreign],
+    });
+  });
+
+  test("another reason, a read and an unknown permission are not explained", () => {
+    const unknown = { permission: "admin", tool: "x" } as unknown as McpAccessRequest;
+    expect(whyDeniedMcp(caller("expert"), propose(["../x.c4v"]))).toBe(false);
+    expect(whyDeniedMcp(caller("expert"), { ...propose([own]), ref: "snapshot/v1" })).toBe(false);
+    expect(whyDeniedMcp(caller(null), read)).toBe(false);
+    expect(whyDeniedMcp(token("viewer", ["read"]), unknown)).toBe(false);
+  });
+
+  test("the context allows exactly what authorizeMcp allows", async () => {
+    const callers = [null, "viewer", "keyuser", "expert", "admin"].flatMap((role) =>
+      [["read"], ["read", "propose"], ["propose"], TOKEN_SCOPES].flatMap((scopes) => [
+        token(role as AuthContext["role"], scopes as AuthContext["scopes"], ["einkauf"]),
+        { ...caller(role as AuthContext["role"], ["einkauf"]), scopes } as AuthContext,
+      ]),
+    );
+    const paths = [[], [own], [foreign], [own, foreign], ["catalog/x.c4v"], ["../x.c4v"]];
+    const refs = ["main", "scenario/erp-2027", "proposal/7", "snapshot/v1", undefined];
+    const requests: McpAccessRequest[] = [
+      read,
+      comment,
+      { permission: "admin", tool: "x" } as unknown as McpAccessRequest,
+      ...paths.flatMap((list) =>
+        refs.map((ref) => {
+          const { ref: _main, ...request } = propose(list);
+          return ref === undefined ? { ...request, proposal: 42 } : { ...request, ref };
+        }),
+      ),
+    ];
+    for (const auth of callers) {
+      const ctx = serverMcpContext({
+        auth,
+        models: {} as ModelService,
+        locale: "de",
+        onError: () => {},
+      });
+      for (const request of requests) {
+        const allowed = authorizeMcp(auth, request);
+        const said = `${auth.role} ${auth.scopes} ${JSON.stringify(request)}`;
+        expect((await ctx.authorize(request)) === true, said).toBe(allowed);
+        // An explanation names at least one reason, and paths only of the call.
+        const why = allowed ? false : whyDeniedMcp(auth, request);
+        if (why === false) continue;
+        expect(why.reasons.length, said).toBeGreaterThan(0);
+        expect(why.reasons.includes("department"), said).toBe((why.outside ?? []).length > 0);
+        expect(request.paths ?? [], said).toEqual(expect.arrayContaining([...(why.outside ?? [])]));
+      }
+    }
+  });
+});
+
 describe("proposeRefusal", () => {
   const invalid = (reason: string, path?: string) =>
     new ApiProblem("invalid_changes", "Invalid change", path ? { reason, path } : { reason });
@@ -169,6 +260,15 @@ describe("proposeRefusal", () => {
         "main",
       )?.text,
     ).toEqual({ key: "changeTooLarge.maxFiles", params: { maxFiles: 50 } });
+  });
+
+  test("what the service refuses later names its own reason, and no path (#760)", () => {
+    const text = (reason: string) =>
+      proposeRefusal(new ApiProblem("forbidden", "x", { reason, paths: ["catalog/x.c4v"] }), "main")
+        ?.text;
+    expect(text("department")).toEqual({ key: "outsideScopeDepartment" });
+    expect(text("role")).toEqual({ key: "outsideScopeProposal" });
+    expect(text("ref")).toEqual({ key: "outsideScopeReason", params: { reason: "ref" } });
   });
 
   test("compile_errors carries the introduced findings", () => {

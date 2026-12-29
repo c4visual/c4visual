@@ -7,6 +7,7 @@ import {
   MAX_DOCUMENT_BYTES,
 } from "@c4visual/model";
 import { type PathCommit, WORKSPACE_CONFIG_FILE, WorkspaceError } from "@c4visual/workspace";
+import { LruCache, remembered } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { RefHistory } from "./history.ts";
 
@@ -308,7 +309,9 @@ const UNREADABLE = "unreadable";
 const DECLARATIONS = 1000;
 
 /** What the texts of declaring files declare, by a hash of the text; the oldest go first. */
-export type DeclarationCache = Map<string, Promise<Declarations>>;
+export type DeclarationCache = LruCache<string, Promise<Declarations>>;
+
+export const declarationCache = (): DeclarationCache => new LruCache(DECLARATIONS);
 
 /** What one `.c4v` file declares. */
 interface Declarations {
@@ -327,7 +330,7 @@ export class DocumentReader {
   private texts: ReadonlyMap<string, string> = new Map();
   private absent: ReadonlySet<string> = new Set();
 
-  constructor(models: HistoryModels, compiled: DeclarationCache = new Map()) {
+  constructor(models: HistoryModels, compiled: DeclarationCache = declarationCache()) {
     this.models = models;
     this.compiled = compiled;
   }
@@ -408,15 +411,7 @@ export class DocumentReader {
     const id = createHash("sha256")
       .update(JSON.stringify([source, text, config]))
       .digest("base64");
-    let reading = this.compiled.get(id);
-    if (reading === undefined) {
-      reading = this.compile(source, text, config);
-      this.compiled.set(id, reading);
-      reading.catch(() => this.compiled.delete(id));
-      const [oldest] = this.compiled.keys();
-      if (this.compiled.size > DECLARATIONS && oldest !== undefined) this.compiled.delete(oldest);
-    }
-    return reading;
+    return remembered(this.compiled, id, () => this.compile(source, text, config));
   }
 
   private async compile(
