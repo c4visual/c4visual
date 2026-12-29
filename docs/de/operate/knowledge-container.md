@@ -50,9 +50,9 @@ Mit Docker Compose auf einem Linux-Server. Sie brauchen C4visual 0.6.3 oder neue
    C4V_KNOWLEDGE_TOKEN=<der erzeugte Wert>
    ```
 
-   Dieser Wert ist das Einzige, was beide Container gemeinsam haben. Damit darf der Container nach Aufträgen fragen; er öffnet keine Seite und keine andere
-   Route. **Schützen Sie ihn wie ein Passwort:** Mit der [Suche nach Sinn](#suche-nach-sinn) kann, wer ihn hat und diese Routen erreicht, Texte von
-   Dokumenten und Wissensquellen bekommen und die Fragen, die gestellt werden. Keine Sitzung und kein API-Token öffnet die Routen des Containers.
+   Dieser Wert ist das Einzige, was beide Container gemeinsam haben. Er öffnet die Pfade unter `/internal/knowledge/`, auf denen der Container nach
+   Aufträgen fragt, und sonst nichts. **Schützen Sie ihn wie ein Passwort:** Mit der [Suche nach Sinn](#suche-nach-sinn)
+   kann, wer ihn hat und diese Pfade erreicht, Texte von Dokumenten und Wissensquellen bekommen und die Fragen, die gestellt werden. Keine Sitzung und kein API-Token öffnet die Routen des Containers.
 
 2. **Laden und starten:**
 
