@@ -13,6 +13,7 @@ import { DocumentRefused } from "../document/refused";
 import type { Block, Paragraph } from "../word/blocks";
 import { linkAddress } from "../word/body";
 import { writeMarkdown } from "../word/markdown";
+import { Covers, type Drawn } from "./covers";
 import { type Place, plainLevelsOf, readShapes, readShow, type Shape } from "./shapes";
 
 // A presentation as pages of a source (#661), one for each slide.
@@ -29,7 +30,13 @@ export async function readSlides(file: OfficePackage, options: DocumentOptions):
   if (slides.length === 0) throw new DocumentRefused("empty");
   if (slides.length > options.pages) throw new DocumentRefused("too-many-pages");
   const parts = file.relationships(file.main);
-  const show = { file, size, layouts: new Layouts(file), pictures: new Pictures(options) };
+  const show = {
+    file,
+    size,
+    layouts: new Layouts(file),
+    pictures: new Pictures(options),
+    covers: new Covers(),
+  };
   for (const [index, id] of slides.entries()) {
     const part = parts.get(id)?.target ?? "";
     const xml = file.text(part);
@@ -44,10 +51,11 @@ interface Show {
   readonly size: readonly [number, number];
   readonly layouts: Layouts;
   readonly pictures: Pictures;
+  readonly covers: Covers;
 }
 
 async function slideOf(
-  { file, size, layouts, pictures }: Show,
+  { file, size, layouts, pictures, covers }: Show,
   part: string,
   xml: string,
   number: number,
@@ -58,16 +66,25 @@ async function slideOf(
     return found?.external === true ? linkAddress(found.target) : undefined;
   };
   const layout = layouts.of(relationships);
-  const { shapes, hidden } = readShapes(xml, part, { link, plainLevels: layout.plainLevels });
+  const { shapes, hidden, moving } = readShapes(xml, part, {
+    ...{ link, plainLevels: layout.plainLevels },
+  });
   const lost: LostCounts = {};
   if (hidden) count(lost, "hidden-slide");
 
+  const drawn = shapes.filter(({ isHidden }) => !isHidden);
+  const over = covers.over(
+    drawn.map((shape) => drawnAs(shape, layout.shapeOf(shape))),
+    moving,
+  );
+  const above = new Map(drawn.map((shape, at) => [shape, over[at]]));
   const placed = shapes
     .filter(({ role }) => !MARGINS.has(role ?? ""))
-    .map((shape) => ({ shape, place: shape.place ?? layout.placeOf(shape) }));
+    .map((shape) => ({ shape, place: shape.place ?? layout.shapeOf(shape)?.place }));
   const seen = placed.filter(({ shape, place }) => {
-    const isSeen = !shape.isHidden && !isOutside(place, size);
+    const isSeen = !shape.isHidden && !isOutside(place, size) && above.get(shape) !== "hidden";
     if (!isSeen && shape.blocks.length > 0) count(lost, "unseen-text");
+    if (isSeen && above.get(shape) === "covered") count(lost, "doubtful-text");
     return isSeen;
   });
   const titleShape = seen.find(({ shape }) => TITLES.has(shape.role ?? ""));
@@ -106,13 +123,26 @@ async function slideOf(
     seen.some(({ shape }) => shape.picture !== undefined) &&
     seen.every(({ shape }) => shape.blocks.length === 0);
   if (isOnlyPicture) count(lost, "scanned");
-  const notes = notesOf(file, relationships);
+  const notes = notesOf(file, relationships, lost);
   if (notes.length > 0) blocks.push(heading(NOTES, 2), ...notes);
   return {
     ...{ number, kind: "slide", below: null, title, tables, lost },
     text: takeable(writeMarkdown(blocks), KNOWLEDGE_BATCH_LIMITS.text, lost),
   };
 }
+
+/** Letters as large as PowerPoint makes them when neither a shape nor its layout says how large. */
+const SIZES: ReadonlyMap<string, number> = new Map([
+  ...[...TITLES].map((role) => [role, 44] as const),
+  ...["body", "obj", "subTitle"].map((role) => [role, 28] as const),
+]);
+
+const drawnAs = (shape: Shape, base?: Shape): Drawn => ({
+  shape: base === undefined || shape.form !== "rectangle" ? shape : { ...shape, form: base.form },
+  box: shape.box ?? base?.box,
+  cover: shape.cover ?? base?.cover ?? "nothing",
+  size: base?.print.size ?? SIZES.get(shape.role ?? "") ?? 18,
+});
 
 /** Beside the slide, where whoever sees the show never looks. */
 const isOutside = (place: Place | undefined, [wide, high]: readonly [number, number]): boolean =>
@@ -135,18 +165,28 @@ const textOf = (blocks: readonly Block[]): string =>
 function notesOf(
   file: OfficePackage,
   relationships: ReturnType<OfficePackage["relationships"]>,
+  lost: LostCounts,
 ): Block[] {
   const part = [...relationships.values()].find(
     ({ type, external }) => !external && type.endsWith("/notesSlide"),
   )?.target;
   const xml = part === undefined ? undefined : file.text(part);
   if (part === undefined || xml === undefined) return [];
-  return (
-    readShapes(xml, part, { link: () => undefined, plainLevels: ALL_LEVELS })
-      // Its other places hold the slide itself, its number and the day.
-      .shapes.filter(({ role, isHidden }) => role === "body" && !isHidden)
-      .flatMap(({ blocks }) => blocks)
+  const { shapes, moving } = readShapes(xml, part, {
+    ...{ link: () => undefined, plainLevels: ALL_LEVELS },
+  });
+  const seen = shapes.filter(({ isHidden }) => !isHidden);
+  const over = new Covers().over(
+    seen.map((shape) => drawnAs(shape)),
+    moving,
   );
+  return seen.flatMap(({ role, blocks }, at) => {
+    // Its other places hold the slide itself, its number and the day.
+    if (role !== "body") return [];
+    // Whatever is drawn over a note, it can be read below its slide.
+    if (over[at] !== undefined) count(lost, "doubtful-text");
+    return blocks;
+  });
 }
 
 const ALL_LEVELS: ReadonlySet<number> = new Set(Array.from({ length: 9 }, (_, level) => level));
@@ -210,7 +250,8 @@ function inOrder(shapes: readonly Placed[], depth = 0): readonly Placed[] {
 
 interface Layout {
   readonly plainLevels: ReadonlySet<number>;
-  placeOf(shape: Shape): Place | undefined;
+  /** What the layout has where the shape stands. */
+  shapeOf(shape: Shape): Shape | undefined;
 }
 
 /** Where the layout of a slide, and behind it the master, puts what says nothing about its place. */
@@ -234,7 +275,7 @@ class Layouts {
     const xml = master === "" ? undefined : this.file.text(master);
     const layout: Layout = {
       plainLevels: xml === undefined ? new Set() : plainLevelsOf(xml, master),
-      placeOf({ role, index }) {
+      shapeOf({ role, index }) {
         if (role === undefined) return undefined;
         const isSame = (one: Shape) => one.place !== undefined && one.role === role;
         return (
@@ -243,7 +284,7 @@ class Layouts {
           ) ??
           own.find(isSame) ??
           above.find(isSame)
-        )?.place;
+        );
       },
     };
     this.known.set(part, layout);
