@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { KNOWLEDGE_BATCH_LIMITS, KnowledgeLost } from "@c4visual/api-contract";
+import { KNOWLEDGE_BATCH_LIMITS, KnowledgeLost, type MediaWikiRun } from "@c4visual/api-contract";
 import { z } from "zod";
 import { PageUnread } from "../web/site";
 import { NotRead, type ReadingLimits, readFileApart, readingLimits } from "./read-file";
@@ -13,8 +13,18 @@ export interface HtmlAbout {
   readonly charset: string | null;
   /** Where the reading of the site began. */
   readonly start: string;
+  readonly mediaWiki: MediaWikiRun | null;
+  /** Links that lead to another page of this reading, with the address that page has; without it the address of a link says so itself. */
+  readonly links?: Readonly<Record<string, string>>;
   /** The pictures the server has, by their address. */
   readonly pictures: Readonly<Record<string, string>>;
+  /** What is said below each of them, by the same address. */
+  readonly credits?: Readonly<Record<string, PictureCredit>>;
+}
+
+export interface PictureCredit {
+  readonly text: string;
+  readonly address: string;
 }
 
 const text = z.string().max(4000);
@@ -30,6 +40,16 @@ const Part = z.union([
       head: z.object({
         licences: z.array(text).max(10),
         meta: z.record(z.string(), z.array(z.string())),
+        mediaWiki: z
+          .object({
+            interface: text.optional(),
+            pageName: text.optional(),
+            pageId: z.int().positive().optional(),
+            revision: z.int().positive().optional(),
+            nameSpace: z.int().optional(),
+            language: z.string().max(30).optional(),
+          })
+          .optional(),
       }),
     }),
   }),

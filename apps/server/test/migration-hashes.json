@@ -311,8 +311,24 @@
     "when": 1798488402902,
     "sha256": "0b6d86440b2b7992daeec674df3877f85395523cb7ef1c4da90c589be43a1e44"
   },
-  "0078_knowledge_files": {
-    "when": 1798490273737,
-    "sha256": "f0fc35961dce52b14e51015ea0f5fc5422ae7ce5483379470408985eabe8b836"
+  "0078_knowledge_media_wiki": {
+    "sha256": "b3a0c4f7099d4f881c84625e9db75e5ab30783af952642b0917ce78c24e0f33e",
+    "when": 1798489958773
+  },
+  "0079_knowledge_updates": {
+    "sha256": "7862a633905d7701909c7f926930968086d41b28a793700308a74d33297325a6",
+    "when": 1798491399971
+  },
+  "0080_search_passages": {
+    "sha256": "935d4fef7d4bc1f37c728121cc28a3d0a5d852fd1676a27b42045cc387f76a1f",
+    "when": 1798494807056
+  },
+  "0081_search_vectors": {
+    "sha256": "9ae4453e37d437819a867aa5f31d322a0b0d8b14fbc24fb19a11c5d2e506783e",
+    "when": 1798494978378
+  },
+  "0082_knowledge_files": {
+    "sha256": "f0fc35961dce52b14e51015ea0f5fc5422ae7ce5483379470408985eabe8b836",
+    "when": 1798503793991
   }
 }

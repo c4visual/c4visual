@@ -1,0 +1,141 @@
+{
+  "version": "1.31.1",
+  "notices": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3",
+  "libraries": {
+    "x64": "f19a4da48c4c65e0cdccff82354482f657fa91a3455b66174195b94ca55b0e6f",
+    "arm64": "152fb7d2f4f06acc5a38627fbca3e56ba2a9b984cb060d2ac500ac272afbb9ba"
+  },
+  "parts": [
+    {
+      "name": "abseil-cpp",
+      "version": "20250814.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/abseil/abseil-cpp",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "boost-mp11",
+      "version": "1.82.0",
+      "license": "BSL-1.0",
+      "source": "https://github.com/boostorg/mp11",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "cpp_client_telemetry",
+      "version": "3.10.279.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/microsoft/cpp_client_telemetry",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "cpuinfo",
+      "version": "66ee79c038d70dad9f08705b2c9b3e58f6d8f512",
+      "license": "BSD-2-Clause",
+      "source": "https://github.com/pytorch/cpuinfo",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "curl",
+      "version": "8.21.0",
+      "license": "curl",
+      "source": "https://github.com/curl/curl",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "dawn",
+      "version": "20260916.214021",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/google/dawn",
+      "in": ["x64"]
+    },
+    {
+      "name": "eigen",
+      "version": "1d8b82b0740839c0de7f1242a3585e3390ff5f33",
+      "license": "MPL-2.0",
+      "source": "https://github.com/eigen-mirror/eigen",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "flatbuffers",
+      "version": "23.5.26",
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/flatbuffers",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "gsl",
+      "version": "4.2.1",
+      "license": "MIT",
+      "source": "https://github.com/microsoft/GSL",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "kleidiai",
+      "version": "1.30.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/ARM-software/kleidiai",
+      "in": ["arm64"]
+    },
+    {
+      "name": "mbedtls",
+      "version": "3.6.7",
+      "license": "Apache-2.0",
+      "source": "https://github.com/Mbed-TLS/mbedtls",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "murmurhash3",
+      "license": "public domain",
+      "source": "https://github.com/aappleby/smhasher",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "nlohmann-json",
+      "version": "3.11.3",
+      "license": "MIT",
+      "source": "https://github.com/nlohmann/json",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "onnx",
+      "version": "1.22.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/onnx/onnx",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "protobuf",
+      "version": "33.6",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/protocolbuffers/protobuf",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "re2",
+      "version": "2024-07-02",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/google/re2",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "safeint",
+      "version": "3.0.28",
+      "license": "MIT",
+      "source": "https://github.com/dcleblanc/SafeInt",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "sqlite",
+      "license": "public domain",
+      "source": "https://sqlite.org",
+      "in": ["x64", "arm64"]
+    },
+    {
+      "name": "vulkan-headers",
+      "version": "1.4.344",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/KhronosGroup/Vulkan-Headers",
+      "in": ["x64"]
+    }
+  ]
+}

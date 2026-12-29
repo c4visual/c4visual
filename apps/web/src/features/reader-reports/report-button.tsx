@@ -40,6 +40,8 @@ interface Props {
   readonly places: readonly [NamedPlace, ...NamedPlace[]];
   /** A text link inside a card, instead of a button. */
   readonly inline?: boolean;
+  /** Stands in the text from the start, for the person to go on from. Alone it is no report. */
+  readonly text?: string;
 }
 
 export function ReportButton(props: Props) {
@@ -49,11 +51,13 @@ export function ReportButton(props: Props) {
 interface Draft {
   readonly kind: ReaderReportKind | undefined;
   readonly text: string;
+  /** The text it began with. */
+  readonly given: string;
   /** What was chosen in the dialog; else its first place. */
   readonly place: string | undefined;
 }
 
-const NOTHING: Draft = { kind: undefined, text: "", place: undefined };
+const newDraft = (text = ""): Draft => ({ kind: undefined, text, given: text, place: undefined });
 
 function ReportEntry(props: Props) {
   const { t } = useTranslation();
@@ -66,12 +70,15 @@ function ReportEntry(props: Props) {
   }>();
   const client = useQueryClient();
   const open = opened !== undefined;
-  const [draft, setDraft] = useState(NOTHING);
+  const [draft, setDraft] = useState(() => newDraft(props.text));
   const send = useSendReport(props.currentRef);
   const start = () => {
     const { places, commit, currentRef } = props;
     // What was typed belongs to the place it was typed for.
-    if (opener.current !== reportPlace(places[0])) setDraft(NOTHING);
+    if (opener.current !== reportPlace(places[0])) setDraft(newDraft(props.text));
+    // Nothing was typed yet: the given text is the one of now, in the language of now.
+    else if (draft.text === draft.given)
+      setDraft((now) => ({ ...now, text: props.text ?? "", given: props.text ?? "" }));
     opener.current = reportPlace(places[0]);
     // The text of a document is loaded by itself, so it may be of another commit than the model beside it.
     const shown = new Map(
@@ -86,7 +93,7 @@ function ReportEntry(props: Props) {
   };
   const close = () => {
     if (send.isPending) return;
-    if (send.isSuccess) setDraft(NOTHING);
+    if (send.isSuccess) setDraft(newDraft(props.text));
     send.reset();
     setOpened(undefined);
   };
@@ -169,7 +176,8 @@ function ReportForm(
     refDisplayName(currentRef),
     ...(audience === "expert" ? [shortCommit(commit)] : []),
   ].join(", ");
-  const ready = draft.kind !== undefined && draft.text.trim() !== "" && !send.isPending;
+  const isWritten = draft.text.trim() !== "" && draft.text.trim() !== draft.given.trim();
+  const ready = draft.kind !== undefined && isWritten && !send.isPending;
   const submit = () => {
     if (!ready || draft.kind === undefined) return;
     const body: CreateReaderReportRequest = {

@@ -35,7 +35,7 @@ every session sees the same state immediately.
 | `type:story` · `type:bug` · `type:chore` · `type:spike` | Kind of work |
 | `status:ready` | Refined, dependencies listed, can be started when unblocked |
 | `status:in-progress` | Claimed by a session (see the claim comment) |
-| `status:review` | PR open, waiting for the maintainer |
+| `status:review` | PR open, waiting for the merge |
 | `status:blocked` | Waiting for something outside the dependency list (decision, external input) |
 | `area:<package>` | `dsl`, `model`, `bpmn`, `engine`, `views`, `diagram-ui`, `workspace`, `mcp`, `api-contract`, `diagnostic-text`, `context-pack`, `i18n`, `web`, `server`, `cli`, `vscode`, `docs`, `infra` |
 
@@ -127,16 +127,19 @@ lock:**
    merge since then touched the same screens or files, update the branch first
    (`gh pr update-branch <n>`; re-running the old run tests the old merge again). Wait for the checks with `gh pr checks <n> --watch` (one blocking
    command), not by polling. Label the issue `status:review`, remove `status:in-progress`.
-5. **Merge: the owner reviews and squash-merges** every PR (since the first release tag,
-   `v0.1.1`), with a Conventional Commit subject (`gh pr merge <n> --squash --delete-branch`). The
-   squash also removes the claim commit from history. A session stops at an open PR with green CI:
-   it never merges a PR and never pushes to `main` directly. It answers review comments with new
-   commits on the same branch.
-   - **Stacked PRs:** the owner merges the base PR first. Then the session rebases each child onto
+5. **Merge.** A story session stops at an open PR with green CI. The coordinating session reads the PR
+   and squash-merges it when all required checks are green, on the owner's standing word, with a
+   Conventional Commit subject (`gh pr merge <n> --squash --delete-branch`). The squash also removes the
+   claim commit from history. Nobody pushes to `main` directly. The story session answers review comments
+   with new commits on the same branch.
+   - **What waits for the owner:** releases, tags, ADRs and changes to security or access rights. The PR
+     says so in its first lines, and is merged after the owner's yes.
+   - **The owner does not review every change personally.** Nothing we publish may say otherwise.
+   - **Stacked PRs:** the base PR is merged first. Then the session rebases each child onto
      `main` (`git rebase --onto origin/main <old base head> story/<n>`), retargets it to `main` and
-     waits for CI; the owner merges it.
+     waits for CI.
 6. Once the PR is open and green: `git worktree remove ../C4visual-story-<n>` (the branch stays on
-   `origin` for review; a later review round checks it out in a new worktree). The owner's merge
+   `origin` for review; a later review round checks it out in a new worktree). The merge
    deletes the branch.
 
 ## Measuring workspace test coverage

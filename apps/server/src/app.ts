@@ -62,6 +62,7 @@ import { ProcessCommentService } from "./comments/service.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
+import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
 import {
   PublicDemoCommits,
@@ -95,7 +96,8 @@ import {
   KnowledgeJobs,
   type KnowledgeJobsOptions,
 } from "./knowledge-jobs/service.ts";
-import { KnowledgeSites } from "./knowledge-jobs/sites.ts";
+import { KNOWLEDGE_UPDATES_INTERVAL_MS, SiteUpdates } from "./knowledge-jobs/site-updates.ts";
+import { KnowledgeSites, type OnSiteRest } from "./knowledge-jobs/sites.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
@@ -181,6 +183,9 @@ import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.t
 import { registerWaitingRoutes } from "./routes/waiting.ts";
 import { registerWordImportRoutes } from "./routes/word-imports.ts";
 import { schedule } from "./schedule.ts";
+import { KnowledgeSearch } from "./search/knowledge-search.ts";
+import { Meaning } from "./search/meaning.ts";
+import { PassageIndex } from "./search/passage-index.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
 import { WaitingService } from "./waiting/service.ts";
@@ -207,6 +212,7 @@ declare module "fastify" {
     readonly wordImports: WordImportService;
     /** The one entrance for content from outside (knowledge/entrance.ts, ADR-0053). */
     readonly knowledgeEntrance: KnowledgeEntrance;
+    readonly knowledgeUpdates: SiteUpdates;
     /** Drafts of documents by the AI (#577); tests wait for its calls. */
     readonly documentDrafts: DocumentDraftService;
     readonly draftRuns: DraftRuns;
@@ -230,6 +236,12 @@ declare module "fastify" {
     readonly waiting: WaitingService;
     /** Finds words in documents (documents/search.ts, #566). */
     readonly documentSearch: DocumentSearch;
+    /** The passages the search of the knowledge base looks through (search/passage-index.ts, #665). */
+    readonly passageIndex: PassageIndex;
+    /** Finds passages, tables and documents for people and AI clients (search/knowledge-search.ts). */
+    readonly knowledgeSearch: KnowledgeSearch;
+    /** The search by meaning (search/meaning.ts). */
+    readonly knowledgeMeaning: Meaning;
     /** The jobs of the knowledge container (ADR-0053 §3). */
     readonly knowledgeJobs: KnowledgeJobs;
     /** Files on their way into the container (ADR-0053 §8). */
@@ -852,6 +864,31 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     knowledgeTidy.stop();
     await Promise.all([knowledgeUpkeep.stop(), pictureRecount.stop(), pageChecker.close()]);
   });
+  // The search of the knowledge base (#665): its index makes itself, beside the start and never before it.
+  const meaning = new Meaning({ db, log: app.log, isOn: config.searchByMeaning });
+  const passageIndex = new PassageIndex({
+    db,
+    models: () => models,
+    log: app.log,
+    changed: (gone) => (gone ? meaning.passagesGone() : meaning.wake()),
+  });
+  const passageSweep = passageIndex.schedule();
+  app.decorate("passageIndex", passageIndex);
+  const knowledgeSearch = new KnowledgeSearch({
+    db,
+    models: () => models,
+    index: passageIndex,
+    meaning,
+    statesOnMain: (commit) => approvals.statesAt("main", commit),
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.documentSearchWaitMs === undefined ? {} : { waitMs: deps.documentSearchWaitMs }),
+  });
+  app.decorate("knowledgeSearch", knowledgeSearch);
+  app.decorate("knowledgeMeaning", meaning);
+  app.addHook("onClose", async () => {
+    await passageSweep.stop();
+    await meaning.close();
+  });
   // „Zu erledigen“ (#573): reads what the services above keep.
   const texts = new VersionTexts({
     approvals,
@@ -915,14 +952,46 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     now: deps.now ?? (() => new Date()),
     log: app.log,
   });
+  const onSiteRest: OnSiteRest = (state, how) => siteUpdates.onRest(state, how);
   const knowledgeJobs = new KnowledgeJobs({
     db,
     log: app.log,
     isUpdating: () => knowledgePresence.isUpdating,
     ...(deps.now ? { now: deps.now } : {}),
-    handlers: deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance, uploadedFiles),
+    handlers:
+      deps.knowledgeHandlers ?? knowledgeJobHandlers(db, entrance, uploadedFiles, onSiteRest),
   });
   app.decorate("knowledgeJobs", knowledgeJobs);
+  const isKnowledgeConnected = async () => (await knowledgePresence.state()).state === "connected";
+  // Reading a site into a source (#662), and reading it again (#663).
+  const knowledgeSites = new KnowledgeSites({
+    db,
+    entrance,
+    jobs: knowledgeJobs,
+    hosts: config.knowledgeContainer.hosts,
+    mostPages: config.knowledge.pages,
+    isConnected: isKnowledgeConnected,
+    recordAudit,
+    onRest: onSiteRest,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const siteUpdates = new SiteUpdates({
+    db,
+    sites: knowledgeSites,
+    entrance,
+    hosts: config.knowledgeContainer.hosts,
+    isConnected: isKnowledgeConnected,
+    recordAudit,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("knowledgeUpdates", siteUpdates);
+  const knowledgeUpdateLook = schedule({
+    job: () => siteUpdates.run(),
+    intervalMs: KNOWLEDGE_UPDATES_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "knowledge: looking for updates failed"),
+  });
+  app.addHook("onClose", () => knowledgeUpdateLook.stop());
   // Files on their way into the container.
   const knowledgeFiles = new FilePassages({
     jobs: knowledgeJobs,
@@ -1161,6 +1230,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     version: buildInfo().version,
   });
   registerKnowledgeJobRoutes(app, {
+    meaning,
     jobs: knowledgeJobs,
     files: knowledgeFiles,
     closing: knowledgeClosing.signal,
@@ -1356,8 +1426,19 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
-  const isKnowledgeConnected = async () => (await knowledgePresence.state()).state === "connected";
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });
+  const knowledgeSourceService = new KnowledgeSourceService({
+    db,
+    model: async (ref) => {
+      const compiled = await models.getCompiled(ref);
+      if (compiled === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
+      return compiled.result.model;
+    },
+    hasRef: async (ref) => (await models.resolve(ref)) !== null,
+    pictures,
+    recordAudit,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   registerKnowledgeRoutes(app, {
     files: knowledgeFiles,
     uploaded: uploadedFiles,
@@ -1368,27 +1449,12 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     container: isKnowledgeConnected,
     entrance,
     stopFilling: (state) => knowledgeJobs.stop(state),
-    sites: new KnowledgeSites({
-      db,
-      entrance,
-      jobs: knowledgeJobs,
-      hosts: config.knowledgeContainer.hosts,
-      isConnected: isKnowledgeConnected,
-      recordAudit,
-      ...(deps.now ? { now: deps.now } : {}),
-    }),
-    sources: new KnowledgeSourceService({
-      db,
-      model: async (ref) => {
-        const compiled = await models.getCompiled(ref);
-        if (compiled === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
-        return compiled.result.model;
-      },
-      hasRef: async (ref) => (await models.resolve(ref)) !== null,
-      pictures,
-      recordAudit,
-      ...(deps.now ? { now: deps.now } : {}),
-    }),
+    index: passageIndex,
+    meaning,
+    search: knowledgeSearch,
+    sites: knowledgeSites,
+    updates: siteUpdates,
+    sources: knowledgeSourceService,
   });
   registerDocumentRoutes(app, {
     db,
@@ -1437,6 +1503,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
+    knowledge: { sources: knowledgeSourceService, entrance },
     publicDemoCommits,
     recordAudit,
     quickStartLogins: config.quickStartLogins,
@@ -1578,6 +1645,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     valueStreamReports,
     approvals,
     readerReports,
+    knowledge: knowledgeSourceService,
   });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {
@@ -1621,7 +1689,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       );
       // Nor on a database with another install's proposals, comments, AI reports or pictures, which
       // a visitor would read (#420).
-      await requireNoForeignAppData(db, await readDemoPictures(config.demoDir));
+      await requireNoForeignAppData(
+        db,
+        await readDemoPictures(config.demoDir),
+        await readDemoKnowledge(config.demoDir),
+      );
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(
@@ -1662,6 +1734,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // Not waited for: a large source may be on its way out.
     void knowledgeUpkeep.run();
     knowledgeUpkeep.start();
+    // Without the container nothing can be read, and what is due says so.
+    if (config.knowledgeContainer.token !== null) knowledgeUpdateLook.start();
     await budgetExpiry.run();
     budgetExpiry.start();
     // Finish canonical interview content before generic proposal reconciliation/retention.
@@ -1679,6 +1753,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     approvalSweep.start();
     // Later by itself: a start waits for no index, and a search before it makes what it needs.
     searchSweep.start();
+    passageSweep.start();
     // Comments a rename left behind when the process stopped before it moved them (#425).
     await processComments.followMissedRenames().catch((error: unknown) => {
       app.log.error({ err: error }, "process comment renames not followed");

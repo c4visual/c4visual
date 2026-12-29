@@ -123,7 +123,7 @@ system erp "ERP" {
 | `category` | Die Art des Systems: `erp`, `crm`, `mes`, `plm`, `spreadsheet` … Sie bestimmt das Symbol. |
 | `owner` | Die Abteilung, die dafür verantwortlich ist. Jedes interne System sollte eine haben. |
 | `level` | Seine ISA-95-Ebene, 0 bis 4: 4 für betriebswirtschaftliche Systeme, 3 für das MES, darunter der Shopfloor |
-| `properties` | Portfolio-Fakten. Eine Reihe von Schlüsseln ist bekannt und wird geprüft: `lifecycle` (auch bei Prozessen), `review_status` (nur bei Prozessen), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Daten haben die Form `YYYY-MM-DD`. |
+| `properties` | Portfolio-Fakten. Eine Reihe von Schlüsseln ist bekannt und wird geprüft: `lifecycle` (auch bei Prozessen), `review_status` (nur bei Prozessen), `criticality`, `hosting`, `business_owner` (auch bei Prozessen: eine Rolle oder Funktion, keine Person), `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Daten haben die Form `YYYY-MM-DD`. |
 | `module` | Ein fachlicher Teil, so, wie Anwender ihn sich denken. `supports` nennt die Fähigkeiten, die er trägt. |
 | `container`, `component` | Technische Teile, für Experten |
 
@@ -439,5 +439,5 @@ gespeichert, auf welchem Weg sie auch hereinkommt.
   Kommandozeile.
 - [Konzepte](concepts.md): wem welche Dateien gehören, lokale Elemente, Szenarien und die
   Datenschicht.
-- [Diagnosen](../../reference/diagnostics.md): jeder Befund und was er bedeutet.
+- [Diagnosen](../reference/diagnostics.md): jeder Befund und was er bedeutet.
 - [Sprachspezifikation](../../reference/language-specification.md): jede Anweisung und Regel.

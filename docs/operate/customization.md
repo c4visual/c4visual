@@ -161,11 +161,8 @@ content.
 
 Documentation about a system that others wrote is kept in the database, apart from the company's own documents.
 
-**To fill a source from a wiki on the internet** you need the [knowledge container](knowledge-container.md#read-a-wiki-on-the-internet) and a host that an admin has allowed. On the page of the system an Expert
-names a source of the kind „Wiki“ and answers its two questions. Then „Read pages from the internet“ („Seiten aus dem Internet lesen“) asks for the address and looks at
-the site first: how many pages its map names, how long that takes, which licence it names, and whether it allows reading at all. Only then can reading start. What is read is that page and
-everything in its folder, without addresses that have a question mark. It goes on in the background; the card of the source shows how many pages are left, with „Stop reading“ („Lesen anhalten“) and
-„Go on reading“ („Weiterlesen“). The result is a prepared state, which only Experts and admins see until one of them uses it.
+What to bring in, what to clear before copying and how to do it: [Knowledge about your systems](../model/knowledge-sources.md). New content needs the
+[knowledge container](knowledge-container.md).
 
 These limits hold for the sources. For the first four each default is also the highest value.
 
@@ -188,6 +185,7 @@ These limits hold for the sources. For the first four each default is also the h
   the backups for them.
 
 **What comes out of a PDF file.** Headings, lists, tables and pictures come from the marks the file has, otherwise from where the text stands. A table that is not certain stays as it is printed, line by line.
+Where the order of the text on a page can be read in two ways, the page says so and names the place in the original. Text nobody sees on the page, such as a name below a black bar, is left out and counted.
 A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
 files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
 the names of their rows.

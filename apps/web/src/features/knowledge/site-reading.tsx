@@ -27,7 +27,14 @@ export function ReadSite({ source }: { readonly source: KnowledgeSource }) {
       >
         {t("knowledge.site.read")}
       </Button>
-      {isOpen && <SiteDialog source={source} hosts={data.hosts} onClose={() => setOpen(false)} />}
+      {isOpen && (
+        <SiteDialog
+          source={source}
+          hosts={data.hosts}
+          mostPages={data.mostPages}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -47,7 +54,8 @@ export function SiteProgress({ source }: { readonly source: KnowledgeSource }) {
     if (isReading)
       void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "state", source.id] });
     else if (wasReading.current)
-      void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "list"] });
+      for (const part of ["list", "updates"])
+        void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, part] });
     wasReading.current = isReading;
   }, [client, dataUpdatedAt, isReading, source.id]);
   if (progress === undefined) return null;

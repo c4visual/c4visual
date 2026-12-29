@@ -99,7 +99,7 @@ Sign in as `management`.
 3. **Processes** opens with the **Process map** of the Maschinenauftrag: its eight stages from
    Anfrage to Faktura from left to right, one row per department. In the row Angebotswesen und
    Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
-   marked, and the details below the map name them. The badge **Maturity 8.4 / 10** above the map
+   marked, and the details below the map name them. The badge **Maturity 8.6 / 10** above the map
    opens how completely the value stream is described and what costs it points. Switch **Value
    stream** in the map's corner to the Aftermarket-Auftrag, the business with spare parts and
    service. In **Key user** mode a card carries **1 hint**: a hand-off the data flows suggest but

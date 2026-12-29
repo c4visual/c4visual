@@ -1,125 +1,14 @@
 // Reading an invented wiki (#662): the look before the start, and page by page with this file in the place of the server.
+
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { isPageOfSite, type SiteBatch } from "@c4visual/api-contract";
+import { isPageOfSite, SiteLookBatch } from "@c4visual/api-contract";
 import { describe, expect, inject, test } from "vitest";
-import type { JobContext } from "../src/jobs/job";
-import { readSite, type SiteTools, siteLook } from "../src/jobs/site";
-import { type HtmlAbout, readHtmlPage, type SitePage } from "../src/reading/html-page";
-import { htmlReader } from "../src/reading/html-reader";
-import { Refused } from "../src/server-client";
+import { type HtmlAbout, readHtmlPage } from "../src/reading/html-page";
 import { webAccess } from "../src/web/access";
-import { WebClient } from "../src/web/client";
 import { Pace } from "../src/web/pace";
-import { PageUnread } from "../src/web/site";
 import { type Answer, inventedSite } from "./invented-site";
-
-const HOST = "https://wiki.example.com";
-const START = `${HOST}/doku/`;
-const LONG = "Eine Bestellung legt der Einkauf an, und die Leitung gibt sie frei. ".repeat(4);
-const html = (title: string, body = ""): Answer => ({
-  body: `<title>${title}</title><main><h1>${title}</h1><p>${LONG}</p>${body}</main>`,
-});
-
-/** The reader as the closed-off process runs it, but in this one: each process takes its time. */
-const readHere: SiteTools["read"] = async (file, about) => {
-  const parts: Record<string, unknown>[] = [];
-  const before = Buffer.from(JSON.stringify(about));
-  const whole = Buffer.concat([before, file]);
-  await htmlReader(
-    { bytes: whole.length, whole: async () => whole, chunks: undefined as never },
-    async (part) => {
-      parts.push(part as never);
-    },
-    { reader: "html", bytes: whole.length, about: before.length },
-  );
-  if (parts.some((part) => "refused" in part)) throw new PageUnread("too-large");
-  const leadsTo = parts.flatMap((part) => (part.leadsTo as string[] | undefined) ?? []);
-  return { ...(parts.at(-1)?.page as SitePage), leadsTo };
-};
-
-async function world(
-  pages: Record<string, Answer | (() => Answer)>,
-  tools: Partial<SiteTools> = {},
-  hosts = ["wiki.example.com:443", "bilder.example.com:443"],
-) {
-  const site = await inventedSite((path, { headers }) => {
-    const found = pages[`${headers.host === "wiki.example.com" ? "" : headers.host}${path}`];
-    return typeof found === "function" ? found() : (found ?? { status: 404 });
-  });
-  const batches: SiteBatch[] = [];
-  const list = new Map<string, boolean>();
-  const pictures: Buffer[] = [];
-  const told: number[] = [];
-  let refuse: (batch: SiteBatch) => boolean = () => false;
-  const context: JobContext = {
-    next: 1,
-    signal: AbortSignal.timeout(20_000),
-    input: () => Promise.reject(new Error("no file")),
-    nextStep: async () => ({
-      addresses: [...list]
-        .filter(([, isDone]) => !isDone)
-        .map(([address]) => address)
-        .slice(0, 50),
-    }),
-    async picture(bytes) {
-      told.push(clock);
-      pictures.push(Buffer.from(bytes));
-      return bytes.toString() === "kaputt"
-        ? { lost: "broken" }
-        : { hash: String(pictures.length).repeat(64) };
-    },
-    async batch(batch) {
-      const one = batch as SiteBatch;
-      if (refuse(one)) throw new Refused({ refused: "batch" });
-      batches.push(one);
-      told.push(clock);
-      // The answer of a look has no list.
-      if (!Array.isArray(one.pages)) return;
-      for (const { listed } of [...one.pages, ...one.unread]) list.set(listed, true);
-      for (const address of one.found) if (!list.has(address)) list.set(address, false);
-    },
-  };
-  // One clock for all of it. Nobody waits here; how long the pauses are is tested with the client.
-  let clock = 0;
-  const pace = new Pace({
-    pauseMs: 1000,
-    now: () => clock,
-    wait: async (ms) => {
-      clock += ms;
-    },
-  });
-  const client = new WebClient({ hosts, connect: site.connect, pace, agent: "C4visual/1" });
-  const all: SiteTools = {
-    ...{ web: () => ({ pace, client }), read: readHere, now: () => clock },
-    ...tools,
-  };
-  return {
-    ...{ ...site, batches, list, pictures },
-    /** The longest time in minutes in which the server heard nothing. */
-    silence: () => {
-      const at = [0, ...told, clock];
-      return Math.max(...at.slice(1).map((one, before) => one - (at[before] as number))) / 60_000;
-    },
-    look: async () => {
-      await siteLook({ start: START, pictures: false }, context, all);
-      return batches[0];
-    },
-    read: async (more: { pictures?: boolean; hasRead?: boolean } = {}) => {
-      if (!list.has(START)) list.set(START, false);
-      await readSite({ start: START, pictures: false, hasRead: false, ...more }, context, all);
-      return batches;
-    },
-    refuseWhen: (when: (batch: SiteBatch) => boolean) => {
-      refuse = when;
-    },
-    pagesRead: () => batches.flatMap((batch) => batch.pages.map(({ page }) => page)),
-    unread: () =>
-      batches.flatMap((batch) =>
-        batch.unread.map(({ listed, code }) => [listed.slice(START.length), code]),
-      ),
-  };
-}
+import { HOST, html, START, world } from "./site-world";
 
 describe("the look before the start", () => {
   test("says what the site is and what it asks of readers", async () => {
@@ -136,8 +25,16 @@ describe("the look before the start", () => {
       "/doku/": html("Wiki", '<a rel="license" href="https://cc.example/by">CC</a>'),
     });
     expect(await w.look()).toEqual({
-      ...{ title: "Wiki", pages: 2, onlyQueries: false, pause: 1, reservations: true },
+      ...{
+        title: "Wiki",
+        pages: 2,
+        onlyQueries: false,
+        pause: 1,
+        reservations: true,
+        pictureHosts: [],
+      },
       licences: ["https://cc.example/by"],
+      mediaWiki: null,
     });
     expect(w.opened.every((host) => host === "wiki.example.com:443")).toBe(true);
   });
@@ -188,7 +85,8 @@ describe("the reading", () => {
     expect(w.pagesRead().map(({ title }) => title)).toEqual(["Start", "A", "Karte"]);
     expect(w.unread()).toEqual([["weg", "not-found"]]);
     // Before its links are on the list, no page is done.
-    expect(batches[0]).toMatchObject({ found: [`${START}a`, `${START}karte`], pages: [] });
+    expect(batches[0]?.licence).toBeNull();
+    expect(batches[1]).toMatchObject({ found: [`${START}a`, `${START}karte`], pages: [] });
     const [first] = w.pagesRead();
     expect(first).toMatchObject({
       reference: START,
@@ -352,6 +250,20 @@ describe("what the review found (#662)", () => {
     expect(w.pagesRead()[0]?.lost).toEqual([{ code: "picture-missing", count: 9 }]);
   });
 
+  test("the look names hosts of pictures as they are, but none that is allowed and none that is no host", async () => {
+    const pictures = [
+      "https://my_bucket.example.org/a.png",
+      "http://wiki.example.com/b.png",
+      "https://a!b.example.org/c.png",
+    ];
+    const w = await world({
+      "/doku/": html("Start", pictures.map((one) => `<img src="${one}">`).join("")),
+    });
+    const looked = await w.look();
+    expect(looked).toMatchObject({ pictureHosts: ["my_bucket.example.org"] });
+    expect(SiteLookBatch.safeParse(looked).success).toBe(true);
+  });
+
   test("the map is on the list before the first page is stored", async () => {
     const w = await world({
       "/doku/": html("Start"),
@@ -449,7 +361,13 @@ describe("what the review found (#662)", () => {
 });
 
 describe("in the closed-off process", () => {
-  const about: HtmlAbout = { address: START, charset: null, start: START, pictures: {} };
+  const about: HtmlAbout = {
+    address: START,
+    charset: null,
+    start: START,
+    mediaWiki: null,
+    pictures: {},
+  };
   const read = (body: string, more: Partial<HtmlAbout> = {}) =>
     readHtmlPage(Buffer.from(body), { ...about, ...more }, AbortSignal.timeout(20_000), {
       program: join(inject("dist"), "reader.mjs"),
@@ -467,14 +385,13 @@ describe("in the closed-off process", () => {
   test("a page that takes the reader too long costs itself: the process is ended at the limit", async () => {
     // Nothing in it is large or deep, but the Markdown parser takes 18 seconds for it (#718).
     const html = Buffer.from(`<p>${"a<b>b</b>".repeat(19_000)}`);
-    const start = performance.now();
+    // That it says so is the proof: read to its end it would have been a page, and the signal has another word.
     await expect(
       readHtmlPage(html, about, AbortSignal.timeout(20_000), {
         program: join(inject("dist"), "reader.mjs"),
         limits: { time: 700, whole: 700 },
       }),
     ).rejects.toMatchObject({ leftOut: "too-slow" });
-    expect(performance.now() - start).toBeLessThan(4000);
     // The next page is read as if nothing had been.
     expect((await read("<h1>Ä</h1><p>da")).title).toBe("Ä");
   });

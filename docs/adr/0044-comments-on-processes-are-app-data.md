@@ -92,7 +92,8 @@ SHA-256 of the process's declaration without its source positions, key and id, a
 file's text. The answer compares it with the process on `main`'s current head: a pure rename is no
 change, a new name, a moved step or a changed drawing is. The review status (`review_status`,
 ADR-0046) is left out of the fingerprint: setting it during a review changes no remark's subject
-(update 2026-12-12, #425).
+(update 2026-12-12, #425). Neither does who answers for the process (`business_owner`, update 2026-12-28, #727); a comment
+written before that is compared in the earlier way as well, so that none reads as changed because of the upgrade.
 
 ### MCP and AI
 

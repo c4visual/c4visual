@@ -210,7 +210,7 @@ Das sind Ihre ersten Befunde. Jede Zeile lautet `file:line:column  Severity  Cod
 - **Info**: ein Hinweis. Hier sagt C4V-SYS-002, dass die beiden Systeme noch niemand nutzt. Das stimmt:
   Keine Abteilung hat es gesagt. Der nächste Schritt ändert das.
 
-Der Code (`C4V-SYS-002`) ist stabil; [Diagnosen](../../reference/diagnostics.md) erklärt jeden
+Der Code (`C4V-SYS-002`) ist stabil; [Diagnosen](../reference/diagnostics.md) erklärt jeden
 einzelnen.
 
 ## 4. Eine Abteilung ergänzen

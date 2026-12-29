@@ -15,6 +15,8 @@ export type PdfBlock = (
 ) & {
   /** Where its first line stands, for a page that is read by positions. */
   readonly y?: number;
+  /** The page can be read in another way, too, and nothing proves which one is right: whoever reads this has to look at the original. */
+  readonly isDoubtful?: true;
 };
 
 /** An entry of a list. `number`: as it is printed; without: a bullet. */

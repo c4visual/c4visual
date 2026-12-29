@@ -62,6 +62,7 @@ async function world() {
   const sites = new KnowledgeSites({
     ...{ db, entrance, jobs, recordAudit },
     hosts: ["wiki.example.com:443"],
+    mostPages: 1000,
     isConnected: async () => true,
   });
   const [user] = await db
@@ -99,11 +100,12 @@ async function reading({ db, jobs, sites, expert, id }: Awaited<ReturnType<typeo
         licences: [],
         pause: 1,
         reservations: true,
+        mediaWiki: null,
       },
       endedAt: new Date(),
     } as never)
     .returning();
-  await sites.start(expert, "rest", id, look?.id as string);
+  await sites.start(expert, "rest", id, { look: look?.id as string });
   const offer = await jobs.wait("wiki", NEVER);
   if (offer?.job.kind !== "site") throw new Error("no reading");
   return offer;

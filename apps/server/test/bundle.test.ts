@@ -5,12 +5,15 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
+import { KNOWLEDGE_VECTOR_BYTES } from "@c4visual/api-contract";
 import { applyOperations, compile } from "@c4visual/engine";
 import { DEFAULT_IMPORT_READ_LIMITS, readImportFile, wordReadLimits } from "@c4visual/import";
 import type { EditOperation } from "@c4visual/model";
@@ -22,6 +25,7 @@ import { defaultGitHooks, HOOK_SCRIPT_FILE } from "../src/git/receive.ts";
 import { checkPage } from "../src/knowledge/check-page.ts";
 import { PAGE_WORKER_BUNDLE, PageChecker } from "../src/knowledge/page-checker.ts";
 import { COMPILE_WORKER_BUNDLE, CompilePool } from "../src/model/compile-pool.ts";
+import { VECTOR_WORKER_BUNDLE } from "../src/search/vector-index.ts";
 import { IMPORT_WORKER_BUNDLE, ImportReader } from "../src/write/import-reader.ts";
 import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
 import {
@@ -32,6 +36,7 @@ import {
   IMPORT_WORKER_FILE,
   MIGRATIONS_DIR,
   PAGE_WORKER_FILE,
+  VECTOR_WORKER_FILE,
 } from "../vite.config.ts";
 import { EXAMPLE_DIR, readTree } from "./model-fixtures.ts";
 
@@ -118,7 +123,7 @@ async function closedPort(): Promise<number> {
 }
 
 describe("bundle", () => {
-  test("dist holds the five bundles, the migrations and the copied git hook script", async () => {
+  test("dist holds the bundles, the migrations and the copied git hook script", async () => {
     // No quick start script any more: the server creates the quick start's logins itself.
     expect((await readdir(bundleDir)).sort()).toEqual(
       [
@@ -129,6 +134,7 @@ describe("bundle", () => {
         IMPORT_WORKER_FILE,
         MIGRATIONS_DIR,
         PAGE_WORKER_FILE,
+        VECTOR_WORKER_FILE,
       ].sort(),
     );
     // The server starts the compile worker by this name (src/model/compile-pool.ts).
@@ -136,6 +142,7 @@ describe("bundle", () => {
     // And the import worker by this one (src/write/import-reader.ts).
     expect(IMPORT_WORKER_BUNDLE).toBe(IMPORT_WORKER_FILE);
     expect(PAGE_WORKER_BUNDLE).toBe(PAGE_WORKER_FILE);
+    expect(VECTOR_WORKER_BUNDLE).toBe(VECTOR_WORKER_FILE);
     const copied = await readdir(join(bundleDir, MIGRATIONS_DIR), { recursive: true });
     const source = await readdir(MIGRATIONS_SOURCE, { recursive: true });
     expect(copied.sort()).toEqual(source.sort());
@@ -162,6 +169,7 @@ describe("bundle", () => {
       COMPILE_WORKER_FILE,
       IMPORT_WORKER_FILE,
       PAGE_WORKER_FILE,
+      VECTOR_WORKER_FILE,
     ]) {
       const specifiers = importsOf(await readFile(join(bundleDir, file), "utf8"));
       expect(specifiers.length).toBeGreaterThan(0);
@@ -242,6 +250,22 @@ describe("bundle", () => {
       expect(await checker.check([page])).toEqual([checkPage(page)]);
     } finally {
       await checker.close();
+    }
+  });
+
+  test("vector-worker.mjs compares vectors, and starts without the rest of the server", async () => {
+    const file = join(bundleDir, VECTOR_WORKER_FILE);
+    expect((await stat(file)).size).toBeLessThan(10_000);
+    const worker = new Worker(pathToFileURL(file));
+    try {
+      const vector = new Int8Array(KNOWLEDGE_VECTOR_BYTES).fill(16);
+      const batch = { passages: Float64Array.of(7), owners: ["p1"], vectors: vector };
+      worker.postMessage({ kind: "add", to: "used", ...batch });
+      worker.postMessage({ kind: "nearest", id: 1, question: vector, allowed: ["p1"], limit: 5 });
+      const [answer] = await once(worker, "message");
+      expect(answer).toMatchObject({ id: 1, near: [{ owner: "p1", passage: 7 }] });
+    } finally {
+      await worker.terminate();
     }
   });
 

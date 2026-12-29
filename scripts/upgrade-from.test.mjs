@@ -81,6 +81,24 @@ test("previous is the newest published release: a root version still being relea
   ).rejects.toThrow("unknown");
 });
 
+test("a published root version is a starting release also while the changelog has no entry after it", async () => {
+  const resolve = (version, out, value = "tested") => {
+    const files = {
+      "package.json": JSON.stringify({ version }),
+      "CHANGELOG.md": changelog("", version, "0.5.0", "0.4.5", "0.4.4"),
+    };
+    const published = async (one) => out.includes(one);
+    return resolveUpgradeVersions(value, { read: (file) => files[file], published });
+  };
+  const older = ["0.5.0", "0.4.5", "0.4.4"];
+  // After the release, before the first entry.
+  expect(await resolve("0.5.1", ["0.5.1", ...older])).toEqual(["0.5.1", "0.4.5"]);
+  expect(await resolve("0.5.1", ["0.5.1", ...older], "previous")).toEqual(["0.5.1"]);
+  // The commit that is tagged, before it is out; and a candidate, which nobody upgrades from.
+  expect(await resolve("0.5.1", older)).toEqual(["0.5.0", "0.4.5"]);
+  expect(await resolve("0.5.1-rc.1", ["0.5.1-rc.1", ...older])).toEqual(["0.5.0", "0.4.5"]);
+});
+
 test("a release is published when the registry has its image, and only MANIFEST_UNKNOWN says no", async () => {
   const registry = (status, body, token = 200) => {
     const urls = [];

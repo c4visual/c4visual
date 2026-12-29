@@ -47,7 +47,7 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   ([Spezifikation §5](../../reference/language-specification.md#5-common-attributes)): `lifecycle`,
   `lifecycle_until`, `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`,
   `contract_end`, `notice_period_months`, `cost_per_year`, `users` und `disposition` an einem System
-  (manche auch an Modulen, Schnittstellen, Fähigkeiten und Anlagen), `lifecycle` und `review_status`
+  (manche auch an Modulen, Schnittstellen, Fähigkeiten und Anlagen), `lifecycle`, `business_owner` und `review_status`
   an einem Prozess (siehe [Prozesse und BPMN](#prozesse-und-bpmn)) und `code` an einem Standort oder
   einer Gesellschaft: der Code, unter dem die Quellsysteme ihn speichern (eine Werksnummer, ein
   Buchungskreis; die Schlüsselspalte einer Tabelle mit `holds site`, Spezifikation 1.2). Die

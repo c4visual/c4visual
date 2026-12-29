@@ -103,6 +103,7 @@ test("the package exports exactly the documented runtime API", () => {
     "deriveReportInventory",
     "deriveStoredIn",
     "deriveView",
+    "documentsAbout",
     "drawnItem",
     "elementDetails",
     "elementFacts",

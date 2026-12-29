@@ -1,0 +1,266 @@
+import {
+  KNOWLEDGE_BATCH_LIMITS,
+  type MediaWikiLooked,
+  type MediaWikiRun,
+  type SiteJobParameters,
+  type SiteLicence,
+} from "@c4visual/api-contract";
+import type { PictureCredit, SitePage } from "../reading/html-page";
+import {
+  articleAddress,
+  fileNameIn,
+  isLanguage,
+  isPartOfFile,
+  MediaWiki,
+  signOf,
+  type WikiFile,
+} from "../web/media-wiki";
+import { PageUnread, SiteClosed } from "../web/site";
+import type { JobContext } from "./job";
+import type { Pictures } from "./pictures";
+import type { SiteTools } from "./site";
+import { type LostPicture, readList, type Step, toInput, withoutPlace } from "./step";
+
+// A MediaWiki over its interface (#662): its list says which articles there are and in which revision, and each comes finished with one question.
+
+type AskedSite = Parameters<typeof MediaWiki.open>[0];
+type ByInterface = Extract<MediaWikiRun, { way: "interface" }>;
+type LookedAt = Extract<MediaWikiLooked, { way: "interface" }>;
+
+/** Entries of all lists together that are kept in memory; the server keeps no more either. */
+const MOST = 200_000;
+
+/** What there is to choose from, and where the pictures lie. `null` when the interface is closed to us; the wiki is read page by page then. `goesOn`: whether there is time for another question. */
+export async function lookAtMediaWiki(
+  site: AskedSite,
+  head: SitePage["head"]["mediaWiki"],
+  goesOn: () => boolean,
+): Promise<{ readonly mediaWiki: LookedAt; readonly stores: readonly string[] } | null> {
+  if (head?.interface === undefined) return null;
+  const wiki = await MediaWiki.open(site, head.interface);
+  if (wiki === undefined) return null;
+  const { articles, nameSpaces, licence, language, stores } = wiki.facts;
+  const counts = new Map(
+    nameSpaces.map(({ id }) => [id, { own: 0, languages: new Map<string, number>() }]),
+  );
+  let isWhole = true;
+  // The main ones first: should the time not be enough, these are known.
+  for (const { id } of [...nameSpaces].sort((a, b) => Number(b.isContent) - Number(a.isContent))) {
+    // Asked before each question: with long pauses one of them takes minutes.
+    if (!goesOn()) isWhole = false;
+    if (!isWhole) break;
+    const count = counts.get(id);
+    for await (const part of wiki.articles(id)) {
+      if ("leftOut" in part || count === undefined) {
+        isWhole = false;
+        break;
+      }
+      for (const { language: own } of part.articles)
+        if (isOriginal(own, language)) count.own++;
+        else if (own !== null) count.languages.set(own, (count.languages.get(own) ?? 0) + 1);
+      if (!goesOn()) {
+        isWhole = false;
+        break;
+      }
+    }
+  }
+  const mediaWiki: LookedAt = {
+    ...{ way: "interface", interface: head.interface, articles, language, licence, isWhole },
+    home: head.pageName === undefined ? null : articleAddress(articles, head.pageName),
+    nameSpaces: nameSpaces
+      .map((one) => {
+        const { own = 0, languages = new Map<string, number>() } = counts.get(one.id) ?? {};
+        return {
+          ...{ ...one, name: one.name.slice(0, 200), count: own },
+          languages: [...languages]
+            .map(([code, count]) => ({ code, count }))
+            .sort((a, b) => b.count - a.count || (a.code < b.code ? -1 : 1))
+            .slice(0, 500),
+        };
+      })
+      .filter(({ count, languages }) => count > 0 || languages.length > 0 || !isWhole)
+      .slice(0, 200),
+  };
+  return { mediaWiki, stores };
+}
+
+/** Whether an article is written in the language of the wiki, or in none that has a name. */
+const isOriginal = (own: string | null, language: string | null) =>
+  own === null || own === language || !isLanguage(own);
+
+export async function readMediaWiki(
+  run: ByInterface,
+  { start, hasList }: Pick<SiteJobParameters, "start" | "hasList">,
+  {
+    context,
+    tools,
+    site,
+    step,
+    shown,
+  }: {
+    readonly context: JobContext;
+    readonly tools: SiteTools;
+    readonly site: AskedSite & { mayAsk(address: string): boolean };
+    readonly step: Step;
+    /** Missing when nobody wants the pictures. */
+    readonly shown: Pictures | undefined;
+  },
+): Promise<void> {
+  const wiki = await MediaWiki.open(site, run.interface);
+  // It has closed its interface since the look, or its articles have moved.
+  if (wiki === undefined || wiki.facts.articles !== run.articles)
+    throw new SiteClosed(site.mayAsk(run.interface) ? "unreachable" : "robots");
+
+  if (!hasList) await step.beginsList();
+  // Asked for in each run, and kept only here: which articles this reading has, and which names lead to them.
+  const wanted = new Set<string>();
+  const redirects = new Map<string, string>();
+  for (const nameSpace of run.nameSpaces)
+    for await (const part of wiki.articles(nameSpace)) {
+      // A list that breaks off is no list: everything behind it would count as gone.
+      if ("leftOut" in part) throw new SiteClosed("unreachable");
+      const mine = part.articles.filter(
+        ({ address, language }) =>
+          address.length <= KNOWLEDGE_BATCH_LIMITS.reference &&
+          (isOriginal(language, run.language) ||
+            (language !== null && run.languages.includes(language))),
+      );
+      for (const { address } of mine) if (wanted.size < MOST) wanted.add(address);
+      for (const [from, to] of part.redirects) if (redirects.size < MOST) redirects.set(from, to);
+      if (!hasList)
+        await step.list(
+          mine.map(({ address, pageId, revision }) => ({ address, pageId, revision })),
+        );
+      await step.tell();
+    }
+  if (!hasList) {
+    await step.licence(wiki.facts.licence);
+    await step.isListed();
+  }
+
+  // Only the licence that somebody has seen and confirmed: the wiki may name another one by now.
+  const { licence } = wiki.facts;
+  const isSame =
+    licence?.name === run.coveredBy?.name && licence?.address === run.coveredBy?.address;
+  const covering = isSame ? run.coveredBy : null;
+
+  /** Articles in a row whose pictures could not be asked for: then it is the interface, and each more costs a pause. */
+  let silent = 0;
+  const picturesOf = async (addresses: readonly string[], pageId: number, listed: string) => {
+    if (shown === undefined || addresses.length === 0) return undefined;
+    if (silent >= 3) return { hashes: {}, credits: {}, lost: addresses.map(() => MISSING) };
+    const answer = await wiki.files(pageId, listed, () => step.tell());
+    silent = answer.isWhole || answer.files.size > 0 ? 0 : silent + 1;
+    const { files, lost } = allowed(addresses, answer, covering);
+    const there = await shown.bring([
+      ...new Set([...files.values()].map(({ address }) => address)),
+    ]);
+    const hashes: Record<string, string> = {};
+    const credits: Record<string, PictureCredit> = {};
+    for (const [address, file] of files) {
+      const hash = there.hashes[file.address];
+      if (hash === undefined) continue;
+      hashes[address] = hash;
+      credits[address] = { text: file.licence, address: file.filePage };
+    }
+    return { hashes, credits, lost: [...lost, ...there.lost] };
+  };
+
+  await readList(context, step, async (listed, pageId) => {
+    if (pageId === undefined) return { leftOut: "unreadable" };
+    const article = await wiki.article(pageId, listed);
+    if ("leftOut" in article) return article;
+    const { title, revision, html } = article;
+    // Its title as the page of the article has it, so that the reader finds it in the same way.
+    const page = Buffer.from(`<h1 id="firstHeading">${escaped(title)}</h1>${html}`);
+    const links = linksIn(html, listed, (address) => {
+      const to = redirects.get(address) ?? address;
+      return wanted.has(to) ? to : undefined;
+    });
+    try {
+      const about = {
+        address: listed,
+        charset: "utf-8",
+        start,
+        mediaWiki: run,
+        links,
+        pictures: {},
+      };
+      const read = await tools.read(page, about, context.signal);
+      const there = await picturesOf(read.pictures, pageId, listed);
+      const { hashes: pictures = {}, credits = {}, lost = [] } = there ?? {};
+      const number = { pageId, ...(revision === null ? {} : { revision }) };
+      const names = Object.keys(pictures);
+      if (names.length === 0) return toInput(listed, read, lost, number);
+      // Read once more, now that it is known which pictures there are.
+      const input = await tools
+        .read(page, { ...about, pictures, credits }, context.signal)
+        .then((last) => toInput(listed, last, lost, number))
+        .catch((error: unknown) => {
+          if (!(error instanceof PageUnread)) throw error;
+          return { leftOut: error.leftOut };
+        });
+      // With what is said of its pictures it may be too much. The article is worth more than they are.
+      return "leftOut" in input
+        ? toInput(listed, read, [...lost, ...names.map(() => MISSING)], number)
+        : input;
+    } catch (error) {
+      if (!(error instanceof PageUnread)) throw error;
+      return { leftOut: error.leftOut };
+    }
+  });
+}
+
+const MISSING = "picture-missing" as const;
+
+/**
+ * Which pictures of an article may come along, each with the licence that is shown below it: its own, or that of the wiki when somebody has said that it covers them, too
+ * (`covering`). What is marked as not free never does. A file that is left out counts once, however often it is shown.
+ */
+export function allowed(
+  addresses: readonly string[],
+  { files, isWhole }: Awaited<ReturnType<MediaWiki["files"]>>,
+  covering: SiteLicence | null,
+): {
+  readonly files: ReadonlyMap<string, WikiFile & { readonly licence: string }>;
+  readonly lost: LostPicture[];
+} {
+  const ofWiki = covering?.name ?? covering?.address ?? null;
+  const taken = new Map<string, WikiFile & { readonly licence: string }>();
+  const lost = new Map<string, LostPicture>();
+  for (const address of addresses) {
+    const name = fileNameIn(address) ?? address;
+    const file = files.get(name);
+    const licence = file?.licence ?? ofWiki;
+    // One that is no file of the wiki has nothing that covers it.
+    if (file === undefined) lost.set(name, isWhole ? "picture-no-licence" : MISSING);
+    else if (!file.isFree) lost.set(name, "picture-not-free");
+    else if (licence === null) lost.set(name, "picture-no-licence");
+    // The first page of a manual in the place of the seventh would be worse than none.
+    else if (isPartOfFile(address)) lost.set(address, MISSING);
+    else taken.set(address, { ...file, licence, address: signOf(address, file) ?? file.address });
+  }
+  return { files: taken, lost: [...lost.values()] };
+}
+
+const escaped = (text: string) => text.replace(/[&<>]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+
+/**
+ * The links of an article that lead to another one of this reading, over a redirect as well, each with the address of that article. Every other link stays what it is. Only a
+ * search in the text: the reader itself decides in its own process what is a link.
+ */
+export function linksIn(
+  html: string,
+  address: string,
+  articleAt: (address: string) => string | undefined,
+): Record<string, string> {
+  const links: Record<string, string> = {};
+  for (const [, href = ""] of html.matchAll(/\shref="([^"]{1,4000})"/g)) {
+    const text = href.replaceAll("&amp;", "&");
+    if (!URL.canParse(text, address)) continue;
+    const to = withoutPlace(new URL(text, address).href);
+    const article = articleAt(to);
+    if (article !== undefined) links[to] = article;
+  }
+  return links;
+}

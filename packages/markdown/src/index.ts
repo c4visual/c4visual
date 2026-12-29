@@ -1,5 +1,9 @@
 export { cleanForeignText } from "./clean";
+
+export { numberedHeadings } from "./headings";
+
 export { picturesOf, renamePictures, withoutPictures } from "./pictures";
+
 export {
   type Align,
   type Block,

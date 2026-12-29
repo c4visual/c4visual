@@ -47,6 +47,7 @@ test("the Dockerfile pins its one base image by digest, and every stage starts f
   expect(froms(dockerfile)).toEqual([
     expect.stringMatching(new RegExp(`^FROM ${NODE}${DIGEST} AS base$`)),
     "FROM base AS build",
+    "FROM base AS search-model",
     "FROM base AS knowledge",
     // The last one: a build without a target gives the server.
     "FROM base AS runtime",
@@ -337,7 +338,10 @@ test("the Images run starts the image on a native arm64 runner, on the public re
   expect(arm64).toMatch(/^ {4}if: github\.repository == 'c4visual\/c4visual'$/m);
   expect(arm64).toMatch(/^ {4}runs-on: ubuntu-24\.04-arm$/m);
   expect(run("Build the image, start compose.yaml and check it")).toBe(
-    `test "$(docker version --format '{{.Server.Arch}}')" = arm64\nnode scripts/docker-smoke.mjs`,
+    `test "$(docker version --format '{{.Server.Arch}}')" = arm64\nnode scripts/docker-smoke.mjs --keep-image`,
+  );
+  expect(run("Upgrade an install of the newest release")).toBe(
+    "node scripts/docker-smoke.mjs --upgrade-from previous --no-build",
   );
   // The release's gate names the jobs (scripts/release.mjs).
   const names = [...images.matchAll(/^ {2}[a-z0-9]+:\n {4}name: (.+)$/gm)].map((match) => match[1]);

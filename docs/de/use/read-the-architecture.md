@@ -169,8 +169,10 @@ Farben.
 
 **Alle Details** öffnet die Seite des Systems. Unter den Details listet **Was hängt an diesem
 System?**, was noch daran hängt; [Sehen, was an einem System
-hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Bei den Details stehen auch die Systemanleitungen. Dazwischen listet
-**Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen.
+hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Dazwischen steht unter **Wissen** alles, was es über das System zu lesen gibt: die Systemanleitungen, unter
+**Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen, und die Wissensquellen, die
+andere geschrieben haben und die niemand im Unternehmen freigegeben hat. Wählen Sie in einem Prozess einen Schritt und öffnen Sie **Anleitungen**: Der Link **Wissen zu …**
+darunter führt hierher.
 
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
 betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien; ein
@@ -281,6 +283,8 @@ Sie kennen das Wort auf dem Bildschirm, aber nicht den Namen der Anleitung? *Tip
 - *Mehrere Wörter* grenzen die Suche ein. Enthält kein Dokument alle, sagt C4visual das und zeigt die mit den meisten.
 - Auch Ihre **Abteilung** und Ihre **Rolle** grenzen die Treffer ein. Anleitungen zu Systemen bleiben dabei, denn sie
   erklären die Fehlermeldungen.
+- Hat ein System Handbücher oder ein Wiki, folgt darunter **Wissen zu Systemen**: was andere geschrieben haben, nie
+  freigegeben. Wählen Sie dort ein System, um [alles dazu zu durchsuchen](../model/knowledge-sources.md#darin-suchen).
 
 Wörter in Bildern werden nicht gefunden, und von einem Dokument in einem anderen System nur der Name. Wonach Sie
 suchen, wird weder gespeichert noch protokolliert.
@@ -575,6 +579,7 @@ drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 | **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
 | **Konto** | Ihre API-Tokens; Admins finden hier auch die Seiten der **Administration** |
 | **In Anleitungen** | Zuletzt: Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |
+| **Wissen zu Systemen** | Darunter, wenn ein System [Wissensquellen](../model/knowledge-sources.md#darin-suchen) hat: zuerst die Systeme, dann Tabellen im Modus **Expert** und Seiten aus Handbüchern und Wikis |
 
 Jedes Element sagt, was es ist, und wo es hilft seine Abteilung oder seine Endpunkte, etwa
 *Schnittstelle · CRM → ERP*. Ein Prozess öffnet seinen Ablauf, Stammdaten ihre Karte, eine

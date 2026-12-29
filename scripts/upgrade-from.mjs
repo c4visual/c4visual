@@ -114,9 +114,9 @@ export function testedReleases([newest, ...older]) {
 
 /**
  * The releases to upgrade from: the ones named; for `previous` the newest of {@link previousReleases}
- * that is published; for `tested` {@link testedReleases} from that one on. The root version is not
- * published yet from the merge of the release commit to the end of its publication, when another change
- * merges in between.
+ * that is published; for `tested` {@link testedReleases} from that one on. The root version is one of them as
+ * soon as it is published, whatever the changelog says. It is not published yet from the merge of the
+ * release commit to the end of its publication, when another change merges in between.
  */
 export async function resolveUpgradeVersions(
   value,
@@ -125,6 +125,12 @@ export async function resolveUpgradeVersions(
   if (Array.isArray(value)) return value;
   const { version } = JSON.parse(read("package.json"));
   const releases = previousReleases(version, read("CHANGELOG.md"));
+  // The changelog alone would leave out the newest release after it is out, for as long as nobody has written an entry for the next one: its installs are
+  // the ones that upgrade next.
+  if (STABLE.test(version) && releases[0] !== version && (await published(version))) {
+    console.log(`Release ${version} is published: an install of it is upgraded, too.`);
+    releases.unshift(version);
+  }
   for (const [index, release] of releases.entries()) {
     if (await published(release)) {
       return value === "previous" ? [release] : testedReleases(releases.slice(index));

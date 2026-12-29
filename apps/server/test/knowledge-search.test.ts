@@ -1,0 +1,408 @@
+// The search of the knowledge base (#665) by words, over REST: documents on `main`, dictionaries and pages from outside, each with places of its own.
+// Every text is invented.
+import { KnowledgeSearchResponse } from "@c4visual/api-contract";
+import { GitWorkspace } from "@c4visual/workspace";
+import { sql } from "drizzle-orm";
+import { expect, test, vi } from "vitest";
+import { searchTerms, searchTotals } from "../src/db/schema.ts";
+import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
+import { documentsOf } from "../src/search/passage-index.ts";
+import { sessionFor, useTestServer } from "./helpers.ts";
+import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+const SEARCH = "/api/v1/knowledge/search";
+
+async function world() {
+  const w = await knowledgeWorld(startServer);
+  type Who = Parameters<typeof w.call>[0];
+  const search = async (
+    query: string | readonly string[],
+    options: object = {},
+    who: Who = w.viewer,
+  ) => {
+    const answer = await w.call(who, "POST", SEARCH, {
+      queries: typeof query === "string" ? [query] : query,
+      ...options,
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return KnowledgeSearchResponse.parse(answer.json);
+  };
+  const titles = async (...of: Parameters<typeof search>) =>
+    (await search(...of)).pages.hits.map(({ title }) => title);
+  /** A source in use with these pages, by title and text. */
+  const inUse = async (
+    name: string,
+    texts: Readonly<Record<string, string>>,
+    { element = "element:erp", ai = false } = {},
+  ) => {
+    const { id } = await w.source(name, element);
+    await bring(id, texts);
+    if (ai) await w.call(w.expert, "PUT", `${id}/ai`, { ai });
+    return id;
+  };
+  const bring = async (id: string, texts: Readonly<Record<string, string>>) => {
+    const pages = Object.entries(texts).map(([title, text]) => page(title, { title, text }));
+    await w.prepare(id, [batch(pages)]);
+    expect((await w.use(id)).status).toBe(200);
+  };
+  const commit = async (files: Readonly<Record<string, string>>) => {
+    const workspace = await GitWorkspace.open(w.server.repoPath);
+    await workspace.commit({
+      ref: "main",
+      expectedParent: await workspace.resolve("main"),
+      changes: { upsert: new Map(Object.entries(files)) },
+      author: { name: "Jörg", email: "joerg@example.invalid" },
+      message: "x",
+    });
+  };
+  return { ...w, search, titles, inUse, bring, commit };
+}
+
+const ERP = {
+  "Bestellung freigeben":
+    "Eine Bestellung muss freigegeben werden, bevor sie zum Lieferanten geht.\n\n## Meldung EK-2140\n\nDer Lieferant ist für das Werk gesperrt.",
+  "Post goods receipt":
+    "The receipt is posted with the order.\n\n## Reverse a receipt\n\nReceipts can be reversed until the invoice is there.",
+  Stückliste:
+    "Die Stückliste nennt die Teile. Das Feld VBAK.VBELN trägt die Nummer mit 2140 Stellen.",
+  "Freigabe der Preise": "Die Preise ändert der Vertrieb.",
+  Bestellfreigabe: "Wer hier unterschreibt, steht in der Vollmacht.",
+};
+
+test("finds a page by other forms of its words, by its codes and by parts of words", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", ERP);
+
+  const [hit] = (await w.search("Warum ist der Lieferant bei EK-2140 gesperrt?")).pages.hits;
+  expect(hit).toMatchObject({
+    title: "Bestellung freigeben",
+    path: ["Bestellung freigeben", "Meldung EK-2140"],
+    heading: 1,
+    sourceName: "Handbuch",
+    element: "element:erp",
+    version: "24",
+    ai: false,
+    outdated: false,
+  });
+  expect(hit?.passage.filter(({ found }) => found).map(({ text }) => text)).toEqual([
+    "Lieferant",
+    "gesperrt",
+  ]);
+  // The words of an English text are bent as English ones.
+  expect((await w.titles("receipts reversing"))[0]).toBe("Post goods receipt");
+  // A name inside a code, both spellings of an umlaut, and a word inside another one.
+  expect(await w.titles("vbeln")).toEqual(["Stückliste"]);
+  expect((await w.titles("Stueckliste"))[0]).toBe("Stückliste");
+  expect((await w.titles("Freigabe")).slice(0, 2)).toEqual([
+    "Freigabe der Preise",
+    "Bestellfreigabe",
+  ]);
+  // A code stands in front, a number that happens to be the same does not.
+  expect((await w.titles("Preise der Teile EK-2140"))[0]).toBe("Bestellung freigeben");
+  expect((await w.titles("Preise der Teile 2140"))[0]).not.toBe("Bestellung freigeben");
+  expect(await w.titles("Quittenmarmelade")).toEqual([]);
+  expect(await w.titles("  ")).toEqual([]);
+  // Neither half a character nor a NUL is a word.
+  expect(await w.titles("vbeln\u0000 \ud83d")).toEqual(["Stückliste"]);
+});
+
+test("a system with its modules, a module with its system, and how many hits each has", async () => {
+  const w = await world();
+  await w.inUse("ERP", { A: "Lager buchen", B: "Lager sperren" });
+  await w.inUse("PPS", { C: "Lager planen" }, { element: "element:erp.pps" });
+
+  const { pages, systems } = await w.search("Lager");
+  expect(pages.hits).toHaveLength(3);
+  expect(systems).toEqual([
+    { element: "element:erp", hits: 2 },
+    { element: "element:erp.pps", hits: 1 },
+  ]);
+  expect(await w.titles("Lager", { element: "element:erp" })).toHaveLength(3);
+  expect(await w.titles("Lager", { element: "element:erp.pps" })).toHaveLength(3);
+  expect(await w.titles("Lager", { element: "element:mes" })).toEqual([]);
+  // Counted over the hits, not over what is shown of them.
+  expect(await w.search("Lager", { limit: 1 })).toMatchObject({
+    pages: { hits: [{}], more: true },
+    systems,
+  });
+});
+
+test("a token gets only what is open to an AI, however good the other hits are", async () => {
+  const w = await world();
+  const closed = await w.inUse(
+    "Geheim",
+    Object.fromEntries(Array.from({ length: 25 }, (_, at) => [`Lager ${at}`, "Lager Lager Lager"])),
+  );
+  await w.inUse(
+    "Offen",
+    { Halle: "In der Halle ist auch ein Lager, neben vielem, was nicht dazu gehört." },
+    { ai: true },
+  );
+  const token = await w.token();
+
+  expect(await w.titles("Lager", { limit: 20 })).not.toContain("Halle");
+  const answer = await w.search("Lager", { limit: 20 }, token);
+  expect(answer.pages.hits.map(({ title }) => title)).toEqual(["Halle"]);
+  expect(answer.systems).toEqual([{ element: "element:erp", hits: 1 }]);
+  expect(JSON.stringify(answer)).not.toContain("Geheim");
+
+  // The server itself learns which source had one, and an AI client of a login session counts as a token.
+  const { knowledgeSearch } = w.server.app;
+  const reader = {
+    principal: { userId: w.expert.userId, role: "expert", tokenId: null },
+    ai: true,
+  } as const;
+  const found = await knowledgeSearch.search(reader, { queries: ["Lager"], limit: 20 }, "x");
+  expect(found.leftOut).toEqual([{ id: closed, name: "Geheim" }]);
+  expect(
+    (await knowledgeSearch.search(reader, { queries: ["Halle"], limit: 20 }, "x")).leftOut,
+  ).toEqual([]);
+
+  // Both answers hold at once.
+  await w.call(w.expert, "PUT", `${closed}/ai`, { ai: true });
+  expect(await w.titles("Lager", {}, token)).toHaveLength(20);
+  await w.call(w.expert, "PUT", `${closed}/ai`, { ai: false });
+  expect(await w.titles("Lager", {}, token)).toEqual(["Halle"]);
+});
+
+test("a token cannot tell from its hits what a closed source holds", async () => {
+  const w = await world();
+  await w.inUse("Offen", { Presse: "KX-999 und die Bestellfreigabe" }, { ai: true });
+  const token = await w.token();
+  const ask = async () => [
+    // A code that stands nowhere it may look is found by its parts, wherever else it stands.
+    await w.titles("KX-123 qqa wwb eec rrd", {}, token),
+    // Its one word with „Freigabe“ inside, however many commoner ones there are.
+    await w.titles("Freigabe", {}, token),
+  ];
+  expect(await ask()).toEqual([["Presse"], ["Presse"]]);
+  const words = Array.from(
+    { length: 40 },
+    (_, at) => `Sorte${"abcdefghij"[at % 10]}${"klmn"[Math.floor(at / 10)]}freigabe`,
+  );
+  await w.inUse("Geheim", {
+    ...Object.fromEntries(Array.from({ length: 3 }, (_, at) => [`Liste ${at}`, words.join(" ")])),
+    Code: "KX-123 qqa",
+  });
+  expect(await ask()).toEqual([["Presse"], ["Presse"]]);
+});
+
+test("words of a page that has gone stand nowhere any more", async () => {
+  const w = await world();
+  const id = await w.inUse("Handbuch", { A: "Fernschreiber KX-123" });
+  await w.inUse("Anderes", { B: "Drucker" });
+  const { passageIndex } = w.server.app;
+  await passageIndex.sweep();
+  const words = async () => (await w.server.db.select().from(searchTerms)).map(({ term }) => term);
+  expect(await words()).toContain("kx-123");
+  await w.call(w.expert, "DELETE", id);
+  await new KnowledgeTidy({ db: w.server.db, pictures: { drop: async () => {} } as never }).run();
+  await passageIndex.sweep();
+  expect((await words()).filter((word) => /kx|123|fernschreib/.test(word))).toEqual([]);
+  expect(await w.server.db.select().from(searchTotals)).toEqual([
+    expect.objectContaining({ passages: 1 }),
+  ]);
+  expect(await w.titles("Drucker")).toEqual(["B"]);
+});
+
+test("a text that cannot be stored holds up no other, and is found by its title", async () => {
+  const w = await world();
+  const { passageIndex } = w.server.app;
+  const write = vi.spyOn(passageIndex as unknown as { write: () => Promise<void> }, "write");
+  // All together, and then the first one alone.
+  write.mockRejectedValueOnce(new Error("together")).mockRejectedValueOnce(new Error("alone"));
+  await w.inUse("Handbuch", { Anfang: "Fernschreiber", Ende: "Drucker" });
+  await passageIndex.sweep();
+  write.mockRestore();
+  expect(await w.titles("Drucker")).toEqual(["Ende"]);
+  expect(await w.titles("Fernschreiber")).toEqual([]);
+  expect(await w.titles("Anfang")).toEqual(["Anfang"]);
+  expect(w.server.logs.join("")).toContain("a text is not searchable");
+});
+
+test("only what is in use is found: not the next edition, not the last one, nothing of a deleted source", async () => {
+  const w = await world();
+  const id = await w.inUse("Handbuch", { Alt: "Fernschreiber", Bleibt: "Drucker" });
+  await w.prepare(id, [
+    batch([page("Neu", { title: "Neu", text: "Tablet" })], { stays: [{ reference: "Bleibt" }] }),
+  ]);
+  // Its passages are there before anybody decides, and nobody finds them.
+  await w.server.app.passageIndex.sweep();
+  expect(await w.titles("Tablet")).toEqual([]);
+  expect(await w.titles("Fernschreiber")).toEqual(["Alt"]);
+  await w.use(id);
+  expect(await w.titles("Tablet")).toEqual(["Neu"]);
+  expect(await w.titles("Fernschreiber")).toEqual([]);
+  expect(await w.titles("Drucker")).toEqual(["Bleibt"]);
+  await w.call(w.expert, "DELETE", id);
+  expect(await w.titles("Drucker")).toEqual([]);
+});
+
+test("documents on main stand in their own layer, with where they stand and their state", async () => {
+  const w = await world();
+  await w.commit({
+    "catalog/hilfe.c4v":
+      'system crm "CRM" {\n  category crm\n}\n' +
+      'document erp_hilfe "Hilfe zum ERP" {\n  kind system_guide\n  file "erp.md"\n  describes erp\n}\n' +
+      'document crm_hilfe "Hilfe zum CRM" {\n  kind system_guide\n  file "crm.md"\n  describes crm\n}\n',
+    "catalog/erp.md":
+      "# Hilfe\n\n## Drucker\n\nDie Meldung ZKX-4711 kommt bei vollem Druckerspeicher.\n",
+    "catalog/crm.md": "Der Drucker am Empfang druckt Besuchsberichte.\n",
+  });
+  await w.inUse("Handbuch", { "ZKX-4711": "ZKX-4711 am Drucker, Drucker, Drucker" });
+
+  const { documents, pages } = await w.search("Drucker ZKX-4711");
+  expect(documents.hits).toEqual([
+    expect.objectContaining({
+      document: "document:erp_hilfe",
+      name: "Hilfe zum ERP",
+      path: ["Hilfe zum ERP", "Hilfe", "Drucker"],
+      state: expect.stringMatching(/^(?:approved|taken-over)$/),
+    }),
+    expect.objectContaining({ document: "document:crm_hilfe" }),
+  ]);
+  expect(pages.hits).toHaveLength(1);
+  const near = await w.search("Drucker", { element: "element:erp.pps", layers: ["documents"] });
+  expect(near.documents.hits.map(({ document }) => document)).toEqual(["document:erp_hilfe"]);
+  expect(near.pages).toEqual({ hits: [], more: false });
+});
+
+test("each of two documents with one text is found by its own name, and a renamed one gets new passages", async () => {
+  const w = await world();
+  const guide = (id: string, name: string, file: string) =>
+    `document ${id} "${name}" {\n  kind system_guide\n  file "${file}"\n  describes erp\n}\n`;
+  await w.commit({
+    "catalog/zwei.c4v": guide("eins", "Kurzhilfe", "a.md") + guide("zwei", "Leitfaden", "b.md"),
+    "catalog/a.md": "Ein Text.\n",
+    "catalog/b.md": "Ein Text.\n",
+  });
+  const { hits } = (await w.search("Leitfaden")).documents;
+  expect(hits.map(({ document, path }) => [document, path])).toEqual([
+    ["document:zwei", ["Leitfaden"]],
+  ]);
+  const document = { kind: "document", key: "document:zwei", content: "c", file: "b.md" };
+  const ownersOf = (name: string) => [
+    ...documentsOf({
+      commit: "x",
+      result: { model: { elements: { "document:zwei": { ...document, name } } } },
+    } as never).keys(),
+  ];
+  expect(ownersOf("Leitfaden")).not.toEqual(ownersOf("Neubegriff"));
+});
+
+test("a table of the dictionary by the code in a question or by the name somebody typed", async () => {
+  const w = await world();
+  const { id } = await w.source("Datenbank", "element:erp", "dictionary");
+  const state = await w.entrance.open(id, w.by(), { uploaded: true });
+  const column = (name: string) => ({ name, type: "int", key: false, description: null });
+  const tables = [{ database: "ERP", schema: "dbo", name: "FAUF", columns: [column("STAT_KZ")] }];
+  await w.entrance.addTables(state, 1, { tables });
+  await w.entrance.addTables(state, 2, {
+    unread: {},
+    unreadExamples: [],
+    cut: 0,
+    ignoredColumns: [],
+    ignoredSheets: [],
+  });
+  await w.entrance.end(state, "complete");
+  await w.use(id);
+  for (const query of ["Was bedeutet STAT_KZ in meinem Auftrag, wenn da ein T steht?", "fauf"])
+    expect((await w.search(query)).tables.hits, query).toEqual([
+      expect.objectContaining({ source: id, table: expect.objectContaining({ name: "FAUF" }) }),
+    ]);
+  expect((await w.search("Was bedeutet das Kennzeichen in meinem Auftrag?")).tables.hits).toEqual(
+    [],
+  );
+  // Closed to an AI like a page.
+  expect((await w.search("fauf", {}, await w.token())).tables.hits).toEqual([]);
+});
+
+test("several searches make one list, where a page many of them find stands in front", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", {
+    A: "Skonto abziehen",
+    B: "cash discount",
+    C: "Skonto, in English a cash discount",
+  });
+  expect(await w.titles(["Skonto", "cash discount"])).toEqual(["C", "A", "B"]);
+  expect((await w.call(w.viewer, "POST", SEARCH, { queries: Array(6).fill("a") })).status).toBe(
+    400,
+  );
+});
+
+test("an admin sees how far the index is and has it made anew", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", ERP);
+  const admin = await sessionFor(w.server, [{ role: "admin" }]);
+  const { passageIndex } = w.server.app;
+  await passageIndex.sweep();
+  const url = "/api/v1/admin/knowledge-index";
+  expect((await w.call(admin, "GET", url)).json).toEqual({
+    passages: 7,
+    complete: true,
+    meaning: "no-container",
+    vectors: 0,
+  });
+  expect((await w.call(w.expert, "GET", url)).status).toBe(403);
+  expect((await w.call(admin, "POST", `${url}/rebuild`)).status).toBe(200);
+  // By itself, or by the first search.
+  await vi.waitFor(async () =>
+    expect((await w.call(admin, "GET", url)).json).toMatchObject({ passages: 7, complete: true }),
+  );
+  expect(await w.titles("Vollmacht")).toEqual(["Bestellfreigabe"]);
+});
+
+test("while the index is made, others search in what is there and are told so", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", { A: "Lager" });
+  const { passageIndex } = w.server.app;
+  await passageIndex.sweep();
+  await w.inUse("Neu", { B: "Lager" });
+  const filling = vi.spyOn(passageIndex, "fill").mockResolvedValueOnce(false);
+  expect(await w.search("Lager")).toMatchObject({
+    complete: false,
+    pages: { hits: [{ title: "A" }] },
+  });
+  filling.mockRestore();
+  expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}, {}] } });
+});
+
+test("what people search for stands in no table and no log line, also when the database fails", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", ERP);
+  const word = "Geheimwortsuche";
+  await w.search(word);
+  await w.search([word, "Bestellung"], { element: "element:erp" });
+  expect((await w.call(w.viewer, "POST", SEARCH, { queries: [word], more: word })).status).toBe(
+    400,
+  );
+  expect((await w.call(w.viewer, "POST", SEARCH, { queries: [word.repeat(40)] })).status).toBe(400);
+  const { db } = w.server;
+  // Nor in a row of any table.
+  const { rows: tables } = (await db.execute(
+    sql`select table_name as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`,
+  )) as unknown as { rows: { name: string }[] };
+  expect(tables.map(({ name }) => name)).toContain("search_terms");
+  const holding = sql.join(
+    tables.map(
+      ({ name }) =>
+        sql`select ${name} as name where exists (select 1 from ${sql.identifier(name)} as r where r::text ilike ${`%${word}%`})`,
+    ),
+    sql` union all `,
+  );
+  expect(((await db.execute(holding)) as unknown as { rows: unknown[] }).rows).toEqual([]);
+  await db.execute(sql`alter table search_passages rename column times to gone`);
+  expect((await w.call(w.viewer, "POST", SEARCH, { queries: [`Bestellung ${word}`] })).status).toBe(
+    500,
+  );
+  await db.execute(sql`alter table search_passages rename column gone to times`);
+  const output = w.server.logs.join("").toLowerCase();
+  expect(output).toContain("/knowledge/search");
+  expect(output).toContain("database operation failed");
+  expect(output).not.toContain(word.toLowerCase());
+  expect(
+    (await w.server.app.inject({ method: "POST", url: SEARCH, payload: { queries: ["a"] } }))
+      .statusCode,
+  ).toBe(401);
+});

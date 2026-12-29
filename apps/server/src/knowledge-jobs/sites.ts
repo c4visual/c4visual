@@ -1,5 +1,5 @@
 import {
-  isPageOfSite,
+  isPageOfReading,
   KNOWLEDGE_BATCH_LIMITS,
   type KnowledgeHost,
   type KnowledgeSiteLook,
@@ -9,11 +9,16 @@ import {
   type KnowledgeSiteResponse,
   knowledgeHostOf,
   type LookAtKnowledgeSiteRequest,
+  type MediaWikiChoice,
+  type MediaWikiLooked,
+  type MediaWikiRun,
   SITE_BATCH_LIMITS,
   SiteBatch,
   SiteJobParameters,
+  type SiteLicence,
   SiteLookBatch,
   SiteNext,
+  type StartKnowledgeSiteRequest,
 } from "@c4visual/api-contract";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
@@ -21,6 +26,7 @@ import type { Database } from "../db/client.ts";
 import { findErrorCode } from "../db/errors.ts";
 import {
   knowledgeJobs,
+  knowledgePages,
   knowledgeSitePages,
   knowledgeSites,
   knowledgeSources,
@@ -32,10 +38,11 @@ import {
   type Ending,
   type KnowledgeEntrance,
   type PictureAnswer,
+  type Preparer,
   pageKey,
   type Within,
 } from "../knowledge/entrance.ts";
-import { openState, type StateRow } from "../knowledge/rows.ts";
+import { lockState, openState, type StateRow } from "../knowledge/rows.ts";
 import { parentsByAddress } from "../knowledge/tree.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import type { KnowledgeJobHandler, KnowledgeJobRow, TakenPicture } from "./kinds.ts";
@@ -62,7 +69,7 @@ export const siteLookJob = (db: Database): KnowledgeJobHandler => ({
   addPicture: async () => ({ answer: { lost: "type" } }),
   async addBatch(job, _number, body, counted) {
     const parsed = SiteLookBatch.safeParse(body);
-    if (!parsed.success) return "refused";
+    if (!parsed.success || !isOnHost(lookParameters(job).start, parsed.data)) return "refused";
     await db.transaction(async (tx) => {
       await tx.update(knowledgeJobs).set({ kept: parsed.data }).where(eq(knowledgeJobs.id, job.id));
       await counted(tx);
@@ -76,6 +83,18 @@ export const siteLookJob = (db: Database): KnowledgeJobHandler => ({
   },
 });
 
+/** Whether all that the look says of a wiki lies on the host the person has named: it decides where articles may come from. */
+function isOnHost(start: string, looked: SiteLookBatch): boolean {
+  if (!("mediaWiki" in looked) || looked.mediaWiki === null) return true;
+  const { mediaWiki } = looked;
+  const { origin } = new URL(start);
+  return [
+    mediaWiki.articles?.replace("$1", "x"),
+    mediaWiki.home,
+    mediaWiki.way === "interface" ? mediaWiki.interface : null,
+  ].every((address) => address == null || new URL(address).origin === origin);
+}
+
 /** Without what the server only notes for itself. */
 const lookParameters = ({ parameters }: KnowledgeJobRow) => {
   const { start, pictures } = parameters as KnowledgeSiteParameters;
@@ -84,7 +103,20 @@ const lookParameters = ({ parameters }: KnowledgeJobRow) => {
 
 export type SiteEntrance = Pick<KnowledgeEntrance, "addBatch" | "addPicture" | "end">;
 
-export const siteJob = (db: Database, entrance: SiteEntrance): KnowledgeJobHandler => ({
+/**
+ * How a reading has come to rest: read to its end, given up, closed by the site, or stopped by a person. One that a limit has ended counts as given up as well: its state says
+ * which.
+ */
+export type SiteRest = "complete" | "failed" | "closed" | "stopped";
+
+/** Hears of every rest once it is stored. What it throws is its own matter and changes nothing here. */
+export type OnSiteRest = (state: string, how: SiteRest) => Promise<void>;
+
+export const siteJob = (
+  db: Database,
+  entrance: SiteEntrance,
+  onRest: OnSiteRest = async () => {},
+): KnowledgeJobHandler => ({
   lane: "wiki",
   passesInput: false,
   // The limits of the source end it first.
@@ -93,19 +125,22 @@ export const siteJob = (db: Database, entrance: SiteEntrance): KnowledgeJobHandl
 
   async next(job) {
     const rows = await db
-      .select({ address: knowledgeSitePages.address })
+      .select({ address: knowledgeSitePages.address, pageId: knowledgeSitePages.pageId })
       .from(knowledgeSitePages)
       .where(waiting(stateOf(job)))
       .orderBy(asc(knowledgeSitePages.place))
       .limit(SITE_BATCH_LIMITS.next);
-    return SiteNext.parse({ addresses: rows.map(({ address }) => address) });
+    return SiteNext.parse({
+      addresses: rows.map(({ address }) => address),
+      pageIds: rows.flatMap(({ pageId }) => pageId ?? []),
+    });
   },
 
   async addPicture(job, bytes) {
     let answer: PictureAnswer;
-    const { start } = SiteJobParameters.parse(job.parameters);
+    const parameters = SiteJobParameters.parse(job.parameters);
     try {
-      answer = await entrance.addPicture(stateOf(job), bytes, endingOf(stateOf(job), start));
+      answer = await entrance.addPicture(stateOf(job), bytes, endingOf(stateOf(job), parameters));
     } catch (error) {
       // The state is refused or in use by now: nobody waits for the rest.
       if (error instanceof ApiProblem && error.code === "not_found") return "ended";
@@ -120,16 +155,29 @@ export const siteJob = (db: Database, entrance: SiteEntrance): KnowledgeJobHandl
     if (!parsed.success) return "refused";
     const id = stateOf(job);
     const [run] = await db
-      .select({ start: knowledgeSites.start, lastBatch: knowledgeStates.lastBatch })
+      .select({
+        ...{ start: knowledgeSites.start, mediaWiki: knowledgeSites.mediaWiki },
+        ...{ onlyChanged: knowledgeSites.onlyChanged, isListed: knowledgeSites.isListed },
+        ...{ base: knowledgeStates.base, lastBatch: knowledgeStates.lastBatch },
+      })
       .from(knowledgeSites)
       .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSites.state))
       .where(eq(knowledgeSites.state, id));
     if (run === undefined) return "ended";
-    const step = await stepOf(db, id, run.start, parsed.data);
+    const step = await stepOf(db, id, run, parsed.data);
     if (step === undefined) return "refused";
+    // Told again after a stop at the very end: the list that is whole stays the one that counts.
+    const isNewList = parsed.data.beginsList === true && !run.isListed;
+    let number = run.lastBatch + 1;
+    if (parsed.data.isListed === true) {
+      const next = await keepUnchanged(db, entrance, id, run, number);
+      if (next === undefined) return "ended";
+      number = next;
+    }
     // The state counts on through all runs, each job from 1.
     const within = async (tx: Database) => {
-      await list(tx, id, step.found);
+      if (isNewList) await tx.delete(knowledgeSitePages).where(eq(knowledgeSitePages.state, id));
+      await list(tx, id, [...step.found, ...step.articles]);
       if (step.done.length > 0)
         await tx
           .update(knowledgeSitePages)
@@ -138,20 +186,24 @@ export const siteJob = (db: Database, entrance: SiteEntrance): KnowledgeJobHandl
       // Whatever comes after a "closed" says that the site is open again: a run may begin anew before it could end.
       await tx
         .update(knowledgeSites)
-        .set({ closed: parsed.data.closed ?? null })
+        .set({
+          closed: parsed.data.closed ?? null,
+          ...(parsed.data.isListed === true ? { isListed: true } : {}),
+          ...(parsed.data.licence === undefined ? {} : { licence: parsed.data.licence }),
+        })
         .where(eq(knowledgeSites.state, id));
       await counted(tx);
       // Should this run be given out again, it is one that goes on.
-      const parameters = SiteJobParameters.parse(job.parameters);
-      if (!parameters.hasRead && step.batch.pages.length > 0)
-        await tx
-          .update(knowledgeJobs)
-          .set({ parameters: { ...parameters, hasRead: true } })
-          .where(eq(knowledgeJobs.id, job.id));
+      const before = SiteJobParameters.parse(job.parameters);
+      const parameters = {
+        ...before,
+        hasRead: before.hasRead || step.batch.pages.length > 0,
+        hasList: before.hasList || parsed.data.isListed === true,
+      };
+      if (parameters.hasRead !== before.hasRead || parameters.hasList !== before.hasList)
+        await tx.update(knowledgeJobs).set({ parameters }).where(eq(knowledgeJobs.id, job.id));
     };
-    const { start } = run;
-    const number = run.lastBatch + 1;
-    const answer = await entrance.addBatch(id, number, step.batch, within, endingOf(id, start));
+    const answer = await entrance.addBatch(id, number, step.batch, within, endingOf(id, run));
     if ("stored" in answer) return answer.status === "filling" ? "stored" : "ended";
     const { code } = answer.refused;
     return code.startsWith("limit-") || code === "slow-pages" || code === "closed"
@@ -165,20 +217,27 @@ export const siteJob = (db: Database, entrance: SiteEntrance): KnowledgeJobHandl
     // Failed, or closed by the site: what was read stays, and somebody may let it go on.
     if (how === "failed" || run === undefined || run.closed !== null) {
       await db.transaction(settled);
+      await onRest(id, how === "failed" ? "failed" : "closed").catch(() => {});
       return true;
     }
+    if (run.mediaWiki?.way === "interface" && !run.isListed) return false;
     if ((await db.$count(knowledgeSitePages, waiting(id))) > 0) return false;
     const read = await db.$count(knowledgeStatePages, eq(knowledgeStatePages.state, id));
     // Without a page there is nothing to use, and nobody shall replace what is there by it.
     const [status, reason] = read === 0 ? (["failed", "reader"] as const) : (["complete"] as const);
-    await entrance.end(id, status, reason, endingOf(id, run.start, settled));
+    await entrance.end(id, status, reason, endingOf(id, run, settled));
+    await onRest(id, status).catch(() => {});
     return true;
   },
 });
 
 /** At the end, also at one that a limit makes, the tree is known and the list has done its work. */
-const endingOf = (state: string, start: string, settled?: Within): Ending => ({
-  arrange: (pages) => parentsByAddress(start, pages),
+const endingOf = (
+  state: string,
+  { start, mediaWiki }: Pick<Run, "start" | "mediaWiki">,
+  settled?: Within,
+): Ending => ({
+  arrange: (pages) => parentsByAddress(mediaWiki?.home ?? start, pages),
   async within(tx) {
     await tx.delete(knowledgeSitePages).where(eq(knowledgeSitePages.state, state));
     await settled?.(tx);
@@ -208,10 +267,14 @@ const LOST: Readonly<
 async function stepOf(
   db: Database,
   state: string,
-  start: string,
-  { pages, unread, found }: SiteBatch,
+  { start, mediaWiki, isListed }: Run,
+  { pages, unread, found, articles = [], skipped = [] }: SiteBatch,
 ) {
-  const listed = [...pages, ...unread].map((one) => pageKey(one.listed));
+  // A wiki read over its interface has a list of its own, and any other site has none.
+  const byInterface = mediaWiki?.way === "interface" ? mediaWiki : undefined;
+  if (byInterface === undefined ? articles.length > 0 : found.length > 0) return undefined;
+  const belongs = (address: string) => isPageOfReading({ start, mediaWiki }, address);
+  const listed = [...[...pages, ...unread].map((one) => one.listed), ...skipped].map(pageKey);
   if (new Set(listed).size < listed.length) return undefined;
   const rows = new Map(
     listed.length === 0
@@ -222,6 +285,7 @@ async function stepOf(
               key: knowledgeSitePages.key,
               place: knowledgeSitePages.place,
               isDone: knowledgeSitePages.isDone,
+              pageId: knowledgeSitePages.pageId,
             })
             .from(knowledgeSitePages)
             .where(
@@ -230,57 +294,127 @@ async function stepOf(
         ).map((row) => [row.key, row] as const),
   );
   if (rows.size < listed.length) return undefined;
-  for (const { page } of pages) {
+  for (const { listed: address, page } of pages) {
     const { reference, original, parent, pageId } = page;
-    if (
-      original.kind !== "web" ||
-      original.url !== reference ||
-      parent !== null ||
-      pageId !== undefined
-    )
+    // The number of an article is that of the list, or somebody could name one that was taken out for good.
+    if (byInterface !== undefined && pageId !== rows.get(pageKey(address))?.pageId)
       return undefined;
-    if (normalized(reference) !== reference || !isPageOfSite(start, reference)) return undefined;
+    if (mediaWiki === null && pageId !== undefined) return undefined;
+    if (original.kind !== "web" || original.url !== reference || parent !== null) return undefined;
+    if (normalized(reference) !== reference || !belongs(reference)) return undefined;
   }
   // Two addresses of the list may lead to one page, and one that was read may be on the list under its own.
   const keys = [...pages.map(({ page }) => page.reference), ...unread.map((one) => one.listed)].map(
     pageKey,
   );
-  const there = new Set(
+  /** What the state has at these addresses, with the number of the article. */
+  const there = new Map<string, number | null>(
     keys.length === 0
       ? []
       : (
           await db
-            .select({ key: knowledgeStatePages.key })
+            .select({ key: knowledgeStatePages.key, pageId: knowledgePages.pageId })
             .from(knowledgeStatePages)
+            .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
             .where(
               and(eq(knowledgeStatePages.state, state), inArray(knowledgeStatePages.key, keys)),
             )
-        ).map(({ key }) => key),
+        ).map(({ key, pageId }) => [key, pageId] as const),
   );
-  const isNew = (reference: string) => {
+  const isNew = (reference: string, pageId: number | null = null) => {
     const key = pageKey(reference);
     if (there.has(key)) return false;
-    there.add(key);
+    there.set(key, pageId);
     return true;
   };
+  const twice: { reference: string; code: "unreadable" }[] = [];
+  const stored = pages.flatMap(({ listed: address, page }) => {
+    const position = Math.min(10_000_000, rows.get(pageKey(address))?.place ?? 0);
+    const { reference, pageId } = page;
+    const first = there.get(pageKey(reference));
+    if (isNew(reference, pageId)) return [{ ...page, position }];
+    // The same article under another address, as a redirect gives it.
+    if (pageId === undefined || first == null || first === pageId) return [];
+    // Another article that calls itself the same: it keeps the address it was asked for under, or is counted. None may disappear without a word.
+    if (isNew(address, pageId))
+      return [
+        { ...page, position, reference: address, original: { kind: "web" as const, url: address } },
+      ];
+    twice.push({ reference: `${address}?curid=${pageId}`, code: "unreadable" });
+    return [];
+  });
   return {
     batch: {
-      pages: pages.flatMap(({ listed: address, page }) =>
-        isNew(page.reference)
-          ? [{ ...page, position: Math.min(10_000_000, rows.get(pageKey(address))?.place ?? 0) }]
-          : [],
-      ),
+      pages: stored,
       stays: [],
-      unread: unread.flatMap(({ listed: address, code }) =>
-        isNew(address) ? [{ reference: address, code }] : [],
-      ),
+      unread: [
+        ...unread.flatMap(({ listed: address, code }) =>
+          isNew(address) ? [{ reference: address, code }] : [],
+        ),
+        ...twice,
+      ],
     },
-    done: [...new Set([...listed, ...keys])],
+    // An article may call itself what another one is: that one is read all the same.
+    done: mediaWiki?.way === "pages" ? listed : [...new Set([...listed, ...keys])],
     found: found.flatMap((address) => {
       const one = normalized(address);
-      return one !== undefined && isPageOfSite(start, one) ? [one] : [];
+      return one !== undefined && belongs(one) ? [{ address: one }] : [];
     }),
+    articles: isListed
+      ? []
+      : articles.filter(({ address }) => normalized(address) === address && belongs(address)),
   };
+}
+
+type Run = Pick<
+  typeof knowledgeSites.$inferSelect,
+  "start" | "mediaWiki" | "onlyChanged" | "isListed"
+> & { readonly base: string | null };
+
+/**
+ * Hands the articles that the state in use has in the very revision of the list to the entrance as such that stay, once the list is whole: an earlier part of it may be out of
+ * date by then. A stop in between is no harm: those that are left come next time, or are read. Answers the number of the next batch, `undefined` when the state has ended.
+ */
+async function keepUnchanged(
+  db: Database,
+  entrance: SiteEntrance,
+  state: string,
+  run: Run,
+  first: number,
+): Promise<number | undefined> {
+  if (!run.isListed)
+    await db.update(knowledgeSites).set({ isListed: true }).where(eq(knowledgeSites.state, state));
+  if (!run.onlyChanged || run.base === null) return first;
+  for (let number = first; ; number++) {
+    const rows = await db
+      .select({ key: knowledgeSitePages.key, reference: knowledgeSitePages.address })
+      .from(knowledgeSitePages)
+      .innerJoin(
+        knowledgeStatePages,
+        and(
+          eq(knowledgeStatePages.state, run.base),
+          eq(knowledgeStatePages.key, knowledgeSitePages.key),
+        ),
+      )
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(and(waiting(state), eq(knowledgePages.revision, knowledgeSitePages.revision)))
+      .limit(KNOWLEDGE_BATCH_LIMITS.references);
+    if (rows.length === 0) return number;
+    const keys = rows.map(({ key }) => key);
+    const answer = await entrance.addBatch(
+      state,
+      number,
+      { pages: [], stays: rows.map(({ reference }) => ({ reference })), unread: [] },
+      async (tx) => {
+        await tx
+          .update(knowledgeSitePages)
+          .set({ isDone: true })
+          .where(and(eq(knowledgeSitePages.state, state), inArray(knowledgeSitePages.key, keys)));
+      },
+      endingOf(state, run),
+    );
+    if (!("stored" in answer) || answer.status !== "filling") return undefined;
+  }
 }
 
 /** An address as `URL` writes it, without the place on its page. */
@@ -291,17 +425,21 @@ function normalized(address: string): string | undefined {
   return url.href;
 }
 
-async function list(tx: Database, state: string, addresses: readonly string[]): Promise<void> {
-  const all = [...new Set(addresses)];
+interface Listed {
+  readonly address: string;
+  readonly pageId?: number;
+  readonly revision?: string;
+}
+
+async function list(tx: Database, state: string, found: readonly Listed[]): Promise<void> {
+  const all = [...new Map(found.map((one) => [one.address, one])).values()];
   if (all.length === 0) return;
   if ((await tx.$count(knowledgeSitePages, eq(knowledgeSitePages.state, state))) >= MOST_LISTED)
     return;
   for (let at = 0; at < all.length; at += 1000)
     await tx
       .insert(knowledgeSitePages)
-      .values(
-        all.slice(at, at + 1000).map((address) => ({ state, key: pageKey(address), address })),
-      )
+      .values(all.slice(at, at + 1000).map((one) => ({ state, key: pageKey(one.address), ...one })))
       .onConflictDoNothing();
 }
 
@@ -312,12 +450,20 @@ export interface KnowledgeSitesDeps {
   readonly entrance: Pick<KnowledgeEntrance, "open">;
   readonly jobs: Pick<KnowledgeJobs, "add" | "stop">;
   readonly hosts: readonly KnowledgeHost[];
+  readonly mostPages: number;
+  readonly onRest?: OnSiteRest;
   readonly isConnected: () => Promise<boolean>;
   readonly recordAudit: RecordAudit;
   readonly now?: () => Date;
 }
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source, look or reading");
+
+/** What a reading needs to begin. */
+export type SiteReading = Pick<
+  typeof knowledgeSites.$inferSelect,
+  "start" | "pictures" | "pause" | "mediaWiki" | "licence" | "onlyChanged"
+>;
 
 export class KnowledgeSites {
   private readonly deps: KnowledgeSitesDeps;
@@ -337,6 +483,7 @@ export class KnowledgeSites {
     return {
       hosts: [...this.deps.hosts],
       container: await this.deps.isConnected(),
+      mostPages: this.deps.mostPages,
       progress: state === undefined ? null : await this.progress(state),
     };
   }
@@ -369,34 +516,63 @@ export class KnowledgeSites {
     principal: Principal,
     transport: Transport,
     source: string,
-    look: string,
+    { look, mediaWiki }: StartKnowledgeSiteRequest,
   ): Promise<KnowledgeSiteResponse> {
     const row = await this.lookRow(source, look);
     const { looked, start, pictures } = lookFrom(row);
     const age = this.now().getTime() - (row.endedAt?.getTime() ?? 0);
     if (looked === null || looked.onlyQueries || age > LOOK_LIVES_MS)
       throw new ApiProblem("conflict", "This look does not allow a start");
-    await this.requireReadable(start);
-    await this.busy(() =>
-      this.deps.entrance.open(
-        source,
-        { kind: "person", userId: principal.userId },
-        { uploaded: false },
-        async (tx, state) => {
-          await tx.insert(knowledgeSites).values({
-            ...{ state, start, pictures, startedAt: this.now() },
-            pause: Math.ceil(looked.pause),
-          });
-          await list(tx, state, [start]);
-          await this.audit(tx, principal, transport, source);
-          await this.deps.jobs.add({
-            ...{ kind: "site", subject: state, createdBy: principal.userId, tx },
-            parameters: { start, pictures, hasRead: false },
-          });
-        },
-      ),
-    );
+    const run = runOf(looked.mediaWiki, mediaWiki);
+    const reading = {
+      ...{ start, pictures, pause: Math.ceil(looked.pause), mediaWiki: run },
+      ...{ licence: licenceOf(looked), onlyChanged: false },
+    };
+    const by = { kind: "person", userId: principal.userId } as const;
+    await this.begin(source, by, reading, (tx) => this.audit(tx, principal, transport, source));
     return this.of(source);
+  }
+
+  /**
+   * Opens a new state and lets the container fill it, for a person who has looked or for a schedule that has nobody to look. The hosts that are allowed now count, and the container
+   * asks the site itself afresh what it forbids. `within`: in the same transaction, as an entry of the audit log. Answers the state.
+   *
+   * @throws ApiProblem `not_found`; `knowledge_answers_missing`; `knowledge_state_open`; `knowledge_site_busy`; and as {@link look}
+   */
+  async begin(
+    source: string,
+    by: Preparer,
+    reading: SiteReading,
+    within?: (tx: Database, state: string) => Promise<void>,
+  ): Promise<string> {
+    await this.requireWiki(source);
+    await this.requireReadable(reading.start);
+    const { start, pictures, mediaWiki } = reading;
+    return this.busy(() =>
+      this.deps.entrance.open(source, by, { uploaded: false }, async (tx, state) => {
+        await tx.insert(knowledgeSites).values({ state, startedAt: this.now(), ...reading });
+        // The list of a wiki comes from its interface.
+        if (mediaWiki?.way !== "interface") await list(tx, state, [{ address: start }]);
+        await within?.(tx, state);
+        await this.deps.jobs.add({
+          ...{ kind: "site", subject: state, tx },
+          createdBy: by.kind === "person" ? by.userId : null,
+          parameters: { start, pictures, hasRead: false, mediaWiki },
+        });
+      }),
+    );
+  }
+
+  /** How the state in use was read, for the next reading to begin in the same way; `null` when it came in differently. */
+  async lastReading(source: string): Promise<SiteReading | null> {
+    const [row] = await this.db
+      .select()
+      .from(knowledgeSites)
+      .innerJoin(knowledgeSources, eq(knowledgeSources.liveState, knowledgeSites.state))
+      .where(and(eq(knowledgeSources.id, source), isNull(knowledgeSources.deletedAt)));
+    if (row === undefined) return null;
+    const { start, pictures, pause, mediaWiki, licence, onlyChanged } = row.knowledge_sites;
+    return { start, pictures, pause, mediaWiki, licence, onlyChanged };
   }
 
   /** @throws ApiProblem `not_found` when nothing is being read */
@@ -407,6 +583,7 @@ export class KnowledgeSites {
       .set({ byPerson: true })
       .where(eq(knowledgeSites.state, state.id));
     await this.deps.jobs.stop(state.id);
+    await this.deps.onRest?.(state.id, "stopped").catch(() => {});
     return this.of(source);
   }
 
@@ -422,8 +599,18 @@ export class KnowledgeSites {
     if (progress.status === "reading") return this.of(source);
     await this.requireReadable(progress.start);
     const { start, pictures } = progress;
+    const [run] = await this.db
+      .select({ mediaWiki: knowledgeSites.mediaWiki, isListed: knowledgeSites.isListed })
+      .from(knowledgeSites)
+      .where(eq(knowledgeSites.state, state.id));
     await this.busy(() =>
       this.db.transaction(async (tx) => {
+        // Somebody acts: „Zu erledigen“ need not tell any more that updates come to nothing. Locked, or the schedule could throw this very reading away meanwhile.
+        await tx
+          .update(knowledgeSources)
+          .set({ updateHaltedAt: null })
+          .where(eq(knowledgeSources.id, source));
+        if ((await lockState(tx, state.id))?.status !== "filling") throw notFound();
         await tx
           .update(knowledgeSites)
           .set({ byPerson: false, closed: null })
@@ -431,7 +618,10 @@ export class KnowledgeSites {
         await this.audit(tx, principal, transport, source);
         await this.deps.jobs.add({
           ...{ kind: "site", subject: state.id, createdBy: principal.userId, tx },
-          parameters: { start, pictures, hasRead: state.pages > 0 },
+          parameters: {
+            ...{ start, pictures, hasRead: state.pages > 0 },
+            ...{ mediaWiki: run?.mediaWiki ?? null, hasList: run?.isListed ?? false },
+          },
         });
       }),
     );
@@ -547,6 +737,35 @@ export class KnowledgeSites {
       tx,
     );
   }
+}
+
+/** How the reading goes: the choice of a person, as far as the look found it. */
+function runOf(
+  looked: MediaWikiLooked | null,
+  choice: MediaWikiChoice | undefined,
+): MediaWikiRun | null {
+  if (looked?.way !== "interface") {
+    if (choice === undefined) return looked;
+  } else if (
+    choice?.nameSpaces.every((id) => looked.nameSpaces.some((space) => space.id === id)) &&
+    choice.languages.every((code) =>
+      looked.nameSpaces.some((space) => space.languages.some((one) => one.code === code)),
+    ) &&
+    // Without a licence of the wiki there is nothing that could cover them.
+    (!choice.coversPictures || looked.licence !== null)
+  ) {
+    const { way, articles, language, home, interface: address } = looked;
+    const { coversPictures, ...rest } = choice;
+    const coveredBy = coversPictures ? looked.licence : null;
+    return { ...rest, coveredBy, way, articles, language, home, interface: address };
+  }
+  throw new ApiProblem("conflict", "The choice does not fit what the look found");
+}
+
+/** What the site said about its rights: a wiki over its interface, any other site on its first page. */
+function licenceOf({ mediaWiki, licences: [address] }: KnowledgeSiteLooked): SiteLicence | null {
+  if (mediaWiki?.way === "interface") return mediaWiki.licence;
+  return address === undefined ? null : { name: null, address };
 }
 
 function lookFrom(row: KnowledgeJobRow): KnowledgeSiteLook {

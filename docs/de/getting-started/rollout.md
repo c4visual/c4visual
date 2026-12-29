@@ -88,6 +88,11 @@ Gruppe darin übereinstimmt, was das aktuelle Modell abbildet. Zeigen Sie der Ge
 Fragen. Weitere Änderungen können über Vorschläge und Szenarien folgen, ohne diese Ausgangsbasis zu
 verlieren.
 
+## Erst einen Prozess zu Ende bringen
+
+Beginnen Sie mit einem Wertstrom, und öffnen Sie das Abzeichen mit dem Reifegrad über seiner Karte: **Was hilft als Nächstes?** nennt drei Schritte, wer sie tut und wofür
+sie gut sind ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)). Bringen Sie erst einen Prozess so weit, dass man sich darauf verlassen kann, bevor Sie mit allen anfangen.
+
 ## Die Prozesse entlang der Wertströme durchgehen
 
 Sobald die Prozesse der Fachbereiche erfasst sind, besprechen Sie, wie sie zusammenhängen. Ein
@@ -128,9 +133,10 @@ Jede Art von Inhalt hat genau eine zuständige Stelle, und jede baut auf der vor
 | 2 | *Prozesse*: Schritte, Rollen, genutzte Systeme | Die Key-User der Abteilung; ein Experte prüft | Die Abteilung und ihre Systeme im Katalog stehen |
 | 3 | *Arbeitsanweisungen und Testfälle* | Die Abteilung, der der Prozess gehört: Ihre Key-User geben sie frei, oder ein Experte übernimmt sie | Der Prozess mit seinen Schritten auf seinem Wertstrom steht |
 | 4 | *Systemanleitungen*: bekannte Fehler, Einstellungen | Die IT, als Experten | Das System im Katalog steht |
-| 5 | *Bilder in Dokumenten* | Wer den Text schreibt; ein Admin behält den Platz im Blick und löscht eines endgültig | Zusammen mit dem Text |
-| 6 | *Freigaben*: ob der Text stimmt und ob er nach einer Änderung am Schritt noch gilt | Die Key-User der Abteilung; Experten bei Systemanleitungen und wo eine Abteilung keinen Key-User hat | Die Abteilung einen Key-User hat und ihr erster Text steht |
-| 7 | *Hinweise der Leser*: was nicht stimmt oder fehlt | Wer den Text freigibt; ein Experte bei Systemen und Schnittstellen | Mit den ersten Anleitungen gearbeitet wird. Vorher trägt ein Admin ein, wo es Hilfe gibt |
+| 5 | *Wissen über Systeme*: Wiki und Handbücher eines Herstellers, die Liste der Tabellen | Die IT, als Experten, nachdem geklärt ist, ob Sie eine Kopie aufbewahren dürfen ([Anleitung](../model/knowledge-sources.md)) | Die Anleitungen zu diesem System sagen, was bei Ihnen anders ist |
+| 6 | *Bilder in Dokumenten* | Wer den Text schreibt; ein Admin behält den Platz im Blick und löscht eines endgültig | Zusammen mit dem Text |
+| 7 | *Freigaben*: ob der Text stimmt und ob er nach einer Änderung am Schritt noch gilt | Die Key-User der Abteilung; Experten bei Systemanleitungen und wo eine Abteilung keinen Key-User hat | Die Abteilung einen Key-User hat und ihr erster Text steht |
+| 8 | *Hinweise der Leser*: was nicht stimmt oder fehlt | Wer den Text freigibt; ein Experte bei Systemen und Schnittstellen | Mit den ersten Anleitungen gearbeitet wird. Vorher trägt ein Admin ein, wo es Hilfe gibt |
 
 Was auf jemanden wartet, steht unter **Zu erledigen**: für eine Abteilung in **Mein Bereich**, für die Experten in **Prüfung**.
 

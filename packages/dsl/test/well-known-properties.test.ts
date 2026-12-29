@@ -120,6 +120,25 @@ describe("C4V-VAL-006: a value outside the built-in values", () => {
   });
 });
 
+describe("who answers for a process", () => {
+  test("whatever a workspace has written there already stays without a finding", async () => {
+    const long = "Leitung ".repeat(80);
+    for (const value of ["Leitung Einkauf", "Eva Beispiel", "", " ", "?", long])
+      expect(
+        await findings({
+          "departments/v/v.c4v": `department v "V" { process p "P" { properties { business_owner "${value}" } } }`,
+        }),
+        value,
+      ).toEqual([]);
+    // Written with another letter it is a free property, as before.
+    expect(
+      await findings({
+        "departments/v/v.c4v": `department v "V" { process p "P" { properties { Business_Owner "x" } } }`,
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("where the keys are well-known", () => {
   test("only on their kinds: elsewhere the key is a free property", async () => {
     expect(
@@ -277,7 +296,7 @@ describe("completion inside properties", () => {
     const file = "departments/v/v.c4v";
     expect(
       await labelsAt(`department v "V" { process p "P" { properties { <|> } } }`, file),
-    ).toEqual(["lifecycle", "lifecycle_until", "review_status"]);
+    ).toEqual(["lifecycle", "lifecycle_until", "business_owner", "review_status"]);
     expect(
       await labelsAt(`department v "V" { process p "P" { properties { lifecycle <|> } } }`, file),
     ).toEqual(['"planned"', '"active"', '"phase_out"', '"end_of_life"']);

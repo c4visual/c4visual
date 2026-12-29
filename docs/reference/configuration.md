@@ -74,6 +74,7 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | `C4V_KNOWLEDGE_ZIP_MAX_MB` | `1024` | What a zip, PowerPoint or Word file may hold once it is unpacked, in MB (1–4096). |
 | `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` | `100` | The largest file with the tables and columns of a system, in MB as it is sent (1–250). The reverse proxy must allow request bodies of this size. A CSV packed with gzip is about a sixth to a tenth of the plain one. |
 | `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | `1000000` | The most columns one such list may have (1–3000000). One with more is refused as a whole. A workbook ends at 200,000 (`.xlsx`, `.xls`) or 50,000 (`.ods`), whatever is set here. |
+| `C4V_KNOWLEDGE_MEANING` | `true` | Whether the search in the knowledge base also goes by meaning, so that a German question finds an English page. A small model in the [knowledge container](#knowledge-container) does that; nothing leaves the install. `false`, or no container: by words only. |
 | `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |
 | `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory, with room for the import worker beside them ([Sizing](../operate/install.md#sizing)). |
 | `C4V_COMPILE_CACHE_KEEP` | `100` | How many compiled versions the cache in PostgreSQL keeps (0–100000). Versions that branches and tags point to are always kept. |
@@ -207,7 +208,7 @@ then not pulled, nothing of it runs and nothing new leaves the install. The guid
 | `C4V_KNOWLEDGE_TOKEN` | empty | The credential with which the container asks the server for work, the same for both: at least 32 characters. It opens nothing else. Without it the server gives no work, and both logs and the page **Administration → Knowledge container** say so. Refused in a [public demo](#public-demo). |
 | `C4V_KNOWLEDGE_TOKEN_FILE` | empty | Or the file inside both containers that holds it. |
 | `C4V_KNOWLEDGE_IMAGE` | `ghcr.io/c4visual/c4visual-knowledge:<version>` | The image, always of the server's version: another version gets no work. |
-| `C4V_KNOWLEDGE_MEMORY` | `1g` | The most memory the container may use. |
+| `C4V_KNOWLEDGE_MEMORY` | `2g` | The most memory the container may use. Below 1.5 GB there is no search by meaning; `1g` is enough for reading alone. |
 | `C4V_KNOWLEDGE_CPUS` | `2` | The most processors it may use, not more than the host has. |
 | `C4V_KNOWLEDGE_HOSTS` | empty | The hosts whose pages the container may read on the internet, separated by commas: exact names without `https://`, path or `*`, with a port when it is not 443 (`wiki.example.com, images.example.com:8443`). The same value for both containers; the container goes by its own. Empty: nothing on the internet is read. A name with other letters is written as `xn--…`. See [Read a wiki on the internet](../operate/knowledge-container.md#read-a-wiki-on-the-internet). |
 | `C4V_KNOWLEDGE_CONTACT` | empty | Read by the container alone: a mail or web address that goes out with every request to a site, so that its operator can reach you. |

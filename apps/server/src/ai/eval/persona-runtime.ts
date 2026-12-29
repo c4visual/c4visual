@@ -130,6 +130,7 @@ export async function createPersonaRuntime(input: {
       mirror: MIRROR_OFF,
       mail: MAIL_OFF,
       branding: BRANDING_OFF,
+      searchByMeaning: false,
       knowledgeContainer: KNOWLEDGE_CONTAINER_OFF,
       // A paid run is not cut short by an undeclared error code; it is logged.
       undeclaredErrors: "log",

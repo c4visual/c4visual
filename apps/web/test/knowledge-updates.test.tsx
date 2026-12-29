@@ -1,0 +1,180 @@
+// Reading a site again (#663): the click, the schedule and what it waits for, and an update that waits for a decision.
+import type { KnowledgeSource, KnowledgeUpdates } from "@c4visual/api-contract";
+import { type CompileResult, compile } from "@c4visual/engine";
+import { screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, expect, test } from "vitest";
+import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
+import { queriesSettled } from "./settle";
+
+const ID = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0001";
+const STATE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
+const LIVE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0003";
+const AT = "2026-11-03T08:00:00.000Z";
+const FILES = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  ["catalog/catalog.c4v", 'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n}\n'],
+]);
+let result: CompileResult;
+beforeAll(async () => {
+  result = await compile(FILES);
+});
+
+const UPDATES: KnowledgeUpdates = {
+  ...{ canUpdate: true, byRevision: false, every: null, dueAt: null, waitsFor: null, held: null },
+  haltedSince: null,
+};
+
+const source = (isPrepared: boolean): KnowledgeSource => ({
+  ...{ id: ID, element: "element:erp", name: "Hersteller-Wiki", ai: false },
+  details: {
+    ...{ kind: "wiki", publisher: "vendor", version: null, language: null, licence: null },
+    ...{ rightsHolder: null, responsible: null, ended: false, outdatedMonths: 12 },
+    live: { state: LIVE, pages: 120, since: AT, incomplete: false, dictionary: null },
+    maintenance: {
+      basis: { basis: "licence", text: "CC BY", by: "Eva Beispiel", at: AT },
+      aiAnswer: { by: "Eva Beispiel", at: AT },
+      open: isPrepared
+        ? {
+            ...{ id: STATE, status: "complete", reason: null, preparedKind: "schedule" },
+            ...{ preparedBy: null, since: AT, changedAt: AT, visible: true },
+          }
+        : null,
+      failed: null,
+    },
+  },
+});
+
+function server(options: {
+  readonly updates?: Partial<KnowledgeUpdates>;
+  readonly prepared?: boolean;
+  readonly container?: boolean;
+  readonly refused?: "knowledge_site_busy";
+}) {
+  let updates = { ...UPDATES, ...options.updates };
+  const asked: { method: string; url: string; body: unknown }[] = [];
+  const container = options.container !== false;
+  const report = {
+    ...{ added: 1, changed: 2, same: 100, gone: 3, removed: 0, lost: {}, unread: {} },
+    ...{ unreadExamples: [], samePlace: 0, samePlaces: [] },
+  };
+  const routes = ({ method, url, body }: ApiRequest): Response | undefined => {
+    if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
+    if (method === "GET" && url.includes("?"))
+      return json(200, { sources: [source(options.prepared === true)], container });
+    const path = url.replace(`/api/v1/knowledge/sources/${ID}`, "");
+    if (method !== "GET") asked.push({ method, url: path, body });
+    if (path === "/site")
+      return json(200, { hosts: ["a.example:443"], container, mostPages: 20_000, progress: null });
+    if (path === "/state" && options.prepared === true)
+      return json(200, {
+        ...source(true).details?.maintenance?.open,
+        ...{ pages: 103, report, dictionary: null, live: LIVE },
+      });
+    if (path === "/state/use") return json(200, source(false));
+    if (path === "/updates/start" && options.refused !== undefined)
+      return apiErrorResponse(409, options.refused);
+    if (path === "/updates" && method === "PUT")
+      updates = { ...updates, ...(body as object), dueAt: "2026-11-10T08:00:00.000Z" };
+    return path.startsWith("/updates") ? json(200, updates) : apiErrorResponse(404, "not_found");
+  };
+  return { routes, asked };
+}
+
+async function open(api: ReturnType<typeof server>, role: "keyuser" | "expert" = "expert") {
+  const app = await renderApp({
+    ...{ url: "/r/main/e/element%3Aerp", session: session({ role }), refs: REFS },
+    ...{ routes: api.routes, workspace: { result, files: FILES, commit: "2".repeat(40) } },
+  });
+  await queriesSettled(app.queryClient);
+  return { user: app.user, region: await screen.findByRole("region", { name: "Wissensquellen" }) };
+}
+const NOW = "„Hersteller-Wiki“ jetzt aktualisieren";
+const ALL = "„Hersteller-Wiki“ ganz neu lesen";
+
+test("an Expert updates now or sets the schedule, which is off until then", async () => {
+  const api = server({});
+  const { user, region } = await open(api);
+  const every = within(region).getByLabelText<HTMLSelectElement>("Automatisch aktualisieren");
+  expect(every.selectedOptions[0]?.textContent).toBe("Nie");
+  expect(region.textContent).not.toContain("Nächste Aktualisierung");
+  // Any other site is read as a whole each time, so there is one button.
+  expect(within(region).queryByRole("button", { name: ALL })).toBeNull();
+  await user.selectOptions(every, "Wöchentlich");
+  await waitFor(() =>
+    expect(region.textContent).toContain("Nächste Aktualisierung am 10.11.2026."),
+  );
+  await user.click(within(region).getByRole("button", { name: NOW }));
+  await waitFor(() => expect(api.asked).toHaveLength(2));
+  expect(api.asked).toEqual([
+    { method: "PUT", url: "/updates", body: { every: "weekly" } },
+    { method: "POST", url: "/updates/start", body: { all: false } },
+  ]);
+});
+
+test("a MediaWiki can be read as a whole as well, and a refusal says why", async () => {
+  const api = server({ updates: { byRevision: true }, refused: "knowledge_site_busy" });
+  const { user, region } = await open(api);
+  await user.click(within(region).getByRole("button", { name: ALL }));
+  expect((await within(region).findByRole("alert")).textContent).toContain(
+    "Es wird schon eine andere Website gelesen.",
+  );
+  expect(api.asked).toEqual([{ method: "POST", url: "/updates/start", body: { all: true } }]);
+});
+
+test.each([
+  ["container", "sobald der Wissens-Container verbunden ist"],
+  ["host", "wenn ein Admin den Host dieser Website wieder erlaubt"],
+  ["state", "sobald über den vorbereiteten Stand entschieden ist"],
+  ["busy", "sobald die andere Website gelesen ist"],
+  ["look", "Sie beginnt in der nächsten Minute"],
+] as const)("an update that is due says that it waits for: %s", async (waitsFor, text) => {
+  const updates = { every: "weekly", dueAt: AT, waitsFor } as const;
+  const { region } = await open(server({ updates, container: waitsFor !== "container" }));
+  expect(region.textContent).toContain("Die Aktualisierung vom 03.11.2026 steht an.");
+  expect(region.textContent).toContain(text);
+  if (waitsFor === "container")
+    expect(within(region).queryByRole("button", { name: NOW })).toBeNull();
+});
+
+test("what cannot be read again offers nothing, and nobody else sees it", async () => {
+  const { region } = await open(server({ updates: { canUpdate: false } }));
+  expect(within(region).queryByLabelText("Automatisch aktualisieren")).toBeNull();
+});
+
+test("a key user is offered no update", async () => {
+  const { region } = await open(server({}), "keyuser");
+  expect(within(region).queryByRole("button", { name: NOW })).toBeNull();
+  expect(within(region).queryByLabelText("Automatisch aktualisieren")).toBeNull();
+});
+
+test("under another licence the update waits, says both, and asks for the basis before it is used", async () => {
+  const held = {
+    for: ["fewer-pages" as const, "licence" as const],
+    licenceBefore: { name: "CC BY 4.0", address: "https://cc.example/by" },
+    licenceNow: null,
+  };
+  const api = server({ prepared: true, updates: { held } });
+  const { user, region } = await open(api);
+  await waitFor(() => expect(region.textContent).toContain("weniger als halb so viele Seiten"));
+  expect(region.textContent).toContain("Neuer Stand, vorbereitet vom Zeitplan am 03.11.2026");
+  expect(region.textContent).toContain("Bisher: CC BY 4.0, https://cc.example/by. Jetzt: keine.");
+  // Nothing can begin beside a prepared state.
+  expect(within(region).queryByRole("button", { name: NOW })).toBeNull();
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const use = dialog.getByRole("button", { name: "Neuen Stand verwenden" });
+  await user.click(use);
+  expect(api.asked).toEqual([]);
+  expect(dialog.getAllByText("Bitte ausfüllen").length).toBeGreaterThan(0);
+  const [basis] = dialog.getAllByRole("combobox");
+  if (basis === undefined) throw new Error("no question");
+  await user.selectOptions(basis, "consent");
+  await user.click(dialog.getByRole("textbox"));
+  await user.paste("Mail vom 1. März");
+  await user.click(use);
+  await waitFor(() => expect(api.asked).toHaveLength(1));
+  expect(api.asked[0]).toMatchObject({
+    url: "/state/use",
+    body: { state: STATE, live: LIVE, basis: { basis: "consent", text: "Mail vom 1. März" } },
+  });
+});

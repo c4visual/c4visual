@@ -8,6 +8,7 @@
 // Pass a JSON file produced by that command as the first argument to check that instead.
 // Tests: scripts/check-licenses.test.mjs.
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { embeddedFilesOf } from "./embedded-licenses.mjs";
@@ -158,17 +159,23 @@ function check(pkg) {
   return { ok: false, problem };
 }
 
+const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+
 /**
  * The named files under another license inside `pkg` (ADR-0027), each with the problem that keeps
- * it from being allowed: the package folder is unknown, or the file is not in it.
+ * it from being allowed: the package folder is unknown, or the file is not in it or another one.
  */
 function checkEmbedded(pkg) {
   return embeddedFilesOf(pkg.name).map((entry) => {
     let problem;
-    if (typeof pkg.path !== "string") problem = "package folder unknown, cannot find the file";
-    else if (!existsSync(path.join(pkg.path, ...entry.file.split("/")))) {
+    const file = typeof pkg.path === "string" && path.join(pkg.path, ...entry.file.split("/"));
+    if (file === false) problem = "package folder unknown, cannot find the file";
+    else if (!existsSync(file)) {
       problem =
         "file not found: update its entry in scripts/embedded-licenses.mjs and the decision";
+    } else if (entry.sha256 !== undefined && sha256(file) !== entry.sha256) {
+      problem =
+        "another file than the one looked at: look at its parts and notices again (docs/process/dependencies.md)";
     }
     return { entry, problem };
   });

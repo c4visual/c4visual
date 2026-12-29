@@ -30,6 +30,7 @@ import { compact } from "../format/compact";
 import { diagnosticOutput } from "../format/diagnostics";
 import { appPage, DocumentsOutputSchema, documentsOutput } from "../format/documents";
 import { HandOffsOutputSchema, handOffsOutput } from "../format/hand-offs";
+import { KnowledgeSourcesOutputSchema, sourcesAbout, sourcesOutput } from "../format/knowledge";
 import { kindLabel, namesOf } from "../format/names";
 import { dialectOf, physicalName, schemaOf, sqlName } from "../format/physical";
 import { sourceOutput } from "../format/source";
@@ -147,7 +148,12 @@ export const GetElementOutputSchema = z.strictObject({
   documents: DocumentsOutputSchema.describe(
     "The documents that describe a process, system, module or interface; for a document itself, with its state. Absent: none.",
   ),
-  page: appPage.describe("For a process: its page in the app; only with `documents`."),
+  page: appPage.describe(
+    "For a system or module: its page in the app, where a person reports that something about it is wrong or missing. For a process: only with `documents`.",
+  ),
+  knowledge: KnowledgeSourcesOutputSchema.optional().describe(
+    "For a system or module: documentation from outside and data dictionaries about it (get_knowledge_page, search_tables). Not approved by anybody in the company. Absent: none.",
+  ),
   diagnostics: out.diagnostics,
   names: out.names,
 });
@@ -160,8 +166,8 @@ export const getElementTool = defineTool({
   description: [
     "Returns one element of the company architecture model with everything connected to it.",
     "`key` is a full key from search_elements (e.g. element:erp, element:erp.vertrieb, data:material.dispo, interface:erp_wms, process:o2c, org:einkauf, role:vertrieb.innendienst, measure:nettoumsatz, report:monatsbericht, field:kunde.branche) or a bare id/path such as 'erp' when it is unique across namespaces (else the error lists candidates).",
-    "Returns { ref, commit?, element, kindLabel, source: { file, line, department?, local? }, parts?, interfaces?, usedBy?, measures?, reports?, steps?, physical?, handOffs?, reviewStatus?, documents?, page?, diagnostics?, names }:",
-    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system (only for a system; who calls a process is in steps); measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading or writing it, using it as an interface (via), or performed by it (a step's role or its BPMN lane), and for a process the steps of other, active processes that call it (uses [\"calls\"], spec 1.5: this process describes such a step in full; the calling step's data is not checked against the called process); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); handOffs = for a process its place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = for a process its review status (draft, in_review, approved, rework), absent without one; documents = the documents that describe a process, system, module or interface (for a document: itself): [{ document, kind?, steps?, whole?, state, changed?, url?, page? }] (get_document gives the text); diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
+    "Returns { ref, commit?, element, kindLabel, source: { file, line, department?, local? }, parts?, interfaces?, usedBy?, measures?, reports?, steps?, physical?, handOffs?, reviewStatus?, documents?, page?, knowledge?, diagnostics?, names }:",
+    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system (only for a system; who calls a process is in steps); measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading or writing it, using it as an interface (via), or performed by it (a step's role or its BPMN lane), and for a process the steps of other, active processes that call it (uses [\"calls\"], spec 1.5: this process describes such a step in full; the calling step's data is not checked against the called process); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); handOffs = for a process its place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = for a process its review status (draft, in_review, approved, rework), absent without one; documents = the documents that describe a process, system, module or interface (for a document: itself): [{ document, kind?, steps?, whole?, state, changed?, url?, page? }] (get_document gives the text); page = the app's page of a system or module, and of a process with documents; knowledge = for a system or module the documentation from outside and the data dictionaries about it, as list_knowledge_sources describes them, not approved by anybody in the company; diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
     DOCUMENT_STATE_NOTE,
     'Example: get_element {"key":"element:crm"} -> {"element":{"kind":"system","key":"element:crm","id":"crm","name":"CRM","category":"crm","owner":"org:vertrieb","level":4,…},"interfaces":[{"key":"interface:crm_erp_kunde","source":"element:crm","target":"element:erp",…}],"usedBy":["process:o2c","role:vertrieb.aussendienst",…],"names":{…}}',
   ].join("\n"),
@@ -199,10 +205,15 @@ export const getElementTool = defineTool({
       .filter((diagnostic) => diagnostic.target === element.key)
       .map((diagnostic) => diagnosticOutput(diagnostic, model, call.ctx.locale));
     const documents = await documentsOutput(call, compiled, element, "get_element");
+    const isSystem = element.kind === "system" || element.kind === "module";
     const page =
-      documents === undefined || element.kind !== "process"
-        ? undefined
-        : call.ctx.appPage?.(compiled.ref, element.key);
+      isSystem || (documents !== undefined && element.kind === "process")
+        ? call.ctx.appPage?.(compiled.ref, element.key)
+        : undefined;
+    const knowledge =
+      isSystem && call.ctx.knowledge !== undefined
+        ? sourcesOutput(call, compiled, await sourcesAbout(call, compiled, element))
+        : [];
     const body = {
       // `compact` keeps kind, key, id and name: strings, never dropped.
       element: compact(element) as out.Answer<typeof elementOutput>,
@@ -223,6 +234,7 @@ export const getElementTool = defineTool({
         : {}),
       ...(documents === undefined ? {} : { documents }),
       ...(page === undefined ? {} : { page }),
+      ...(knowledge.length === 0 ? {} : { knowledge }),
       ...(findings.length === 0 ? {} : { diagnostics: findings }),
     };
     return { ...refOf(compiled), ...body, names: namesOf(model, body) };

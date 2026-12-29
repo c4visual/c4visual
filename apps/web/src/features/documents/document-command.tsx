@@ -12,6 +12,8 @@ import {
 } from "../../components/ui/command";
 import { useContentLocale } from "../../i18n/use-locale";
 import { chosenValue, usePaletteElementKeys } from "../element/element-command";
+import { KnowledgeCommandGroup } from "../knowledge/knowledge-command";
+import { useKnowledgeEverywhere } from "../knowledge/search-data";
 import { useCompiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
@@ -19,6 +21,8 @@ import { StandingMark, useDocumentStates } from "./document-standing";
 
 /** At most this many in the palette; „Anleitungen“ shows more. */
 const HITS_SHOWN = 6;
+/** Of each layer of „Wissen zu Systemen“ below them. */
+const KNOWLEDGE_SHOWN = 4;
 
 const Icon = (() => {
   const view = VIEWS.find(({ id }) => id === "instructions");
@@ -29,7 +33,7 @@ const Icon = (() => {
 /**
  * The palette's last group „In Anleitungen“ (#566): documents the server found by a word of their text, with the
  * passage. They arrive after everything found in the browser and stand below it, so they never move an entry
- * or take the highlight; a document „Elemente“ lists by its name is not listed again. Until they are there,
+ * or take the highlight, and „Wissen zu Systemen“ (#666) below them; a document „Elemente“ lists by its name is not listed again. Until they are there,
  * a palette without any other match says that it still searches instead of „Keine Treffer“.
  */
 export function DocumentCommandGroup(props: {
@@ -61,13 +65,16 @@ export function DocumentCommandGroup(props: {
               : [];
           })
           .slice(0, HITS_SHOWN);
+  const knowledge = useKnowledgeEverywhere(currentRef, compiled, search, KNOWLEDGE_SHOWN);
   const { states } = useDocumentStates(
     currentRef,
     hits.some(({ document }) => document.file !== undefined),
   );
   return (
     <>
-      <CommandEmpty>{t(pending ? "documents.search.pending" : "shell.palette.empty")}</CommandEmpty>
+      <CommandEmpty>
+        {t(pending || knowledge.pending ? "documents.search.pending" : "shell.palette.empty")}
+      </CommandEmpty>
       {hits.length > 0 && (
         <CommandGroup heading={t("documents.search.palette")}>
           {hits.map(({ document, name, passage, place }, index) => (
@@ -115,6 +122,16 @@ export function DocumentCommandGroup(props: {
             </CommandItem>
           )}
         </CommandGroup>
+      )}
+      {/* Not before the documents: they stand above it, and nothing that is there may move. */}
+      {compiled !== undefined && !pending && knowledge.found !== undefined && (
+        <KnowledgeCommandGroup
+          currentRef={currentRef}
+          compiled={compiled}
+          found={knowledge.found}
+          text={search.trim()}
+          run={props.run}
+        />
       )}
     </>
   );

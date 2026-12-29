@@ -29,7 +29,7 @@ department konstruktion "Entwicklung und Konstruktion" {
     triggers fertigung_planen
     bpmn "processes/variantenkonstruktion.bpmn"
     capabilities produktentwicklung, elektrokonstruktion
-    properties { review_status "in_review" }
+    properties { review_status "in_review" business_owner "Leitung Entwicklung" }
 
     lane Lane_Mechanik { role konstrukteur_mechanik }
     lane Lane_Elektrik { role konstrukteur_elektrik }
@@ -74,7 +74,7 @@ department konstruktion "Entwicklung und Konstruktion" {
     category core
     stage maschinenauftrag.konstruktion
     capabilities aenderungswesen
-    properties { review_status "in_review" }
+    properties { review_status "in_review" business_owner "Leitung Entwicklung" }
 
     step antrag "Änderungsantrag stellen" {
       system plm

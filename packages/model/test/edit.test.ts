@@ -17,6 +17,7 @@ import {
   HAND_OFF_OPERATION_KINDS,
   type HistoryRole,
   isCatalogOperationKind,
+  isSettableProperty,
   MEASURE_DATA_LINK_FIELDS,
   MEASURE_FIELDS,
   propertyTargetKind,
@@ -411,7 +412,7 @@ test("the closed field list per kind (ADR-0032) and the kind a key addresses", (
   expect(CATALOG_OPERATION_KINDS).toContain("setProperty");
 });
 
-test("setProperty also addresses capabilities, modules and the org structure", () => {
+test("setProperty also addresses capabilities, modules, the org structure and processes", () => {
   expect(propertyTargetKind("element:erp")).toBe("system");
   expect(propertyTargetKind("interface:auftrag")).toBe("interface");
   expect(propertyTargetKind("data:material")).toBe("masterData");
@@ -426,11 +427,17 @@ test("setProperty also addresses capabilities, modules and the org structure", (
     "capability:a.b",
     "org:it.leitung",
     "role:it.admin",
-    "process:o2c",
+    "process:o2c.a",
     "x",
   ]) {
     expect(propertyTargetKind(key), key).toBeUndefined();
   }
+  // Of a process only who answers for it: its other properties have operations with rules of their own.
+  expect(propertyTargetKind("process:o2c")).toBe("process");
+  expect(isSettableProperty("process", "business_owner")).toBe(true);
+  for (const key of ["lifecycle", "review_status", "gdpr", "Business_owner"])
+    expect(isSettableProperty("process", key), key).toBe(false);
+  expect(isSettableProperty("system", "lifecycle")).toBe(true);
 });
 
 test("clearsCatalogValue: null or an empty list on setElementField, null on setProperty", () => {

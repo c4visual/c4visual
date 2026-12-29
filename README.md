@@ -165,14 +165,15 @@ C4visual is maintained by one person in spare time, so responses are best effort
 questions in [Discussions](https://github.com/c4visual/c4visual/discussions) and report bugs and
 feature requests in [Issues](https://github.com/c4visual/c4visual/issues).
 
+C4visual is developed by one maintainer with AI coding tools, as the commit history shows. Changes go
+through pull requests with automated checks. The maintainer decides what is released and is
+responsible for it.
+
 ## Sponsors
 
-C4visual is built with the help of AI coding tools, which cost real money every month. With five
-company sponsors those costs are covered and the project stays actively maintained: regular
-releases, quick fixes and new features. If your company relies on C4visual, please consider
-[sponsoring it](https://github.com/sponsors/c4visual).
-
-Company sponsors appear here with their logo.
+AI coding tools and infrastructure cost money every month. If C4visual is useful to you, you can help pay
+for them with any amount: [sponsor C4visual](https://github.com/sponsors/c4visual). It is voluntary support
+without a service in return.
 
 ## Start here
 

@@ -299,9 +299,9 @@ Target fit 13 %). A value stream without a target scores as if the dimension did
 | Target fit | 15 of 115, only with a target | The steps with a system, on the stages with a target, that run in an expected system or category; a step on an avoided system or category, outside the expected ones, or on a `local` system misses ([State the target](#state-the-target)) |
 
 The score is no finding: it adds no diagnostic and changes none. In the demo company the
-Maschinenauftrag scores 8.4 (8.2 without its target: 111 of 117 steps run where the target says,
-Target fit 95 %) and the Aftermarket-Auftrag, which states no target, 7.9; both lose most in
-Steering (no process has an owner or a lifecycle yet) and in Data (most fields have no
+Maschinenauftrag scores 8.6 (8.5 without its target: 111 of 117 steps run where the target says,
+Target fit 95 %) and the Aftermarket-Auftrag, which states no target, 8.0; both lose most in
+Steering (no process has a lifecycle yet, two of the Maschinenauftrag and most of the Aftermarket-Auftrag have no owner) and in Data (most fields have no
 description), the Aftermarket-Auftrag also in Coverage (several of its processes are not approved
 yet).
 
@@ -316,8 +316,8 @@ yet).
   or map local systems and interfaces.
 - Describe the fields of the data that flows along the stream; give each Stammdaten group
   exactly one leading system.
-- Define KPIs over the stream's transaction data; set `business_owner` and `lifecycle` on the
-  processes.
+- Define KPIs over the stream's transaction data; state who answers for each process
+  ([on its page](../use/keep-your-department-current.md#say-who-answers-for-a-process), or `business_owner`) and set its `lifecycle`.
 - Move the steps that miss the target into an expected system, or state the target the way the
   company really wants it.
 

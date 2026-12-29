@@ -67,6 +67,8 @@ export async function knowledgeWorld(
     readonly hosts?: readonly string[];
     readonly limits?: Partial<KnowledgeConfig>;
     readonly now?: () => Date;
+    /** Whether the search also goes by meaning. */
+    readonly meaning?: boolean;
     /** Files of the model beside the system, on `main`. */
     readonly files?: Readonly<Record<string, string>>;
   } = {},
@@ -86,6 +88,7 @@ export async function knowledgeWorld(
         zip: { files: 1000, unpackedBytes: MB },
         ...options.limits,
       },
+      ...(options.meaning === undefined ? {} : { searchByMeaning: options.meaning }),
       ...(options.container === undefined
         ? {}
         : {
@@ -119,6 +122,7 @@ export async function knowledgeWorld(
     method: "GET" | "POST" | "PUT" | "DELETE",
     url: string,
     body?: unknown,
+    headers: Readonly<Record<string, string>> = {},
   ) => {
     const answer = await server.app.inject({
       method,
@@ -126,6 +130,7 @@ export async function knowledgeWorld(
       headers: {
         ...("cookie" in who ? { cookie: who.cookie } : { authorization: `Bearer ${who.token}` }),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...headers,
       },
       ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
     });

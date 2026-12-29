@@ -22,12 +22,14 @@ async function drawing(page: string | PageContent, parts?: PdfParts): Promise<Pa
 }
 
 const seen = ({ texts }: PageDrawing) => texts.map(({ text }) => text).join("|");
-const unseen = (page: PageDrawing) => page.unseen.map(({ text }) => text).join("|");
+/** What nobody sees, and what a scanner may have recognised. */
+const unseen = (page: PageDrawing) =>
+  [...page.unseen, ...page.recognised].map(({ text }) => text).join("|");
 
 /** A picture of 2 by 2 pixels, three bytes each. */
 const picture = stream(
   "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceRGB",
-  Buffer.alloc(12, 90),
+  Buffer.from([90, 90, 90, 250, 250, 250, 90, 90, 90, 90, 90, 90]),
 );
 
 /** The same with a mask, object `number`, that says how much each pixel covers. */
@@ -94,11 +96,37 @@ test.each([
   ["hardly stronger than the paper", `/Weak gs ${line("geheim")}`],
   ["in a very light grey", `0.94 0.94 0.94 rg ${line("geheim")}`],
   ["squeezed to nothing", `BT /F1 12 Tf 1 Tz 20 100 Td (geheim) Tj ET`],
+  ["below strokes of a thick pen", `${line("geheim")} 9 w 15 101 m 40 108 60 98 85 104 c S`],
+  ["below a slanted thick line", `${line("geheim")} 20 w 10 98 m 90 110 l S`],
+  ["below a gradient", `${line("geheim")} q 15 95 80 15 re W n /Shade sh Q`],
+  ["below a pattern", `${line("geheim")} /Pattern cs /Stripes scn 15 95 80 15 re f`],
+  ["below a stencil", `${line("geheim")} q 100 0 0 40 10 90 cm /Stencil Do Q`],
+  ["below black that is multiplied", `${line("geheim")} 0 g /Multiply gs 15 95 80 15 re f`],
+  ["below nine tenths of black", `${line("geheim")} 0 g /Most gs 15 95 80 15 re f`],
+  ["below two weak coats", `${line("geheim")} 0 g /Half gs 15 95 80 15 re f 15 95 80 15 re f`],
 ])("text %s is not among what people see", async (_, draw) => {
   const page = await drawing(`q ${draw} Q ${line("sichtbar", 20, 20)}`, {
-    objects: [picture, "<< /Type /OCG /Name (Aus) >>", masked(8), mask(255)],
-    resources:
-      "/XObject << /Im 5 0 R /Hard 7 0 R >> /ExtGState << /None << /ca 0 >> /Weak << /ca 0.06 >> >> /Properties << /Off 6 0 R >>",
+    objects: [
+      picture,
+      "<< /Type /OCG /Name (Aus) >>",
+      masked(8),
+      mask(255),
+      stream(
+        "/Type /XObject /Subtype /Image /ImageMask true /Width 8 /Height 8 /BitsPerComponent 1",
+        Buffer.alloc(8, 0),
+      ),
+      stream(
+        "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4 /Resources << >>",
+        Buffer.from("0 g 0 0 4 3.8 re f"),
+      ),
+    ],
+    resources: [
+      "/XObject << /Im 5 0 R /Hard 7 0 R /Stencil 9 0 R >> /Pattern << /Stripes 10 0 R >>",
+      "/Shading << /Shade << /ShadingType 2 /ColorSpace /DeviceGray /Coords [15 0 95 0] /Extend [true true]",
+      "/Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [0.4] /N 1 >> >> >>",
+      "/ExtGState << /None << /ca 0 >> /Weak << /ca 0.06 >> /Most << /ca 0.9 >> /Half << /ca 0.45 >>",
+      "/Multiply << /BM /Multiply >> >> /Properties << /Off 6 0 R >>",
+    ].join(" "),
     catalog: "/OCProperties << /OCGs [6 0 R] /D << /OFF [6 0 R] >> >>",
   });
   expect(unseen(page)).toBe("geheim");
@@ -109,7 +137,10 @@ test.each([
   ["white on a dark box", `0 0 0.5 rg 10 90 150 30 re f 1 1 1 rg ${line("Kopfzeile")}`],
   ["white on a picture", `q 150 0 0 40 10 90 cm /Im Do Q 1 1 1 rg ${line("Kopfzeile")}`],
   ["light grey", `0.8 0.8 0.8 rg ${line("Kopfzeile")}`],
-  ["below a marker that lets it through", `${line("Kopfzeile")} /Mark gs 10 90 150 30 re f`],
+  [
+    "below a marker that lets it through",
+    `${line("Kopfzeile")} 1 1 0 rg /Mark gs 10 90 150 30 re f`,
+  ],
   ["below a frame", `${line("Kopfzeile")} 10 90 150 30 re S`],
   // In its box, not below it.
   [
@@ -136,11 +167,35 @@ test.each([
   expect(page.unseen).toEqual([]);
 });
 
-test("of a name below a bar only the letters below it are gone", async () => {
+test("of a line below a bar only the words below it are gone, and those whole", async () => {
   // "Name: " in Helvetica 12 is about 37 points wide.
-  const page = await drawing(`${line("Name: Muster")} 57 95 60 15 re f`);
-  expect(seen(page).trim()).toBe("Name:");
-  expect(unseen(page)).toBe("Muster");
+  for (const bar of ["57 95 60 15", "57 95 30 15", "75 95 60 15"]) {
+    const page = await drawing(`${line("Name: Muster")} ${bar} re f`);
+    expect(seen(page).trim()).toBe("Name:");
+    expect(unseen(page).trim()).toBe("Muster");
+  }
+});
+
+test.each([
+  ["a pen without an appearance", "/Subtype /Ink /InkList [[15 104 90 104]] /BS << /W 18 >>", ""],
+  ["a line without an appearance", "/Subtype /Line /L [15 104 90 104] /BS << /W 18 >>", ""],
+  [
+    "a mark of a text marker",
+    "/Subtype /Highlight /QuadPoints [15 112 90 112 15 96 90 96]",
+    "geheim",
+  ],
+  ["a link", "/Subtype /Link /Border [0 0 0]", "geheim"],
+])("%s over a text hides it, or leaves it", async (_, annotation, text) => {
+  const page = await drawing({
+    draw: line("geheim"),
+    more: `/Annots [<< /Type /Annot /F 4 /Rect [12 94 92 114] /C [1 1 0] ${annotation} >>]`,
+  });
+  expect(seen(page)).toBe(text);
+});
+
+test("letters written over letters hide them", async () => {
+  const page = await drawing(line("geheim") + line("MMMMMM", 20, 100, 11, "F2"));
+  expect(seen(page)).not.toContain("geheim");
 });
 
 test("a letter drawn again beside itself to look bold is one letter, a double letter stays two", async () => {
@@ -224,8 +279,8 @@ test.each(readdirSync(samples).filter((name) => name.endsWith(".pdf") && !name.s
     const layers = await pdf.getOptionalContentConfig();
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
-      const { texts, unseen: hidden } = await readDrawing(page as never, layers);
-      const all = [...texts, ...hidden];
+      const { texts, unseen: hidden, recognised } = await readDrawing(page as never, layers);
+      const all = [...texts, ...hidden, ...recognised];
       const items = (await page.getTextContent()).items.flatMap((item) =>
         "str" in item && item.str.trim() !== "" ? [item] : [],
       );

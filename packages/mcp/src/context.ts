@@ -6,7 +6,12 @@
 import type {
   CompareMode,
   CompareResponse,
+  DictionarySearchResponse,
+  DictionaryTableResponse,
   FileChanges,
+  KnowledgePage,
+  KnowledgeSource,
+  KnowledgeTreeResponse,
   ProposalComment,
   ProposalDetail,
   ProposalListItem,
@@ -405,6 +410,40 @@ export interface McpProcessComments {
  */
 export type McpDocumentState = "approved" | "taken-over" | "proposed";
 
+/** Why the host gives nothing: there is none, it is not open to AI clients, or the source has the page no more (`since`). */
+export interface McpKnowledgeRefused {
+  readonly refused: "not_found" | "not_for_ai" | "gone";
+  readonly since?: string;
+}
+
+/**
+ * What stands in the install about systems beside the model (ADR-0053). **Every method answers as for an AI client,** however it signed in: a source with a
+ * "no" to excerpts for an AI gives its name in `sources` and nothing anywhere else.
+ */
+export interface McpKnowledge {
+  /** The sources that hang on one of `elements`, by name; none for a version whose systems are not the install's own (the demo). */
+  sources(ref: string, elements: readonly ElementKey[]): Promise<readonly KnowledgeSource[]>;
+  /** One level of a source's pages: those below `parent`, without it the top; `after` is the `next` of the answer before. */
+  pages(
+    source: string,
+    level: { readonly parent?: string; readonly after?: string },
+  ): Promise<KnowledgeTreeResponse | McpKnowledgeRefused>;
+  /** A page; `content` changes with its text. */
+  page(
+    source: string,
+    page: string,
+  ): Promise<(KnowledgePage & { readonly content: string }) | McpKnowledgeRefused>;
+  tables(source: string, text: string): Promise<DictionarySearchResponse | McpKnowledgeRefused>;
+  /** A table, and the tables of the model of `ref` it can be (`described`). */
+  table(
+    source: string,
+    table: string,
+    ref: string,
+  ): Promise<DictionaryTableResponse | McpKnowledgeRefused>;
+  /** The address of a source in the app, or of what is `below` it: `<page>` or `tables/<table>`. */
+  address(ref: string, source: string, below?: string): string;
+}
+
 /** One text of a version in short, for the lists of documents. */
 export interface McpDocumentStanding {
   readonly state: McpDocumentState;
@@ -553,10 +592,15 @@ export interface McpContext {
   /** What the host's records say about `document`, an element of the version `ref` at `commit`. */
   documentRecord?(ref: string, commit: string, document: ModelDocument): Promise<McpDocumentRecord>;
   /**
-   * The address of the app's page of a document or a process (at `step`) in the version `ref`: where a person reads it and reports a
+   * The address of the app's page of a document, a system, a module or a process (at `step`) in the version `ref`: where a person reads it and reports a
    * mistake. Optional: a host without an app (the CLI) has none, and the answers leave it out.
    */
   appPage?(ref: string, key: ElementKey, step?: string): string;
+  /**
+   * Documentation from outside and data dictionaries (ADR-0053). Optional: the knowledge tools are registered only when the host has it (the server; the
+   * CLI does not).
+   */
+  readonly knowledge?: McpKnowledge;
   /** Receives unexpected errors of a tool call, for logging. Optional. */
   onError?(error: unknown, tool: string): void;
 }

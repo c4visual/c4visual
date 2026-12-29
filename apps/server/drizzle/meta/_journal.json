@@ -551,8 +551,36 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1798490273737,
-      "tag": "0078_knowledge_files",
+      "when": 1798489958773,
+      "tag": "0078_knowledge_media_wiki",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798491399971,
+      "tag": "0079_knowledge_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798494807056,
+      "tag": "0080_search_passages",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798494978378,
+      "tag": "0081_search_vectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798503793991,
+      "tag": "0082_knowledge_files",
       "breakpoints": true
     }
   ]

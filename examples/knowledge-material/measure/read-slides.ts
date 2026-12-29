@@ -182,25 +182,27 @@ export function readSlides(data: Uint8Array): Slide[] {
   });
 }
 
-const given = process.argv.slice(2);
-const decks =
-  given.length > 0
-    ? given
-    : ["crm-grundlagen-de.pptx", "crm-administration-en.pptx"].map((name) =>
-        fileURLToPath(new URL(`../crm-slides/${name}`, import.meta.url)),
-      );
-for (const file of decks) {
-  const begin = performance.now();
-  const slides = readSlides(new Uint8Array(readFileSync(file)));
-  const ms = Math.round(performance.now() - begin);
-  console.log(`\n=== ${basename(file)}: ${slides.length} slides in ${ms} ms`);
-  for (const slide of slides) {
-    const marks = [
-      slide.hidden && "HIDDEN",
-      slide.pictureOnly && "PICTURE ONLY",
-      slide.outside > 0 && `${slide.outside} text outside`,
-    ].filter(Boolean);
-    console.log(`\n--- ${slide.number} ${marks.join(", ")}\n${slide.markdown}`);
-    if (slide.notes) console.log(`Notes: ${slide.notes}`);
+if (process.argv[1]?.endsWith("read-slides.ts")) {
+  const given = process.argv.slice(2);
+  const decks =
+    given.length > 0
+      ? given
+      : ["crm-grundlagen-de.pptx", "crm-administration-en.pptx"].map((name) =>
+          fileURLToPath(new URL(`../crm-slides/${name}`, import.meta.url)),
+        );
+  for (const file of decks) {
+    const begin = performance.now();
+    const slides = readSlides(new Uint8Array(readFileSync(file)));
+    const ms = Math.round(performance.now() - begin);
+    console.log(`\n=== ${basename(file)}: ${slides.length} slides in ${ms} ms`);
+    for (const slide of slides) {
+      const marks = [
+        slide.hidden && "HIDDEN",
+        slide.pictureOnly && "PICTURE ONLY",
+        slide.outside > 0 && `${slide.outside} text outside`,
+      ].filter(Boolean);
+      console.log(`\n--- ${slide.number} ${marks.join(", ")}\n${slide.markdown}`);
+      if (slide.notes) console.log(`Notes: ${slide.notes}`);
+    }
   }
 }

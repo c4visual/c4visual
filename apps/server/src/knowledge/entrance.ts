@@ -10,12 +10,14 @@ import {
   type KnowledgeEndReason,
   type KnowledgeFileAnswers,
   type KnowledgeFilesAnswers,
+  type KnowledgeHold,
   type KnowledgeLost,
   type KnowledgeOpenState,
   type KnowledgePageInput,
   type KnowledgeReport,
   type KnowledgeStay,
   type KnowledgeUnread,
+  type SiteLicence,
   type UseKnowledgeStateRequest,
 } from "@c4visual/api-contract";
 import { cleanForeignText } from "@c4visual/markdown";
@@ -28,6 +30,7 @@ import {
   knowledgeConfirmations,
   knowledgePages,
   knowledgeRemovedPages,
+  knowledgeSites,
   knowledgeSources,
   knowledgeStateFiles,
   knowledgeStatePages,
@@ -146,6 +149,9 @@ export const EMPTY_REPORT: KnowledgeReport = {
 export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
+const isSameLicence = (a: SiteLicence | null = null, b: SiteLicence | null = null) =>
+  a?.name === b?.name && a?.address === b?.address;
+
 /** Both questions of ADR-0053 §6 before anything comes in, the one on AI too: its "no" is an answer, not a silence. */
 function requireAnswers({ basis, aiAt }: Pick<SourceRow, "basis" | "aiAt">): void {
   if (basis === null || aiAt === null)
@@ -211,6 +217,29 @@ export function openStateOf(
     changedAt: state.changedAt.toISOString(),
     visible: seesState(state, principal),
   };
+}
+
+/** What speaks against using this update of a site by itself; `undefined` for a state that is none. */
+async function holdsOf(
+  tx: Database,
+  source: SourceRow,
+  state: StateRow,
+): Promise<KnowledgeHold[] | undefined> {
+  const siteOf = async (id: string) =>
+    (await tx.select().from(knowledgeSites).where(eq(knowledgeSites.state, id)))[0];
+  const site = await siteOf(state.id);
+  if (site?.isUpdate !== true || source.liveState === null) return undefined;
+  const [live] = await tx
+    .select({ pages: knowledgeStates.pages })
+    .from(knowledgeStates)
+    .where(eq(knowledgeStates.id, source.liveState));
+  const before = await siteOf(source.liveState);
+  return [
+    ...(state.pages * 2 < (live?.pages ?? 0) ? (["fewer-pages"] as const) : []),
+    ...(isSameLicence(site.licence, before?.licence) ? [] : (["licence"] as const)),
+    ...(state.report.samePlace > 0 ? (["same-place"] as const) : []),
+    ...(source.ended ? (["ended"] as const) : []),
+  ];
 }
 
 export class KnowledgeEntrance {
@@ -768,7 +797,22 @@ export class KnowledgeEntrance {
         state.base !== source.liveState
       )
         throw changed();
-      const answered = answersOf(state, source);
+      // The basis was named for the licence the site had then. Not `held_for`: that may not be written yet.
+      if (seen.basis === undefined && (await holdsOf(tx, source, state))?.includes("licence"))
+        throw new ApiProblem(
+          "knowledge_answers_missing",
+          "The site names another licence: say again on what basis the company keeps a copy",
+        );
+      const answered = {
+        ...answersOf(state, source),
+        ...(seen.basis === undefined
+          ? {}
+          : {
+              ...{ basis: seen.basis.basis, basisText: seen.basis.text, basisAt: this.now() },
+              basisBy: principal.userId,
+              basisByName: await nameOf(tx, principal.userId),
+            }),
+      };
       requireAnswers({ ...source, ...answered });
       const shownNoMore = files === undefined ? [] : await this.complete(tx, state);
       if (files !== undefined && state.answers !== null && "rightsHolder" in state.answers)
@@ -780,21 +824,7 @@ export class KnowledgeEntrance {
           answers: state.answers,
           files,
         });
-      if (source.liveState !== null) {
-        await tx
-          .update(knowledgeStates)
-          .set({ status: "gone" })
-          .where(eq(knowledgeStates.id, source.liveState));
-        await rememberGone(tx, source.liveState, state.id, this.now());
-      }
-      await tx
-        .update(knowledgeStates)
-        .set({ status: "live", usedAt: this.now() })
-        .where(eq(knowledgeStates.id, state.id));
-      await tx
-        .update(knowledgeSources)
-        .set({ ...answered, liveState: state.id })
-        .where(eq(knowledgeSources.id, sourceId));
+      await this.putInUse(tx, source, state.id, answered);
       await this.record(tx, principal, transport, "use", source);
       if (answered.basis !== undefined)
         await this.record(tx, principal, transport, "basis", source);
@@ -818,6 +848,55 @@ export class KnowledgeEntrance {
       })
       .where(eq(knowledgeStates.id, state.id));
     return hashes;
+  }
+
+  /**
+   * Puts a complete update of a site into use by itself, or writes down why an Expert has to decide (ADR-0053 §2, #663); of an incomplete one always the
+   * latter. Nobody but `SiteUpdates` calls it, and it does nothing with any other state: an Expert has asked for this one, by a click or a schedule.
+   */
+  async settleUpdate(stateId: string): Promise<"used" | "held" | "none"> {
+    const asked = await this.state(stateId);
+    if (asked === undefined) return "none";
+    return this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, asked.source);
+      if (source === undefined || source.liveState === null) return "none";
+      await lockStates(tx, { source: source.id });
+      const state = await openState(tx, source.id);
+      if (state?.id !== stateId || state.status === "filling") return "none";
+      const heldFor = await holdsOf(tx, source, state);
+      if (heldFor === undefined) return "none";
+      if (heldFor.length > 0 || state.status !== "complete" || state.base !== source.liveState) {
+        await tx.update(knowledgeSites).set({ heldFor }).where(eq(knowledgeSites.state, stateId));
+        return "held";
+      }
+      await this.putInUse(tx, source, stateId, {});
+      await this.record(tx, null, null, "use", source);
+      return "used";
+    });
+  }
+
+  /** From here on the source shows this state; what it had before goes. Whoever calls it holds the locks and has checked everything. */
+  private async putInUse(
+    tx: Database,
+    source: SourceRow,
+    state: string,
+    answered: Partial<SourceRow>,
+  ): Promise<void> {
+    if (source.liveState !== null) {
+      await tx
+        .update(knowledgeStates)
+        .set({ status: "gone" })
+        .where(eq(knowledgeStates.id, source.liveState));
+      await rememberGone(tx, source.liveState, state, this.now());
+    }
+    await tx
+      .update(knowledgeStates)
+      .set({ status: "live", usedAt: this.now() })
+      .where(eq(knowledgeStates.id, state));
+    await tx
+      .update(knowledgeSources)
+      .set({ ...answered, liveState: state, updateHaltedAt: null })
+      .where(eq(knowledgeSources.id, source.id));
   }
 
   /**
@@ -845,6 +924,10 @@ export class KnowledgeEntrance {
         )
         .returning({ id: knowledgeStates.id });
       if (state === undefined) throw changed();
+      await tx
+        .update(knowledgeSources)
+        .set({ updateHaltedAt: null })
+        .where(eq(knowledgeSources.id, sourceId));
       await this.record(tx, principal, transport, "refuse", source);
     });
   }
@@ -914,12 +997,15 @@ export class KnowledgeEntrance {
 
   private record(
     tx: Database,
-    principal: Principal,
-    transport: Transport,
+    principal: Principal | null,
+    transport: Transport | null,
     action: KnowledgeAction,
     { id, element, name }: SourceRow,
   ): Promise<void> {
-    const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
+    const actor =
+      principal === null || transport === null
+        ? null
+        : { userId: principal.userId, tokenId: principal.tokenId, transport };
     return this.deps.recordAudit(
       { type: "knowledge-source", actor, action, source: id, element, name },
       tx,
@@ -1000,7 +1086,8 @@ const placeOf = ({ parent, position }: { parent: string | null; position: number
 const isSafeAddress = (original: KnowledgePageInput["original"]) =>
   original.kind === "web" && original.url.toLowerCase().startsWith("https:");
 
-function pageRow(
+/** A page as it is stored; its fingerprint tells whether two are the same. */
+export function pageRow(
   source: string,
   input: Omit<KnowledgePageInput, "parent" | "position">,
   shown: readonly string[],

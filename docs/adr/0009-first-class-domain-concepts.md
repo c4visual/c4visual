@@ -4,6 +4,7 @@
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-29: the well-known property `code` of sites and legal entities (see [Update 2026-11-29](#update-2026-11-29-the-org-code-code)).
 - **Updated:** 2026-12-06: `lifecycle` and `lifecycle_until` on processes, `end_of_life` an archived process (see [Update 2026-12-06](#update-2026-12-06-lifecycle-of-a-process)).
+- **Updated:** 2026-12-28: `business_owner` on processes (see [Update 2026-12-28](#update-2026-12-28-who-answers-for-a-process)).
 - **Updated:** 2026-12-12: the well-known property `review_status` of processes (see [Update 2026-12-12](#update-2026-12-12-review-status-of-a-process)).
 
 ## Context
@@ -171,3 +172,15 @@ modelling has got, independent of its `lifecycle` (whether it runs). Teams had r
 - **Writing:** the department operation `setProcessReviewStatus`
   ([ADR-0022](0022-semantic-edit-operations.md#update-2026-12-12-the-review-status-of-a-process)),
   committed directly by Experts, admins and the department's KeyUsers (ADR-0046).
+
+## Update 2026-12-28 (who answers for a process)
+
+This extends the decision (story #727). `business_owner` is well-known on processes as well: the role or function that answers for the process. The
+maturity score has counted it since #396, but only the editor could set it.
+
+- **Text, never checked.** What a workspace has written there already stays valid whatever it says: no new finding, no new meaning, and the score
+  stays as it was. A company's own `propertyScale business_owner` counts as before. So the language gets no new minor version.
+- **A role or function, no person.** The form asks for it and says why: a name would stay in the git history. Nothing checks it, because a
+  program cannot tell a function from a name.
+- **Writing:** `setProperty` of a process, with this one key
+  ([ADR-0022](0022-semantic-edit-operations.md#update-2026-12-28-who-answers-for-a-process)).

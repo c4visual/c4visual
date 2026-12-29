@@ -10,6 +10,8 @@ import {
   type KnowledgeLane,
   KnowledgePictureAnswer,
   KnowledgeRefusal,
+  KnowledgeTexts,
+  type KnowledgeTextsRequest,
 } from "@c4visual/api-contract";
 import type { KnowledgeContainerConfig } from "./config";
 
@@ -62,6 +64,17 @@ export class ServerClient {
       timeoutMs: KNOWLEDGE_TIMES.wait + WAIT_MARGIN_MS,
     });
     return response.status === 204 ? null : KnowledgeJobOffer.parse(await read(response));
+  }
+
+  /** Brings the numbers of the last texts and takes the next ones, or `null` when there were none for a while. */
+  async texts(
+    request: KnowledgeTextsRequest,
+    signal: AbortSignal,
+  ): Promise<KnowledgeTexts["texts"] | null> {
+    const response = await this.#send(KNOWLEDGE_JOBS_PATHS.texts, request, signal, {
+      timeoutMs: KNOWLEDGE_TIMES.wait + WAIT_MARGIN_MS,
+    });
+    return response.status === 204 ? null : KnowledgeTexts.parse(await read(response)).texts;
   }
 
   async renew(held: Held, signal: AbortSignal): Promise<void> {

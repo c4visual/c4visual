@@ -318,13 +318,19 @@ export function useKnowledgeWrites() {
     onSettled: onWaitingSettled,
   });
   const use = useMutation({
-    mutationFn: (input: { readonly source: string; readonly state: KnowledgeStateResponse }) =>
+    mutationFn: (input: {
+      readonly source: string;
+      readonly state: KnowledgeStateResponse;
+      /** Asked again when the site names another licence. */
+      readonly basis?: Pick<KnowledgeAnswers, "basis" | "text"> | undefined;
+    }) =>
       callApi(ROUTES.useKnowledgeState, {
         params: { id: input.source },
         body: {
           state: input.state.id,
           changedAt: input.state.changedAt,
           live: input.state.live,
+          ...(input.basis === undefined ? {} : { basis: input.basis }),
         },
       }),
     onSettled: onWaitingSettled,

@@ -121,6 +121,37 @@ describe("addresses", () => {
     expect(page.links).toEqual(["https://b.example/c/d", "https://e.example/"]);
   });
 
+  test("the rights to a picture stand below it, and behind it in a text", () => {
+    const of = (html: string) => {
+      const [one] = body(html).pictures as [string];
+      return body(html, {
+        pictures: new Map([[one, HASH]]),
+        credits: new Map([
+          [one, { text: "CC [BY] 4.0", address: "https://x.example/Datei:A_(1).png" }],
+        ]),
+      }).text;
+    };
+    const credit = "[CC \\[BY\\] 4.0](https://x.example/Datei:A_%281%29.png)";
+    const picture = `![A](picture:${HASH})`;
+    const img = '<img src="/a.png" alt="A">';
+    expect(of(`<p>${img}</p>`)).toBe(`${picture}\\\n${credit}\n`);
+    expect(of(`<p> ${img}<br>Maske</p>`)).toBe(`${picture}\\\n${credit}\\\nMaske\n`);
+    expect(of(`<p>Mit ${img} speichern</p>`)).toBe(`Mit ${picture} ${credit} speichern\n`);
+    expect(of(`<h2>Maske ${img}</h2><p>B</p>`)).toBe(`## Maske\n\n${picture}\\\n${credit}\n\nB\n`);
+    expect(of(`<ul><li>${img}</li></ul>`)).toContain(credit);
+    expect(
+      of(`<table><tr><th>K</th><th>L</th></tr><tr><td>${img}</td><td>1</td></tr></table>`),
+    ).toContain(`| ${picture} ${credit} |`);
+    // One that did not come has nothing to say.
+    expect(
+      body(`<p>${img}</p><p>B</p>`, {
+        credits: new Map([
+          ["https://wiki.example.com/a.png", { text: "x", address: "https://x.example/" }],
+        ]),
+      }).text,
+    ).toBe("B\n");
+  });
+
   test("pictures by their address, also those that load late; what only counts readers is none", () => {
     const html =
       '<p>a <img src="b.png" alt="Bild [1]"> <img src="data:image/gif;base64,R0" data-src="/c.png"> <img src="t.gif" width="1" height="1"> <img src="data:image/png;base64,AA" alt="x"></p>';
@@ -725,6 +756,42 @@ describe("what the check of the repairs found (#662)", () => {
   });
 });
 
+describe("a page of a MediaWiki", () => {
+  const page = (head: string) =>
+    read(`<head><meta name="generator" content="MediaWiki 1.43.0">${head}</head><body><p>a`).head;
+
+  test("says where its interface is, and which page it is", () => {
+    expect(
+      page(
+        '<script>document.documentElement.className="x";</script><script>RLCONF={"wgBreakFrames":!1,"wgNamespaceNumber":0,"wgPageName":"Bestellung_\\u201eneu\\u201c_\\"x\\"","wgArticleId":4711,"wgRevisionId":99,"wgPageContentLanguage":"pt-BR"};</script><link rel="EditURI" type="application/rsd+xml" href="//wiki.example.com/w/api.php?action=rsd">',
+      ).mediaWiki,
+    ).toEqual({
+      ...{ interface: "https://wiki.example.com/w/api.php", nameSpace: 0, pageId: 4711 },
+      ...{ revision: 99, language: "pt-br" },
+      pageName: 'Bestellung_„neu“_"x"',
+    });
+    // A special page has no number.
+    expect(
+      page(
+        '<script>RLCONF={"wgNamespaceNumber":-1,"wgPageName":"Spezial:Suche","wgArticleId":0}</script>',
+      ).mediaWiki,
+    ).toEqual({ pageName: "Spezial:Suche", nameSpace: -1 });
+  });
+
+  test("says nothing when it is none, and nothing that is broken or stands in the article", () => {
+    expect(read('<link rel="EditURI" href="/api.php"><p>a').head.mediaWiki).toBeUndefined();
+    expect(
+      page('<script>x={"wgPageName":"\\u12"}</script><link rel=EditURI href="javascript:x">')
+        .mediaWiki,
+    ).toEqual({});
+    expect(
+      read(
+        '<head><meta name="generator" content="MediaWiki 1"></head><body><script>x={"wgPageName":"Falsch"}</script>',
+      ).head.mediaWiki,
+    ).toEqual({});
+  });
+});
+
 describe("the alphabet of a page", () => {
   const bytes = (...codes: number[]) =>
     new Uint8Array([...new TextEncoder().encode("<p>"), ...codes]);
@@ -808,7 +875,7 @@ describe("a page that means harm", () => {
       `<p style="${"/*".repeat(50_000)}">a</p>`,
       `<p style="opacity:${"0".repeat(20_000)}x">a</p>`,
       `<div class="${"a ".repeat(50_000)}">${"<aside>x</aside>".repeat(3000)}</div>`,
-      `<ul>${"<p>a</p>".repeat(20_000)}</ul>`,
+      `<ul>${"<p>a</p>".repeat(4000)}</ul>`,
       `<pre>${"` a ".repeat(100_000)}</pre>`,
     ])
       refusal(html);

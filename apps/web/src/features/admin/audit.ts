@@ -317,6 +317,8 @@ const KNOWLEDGE_WHAT = {
   move: "knowledgeMove",
   "remove-page": "knowledgeRemovePage",
   "read-site": "knowledgeReadSite",
+  "update-site": "knowledgeUpdateSite",
+  schedule: "knowledgeSchedule",
 } as const satisfies Record<KnowledgeAction, string>;
 
 const PICTURE_WHAT = {

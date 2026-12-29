@@ -446,8 +446,12 @@ function ElementBody(props: {
   const t = usePlainT();
   const technical = audience === "expert";
   const { locale } = useLocale();
-  const { facts } = props;
-  const { element } = facts;
+  const { element } = props.facts;
+  // Of a system or module they stand in „Wissen“ below.
+  const facts =
+    element.kind === "system" || element.kind === "module"
+      ? { ...props.facts, usage: props.facts.usage.filter(({ name }) => name !== "documents") }
+      : props.facts;
   const findings = useElementFindings(facts, props.model);
   return (
     <ElementRow>

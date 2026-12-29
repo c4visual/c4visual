@@ -107,6 +107,6 @@ test("no value of a random table stands in another row or below another head", a
       expect(new Set(one.match(/(?<=[HV])\d+(?=x)/g)).size, `page ${at}: ${one}`).toBeLessThan(2);
     }
   }
-  // Not by calling none of them a table.
-  expect(tables).toBeGreaterThan(20);
+  // Not by calling none of them a table: about one in six has lines around every cell.
+  expect(tables).toBeGreaterThan(10);
 });

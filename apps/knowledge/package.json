@@ -6,7 +6,7 @@
   "license": "MIT",
   "description": "The knowledge container (ADR-0053): asks the server for jobs, reads files and pages from outside and hands back what it read. Holds no key to anything else.",
   "scripts": {
-    "build": "vite build && vite build --mode health && vite build --mode reader",
+    "build": "vite build && vite build --mode health && vite build --mode reader && vite build --mode model",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
@@ -14,6 +14,8 @@
     "@c4visual/api-contract": "workspace:*",
     "@c4visual/import": "workspace:*",
     "@c4visual/markdown": "workspace:*",
+    "@huggingface/tokenizers": "^0.3.0",
+    "onnxruntime-node": "1.31.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

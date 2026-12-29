@@ -25,11 +25,12 @@ export function refPageUrl(publicUrl: string, ref: string): string {
 }
 
 /**
- * The page of a document or a process in the web app, in the version `ref` (a ref name or a commit id, URL-encoded as the web app's
- * router does): `/r/<ref>/e/documents/<key>`, `/r/<ref>/process/<id>?step=<step>`.
+ * The page of a document, a process, a system or a module in the web app, in the version `ref` (a ref name or a commit id, URL-encoded as the web app's
+ * router does): `/r/<ref>/e/documents/<key>`, `/r/<ref>/e/<key>`, `/r/<ref>/process/<id>?step=<step>`.
  */
 export function appPageUrl(publicUrl: string, ref: string, key: string, step?: string): string {
   const base = refPageUrl(publicUrl, ref);
+  if (key.startsWith("element:")) return `${base}/e/${encodeURIComponent(key)}`;
   if (!key.startsWith("process:")) return `${base}/e/documents/${encodeURIComponent(key)}`;
   const page = `${base}/process/${encodeURIComponent(key.slice("process:".length))}`;
   return step === undefined ? page : `${page}?step=${encodeURIComponent(step)}`;
