@@ -7,7 +7,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Audience, KnowledgeSearchResponse, RefInfo } from "@c4visual/api-contract";
+import type {
+  Audience,
+  KnowledgeSearchResponse,
+  KnowledgeSourcesResponse,
+  RefInfo,
+} from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { adminCredentials } from "./env";
@@ -53,6 +58,33 @@ export async function fixReadAt(page: Page) {
           tables: { ...body.tables, hits: tables },
         },
       });
+    },
+  );
+}
+
+/** Answers the knowledge sources of a system as a reader gets them, brought in at `COMMITTED_AT` for the same reason: the local admin would also see who maintains them on what basis. */
+export async function fixSourcesAsRead(page: Page) {
+  await page.route(
+    (url) => url.pathname === "/api/v1/knowledge/sources",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as KnowledgeSourcesResponse;
+      const sources = body.sources.map(({ details, ...source }) => ({
+        ...source,
+        details: details && {
+          ...details,
+          maintenance: null,
+          live: details.live && {
+            ...details.live,
+            since: COMMITTED_AT,
+            dictionary: details.live.dictionary && {
+              ...details.live.dictionary,
+              uploadedAt: COMMITTED_AT,
+            },
+          },
+        },
+      }));
+      await route.fulfill({ response, json: { ...body, sources } });
     },
   );
 }

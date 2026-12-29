@@ -25,6 +25,7 @@ import {
   COMMITTED_AT,
   fixCommittedAt,
   fixReadAt,
+  fixSourcesAsRead,
   NODE,
   showMode,
   signInLocalAdmin,
@@ -116,6 +117,20 @@ for (const locale of LOCALES) {
       await expect(knowledge.locator("[data-knowledge-hit]").first()).toBeVisible();
       await expect(knowledge).not.toContainText(tr("knowledge.search.indexing"));
       await shoot(page, "instructions-search", locale);
+    });
+
+    test(`viewing: what there is to read about the ERP (${locale})`, async ({ page }) => {
+      await fixSourcesAsRead(page);
+      await page.goto("/r/main/e/element%3Aerp");
+      const section = page.locator("[data-knowledge-section]");
+      await expect(
+        section.getByRole("link", { name: "ERP: bekannte Fehlermeldungen", exact: true }),
+      ).toBeVisible();
+      await expect(
+        section.getByText("Beispiel ERP: Wiki des Herstellers (englisch)"),
+      ).toBeVisible();
+      await section.evaluate((element) => element.scrollIntoView({ block: "start" }));
+      await shoot(page, "system-knowledge", locale);
     });
 
     test(`viewing: the documents a scenario affects (${locale})`, async ({ page }) => {

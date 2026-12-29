@@ -170,6 +170,8 @@ others wrote and nobody in your company has approved. The field at its top searc
 ([Search it](../model/knowledge-sources.md#search-it)). Where there is nothing about a system, readers do not see **Knowledge**. In a process, choose a step and open **Instructions**: the link **Knowledge about …** below
 them leads here.
 
+![Knowledge on the page of the ERP: a field to search, the company's guide to known error messages, the instructions for the steps in it, and below them the list of tables and the vendor's wiki, each marked as not approved](../img/system-knowledge-en.png "Knowledge about the ERP. Your company's own documents come first.")
+
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
 list. IT reviews them. The **Legend** explains the colours and lines; click **Legend** to hide
 its entries or show them again, and your browser remembers the choice for every diagram.
