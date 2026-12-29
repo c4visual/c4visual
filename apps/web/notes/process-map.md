@@ -76,6 +76,8 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   reports to ask for. The goal is `?goal=` and `?goalSystem=`, which open the panel. Put aside: `c4v.nextSteps.putAside.<user id>`, by ref and value stream, marks of keys and digests, never names; one
   that is no step any more is dropped. The dialog that names the owner stands in the section, because its step goes when it is saved. Who gets
   a button follows the rules of the place it leads to (`useMay`). Tests: `test/next-steps.test.tsx`, `e2e/demo-case/next-steps.spec.ts`.
+  **The table** „Wo die Prozesse stehen“: met is the tick alone (its word `sr-only`), open a warning chip, and checks with the same `reasons` of the model one cell with `colSpan` and
+  `headers` (row and columns). The page never works a reason out itself.
 - **Maturity** (#396, `maturity-panel.tsx`, `maturity.ts`): `valueStreamMaturity` of
   `packages/model` on the main thread (the compiled model and its step order: a few journeys per
   stream, cheap beside a layout). The badge („Reifegrad 6,4 / 10“, or „noch nicht bewertbar“)

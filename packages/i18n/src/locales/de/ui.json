@@ -5344,7 +5344,7 @@
           "writeInstruction": "Anleitung schreiben"
         },
         "allAside": "Alle Schritte, die gerade offen sind, haben Sie zurückgestellt.",
-        "allMet": "Bei jedem Prozess dieses Wertstroms sind alle Punkte erfüllt. Für die Zeit danach gibt es Testfälle, bevor sich ein System ändert, und den eigenen KI-Client, der die Texte lesen und Fragen dazu beantworten kann.",
+        "allMet": "Bei keinem Prozess dieses Wertstroms ist noch etwas offen. Für die Zeit danach gibt es Testfälle, bevor sich ein System ändert, und den eigenen KI-Client, der die Texte lesen und Fragen dazu beantworten kann.",
         "aside_one": "{{count}} Schritt zurückgestellt, nur für Sie in diesem Browser.",
         "aside_other": "{{count}} Schritte zurückgestellt, nur für Sie in diesem Browser.",
         "bringIn": "Dateien einbringen",
@@ -5375,12 +5375,17 @@
         "nowShown": "Die zurückgestellten Schritte sind wieder da.",
         "putAside": "Zurückstellen",
         "putAsideNamed": "Zurückstellen: {{name}}",
+        "reason": {
+          "elsewhere": "Anleitung liegt in einem anderen System",
+          "noInstruction": "Noch keine Anleitung",
+          "notAsked": "Wird hier nicht verlangt",
+          "ownStatusWords": "Eigene Statuswörter"
+        },
         "retry": "Noch einmal laden",
         "showAgain": "Wieder zeigen",
         "someUnknown": "Bei manchen Prozessen lässt sich nicht sagen, wie ihre Anleitungen stehen. Diese Punkte zählen weder als erfüllt noch als offen.",
         "state": {
           "met": "erfüllt",
-          "notApplicable": "entfällt",
           "open": "offen",
           "unknown": "nicht bekannt"
         },
@@ -5397,7 +5402,7 @@
           "writeInstruction": "{{who}} schreibt eine Anleitung zu „{{process}}“ oder bringt eine vorhandene ein. Dann kann einspringen, wer die Arbeit sonst nicht macht."
         },
         "table": {
-          "complete": "Darauf kann man sich verlassen",
+          "complete": "Nichts mehr offen",
           "empty": "Noch kein Prozess",
           "process": "Prozess",
           "stage": "Abschnitt",

@@ -42,6 +42,12 @@ export type NextStepCheck = (typeof NEXT_STEP_CHECKS)[number];
 /** `unknown`: what it rests on could not be loaded. It counts as neither met nor open. */
 export type NextStepCheckState = "met" | "open" | "notApplicable" | "unknown";
 
+/**
+ * Why a check is not judged by itself: the instruction lies in another system (`elsewhere`), there is none yet (`noInstruction`), the department is never
+ * told about missing ones (`notAsked`), or the company has words of its own for the review status (`ownStatusWords`).
+ */
+export type NextStepReason = "elsewhere" | "noInstruction" | "notAsked" | "ownStatusWords";
+
 /** The rules in their order: first what was right and is no longer, then what is open, then a stage nobody works on. */
 export const NEXT_STEP_RULES = [
   "instructionChanged",
@@ -87,6 +93,8 @@ export interface ProcessStanding {
   readonly department: OrgKey;
   readonly stage: StageKey;
   readonly checks: Readonly<Record<NextStepCheck, NextStepCheckState>>;
+  /** Of every check that is `notApplicable`, and of an approval that is `open` because there is nothing to approve. Checks with the same reason are one matter. */
+  readonly reasons: Readonly<Partial<Record<NextStepCheck, NextStepReason>>>;
   /** No check is open and none is unknown. */
   readonly complete: boolean;
   /** Why the goal lets it come first: the role of one person, or the system. */
@@ -238,13 +246,20 @@ function factsOf(
     const mark = input.reports?.get(at);
     return mark === undefined ? [] : [{ at, mark }];
   });
-  const checks = checksOf(model, process, hasInstruction, texts, reported.length > 0, input);
+  const { checks, reasons } = checksOf(
+    model,
+    process,
+    hasInstruction,
+    texts,
+    reported.length > 0,
+    input,
+  );
   const open = NEXT_STEP_CHECKS.filter((check) => checks[check] === "open");
   const first = goalOf(model, process, input, goal);
   return {
     ...{ process, open, texts, reported, status: processReviewStatus(model, process) },
     standing: {
-      ...{ process: process.key, department: process.department, stage, checks },
+      ...{ process: process.key, department: process.department, stage, checks, reasons },
       complete: open.length === 0 && !Object.values(checks).includes("unknown"),
       ...(first === undefined ? {} : { goal: first }),
     },
@@ -258,7 +273,7 @@ function checksOf(
   texts: readonly Text[],
   isReported: boolean,
   input: NextStepsInput,
-): ProcessStanding["checks"] {
+): Pick<ProcessStanding, "checks" | "reasons"> {
   const state = (isMet: boolean): NextStepCheckState => (isMet ? "met" : "open");
   const isOwnScale = propertyScaleOf(model, "review_status") !== undefined;
   const base = {
@@ -267,20 +282,33 @@ function checksOf(
     // With words of its own nobody can say which of them means agreed.
     agreed: isOwnScale ? "notApplicable" : state(isApprovedProcess(model, process)),
   } as const;
+  const own: ProcessStanding["reasons"] = isOwnScale ? { agreed: "ownStatusWords" } : {};
   // What a reader has reported counts everywhere: nobody can rely on what somebody has just called wrong.
   // Nothing reported and nobody knows what was reported are two things, also where there is no instruction to judge.
   const elsewhere = isReported ? "open" : input.reports === undefined ? "unknown" : "notApplicable";
   if (instructionWarningsOf(model, process.department) === "never")
     return {
-      ...base,
-      ...{ instruction: "notApplicable", instructionApproved: "notApplicable" },
-      stillRight: elsewhere,
+      checks: {
+        ...base,
+        ...{ instruction: "notApplicable", instructionApproved: "notApplicable" },
+        stillRight: elsewhere,
+      },
+      reasons: {
+        ...{ ...own, instruction: "notAsked", instructionApproved: "notAsked" },
+        ...(elsewhere === "notApplicable" ? { stillRight: "notAsked" } : {}),
+      },
     };
   if (hasInstruction && texts.length === 0)
     return {
-      ...base,
-      ...{ instruction: "met", instructionApproved: "notApplicable" },
-      stillRight: elsewhere,
+      checks: {
+        ...base,
+        ...{ instruction: "met", instructionApproved: "notApplicable" },
+        stillRight: elsewhere,
+      },
+      reasons: {
+        ...{ ...own, instructionApproved: "elsewhere" },
+        ...(elsewhere === "notApplicable" ? { stillRight: "elsewhere" } : {}),
+      },
     };
   const hasUnread = texts.some(({ standing }) => standing === undefined);
   const isApproved = texts.every(({ standing }) => standing?.state === "approved");
@@ -288,18 +316,26 @@ function checksOf(
     ({ standing }) => standing !== undefined && standing.state !== "approved",
   );
   const isChanged = texts.some(({ standing }) => standing?.changed === true);
+  const stillRight =
+    isChanged || isReported
+      ? "open"
+      : hasUnread || input.reports === undefined
+        ? "unknown"
+        : hasInstruction
+          ? "met"
+          : "notApplicable";
   return {
-    ...base,
-    instruction: state(hasInstruction),
-    instructionApproved: !hasInstruction || isWaiting ? "open" : isApproved ? "met" : "unknown",
-    stillRight:
-      isChanged || isReported
-        ? "open"
-        : hasUnread || input.reports === undefined
-          ? "unknown"
-          : hasInstruction
-            ? "met"
-            : "notApplicable",
+    checks: {
+      ...base,
+      instruction: state(hasInstruction),
+      instructionApproved: !hasInstruction || isWaiting ? "open" : isApproved ? "met" : "unknown",
+      stillRight,
+    },
+    reasons: {
+      ...own,
+      ...(hasInstruction ? {} : { instructionApproved: "noInstruction" }),
+      ...(stillRight === "notApplicable" ? { stillRight: "noInstruction" } : {}),
+    },
   };
 }
 

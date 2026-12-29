@@ -607,7 +607,7 @@ is off says so. Findings, scores, the editor, git, the API and MCP stay as they 
   Entwurf → Abgestimmt“).
 - **„Was hilft als Nächstes?“** (#727), at the top of the maturity badge's panel, also without a score: at most three steps by fixed rules (what was right and is no longer, then the
   process with the fewest open checks along the flow, then a stage without a process), each a sentence with who does it and what for, and a button to the place, or who can do it. Three alike
-  steps of one department are one sentence. A table shows six checks per process: met, open, does not apply, not known. „Worum geht es gerade?“ (in general, a system is replaced, knowledge
+  steps of one department are one sentence. A table shows six checks per process: a tick when met, „offen“ as a badge, „nicht bekannt“, and where checks cannot be judged by themselves the reason, once across their columns. „Worum geht es gerade?“ (in general, a system is replaced, knowledge
   sits with single people) changes the order within the rules and stands in the address. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management
   mode and snapshots have no buttons.
 - **Who answers for a process** (#727): below the name the process page says „Fachlich verantwortlich:“ with the role or function

@@ -3,7 +3,7 @@
 import type { UserPreferences } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import type { NextStep, OrgKey } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import {
   isOneSentence,
@@ -139,16 +139,30 @@ test("the owner is stated right here", async () => {
   ).toBeTruthy();
 });
 
+/** The cells of a process after its name: the state of a check, or how many a reason holds for. */
+const cellsOf = (element: HTMLElement, key: string) =>
+  [...element.querySelectorAll<HTMLTableCellElement>(`[data-standing="${key}"] th ~ td`)].map(
+    (cell) => cell.dataset.check ?? `${cell.colSpan} × ${cell.textContent}`,
+  );
+
 test("the table: a row per process with six checks, and one for a stage without any", async () => {
   const app = await open();
   const element = await section(app);
   await app.user.click(within(element).getByText("Wo die Prozesse stehen"));
-  const row = (key: string) =>
-    [...element.querySelectorAll(`[data-standing="${key}"] [data-check]`)].map((cell) =>
-      cell.getAttribute("data-check"),
-    );
-  expect(row("process:anfragen")).toEqual(["met", "met", "met", "met", "open", "met"]);
-  expect(row("process:buchen")).toEqual(["met", "met", "open", "open", "open", "notApplicable"]);
+  expect(cellsOf(element, "process:anfragen")).toEqual(["met", "met", "met", "met", "open", "met"]);
+  // Nothing to approve and nothing to check again are one matter, with its reason.
+  expect(cellsOf(element, "process:buchen")).toEqual([
+    ...["met", "met", "open", "open"],
+    "2 × Noch keine Anleitung",
+  ]);
+  // Met is the tick with its word for screen readers, open the word itself.
+  const drawn = element.querySelectorAll('[data-standing="process:anfragen"] th ~ td');
+  const [met, unmet] = [drawn[0], drawn[4]];
+  expect([met?.textContent, met?.querySelector(".sr-only")?.textContent]).toEqual([
+    "erfüllt",
+    "erfüllt",
+  ]);
+  expect([unmet?.textContent, unmet?.querySelector(".sr-only")]).toEqual(["offen", null]);
   expect(element.querySelector('[data-standing="stage:o2c.faktura"]')?.textContent).toContain(
     "Noch kein Prozess",
   );
@@ -339,15 +353,94 @@ describe("with other companies", () => {
     expect(within(element).getByRole("button", { name: "Noch einmal laden" })).toBeTruthy();
   });
 
+  interface OneProcess {
+    settings?: object;
+    catalog?: string;
+    status?: string;
+    document?: string;
+  }
+  /** One process `a` with an instruction in another system, unless `document` says otherwise. */
+  const oneProcess = async (more: OneProcess) => {
+    const linked =
+      '  document a "Anfrage" { kind work_instruction describes a url "https://dms.example/a" }';
+    const files = new Map([
+      ["c4visual.json", JSON.stringify({ dslVersion: "0", ...more.settings })],
+      [
+        "catalog/catalog.c4v",
+        `${more.catalog ?? ""}company muster "Muster" {}\nvalueStream o2c "Order-to-Cash" { stage angebot "Angebot" }\n`,
+      ],
+      [
+        "departments/vertrieb/vertrieb.c4v",
+        `department vertrieb "Vertrieb" {\n${process("a", "Anfragen", "angebot", `business_owner "L" review_status "${more.status ?? "approved"}"`)}\n${more.document ?? linked}\n}\n`,
+      ],
+    ]);
+    const compiled = await compile(files);
+    expect(compiled.diagnostics.filter(({ severity }) => severity === "error")).toEqual([]);
+    return { result: compiled, files, commit: "4".repeat(40) };
+  };
+  const REPORT = [{ element: "process:a", count: 1, latest: "2026-12-20" }];
+
+  test.each<[string, number, OneProcess]>([
+    ["Anleitung liegt in einem anderen System", 2, {}],
+    ["Noch keine Anleitung", 2, { document: "" }],
+    [
+      "Wird hier nicht verlangt",
+      3,
+      { document: "", settings: { workInstructionWarnings: { company: "never" } } },
+    ],
+  ])(
+    "„%s“ stands once over the columns it holds for; an open report keeps its own cell",
+    async (reason, span, more) => {
+      const workspace = await oneProcess(more);
+      const rest = [
+        ...["met", "met", "met"],
+        ...(span === 3 ? [] : [more.document === "" ? "open" : "met"]),
+      ];
+      const element = await section(await open({ workspace }));
+      expect(cellsOf(element, "process:a")).toEqual([...rest, `${span} × ${reason}`]);
+      // A joined cell names its row and every column it stands in, for those who hear the table.
+      const joined = element.querySelector("[data-reason]") as HTMLElement;
+      const names = joined
+        .getAttribute("headers")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent);
+      const columns = ["Anleitung vorhanden", "Anleitung freigegeben", "Passt noch"].slice(
+        3 - span,
+      );
+      expect(names?.slice(1)).toEqual(columns);
+      expect(names?.[0]).toContain("Anfragen");
+      // Every row has a cell for each of the six checks, joined or not.
+      for (const row of element.querySelectorAll<HTMLTableRowElement>("[data-standing]"))
+        expect([...row.cells].reduce((sum, cell) => sum + cell.colSpan, 0)).toBe(8);
+
+      cleanup();
+      const reported = await section(await open({ workspace, reports: REPORT }));
+      const joint = span === 2 ? "1" : "2";
+      expect(cellsOf(reported, "process:a")).toEqual([...rest, `${joint} × ${reason}`, "open"]);
+    },
+  );
+
+  test("a company with its own words for the status reads why „Abgestimmt“ is empty", async () => {
+    const scale = 'propertyScale review_status "neu", "fertig"\n';
+    const element = await section(
+      await open({ workspace: await oneProcess({ catalog: scale, status: "fertig" }) }),
+    );
+    expect(cellsOf(element, "process:a")).toEqual([
+      ...["met", "met", "1 × Eigene Statuswörter", "met"],
+      "2 × Anleitung liegt in einem anderen System",
+    ]);
+    expect(element.textContent).toContain("Nichts mehr offen");
+  });
+
   test("every check met: one sentence with what comes after, and a way to the test cases", async () => {
     const workspace = await company(process("a", "Anfragen", "angebot"), 'stage angebot "Angebot"');
     const element = await section(await open({ workspace }));
     const met = element.querySelector("[data-next-steps-met]") as HTMLElement;
-    expect(met.textContent).toContain("sind alle Punkte erfüllt");
+    expect(met.textContent).toContain("ist noch etwas offen");
     expect(within(met).getByRole("link", { name: "Testfälle ansehen" }).getAttribute("href")).toBe(
       "/r/main/instructions?list=tests",
     );
-    expect(element.textContent).toContain("Darauf kann man sich verlassen");
+    expect(element.textContent).toContain("Nichts mehr offen");
   });
 
   test("three times the same is one sentence with three buttons", async () => {

@@ -117,7 +117,7 @@ Antworten lässt den Hinweis verschwinden.
 Ein Klick auf das Abzeichen mit dem Reifegrad öffnet das Panel unter der Karte. Ganz oben nennt **Was hilft als Nächstes?** höchstens drei Schritte, die einen Prozess
 nach dem anderen so weit bringen, dass man sich darauf verlassen kann. Jeder sagt, was zu tun ist, welche Abteilung oder ob die IT es tut und wofür es gut ist.
 
-![Was hilft als Nächstes: drei Schritte für den Maschinenauftrag, jeder mit seiner Schaltfläche und dem Link zum Zurückstellen](../../img/process-map-next-steps-de.png "Drei Schritte, jeder für einen anderen Prozess. Die Schaltfläche führt dorthin, wo er getan wird.")
+![Was hilft als Nächstes: drei Schritte für den Maschinenauftrag, jeder mit dem Link zum Zurückstellen, darunter die Tabelle, wo die Prozesse stehen](../../img/process-map-next-steps-de.png "Drei Schritte, jeder für einen anderen Prozess. Eine Schaltfläche führt dorthin, wo er getan wird. Die Tabelle darunter zeigt, wo jeder Prozess steht.")
 
 So weit ist ein Prozess, wenn er sechs Punkte erfüllt. **Wo die Prozesse stehen** zeigt sie für jeden Prozess, in der Reihenfolge des Ablaufs:
 
@@ -128,10 +128,17 @@ So weit ist ein Prozess, wenn er sechs Punkte erfüllt. **Wo die Prozesse stehen
 | **Abgestimmt** | Sein Status ist **Abgestimmt** |
 | **Anleitung vorhanden** | Eine Anleitung beschreibt ihn, einen seiner Schritte oder einen Prozess, mit dem ein Schritt verknüpft ist |
 | **Anleitung freigegeben** | Die Abteilung, der die Anleitung gehört, hat ihren Text freigegeben |
-| **Passt noch** | Seitdem ist kein Schritt ein anderer, und kein Hinweis eines Lesers ist offen. Ein Hinweis zählt bei jedem Prozess, auch wo der Rest entfällt |
+| **Passt noch** | Seitdem ist kein Schritt ein anderer, und kein Hinweis eines Lesers ist offen. Ein Hinweis zählt bei jedem Prozess, auch wo der Rest nicht beurteilt wird |
 
-Ein Punkt **entfällt**, wo er sich hier nicht beurteilen lässt: bei einer Anleitung, die in einem anderen System liegt, in einer Abteilung, die nie auf fehlende
-Anleitungen hingewiesen wird, bei **Passt noch** ohne Anleitung oder wenn das Unternehmen eigene Wörter für den Status hat. Er ist **nicht bekannt**, wenn sich der Stand nicht laden ließ oder ein Text nicht lesbar ist. Beides zählt nicht als offen.
+Ein grüner Haken sagt, dass ein Punkt erfüllt ist, und **offen** fällt auf. Wo sich Punkte nicht für sich beurteilen lassen, steht an ihrer Stelle der Grund, einmal für alle zusammen:
+
+- **Anleitung liegt in einem anderen System**: Ob sie freigegeben ist und noch passt, zeigt sich dort und nicht in C4visual.
+- **Noch keine Anleitung**: Es gibt also keine, die man freigeben oder noch einmal prüfen könnte. Ihre Freigabe zählt als offen.
+- **Wird hier nicht verlangt**: Die Abteilung wird nie auf fehlende Anleitungen hingewiesen.
+- **Eigene Statuswörter**: Das Unternehmen hat eigene Wörter für den Status, und niemand kann sagen, welches davon **Abgestimmt** entspricht.
+
+Ein Punkt ist **nicht bekannt**, wenn sich der Stand nicht laden ließ oder ein Text nicht lesbar ist. Er zählt nicht als offen, und die Punkte mit einem Grund auch nicht, außer der Freigabe, die noch aussteht.
+**Nichts mehr offen** unter dem Namen eines Prozesses sagt, dass jeder Punkt erfüllt ist oder einen solchen Grund hat.
 
 **Warum die Schritte in dieser Reihenfolge kommen**
 

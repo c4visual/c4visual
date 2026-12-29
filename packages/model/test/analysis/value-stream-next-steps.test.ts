@@ -248,6 +248,73 @@ describe("what does not apply, and what nobody knows", () => {
   });
 });
 
+describe("why a check is not judged by itself", () => {
+  const never = { departments: { "org:vertrieb": "never" } } as const;
+  const url = { url: "https://dms.example/a" };
+  const a = at("auftrag", "a");
+  const reported = new Map<ElementKey, string>([["process:a", "x"]]);
+  const REPORTS = [NOTHING_REPORTED, reported, undefined] as const;
+  const standingOf = (built: CompanyModel, reports: (typeof REPORTS)[number]) => {
+    const input = { documents: stands(FULL_STANDS), reports } as NextStepsInput;
+    const found = next(built, input).processes.find((one) => one.process === "process:a");
+    if (found === undefined) throw new Error("no process");
+    return found;
+  };
+
+  test.each([
+    ["elsewhere", full(a, instruction("a", "a", url)), ["instructionApproved"]],
+    ["noInstruction", full(a), ["instructionApproved"]],
+    [
+      "notAsked",
+      { ...full(a), workInstructionWarnings: never },
+      ["instruction", "instructionApproved"],
+    ],
+  ] as const)(
+    "%s, and what a reader has reported or nobody knows stands for itself",
+    (reason, built, always) => {
+      const of = (...checks: readonly string[]) =>
+        Object.fromEntries(checks.map((c) => [c, reason]));
+      const [none, open, unknown] = REPORTS.map((reports) => standingOf(built, reports));
+      expect(none?.reasons).toEqual(of(...always, "stillRight"));
+      expect([open?.checks.stillRight, open?.reasons]).toEqual(["open", of(...always)]);
+      expect([unknown?.checks.stillRight, unknown?.reasons]).toEqual(["unknown", of(...always)]);
+    },
+  );
+
+  test("words of its own for the status are a reason beside the others", () => {
+    const scale = { propertyScales: { review_status: { values: ["neu", "fertig"] } } };
+    const built = { ...full(a), ...scale } as never;
+    expect(standingOf(built, NOTHING_REPORTED).reasons).toEqual({
+      agreed: "ownStatusWords",
+      instructionApproved: "noInstruction",
+      stillRight: "noInstruction",
+    });
+  });
+
+  test("a text that is here has no reason, whatever its state", () => {
+    const built = full(a, instruction("a"), instruction("a2", "a", url));
+    for (const state of ["approved", "taken-over", "proposed", "changed"] as const)
+      for (const reports of REPORTS) {
+        const documents = stands({ ...FULL_STANDS, a: state });
+        const found = next(built, { documents, reports } as NextStepsInput).processes;
+        expect(found.map(({ reasons }) => reasons)).toEqual([{}, {}, {}]);
+      }
+  });
+
+  test("what does not apply always says why", () => {
+    for (const built of [full(a), full(a, instruction("a", "a", url)), full(a, instruction("a"))])
+      for (const warnings of [undefined, never])
+        for (const reports of REPORTS) {
+          const model = { ...built, ...(warnings && { workInstructionWarnings: warnings }) };
+          const { checks, reasons } = standingOf(model, reports);
+          for (const [check, state] of Object.entries(checks))
+            if (state === "notApplicable") expect(reasons).toHaveProperty(check);
+            else if (check in reasons)
+              expect([check, state]).toEqual(["instructionApproved", "open"]);
+        }
+  });
+});
+
 test("a called process brings its instruction, and its department approves it", () => {
   const built = full(
     at("auftrag", "a", { calls: "b" }),
