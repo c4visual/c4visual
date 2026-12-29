@@ -89,7 +89,7 @@ also holds the MCP draft tools' schemas (ADR-0022). It depends only on zod (4.x)
   `src/role-mappings.ts`, `src/role-assignments.ts`, `src/local-accounts.ts`, `src/audit.ts`,
   `src/preferences.ts`, `src/audience.ts`.
 - Installation: `src/ai-settings.ts`, `src/interview-briefing.ts`, `src/mirror.ts`, `src/mail.ts`, `src/demo.ts`,
-  `src/branding.ts`, `src/colour-profiles.ts` (ADR-0039: `PALETTE_COLOURS`, append only, pinned
+  `src/branding.ts`, `src/areas.ts` (append only), `src/colour-profiles.ts` (ADR-0039: `PALETTE_COLOURS`, append only, pinned
   to diagram-ui's tokens by `apps/web/test/colour-palette.test.ts`).
 - Interview: `src/interviews.ts`, `src/interview-sessions.ts`, `src/interview-drafts.ts`,
   `src/interview-stream.ts`, `src/interview-submit.ts`, `src/interview-proposals.ts`,

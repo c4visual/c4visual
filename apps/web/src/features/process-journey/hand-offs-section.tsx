@@ -10,6 +10,7 @@
  * „Kein Nachfolger“ on a hint, and an × on a declared follow-up. Read-only roles see no
  * actions; Management sees the names only, without hints.
  */
+
 import { type EditOperation, isArchivedProcess, type ProcessKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
@@ -17,6 +18,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { useAudience } from "../../preferences/audience-provider";
 import { useFindingFocus } from "../diagnostics/use-finding-focus";
 import { editPanelAccess } from "../edit/panel-access";
@@ -51,6 +53,7 @@ export function HandOffsSection(props: {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const session = useSession().data;
+  const areas = useAreasOnArrival(props.currentRef);
   const proposal = useProposalAuthor(session, props.currentRef);
   const { compiled, currentRef } = props;
   const view = useMemo(
@@ -72,7 +75,9 @@ export function HandOffsSection(props: {
         ownProposal: proposal.author !== undefined && proposal.author === session?.user.id,
       });
   const own = view.process;
-  const hints = management ? [] : view.hints;
+  // A hint compares the processes of one value stream; what is entered holds without one.
+  const hasStreams = areas.isOn("valueStreams");
+  const hints = management || !hasStreams ? [] : view.hints;
   const nothing =
     view.predecessors.length === 0 && view.followUps.length === 0 && hints.length === 0;
   // An archived process (#272) relates to nothing: the section says why.
@@ -91,7 +96,10 @@ export function HandOffsSection(props: {
   const meta = (entry: HandOffProcess) =>
     management
       ? undefined
-      : [entry.departmentName, entry.place === undefined ? undefined : placeText(entry.place)]
+      : [
+          entry.departmentName,
+          entry.place === undefined || !hasStreams ? undefined : placeText(entry.place),
+        ]
           .filter((part) => part !== undefined)
           .join(" · ");
 
@@ -126,10 +134,10 @@ export function HandOffsSection(props: {
             {t("explore.handOffs.title")}
           </h2>
           <p className="m-0 text-[13px] text-text-3">
-            {t(management ? "explore.handOffs.line" : "explore.handOffs.lineHints")}
+            {t(management || !hasStreams ? "explore.handOffs.line" : "explore.handOffs.lineHints")}
           </p>
         </div>
-        {view.places.length > 0 && (
+        {hasStreams && view.places.length > 0 && (
           <Button asChild>
             <Link
               to="/r/$ref/process"
@@ -149,7 +157,9 @@ export function HandOffsSection(props: {
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)] md:gap-x-10">
           <Column heading={t("explore.handOffs.predecessors")} marker="predecessor">
             {view.predecessors.length === 0 ? (
-              <Empty>{t("explore.handOffs.starts")}</Empty>
+              <Empty>
+                {t(hasStreams ? "explore.handOffs.starts" : "explore.handOffs.noPredecessors")}
+              </Empty>
             ) : (
               view.predecessors.map((entry) => (
                 <Card key={entry.key}>
@@ -175,7 +185,9 @@ export function HandOffsSection(props: {
           </Column>
           <Column heading={t("explore.handOffs.followUps")} marker="followUp">
             {view.followUps.length === 0 && hints.length === 0 && (
-              <Empty>{t("explore.handOffs.ends")}</Empty>
+              <Empty>
+                {t(hasStreams ? "explore.handOffs.ends" : "explore.handOffs.noFollowUps")}
+              </Empty>
             )}
             {view.followUps.map((entry) => (
               <Card key={entry.key}>

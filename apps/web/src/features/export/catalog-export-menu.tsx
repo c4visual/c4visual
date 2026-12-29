@@ -11,6 +11,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { currentLocale } from "../../i18n";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { templateUrl } from "../import/templates";
 
 /**
@@ -33,6 +34,7 @@ export function CatalogExportMenu(props: {
   const { t, i18n } = useTranslation();
   const locale = currentLocale(i18n);
   const { data: session } = useSession();
+  const areas = useAreas(props.currentRef);
   const documents =
     props.documents === true && roleAllows(ROUTES.documentArchive.role, session?.role);
   return (
@@ -49,7 +51,9 @@ export function CatalogExportMenu(props: {
           <a href={templateUrl(props.currentRef, "xlsx", "systems", locale)}>{t("export.xlsx")}</a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {CATALOG_SHEET_KINDS.map((kind) => (
+        {CATALOG_SHEET_KINDS.filter(
+          (kind) => kind !== "capabilities" || areas.isOn("capabilities"),
+        ).map((kind) => (
           <DropdownMenuItem asChild key={kind}>
             <a href={templateUrl(props.currentRef, "csv", kind, locale)}>
               {t("export.csv")} · {t(`import.sheet.${kind}`)}

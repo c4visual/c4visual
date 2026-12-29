@@ -1058,6 +1058,9 @@ ein Szenario direkt: Eine Änderung, die sie machen, ist ein Vorschlag, und dar�
 Client. Das ist ein Experte, oder in der App ein Key-User der Abteilung, wenn der Vorschlag nichts als Dokumente dieser
 Abteilung ändert ([Wer wohin schreibt](../operate/security.md#anmeldung-und-berechtigungen)).
 
+Ein Bereich, den ein Admin ausgeschaltet hat, fehlt nur in der App: Ein MCP-Client liest ihn weiterhin ganz
+([Funktionen ein oder aus](../operate/customization.md#funktionen-ein-oder-aus)).
+
 ### Welche KI ein MCP-Client verwendet
 
 Ein MCP-Client bringt seine eigene KI mit. Claude Code, Claude Desktop, VS Code oder jeder andere

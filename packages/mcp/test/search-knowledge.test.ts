@@ -146,7 +146,7 @@ async function world(
       (sources[Math.min(looked++, sources.length - 1)] ?? []).filter(({ element }) =>
         elements.includes(element),
       ),
-    search: async (ref, query) => {
+    search: async ({ ref }, query) => {
       asked.push({ ref, ...query });
       return found;
     },

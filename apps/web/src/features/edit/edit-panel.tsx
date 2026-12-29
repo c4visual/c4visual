@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { DialogDescription } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { useExplanations } from "../diagnostics/diagnostic-explanation";
@@ -152,14 +153,16 @@ export function EditPanel(props: EditPanelProps) {
   const { model, department, currentRef, modes, role } = props;
   const diagnostics = props.diagnostics ?? NO_DIAGNOSTICS;
   // A page that opens the panel on a form shows that one from the start.
+  const areas = useAreasOnArrival(currentRef);
+  const forms = EDIT_FORMS.filter(({ area }) => areas.isOn(area));
   const [formId, setFormId] = useState(
-    EDIT_FORMS.find((entry) => entry.id === props.open?.form)?.id ?? EDIT_FORMS[0]?.id,
+    forms.find((entry) => entry.id === props.open?.form)?.id ?? forms[0]?.id,
   );
   // The finding the open form started from; a new segment, "Abbrechen" or "Weitere Änderung" drop it.
   const [finding, setFinding] = useState<Diagnostic | undefined>(undefined);
   // Where the field form starts when a page opened it; dropped as the finding is.
   const [dataField, setDataField] = useState<DataFieldStart | undefined>(undefined);
-  const form = EDIT_FORMS.find((entry) => entry.id === formId) ?? EDIT_FORMS[0];
+  const form = forms.find((entry) => entry.id === formId) ?? forms[0];
   // A new key mounts the form afresh: "Abbrechen", "Weitere Änderung".
   const [formKey, setFormKey] = useState(0);
   const [operations, setOperations] = useState<readonly EditOperation[]>([]);
@@ -262,7 +265,7 @@ export function EditPanel(props: EditPanelProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new request opens a form
   useEffect(() => {
     const request = props.open;
-    if (request === undefined || !EDIT_FORMS.some((entry) => entry.id === request.form)) return;
+    if (request === undefined || !forms.some((entry) => entry.id === request.form)) return;
     chooseForm(request);
   }, [props.open]);
 
@@ -318,7 +321,7 @@ export function EditPanel(props: EditPanelProps) {
             aria-label={t("edit.panel.forms")}
             className="flex flex-wrap gap-2"
           >
-            {EDIT_FORMS.map((entry) => {
+            {forms.map((entry) => {
               const checked = entry.id === form.id;
               // A native radio (arrow keys move between the forms) drawn as the design's button.
               return (
@@ -343,6 +346,7 @@ export function EditPanel(props: EditPanelProps) {
               key={`${form.id} ${formKey}`}
               model={model}
               department={department}
+              areas={areas}
               technical={technical}
               onOperations={setOperations}
               fieldError={(index, field) => placement.fields.get(fieldId(index, field))}

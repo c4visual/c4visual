@@ -7,6 +7,7 @@ import {
   useProposalActivityCount,
 } from "../../features/proposals/activity-badge";
 import { useWaitingCount } from "../../features/waiting/queries";
+import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { Brand, BrandFooter } from "./brand";
@@ -36,6 +37,7 @@ export function Sidebar({
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
+  const areas = useAreas(currentRef);
   const routeIds = useMatches({ select: (matches) => matches.map((match) => match.routeId) });
   const activity = useProposalActivityCount();
   const waiting = useWaitingCount(currentRef)?.count;
@@ -52,7 +54,7 @@ export function Sidebar({
       )}
     >
       <Brand compact={rail} />
-      {navEntriesFor(audience).map((view) => {
+      {navEntriesFor(audience, areas).map((view) => {
         const active = isActiveEntry(view, routeIds);
         const Icon = view.icon;
         const label = t(view.label);

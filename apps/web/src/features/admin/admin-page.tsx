@@ -19,6 +19,7 @@ export const ADMIN_TABS = [
   { to: "/admin/people", label: "admin.tabs.people" },
   { to: "/admin/audit", label: "admin.tabs.audit" },
   { to: "/admin/api-tokens", label: "admin.tabs.apiTokens" },
+  { to: "/admin/areas", label: "admin.tabs.areas" },
   { to: "/admin/ai-settings", label: "admin.tabs.aiSettings" },
   { to: "/admin/mirror", label: "admin.tabs.mirror" },
   { to: "/admin/mail", label: "admin.tabs.mail" },

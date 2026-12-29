@@ -243,6 +243,7 @@ export function useFileQueue(source: string) {
     state,
     add: (files: Iterable<File>) => queue().add(files),
     again: (...args: Parameters<FileQueue["again"]>) => queue().again(...args),
+    goOn: () => queue().goOn(),
     /** The state was used or refused: its files are nobody's any more. */
     end: () => {
       queues.get(source)?.stop();

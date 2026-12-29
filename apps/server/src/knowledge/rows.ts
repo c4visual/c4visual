@@ -132,10 +132,10 @@ export async function addToTexts(tx: Database, bytes: number): Promise<number> {
 
 /**
  * Deletes those of `ids` that no state has any more, and their bytes from the total. The pages are locked first and looked at afterwards: of two who let go of
- * the same page at once, the second sees that nobody has it.
+ * the same page at once, the second sees that nobody has it. Answers those bytes.
  */
-export async function dropPages(tx: Database, ids: readonly number[]): Promise<void> {
-  if (ids.length === 0) return;
+export async function dropPages(tx: Database, ids: readonly number[]): Promise<number> {
+  if (ids.length === 0) return 0;
   const mine = sql`${knowledgePages.id} = any(${sql.param([...ids])}::bigint[])`;
   // Not `for update`: a batch may just be bringing such a page along.
   await tx
@@ -160,6 +160,7 @@ export async function dropPages(tx: Database, ids: readonly number[]): Promise<v
     .returning({ bytes: knowledgePages.bytes });
   const bytes = deleted.reduce((sum, page) => sum + page.bytes, 0);
   if (bytes > 0) await addToTexts(tx, -bytes);
+  return bytes;
 }
 
 /**

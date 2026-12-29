@@ -1300,6 +1300,7 @@ behind them are [ADR-0024](../adr/0024-api-tokens-and-git-access.md) (tokens, sc
 | Administration · Personen | `/admin/people` (`?user=<id>`) | admin | the Administration tabs, after "Lokale Konten"; palette "Personen" |
 | Administration · Protokoll | `/admin/audit` | admin | the Administration tabs; palette "Protokoll" |
 | Administration · API-Tokens (alle) | `/admin/api-tokens` | admin | the Administration tabs; palette "Alle API-Tokens" |
+| Administration · Funktionen | `/admin/areas` | admin | the Administration tabs, after "API-Tokens"; palette "Funktionen"; the page of an area that is off |
 | Administration · KI-Assistent | `/admin/ai-settings` | admin | the Administration tabs, after "API-Tokens" |
 | Administration · Spiegelung | `/admin/mirror` | admin | the Administration tabs, after "KI-Assistent" |
 | Administration · E-Mail | `/admin/mail` | admin | the Administration tabs, after "Spiegelung"; palette "E-Mail" |

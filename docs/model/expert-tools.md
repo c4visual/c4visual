@@ -953,6 +953,9 @@ directly: a change they make is a proposal, and a person decides on it, never th
 user of the department in the app when the proposal changes nothing but documents of that department
 ([Who writes where](../operate/security.md#sign-in-and-permissions)).
 
+An area an admin switched off is hidden in the app only: an MCP client still reads all of it
+([Features on or off](../operate/customization.md#features-on-or-off)).
+
 ### Which AI an MCP client uses
 
 An MCP client brings its own AI. Claude Code, Claude Desktop, VS Code or any other client runs on

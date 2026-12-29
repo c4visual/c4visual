@@ -29,6 +29,7 @@ import {
 } from "../src/auth/public-demo.ts";
 import type { PublicDemoConfig } from "../src/config.ts";
 import {
+  areasOff,
   documentApprovals,
   documentConfirmations,
   elementComments,
@@ -558,6 +559,14 @@ describe("start-up", () => {
 });
 
 describe("the visitor session", () => {
+  test("shows every area, also one that a database from elsewhere has switched off", async () => {
+    const server = await demoServer();
+    await server.db.insert(areasOff).values({ area: "kpis" });
+    const { response } = await visit(server.app);
+    expect(response.json()).toMatchObject({ visitor: true });
+    expect(response.json()).not.toHaveProperty("areasOff");
+  });
+
   test("nobody is signed in until the app asks for a visitor session: a viewer, marked as the visitor", async () => {
     const server = await demoServer();
     const anonymous = await server.app.inject({ method: "GET", url: API.identitySession.path });

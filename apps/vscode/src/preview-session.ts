@@ -62,6 +62,8 @@ export class PreviewSession {
   private readonly collapsed = new WeakMap<PreviewSource, Map<string, readonly string[]>>();
   private cursorFile: string | undefined;
   private cursorAsked = 0;
+  /** The server asked last for the declaration at the cursor; `undefined` once it stopped (`forget`). */
+  private cursorSource: PreviewSource | undefined;
   private viewAsked = 0;
 
   /** `publish` gets every state the preview should show. */
@@ -86,6 +88,7 @@ export class PreviewSession {
     file: string,
   ): Promise<void> {
     const asked = ++this.cursorAsked;
+    this.cursorSource = source;
     const fileChanged = file !== this.cursorFile;
     this.cursorFile = file;
     let key: string | undefined;
@@ -95,7 +98,8 @@ export class PreviewSession {
       key = undefined;
     }
     if (asked !== this.cursorAsked) return;
-    if (source !== undefined && key !== undefined) {
+    // One that stopped meanwhile must not come back with its answer.
+    if (source !== undefined && key !== undefined && source === this.cursorSource) {
       const changed = this.followed?.source !== source || this.followed.key !== key;
       this.followed = { source, key };
       if (this.pinned === undefined && changed) {
@@ -154,6 +158,7 @@ export class PreviewSession {
    */
   forget(source: PreviewSource): void {
     this.collapsed.delete(source);
+    if (this.cursorSource === source) this.cursorSource = undefined;
     if (this.followed?.source === source) this.followed = undefined;
     if (this.shown?.source === source) this.shown = { ...this.shown, source: undefined };
     if (this.pinned?.source === source) {

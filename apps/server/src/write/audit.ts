@@ -1,5 +1,6 @@
 import type {
   AiConnectionOutcome,
+  Area,
   AuditPendingInvitationAction,
   ColourProfileAction,
   ColourProfileId,
@@ -308,6 +309,14 @@ export interface ColourProfileEvent {
   readonly name: string;
 }
 
+/** An admin switched an area off or on for the whole company (ADR-0055). */
+export interface AreaSwitchEvent {
+  readonly type: "area-switch";
+  readonly actor: AuditActor;
+  readonly area: Area;
+  readonly on: boolean;
+}
+
 /**
  * A comment on a process (or one of its replies) was deleted (ADR-0044): by its author or an
  * admin. Which comment, its process and, for a reply, the reply's id; never the text. Recorded
@@ -477,6 +486,7 @@ export type AuditEvent =
   | MailTestEvent
   | LocalAccountEvent
   | ColourProfileEvent
+  | AreaSwitchEvent
   | ProcessCommentDeleteEvent
   | PictureEvent
   | ReaderReportDeleteEvent

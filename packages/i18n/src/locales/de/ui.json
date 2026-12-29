@@ -93,6 +93,7 @@
       "activity": "Aktivität zu meinen Vorschlägen",
       "activityHint": "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags; für Experten und Admins auch geplante Wertstrom-Bewertungen.",
       "activityHintInterview": "Eine Rückfrage zu Ihrem Vorschlag aus dem Interview.",
+      "activityHintNoReports": "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
       "address": "E-Mails gehen an <b>{{address}}</b>, die Adresse aus Ihrer Anmeldung.",
       "group": "Wozu Sie E-Mails erhalten",
       "hint": "Ereignisse zu einem Vorschlag kommen gebündelt: höchstens eine E-Mail je Vorschlag in 10 Minuten. Über Ihre eigenen Aktionen erhalten Sie keine E-Mail.",
@@ -492,6 +493,101 @@
       "subtitle": "Alle Tokens aller Benutzer. Tokens laufen nicht ab, nur weil sich jemand nicht mehr anmeldet: Widerrufen Sie hier die Tokens von Personen, die das Unternehmen verlassen.",
       "title": "API-Tokens (alle)"
     },
+    "areas": {
+      "ask": {
+        "back": "Sie können den Bereich jederzeit wieder einschalten.",
+        "cancel": "Abbrechen",
+        "confirm": "Ausschalten",
+        "nothing": "Es wird nichts gelöscht.",
+        "then": {
+          "capabilities": "Die Fähigkeitenlandkarte fehlt im Menü und in der Suche.\nAndere Seiten nennen eine Fähigkeit nur noch mit Namen.",
+          "knowledge": "Auf den Seiten der Systeme und in der Suche stehen nur noch Ihre eigenen Dokumente.\nWebsites werden weiter aktualisiert.\nKI-Clients lesen weiter die Quellen, die Sie für sie freigegeben haben.",
+          "kpis": "Alle Seiten zu Kennzahlen und Berichten fehlen im Menü und in der Suche.\nAndere Seiten nennen eine Kennzahl oder einen Bericht nur noch mit Namen.",
+          "processComments": "Niemand sieht die Kommentare, und niemand schreibt neue.\nEin Prozess lässt sich abstimmen, ohne dass C4visual an offene Kommentare erinnert.",
+          "valueStreams": "Alle sehen auf „Prozesse“ nur noch die Liste der Prozesse.\nDie wöchentliche KI-Bewertung ruht so lange."
+        },
+        "there": {
+          "capabilities": "Im Hauptstand gibt es: {{counts}}. Das bleibt, wie es ist.",
+          "knowledge": "Es gibt: {{counts}}. Das bleibt, wie es ist.",
+          "kpis": "Im Hauptstand gibt es: {{counts}}. Das bleibt, wie es ist.",
+          "processComments": "Es gibt: {{counts}}. Das bleibt, wie es ist.",
+          "valueStreams": "Im Hauptstand gibt es: {{counts}}. Das bleibt, wie es ist."
+        },
+        "title": "„{{area}}“ ausschalten?"
+      },
+      "core": "<b>Immer da:</b> Landschaft, Mein Bereich, Prozesse, Anleitungen, Stammdaten, Architektur, Prüfung und Diagnosen. Darauf baut alles andere auf.",
+      "counts": {
+        "capabilities_one": "{{number}} Fähigkeit",
+        "capabilities_other": "{{number}} Fähigkeiten",
+        "comments_one": "{{number}} Kommentar",
+        "comments_other": "{{number}} Kommentare",
+        "measures_one": "{{number}} Kennzahl",
+        "measures_other": "{{number}} Kennzahlen",
+        "openComments_one": "davon {{number}} offen",
+        "openComments_other": "davon {{number}} offen",
+        "pages_one": "{{number}} Seite",
+        "pages_other": "{{number}} Seiten",
+        "reports_one": "{{number}} Bericht",
+        "reports_other": "{{number}} Berichte",
+        "sources_one": "{{number}} Quelle",
+        "sources_other": "{{number}} Quellen",
+        "stages_one": "{{number}} Abschnitt",
+        "stages_other": "{{number}} Abschnitte",
+        "valueStreams_one": "{{number}} Wertstrom",
+        "valueStreams_other": "{{number}} Wertströme"
+      },
+      "elsewhere": {
+        "aiState": {
+          "available": "An",
+          "disabled": "Aus",
+          "missing_key": "Es fehlt der Schlüssel"
+        },
+        "hint": "Diese Schalter gibt es schon",
+        "loading": "wird geladen …",
+        "meaningState": {
+          "broken": "Fehlgeschlagen",
+          "busy": "Pause, der Container liest eine Datei",
+          "memory": "Zu wenig Speicher",
+          "no-container": "Braucht den Wissens-Container",
+          "off": "Aus",
+          "on": "An"
+        },
+        "names": {
+          "ai": "KI-Assistent",
+          "container": "Wissens-Container",
+          "instructions": "Warnungen zu fehlenden Anleitungen",
+          "mail": "E-Mail",
+          "meaning": "Suche nach Sinn",
+          "mirror": "Spiegelung"
+        },
+        "title": "An anderer Stelle eingestellt",
+        "unknown": "nicht bekannt"
+      },
+      "gone": "Ausgeschaltet fehlen: {{parts}}",
+      "isOff": "„{{area}}“ ist ausgeschaltet.",
+      "isOn": "„{{area}}“ ist eingeschaltet.",
+      "note": "<b>Ausschalten räumt auf, mehr nicht.</b> Es wird nichts gelöscht, und wieder eingeschaltet ist alles wie vorher. Es ist kein Schutz: Wer was darf, bestimmen die Rollen, und über den Editor, Git, die API und MCP bleibt alles erreichbar.",
+      "off": "Aus",
+      "on": "An",
+      "panel": "Bereiche",
+      "panelHint": "Gilt für alle, in jeder Ansicht",
+      "parts": {
+        "capabilities": "der Menüpunkt „Fähigkeiten“ mit der Fähigkeitenlandkarte",
+        "knowledge": "die Wissensquellen auf den Seiten der Systeme und ihre Treffer in der Suche",
+        "kpis": "der Menüpunkt „Kennzahlen“, die Karte in „Mein Bereich“ und die Formulare dazu",
+        "processComments": "die Zähler am Diagramm, der Reiter „Kommentare“ und die Übersicht in „Architektur“",
+        "valueStreams": "die Karte auf „Prozesse“, der Reifegrad, „Was hilft als Nächstes?“ und die KI-Bewertung"
+      },
+      "subtitle": "Welche Bereiche Ihr Unternehmen nutzt",
+      "title": "Funktionen",
+      "what": {
+        "capabilities": "Zeigen, was das Unternehmen können muss und welche Systeme es dabei stützen.",
+        "knowledge": "Handbücher, Wikis und Datenlexika von außen, an dem System, zu dem sie gehören.",
+        "kpis": "Halten fest, was eine Zahl bedeutet, wie sie gerechnet wird und woher sie kommt.",
+        "processComments": "Notizen, Fragen und Änderungswünsche an einem Prozess oder einem Schritt.",
+        "valueStreams": "Zeigen, wie ein Auftrag durch alle Abteilungen läuft und wie gut das schon beschrieben ist."
+      }
+    },
     "assign": {
       "cancel": "Abbrechen",
       "conflict": "Diese Rolle hat die Person schon.",
@@ -531,6 +627,7 @@
         "aiSettings": "Interview-KI-Einstellungen",
         "all": "Alle Arten",
         "apiTokens": "API-Tokens",
+        "areas": "Funktionen",
         "colourProfiles": "Farbprofile",
         "documents": "Dokumente",
         "interviews": "Interviews",
@@ -602,6 +699,8 @@
       "what": {
         "aiConnectionChecked": "hat die Verbindung zum KI-Anbieter geprüft: {{outcome}}",
         "aiSettingsChanged": "hat die Interview-KI-Einstellungen geändert",
+        "areaSwitchedOff": "hat den Bereich „{{area}}“ ausgeschaltet",
+        "areaSwitchedOn": "hat den Bereich „{{area}}“ eingeschaltet",
         "assignmentCreated": "hat {{person}} die Rolle {{role}} zugewiesen",
         "assignmentDeleted": "hat {{person}} die Rolle {{role}} entzogen",
         "briefingReset": "hat das Projektbriefing zurückgesetzt (Version {{version}})",
@@ -1290,6 +1389,7 @@
     "tabs": {
       "aiSettings": "KI-Assistent",
       "apiTokens": "API-Tokens",
+      "areas": "Funktionen",
       "audit": "Protokoll",
       "colours": "Farben",
       "knowledge": "Wissens-Container",
@@ -1345,6 +1445,20 @@
       "unsaved_one": "{{count}} Änderung nicht gespeichert",
       "unsaved_other": "{{count}} Änderungen nicht gespeichert",
       "unusable": "Die Datei c4visual.json ist nicht lesbar. Ein Experte kann sie im Editor korrigieren."
+    }
+  },
+  "areas": {
+    "names": {
+      "capabilities": "Fähigkeiten",
+      "knowledge": "Wissen zu Systemen",
+      "kpis": "Kennzahlen und Berichte",
+      "processComments": "Kommentare an Prozessen",
+      "valueStreams": "Wertströme"
+    },
+    "off": {
+      "description": "Ihr Unternehmen nutzt ihn gerade nicht. Was darin steht, ist noch da. Einschalten kann ihn ein Admin unter Administration → Funktionen.",
+      "element": "„{{name}}“ steht weiter im Modell:",
+      "title": "Der Bereich „{{area}}“ ist ausgeschaltet"
     }
   },
   "audience": {
@@ -4093,6 +4207,7 @@
         "description": "„{{process}}“ aus {{department}} wird archiviert: Die Abteilung führt ihn nicht mehr aus.",
         "followedBy": "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach eine Warnung: {{processes}}.",
         "leaves": "Er verlässt die Prozessliste, die Prozesslandkarte und die Übergaben. Unter Prozesse · Archiviert finden Sie ihn und können ihn wiederherstellen.",
+        "leavesNoMap": "Er verlässt die Prozessliste und die Übergaben. Unter Prozesse · Archiviert finden Sie ihn und können ihn wiederherstellen.",
         "stays": "Er bleibt mit seinen Schritten, seinem Diagramm und seiner Geschichte erhalten.",
         "title": "Prozess archivieren"
       },
@@ -4102,6 +4217,7 @@
         "action": "Prozess wiederherstellen",
         "description": "„{{process}}“ aus {{department}} wird wiederhergestellt.",
         "returns": "Er kehrt in die Prozessliste, die Prozesslandkarte und die Übergaben zurück.",
+        "returnsNoMap": "Er kehrt in die Prozessliste und die Übergaben zurück.",
         "title": "Prozess wiederherstellen"
       }
     },
@@ -4316,9 +4432,12 @@
       "empty": "Dieser Stand beschreibt noch keine Bewegungsdaten mit Feldern.",
       "fileName": "Busmatrix",
       "hint": "Klick auf Bewegungsdaten: ihr Stern · Klick auf Stammdaten oder Kennzahlen: Details",
+      "hintWithoutKpis": "Klick auf Bewegungsdaten: ihr Stern · Klick auf Stammdaten: Details",
       "show": "Im Datenmodell zeigen",
       "starSubtitle": "Der Datensatz mit seinen Kennzahlen, darum seine Stammdaten mit ihren Rollen, sein Kopf und seine Positionen",
+      "starSubtitleWithoutKpis": "Der Datensatz, darum seine Stammdaten mit ihren Rollen, sein Kopf und seine Positionen",
       "subtitle": "Welche Stammdaten, Werke, Gesellschaften und Zeiten die Bewegungsdaten erreichen, und wie weit die Kennzahlen mit Daten verknüpft sind",
+      "subtitleWithoutKpis": "Welche Stammdaten, Werke, Gesellschaften und Zeiten die Bewegungsdaten erreichen",
       "title": "Datenmodell",
       "viaHeader": "über den Kopf {{header}}",
       "views": {
@@ -4673,6 +4792,8 @@
       "hintReason": "Liest {{data}}, das dieser Prozess schreibt, ist aber nicht als Nachfolger eingetragen.",
       "line": "Wer diesen Prozess anstößt und wen er anstößt.",
       "lineHints": "Wer diesen Prozess anstößt und wen er anstößt. Hinweise kommen aus den Datenflüssen und sind noch nicht eingetragen.",
+      "noFollowUps": "Kein Nachfolger eingetragen",
+      "noPredecessors": "Kein Vorgänger eingetragen",
       "none": "Noch keine Vorgänger oder Nachfolger eingetragen.",
       "predecessors": "← Vorgänger",
       "remove": "„{{name}}“ als Nachfolger entfernen",
@@ -5167,6 +5288,7 @@
         "empty": "Noch nichts erfasst, das diese Dimension stützt: 0 Punkte.",
         "instead": "{{system}} statt {{targets}}",
         "intro": "Nach festen Regeln aus dem Modell berechnet: derselbe Stand ergibt dieselbe Zahl. Sechs gewichtete Dimensionen, eine siebte (Zielbild), wenn der Wertstrom ein Zielbild nennt, je von 0 bis 100 %.",
+        "kpisOff": "Kennzahlen sind ausgeschaltet",
         "lossesTitle": "Was Punkte kostet",
         "more_one": "… und {{count}} weiteres Element",
         "more_other": "… und {{count}} weitere Elemente",
@@ -5543,6 +5665,7 @@
       "title": "Wer ist fachlich verantwortlich?"
     },
     "processes": {
+      "allTitle": "Alle Prozesse",
       "approved": "davon {{count}} abgestimmt",
       "archived": {
         "chip": "Archiviert",
@@ -5638,6 +5761,7 @@
       "confirm": "Anlegen",
       "creating": "Wird angelegt …",
       "description": "Legt den ersten Stand von main an: c4visual.json, Ihr Unternehmen, eine Datei für die Systeme, die Abteilung IT und auf Wunsch den Wertstrom Order-to-Cash.",
+      "descriptionNoStream": "Legt den ersten Stand von main an: c4visual.json, Ihr Unternehmen, eine Datei für die Systeme und die Abteilung IT.",
       "errors": {
         "failed": "Das Unternehmen konnte nicht angelegt werden. Es wurde nichts gespeichert; das Server-Log enthält die Details.",
         "forbidden": "Nur Experten und Administratoren können ein Unternehmen anlegen.",
@@ -5658,6 +5782,8 @@
       "failed": "Die Ansicht konnte nicht geladen werden. Laden Sie die Seite neu.",
       "loading": "Modell wird geladen …",
       "noModel": "Für diesen Stand gibt es noch kein Modell. Ein Experte kann die Architekturdateien hochladen.",
+      "noModelAreas": "Nicht alles auf einmal: Bereiche, die Sie nicht nutzen, schalten Sie aus unter",
+      "noModelAreasLink": "Administration → Funktionen",
       "noModelStart": "So beginnen Sie: „Aus Tabelle übernehmen“ liest Ihre Systemliste aus Excel oder CSV ein, „Hochladen“ nimmt die Architekturdateien als ZIP, und unter Architektur → Editor legen Sie mit „Neue Datei“ die ersten Dateien selbst an.",
       "notFound": "Dieses Element gibt es in diesem Stand nicht."
     },
@@ -5680,6 +5806,7 @@
         "noMeasures": "keine Kennzahl"
       },
       "subtitle": "Was ein Datensatz ist, wo er entsteht, welche Felder er hat und welche Kennzahlen ihn auswerten",
+      "subtitleWithoutKpis": "Was ein Datensatz ist, wo er entsteht und welche Felder er hat",
       "title": "Bewegungsdaten",
       "withFields_one": "{{count}} mit Feldern",
       "withFields_other": "{{count}} mit Feldern"
@@ -6050,6 +6177,7 @@
     },
     "palette": {
       "hint": "Systeme, Schnittstellen, Stammdaten und Fähigkeiten aus Excel oder CSV",
+      "hintWithoutCapabilities": "Systeme, Schnittstellen und Stammdaten aus Excel oder CSV",
       "label": "Aus Tabelle übernehmen"
     },
     "sheet": {
@@ -6946,11 +7074,13 @@
       "emptyFile": "Eine der Dateien ist leer.",
       "error": {
         "change": "Die Änderung wurde nicht gespeichert. Vielleicht wird gerade eine Datei gelesen. Bitte versuchen Sie es noch einmal.",
+        "full": "Die Änderung wurde nicht gespeichert: Mit ihr wären die Texte aller Wissensquellen zusammen über der Grenze. Bis zum neuen Stand gibt es die geänderten Seiten zweimal. Es hilft, eine Quelle zu löschen, die niemand braucht.",
         "open": "Für diese Quelle ist schon ein neuer Stand vorbereitet. Bitte entscheiden Sie erst über diesen.",
         "other": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal."
       },
       "fallingAway_one": "{{number}} Datei, die jetzt in Verwendung ist, fällt weg:",
       "fallingAway_other": "{{number}} Dateien, die jetzt in Verwendung sind, fallen weg:",
+      "goOn": "Weiter übertragen",
       "help": "Zum Beispiel die Handbücher des Herstellers, Schulungsfolien oder ein als Zip gespeichertes Wiki. Jede Datei wird einzeln gelesen, und Sie sehen für jede, was dabei fehlt.",
       "leaveOut": "Weglassen",
       "leaveOutNamed": "„{{name}}“ weglassen",
@@ -7021,6 +7151,7 @@
       "stayHelp": "Sie werden so übernommen, wie sie sind, und müssen nicht noch einmal gesendet werden. Ohne Haken fallen sie weg. Eine neue Datei mit demselben Namen ersetzt die alte.",
       "stayReplaced": "wird durch die neue Datei ersetzt",
       "stayRestricted": "Im PDF steht: Kopieren nicht erlaubt. Bleibt die Datei, bestätigen Sie, dass eine Lizenz oder ein Vertrag das Kopieren trotzdem erlaubt.",
+      "stuck": "Es ließ sich nicht laden, wie weit die Dateien sind. Deshalb wird gerade nichts übertragen. Diese Seite hat Ihre Dateien noch: Bitte schließen Sie sie nicht.",
       "tables_one": "{{number}} Tabelle",
       "tables_other": "{{number}} Tabellen",
       "textless_one": "{{number}} von {{all}} Seiten ist ein Bild ohne Text",
@@ -7036,7 +7167,8 @@
       "versionField": "Version",
       "wait": {
         "busy": "Gerade wird eine andere Datei gelesen, vielleicht von jemand anderem. Ihre kommt danach an die Reihe.",
-        "no-container": "Der Wissens-Container ist gerade nicht verbunden. Es geht weiter, sobald er wieder da ist."
+        "no-container": "Der Wissens-Container ist gerade nicht verbunden. Es geht weiter, sobald er wieder da ist.",
+        "offline": "Der Server antwortet gerade nicht. Es wird gleich noch einmal versucht."
       },
       "withPictures": "Bilder mit einlesen",
       "withoutPictures": "Ohne Bilder neu lesen",
@@ -10419,6 +10551,7 @@
     "page": {
       "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
       "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, die kein System mehr haben oder zu aktualisieren sind",
+      "subtitleWithoutKnowledge": "Dokumente über Systeme und von Abteilungen ohne Key-User, und Vorschläge zu Dokumenten, deren Konflikt Sie lösen",
       "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
     },
     "question": {

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { VIEWS } from "../../components/shell/navigation";
 import { CommandGroup, CommandItem, CommandItemHint } from "../../components/ui/command";
 import { useLocale } from "../../i18n/use-locale";
+import { type Areas, areaOfKind, useAreas } from "../../lib/areas";
 import { useAudience } from "../../preferences/audience-provider";
 import { useCompiled } from "../views/compiled";
 import { enumLabel, usePlainT } from "../views/text";
@@ -55,6 +56,7 @@ function usePaletteElements(currentRef: string): readonly PaletteElement[] {
   const plainT = usePlainT();
   const { locale } = useLocale();
   const { audience } = useAudience();
+  const areas = useAreas(currentRef);
   const model = useCompiled(currentRef).data?.model;
   const categoryLabel = useCallback<CategoryLabel>(
     (set, value) => enumLabel(plainT, set, value),
@@ -62,8 +64,10 @@ function usePaletteElements(currentRef: string): readonly PaletteElement[] {
   );
   return useMemo(
     () =>
-      model === undefined ? NO_ELEMENTS : sharedElements(model, locale, audience, categoryLabel),
-    [model, locale, audience, categoryLabel],
+      model === undefined
+        ? NO_ELEMENTS
+        : sharedElements(model, locale, audience, categoryLabel, areas),
+    [model, locale, audience, categoryLabel, areas],
   );
 }
 
@@ -73,16 +77,19 @@ function sharedElements(
   locale: Parameters<typeof paletteElements>[1],
   audience: Parameters<typeof paletteElements>[2],
   categoryLabel: CategoryLabel,
+  areas: Areas,
 ): readonly PaletteElement[] {
   let byKey = ELEMENTS.get(model);
   if (byKey === undefined) {
     byKey = new Map();
     ELEMENTS.set(model, byKey);
   }
-  const key = `${locale}|${audience}`;
+  const key = `${locale}|${audience}|${areas.off}`;
   let elements = byKey.get(key);
   if (elements === undefined) {
-    elements = paletteElements(model, locale, audience, categoryLabel);
+    elements = paletteElements(model, locale, audience, categoryLabel).filter(({ kind }) =>
+      areas.isOn(areaOfKind(kind)),
+    );
     byKey.set(key, elements);
   }
   return elements;

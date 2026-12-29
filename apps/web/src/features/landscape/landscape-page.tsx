@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { REF_KIND_LABELS, refDisplayKind } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
 import { useColourProfile } from "../../preferences/colour-profile";
@@ -620,7 +621,11 @@ function LandscapeFindings(props: { readonly compiled: Compiled; readonly curren
   const { audience } = useAudience();
   const { model, diagnostics } = props.compiled;
   const labels = diagnosticLabels(model, audience);
-  const { cards, hidden } = useMemo(() => landscapeFindings(diagnostics), [diagnostics]);
+  const capabilities = useAreas(props.currentRef).isOn("capabilities");
+  const { cards, hidden } = useMemo(
+    () => landscapeFindings(diagnostics, { capabilities }),
+    [diagnostics, capabilities],
+  );
   const counts = (["error", "warning", "info"] as const)
     .map((severity) => ({
       severity,

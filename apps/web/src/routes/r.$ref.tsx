@@ -1,6 +1,7 @@
 import { RefOrCommit } from "@c4visual/api-contract";
 import { createFileRoute, notFound, Outlet, retainSearchParams } from "@tanstack/react-router";
 import { AppShell } from "../components/shell/app-shell";
+import { AreaGate } from "../components/shell/area-gate";
 import { useRememberRef } from "../components/shell/last-ref";
 import { useSignInWhenSessionEnds } from "../components/shell/signed-in";
 import { ErrorPage, NoAccessPage } from "../components/shell/status-page";
@@ -49,7 +50,9 @@ function SignedInLayout(props: { readonly currentRef: string }) {
     <UploadProvider currentRef={props.currentRef}>
       <ImportProvider currentRef={props.currentRef}>
         <AppShell currentRef={props.currentRef}>
-          <Outlet />
+          <AreaGate currentRef={props.currentRef}>
+            <Outlet />
+          </AreaGate>
         </AppShell>
       </ImportProvider>
     </UploadProvider>

@@ -27,7 +27,10 @@ export async function demoKnowledgeWorld(
   });
   const files = new KnowledgeFiles({
     ...{ db, entrance: w.entrance, held: async () => new Set<string>() },
-    ...{ pictures: { drop: async () => {} }, limits: { files: 200, fileBytes: 1024 * 1024 } },
+    ...{
+      pictures: { drop: async () => {} },
+      limits: { files: 200, fileBytes: 1024 * 1024, textBytes: 1024 * 1024 },
+    },
   });
   const failed: unknown[] = [];
   const log = { info: () => {}, error: (one: object) => failed.push(one) };

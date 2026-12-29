@@ -2,6 +2,7 @@ import {
   AUDIT_MAX_PATHS,
   AUDIT_PAGE_DEFAULT,
   AuditAiCheck,
+  AuditAreaSwitch,
   AuditBriefing,
   AuditColourProfile,
   AuditDocumentConfirmation,
@@ -234,6 +235,8 @@ function rowOf(event: AuditEvent): NewAuditRow {
         ...acting,
         details: { action: event.action, profileId: event.profileId, name: event.name },
       };
+    case "area-switch":
+      return { ...acting, details: { area: event.area, on: event.on } };
     case "picture":
       return { ...acting, details: { action: event.action, hash: event.hash } };
     case "knowledge-source":
@@ -359,6 +362,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   documents: eq(auditEvents.type, "document-confirmation"),
   "reader-reports": inArray(auditEvents.type, ["reader-report-delete", "reader-report-help"]),
   knowledge: eq(auditEvents.type, "knowledge-source"),
+  areas: eq(auditEvents.type, "area-switch"),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -608,6 +612,9 @@ function entryOf(row: JoinedRow): AuditEntry {
       : {}),
     ...(event.type === "local-account" ? { account: accountOf(details, row) } : {}),
     ...(event.type === "colour-profile" ? { colourProfile: colourProfileOf(details) } : {}),
+    ...(event.type === "area-switch"
+      ? { areaSwitch: AuditAreaSwitch.safeParse(details).data ?? null }
+      : {}),
     ...(event.type === "picture" ? { picture: pictureOf(details) } : {}),
     ...(event.type === "knowledge-source" ? { knowledgeSource: knowledgeSourceOf(details) } : {}),
     ...(event.type === "document-confirmation"

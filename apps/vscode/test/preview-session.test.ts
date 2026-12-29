@@ -375,3 +375,35 @@ describe("the preview session", () => {
     expect(published.length).toBe(states);
   });
 });
+
+test("a server that stops while it is asked about the cursor does not come back, one of another checkout does", async () => {
+  /** A server that says what stands at the cursor only when the test lets it. */
+  const slow = (key: string) => {
+    let release = () => {};
+    const answer = new Promise<string>((resolve) => {
+      release = () => resolve(key);
+    });
+    const view = vi.fn(async () => viewOf(key));
+    return { source: { declarationAt: () => answer, view }, view, release };
+  };
+  const { preview } = session();
+  const stopped = slow("element:erp");
+  const moving = preview.cursorMoved(stopped.source, at(1), "a.c4v");
+  preview.forget(stopped.source);
+  stopped.release();
+  await moving;
+  expect(stopped.view).not.toHaveBeenCalled();
+  expect(preview.state).toEqual({ pinned: false, cursorFile: "a.c4v" });
+
+  // The cursor is in another checkout by the time the first one stops.
+  const first = slow("element:erp");
+  const second = slow("element:crm");
+  const before = preview.cursorMoved(first.source, at(1), "a.c4v");
+  const now = preview.cursorMoved(second.source, at(1), "b.c4v");
+  preview.forget(first.source);
+  first.release();
+  second.release();
+  await Promise.all([before, now]);
+  expect(first.view).not.toHaveBeenCalled();
+  expect(preview.state.view?.target.key).toBe("element:crm");
+});

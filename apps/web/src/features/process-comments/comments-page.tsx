@@ -9,6 +9,7 @@
  * (`TableExportMenu`: CSV with `tableCsv`'s formula guard, or `.xlsx`). Comments belong to
  * `main`: on another ref the page reads `main` all the same and says so.
  */
+
 import {
   PROCESS_COMMENT_KINDS,
   PROCESS_COMMENT_STATES,
@@ -40,6 +41,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { ArchitectureTabs } from "../catalog/architecture-tabs";
 import { TableExportMenu } from "../export/export-menu";
 import { CELL, FIRST, HEAD, LAST, labelTexts, MIDDLE } from "../kpis/kpi-table";
@@ -55,6 +57,8 @@ import { COMMENTS_REF, processCommentsQuery, useCommentWrites } from "./comments
 import { type CommentsSearch, commentsFilter, commentsSearch } from "./comments-search";
 
 /** Whether the session may see the overview: Experts and admins. */
+const STAGES_AT = PROCESS_COMMENT_COLUMNS.indexOf("stages");
+
 export function seesCommentOverview(role: string | null | undefined): boolean {
   return role === "expert" || role === "admin";
 }
@@ -69,7 +73,12 @@ export function CommentsPage(props: {
   const headingId = useId();
   const session = useSession().data;
   const allowed = seesCommentOverview(session?.role);
-  const { currentRef, search, onSearchChange } = props;
+  const { currentRef, onSearchChange } = props;
+  const hasStreams = useAreas(COMMENTS_REF).isOn("valueStreams");
+  // Without its field nobody could undo what an old link filters.
+  const search = hasStreams
+    ? props.search
+    : { ...props.search, valueStream: undefined, stage: undefined };
   const compiled = useCompiled(COMMENTS_REF);
   const comments = useQuery({ ...processCommentsQuery(), enabled: allowed });
   const model = compiled.data?.model;
@@ -132,7 +141,12 @@ export function CommentsPage(props: {
               rows={
                 overview === undefined
                   ? undefined
-                  : labelTexts(pt, processCommentLabels(overview, shown))
+                  : labelTexts(
+                      pt,
+                      processCommentLabels(overview, shown).map((cells) =>
+                        cells.filter((_, at) => hasStreams || at !== STAGES_AT),
+                      ),
+                    )
               }
               disabled={shown.length === 0}
             />
@@ -205,6 +219,7 @@ function CommentTable(props: {
   readonly comments: readonly ProcessComment[];
 }) {
   const { t } = useTranslation();
+  const hasStreams = useAreas(COMMENTS_REF).isOn("valueStreams");
   const pt = usePlainT();
   const byId = useMemo(
     () => new Map(props.comments.map((comment) => [comment.id, comment])),
@@ -221,11 +236,13 @@ function CommentTable(props: {
       >
         <thead>
           <tr className="border-border border-b">
-            {PROCESS_COMMENT_COLUMNS.map((column, index) => (
-              <th key={column} scope="col" className={`${HEAD} ${index === 0 ? FIRST : MIDDLE}`}>
-                {t(`views.table.processComments.column.${column}`)}
-              </th>
-            ))}
+            {PROCESS_COMMENT_COLUMNS.filter((column) => hasStreams || column !== "stages").map(
+              (column, index) => (
+                <th key={column} scope="col" className={`${HEAD} ${index === 0 ? FIRST : MIDDLE}`}>
+                  {t(`views.table.processComments.column.${column}`)}
+                </th>
+              ),
+            )}
             <th scope="col" className={`${HEAD} ${LAST}`}>
               <span className="sr-only">{t("explore.comments.page.open")}</span>
             </th>
@@ -264,9 +281,11 @@ function CommentTable(props: {
                 <td className={`${CELL} ${MIDDLE}`}>
                   {row.department === undefined ? "" : nameOf(props.model, row.department)}
                 </td>
-                <td className={`${CELL} ${MIDDLE}`}>
-                  {row.stages.map((stage) => label(stage)).join(", ")}
-                </td>
+                {hasStreams && (
+                  <td className={`${CELL} ${MIDDLE}`}>
+                    {row.stages.map((stage) => label(stage)).join(", ")}
+                  </td>
+                )}
                 <td className={`${CELL} ${MIDDLE}`}>
                   {"text" in change ? change.text : <Chip tone="warning">{pt(change.key)}</Chip>}
                 </td>
@@ -363,6 +382,7 @@ function CommentCounts(props: {
   readonly model: CompanyModel;
 }) {
   const { t } = useTranslation();
+  const hasStreams = useAreas(COMMENTS_REF).isOn("valueStreams");
   const counts = useMemo(() => processCommentCounts(props.rows), [props.rows]);
   const name = (key: ProcessKey | StageKey) =>
     props.model.elements[key] === undefined ? dslPath(key) : nameOf(props.model, key);
@@ -399,7 +419,7 @@ function CommentCounts(props: {
   return (
     <div className="flex flex-wrap gap-4">
       {list(t("explore.comments.page.byProcess"), counts.processes, "process")}
-      {list(t("explore.comments.page.byStage"), counts.stages, "stage")}
+      {hasStreams && list(t("explore.comments.page.byStage"), counts.stages, "stage")}
     </div>
   );
 }
@@ -413,6 +433,7 @@ function CommentFilters(props: {
   readonly onReset: () => void;
 }) {
   const { t } = useTranslation();
+  const hasStreams = useAreas(COMMENTS_REF).isOn("valueStreams");
   const { overview, model, search, collator, onChange } = props;
   const fromId = useId();
   const toId = useId();
@@ -502,24 +523,28 @@ function CommentFilters(props: {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-border border-b px-4 py-3">
       <FilterMenu active={active} onReset={props.onReset}>
-        <FilterSelect<ValueStreamKey>
-          stacked
-          label={t("explore.comments.page.filter.valueStream.label")}
-          value={search.valueStream}
-          allLabel={t("explore.comments.page.filter.valueStream.all")}
-          options={options.valueStreams}
-          parse={keyParse<ValueStreamKey>("valueStream")}
-          onChange={(valueStream) => onChange({ valueStream })}
-        />
-        <FilterSelect<StageKey>
-          stacked
-          label={t("explore.comments.page.filter.stage.label")}
-          value={search.stage}
-          allLabel={t("explore.comments.page.filter.stage.all")}
-          options={options.stages}
-          parse={keyParse<StageKey>("stage")}
-          onChange={(stage) => onChange({ stage })}
-        />
+        {hasStreams && (
+          <>
+            <FilterSelect<ValueStreamKey>
+              stacked
+              label={t("explore.comments.page.filter.valueStream.label")}
+              value={search.valueStream}
+              allLabel={t("explore.comments.page.filter.valueStream.all")}
+              options={options.valueStreams}
+              parse={keyParse<ValueStreamKey>("valueStream")}
+              onChange={(valueStream) => onChange({ valueStream })}
+            />
+            <FilterSelect<StageKey>
+              stacked
+              label={t("explore.comments.page.filter.stage.label")}
+              value={search.stage}
+              allLabel={t("explore.comments.page.filter.stage.all")}
+              options={options.stages}
+              parse={keyParse<StageKey>("stage")}
+              onChange={(stage) => onChange({ stage })}
+            />
+          </>
+        )}
         <FilterSelect<OrgKey>
           stacked
           label={t("explore.filters.department.label")}

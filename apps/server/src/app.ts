@@ -39,6 +39,7 @@ import {
   ValueStreamReportScheduler,
 } from "./ai/value-stream-report-schedule.ts";
 import { registerAnonymousRoutes } from "./anonymous-routes.ts";
+import { readAreasOff } from "./areas/areas.ts";
 import { AUDIT_PRUNE_INTERVAL_MS, scheduleAuditPrune } from "./audit/prune.ts";
 import { databaseAudit, hasRefUpdate, pruneAuditEvents } from "./audit/store.ts";
 import { type GrantSource, livePrincipalOf, registerAccessControl } from "./auth/access.ts";
@@ -136,6 +137,7 @@ import {
 } from "./reader-reports/service.ts";
 import { registerAiSettingsRoutes } from "./routes/ai-settings.ts";
 import { registerApiTokenRoutes } from "./routes/api-tokens.ts";
+import { registerAreaRoutes } from "./routes/areas.ts";
 import { registerAuditRoutes } from "./routes/audit.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
 import { registerBrandingRoutes } from "./routes/branding.ts";
@@ -904,6 +906,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     reports: readerReports,
     texts,
     knowledge: knowledgeAnchors,
+    showsKnowledge: async () => !(await readAreasOff(db)).includes("knowledge"),
     updates: () => sourcesToUpdate(db, deps.now?.() ?? new Date()),
     log: app.log,
   });
@@ -1395,6 +1398,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         aiUses: aiUses(settings, keyConfigured),
       };
     },
+    areasOff: () => readAreasOff(db),
     gitHttp: config.gitHttp,
     mcpOAuth: config.mcpOAuth,
     mail: mail.enabled,
@@ -1426,6 +1430,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   registerApiTokenRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerPreferenceRoutes(app, { db });
+  registerAreaRoutes(app, { db, models, recordAudit });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });

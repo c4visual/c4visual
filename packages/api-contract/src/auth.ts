@@ -143,6 +143,11 @@ export const Session = z.object({
    * no.
    */
   localAccount: z.boolean().optional(),
+  /**
+   * The areas an admin switched off for everybody (ADR-0055): the app hides them. Presentation, never a permission. Absent: none, as from an older
+   * server. Texts and not {@link Area}, so that a page which is still open after an upgrade reads the answer of a server with one more area.
+   */
+  areasOff: z.array(z.string()).optional(),
 });
 
 export type Session = z.infer<typeof Session>;

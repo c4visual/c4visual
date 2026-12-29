@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AI_CONNECTION_OUTCOMES } from "./ai-settings";
+import { Area } from "./areas";
 import { Origin } from "./changes";
 import { ColourProfileAction, ColourProfileId } from "./colour-profiles";
 import { InterviewBriefingAction, InterviewBriefingVersionNumber } from "./interview-briefing";
@@ -93,6 +94,7 @@ export const AUDIT_EVENT_TYPES = [
   "reader-report-help",
   "document-draft",
   "knowledge-source",
+  "area-switch",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -109,7 +111,8 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
  * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049);
  * `documents` = `document-confirmation` (#571); `reader-reports` = `reader-report-delete` and
- * `reader-report-help` (ADR-0052); `knowledge` = `knowledge-source` (ADR-0053).
+ * `reader-report-help` (ADR-0052); `knowledge` = `knowledge-source` (ADR-0053); `areas` = `area-switch`
+ * (ADR-0055).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -130,6 +133,7 @@ export const AUDIT_KINDS = [
   "documents",
   "reader-reports",
   "knowledge",
+  "areas",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -465,6 +469,11 @@ export const AuditColourProfile = z.object({
 
 export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
 
+/** Which area an `area-switch` event switched on or off (ADR-0055). */
+export const AuditAreaSwitch = z.object({ area: Area, on: z.boolean() });
+
+export type AuditAreaSwitch = z.infer<typeof AuditAreaSwitch>;
+
 /**
  * What a `process-review-status` event changed (#402, ADR-0046): the process (its key, never its
  * name), the status before and after (`null` „ohne Status“), the actor's role then, and the ref
@@ -527,7 +536,7 @@ export type AuditReaderReport = z.infer<typeof AuditReaderReport>;
  * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
  * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`, `picture` events
  * `picture`, `document-confirmation` events `ref`, `new` (the head) and `documentConfirmation`,
- * `reader-report-delete` events `readerReport`.
+ * `reader-report-delete` events `readerReport`, `area-switch` events `areaSwitch`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -567,6 +576,8 @@ export const AuditEntry = z.object({
   account: AuditLocalAccount.nullable().optional(),
   /** Set on a `colour-profile` event only (ADR-0039); left out on every other event. */
   colourProfile: AuditColourProfile.nullable().optional(),
+  /** Set on an `area-switch` event only (ADR-0055); left out on every other event. */
+  areaSwitch: AuditAreaSwitch.nullable().optional(),
   /** Set on an `interview-briefing-change` event only; left out on every other event. */
   briefing: AuditBriefing.nullable().optional(),
   /** Set on an `interview-pending` event only; left out on every other event. */

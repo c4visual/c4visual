@@ -55,6 +55,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useState } 
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { useColourProfile } from "../../preferences/colour-profile";
@@ -118,6 +119,7 @@ export function ProcessMapSection(props: {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const session = useSession().data;
+  const areas = useAreas(props.currentRef);
   const navigate = useNavigate();
   const { compiled, currentRef, search, onSearch } = props;
   const model = compiled.model;
@@ -159,7 +161,11 @@ export function ProcessMapSection(props: {
   );
   // Open comments per process on the cards (ADR-0044): KeyUser and Expert modes, on `main`.
   const showsComments =
-    !management && currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
+    areas.isOn("processComments") &&
+    !management &&
+    currentRef === COMMENTS_REF &&
+    session !== undefined &&
+    session.role !== null;
   const commentCounts = useQuery({ ...processCommentCountsQuery, enabled: showsComments });
   const [colorBy, setColorBy] = useState<ProcessMapColorBy>(initialColorBy);
   const chooseColorBy = (value: ProcessMapColorBy) => {
