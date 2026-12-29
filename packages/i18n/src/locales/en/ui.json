@@ -9713,6 +9713,7 @@
     "palette": {
       "account": "Account",
       "administration": "Administration",
+      "aiSettingsHint": "Switch the uses of AI on and off, what it costs",
       "allApiTokens": "All API tokens",
       "allApiTokensHint": "See and revoke every user’s tokens",
       "apiTokens": "Manage API tokens",
@@ -9721,6 +9722,7 @@
       "auditHint": "Who changed what, through which channel",
       "close": "{{key}} – Close command palette",
       "closeHint": "Esc",
+      "coloursHint": "The colour profiles of “Colour by”",
       "description": "Find elements, open views, switch view mode, theme and language",
       "diagnosticAliases": {
         "medienbrueche": {
@@ -9771,10 +9773,12 @@
       },
       "elements": "Elements",
       "empty": "No results",
+      "knowledgeHint": "Whether the second container is connected, its jobs",
       "localAccounts": "Local accounts",
       "localAccountsHint": "Create and manage accounts for people without a company login",
       "mail": "Email",
       "mailHint": "Whether notifications are sent, test email",
+      "mirrorHint": "Whether the repository is mirrored to your git host",
       "moreElements": "More elements",
       "notifications": "Notifications",
       "notificationsHint": "Which emails C4visual sends",
@@ -9782,6 +9786,7 @@
       "passwordHint": "The password of your local account",
       "people": "People",
       "peopleHint": "See one person’s access and take it away",
+      "picturesHint": "Delete a picture for good, how full the store is",
       "placeholder": "Search: element, view, action …",
       "results": "Results",
       "roleAssignments": "Direct roles",

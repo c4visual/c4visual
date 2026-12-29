@@ -72,7 +72,8 @@ mode (`navEntriesFor`: the Editor in Expert mode). An entry is active while a ma
 starts with its `section`; a document's page belongs to „Anleitungen“ (`isActiveEntry`). The two tables of Architektur (`ARCHITECTURE_TABLES`: "Schnittstellen",
 "Prozesse × Systeme") are tabs of that page, so the sidebar has no entry for them; the
 palette lists them after the Architektur entry ("Katalog"), with the table icon, each in its
-`audiences` and, with `roles`, only for those roles („Kommentare“: Experts and admins, #425). From 780px the
+`audiences` and, with `roles`, only for those roles („Kommentare“: Experts and admins, #425). The pages of the Administration are one list, `ADMIN_PAGES`: its tabs and the palette's group „Administration“ both read it, and
+`test/admin-pages.test.ts` holds that every route below `/admin/` is in it. From 780px the
 sidebar is wide or the 64px icon rail of the Editor designs (names as `aria-label` and tooltip) as
 the user set it, on every page alike (following the Editor designs' rail):
 one setting per browser, `c4v.navigation` (`collapsed` / `expanded`, default expanded,
