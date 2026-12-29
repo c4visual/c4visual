@@ -16,6 +16,7 @@ import {
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
 import { and, asc, desc, eq, isNull, lte, or } from "drizzle-orm";
+import { readAreasOff } from "../areas/areas.ts";
 import type { Database } from "../db/client.ts";
 import { valueStreamReportSchedules, valueStreamReports } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
@@ -205,7 +206,8 @@ export class ValueStreamReportScheduler {
   /**
    * One check of every due schedule, one after another; answers how many it checked. A schedule
    * another process holds is left alone. Never rejects for one schedule's failure: it is logged
-   * and the lease released.
+   * and the lease released. While value streams are switched off (ADR-0055) the schedules rest: a report costs money and nobody sees it. They stay as
+   * they are, and what came due meanwhile is checked once when the area is on again.
    */
   async runDue(): Promise<number> {
     const now = this.now();
@@ -217,6 +219,8 @@ export class ValueStreamReportScheduler {
     for (const row of rows) {
       if (this.options.signal?.aborted) break;
       if (dueFrom(row) > now) continue;
+      // Asked before each one: a report takes minutes.
+      if ((await readAreasOff(this.options.db)).includes("valueStreams")) break;
       if (await this.runOne(row.valueStream)) checked += 1;
     }
     return checked;

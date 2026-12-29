@@ -589,6 +589,13 @@
       "when": 1798533128921,
       "tag": "0083_areas_off",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798534953383,
+      "tag": "0084_area_switch_audit",
+      "breakpoints": true
     }
   ]
 }

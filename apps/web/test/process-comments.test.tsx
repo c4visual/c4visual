@@ -7,8 +7,9 @@
 import type { ProcessComment } from "@c4visual/api-contract";
 import type { BpmnViewHandle, BpmnViewProps } from "@c4visual/diagram-ui";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { sessionQuery } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
@@ -928,5 +929,87 @@ describe("the overview „Kommentare“", () => {
       await screen.findByText("Die Auswertung der Kommentare ist für Experten und Admins."),
     ).toBeTruthy();
     expect(document.querySelectorAll("[data-comment-row]")).toHaveLength(0);
+  });
+});
+
+describe("comments switched off (ADR-0055)", () => {
+  const open = async (
+    url: string,
+    areasOff: string[],
+    role: "expert" | "viewer" = "expert",
+    audience: "expert" | "keyuser" = "expert",
+  ) => {
+    const { routes, writes } = commentRoutes();
+    const app = await renderApp({
+      ...{ url, routes, workspace: await workspace(), preferences: { audience } },
+      session: session({ role, areasOff }),
+    });
+    if (/\/process/.test(url)) await viewsSettled(app.queryClient);
+    await queriesSettled(app.queryClient);
+    const asked = () =>
+      app.fetchMock.mock.calls.filter(([to]) => String(to).includes("/process-comments"));
+    return { ...app, asked, writes };
+  };
+  const OFF = ["processComments"];
+
+  test("the process, its diagram and the map show none and ask for none", async () => {
+    const on = await open("/r/main/process/o2c", []);
+    await waitFor(() => expect(bpmn.props?.tasks?.Task_Angebot?.comments).toBe(1));
+    expect(on.asked().length).toBeGreaterThan(0);
+    cleanup();
+    for (const url of ["/r/main/process/o2c", "/r/main/process", "/r/main/e"]) {
+      const { asked } = await open(url, OFF);
+      expect(asked(), url).toEqual([]);
+      expect(document.querySelector("main")?.textContent, url).not.toContain("Kommentar");
+      cleanup();
+    }
+    expect(bpmn.props?.tasks?.Task_Angebot?.comments).toBeUndefined();
+  });
+
+  test("a comment being written stays when an admin switches them off meanwhile", async () => {
+    railOpened();
+    const { user, queryClient, writes } = await open("/r/main/process/o2c", []);
+    const field = await screen.findByRole("textbox", { name: /Kommentar/ });
+    await user.type(field, "Halb");
+    await act(async () => {
+      queryClient.setQueryData(sessionQuery.queryKey, session({ role: "expert", areasOff: OFF }));
+    });
+    expect((screen.getByRole("textbox", { name: /Kommentar/ }) as HTMLTextAreaElement).value).toBe(
+      "Halb",
+    );
+    await user.click(screen.getByRole("button", { name: "Kommentieren" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+  });
+
+  test("without value streams the overview has neither their filters, their column nor their count", async () => {
+    const texts = () => document.querySelector("main")?.textContent ?? "";
+    await open("/r/main/e/comments", []);
+    await waitFor(() => expect(document.querySelectorAll("[data-comment-row]")).toHaveLength(4));
+    expect(texts()).toContain("Je Abschnitt");
+    cleanup();
+    const { user } = await open("/r/main/e/comments?valueStream=valueStream%3Agibt_es_nicht", [
+      "valueStreams",
+    ]);
+    // The old link's filter would show nothing, and nobody could undo it.
+    await waitFor(() => expect(document.querySelectorAll("[data-comment-row]")).toHaveLength(4));
+    expect(texts()).not.toMatch(/Abschnitt|Wertstrom/);
+    // The file has what the table shows.
+    const files: Blob[] = [];
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: (file: Blob) => `blob:${files.push(file)}`,
+        revokeObjectURL: () => {},
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /CSV/ }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    const [head = ""] = (await (files[0] as Blob).text()).split("\n");
+    expect(head).toContain("Abteilung");
+    expect(head).not.toContain("Abschnitt");
+    await user.click(screen.getByRole("button", { name: /^Filter/ }));
+    expect(screen.queryByRole("combobox", { name: /Wertstrom|Abschnitt/ })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Abteilung" })).toBeTruthy();
   });
 });

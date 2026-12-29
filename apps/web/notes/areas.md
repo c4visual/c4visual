@@ -16,6 +16,6 @@ every mode. It is no permission,** deletes nothing, and the API, git, MCP, the e
   (`element/shown-facts.ts`, which also leaves out a fact that names nothing else). A new list of elements uses one of them.
 - **Where somebody writes on a page of another area** (the forms of „Mein Bereich“, the dialogs of „Wissen“) `useAreasOnArrival` (`lib/areas-on-arrival.ts`) keeps what was there when they came.
 - **„Wissen“ on the page of a system is shared:** the company's own documents and the search in them stay, only what others wrote is the area. „Zu erledigen“ is filtered on the server (`waiting/service.ts`).
-- **An area stands on the page „Funktionen“ only once all of it can be hidden.** Until then nothing switches it off.
+- **An area stands on the page „Funktionen“ only once all of it can be hidden** (`SWITCHABLE_AREAS`, api-contract; `features/admin/areas-page.tsx`). Its texts: `areas.names`, `admin.areas`.
 
 Tests: `areas.test.tsx` (menu, palette, search, old links, an open page); `areas-elsewhere.test.tsx` (KPIs and capabilities on pages of others); knowledge in `knowledge-section.test.tsx`, `knowledge-search.test.tsx` and `apps/server/test/knowledge-updates.test.ts`.

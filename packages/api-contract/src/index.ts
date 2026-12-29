@@ -44,7 +44,17 @@ export {
   CreatedApiToken,
   ResourceId,
 } from "./api-tokens";
-export { AREAS, Area } from "./areas";
+export {
+  AREA_COUNTS,
+  AREAS,
+  Area,
+  AreaCount,
+  AreaParams,
+  AreaState,
+  AreasResponse,
+  SWITCHABLE_AREAS,
+  SwitchAreaRequest,
+} from "./areas";
 export { AUDIENCES, Audience } from "./audience";
 export {
   AUDIT_EVENT_TYPES,
@@ -58,6 +68,7 @@ export {
   AUDIT_TRANSPORTS,
   AuditAiCheck,
   AuditApiToken,
+  AuditAreaSwitch,
   AuditBriefing,
   AuditColourProfile,
   AuditComment,
