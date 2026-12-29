@@ -1,4 +1,5 @@
 import { KNOWLEDGE_BATCH_LIMITS, type WordLostKind } from "@c4visual/api-contract";
+import { countMargins } from "../document/margins";
 import type { OfficePackage } from "../document/office";
 import {
   count,
@@ -18,7 +19,7 @@ import { readWordBlocks } from "./read";
 
 // A Word file as pages of a source (#661), one for each chapter; `read.ts` reads one as a document of a department.
 
-/** What a page calls what is missing. The rest nobody misses here: page headers, comments, a table of contents. */
+/** What a page calls what is missing. The rest nobody misses here: comments, a table of contents. */
 const LOST: Readonly<Partial<Record<WordLostKind, LostCode>>> = {
   picture_type: "picture-type",
   picture_broken: "picture-unreadable",
@@ -51,7 +52,7 @@ const TEXT_BYTES = 64 * 1024 * 1024;
 /** Hands out the chapters of a Word file and answers how many there are. */
 export async function readChapters(file: OfficePackage, options: DocumentOptions): Promise<number> {
   const all = new Pictures(options);
-  const { blocks, pictures, lost } = blocksOf(file, options);
+  const { blocks, pictures, lost, marginTexts } = blocksOf(file, options);
   const chapters = chaptersOf(blocks);
   if (chapters.length === 0) throw new DocumentRefused("empty");
   if (chapters.length > options.pages) throw new DocumentRefused("too-many-pages");
@@ -62,6 +63,7 @@ export async function readChapters(file: OfficePackage, options: DocumentOptions
     if (code !== undefined && (all.areWanted || !code.startsWith("picture-")))
       count(missing, code, by);
   }
+  for (const text of marginTexts) countMargins(missing, [text]);
   if (Object.keys(missing).length > 0) await options.about(missing);
   const parts = new Map(pictures.map(({ address, part }) => [address, part]));
   for (const [index, { title, blocks: own }] of chapters.entries()) {

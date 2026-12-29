@@ -208,9 +208,6 @@ interface Skip {
   end?: (hadText: boolean) => void;
 }
 
-/** The address alone, for the slides, which do not say what was taken out of it. */
-export const linkAddress = (address: string): string | undefined => linkTarget(address)?.address;
-
 /** The start of a path; "/SCWM/MON" is a transaction, and "A: Maske" a sentence. */
 const PATH_START =
   /^(?:[a-z]:[\\/]|\\\\|~?\/(?:users|home|volumes|private|mnt|media|tmp|var)\/|[a-z][\w+.-]*:\/\/)/i;

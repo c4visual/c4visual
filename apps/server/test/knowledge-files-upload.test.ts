@@ -287,6 +287,30 @@ test("a scan is not called read, and its pictures go with it", async () => {
   expect((await kept()).rows[0]).toEqual({ n: 0 });
 });
 
+test("headers and footers are said of the file, and on a page only when a mark stood there", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [
+    page(1, { lost: [{ code: "header-footer", count: 1 }] }),
+    page(2, { lost: [{ code: "header-marked", count: 1 }] }),
+    page(3, { lost: [{ code: "header-footer", count: 1 }] }),
+  ]);
+  expect((await w.named("a.pdf")).lost).toEqual([
+    { code: "header-footer", count: 2 },
+    { code: "header-marked", count: 1 },
+  ]);
+  await w.use(w.id);
+  const [top] = await w.tree();
+  const pages = await w.tree(`?parent=${top?.key}`);
+  const lostOf = async (key: string) =>
+    (await w.call(w.viewer, "GET", `${w.id}/pages/${key}`)).json.lost;
+  expect(await Promise.all(pages.map(({ key }) => lostOf(key)))).toEqual([
+    [],
+    [{ code: "header-marked", count: 1 }],
+    [],
+  ]);
+});
+
 test("a limit of the install ends the file and not the others", async () => {
   const w = await world({ pages: 4 });
   await w.open([w.file("a.pdf"), w.file("b.pdf")]);

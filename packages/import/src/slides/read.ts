@@ -1,4 +1,5 @@
 import { KNOWLEDGE_BATCH_LIMITS } from "@c4visual/api-contract";
+import { countMargins } from "../document/margins";
 import type { OfficePackage } from "../document/office";
 import {
   count,
@@ -10,16 +11,17 @@ import {
   titleOf,
 } from "../document/page";
 import { DocumentRefused } from "../document/refused";
+import { type LinkTarget, linkTarget } from "../link-target";
 import type { Block, Paragraph } from "../word/blocks";
-import { linkAddress } from "../word/body";
 import { writeMarkdown } from "../word/markdown";
 import { Covers, type Drawn } from "./covers";
 import { type Place, plainLevelsOf, readShapes, readShow, type Shape } from "./shapes";
 
 // A presentation as pages of a source (#661), one for each slide.
 
-/** Places of every slide that say nothing of it. */
+/** Places of every slide that say nothing of it: its number, the day, header and footer. */
 const MARGINS: ReadonlySet<string> = new Set(["sldNum", "ftr", "dt", "hdr"]);
+const TEXT_MARGINS: ReadonlySet<string> = new Set(["ftr", "hdr"]);
 const TITLES: ReadonlySet<string> = new Set(["title", "ctrTitle"]);
 /** What the notes of the speaker stand below: the file does not say in which language it speaks. */
 const NOTES = "Notizen / Notes";
@@ -46,6 +48,8 @@ export async function readSlides(file: OfficePackage, options: DocumentOptions):
   return slides.length;
 }
 
+type Relationships = ReturnType<OfficePackage["relationships"]>;
+
 interface Show {
   readonly file: OfficePackage;
   readonly size: readonly [number, number];
@@ -61,12 +65,9 @@ async function slideOf(
   number: number,
 ): Promise<DocumentPage> {
   const relationships = file.relationships(part);
-  const link = (id: string) => {
-    const found = relationships.get(id);
-    return found?.external === true ? linkAddress(found.target) : undefined;
-  };
+  const link = linksOf(relationships);
   const layout = layouts.of(relationships);
-  const { shapes, hidden, moving } = readShapes(xml, part, {
+  const { shapes, hidden, moving, showsLayout } = readShapes(xml, part, {
     ...{ link, plainLevels: layout.plainLevels },
   });
   const lost: LostCounts = {};
@@ -78,6 +79,12 @@ async function slideOf(
     moving,
   );
   const above = new Map(drawn.map((shape, at) => [shape, over[at]]));
+  countMargins(lost, [
+    ...drawn
+      .filter(({ role }) => TEXT_MARGINS.has(role ?? ""))
+      .map(({ blocks }) => allTextOf(blocks)),
+    ...(showsLayout ? layout.texts : []),
+  ]);
   const placed = shapes
     .filter(({ role }) => !MARGINS.has(role ?? ""))
     .map((shape) => ({ shape, place: shape.place ?? layout.shapeOf(shape)?.place }));
@@ -161,6 +168,30 @@ const textOf = (blocks: readonly Block[]): string =>
     .map((one) => (one.kind === "text" ? one.text : " "))
     .join("");
 
+/** Where the links of a part lead. */
+function linksOf(relationships: Relationships): (id: string) => LinkTarget | undefined {
+  const known = new Map<string, LinkTarget | undefined>();
+  return (id) => {
+    const found = relationships.get(id);
+    if (!known.has(id))
+      known.set(id, found?.external === true ? linkTarget(found.target) : undefined);
+    return known.get(id);
+  };
+}
+
+/** The same with what stands in tables. */
+const allTextOf = (blocks: readonly Block[]): string =>
+  blocks
+    .map((block) =>
+      block.kind === "table"
+        ? block.rows
+            .flat(2)
+            .map((cell) => textOf([cell]))
+            .join(" ")
+        : textOf([block]),
+    )
+    .join(" ");
+
 /** What the speaker wrote below the slide. */
 function notesOf(
   file: OfficePackage,
@@ -173,7 +204,7 @@ function notesOf(
   const xml = part === undefined ? undefined : file.text(part);
   if (part === undefined || xml === undefined) return [];
   const { shapes, moving } = readShapes(xml, part, {
-    ...{ link: () => undefined, plainLevels: ALL_LEVELS },
+    ...{ link: linksOf(file.relationships(part)), withoutLinks: true, plainLevels: ALL_LEVELS },
   });
   const seen = shapes.filter(({ isHidden }) => !isHidden);
   const over = new Covers().over(
@@ -249,6 +280,8 @@ function inOrder(shapes: readonly Placed[], depth = 0): readonly Placed[] {
 }
 
 interface Layout {
+  /** What stands on every slide with it, and in none of them. */
+  readonly texts: readonly string[];
   readonly plainLevels: ReadonlySet<number>;
   /** What the layout has where the shape stands. */
   shapeOf(shape: Shape): Shape | undefined;
@@ -274,6 +307,9 @@ class Layouts {
     }) as [Shape[], Shape[]];
     const xml = master === "" ? undefined : this.file.text(master);
     const layout: Layout = {
+      texts: [...own, ...above]
+        .filter(({ role, isHidden }) => role === undefined && !isHidden)
+        .map(({ blocks }) => allTextOf(blocks)),
       plainLevels: xml === undefined ? new Set() : plainLevelsOf(xml, master),
       shapeOf({ role, index }) {
         if (role === undefined) return undefined;

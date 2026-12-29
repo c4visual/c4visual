@@ -495,6 +495,7 @@ test("the package exports exactly the documented runtime API", () => {
     "KNOWLEDGE_LEASE_HEADER",
     "KNOWLEDGE_LEVEL_SIZE",
     "KNOWLEDGE_LOST_CODES",
+    "KNOWLEDGE_LOST_OF_FILES",
     "KNOWLEDGE_MEANING_STATES",
     "KNOWLEDGE_OUTDATED_MONTHS",
     "KNOWLEDGE_PICTURE_LOSSES",

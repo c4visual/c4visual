@@ -34,23 +34,25 @@ export const asItIs: TakePicture<WordPicture> = (data) => ({
   data,
 });
 
-/** Whether a header or footer shows anything: Word names empty ones, too. */
-function hasContent(xml: string, part: string): boolean {
+/** What a header or footer shows: Word names empty ones, too. `undefined`: nothing. */
+function contentOf(xml: string, part: string): string | undefined {
   let found = false;
+  let text = "";
   let inText = false;
   parseWordXml(xml, part, {
     open(name) {
       inText = name === "w:t";
       if (name === "w:drawing" || name === "w:pict") found = true;
+      if (name === "w:p" || name === "w:tab" || name === "w:br") text += " ";
     },
     close() {
       inText = false;
     },
     text(value) {
-      if (inText && value.trim() !== "") found = true;
+      if (inText) text += value;
     },
   });
-  return found;
+  return found || text.trim() !== "" ? text : undefined;
 }
 
 /** An optional part of the file, by the end of its relationship's type. */
@@ -97,7 +99,13 @@ export function readWordBlocks<Picture extends { readonly address: string }>(
   limits: Pick<WordReadLimits, "maxPictureBytes" | "maxTextBytes">,
   take: TakePicture<Picture>,
   isForReading = false,
-): { readonly blocks: readonly Block[]; readonly pictures: Picture[]; readonly lost: WordLost[] } {
+): {
+  readonly blocks: readonly Block[];
+  readonly pictures: Picture[];
+  readonly lost: WordLost[];
+  /** What its headers and footers say, one text for each; empty for one that is only a picture. */
+  readonly marginTexts: readonly string[];
+} {
   const lost = new LostContent();
   const pictures = new Map<string, Picture>();
   /** By part: one picture often stands in many places. */
@@ -141,9 +149,11 @@ export function readWordBlocks<Picture extends { readonly address: string }>(
       return relationship === undefined || relationship.external ? [] : [relationship.target];
     }),
   );
-  for (const part of parts)
-    if (file.size(part) !== undefined && hasContent(file.text(part), part))
-      lost.add("header_footer");
+  const marginTexts = [...parts].flatMap((part) => {
+    const text = file.size(part) === undefined ? undefined : contentOf(file.text(part), part);
+    if (text !== undefined) lost.add("header_footer");
+    return text ?? [];
+  });
 
-  return { blocks, pictures: [...pictures.values()], lost: lost.list() };
+  return { blocks, pictures: [...pictures.values()], lost: lost.list(), marginTexts };
 }

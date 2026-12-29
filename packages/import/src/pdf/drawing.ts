@@ -1,4 +1,5 @@
 import { getResolvedPDFJS } from "unpdf";
+import { linkTarget, withoutSignIn } from "../link-target";
 import { type Bar, type Blend, CONTRAST, type Coat, Covers } from "./covers";
 import {
   type Coating,
@@ -104,6 +105,8 @@ interface Annotation {
   readonly annotationFlags?: number;
   /** Whether the file says what it looks like. */
   readonly hasAppearance?: boolean;
+  /** Where a link leads, as the file writes it. */
+  readonly unsafeUrl?: string;
 }
 
 /** They mark a place and cover nothing. */
@@ -241,6 +244,8 @@ const FILLED = 0.25;
 const BLOT = 0.4;
 /** An outline thinner than this part of a letter is hardly seen. */
 const THINNEST = 0.01;
+/** Links of one page whose text is looked through for a password. */
+const LINKS_MAX = 500;
 const CLIPS_MAX = 20;
 /** A gap that parts words, in parts of the letters' size. */
 const GAP = 0.12;
@@ -1167,8 +1172,19 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       fn === OPS.beginAnnotation ? [(list.argsArray[at] as readonly unknown[])[0]] : [],
     ),
   );
+  /** The places of the links with a password, by their addresses: one that goes on in the next line has two. */
+  const links = new Map<string, Box[]>();
   for (const annotation of await page.getAnnotations()) {
-    const { id, subtype = "", rect, annotationFlags = 0, hasAppearance } = annotation;
+    const { id, subtype = "", rect, annotationFlags = 0, hasAppearance, unsafeUrl } = annotation;
+    if (
+      subtype === "Link" &&
+      rect !== undefined &&
+      unsafeUrl?.includes("@") &&
+      links.size < LINKS_MAX
+    ) {
+      const place = boxAfter(matrix, Array.from(rect) as unknown as Box);
+      links.set(unsafeUrl, [...(links.get(unsafeUrl) ?? []), place]);
+    }
     if (rect === undefined || MARKS.has(subtype) || annotationFlags & HIDDEN) continue;
     if (drawn.has(id) && (hasAppearance === true || TEXT_MARKS.has(subtype))) continue;
     const box = both(boxAfter(matrix, Array.from(rect) as unknown as Box), [0, 0, width, height]);
@@ -1227,7 +1243,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   return {
     ...{ width, height, pictures, covered: ground.covered, rules, shapes },
     bars: covers.bars,
-    texts: joined(once(texts)),
+    texts: joined(withoutSignIns(once(texts), links)),
     doubtful: joined(once(doubtful)),
     ...{ unseen: joined(unseen), recognised: joined(recognised) },
   };
@@ -1297,6 +1313,43 @@ function shadowsOf(letters: readonly Letter[]): (word: readonly Letter[]) => num
     });
     return Math.max(0, ...beside);
   };
+}
+
+/** Takes the password out of the links that show their own address. */
+function withoutSignIns(
+  letters: readonly Letter[],
+  links: ReadonlyMap<string, readonly Box[]>,
+): readonly Letter[] {
+  let left = letters;
+  for (const [address, places] of links) {
+    const target = linkTarget(address);
+    if (target === undefined || target.signIns.length === 0) continue;
+    const own = left.flatMap((letter, at) => {
+      const [x, y] = letter.middle;
+      const isIn = places.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+      return isIn && letter.text.trim() !== "" ? [{ text: letter.text, at }] : [];
+    });
+    const kept = new Map(withoutSignIn(own, target).map(({ at, text }) => [at, text]));
+    if (kept.size === own.length) continue;
+    const isOwn = new Set(own.map(({ at }) => at));
+    const next: Letter[] = [];
+    let isGap = false;
+    for (const [at, letter] of left.entries()) {
+      const text = isOwn.has(at) ? kept.get(at) : letter.text;
+      if (text === undefined) {
+        isGap = true;
+        continue;
+      }
+      const before = next.at(-1);
+      // What stood between the two is gone, and no space belongs there.
+      if (isGap && before !== undefined && before.y === letter.y && before.x < letter.x)
+        next[next.length - 1] = { ...before, end: letter.x, to: letter.from };
+      isGap = false;
+      next.push({ ...letter, text });
+    }
+    left = next;
+  }
+  return left;
 }
 
 interface MaskOptions {

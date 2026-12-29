@@ -8,6 +8,7 @@ import {
   type DocumentPicture,
   isPossiblyOutdated,
   KNOWLEDGE_LEVEL_SIZE,
+  KNOWLEDGE_LOST_OF_FILES,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
   type KnowledgeBasisRequest,
@@ -515,7 +516,8 @@ export class KnowledgeSourceService {
       version: page.version,
       ...dated,
       outdated: isPossiblyOutdated(source.kind, dated, this.now(), source.outdatedMonths),
-      lost: [...page.lost],
+      // The list of files says the rest, where somebody decides on them.
+      lost: page.lost.filter(({ code }) => !KNOWLEDGE_LOST_OF_FILES.includes(code)),
       links: await this.linked(state.id, page.text),
       pictures: await this.shown(id, page.text, options.prepared),
     };

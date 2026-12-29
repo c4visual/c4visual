@@ -932,3 +932,33 @@ test("two tagged columns below one head stay two, and the page says that it is n
   ]);
   expect(page?.lost).toEqual({ "layout-doubtful": 1 });
 });
+
+test("a link that shows its own address shows it without the password", async () => {
+  const link = (address: string, ...boxes: readonly string[]) =>
+    boxes
+      .map(
+        (box) =>
+          `<< /Type /Annot /Subtype /Link /Rect [${box}] /A << /S /URI /URI (${address}) >> >>`,
+      )
+      .join(" ");
+  const page = async (draw: string, links: string) =>
+    (await read([{ draw, more: `/Annots [${links}]` }])).pages[0]?.text;
+  const secret = "https://erika:geheim@a.example/x";
+  const first = "10 95 190 110";
+  expect(await page(line(`Siehe ${secret} dort`, 10, 100, 8), link(secret, first))).toBe(
+    "Siehe https://a.example/x dort",
+  );
+  // It goes on in the next line, and the password with it.
+  const both = `${line("https://erika:ge", 10, 100, 8)}${line("heim@a.example/x", 10, 90, 8)}`;
+  const wrapped = await page(both, link(secret, first, "10 85 190 95"));
+  expect(wrapped).not.toMatch(/erika|geheim|heim@/);
+  expect(wrapped).toContain("a.example/x");
+  // Another text, a link without a password, one to somebody's mail, and an address that is no link.
+  for (const [text, links] of [
+    ["Zur Anleitung", link(secret, first)],
+    ["https://a.example/y", link("https://a.example/y", first)],
+    ["erika@a.example", link("mailto:erika@a.example", first)],
+    [secret, ""],
+  ] as const)
+    expect(await page(line(text, 10, 100, 8), links)).toBe(text);
+});
