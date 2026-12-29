@@ -1416,7 +1416,7 @@ function shownIn(word: readonly Letter[], sights: readonly Sight[]): "yes" | "no
   if (text.length < 3 || !isSharp || showsStrokes(seen, step, size)) return "yes";
   // Few strokes are what "F-7" and "iii" have, too. Only a word of other letters is sure to have more.
   return /^[("\u201e\u201a\u00bb]*\p{L}{4,}[.,;:!?)"\u201c\u2018\u00ab]*$/u.test(text) &&
-    text.replace(/[^\p{L}]|[IJLTfijlrt]/gu, "").length > 2
+    text.replace(/[^\p{L}]|[IJLTfijlrt]/gu, "").length > 3
     ? "no"
     : "perhaps";
 }
