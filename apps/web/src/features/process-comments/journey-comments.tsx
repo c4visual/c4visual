@@ -4,6 +4,7 @@
  * „Kommentar“ in the presentation bar. On another ref the page shows none: comments belong to
  * `main`'s processes.
  */
+
 import type { ProcessComment } from "@c4visual/api-contract";
 import type { BpmnTaskInfoMap } from "@c4visual/diagram-ui";
 import type { ProcessKey } from "@c4visual/model";
@@ -14,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useSession } from "../../lib/api";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { COMMENT_SELECT, CommentEntry, useCommentDraft } from "./comment-entry";
 import {
   COMMENTS_REF,
@@ -23,7 +25,7 @@ import {
 } from "./comments-data";
 
 export interface JourneyComments {
-  /** The page shows comments: `main`, and a session with a role. */
+  /** The page shows comments: `main`, a session with a role, and the area is on. */
   readonly shown: boolean;
   readonly mayWrite: boolean;
   readonly comments: readonly ProcessComment[] | undefined;
@@ -36,7 +38,10 @@ const NONE: Readonly<Record<string, number>> = Object.freeze(Object.create(null)
 
 export function useJourneyComments(currentRef: string, process: ProcessKey): JourneyComments {
   const session = useSession().data;
-  const shown = currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
+  // A comment somebody is writing stays while the area is switched off elsewhere (ADR-0055).
+  const isOn = useAreasOnArrival(currentRef).isOn("processComments");
+  const shown =
+    isOn && currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
   const query = useQuery({ ...processCommentsQuery(process), enabled: shown });
   const comments = shown ? query.data?.comments : undefined;
   const perStep = useMemo(

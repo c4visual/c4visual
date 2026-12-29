@@ -77,6 +77,7 @@ const KIND_LABELS = {
   documents: "admin.audit.kind.documents",
   "reader-reports": "admin.audit.kind.readerReports",
   knowledge: "admin.audit.kind.knowledge",
+  areas: "admin.audit.kind.areas",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -628,6 +629,9 @@ function whatValues(
     case "documentDrafted":
     case "readerReportDeleted":
       return { place: what.place };
+    case "areaSwitchedOn":
+    case "areaSwitchedOff":
+      return { area: t(`areas.names.${what.area}`) };
     case "colourProfileCreated":
     case "colourProfileUpdated":
     case "colourProfileDeleted":

@@ -167,7 +167,9 @@
   who hold the writer lease), `test/interview-agent-fixture.ts` and
   `test/interview-workflow-fixture.ts` (the owner who holds the lease; `useAgentState(work)` keeps what a
   file's tests go on from, such as a first answer or a merged proposal:
-  `test/interview-agent-documents.test.ts`). A case of two gated
+  `test/interview-agent-documents.test.ts`), and `test/mcp-knowledge-search.test.ts` (`useArrangedWorld` in
+  `test/knowledge-world.ts`: an install with knowledge sources, its repository copied and its compiled models
+  and search index kept in the tables). A case of two gated
   writes is two tests: the Expert's amendment and the merge in `test/interview-review.test.ts`,
   the write gate and the submit of in `test/interview-drafts.test.ts`.
 

@@ -137,6 +137,7 @@ import {
 } from "./reader-reports/service.ts";
 import { registerAiSettingsRoutes } from "./routes/ai-settings.ts";
 import { registerApiTokenRoutes } from "./routes/api-tokens.ts";
+import { registerAreaRoutes } from "./routes/areas.ts";
 import { registerAuditRoutes } from "./routes/audit.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
 import { registerBrandingRoutes } from "./routes/branding.ts";
@@ -1429,6 +1430,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   registerApiTokenRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerPreferenceRoutes(app, { db });
+  registerAreaRoutes(app, { db, models, recordAudit });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerKnowledgeUploadRoutes(app, { files: knowledgeFiles });

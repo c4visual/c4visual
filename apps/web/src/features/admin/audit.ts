@@ -4,6 +4,7 @@
  * what, through which origin, at which commit). Pure functions; no React.
  */
 import {
+  type Area,
   type AuditEntry,
   AuditKind,
   type AuditQuery,
@@ -278,6 +279,8 @@ export type AuditWhat =
         | "colourProfileDefault";
       readonly name: string;
     }
+  /** An admin switched an area off or on for everybody (ADR-0055). */
+  | { readonly key: "areaSwitchedOn" | "areaSwitchedOff"; readonly area: Area }
   /**
    * A process's review status set or removed (#402, ADR-0046): the process by its key (the page
    * names it from `main`), the status before and after (`null` „ohne Status“), and how it came.
@@ -553,6 +556,13 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
       return entry.picture == null
         ? { key: "unknown" }
         : { key: PICTURE_WHAT[entry.picture.action], hash: shortHash(entry.picture.hash) };
+    case "area-switch":
+      return entry.areaSwitch == null
+        ? { key: "unknown" }
+        : {
+            key: entry.areaSwitch.on ? "areaSwitchedOn" : "areaSwitchedOff",
+            area: entry.areaSwitch.area,
+          };
     case "colour-profile":
       return entry.colourProfile == null
         ? { key: "unknown" }

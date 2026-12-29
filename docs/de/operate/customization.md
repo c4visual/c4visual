@@ -19,8 +19,8 @@ Drei Arten von Einstellungen, drei Orte:
   Zeilen unter `Invalid configuration:`). Die Zeilen danach sagen, wo Sie es beheben: `.env` für
   Compose, `apps/server/.env` für die lokale Entwicklung und diese Seite für einen Wert
   `C4V_BRAND_*`.
-- **Die App**, für das, was ein Admin dort vergibt (Rollen-Zuordnungen, direkte Rollen und die
-  Farbprofile), und für das, was jede Person für sich selbst wählt (Ansichtsmodus, Sprache,
+- **Die App**, für das, was ein Admin dort vergibt (Rollen-Zuordnungen, direkte Rollen, die
+  eingeschalteten Bereiche und die Farbprofile), und für das, was jede Person für sich selbst wählt (Ansichtsmodus, Sprache,
   Farbschema, Farbprofil).
 - **Der Arbeitsbereich**, im Unternehmens-Repository: `c4visual.json` enthält die Sprache des
   Arbeitsbereichs (`defaultLocale`), seine Währung, den Beginn des Geschäftsjahrs und wer bei fehlenden
@@ -33,6 +33,7 @@ Drei Arten von Einstellungen, drei Orte:
 |---|---|---|---|
 | Rollen und Abteilungsbereich | Die App: Administration, aus IdP-Gruppen | Keine Rolle, kein Zugriff | [Rollen und Abteilungsbereich](#rollen-und-abteilungsbereich) |
 | Ansichtsmodus | Jede Person, in der oberen Leiste | Aus der Rolle | [Ansichtsmodi](#ansichtsmodi) |
+| Funktionen ein oder aus | Die App: Administration → „Funktionen“ | Alles ist an | [Funktionen ein oder aus](#funktionen-ein-oder-aus) |
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
@@ -73,7 +74,7 @@ vollständigen Leitfaden; kurz gefasst:
   kommentiert und meldet Fehler ohne Namen, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor, setzt den
   Status ihrer Prozesse und gibt ihre Dokumente direkt frei, `expert` ändert das ganze Modell, prüft Vorschläge und pflegt die Wissensquellen, `admin`
   führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile,
-  Warnungen bei fehlenden Arbeitsanweisungen, Bilder, Hilfe für Leser, der Wissens-Container).
+  Warnungen bei fehlenden Arbeitsanweisungen, Bilder, Hilfe für Leser, welche Bereiche an sind, der Wissens-Container).
   Die höchste Rolle, die eine Person hat, gilt.
 - **Der Abteilungsbereich** gilt nur für Key-User: Ein Key-User schlägt Änderungen an den Dateien
   seiner Abteilungen vor (`departments/<id>/`, wobei `<id>` die ID der Abteilung ist), per
@@ -109,6 +110,34 @@ sie für die Leserinnen und Leser.
   ihr Modus ist. Bis sie einen wählt, gilt der Modus der Rolle.
 - **Keine Einstellung.** Es gibt keinen unternehmensweiten Standardmodus und keine Möglichkeit, einen
   Modus auszublenden; da ein Modus nichts freigibt, gibt es nichts zu sperren.
+
+## Funktionen ein oder aus
+
+Ihr Unternehmen nutzt einen Bereich von C4visual nicht? Schalten Sie ihn unter **Administration → „Funktionen“** aus. Er
+verschwindet dann aus der App, für alle und in jedem Ansichtsmodus. Nach der Installation ist alles an, und ein Upgrade schaltet nichts aus.
+
+| Bereich | Was verschwindet |
+|---|---|
+| „Wertströme“ | Die Prozesslandkarte mit dem Reifegrad, dem nächsten Schritt und der KI-Bewertung |
+| „Kennzahlen und Berichte“ | Die Kennzahlen, die Berichte und die Herkunft ihrer Zahlen |
+| „Fähigkeiten“ | Die Fähigkeitenlandkarte |
+| „Kommentare an Prozessen“ | Die Kommentare neben einem Prozess und die Liste aller Kommentare |
+| „Wissen zu Systemen“ | Die Wissensquellen und Datenlexika der Systeme |
+
+- **Es wird nichts gelöscht.** Die Seite zeigt, wie viel es gibt. Schalten Sie den Bereich wieder ein, ist alles da wie vorher.
+- **Das räumt auf, es schützt nicht.** Was eine Person lesen darf, entscheidet ihre Rolle. Der Editor, git, die API und
+  MCP-Clients geben weiterhin alles heraus. Schalten Sie also nie einen Bereich aus, um etwas vor jemandem zu verbergen.
+- **Was bleibt:** die Befunde und offene Vorschläge. Eine andere Seite kann eine Kennzahl oder einen Bericht weiter nennen, ohne
+  Link. Die Kommandozeile und KI-Clients berechnen den Reifegrad wie bisher.
+- **Ein alter Link** sagt, dass der Bereich ausgeschaltet ist und wer ihn einschalten kann.
+- **Die wöchentliche KI-Bewertung ruht,** solange die Wertströme aus sind. Ihr Zeitplan bleibt; was inzwischen fällig war, wird nach
+  dem Einschalten einmal erstellt. Websites in Wissensquellen werden weiter aktualisiert, weil KI-Clients sie lesen.
+- **Ab wann es gilt:** für Sie sofort, für andere, während sie in der App weitergehen; das kann einige Minuten dauern. Eine Seite,
+  die jemand offen hat, bleibt offen.
+- **Wer das darf:** Admins in der App, nie mit einem API-Token. Jede Änderung steht im Protokoll (Art „Funktionen“).
+
+Die Seite nennt auch die Schalter, die es an anderer Stelle gibt, mit ihrem Zustand: den KI-Assistenten, die Warnungen bei
+fehlenden Anleitungen, E-Mail, die Spiegelung, den Wissens-Container und seine Suche nach Sinn.
 
 ## Sprachen
 

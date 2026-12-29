@@ -246,7 +246,7 @@ contact address. The site's operator sees your address on the internet and what 
 
 **Reading it again:** once a site is in use, an Expert finds „Update now“ on the source, and „Update by itself“: never, weekly or monthly. It is „Never“ until somebody chooses something else. Each time the hosts allowed now and the site's `robots.txt` count.
 An update that is due waits when the container is off, another site is being read or a prepared state is open, and runs once afterwards. When finished it is used by itself. An Expert decides when it is incomplete, has fewer than half as many pages as before,
-names another licence, or has new text where a page was once removed for good. What waits stands under „To do“.
+names another licence, or has new text where a page was once removed for good. What waits stands under „To do“. While knowledge about systems is [switched off](customization.md#features-on-or-off), nobody sees it there; the updates go on.
 
 **What stops it, and nobody can override:** a ban in the site's `robots.txt`; a reservation of rights that machines can read (`tdmrep.json`, the header or meta tag `tdm-reservation`, and
 marks that forbid use by an AI or a copy); and a check whether a person is reading. Then, and for a wiki behind a login or in your own network, a zip file with the pages is the way.

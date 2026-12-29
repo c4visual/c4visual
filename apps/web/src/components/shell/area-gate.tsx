@@ -62,6 +62,21 @@ function AreaOff(props: {
   );
 }
 
+/** The same in one line, on a page that is there without the area: for an address that was made for its part of it. */
+export function AreaOffNote(props: { readonly area: Area }) {
+  const { t } = useTranslation();
+  return (
+    <p
+      role="note"
+      className="m-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2"
+      data-area-off={props.area}
+    >
+      <b className="text-text">{t("areas.off.title", { area: t(`areas.names.${props.area}`) })}.</b>{" "}
+      {t("areas.off.description")}
+    </p>
+  );
+}
+
 function WhereItIs(props: { readonly currentRef: string; readonly elementKey: string }) {
   const { t } = useTranslation();
   const model = useCompiled(props.currentRef).data?.model;
