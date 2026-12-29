@@ -25,7 +25,7 @@ export const KnowledgeSearchRequest = z.strictObject({
   element: ElementKeySchema.optional(),
   /**
    * The version somebody looks at: only sources of systems and modules it has, with the lifecycle it says, `main` included. Its documents are found when it is
-   * the text of `main`, otherwise that layer is empty (`searchDocuments` has them). Absent: all sources, and what `main` says of them.
+   * the text of `main`, otherwise that layer is empty (`searchDocuments` has them). A version of the demo company (`demo/*`) has nothing here. Absent: all sources, and what `main` says of them.
    */
   ref: RefOrCommit.optional(),
   /** Only these layers; absent: all. */

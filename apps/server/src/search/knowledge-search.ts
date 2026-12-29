@@ -118,6 +118,8 @@ export interface KnowledgeSearchDeps {
   readonly index: PassageIndex;
   readonly meaning: Pick<Meaning, "ask" | "nearest" | "warm">;
   readonly statesOnMain: (commit: string) => Promise<DocumentStates>;
+  /** Whether a version, a commit id too, is one of the demo company: it has the same keys as others, and none of the install's sources. */
+  readonly isDemo: (ref: string) => Promise<boolean>;
   readonly now?: () => Date;
   readonly waitMs?: number;
 }
@@ -150,6 +152,7 @@ export class KnowledgeSearch {
     const { ref } = request;
     const version = ref === undefined ? undefined : await this.deps.models().getCompiled(ref);
     if (version === null) throw new ApiProblem("ref_not_found", `No ref or commit ${ref}`);
+    if (ref !== undefined && (await this.deps.isDemo(ref))) return NOTHING;
     const wait = { waitMs: this.deps.waitMs ?? WAIT_MS };
     // Before this search is in line: while the container computes, others can search. The dictionary goes by words only.
     const needsNumbers = request.layers?.some((layer) => layer !== "tables") ?? true;

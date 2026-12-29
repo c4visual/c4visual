@@ -1,5 +1,6 @@
 // The search of the knowledge base (#665) by words, over REST: documents on `main`, dictionaries and pages from outside, each with places of its own.
 // Every text is invented.
+import { execFileSync } from "node:child_process";
 import { KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
@@ -13,8 +14,9 @@ import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 const startServer = useTestServer({ warm: true, compiles: true });
 const SEARCH = "/api/v1/knowledge/search";
 
-async function world() {
-  const w = await knowledgeWorld(startServer);
+/** `files` stand beside the system on `main`. */
+async function world(files: Readonly<Record<string, string>> = {}) {
+  const w = await knowledgeWorld(startServer, { files });
   type Who = Parameters<typeof w.call>[0];
   const search = async (
     query: string | readonly string[],
@@ -131,20 +133,18 @@ test("a system with its modules, a module with its system, and how many hits eac
 });
 
 test("in a version stand only the sources of its own systems, and they take no place from others", async () => {
-  const w = await world();
-  const guide = (words: string) => ({
+  const w = await world({
     "catalog/hilfe.c4v":
       'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
-    "catalog/hilfe.md": `${words}\n`,
+    "catalog/hilfe.md": "Das Lager\n",
   });
-  await w.commit(guide("Das Lager"));
   const crm =
     'system crm "CRM" {\n  category crm\n  properties {\n    lifecycle "planned"\n  }\n}\n';
   await w.commit({ "catalog/crm.c4v": crm }, "scenario/neu");
   await w.inUse("ERP", { Halle: "In der Halle ist neben vielem anderen auch ein Lager." });
   await w.inUse(
     "CRM",
-    { A: "Lager Lager", B: "Lager Lager" },
+    { A: "Lager Lager", B: "Lager Lager Lager" },
     { element: "element:crm", ref: "scenario/neu" },
   );
   const seen = async (options: object, by?: Parameters<typeof w.search>[2]) => {
@@ -172,6 +172,25 @@ test("in a version stand only the sources of its own systems, and they take no p
     ref: "scenario/keins",
   });
   expect([unknown.status, unknown.json.code]).toEqual([404, "ref_not_found"]);
+});
+
+test("a version of the demo company shows nothing of the install's own sources, though its systems have the same keys", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", ERP);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", w.server.repoPath, ...args], { encoding: "utf8" }).trim();
+  const main = git("rev-parse", "refs/heads/main");
+  const own = ["-c", "user.name=x", "-c", "user.email=x@example.invalid", "commit-tree"];
+  const demo = git(...own, `${main}^{tree}`, "-m", "demo");
+  git("update-ref", "refs/demo/main", demo);
+  const nothing = { hits: [], more: false };
+  for (const ref of ["demo/main", demo])
+    for (const reader of [w.viewer, await w.token()])
+      expect(await w.search("EK-2140", { ref }, reader), ref).toMatchObject({
+        ...{ documents: nothing, tables: nothing, pages: nothing, systems: [] },
+      });
+  // A commit of the company stays the company's.
+  for (const ref of ["main", main]) expect(await w.titles("EK-2140", { ref })).not.toEqual([]);
 });
 
 test("a token gets only what is open to an AI, however good the other hits are", async () => {

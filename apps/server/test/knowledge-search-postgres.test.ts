@@ -77,6 +77,7 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
       index,
       meaning: WORDS_ONLY,
       statesOnMain: async () => [],
+      isDemo: async () => false,
     });
     const reader = { principal: { userId: "a", role: "viewer", tokenId: null } } as const;
     const ask = async (query: string) => {

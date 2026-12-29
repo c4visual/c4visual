@@ -101,6 +101,7 @@ import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
 import type { MailTransport } from "./mail/transport.ts";
+import { isOfDemo } from "./mcp/knowledge.ts";
 import { type MirrorPush, MirrorService, mirroredAudit } from "./mirror/mirror-service.ts";
 import { databaseAppCommits, type RecordAppCommit } from "./model/app-commits.ts";
 import { COMPILE_CACHE_PRUNE_INTERVAL_MS, scheduleCachePrune } from "./model/cache-prune.ts";
@@ -870,6 +871,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     index: passageIndex,
     meaning,
     statesOnMain: (commit) => approvals.statesAt("main", commit),
+    isDemo: (ref) => isOfDemo(ref, { models, workspace }),
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.documentSearchWaitMs === undefined ? {} : { waitMs: deps.documentSearchWaitMs }),
   });

@@ -35,7 +35,7 @@ its forms together. Up to four words are taken as typed names: they are also loo
 joined with those of the question (`unnest`): looking each one up in the array took five times as long and grew with every word.
 
 **Filters come before the order:** sources in use, near the element (a system with its modules, a module with its system, by the key alone, so a system that
-exists only in a scenario works too), the systems of the version when the request names one with `ref`, and for a token or AI client only those with a "yes". Nothing is looked for in the closed ones, not even to say
+exists only in a scenario works too), the systems of the version when the request names one with `ref` (one of the demo company has none: its keys are the same, but the sources are the install's), and for a token or AI client only those with a "yes". Nothing is looked for in the closed ones, not even to say
 that one had a hit: how long a search takes would tell of it. **Nothing may depend on whether a word stands in a source the reader may not see:** parts of a code are
 always looked for, not only when the whole code stands nowhere. What remains: how rare a word is counts over everything, so a closed source can change the order of two open pages.
 
