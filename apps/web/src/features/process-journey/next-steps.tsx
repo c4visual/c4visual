@@ -592,7 +592,7 @@ function CheckState({ state }: { readonly state: NextStepCheckState }) {
   if (state === "met")
     return (
       <>
-        <CheckIcon aria-hidden="true" className="mt-0.5 size-4 text-ok-text" />
+        <CheckIcon aria-hidden="true" className="mx-auto size-4 text-ok-text" />
         <span className="sr-only">{word}</span>
       </>
     );
@@ -632,7 +632,9 @@ function StandingTable(props: {
   if (stages.length === 0) return null;
   // The columns have fixed widths: a long word breaks instead of running into the next one.
   const cell =
-    "border-border border-t px-2 py-1.5 text-left align-top font-normal [overflow-wrap:anywhere]";
+    "border-border border-t px-2 py-1.5 text-left align-middle font-normal [overflow-wrap:anywhere]";
+  // A tick or a badge stands under its heading and in the middle of a row, however many lines the name has.
+  const judged = cn(cell, "text-center");
   return (
     <details className="text-[13px]">
       <summary className="cursor-pointer text-text-2">
@@ -667,7 +669,7 @@ function StandingTable(props: {
                   key={check}
                   id={`${id}${check}`}
                   scope="col"
-                  className="px-2 py-1.5 text-left align-bottom font-semibold"
+                  className="px-2 py-1.5 text-center align-bottom font-semibold"
                 >
                   {t(`explore.processMap.nextSteps.check.${check}`)}
                 </th>
@@ -715,13 +717,13 @@ function StandingTable(props: {
                     </th>
                     {cellsOf(row).map(({ checks, reason, state }) =>
                       reason === undefined ? (
-                        <td key={checks[0]} className={cell} data-check={state}>
+                        <td key={checks[0]} className={judged} data-check={state}>
                           <CheckState state={state} />
                         </td>
                       ) : (
                         <td
                           key={checks[0]}
-                          className={`${cell} text-text-3`}
+                          className={`${judged} text-text-3`}
                           data-reason={reason}
                           colSpan={checks.length}
                           // A joined cell names the headers of all its columns, which `scope` alone does not give it.
