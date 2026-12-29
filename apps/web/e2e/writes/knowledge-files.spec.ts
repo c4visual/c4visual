@@ -1,6 +1,7 @@
 // Files into a knowledge source (#661) with the stack's knowledge container: an Expert names a source for the ERP, brings a manual, a slide deck and a file
-// protected by a password in, looks at what was read, corrects it and uses the new state, and a Viewer reads it. The files are those of
-// examples/knowledge-material.
+// protected by a password in, looks at what was read, corrects it and uses the new state, and a Viewer reads it. Then the next edition of the manual takes the
+// place of the old one (#668). The files are those of examples/knowledge-material.
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { KnowledgeSourcesResponse } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
@@ -111,4 +112,55 @@ test("a Viewer reads the pages, and finds the way to the original in them", asyn
   await page.getByRole("link", { name: "Wenn der Abgleich hakt" }).click();
   await expect(page.getByRole("cell", { name: "CRM-E15" })).toBeVisible();
   await expect(page.getByText(t("knowledge.place.slide", { file: DECK, slide: 6 }))).toBeVisible();
+});
+
+test("a new edition replaces the manual: what is new, changed and gone, and a page keeps its address", async ({
+  page,
+}) => {
+  await signIn(page, "expert");
+  await page.goto(ERP);
+  await card(page).getByRole("link", { name: NAME }).click();
+  await page.getByRole("button", { name: /mes-manual-de/ }).click();
+  await page.getByRole("link", { name: "8 Kennzahlen" }).click();
+  await expect(page.getByText(t("knowledge.place.page", { file: MANUAL, page: 10 }))).toBeVisible();
+  const address = page.url();
+
+  await page.goto(ERP);
+  await card(page)
+    .getByRole("button", { name: t("knowledge.files.replace") })
+    .click();
+  const dialog = page.getByRole("dialog");
+  const stays = dialog.getByRole("group", { name: t("knowledge.files.stay") });
+  await expect(stays.getByRole("checkbox")).toHaveCount(2);
+  await dialog.getByLabel(t("knowledge.files.choose")).setInputFiles({
+    name: MANUAL,
+    mimeType: "application/pdf",
+    buffer: readFileSync(material(`mes-manual-7.3/${MANUAL}`)),
+  });
+  // One of the same name takes the place of the old one, and the slides stay without being sent again.
+  await expect(stays).toContainText(t("knowledge.files.stayReplaced"));
+  await dialog.getByRole("button", { name: t("knowledge.files.send") }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, MANUAL)).toHaveAttribute("data-knowledge-file", "read", {
+    timeout: 60_000,
+  });
+  // The first page and the reasons for a standstill say something else, the scan is gone, and the last chapter is new.
+  await expect(card(page)).toContainText(
+    t("knowledge.state.report", { count: 20, pages: "20", added: "1", changed: "2", gone: "1" }),
+  );
+  const use = t("knowledge.state.use");
+  await card(page).getByRole("button", { name: use }).click();
+  await page.getByRole("dialog").getByRole("button", { name: use }).click();
+  await expect(card(page).locator("[data-knowledge-state]")).toHaveCount(0);
+
+  // The chapter has moved up by a page, and the old link still leads to it.
+  await page.goto(address);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("8 Kennzahlen");
+  await expect(page.getByText(t("knowledge.place.page", { file: MANUAL, page: 9 }))).toBeVisible();
+  await page.goto(ERP);
+  await page
+    .getByRole("searchbox", { name: t("knowledge.search.label", { name: "ERP" }) })
+    .fill("Tablet koppeln");
+  const hit = page.locator("[data-knowledge-results] li").filter({ hasText: NAME });
+  await expect(hit.getByRole("link", { name: "9 Mobile Geräte" })).toBeVisible();
 });

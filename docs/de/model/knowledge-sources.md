@@ -11,6 +11,8 @@ geschrieben haben: als **Wissensquelle** des Systems oder eines seiner Module.
 | Datenlexikon | Die Liste der Tabellen und Spalten aus der Datenbank des Systems | Sagt, was die Datenbank enthält, nicht, was es für Sie bedeutet |
 | Wissensquellen | Das Handbuch des Herstellers, ein Wiki, Dateien | Beschreiben den Standard, nicht Ihre Anpassungen. Niemand hat sie freigegeben, und jede Seite sagt das |
 
+Sie möchten nur lesen und suchen, was schon da ist? Dann gehen Sie gleich zu [Wo alle das finden](#wo-alle-das-finden). Alles davor ist für die, die Wissen einbringen.
+
 ## Was zu welchem System passt
 
 | Sie haben | Nehmen Sie | Hinweise |
@@ -23,8 +25,6 @@ geschrieben haben: als **Wissensquelle** des Systems oder eines seiner Module.
 
 Beginnen Sie mit einem System, zu dem oft gefragt wird. Legen Sie eine Quelle an ein **Modul**, wenn es darin nur um dieses Modul geht. Das Datenlexikon gehört immer zum System.
 
-<!-- #668: files (725, 730): formats and limits, what a good export looks like, adding text to scans with the company's own software, PowerPoint notes, zip -->
-
 ## Bevor Sie kopieren
 
 **Eine Seite, die alle lesen können, darf man deshalb noch nicht kopieren.** Über Kopien entscheidet, wer sie geschrieben hat. Klären Sie also zuerst:
@@ -34,7 +34,8 @@ Beginnen Sie mit einem System, zu dem oft gefragt wird. Legen Sie eine Quelle an
 3. **Auch dort nichts? Fragen Sie den Herausgeber,** und heben Sie die Antwort auf. Eine kurze E-Mail mit einem Ja reicht für das Feld „Welche genau?“.
 4. **Achten Sie auf personenbezogene Daten.** Namen, Telefonnummern und Bilder von Personen stehen oft in Schulungsfolien und Tickets. C4visual lässt Autoren, Kommentare und Dateieigenschaften weg, aber nicht einen
    Namen mitten im Text.
-5. **Denken Sie daran, wer es lesen kann:** alle, die sich bei C4visual anmelden. Eine Quelle nur für einige gibt es nicht.
+5. **Nehmen Sie heraus, was niemand lesen darf,** und zwar vorher und in der Datei selbst. Ein schwarzer oder farbiger Balken und ein unscharfer Name reichen nicht: C4visual schwärzt nichts, und der Text darunter kann [trotzdem herauskommen](#dateien-einbringen).
+6. **Denken Sie daran, wer es lesen kann:** alle, die sich bei C4visual anmelden. Eine Quelle nur für einige gibt es nicht.
 
 Bevor der erste Inhalt hereinkommt, stellt C4visual zwei Fragen und hält fest, wer sie wann beantwortet hat:
 
@@ -54,7 +55,7 @@ C4visual stellt diese Fragen, prüft die Antworten aber nicht. Fragen Sie im Zwe
    besser als geraten.
 3. Beantworten Sie die beiden Fragen, oder überlassen Sie das jemand anderem für später. Bis dahin kommt kein Inhalt herein.
 4. Bringen Sie den Inhalt ein, wie unten für jede Art beschrieben.
-5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Eine Liste, die Sie hochgeladen haben, sehen **nur Sie, und sie wird nach 24 Stunden gelöscht**, wenn Sie nicht entschieden haben. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie. Danach
+5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Was Sie hochgeladen haben, Dateien oder eine Tabellenliste, sehen **nur Sie, und es wird nach 24 Stunden gelöscht**, wenn Sie nicht entschieden haben. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie. Danach
    „Neuen Stand verwenden“ oder „Neuen Stand verwerfen“.
 
 Um Inhalte einzubringen, brauchen Sie den [Wissens-Container](../operate/knowledge-container.md). Um zu lesen, was da ist, nicht.
@@ -88,8 +89,48 @@ Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Expe
 - wenn dort, wo früher eine Seite endgültig entfernt wurde, jetzt ein anderer Text steht,
 - wenn inzwischen angegeben ist, dass es das Original nicht mehr gibt.
 
-Ist eine Aktualisierung fällig und der Wissens-Container aus, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
+Ist eine Aktualisierung fällig und der Wissens-Container aus, der Host nicht mehr erlaubt, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
 die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder eine Aktualisierung gelingt.
+
+## Dateien einbringen
+
+PDF, PowerPoint (`.pptx`), Word (`.docx`) oder eine Zip-Datei mit HTML- oder Markdown-Seiten, zum Beispiel ein gespeichertes Wiki. Wie viele und wie groß sie sein dürfen, steht unter [Grenzen und Speicherplatz](../operate/customization.md#wissensquellen).
+
+::: danger Was niemand lesen darf, muss vorher aus der Datei heraus
+**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Nur in einer PDF-Datei lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Farbige Balken auf einer gescannten Seite und unscharf oder grob gerastert gemachte Namen können trotzdem als Text herauskommen.
+**Aus PowerPoint und Word kommt auch Text mit, der unter einem Balken oder Bild liegt,** und von einem zugeschnittenen Bild auch der abgeschnittene Teil.
+Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das sie wirklich löscht und nicht nur überdeckt. Prüfen Sie es: Lässt sich die Stelle in der neuen Datei noch markieren, kopieren oder über die Suche finden, ist sie noch da.
+:::
+
+1. **Nehmen Sie die beste Fassung.** Am besten ist die Datei, die der Herausgeber selbst als PDF gespeichert hat: Darin stehen Überschriften und Tabellen oft als solche. Ein Ausdruck, den jemand eingescannt hat, besteht nur aus Bildern.
+2. **Nur ein Scan da?** C4visual erkennt keinen Text in Bildern, und die Suche findet darin nichts. Lassen Sie den Text vorher mit dem Programm Ihres Scanners oder Ihrer PDF-Software erkennen, und bringen Sie die neue Datei ein.
+3. Wählen Sie „Dateien einbringen“, dann die Dateien. Sagen Sie, wer die Rechte daran hat, und beantworten Sie die beiden Fragen von oben für genau diese Dateien. Dateien mit anderen Rechten gehören in eine eigene Quelle.
+4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
+5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
+
+**Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
+
+**Im PDF steht, dass Kopieren nicht erlaubt ist?** Dann wird es erst gelesen, wenn Sie für diese Datei bestätigen, dass eine Lizenz oder ein Vertrag es doch erlaubt.
+
+| Art | Was Sie wissen sollten |
+|---|---|
+| PowerPoint | Eine Seite je Folie. **Die Notizen kommen mit,** ausgeblendete Folien auch, mit einem Hinweis. In beiden steht oft, was nicht für alle gedacht war |
+| Word | Eine Seite je Hauptkapitel. Textfelder, Fußnoten und Formeln fehlen und werden gezählt |
+| Zip | Die Ordner werden zum Inhaltsverzeichnis. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; wählen Sie diese direkt |
+| `.ppt`, `.doc`, `.chm`, Dateien mit Makros oder Kennwort | Werden abgewiesen, und die App sagt, wie Sie sie speichern |
+
+### Was die Hinweise auf den Seiten bedeuten
+
+Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei:
+
+| Hinweis | Was er bedeutet |
+|---|---|
+| „Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: handbuch.pdf, Seite 12.“ | Der Text steht im Original in Spalten oder Kästen, und C4visual ist nicht sicher, was zuerst kommt. Sätze können vertauscht sein. Es zählt das Original |
+| „2 Tabellen wie gedruckt“ | Welcher Wert zu welcher Spalte gehört, war nicht sicher. Die Zeilen stehen deshalb so da, wie sie gedruckt sind, auch mit ihren Lücken |
+| „1 Seite nur als Bild“ | Eine gescannte Seite. Sie ist als Bild zu sehen, und die Suche findet nichts darin, außer der nächste Hinweis steht dabei |
+| „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
+| „1 zugeschnittenes Bild steht ganz da“ | Auch der abgeschnittene Teil ist jetzt zu sehen. Darf das niemand, schneiden Sie das Bild vorher wirklich zu, und bringen Sie die Datei neu ein |
+| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
 
 ## Die Liste der Tabellen und Spalten
 
