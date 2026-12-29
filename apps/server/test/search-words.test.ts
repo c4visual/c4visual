@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { namesOf } from "../src/search/knowledge-search.ts";
 import { passagesOf } from "../src/search/passages.ts";
 import { codesOf, isGerman, partsOf, spellingsOf, wordsOf } from "../src/search/words.ts";
 
@@ -118,4 +119,17 @@ describe("words of the search (#665)", () => {
     expect(isGerman(wordsOf("Die Bestellung ist mit dem Beleg im Lager"))).toBe(true);
     expect(isGerman(wordsOf("The order is in the list for a day"))).toBe(false);
   });
+});
+
+test("of several searches each has a name looked up in the dictionaries before one has a second", () => {
+  expect(namesOf(["Was ist A_1, A_2, A_3 und A_4?"])).toEqual(["a_1", "a_2", "a_3"]);
+  const long = "wie gebe ich eine große Bestellung heute noch selbst frei";
+  expect(namesOf(["Was ist EK_1 und EK_2?", long, "Auftrag", "A_1", "B_2"])).toEqual([
+    "ek_1",
+    "Auftrag",
+    "a_1",
+    "b_2",
+    "ek_2",
+  ]);
+  expect(namesOf([long])).toEqual([]);
 });

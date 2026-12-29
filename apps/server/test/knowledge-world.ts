@@ -148,13 +148,14 @@ export async function knowledgeWorld(
     name = "Wiki",
     element = "element:erp",
     kind: KnowledgeSourceFacts["kind"] = "wiki",
+    ref = "main",
   ): Promise<KnowledgeSource> => {
     const made = await call(expert, "POST", KNOWLEDGE_URL, {
       ...FACTS,
       kind,
       name,
       element,
-      ref: "main",
+      ref,
     });
     if (made.status !== 201) throw new Error(JSON.stringify(made.json));
     const answered = await call(expert, "PUT", `${made.json.id}/basis`, {

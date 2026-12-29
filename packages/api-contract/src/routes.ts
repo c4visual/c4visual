@@ -2883,7 +2883,7 @@ export const ROUTES = {
     status: 200,
     request: { body: KnowledgeSearchRequest },
     response: KnowledgeSearchResponse,
-    errors: ["service_unavailable"],
+    errors: ["ref_not_found", "service_unavailable"],
   },
   /** Tables of a dictionary by name. It only reads; `POST` for the reason `searchDocuments` gives: what somebody searches for stands in no address. */
   searchDictionary: {

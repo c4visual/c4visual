@@ -77,11 +77,12 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
       index,
       meaning: WORDS_ONLY,
       statesOnMain: async () => [],
+      isDemo: async () => false,
     });
     const reader = { principal: { userId: "a", role: "viewer", tokenId: null } } as const;
     const ask = async (query: string) => {
       const begin = performance.now();
-      const { answer } = await search.search(reader, { queries: [query], limit: 20 }, "a");
+      const answer = await search.search(reader, { queries: [query], limit: 20 }, "a");
       expect(performance.now() - begin, query).toBeLessThan(1000);
       return answer;
     };
