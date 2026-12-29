@@ -42,6 +42,12 @@ function useElementWords(compiled: Compiled) {
 const ITEM = "min-w-0 text-sm";
 const LINE = "block break-words text-[13px] text-text-muted";
 
+/** On a hit only the search by meaning found and that is not near. It may be the right one all the same. */
+export function LooseMark() {
+  const { t } = useTranslation();
+  return <span className={`${LINE} italic`}>{t("knowledge.search.loose")}</span>;
+}
+
 export function PageHit(props: {
   readonly currentRef: string;
   readonly compiled: Compiled;
@@ -85,6 +91,7 @@ export function PageHit(props: {
           .join(" · ")}
         {hit.outdated && ` · ${t("knowledge.date.outdated")}`}
       </span>
+      {hit.weak && <LooseMark />}
       {hit.passage.length > 0 && (
         <p className="m-0 mt-1 max-w-[80ch] break-words text-text-2" lang={lang}>
           <MarkedText pieces={hit.passage} />
@@ -184,6 +191,10 @@ export function KnowledgeEverywhere(props: {
   const { t } = useTranslation();
   const heading = useId();
   const { currentRef, compiled, found } = props;
+  const isLoose =
+    found.complete &&
+    found.systems.length + found.tables.hits.length === 0 &&
+    found.pages.hits.every(({ weak }) => weak);
   return (
     <section
       aria-labelledby={heading}
@@ -196,6 +207,7 @@ export function KnowledgeEverywhere(props: {
       <p className="m-0 text-[13px] text-text-muted">
         {t("knowledge.search.everywhereHelp")}
         {!found.complete && ` ${t("knowledge.search.indexing")}`}
+        {isLoose && ` ${t("knowledge.search.allLoose")}`}
       </p>
       {found.systems.length > 0 && (
         <div className="mt-3">
