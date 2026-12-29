@@ -13,6 +13,7 @@ import {
   brandAccentProblems,
   KNOWLEDGE_FILES_MAX,
   KNOWLEDGE_TOKEN_MIN_LENGTH,
+  KNOWLEDGE_ZIP_FILES_MAX,
   type KnowledgeHost,
   LOCAL_ACCOUNT_SETTINGS,
   type LocalAccountSetting,
@@ -369,6 +370,8 @@ export interface KnowledgeConfig {
   readonly fileBytes: number;
   /** Files of one upload (`C4V_KNOWLEDGE_FILES_MAX`). */
   readonly files: number;
+  /** What a zip may hold, before anything is unpacked (`C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`). */
+  readonly zip: { readonly files: number; readonly unpackedBytes: number };
 }
 
 /**
@@ -384,6 +387,8 @@ export const KNOWLEDGE_MAX = {
   dictionaryColumns: 3_000_000,
   fileMb: 200,
   files: KNOWLEDGE_FILES_MAX,
+  zipFiles: KNOWLEDGE_ZIP_FILES_MAX,
+  zipMb: 4096,
 } as const;
 
 /** Limits of the picture store (ADR-0049 §6). */
@@ -716,6 +721,18 @@ const envSchema = z
       .min(1, `must be between 1 and ${KNOWLEDGE_MAX.fileMb}`)
       .max(KNOWLEDGE_MAX.fileMb, `must be between 1 and ${KNOWLEDGE_MAX.fileMb}`)
       .default(100),
+    C4V_KNOWLEDGE_ZIP_MAX_FILES: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.zipFiles}`)
+      .max(KNOWLEDGE_MAX.zipFiles, `must be between 1 and ${KNOWLEDGE_MAX.zipFiles}`)
+      .default(50_000),
+    C4V_KNOWLEDGE_ZIP_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${KNOWLEDGE_MAX.zipMb}`)
+      .max(KNOWLEDGE_MAX.zipMb, `must be between 1 and ${KNOWLEDGE_MAX.zipMb}`)
+      .default(1024),
     C4V_COMPILE_WORKERS: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -1108,6 +1125,10 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       dictionaryColumns: parsed.C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS,
       fileBytes: parsed.C4V_KNOWLEDGE_FILE_MAX_MB * MEGABYTE,
       files: parsed.C4V_KNOWLEDGE_FILES_MAX,
+      zip: {
+        files: parsed.C4V_KNOWLEDGE_ZIP_MAX_FILES,
+        unpackedBytes: parsed.C4V_KNOWLEDGE_ZIP_MAX_MB * MEGABYTE,
+      },
     },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),
     compileWorkerMemoryMb: parsed.C4V_COMPILE_WORKER_MEMORY_MB ?? null,

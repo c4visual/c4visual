@@ -6,7 +6,7 @@ import type {
   KnowledgeSource,
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
 import { type ApiRequest, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
@@ -50,6 +50,7 @@ async function open(
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
     readonly container?: boolean;
     readonly fallingAway?: string[];
+    readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
     readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
   } = {},
@@ -95,6 +96,7 @@ async function open(
                 ? { added: 241, changed: 0, same: 0, gone: 0 }
                 : options.counts,
           },
+    inUse: options.inUse ?? [],
     confirmed: options.confirmed ?? null,
     limits: { files: 200, bytes: 100 * 2 ** 20 },
   });
@@ -153,10 +155,7 @@ test("files are chosen with both answers, and go one after the other", async () 
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
   await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
-  await user.upload(dialog.getByLabelText("PDF-Dateien wählen"), [
-    pdf("kurz.pdf"),
-    pdf("lang24.pdf"),
-  ]);
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("kurz.pdf"), pdf("lang24.pdf")]);
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   await waitFor(() => expect(asked).toHaveLength(5));
   expect(asked.map(({ method, url }) => `${method} ${url.replace(list, "")}`)).toEqual([
@@ -173,11 +172,40 @@ test("files are chosen with both answers, and go one after the other", async () 
   expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
 });
 
+test("files in use stay unless somebody unticks them or chooses a new one of the same name", async () => {
+  const one = (name: string, more: object = {}) => ({
+    ...{ name, title: name, version: null, edition: null, restricted: false },
+    ...more,
+  });
+  const { user, region, asked } = await open(null, {
+    inUse: [one("a.pdf", { version: "3" }), one("b.pdf", { restricted: true }), one("c.pdf")],
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT, files: [] },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neue Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const ticks = within(dialog.getByRole("group", { name: "Diese Dateien bleiben" }));
+  await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
+  // With all of them and no new one nothing would change.
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
+  expect(ticks.getByRole("checkbox", { name: /b\.pdf.*Kopieren nicht erlaubt/ })).toBeTruthy();
+  await user.click(ticks.getByRole("checkbox", { name: /c\.pdf/ }));
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("a.pdf")]);
+  const replaced = ticks.getByRole<HTMLInputElement>("checkbox", { name: /a\.pdf.*ersetzt/ });
+  expect([replaced.checked, replaced.disabled]).toEqual([false, true]);
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  await waitFor(() => expect(asked[0]?.body).toMatchObject({ stay: ["b.pdf"] }));
+  expect(asked[0]?.body).toMatchObject({ files: [{ name: "a.pdf" }] });
+});
+
 test("two files of one name are refused before anything is sent", async () => {
   const { user, region, asked } = await open(null);
   await user.click(await within(region).findByRole("button", { name: "Dateien einbringen" }));
   const dialog = within(await screen.findByRole("dialog"));
-  await user.upload(dialog.getByLabelText("PDF-Dateien wählen"), [pdf("a.pdf"), pdf("a.pdf")]);
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("a.pdf"), pdf("a.pdf")]);
   expect(dialog.getByText(/Zwei Dateien haben denselben Namen/)).toBeTruthy();
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   expect(asked).toEqual([]);
@@ -195,6 +223,9 @@ test("each file says what was read, what is missing and why it was not", async (
     file("scan.pdf", { status: "no-text", pages: 2, textless: 2 }),
     file("kaputt.pdf", { status: "failed", reason: "damaged", pages: 0, page: null }),
     file("spaeter.pdf", waiting),
+    file("alt.doc", { status: "failed", reason: "old-word", pages: 0, page: null }),
+    file("altes-wiki.zip", { lost: [{ code: "documents-inside", count: 2 }] }),
+    file("preise-2026.pdf", { status: "kept", pages: 7 }),
   ]);
   // The name brings its "von" along.
   expect(document.body.textContent).toContain("Neue Dateien, vorbereitet von Eva Beispiel seit");
@@ -211,6 +242,9 @@ test("each file says what was read, what is missing and why it was not", async (
     row("kaputt.pdf").getByLabelText(/berichtigte Datei mit dem Namen „kaputt.pdf“/),
   ).toBeTruthy();
   expect(row("kaputt.pdf").queryByRole("button", { name: /noch einmal/ })).toBeNull();
+  expect(text("alt.doc")).toContain("speichern Sie sie als .docx");
+  expect(text("altes-wiki.zip")).toContain("2 andere Dateien in der Zip-Datei nicht gelesen");
+  expect(text("preise-2026.pdf")).toContain("Bleibt, wie sie istTitel: preise-20267 Seiten");
   // Its bytes were with a page that is closed by now.
   expect(text("spaeter.pdf")).toContain("Noch nicht gesendet");
   expect(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/)).toBeTruthy();
@@ -285,6 +319,30 @@ test("the decision says for which files which answers are confirmed", async () =
   );
   await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
   await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE, changedAt: AT, live: null }));
+});
+
+test("a file that stays was confirmed with other answers: the question names them before the new ones hold for it", async () => {
+  const was = (answers: object) => ({
+    ...{ by: "Eva Beispiel", at: AT, files: [] },
+    answers: {
+      ...({ basis: "contract", text: "Wartungsvertrag 12", ai: false } as const),
+      ...{ rightsHolder: "Beispiel ERP AG", ...answers },
+    },
+  });
+  const ask = async (files: KnowledgeFile[], answers: object) => {
+    const { user, region } = await open(files, { confirmed: was(answers) });
+    await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+    const dialog = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
+    const { textContent } = dialog;
+    cleanup();
+    return textContent;
+  };
+  const kept = file("a.pdf", { status: "kept" });
+  expect(await ask([kept, file("bb.pdf")], { ai: true, text: "Wartungsvertrag 9" })).toContain(
+    "Bestätigt waren die Dateien, die bleiben, mit anderen Antworten: Vertrag (Wartungsvertrag 9), Rechte bei Beispiel ERP AG, Auszüge an eine KI: Ja.",
+  );
+  // Without a file that stays there is nothing to say.
+  expect(await ask([file("bb.pdf")], { ai: true })).not.toContain("Bestätigt waren");
 });
 
 test("while a file is being read nothing can be decided or changed", async () => {

@@ -689,6 +689,31 @@ export class KnowledgeEntrance {
     return { status: state.status, isNew: true };
   }
 
+  /**
+   * Takes pages of the state in use over into one that is being opened, with their address, their pictures and their day, in the transaction that opens it.
+   *
+   * @throws ApiProblem `conflict` when they do not fit in any more
+   */
+  async carry(tx: Database, stateId: string, references: readonly string[]): Promise<void> {
+    for (let at = 0; at < references.length; at += KNOWLEDGE_BATCH_LIMITS.references) {
+      const stays = references
+        .slice(at, at + KNOWLEDGE_BATCH_LIMITS.references)
+        .map((reference) => ({ reference }));
+      const state = await lockState(tx, stateId);
+      if (state === undefined) throw notFound();
+      try {
+        const batch = { pages: [], stays, unread: [] };
+        await this.store(tx, stateId, state.lastBatch + 1, batch, [], []);
+      } catch (error) {
+        // A limit was lowered since they came in.
+        if (error instanceof Refused)
+          throw new ApiProblem("conflict", `The pages in use do not fit: ${error.message}`);
+        throw error;
+      }
+    }
+    await settle(tx, stateId);
+  }
+
   /** Ends the filling of a state: read to its end, stopped, or failed. One that has ended stays as it is. */
   async end(
     stateId: string,
@@ -1022,7 +1047,11 @@ function named(entry: KnowledgePageInput | KnowledgeStay | KnowledgeUnread): str
   return [
     entry.reference,
     ...(page === undefined ? [] : [page.title, page.parent ?? ""]),
-    ...(original === undefined ? [] : [original.kind === "web" ? original.url : original.file]),
+    ...(original === undefined
+      ? []
+      : original.kind === "web"
+        ? [original.url]
+        : [original.file, original.path ?? ""]),
     ...("version" in entry ? [entry.version ?? ""] : []),
     ...("revision" in entry ? [entry.revision ?? ""] : []),
   ];

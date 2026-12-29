@@ -40,7 +40,7 @@ export const KnowledgeReference = line(KNOWLEDGE_BATCH_LIMITS.reference);
 
 export type KnowledgeReference = z.infer<typeof KnowledgeReference>;
 
-/** The way to the original: the address, or the file with its page or slide. A page of a wiki has an `https` address. */
+/** The way to the original: the address, or the file with its page, its slide or the path in a zip. A page of a wiki has an `https` address. */
 export const KnowledgeOriginal = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("web"),
@@ -51,6 +51,8 @@ export const KnowledgeOriginal = z.discriminatedUnion("kind", [
     file: line(KNOWLEDGE_BATCH_LIMITS.label),
     page: z.int().positive().max(1_000_000).optional(),
     slide: z.int().positive().max(1_000_000).optional(),
+    /** Where the page lies in a zip. */
+    path: line(KNOWLEDGE_BATCH_LIMITS.reference).optional(),
   }),
 ]);
 
@@ -69,6 +71,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "embedded-file",
   "unseen-text",
   "scanned",
+  /** The slide is not shown in the presentation. */
+  "hidden-slide",
   /** The text of a scanned page as a scanner has recognised it: letters and numbers may be wrong. */
   "recognised-text",
   /** The file does not say which letter is which. */
@@ -84,6 +88,12 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-unreadable",
   "picture-refused",
   "picture-missing",
+  /** The author cropped it, and what was cut away is there. */
+  "picture-cropped",
+  "text-box",
+  "footnote",
+  /** Files of a zip that are read only when they are chosen themselves. */
+  "documents-inside",
   /** Of a wiki that names the licence of each: this one has none. */
   "picture-no-licence",
   "picture-not-free",

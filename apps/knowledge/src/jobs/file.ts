@@ -1,7 +1,7 @@
 import { DictionaryBatch, type FileJobParameters, ProbeBatch } from "@c4visual/api-contract";
 import { NotRead, readFileApart } from "../reading/read-file";
+import { documentParts } from "./document";
 import type { JobContext } from "./job";
-import { pdfParts } from "./pdf";
 
 /** What becomes of the parts of a file, by its reader. What the process hands out is as foreign as the file it read. */
 const PARTS: Readonly<
@@ -17,7 +17,7 @@ const PARTS: Readonly<
     if (!batch.success) throw new NotRead("error");
     await context.batch(batch.data);
   },
-  pdf: pdfParts,
+  document: documentParts,
 };
 
 /** A file that passes through: straight from the server into a process of its own, and its parts back as batches. */

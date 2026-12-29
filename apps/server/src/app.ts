@@ -1445,6 +1445,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     files: knowledgeFiles,
     uploaded: uploadedFiles,
     fileBytes: config.knowledge.fileBytes,
+    pictureBytes: config.pictures.maxBytes,
+    zip: config.knowledge.zip,
     dictionaryBytes: config.knowledge.dictionaryBytes,
     container: isKnowledgeConnected,
     entrance,

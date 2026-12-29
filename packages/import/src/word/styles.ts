@@ -10,7 +10,7 @@ export interface CharacterFormat {
   hidden?: boolean;
   struck?: boolean;
   /** Raised or lowered. */
-  shifted?: boolean;
+  shifted?: "raised" | "lowered" | false;
   /** The symbol font whose signs the letters stand for; empty for any other font. */
   symbols?: string;
   style?: string;
@@ -61,6 +61,11 @@ export function smallNumber(value: string | undefined, max: number): number | un
 /** Fonts that show a sign in place of each letter. */
 const SYMBOL_FONTS = ["symbol", "webdings", "wingdings", "wingdings 2", "wingdings 3"];
 
+const SHIFTS: Readonly<Record<string, "raised" | "lowered">> = {
+  superscript: "raised",
+  subscript: "lowered",
+};
+
 /** Takes one element of `w:rPr` into `format`. */
 export function readCharacterFormat(
   name: string,
@@ -72,7 +77,7 @@ export function readCharacterFormat(
   else if (name === "w:vanish") format.hidden = onOff(attrs());
   else if (name === "w:strike" || name === "w:dstrike") format.struck = onOff(attrs());
   else if (name === "w:vertAlign")
-    format.shifted = ["superscript", "subscript"].includes(wordAttribute(attrs(), "val") ?? "");
+    format.shifted = SHIFTS[wordAttribute(attrs(), "val") ?? ""] ?? false;
   else if (name === "w:rFonts") {
     const attributes = attrs();
     const font = wordAttribute(attributes, "ascii") ?? wordAttribute(attributes, "hAnsi");
