@@ -52,9 +52,9 @@ With Docker Compose on a Linux server. You need C4visual 0.6.3 or newer and the 
    C4V_KNOWLEDGE_TOKEN=<the generated value>
    ```
 
-   The credential is the only thing the two containers share. It lets the container ask for work and opens no page and no other route.
-   **Guard it like a password:** with the [search by meaning](#search-by-meaning), whoever has it and reaches these routes can get texts of documents and
-   knowledge sources and the questions people ask. No session and no API token opens the container's routes.
+   The credential is the only thing the two containers share. It opens the paths below `/internal/knowledge/`, where the container asks for work, and
+   nothing else. **Guard it like a password:** with the [search by meaning](#search-by-meaning), whoever has it and reaches
+   these paths can get texts of documents and knowledge sources and the questions people ask. No session and no API token opens the container's routes.
 
 2. **Pull and start:**
 
