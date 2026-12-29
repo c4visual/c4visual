@@ -227,6 +227,8 @@ test("each file says what was read, what is missing and why it was not", async (
     file("altes-wiki.zip", { lost: [{ code: "documents-inside", count: 2 }] }),
     file("preise-2026.pdf", { status: "kept", pages: 7 }),
   ]);
+  // The name brings its "von" along.
+  expect(document.body.textContent).toContain("Neue Dateien, vorbereitet von Eva Beispiel seit");
   const text = (name: string) => row(name).getByText(name).closest("li")?.textContent;
   expect(text("handbuch.pdf")).toContain(
     "Titel: handbuch, Version 24.1, Ausgabe vom 01.03.2024240 Seiten, 12 von 240 Seiten sind Bilder ohne Text, 1 Tabelle, 30 Bilder",
