@@ -131,6 +131,7 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 | „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
 | „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
+| „1 cropped picture is there as a whole“ | The part that was cut off can be seen now, too. If nobody may see it, really cut the picture before, and bring the file in again |
 | „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide, in Word marked as hidden. **This is no proof that everything covered is gone** |
 
 ## The list of tables and columns

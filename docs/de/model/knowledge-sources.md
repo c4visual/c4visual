@@ -129,6 +129,7 @@ Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist,
 | „2 Tabellen wie gedruckt“ | Welcher Wert zu welcher Spalte gehört, war nicht sicher. Die Zeilen stehen deshalb so da, wie sie gedruckt sind, auch mit ihren Lücken |
 | „1 Seite nur als Bild“ | Eine gescannte Seite. Sie ist als Bild zu sehen, und die Suche findet nichts darin, außer der nächste Hinweis steht dabei |
 | „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
+| „1 zugeschnittenes Bild steht ganz da“ | Auch der abgeschnittene Teil ist jetzt zu sehen. Darf das niemand, schneiden Sie das Bild vorher wirklich zu, und bringen Sie die Datei neu ein |
 | „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
 
 ## Die Liste der Tabellen und Spalten
