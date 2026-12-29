@@ -1,6 +1,6 @@
 import { type ApiError, apiError } from "@c4visual/api-contract";
 import type { FastifyBaseLogger } from "fastify";
-import { ApiProblem } from "../errors.ts";
+import { ApiProblem, compilePoolProblem } from "../errors.ts";
 import { CompilePoolError } from "../model/compile-pool.ts";
 
 // Several writes in one request (ADR-0049, ADR-0023 update 2026-12-27): the proposals of an import, and
@@ -44,15 +44,15 @@ export async function runSteps<Item, Done>(
   return { done, refused, waiting: [] };
 }
 
-/** The error as a request of its own would answer it. */
+/**
+ * What became of one step for the list of the refused ones: a refusal and a busy compile pool as a request of its own would answer them.
+ * Everything else reads `internal_error`, also a database or git that does not answer, where a request of its own says
+ * `service_unavailable`: nobody knows whether the step was written, and „unavailable“ would sound as if it was not.
+ */
 export function stepError(error: unknown, log: Pick<FastifyBaseLogger, "error">): ApiError {
   if (error instanceof ApiProblem) return apiError(error.code, error.message, error.details);
   if (error instanceof CompilePoolError) {
-    return apiError("service_unavailable", "Compiler temporarily unavailable", {
-      dependency: "compile_pool",
-      reason: error.reason,
-      retryable: error.retryable,
-    });
+    return compilePoolProblem(error);
   }
   log.error({ err: error }, "a step of several failed");
   return apiError("internal_error", "Internal server error");

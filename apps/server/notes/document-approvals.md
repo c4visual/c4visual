@@ -133,8 +133,9 @@ is kept in memory (`PROPOSALS`) and read with `compiledAside`, so many open prop
 with the target is done anew. A text or a declaration that differs counts, a new key or place alone does not. `documentUpdates`
 (`model/document-updates.ts`) tells which texts `main` had changed as well before the last update.
 
-**In a proposal** a text word for word as in the branch it is for has the approval from there; one the proposal did not
-touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`). In a proposal made from a
-scenario a text word for word as at `source_head` was let in there and keeps that state; what the scenario got since counts once the proposal
-follows. "Betroffene Dokumente" marks as waiting only what differs from the target and from `source_head` in the same field (`differAlike`).
-Who may approve such a proposal is another question (ADR-0051).
+**In a proposal** (`sideOf`: the branch it is for, that branch's head, the head of the scenario it was made from) a text word for word as in the
+branch it is for has the approval from there; one the proposal did not touch has that of its own start; every other one has none, also a text of long
+ago (`beforeProposal`). In a proposal made from a scenario a text word for word as at `source_head` was let in there and keeps that state; what the
+scenario got since counts once the proposal follows. "Betroffene Dokumente" marks as waiting only what differs from the target and from `source_head`
+in the same field (`differAlike`). Who may approve such a proposal is another question (ADR-0051). A text nothing is recorded for yet is looked up in
+git where it was let in, for the page and for the list alike (#635 D6).

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ByteLruCache, LruCache } from "../src/model/lru.ts";
+import { ByteLruCache, LruCache, remembered } from "../src/model/lru.ts";
 
 test("drops the least recently used entry beyond its capacity", () => {
   const cache = new LruCache<string, number>(2);
@@ -62,5 +62,40 @@ describe("ByteLruCache", () => {
     expect(() => new ByteLruCache(-1)).toThrow(RangeError);
     expect(() => new ByteLruCache(1.5)).toThrow(RangeError);
     expect(() => new ByteLruCache(10).set("a", 1, -1)).toThrow(RangeError);
+  });
+});
+
+describe("remembered", () => {
+  test("everybody who asks while it is read gets the same, and the least recently used one goes first", async () => {
+    const cache = new LruCache<string, Promise<string>>(2);
+    const asked: string[] = [];
+    const read = (key: string) =>
+      remembered(cache, key, async () => {
+        asked.push(key);
+        return key.toUpperCase();
+      });
+    expect(await Promise.all([read("a"), read("a")])).toEqual(["A", "A"]);
+    await read("b");
+    await read("a");
+    await read("c");
+    await read("a");
+    expect(asked).toEqual(["a", "b", "c"]);
+    await read("b");
+    expect(asked).toEqual(["a", "b", "c", "b"]);
+  });
+
+  test("one that failed is read again, and does not take away what was read anew meanwhile", async () => {
+    const cache = new LruCache<string, Promise<number>>(2);
+    let fail = (_: Error) => {};
+    const first = remembered(cache, "a", () => new Promise<number>((_, reject) => (fail = reject)));
+    cache.delete("a");
+    const second = remembered(cache, "a", async () => 2);
+    fail(new Error("too late"));
+    await expect(first).rejects.toThrow("too late");
+    expect(await remembered(cache, "a", async () => 3)).toBe(2);
+    await second;
+    cache.delete("a");
+    await expect(remembered(cache, "a", () => Promise.reject(new Error("no")))).rejects.toThrow();
+    expect(await remembered(cache, "a", async () => 4)).toBe(4);
   });
 });

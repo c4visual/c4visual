@@ -14,7 +14,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { documentChangeOrigins } from "../db/schema.ts";
 import { appWrittenCommits } from "../model/app-commits.ts";
-import { LruCache } from "../model/lru.ts";
+import { LruCache, remembered } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { PROPOSAL_TRAILER } from "../write/trailers.ts";
 import type { DocumentApprovals } from "./approvals.ts";
@@ -299,16 +299,7 @@ export class ChangeOrigins {
   }
 
   private versionAt(commit: string): Promise<OldVersion | undefined> {
-    let version = this.versions.get(commit);
-    if (version === undefined) {
-      version = this.readVersion(commit);
-      this.versions.set(commit, version);
-      const mine = version;
-      version.catch(() => {
-        if (this.versions.get(commit) === mine) this.versions.delete(commit);
-      });
-    }
-    return version;
+    return remembered(this.versions, commit, () => this.readVersion(commit));
   }
 
   private async readVersion(commit: string): Promise<OldVersion | undefined> {

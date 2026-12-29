@@ -9,6 +9,7 @@ import {
   type DeclarationCache,
   type DocumentPlace,
   DocumentReader,
+  declarationCache,
   documentChanges,
   isUnreadable,
 } from "./document-walk.ts";
@@ -47,7 +48,7 @@ export interface Person {
 export class CommitRecords {
   private readonly db: Database;
   private readonly models: () => ModelService;
-  private readonly declarations: DeclarationCache = new Map();
+  private readonly declarations: DeclarationCache = declarationCache();
 
   constructor(db: Database, models: () => ModelService) {
     this.db = db;

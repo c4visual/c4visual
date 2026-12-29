@@ -4,9 +4,9 @@ import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { documentApprovals } from "../db/schema.ts";
 import { appWrittenCommits } from "../model/app-commits.ts";
-import { LruCache } from "../model/lru.ts";
+import { LruCache, remembered } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
-import { MOVED_PATH_TRAILER, ORIGIN_TRAILER } from "../write/trailers.ts";
+import { arrowOf, MOVED_PATH_TRAILER, ORIGIN_TRAILER } from "../write/trailers.ts";
 import { isUnreadable } from "./document-walk.ts";
 import { type NameStep, RefHistory } from "./history.ts";
 import { pushedMergeUpdates } from "./pushed-merges.ts";
@@ -14,7 +14,7 @@ import { pushedMergeUpdates } from "./pushed-merges.ts";
 // The histories of versions (`history.ts`), read from git and the database and kept for the last heads.
 
 export interface HistoryDependencies {
-  readonly models: Pick<ModelService, "commitParents" | "trailersBetween" | "readCompiled">;
+  readonly models: Pick<ModelService, "commitParents" | "trailersBetween" | "compiledAside">;
   readonly db: Pick<Database, "select" | "selectDistinct">;
 }
 
@@ -44,14 +44,7 @@ export class Histories {
 
   /** The same for work in the background: what it reads never pushes out what the open pages need. */
   aside(head: string): Reading {
-    const known = this.known(head) ?? this.beside.get(head);
-    if (known !== undefined) return known;
-    const reading = readHistory(this.deps(), head);
-    this.beside.set(head, reading);
-    reading.catch(() => {
-      if (this.beside.get(head) === reading) this.beside.delete(head);
-    });
-    return reading;
+    return this.known(head) ?? remembered(this.beside, head, () => readHistory(this.deps(), head));
   }
 
   /**
@@ -126,7 +119,8 @@ async function readHistory(deps: HistoryDependencies, head: string): Promise<Ref
     updates,
     elements: async (commit) => {
       try {
-        const { elements } = (await deps.models.readCompiled(commit)).result.model;
+        // Where two branches left each other, long ago mostly: it must not push out the models of the open pages.
+        const { elements } = (await deps.models.compiledAside(commit)).model;
         return { has: (key) => Object.hasOwn(elements, key) };
       } catch (error) {
         if (isUnreadable(error)) return { has: () => true };
@@ -135,9 +129,6 @@ async function readHistory(deps: HistoryDependencies, head: string): Promise<Ref
     },
   });
 }
-
-/** A `<from> -> <to>` trailer value. */
-const ARROW_VALUE = /^(\S.*?) -> (\S.*)$/;
 
 /** What the commits of `own` renamed or moved, by their trailers. */
 function stepsOf(
@@ -150,8 +141,8 @@ function stepsOf(
       commit,
       later: new Map(
         values.flatMap((value) => {
-          const match = ARROW_VALUE.exec(value);
-          return match === null ? [] : [[match[1] as string, match[2] as string] as const];
+          const arrow = arrowOf(value);
+          return arrow === undefined ? [] : [arrow];
         }),
       ),
     }));

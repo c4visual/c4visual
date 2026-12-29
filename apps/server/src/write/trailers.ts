@@ -38,6 +38,12 @@ const LINE_BREAK = /[\r\n]/;
 /** The separator of a `C4visual-Renamed-Key` and a `C4visual-Moved-Path` value. */
 const ARROW = " -> ";
 
+/** What a `<from> -> <to>` trailer value says; `undefined` for a malformed one. A path may hold spaces, but no second arrow. */
+export function arrowOf(value: string): readonly [from: string, to: string] | undefined {
+  const [from, to, ...more] = value.split(ARROW);
+  return from && to && more.length === 0 ? [from, to] : undefined;
+}
+
 /**
  * A line git reads as the end of a commit message (its "scissors" line: the comment character,
  * a space, then `------------------------ >8 ------------------------`): git's trailer parser,
@@ -148,10 +154,8 @@ export function recordedMovesOf(
   for (const { values } of commits) {
     const step = new Map<string, string>();
     for (const value of values) {
-      const parts = value.split(ARROW);
-      if (parts.length !== 2) continue;
-      const [from, to] = parts as [string, string];
-      if (from !== "" && to !== "") step.set(from, to);
+      const arrow = arrowOf(value);
+      if (arrow !== undefined) step.set(...arrow);
     }
     if (step.size === 0) continue;
     const produced = new Set(composed.values());

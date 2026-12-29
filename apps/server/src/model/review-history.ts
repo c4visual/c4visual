@@ -14,7 +14,7 @@ import { type ReviewStatusLogEntry, reviewStatusLog } from "../audit/store.ts";
 import type { Database } from "../db/client.ts";
 import { ApiProblem } from "../errors.ts";
 import { statusText } from "../write/review-status-log.ts";
-import { MOVED_PATH_TRAILER } from "../write/trailers.ts";
+import { arrowOf, MOVED_PATH_TRAILER } from "../write/trailers.ts";
 import { appWrittenCommits } from "./app-commits.ts";
 import type { ModelService } from "./model-service.ts";
 
@@ -38,9 +38,6 @@ const EVENTS = REVIEW_HISTORY_MAX * 4;
 
 /** The line a status change adds or removes (`git log -G`, extended regular expression). */
 const STATUS_LINE = "review_status";
-
-/** A `<from> -> <to>` trailer value. */
-const ARROW_VALUE = /^(\S+) -> (\S+)$/;
 
 /** Who the process is at a point of its history: its key and its file. */
 interface Identity {
@@ -274,8 +271,8 @@ async function earlierIdentity(
 /** The `<from>` of the value `<from> -> <later>`, else `later` itself. */
 function earlierOf(values: readonly string[], later: string): string {
   for (const value of values) {
-    const match = ARROW_VALUE.exec(value);
-    if (match !== null && match[2] === later) return match[1] as string;
+    const arrow = arrowOf(value);
+    if (arrow?.[1] === later) return arrow[0];
   }
   return later;
 }

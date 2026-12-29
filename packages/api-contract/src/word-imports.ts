@@ -201,8 +201,8 @@ export const ProposedDocument = z.object({
 export type ProposedDocument = z.infer<typeof ProposedDocument>;
 
 /**
- * Answer of `proposedDocuments`, by proposal. Only proposals made with the document operations say what they hold
- * (imports, forms, the interview), not those made of files.
+ * Answer of `proposedDocuments`, by proposal, from what is stored: the operations, and for a proposal made of files the summary
+ * of its change. That one names no file, and of a change about more than documents only what its first lines hold.
  */
 export const ProposedDocumentsResponse = z.object({ documents: z.array(ProposedDocument) });
 

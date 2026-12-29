@@ -1,5 +1,6 @@
 import { API_ERROR_STATUS, type ApiErrorCode } from "@c4visual/api-contract";
 import { WorkspaceError } from "@c4visual/workspace";
+import type { CompilePoolError } from "./model/compile-pool.ts";
 
 /**
  * API error body: the shape of `ApiError` in `@c4visual/api-contract`, with its codes.
@@ -35,6 +36,16 @@ export class ApiProblem extends Error {
   get body(): ApiError {
     return apiError(this.code, this.message, this.details);
   }
+}
+
+/** How a client is told that the compile pool did not do its work, with status 503. */
+export function compilePoolProblem({ reason, retryable }: CompilePoolError) {
+  const message =
+    reason === "execution_timeout"
+      ? "The content is too complex: compiling it took longer than the time limit"
+      : "Compiler temporarily unavailable";
+  const details = { dependency: "compile_pool", reason, retryable };
+  return { code: "service_unavailable", message, details } as const;
 }
 
 /** `details` of a 500 `internal_error` whose cause is one workspace file the server cannot read. */
