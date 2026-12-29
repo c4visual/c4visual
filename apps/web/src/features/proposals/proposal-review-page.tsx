@@ -20,6 +20,7 @@ import { fullTime, relativeTime } from "../../lib/relative-time";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { type DeltaRow, DeltaTable, deltaRows, MAX_DELTA_ROWS } from "../diagnostics/delta-table";
+import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { type DiagnosticLabels, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { NO_NAMES } from "../edit/labels";
 import { summaryText } from "../edit/preview-text";
@@ -883,12 +884,16 @@ function FindingCards(props: {
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const explanations = useExplanations<HTMLUListElement>(
+    props.rows.map(({ diagnostic }) => diagnostic),
+  );
   return (
-    <ul className="flex flex-col gap-2.5 px-4 pt-3 pb-4">
+    <ul ref={explanations.region} className="flex flex-col gap-2.5 px-4 pt-3 pb-4">
       {props.rows.map((row, index) => {
         const { diagnostic, state } = row;
         const resolved = state === "resolved";
         const chip = stateChip(state);
+        const { name, explanation } = explanations.of(index, diagnostic);
         return (
           <li
             // biome-ignore lint/suspicious/noArrayIndexKey: findings may repeat
@@ -909,9 +914,11 @@ function FindingCards(props: {
               {t(`diagnostics.severity.${diagnostic.severity}`)}
             </span>
             <span className={cn("min-w-0 flex-1 text-[13px]", resolved && "text-text-3")}>
+              {name}
               {diagnosticMessage(locale, diagnostic, props.labels)}
             </span>
             <Chip tone={chip.tone}>{t(chip.key)}</Chip>
+            {explanation !== undefined && <div className="basis-full">{explanation}</div>}
           </li>
         );
       })}

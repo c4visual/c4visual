@@ -21,6 +21,7 @@ import {
 } from "./edit-fixtures";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
 import { type ApiRequest, json, openEditPanel, pasteInto, renderApp, session } from "./helpers";
+import { CODE_NAMES } from "./marked-i18n";
 import { proposal } from "./proposal-fixtures";
 import { REF_ERROR } from "./review-fixtures";
 import { previewSettled } from "./settle";
@@ -104,7 +105,14 @@ function unmarkedTexts(root: HTMLElement, known: ReadonlySet<string>): string[] 
       text.includes("⟦") ||
       text.includes("⟧") ||
       (parent?.tagName === "B" && parent.parentElement?.textContent?.includes("⟦") === true);
-    if (/\p{L}/u.test(text) && !marked && !known.has(text) && !CODE.test(text)) found.push(text);
+    if (
+      /\p{L}/u.test(text) &&
+      !marked &&
+      !known.has(text) &&
+      !CODE_NAMES.has(text) &&
+      !CODE.test(text)
+    )
+      found.push(text);
   }
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder], optgroup")) {
     for (const attribute of ["aria-label", "title", "placeholder", "label"]) {

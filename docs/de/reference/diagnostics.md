@@ -10,7 +10,8 @@ C4visual prüft das ganze Modell jedes Mal, wenn es eine Version übersetzt. Jed
 wie `C4V-MD-001`, eine Schwere und eine Meldung auf Deutsch oder Englisch. Der Code ändert sich nie und wird
 nie neu vergeben. Sie können also nach ihm suchen, danach filtern und ihn in einem Ticket nennen.
 
-Diese Seite sagt zu jedem Code, was er heißt, warum er wichtig ist und wie Sie ihn beheben. In den Meldungen steht
+Diese Seite sagt zu jedem Code, was er heißt, warum er wichtig ist und wie Sie ihn beheben. Denselben Text zeigt die
+App: Klicken Sie auf den Namen eines Befunds, oder suchen Sie den Code mit Strg+K. In den Meldungen steht
 … für die Namen aus Ihrem Modell. Die [Sprachspezifikation](../../reference/language-specification.md#15-diagnostics) (englisch) nennt jede Regel genau.
 
 ## Schwere
@@ -161,7 +162,7 @@ Der Text einer Datei ist an einer Stelle nicht lesbar. C4visual liest den Rest d
 
 ### C4V-SYN-006: Datei nicht lesbar
 
-**Fehler.** C4visual meldet: Diese Datei kann nicht gelesen werden: Einer ihrer Texte ist zu lang (mehrere Millionen Zeichen). Die ganze Datei bleibt unberücksichtigt.
+**Fehler.** C4visual meldet: Diese Datei kann nicht gelesen werden: C4visual ist dabei an eine technische Grenze gestoßen. Die ganze Datei bleibt unberücksichtigt.
 
 **Was das heißt:** Beim Lesen dieser Datei ist C4visual an eine technische Grenze gestoßen. Bei gewöhnlichen Dateien kommt das nicht vor. Die ganze Datei zählt als leer.
 
@@ -1900,7 +1901,7 @@ Quelltabellen, das Data Warehouse und seine Ladungen, verglichen mit den führen
 
 ### C4V-SRC-012: Dimension ohne fachlichen Schlüssel
 
-**Hinweis.** C4visual meldet: Die Dimensionstabelle „…“ hat einen Surrogatschlüssel (surrogate), aber keine Spalte mit dem fachlichen Schlüssel: Keine bildet ein Schlüsselfeld dessen ab, was die Tabelle hält. Ihre Zeilen lassen sich dann den Datensätzen der Quellsysteme nicht zuordnen, und kein Join über den fachlichen Schlüssel lässt sich ableiten. Ergänzen Sie eine Spalte, die das Schlüsselfeld abbildet.
+**Hinweis.** C4visual meldet: Die Dimensionstabelle „…“ hat einen Surrogatschlüssel (surrogate), aber keine Spalte mit dem fachlichen Schlüssel. Ihre Zeilen lassen sich dann den Datensätzen der Quellsysteme nicht zuordnen, und kein Join über den fachlichen Schlüssel lässt sich ableiten. Ergänzen Sie eine Spalte, die das Schlüsselfeld mit „maps“ abbildet, bei Werken oder Gesellschaften eine mit deren Code („key“, ohne „maps“).
 
 **Was das heißt:** Eine Dimensionstabelle, also eine Tabelle mit Stammdaten, Werken oder Gesellschaften im Data Warehouse, hat einen Surrogatschlüssel: eine Nummer, die das Data Warehouse selbst vergibt. Es fehlt eine Spalte mit dem Schlüssel aus dem Geschäft, zum Beispiel der Kundennummer.
 
