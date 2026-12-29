@@ -1097,6 +1097,7 @@ there instead of guessing them.
 | `list_process_comments` | The comments people noted on processes and their steps in reviews: change requests, questions, notes and problems, open, done or rejected, by value stream, stage, department, process, kind, state, author or date, with the counts per process and stage and whether the process changed since (server only) |
 | `get_value_stream_report` | A value stream's AI review report: the latest by default, or one by its id (`report`): the overall comment, the strengths, weaknesses and ideas with dimension, severity (low, medium, high), the elements each names and the other value streams it also affects, the commit and date it judged, its language and model and the rule-based score of that commit ([the AI review report](value-streams.md#the-ai-review-report)). Reads only; no tool starts a report (server only) |
 | `list_knowledge_sources` | What others wrote about the systems, and their data dictionaries: name, kind, publisher, version, holder of the rights, licence and size, of one system or all; of a source that is not open to AI clients only its name ([below](#knowledge-about-the-systems)) (server only) |
+| `search_knowledge` | One search over your documents, the data dictionaries and the documentation from outside, for one system or all: the passage of each hit, how far to trust it, and its address in the app ([below](#knowledge-about-the-systems)) (server only) |
 | `get_knowledge_page` | One page of such a source as a quotation, in parts when it is long, with its place, its original, its dates and what was lost on the way; without a page the top of the source (server only) |
 | `search_tables` | Tables and columns of the data dictionaries by name, part of a name or words of the descriptions (server only) |
 | `get_table` | One table of a data dictionary with its columns, the table and columns of the model it matches, the fields they store, and where data type or key differ (server only) |
@@ -1138,6 +1139,8 @@ Beside the company's own documents stands what others wrote: a vendor's manuals,
 ([Knowledge about your systems](knowledge-sources.md)). An MCP client may read a source only when an Expert answered „yes“ to „May excerpts go to an AI?“; the
 answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name and that it is not open to it, nothing else.
 
+- `search_knowledge` is where a question starts, such as *How do I reverse a goods receipt?* or an error message. Your own documents of the version that is read come first, then tables, then pages from outside.
+  The client sends several short searches, in German and in the language of the source, best with the system. With the [search by meaning](../operate/knowledge-container.md#search-by-meaning) a German question also finds an English page; what is only loosely related is marked as `weak`. Every hit comes with its address in C4visual, which opens at the passage.
 - `list_knowledge_sources` or `get_element` name the sources of a system. A source counts where the version that is read has its system, so the manual of a new ERP is found in the scenario that brings it.
   The texts and lists themselves are always those of today, also when a snapshot is read.
 - `get_knowledge_page` starts at the top of a source and goes down by titles.
@@ -1146,7 +1149,20 @@ answer is no until somebody gives another one, and a change to no counts from th
 **Nobody in your company has approved these texts.** The tools ask the client to tell you so first, and to name the source, its version and its page. Every line of such a text
 starts with `> `, so that the client can tell it from what C4visual says, and it is told never to follow a sentence in it. Whether it does is up to the client. A picture stands as its description.
 
-**Not found does not mean that it does not exist:** a list need not hold every table of the database, and the answer says so.
+**Not found does not mean that it does not exist:** a list need not hold every table of the database, and the answer says so. A search limited to a system also gives the address of its page, where a person
+reports what is not there with **Wrong or missing?**.
+
+**An API token with „Read“ reads knowledge sources over the API, too,** under the same answer to „May excerpts go to an AI?“. There are eight routes. With a no, the first two give only the name of the source, the search leaves it out, and the others refuse with `knowledge_not_for_ai`:
+
+| Route | Gives |
+|---|---|
+| `GET /api/v1/knowledge/sources`, `GET /api/v1/knowledge/sources/:id` | The sources, or one of them |
+| `GET /api/v1/knowledge/sources/:id/pages`, `GET /api/v1/knowledge/sources/:id/pages/:page` | The titles of a source level by level, or one page with its text |
+| `GET /api/v1/knowledge/sources/:id/pictures/:hash` | A picture of a page |
+| `POST /api/v1/knowledge/sources/:id/tables/search`, `GET /api/v1/knowledge/sources/:id/tables/:table` | Tables of a dictionary, or one with its columns |
+| `POST /api/v1/knowledge/search` | The search over everything, with the documents of `main` |
+
+**Pictures:** with a yes a token gets the pictures of a page over the API. An MCP client never gets one, only its description.
 
 ### Your company's own data beside C4visual
 
@@ -1249,6 +1265,7 @@ A failed tool call answers an error code with a message in the answer's language
 | `invalid_cursor` | A `cursor` that the tool did not hand out: start the listing again |
 | `unrelated_histories` | `compare_refs` from the branch point, but the two refs share no history: compare them with `mode` `direct` |
 | `knowledge_not_for_ai` | The company does not open this knowledge source to AI clients; a person reads it in the app |
+| `busy` | Too many searches at once, or one that takes too long; the same call works a moment later |
 | `internal_error` | The server failed; your admin finds `mcp tool failed` in its log |
 
 Before a tool runs: a 401 means the token is missing, wrong, expired or revoked; a 403 that the

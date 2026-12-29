@@ -5,6 +5,7 @@
 import {
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
+  type KnowledgePage,
   type KnowledgeSource,
 } from "@c4visual/api-contract";
 import {
@@ -23,7 +24,7 @@ import type { ToolCall } from "../tools/tool";
 import { appPage } from "./documents";
 
 /** What stands where nobody knows a version, holder of the rights or licence: said, not left out. */
-const UNKNOWN = "unknown";
+export const UNKNOWN = "unknown";
 
 export const sourceFacts = {
   source: z.string().describe("The source's id, for the other knowledge tools."),
@@ -50,6 +51,48 @@ export const sourceFacts = {
 
 /** The facts about a source that stand beside one of its pages or tables. */
 export const KnowledgeSourceOutputSchema = z.strictObject(sourceFacts);
+
+/** Where a page comes from and how old it is, beside its text and in a hit. */
+export const originFields = {
+  original: z
+    .strictObject({
+      url: z.string().optional(),
+      file: z.string().optional(),
+      page: out.count.optional(),
+      slide: out.count.optional(),
+    })
+    .describe("Where the original is; a company's file is named, not linked."),
+  originalDate: z.string().optional().describe("The day the original names for itself."),
+  broughtInAt: z.string().optional().describe("Of a file: when it was brought in."),
+  lastReadAt: z
+    .string()
+    .optional()
+    .describe("Of a wiki: when it was last read or found unchanged."),
+  possiblyOutdated: out.flag,
+};
+
+/** The values of `originFields`; `kind` is that of the source. */
+export const originOf = (
+  {
+    original,
+    date,
+    readAt,
+    outdated,
+  }: Pick<KnowledgePage, "original" | "date" | "readAt" | "outdated">,
+  kind: string,
+) => ({
+  original:
+    original.kind === "web"
+      ? { url: original.url }
+      : {
+          file: original.file,
+          ...(original.page === undefined ? {} : { page: original.page }),
+          ...(original.slide === undefined ? {} : { slide: original.slide }),
+        },
+  ...(date === null ? {} : { originalDate: date }),
+  ...(kind === "wiki" ? { lastReadAt: readAt } : { broughtInAt: readAt }),
+  ...(outdated ? { possiblyOutdated: true as const } : {}),
+});
 
 /** One source of a list. */
 export const KnowledgeSourcesOutputSchema = z.array(

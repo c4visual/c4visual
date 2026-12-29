@@ -552,8 +552,12 @@ Snapshots anlegen und vergleichen, steht in [Szenarien: Ist und Soll](scenarios.
 Schnittstellen, Stammdaten ohne oder mit mehreren führenden Systemen, Maschinen, die Systeme an der
 Betriebsebene vorbei erreichen.
 
-- Jede Zeile nennt die **Schwere**, die **Meldung** und das **Element**. Einen **Fehler** muss die
+- Jede Zeile nennt die **Schwere**, den **Befund** und das **Element**. Einen **Fehler** muss die
   IT beheben, eine **Warnung** verdient einen Blick, ein **Hinweis** dient Ihrer Information.
+- In den Modi **Key-User** und **Expert** steht über jeder Meldung ihr Name. Ein Klick darauf erklärt den
+  Befund: **Was das heißt**, **Warum es wichtig ist** und **So beheben Sie es**. Dort zeigen Sie auch nur die
+  Befunde dieser Art, und **In der Hilfe öffnen** führt zum Eintrag in [Diagnosen](../reference/diagnostics.md).
+  <kbd>Esc</kbd> schließt die Erklärung. Überall sonst, wo Befunde stehen, öffnet der Name sie genauso.
 - **Alle**, **Fehler**, **Warnungen** und **Hinweise** filtern nach Schwere; unter **Abteilung**
   wählen Sie eine Abteilung statt **Alle Abteilungen**. Im Modus **Key-User** öffnet die Liste mit
   Ihrer eigenen Abteilung.
@@ -578,6 +582,7 @@ drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 | **Ansichtsmodus**, **Design**, **Sprache** | Umschalten, ohne zur Maus zu greifen |
 | **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
 | **Konto** | Ihre API-Tokens; Admins finden hier auch die Seiten der **Administration** |
+| **Befunde** | Jede Art von Befund, nach ihrem Code (`MD-003`) oder einem Wort ihres Namens, mit der Zahl in dieser Version. Öffnet die Liste mit der Erklärung |
 | **In Anleitungen** | Zuletzt: Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |
 | **Wissen zu Systemen** | Darunter, wenn ein System [Wissensquellen](../model/knowledge-sources.md#darin-suchen) hat: zuerst die Systeme, dann Tabellen im Modus **Expert** und Seiten aus Handbüchern und Wikis |
 

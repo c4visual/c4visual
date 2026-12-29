@@ -25,8 +25,8 @@
   sorted by name in the UI locale, while the findings keep the mode's labels; severity is filtered in the page so the counts stay complete; `?code=` narrows in the
   page like the department, counts included, shown as the landscape's `FilterChip`, whose removal
   focuses the pressed severity button), and `DiagnosticsTable`:
-  severity word, message, element link to `/r/$ref/e/$key`, plus the code (mono) and the source
-  `file:line` in Expert mode, a link to that range in the editor of the ref (`SourceLink` of
+  severity word, the name of the code above the message, element link to `/r/$ref/e/$key`, in Expert mode the
+  source `file:line` below it and the code (mono) in the last column; the source is a link to that range in the editor of the ref (`SourceLink` of
   `features/editor/source-link.tsx`: `?file=&line=&column=&endLine=&endColumn=` from
   `editorSearchAt`, the whole range 1-based, only the start for an empty one; with
   `state={revealState}`, so a second click selects the range again). The
@@ -37,6 +37,11 @@
   the URL with replace; the diagnostics query waits (`enabled`) until session and model are
   loaded, so the unfiltered list is never fetched first. "Alle Abteilungen" then writes
   `department=all` (`ALL_DEPARTMENTS`, only in Key-User mode; other modes leave the key out).
+- **The explanations** (#739) are `@c4visual/i18n/diagnostic-help`, a chunk of its own that `useDiagnosticHelp` loads:
+  the app does not start with them. `diagnostic-explanation.tsx` has `FindingName` (the button; nothing in Management
+  mode), `Explanation`, and `useExplanations` + `ExplanationRow` for the lists that open it below a row. The page
+  keeps the open code in `?explain=` and the clicked row in its state. `useCloseWithEscape` listens on `window` in the
+  capture phase: Radix closes a dialog in the capture phase of `document`, and Esc must close the explanation first.
 - Eligible findings link to their existing guided edits. Local review and candidate successors
   use focusable card fragments. The data-flow link carries a handover identity in `?flow=`;
   Mein Bereich looks it up in the current department's compiled findings before opening its usual

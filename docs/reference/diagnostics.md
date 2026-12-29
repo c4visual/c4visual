@@ -10,7 +10,8 @@ C4visual checks the whole model every time it compiles a version. Each finding h
 code, such as `C4V-MD-001`, a severity and a message in German or English. The code never
 changes and is never reused, so you can search for it, filter by it and name it in a ticket.
 
-For each code this page says what it means, why it matters and how to fix it. In the messages, … stands for
+For each code this page says what it means, why it matters and how to fix it. The app shows the same text: click
+the name of a finding, or search for the code with Ctrl+K. In the messages, … stands for
 the names in your model. The [language specification](language-specification.md#15-diagnostics) states each
 rule exactly.
 
@@ -162,7 +163,7 @@ The text of a file cannot be read as the language. C4visual reads the rest of th
 
 ### C4V-SYN-006: File cannot be read
 
-**Error.** C4visual says: This file cannot be read: one of its texts is too long (several million characters). The whole file is left out.
+**Error.** C4visual says: This file cannot be read: C4visual reached a technical limit while reading it. The whole file is left out.
 
 **What it means:** While reading this file, C4visual reached a technical limit. This does not happen with ordinary files. The whole file counts as empty.
 
@@ -1902,7 +1903,7 @@ Source tables, the data warehouse and their loads, checked against the leading s
 
 ### C4V-SRC-012: Dimension without a business key
 
-**Info.** C4visual says: The dimension table “…” has a surrogate key, but no column holds the business key: none maps a key field of what the table holds. Its rows cannot be matched to the records of the source systems, and no join by business key can be derived. Add a column that maps the key field.
+**Info.** C4visual says: The dimension table “…” has a surrogate key, but no column holds the business key. Its rows cannot be matched to the records of the source systems, and no join by business key can be derived. Add a column that maps the key field with “maps”, for sites or legal entities one with their code (“key”, without “maps”).
 
 **What it means:** A dimension table, that is a table with master data, sites or legal entities in the data warehouse, has a surrogate key: a number the data warehouse assigns itself. A column with the key from the business is missing, such as the customer number.
 

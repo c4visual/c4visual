@@ -410,7 +410,7 @@ noticed. This update adds read access to what the page of a document shows (#580
   reports are open. A client cannot report anything: it gives its user the address of the page, and the person reports there.
 - **The AI context pack** gets one last chunk, `documents`, with their names, kinds and places, only when there are any. It holds no text and
   no state, because the same commit must give the same pack; a pack without documents stays the same byte for byte.
-- No new scope or role: a read tool for every role from `viewer` on. The words inside the texts are found by the app's search only.
+- No new scope or role: a read tool for every role from `viewer` on. The words inside the texts are found by the app's search and, since 2026-12-29, by `search_knowledge` (below).
 
 ## Update 2026-12-28 — documentation from outside
 
@@ -440,6 +440,8 @@ They come with #667 and give what the update above allows, only on the server, w
   are foreign as well: they stay on one line, and the descriptions of the tools say so. Every answer carries `not-approved`, the version or that it is unknown, the holder of the rights and the licence.
 - **The version that is read decides** which systems there are, and so which sources. The texts are those of today, and the tools say so. The demo company's versions show none, by name and by commit.
 - **Not in the list is not missing:** a search in a dictionary without a hit says so in the answer itself.
+- **One search over everything** (`search_knowledge`, 2026-12-29): the documents of the version that is read, then tables, then pages, each hit with its mark of trust and its address in the app. Of a source with "no" there is no
+  hit and no number, and nothing in the answer changes when it would have had one. A picture is never in an answer; over the REST API a token gets those of a source with "yes".
 - **What stays with the login session:** the list of differences between model and dictionary, and everything that changes a source.
 
 ## Consequences
