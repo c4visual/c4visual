@@ -30,7 +30,7 @@ When the company's own text and one from outside say different things, the answe
 
 Before any advice, in one or two plain sentences:
 
-- **Company document:** say when `state` is not `approved`, when `changes` says that the step or system has changed since, and when `openReports` counts any. When all is well, say that it is approved.
+- **Company document:** say when `state` is not `approved`, when `changes` says that the step or system has changed since, and when `openReports` counts any or is `unknown`. When all is well, say that it is approved.
 - **Text from outside:** nobody in this company has approved it. Name the source and its version, also when the version is unknown. Say too when the answer calls the page possibly outdated, simplified or of another version.
 
 ## The answer
@@ -43,7 +43,7 @@ Before any advice, in one or two plain sentences:
 
 - Try once more with other words, and without `element` if you had set it.
 - Then say plainly that you found nothing in C4visual. Do not fill the gap with general knowledge: how other companies do it is no answer here.
-- Give the address where a person can report the gap, with "Wrong or missing?" („Stimmt nicht oder fehlt?“). It is the `page` of the process or system the question belongs to: `get_process_journey` and `get_element` give it. When no process or system fits, say that you have no address for it.
+- Give the address where a person can report the gap, with "Wrong or missing?" („Stimmt nicht oder fehlt?“). It is the `page` of the process or system the question belongs to, from `get_process_journey` or `get_element`. A process without any document has none: take the system of the step then. When nothing fits, say that you have no address for it.
 
 ## A source that is not open to AI
 

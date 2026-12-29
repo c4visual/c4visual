@@ -69,7 +69,7 @@
     "scopes": ["read", "propose"],
     "person": [
       "Ich möchte den Befund C4V-MD-003 beim Ersatzteil-Webshop beheben.",
-      "Die Kontaktdaten der Kunden kommen jede Nacht als CSV-Datei aus dem ERP in den Webshop. Das läuft von selbst, zuständig ist der Service.",
+      "Die Kontaktdaten der Kunden kommen jede Nacht als CSV-Datei aus dem ERP in den Webshop. Das läuft von selbst, zuständig ist der Service. Führend bleibt das CRM.",
       "Ja, genau so einreichen."
     ]
   },

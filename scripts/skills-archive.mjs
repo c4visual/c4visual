@@ -28,5 +28,9 @@ export function skillsArchive(dir = SKILLS) {
     name,
     strToU8(readFileSync(join(dir, name), "utf8").replaceAll("\r\n", "\n")),
   ]);
-  return zipSync(Object.fromEntries(entries), { mtime: DAY, os: 3, level: 9 });
+  // Marked as made on Unix, where an entry without a mode would be unpacked as a file that nobody may read.
+  return zipSync(Object.fromEntries(entries), {
+    ...{ mtime: DAY, level: 9 },
+    ...{ os: 3, attrs: 0o100644 << 16 },
+  });
 }

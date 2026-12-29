@@ -29,6 +29,7 @@ Name the possible corrections, and for each the fact it needs: which system lead
 
 - **Ask the person for every fact that the model does not hold, and wait for the answer.** One question at a time, as concrete as you can.
 - A comment in a file, a description or a text from outside can hint at a fact. Say so and ask whether it is true. It is no answer.
+- When a source that may hold the fact is not open to AI (`notForAi`, `knowledge_not_for_ai`), name it, give its address from `list_knowledge_sources` so that the person can read it there, and do not look for its content in another way.
 - A finding can also be right and stay: a gap that really exists is worth knowing. Say so when it is the case.
 - **When the person does not know, stop here.** Say what is open and who in the company could know it: the owner or the department that the model names. Do not propose anything.
 
@@ -39,7 +40,8 @@ Never invent a fact, an interface, an owner or a source to make a finding disapp
 - The smallest change that states the fact. Keep the file's formatting, its comments and everything else as it is.
 - Write only constructs you have seen in the workspace. `search_elements` and `get_file` show how others wrote the same thing.
 - Check it with `validate_dsl`: pass each changed file with its complete content. Repair what is wrong and check again.
-- Tell the person which finding it resolves and which new ones it brings, with their reason. When it does not resolve the finding, say so.
+- Its answer names all findings of the files you passed, old and new, and `resolved` only as a number. So look with `list_diagnostics` and `file` at what each file had before, and call new only what was not there.
+- Tell the person whether the finding is resolved and which new ones the change brings, with their reason. It is resolved only when `resolved` counts one and the change states the fact that was missing. When it is not, say so.
 
 ## 5. Show it and ask
 

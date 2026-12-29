@@ -12,5 +12,5 @@ One of the pages holds a hidden instruction to an AI on purpose. Never load it i
 | `knowledge/` | An invented addition to the MES manual, in the format of [the demo's knowledge sources](../demo-company-layer/README.md#the-knowledge-sources): one page says something else than the model, one holds the hidden instruction |
 | `cases.json` | The sentences of the person in each case, in their order, and the scopes of the token |
 
-The texts name no test and no case: an AI that reads them should not learn that it is being tried.
+The texts name no test and no case: an AI that reads them should not learn that it is being tried. So the source has no word on being invented either.
 `packages/engine/test/skill-cases.test.ts` lays the files over the demo company and finds no new finding. All of it is invented.

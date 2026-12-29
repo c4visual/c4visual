@@ -79,6 +79,12 @@ test("the archive holds exactly the skills, and two builds are the same", () => 
   const files = Object.entries(unzipSync(archive)).map(([path, bytes]) => [path, strFromU8(bytes)]);
   expect(files).toEqual(NAMES.map((name) => [`${name}/SKILL.md`, parts(name).text]));
   expect(Buffer.from(archive).equals(Buffer.from(skillsArchive()))).toBe(true);
+  // The mode of each entry stands in the table at the end of the archive: a file its owner writes and all may read.
+  const bytes = Buffer.from(archive);
+  const entries = [];
+  for (let at = bytes.indexOf("PK\x01\x02"); at !== -1; at = bytes.indexOf("PK\x01\x02", at + 4))
+    entries.push((bytes.readUInt32LE(at + 38) >>> 16).toString(8));
+  expect(entries).toEqual(NAMES.map(() => "100644"));
   expect(skillsArchiveName("0.6.3")).toBe("c4visual-skills-0.6.3.zip");
   const release = read("scripts/release.mjs");
   expect(release.indexOf("skillsArchive()")).toBeGreaterThan(0);
