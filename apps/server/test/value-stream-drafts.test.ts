@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import {
+  AuditEventsResponse,
   CreateValueStreamDraftProposalResponse,
   CreateValueStreamIdeaDraftResponse,
   ProposalDetail,
@@ -30,6 +31,7 @@ import {
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import {
   aiSettings,
+  auditEvents,
   proposals,
   valueStreamReportDrafts,
   valueStreamReports,
@@ -251,6 +253,15 @@ async function propose(server: TestServer, cookie: string, id: string, planHash:
   });
 }
 
+/** How often the audit log says that somebody asked the AI for such a draft (#690). */
+async function asked(server: TestServer): Promise<number> {
+  const rows = await server.db
+    .select({ id: auditEvents.id })
+    .from(auditEvents)
+    .where(eq(auditEvents.type, "value-stream-idea-draft"));
+  return rows.length;
+}
+
 async function report(server: TestServer, cookie: string, id: string) {
   const response = await server.app.inject({
     method: "GET",
@@ -318,12 +329,36 @@ describe("drafts from a report's idea", () => {
       execFileSync("git", ["rev-parse", "main"], { cwd: repository().repoPath }).toString().trim();
     expect(head()).toBe(repository().seeded.main);
 
-    // The same idea on the same commit: the stored draft, nothing sent.
+    // One audit event: who, the value stream and the version, never the idea or the draft.
+    const events = async () => {
+      const admin = await sessionFor(server, [{ role: "admin" }]);
+      const audit = await server.app.inject({
+        method: "GET",
+        url: `${ROUTES.listAuditEvents.path}?type=value-stream-idea-draft&kind=ai-settings`,
+        headers: { cookie: admin.cookie },
+      });
+      return AuditEventsResponse.parse(audit.json()).events;
+    };
+    const [event, ...more] = await events();
+    expect(more).toEqual([]);
+    expect(event).toMatchObject({ actor: { id: expert.userId }, token: null, transport: "rest" });
+    expect(event?.valueStreamIdeaDraft).toEqual({
+      valueStream: "valueStream:o2c",
+      commit: repository().seeded.main,
+    });
+    const stored = await server.db
+      .select({ details: auditEvents.details })
+      .from(auditEvents)
+      .where(eq(auditEvents.type, "value-stream-idea-draft"));
+    expect(stored).toEqual([{ details: event?.valueStreamIdeaDraft }]);
+
+    // The same idea on the same commit: the stored draft, nothing sent, nothing audited.
     const again = CreateValueStreamIdeaDraftResponse.parse(
       (await draft(server, expert.cookie, reportId)).json(),
     );
     expect(again.cached).toBe(true);
     expect(again.draft.id).toBe(made.id);
+    expect(await events()).toHaveLength(1);
     expect(provider.requests).toHaveLength(2);
     expect((await report(server, expert.cookie, reportId)).drafts).toEqual([
       { idea: 0, draft: made.id, status: "ready", proposal: null },
@@ -502,6 +537,8 @@ describe("drafts from a report's idea", () => {
       details: { reason: "refusal" },
     });
     expect(await server.db.select().from(valueStreamReportDrafts)).toHaveLength(4);
+    // The AI was asked seven times, also where nothing came of it.
+    expect(await asked(server)).toBe(7);
   });
 
   test("removeStep: allowed on a drawn process (the task stays), refused on one without BPMN", async () => {
@@ -732,6 +769,7 @@ describe("drafts from a report's idea", () => {
     await configure(server, { enabled: false });
     const off = await draft(server, expert.cookie, reportId);
     expect(off.json()).toMatchObject({ code: "ai_unavailable" });
+    expect(await asked(server)).toBe(0);
     expect(provider.requests).toEqual([]);
     expect(ROUTES.createValueStreamIdeaDraft.tokenScope).toBe("none");
   });

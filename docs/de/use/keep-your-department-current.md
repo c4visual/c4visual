@@ -639,7 +639,7 @@ Unternehmen liest, liegt beim Controlling oder der Geschäftsführung.
    vorschlagen**, oder wählen Sie das Formular unter **Änderung vorschlagen**.
 2. Für eine Kennzahl ist **Name** das einzige Pflichtfeld. Ergänzen Sie die **Definition** (was die
    Zahl misst und wie sie berechnet wird), die **Einheit**, die **Richtung**, das **Ziel** und, je
-   Zeile ein Eintrag, **Andere Namen**, **Vorsicht** und **Beispielfragen**.
+   Zeile ein Eintrag, **Andere Namen**, **Hinweise** und **Beispielfragen**.
 3. Für einen Bericht: **Name**, das **Werkzeug**, in dem er gebaut ist (ein IT-System oder ein eigenes
    Werkzeug wie eine Excel-Liste), **Kennzahlen** (**Kennzahl hinzufügen**: Kennzahlen jeder
    Abteilung), **Empfänger** (**Empfänger hinzufügen**: Rollen, externe Akteure, Abteilungen) und
@@ -679,7 +679,7 @@ Formular zeigt sie nur.
 2. Wählen Sie unter **Daten** die Gruppe oder die Bewegungsdaten.
 3. Für ein neues Feld ist **Name** das einzige Pflichtfeld. Ergänzen Sie die **Bedeutung**, die
    **Werte** (je Zeile einer, etwa `MB = Maschinenbau`, oder nur der Code), **Andere Namen** und
-   **Vorsicht**.
+   **Hinweise**.
 4. Für ein vorhandenes Feld wählen Sie **Vorhandenes Feld beschreiben** und das **Feld**. Bedeutung,
    Werte, andere Namen und Hinweise stehen schon im Formular; ändern Sie, was falsch ist. Ein Wert,
    den Sie leeren, wird entfernt. Vorgeschlagen wird nur, was Sie ändern. Eine Liste, die das

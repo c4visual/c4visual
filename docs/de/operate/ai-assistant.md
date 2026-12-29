@@ -29,8 +29,7 @@ Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald
 - **Bei Anthropic.** Die Tabelle sagt, was C4visual aufbewahrt. Anthropic bewahrt Anfragen eine Zeit lang selbst auf: beim Standardmodell
   [30 Tage](#was-das-standardmodell-voraussetzt).
 - **Im Protokoll** steht, wer wen eingeladen hat, wer eine Bewertung erstellen ließ (eine geplante ohne Person) und wer einen Entwurf
-  eines Dokuments oder Testfälle angefordert hat, nie ein Text. Ein Vorschlagsentwurf aus einer Idee steht nicht im Protokoll; wer ihn
-  angefordert hat, steht beim Entwurf. Das Protokoll bewahrt Ereignisse 365 Tage auf, wenn Sie keine andere Frist setzen
+  eines Dokuments, Testfälle oder einen Vorschlagsentwurf aus einer Idee angefordert hat, nie ein Text. Das Protokoll bewahrt Ereignisse 365 Tage auf, wenn Sie keine andere Frist setzen
   ([Aufbewahrung](running.md#aufbewahrung)).
 - **Der eigene KI-Client einer Person** (Claude Code, Claude Desktop, VS Code), über MCP verbunden, nutzt weder diesen Schalter noch diesen
   Schlüssel. Er läuft über den KI-Anbieter dieser Person, und was er im Rahmen ihrer Rechte liest, kann dorthin gehen

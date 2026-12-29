@@ -4,31 +4,10 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useLastRef } from "../../components/shell/last-ref";
+import { ADMIN_PAGES } from "../../components/shell/navigation";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { sessionQuery, useSession } from "../../lib/api";
-
-/**
- * The Administration tabs, in the order of the design (docs/design/README.md, "Access and
- * administration"): links in the `Segmented` look, the open one with `aria-current="page"`.
- */
-export const ADMIN_TABS = [
-  { to: "/admin/role-mappings", label: "admin.tabs.roleMappings" },
-  { to: "/admin/role-assignments", label: "admin.tabs.roleAssignments" },
-  { to: "/admin/local-accounts", label: "admin.tabs.localAccounts" },
-  { to: "/admin/people", label: "admin.tabs.people" },
-  { to: "/admin/audit", label: "admin.tabs.audit" },
-  { to: "/admin/api-tokens", label: "admin.tabs.apiTokens" },
-  { to: "/admin/areas", label: "admin.tabs.areas" },
-  { to: "/admin/ai-settings", label: "admin.tabs.aiSettings" },
-  { to: "/admin/mirror", label: "admin.tabs.mirror" },
-  { to: "/admin/mail", label: "admin.tabs.mail" },
-  { to: "/admin/colours", label: "admin.tabs.colours" },
-  { to: "/admin/work-instructions", label: "admin.tabs.workInstructions" },
-  { to: "/admin/pictures", label: "admin.tabs.pictures" },
-  { to: "/admin/reader-reports", label: "admin.tabs.readerReports" },
-  { to: "/admin/knowledge-container", label: "admin.tabs.knowledge" },
-] as const satisfies readonly { readonly to: string; readonly label: string }[];
 
 /**
  * Whether the session may use the Administration pages: the role of their routes (`admin`). The
@@ -95,10 +74,10 @@ function AdminTabs() {
   return (
     <nav aria-label={t("admin.tabs.label")}>
       <ul className="m-0 inline-flex min-w-0 list-none flex-wrap gap-0.5 rounded-xl bg-track p-[3px]">
-        {ADMIN_TABS.map((tab) => (
-          <li key={tab.to}>
-            <Link to={tab.to} className={TAB}>
-              {t(tab.label)}
+        {ADMIN_PAGES.map((page) => (
+          <li key={page.to}>
+            <Link to={page.to} className={TAB}>
+              {t(page.tab)}
             </Link>
           </li>
         ))}

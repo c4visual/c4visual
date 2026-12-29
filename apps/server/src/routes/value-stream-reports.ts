@@ -38,14 +38,15 @@ export function registerValueStreamReportRoutes(
       actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
     });
   });
-  addContractRoute(app, API.createValueStreamIdeaDraft, async ({ params, body }, request) =>
-    drafts.create({
+  addContractRoute(app, API.createValueStreamIdeaDraft, async ({ params, body }, request) => {
+    const auth = requireAuth(request);
+    return drafts.create({
       reportId: params.id,
       idea: body.idea,
       locale: body.locale,
-      userId: requireAuth(request).userId,
-    }),
-  );
+      actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
+    });
+  });
   addContractRoute(app, API.valueStreamIdeaDraft, async ({ params }) => {
     const draft = await drafts.draft(params.id);
     if (draft === undefined) throw new ApiProblem("not_found", "No such draft");

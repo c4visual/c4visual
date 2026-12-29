@@ -255,7 +255,7 @@ src/
                          state, dates, setup lines), errors.ts (tokenProblem), problem-text.ts,
                          queries.ts (apiTokensQuery, useCreateApiToken, useRevokeApiToken)
   features/admin/        the Administration pages (see Administration): admin-page.tsx
-                         (AdminPage, ADMIN_TABS, useIsAdmin, AdminNote,
+                         (AdminPage, useIsAdmin, AdminNote,
                          useReloadSessionWhenForbidden), role-mappings-page.tsx
                          (DepartmentCell, useMainDepartments, useMainTakenIds,
                          useMappingRole),

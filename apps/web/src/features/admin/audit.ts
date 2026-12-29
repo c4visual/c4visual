@@ -220,7 +220,11 @@ export type AuditWhat =
    * The AI made a value stream's review report (ADR-0045): which value stream, on which commit of
    * `main`; the log has no text of it.
    */
-  | { readonly key: "valueStreamReportMade"; readonly valueStream: string; readonly commit: string }
+  | {
+      readonly key: "valueStreamReportMade" | "valueStreamIdeaDrafted";
+      readonly valueStream: string;
+      readonly commit: string;
+    }
   /**
    * An admin scheduled a value stream's AI report weekly on `weekday` (1 Monday … 7 Sunday), or
    * turned the schedule off (#398).
@@ -470,6 +474,10 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
             valueStream: entry.valueStreamReport.valueStream,
             commit: entry.valueStreamReport.commit,
           };
+    case "value-stream-idea-draft":
+      return entry.valueStreamIdeaDraft == null
+        ? { key: "unknown" }
+        : { key: "valueStreamIdeaDrafted", ...entry.valueStreamIdeaDraft };
     case "value-stream-report-schedule": {
       const schedule = entry.valueStreamReportSchedule;
       if (schedule == null) return { key: "unknown" };
