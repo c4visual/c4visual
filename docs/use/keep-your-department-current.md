@@ -391,7 +391,7 @@ pictures. Nothing needs to be typed again. For a whole project, old `.doc` files
    because it is an old `.doc` file; the others go on.
 3. Say what each becomes: the **Name**, the **Kind** and the department with its process and step. If the document is about
    the whole department, leave **No process**. To set several at once, mark them and use the bar above the table.
-   Experts can also choose a **system** for a guide to it.
+   Experts can also choose a **System** for a guide to it.
 4. **Preview** shows the text as it will appear. **Missing in the text** lists what a Word file holds and a document does
    not, such as text boxes or footnotes.
 5. Check the texts and pictures for names and customer data. Texts stay in the version history for good.

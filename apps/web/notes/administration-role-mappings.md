@@ -5,7 +5,7 @@
 
 - **Admins only.** `useIsAdmin()` (the session role against `ROUTES.listRoleMappings.role`, never
   the audience mode) decides what `AdminPage` shows: eyebrow "Administration", h1, subtitle, the
-  primary action and the tabs (`ADMIN_TABS`: links in the `Segmented` look, the open one
+  primary action and the tabs (`ADMIN_PAGES`: links in the `Segmented` look, the open one
   `aria-current="page"`: Rollen-Zuordnung, Direkte Rollen, Lokale Konten, Personen, Protokoll,
   API-Tokens, KI-Assistent, Spiegelung, E-Mail),
   then the page. Others get the header with the neutral note "**Nur für Administratoren.** Ihre

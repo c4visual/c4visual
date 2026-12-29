@@ -132,7 +132,7 @@ Anleitungen hingewiesen wird, bei **Passt noch** ohne Anleitung oder wenn das Un
 
 **Warum die Schritte in dieser Reihenfolge kommen**
 
-1. *Was gestimmt hat und nicht mehr stimmt:* ein geänderter Schritt, ein Hinweis eines Lesers, ein Prozess mit dem Status **Überarbeitung nötig**. Danach arbeitet vielleicht gerade jemand.
+1. *Was gestimmt hat und nicht mehr stimmt:* ein geänderter Schritt, ein Hinweis eines Lesers, ein Prozess, der überarbeitet werden muss. Danach arbeitet vielleicht gerade jemand.
 2. *Was fast fertig ist:* der Prozess mit den wenigsten offenen Punkten, bei zwei gleichen der frühere im Ablauf. Einer, auf den man sich verlassen kann, hilft mehr als fünf halbe.
 3. *Ein Abschnitt ohne Prozess.*
 

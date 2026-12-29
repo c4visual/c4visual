@@ -9603,6 +9603,7 @@
     "palette": {
       "account": "Konto",
       "administration": "Administration",
+      "aiSettingsHint": "KI-Funktionen ein- und ausschalten, was sie kosten",
       "allApiTokens": "Alle API-Tokens",
       "allApiTokensHint": "Tokens aller Benutzer ansehen und widerrufen",
       "apiTokens": "API-Tokens verwalten",
@@ -9611,6 +9612,7 @@
       "auditHint": "Wer was über welchen Weg geändert hat",
       "close": "{{key}} – Befehlspalette schließen",
       "closeHint": "Esc",
+      "coloursHint": "Die Farbprofile von „Einfärben nach“",
       "description": "Elemente finden, Ansichten öffnen, Ansichtsmodus, Design und Sprache wechseln",
       "diagnosticAliases": {
         "medienbrueche": {
@@ -9661,10 +9663,12 @@
       },
       "elements": "Elemente",
       "empty": "Keine Treffer",
+      "knowledgeHint": "Ob der zweite Container verbunden ist, seine Aufträge",
       "localAccounts": "Lokale Konten",
       "localAccountsHint": "Konten für Personen ohne Firmen-Login anlegen und verwalten",
       "mail": "E-Mail",
       "mailHint": "Ob Benachrichtigungen verschickt werden, Testmail",
+      "mirrorHint": "Ob das Repository in Ihr Git-System gespiegelt wird",
       "moreElements": "Weitere Elemente",
       "notifications": "Benachrichtigungen",
       "notificationsHint": "Welche E-Mails C4visual schickt",
@@ -9672,6 +9676,7 @@
       "passwordHint": "Das Passwort Ihres lokalen Kontos",
       "people": "Personen",
       "peopleHint": "Zugang einer Person ansehen und entziehen",
+      "picturesHint": "Ein Bild endgültig löschen, wie voll der Speicher ist",
       "placeholder": "Suchen: Element, Ansicht, Aktion …",
       "results": "Ergebnisse",
       "roleAssignments": "Direkte Rollen",

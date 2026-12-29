@@ -16,10 +16,10 @@ start in this mode on anything but the demo company. To try C4visual on your own
 - **A banner on every page:** „Öffentliche Demo:“ „Beispielunternehmen, nur lesen“ („Public demo:“
   „sample company, read-only“) with a link to the C4visual repository.
 - **Every view of the demo company:** the landscape, the processes, the Stammdaten map and
-  matrix, the capabilities, the instructions with their pictures, the diagnostics, `main`, the scenario `scenario/soll-2027` and the
+  matrix, the capabilities, the instructions with their pictures, what others wrote about its systems, the diagnostics, `main`, the scenario `scenario/soll-2027` and the
   snapshot `snapshot/ist-2026-q3`, with the comparison between them. The view mode (Management,
   Key-User, Expert), the language and the theme work; the choice stays in the visitor's browser.
-- **The search**, also in the texts of the instructions. What a visitor searches for is neither stored nor logged.
+- **The search**, also in the texts of the instructions, the pages of the knowledge sources and the lists of tables. What a visitor searches for is neither stored nor logged.
 - **Nothing to write with.** No upload, no editor save, no proposal, no comment, no report without a name („Wrong or missing?“), no API token, no
   MCP, no git, no interview, no administration. The server refuses each of these for a visitor,
   whatever the page offers.
@@ -42,6 +42,7 @@ With `C4V_PUBLIC_DEMO=true` the server does not start, and says why, when:
 | `ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY_FILE` | The interview AI costs money per call |
 | `C4V_SMTP_URL`, `C4V_SMTP_URL_FILE` or `C4V_MAIL_FROM` | A demo sends no [email notifications](email-notifications.md): nobody in it has an address |
 | `C4V_GIT_HTTP=true` or `C4V_MCP_OAUTH=true` | Git over HTTPS and MCP sign-in are off in a public demo; leave both variables empty |
+| `C4V_KNOWLEDGE_TOKEN` or `C4V_KNOWLEDGE_TOKEN_FILE` | Nobody may bring anything in there. The demo company has its knowledge sources without the [knowledge container](knowledge-container.md), too |
 | `C4V_LOCAL_ACCOUNTS=true` | A public demo has no [local accounts](sign-in.md#without-a-company-login); leave the variable empty |
 
 ## Set it up
@@ -60,7 +61,7 @@ Docker, a DNS name and a reverse proxy with TLS.
    C4V_TRUST_PROXY=...                  # your reverse proxy, see "Limits" below
    ```
 
-   Leave `C4V_OIDC_*`, `C4V_MIRROR_*`, `ANTHROPIC_API_KEY*`, `C4V_SMTP_URL*`, `C4V_MAIL_FROM`,
+      Leave `C4V_OIDC_*`, `C4V_MIRROR_*`, `ANTHROPIC_API_KEY*`, `C4V_SMTP_URL*`, `C4V_MAIL_FROM`, `C4V_KNOWLEDGE_TOKEN*`,
    `C4V_GIT_HTTP`, `C4V_MCP_OAUTH` and `C4V_LOCAL_ACCOUNTS` empty.
 
 2. **Load the demo company.** Open `<C4V_PUBLIC_URL>/login?method=local`, sign in as the local

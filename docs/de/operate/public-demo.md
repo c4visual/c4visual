@@ -17,11 +17,11 @@ der kürzere Weg.
 - **Ein Banner auf jeder Seite:** „Öffentliche Demo:“ und „Beispielunternehmen, nur lesen“, mit
   einem Link zum Repository von C4visual.
 - **Jede Ansicht des Beispielunternehmens:** die Landschaft, die Prozesse, die Stammdaten-Karte und
-  -Matrix, die Fähigkeiten, die Anleitungen mit ihren Bildern, die Diagnosen, `main`, das Szenario `scenario/soll-2027` und den
+  -Matrix, die Fähigkeiten, die Anleitungen mit ihren Bildern, was andere über seine Systeme geschrieben haben, die Diagnosen, `main`, das Szenario `scenario/soll-2027` und den
   Snapshot `snapshot/ist-2026-q3`, mit dem Vergleich zwischen ihnen. Der Ansichtsmodus (Management,
-  Key-User, Experte), die Sprache und das Farbschema funktionieren; die Wahl bleibt im Browser des
+    Key-User, Expert), die Sprache und das Farbschema funktionieren; die Wahl bleibt im Browser des
   Besuchers.
-- **Die Suche**, auch in den Texten der Anleitungen. Wonach ein Besucher sucht, wird weder gespeichert noch protokolliert.
+- **Die Suche**, auch in den Texten der Anleitungen, den Seiten der Wissensquellen und den Listen der Tabellen. Wonach ein Besucher sucht, wird weder gespeichert noch protokolliert.
 - **Nichts, womit sich schreiben ließe.** Kein Hochladen, kein Speichern im Editor, kein Vorschlag,
   kein Kommentar, kein Hinweis ohne Namen („Stimmt nicht oder fehlt?“), kein API-Token, kein MCP, kein git, kein Interview, keine Administration. Der
   Server lehnt jedes davon für einen Besucher ab, was auch immer die Seite anbietet.
@@ -44,6 +44,7 @@ Mit `C4V_PUBLIC_DEMO=true` startet der Server nicht, und sagt warum, wenn:
 | `ANTHROPIC_API_KEY` oder `ANTHROPIC_API_KEY_FILE` | Die Interview-KI kostet pro Aufruf Geld |
 | `C4V_SMTP_URL`, `C4V_SMTP_URL_FILE` oder `C4V_MAIL_FROM` | Eine Demo verschickt keine [E-Mail-Benachrichtigungen](email-notifications.md): Niemand darin hat eine Adresse |
 | `C4V_GIT_HTTP=true` oder `C4V_MCP_OAUTH=true` | Git über HTTPS und die MCP-Anmeldung sind in einer öffentlichen Demo aus; lassen Sie beide Variablen leer |
+| `C4V_KNOWLEDGE_TOKEN` oder `C4V_KNOWLEDGE_TOKEN_FILE` | Dort darf niemand etwas einbringen. Das Beispielunternehmen hat seine Wissensquellen auch ohne den [Wissens-Container](knowledge-container.md) |
 | `C4V_LOCAL_ACCOUNTS=true` | Eine öffentliche Demo hat keine [lokalen Konten](sign-in.md#ohne-firmen-login); lassen Sie die Variable leer |
 
 ## Einrichten
@@ -62,7 +63,7 @@ einen Host mit Docker, einen DNS-Namen und einen Reverse Proxy mit TLS.
    C4V_TRUST_PROXY=...                  # your reverse proxy, see "Limits" below
    ```
 
-   Lassen Sie `C4V_OIDC_*`, `C4V_MIRROR_*`, `ANTHROPIC_API_KEY*`, `C4V_SMTP_URL*`, `C4V_MAIL_FROM`,
+      Lassen Sie `C4V_OIDC_*`, `C4V_MIRROR_*`, `ANTHROPIC_API_KEY*`, `C4V_SMTP_URL*`, `C4V_MAIL_FROM`, `C4V_KNOWLEDGE_TOKEN*`,
    `C4V_GIT_HTTP`, `C4V_MCP_OAUTH` und `C4V_LOCAL_ACCOUNTS` leer.
 
 2. **Laden Sie das Beispielunternehmen.** Öffnen Sie `<C4V_PUBLIC_URL>/login?method=local`, melden

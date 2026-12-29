@@ -587,7 +587,7 @@ Der erste Treffer ist markiert. Mit den Pfeiltasten wählen Sie einen anderen. D
 | **Ansichtsmodus**, **Design**, **Sprache** | Umschalten, ohne zur Maus zu greifen |
 | **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
 | **Konto** | Ihre API-Tokens |
-| **Administration** | Für Admins: viele Seiten der Administration, etwa **Personen** und **Protokoll** |
+| **Administration** | Für Admins: jede Seite der Administration, etwa **Personen** und **Protokoll** |
 | **Aktionen** | **Dateien hochladen** und **Aus Tabelle übernehmen**, wo Sie sie nutzen dürfen |
 | **Befunde** | Jede Art von Befund, nach ihrem Code (`MD-003`) oder einem Wort ihres Namens, mit der Zahl in dieser Version. Öffnet die Liste mit der Erklärung |
 | **In Anleitungen** | Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |

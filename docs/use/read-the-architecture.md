@@ -554,7 +554,7 @@ another with the arrow keys and press <kbd>Enter</kbd>;
 | **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
 | **Help** | The guide for your view mode, opened in a new tab |
 | **Account** | Your API tokens |
-| **Administration** | For admins: many pages of the administration, such as **People** and **Audit log** |
+| **Administration** | For admins: every page of the administration, such as **People** and **Audit log** |
 | **Actions** | **Upload files** and **Import from spreadsheet**, where you may use them |
 | **Findings** | Every kind of finding, by its code (`MD-003`) or a word of its name, with how many this version has. Opens the list with the explanation |
 | **In instructions** | Documents that hold your words in their text, with the passage. They appear a moment after the rest |

@@ -1,4 +1,4 @@
-import type { ADMIN_TABS } from "../src/features/admin/admin-page";
+import type { ADMIN_PAGES } from "../src/components/shell/navigation";
 
 /** The tabs of the administration in German, in their order: here once, and every page's test compares with it. */
 export const ADMIN_TAB_NAMES = {
@@ -16,6 +16,6 @@ export const ADMIN_TAB_NAMES = {
   "/admin/pictures": "Bilder",
   "/admin/reader-reports": "Hinweise",
   "/admin/knowledge-container": "Wissens-Container",
-} as const satisfies Record<(typeof ADMIN_TABS)[number]["to"], string>;
+} as const satisfies Record<(typeof ADMIN_PAGES)[number]["to"], string>;
 
 export const ADMIN_TABS_IN_GERMAN: readonly string[] = Object.values(ADMIN_TAB_NAMES);

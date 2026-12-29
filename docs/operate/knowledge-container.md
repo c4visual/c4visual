@@ -52,8 +52,9 @@ With Docker Compose on a Linux server. You need C4visual 0.6.3 or newer and the 
    C4V_KNOWLEDGE_TOKEN=<the generated value>
    ```
 
-   The credential is the only thing the two containers share. It lets the container ask for work and opens nothing else: no page, no other route, no
-   data. No session and no API token opens the container's routes.
+   The credential is the only thing the two containers share. It lets the container ask for work and opens no page and no other route.
+   **Guard it like a password:** with the [search by meaning](#search-by-meaning), whoever has it and reaches these routes can get texts of documents and
+   knowledge sources and the questions people ask. No session and no API token opens the container's routes.
 
 2. **Pull and start:**
 
@@ -197,8 +198,8 @@ program may not reach, the container does not reach either. Bring in only files 
 | `C4V_KNOWLEDGE_MEMORY` | `2g` | Memory, the 64 MB of its `/tmp` included. The search model takes 0.8 GB while it works. One large file is read at a time: a PDF with 2,000 pages took 400 MB and ten seconds in our measurement |
 | `C4V_KNOWLEDGE_CPUS` | `2` | Processors. Not more than the host has, or Docker does not start the container |
 
-- **Too little memory** ends the reading of one file, not the container: the job is tried again and ends with its reason after three failures without
-  progress. Files that need more than the limit need a higher limit.
+- **Too little memory** ends the reading of one file, not the container. An uploaded file ends with its reason, and you send it again with a higher limit, because C4visual does not keep it. The reading of a
+  site is tried again, and ends with its reason after three failures without progress.
 - It may use as many as 256 processes. Its root file system is read-only and it keeps nothing between jobs, so it needs no disk but its image.
 - Add its memory to the host's: with a [minimum install](install.md#sizing) of 2 GB, plan 4 GB.
 - **For reading alone 1 GB is enough** (`C4V_KNOWLEDGE_MEMORY=1g`). Below 1.5 GB the container does not start the search model, and the search goes by words.
