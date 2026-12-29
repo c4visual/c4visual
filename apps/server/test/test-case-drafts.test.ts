@@ -160,12 +160,13 @@ const create = (
   headers: Record<string, string>,
   commit = repository().seeded.main,
   process = "process:p2p",
+  named?: readonly string[],
 ) =>
   server.app.inject({
     method: "POST",
     url: url(process),
     headers,
-    payload: { commit, locale: "de", confirmed: true },
+    payload: { commit, locale: "de", confirmed: true, ...(named === undefined ? {} : { named }) },
   });
 
 describe("what is open and what would be sent", () => {
@@ -335,7 +336,9 @@ describe("the draft", () => {
         calledProcesses: ["Wareneingang"],
       },
     ]);
-    const response = await create(server, { cookie }, undefined, "process:abruf");
+    const response = await create(server, { cookie }, undefined, "process:abruf", [
+      "document:lager.annehmen",
+    ]);
     expect(response.statusCode, response.body).toBe(200);
     const draft = await ended(server, cookie, "process:abruf");
     expect(draft?.result?.cases[0]?.rows).toEqual([
@@ -370,6 +373,44 @@ describe("refused, and nothing is sent", () => {
     for (const response of [await read(server, cookie), await create(server, { cookie })])
       expect([response.statusCode, response.json().code]).toEqual([409, "ai_unavailable"]);
     expect(provider.requests).toEqual([]);
+  });
+
+  test("a page from before the upgrade: the called process's text it never named stays here, everything else works", async () => {
+    const { server, provider } = await start(
+      answer({ cases: [{ ...CASE, kind: "normal", steps: ["holen"], branches: [] }] }),
+    );
+    const { cookie } = await keyUser(server);
+    const response = await create(server, { cookie }, undefined, "process:abruf");
+    expect(response.statusCode, response.body).toBe(200);
+    expect((await ended(server, cookie, "process:abruf"))?.result).toMatchObject({
+      documents: [],
+      cases: [{ steps: ["holen"] }],
+    });
+    const sent = JSON.stringify(provider.requests.map(({ body }) => body));
+    expect(sent).toContain("Holen");
+    expect(sent).not.toMatch(/Teillieferung|Lieferung annehmen/);
+  });
+
+  test("the notice named other documents than would be sent now, in the same version", async () => {
+    const { server, provider } = await start();
+    const { cookie } = await keyUser(server);
+    const [own, guide, test] = [
+      "document:einkauf.anlegen",
+      "document:erp_fehler",
+      "document:einkauf.test_senden",
+    ];
+    // One less, one more, one of them twice.
+    for (const named of [
+      [own, guide],
+      [own, guide, test, "document:x"],
+      [own, guide, guide],
+    ]) {
+      const response = await create(server, { cookie }, undefined, undefined, named);
+      expect([response.statusCode, response.json().code]).toEqual([409, "ref_changed"]);
+    }
+    expect(provider.requests).toEqual([]);
+    const all = await create(server, { cookie }, undefined, undefined, [test, own, guide]);
+    expect(all.statusCode, all.body).toBe(200);
   });
 
   test("the version moved on since the notice was shown", async () => {

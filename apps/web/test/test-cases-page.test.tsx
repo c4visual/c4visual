@@ -264,7 +264,13 @@ describe("asking for test cases", () => {
       {
         method: "POST",
         url: "/api/v1/refs/main/processes/process%3Aannehmen/test-case-draft",
-        body: { commit: COMMIT, locale: "de", confirmed: true },
+        // What the notice named, and nothing it left out.
+        body: {
+          commit: COMMIT,
+          named: ["document:lager.scan", "document:qs.pruefen"],
+          locale: "de",
+          confirmed: true,
+        },
       },
     ]);
     await user.click(await button("Abbrechen"));

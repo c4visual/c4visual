@@ -215,7 +215,8 @@ function Drafting(props: {
   const [confirmedAt, setConfirmedAt] = useState<string>();
   const confirmed = confirmedAt !== undefined && confirmedAt === basis.data?.commit;
   const start = useMutation({
-    mutationFn: (commit: string) => startTestCaseDraft(place, commit, locale),
+    mutationFn: (shown: Parameters<typeof startTestCaseDraft>[1]) =>
+      startTestCaseDraft(place, shown, locale),
     onSuccess: (next) => {
       queryClient.setQueryData(testCaseDraftKey(next.id), next);
       setBegun(next.id);
@@ -427,7 +428,7 @@ function Drafting(props: {
             variant="primary"
             disabled={blocked !== null || !confirmed || start.isPending || basis.isFetching}
             aria-describedby={blocked !== null || !confirmed ? "test-cases-start" : undefined}
-            onClick={() => start.mutate(commit)}
+            onClick={() => start.mutate({ commit, documents })}
           >
             {t(start.isPending ? "documents.aiDraft.starting" : "testCases.run.start")}
           </Button>

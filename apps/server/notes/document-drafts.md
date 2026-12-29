@@ -51,7 +51,9 @@ Read before changing `ai/test-case-draft*.ts` or `routes/test-case-drafts.ts`.
   `DraftRuns`. One per person, process and version: one that failed gives way to a new start, proposals that wait do not (`conflict`), since they have cost tokens. Each use counts its own five open drafts, because a
   person can only discard what the page shows (`others` of `basis`). `DocumentDraftService` never sees these rows, nor the other way round.
 - **`basis`** answers without sending: the rule's coverage, the documents with those left out, the limit that refuses, and the person's draft. `start` reads everything anew and refuses with
-  `ref_changed` when the commit is not the one the notice was made of, and a process without steps with `invalid_edit`.
+  `ref_changed` when the commit is not the one the notice was made of or `named` is not exactly what would be sent, and a process without steps with `invalid_edit`.
+- **An upgrade can change what is sent of the same commit.** So the start carries `named`, the documents of the notice. A page from before leaves it out and gets the draft without the called processes (`ownOnly`): send
+  nothing new without a field that says the page named it.
 - **What is sent** is `testCaseContext` (`packages/context-pack`, [its note](../../../packages/context-pack/notes/test-cases.md)); the branches come from `ModelService.diagramBranches`, parsed in the
   compile pool. `<` is escaped in the JSON, so no text closes the tags around it.
 - **The answer** (`checkTestCases`): a case without a step of the process or without a row is dropped, unknown steps and branches go. An expected result counts only with a document whose text was sent;

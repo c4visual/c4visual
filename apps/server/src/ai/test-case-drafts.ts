@@ -5,6 +5,7 @@
 import {
   type AiSettings,
   DOCUMENT_DRAFT_LIMITS,
+  sentDocuments,
   type TestCaseDraft,
   type TestCaseDraftBasis,
   type TestCaseDraftResult,
@@ -115,12 +116,26 @@ export class TestCaseDraftService {
    */
   async start(
     person: Principal,
-    { commit, ...place }: TestCaseDraftPlace & { readonly commit: string },
+    {
+      commit,
+      named,
+      ...place
+    }: TestCaseDraftPlace & {
+      readonly commit: string;
+      readonly named?: readonly DocumentKey[] | undefined;
+    },
   ): Promise<TestCaseDraft> {
     const settings = await this.settings();
-    const { basis, context } = await this.read(person, place);
+    const { basis, context } = await this.read(person, place, named === undefined);
     if (basis.commit !== commit)
       throw new ApiProblem("ref_changed", "The version changed since the notice was shown", {
+        expected: commit,
+        actual: basis.commit,
+      });
+    // An upgrade can change what is sent of the same version: what the person did not read about stays here.
+    const sent = sentDocuments(basis.documents).sent.map(({ key }) => key);
+    if (named !== undefined && [...named].sort().join() !== sent.sort().join())
+      throw new ApiProblem("ref_changed", "The notice named other documents", {
         expected: commit,
         actual: basis.commit,
       });
@@ -261,6 +276,7 @@ export class TestCaseDraftService {
   private async read(
     person: Principal,
     { ref, process, locale }: TestCaseDraftPlace,
+    ownOnly = false,
   ): Promise<{
     readonly basis: Omit<TestCaseDraftResult, "cases">;
     readonly context: TestCaseContext;
@@ -291,7 +307,7 @@ export class TestCaseDraftService {
       if (text !== null) texts[key] = text;
     }
     const given = branches === undefined ? {} : { branches };
-    const context = testCaseContext(result, process, { locale, texts, ...given });
+    const context = testCaseContext(result, process, { locale, texts, ownOnly, ...given });
     if (context === undefined)
       throw new ApiProblem("element_not_found", `No process ${process} at ${ref}`);
     const sequence = sequenceOf(result, process);

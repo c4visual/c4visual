@@ -454,6 +454,7 @@ instructions says (#695). Decided by the owner on 2026-12-29:
 - **The texts of the work instructions of a directly called process are sent as well,** also when another department owns it. Everybody in C4visual may read them. An archived process is called by mistake (C4V-PR-011), so nothing of it goes out.
 - **Nothing else of it:** not its test cases and guides, not its steps, roles or description, and nothing of a process it calls in turn. Of an instruction not even the steps it describes.
 - **The notice names each one with the process it belongs to,** and each one that does not go out with the reason. The person confirms it before every draft, as before.
+  The start says which texts the notice named, and only exactly those are sent. A page that was open during the upgrade cannot say it: then no text of a called process goes out.
 - **The process's own texts come first** within the same limit; one of a called process never takes the place of an own one.
 - **Only for test cases.** The interview sends none of these texts, so its data notice and the version of it (ADR-0017) stay as they are.
 

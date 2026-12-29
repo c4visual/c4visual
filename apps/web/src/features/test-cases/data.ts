@@ -3,6 +3,7 @@ import {
   type DocumentDraftFailure,
   ROUTES,
   sentDocuments,
+  type TestCaseDraftBasis,
   type TestCaseDraftDocument,
   type UiLocale,
 } from "@c4visual/api-contract";
@@ -45,10 +46,20 @@ export const testCaseDraftQuery = (id: string) =>
     refetchInterval: ({ state }) => (state.data?.state === "running" ? POLL_MS : false),
   });
 
-export const startTestCaseDraft = (place: TestCasePlace, commit: string, locale: UiLocale) =>
+/** `documents`: those the notice was made of, so that no other text goes out than it named. */
+export const startTestCaseDraft = (
+  place: TestCasePlace,
+  { commit, documents }: Pick<TestCaseDraftBasis, "commit" | "documents">,
+  locale: UiLocale,
+) =>
   callApi(ROUTES.startTestCaseDraft, {
     params: paramsOf(place),
-    body: { commit, locale, confirmed: true },
+    body: {
+      commit,
+      named: sentDocuments(documents).sent.map(({ key }) => key),
+      locale,
+      confirmed: true,
+    },
   });
 
 /** Gone already is what was asked for. */

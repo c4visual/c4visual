@@ -154,6 +154,11 @@ export const TestCaseDraftQuery = z.strictObject({ locale: UiLocale });
  */
 export const StartTestCaseDraftRequest = z.strictObject({
   commit: CommitId,
+  /**
+   * The documents whose text the notice named (`sentDocuments`): exactly those are sent, or nothing. A page that was
+   * open during an upgrade leaves it out: then no text goes that such a page cannot have named, those of called processes.
+   */
+  named: z.array(DocumentKeySchema).max(10_000).optional(),
   locale: UiLocale,
   confirmed: z.literal(true),
 });

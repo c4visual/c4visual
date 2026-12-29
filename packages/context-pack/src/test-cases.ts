@@ -66,6 +66,8 @@ export interface TestCaseContextOptions {
   readonly texts: Readonly<Partial<Record<DocumentKey, string>>>;
   /** The branches of the process's drawing (`processBranches` in `packages/bpmn`), when it has one that can be read. */
   readonly branches?: ProcessBranches;
+  /** Without the instructions of called processes, not even by name. */
+  readonly ownOnly?: boolean;
   /** The characters of all texts together, instead of `TEST_CASE_CONTEXT_LIMITS.text`. */
   readonly textLimit?: number;
 }
@@ -236,7 +238,13 @@ export function testCaseDocuments(model: CompanyModel, process: ProcessKey): Tes
 export function testCaseContext(
   compiled: TestCaseContextInput,
   process: ProcessKey,
-  { locale, texts, branches, textLimit = TEST_CASE_CONTEXT_LIMITS.text }: TestCaseContextOptions,
+  {
+    locale,
+    texts,
+    branches,
+    ownOnly = false,
+    textLimit = TEST_CASE_CONTEXT_LIMITS.text,
+  }: TestCaseContextOptions,
 ): TestCaseContext | undefined {
   const { model } = compiled;
   const element = model.elements[process];
@@ -289,7 +297,10 @@ export function testCaseContext(
   });
 
   let left = textLimit;
-  const documents = testCaseDocuments(model, process).map((found): TestCaseDocument => {
+  const wanted = testCaseDocuments(model, process).filter(
+    ({ calledProcesses }) => !ownOnly || calledProcesses === undefined,
+  );
+  const documents = wanted.map((found): TestCaseDocument => {
     const listed = (found.steps ?? []).filter((id) => keptSteps.has(id));
     const others = (found.steps ?? []).length - listed.length;
     const document = compact<TestCaseDocument>({

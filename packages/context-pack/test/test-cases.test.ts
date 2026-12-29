@@ -428,6 +428,18 @@ describe("the processes a step calls (#695)", () => {
     expect(testCaseContextJson(found)).not.toMatch(/SENTINEL|pruefung|lagerist/);
   });
 
+  test("without them, on request: not even their names", async () => {
+    const found = testCaseContext(await compile(called), "process:p2p", {
+      locale: "de",
+      texts,
+      ownOnly: true,
+    });
+    expect(found?.documents.map(({ key }) => key)).toEqual([
+      "document:einkauf.anlegen",
+      "document:einkauf.test",
+    ]);
+  });
+
   test("an own text comes first: a called one never takes its place, and is named when it does not fit", async () => {
     const own = "OWN_INSTRUCTION".length + "OWN_TEST".length;
     const found = await contextOf(own + "Lieferung annehmen.".length);
