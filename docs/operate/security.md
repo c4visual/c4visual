@@ -546,7 +546,8 @@ interview invitations (also those waiting for a first sign-in, without their add
 action and version, never its text), each „Check connection“ of the AI provider with its
 answer, each value stream review the AI made (the report, its value stream and version, never its
 text; a scheduled one without a person), each draft of a document or of test cases somebody asked the AI for (the document or the process and step,
-and the version, never a file's name, the note or a text), each change of a value stream's review schedule (the
+and the version, never a file's name, the note or a text), each draft proposal somebody asked the AI for from an idea of a review (the
+value stream and the version, never the idea or the draft), each change of a value stream's review schedule (the
 value stream and the weekday), redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
 each change of a colour profile (its name, never its colours), each area switched off or on, each deleted comment on a

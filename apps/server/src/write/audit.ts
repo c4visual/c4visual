@@ -403,6 +403,18 @@ export interface ValueStreamReportEvent {
 }
 
 /**
+ * An Expert asked the AI for a draft proposal from an idea of a value stream's review (#690): the value stream and the commit of
+ * `main` whose facts were sent. Never the idea or the draft. Recorded before the call, so also when it fails; a stored draft
+ * returned again records nothing.
+ */
+export interface ValueStreamIdeaDraftEvent {
+  readonly type: "value-stream-idea-draft";
+  readonly actor: AuditActor;
+  readonly valueStream: string;
+  readonly commit: string;
+}
+
+/**
  * An admin set a value stream's weekly report schedule (#398): the value stream and the weekday
  * (1 Monday … 7 Sunday), `null` when turned off. Nothing else.
  */
@@ -462,6 +474,7 @@ export type AuditEvent =
   | KnowledgeSourceEvent
   | DocumentConfirmationEvent
   | ValueStreamReportEvent
+  | ValueStreamIdeaDraftEvent
   | ValueStreamReportScheduleEvent
   | ProcessReviewStatusEvent
   | InterviewInvitationEvent

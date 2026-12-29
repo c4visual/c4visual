@@ -27,8 +27,7 @@ switch alone is on as soon as that switch is.
 - **At Anthropic.** The table says what C4visual keeps. Anthropic keeps requests for a time of its own: with the default model
   [30 days](#what-the-default-model-asks-for).
 - **In the audit log** stands who invited whom, who had a review made (a scheduled one without a person) and who asked for a draft of a
-  document or for test cases, never a text. A draft proposal from an idea is not in the log; who asked for it stands with the draft. The log
-  keeps events for 365 days unless you set another period ([Retention](running.md#retention)).
+  document, for test cases or for a draft proposal from an idea, never a text. The log keeps events for 365 days unless you set another period ([Retention](running.md#retention)).
 - **A person's own AI client** (Claude Code, Claude Desktop, VS Code) connected over MCP is no use of this switch and this key. It runs on
   that person's AI provider, and what it reads within the person's rights may go there
   ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),

@@ -315,7 +315,8 @@ By the types of the „Type“ filter:
   AI review of a value stream (by a person or the weekly schedule) and each change of a value
   stream's review schedule ([AI assistant](ai-assistant.md)).
   Also each draft of a document or of test cases somebody asked the AI for (the person, the document or the process and step, and
-  the version; never a file's name, the note or a text).
+  the version; never a file's name, the note or a text), and each draft proposal asked for from an idea of a review (the person, the
+  value stream and the version; never the idea or the draft).
 - **„Mirror“** („Spiegelung“): each „Sync now“ ([Push mirror](git-and-mirror.md#push-mirror)).
 - **„Email“** („E-Mail“): each notification mail queued for a person (its kind, the proposal and
   the recipient, never the address or the text) and each test mail an admin sent

@@ -581,6 +581,7 @@ function whatValues(
     case "signInFailed":
       return { count: what.count };
     case "valueStreamReportMade":
+    case "valueStreamIdeaDrafted":
       // The value stream's id as the DSL writes it, the commit short: the log has no names.
       return {
         stream: what.valueStream.replace(/^valueStream:/, ""),
