@@ -1,4 +1,4 @@
-import type { Audience } from "@c4visual/api-contract";
+import type { Area, Audience } from "@c4visual/api-contract";
 import {
   BookOpenIcon,
   ClipboardCheckIcon,
@@ -15,6 +15,7 @@ import {
   Table2Icon,
   WorkflowIcon,
 } from "lucide-react";
+import type { Areas } from "../../lib/areas";
 
 /**
  * The sidebar entries of the approved designs (docs/design/README.md), in sidebar and
@@ -22,7 +23,7 @@ import {
  * (the KeyUser design), "Kennzahlen" and "Architektur" (the Expert design's catalog
  * and the element pages).
  * `section` is the route-id prefix that marks the entry active (a process, a master-data object,
- * an element).
+ * an element). `area`: the entry goes when an admin switched that area off (ADR-0055).
  */
 export const VIEWS = [
   {
@@ -80,6 +81,7 @@ export const VIEWS = [
     title: "explore.kpis.measures.title",
     hint: "shell.palette.viewHints.kpis",
     icon: GaugeIcon,
+    area: "kpis",
   },
   {
     id: "capabilities",
@@ -89,6 +91,7 @@ export const VIEWS = [
     title: "shell.pages.capabilities",
     hint: "shell.palette.viewHints.capabilities",
     icon: LayoutGridIcon,
+    area: "capabilities",
   },
   {
     id: "architecture",
@@ -107,6 +110,7 @@ export const VIEWS = [
   readonly title: string;
   readonly hint: string;
   readonly icon: LucideIcon;
+  readonly area?: Area;
 }[];
 
 export type ViewEntry = (typeof VIEWS)[number];
@@ -154,6 +158,7 @@ export const ARCHITECTURE_TABLES = [
     icon: Table2Icon,
     audiences: ["management", "keyuser", "expert"],
     roles: ["expert", "admin"],
+    area: "processComments",
   },
 ] as const satisfies readonly {
   readonly id: string;
@@ -164,6 +169,7 @@ export const ARCHITECTURE_TABLES = [
   readonly audiences: readonly Audience[];
   /** Only for these roles (the page admits by role); absent: every role. */
   readonly roles?: readonly string[];
+  readonly area?: Area;
 }[];
 
 /** The id of "Mein Bereich", the entry with the number of what waits for the viewer's departments (#573). */
@@ -307,9 +313,13 @@ export const NAV_ENTRIES = [...VIEWS, ...EDITOR_PAGES, ...REVIEW_PAGES] as const
 
 export type NavEntry = (typeof NAV_ENTRIES)[number];
 
-/** The entries shown in an audience mode: an entry with an `audience` only in that mode. */
-export function navEntriesFor(audience: Audience): NavEntry[] {
-  return NAV_ENTRIES.filter((entry) => !("audience" in entry) || entry.audience === audience);
+/** The entries shown in an audience mode: an entry with an `audience` only in that mode, one with an `area` only while that is on. */
+export function navEntriesFor(audience: Audience, areas: Areas): NavEntry[] {
+  return NAV_ENTRIES.filter(
+    (entry) =>
+      (!("audience" in entry) || entry.audience === audience) &&
+      (!("area" in entry) || areas.isOn(entry.area)),
+  );
 }
 
 /** The page of a document: below Architektur by its address, below „Anleitungen“ for its readers. */

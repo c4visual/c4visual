@@ -112,6 +112,7 @@ src/
                 accountsWithRole), texts (renderDigest, renderTestMail, the report mails),
                 transport (smtpTransport on nodemailer, sanitizeMailError),
                 value-stream-report-mails (#398: who gets a scheduled report's mail, its queue)
+  areas/        areas.ts: readAreasOff, what the session and the lists of work leave out (ADR-0055); nothing is refused because of it
   branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
   demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
                 parsePatch/applyPatch), demo-pictures (the pictures its documents name), load-demo (loadDemo, createDemoLoader),

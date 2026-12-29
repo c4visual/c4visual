@@ -44,6 +44,7 @@ export {
   CreatedApiToken,
   ResourceId,
 } from "./api-tokens";
+export { AREAS, Area } from "./areas";
 export { AUDIENCES, Audience } from "./audience";
 export {
   AUDIT_EVENT_TYPES,

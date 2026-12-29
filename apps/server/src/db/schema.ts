@@ -809,6 +809,15 @@ export const readerReportHelp = pgTable(
   (table) => [check("reader_report_help_one_row", sql`${table.id} = 1`)],
 );
 
+/**
+ * The areas that are switched off (ADR-0055), one row each; without a row an area is on. So everything is on after an upgrade, an area that comes later too,
+ * and two admins who switch two areas do not overwrite each other. A name this version does not know has no effect (`areas/areas.ts`).
+ */
+export const areasOff = pgTable("areas_off", {
+  area: text("area").primaryKey(),
+  since: timestamp("since", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** PostgreSQL's `bytea`; the drivers give a `Buffer` or, in tests, a `Uint8Array`. */
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 

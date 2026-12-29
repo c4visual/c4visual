@@ -35,6 +35,7 @@ import { ElementCommandGroup, paletteFilter } from "../../features/element/eleme
 import { UploadCommandGroup } from "../../features/upload/upload-command";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { audienceGuide } from "../../lib/help";
 import { browserIsApple } from "../../lib/platform";
 import { useAudience } from "../../preferences/audience-provider";
@@ -129,6 +130,7 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
   const { open, setOpen, openFile } = useCommandPalette();
   const navigate = useNavigate();
   const { audience, setAudience } = useAudience();
+  const areas = useAreas(currentRef);
   const { preference, setPreference } = useTheme();
   const { locale, setLocale } = useLocale();
   const { data: session } = useSession();
@@ -176,7 +178,7 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
           </CommandGroup>
         )}
         <CommandGroup heading={t("shell.palette.views")}>
-          {navEntriesFor(audience).flatMap((view) => {
+          {navEntriesFor(audience, areas).flatMap((view) => {
             const Icon = view.icon;
             const entry = (
               <CommandItem
@@ -208,7 +210,8 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
                     (tab) =>
                       (tab.audiences as readonly string[]).includes(audience) &&
                       (!("roles" in tab) ||
-                        (tab.roles as readonly string[]).includes(session?.role ?? "")),
+                        (tab.roles as readonly string[]).includes(session?.role ?? "")) &&
+                      (!("area" in tab) || areas.isOn(tab.area)),
                   )
                 : view.id === KPIS_ENTRY_ID
                   ? KPI_TABS

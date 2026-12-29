@@ -61,7 +61,8 @@ flowchart LR
   users and roles, local accounts, MCP connections, proposal metadata and comments, comments on
   processes and steps (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)),
   the reports of readers, without who sent them (`reader_reports`,
-  [ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)), colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
+  [ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)), colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), the areas that are
+  switched off (`areas_off`, [ADR-0055](../adr/0055-areas-switched-off.md)), AI
   settings, the pictures and approvals of documents (`pictures`, `document_approvals`, `document_facts`,
   `document_confirmations`,
   [ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)), Word files on their way to becoming

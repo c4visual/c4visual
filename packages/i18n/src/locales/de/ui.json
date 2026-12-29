@@ -1347,6 +1347,20 @@
       "unusable": "Die Datei c4visual.json ist nicht lesbar. Ein Experte kann sie im Editor korrigieren."
     }
   },
+  "areas": {
+    "names": {
+      "capabilities": "Fähigkeiten",
+      "knowledge": "Wissen zu Systemen",
+      "kpis": "Kennzahlen und Berichte",
+      "processComments": "Kommentare an Prozessen",
+      "valueStreams": "Wertströme"
+    },
+    "off": {
+      "description": "Ihr Unternehmen nutzt ihn gerade nicht. Was darin steht, ist noch da. Einschalten kann ihn ein Admin unter Administration → Funktionen.",
+      "element": "„{{name}}“ steht weiter im Modell:",
+      "title": "Der Bereich „{{area}}“ ist ausgeschaltet"
+    }
+  },
   "audience": {
     "expert": {
       "label": "Expert",
