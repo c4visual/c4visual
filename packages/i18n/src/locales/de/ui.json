@@ -6964,7 +6964,7 @@
       "pages_other": "{{number}} Seiten",
       "pictures_one": "{{number}} Bild",
       "pictures_other": "{{number}} Bilder",
-      "prepared": "Neue Dateien, vorbereitet von {{by}} seit {{date}}. Nach 24 Stunden ohne Änderung werden sie gelöscht.",
+      "prepared": "Neue Dateien, vorbereitet {{by}} seit {{date}}. Nach 24 Stunden ohne Änderung werden sie gelöscht.",
       "problem": {
         "lost": "Die Datei kam dreimal nicht vollständig an. Bitte prüfen Sie die Verbindung.",
         "other": "Die Datei konnte nicht übertragen werden.",

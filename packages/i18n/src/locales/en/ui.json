@@ -6964,7 +6964,7 @@
       "pages_other": "{{number}} pages",
       "pictures_one": "{{number}} picture",
       "pictures_other": "{{number}} pictures",
-      "prepared": "New files, prepared by {{by}} since {{date}}. They are deleted after 24 hours without a change.",
+      "prepared": "New files, prepared {{by}} since {{date}}. They are deleted after 24 hours without a change.",
       "problem": {
         "lost": "The file did not arrive whole three times. Please check the connection.",
         "other": "The file could not be sent.",
