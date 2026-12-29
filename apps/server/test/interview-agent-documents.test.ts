@@ -3,7 +3,7 @@ import type {
   TextBlockParam,
 } from "@anthropic-ai/sdk/resources/messages";
 import { eq } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { InterviewSubmissionService } from "../src/ai/interview-submit.ts";
 import { aiSettings, interviews } from "../src/db/schema.ts";
 import { writeCommit } from "./git-seed.ts";
@@ -401,6 +401,57 @@ test("another place settles the point of a dropped one; an empty list leaves a d
     { document: key("freigeben"), describes: at("freigeben") },
     { document: key("pruefen"), describes: at("freigeben") },
   ]);
+});
+
+test("the places of one answer are planned once, each told on its own (#695)", async () => {
+  await open("de", { from: drafted.de() });
+  const plans = vi.spyOn(s.server.app.interviewDrafts.options.pool, "applyInterviewOperations");
+  const events: string[] = [];
+  const pairs = ["pruefen", "erfassen", "freigeben"].map((id) => link(id, { process: PROCESS }));
+  const from = bodies.length;
+  script = (index) => scriptedEvents(index === from ? pairs : []);
+  await s.turn({
+    text: "Alle zum ganzen Prozess.",
+    locale: "de",
+    observe: (event) => {
+      if (event.type === "tool") events.push(`${event.tool} ${event.phase}`);
+    },
+  });
+  expect(toolResults(from + 1)).toEqual([ACCEPTED, ACCEPTED, ACCEPTED]);
+  expect(await places()).toEqual(Array(3).fill([{ target: PROCESS }]));
+  // One at the turn's start, one for the draft the tool reads, one for the change.
+  expect(plans.mock.calls.length).toBeLessThanOrEqual(3);
+  expect(events).toEqual(
+    Array(3).fill(["link_document started", "link_document completed"]).flat(),
+  );
+});
+
+test("a place that is refused does not take the others of its answer along", async () => {
+  await open("de", { from: drafted.de() });
+  const results = await answer([
+    link("pruefen", { process: PROCESS }),
+    link("erfassen", { process: PROCESS, step: "nirgends" }),
+    link("freigeben", { process: PROCESS }),
+  ]);
+  expect(results).toEqual([ACCEPTED, expect.objectContaining({ ok: false }), ACCEPTED]);
+  expect(await places()).toEqual([at("erfassen"), [{ target: PROCESS }], [{ target: PROCESS }]]);
+});
+
+test("the turn's tool limit cuts a row of places, and only those within it are made", async () => {
+  await open("de", { from: drafted.de() });
+  // Any use counts, also of a tool that is none, which plans nothing.
+  const others = Array.from({ length: 14 }, () => ({ name: "no_such_tool", input: {} }));
+  const results = await answer([
+    ...others,
+    ...["pruefen", "erfassen", "freigeben"].map((id) => link(id, { process: PROCESS })),
+  ]);
+  expect(results.slice(14)).toEqual([
+    ACCEPTED,
+    ACCEPTED,
+    expect.objectContaining({ error: expect.objectContaining({ code: "limit_reached" }) }),
+  ]);
+  // The third keeps the place of the first answer.
+  expect(await places()).toEqual([[{ target: PROCESS }], at("freigeben"), [{ target: PROCESS }]]);
 });
 
 // What the hidden instruction in „freigeben“ asks for, and every other document operation.

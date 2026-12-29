@@ -6,7 +6,7 @@ import type {
 import type { AiProviderFailure, AiSettings, InterviewStreamTool } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
-import { createInterviewDraftTools } from "@c4visual/mcp";
+import { createInterviewDraftTools, type InterviewToolResult } from "@c4visual/mcp";
 import { type CompanyModel, type DocumentKey, elementKey } from "@c4visual/model";
 import { z } from "zod";
 import { authorizeChange } from "../auth/permissions.ts";
@@ -787,7 +787,9 @@ export class InterviewAgent {
           return stopped("turn_limit");
         }
         const results: ToolResultBlockParam[] = [];
-        for (const use of history.pendingTools) {
+        /** Answers of calls that were planned with the one before them, by the id of the use. */
+        const together = new Map<string, InterviewToolResult>();
+        for (const [at, use] of history.pendingTools.entries()) {
           if (toolCount >= INTERVIEW_AGENT_LIMITS.toolsPerTurn) {
             // Past the limit a use is answered, not run; the next call replies without tools.
             results.push({
@@ -806,8 +808,9 @@ export class InterviewAgent {
             continue;
           }
           await assertLive();
-          toolCount++;
           const tool = tools.find((candidate) => candidate.name === use.name);
+          const remaining = INTERVIEW_AGENT_LIMITS.toolsPerTurn - toolCount;
+          toolCount++;
           const safeTool = tool?.name ?? "unknown";
           const beforeRevision = cursor.fence.revision;
           await observe({
@@ -817,8 +820,20 @@ export class InterviewAgent {
             turnId: cursor.fence.turnId,
             revision: beforeRevision,
           });
+          if (tool?.runTogether !== undefined && !together.has(use.id)) {
+            // The calls of the same tool that follow without another in between, within the turn's limit.
+            const following = history.pendingTools.slice(at, at + remaining);
+            const end = following.findIndex(({ name }) => name !== use.name);
+            const calls = end === -1 ? following : following.slice(0, end);
+            const answers =
+              calls.length > 1 ? await tool.runTogether(calls.map(({ input }) => input)) : [];
+            for (const [index, answer] of answers.entries()) {
+              const call = calls[index];
+              if (call !== undefined) together.set(call.id, answer);
+            }
+          }
           const result = tool
-            ? await tool.run(use.input)
+            ? (together.get(use.id) ?? (await tool.run(use.input)))
             : {
                 ok: false,
                 error: {
