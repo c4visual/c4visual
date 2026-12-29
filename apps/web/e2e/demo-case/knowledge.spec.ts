@@ -18,9 +18,9 @@ const PAGE = "EK-2140: Supplier is not released for the receiving plant";
 const TABLE = "ERPDB.dbo.LIEFERANT_FREIGABE";
 const COLUMN = "FREIGABE_STATUS";
 
-/** The groups of the results, in the order they stand in. */
+/** The groups of the results, in the order they stand in, without the names of other systems below them. */
 const headings = (page: Page) =>
-  page.locator("[data-knowledge-results]").getByRole("heading", { level: 3 });
+  page.locator("[data-knowledge-results]").getByRole("region").getByRole("heading", { level: 3 });
 
 async function shot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, {
