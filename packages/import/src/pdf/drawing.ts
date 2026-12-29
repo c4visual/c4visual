@@ -231,11 +231,10 @@ const ENOUGH = 1 / 3;
 /** A colour that differs by less than this, of 255, is that of its ground. Between this and {@link CONTRAST} a large heading can still be read. */
 const FAINT = 20;
 /** A shadow lies closer to its letter than this part of its size. */
-const SHADOW = 0.9;
+const SHADOW = 0.3;
+const FAR = 0.9;
 /** Masks of one page that are worked out. */
 const MASKS_MAX = 60;
-/** A line at least this many points wide may have a text on it. */
-const BROAD = 4;
 /** A pen as thick as this part of a letter fills it, so that it hides what lies below; programs that have no bold font use a tenth of that. */
 const FILLED = 0.25;
 /** With one as thick as this nobody can read the letter itself. */
@@ -301,6 +300,8 @@ interface Letter {
   readonly mark: TextPiece["mark"];
   readonly look: string;
   readonly seen: boolean;
+  /** Only its colour hides it: that of one ground. */
+  readonly isFaint: boolean;
   /** Where it would be seen: on the page, not cut away and on a layer that is switched on. */
   readonly isOnPage: boolean;
   /** Drawn as invisible, as a scanner writes what it has recognised. */
@@ -558,10 +559,15 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       paint:
         masks.length === 0
           ? own
-          : (x, y) => {
-              const through = throughAll(masks, x, y);
+          : (x, y, within) => {
+              // What is drawn through the same mask is mixed before the mask is laid on.
+              const through = throughAll(
+                within === undefined ? masks : masks.filter((one) => !within.includes(one)),
+                x,
+                y,
+              );
               if (through === 0) return { colour: WHITE, alpha: 0 };
-              const found = typeof own === "number" ? { colour: own, alpha: 1 } : own(x, y);
+              const found = typeof own === "number" ? { colour: own, alpha: 1 } : own(x, y, within);
               if (through === undefined || found === undefined || found.colour < 0)
                 return undefined;
               return { ...found, alpha: found.alpha * through };
@@ -601,14 +607,12 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     }
     for (const { box, fills } of pieces) {
       const own = both(box, now.clip);
-      // A thick line is a ground as a filled box is: that of a label, or of a row. A slanted one fills only a part of its boxes.
-      if (wide >= BROAD)
-        layDown(own, undefined, fills === 1 ? coat : { ...coat, colour: undefined }, {
-          paint: fills === 1 ? now.strokePaint : undefined,
-        });
-      if (off > 0) continue;
-      covers.add(own, undefined, now.clips, coat, at, fills);
-      if (wide < BROAD) covers.addLine(own, at, fills);
+      // Where exactly a line ends, and whether it is dashed, is not worked out: it may open a mask or carry a text, and hides none for its colour.
+      if (off > 0) layDown(own, undefined, { ...coat, colour: undefined });
+      else {
+        covers.add(own, undefined, now.clips, coat, at, fills);
+        covers.addLine(own, at, fills);
+      }
     }
   };
 
@@ -697,7 +701,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         for (let j = 0; j < LOOKS; j++) {
           const x = x0 + ((i + 0.5) / LOOKS) * (x1 - x0);
           const y = y0 + ((j + 0.5) / LOOKS) * (y1 - y0);
-          const below = ground.sight(x, y);
+          const below = ground.sight(x, y, masks);
           const through = throughAll(masks, x, y);
           let [most, isKnown] = [0, below >= 0 && through !== undefined];
           for (const ink of inks) {
@@ -758,12 +762,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         Math.max(startX, to[0]) + Math.max(0, liftX),
         Math.max(startY, to[1]) + Math.max(0, liftY),
       ];
-      const isSeen =
-        isDrawn &&
-        !(isFilled && pen > BLOT * tall) &&
-        isShown &&
-        text.length <= SIGN_LETTERS &&
-        inks.some((ink) => standsOut(ink.colour, below, ink.alpha));
+      const isThere =
+        isDrawn && !(isFilled && pen > BLOT * tall) && isShown && text.length <= SIGN_LETTERS;
+      const isSeen = isThere && inks.some((ink) => standsOut(ink.colour, below, ink.alpha));
       const isOnMany =
         mixing !== "over" ||
         masks.length > 0 ||
@@ -773,6 +774,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         ...{ text, x: Math.min(startX, endX), end: Math.max(startX, endX), y: startY },
         ...{ size: tall, bold, turned: turned || isVertical, mark, middle, from, to, at },
         seen: isSeen,
+        isFaint: isThere && !isSeen && below >= 0,
         sight: isSeen && isOnMany && text.trim() !== "" ? standingOf(box) : undefined,
         isOnPage: isShown && off === 0 && tall >= SMALLEST,
         isInvisible: drawn === 3,
@@ -1174,7 +1176,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   }
   layLetters(letters, covers);
   covers.settle();
-  const hasShadow = shadowsOf(letters);
+  const shadowOf = shadowsOf(letters);
   const huge = letters.filter(({ size, coat }) => size > 4 * HUGE && coat.alpha >= 0.5);
   const isCovered = ({ box, at, size, coat, ground: below }: Letter) =>
     covers.isHidden(box, at, coat.colour, below < 0 ? undefined : below) ||
@@ -1186,21 +1188,34 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     const room = 0.3 * size;
     return covers.scanAt([x0 - 1, y0 - room, x1 + 1, y1 + room]) !== undefined;
   };
-  for (const word of wordsOf(letters)) {
+  /** How the word around a letter stands out from what is below it, also of a text that is turned. */
+  const standings = new Map<Letter, { standing: "yes" | "no" | "perhaps"; isMixed: boolean }>();
+  for (const word of wordsOf(letters, true)) {
     const found = standingOut(word);
-    // Its shadow makes a white heading visible on a bright sky.
     const isOnLines = found === "no" && word.some((one) => covers.isOnLines(one.box, one.at));
-    const standing = found !== "yes" && hasShadow(word) ? "yes" : isOnLines ? "perhaps" : found;
+    // Its shadow makes a white heading visible on a bright sky; one further away may be another line.
+    const shadow = found === "yes" ? Infinity : shadowOf(word);
+    const standing = shadow < SHADOW ? "yes" : shadow < FAR || isOnLines ? "perhaps" : found;
+    // A word that goes from a picture onto one colour stays whole, or another name would be left.
+    const isMixed = standing !== "no" && word.some((one) => one.seen && one.sight !== undefined);
+    for (const letter of word) standings.set(letter, { standing, isMixed });
+  }
+  for (const word of wordsOf(letters)) {
+    const { standing, isMixed } = standings.get(word[0] as Letter) ?? {
+      ...{ standing: "yes", isMixed: false },
+    };
     if (standing === "no") {
       unseen.push(...word);
       continue;
     }
-    const [seen, below] = [word.filter((one) => one.seen), word.filter((one) => !one.seen)];
+    // One that is added this way never takes away the others.
+    const isRead = (one: Letter) => one.seen || (isMixed && one.isFaint && !isCovered(one));
+    const [seen, below] = [word.filter(isRead), word.filter((one) => !isRead(one))];
     // One letter less makes another name or another code of it.
     if (seen.length > 0 && !seen.some(isCovered)) {
       texts.push(...seen);
       unseen.push(...below);
-      if (standing === "perhaps") doubtful.push(...seen);
+      if (standing === "perhaps" || seen.some((one) => one.isFaint)) doubtful.push(...seen);
     } else if (word.every(isScanners))
       for (const part of partedAt(word, SPACE)) {
         const own = shownIn(part, sights);
@@ -1224,8 +1239,11 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
  */
 function standingOut(word: readonly Letter[]): "yes" | "no" | "perhaps" {
   let [same, other, unknown] = [0, 0, 0];
-  for (const { seen, text, sight } of word) {
-    if (!seen || text.trim() === "") continue;
+  const isOnMany = word.some((one) => one.seen && one.sight !== undefined);
+  for (const { seen, isFaint, text, sight } of word) {
+    if (text.trim() === "") continue;
+    if (isOnMany && isFaint) same += LOOKS * LOOKS;
+    if (!seen) continue;
     same += sight?.same ?? 0;
     other += sight?.other ?? LOOKS * LOOKS;
     unknown += sight?.unknown ?? 0;
@@ -1236,8 +1254,8 @@ function standingOut(word: readonly Letter[]): "yes" | "no" | "perhaps" {
   return same >= (1 - SPECKS) * all ? "no" : "perhaps";
 }
 
-/** Answers whether the same letters were drawn a little beside a word before it, in a colour that stands out from it. */
-function shadowsOf(letters: readonly Letter[]): (word: readonly Letter[]) => boolean {
+/** Answers how far beside a word, in sizes of its letters, the same ones were drawn before it in a colour that stands out from it; `Infinity`: nowhere near. */
+function shadowsOf(letters: readonly Letter[]): (word: readonly Letter[]) => number {
   const SQUARE = 16;
   let places: Map<string, Letter[]> | undefined;
   const keyOf = (text: string, x: number, y: number) => `${x} ${y} ${text}`;
@@ -1255,25 +1273,29 @@ function shadowsOf(letters: readonly Letter[]): (word: readonly Letter[]) => boo
       }
     }
     const own = places;
-    return word.every((letter) => {
+    const beside = word.map((letter) => {
       const { text, from, at, size, coat } = letter;
-      if (text.trim() === "") return true;
-      const near = SHADOW * size;
+      if (text.trim() === "") return 0;
+      const near = FAR * size;
+      let least = Infinity;
       for (let x = squareOf(from[0] - near); x <= squareOf(from[0] + near); x++)
         for (let y = squareOf(from[1] - near); y <= squareOf(from[1] + near); y++)
           for (const other of own.get(keyOf(text, x, y)) ?? [])
             if (
               other.at < at &&
               Math.abs(other.size - size) < 0.1 * size &&
-              Math.hypot(other.from[0] - from[0], other.from[1] - from[1]) < near &&
               other.coat.colour !== undefined &&
               coat.colour !== undefined &&
-              difference(other.coat.colour, coat.colour) * other.coat.alpha >= 2 * CONTRAST &&
+              difference(other.coat.colour, coat.colour) * other.coat.alpha >= CONTRAST &&
               (other.sight === undefined || other.sight.other > other.sight.same)
             )
-              return true;
-      return false;
+              least = Math.min(
+                least,
+                Math.hypot(other.from[0] - from[0], other.from[1] - from[1]) / size,
+              );
+      return least;
     });
+    return Math.max(0, ...beside);
   };
 }
 
@@ -1507,16 +1529,18 @@ function hasPeaks(values: Float64Array, step: number, size: number, least: numbe
 }
 
 /** Letters in their order, cut at spaces and where the line changes. */
-function wordsOf(letters: readonly Letter[]): Letter[][] {
+function wordsOf(letters: readonly Letter[], withTurned = false): Letter[][] {
   const words: Letter[][] = [];
   let before: Letter | undefined;
   for (const letter of letters) {
+    const near = 0.5 * letter.size;
     const goesOn =
       before !== undefined &&
       before.text.trim() !== "" &&
       letter.text.trim() !== "" &&
-      Math.abs(before.y - letter.y) < 0.5 * letter.size &&
-      Math.abs(letter.x - before.end) < 0.5 * letter.size;
+      (withTurned && letter.turned && before.turned
+        ? Math.hypot(letter.from[0] - before.to[0], letter.from[1] - before.to[1]) < near
+        : Math.abs(before.y - letter.y) < near && Math.abs(letter.x - before.end) < near);
     if (goesOn) words.at(-1)?.push(letter);
     else words.push([letter]);
     before = letter;

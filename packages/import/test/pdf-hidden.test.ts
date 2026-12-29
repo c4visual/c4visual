@@ -42,22 +42,27 @@ test("text in the colour of the picture below it is left out, a caption on a pho
   expect(await over(many, WHITE)).toEqual(SEEN);
   // It goes over a bright cloud: a word that stands out anywhere stays as a whole.
   expect(await over((x) => grey(x > 0.12 && x < 0.2 ? 255 : 40), WHITE)).toEqual(SEEN);
+  // It goes from a dark photo onto white paper: another word would be left of it.
+  const half = "q 52 0 0 60 0 80 cm /Im Do Q";
+  expect(await over((x, y) => grey(60 * noise(x, y)), WHITE, half)).toEqual([
+    "Geheimer",
+    { "unseen-text": 1, "doubtful-text": 1 },
+  ]);
   // One letter that can be seen does not vouch for the others.
   expect(await over((x) => grey(x < 0.09 ? 40 : 255), WHITE)).toEqual([
     "Geheimer",
     { "unseen-text": 1, "doubtful-text": 1 },
   ]);
-  // Its shadow makes a white heading visible, and so does a thick line or a disc below a text.
+  // Its shadow makes a white heading visible.
   const shadow = `0 0 0 rg ${line("Geheimer Satz", 21.5, 98.5)}`;
   expect((await over(() => grey(255), WHITE, `${DRAW} ${shadow}`))[0]).toBe("Geheimer Satz");
-  expect(
-    await over(() => grey(255), WHITE, `${DRAW} 0 0 0.5 RG 20 w 15 104 m 180 104 l S`),
-  ).toEqual(SEEN);
-  // On a block of thin lines nobody can say it.
+  // On a thick line, or a block of thin ones, nobody can say it.
   const hatch = Array.from({ length: 160 }, (_, at) => `${15 + at} 95 m ${15 + at} 115 l S`);
-  expect(await over(() => grey(255), WHITE, `${DRAW} 0 0 0.5 RG 1.2 w ${hatch.join(" ")}`)).toEqual(
-    ["Geheimer Satz", { "doubtful-text": 1 }],
-  );
+  for (const lines of ["20 w 15 104 m 180 104 l S", `1.2 w ${hatch.join(" ")}`])
+    expect(await over(() => grey(255), WHITE, `${DRAW} 0 0 0.5 RG ${lines}`)).toEqual([
+      "Geheimer Satz",
+      { "doubtful-text": 1 },
+    ]);
   // A veil over a white picture: white on nearly white, and on dark.
   const veil = (colour: string) => `${DRAW} /Half gs ${colour} rg 10 80 180 60 re f /Full gs`;
   const states = {
@@ -134,17 +139,14 @@ test("a mask that lets nothing through hides the text, one that is open there do
   // Closed again, open in two halves, with a thick line, by a layer below.
   expect(await masked("1 g 0 0 200 200 re f 0 g 0 90 200 30 re f")).toEqual(HIDDEN);
   expect(await masked("1 g 0 0 60 200 re f 60 0 140 200 re f")).toEqual(SEEN);
-  expect(await masked("1 G 60 w 0 100 m 200 100 l S")).toEqual(SEEN);
   // Smaller than the text, and upside down: what is light there closes.
   expect(await masked("1 g 0 0 200 200 re f", "Luminosity", "/BBox [0 0 9 9]")).toEqual(HIDDEN);
   const inverse = "/TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>";
   expect(await masked("1 g 0 0 200 200 re f", `Luminosity ${inverse}`)).toEqual(HIDDEN);
   expect(await masked("", `Luminosity ${inverse}`)).toEqual(SEEN);
-  // Tiles: nobody has looked at them.
-  expect(await masked("/Pattern cs /P scn 0 0 200 200 re f")).toEqual([
-    "Geheimer Satz",
-    { "doubtful-text": 1 },
-  ]);
+  // Tiles nobody has looked at, and a line whose ends nobody has worked out.
+  for (const draw of ["/Pattern cs /P scn 0 0 200 200 re f", "1 G 60 w 0 100 m 200 100 l S"])
+    expect(await masked(draw)).toEqual(["Geheimer Satz", { "doubtful-text": 1 }]);
 });
 
 test("what comes after a mask is not drawn through it", async () => {
@@ -280,4 +282,30 @@ test("white letters that are multiplied onto a dark ground are not there, black 
     resources: "/XObject << /F 5 0 R >> /ExtGState << /M << /BM /Multiply >> >>",
   });
   expect([page.text, page.lost]).toEqual(SEEN);
+});
+
+test("a value beside the end of a thick line in its colour keeps every digit", async () => {
+  // A bar of a chart, and dashes with a word between them.
+  const bar = `0 0 0.4 RG 0 0 0.4 rg 20 w 20 104 m 100 104 l S ${line("4711", 102, 100)}`;
+  expect(await only(bar)).toMatchObject({ text: "4711", lost: {} });
+  const dashes = `[20 40] 0 d 14 w 20 104 m 190 104 l S [] 0 d ${line("eins", 45, 100, 10)}`;
+  expect((await only(dashes)).text).toBe("eins");
+});
+
+test("white on a white card stays hidden when both are drawn through a weak mask", async () => {
+  const group = (space: string) =>
+    `/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /CS /${space} >>`;
+  const parts = {
+    objects: [
+      stream(group("DeviceGray"), "0.5 g 0 0 200 200 re f"),
+      stream(
+        `${group("DeviceRGB")} /Resources << /Font << /F1 3 0 R >> >>`,
+        `1 1 1 rg 0 60 200 80 re f ${line("Geheimer Satz")}`,
+      ),
+    ],
+    resources:
+      "/XObject << /F 6 0 R >> /ExtGState << /M << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >>",
+  };
+  const { text, lost } = await only("0 0 0.3 rg 0 0 200 200 re f /M gs /F Do", parts);
+  expect([text, lost]).toEqual(HIDDEN);
 });

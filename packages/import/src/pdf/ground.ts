@@ -21,10 +21,11 @@ const DEEPEST = 100;
 const LAID_MAX = 20_000_000;
 const LOOKED_MAX = 5_000_000;
 
-/** The colour of something at a point of the page and how strong it is, 0 to 1; `undefined`: nobody can say. */
+/** The colour of something at a point of the page and how strong it is, 0 to 1; `undefined`: nobody can say. `within`: the masks through which it is looked at. */
 export type Paint = (
   x: number,
   y: number,
+  within?: readonly unknown[],
 ) => { readonly colour: number; readonly alpha: number } | undefined;
 
 export const colourOf = (text: unknown): number =>
@@ -323,7 +324,7 @@ export class Ground {
   }
 
   /** The colour at a point, worked out through everything that lies there; {@link UNKNOWN}: nobody can say. */
-  sight(x: number, y: number): number {
+  sight(x: number, y: number, within?: readonly unknown[]): number {
     const place = this.#place(x, y);
     const coats: Laid[] = [];
     let colour = this.#colours[place] as number;
@@ -333,7 +334,7 @@ export class Ground {
       ({ below: at, ground: colour } = coat);
     }
     for (const { paint, alpha, isMarker } of coats.reverse()) {
-      const own = typeof paint === "number" ? { colour: paint, alpha: 1 } : paint(x, y);
+      const own = typeof paint === "number" ? { colour: paint, alpha: 1 } : paint(x, y, within);
       if (own === undefined || own.colour < 0) colour = UNKNOWN;
       else if (isMarker !== true) colour = mixed(own.colour, colour, alpha * own.alpha);
       else colour = mixed(darkened(own.colour, colour), colour, alpha * own.alpha);
