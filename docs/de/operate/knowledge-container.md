@@ -170,8 +170,6 @@ PostgreSQL noch die API des Clusters noch Port 80.
 
 Zum Ausprobieren unter Windows oder macOS, wie [Docker Desktop allgemein](install.md#plattformen), nicht für ein ganzes Unternehmen. Sie brauchen den Ordner mit `compose.yaml` und `.env`, in dem C4visual schon läuft.
 
-<!-- #668: Docker Desktop, tried with the rc -->
-
 1. **Geben Sie Docker Desktop genug Speicher:** was C4visual jetzt hat und 2 GB dazu ([Dimensionierung](#dimensionierung)). Mit WSL 2 legt Windows die Grenze fest; sonst steht sie in Docker Desktop unter *Settings* · *Resources*.
 2. **Erzeugen Sie die Zugangsdaten.** Windows bringt kein `openssl` mit; das Image von C4visual kann es. In PowerShell oder einem Terminal, in diesem Ordner:
 
