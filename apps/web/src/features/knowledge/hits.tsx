@@ -60,7 +60,10 @@ export function WordsOnly(props: { readonly state: WordsOnlyState; readonly clas
       role="status"
       tabIndex={-1}
       data-words-only={why}
-      className={cn("m-0 text-[13px] text-text-muted empty:sr-only focus:outline-none", props.className)}
+      className={cn(
+        "m-0 text-[13px] text-text-muted empty:sr-only focus:outline-none",
+        props.className,
+      )}
     >
       {why !== undefined &&
         (isAsking
