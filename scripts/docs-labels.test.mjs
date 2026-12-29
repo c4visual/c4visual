@@ -81,7 +81,8 @@ function labelForms(value) {
     squash(
       form
         .replace(/\{\{[^}]+\}\}|<[a-z]+\/>|\$t\([^)]*\)/gi, "\u0000")
-        .replace(/<\/?[a-z]+>/gi, ""),
+        .split(/<\/?[a-z]+>/i)
+        .join(""),
     ),
   );
 }
