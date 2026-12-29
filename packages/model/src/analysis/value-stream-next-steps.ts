@@ -44,9 +44,9 @@ export type NextStepCheckState = "met" | "open" | "notApplicable" | "unknown";
 
 /**
  * Why a check is not judged by itself: the instruction lies in another system (`elsewhere`), there is none yet (`noInstruction`), the department is never
- * told about missing ones (`notAsked`), or the company has words of its own for the review status (`ownStatusWords`).
+ * told about missing ones, so instructions are not judged there, also one it has (`notChecked`), or the company has words of its own for the review status (`ownStatusWords`).
  */
-export type NextStepReason = "elsewhere" | "noInstruction" | "notAsked" | "ownStatusWords";
+export type NextStepReason = "elsewhere" | "noInstruction" | "notChecked" | "ownStatusWords";
 
 /** The rules in their order: first what was right and is no longer, then what is open, then a stage nobody works on. */
 export const NEXT_STEP_RULES = [
@@ -294,8 +294,8 @@ function checksOf(
         stillRight: elsewhere,
       },
       reasons: {
-        ...{ ...own, instruction: "notAsked", instructionApproved: "notAsked" },
-        ...(elsewhere === "notApplicable" ? { stillRight: "notAsked" } : {}),
+        ...{ ...own, instruction: "notChecked", instructionApproved: "notChecked" },
+        ...(elsewhere === "notApplicable" ? { stillRight: "notChecked" } : {}),
       },
     };
   if (hasInstruction && texts.length === 0)

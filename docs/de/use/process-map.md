@@ -134,7 +134,7 @@ Ein grüner Haken sagt, dass ein Punkt erfüllt ist, und **offen** fällt auf. W
 
 - **Anleitung liegt in einem anderen System**: Ob sie freigegeben ist und noch passt, zeigt sich dort und nicht in C4visual.
 - **Noch keine Anleitung**: Es gibt also keine, die man freigeben oder noch einmal prüfen könnte. Ihre Freigabe zählt als offen.
-- **Wird hier nicht verlangt**: Die Abteilung wird nie auf fehlende Anleitungen hingewiesen.
+- **Anleitungen werden hier nicht geprüft**: Die Abteilung wird nie auf fehlende Anleitungen hingewiesen. Hat sie trotzdem eine, wird auch die nicht beurteilt.
 - **Eigene Statuswörter**: Das Unternehmen hat eigene Wörter für den Status, und niemand kann sagen, welches davon **Abgestimmt** entspricht.
 
 Ein Punkt ist **nicht bekannt**, wenn sich der Stand nicht laden ließ oder ein Text nicht lesbar ist. Er zählt nicht als offen, und die Punkte mit einem Grund auch nicht, außer der Freigabe, die noch aussteht.

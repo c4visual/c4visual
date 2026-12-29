@@ -128,7 +128,7 @@ A green tick says that a point is met, and **open** stands out. Where points can
 
 - **Instruction lies in another system**: whether it is approved and still right shows there, not in C4visual.
 - **No instruction yet**: so there is none to approve or to check again. Its approval counts as open.
-- **Not asked for here**: the department is never told about missing instructions.
+- **Instructions are not checked here**: the department is never told about missing instructions. An instruction it has all the same is not judged either.
 - **Own status words**: the company has its own words for the review status, and nobody can say which of them stands for **Approved**.
 
 A point is **not known** when the state could not be loaded or a text cannot be read. It does not count as open, and neither do the points with a reason, except the approval that is still to come.

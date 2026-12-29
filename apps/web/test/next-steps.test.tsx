@@ -384,7 +384,7 @@ describe("with other companies", () => {
     ["Anleitung liegt in einem anderen System", 2, {}],
     ["Noch keine Anleitung", 2, { document: "" }],
     [
-      "Wird hier nicht verlangt",
+      "Anleitungen werden hier nicht geprüft",
       3,
       { document: "", settings: { workInstructionWarnings: { company: "never" } } },
     ],

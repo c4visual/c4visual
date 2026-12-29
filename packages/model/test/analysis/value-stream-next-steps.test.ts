@@ -265,7 +265,7 @@ describe("why a check is not judged by itself", () => {
     ["elsewhere", full(a, instruction("a", "a", url)), ["instructionApproved"]],
     ["noInstruction", full(a), ["instructionApproved"]],
     [
-      "notAsked",
+      "notChecked",
       { ...full(a), workInstructionWarnings: never },
       ["instruction", "instructionApproved"],
     ],

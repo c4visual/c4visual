@@ -5378,7 +5378,7 @@
         "reason": {
           "elsewhere": "Anleitung liegt in einem anderen System",
           "noInstruction": "Noch keine Anleitung",
-          "notAsked": "Wird hier nicht verlangt",
+          "notChecked": "Anleitungen werden hier nicht geprüft",
           "ownStatusWords": "Eigene Statuswörter"
         },
         "retry": "Noch einmal laden",
