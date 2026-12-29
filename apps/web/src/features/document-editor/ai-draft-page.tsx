@@ -9,6 +9,7 @@ import {
   type DocumentDraftSummary,
   draftPicturesSent,
   DOCUMENT_DRAFT_LIMITS as LIMITS,
+  lossesOf,
   ROUTES,
   refKind,
   WritableRef,
@@ -674,10 +675,10 @@ function DraftForm(props: {
                 <Chip className="shrink-0">{t(`documents.aiDraft.files.type.${file.type}`)}</Chip>
                 <span className="min-w-0 flex-1 break-words">
                   {file.name}
-                  {file.lost.length > 0 && (
+                  {lossesOf(file).length > 0 && (
                     <span className="block text-[13px] text-text-muted">
                       {t("documents.aiDraft.files.lost", {
-                        list: file.lost
+                        list: lossesOf(file)
                           .map(({ kind, count }) =>
                             t("wordImport.page.lostEntry", {
                               count,

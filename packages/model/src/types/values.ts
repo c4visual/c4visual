@@ -91,6 +91,11 @@ export const DEPARTMENT_DOCUMENT_KINDS = ["work_instruction", "test_case"] as co
 /** Document `kind` values in the catalog (spec §13, spec 1.6): how a system is used and set right. */
 export const CATALOG_DOCUMENT_KINDS = ["system_guide"] as const;
 
+/** The `kind` values that fit a document declared in the catalog, or in a department's block. */
+export function documentKindsIn(place: "catalog" | "department"): readonly DocumentKind[] {
+  return place === "catalog" ? CATALOG_DOCUMENT_KINDS : DEPARTMENT_DOCUMENT_KINDS;
+}
+
 /** Every document `kind`; which of them fit depends on the place (C4V-VAL-001). */
 export const DOCUMENT_KINDS = [...DEPARTMENT_DOCUMENT_KINDS, ...CATALOG_DOCUMENT_KINDS] as const;
 

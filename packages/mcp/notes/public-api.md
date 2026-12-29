@@ -173,7 +173,7 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
   - **`size`:** for a commit, `listFiles` reports the `ls-tree` blob size, which equals
     the UTF-8 bytes of the LF text for the files the app and `.gitattributes` keep LF (the app's
     commits store LF); a blob pushed with CRLF or a BOM counts those bytes, so its listed size
-    can exceed `get_file`'s. `get_file` keeps measuring the content it returns (`utf8Length`,
+    can exceed `get_file`'s. `get_file` keeps measuring the content it returns (`textBytes` of `model`,
     also for `too_large`); a folder's sizes are the UTF-8 bytes of the LF text, for a
     document the file's own bytes (it is not read).
     Measuring would read every blob, which this avoids.

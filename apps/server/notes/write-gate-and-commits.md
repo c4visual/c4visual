@@ -115,7 +115,7 @@ the table and fills it from the `ref-update` rows the audit log still holds, by 
   (`isPortableWorkspacePath`, a device name such as `con` or `aux.c4v`, one of
   `< > " | ? *`, a dot or space at the end of a name) is `unsafe-path` too, and so is, at the
   stage (`stageUpload`, `caseTwinOf`), a changed file that differs only in letter case from
-  another file of the upload or of the branch,
+  another file of the upload or of the branch (a document is left out instead, as `name`, by `extractUpload`),
   `duplicate-path`, `invalid-zip`, `not-utf8` (well-formed text for `files`),
   `no-workspace-files` (with `details.skippedDocuments`, path and reason, when the upload held only
   texts of documents that cannot be stored), and on commit `no-changes`. Text is stored as git returns it: BOM

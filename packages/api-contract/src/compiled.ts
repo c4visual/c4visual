@@ -1,3 +1,4 @@
+import { DOCUMENT_PROBLEMS } from "@c4visual/model";
 import { z } from "zod";
 import {
   CompanyModelSchema,
@@ -122,12 +123,12 @@ export type WorkspaceFile = z.infer<typeof WorkspaceFile>;
 /**
  * One document's text file of `WorkspaceResponse` (spec 1.6, ADR-0049): its path and content id, never
  * its text, which the file route returns when a document is opened. The shape of `DocumentFile` of
- * `@c4visual/model`; `unreadable` says why the text cannot be read (the model is there all the same).
+ * `@c4visual/model`; `unreadable` says what is wrong with the file (the model is there all the same).
  */
 export const WorkspaceDocument = z.object({
   path: z.string().min(1),
   id: z.string().nullable(),
-  unreadable: z.enum(["encoding", "size", "name"]).optional(),
+  unreadable: z.enum(DOCUMENT_PROBLEMS).optional(),
 });
 
 export type WorkspaceDocument = z.infer<typeof WorkspaceDocument>;

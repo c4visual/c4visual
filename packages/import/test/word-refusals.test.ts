@@ -266,6 +266,24 @@ describe("hostile files", () => {
   });
 
   // Half a second; asking every content control around each text would be past the test's timeout.
+  test("links to one address, each with a password of its own", () => {
+    const count = 5000;
+    const links = Object.fromEntries(
+      Array.from({ length: count }, (_, at) => [
+        `l${at}`,
+        ["hyperlink", `https://u:p${at}@example.com/`] as const,
+      ]),
+    );
+    const body = p(
+      Object.entries(links)
+        .map(([id, [, target]]) => `<w:hyperlink r:id="${id}">${r(target)}</w:hyperlink>`)
+        .join(""),
+    );
+    const text = markdownOf(body, { links });
+    expect(text).not.toContain("u:p");
+    expect(text).toContain("https://example.com/");
+  });
+
   test("texts in content controls without end", () => {
     const depth = 300_000;
     const nested = `<w:sdtContent>${r("a")}`.repeat(depth) + "</w:sdtContent>".repeat(depth);

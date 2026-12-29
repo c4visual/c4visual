@@ -130,6 +130,18 @@ describe("readXlsx", () => {
     expect(() => readXlsx(zip(missingSheet), LIMITS)).toThrow(damaged);
   });
 
+  test("never takes an address outside the file for one of its parts", () => {
+    const parts = xlsxParts([{ name: "A", data: inlineRows(1) }]);
+    const rels = parts["xl/_rels/workbook.xml.rels"] ?? "";
+    const outside = (target: string) =>
+      rels.replace('Target="worksheets/sheet1.xml"', `Target="${target}" TargetMode="External"`);
+    // Also when the address reads like the name of a part.
+    for (const target of ["https://example.com/sheet1.xml", "worksheets/sheet1.xml"]) {
+      const book = zip({ ...parts, "xl/_rels/workbook.xml.rels": outside(target) });
+      expect(readXlsx(book, LIMITS).sheets, target).toEqual([]);
+    }
+  });
+
   test("refuses two sheets of one worksheet part, which it would parse once per sheet", () => {
     const parts = xlsxParts([
       { name: "A", data: inlineRows(2) },

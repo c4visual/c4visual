@@ -1,6 +1,5 @@
 import { MAX_DOCUMENT_BYTES } from "@c4visual/model";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { utf8Length } from "../src/tools/get-file";
 import {
   bytesOf,
   connect,
@@ -165,10 +164,4 @@ describe("get_file", () => {
     }
     expect(failing.errors).toHaveLength(2);
   });
-});
-
-test("utf8Length counts UTF-8 bytes like Node", () => {
-  for (const text of ["", "abc", "äöüß", "€", "😀 x", "\ud800", "a\udc00b", "x\ud83d"]) {
-    expect(utf8Length(text), JSON.stringify(text)).toBe(bytesOf(text));
-  }
 });

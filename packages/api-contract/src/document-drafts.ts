@@ -6,7 +6,7 @@ import { PictureHash, UploadedPicture } from "./pictures";
 import { UiLocale } from "./preferences";
 import { CommitId, IsoDateTime, WritableRef } from "./primitives";
 import { DocumentDraftBlock } from "./value-stream-reports";
-import { InvalidWordFileReason, WordLost } from "./word-files";
+import { InvalidWordFileReason, WORD_LOSSES } from "./word-files";
 
 // Drafts of documents made by the AI from uploaded files (#577): working data of one person, in PostgreSQL until the
 // text is saved, the draft is discarded or its time is over. The AI saves nothing: the text opens in the editor.
@@ -171,8 +171,8 @@ export const DocumentDraftFile = z.object({
   bytes: z.int().positive(),
   /** Of a Word file each once, of a picture file itself; none of a PDF, whose pictures cannot be taken out. */
   pictures: z.array(DocumentDraftPicture),
-  /** What the Word file holds and the text that is sent does not. */
-  lost: z.array(WordLost),
+  /** Of the text that is sent. */
+  ...WORD_LOSSES,
 });
 export type DocumentDraftFile = z.infer<typeof DocumentDraftFile>;
 

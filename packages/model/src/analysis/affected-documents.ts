@@ -1,5 +1,5 @@
 import type { RenamedKeys } from "../diagnostics-delta";
-import { diff } from "../diff";
+import { appliedRenames, diff } from "../diff";
 import {
   compareElementKeys,
   compareStrings,
@@ -17,6 +17,7 @@ import {
   documentChanges,
   documentFacts,
   type LaterKeys,
+  stepNameOf,
 } from "./document-facts";
 import { describedTarget, documentsByElement } from "./documents";
 import type { StepSequences } from "./journey";
@@ -120,14 +121,15 @@ export function affectedDocuments(
   options: AffectedDocumentsOptions = {},
 ): AffectedDocuments {
   const { renamedKeys = {}, base } = options;
-  // Only the renames the diff follows: an old key that is still there names another element.
+  // The renames the diff follows, new key -> old key: an old key that is still there names another element.
+  const former = appliedRenames(before.model, after.model, renamedKeys);
+  // Of several old keys with one new key one was that element (`former`), and what rested on the others rests on it now.
   const renames = new Map<string, ElementKey>();
   for (const [from, to] of Object.entries(renamedKeys)) {
-    if (find(before.model, from) !== undefined && find(before.model, to) === undefined)
-      if (find(after.model, to) !== undefined) renames.set(from, to as ElementKey);
+    if (find(before.model, from) !== undefined && former.has(to))
+      renames.set(from, to as ElementKey);
   }
   const later: LaterKeys = (key) => [renames.get(key) ?? key];
-  const former = new Map([...renames].map(([from, to]) => [to as string, from]));
   const formerOf = (key: ElementKey): ModelElement | undefined => {
     const from = former.get(key);
     if (from !== undefined) return find(before.model, from);
@@ -327,9 +329,7 @@ function placesOf(
 function stepNameIn(version: ModelVersion, target: ElementKey, step: string): string | undefined {
   const process = find(version.model, target);
   if (process?.kind !== "process") return undefined;
-  const line = { department: process.department, describes: [{ target: process.key, step }] };
-  const [facts] = documentFacts(version.model, version.stepSequences, line);
-  return facts?.parts[0]?.facts.find(({ fact }) => fact === "name")?.name;
+  return stepNameOf(version.model, version.stepSequences, process, step);
 }
 
 function find(model: CompanyModel, key: string): ModelElement | undefined {

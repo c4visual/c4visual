@@ -2,7 +2,13 @@
  * „Word-Dateien einbringen“ (`/r/$ref/instructions/import`, #564): up to 50 Word files become documents in one go. The
  * table says what each becomes and what of it is lost; saving makes change proposals, for an Expert as well.
  */
-import { ROUTES, routeUrl, WORD_IMPORT_LIMITS, WritableRef } from "@c4visual/api-contract";
+import {
+  lossesOf,
+  ROUTES,
+  routeUrl,
+  WORD_IMPORT_LIMITS,
+  WritableRef,
+} from "@c4visual/api-contract";
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
@@ -463,7 +469,7 @@ function Preview(props: {
           <DialogDescription className="mt-1">{t("wordImport.page.previewHelp")}</DialogDescription>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4">
-          {file.lost.length > 0 && (
+          {lossesOf(file).length > 0 && (
             <div className="rounded-lg bg-surface-subtle px-3 py-2.5">
               <p className="mb-1 font-semibold text-[13px]">{t("wordImport.page.column.lost")}</p>
               <LostList file={file} />

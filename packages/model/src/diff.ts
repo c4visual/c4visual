@@ -358,8 +358,8 @@ export function diff(
   after: CompanyModel,
   options: DiffOptions = {},
 ): ModelDiff {
-  const old = before.elements as Readonly<Record<string, ModelElement | undefined>>;
-  const next = after.elements as Readonly<Record<string, ModelElement | undefined>>;
+  const old = elementsOf(before);
+  const next = elementsOf(after);
   const renames = renamesOf(old, next, options.renamedKeys ?? {});
   const renamedFrom = new Set(renames.values());
   const follow: Follow | undefined =
@@ -472,6 +472,18 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
  * rename of the target, not the map of the local onto it). A swap without such an anchor applies
  * nothing.
  */
+export function appliedRenames(
+  from: CompanyModel,
+  to: CompanyModel,
+  renamedKeys: RenamedKeys,
+): ReadonlyMap<string, string> {
+  return renamesOf(elementsOf(from), elementsOf(to), renamedKeys);
+}
+
+const elementsOf = ({ elements }: CompanyModel) =>
+  elements as Readonly<Record<string, ModelElement | undefined>>;
+
+/** {@link appliedRenames} of two sets of elements. */
 function renamesOf(
   before: Readonly<Record<string, ModelElement | undefined>>,
   after: Readonly<Record<string, ModelElement | undefined>>,

@@ -91,9 +91,10 @@ browser sends the file and shows the server's preview.
 
 ```
 src/
-  read.ts         readImportFile: by content to xlsx, xls, ods or csv, the size limit
-  zip.ts          readZipDirectory (no shared or overlapping records), inflateZipEntry (stops at the declared size); also the server's uploads
+  read.ts         readImportFile: by content, the size limit
+  zip.ts          readZipDirectory (no shared or overlapping records), inflateZipEntry (stops at the declared size)
   ooxml.ts        relationships of .xlsx and .docx packages
+  link-target.ts  links of foreign files, no passwords
   word/, html/, pdf/, slides/, zip-pages/, document/   the readers of files
   zip-xml.ts      the zip package within the limit (zip bomb bound by declared sizes, no name twice), saxen parsing
   xlsx.ts         the .xlsx reader

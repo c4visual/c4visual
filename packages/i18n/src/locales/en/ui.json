@@ -10653,6 +10653,7 @@
       "header_footer": "Header or footer",
       "hidden_text": "Hidden text",
       "link": "Links to files or places in the document (the text stays)",
+      "link_sign_in": "User names and passwords in the addresses of links (the links stay without them)",
       "numbering": "Numbers of headings, and lists such as a), 1.1 or “Step 1” (they count 1, 2, 3)",
       "picture_broken": "Pictures that cannot be read",
       "picture_cropped": "Cropped pictures: the cropped parts are visible again",

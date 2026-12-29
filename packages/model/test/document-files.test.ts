@@ -2,11 +2,16 @@ import {
   contentIdOf,
   documentFileOf,
   documentList,
+  encodeUtf8,
   isDocumentPath,
   MAX_DOCUMENT_BYTES,
+  sameDocumentList,
   storedText,
+  textBytes,
+  withDocumentContents,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
+import { document, model } from "./builders";
 
 describe("contentIdOf", () => {
   // The ids `git hash-object` gives these texts.
@@ -15,6 +20,13 @@ describe("contentIdOf", () => {
     ["one line", "hello\n", "ce013625030ba8dba906f756967f9e9ca394464a"],
     ["umlauts", "Übergabe prüfen\n", "43ce1ea853d11e1781335fe648e567443b5f4446"],
   ])("%s", (_name, text, id) => expect(contentIdOf(text)).toBe(id));
+});
+
+// `encodeUtf8` itself is compared with Node's encoder by the engine's `plan-hash.test.ts`.
+test("textBytes counts what encodeUtf8 writes", () => {
+  for (const text of ["", "abc", "äöüß", "€", "😀 x", "\ud800", "a\udc00b", "x\ud83d", "\ud83dx"]) {
+    expect(textBytes(text), JSON.stringify(text)).toBe(encodeUtf8(text).length);
+  }
 });
 
 test("storedText drops one byte order mark and writes CRLF as LF, nothing else", () => {
@@ -88,8 +100,31 @@ describe("documentList", () => {
     expect(twin).toMatchObject({ path: "catalog/a/y.md", unreadable: "name" });
   });
 
+  test("a refused name does not hide the text: its document has the content id", () => {
+    const path = "catalog/aux.md";
+    const guide = document("hilfe", { file: path });
+    const { elements } = withDocumentContents(model(guide), documentList([file(path)]));
+    expect(elements[guide.key]).toEqual({ ...guide, content: file(path).id });
+  });
+
   test("keeps the reason of a text that cannot be read", () => {
     const broken = { path: "catalog/aux.md", id: null, unreadable: "encoding" } as const;
     expect(documentList([broken])).toEqual([broken]);
   });
+});
+
+test("sameDocumentList: the same files, texts and problems in the same order", () => {
+  const a = { path: "catalog/a.md", id: "1" };
+  const b = { path: "catalog/b.md", id: null, unreadable: "size" } as const;
+  expect(sameDocumentList([a, b], [{ ...a }, { ...b }])).toBe(true);
+  expect(sameDocumentList([], [])).toBe(true);
+  for (const other of [
+    [a],
+    [b, a],
+    [{ ...a, id: "2" }, b],
+    [{ ...a, path: "catalog/c.md" }, b],
+    [a, { ...b, unreadable: "encoding" as const }],
+    [{ ...a, unreadable: "name" as const }, b],
+  ])
+    expect(sameDocumentList([a, b], other)).toBe(false);
 });

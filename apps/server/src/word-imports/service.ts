@@ -1,7 +1,9 @@
 import {
   type InvalidWordFileDetails,
+  lossesOf,
   type PayloadTooLargeDetails,
   type PictureType,
+  sentLosses,
   type UploadedPicture,
   WORD_IMPORT_LIMITS,
   WORD_LOST_KINDS,
@@ -12,7 +14,7 @@ import {
   type WordLost,
 } from "@c4visual/api-contract";
 import { WordFileError, wordReadLimits } from "@c4visual/import";
-import { picturesOf, replacePictures } from "@c4visual/model";
+import { MAX_DOCUMENT_BYTES, picturesOf, replacePictures } from "@c4visual/model";
 import { and, asc, desc, eq, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { Principal } from "../auth/permissions.ts";
 import type { PicturesConfig, UploadConfig } from "../config.ts";
@@ -33,9 +35,6 @@ export const WORD_IMPORT_PRUNE_INTERVAL_MS = HOUR_MS / 2;
 
 /** An hour less than promised, so that the next prune is still within the promise. */
 const LIFETIME_MS = (WORD_IMPORT_LIMITS.hours - 1) * HOUR_MS;
-
-/** The longest text of one document (ADR-0049 §5). */
-const MAX_TEXT_BYTES = 1024 * 1024;
 
 type Person = Pick<Principal, "userId">;
 
@@ -212,6 +211,7 @@ export class WordImportService {
           bytes: content.byteLength,
         })),
         ...text,
+        ...sentLosses(text.lost),
       };
     });
   }
@@ -302,7 +302,9 @@ export class WordImportService {
           const refused = await this.deps.pictures.refusedOf([...new Set(hashes)]);
           return new Map(
             files
-              .filter((file) => isEmpty(withoutPictures(file, refused)))
+              .filter((file) =>
+                isEmpty(withoutPictures({ markdown: file.markdown, lost: [] }, refused)),
+              )
               .map((file) => [file.id, nothingLeft(file)]),
           );
         },
@@ -347,12 +349,13 @@ export class WordImportService {
       return picture;
     });
     return files.map((file) => {
-      const text = withoutPictures(file, refused);
+      const text = withoutPictures({ markdown: file.markdown, lost: lossesOf(file) }, refused);
       // As when it was read: a page that was one scanned picture is no document without it.
       if (isEmpty(text)) throw nothingLeft(file);
       return {
         ...file,
         ...text,
+        ...sentLosses(text.lost),
         pictures: file.pictures.filter(({ hash }) => !refused.has(hash)),
       };
     });
@@ -455,7 +458,7 @@ export class WordImportService {
         wordReadLimits({
           maxBytes: uploads.maxBytes,
           maxPictureBytes: pictureLimits.maxBytes,
-          maxTextBytes: MAX_TEXT_BYTES,
+          maxTextBytes: MAX_DOCUMENT_BYTES,
         }),
       );
     } catch (error) {
@@ -497,6 +500,7 @@ export class WordImportService {
     );
     return files.map((row) => ({
       ...row,
+      ...sentLosses(row.lost),
       pictures: picturesOf(row.markdown).flatMap((hash) => known.get(hash) ?? []),
     }));
   }

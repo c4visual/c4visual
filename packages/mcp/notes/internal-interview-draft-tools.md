@@ -19,8 +19,10 @@ here.
   Experts' (ADR-0017: one department); `operationAllowed` refuses them as it refuses
   `promoteLocal` and `mapLocal`, and the server's manual draft API does too
   (`apps/server/src/ai/interview-draft-plan.ts`, `scopedOperation`).
+- **Named, not left over.** `INTERVIEW_OPERATIONS` names each operation the interview drafts with and its form. A new
+  operation kind reaches the AI only when it is added there and to the written-out list in `test/interview-tools.test.ts`.
 - **No delete.** `removeProcess` (ADR-0022 update 2026-12-06) is left out of the vocabulary
-  (`isInterviewOperationKind`): deleting a process is the process page's and the editor's.
+  (`INTERVIEW_OPERATIONS`): deleting a process is the process page's and the editor's.
 - **No documents yet.** The document operations (ADR-0022 update 2026-12-27) follow in 0.6.2. `removeStep` is in the vocabulary
   as `InterviewRemoveStepSchema`: the server answers for a document that loses its place ("it stays"), never the AI.
 - **No called process.** `linkStep` is in the vocabulary as `InterviewLinkStepSchema`, without

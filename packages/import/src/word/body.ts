@@ -1,6 +1,7 @@
 import type { WordLostKind } from "@c4visual/api-contract";
+import { type LinkTarget, linkTarget, MAX_LINK_LENGTH, withoutSignIn } from "../link-target";
 import { scriptOf } from "../scripts";
-import type { Block, Inline, Paragraph } from "./blocks";
+import type { Block, Inline, Paragraph, TextInline } from "./blocks";
 import { damagedWord, WordFileError } from "./errors";
 import type { LostContent } from "./lost";
 import type { Lists } from "./numbering";
@@ -41,7 +42,6 @@ const MAX_COLUMNS = 63;
 const MAX_CELLS_PER_ROW = 500;
 /** Tables in tables. Word allows more; nobody can read them. */
 const MAX_TABLE_DEPTH = 20;
-const MAX_LINK = 2000;
 const MAX_ALTERNATIVE_TEXT = 300;
 
 /** Characters XML can name and neither Markdown nor PostgreSQL should get; tabs and breaks are kept. */
@@ -146,9 +146,11 @@ interface Field {
   result: boolean;
   /** Its result is left out. */
   leftOut: boolean;
+  /** Whether it was counted that it is left out. */
+  counted: boolean;
   /** Whether the result showed anything. */
   shown: boolean;
-  link?: string;
+  link?: LinkTarget;
   /** A box to tick or a list to choose from, of the forms before Word 2007. */
   form?: { ticked?: boolean; readonly entries: string[]; chosen?: number; preset: number };
 }
@@ -206,21 +208,8 @@ interface Skip {
   end?: (hadText: boolean) => void;
 }
 
-/** The address of a link a browser may open, written so that it cannot leave its place in Markdown. */
-export function linkAddress(address: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(address.trim());
-  } catch {
-    return undefined;
-  }
-  if (!["http:", "https:", "mailto:"].includes(url.protocol)) return undefined;
-  const written = url.href.replace(
-    /[\s()<>|\\`]/g,
-    (character) => `%${character.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
-  );
-  return written.length <= MAX_LINK ? written : undefined;
-}
+/** The address alone, for the slides, which do not say what was taken out of it. */
+export const linkAddress = (address: string): string | undefined => linkTarget(address)?.address;
 
 /** The start of a path; "/SCWM/MON" is a transaction, and "A: Maske" a sentence. */
 const PATH_START =
@@ -293,12 +282,15 @@ class BodyReader {
   private readonly runs: CharacterFormat[] = [];
   private capture: "text" | "instruction" | undefined;
   private readonly fields: Field[] = [];
-  private readonly links: (string | undefined)[] = [];
+  private readonly links: (LinkTarget | undefined)[] = [];
+  /** The link with a password that a text is part of. */
+  private readonly signIns = new WeakMap<Inline, LinkTarget>();
   private readonly alternatives: { chosen: boolean; readonly skipped: boolean }[] = [];
-  /** The content controls being read, and whether the content of each is left out. */
-  private readonly controls: boolean[] = [];
-  /** How many of them are left out: asked for every text, however deep it stands. */
+  /** The content controls being read, whether the content of each is left out, and whether that was counted. */
+  private readonly controls: { readonly isLeftOut: boolean; readonly isCounted: boolean }[] = [];
+  /** How many of them are left out, and how many of those are counted: asked for every text, however deep it stands. */
   private controlsLeftOut = 0;
+  private controlsCounted = 0;
   private inBoxText = false;
   private boxRunHidden = false;
   private drawing: OpenDrawing | undefined;
@@ -323,7 +315,7 @@ class BodyReader {
     else if (name === "mc:Choice" || name === "mc:Fallback") this.alternative(name, attrs);
     else if (this.drawing !== undefined) this.openInDrawing(this.drawing, name, attrs);
     else if (BEFORE_CHANGE.has(name)) {
-      this.lost.add("tracked_change");
+      this.missMark("tracked_change");
       this.skip();
     } else if (this.properties !== undefined) {
       this.properties.depth++;
@@ -347,8 +339,7 @@ class BodyReader {
     }
     if (name === "mc:AlternateContent") {
       const alternative = this.alternatives.pop();
-      if (alternative?.skipped === true && !alternative.chosen && !this.leftOut())
-        this.lost.add("shape");
+      if (alternative?.skipped === true && !alternative.chosen) this.miss("shape");
       return;
     }
     if (name === "mc:Choice" || name === "mc:Fallback") return;
@@ -380,7 +371,7 @@ class BodyReader {
         while (this.fields.length > 0 && this.endField()?.simple !== true);
         return;
       case "w:sdtContent":
-        if (this.controls.pop() === true) this.controlsLeftOut--;
+        this.endControl();
         return;
       case "w:tc":
         this.endCell();
@@ -409,7 +400,7 @@ class BodyReader {
     if (this.capture === "text") this.addText(value);
     else if (this.capture === "instruction") {
       const field = this.fields.at(-1);
-      if (field !== undefined && !field.result && field.instruction.length < MAX_LINK * 2)
+      if (field !== undefined && !field.result && field.instruction.length < MAX_LINK_LENGTH * 2)
         field.instruction += value;
     }
   }
@@ -430,8 +421,23 @@ class BodyReader {
 
   private leaveOut(kind: WordLostKind): void {
     // What a table of contents or a file name leaves out is not missed a second time.
-    if (!this.leftOut()) this.lost.add(kind);
+    this.miss(kind);
     this.skip();
+  }
+
+  /** Counts what the text lacks here, unless nothing of this place was to be in it. */
+  private miss(kind: WordLostKind): void {
+    if (!this.leftOut()) this.lost.add(kind);
+  }
+
+  /**
+   * Counts a change or a comment, unless the place it stands in is counted as a whole. An instruction of a field and a
+   * hint are not: nothing else would tell of a comment there.
+   */
+  private missMark(kind: "tracked_change" | "comment"): void {
+    const isCounted =
+      this.controlsCounted > 0 || this.fields.some(({ counted }) => counted) || this.inLeftOutRow();
+    if (!isCounted) this.lost.add(kind);
   }
 
   /** Counted once, however many paragraphs, fields and controls a table of contents is made of. */
@@ -517,11 +523,11 @@ class BodyReader {
         return;
       case "w:ins":
       case "w:moveTo":
-        this.lost.add("tracked_change");
+        this.missMark("tracked_change");
         return;
       case "w:del":
       case "w:moveFrom":
-        if (!this.leftOut()) this.lost.add("tracked_change");
+        this.missMark("tracked_change");
         this.skip({
           // A field may end in a text that was deleted.
           open: (inside, attributes) => {
@@ -540,10 +546,10 @@ class BodyReader {
         return;
       case "w:footnoteReference":
       case "w:endnoteReference":
-        if (!this.leftOut()) this.lost.add("footnote");
+        this.miss("footnote");
         return;
       case "w:commentReference":
-        this.lost.add("comment");
+        this.missMark("comment");
         return;
       case "m:oMath":
       case "m:oMathPara":
@@ -618,9 +624,9 @@ class BodyReader {
       const style = wordAttribute(attrs(), "val");
       if (style !== undefined) paragraph.style = style;
     } else if (name === "w:del" || name === "w:moveFrom") {
-      this.lost.add("tracked_change");
+      this.missMark("tracked_change");
       paragraph.joined = true;
-    } else if (name === "w:ins" || name === "w:moveTo") this.lost.add("tracked_change");
+    } else if (name === "w:ins" || name === "w:moveTo") this.missMark("tracked_change");
     else if (name === "w:headerReference" || name === "w:footerReference") {
       const id = attrs()["r:id"];
       if (id !== undefined) this.margins.add(id);
@@ -631,12 +637,13 @@ class BodyReader {
     const table = this.tables.at(-1);
     if (table?.row === undefined) return;
     if (name === "w:del") {
+      this.missMark("tracked_change");
       table.rowLeftOut = "deleted";
-      this.lost.add("tracked_change");
-    } else if (name === "w:ins") this.lost.add("tracked_change");
+    } else if (name === "w:ins") this.missMark("tracked_change");
     else if (name === "w:hidden" && onOff(attrs())) {
+      // Also in a hint, which is not counted itself.
+      if (this.controlsCounted === 0 && !this.inLeftOutRow()) this.lost.add("hidden_text");
       table.rowLeftOut ??= "hidden";
-      this.lost.add("hidden_text");
     } else if (name === "w:gridBefore")
       addCells(
         table.row,
@@ -644,11 +651,22 @@ class BodyReader {
       );
   }
 
-  /** Whether the place being read belongs to a field whose result is left out, or to its instruction. */
+  /**
+   * Whether the place being read belongs to a field whose result is left out, or to its instruction, to a content control
+   * that is left out, or to a deleted or hidden row.
+   */
   private leftOut(): boolean {
+    return this.inLeftOutContent() || this.inLeftOutRow();
+  }
+
+  private inLeftOutContent(): boolean {
     return (
       this.controlsLeftOut > 0 || this.fields.some(({ result, leftOut }) => leftOut || !result)
     );
+  }
+
+  private inLeftOutRow(): boolean {
+    return this.tables.some(({ rowLeftOut }) => rowLeftOut !== undefined);
   }
 
   private showsResult(): void {
@@ -703,16 +721,18 @@ class BodyReader {
     }
     this.showsResult();
     const target = this.linkHere();
-    paragraph.inlines.push({
+    const inline: Inline = {
       kind: "text",
       text: shift && this.context.isForReading ? scriptOf(text, shift === "raised") : text,
       bold: this.toggled(run, "bold"),
       italic: this.toggled(run, "italic"),
-      ...(target === undefined ? {} : { link: target }),
-    });
+      ...(target === undefined ? {} : { link: target.address }),
+    };
+    if (target !== undefined && target.signIns.length > 0) this.signIns.set(inline, target);
+    paragraph.inlines.push(inline);
   }
 
-  private linkHere(): string | undefined {
+  private linkHere(): LinkTarget | undefined {
     return this.links.at(-1) ?? this.fields.findLast((field) => field.link !== undefined)?.link;
   }
 
@@ -736,7 +756,7 @@ class BodyReader {
   private addSymbol(font: string, code: number): void {
     const symbol = SYMBOLS[font.toLowerCase()]?.[code & 0xff];
     if (symbol !== undefined) this.addText(symbol, true);
-    else if (!this.leftOut()) this.lost.add("symbol");
+    else this.miss("symbol");
   }
 
   private endParagraph(): void {
@@ -748,7 +768,7 @@ class BodyReader {
       for (const inline of paragraph.inlines) this.carried.push(inline);
       return;
     }
-    const inlines = [...this.carried, ...paragraph.inlines];
+    const inlines = this.withoutSignIns([...this.carried, ...paragraph.inlines]);
     this.carried = [];
     const style = this.context.styles.paragraph(paragraph.style);
     const outline = paragraph.format.outline ?? style.outline ?? 9;
@@ -797,7 +817,7 @@ class BodyReader {
   /** A paragraph whose end was deleted, and nothing follows it in its place. */
   private flushCarried(): void {
     if (this.carried.length === 0) return;
-    const inlines = this.carried;
+    const inlines = this.withoutSignIns(this.carried);
     this.carried = [];
     this.addBlock({ kind: "paragraph", inlines, heading: 0, quote: false });
   }
@@ -813,7 +833,14 @@ class BodyReader {
 
   private startField(simple: boolean, instruction: string): void {
     if (this.fields.length >= MAX_FIELD_DEPTH) throw damagedWord("Too many fields in fields");
-    this.fields.push({ simple, instruction, result: false, leftOut: false, shown: false });
+    this.fields.push({
+      simple,
+      instruction,
+      result: false,
+      leftOut: false,
+      counted: false,
+      shown: false,
+    });
   }
 
   /** What a box to tick or a list to choose from says about itself. */
@@ -862,7 +889,8 @@ class BodyReader {
     if (field === undefined || field.result) return;
     // Whether what is around the field is left out: the field itself still counts as its instruction.
     this.fields.pop();
-    const outer = this.leftOut();
+    // Not the row: a field may go on behind it, and what it leaves out there must be counted.
+    const outer = this.inLeftOutContent();
     this.fields.push(field);
     field.result = true;
     const name = fieldName(field.instruction);
@@ -874,22 +902,49 @@ class BodyReader {
     if (kind !== undefined) {
       field.leftOut = true;
       if (outer) return;
+      field.counted = true;
       if (kind === "table_of_contents") this.leaveOutContents();
       else this.lost.add(kind);
     } else if (name === "HYPERLINK" && !outer) {
-      const address = linkAddress(fieldLink(field.instruction) ?? "");
-      if (address === undefined) this.lost.add("link");
-      else field.link = address;
+      const target = this.linkTo(fieldLink(field.instruction), (lost) => this.lost.add(lost));
+      if (target !== undefined) field.link = target;
     }
   }
 
-  private hyperlink(attributes: Readonly<Record<string, string>>): string | undefined {
+  private hyperlink(attributes: Readonly<Record<string, string>>): LinkTarget | undefined {
     const id = attributes["r:id"];
     const anchor = wordAttribute(attributes, "anchor");
     const target = id === undefined ? undefined : this.context.link(id);
-    const address = target === undefined ? undefined : linkAddress(withPlace(target, anchor));
-    if (address === undefined && !this.leftOut()) this.lost.add("link");
-    return address;
+    return this.linkTo(target === undefined ? undefined : withPlace(target, anchor));
+  }
+
+  /** Where a link in the text leads, and what is lost of it. */
+  private linkTo(
+    address: string | undefined,
+    count = (lost: WordLostKind) => this.miss(lost),
+  ): LinkTarget | undefined {
+    const target = address === undefined ? undefined : linkTarget(address);
+    if (target === undefined) count("link");
+    else if (target.hadSignIn) count("link_sign_in");
+    return target;
+  }
+
+  /** A link often shows its own address: a password that is taken out of the one must not stay in the other. */
+  private withoutSignIns(inlines: Inline[]): Inline[] {
+    const clean: Inline[] = [];
+    for (let at = 0; at < inlines.length; ) {
+      const target = this.signIns.get(inlines[at] as Inline);
+      const parts: TextInline[] = [];
+      for (let next = inlines[at]; target !== undefined && next?.kind === "text"; ) {
+        if (this.signIns.get(next) !== target) break;
+        parts.push(next);
+        next = inlines[at + parts.length];
+      }
+      if (target === undefined) clean.push(inlines[at] as Inline);
+      else for (const part of withoutSignIn(parts, target)) clean.push(part);
+      at += Math.max(1, parts.length);
+    }
+    return clean;
   }
 
   /** The properties of a content control: whether it is a table of contents, a hint or a person's name. */
@@ -914,13 +969,22 @@ class BodyReader {
   private controlContent(): void {
     const left = this.control;
     this.control = undefined;
-    if (left !== undefined && !this.leftOut()) {
+    const isCounted = left !== undefined && left !== "hint" && !this.leftOut();
+    if (isCounted) {
       if (left === "table_of_contents") this.leaveOutContents();
-      else if (left !== "hint") this.lost.add(left);
+      else this.lost.add(left);
     }
     // Read all the same: the control may stand around a cell, whose place in the row stays.
-    this.controls.push(left !== undefined);
-    if (left !== undefined) this.controlsLeftOut++;
+    const isLeftOut = left !== undefined;
+    this.controls.push({ isLeftOut, isCounted });
+    if (isLeftOut) this.controlsLeftOut++;
+    if (isCounted) this.controlsCounted++;
+  }
+
+  private endControl(): void {
+    const control = this.controls.pop();
+    if (control?.isLeftOut) this.controlsLeftOut--;
+    if (control?.isCounted) this.controlsCounted--;
   }
 
   // ------------------------------------------------------------------------- pictures and shapes
@@ -947,7 +1011,7 @@ class BodyReader {
         if (name === "o:OLEObject" && /^Equation\./i.test(attrs().ProgID ?? "")) kind = "equation";
       },
       end: () => {
-        if (!this.leftOut()) this.lost.add(kind);
+        this.miss(kind);
       },
     });
   }
@@ -977,7 +1041,7 @@ class BodyReader {
         return;
       case "a:hlinkClick":
         // The link of a picture.
-        this.lost.addAt("link", drawing);
+        if (!this.leftOut()) this.lost.addAt("link", drawing);
         return;
       case "wp:docPr":
         drawing.alternative = attrs().descr ?? "";
@@ -1163,6 +1227,7 @@ class BodyReader {
     if (table?.row === undefined) return;
     if (table.rowLeftOut === undefined && table.row.length > 0) table.rows.push(table.row);
     table.row = undefined;
+    table.rowLeftOut = undefined;
   }
 
   private endTable(): void {

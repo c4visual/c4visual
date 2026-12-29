@@ -95,6 +95,15 @@ function server(
         markdown: `# Text von ${name}\n\n![Maske](picture:${HASH})\n`,
         pictures: [{ hash: HASH, type: "image/png", width: 4, height: 4, bytes: 3 }],
         lost: name.startsWith("Etikett") ? [{ kind: "text_box", count: 2 }] : [],
+        // A kind that came after 0.6.2, and one of a later version, which this page leaves out.
+        ...(name.startsWith("Etikett")
+          ? {
+              laterLost: [
+                { kind: "link_sign_in", count: 1 },
+                { kind: "of_tomorrow", count: 1 },
+              ],
+            }
+          : {}),
       });
     }
     if (method === "POST" && url === `${path}/proposals`) {
@@ -203,8 +212,9 @@ describe("bringing in Word files", () => {
     await user.selectOptions(first.getByLabelText(/^Schritt/), "Scannen");
 
     const second = rowOf("Etikett.docx");
-    expect(second.getByText("2 Stellen")).toBeDefined();
+    expect(second.getByText("3 Stellen")).toBeDefined();
     expect(second.getByText("2 × Textfelder")).toBeDefined();
+    expect(second.getByText(/^1 × Benutzernamen und Passwörter/)).toBeDefined();
     expect(screen.getByText(/auf Namen und Kundendaten/)).toBeDefined();
     await user.click(saveButton());
     await shown(() => screen.queryByText("1 Vorschlag gesendet"));

@@ -1,4 +1,5 @@
 /** The table of a Word import (#564): a row per file with what it becomes, and the bar that sets several at once. */
+import { lossesOf } from "@c4visual/api-contract";
 import {
   DEPARTMENT_DOCUMENT_KINDS,
   type DocumentKind,
@@ -413,7 +414,7 @@ function Lost({ row }: { readonly row: ImportRow }) {
       </span>
     );
   }
-  const { lost } = row.file;
+  const lost = lossesOf(row.file);
   if (lost.length === 0) {
     return <span className="text-text-muted">{t("wordImport.page.nothingLost")}</span>;
   }
@@ -440,7 +441,7 @@ export function LostList(props: {
         props.className,
       )}
     >
-      {props.file.lost.map(({ kind, count }) => (
+      {lossesOf(props.file).map(({ kind, count }) => (
         <li key={kind}>
           {t("wordImport.page.lostEntry", { count, what: t(`wordImport.lost.${kind}`) })}
         </li>

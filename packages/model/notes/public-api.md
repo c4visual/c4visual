@@ -139,6 +139,8 @@ change there is deliberate and updates this section.
   `DOCUMENT_FACT_KINDS`. `sameFacts(before, after, renamed)` compares two parts by keys, not by display names,
   where a fact has a key. `documentChanges(model, sequences, document, basis, later)` tells what of a stored basis is
   different now, `DocumentTargetChange` per line with `changed`, `added` and `gone` parts (#571).
+  `documentPerformers(model, sequences, document)` are the roles that perform what a document describes.
+  `documentKindsIn("catalog" | "department")` are the `kind` values that fit a document there.
   `affectedDocuments(before, after, { renamedKeys, base })` (`analysis/affected-documents.ts`, #574) lists the documents a
   change touches with their reasons (`added`, `removed`, `text`, `base-text`, `facts`, `element`) and the active processes
   whose facts changed with `instructionMissing` and their test cases; how far each document is, only the server knows.
@@ -371,7 +373,8 @@ change there is deliberate and updates this section.
   below `catalog/` or `departments/<id>/`), `DocumentFile { path, id, unreadable? }`,
   `storedText(text)` (no byte order mark, LF), `documentFileOf(path, storedText)`, `contentIdOf(storedText)` (git's blob id, SHA-1 written out),
   `MAX_DOCUMENT_BYTES` (1 MiB). `documentList(files)` is what a compile takes: sorted, each path once,
-  names the server refuses marked `name` anew on every call. `textBytes(text)` is a text's UTF-8 length,
+  names the server refuses marked `name` anew on every call (`DOCUMENT_PROBLEMS`: such a text is read all the same, `id` tells).
+  `sameDocumentList(a, b)`: a compile sees no difference. `encodeUtf8(text)` are a text's UTF-8 bytes, `textBytes(text)` is its UTF-8 length,
   `caseSpellings(paths)` judges many paths for case twins in one pass.
 - **A new document** (`new-document.ts`): `newDocumentPlace(document, taken, locale)` gives its id, key and file. The
   folder follows the workspace's `defaultLocale` (German without one), never the person's language; the writing page
@@ -801,7 +804,8 @@ change there is deliberate and updates this section.
 - **Rules** (`rules/<area>/<area>-<nnn>.ts`): each module exports one `Rule`
   `{ code, severity, check(model, context?) }`; `RULES` holds them all in code order (CAP, DOC, IF,
   KPI, LOC, MD, ORG, OT, PR, SRC, SYS, VAL, VS) and `runRules(model, rules?, context?)` returns all findings, sorted.
-  `RuleContext` is `ProcessRuleContext` plus `documents`, the workspace's Markdown files, which
+  `RuleContext` is `ProcessRuleContext` plus `documentsWithLostStatements` (a syntax error may have eaten the document's
+  `file`: C4V-DOC-001 and C4V-DOC-002 then say nothing of it) and `documents`, the workspace's Markdown files, which
   C4V-DOC-001, -002 and -005 read: absent means unknown, then none says that a text is missing or that
   nobody names it. C4V-DOC-006 needs no list; a document with a finding of its own still answers it
   (one mistake, one finding), and a work instruction with one still counts as the department's own, which
