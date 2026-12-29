@@ -158,7 +158,8 @@ sources. The overall percentages divide summed covered counts by summed totals. 
 the per-file missed branch outcomes and line numbers for recovery, imports or editor changes.
 The ordinary views suite enforces its two-second overview layout budget. The instrumented
 run repeats both layouts and checks their geometry and determinism, omitting only that elapsed-time
-assertion.
+assertion. The import suite's limit for a PDF page made to cost time is omitted there in the same way,
+and the files `*-speed.test.ts`, which check nothing but a time, are left out.
 
 The run then compares each workspace with the committed baseline `scripts/coverage-baseline.json` and
 fails on a clear drop: more than one percentage point and more than five lines or branches

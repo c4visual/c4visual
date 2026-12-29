@@ -265,7 +265,10 @@ test("a page made to cost time and memory costs little of both", async () => {
   });
   // It may be hidden or not: nobody can say, and that is what the page says.
   expect(lost["doubtful-text"]).toBe(1);
-  expect(performance.now() - start).toBeLessThan(4000);
+  // Measuring the coverage slows the reader down several times over, so the time counts only without it.
+  if (process.env.C4V_MEASURE_COVERAGE !== "1") {
+    expect(performance.now() - start).toBeLessThan(4000);
+  }
 });
 
 test("white letters that are multiplied onto a dark ground are not there, black ones on paper are", async () => {
