@@ -1,6 +1,7 @@
 import { AUDIENCES, ROUTES, roleAllows } from "@c4visual/api-contract";
 import { locales } from "@c4visual/i18n";
 import { useNavigate } from "@tanstack/react-router";
+import { useCommandState } from "cmdk";
 import {
   BellIcon,
   BookOpenIcon,
@@ -23,8 +24,12 @@ import {
   UserSearchIcon,
   UsersIcon,
 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { DiagnosticAliasItems } from "../../features/diagnostics/diagnostic-command";
+import {
+  DiagnosticAliasItems,
+  DiagnosticCodeGroup,
+} from "../../features/diagnostics/diagnostic-command";
 import { DocumentCommandGroup } from "../../features/documents/document-command";
 import { ElementCommandGroup, paletteFilter } from "../../features/element/element-command";
 import { UploadCommandGroup } from "../../features/upload/upload-command";
@@ -57,6 +62,48 @@ import {
 } from "./navigation";
 import { useNavigationCollapse } from "./navigation-collapse";
 
+/**
+ * Keeps the first entry highlighted after each change of the search, until somebody moves the highlight with a key
+ * or the mouse. cmdk does so while one types; after a pasted text it keeps the entry of the search before, or
+ * one it matched loosely further down, and Enter opened nothing or the wrong page.
+ */
+function FirstEntryHighlighted() {
+  const mark = useRef<HTMLSpanElement>(null);
+  const moved = useRef(false);
+  const own = useRef(false);
+  const search = useCommandState((state) => state.search);
+  const count = useCommandState((state) => state.filtered.count);
+  const value = useCommandState((state) => state.value);
+  useEffect(() => {
+    const palette = mark.current?.closest("[cmdk-root]");
+    // Before cmdk's own handlers; a key that types changes the search next, which starts anew.
+    const move = () => {
+      if (!own.current) moved.current = true;
+    };
+    palette?.addEventListener("keydown", move, true);
+    palette?.addEventListener("pointermove", move, true);
+    return () => {
+      palette?.removeEventListener("keydown", move, true);
+      palette?.removeEventListener("pointermove", move, true);
+    };
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each search
+  useEffect(() => {
+    moved.current = false;
+  }, [search]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of them may change the list
+  useEffect(() => {
+    const palette = mark.current?.closest("[cmdk-root]");
+    const first = palette?.querySelector("[cmdk-item]");
+    if (moved.current || first == null || first.getAttribute("data-value") === value) return;
+    // cmdk's own way to its first entry: Home.
+    own.current = true;
+    palette?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    own.current = false;
+  }, [search, count, value]);
+  return <span ref={mark} hidden />;
+}
+
 const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as const;
 
 /**
@@ -64,7 +111,8 @@ const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as c
  * current ref ("Elemente": every kind, technical parts in Expert mode; also by a
  * description, vendor, category, tag or property value: "Weitere Elemente"), to a document by a
  * word of its text ("In Anleitungen", last, asked of the server) or to
- * the diagnostics filtered by Medienbrüche or shadow IT (after "Diagnosen"); on the
+ * the diagnostics filtered by Medienbrüche or shadow IT (after "Diagnosen") or by any code, found by its
+ * number or its name ("Befunde", below the elements); on the
  * editor page "Datei öffnen" with its key, Ctrl+P or ⌘ P (the editor's file search); open a
  * view, the editor (Expert mode, "Editor öffnen"), the diagnostics or one of the two tables of
  * "Architektur" ("Schnittstellen", "Prozesse × Systeme") at the current ref, start
@@ -109,6 +157,7 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
         aria-label={t("shell.palette.search")}
         placeholder={t("shell.palette.placeholder")}
       />
+      <FirstEntryHighlighted />
       <CommandList label={t("shell.palette.results")}>
         <ElementCommandGroup currentRef={currentRef} part="names" run={run} />
         {openFile !== undefined && (
@@ -428,6 +477,7 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
         {/* Last: the elements found only by a description, vendor, tag …. */}
         <ElementCommandGroup currentRef={currentRef} part="fullText" run={run} />
         {/* Below them: what the server finds in the texts of documents, once it is there. */}
+        <DiagnosticCodeGroup currentRef={currentRef} run={run} />
         <DocumentCommandGroup currentRef={currentRef} run={run} />
       </CommandList>
     </CommandDialog>

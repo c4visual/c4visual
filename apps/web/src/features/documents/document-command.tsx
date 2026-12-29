@@ -23,6 +23,7 @@ import { StandingMark, useDocumentStates } from "./document-standing";
 const HITS_SHOWN = 6;
 /** Of each layer of „Wissen zu Systemen“ below them. */
 const KNOWLEDGE_SHOWN = 4;
+const QUESTION_WORDS = 3;
 
 const Icon = (() => {
   const view = VIEWS.find(({ id }) => id === "instructions");
@@ -65,7 +66,14 @@ export function DocumentCommandGroup(props: {
               : [];
           })
           .slice(0, HITS_SHOWN);
-  const knowledge = useKnowledgeEverywhere(currentRef, compiled, search, KNOWLEDGE_SHOWN);
+  const knowledge = useKnowledgeEverywhere(
+    currentRef,
+    compiled,
+    search,
+    KNOWLEDGE_SHOWN,
+    // Most people type a name here, to go there. A question gets what comes near, too.
+    QUESTION_WORDS,
+  );
   const { states } = useDocumentStates(
     currentRef,
     hits.some(({ document }) => document.file !== undefined),

@@ -156,8 +156,8 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
   (`get_join_path`, `find_source`); nie Geschäftsdatensätze, Stichproben oder Zeilenzahlen)
   und darf das Gelesene an seinen eigenen KI-Anbieter weitergeben; der Mirror macht die Landkarte
   allen zugänglich, die das externe Repository lesen können.
-- **Texte von Wissensquellen gehen mit einem MCP-Client oder einem API-Token hinaus** (`get_knowledge_page`, `search_tables`, `get_table`), aber nur von Quellen, bei denen ein Experte Auszüge an eine KI
-  erlaubt hat; bis dahin gilt Nein, auch für eine angemeldete Sitzung an `/mcp`. Bilder gehen nie hinaus. Was ein Client vor einem Wechsel auf Nein gelesen hat, ist draußen.
+- **Texte von Wissensquellen gehen mit einem MCP-Client oder einem API-Token hinaus** (`search_knowledge`, `get_knowledge_page`, `search_tables`, `get_table`), aber nur von Quellen, bei denen ein Experte Auszüge an eine KI
+  erlaubt hat; bis dahin gilt Nein, auch für eine angemeldete Sitzung an `/mcp`. Bilder gehen nie mit einem MCP-Client hinaus; ein API-Token bekommt die einer Quelle mit Ja. Was ein Client vor einem Wechsel auf Nein gelesen hat, ist draußen.
 - **Die Texte von Dokumenten gehen auf denselben Wegen hinaus,** mit einem Klon, dem Mirror und einem
   MCP-Client (`get_document`, `list_files`, `get_file`). Arbeitsanweisungen, Testfälle und Systemanleitungen sind
   freier Text: Sie können alles enthalten, was jemand hineingeschrieben hat, auch Namen und Beispiele

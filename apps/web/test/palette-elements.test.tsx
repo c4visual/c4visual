@@ -439,7 +439,8 @@ describe("palette group Elemente", () => {
     expect(names()[0]).toBe("Katalog");
     expect(selected()).toBe("Katalog");
     expect(groupHeadings(dialog)[0]).toBe("Ansichten");
-    expect(groupHeadings(dialog).at(-1)).toBe("Weitere Elemente");
+    // Below it only the codes whose name has the word ("Bericht außerhalb des IT-Katalogs").
+    expect(groupHeadings(dialog).slice(-2)).toEqual(["Weitere Elemente", "Befunde"]);
 
     // "Einkauf": the name matches first, the ERP, whose description names it, last.
     await user.clear(within(dialog).getByRole("combobox"));

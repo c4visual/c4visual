@@ -401,7 +401,7 @@ export const diagnosticParams = {
    * block that is nested deeper; the file is read up to it.
    */
   "C4V-SYN-005": ["max"],
-  /** No params: the file as a whole cannot be read (a text of several million characters). */
+  /** No params: the file as a whole cannot be read (the parser ran out of stack). */
   "C4V-SYN-006": [],
   /**
    * `max`: how deep the parentheses of a `formula` may nest (`MAX_PARENTHESIS_DEPTH` of `dsl`,

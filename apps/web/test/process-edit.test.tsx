@@ -28,6 +28,7 @@ import { saveAudience } from "../src/preferences/audience";
 import { dialogButton, discardConfirmed, discardDialog } from "./discard";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { apiCalls, currentPath, json, REFS, refInfo, renderApp, session } from "./helpers";
+import { CODE_NAMES } from "./marked-i18n";
 import { modeler, modelerMounted, modelerSurface, resetModeler } from "./modeler-stub";
 import { clickWhenReady } from "./pointer";
 import { page, proposal } from "./proposal-fixtures";
@@ -1087,7 +1088,9 @@ function unmarkedTexts(root: HTMLElement, messages: ReadonlySet<string>): string
     const text = node.textContent?.trim() ?? "";
     // A marked text that `<Trans>` split around an element keeps a bracket in each part.
     const marked = text.includes("⟦") || text.includes("⟧");
-    const finding = node.parentElement?.closest("[data-code]") !== null && messages.has(text);
+    const finding =
+      (node.parentElement?.closest("[data-code]") !== null && messages.has(text)) ||
+      CODE_NAMES.has(text);
     if (/\p{L}/u.test(text) && !marked && !finding && !DATA.test(text)) found.push(text);
   }
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder]")) {

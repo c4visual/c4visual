@@ -34,7 +34,7 @@ import {
 } from "@c4visual/views";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon, MessageSquareIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
@@ -46,6 +46,7 @@ import { useSelectionParam } from "../../lib/use-selection-param";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
+import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { AiDraftLink } from "../documents/ai-draft-links";
 import { LinkDocumentButton } from "../documents/link-document-dialog";
@@ -1320,27 +1321,51 @@ function StepDetails(props: {
         )}
         {props.comments}
       </div>
-      <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
-        {findings.map((diagnostic, index) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
-            key={index}
-            data-code={diagnostic.code}
-            className={cn(
-              "rounded-lg border p-3 text-[13px] leading-[19px]",
-              FINDING_CARD[diagnostic.severity],
-            )}
-          >
-            <b className={SEVERITY_TEXT[diagnostic.severity]}>{findingChipLabel(t, diagnostic)}</b>
-            {technical && (
-              <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
-            )}
-            <br />
-            {diagnosticMessage(locale, diagnostic, labels)}
-          </div>
-        ))}
-      </div>
+      {/* Another step: no explanation stays open. */}
+      <StepFindings key={step.id} findings={findings} labels={labels} technical={technical} t={t} />
     </section>
+  );
+}
+
+/** The findings of a step as cards, each with its explanation. */
+function StepFindings(props: {
+  readonly findings: readonly Diagnostic[];
+  readonly labels: ReturnType<typeof diagnosticLabels>;
+  readonly technical: boolean;
+  readonly t: Translate;
+}) {
+  const { findings, labels, technical, t } = props;
+  const { locale } = useLocale();
+  const explanations = useExplanations<HTMLDivElement>(findings);
+  return (
+    <div ref={explanations.region} className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
+      {findings.map((diagnostic, index) => {
+        const { name, explanation } = explanations.of(index, diagnostic);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
+          <Fragment key={index}>
+            <div
+              data-code={diagnostic.code}
+              className={cn(
+                "rounded-lg border p-3 text-[13px] leading-[19px]",
+                FINDING_CARD[diagnostic.severity],
+              )}
+            >
+              <b className={SEVERITY_TEXT[diagnostic.severity]}>
+                {findingChipLabel(t, diagnostic)}
+              </b>
+              {technical && (
+                <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
+              )}
+              <br />
+              {name}
+              {diagnosticMessage(locale, diagnostic, labels)}
+            </div>
+            {explanation}
+          </Fragment>
+        );
+      })}
+    </div>
   );
 }
 

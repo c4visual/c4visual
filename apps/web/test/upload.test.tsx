@@ -205,10 +205,7 @@ describe("upload dialog", () => {
       "1 neuer Fehler verhindert die Übernahme. Korrigieren Sie die Dateien und prüfen Sie erneut.",
     );
     const rows = within(within(dialog).getByRole("table")).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell")[1]?.textContent)).toEqual([
-      "C4V-REF-001",
-      "C4V-PR-003",
-    ]);
+    expect(rows.map((row) => row.getAttribute("data-code"))).toEqual(["C4V-REF-001", "C4V-PR-003"]);
     expect(within(dialog).getByText(/Meinten Sie „erp.vertrieb“\?/)).toBeTruthy();
     // Preview targets are not committed yet: no links into the model.
     expect(within(within(dialog).getByRole("table")).queryAllByRole("link")).toEqual([]);
@@ -217,11 +214,20 @@ describe("upload dialog", () => {
       within(within(dialog).getByRole("table"))
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Schwere", "Code", "Meldung", "Quelle", "Status"]);
-    expect(rows[0]?.querySelectorAll("td")[3]?.textContent).toBe(
+    ).toEqual(["Schwere", "Meldung", "Quelle", "Code", "Status"]);
+    expect(rows[0]?.querySelectorAll("td")[2]?.textContent).toBe(
       "departments/vertrieb/vertrieb.c4v:11",
     );
     expect(within(dialog).getByText("1 Fehler").getAttribute("data-tone")).toBe("error");
+    // The name of a finding opens its explanation below the row; Esc closes that and leaves the dialog, also after
+    // a click on its text.
+    await user.click(
+      within(dialog).getByRole("button", { name: /^Medienbruch: Daten von Hand übergeben/ }),
+    );
+    await user.click(within(dialog).getByText("So beheben Sie es"));
+    await user.keyboard("{Escape}");
+    expect(within(dialog).queryByText("So beheben Sie es")).toBeNull();
+    expect(document.contains(dialog)).toBe(true);
     const commit = within(dialog).getByRole("button", { name: "Übernehmen" });
     expect(commit.hasAttribute("disabled")).toBe(true);
     expect(apiCalls(fetchMock).some((call) => call.endsWith("/commit"))).toBe(false);
@@ -747,10 +753,10 @@ describe("a first upload into an empty main", () => {
    * and the source after it; the last cell is the empty state cell: every finding is new).
    */
   function cells(row: HTMLElement, expert: boolean) {
-    const [message, source] = within(row)
-      .getAllByRole("cell")
-      .slice(expert ? 2 : 1)
-      .map((cell) => cell.textContent ?? "");
+    const [, finding, place] = within(row).getAllByRole("cell");
+    // The message stands below the name of its code.
+    const message = finding?.querySelector(":scope > div")?.textContent ?? "";
+    const source = place?.textContent ?? "";
     return expert ? { message, source } : { message };
   }
 

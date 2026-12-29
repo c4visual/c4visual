@@ -83,6 +83,7 @@ export type ReportToolName = (typeof REPORT_TOOL_NAMES)[number];
  */
 export const KNOWLEDGE_TOOL_NAMES = [
   "list_knowledge_sources",
+  "search_knowledge",
   "get_knowledge_page",
   "search_tables",
   "get_table",

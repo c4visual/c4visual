@@ -70,6 +70,28 @@ function describing(model: CompanyModel, element: ModelElement): Described[] {
   }));
 }
 
+/** How the texts of `documents` stand, from the host's records; it is not asked where none has a text. */
+export async function statesOf(
+  { ctx }: ToolCall,
+  { ref, commit }: McpCompiled,
+  documents: readonly ModelDocument[],
+  tool: string,
+): Promise<ReadonlyMap<DocumentKey, McpDocumentStanding> | undefined> {
+  if (commit === undefined || documents.every(({ content }) => content === undefined))
+    return undefined;
+  try {
+    return await ctx.documentStates?.(ref, commit);
+  } catch (error) {
+    ctx.onError?.(error, tool);
+    return undefined;
+  }
+}
+
+export const standingOutput = (document: ModelDocument, standing?: McpDocumentStanding) => ({
+  state: textState(document) ?? standing?.state ?? ("unknown" as const),
+  ...(standing?.changed === true ? { changed: true as const } : {}),
+});
+
 /**
  * The documents of `element`, or `undefined` without any: then nothing is asked of the host and the answer does not grow. Records that
  * cannot be read make the state `unknown` and are logged: they never cost the rest of an answer that needs none of them.
@@ -81,17 +103,15 @@ export async function documentsOutput(
   tool: string,
 ): Promise<DocumentsOutput | undefined> {
   const { ctx } = call;
-  const { ref, commit } = compiled;
+  const { ref } = compiled;
   const found = describing(compiled.result.model, element);
   if (found.length === 0) return undefined;
-  let states: ReadonlyMap<DocumentKey, McpDocumentStanding> | undefined;
-  if (commit !== undefined && found.some(({ document }) => document.content !== undefined)) {
-    try {
-      states = await ctx.documentStates?.(ref, commit);
-    } catch (error) {
-      ctx.onError?.(error, tool);
-    }
-  }
+  const states = await statesOf(
+    call,
+    compiled,
+    found.map(({ document }) => document),
+    tool,
+  );
   return found.map(({ document, steps, whole }) => {
     const standing = states?.get(document.key);
     const page = ctx.appPage?.(ref, document.key);
@@ -100,8 +120,7 @@ export async function documentsOutput(
       ...(document.documentKind === undefined ? {} : { kind: document.documentKind }),
       ...(steps.length === 0 ? {} : { steps: [...steps] }),
       ...(steps.length > 0 && whole ? { whole: true as const } : {}),
-      state: textState(document) ?? standing?.state ?? "unknown",
-      ...(standing?.changed === true ? { changed: true as const } : {}),
+      ...standingOutput(document, standing),
       ...(document.url === undefined ? {} : { url: document.url }),
       ...(page === undefined ? {} : { page }),
     };

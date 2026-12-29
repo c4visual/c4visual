@@ -34,6 +34,7 @@ import {
   renderApp,
   session,
 } from "./helpers";
+import { CODE_NAMES } from "./marked-i18n";
 import { proposal } from "./proposal-fixtures";
 import { shown } from "./settle";
 import { workingCopySettled } from "./working-copy-probe";
@@ -962,11 +963,12 @@ function unmarkedTexts(root: HTMLElement): string[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     // A finding's message is rendered by @c4visual/diagnostic-text, outside i18next.
-    if (node.parentElement?.matches("tr[data-code] > td:nth-last-child(2)") === true) continue;
+    if (node.parentElement?.matches("tr[data-code] > td > div") === true) continue;
     const text = node.textContent?.trim() ?? "";
     // A marked text that `<Trans>` split around an element keeps a bracket in each part.
     const marked = text.includes("⟦") || text.includes("⟧");
-    if (/\p{L}/u.test(text) && !marked && !DATA.test(text)) found.push(text);
+    if (/\p{L}/u.test(text) && !marked && !DATA.test(text) && !CODE_NAMES.has(text))
+      found.push(text);
   }
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder]")) {
     for (const attribute of ["aria-label", "title", "placeholder"]) {

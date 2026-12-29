@@ -12,6 +12,7 @@ export type {
   McpCompareRefused,
   McpCompiled,
   McpContext,
+  McpDocumentHit,
   McpDocumentRecord,
   McpDocumentStanding,
   McpDocumentState,
@@ -20,6 +21,8 @@ export type {
   McpFileInfo,
   McpFileListing,
   McpKnowledge,
+  McpKnowledgeFound,
+  McpKnowledgeQuery,
   McpKnowledgeRefused,
   McpOverlayRefused,
   McpPermission,
@@ -112,6 +115,10 @@ export {
 export { type ListProposalsOutput, ListProposalsOutputSchema } from "./tools/list-proposals";
 export { type ListRefsOutput, ListRefsOutputSchema } from "./tools/list-refs";
 export { type SearchElementsOutput, SearchElementsOutputSchema } from "./tools/search-elements";
+export {
+  type SearchKnowledgeOutput,
+  SearchKnowledgeOutputSchema,
+} from "./tools/search-knowledge";
 export { type SearchTablesOutput, SearchTablesOutputSchema } from "./tools/search-tables";
 export {
   COMMENT_TOOL_NAMES,

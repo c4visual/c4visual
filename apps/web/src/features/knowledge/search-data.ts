@@ -1,13 +1,12 @@
 /** The search of the knowledge base (#665, #666): what is asked, when, and what of the answer the open version may show. */
 import {
-  KNOWLEDGE_HITS_MAX,
   KNOWLEDGE_QUERY_LENGTH_MAX,
   type KnowledgeLayer,
   type KnowledgeSearchResponse,
   ROUTES,
 } from "@c4visual/api-contract";
 import { type ElementKey, systemOf } from "@c4visual/model";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
 import { useSettled } from "../../lib/use-settled";
 import { useAudience } from "../../preferences/audience-provider";
@@ -39,6 +38,8 @@ export const useSettledSearch = (typed: string) =>
   useSettled(searchTextOf(typed), DOCUMENT_SEARCH_DELAY_MS);
 
 export interface KnowledgeSearchOptions {
+  /** The open version: only sources of systems and modules it has. */
+  readonly ref: string;
   readonly element?: ElementKey;
   readonly layers: readonly KnowledgeLayer[];
   readonly limit: number;
@@ -47,14 +48,15 @@ export interface KnowledgeSearchOptions {
 
 /** `text` stands in this query's key only: nowhere it is logged or kept once the page is left. */
 export function useKnowledgeSearch(text: string, options: KnowledgeSearchOptions) {
-  const { element, layers, limit } = options;
+  const { ref, element, layers, limit } = options;
   const enabled = options.enabled && layers.length > 0 && isSearchable(text);
   const answer = useQuery({
-    queryKey: [...KNOWLEDGE_KEY, "search", element ?? null, layers, limit, text],
+    queryKey: [...KNOWLEDGE_KEY, "search", ref, element ?? null, layers, limit, text],
     queryFn: ({ signal }) =>
       callApi(ROUTES.searchKnowledge, {
         body: {
           queries: [text],
+          ref,
           layers: [...layers],
           limit,
           ...(element === undefined ? {} : { element }),
@@ -84,7 +86,32 @@ export type KnowledgeFound = Pick<
   "tables" | "pages" | "systems" | "complete"
 >;
 
-/** The hits whose system or module the open version has. The rest may be from a scenario, or of a system that has gone. */
+/** The model ends after ten minutes without a question. */
+const AWAKE_MS = 5 * 60_000;
+
+/**
+ * Wakes the model of the search by meaning when somebody is about to search, so that it has not to start with the first question: one empty search, and no
+ * other for some minutes. Without an answer nothing is lost.
+ */
+export function useWakeKnowledgeSearch(): () => void {
+  const client = useQueryClient();
+  return () => {
+    client
+      .fetchQuery({
+        queryKey: ["knowledge-wake"],
+        queryFn: async () => {
+          await callApi(ROUTES.searchKnowledge, { body: { queries: [""], limit: 1 } });
+          return true;
+        },
+        staleTime: AWAKE_MS,
+        gcTime: AWAKE_MS,
+        retry: false,
+      })
+      .catch(() => undefined);
+  };
+}
+
+/** The hits whose system or module the model on this page has: a moment ago somebody may have changed it. */
 export function hitsHere(
   { model }: Compiled,
   { tables, pages, systems, complete }: KnowledgeSearchResponse,
@@ -107,6 +134,7 @@ export function elementName({ model }: Compiled, key: ElementKey): string {
   return system === undefined ? element.name : `${system.name} · ${element.name}`;
 }
 
+const LEFT_OUT_MAX = 20;
 const EVERYWHERE: readonly KnowledgeLayer[] = ["pages"];
 const EVERYWHERE_EXPERT: readonly KnowledgeLayer[] = ["tables", "pages"];
 
@@ -120,14 +148,18 @@ export function useKnowledgeEverywhere(
   typed: string,
   /** Hits of each layer to show. */
   shown: number,
+  /** From so many words on also what only the search by meaning found and that is not near: something is always the nearest, so there is then a hit for every word. */
+  looseFrom = 1,
 ) {
   const { audience } = useAudience();
   const text = useSettledSearch(typed);
+  const showsLoose = text.split(/\s+/).length >= looseFrom;
   const isAsked = compiled !== undefined && hasKnowledgeSources(currentRef);
   const { data, pending } = useKnowledgeSearch(text, {
     layers: audience === "expert" ? EVERYWHERE_EXPERT : EVERYWHERE,
-    // The server does not know the open version: hits of a system it lacks take places, which are left out here.
-    limit: KNOWLEDGE_HITS_MAX,
+    ref: currentRef,
+    // Loose ones that are left out take places of others.
+    limit: showsLoose ? shown : LEFT_OUT_MAX,
     enabled: isAsked,
   });
   const isCurrent = !pending && text === searchTextOf(typed);
@@ -135,17 +167,17 @@ export function useKnowledgeEverywhere(
     compiled === undefined || data === undefined || !isCurrent
       ? undefined
       : hitsHere(compiled, data);
-  // Even then the best hits may all be of a system this version does not have, and others still have something.
+  const pages = here?.pages.hits.filter(({ weak }) => showsLoose || !weak) ?? [];
+  // The best hits may all be loose ones, and a system still have something.
   const isFound =
-    here !== undefined &&
-    here.systems.length + here.tables.hits.length + here.pages.hits.length > 0;
+    here !== undefined && here.systems.length + here.tables.hits.length + pages.length > 0;
   return {
     pending: isAsked && isSearchable(typed) && !isCurrent,
     found: isFound
       ? {
           ...here,
           tables: { ...here.tables, hits: here.tables.hits.slice(0, shown) },
-          pages: { ...here.pages, hits: here.pages.hits.slice(0, shown) },
+          pages: { ...here.pages, hits: pages.slice(0, shown) },
         }
       : undefined,
   };

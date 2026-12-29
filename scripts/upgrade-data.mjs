@@ -329,16 +329,18 @@ export async function seedKnowledge({ request, sql, check }, cookie, userId) {
   await sql("INSERT INTO knowledge_totals(id,text_bytes) VALUES (1,10);");
   return {
     ...{ id, key, dictionary: await seedDictionary({ request, sql }, cookie, userId) },
-    confirmed: await seedConfirmation({ request, sql }, cookie, { id, userId }),
+    confirmed: await seedConfirmation({ request, sql }, cookie, { id, userId, report }),
   };
 }
 
-/** Who used which files on what answers (#661); `false` from a release without it. */
-async function seedConfirmation({ request, sql }, cookie, { id, userId }) {
+/** The file the state in use was read from, and who used it on what answers (#661); `false` from a release without it. */
+async function seedConfirmation({ request, sql }, cookie, { id, userId, report }) {
   const files = await request("GET", `/api/v1/knowledge/sources/${id}/files`, { cookie });
   if (files.status !== 200) return false;
   const answers = { basis: "licence", text: "CC BY 4.0", ai: false, rightsHolder: "Smoke AG" };
   const used = [{ name: "smoke.pdf", version: null, edition: null, copyConfirmed: true }];
+  await sql(`INSERT INTO knowledge_state_files(state,position,name,bytes,title,pictures,status,pages,total,report)
+    SELECT live_state,0,'smoke.pdf',5,'smoke',true,'read',1,1,'${JSON.stringify(report)}' FROM knowledge_sources WHERE id='${id}';`);
   await sql(`INSERT INTO knowledge_confirmations(source,by,by_name,at,answers,files)
     VALUES ('${id}','${userId}','Smoke',now(),'${JSON.stringify(answers)}','${JSON.stringify(used)}');`);
   return true;

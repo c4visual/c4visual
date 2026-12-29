@@ -41,6 +41,39 @@ export const namesOfTable = ({ database, schema, name }: Omit<DictionaryHit, "fo
   name,
 });
 
+/** A table that a search found. */
+export const tableHitFields = {
+  table: z.string().describe("The table's id, for get_table."),
+  ...tableNames,
+  columns: out.count,
+  match: z
+    .enum(DICTIONARY_MATCHES)
+    .optional()
+    .describe(
+      "Why: the table's name, a key column, a column, a name that begins with the text, one that contains it, or words of a description.",
+    ),
+  found: z
+    .array(z.strictObject({ name: z.string(), foreignText: descriptionField }))
+    .optional()
+    .describe("The first columns that show why, long descriptions cut."),
+};
+
+/** The values of `tableHitFields`. */
+export const tableHitOf = (hit: DictionaryHit) => ({
+  table: hit.key,
+  ...namesOfTable(hit),
+  columns: hit.columns,
+  ...(hit.match === null ? {} : { match: hit.match }),
+  ...(hit.found.length === 0
+    ? {}
+    : {
+        found: hit.found.map(({ name, description }) => ({
+          name,
+          ...describedAs(description, DESCRIPTION),
+        })),
+      }),
+});
+
 /** The successful search_tables result, also registered as its MCP output schema. */
 export const SearchTablesOutputSchema = z.strictObject({
   ...out.refFields,
@@ -50,23 +83,7 @@ export const SearchTablesOutputSchema = z.strictObject({
         ...sourceFacts,
         uploadedAt: z.string().describe("The day the list is from."),
         total: out.count.describe("All tables that fit; `tables` has the first of them."),
-        tables: z.array(
-          z.strictObject({
-            table: z.string().describe("The table's id, for get_table."),
-            ...tableNames,
-            columns: out.count,
-            match: z
-              .enum(DICTIONARY_MATCHES)
-              .optional()
-              .describe(
-                "Why: the table's name, a key column, a column, a name that begins with the text, one that contains it, or words of a description.",
-              ),
-            found: z
-              .array(z.strictObject({ name: z.string(), foreignText: descriptionField }))
-              .optional()
-              .describe("The first columns that show why, long descriptions cut."),
-          }),
-        ),
+        tables: z.array(z.strictObject(tableHitFields)),
         note: z.string().optional().describe("For your user, when nothing was found."),
       }),
     )
@@ -149,20 +166,7 @@ export const searchTablesTool = defineTool({
         ...sourceFactsOf(call, compiled, source),
         uploadedAt,
         total,
-        tables: tables.slice(0, HITS).map((hit) => ({
-          table: hit.key,
-          ...namesOfTable(hit),
-          columns: hit.columns,
-          ...(hit.match === null ? {} : { match: hit.match }),
-          ...(hit.found.length === 0
-            ? {}
-            : {
-                found: hit.found.map(({ name, description }) => ({
-                  name,
-                  ...describedAs(description, DESCRIPTION),
-                })),
-              }),
-        })),
+        tables: tables.slice(0, HITS).map(tableHitOf),
         ...(total > 0
           ? {}
           : {
