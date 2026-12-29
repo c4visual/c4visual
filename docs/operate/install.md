@@ -76,7 +76,7 @@ Experts.
   `docker builder prune` reclaim space after upgrades). The pictures of documents can take much room: up to
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#pictures-of-documents) (2000 MB by default) in PostgreSQL and
   about as much again in every dump you keep. [Knowledge sources](customization.md#knowledge-sources) can take more: by default up to
-  3000 MB of pictures and 250 MB of texts, with a search index of about four times the texts, and about 120 MB for a list of 1,000,000 columns.
+  3000 MB of pictures and 250 MB of texts, with a search index that takes several times the size of the texts, and about 120 MB for a list of 1,000,000 columns.
   While people bring in Word files, the files and what was read from
   them take up to 2000 MB more for at most 24 hours. The rest is small: the company
   repository is megabytes; PostgreSQL holds the compile cache (one row per compiled commit,

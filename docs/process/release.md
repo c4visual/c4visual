@@ -285,21 +285,23 @@ A record, nothing to repeat:
 ## A new image's first publication
 
 The knowledge image is published for the first time with 0.6.3. Two things then differ from every other release,
-and no dry run reaches them, so they run once with a prerelease (`v0.6.3-rc.1`) before the final tag. A third one,
+and no dry run reaches them, so they ran once with a prerelease (`v0.6.3-rc.1`) before the final tag. A third one,
 the image's first `latest`, runs for the first time on the final tag, because a prerelease moves none; when it stops, nothing
 is written, and [the way by hand](#the-image-tag-latest) is left.
 
 - **The package does not exist yet.** The publisher's first copy creates it. The registry answers "not found" for
   its version tag until then, which the absence check accepts; every other answer stops the job before a write.
-- **A new package is private.** ghcr.io gives a package made by a workflow no public visibility by itself, so an
-  install could not pull it. **The owner makes it public once, after the prerelease and before the final tag:**
+- **Check that everybody can pull the new package.** With `v0.6.3-rc.1` the package that the workflow of the public repository
+  created was public at once, without a click. Do not count on it for the next image: after the prerelease and before the
+  final tag, look without a login, as in step 6:
+  `DOCKER_CONFIG="$(mktemp -d)" docker buildx imagetools inspect ghcr.io/c4visual/c4visual-knowledge:0.6.3-rc.1`.
+  Only when that is refused, **the owner makes the package public once:**
   GitHub → the organization `c4visual` → *Packages* → `c4visual-knowledge` → *Package settings*. There,
   under *Manage Actions access*, check that the repository `c4visual/c4visual` is listed with the role *Write* (a package
   that the workflow created has it); then *Danger Zone* → *Change visibility* → *Public*. This cannot be taken
-  back to private. Afterwards the anonymous check of step 6 has to work for the prerelease's tag:
-  `DOCKER_CONFIG="$(mktemp -d)" docker buildx imagetools inspect ghcr.io/c4visual/c4visual-knowledge:0.6.3-rc.1`.
+  back to private. Then look once more without a login.
 
-If this is forgotten, the release is complete all the same and the server's image works. Installs that switch the knowledge
+If a package stays private, the release is complete all the same and the server's image works. Installs that switch the knowledge
 container on get `denied` for its image until the package is public; nothing has to be published again.
 
 ## The image tag latest

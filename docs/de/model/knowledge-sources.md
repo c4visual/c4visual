@@ -50,7 +50,7 @@ C4visual stellt diese Fragen, prüft die Antworten aber nicht. Fragen Sie im Zwe
 
 ## Eine Quelle anlegen
 
-1. Öffnen Sie die Seite des Systems oder Moduls, und wählen Sie „Wissensquelle anlegen“.
+1. Wechseln Sie oben in den Modus **Key-User** oder **Expert**: Im Modus **Management**, in dem ein Admin beginnt, fehlt die Schaltfläche. Öffnen Sie dann die Seite des Systems oder Moduls, und wählen Sie „Wissensquelle anlegen“.
 2. Geben Sie ihr einen Namen, den alle wiedererkennen, wählen Sie die Art, und sagen Sie, wer sie herausgegeben hat, welche Version des Produkts sie beschreibt und in welcher Sprache sie ist. Eine Version, die niemand kennt, steht als „Unbekannt“ da; das ist
    besser als geraten.
 3. Beantworten Sie die beiden Fragen; ohne sie lässt sich die Quelle nicht speichern. Bei Dateien und Tabellenlisten werden sie jedes Mal neu gestellt, wenn Sie etwas einbringen; Ihre letzten Antworten

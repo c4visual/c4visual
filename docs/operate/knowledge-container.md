@@ -186,6 +186,7 @@ For trying it out on Windows or macOS, as [Docker Desktop in general](install.md
    ```
 
 5. **Check it:** Administration · „Knowledge container“ („Wissens-Container“) shows „Connected“ („Verbunden“). „Start self-test“ („Selbsttest starten“) sends a small job through the whole way.
+6. **Bring in the first file:** [Create a source](../model/knowledge-sources.md#create-a-source) says where, [Bring in files](../model/knowledge-sources.md#bring-in-files) what to clear before.
 
 **The firewall rule does not fit here,** because it is made for a Linux host. Docker Desktop runs the containers in a virtual machine of its own, and what they send
 [leaves as traffic of your computer](https://docs.docker.com/desktop/features/networking/), from the process `com.docker.backend`. So what protects your network is your company's own firewall for this computer: what this
@@ -400,6 +401,8 @@ company network. Not tried: rootless Docker, Docker Desktop, `firewalld`, and Do
    reach github.com 443
    ```
 
+With [two single containers](#two-single-containers-without-compose) there is no Compose: write `docker exec c4visual-knowledge` in place of `docker compose exec -T knowledge`.
+
 The self-test of step 5 above has to end well afterwards, too.
 
 ## Change the credential
@@ -422,7 +425,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Leave the credential in `.env` when it is only for a while: the page then says that the container is not reachable. Without the credential it says that
+Leave the credential in `.env` when it is only for a while: for up to 90 seconds the page still says „Connected“ („Verbunden“), then that the container is not reachable. Without the credential it says that
 it is not set up. What was brought in stays in both cases. The empty Docker networks `c4visual_knowledge` and `c4visual_knowledge-out` remain and do nothing.
 
 ## Upgrade both together
