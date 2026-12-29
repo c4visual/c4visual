@@ -85,84 +85,98 @@ test("the English and German backup and restore commands are identical", () => {
   expect(commands("../docs/de/operate/backup.md")).toEqual([backup, restore]);
 });
 
-test("failed same-day backups leave earlier verified pairs intact and restart the source app", () => {
+// One backup for all tests, and one shell in each: it takes most of a second on Windows, more on a busy machine.
+let made;
+beforeAll(() => {
+  made = mkdtempSync(join(tmpdir(), "c4visual-backup-pair-"));
+  const { dir, run } = fixture();
+  expect(run(backup).status).toBe(0);
+  cpSync(join(dir, "backups"), made, { recursive: true });
+  rmSync(dir, { recursive: true, force: true });
+});
+afterAll(() => rmSync(made, { recursive: true, force: true }));
+
+/** An install that has taken this one backup. */
+function backedUp() {
   const { dir, run, pairs } = fixture();
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
-  expect(run(backup).status).toBe(0);
-  const [good] = pairs();
-  const manifest = join(dir, "backups", good, "SHA256SUMS");
-  const before = readFileSync(manifest, "utf8");
-  for (const fail of ["bundle", "dump"]) {
+  cpSync(made, join(dir, "backups"), { recursive: true });
+  const [pair] = pairs();
+  return { dir, pair, pairs, run };
+}
+
+test.each(["bundle", "dump"])(
+  "a backup whose %s fails leaves the earlier pair of the same day intact and restarts the source app",
+  (fail) => {
+    const { dir, pair: good, pairs, run } = backedUp();
+    const manifest = join(dir, "backups", good, "SHA256SUMS");
+    const before = readFileSync(manifest, "utf8");
     const result = run(backup, fail);
     expect(result.status).not.toBe(0);
     expect(result.calls.trim().split("\n").at(-1)).toBe("compose up -d --wait c4visual");
-  }
-  expect(pairs()).toHaveLength(3);
-  expect(pairs().filter((pair) => existsSync(join(dir, "backups", pair, "SHA256SUMS")))).toEqual([
-    good,
-  ]);
-  expect(readFileSync(manifest, "utf8")).toBe(before);
-});
+    expect(pairs()).toHaveLength(2);
+    expect(pairs().filter((pair) => existsSync(join(dir, "backups", pair, "SHA256SUMS")))).toEqual([
+      good,
+    ]);
+    expect(readFileSync(manifest, "utf8")).toBe(before);
+  },
+);
 
 describe("a restore", () => {
-  // One backup for both: each shell takes most of a second on Windows.
-  let made;
-  beforeAll(() => {
-    made = mkdtempSync(join(tmpdir(), "c4visual-backup-pair-"));
-    const { dir, run } = fixture();
-    expect(run(backup).status).toBe(0);
-    cpSync(join(dir, "backups"), made, { recursive: true });
-    rmSync(dir, { recursive: true, force: true });
-  });
-  afterAll(() => rmSync(made, { recursive: true, force: true }));
-
   function restored() {
-    const { dir, run, pairs } = fixture();
-    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
-    cpSync(made, join(dir, "backups"), { recursive: true });
-    const [pair] = pairs();
+    const { dir, pair, run } = backedUp();
     return { dir, pair, run: (fail, name = pair, first = "") => run(first + restore, fail, name) };
   }
 
-  test("that fails leaves the source running and never starts the target app", () => {
-    const { run } = restored();
-    for (const fail of ["restore", "fetch"]) {
-      const result = run(fail);
+  test.each(["restore", "fetch"])(
+    "whose %s fails leaves the source running and never starts the target app",
+    (fail) => {
+      const result = restored().run(fail);
       expect(result.status).not.toBe(0);
       expect(result.calls).toContain(" pg_restore --exit-on-error --single-transaction ");
       expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
       if (fail === "restore") expect(result.calls).not.toContain("git init");
-    }
+    },
+  );
+
+  test("beside the network names of the firewall rule fails and leaves the source running", () => {
+    const result = restored().run("names");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("networks have same bridge name");
+    expect(result.calls).not.toMatch(/stop c4visual/);
   });
 
-  test("beside the network names of the firewall rule needs the step the guide names", () => {
+  test("beside those names works after the step the guide names", () => {
     const step = stepBefore("../docs/operate/backup.md");
     expect(stepBefore("../docs/de/operate/backup.md")).toBe(step);
-    const { run } = restored();
-    const without = run("names");
-    expect(without.status).not.toBe(0);
-    expect(without.stderr).toContain("networks have same bridge name");
-    expect(without.calls).not.toMatch(/stop c4visual/);
-    expect(run("names", undefined, `${step}\n`).status).toBe(0);
+    const result = restored().run("names", undefined, `${step}\n`);
+    expect(result.status, result.stderr).toBe(0);
   });
 
-  test("says what is missing, and takes a path that ends with a slash", () => {
+  test("takes a path that ends with a slash", () => {
     const { pair, run } = restored();
-    expect(run("", `${pair}//`).status).toBe(0);
-    const missing = run("", "2026-01-01.nothing");
+    const result = run("", `${pair}//`);
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  test("says what is missing", () => {
+    const missing = restored().run("", "2026-01-01.nothing");
     expect([missing.status, missing.calls]).toEqual([1, ""]);
     expect(missing.stderr).toMatch(
       /No complete backup.*2026-01-01\.nothing\/c4visual-repo-2026-01-01\.bundle/,
     );
   });
 
-  test("starts the target app when all went well, and touches nothing with a damaged dump", () => {
-    const { dir, pair, run } = restored();
-    const good = run("");
+  test("starts the target app when all went well", () => {
+    const good = restored().run("");
     expect(good.status, good.stderr).toBe(0);
     expect(good.calls).toMatch(
       /compose stop c4visual\ncompose -p c4visual-restore-[\d-]+ up -d --wait c4visual/,
     );
+  });
+
+  test("touches nothing with a damaged dump", () => {
+    const { dir, pair, run } = restored();
     const dump = readdirSync(join(dir, "backups", pair)).find((name) => name.endsWith(".dump"));
     writeFileSync(join(dir, "backups", pair, dump), "damaged");
     const damaged = run("");
