@@ -17,6 +17,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { cn } from "../../lib/utils";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
 import { KnowledgeEverywhere } from "../knowledge/hits";
 import { hasKnowledgeSources } from "../knowledge/knowledge-section-id";
@@ -486,6 +487,8 @@ export function DocumentLinks(props: {
   readonly currentRef: string;
   /** Names the kind too, where instructions and test cases stand together. */
   readonly kinds?: boolean;
+  /** Side by side where there is room, read down each column. */
+  readonly columns?: boolean;
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
@@ -495,7 +498,12 @@ export function DocumentLinks(props: {
     props.documents.some(({ document }) => document.file !== undefined),
   );
   return (
-    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+    <ul
+      className={cn(
+        "m-0 list-none p-0",
+        props.columns === true ? "columns-[320px] gap-6" : "flex flex-col gap-2.5",
+      )}
+    >
       {props.documents.map(({ document, steps }) => {
         const facts = [
           ...(props.kinds === true && document.documentKind !== undefined
@@ -506,7 +514,14 @@ export function DocumentLinks(props: {
             : [t("documents.list.steps", { count: steps.length, names: steps.join(", ") })]),
         ];
         return (
-          <li key={document.key} data-document={document.key} className="min-w-0 text-sm">
+          <li
+            key={document.key}
+            data-document={document.key}
+            className={cn(
+              "min-w-0 text-sm",
+              props.columns === true && "break-inside-avoid not-first:mt-2.5",
+            )}
+          >
             <Link
               to="/r/$ref/e/documents/$key"
               params={{ ref: props.currentRef, key: document.key }}

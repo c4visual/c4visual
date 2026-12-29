@@ -29,6 +29,13 @@ const FILES = new Map([
     "catalog/catalog.c4v",
     `company muster "Muster" {}
 system erp "ERP" { category erp }
+system lvs "LVS" {
+  category wms
+  properties {
+    lifecycle "active"
+  }
+  module scan "Scannen" { }
+}
 masterData kunde "Kunde" {
   group stamm "Stamm" { leading erp }
   field nummer "Kundennummer" { type text }
@@ -432,4 +439,17 @@ test("a visitor of the public demo searches by the one route they may call, and 
 test("a reader is offered no differences", async () => {
   await open(server({ hits: () => [hit("a", "KNA1")] }));
   expect(screen.queryByText("Abweichungen zum Modell")).toBeNull();
+});
+
+test.each([
+  ["element:erp", null],
+  ["element:lvs", "LVS · Lebenszyklus: Aktiv. "],
+  ["element:lvs.scan", "LVS · Scannen · Lebenszyklus: Aktiv. "],
+  ["element:weg", "Nicht in dieser Version. "],
+] as const)("the list of %s says the lifecycle only where there is one", async (element, words) => {
+  await open(server({ source: { ...source(), element } }));
+  const about = document.querySelector("[data-dictionary-about]");
+  expect(about?.lastElementChild?.textContent).toBe(
+    `${words ?? ""}Die Liste muss nicht vollständig sein.`,
+  );
 });
