@@ -268,7 +268,7 @@ export function elementFacts(
  * its modules and of a module those of its system, since the one is not understood without the other; of a role
  * those of the steps it performs.
  */
-function documentsAbout(
+export function documentsAbout(
   model: CompanyModel,
   element: ModelElement,
   stepSequences: StepSequences,

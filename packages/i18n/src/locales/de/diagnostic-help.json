@@ -1,0 +1,1202 @@
+{
+  "C4V-CAP-001": {
+    "fix": [
+      "Es gibt ein System oder Modul dafür: Tragen Sie die Fähigkeit dort ein. Dass ein Prozess sie nennt, genügt nicht.",
+      "Das System ist nur bei der übergeordneten Fähigkeit eingetragen: Tragen Sie im System auch diese ein.",
+      "Die Abteilung nutzt dafür ein eigenes Werkzeug: Erfassen Sie es als lokales System, und tragen Sie die Fähigkeit dort ein. Bis die IT es geprüft hat, erscheint dafür eine Warnung.",
+      "Es gibt wirklich kein System: Der Hinweis bleibt stehen und zeigt die Lücke.",
+      "Das Unternehmen braucht die Fähigkeit nicht, oder sie steht unter anderem Namen schon da: Entfernen Sie den Eintrag, auch bei den Prozessen, die ihn nennen."
+    ],
+    "matters": "Entweder wird diese Arbeit ohne System erledigt, oder es fehlt eine Angabe. In beiden Fällen zeigt die Fähigkeitenlandkarte hier eine Lücke, und Entscheidungen stützen sich darauf.",
+    "means": "Zu dieser Fähigkeit ist kein System und kein Modul eingetragen, das sie unterstützt. Geprüft werden nur Fähigkeiten, unter denen keine weiteren mehr stehen.",
+    "name": "Fähigkeit ohne unterstützendes System"
+  },
+  "C4V-DOC-001": {
+    "fix": [
+      "Die Datei gibt es nicht: Prüfen Sie den Namen, auch Groß- und Kleinschreibung, oder legen Sie die Datei an.",
+      "Die Datei liegt am falschen Ort: Sie muss auf `.md` enden und im Ordner der eigenen Abteilung liegen, bei einem Dokument des Katalogs im Ordner `catalog`.",
+      "Es ist weder eine Datei noch eine Adresse genannt: Ergänzen Sie `file` für einen Text in C4visual oder `url` für einen Text in einem anderen System.",
+      "Beides ist genannt: Entfernen Sie eines davon.",
+      "Das Dokument wird nicht mehr gebraucht: Löschen Sie den Eintrag."
+    ],
+    "matters": "Wer die Anleitung braucht, findet sie womöglich nicht.",
+    "means": "Das Dokument ist eingetragen, aber C4visual weiß nicht, wo sein Text steht. Den Grund nennt die Meldung.",
+    "name": "Dokument ohne gültigen Text"
+  },
+  "C4V-DOC-002": {
+    "fix": [
+      "Der Text wird gebraucht: Legen Sie in derselben Abteilung ein Dokument an, das die Datei mit `file` nennt. Liegt die Datei im Katalog, gehört auch das Dokument dorthin.",
+      "Ein Dokument nennt noch eine andere, ältere Datei: Ändern Sie dort den Namen der Datei.",
+      "Der Text ist veraltet oder doppelt: Löschen Sie die Datei.",
+      "Der Text soll gar nicht in C4visual erscheinen: Legen Sie die Datei außerhalb der Ordner `departments` und `catalog` ab."
+    ],
+    "matters": "In der App findet diesen Text niemand, auch wenn eine wichtige Anleitung darin steht.",
+    "means": "In einem Ordner einer Abteilung oder des Katalogs liegt eine Textdatei mit der Endung `.md`. Kein Dokument nennt sie.",
+    "name": "Textdatei ohne Dokument"
+  },
+  "C4V-DOC-003": {
+    "fix": [
+      "Ein anderer Prozess hat ihn abgelöst: Ordnen Sie das Dokument diesem statt dem archivierten zu, und prüfen Sie, ob der Text noch stimmt.",
+      "Das Dokument gehört auch zu Prozessen, die noch laufen: Entfernen Sie nur die Zuordnung zum archivierten.",
+      "Niemand braucht das Dokument mehr: Löschen Sie es.",
+      "Der Prozess läuft doch noch: Stellen Sie ihn wieder her."
+    ],
+    "matters": "Jemand könnte nach einer Anleitung arbeiten, die nicht mehr gilt. Und beim neuen Prozess fehlt sie vielleicht.",
+    "means": "Das Dokument beschreibt einen Prozess oder einen Schritt eines Prozesses, der archiviert ist. Die Abteilung führt ihn also nicht mehr aus.",
+    "name": "Dokument zu archiviertem Prozess"
+  },
+  "C4V-DOC-004": {
+    "fix": [
+      "Der Schritt wurde gelöscht oder neu gezeichnet: Ordnen Sie das Dokument dem Schritt zu, der ihn ersetzt.",
+      "Der Text gilt für den ganzen Prozess: Ordnen Sie ihn dem Prozess zu.",
+      "Das Dokument gilt noch für andere Schritte: Entfernen Sie nur die Zuordnung zu diesem.",
+      "Gemeint ist ein Ereignis, eine Verzweigung oder ein aufgeklappter Teilprozess im Diagramm: Erfassen Sie dieses Element zuerst als Schritt, denn von selbst zählen nur Aufgaben.",
+      "Den Schritt gibt es nicht mehr, und niemand braucht den Text: Löschen Sie das Dokument."
+    ],
+    "matters": "Wer den Prozess liest, findet die Anleitung nicht bei dem Schritt, für den sie gedacht ist.",
+    "means": "Das Dokument beschreibt einen Schritt, den der Prozess nicht hat. Er steht weder bei den erfassten Schritten noch als Aufgabe im Diagramm.",
+    "name": "Dokument zu unbekanntem Schritt"
+  },
+  "C4V-DOC-005": {
+    "fix": [
+      "Die Datei ist nicht als UTF-8 gespeichert: Öffnen Sie sie in einem Texteditor, und speichern Sie sie mit der Zeichencodierung UTF-8. Ein umbenanntes Word-Dokument ist keine Textdatei.",
+      "Die Datei ist zu groß: Teilen Sie den Text auf mehrere Dokumente auf.",
+      "Der Name ist nicht erlaubt: Benennen Sie die Datei um, und ändern Sie den Namen auch beim Dokument. Zwei Namen dürfen sich nicht nur in Groß- und Kleinschreibung unterscheiden.",
+      "Niemand braucht den Text: Löschen Sie die Datei und auch das Dokument, das sie nennt."
+    ],
+    "matters": "Lässt sich die Datei eines Dokuments nicht lesen, fehlt der Text denen, die danach arbeiten. Ein nicht erlaubter Name kann auf anderen Rechnern Probleme machen.",
+    "means": "C4visual kann eine Textdatei mit der Endung `.md` nicht lesen, oder ihr Name ist nicht erlaubt. Den Grund nennt die Meldung. Alle anderen Dateien werden wie gewohnt gelesen.",
+    "name": "Textdatei nicht lesbar"
+  },
+  "C4V-DOC-006": {
+    "fix": [
+      "Es gibt noch keine: Schreiben Sie eine für den ganzen Prozess oder für einen seiner Schritte.",
+      "Sie liegt in einem anderen System: Legen Sie ein Dokument mit einem Link dorthin an.",
+      "Sie steht schon in C4visual: Ordnen Sie sie diesem Prozess zu, und prüfen Sie ihre Art. Ein Testfall zählt nicht.",
+      "Ein anderer Prozess beschreibt einen Schritt und hat eine Anweisung: Verknüpfen Sie den Schritt mit ihm.",
+      "Die Abteilung braucht keine Arbeitsanweisungen: Ein Admin kann die Warnung für sie abschalten."
+    ],
+    "matters": "Wer für jemanden einspringt oder neu dazukommt, findet in C4visual nicht, wie die Arbeit gemacht wird.",
+    "means": "Dieser Prozess liegt auf einem Wertstrom, aber weder für ihn noch für einen seiner Schritte gibt es eine Arbeitsanweisung. Normalerweise warnt C4visual erst, wenn die Abteilung schon eine eigene Arbeitsanweisung hat. Ein Admin kann das ändern.",
+    "name": "Prozess ohne Arbeitsanweisung"
+  },
+  "C4V-FILE-001": {
+    "fix": [
+      "Die ID im Block ist falsch geschrieben: Ändern Sie sie so, dass sie dem Ordnernamen genau entspricht.",
+      "Die Datei liegt im falschen Ordner: Verschieben Sie sie in den Ordner ihrer Abteilung.",
+      "Der Ordner heißt falsch: Verschieben Sie alle Dateien der Abteilung in einen Ordner mit ihrer ID. Ein Admin prüft danach, ob die Rechte der Abteilung zu dieser ID gehören.",
+      "Der Block ist beim Kopieren einer Datei stehen geblieben: Löschen Sie ihn."
+    ],
+    "matters": "Nach dem Ordner entscheidet C4visual, welche Abteilung etwas pflegt und ändern darf. Hier gehört der Inhalt zu der einen Abteilung, liegt aber bei einer anderen.",
+    "means": "Jede Abteilung hat einen eigenen Ordner, der genauso heißt wie ihre ID. In dieser Datei steht eine Abteilung mit einer anderen ID als der Ordner.",
+    "name": "Abteilung im falschen Ordner"
+  },
+  "C4V-FILE-002": {
+    "fix": [
+      "Der Eintrag gilt für das ganze Unternehmen: Verschieben Sie ihn in eine Datei im Ordner `catalog`. Das gilt auch für eine Werteskala.",
+      "Nur diese Abteilung nutzt das System, die Schnittstelle oder die Daten: Setzen Sie den Eintrag in den Block der Abteilung, und schreiben Sie `local` davor. Bis die IT ihn geprüft hat, erscheint dafür eine Warnung.",
+      "Es ist ein Dokument der Abteilung: Setzen Sie es in den Block der Abteilung.",
+      "Eine Abteilung steht im Katalog: Verschieben Sie sie in ihren eigenen Ordner unter `departments`.",
+      "Dasselbe ist schon am richtigen Ort erfasst: Löschen Sie den Eintrag hier."
+    ],
+    "matters": "Der Ort sagt, wer einen Eintrag verantwortet. Am falschen Ort pflegt eine Abteilung etwas, das für alle gilt, oder die IT etwas, das einer Abteilung gehört.",
+    "means": "Der Eintrag ist in dieser Datei nicht erlaubt. Gemeinsame Einträge wie Systeme und Stammdaten stehen im Katalog. Was einer Abteilung gehört, steht in ihrem Ordner und dort in ihrem Block `department`.",
+    "name": "Eintrag am falschen Ort"
+  },
+  "C4V-FILE-003": {
+    "fix": [
+      "Mehrere Blöcke haben einen Namen: Lassen Sie ihn nur im Hauptblock stehen. Verschieben Sie auch Beschreibung, Standorte, übergeordnete Abteilung, Schlagwörter, Link und Eigenschaften dorthin.",
+      "Kein Block hat einen Namen: Schreiben Sie ihn in Anführungszeichen hinter die ID, und zwar bei dem Block, der die Abteilung beschreibt.",
+      "Die Datei mit dem Hauptblock wurde gelöscht oder verschoben: Holen Sie sie zurück, oder legen Sie den Block neu an.",
+      "Der Block ist eine Kopie, die niemand braucht: Löschen Sie ihn."
+    ],
+    "matters": "Es ist nicht klar, welcher Block die Abteilung beschreibt. Was in einem gemeldeten Block über sie selbst steht, zählt nicht, zum Beispiel welche Systeme sie nutzt.",
+    "means": "Eine Abteilung darf auf mehrere Dateien verteilt sein. Aber genau einer ihrer Blöcke muss den Anzeigenamen tragen. Hier tragen ihn mehrere Blöcke oder keiner.",
+    "name": "Abteilung mehrfach oder nie benannt"
+  },
+  "C4V-FILE-004": {
+    "fix": [
+      "Verschieben Sie die Angabe in den Block, der den Anzeigenamen trägt.",
+      "Steht sie dort schon, prüfen Sie, welche stimmt, und löschen Sie sie hier.",
+      "Ist sie überholt, löschen Sie sie."
+    ],
+    "matters": "C4visual beachtet die Angabe an dieser Stelle nicht. Wer sie dort ändert, sieht davon in keiner Ansicht etwas.",
+    "means": "Diese Abteilung ist auf mehrere Blöcke verteilt. Ein Block ohne Anzeigenamen enthält eine Angabe, die nur im Hauptblock mit dem Namen stehen darf: übergeordnete Abteilung, Standorte, Beschreibung, Schlagwörter, Link oder Eigenschaften. Rollen, Prozesse, genutzte Systeme und lokale Elemente sind dort erlaubt.",
+    "name": "Angabe außerhalb des Hauptblocks"
+  },
+  "C4V-FILE-005": {
+    "fix": [
+      "Die Datei fehlt: Legen Sie sie auf der obersten Ebene an, neben den Ordnern `catalog` und `departments`, mit dem Inhalt `{ \"dslVersion\": \"0\" }`.",
+      "Die Angabe fehlt oder ist falsch: Schreiben Sie `\"dslVersion\": \"0\"`.",
+      "Die Datei ist beschädigt: Suchen Sie ein fehlendes oder überzähliges Komma, Anführungszeichen oder eine Klammer.",
+      "Die Dateien stammen aus einem neueren C4visual: Lassen Sie die Installation aktualisieren, statt die Version zu ändern."
+    ],
+    "matters": "C4visual liest dann keine einzige Datei. Alle Ansichten bleiben leer, und andere Fehler werden nicht gemeldet.",
+    "means": "Die Datei `c4visual.json` sagt, in welcher Version der Sprache die Dateien geschrieben sind. Sie fehlt, ist nicht lesbar, nennt keine Version oder eine, die dieses C4visual nicht kennt.",
+    "name": "Sprachversion fehlt oder ist unbekannt"
+  },
+  "C4V-FILE-006": {
+    "fix": [
+      "Eine `.c4v`-Datei für alle gehört in den Ordner `catalog`, die einer Abteilung in deren Ordner unter `departments`, nicht direkt in `departments`.",
+      "Eine `.bpmn`-Datei gehört immer in den Ordner einer Abteilung, nie in den Katalog. Prüfen Sie danach, ob ihr Prozess sie noch unter dem richtigen Pfad nennt.",
+      "Der Ordner ist falsch geschrieben: Benennen Sie ihn um. Groß- und Kleinschreibung zählt.",
+      "Niemand braucht die Datei: Löschen Sie sie."
+    ],
+    "matters": "Alles, was in der Datei steht, fehlt in den Ansichten. Verweise darauf führen ins Leere.",
+    "means": "Diese Datei liegt an einem Ort, an dem C4visual keine Dateien dieser Art liest. Sie wird übergangen.",
+    "name": "Datei außerhalb der Ordner"
+  },
+  "C4V-ID-001": {
+    "fix": [
+      "Es ist zweimal dasselbe: Übernehmen Sie fehlende Angaben in einen der beiden Einträge, und löschen Sie den anderen.",
+      "Es sind verschiedene Dinge: Geben Sie einem eine andere ID, und passen Sie die Verweise an, die ihn meinen. Ändern Sie die ID direkt im Text, denn das Umbenennen im Editor ändert beide.",
+      "Eine Datei wurde kopiert: Löschen Sie die Kopie, oder ändern Sie darin die IDs."
+    ],
+    "matters": "Der zweite Eintrag fehlt in den Ansichten. Verweise, die ihn meinen, zeigen auf den ersten, und niemand merkt es.",
+    "means": "Zwei Einträge haben dieselbe ID, also denselben kurzen Namen in den Dateien. C4visual nimmt nur den ersten. Welche Datei ihn enthält, steht in der Meldung.",
+    "name": "ID doppelt vergeben"
+  },
+  "C4V-ID-002": {
+    "fix": [
+      "Benennen Sie die ID im Editor um. Dabei ändern sich alle Verweise mit. Oft schlägt die Meldung eine passende Schreibweise vor.",
+      "Bei einer Abteilung ist die ID auch der Name ihres Ordners. Ändern Sie beides von Hand und dazu alle Verweise. Ein Admin muss danach die Rechte der Abteilung neu zuordnen.",
+      "Die ID eines Prozessschritts ändern Sie direkt im Text, auch dort, wo ein Dokument den Schritt nennt.",
+      "Soll die ID so bleiben, bleibt auch der Hinweis stehen."
+    ],
+    "matters": "Sind IDs verschieden geschrieben, vertippt man sich beim Verweisen leichter, denn Groß- und Kleinschreibung zählt.",
+    "means": "Eine ID soll nur aus Kleinbuchstaben, Ziffern und einzelnen Unterstrichen dazwischen bestehen und mit einem Buchstaben beginnen, zum Beispiel `kunden_auftrag`. Diese ist anders geschrieben. Sie funktioniert trotzdem.",
+    "name": "ID in anderer Schreibweise"
+  },
+  "C4V-ID-003": {
+    "fix": [
+      "Geben Sie dem Eintrag im Katalog eine andere ID. Das ist meist einfacher: Beim Umbenennen im Editor ändern sich die Verweise mit.",
+      "Soll die Abteilung anders heißen, ändern Sie ihre ID, den Namen ihres Ordners und alle Verweise von Hand. Ein Admin muss danach die Rechte der Abteilung neu zuordnen.",
+      "Wurde die Abteilung versehentlich auch als System oder Akteur erfasst, löschen Sie diesen Eintrag."
+    ],
+    "matters": "Ein Verweis mit Punkt kann dann zweierlei bedeuten: einen Teil des Systems oder etwas aus der Abteilung. C4visual könnte das Falsche nehmen.",
+    "means": "Die ID dieser Abteilung ist zugleich die ID eines Systems, eines Akteurs, einer Zone, einer Anlage oder von Stammdaten oder Bewegungsdaten im Katalog. Es geht um die ID, nicht um den Anzeigenamen.",
+    "name": "Abteilung heißt wie ein anderer Eintrag"
+  },
+  "C4V-IF-001": {
+    "fix": [
+      "Tragen Sie die Stammdaten oder Bewegungsdaten ein, die übertragen werden.",
+      "Sind die Daten noch nicht erfasst, legen Sie sie zuerst an.",
+      "Wissen Sie es nicht, fragen Sie die Abteilung, der die Schnittstelle gehört, oder die IT.",
+      "Gibt es die Schnittstelle nicht mehr, löschen Sie den Eintrag."
+    ],
+    "matters": "Niemand sieht, was betroffen ist, wenn die Schnittstelle ausfällt. C4visual kann auch einen Medienbruch melden, obwohl es die Verbindung gibt.",
+    "means": "Die Schnittstelle verbindet zwei Seiten, aber es ist nicht eingetragen, welche Daten sie überträgt.",
+    "name": "Schnittstelle ohne Daten"
+  },
+  "C4V-IF-002": {
+    "fix": [
+      "Prüfen Sie mit der IT, ob sich die Übertragung automatisieren lässt. Danach tragen Sie das neue Protokoll ein.",
+      "Läuft sie längst automatisch, berichtigen Sie das Protokoll. Wird sie nur von Hand gestartet, gehört das zum Auslöser.",
+      "Lohnt sich eine Automatisierung nicht, bleibt der Hinweis stehen. Der Eintrag ist trotzdem richtig.",
+      "Überträgt niemand mehr diese Daten, löschen Sie den Eintrag."
+    ],
+    "matters": "Das kostet jedes Mal Zeit, und dabei entstehen Fehler. Fehlt die Person, bleiben die Daten liegen.",
+    "means": "Diese Schnittstelle ist als manuell erfasst: Jemand exportiert und importiert die Daten oder tippt sie ab.",
+    "name": "Übertragung von Hand"
+  },
+  "C4V-IF-003": {
+    "fix": [
+      "Eine der beiden Seiten ist falsch eingetragen: Berichtigen Sie sie.",
+      "Die Daten gehen von einem Modul des Systems zu einem anderen: Tragen Sie die beiden Module ein.",
+      "Zwei getrennte Installationen desselben Systems tauschen Daten aus: Erfassen Sie sie als zwei Systeme.",
+      "Es werden keine Daten übertragen: Löschen Sie die Schnittstelle."
+    ],
+    "matters": "Die wirkliche Gegenseite fehlt. Wer sie ändert oder abschaltet, sieht nicht, dass diese Übertragung daran hängt.",
+    "means": "Bei dieser Schnittstelle sind Quelle und Ziel dasselbe Element. Eine Schnittstelle verbindet aber zwei verschiedene.",
+    "name": "Schnittstelle zu sich selbst"
+  },
+  "C4V-KPI-001": {
+    "fix": [
+      "Beschreiben Sie in ein bis zwei Sätzen, was gezählt wird und was nicht.",
+      "Ist die Definition noch nicht abgestimmt, klären Sie sie mit den Abteilungen, die mit der Zahl arbeiten. Bis dahin bleibt die Warnung zu Recht stehen.",
+      "Nutzt niemand die Kennzahl mehr, entfernen Sie sie."
+    ],
+    "matters": "Jeder versteht dann etwas anderes darunter, zum Beispiel Umsatz mit oder ohne Gutschriften. In Besprechungen stehen sich zwei Zahlen gegenüber, die beide „richtig“ sind.",
+    "means": "Zu dieser Kennzahl ist nicht beschrieben, was sie misst.",
+    "name": "Kennzahl ohne Definition"
+  },
+  "C4V-KPI-002": {
+    "fix": [
+      "Nennen Sie mit `from` das Feld oder die Daten, aus denen sie berechnet wird.",
+      "Wird sie aus anderen Kennzahlen berechnet, geben Sie mit `formula` die Formel an.",
+      "Sind die Daten noch nicht beschrieben, erfassen Sie zuerst diese. So lange kann der Hinweis stehen bleiben."
+    ],
+    "matters": "Auf die Frage, woher die Zahl kommt, hat C4visual keine Antwort. Ändert sich ein System, sieht niemand, dass die Kennzahl betroffen sein kann.",
+    "means": "Bei dieser Kennzahl steht nicht, aus welchen Daten oder aus welchen anderen Kennzahlen sie berechnet wird. Das ist erlaubt: Sie dürfen eine Kennzahl erfassen, bevor ihre Daten beschrieben sind.",
+    "name": "Kennzahl noch ohne Daten"
+  },
+  "C4V-KPI-003": {
+    "fix": [
+      "Nennen Sie bei `from` das Feld mit dem Wert, zum Beispiel den Nettobetrag statt der ganzen Rechnung.",
+      "Wollen Sie zählen, nehmen Sie `count` für die Anzahl der Datensätze oder `distinct` für die Anzahl verschiedener Werte.",
+      "Enthält das Feld doch Zahlen, berichtigen Sie seinen Typ: `number`, `amount` oder `quantity`."
+    ],
+    "matters": "Diese Zahl lässt sich nicht berechnen. Wer den Bericht baut, muss raten, was gemeint ist.",
+    "means": "Die Kennzahl bildet eine Summe, einen Durchschnitt, einen kleinsten oder einen größten Wert. Was sie dafür nennt, ist aber keine Zahl, kein Betrag und keine Menge, oder es sind ganze Datensätze statt eines Felds.",
+    "name": "Berechnung ohne Zahlenfeld"
+  },
+  "C4V-KPI-004": {
+    "fix": [
+      "Beginnen Sie den Pfad bei den Daten der Kennzahl, und folgen Sie von dort den Verweisen mit `->`, zum Beispiel von der Rechnung zum Kunden und zu dessen Kundengruppe.",
+      "Nennt `from` die falschen Daten, berichtigen Sie es dort.",
+      "Gehören die Daten als Positionen zu einem Kopf, und ist das nicht erfasst, ergänzen Sie bei ihnen `partOf`.",
+      "Wird die Angabe nicht gebraucht, entfernen Sie sie."
+    ],
+    "matters": "Es ist nicht zu erkennen, welcher Datensatz der Kennzahl zu welchem Wert gehört. Eine Auswertung danach wäre geraten.",
+    "means": "Die Kennzahl nennt für Zeit, Aufgliederung, Filter oder Einheit ein Feld. Der Weg dorthin beginnt aber nicht bei den Daten, aus denen sie berechnet wird, und auch nicht bei deren Kopf, zum Beispiel der Rechnung zu einer Rechnungsposition.",
+    "name": "Feld außerhalb der Kennzahldaten"
+  },
+  "C4V-KPI-005": {
+    "fix": [
+      "Gehen Sie den Kreis in der Meldung durch, und berichtigen Sie die Formel, die die falsche Kennzahl nennt. Damit verschwindet der Fehler auch bei den anderen in diesem Kreis, sofern sie nicht noch in einem weiteren stehen.",
+      "Wird eine der Kennzahlen in Wirklichkeit direkt aus Daten berechnet, entfernen Sie ihre Formel, und nennen Sie die Daten mit `from`.",
+      "Ist mit demselben Namen etwas anderes gemeint, zum Beispiel der Wert des Vorjahrs, erfassen Sie dafür eine eigene Kennzahl."
+    ],
+    "matters": "Keine Kennzahl in diesem Kreis lässt sich berechnen, denn jede wartet auf eine andere.",
+    "means": "Die Formel dieser Kennzahl führt wieder zu ihr selbst zurück, direkt oder über die Formeln anderer Kennzahlen. Die Meldung zeigt den Kreis.",
+    "name": "Zirkelbezug in Formeln"
+  },
+  "C4V-KPI-006": {
+    "fix": [
+      "Soll der letzte Stand gelten, wie meist bei Beständen, ergänzen Sie `overTime last`.",
+      "Soll der erste Stand oder der Durchschnitt gelten, nehmen Sie `overTime first` oder `overTime average`.",
+      "Sind es gar keine Stichtagsdaten, sondern einzelne Vorgänge wie Rechnungen, entfernen Sie bei den Daten die Angabe `snapshot periodic`."
+    ],
+    "matters": "Zählt ein Bericht drei Monatsbestände zusammen, zeigt er für das Quartal etwa das Dreifache des wirklichen Bestands.",
+    "means": "Die Kennzahl beruht auf Stichtagsdaten, also auf einem Stand wie dem Lagerbestand am Monatsende. Es fehlt die Angabe, welcher Wert für ein Quartal oder ein Jahr gilt.",
+    "name": "Stichtagswerte ohne Regel über die Zeit"
+  },
+  "C4V-KPI-007": {
+    "fix": [
+      "Nennen Sie das Datum mit `time`.",
+      "Steht das Datum beim Kopf, zum Beispiel an der Rechnung und nicht an der Position, nennen Sie das Feld des Kopfs. Von selbst nimmt C4visual es nicht.",
+      "Gibt es das Datumsfeld schon, aber ohne passenden Typ, geben Sie ihm den Typ `date` oder `datetime`.",
+      "Fehlt das Datum in den Daten ganz, erfassen Sie es dort als Feld mit dem Typ `date`, und nennen Sie es bei der Kennzahl mit `time`."
+    ],
+    "matters": "Umsatz nach Rechnungsdatum und Umsatz nach Lieferdatum ergeben für denselben Monat verschiedene Zahlen.",
+    "means": "Die Kennzahl nennt kein Datum, nach dem sie ausgewertet wird. C4visual nimmt sonst das einzige Datumsfeld ihrer Daten, aber hier gibt es keines oder mehrere.",
+    "name": "Unklar, welches Datum gilt"
+  },
+  "C4V-KPI-008": {
+    "fix": [
+      "Meinen beide dasselbe, einigen Sie sich auf eine Definition. Behalten Sie eine Kennzahl, stellen Sie Berichte und Formeln auf sie um, und entfernen Sie dann die andere. Berichte können die Kennzahl jeder Abteilung zeigen.",
+      "Meinen sie Verschiedenes, geben Sie ihnen Namen, die den Unterschied zeigen, zum Beispiel „Umsatz Service“.",
+      "Stört nur einer der anderen Namen, entfernen Sie ihn bei einer der beiden."
+    ],
+    "matters": "Zwei Berichte zeigen „Umsatz“ und nennen verschiedene Zahlen. Niemand sieht am Namen, dass Verschiedenes gemeint ist.",
+    "means": "Zwei Abteilungen haben je eine Kennzahl mit demselben Namen. Auch die anderen Namen einer Kennzahl zählen, und Groß- und Kleinschreibung, Leerzeichen und Satzzeichen spielen keine Rolle.",
+    "name": "Kennzahlname in zwei Abteilungen"
+  },
+  "C4V-KPI-009": {
+    "fix": [
+      "Gliedern Sie die Kennzahl nach der Einheit auf: Ergänzen Sie `by` mit dem Pfad zum Feld der Einheit.",
+      "Gibt es ein Feld mit dem umgerechneten Wert, zum Beispiel in Hauswährung, berechnen Sie die Kennzahl daraus.",
+      "Haben alle Datensätze dieselbe Einheit, ersetzen Sie beim Feld mit dem Wert die Angabe bei `unit` durch die feste Einheit, zum Beispiel `unit \"EUR\"`.",
+      "Lässt ein Filter nur eine Einheit übrig, bleibt der Befund trotzdem stehen. Ergänzen Sie auch dann `by`."
+    ],
+    "matters": "Euro und Dollar oder Stück und Meter landen in einer Summe. Diese Zahl sagt nichts aus, sieht aber richtig aus.",
+    "means": "Die Kennzahl bildet eine Summe oder einen Durchschnitt über Werte, deren Einheit in jedem Datensatz eine andere sein kann, zum Beispiel die Währung einer Rechnung. Sie wird aber nicht nach dieser Einheit aufgegliedert.",
+    "name": "Verschiedene Einheiten zusammengezählt"
+  },
+  "C4V-KPI-010": {
+    "fix": [
+      "Wird das Werkzeug gebraucht, übernimmt ein Experte es in den Katalog. Steht es dort schon, ordnet er es zu.",
+      "Soll der Bericht umziehen, bauen Sie ihn in einem System aus dem Katalog, und ändern Sie danach hier das System.",
+      "Ist beim Bericht das falsche System eingetragen, berichtigen Sie es.",
+      "Gibt es den Bericht nicht mehr, entfernen Sie ihn."
+    ],
+    "matters": "Solche Berichte hängen oft an einer einzelnen Person. Fällt sie aus oder geht die Datei verloren, fehlen die Zahlen.",
+    "means": "Dieser Bericht ist in einem eigenen Werkzeug der Abteilung gebaut, oft in einer Excel-Datei. Das Werkzeug steht nicht im Katalog der IT.",
+    "name": "Bericht außerhalb des IT-Katalogs"
+  },
+  "C4V-KPI-011": {
+    "fix": [
+      "Bekommt das System die Stammdaten über eine Schnittstelle, erfassen Sie sie, oder ergänzen Sie dort diese Daten.",
+      "Nutzt das System sie, tragen Sie es als Konsument ein, und zwar bei der Datengruppe, die die Meldung nennt. Ein Eintrag nur bei den Stammdaten im Ganzen reicht nicht, wenn sie Datengruppen haben. Erfassen Sie dann auch die Schnittstelle, über die es die Daten bekommt.",
+      "Entstehen die Bewegungsdaten in einem anderen System, berichtigen Sie ihren Ursprung.",
+      "Verweist das Feld auf die falschen Stammdaten, berichtigen Sie den Verweis."
+    ],
+    "matters": "Entweder fehlt im Modell ein Datenfluss, oder jemand tippt die Nummern ab. Dann passen Rechnungen und Kunden nicht sicher zusammen, und Auswertungen nach Kunden werden falsch.",
+    "means": "Ein System erzeugt Bewegungsdaten, zum Beispiel Rechnungen, und darin steht die Nummer eines Stammdatensatzes, etwa des Kunden. Nach dem Modell führt dieses System diese Nummern nicht, nutzt sie nicht und bekommt sie über keine Schnittstelle.",
+    "name": "Stammdaten fehlen im erzeugenden System"
+  },
+  "C4V-KPI-012": {
+    "fix": [
+      "Erfassen Sie die Schnittstelle, die die Daten an das Werkzeug liefert. Gibt es sie schon, ergänzen Sie dort die Daten.",
+      "Lädt jemand die Daten von Hand herunter, zum Beispiel nach Excel, erfassen Sie das als manuelle Schnittstelle.",
+      "Liegen die Daten in einem Data Warehouse in diesem System, erfassen Sie die Tabelle mit `loadsFrom`, und nennen Sie bei `holds` genau die Daten aus der Meldung.",
+      "Ist beim Bericht das falsche Werkzeug oder die falsche Kennzahl eingetragen, berichtigen Sie den Bericht.",
+      "Nennt die Kennzahl die falschen Daten, berichtigen Sie die Kennzahl."
+    ],
+    "matters": "Niemand weiß, wie alt die Zahlen im Bericht sind. Ändert die IT das liefernde System, kann der Bericht ohne Vorwarnung ausfallen.",
+    "means": "Der Bericht zeigt Kennzahlen, aber das Modell sagt nicht, wie ihre Daten in das Werkzeug des Berichts kommen. Es erzeugt sie nicht selbst, keine Schnittstelle bringt sie dorthin, und keine Tabelle eines Data Warehouse in diesem System enthält sie.",
+    "name": "Datenweg zum Bericht nicht erfasst"
+  },
+  "C4V-KPI-013": {
+    "fix": [
+      "Prüfen Sie die Schreibweise, auch Groß- und Kleinschreibung. Die Meldung nennt die Werte, die es gibt.",
+      "Nennen Sie das Kürzel aus der Werteliste, nicht seine Bezeichnung.",
+      "Gibt es den Wert im System wirklich, ergänzen Sie ihn in der Werteliste des Felds.",
+      "Gibt es ihn nicht mehr, entfernen Sie ihn aus dem Filter. Ist er der einzige, entfernen Sie den ganzen Filter."
+    ],
+    "matters": "Der Filter wirkt für diesen Wert nicht. Was ausgeschlossen sein sollte, wird mitgezählt, oder was zählen sollte, fehlt.",
+    "means": "Die Kennzahl filtert ihre Daten nach einem Wert, den das Feld nicht hat. Er steht nicht in der Werteliste des Felds. Bei einem Ja/Nein-Feld ohne Werteliste gelten nur `true` und `false`.",
+    "name": "Filterwert, den es nicht gibt"
+  },
+  "C4V-KPI-014": {
+    "fix": [
+      "Wird die Kennzahl aus anderen Kennzahlen berechnet, entfernen Sie `from`. Ihre Daten kommen dann aus diesen Kennzahlen.",
+      "Wird sie direkt aus Daten berechnet, entfernen Sie die Formel.",
+      "Brauchen Sie beide Zahlen, erfassen Sie zwei Kennzahlen mit verschiedenen Namen."
+    ],
+    "matters": "Beide Wege können verschiedene Zahlen ergeben. Niemand kann sagen, welche die Kennzahl ist.",
+    "means": "Bei dieser Kennzahl stehen zwei Rechenwege: eine Formel aus anderen Kennzahlen und mit `from` eigene Daten. Nur einer davon kann gelten.",
+    "name": "Kennzahl mit Formel und eigenen Daten"
+  },
+  "C4V-KPI-015": {
+    "fix": [
+      "Filtern Sie nach einem Feld mit Codes oder Ja/Nein-Werten, zum Beispiel nach der Belegart.",
+      "Enthält das Feld doch feste Codes, geben Sie ihm den Typ `code` und am besten eine Werteliste.",
+      "Geht es um einen Zeitraum, brauchen Sie keinen Filter: Das Datum der Auswertung nennt `time`.",
+      "Geht es um Werke oder Gesellschaften, gliedern Sie die Kennzahl mit `by` danach auf, statt zu filtern."
+    ],
+    "matters": "Bei einem Betrag oder Datum trifft so ein Filter fast nie zu, bei freiem Text nur bei genau gleicher Schreibweise. Die Kennzahl zeigt dann leicht eine falsche Zahl.",
+    "means": "Die Kennzahl filtert nach einem Feld, das weder Codes noch Ja/Nein-Werte enthält, sondern zum Beispiel einen Betrag, ein Datum oder freien Text. Ein Filter vergleicht nur mit einzelnen, genau gleichen Werten.",
+    "name": "Filter auf ein ungeeignetes Feld"
+  },
+  "C4V-LOC-001": {
+    "fix": [
+      "Ein Experte prüft den Eintrag. Ist er neu und wird gebraucht, übernimmt er ihn in den Katalog.",
+      "Steht dasselbe schon im Katalog, ordnet er den Eintrag dort zu.",
+      "Nutzt die Abteilung es nicht mehr, wird der Eintrag entfernt.",
+      "Aus der Abteilung hilft eine kurze Beschreibung, wofür es gebraucht wird."
+    ],
+    "matters": "Was die IT nicht kennt, kann sie nicht sichern, schützen oder bei einer Umstellung berücksichtigen.",
+    "means": "Eine Abteilung hat ein Werkzeug, eine Schnittstelle oder Daten erfasst, die nicht im Katalog der IT stehen. Man nennt das auch Schatten-IT. Es ist kein Vorwurf: Die IT hat den Eintrag nur noch nicht geprüft.",
+    "name": "Lokales Element, noch nicht geprüft"
+  },
+  "C4V-LOC-002": {
+    "fix": [
+      "Beides ist dasselbe: Ein Experte ordnet den Eintrag der Abteilung dem Eintrag im Katalog zu.",
+      "Es sind zwei verschiedene Dinge: Geben Sie dem Eintrag der Abteilung einen deutlich anderen Namen. Ein Zusatz genügt oft nicht. Bleibt der Befund, ist die ID noch zu ähnlich. Ein Experte kann sie ändern.",
+      "Es ist etwas Eigenes und wird gebraucht: Ein Experte übernimmt es in den Katalog. Damit verschwindet auch dieser Befund.",
+      "Die Abteilung nutzt es nicht mehr: Entfernen Sie ihren Eintrag, auch an den Schritten, die ihn noch nennen."
+    ],
+    "matters": "Steht dasselbe zweimal im Modell, zeigt keiner der beiden Einträge, wer es wirklich nutzt.",
+    "means": "Eine Abteilung hat etwas erfasst, das genauso oder fast so heißt wie ein Eintrag im Katalog der IT oder eine ähnliche ID hat. Vielleicht ist beides dasselbe. C4visual vergleicht nur Namen und IDs.",
+    "name": "Lokales Element ähnlich wie im Katalog"
+  },
+  "C4V-MD-001": {
+    "fix": [
+      "Tragen Sie das System ein, in dem die Daten gepflegt werden und aus dem die anderen sie bekommen.",
+      "Werden sie in mehreren Systemen gepflegt, entscheiden Sie mit den Abteilungen, welches gilt.",
+      "Führt für einen Teil der Angaben ein anderes System, teilen Sie die Stammdaten in Datengruppen auf.",
+      "Entstehen die Daten bei jedem Vorgang neu, wie ein Auftrag, erfassen Sie sie als Bewegungsdaten."
+    ],
+    "matters": "Stehen in zwei Systemen verschiedene Angaben, kann niemand sagen, welche gilt.",
+    "means": "Für diese Stammdaten oder eine ihrer Datengruppen ist nicht festgelegt, in welchem System sie maßgeblich gepflegt werden. Jede Datengruppe braucht genau ein führendes System.",
+    "name": "Stammdaten ohne führendes System"
+  },
+  "C4V-MD-002": {
+    "fix": [
+      "Entscheiden Sie mit den Abteilungen, welches System gilt, und entfernen Sie die anderen als führendes System.",
+      "Eines der Systeme bekommt die Daten nur: Tragen Sie es stattdessen als Konsumenten ein.",
+      "Jedes System führt für einen anderen Teil der Angaben: Teilen Sie die Stammdaten in Datengruppen auf, jede mit ihrem führenden System. Führendes System und Felder stehen dann nur noch in den Datengruppen.",
+      "Eingetragen sind ein System und sein Modul: Behalten Sie nur eines von beiden."
+    ],
+    "matters": "Weichen die Angaben in den Systemen voneinander ab, sagt das Modell nicht, welche gilt.",
+    "means": "Für diese Stammdaten oder eine ihrer Datengruppen sind mehrere führende Systeme eingetragen. Es darf nur eines sein. Auch ein System und eines seiner Module zählen als zwei.",
+    "name": "Mehrere führende Systeme"
+  },
+  "C4V-MD-003": {
+    "fix": [
+      "Es gibt eine Schnittstelle, aber sie nennt diese Daten nicht: Ergänzen Sie die Daten dort, und prüfen Sie ihre Richtung.",
+      "Die Schnittstelle fehlt im Modell: Erfassen Sie sie.",
+      "Jemand überträgt die Daten von Hand: Erfassen Sie das als manuelle Schnittstelle. Statt dieses Befunds weist dann ein anderer auf die Handarbeit hin.",
+      "Das System nutzt die Daten gar nicht: Entfernen Sie es bei den Stammdaten aus den Konsumenten."
+    ],
+    "matters": "Niemand kann sehen, wie die Daten in dieses System kommen. Gibt sie dort jemand von Hand ein, können sie veraltet oder falsch sein, ohne dass es auffällt.",
+    "means": "Bei diesen Stammdaten ist ein System eingetragen, das sie nutzt. Aber keine Schnittstelle bringt sie dorthin.",
+    "name": "Stammdaten ohne Schnittstelle"
+  },
+  "C4V-MD-004": {
+    "fix": [
+      "Das Werkzeug führt die Daten wirklich: Ein Experte prüft es und übernimmt es in den Katalog.",
+      "Es steht unter anderem Namen schon im Katalog: Ein Experte ordnet es dort zu.",
+      "Die Daten werden in Wirklichkeit in einem anderen System gepflegt: Tragen Sie dieses als führendes System ein.",
+      "Die Daten gehören besser in ein System der IT: Planen Sie den Umzug, und ändern Sie danach das führende System."
+    ],
+    "matters": "Andere verlassen sich auf diese Daten. Vielleicht sichert sie niemand, und vielleicht kennt nur eine Person das Werkzeug.",
+    "means": "Als führendes System dieser Stammdaten oder einer ihrer Datengruppen ist ein Werkzeug eingetragen, das eine Abteilung selbst erfasst hat. Die IT hat es noch nicht geprüft.",
+    "name": "Führendes System noch nicht geprüft"
+  },
+  "C4V-MD-005": {
+    "fix": [
+      "Schreiben Sie die Angabe in jede Datengruppe, für die sie gilt, und entfernen Sie sie bei den Stammdaten als Ganzes. Konsumenten dürfen dort stehen bleiben.",
+      "In den Datengruppen steht schon alles: Entfernen Sie nur die Angabe außerhalb.",
+      "Für alle Angaben führt dasselbe System, und die Aufteilung wird nicht gebraucht: Verschieben Sie alles aus den Datengruppen zu den Stammdaten als Ganzes, und entfernen Sie dann die Gruppen. Schritte und Schnittstellen, die eine Gruppe nennen, müssen danach die Stammdaten nennen."
+    ],
+    "matters": "Es ist unklar, für welche Datengruppe die Angabe gelten soll. In der Übersicht der Stammdaten zählt nur, was in den Datengruppen steht.",
+    "means": "Diese Stammdaten sind in Datengruppen aufgeteilt. Trotzdem steht ein führendes System (`leading`) oder eine pflegende Abteilung (`maintainedBy`) auch bei den Stammdaten als Ganzes. Beides gehört dann in die Datengruppen.",
+    "name": "Zuständigkeit außerhalb der Datengruppen"
+  },
+  "C4V-MD-006": {
+    "fix": [
+      "Verschieben Sie das Feld in die Datengruppe, zu der es fachlich gehört.",
+      "Es passt in keine: Legen Sie eine weitere Datengruppe mit ihrem führenden System an.",
+      "Für alle Felder führt dasselbe System, und die Aufteilung wird nicht gebraucht: Verschieben Sie alles aus den Datengruppen zu den Stammdaten als Ganzes, und entfernen Sie dann die Gruppen. Schritte und Schnittstellen, die eine Gruppe nennen, müssen danach die Stammdaten nennen.",
+      "Das Feld wird nicht gebraucht: Entfernen Sie es."
+    ],
+    "matters": "Das führende System steht bei der Datengruppe. Für dieses Feld weiß also niemand, in welchem System der gültige Wert steht.",
+    "means": "Diese Stammdaten sind in Datengruppen aufgeteilt, aber ein Feld steht in keiner davon.",
+    "name": "Feld außerhalb der Datengruppen"
+  },
+  "C4V-MD-007": {
+    "fix": [
+      "Kopf und Position nennen sich gegenseitig: Entfernen Sie `partOf` beim Kopf. Nur die Position nennt ihren Kopf.",
+      "Die Daten nennen sich selbst als Kopf: Nennen Sie den richtigen Kopf, oder entfernen Sie die Zeile mit `partOf`.",
+      "Mehrere Daten bilden den Kreis: Die Meldung zeigt ihn. Suchen Sie die Zuordnung, die nicht stimmt, und berichtigen Sie sie."
+    ],
+    "matters": "Eine Position übernimmt den Schlüssel ihres Kopfes. Im Kreis bleibt offen, was ein einzelner Datensatz ist, und darauf bauen Kennzahlen auf.",
+    "means": "Bewegungsdaten können zu einem Kopf gehören, wie eine Rechnungsposition zu ihrer Rechnung. Hier führt diese Zuordnung im Kreis: Die Daten gehören direkt oder über andere zu sich selbst.",
+    "name": "Kreis bei Kopf und Position"
+  },
+  "C4V-MD-008": {
+    "fix": [
+      "Das passende Feld ist schon da: Kennzeichnen Sie es als Schlüsselfeld. Es können auch mehrere sein, die zusammen einen Datensatz bestimmen.",
+      "Es fehlt noch: Ergänzen Sie es, und kennzeichnen Sie es.",
+      "Die Daten sind Positionen eines Kopfes: Sie brauchen ein eigenes Schlüsselfeld, zum Beispiel die Positionsnummer. Der Schlüssel des Kopfes reicht nicht.",
+      "Die Felder werden hier nicht gebraucht: Entfernen Sie sie. Ohne Felder gibt es diesen Hinweis nicht."
+    ],
+    "matters": "Es bleibt offen, was genau ein Datensatz ist. Wer damit Auswertungen baut, zählt leicht doppelt.",
+    "means": "Für diese Bewegungsdaten sind Felder erfasst, aber keines ist als Schlüsselfeld gekennzeichnet. Ein Schlüsselfeld bestimmt einen Datensatz eindeutig, wie die Rechnungsnummer eine Rechnung.",
+    "name": "Bewegungsdaten ohne Schlüsselfeld"
+  },
+  "C4V-MD-009": {
+    "fix": [
+      "Das Feld ist erfasst, aber nicht gekennzeichnet: Kennzeichnen Sie es als Schlüsselfeld.",
+      "Das Schlüsselfeld heißt anders: Gleichen Sie die Namen an, oder tragen Sie den Namen des Schlüssels beim Feld als anderen Namen ein.",
+      "Das Feld fehlt: Ergänzen Sie es als Schlüsselfeld.",
+      "Der angegebene Schlüssel stimmt nicht: Berichtigen oder entfernen Sie ihn."
+    ],
+    "matters": "Wer Daten aus zwei Systemen zusammenführt, muss wissen, welches Feld einen Datensatz bestimmt. Hier sagt das Modell zwei verschiedene Dinge oder nur die Hälfte.",
+    "means": "Bei diesen Stammdaten steht, wie ihr Schlüssel heißt, zum Beispiel „Kundennummer“. Unter den erfassten Feldern gibt es aber kein Schlüsselfeld mit diesem Namen.",
+    "name": "Schlüssel ohne passendes Schlüsselfeld"
+  },
+  "C4V-MD-010": {
+    "fix": [
+      "Beides meint dasselbe: Entfernen Sie den Eintrag aus der Liste der Attribute. Das Feld bleibt.",
+      "Beides meint Verschiedenes: Geben Sie einem von beiden einen genaueren Namen.",
+      "Das Feld wurde versehentlich angelegt: Entfernen Sie das Feld, und behalten Sie den Eintrag."
+    ],
+    "matters": "Dasselbe steht an zwei Stellen. Wird später nur eine davon geändert, weiß niemand, welche stimmt.",
+    "means": "Ein Eintrag in der einfachen Liste der Attribute heißt genauso wie ein Feld derselben Stammdaten. Das Feld beschreibt ihn schon. Groß- und Kleinschreibung, Leerzeichen und Satzzeichen zählen dabei nicht.",
+    "name": "Attribut doppelt als Feld erfasst"
+  },
+  "C4V-ORG-001": {
+    "fix": [
+      "Suchen Sie im Kreis die Abteilung, die am höchsten steht, und entfernen Sie dort die übergeordnete Abteilung, oder tragen Sie die richtige ein.",
+      "Wurden bei zwei Abteilungen oben und unten vertauscht, berichtigen Sie beide.",
+      "Ist eine Abteilung sich selbst untergeordnet, entfernen Sie diese Angabe.",
+      "Eine Änderung an einer Stelle genügt: Danach verschwindet der Fehler bei allen Abteilungen des Kreises."
+    ],
+    "matters": "Niemand kann ablesen, welche Abteilung oben steht. Die Organisation lässt sich so nicht richtig darstellen.",
+    "means": "Eine Abteilung gehört zu einer anderen, und diese gehört über eine oder mehrere Stufen wieder zur ersten. Oder eine Abteilung ist sich selbst untergeordnet. Die Meldung zeigt den Kreis.",
+    "name": "Abteilungen im Kreis zugeordnet"
+  },
+  "C4V-ORG-002": {
+    "fix": [
+      "Es fehlt: Tragen Sie es im Katalog mit `company` ein, mit ID und Namen.",
+      "Es sollte schon da sein: Prüfen Sie, ob seine Datei gelöscht oder verschoben wurde oder einen Fehler enthält.",
+      "Es sind mehrere Gesellschaften einer Gruppe: Behalten Sie ein Unternehmen, tragen Sie die anderen darin als `legalEntity` ein, und verschieben Sie auch ihre Standorte dorthin.",
+      "Ein Eintrag stammt aus einem Beispiel oder einer Kopie: Löschen Sie ihn."
+    ],
+    "matters": "Gesellschaften und Standorte stehen im Eintrag des Unternehmens. Fehlt er, fehlen auch sie, und bei mehreren ist nicht klar, wessen Architektur das ist.",
+    "means": "C4visual beschreibt genau ein Unternehmen. Es ist keines eingetragen oder mehr als eines.",
+    "name": "Nicht genau ein Unternehmen"
+  },
+  "C4V-OT-001": {
+    "fix": [
+      "Führen Sie die Verbindung über ein System der Ebene 3.",
+      "Gibt es dieses System schon dazwischen, tragen Sie es an der Schnittstelle ein, und prüfen Sie seine Ebene. Ohne Angabe gelten nur MES und WMS als Ebene 3.",
+      "Ist bei der Anlage oder dem System eine falsche Ebene eingetragen, berichtigen Sie sie.",
+      "Ist die direkte Verbindung so gewollt, bleibt die Warnung stehen."
+    ],
+    "matters": "Das Netz der Fertigung soll vom Büronetz getrennt sein. Über eine direkte Verbindung kann eine Störung oder ein Angriff leichter von der einen Seite auf die andere kommen.",
+    "means": "Eine Schnittstelle verbindet etwas aus der Fertigung, zum Beispiel eine Maschine, eine Steuerung oder ein Terminal, direkt mit einem Geschäftssystem wie dem ERP. Dazwischen steht kein System der Ebene 3, zum Beispiel ein MES.",
+    "name": "Fertigung umgeht die Zonengrenze"
+  },
+  "C4V-PR-001": {
+    "fix": [
+      "Prüfen Sie den Namen, auch Groß- und Kleinschreibung, und den Pfad. Er beginnt bei dem Ordner, in dem die Datei mit dem Prozess liegt.",
+      "Die Datei liegt am falschen Ort: Sie muss auf `.bpmn` enden und im Ordner einer Abteilung liegen.",
+      "Die Datei wurde nicht mitgeliefert oder gelöscht: Fügen Sie sie hinzu, oder zeichnen Sie das Diagramm neu.",
+      "Der Prozess braucht kein Diagramm: Entfernen Sie die Zeile mit `bpmn`. Jeder Schritt braucht dann einen Namen."
+    ],
+    "matters": "Das Diagramm fehlt. C4visual nimmt an, dass die Schritte in der Reihenfolge laufen, in der sie eingetragen sind, und kann Medienbrüche übersehen oder falsch melden.",
+    "means": "Der Prozess nennt eine Datei mit seinem Diagramm, aber C4visual findet sie nicht.",
+    "name": "Prozessdiagramm nicht gefunden"
+  },
+  "C4V-PR-002": {
+    "fix": [
+      "Das Element wurde neu gezeichnet oder das Diagramm ersetzt: Verknüpfen Sie die Angaben mit dem neuen Element.",
+      "Dem Prozess ist das falsche Diagramm zugeordnet: Ordnen Sie das richtige zu.",
+      "Das Element gibt es im Ablauf nicht mehr: Entfernen Sie die Angaben dazu.",
+      "Es fehlt im Diagramm: Zeichnen Sie es, und verknüpfen Sie die Angaben damit.",
+      "Die ID gehört zu etwas anderem, etwa zu einem Pfeil: Ein Schritt braucht eine Aufgabe, ein Ereignis, eine Verzweigung oder einen Teilprozess. Eine Lane braucht eine Lane oder einen Pool."
+    ],
+    "matters": "Die Angaben, zum Beispiel System und Daten, gehören zu nichts, was gezeichnet ist. Wer das Diagramm liest, findet sie dort nicht.",
+    "means": "Zu einem Schritt oder einer Lane dieses Prozesses sind Angaben erfasst, aber im Diagramm gibt es dazu kein passendes Element mit dieser ID. Eine Lane ist die Bahn im Diagramm, die zeigt, wer etwas tut.",
+    "name": "Schritt oder Lane nicht im Diagramm"
+  },
+  "C4V-PR-003": {
+    "fix": [
+      "Es gibt eine automatische Schnittstelle: Erfassen Sie sie, oder ergänzen Sie dort diese Daten.",
+      "Die Daten werden wirklich von Hand übertragen: Erfassen Sie das als manuelle Schnittstelle. Der Befund bleibt und nennt sie, bis es eine automatische gibt.",
+      "An einem der Schritte steht das falsche System oder stehen die falschen Daten: Berichtigen Sie den Schritt.",
+      "Der Ablauf im Diagramm stimmt nicht: Berichtigen Sie das Diagramm."
+    ],
+    "matters": "Abtippen kostet Zeit, und dabei entstehen Fehler. Danach können in beiden Systemen verschiedene Angaben stehen.",
+    "means": "In diesem Prozess entstehen Daten in einem System, und ein anderer Schritt braucht sie in einem anderen System. Das Modell kennt keine automatische Schnittstelle, die sie dorthin bringt. Also überträgt sie jemand von Hand.",
+    "name": "Medienbruch: Daten von Hand übergeben"
+  },
+  "C4V-PR-004": {
+    "fix": [
+      "Verknüpfen Sie die Aufgabe, und geben Sie System und Daten an.",
+      "Wird sie ohne System erledigt, geben Sie an, dass sie von Hand geschieht.",
+      "Gibt es die Aufgabe nicht mehr, nehmen Sie sie aus dem Diagramm."
+    ],
+    "matters": "Diese Aufgaben fehlen in den Auswertungen. Einen Medienbruch kann C4visual dort nicht finden.",
+    "means": "Im Diagramm dieses Prozesses stehen Aufgaben, zu denen noch nicht erfasst ist, in welchem System sie erledigt werden und welche Daten sie brauchen.",
+    "name": "Aufgaben im Diagramm noch nicht verknüpft"
+  },
+  "C4V-PR-005": {
+    "fix": [
+      "Das System nutzt diese Stammdaten wirklich: Lassen Sie es dort als Konsumenten eintragen. Eine Schnittstelle allein genügt nicht. Fehlt sie, meldet C4visual das danach.",
+      "Es sind Bewegungsdaten: Entstehen sie in diesem System, tragen Sie es bei den Daten als Ursprung ein. Kommen sie aus einem anderen, erfassen Sie die Schnittstelle, die sie hierher bringt.",
+      "Ein Schritt davor erzeugt die Daten: Ergänzen Sie das dort, mit seinem System, und prüfen Sie den Ablauf. Ein Schritt ohne System zählt nicht.",
+      "Am Schritt steht das falsche System oder stehen die falschen Daten: Berichtigen Sie den Schritt."
+    ],
+    "matters": "Vielleicht arbeitet jemand mit einer Kopie, von der die IT nichts weiß und die veraltet sein kann.",
+    "means": "Ein Schritt liest Daten in einem System. Das Modell sagt aber nicht, wie die Daten dorthin kommen: Das System führt sie nicht, ist nicht als Empfänger bekannt, und kein Schritt davor hat sie in einem System erzeugt.",
+    "name": "Daten im System nicht vorgesehen"
+  },
+  "C4V-PR-006": {
+    "fix": [
+      "Geben Sie dem Schritt einen kurzen Namen, der sagt, was getan wird, zum Beispiel „Bestellung anlegen“.",
+      "Es gibt ein Diagramm zu diesem Prozess: Ordnen Sie es dem Prozess zu, und verknüpfen Sie jeden Schritt mit seinem Element im Diagramm. Dann kommen die Namen von dort.",
+      "Der Schritt wird nicht gebraucht: Entfernen Sie ihn."
+    ],
+    "matters": "Wer den Prozess liest, erfährt nicht, was in diesem Schritt geschieht.",
+    "means": "Dieser Prozess hat kein Diagramm, und einer seiner Schritte hat keinen Namen. Nur mit einem Diagramm können die Namen von dort kommen.",
+    "name": "Prozessschritt ohne Namen"
+  },
+  "C4V-PR-007": {
+    "fix": [
+      "Die Datei ist leer, abgeschnitten oder beschädigt: Speichern Sie sie im Zeichenprogramm neu, oder nehmen Sie eine frühere Version.",
+      "Sie ist kein BPMN 2.0: Wählen Sie im Zeichenprogramm beim Export dieses Format.",
+      "Sie enthält etwas, das C4visual nicht lesen kann, zum Beispiel eine Element-ID mit Umlauten: Ändern Sie diese Stelle im Zeichenprogramm. Nennt ein Schritt die geänderte ID, passen Sie ihn an.",
+      "Nichts davon hilft: Zeichnen Sie das Diagramm in C4visual neu.",
+      "Der Prozess braucht kein Diagramm: Entfernen Sie es beim Prozess, und löschen Sie die Datei. Jeder Schritt braucht dann einen Namen."
+    ],
+    "matters": "Das Diagramm fehlt. C4visual nimmt an, dass die Schritte in der Reihenfolge laufen, in der sie eingetragen sind, und kann Medienbrüche übersehen oder falsch melden.",
+    "means": "Die Datei mit dem Diagramm dieses Prozesses ist da, aber C4visual kann sie nicht lesen. Den Grund nennt die Meldung.",
+    "name": "Prozessdiagramm nicht lesbar"
+  },
+  "C4V-PR-008": {
+    "fix": [
+      "Es ist das Diagramm eines erfassten Prozesses: Ordnen Sie es ihm zu. Nennt der Prozess eine andere Datei, prüfen Sie, welche die richtige ist.",
+      "Der Prozess ist noch nicht erfasst: Legen Sie ihn mit diesem Diagramm an.",
+      "Das Diagramm wurde ersetzt oder wird nicht mehr gebraucht: Löschen Sie die Datei."
+    ],
+    "matters": "Den gezeichneten Ablauf sieht niemand, und seine Lücken bleiben unbemerkt.",
+    "means": "Im Ordner einer Abteilung liegt eine Datei mit einem Prozessdiagramm, aber kein Prozess nennt sie. C4visual liest sie deshalb nicht.",
+    "name": "Diagramm ohne Prozess"
+  },
+  "C4V-PR-009": {
+    "fix": [
+      "Der Eintrag ist versehentlich doppelt: Übernehmen Sie in den ersten, was nur im zweiten steht, und entfernen Sie den zweiten.",
+      "Es sind zwei verschiedene Schritte oder Lanes: Geben Sie einem davon eine eigene ID. Hat der Prozess ein Diagramm, nehmen Sie die ID von dort."
+    ],
+    "matters": "Kommentare, Links und Befunde finden einen Schritt über seine ID. Ist sie doppelt, landen sie womöglich beim falschen.",
+    "means": "Zwei Schritte oder zwei Lanes dieses Prozesses haben dieselbe ID. Jeder Schritt und jede Lane braucht im Prozess eine eigene.",
+    "name": "ID im Prozess mehrfach vergeben"
+  },
+  "C4V-PR-010": {
+    "fix": [
+      "Ein Schritt nennt den falschen Prozess: Verknüpfen Sie ihn mit dem richtigen, oder entfernen Sie die Verknüpfung.",
+      "Der andere Prozess läuft nicht innerhalb des Schritts, sondern startet danach: Entfernen Sie die Verknüpfung, und tragen Sie ihn als Nachfolger ein.",
+      "Mehrere Abteilungen sind beteiligt: Die Meldung zeigt den Kreis. Klären Sie gemeinsam, welcher Prozess den Schritt wirklich beschreibt. Meist genügt es, eine Verknüpfung zu entfernen. Bleibt der Befund, gibt es noch einen Kreis oder einen zweiten Schritt mit derselben Verknüpfung."
+    ],
+    "matters": "Wer nachlesen will, wie der Schritt abläuft, wird im Kreis geschickt und findet die Antwort nirgends.",
+    "means": "Ein Schritt kann auf einen anderen Prozess verweisen, der ihn genau beschreibt. Hier führen diese Verweise im Kreis zurück: Der Prozess beschreibt damit einen Schritt von sich selbst, direkt oder über andere Prozesse.",
+    "name": "Prozess als Teil seiner selbst"
+  },
+  "C4V-PR-011": {
+    "fix": [
+      "Ein anderer Prozess hat ihn abgelöst: Verknüpfen Sie den Schritt mit diesem.",
+      "Der Schritt wird jetzt anders erledigt: Entfernen Sie die Verknüpfung, und beschreiben Sie den Schritt selbst mit System und Daten.",
+      "Den Schritt gibt es nicht mehr: Entfernen Sie ihn.",
+      "Der andere Prozess läuft doch noch: Stellen Sie ihn wieder her."
+    ],
+    "matters": "Für den Schritt gibt es keine gültige Beschreibung mehr. Wer danach arbeitet, folgt einem alten Ablauf.",
+    "means": "Ein Schritt verweist auf einen anderen Prozess, der ihn genau beschreibt. Dieser andere Prozess ist archiviert, wird also nicht mehr ausgeführt. Verweisen mehrere Schritte auf ihn, steht der Befund nur beim ersten.",
+    "name": "Schritt mit archiviertem Prozess"
+  },
+  "C4V-REF-001": {
+    "fix": [
+      "Prüfen Sie die Schreibweise. Oft schlägt die Meldung den richtigen Namen vor.",
+      "Gehört das Gemeinte zu einem System oder zu einer anderen Abteilung, schreiben Sie den ganzen Pfad, zum Beispiel `erp.pps`.",
+      "Ist es noch nicht erfasst, legen Sie es zuerst an. Gemeinsame Systeme und Daten legt die IT im Katalog an.",
+      "Wurde es umbenannt oder gelöscht, ändern oder entfernen Sie den Verweis."
+    ],
+    "matters": "C4visual weiß nicht, was gemeint ist. Andere Prüfungen lassen den Verweis aus, und Probleme an dieser Stelle bleiben verborgen.",
+    "means": "Ein Eintrag nennt etwas, zum Beispiel ein System, Daten oder eine Abteilung. Unter diesem Namen gibt es das hier nicht.",
+    "name": "Verweis auf etwas, das es nicht gibt"
+  },
+  "C4V-REF-002": {
+    "fix": [
+      "Sie meinen etwas anderes mit ähnlichem Namen: Tragen Sie das ein. Oft schlägt die Meldung es vor.",
+      "Der Name stimmt, aber die Angabe ist die falsche: Setzen Sie ihn dorthin, wo diese Art erlaubt ist.",
+      "Es ist zu genau oder zu grob angegeben: Nennen Sie zum Beispiel statt eines Felds die Daten, zu denen es gehört.",
+      "Das Gemeinte ist noch nicht erfasst: Legen Sie es an, und verweisen Sie darauf.",
+      "Ein Dokument im Katalog nennt etwas Lokales einer Abteilung: Übernehmen Sie das zuerst in den Katalog.",
+      "Der Verweis wird nicht gebraucht: Entfernen Sie ihn."
+    ],
+    "matters": "C4visual kann den Verweis nicht auswerten. Andere Prüfungen lassen ihn aus, und Probleme an dieser Stelle bleiben verborgen.",
+    "means": "Ein Eintrag nennt etwas, das es gibt, das aber an dieser Stelle nicht passt, zum Beispiel eine Rolle, wo ein System stehen muss. Die Meldung sagt, was hier erlaubt ist.",
+    "name": "Verweis auf die falsche Art"
+  },
+  "C4V-REF-003": {
+    "fix": [
+      "Sie meinen einen Teil des eigenen Systems: Nennen Sie diesen. Hat er dieselbe ID wie der fremde, schlägt die Meldung ihn vor.",
+      "Der eigene Teil ist noch nicht erfasst: Legen Sie ihn im Block dieses Systems an.",
+      "Die beiden Systeme tauschen wirklich Daten aus: Löschen Sie den Pfeil, und erfassen Sie eine Schnittstelle mit diesen Daten.",
+      "Es gibt die Verbindung nicht: Löschen Sie den Pfeil."
+    ],
+    "matters": "Zwei Systeme verbindet eine Schnittstelle. Nur dort steht, welche Daten übertragen werden, und nur so findet C4visual fehlende Verbindungen und Medienbrüche.",
+    "means": "Im Block eines Systems zeigen Pfeile (`->`), wie seine eigenen Teile zusammenhängen. Dieser Pfeil beginnt oder endet an einem Teil eines anderen Systems.",
+    "name": "Pfeil führt in ein anderes System"
+  },
+  "C4V-SRC-001": {
+    "fix": [
+      "Bekommt das System die Daten über eine Schnittstelle, erfassen Sie sie, oder ergänzen Sie dort diese Daten.",
+      "Nutzt das System Stammdaten, tragen Sie es als Konsument der Datengruppe ein, die die Meldung nennt, und erfassen Sie die Schnittstelle, über die es sie bekommt. Bei Bewegungsdaten wie Aufträgen hilft nur die Schnittstelle oder der richtige Ursprung.",
+      "Führt das System diese Stammdaten in Wirklichkeit selbst, berichtigen Sie das führende System.",
+      "Speichert die Tabelle etwas anderes, berichtigen Sie `holds` oder das `maps` der Spalten.",
+      "Gehört die Tabelle zu einem Data Warehouse, ergänzen Sie mit `loadsFrom`, aus welchen Tabellen sie lädt."
+    ],
+    "matters": "Es kann eine Kopie sein, die niemand mit dem führenden System abgleicht. Wer mit ihr arbeitet, nutzt vielleicht eine alte Adresse oder einen alten Preis.",
+    "means": "Eine Tabelle speichert Daten, für die ihr System nach dem Modell nicht zuständig ist. Es führt oder erzeugt sie nicht, ist nicht als Konsument eingetragen und bekommt sie über keine Schnittstelle.",
+    "name": "Gespeicherte Daten unklarer Herkunft"
+  },
+  "C4V-SRC-002": {
+    "fix": [
+      "Enthält die Tabelle diese Daten auch, ergänzen Sie sie bei `holds`. Fehlt `holds` ganz, tragen Sie es nach.",
+      "Gehören die Daten der Tabelle als Positionen zu einem Kopf, und ist das nicht erfasst, ergänzen Sie bei den Daten `partOf`.",
+      "Kommt der Wert über einen Verweis, schreiben Sie den ganzen Weg ab dem Inhalt der Tabelle, zum Beispiel bei einer Rechnungstabelle `rechnung.kunde -> branche` statt `kunde.branche`.",
+      "Speichert die Spalte ein anderes Feld, berichtigen Sie `maps`.",
+      "Enthält die Tabelle nur Werke, Gesellschaften oder Kalendertage, entfernen Sie `maps`. Dort bildet keine Spalte ein Feld ab."
+    ],
+    "matters": "Es ist nicht zu erkennen, zu welcher Zeile der Tabelle der Wert gehört. Der Weg einer Zahl bis zu ihrer Quelle wird dadurch unsicher.",
+    "means": "Die Spalte soll ein Feld speichern, das zu anderen Daten gehört als denen, die ihre Tabelle laut Modell enthält. Erlaubt sind die Daten der Tabelle selbst und bei Positionen auch die ihres Kopfs.",
+    "name": "Spalte passt nicht zum Tabelleninhalt"
+  },
+  "C4V-SRC-003": {
+    "fix": [
+      "Laden Sie die Daten aus der Tabelle des Systems, das sie führt oder erzeugt, und ändern Sie `loadsFrom`.",
+      "Ist im Modell das falsche führende System oder der falsche Ursprung eingetragen, berichtigen Sie es bei den Daten.",
+      "Ist die Tabelle, aus der geladen wird, selbst eine Zwischentabelle des Data Warehouse, ergänzen Sie bei ihr `loadsFrom`.",
+      "Laden Sie bewusst aus einer Kopie, erfassen Sie die Schnittstelle, die sie füllt. Dann bleibt nur der Hinweis.",
+      "Enthält eine der beiden Tabellen diese Daten gar nicht, berichtigen Sie, was sie enthält."
+    ],
+    "matters": "Die Berichte zeigen dann vielleicht einen anderen Stand als das führende System. Fehlt etwas in der Kopie, fehlt es auch in den Zahlen.",
+    "means": "Eine Tabelle im Data Warehouse lädt Daten aus einem System, das sie weder führt noch erzeugt. Bekommt dieses System die Daten über eine Schnittstelle, ist es eine Kopie, und der Befund ist nur ein Hinweis.",
+    "name": "Nicht aus dem führenden System geladen"
+  },
+  "C4V-SRC-004": {
+    "fix": [
+      "Hat die Tabelle eine Spalte mit dem Schlüssel, erfassen Sie sie, und ordnen Sie sie mit `maps` dem Schlüsselfeld zu. Besteht der Schlüssel aus mehreren Feldern, braucht jedes seine Spalte.",
+      "Ist die Spalte schon erfasst, hat aber `references`, zählt sie hier nicht. Enthält sie die Nummer selbst, entfernen Sie `references`.",
+      "Lädt die Dimensionstabelle nicht aus dieser Tabelle, entfernen Sie sie bei `loadsFrom`.",
+      "Ist bei den Stammdaten das falsche Feld als Schlüssel gekennzeichnet, berichtigen Sie es dort.",
+      "Liefert die Tabelle nur Bezeichnungen, zum Beispiel die Namen der Kundengruppen, bleibt die Warnung stehen, obwohl alles stimmt."
+    ],
+    "matters": "Ohne den Schlüssel lassen sich die Zeilen nicht zusammenführen. Derselbe Kunde kann doppelt ankommen oder fehlen.",
+    "means": "Eine Dimensionstabelle, also eine Tabelle mit Stammdaten im Data Warehouse, wird aus mehreren Tabellen gefüllt. Bei einer davon ist keine Spalte mit dem Schlüssel dieser Stammdaten erfasst, zum Beispiel mit der Kundennummer.",
+    "name": "Ladequelle ohne gemeinsamen Schlüssel"
+  },
+  "C4V-SRC-005": {
+    "fix": [
+      "Erfassen Sie die Schnittstelle vom liefernden zum ladenden System, mit diesen Daten.",
+      "Gibt es sie schon, ergänzen Sie dort die Daten, und prüfen Sie ihre Richtung.",
+      "Lädt die Tabelle in Wirklichkeit nicht von dort, berichtigen Sie, woraus sie lädt.",
+      "Enthält eine der beiden Tabellen diese Daten gar nicht, berichtigen Sie, was sie enthält."
+    ],
+    "matters": "Wer das liefernde System ändert, sieht nicht, dass jemand die Daten dort holt. Auch wie oft geladen wird, ist nicht bekannt.",
+    "means": "Eine Tabelle, meist im Data Warehouse, holt Daten aus der Tabelle eines anderen Systems. Das Modell kennt zwischen den beiden Systemen keine Schnittstelle, die diese Daten überträgt.",
+    "name": "Tabelle lädt ohne Schnittstelle"
+  },
+  "C4V-SRC-006": {
+    "fix": [
+      "Suchen Sie im Kreis die Beziehung, die es nicht gibt oder die verkehrt herum eingetragen ist, und berichtigen Sie dort `loadsFrom`. Eine Tabelle nennt, woraus sie lädt, nicht wohin.",
+      "Laden die Tabellen wirklich gegenseitig, hilft nur eine Änderung im Data Warehouse: Legen Sie die gemeinsamen Daten in einer eigenen Tabelle ab, aus der beide laden und die selbst aus keiner der beiden lädt."
+    ],
+    "matters": "Keine Tabelle in diesem Kreis kann als erste gefüllt werden. Woher ihre Zahlen kommen, lässt sich nicht bis zu einer Quelle verfolgen.",
+    "means": "Eine Tabelle lädt aus einer anderen, und diese lädt, direkt oder über weitere Tabellen, wieder aus der ersten. Die Meldung zeigt den Kreis. Dass eine Tabelle ihren eigenen Stand fortschreibt, also aus sich selbst lädt, ist erlaubt.",
+    "name": "Tabellen laden im Kreis"
+  },
+  "C4V-SRC-007": {
+    "fix": [
+      "Gibt es die Spalte in der Tabelle, erfassen Sie sie, und ordnen Sie sie mit `maps` dem Schlüsselfeld zu. Bei Positionen gehört auch der Schlüssel des Kopfs dazu.",
+      "Ist die Tabelle absichtlich verdichtet, kann der Hinweis stehen bleiben.",
+      "Enthält die Tabelle andere Daten als angegeben, berichtigen Sie `holds`.",
+      "Ist bei den Daten ein Feld zu Unrecht als Schlüssel gekennzeichnet, berichtigen Sie es dort."
+    ],
+    "matters": "Was zusammengefasst ist, lässt sich nicht mehr trennen. Kennzahlen aus dieser Tabelle können Sie nicht bis zum einzelnen Datensatz aufgliedern.",
+    "means": "Eine Faktentabelle, also eine Tabelle mit Bewegungsdaten im Data Warehouse, hat nicht für jedes Schlüsselfeld dieser Daten eine Spalte. Nach dem Modell steht eine Zeile deshalb für mehrere Datensätze, zum Beispiel für alle Positionen einer Rechnung.",
+    "name": "Faktentabelle gröber als ihre Daten"
+  },
+  "C4V-SRC-008": {
+    "fix": [
+      "Ist dieselbe Tabelle oder Spalte zweimal erfasst, führen Sie die Angaben zusammen, und entfernen Sie einen Eintrag. Passen Sie Verweise auf ihn an.",
+      "Ist ein Name falsch abgeschrieben, übernehmen Sie ihn genau so, wie ihn die Datenbank zeigt.",
+      "Liegt die Tabelle in einem anderen Schema, verschieben Sie sie dorthin.",
+      "Unterscheidet eine PostgreSQL-Datenbank die Namen wirklich nur durch Groß- und Kleinschreibung, ergänzen Sie beim Schema `dialect postgres`."
+    ],
+    "matters": "Eine Datenbank lässt das in der Regel nicht zu, ein Eintrag ist also falsch. Wer nach der Tabelle oder Spalte sucht, weiß nicht, welcher Eintrag stimmt.",
+    "means": "In einem Schema, also einem benannten Bereich der Datenbank, haben zwei Tabellen denselben Namen, oder zwei Spalten einer Tabelle haben denselben Namen. Groß- und Kleinschreibung zählt dabei nicht, außer bei PostgreSQL.",
+    "name": "Doppelter Tabellen- oder Spaltenname"
+  },
+  "C4V-SRC-009": {
+    "fix": [
+      "Erfassen Sie die Spalte, und ordnen Sie sie mit `maps` dem Feld zu.",
+      "Gibt es die Spalte im Modell schon, fehlt ihr `maps`, oder es nennt ein anderes Feld. Eine Spalte mit `references` zählt nicht: C4visual liest sie als Schlüssel, nicht als Wert. Enthält sie den Wert selbst, zum Beispiel die Kundennummer, entfernen Sie `references`.",
+      "Steht das Feld in einem anderen System, berichtigen Sie bei den Daten das führende System oder den Ursprung.",
+      "Nutzt die Kennzahl das falsche Feld, berichtigen Sie die Kennzahl."
+    ],
+    "matters": "Die Zahl lässt sich nicht lückenlos bis zu ihrer Quelle verfolgen. Wer die Tabelle ändert, sieht nicht, dass eine Kennzahl davon abhängt.",
+    "means": "Eine Kennzahl nutzt ein Feld, zum Beispiel für ihren Wert, ihr Datum oder einen Filter. Das System, das diese Daten führt oder erzeugt, hat dafür schon eine Tabelle im Modell, aber keine Spalte für dieses Feld.",
+    "name": "Feld einer Kennzahl ohne Quellspalte"
+  },
+  "C4V-SRC-010": {
+    "fix": [
+      "Gibt es die Spalte in der Tabelle, erfassen Sie sie, und nennen Sie mit `maps` den Verweis, für den sie steht.",
+      "Enthält die Spalte einen Schlüssel, den das Data Warehouse selbst vergibt, ergänzen Sie außerdem `references` auf die Schlüsselspalte der anderen Tabelle.",
+      "Braucht niemand diese Auswertung, kann der Hinweis stehen bleiben.",
+      "Ist der Verweis in den Bewegungsdaten falsch, berichtigen Sie ihn dort."
+    ],
+    "matters": "Aus dieser Tabelle können Sie die Kennzahlen nicht danach aufgliedern, zum Beispiel den Umsatz nicht nach Kunden.",
+    "means": "Bewegungsdaten verweisen auf etwas, nach dem man sie auswerten kann, zum Beispiel auf den Kunden, das Material oder das Werk. Das nennt man eine Dimension. Ihre Faktentabelle im Data Warehouse hat dafür aber keine Spalte.",
+    "name": "Dimension lässt sich nicht verknüpfen"
+  },
+  "C4V-SRC-011": {
+    "fix": [
+      "Gibt es die Spalte in der Tabelle, erfassen Sie sie, und ordnen Sie sie mit `maps` dem Datumsfeld zu.",
+      "Hat die Tabelle nur einen Schlüssel auf die Kalendertabelle, also eine Spalte mit `references`, reicht das nicht. Ergänzen Sie daneben eine Spalte mit dem Datum.",
+      "Gilt für die Kennzahl ein anderes Datum, das die Tabelle schon enthält, nennen Sie dieses bei der Kennzahl mit `time`.",
+      "Enthält die Tabelle andere Daten als angegeben, berichtigen Sie `holds`."
+    ],
+    "matters": "Ohne Datum lässt sich die Kennzahl aus dieser Tabelle nicht je Monat oder Jahr zeigen. Hat die Tabelle nur einen Schlüssel auf die Kalendertabelle, geht es allein über diese, und im dbt-Export fehlt die Kennzahl.",
+    "means": "Eine Kennzahl wird nach einem bestimmten Datum ausgewertet, zum Beispiel dem Rechnungsdatum. Die Faktentabelle, also die Tabelle mit ihren Bewegungsdaten im Data Warehouse, hat dafür keine Spalte mit dem Datum selbst.",
+    "name": "Faktentabelle ohne Datum der Kennzahl"
+  },
+  "C4V-SRC-012": {
+    "fix": [
+      "Erfassen Sie die Spalte mit dem fachlichen Schlüssel, und ordnen Sie sie mit `maps` dem Schlüsselfeld der Stammdaten zu.",
+      "Ist bei den Stammdaten kein Feld als Schlüssel gekennzeichnet, ergänzen Sie dort `key`. Ohne diese Angabe bleibt der Hinweis stehen.",
+      "Enthält die Tabelle Werke oder Gesellschaften, braucht sie genau eine Spalte mit deren Code: mit `key`, aber ohne `maps` und ohne `surrogate`.",
+      "Vergibt das Data Warehouse die Nummer gar nicht selbst, entfernen Sie `surrogate`."
+    ],
+    "matters": "Die Zeilen lassen sich keinem Datensatz im Quellsystem zuordnen. Ob ein Kunde fehlt oder doppelt ist, kann niemand prüfen.",
+    "means": "Eine Dimensionstabelle, also eine Tabelle mit Stammdaten, Werken oder Gesellschaften im Data Warehouse, hat einen Surrogatschlüssel: eine Nummer, die das Data Warehouse selbst vergibt. Es fehlt eine Spalte mit dem Schlüssel aus dem Geschäft, zum Beispiel der Kundennummer.",
+    "name": "Dimension ohne fachlichen Schlüssel"
+  },
+  "C4V-SRC-013": {
+    "fix": [
+      "Speichert eine der Spalten etwas anderes, berichtigen Sie ihr `maps`.",
+      "Steht das Feld in zwei Rollen in der Tabelle, zum Beispiel die Branche des Kunden und die des Lieferanten, schreiben Sie bei beiden den ganzen Weg über den Verweis.",
+      "Ist eine Spalte ein Schlüssel auf eine andere Tabelle, ergänzen Sie dort `references`. Dann darf sie neben der Spalte mit dem Wert stehen.",
+      "Enthalten beide wirklich dasselbe, lassen Sie `maps` nur bei der gültigen Spalte."
+    ],
+    "matters": "Es ist nicht zu erkennen, welche Spalte den gültigen Wert enthält. Zwei Berichte können verschiedene Spalten nehmen und verschiedene Zahlen zeigen.",
+    "means": "Zwei Spalten einer Tabelle sind demselben Feld zugeordnet. C4visual meldet die spätere der beiden.",
+    "name": "Zwei Spalten für dasselbe Feld"
+  },
+  "C4V-SRC-014": {
+    "fix": [
+      "Verschieben Sie alle Tabellen in den ersten Eintrag, und entfernen Sie den zweiten. Passen Sie Verweise auf die verschobenen Tabellen an.",
+      "Sind es zwei verschiedene Datenbanken, nennen Sie sie mit `database`.",
+      "Gehört einer der Einträge zu einem anderen System oder heißt das Schema dort anders, berichtigen Sie ihn."
+    ],
+    "matters": "Die Tabellen verteilen sich auf zwei Stellen. Wer an der einen nachsieht, hält eine Tabelle für nicht erfasst, die an der anderen steht.",
+    "means": "Zwei Einträge beschreiben dasselbe Schema, also denselben Bereich einer Datenbank: System, Datenbank und Name sind gleich. Fehlt die Datenbank bei beiden, gilt sie auch als gleich.",
+    "name": "Schema doppelt beschrieben"
+  },
+  "C4V-SRC-015": {
+    "fix": [
+      "Ersetzen Sie den Pfad bei `maps` durch den aus der Meldung.",
+      "Meint die kurze Form nicht das Feld, das die Spalte speichert, war schon der alte Pfad falsch. Nennen Sie dann das richtige Feld."
+    ],
+    "matters": "Am Ergebnis ändert sich nichts, denn C4visual versteht beide gleich. Wer die Dateien liest oder durchsucht, hält zwei Schreibweisen aber leicht für zwei verschiedene Felder.",
+    "means": "Bei einer Spalte steht mit `maps` das richtige Feld, aber auf einem Umweg geschrieben. Die Meldung nennt die kurze Schreibweise mit derselben Bedeutung.",
+    "name": "Feldpfad nicht in der kurzen Form"
+  },
+  "C4V-SRC-016": {
+    "fix": [
+      "Speichert eine der genannten Spalten etwas anderes, berichtigen Sie ihr `maps`.",
+      "Ist nur eine der Quelltabellen die eigentliche Tabelle für diese Daten, nennen Sie die Daten nur bei ihr mit `holds`.",
+      "Lädt die Tabelle aus einer der Quellen gar nicht, entfernen Sie diese bei `loadsFrom`.",
+      "Ist bei den Daten das falsche führende System oder der falsche Ursprung eingetragen, berichtigen Sie es. Fehlt die Tabelle dieses Systems bei `loadsFrom`, obwohl daraus geladen wird, ergänzen Sie sie.",
+      "Führt das Data Warehouse die Werte wirklich aus mehreren Quellen zusammen, bleibt die Warnung stehen."
+    ],
+    "matters": "Auf die Frage, woher die Zahl kommt, gibt es keine eindeutige Antwort. Weichen die Quellen voneinander ab, weiß niemand, welche im Bericht steht.",
+    "means": "Der Wert einer Spalte im Data Warehouse kann aus mehreren Spalten kommen, die die Meldung nennt. C4visual zieht das führende oder das erzeugende System vor und danach die Tabelle, die diese Daten laut `holds` enthält. Hier entscheidet das nicht.",
+    "name": "Herkunft einer Spalte nicht eindeutig"
+  },
+  "C4V-SRC-017": {
+    "fix": [
+      "`dbt`, `kind date` oder `history`: Oft fehlt der Tabelle `loadsFrom` oder `holds`, und C4visual kennt sie deshalb nicht als Tabelle des Data Warehouse oder als Dimensionstabelle. Ergänzen Sie es. Bei einer Kalendertabelle, die selbst nichts lädt, fehlt `loadsFrom` meist bei den anderen Tabellen des Data Warehouse.",
+      "`surrogate` zusammen mit `maps`: Vergibt das Data Warehouse den Schlüssel selbst, entfernen Sie `maps`. Kommt er aus dem Quellsystem, entfernen Sie `surrogate`.",
+      "`landing`: Die Angabe gehört an das Schema des Quellsystems. An einem Schema, dessen Tabellen aus anderen laden, entfernen Sie sie.",
+      "Wird die Angabe nicht gebraucht, entfernen Sie sie."
+    ],
+    "matters": "Wer die Angabe liest, verlässt sich auf etwas, das nicht gilt. Oft zeigt sie, dass eine andere Angabe fehlt.",
+    "means": "Bei einer Tabelle, einer Spalte oder einem Schema steht eine Angabe, die dort nichts bewirkt. Welche Rolle eine Tabelle hat, leitet C4visual daraus ab, was sie enthält und woraus sie lädt. Die Meldung nennt die Angabe und die Rolle.",
+    "name": "Angabe an dieser Stelle ohne Bedeutung"
+  },
+  "C4V-SRC-018": {
+    "fix": [
+      "Übernehmen Sie den Namen genau so, wie er im dbt-Projekt steht. Er beginnt mit einem Buchstaben oder Unterstrich und enthält nur Buchstaben ohne Umlaute, Ziffern und Unterstriche.",
+      "Steht er bei zwei Tabellen, berichtigen Sie ihn bei der falschen.",
+      "Wird die Tabelle gar nicht mit dbt gebaut, entfernen Sie die Angabe."
+    ],
+    "matters": "Die Datei, die C4visual für dbt schreibt, ordnet die Angaben über diesen Namen zu. Stimmt er nicht, fehlen sie dort oder landen bei der falschen Tabelle.",
+    "means": "dbt ist ein Werkzeug, mit dem Tabellen eines Data Warehouse gebaut werden. Der Name, den diese Tabelle dort hat, ist so nicht erlaubt, oder eine andere Tabelle desselben Systems hat ihn schon.",
+    "name": "Ungültiger oder doppelter dbt-Name"
+  },
+  "C4V-SRC-019": {
+    "fix": [
+      "Nennen Sie bei `references` die Schlüsselspalte der Zieltabelle, nicht eine andere Spalte.",
+      "Ist die Spalte dort der Schlüssel, aber nicht so gekennzeichnet, ergänzen Sie `key`.",
+      "Liegt die Zieltabelle in einem anderen System, ist `references` nur erlaubt, wenn sie direkt oder über andere aus dieser Tabelle lädt. Ist das so, ergänzen Sie dort `loadsFrom`. Sonst entfernen Sie `references`.",
+      "Zeigt die Spalte auf die eigene Tabelle, muss ihr `maps` ein Feld nennen, das auf dieselben Stammdaten verweist, zum Beispiel den übergeordneten Kunden."
+    ],
+    "matters": "Wer die Tabellen darüber verbindet, bekommt womöglich falsche oder doppelte Zeilen. Summen im Bericht können dann falsch sein.",
+    "means": "Ein Fremdschlüssel ist eine Spalte, die auf eine Zeile einer anderen Tabelle zeigt. Diese hier zeigt auf eine Spalte, die nicht als Schlüssel gekennzeichnet ist, oder auf eine Tabelle, die nicht als Ziel infrage kommt.",
+    "name": "Fremdschlüssel mit falschem Ziel"
+  },
+  "C4V-SRC-020": {
+    "fix": [
+      "Ergänzen Sie beim Schema `dialect`, zum Beispiel `dialect tsql` für Microsoft SQL Server oder `dialect postgres` für PostgreSQL.",
+      "Oder erfassen Sie die Datenbank als Container des Systems mit ihrer Technologie, zum Beispiel „Microsoft SQL Server“, und nennen Sie beim Schema diesen Container statt des Systems.",
+      "Kennt C4visual den Dialekt Ihrer Datenbank nicht, oder braucht niemand SQL, kann der Hinweis stehen bleiben."
+    ],
+    "matters": "KI-Assistenten und das KI-Kontextpaket bekommen von C4visual dann nur, welche Spalten zusammengehören, aber kein fertiges SQL. Wer eine Abfrage braucht, muss sie selbst schreiben.",
+    "means": "Datenbanken sprechen SQL, die Abfragesprache für Tabellen, in verschiedenen Dialekten. Für dieses Schema weiß C4visual nicht, welcher gilt.",
+    "name": "Schema ohne SQL-Dialekt"
+  },
+  "C4V-SYN-001": {
+    "fix": [
+      "Beginnen Sie mit dem ersten Fehler der Datei. Die folgenden verschwinden oft mit ihm.",
+      "Lesen Sie in der Meldung, was hier erwartet wird, und sehen Sie auch in die Zeile davor.",
+      "Ist die Angabe richtig geschrieben, gehört sie in einen anderen Block."
+    ],
+    "matters": "Was dort steht, kann in den Ansichten fehlen, und oft folgen daraus weitere Fehler.",
+    "means": "An dieser Stelle kann C4visual die Datei nicht lesen. Entweder fehlt etwas, zum Beispiel eine Klammer oder ein Anführungszeichen, oder eine Angabe steht, wo sie nicht hingehört.",
+    "name": "Text unvollständig oder an falscher Stelle"
+  },
+  "C4V-SYN-002": {
+    "fix": [
+      "Entscheiden Sie, welche der beiden stimmt, und löschen Sie die andere.",
+      "Brauchen Sie beide Beschreibungen, fassen Sie sie in einer zusammen.",
+      "Nutzt ein Prozessschritt wirklich zwei Systeme, teilen Sie ihn in zwei Schritte auf, bei einem Diagramm auch dort.",
+      "Gehört die Angabe zu einem anderen Element, verschieben Sie sie in dessen Block."
+    ],
+    "matters": "Wer die zweite Angabe liest oder ändert, glaubt, dass sie gilt. In den Ansichten steht aber die erste.",
+    "means": "Diese Angabe darf in einem Block nur einmal stehen, zum Beispiel `owner` oder `description`. Hier steht sie noch einmal. Die erste gilt, diese nicht.",
+    "name": "Angabe doppelt im selben Block"
+  },
+  "C4V-SYN-003": {
+    "fix": [
+      "Umlaute in einer ID: Schreiben Sie `ae`, `oe`, `ue` und `ss`. Meist schlägt die Meldung die ID vor.",
+      "Bindestrich in einer ID: Nehmen Sie einen Unterstrich, zum Beispiel `it_betrieb`.",
+      "Es ist ein Text, zum Beispiel ein Name: Setzen Sie ihn in gerade Anführungszeichen.",
+      "Aus einem Textprogramm kopiert: Ersetzen Sie typografische Anführungszeichen durch gerade (`\"`).",
+      "Ein Semikolon am Ende einer Zeile oder ein Zeichen, das niemand braucht: Löschen Sie es."
+    ],
+    "matters": "Der Eintrag an dieser Stelle kann in den Ansichten fehlen, und Verweise auf ihn führen dann ins Leere.",
+    "means": "Außerhalb von Anführungszeichen steht ein Zeichen, das die Sprache dort nicht kennt, zum Beispiel ein Umlaut, ein Bindestrich in einer ID oder ein Semikolon. In Texten in Anführungszeichen sind alle diese Zeichen erlaubt.",
+    "name": "Unerlaubtes Zeichen"
+  },
+  "C4V-SYN-004": {
+    "fix": [
+      "Sie legen etwas an: Wählen Sie eine andere ID. Die Meldung schlägt eine vor. Der Anzeigename in Anführungszeichen darf bleiben.",
+      "Es ist ein Verweis: Schreiben Sie die ID des Elements, das Sie meinen.",
+      "Es ist der Name einer Eigenschaft in `properties`: Setzen Sie ihn in Anführungszeichen, zum Beispiel `\"owner\"`.",
+      "Vor dem Wort fehlt etwas: Ergänzen Sie die ID, und beginnen Sie mit dem Wort eine neue Zeile."
+    ],
+    "matters": "C4visual kann den Eintrag nicht lesen. Er kann in den Ansichten fehlen, und oft folgen daraus weitere Fehler.",
+    "means": "Hier muss eine ID stehen. Das Wort an dieser Stelle hat in der Sprache aber eine feste Bedeutung, wie `system` oder `owner`, und kann deshalb keine ID sein.",
+    "name": "Reserviertes Wort als ID"
+  },
+  "C4V-SYN-005": {
+    "fix": [
+      "Der Baum der Fähigkeiten ist zu tief: Verwenden Sie weniger Ebenen. Drei bis fünf genügen meist.",
+      "Weiter oben fehlen schließende Klammern, sodass jeder neue Block im vorigen steht: Ergänzen Sie sie.",
+      "Ein Programm hat die Datei erzeugt: Prüfen Sie, ob die vielen Ebenen beabsichtigt sind."
+    ],
+    "matters": "Alles, was danach in der Datei steht, fehlt in den Ansichten, auch wenn es richtig geschrieben ist.",
+    "means": "In dieser Datei stehen mehr als 32 Blöcke in geschweiften Klammern ineinander. C4visual liest die Datei nur bis zu dieser Stelle.",
+    "name": "Zu viele Ebenen ineinander"
+  },
+  "C4V-SYN-006": {
+    "fix": [
+      "Sehen Sie nach, was zuletzt geändert wurde, und nehmen Sie es zurück, zum Beispiel einen sehr langen eingefügten Text.",
+      "Teilen Sie die Datei in mehrere kleinere auf. So finden Sie auch die Stelle, an der es liegt.",
+      "Hat ein Programm die Datei erzeugt oder ist sie beschädigt, erzeugen Sie sie neu, oder holen Sie eine frühere Version zurück.",
+      "Niemand braucht die Datei: Löschen Sie sie."
+    ],
+    "matters": "Alles aus dieser Datei fehlt in den Ansichten, und Verweise darauf aus anderen Dateien führen ins Leere.",
+    "means": "Beim Lesen dieser Datei ist C4visual an eine technische Grenze gestoßen. Bei gewöhnlichen Dateien kommt das nicht vor. Die ganze Datei zählt als leer.",
+    "name": "Datei nicht lesbar"
+  },
+  "C4V-SYN-007": {
+    "fix": [
+      "Entfernen Sie Klammern, die nichts ändern. Punkt vor Strich gilt auch ohne sie.",
+      "Fehlen schließende Klammern, ergänzen Sie sie.",
+      "Ist die Rechnung wirklich so verschachtelt, erfassen Sie Teile davon als eigene Kennzahlen, und verwenden Sie diese in der Formel."
+    ],
+    "matters": "Die Formel ist unvollständig, und alles, was danach in der Datei steht, fehlt in den Ansichten.",
+    "means": "In der Formel einer Kennzahl stehen mehr als 32 runde Klammern ineinander. C4visual liest die Datei nur bis zu dieser Klammer.",
+    "name": "Zu viele Klammern in einer Formel"
+  },
+  "C4V-SYS-001": {
+    "fix": [
+      "Tragen Sie die Abteilung ein, die das System verantwortet. Oft ist das die IT oder die Abteilung, die es am meisten nutzt.",
+      "Ist die Abteilung noch nicht erfasst, legen Sie sie zuerst an.",
+      "Gehört das System einem anderen Unternehmen, zum Beispiel das Portal eines Kunden oder Spediteurs, kennzeichnen Sie es als extern. Dann ist keine Abteilung nötig. Ein gemietetes Cloud-System ist nicht extern: Es braucht eine Abteilung.",
+      "Gibt es das System nicht mehr, entfernen Sie den Eintrag und alles, was ihn noch nennt, zum Beispiel Schnittstellen."
+    ],
+    "matters": "Bei einer Störung, einer Änderung oder einer Vertragsfrage ist nicht klar, wer entscheidet.",
+    "means": "Für dieses System ist keine Abteilung eingetragen, die es verantwortet. Angaben wie „Fachlich verantwortlich“ oder „IT-verantwortlich“ in den Eigenschaften ersetzen sie nicht.",
+    "name": "System ohne verantwortliche Abteilung"
+  },
+  "C4V-SYS-002": {
+    "fix": [
+      "Eine Abteilung oder Rolle nutzt es: Tragen Sie das System dort ein.",
+      "Es wird in einem Prozess gebraucht: Geben Sie es bei den Schritten an.",
+      "Es arbeitet nur im Hintergrund, zum Beispiel zwischen zwei anderen Systemen: Der Hinweis bleibt stehen, der Eintrag ist richtig.",
+      "Niemand nutzt es mehr: Klären Sie mit der IT, ob es abgeschaltet werden kann, und entfernen Sie danach den Eintrag und alles, was ihn noch nennt, zum Beispiel Schnittstellen."
+    ],
+    "matters": "Vielleicht zahlt das Unternehmen für ein System, das niemand braucht. Oder es wird gebraucht, und bei einer Umstellung fragt niemand die Betroffenen.",
+    "means": "Keine Abteilung, keine Rolle, kein externer Akteur und kein Prozessschritt nennt dieses System oder einen seiner Teile. Schnittstellen, Berichte und Daten, für die es führend ist, zählen hier nicht als Nutzung.",
+    "name": "System ohne eingetragene Nutzung"
+  },
+  "C4V-VAL-001": {
+    "fix": [
+      "Der Wert ist falsch geschrieben: Übernehmen Sie einen aus der Meldung, genau so geschrieben.",
+      "Es ist ein Dokument am falschen Ort: Eine Systemanleitung gehört in den Katalog, eine Arbeitsanweisung oder ein Testfall in den Block der Abteilung. Verschieben Sie das Dokument.",
+      "Es geht um eine Ebene: Erlaubt sind nur die Zahlen von 0 bis 4.",
+      "Etwas läuft zu festen Zeiten: Schreiben Sie `schedule` und dahinter die Zeit in Anführungszeichen, zum Beispiel `schedule \"täglich 6 Uhr\"`.",
+      "Kein Wert passt: Lassen Sie die Angabe weg, und schreiben Sie es in die Beschreibung. Nur die Art eines Dokuments ist Pflicht."
+    ],
+    "matters": "C4visual rechnet dann ohne die Angabe oder mit einem Standardwert. Mit einer falschen Ebene kann zum Beispiel eine riskante Verbindung zur Fertigung verborgen bleiben.",
+    "means": "Für diese Angabe gibt es eine feste Liste von Werten, und dieser steht nicht darin. Die Meldung nennt die erlaubten. C4visual lässt die Angabe weg.",
+    "name": "Wert nicht erlaubt"
+  },
+  "C4V-VAL-002": {
+    "fix": [
+      "Es ist ein Tippfehler: Übernehmen Sie die Kategorie, die die Meldung vorschlägt.",
+      "Es ist Ihre eigene Kategorie: Lassen Sie sie stehen. Der Hinweis bleibt, solange der Name einer bekannten Kategorie so ähnlich ist.",
+      "Die Kategorie sagt nichts aus: Entfernen Sie sie."
+    ],
+    "matters": "Mit einem Tippfehler bekommt ein System das falsche Symbol und vielleicht die falsche Ebene. Dann steht zum Beispiel ein System der Fertigung bei den Bürosystemen. Steht der Tippfehler im Zielbild eines Wertstroms, passt kein System dazu.",
+    "means": "Diese Systemkategorie kennt C4visual nicht, aber sie ist einer bekannten sehr ähnlich. Wahrscheinlich ist es ein Tippfehler. Eigene Kategorien sind erlaubt.",
+    "name": "Systemkategorie vielleicht vertippt"
+  },
+  "C4V-VAL-003": {
+    "fix": [
+      "Der Wert ist anders geschrieben als in der Skala: Übernehmen Sie die Schreibweise aus der Meldung. Groß- und Kleinschreibung und Leerzeichen zählen.",
+      "Ein anderer Wert der Skala trifft es auch: Verwenden Sie diesen.",
+      "Der Wert gehört in die Skala: Die IT ergänzt ihn dort an der richtigen Stelle.",
+      "Die Eigenschaft passt hier nicht: Entfernen Sie sie."
+    ],
+    "matters": "Ansichten, die nach dieser Eigenschaft einfärben, können den Wert nicht einordnen. Etwas Wichtiges fällt dort dann nicht auf.",
+    "means": "Für diese Eigenschaft hat Ihr Unternehmen im Katalog eine Werteskala festgelegt, vom niedrigsten zum höchsten Wert. Der Wert hier gehört nicht dazu. Er bleibt stehen, hat aber keinen Platz in der Reihenfolge.",
+    "name": "Wert fehlt in der Werteskala"
+  },
+  "C4V-VAL-004": {
+    "fix": [
+      "Ergänzen Sie in der ersten Skala, was ihr fehlt, und löschen Sie dann die zweite, also die hier gemeldete.",
+      "Soll diese hier gelten, löschen Sie die andere.",
+      "Ist diese Skala für eine andere Eigenschaft gedacht, berichtigen Sie den Namen der Eigenschaft."
+    ],
+    "matters": "Wer diese zweite Skala ändert, bewirkt damit nichts. Werte, die nur hier stehen, gelten als unbekannt.",
+    "means": "Für dieselbe Eigenschaft gibt es im Katalog mehr als eine Werteskala. Nur die erste gilt. Welche Datei sie enthält, steht in der Meldung.",
+    "name": "Werteskala doppelt festgelegt"
+  },
+  "C4V-VAL-005": {
+    "fix": [
+      "Datum: Schreiben Sie Jahr, Monat und Tag, zum Beispiel `2027-12-31`. Den Tag muss es im Kalender geben.",
+      "Ganze Zahl, zum Beispiel Monate oder Nutzer: Schreiben Sie nur Ziffern, ohne Einheit.",
+      "Betrag: Schreiben Sie ihn ohne Währung und ohne Tausenderpunkt, Nachkommastellen nach einem Punkt, zum Beispiel `1250.50`.",
+      "Der Wert ist nicht bekannt: Entfernen Sie die Eigenschaft, statt „unbekannt“ einzutragen."
+    ],
+    "matters": "C4visual zeigt den Wert nur als Text und kann nicht damit rechnen. Ein Hinweis auf ein nahes Vertragsende oder auf beendeten Support bleibt dann aus.",
+    "means": "Diese Eigenschaft erwartet ein Datum oder eine Zahl in einer festen Schreibweise, zum Beispiel das Vertragsende oder die Kosten pro Jahr. Der Wert hier hat eine andere Form.",
+    "name": "Datum oder Zahl falsch geschrieben"
+  },
+  "C4V-VAL-006": {
+    "fix": [
+      "Übernehmen Sie einen Wert aus der Meldung, genau so geschrieben. Die Ansichten zeigen ihn in der Sprache des Lesers.",
+      "Ihr Unternehmen möchte eigene Werte verwenden: Die IT legt dafür im Katalog eine Werteskala fest. Danach gelten nur noch deren Werte. Ihre Bedeutung kennt C4visual aber nicht: Beim Lebenszyklus zählt nur `end_of_life` als abgekündigt.",
+      "Die Angabe ist nicht bekannt oder passt hier nicht: Entfernen Sie die Eigenschaft."
+    ],
+    "matters": "C4visual versteht den Wert nicht. Ein System, das abgekündigt ist, erkennt es dann zum Beispiel nicht als abgekündigt.",
+    "means": "Für diese Eigenschaft, zum Beispiel Lebenszyklus oder Kritikalität, kennt C4visual bestimmte Werte. Dieser gehört nicht dazu. Er bleibt als Text stehen.",
+    "name": "Unbekannter Wert einer Eigenschaft"
+  },
+  "C4V-VAL-007": {
+    "fix": [
+      "Ein anderes System hat es schon abgelöst: Tragen Sie das neue bei den Schritten ein.",
+      "Es gibt noch keinen Ersatz: Planen Sie ihn mit den betroffenen Abteilungen. Der Hinweis bleibt, bis die Schritte umgestellt sind.",
+      "Das System läuft erst noch aus oder ist weiter in Betrieb: Berichtigen Sie den Lebenszyklus.",
+      "Den Prozess gibt es nicht mehr: Löschen Sie ihn. Ein archivierter Prozess zählt hier weiter mit."
+    ],
+    "matters": "Wird das System abgeschaltet, können diese Schritte nicht mehr so erledigt werden wie bisher.",
+    "means": "Dieses System ist als abgekündigt eingetragen. Trotzdem steht es oder eines seiner Teile noch bei mindestens einem Prozessschritt.",
+    "name": "Abgekündigtes System noch in Prozessen"
+  },
+  "C4V-VAL-008": {
+    "fix": [
+      "Der Support wurde verlängert oder das System auf eine neue Version gebracht: Tragen Sie das neue Datum ein.",
+      "Der Support ist wirklich vorbei: Planen Sie mit der IT ein Update, eine Verlängerung oder einen Ersatz. Bis dahin bleibt der Hinweis stehen.",
+      "Die Schritte nutzen inzwischen ein anderes System: Berichtigen Sie sie. Auch die Schritte archivierter Prozesse zählen mit.",
+      "Das Datum ist falsch: Berichtigen oder entfernen Sie es."
+    ],
+    "matters": "Ohne Support gibt es meist keine Korrekturen und keine Sicherheitsupdates mehr. Fällt das System aus, hilft der Hersteller womöglich nicht.",
+    "means": "Das Datum, bis zu dem der Hersteller dieses System unterstützt, ist vorbei. Mindestens ein Prozessschritt nutzt das System oder eines seiner Teile noch.",
+    "name": "Herstellersupport abgelaufen"
+  },
+  "C4V-VAL-009": {
+    "fix": [
+      "Klären Sie sofort mit dem Einkauf und der verantwortlichen Abteilung, ob der Vertrag weiterläuft oder endet.",
+      "Er wurde verlängert: Tragen Sie das neue Vertragsende ein.",
+      "Er läuft ohne festes Ende weiter: Entfernen Sie das Vertragsende.",
+      "Er ist gekündigt: Hier ist nichts zu ändern. Der Hinweis verschwindet nach dem Vertragsende von selbst.",
+      "Vertragsende oder Kündigungsfrist stimmen nicht: Berichtigen Sie die Angabe."
+    ],
+    "matters": "Der letzte Tag für eine fristgerechte Kündigung ist heute oder schon vorbei. Der Vertrag kann sich verlängern, obwohl niemand das will, oder er endet, ohne dass es Ersatz gibt.",
+    "means": "Der Vertrag für dieses System oder diese Anlage hat ein Enddatum. Bis dahin ist es nicht mehr länger als die eingetragene Kündigungsfrist.",
+    "name": "Kündigungsfrist des Vertrags erreicht"
+  },
+  "C4V-VS-001": {
+    "fix": [
+      "Es sind zwei verschiedene Abschnitte: Geben Sie jedem einen eigenen Namen, der sagt, was dort geschieht.",
+      "Der Abschnitt ist versehentlich doppelt: Ordnen Sie seine Prozesse dem anderen zu, und entfernen Sie ihn."
+    ],
+    "matters": "Auf der Prozesslandkarte kann niemand die beiden unterscheiden. Prozesse landen leicht auf dem falschen Abschnitt.",
+    "means": "Zwei Abschnitte dieses Wertstroms heißen gleich. Groß- und Kleinschreibung, Leerzeichen und Satzzeichen machen für C4visual keinen Unterschied.",
+    "name": "Gleichnamige Abschnitte im Wertstrom"
+  },
+  "C4V-VS-002": {
+    "fix": [
+      "Entscheiden Sie, wohin der Prozess gehört, und entfernen Sie den anderen Abschnitt.",
+      "Er reicht über beide Abschnitte: Lassen Sie ihn dort, wo er beginnt, und entfernen Sie den anderen Abschnitt beim Prozess.",
+      "In ihm stecken eigentlich zwei Abläufe: Teilen Sie ihn in zwei Prozesse auf, und tragen Sie den zweiten beim ersten als Nachfolger ein."
+    ],
+    "matters": "Auf der Prozesslandkarte steht der Prozess nur an einer Stelle, und das ist vielleicht die falsche.",
+    "means": "Dieser Prozess ist zwei Abschnitten desselben Wertstroms zugeordnet. C4visual beachtet nur den, der zuerst eingetragen ist. Auf mehreren verschiedenen Wertströmen darf ein Prozess dagegen liegen.",
+    "name": "Prozess auf zwei Abschnitten"
+  },
+  "C4V-VS-003": {
+    "fix": [
+      "Ein anderer Prozess war gemeint: Nennen Sie diesen.",
+      "Der Prozess beginnt von vorn oder wiederholt Schritte: Zeichnen Sie das als Schleife in sein Diagramm, und entfernen Sie den Eintrag.",
+      "Der Eintrag ist ein Versehen: Entfernen Sie ihn."
+    ],
+    "matters": "Vielleicht war ein anderer Prozess gemeint. Dann fehlt die Angabe zu diesem, und die Prozesslandkarte stimmt an dieser Stelle nicht.",
+    "means": "Der Prozess nennt sich selbst, entweder als Nachfolger oder unter den Prozessen, die kein Nachfolger sind. Ein Prozess kann nicht an sich selbst übergeben, deshalb beachtet C4visual den Eintrag nicht.",
+    "name": "Prozess als eigener Nachfolger"
+  },
+  "C4V-VS-004": {
+    "fix": [
+      "Der andere Prozess startet danach: Tragen Sie ihn als Nachfolger ein.",
+      "Der andere Prozess läuft vor diesem: Tragen Sie dort diesen als Nachfolger ein.",
+      "Dazwischen läuft noch ein Prozess: Tragen Sie die Nachfolger der Reihe nach ein.",
+      "Einer der beiden läuft innerhalb eines Schritts des anderen: Verknüpfen Sie diesen Schritt mit ihm.",
+      "Es gibt keine Übergabe: Geben Sie an, dass der andere kein Nachfolger ist. Dann kommt der Hinweis nicht wieder.",
+      "An einem Schritt stehen die falschen Daten: Berichtigen Sie den Schritt."
+    ],
+    "matters": "Solange das offen ist, zeigt die Prozesslandkarte die Übergabe höchstens als Vermutung. Wer den Prozess ändert, weiß nicht sicher, wen es betrifft.",
+    "means": "Dieser Prozess schreibt Bewegungsdaten, die ein anderer Prozess auf demselben oder einem späteren Abschnitt des Wertstroms liest. Noch ist nicht erfasst, ob er an ihn übergibt.",
+    "name": "Mögliche Übergabe noch offen"
+  },
+  "C4V-VS-005": {
+    "fix": [
+      "Der passende Prozess ist schon erfasst: Ordnen Sie ihn diesem Abschnitt zu. Liegt er schon auf einem anderen Abschnitt dieses Wertstroms, zählt nur der zuerst eingetragene.",
+      "Der Prozess fehlt noch: Klären Sie, welche Abteilung hier arbeitet, und erfassen Sie ihn.",
+      "Den Abschnitt gibt es in Ihrem Unternehmen nicht: Entfernen Sie ihn aus dem Wertstrom und auch bei Prozessen, die ihn noch nennen, etwa bei archivierten."
+    ],
+    "matters": "Die Prozesslandkarte hat dort eine leere Spalte. Entweder fehlt dort noch ein Prozess, oder es gibt den Abschnitt gar nicht.",
+    "means": "Auf diesem Abschnitt des Wertstroms liegt kein Prozess. Archivierte Prozesse zählen nicht.",
+    "name": "Abschnitt ohne Prozess"
+  },
+  "C4V-VS-006": {
+    "fix": [
+      "Er gehört zu einem Wertstrom: Ordnen Sie ihn dem passenden Abschnitt zu.",
+      "Er unterstützt oder steuert nur: Geben Sie ihm die Kategorie Unterstützungsprozess oder Managementprozess.",
+      "Er läuft innerhalb eines Schritts eines anderen Prozesses, der auf einem Abschnitt liegt: Verknüpfen Sie diesen Schritt mit ihm.",
+      "Er wird nicht mehr ausgeführt: Archivieren Sie ihn."
+    ],
+    "matters": "Die Prozesslandkarte zeigt ihn abseits. Niemand sieht, an welcher Stelle er zur Leistung für den Kunden beiträgt.",
+    "means": "Dieser Prozess gilt als Kernprozess, liegt aber auf keinem Abschnitt eines Wertstroms. Ein Prozess ohne Kategorie zählt auch als Kernprozess.",
+    "name": "Kernprozess auf keinem Wertstrom"
+  },
+  "C4V-VS-007": {
+    "fix": [
+      "Der andere Prozess startet nach diesem: Entfernen Sie den Eintrag, dass er kein Nachfolger ist.",
+      "Er startet nicht danach: Entfernen Sie ihn bei den Nachfolgern."
+    ],
+    "matters": "Die beiden Einträge widersprechen sich. Vielleicht zeigt die Prozesslandkarte eine Übergabe, die es nicht gibt.",
+    "means": "Derselbe Prozess ist hier als Nachfolger eingetragen und zugleich als „kein Nachfolger“. C4visual behandelt ihn als Nachfolger.",
+    "name": "Nachfolger eingetragen und abgelehnt"
+  },
+  "C4V-VS-008": {
+    "fix": [
+      "Ergänzen Sie die Abschnitte in der Reihenfolge des Ablaufs, zum Beispiel Angebot, Auftrag, Versand.",
+      "Der Wertstrom ist doppelt oder wird nicht gebraucht: Entfernen Sie ihn."
+    ],
+    "matters": "Kein Prozess kann auf diesem Wertstrom liegen, und die Prozesslandkarte bleibt für ihn leer.",
+    "means": "Für diesen Wertstrom sind keine Abschnitte erfasst. Prozesse werden aber immer einem Abschnitt zugeordnet.",
+    "name": "Wertstrom ohne Abschnitte"
+  },
+  "C4V-VS-009": {
+    "fix": [
+      "Ein anderer Prozess hat ihn abgelöst: Tragen Sie diesen als Nachfolger ein, und entfernen Sie den archivierten.",
+      "Danach kommt nichts mehr: Entfernen Sie den Eintrag.",
+      "Der archivierte Prozess läuft doch noch: Stellen Sie ihn wieder her."
+    ],
+    "matters": "Die Übergabe endet hier. Niemand sieht, wer die Arbeit jetzt weiterführt.",
+    "means": "Dieser Prozess nennt einen Nachfolger, der archiviert ist, also nicht mehr ausgeführt wird. C4visual zählt ihn nicht als Nachfolger.",
+    "name": "Archivierter Prozess als Nachfolger"
+  },
+  "C4V-VS-010": {
+    "fix": [
+      "Der Schritt läuft wirklich dort: Planen Sie den Wechsel in ein System des Zielbilds. Der Hinweis bleibt, bis der Schritt dort läuft.",
+      "Am Schritt steht das falsche System: Berichtigen Sie es.",
+      "Der Prozess liegt auf dem falschen Abschnitt: Ordnen Sie ihn dem richtigen zu.",
+      "Beim System fehlt die Kategorie, oder sie ist falsch: Berichtigen Sie sie beim System. Das Zielbild kann auch ganze Kategorien nennen.",
+      "Das Zielbild gilt so nicht mehr: Lassen Sie es anpassen, für den Wertstrom oder nur für diesen Abschnitt."
+    ],
+    "matters": "Hier weicht die tägliche Arbeit von dem ab, was das Unternehmen erreichen will. Das kann zum Beispiel eine Tabelle sein, die neben den Systemen geführt wird.",
+    "means": "Für diesen Wertstrom oder diesen Abschnitt ist festgelegt, in welchen Systemen gearbeitet werden soll oder in welchen nicht. Das ist das Zielbild. Dieser Schritt läuft in einem System, das nicht dazu passt.",
+    "name": "Schritt abseits des Zielbilds"
+  }
+}

@@ -50,6 +50,7 @@ export interface ReviewBlockers {
     | "edit.submit.waitForPreview"
     | "edit.submit.fixError"
     | "edit.submit.answerDocuments"
+    | "edit.submit.changeFirst"
     | "edit.submit.fillFields"
   >;
   /** Why "Als Vorschlag senden" is disabled: the commit's reason, or the missing title. */
@@ -58,6 +59,7 @@ export interface ReviewBlockers {
     | "edit.submit.waitForPreview"
     | "edit.submit.fixError"
     | "edit.submit.answerDocuments"
+    | "edit.submit.changeFirst"
     | "edit.submit.fillFields"
     | "proposals.local.proposal.titleMissing"
   >;

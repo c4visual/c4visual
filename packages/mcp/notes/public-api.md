@@ -19,11 +19,14 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
   registered after `PROPOSAL_TOOL_NAMES` for a host with `compareRefs`.
 - **`REPORT_TOOL_NAMES`**, `ReportToolName`: `["get_value_stream_report"]`, a read tool
   registered after `COMMENT_TOOL_NAMES` for a host with `valueStreamReport` (ADR-0045).
+- **`KNOWLEDGE_TOOL_NAMES`**, `KnowledgeToolName`: `["list_knowledge_sources", "get_knowledge_page",
+  "search_tables", "get_table"]`, read tools registered after `REPORT_TOOL_NAMES` for a host with
+  `knowledge` (ADR-0053).
 - **`WRITE_TOOL_NAMES`**, `WriteToolName`: `["propose_change", "comment_on_proposal"]`,
   registered last.
-  `ToolName` is any of the six.
+  `ToolName` is any of the seven.
 - `scripts/docs.test.mjs` requires [docs/model/expert-tools.md](../../../docs/model/expert-tools.md)
-  to list every tool of the six lists and every client-facing `MCP_ERROR_CODES` entry (all but
+  to list every tool of the seven lists and every client-facing `MCP_ERROR_CODES` entry (all but
   `invalid_edit`): change them together.
 - **Read-result schemas and types:** each read tool exports `<PascalCaseTool>OutputSchema`
   and the inferred `<PascalCaseTool>Output` type (for example `GetProcessJourneyOutputSchema` and

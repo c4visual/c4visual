@@ -90,6 +90,11 @@ function server(
     if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
     if (method === "GET" && url.includes("?"))
       return json(200, { sources, container: options.container ?? false });
+    if (method === "GET" && url.endsWith("/updates"))
+      return json(200, {
+        ...{ canUpdate: false, byRevision: false, every: null, dueAt: null, waitsFor: null },
+        ...{ haltedSince: null, held: null },
+      });
     if (method === "GET") {
       const open = sources[0]?.details?.maintenance?.open;
       if (open == null) return apiErrorResponse(404, "not_found");

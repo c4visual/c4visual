@@ -171,6 +171,8 @@ export interface Config {
   readonly mail: MailConfig;
   /** The company branding: from the environment only, checked at startup. */
   readonly branding: BrandingConfig;
+  /** Whether the search of the knowledge base also goes by meaning (`C4V_KNOWLEDGE_MEANING`), once a container can compute it (ADR-0053 §10). */
+  readonly searchByMeaning: boolean;
   /** The optional knowledge container (ADR-0053 §3): from the environment only, never stored. */
   readonly knowledgeContainer: KnowledgeContainerConfig;
   /**
@@ -738,6 +740,10 @@ const envSchema = z
       .min(0, "must be between 0 and 3650")
       .max(3650, "must be between 0 and 3650")
       .default(7),
+    C4V_KNOWLEDGE_MEANING: z
+      .enum(["true", "false"], { error: "must be true or false" })
+      .default("true")
+      .transform((value) => value === "true"),
     // Both default to on, and to off in a public demo (ADR-0037), which refuses them on.
     C4V_GIT_HTTP: z
       .enum(["true", "false"], { error: "must be true or false" })
@@ -1119,6 +1125,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     mirror: mirrorConfig(parsed),
     mail: mailConfig(parsed),
     branding: brandingConfig(parsed),
+    searchByMeaning: parsed.C4V_KNOWLEDGE_MEANING,
     knowledgeContainer: knowledgeContainerConfig(parsed),
     undeclaredErrors: parsed.NODE_ENV === "production" ? "log" : "fail",
     publicDemo,

@@ -10,16 +10,17 @@ import type {
 import type { CompanyModel, LandscapeKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { findElement } from "../views/text";
-import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import { Chip, PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
 import {
   DictionaryChanges,
@@ -40,6 +41,7 @@ import {
 import { originalText } from "./original";
 import { siteQuery } from "./site-data";
 import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
+import { HeldUpdate, SiteUpdates, UseWithBasis, updatesQuery } from "./site-updates";
 import { languageName, SourceDialog } from "./source-dialog";
 
 /** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
@@ -54,13 +56,18 @@ export function KnowledgeSourcesPanel(props: {
   const { currentRef, model, element } = props;
   const { maintains, edits } = useKnowledgeRights(currentRef);
   const { data, isError } = useQuery(knowledgeSourcesQuery(currentRef, element));
-  const sources = data?.sources ?? [];
+  // The page's own first; those of the system's modules, or of the module's system, after them. The own list of tables is trusted before what others wrote.
+  const sources = (data?.sources ?? []).toSorted(
+    (a, b) =>
+      Number(b.element === element) - Number(a.element === element) ||
+      Number(b.details?.kind === "dictionary") - Number(a.details?.kind === "dictionary"),
+  );
+  const own = sources.filter((source) => source.element === element);
   /** Held here and not in the card: when somebody else deletes the source, what was typed stays to be seen. */
   const [editing, setEditing] = useState<KnowledgeSource | "new">();
   const add = useRef<HTMLButtonElement>(null);
-  const others = sources.filter(({ details }) => details?.kind !== "dictionary").length;
-  const takesDictionary =
-    others === sources.length && findElement(model, element)?.kind === "system";
+  const others = own.filter(({ details }) => details?.kind !== "dictionary").length;
+  const takesDictionary = others === own.length && findElement(model, element)?.kind === "system";
   const prepared = sources.filter(
     ({ details }) => details?.maintenance?.open != null || details?.maintenance?.failed != null,
   ).length;
@@ -71,18 +78,13 @@ export function KnowledgeSourcesPanel(props: {
   // What was loaded before stays, and with it a dialog somebody is writing in.
   if (isError && data === undefined)
     return maintains ? (
-      <Panel title={t("knowledge.title")} aria-label={t("knowledge.title")}>
+      <Part>
         <PanelMessage>{t("knowledge.error.load")}</PanelMessage>
-      </Panel>
+      </Part>
     ) : null;
   if (data === undefined || (sources.length === 0 && !maintains)) return null;
   return (
-    <Panel
-      aria-label={t("knowledge.title")}
-      title={t("knowledge.title")}
-      hint={t("knowledge.hint")}
-      className="print:hidden"
-      data-knowledge-sources=""
+    <Part
       actions={
         edits && (others < MAX || takesDictionary) ? (
           <Button ref={add} onClick={() => setEditing("new")}>
@@ -90,7 +92,7 @@ export function KnowledgeSourcesPanel(props: {
           </Button>
         ) : undefined
       }
-      {...focus}
+      focus={focus}
     >
       {sources.length === 0 && <PanelMessage>{t("knowledge.none")}</PanelMessage>}
       {sources.length > 0 && (
@@ -101,6 +103,7 @@ export function KnowledgeSourcesPanel(props: {
               currentRef={currentRef}
               model={model}
               source={source}
+              isElsewhere={source.element !== element}
               edits={edits}
               container={data.container === true}
               onEdit={() => setEditing(source)}
@@ -123,7 +126,31 @@ export function KnowledgeSourcesPanel(props: {
           onClose={() => setEditing(undefined)}
         />
       )}
-    </Panel>
+    </Part>
+  );
+}
+
+/** The part „Wissensquellen“ of the section „Wissen“. */
+function Part(props: {
+  readonly actions?: ReactNode;
+  readonly focus?: ReturnType<typeof useFocusAfterCard>;
+  readonly children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section
+      aria-label={t("knowledge.title")}
+      data-knowledge-sources=""
+      className="min-w-0 border-border border-t print:hidden"
+      {...props.focus}
+    >
+      <div className="flex flex-wrap items-center gap-3 border-border border-b px-[18px] py-3">
+        <h3 className="m-0 font-semibold text-sm">{t("knowledge.title")}</h3>
+        <span className="text-[13px] text-text-3">{t("knowledge.hint")}</span>
+        {props.actions !== undefined && <div className="ml-auto">{props.actions}</div>}
+      </div>
+      {props.children}
+    </section>
   );
 }
 
@@ -133,6 +160,8 @@ function SourceCard(props: {
   readonly currentRef: string;
   readonly model: CompanyModel;
   readonly source: KnowledgeSource;
+  /** It hangs on a module of this system, or on the system of this module. */
+  readonly isElsewhere: boolean;
   readonly edits: boolean;
   /** Whether new content can come in now. */
   readonly container: boolean;
@@ -206,9 +235,8 @@ function SourceCard(props: {
       data-knowledge-source={source.id}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 break-words font-semibold text-sm">
-          {/* The tables of a dictionary have no page yet (#666). */}
-          {live !== null && live.pages > 0 && live.dictionary === null ? (
+        <h4 className="m-0 break-words font-semibold text-sm">
+          {live !== null && live.pages > 0 ? (
             <Link
               to="/r/$ref/e/knowledge/$source"
               params={{ ref: currentRef, source: source.id }}
@@ -219,8 +247,9 @@ function SourceCard(props: {
           ) : (
             source.name
           )}
-        </h3>
+        </h4>
         <Chip>{t("knowledge.notApproved")}</Chip>
+        {props.isElsewhere && <Place {...props} />}
         {details.ended && <Chip>{t("knowledge.ended")}</Chip>}
         {edits && (
           <div className="ml-auto flex flex-wrap gap-2">
@@ -315,6 +344,7 @@ function SourceCard(props: {
         !details.ended &&
         unanswered === 0 &&
         maintenance?.open === null && <ReadSite source={source} />}
+      {edits && details.kind === "wiki" && live !== null && <SiteUpdates source={source} />}
       {failed && (
         <DialogNote role="alert" className="mt-3">
           {t("knowledge.error.changed")}
@@ -329,7 +359,7 @@ function SourceCard(props: {
           asking={asking?.of === seenAs(maintenance.open) ? asking.what : undefined}
           onAsk={ask}
           onClose={() => setAsking(undefined)}
-          onUse={(state) => use.mutate({ source: source.id, state }, decided)}
+          onUse={(state, basis) => use.mutate({ source: source.id, state, basis }, decided)}
           onRefuse={(state) => refuse.mutate({ source: source.id, state }, decided)}
           busy={use.isPending || refuse.isPending}
         />
@@ -356,6 +386,29 @@ function SourceCard(props: {
         />
       )}
     </li>
+  );
+}
+
+/** Where a source belongs that is not of the page's own system or module. */
+function Place(props: {
+  readonly currentRef: string;
+  readonly model: CompanyModel;
+  readonly source: KnowledgeSource;
+}) {
+  const { t } = useTranslation();
+  const place = findElement(props.model, props.source.element);
+  if (place === undefined) return <Chip>{t("knowledge.notHere")}</Chip>;
+  return (
+    <Link
+      to="/r/$ref/e/$key"
+      params={{ ref: props.currentRef, key: place.key }}
+      hash="knowledge"
+      className={cn(LINK_LOOK, "text-[13px]")}
+    >
+      {t(place.kind === "module" ? "knowledge.section.ofModule" : "knowledge.section.ofSystem", {
+        name: place.name,
+      })}
+    </Link>
   );
 }
 
@@ -400,6 +453,8 @@ function SamePlaces(props: {
   );
 }
 
+type UsedBasis = Parameters<ReturnType<typeof useKnowledgeWrites>["use"]["mutate"]>[0]["basis"];
+
 /** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
 function PreparedState(props: {
   readonly currentRef: string;
@@ -409,7 +464,7 @@ function PreparedState(props: {
   readonly asking: Question | undefined;
   readonly onAsk: (what: Question, of: string) => void;
   readonly onClose: () => void;
-  readonly onUse: (state: KnowledgeStateResponse) => void;
+  readonly onUse: (state: KnowledgeStateResponse, basis?: UsedBasis) => void;
   readonly onRefuse: (state: string) => void;
   readonly busy: boolean;
 }) {
@@ -424,7 +479,9 @@ function PreparedState(props: {
   const by =
     open.preparedKind === "schedule"
       ? t("knowledge.state.schedule")
-      : (open.preparedBy ?? t("knowledge.state.someone"));
+      : open.preparedBy === null
+        ? t("knowledge.state.someone")
+        : t("knowledge.state.person", { name: open.preparedBy });
   const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
   const { data: uploaded } = useQuery({
     ...knowledgeFilesQuery(source.id),
@@ -436,6 +493,13 @@ function PreparedState(props: {
   const done = open.status !== "filling";
   const isSite = !done && source.details?.kind === "wiki";
   const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
+  const updates = useQuery({
+    ...updatesQuery(source.id),
+    enabled: done && source.details?.kind === "wiki",
+  });
+  const held = updates.data?.held;
+  // Only then it is known which question comes before the use.
+  const isAsked = source.details?.kind !== "wiki" || updates.data !== undefined;
   const isPaused = isSite && site.data?.progress?.status === "paused";
   // Files are corrected until the state is used: it is ready once one is there and none is on its way.
   const isReady =
@@ -467,7 +531,8 @@ function PreparedState(props: {
       {open.reason !== null && <p className="m-0 mt-1">{t(`knowledge.reason.${open.reason}`)}</p>}
       {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
       {isSite && <SiteProgress source={source} />}
-      {isError && state === undefined && (
+      {done && <HeldUpdate held={held} />}
+      {((isError && state === undefined) || (updates.isError && !isAsked)) && (
         <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
       )}
       {state !== undefined && state.dictionary !== null && (
@@ -477,6 +542,7 @@ function PreparedState(props: {
         <p className="m-0 mt-1">
           {/* What is gone is known at the end only. */}
           {t(isReady ? "knowledge.state.report" : "knowledge.state.soFar", {
+            count: state.pages,
             pages: number.format(state.pages),
             added: number.format(changes.added ?? 0),
             changed: number.format(changes.changed ?? 0),
@@ -502,7 +568,7 @@ function PreparedState(props: {
           places={state.report.samePlaces}
         />
       )}
-      {state !== undefined && state.pages > 0 && state.dictionary === null && (
+      {state !== undefined && state.pages > 0 && (done || state.dictionary === null) && (
         <p className="m-0 mt-1">
           <Link
             to="/r/$ref/e/knowledge/$source"
@@ -510,13 +576,13 @@ function PreparedState(props: {
             search={{ prepared: true }}
             className={LINK_LOOK}
           >
-            {t("knowledge.state.look")}
+            {t(state.dictionary === null ? "knowledge.state.look" : "knowledge.state.lookTables")}
           </Link>
         </p>
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {isReady && state !== undefined && (
+          {isReady && state !== undefined && isAsked && (
             <Button className="min-h-9" onClick={() => props.onAsk("use", seen)}>
               {t("knowledge.state.use")}
             </Button>
@@ -530,7 +596,17 @@ function PreparedState(props: {
       {done && state !== undefined && state.dictionary !== null && (
         <DictionaryDetails report={state.dictionary} />
       )}
-      {asking === "use" && state !== undefined && (
+      {asking === "use" && state !== undefined && held?.for.includes("licence") && (
+        <UseWithBasis
+          name={source.name}
+          busy={busy}
+          onUse={(basis) => props.onUse(state, basis)}
+          onClose={props.onClose}
+        >
+          <HeldUpdate held={held} />
+        </UseWithBasis>
+      )}
+      {asking === "use" && state !== undefined && held?.for.includes("licence") !== true && (
         <Confirm
           title={t("knowledge.state.use")}
           text={[t("knowledge.state.useText", { name: source.name }), filesQuestion]

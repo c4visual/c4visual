@@ -84,6 +84,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     mail: MAIL_OFF,
     branding: BRANDING_OFF,
     knowledgeContainer: KNOWLEDGE_CONTAINER_OFF,
+    searchByMeaning: true,
     // An undeclared error code of a contract route answers 500.
     undeclaredErrors: "fail",
     publicDemo: null,

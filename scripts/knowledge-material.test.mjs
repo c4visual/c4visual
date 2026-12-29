@@ -82,6 +82,12 @@ test("the questions and the pairs of terms are never changed", () => {
   expect(sum("questions/questions.json")).toBe(
     "03258b0627ace45b26972c089365aa5df1300feaeab470d1d9d614114f07bbf3",
   );
+  expect(sum("questions/fresh-questions.json")).toBe(
+    "f76fc224a9d17f06d1a2570caf0840a7f04e5b31a8918fea8ef3e54e250a3906",
+  );
+  expect(sum("questions/last-questions.json")).toBe(
+    "350826030124b153cd14e0eefb8c6d1ed537e157c1b7b8a79b20eaa30a7e5946",
+  );
   expect(sum("questions/terms.csv")).toBe(
     "b6fa4906f37d4dd26c381917f95857af5d7fb5db2585a8f970d388129dd90746",
   );

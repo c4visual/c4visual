@@ -392,7 +392,7 @@ describe("the optional knowledge container", () => {
     expect(deployment).toMatch(/^ {6}automountServiceAccountToken: false$/m);
     expect(deployment).toMatch(/^ {6}enableServiceLinks: false$/m);
     expect(deployment).toMatch(/^ {10}emptyDir:\n {12}medium: Memory\n {12}sizeLimit: 64Mi$/m);
-    expect(deployment).toMatch(/^ {12}limits:\n {14}cpu: "2"\n {14}memory: 1Gi$/m);
+    expect(deployment).toMatch(/^ {12}limits:\n {14}cpu: "2"\n {14}memory: 2Gi$/m);
   });
 
   test("gets the server's address, its credential and what it may read on the internet, nothing else", () => {

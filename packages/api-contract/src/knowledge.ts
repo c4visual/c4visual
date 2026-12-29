@@ -61,6 +61,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "table-simplified",
   /** A table whose cells were not certain: its lines stand there as they are printed. */
   "table-printed",
+  /** The page can be read in another way, too: whoever reads its text, a person or an AI, has to look at the original. */
+  "layout-doubtful",
   "chart",
   "drawing",
   "formula",
@@ -82,6 +84,9 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-unreadable",
   "picture-refused",
   "picture-missing",
+  /** Of a wiki that names the licence of each: this one has none. */
+  "picture-no-licence",
+  "picture-not-free",
 ] as const;
 
 export const KnowledgeLost = z.strictObject({
@@ -560,6 +565,8 @@ export const UseKnowledgeStateRequest = z.strictObject({
   state: z.uuid(),
   changedAt: IsoDateTime,
   live: z.uuid().nullable(),
+  /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`). It holds from the moment the state is in use. */
+  basis: KnowledgeBasisRequest.optional(),
 });
 
 export type UseKnowledgeStateRequest = z.infer<typeof UseKnowledgeStateRequest>;
@@ -581,6 +588,8 @@ export const KNOWLEDGE_ACTIONS = [
   "move",
   "remove-page",
   "read-site",
+  "update-site",
+  "schedule",
 ] as const;
 
 export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);

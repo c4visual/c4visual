@@ -9,19 +9,6 @@ test("the package exports exactly the documented runtime API", () => {
       "COMMENT_TOOL_NAMES",
       "COMPARE_TOOL_NAMES",
       "CompareRefsOutputSchema",
-      "MCP_ERROR_CODES",
-      "PROPOSAL_TOOL_NAMES",
-      "changeProblemText",
-      "renderMcpMessage",
-      "READ_TOOL_NAMES",
-      "REPORT_TOOL_NAMES",
-      "SERVER_INSTRUCTIONS",
-      "WRITE_TOOL_NAMES",
-      "createMcpServer",
-      "createInterviewDraftTools",
-      "INTERVIEW_DRAFT_TOOL_NAMES",
-      "INTERVIEW_TOOL_LIMITS",
-      "InterviewToolResultSchema",
       "ExplainMeasureOutputSchema",
       "FindSourceOutputSchema",
       "GetCapabilityCoverageOutputSchema",
@@ -32,19 +19,37 @@ test("the package exports exactly the documented runtime API", () => {
       "GetFactOutputSchema",
       "GetFileOutputSchema",
       "GetJoinPathOutputSchema",
+      "GetKnowledgePageOutputSchema",
       "GetMasterDataLineageOutputSchema",
       "GetProcessJourneyOutputSchema",
       "GetProcessMapOutputSchema",
       "GetProposalOutputSchema",
+      "GetTableOutputSchema",
       "GetValueStreamMaturityOutputSchema",
       "GetValueStreamReportOutputSchema",
+      "INTERVIEW_DRAFT_TOOL_NAMES",
+      "INTERVIEW_TOOL_LIMITS",
+      "InterviewToolResultSchema",
+      "KNOWLEDGE_TOOL_NAMES",
       "ListDiagnosticsOutputSchema",
       "ListFilesOutputSchema",
+      "ListKnowledgeSourcesOutputSchema",
       "ListProcessCommentsOutputSchema",
       "ListProposalsOutputSchema",
       "ListRefsOutputSchema",
+      "MCP_ERROR_CODES",
+      "PROPOSAL_TOOL_NAMES",
+      "READ_TOOL_NAMES",
+      "REPORT_TOOL_NAMES",
+      "SERVER_INSTRUCTIONS",
       "SearchElementsOutputSchema",
+      "SearchTablesOutputSchema",
       "ValidateDslOutputSchema",
+      "WRITE_TOOL_NAMES",
+      "changeProblemText",
+      "createInterviewDraftTools",
+      "createMcpServer",
+      "renderMcpMessage",
     ].sort(),
   );
 });
@@ -57,9 +62,8 @@ test("the proposal read tools are list_proposals and get_proposal", () => {
   expect([...mcp.PROPOSAL_TOOL_NAMES]).toEqual(["list_proposals", "get_proposal"]);
 });
 
-test("the error codes only grow at the end: unrelated_histories follows invalid_content", () => {
+test("the error codes only grow at the end: knowledge_not_for_ai is the last one", () => {
   expect(mcp.MCP_ERROR_CODES.slice(-9)).toEqual([
-    "edit_failed",
     "compile_errors",
     "no_changes",
     "ref_changed",
@@ -68,11 +72,18 @@ test("the error codes only grow at the end: unrelated_histories follows invalid_
     "invalid_edit",
     "invalid_content",
     "unrelated_histories",
+    "knowledge_not_for_ai",
   ]);
 });
 
 test("the comparison read tool is compare_refs", () => {
   expect([...mcp.COMPARE_TOOL_NAMES]).toEqual(["compare_refs"]);
+});
+
+test("the knowledge tools list, read a page, and search and read tables", () => {
+  expect([...mcp.KNOWLEDGE_TOOL_NAMES]).toEqual([
+    ...["list_knowledge_sources", "get_knowledge_page", "search_tables", "get_table"],
+  ]);
 });
 
 test("the write tools are propose_change and comment_on_proposal", () => {

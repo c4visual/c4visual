@@ -576,7 +576,7 @@ not be renamed or narrowed without updating this table.
 | 14 | AI review of a value stream | `interview/value-stream-review.spec.ts` (`--interview-mock`): "an expert's AI review becomes a draft, a proposal and, reviewed, a commit" (`main` unchanged until the merge) |
 | 15 | Spreadsheet import | `writes/spreadsheet-import.spec.ts`: "the sample: Neu, Ändern, Unverändert and Übersprungen; Als Vorschlag speichern proposes it", "Übernehmen after the scenario moved: the new preview, one import commit, the new systems on the landscape", "a KeyUser gets only their department's local tools import; the catalog routes refuse" |
 | 16 | Scenarios and snapshots | `writes/scenario-lifecycle.spec.ts` (snapshot, create, edit, propose into, archive), `writes/scenario-sync.spec.ts` ("Aus main aktualisieren", "Als Vorschlag für main"), `writes/scenario-archives.spec.ts` (restore) |
-| 17 | Processes as a whole | `writes/process-generate.spec.ts` (generated diagram), `writes/process-hand-offs.spec.ts` (follow-ups), `writes/archive-process.spec.ts`, `writes/remove-process.spec.ts` |
+| 17 | Processes as a whole | `writes/process-generate.spec.ts` (generated diagram), `writes/process-hand-offs.spec.ts` (follow-ups), `writes/process-owner.spec.ts` (who answers for it), `writes/archive-process.spec.ts`, `writes/remove-process.spec.ts` |
 | 18 | Colour profiles | `writes/colour-profiles.spec.ts`: "an admin's profile colours SaaS red for a viewer; „Standard“ restores" |
 | 19 | Local accounts | `demo/local-accounts.spec.ts` (`--demo`): "the admin creates a Key-User account and gets its one-time password once", "the Key-User signs in, sets a new password first and sends a proposal" |
 | 20 | Demo company | `demo/demo-load.spec.ts` (`--demo`) |
@@ -585,7 +585,8 @@ not be renamed or narrowed without updating this table.
 | 21 | Pictures of documents | `writes/pictures.spec.ts`: "an admin sees a picture, deletes it for good and allows it again"; the download of a version's documents in "an Expert downloads the documents of a version as one archive" |
 | 23 | Word files | `writes/word-import.spec.ts`: "ten Word files become proposals of a scenario and are accepted together", "on a phone the page never scrolls sideways" |
 | 25 | Warnings about missing work instructions | `writes/instruction-warnings.spec.ts`: "an admin switches a department's warning off; the process page still says what is missing" (one save, Vertrieb's finding on `main` goes and comes back, 390 px without sideways scrolling) |
-| 27 | A wiki as a knowledge source | `writes/knowledge-site.spec.ts`: an Expert looks at an invented wiki, is told no for a forbidden page, has the rest read by the knowledge container and uses it |
+| 27 | A wiki as a knowledge source | `writes/knowledge-site.spec.ts`: an Expert looks at an invented wiki, is told no for a forbidden page, has the rest read by the knowledge container and uses it; an invented MediaWiki over its interface, with a redirect that leads inside and a picture above its licence |
+| 28 | What helps a value stream next | `demo-case/next-steps.spec.ts` (same stack, on a scenario of its own): the three steps of the Maschinenauftrag, one of them done, the next in its place, one put aside |
 | 26 | Purchasing revises with the AI | `demo-case/ai-drafts.spec.ts` (same stack; the `--demo` stack has the stand-in AI, off until this spec turns it on): in a copy of the demo's scenario a Key-User has the instruction and the test case at „Bestellung anlegen“ revised for the new ERP, settles the open points, approves both, and has a further test case drafted for an exception; then all three and the process's test cases are ready |
 
 ### Proposal operation summaries

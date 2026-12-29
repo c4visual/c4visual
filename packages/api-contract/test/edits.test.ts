@@ -1530,7 +1530,7 @@ describe("EditOperationSchema", () => {
       "capability:a.b",
       "org:it.leitung",
       "role:it.admin",
-      "process:o2c",
+      "process:o2c.a",
       "field:kunde",
       "field:a.b.c.d",
     ]) {
@@ -1555,7 +1555,8 @@ describe("EditOperationSchema", () => {
       "erp",
     ];
     for (const element of keys) {
-      const setProperty = { op: "setProperty", element, key: "lifecycle", value: "x" };
+      const key = element.startsWith("process:") ? "business_owner" : "lifecycle";
+      const setProperty = { op: "setProperty", element, key, value: "x" };
       expect(EditOperationSchema.safeParse(setProperty).success, element).toBe(
         propertyTargetKind(element) !== undefined,
       );
@@ -1564,6 +1565,15 @@ describe("EditOperationSchema", () => {
         elementFieldKind(element) !== undefined,
       );
     }
+  });
+
+  test("of a process setProperty sets only who answers for it", () => {
+    const accepts = (key: string, value: string | null = "Leitung Einkauf") =>
+      EditOperationSchema.safeParse({ op: "setProperty", element: "process:p2p", key, value })
+        .success;
+    expect(accepts("business_owner")).toBe(true);
+    expect(accepts("business_owner", null)).toBe(true);
+    for (const key of ["lifecycle", "review_status", "gdpr"]) expect(accepts(key), key).toBe(false);
   });
 
   test("freezes parsed operations", () => {

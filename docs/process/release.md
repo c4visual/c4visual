@@ -13,6 +13,10 @@ public repository `c4visual/c4visual`, which publishes two images: the server,
 Both are built from one commit with one version. Their list is `RELEASE_IMAGES` in
 [`scripts/release.mjs`](../../scripts/release.mjs), the server's last: it always gets its tags last.
 
+**Releases named `search-model-<n>` are no versions of C4visual.** Each holds the files of one search model, and the build of the knowledge container takes them from
+there by checksum ([Dockerfile](../../Dockerfile), stage `search-model`). Never delete one while a supported version is built from it: that version could not be built again. Another model
+gets the next number, marked as a prerelease, so that GitHub's "latest" stays with C4visual.
+
 ## Rehearse without publishing
 
 After this workflow is on `main`, and after its source review and normal CI, run **Release → Run
@@ -154,7 +158,7 @@ names ghcr.io. Plain HTTP is for that address only.
    what a release's upgrade notes promise for a starting release is asserted there
    (`checkUpgraded` in `scripts/docker-smoke.mjs`). Run the existing **Images** workflow
    on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
-   both images started on a native arm64 runner through the compose smoke test. The no-cache image build applies
+   both images started on a native arm64 runner through the compose smoke test, then on the volumes of the newest release. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
@@ -242,7 +246,9 @@ in a migration, or a jump would miss it.
 The upgrade is tested from the newest release and from the last release of each earlier minor down to the
 **oldest tested release**, today 0.4.0: `OLDEST_TESTED_RELEASE` in
 [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs). The install guide names it and tells an older
-install to take its backup and try a copy first. A required stop, with a start-up check that refuses, comes
+install to take its backup and try a copy first. A published release is a starting release from the day it is out, whatever the changelog says (the
+script asks the registry). Before a tag, read in the log of the Docker job which versions it started from (`Upgrading from …`): from 0.6.2 to #738 the newest one was
+left out without a word while `## Unreleased` was empty. A required stop, with a start-up check that refuses, comes
 only with a migration that needs one.
 
 ## Release notes
@@ -269,7 +275,7 @@ A record, nothing to repeat:
   image and prerelease stay; they are never deleted, moved or reused.
 - **Package visibility:** the first copy created the `c4visual` container package on GHCR; it is
   linked to the repository and **Public**.
-- **Merge rule:** owner-reviewed squash merges since `v0.1.1` ([workflow.md](workflow.md) step 5,
+- **Merge rule:** squash merges with all required checks green since `v0.1.1` ([workflow.md](workflow.md) step 5,
   [CONTRIBUTING.md](../../CONTRIBUTING.md), the root `CLAUDE.md`).
 - **Install instructions:** the reference deployment and the quick start pull the published image.
 

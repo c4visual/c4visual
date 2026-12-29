@@ -83,6 +83,12 @@ export class WebClient {
     throw new NotFetched("redirects");
   }
 
+  /** Whether the host is one this install may read from. */
+  isAllowed(address: string): boolean {
+    const host = URL.canParse(address) ? knowledgeHostOf(new URL(address)) : undefined;
+    return host !== undefined && this.#hosts.has(host);
+  }
+
   #allowed(address: string): URL {
     if (address.length > MAX_ADDRESS || !URL.canParse(address)) throw new NotFetched("address");
     const url = new URL(address);

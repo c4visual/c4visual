@@ -119,3 +119,6 @@ ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and 
 
 **How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (after the months its source says, `outdated_months`, 12 without a word; `outdated` of a page) and `knowledgeDateWords`. The words
 stand in `ui:knowledge.date`, never „Stand“.
+
+**For AI clients** (`mcp/knowledge.ts`, #667): every call goes through `KnowledgeSourceService` with `ai: true`, so `readable` decides for a session at `/mcp` as for a token. A refusal becomes an
+answer (`McpKnowledgeRefused`), anything else a failure. `test/mcp-knowledge.test.ts` holds the "no", before and after a change.

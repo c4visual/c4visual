@@ -19,6 +19,8 @@ export type {
   McpFileChange,
   McpFileInfo,
   McpFileListing,
+  McpKnowledge,
+  McpKnowledgeRefused,
   McpOverlayRefused,
   McpPermission,
   McpProcessComment,
@@ -75,6 +77,10 @@ export { type GetFactOutput, GetFactOutputSchema } from "./tools/get-fact";
 export { type GetFileOutput, GetFileOutputSchema } from "./tools/get-file";
 export { type GetJoinPathOutput, GetJoinPathOutputSchema } from "./tools/get-join-path";
 export {
+  type GetKnowledgePageOutput,
+  GetKnowledgePageOutputSchema,
+} from "./tools/get-knowledge-page";
+export {
   type GetMasterDataLineageOutput,
   GetMasterDataLineageOutputSchema,
 } from "./tools/get-masterdata-lineage";
@@ -84,6 +90,7 @@ export {
 } from "./tools/get-process-journey";
 export { type GetProcessMapOutput, GetProcessMapOutputSchema } from "./tools/get-process-map";
 export { type GetProposalOutput, GetProposalOutputSchema } from "./tools/get-proposal";
+export { type GetTableOutput, GetTableOutputSchema } from "./tools/get-table";
 export {
   type GetValueStreamMaturityOutput,
   GetValueStreamMaturityOutputSchema,
@@ -95,17 +102,24 @@ export {
 export { type ListDiagnosticsOutput, ListDiagnosticsOutputSchema } from "./tools/list-diagnostics";
 export { type ListFilesOutput, ListFilesOutputSchema } from "./tools/list-files";
 export {
+  type ListKnowledgeSourcesOutput,
+  ListKnowledgeSourcesOutputSchema,
+} from "./tools/list-knowledge-sources";
+export {
   type ListProcessCommentsOutput,
   ListProcessCommentsOutputSchema,
 } from "./tools/list-process-comments";
 export { type ListProposalsOutput, ListProposalsOutputSchema } from "./tools/list-proposals";
 export { type ListRefsOutput, ListRefsOutputSchema } from "./tools/list-refs";
 export { type SearchElementsOutput, SearchElementsOutputSchema } from "./tools/search-elements";
+export { type SearchTablesOutput, SearchTablesOutputSchema } from "./tools/search-tables";
 export {
   COMMENT_TOOL_NAMES,
   COMPARE_TOOL_NAMES,
   type CommentToolName,
   type CompareToolName,
+  KNOWLEDGE_TOOL_NAMES,
+  type KnowledgeToolName,
   PROPOSAL_TOOL_NAMES,
   type ProposalToolName,
   READ_TOOL_NAMES,

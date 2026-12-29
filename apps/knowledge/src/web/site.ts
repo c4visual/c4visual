@@ -41,7 +41,7 @@ export type PageAnswer<Page> =
   | { readonly leftOut: LeftOut; readonly again?: true };
 
 export interface SiteOptions<Page extends ReadPage> {
-  readonly client: Pick<WebClient, "get">;
+  readonly client: Pick<WebClient, "get" | "isAllowed">;
   readonly pace: Pace;
   /** Reads the HTML of a page in the process that is closed off; throws {@link PageUnread} when it cannot. */
   readonly read: (
@@ -173,6 +173,92 @@ export class Site<Page extends ReadPage> {
     return this.#answered({ page, address: answer.address, headers });
   }
 
+  /**
+   * Asks the interface of the site a question. It is a program like the pages and stands under the same rules; `article`: the page the question is about, whose own
+   * rules count as well. An error it names itself in its answer is for the caller, who says it with {@link failedOnce}.
+   *
+   * @throws SiteClosed
+   */
+  async ask(
+    address: string,
+    bytes: number,
+    article?: string,
+  ): Promise<
+    | { readonly body: Buffer; readonly headers: ReadonlyMap<string, string> }
+    | Extract<PageAnswer<Page>, { leftOut: unknown }>
+  > {
+    const { client, signal } = this.#options;
+    if (
+      new URL(address).origin !== this.origin ||
+      this.#isForbidden(address) ||
+      (article !== undefined && this.#isForbidden(article))
+    )
+      return { leftOut: "forbidden" };
+    const ask = () =>
+      client.get(address, {
+        ...{ bytes, types: ["application/json"], signal },
+        mayFollow: (to) => new URL(to).origin === this.origin && !this.#isForbidden(to),
+      });
+    let answer: WebAnswer;
+    try {
+      answer = await ask();
+      if (this.#isToWait(answer)) answer = await ask();
+    } catch (error) {
+      if (!(error instanceof NotFetched)) throw error;
+      return leftOutOf(this.#notFetched(error));
+    }
+    const said = this.#bySomebodysWill(answer);
+    if (said !== undefined) return leftOutOf(said);
+    if (answer.status !== 200) return leftOutOf(this.#failedOnce("unreadable"));
+    return { body: answer.body, headers: answer.headers };
+  }
+
+  /** Whether the rules of the site let us ask this address. */
+  mayAsk(address: string): boolean {
+    return new URL(address).origin === this.origin && !this.#isForbidden(address);
+  }
+
+  /** The interface has answered with what was asked for. */
+  hasAnswered(): void {
+    this.#hasRead = true;
+    this.#refused = 0;
+    this.#failed = 0;
+  }
+
+  /**
+   * The interface says that it cannot answer now. After three in a row the site is closed.
+   *
+   * @throws SiteClosed
+   */
+  failedOnce(): Extract<PageAnswer<Page>, { leftOut: unknown }> {
+    return leftOutOf(this.#failedOnce("unreadable"));
+  }
+
+  /**
+   * The interface says no to us. Three in a row speak for the site, or one closed in the middle would leave out everything that is still to be read.
+   *
+   * @throws SiteClosed
+   */
+  refusedOnce(): Extract<PageAnswer<Page>, { leftOut: unknown }> {
+    return leftOutOf(this.#refusedOnce());
+  }
+
+  /** The next request waits so long, because the interface asks for it; `false`: longer than a run can. */
+  rest(ms: number): boolean {
+    if (ms > LONGEST_PAUSE_MS) return false;
+    this.#options.pace.rest(ms);
+    return true;
+  }
+
+  /** The hosts of these addresses that this install may not read from. */
+  notAllowed(addresses: readonly string[]): string[] {
+    // An `http` address is not asked for either, but its host may be on the list already.
+    const others = addresses
+      .map((address) => new URL(address.replace(/^http:/, "https:")))
+      .filter(({ href }) => !this.#options.client.isAllowed(href));
+    return [...new Set(others.map(({ host }) => host))].sort();
+  }
+
   /** The bytes of a picture, or why there are none. It never ends the run: a page is worth reading without it. */
   async picture(address: string): Promise<Buffer | "missing" | "too-large" | "type"> {
     const { client, signal } = this.#options;
@@ -300,6 +386,14 @@ export class Site<Page extends ReadPage> {
     this.#failed = 0;
     return answer;
   }
+}
+
+/** What is no page is left out. */
+function leftOutOf<Page>(
+  answer: PageAnswer<Page>,
+): Extract<PageAnswer<Page>, { leftOut: unknown }> {
+  if ("leftOut" in answer) return answer;
+  throw new Error("a page where none can be");
 }
 
 /** The rules of a site. No file is no rule; an error that keeps us from them means that nothing is read. */

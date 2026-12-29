@@ -663,8 +663,8 @@ byte-identical.
     empty. Keys by `propertyTargetKind`: any declaration under the key shapes of
     `setElementField` (an actor, an asset, transaction data too), and
     `capability:<id>`, `element:<system>.<module>` (must be a module: a local system is
-    `wrong_kind`) and `org:<id>` (company, legal entity, site, department: its declaration
-    block); `data:<a>.<b>` must be an attribute group (`wrong_kind`).
+    `wrong_kind`), `org:<id>` (company, legal entity, site, department: its declaration
+    block) and `process:<id>`, which takes `PROCESS_PROPERTIES` only (`wrong_kind`); `data:<a>.<b>` must be an attribute group (`wrong_kind`).
 
 ## Reference checks
 

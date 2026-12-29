@@ -667,8 +667,18 @@ test("the knowledge container's image has a stage of its own before the server's
   expect(stage).toContain("apt-get upgrade -y");
   expect(stage).not.toMatch(/^(?:EXPOSE|VOLUME)|apt-get install/m);
   expect([...stage.matchAll(/^COPY .+$/gm)].map(([line]) => line)).toEqual([
+    "COPY --link --from=search-model /image/ /",
+    "COPY --from=build /src/apps/knowledge/native/ ./",
+    "COPY --from=build /src/apps/knowledge/licences/ ./licences/",
     "COPY --from=build /src/apps/knowledge/dist/ /src/LICENSE ./",
   ]);
+  // Nothing comes from outside into the build without its checksum, which stands here and not beside the file it belongs to.
+  const added = [...dockerfile.matchAll(/^ADD (?:.+\\\n)+.+$/gm)].map(([line]) => line);
+  expect(added).toHaveLength(2);
+  for (const line of added)
+    expect(line).toMatch(
+      /^ADD --chmod=644 --checksum=sha256:[0-9a-f]{64} \\\n +https:\/\/github\.com\/c4visual\/c4visual\/releases\/download\/search-model-1\//,
+    );
   // Without it, a process that reads a hostile file could open the program's debugger and ask it for the credential.
   expect(stage).toContain('CMD ["node", "--disable-sigusr1", "knowledge.mjs"]\n');
   expect(composeBuildKnowledge).toContain("target: knowledge\n");

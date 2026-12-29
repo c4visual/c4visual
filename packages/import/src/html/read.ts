@@ -54,6 +54,21 @@ export interface HtmlHead {
   readonly licences: readonly string[];
   /** What {@link META} names, by the name in small letters. */
   readonly meta: Readonly<Record<string, readonly string[]>>;
+  /** Of a page made by MediaWiki. */
+  readonly mediaWiki?: MediaWikiHead;
+}
+
+/** What a MediaWiki says about a page in the first lines of its HTML, for its own programs. */
+export interface MediaWikiHead {
+  /** Where its interface is, without what is asked of it. */
+  readonly interface?: string;
+  /** The title as it stands in addresses, `Bestellung_anlegen`. */
+  readonly pageName?: string;
+  readonly pageId?: number;
+  readonly revision?: number;
+  readonly nameSpace?: number;
+  /** Of this article, `de` or `pt-br`. */
+  readonly language?: string;
 }
 
 /** As deep as browsers nest what they show. */
@@ -225,7 +240,52 @@ function headOf(document: Parent, base: string): HtmlHead {
     ...(canonical === undefined ? {} : { canonical }),
     licences: [...licences],
     meta,
+    ...(meta.generator?.some((name) => /^mediawiki\b/i.test(name))
+      ? { mediaWiki: mediaWikiHead(document, base) }
+      : {}),
   };
+}
+
+function mediaWikiHead(document: Parent, base: string): MediaWikiHead {
+  const head = first(document, (element) => element.tagName === "head");
+  if (head === undefined) return {};
+  const link = first(
+    head,
+    (element) => element.tagName === "link" && relOf(element).has("edituri"),
+  );
+  const found = absolute(link === undefined ? undefined : attribute(link, "href"), base);
+  /** The settings are a script; only these few are looked for, as text, and nothing is run. */
+  let settings = "";
+  for (const element of elementsBelow(head))
+    if (element.tagName === "script" && settings === "") {
+      const text = textBelow(element);
+      if (text.includes('"wgPageName":')) settings = text;
+    }
+  const pageName = textIn(/"wgPageName":("(?:[^"\\]|\\.){1,2000}")/.exec(settings)?.[1]);
+  const pageId = numberIn(/"wgArticleId":(\d{1,15})\b/.exec(settings)?.[1]);
+  const revision = numberIn(/"wgRevisionId":(\d{1,15})\b/.exec(settings)?.[1]);
+  const language = /"wgPageContentLanguage":"([a-z0-9-]{2,30})"/i.exec(settings)?.[1];
+  const nameSpace = numberIn(/"wgNamespaceNumber":(-?\d{1,6})\b/.exec(settings)?.[1]);
+  return {
+    ...(found?.startsWith("http") ? { interface: found.split(/[?#]/, 1)[0] as string } : {}),
+    ...(pageName === undefined ? {} : { pageName }),
+    // 0: it has no article, as a special page.
+    ...(pageId === undefined || pageId === 0 ? {} : { pageId }),
+    ...(revision === undefined || revision === 0 ? {} : { revision }),
+    ...(nameSpace === undefined ? {} : { nameSpace }),
+    ...(language === undefined ? {} : { language: language.toLowerCase() }),
+  };
+}
+
+const numberIn = (text: string | undefined) => (text === undefined ? undefined : Number(text));
+
+function textIn(quoted: string | undefined): string | undefined {
+  if (quoted === undefined) return undefined;
+  try {
+    return String(JSON.parse(quoted));
+  } catch {
+    return undefined;
+  }
 }
 
 function leadsTo(document: Parent, base: string): string[] {

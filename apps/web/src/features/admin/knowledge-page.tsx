@@ -17,7 +17,12 @@ import { cn } from "../../lib/utils";
 import { formatDateTime } from "../account/api-tokens";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { AdminNote, AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
-import { knowledgeContainerQuery, useStartKnowledgeSelfTest } from "./knowledge-query";
+import {
+  knowledgeContainerQuery,
+  knowledgeIndexQuery,
+  useRebuildKnowledgeIndex,
+  useStartKnowledgeSelfTest,
+} from "./knowledge-query";
 
 const GUIDE = "operate/knowledge-container";
 const HEAD =
@@ -103,6 +108,7 @@ export function KnowledgeContainerPage() {
           <StateNote status={status} />
           <StatusPanel status={status} testing={testing} />
           {status.state !== "off" && <JobsPanel jobs={status.jobs} />}
+          <SearchPanel />
         </>
       )}
     </AdminPage>
@@ -153,6 +159,43 @@ function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) 
         }}
       />
     </AdminNote>
+  );
+}
+
+/** How far the index of the search is; it works without the container, too. */
+function SearchPanel() {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { data: index } = useQuery(knowledgeIndexQuery);
+  const rebuild = useRebuildKnowledgeIndex();
+  if (index === undefined) return null;
+  const passages = index.passages.toLocaleString(locale);
+  return (
+    <Panel
+      title={t("admin.knowledge.search.panel")}
+      bodyClassName="flex flex-col items-start gap-3 p-[18px] text-sm"
+    >
+      <p role="status">
+        {t(index.complete ? "admin.knowledge.search.complete" : "admin.knowledge.search.building", {
+          passages,
+        })}
+      </p>
+      <p>
+        {t(`admin.knowledge.search.meaning.${index.meaning}`, {
+          passages,
+          vectors: index.vectors.toLocaleString(locale),
+        })}
+      </p>
+      <p className="text-text-2">{t("admin.knowledge.search.hint")}</p>
+      {rebuild.isError && (
+        <p role="alert" className="text-error-text">
+          {t("admin.knowledge.search.error")}
+        </p>
+      )}
+      <Button disabled={rebuild.isPending} onClick={() => rebuild.mutate()}>
+        {t("admin.knowledge.search.rebuild")}
+      </Button>
+    </Panel>
   );
 }
 

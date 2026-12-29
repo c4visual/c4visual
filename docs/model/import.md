@@ -580,7 +580,7 @@ reads without renaming a column (capitals do not matter):
 #### All tables and columns of a system
 
 The sheet above maps the few tables the model describes. So that every field can be looked up, an Expert brings the whole
-list in as a [knowledge source](../operate/customization.md#knowledge-sources) of the system: on its page „Wissensquelle anlegen“ with the kind
+list in as a [knowledge source](knowledge-sources.md#the-list-of-tables-and-columns) of the system: on its page „Wissensquelle anlegen“ with the kind
 „Data dictionary“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
 
 - **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx` and `.xls` with at most 200,000 columns, `.ods` with at most 50,000. The headers are those of the sheet above;
@@ -592,6 +592,8 @@ list in as a [knowledge source](../operate/customization.md#knowledge-sources) o
 - **The model is compared with the list** by the names of database, schema, table and column, as the dialect of the schema reads them. What differs is the data
   type or the key; both values are given. Two names that the database's own manual calls the same type, such as `int` and `integer`, are no difference, another
   length is one. A table that is not in the list need not be missing in the database.
+- **Reading it:** in Expert mode the name of the source on the system's page leads to its tables. Search for a name, a part of one or a word of a description. Beside each column stands the field the model stores in it. Experts
+  and admins open „Differences to the model“ below the search.
 
 #### Filter queries
 

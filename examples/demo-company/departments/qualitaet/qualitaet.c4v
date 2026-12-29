@@ -32,7 +32,7 @@ department qualitaet "Qualitätsmanagement" {
     triggers auftragsversand
     bpmn "processes/endpruefung.bpmn"
     capabilities endpruefung, qualitaetspruefung
-    properties { review_status "approved" }
+    properties { review_status "approved" business_owner "Leitung Qualitätsmanagement" }
 
     lane Lane_Pruefer { role qualitaetspruefer }
     lane Lane_Montage { role montage.montagemeister }

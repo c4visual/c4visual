@@ -2,9 +2,11 @@
 // row and below the head it belongs to, and is no sentence mixed with its neighbour? After an independent review, which found with such tables what no
 // written sample had shown.
 //
-//   node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/measure/random-tables.ts [--seed 1] [--count 200] [--tagged] [--pages] [--keep <folder>]
+//   node --import ./apps/server/src/resolve-hooks.ts examples/knowledge-material/measure/random-tables.ts [--seed 1] [--count 200] [--tagged] [--shape pages] [--keep <folder>]
 //
-// `--pages`: running text in columns with lists and small tables instead of one table. `--keep`: writes the files that went wrong.
+// `--shape`: `pages`, running text in columns with lists and small tables; `faults`, a list whose first column is long texts, without lines; `parts`, a list over
+// several pages that says the same in every row. `--keep`: writes the files that went wrong. A file that is read wrong and says so on its page
+// (`layout-doubtful`) counts as marked.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -17,7 +19,7 @@ const { values: options } = parseArgs({
     seed: { type: "string", default: "1" },
     count: { type: "string", default: "200" },
     tagged: { type: "boolean", default: false },
-    pages: { type: "boolean", default: false },
+    shape: { type: "string", default: "table" },
     keep: { type: "string" },
   },
 });
@@ -62,7 +64,7 @@ function table(id: number): Case {
   }
   const grid: (Cell | undefined)[][] = Array.from({ length: rows }, () => []);
   const look = {
-    border: pick(["all", "all", "row", "none", "none", "group", "head"]),
+    border: pick(["all", "all", "row", "none", "none", "group", "head", "box", "box"]),
     padding: pick([0, 1, 2, 4, 8]),
     side: pick([2, 4, 6, 12]),
     vertical: pick(["top", "middle", "bottom", "baseline"]),
@@ -115,6 +117,8 @@ function table(id: number): Case {
     row: "td,th{border-bottom:1px solid #777}",
     group: `tr:nth-child(3n+1) td{padding-top:${look.padding + 10}px}`,
     head: "th{border-bottom:1px solid #333}",
+    // Drawn around groups of three rows.
+    box: "table{border:1px solid}td,th{border-left:1px solid;border-right:1px solid}tr:nth-child(3n+1) td,th{border-top:1px solid}",
     none: "",
   }[look.border];
   const html = `<style>body{font:${look.size}pt Arial;line-height:${look.line}}table{border-collapse:collapse;width:${look.width}}${look.fixed.length > 0 ? "table{table-layout:fixed;width:0}" : ""}
@@ -253,12 +257,72 @@ p{margin:${pick([3, 6, 10])}px 0}table{border-collapse:collapse}td{padding:2px 2
   };
 }
 
-const cases = Array.from({ length: Number(options.count) }, (_, id) =>
-  options.pages ? page() : table(id),
-);
+/** Faults and what to do about them, `N3x` and `V3x`: read one column after the other, a remedy stands beside the wrong fault. */
+function faults(): Case {
+  const [long, short] = [pick([10, 18, 30]), pick([1, 3, 8, 16])];
+  const empty = pick([0, 0.2, 0.4]);
+  const rows = Array.from({ length: pick([6, 10, 20, 35]) }, (_, row) => ({
+    row,
+    isEmpty: row > 0 && chance(empty),
+  }));
+  const body = rows.map(
+    ({ row, isEmpty }) =>
+      `<tr><td>N${row}x ${some(between(long / 2, long))}.</td><td>${isEmpty ? "" : `V${row}x ${some(between(1, short))}`}</td></tr>`,
+  );
+  const html = `<style>body{font:${pick([8, 9, 10, 11])}pt Arial;line-height:${pick([1.1, 1.3])}}td{padding:${pick([0, 2, 4, 8])}px 10px;vertical-align:${pick(["top", "top", "middle"])}}
+td:first-child{width:${pick([40, 50, 60, 70])}%}table{border-collapse:collapse;width:100%}</style><h2>Meldungen</h2><p>Meldung und Abhilfe.</p><table>${body.join("")}</table>`;
+  return {
+    ...{ html, margin: "20mm" },
+    isTable: (pages) => textOf(pages).includes("| --- |"),
+    check(pages) {
+      const names = [...textOf(pages).matchAll(/[NV]\d+x/g)].map(([name]) => name);
+      if (names.length < rows.length) return "missing";
+      const away = rows.filter(
+        ({ row, isEmpty }) =>
+          !isEmpty && Math.abs(names.indexOf(`N${row}x`) - names.indexOf(`V${row}x`)) > 2,
+      );
+      return away.length > 1 ? `column by column: ${away.length} of ${rows.length}` : undefined;
+    },
+  };
+}
+
+/** A list of parts over several pages. What stands at the edge of each page is a value and no footer. */
+function parts(): Case {
+  const count = pick([90, 130]);
+  const lines = pick([1, 1, 2, 3]);
+  const text = Array.from({ length: lines }, () => "Dichtung aus Gummi").join("<br>");
+  const [padding, head] = [pick([1, 3, 6, 10, 14]), chance(0.5)];
+  const body = Array.from(
+    { length: count },
+    (_, row) => `<tr><td>P${1000 + row}</td><td>${text}</td><td>1</td><td>Stk</td></tr>`,
+  );
+  const html = `<style>body{font:${pick([8, 9, 10])}pt Arial}table{border-collapse:collapse;width:100%}tr{break-inside:avoid}td,th{padding:${padding}px 8px;text-align:left;vertical-align:${pick(["top", "middle", "bottom"])}}
+${pick(["", "td{border-bottom:1px solid}", "td,th{border:1px solid}"])}</style><table>${head ? "<thead><tr><th>Teil<th>Name<th>Menge<th>Einheit</tr></thead>" : ""}<tbody>${body.join("")}</table>`;
+  return {
+    ...{ html, margin: pick(["8mm", "12mm", "18mm"]) },
+    isTable: (pages) => textOf(pages).includes("| --- |"),
+    check(pages) {
+      const all = textOf(pages);
+      const units = all.match(/\bStk\b/g)?.length ?? 0;
+      const texts = all.match(/Dichtung/g)?.length ?? 0;
+      if (units === count && texts === count * lines) return undefined;
+      return `vanished: ${units} of ${count} units, ${texts} of ${count * lines} texts`;
+    },
+  };
+}
+
+const SHAPES: Readonly<Record<string, (id: number) => Case>> = {
+  table,
+  pages: page,
+  faults,
+  parts,
+};
+const make = SHAPES[options.shape];
+if (make === undefined) throw new Error(`No such shape: ${options.shape}`);
+const cases = Array.from({ length: Number(options.count) }, (_, id) => make(id));
 const browser = await chromium.launch({ headless: true });
 const tab = await browser.newPage();
-let [tables, wrong] = [0, 0];
+let [tables, wrong, marked] = [0, 0, 0];
 for (const [at, one] of cases.entries()) {
   await tab.setContent(one.html);
   const { margin } = one;
@@ -275,11 +339,15 @@ for (const [at, one] of cases.entries()) {
   if (one.isTable(pages)) tables++;
   const problem = one.check(pages);
   if (problem === undefined) continue;
+  if (pages.some(({ lost }) => lost["layout-doubtful"])) {
+    marked++;
+    continue;
+  }
   wrong++;
   if (wrong <= 12) console.log(at, problem);
   if (options.keep === undefined) continue;
   mkdirSync(options.keep, { recursive: true });
-  const name = `${options.pages ? "page" : "table"}-${options.seed}-${at}`;
+  const name = `${options.shape}-${options.seed}-${at}`;
   writeFileSync(join(options.keep, `${name}.pdf`), file);
   writeFileSync(
     join(options.keep, `${name}.md`),
@@ -289,7 +357,7 @@ for (const [at, one] of cases.entries()) {
 await browser.close();
 console.log(
   JSON.stringify({
-    ...{ seed: options.seed, tagged: options.tagged, pages: options.pages },
-    ...{ files: cases.length, asTable: tables, wrong },
+    ...{ seed: options.seed, tagged: options.tagged, shape: options.shape },
+    ...{ files: cases.length, asTable: tables, wrong, marked },
   }),
 );

@@ -1,0 +1,254 @@
+[
+  {
+    "id": "L01",
+    "group": "german",
+    "question": "Beim Härter sind ein paar von unseren Teilen kaputtgegangen, das hat er uns auch gesagt. Im System liegen die aber immer noch bei ihm, wie kriege ich die da raus?",
+    "page": "erp-wiki/de/einkauf/lohnbearbeitung.md"
+  },
+  {
+    "id": "L02",
+    "group": "german",
+    "question": "Hab das falsche PDF an eine Rechnung gehängt, die schon verbucht ist, und kriege es nicht mehr weg. Was kann ich machen?",
+    "page": "erp-wiki/de/finanzen/belege-anhaengen.md"
+  },
+  {
+    "id": "L03",
+    "group": "german",
+    "question": "Kunde hat zu spät überwiesen und sich die 2 % trotzdem abgezogen, jetzt stehen noch 60 Euro offen. Wir wollen ihm das durchgehen lassen, wo mache ich das?",
+    "page": "erp-wiki/de/finanzen/skonto.md"
+  },
+  {
+    "id": "L04",
+    "group": "german",
+    "question": "Wenn ich die Artikelliste nach Excel hole, fehlen vorne bei den Artikelnummern die Nullen",
+    "page": "erp-wiki/de/grundlagen/export-in-tabellen.md"
+  },
+  {
+    "id": "L05",
+    "group": "german",
+    "question": "Einer aus meiner Mannschaft liegt seit gestern im Krankenhaus und bei ihm stapeln sich Sachen zum Abzeichnen. Kann ich das als Chef jemand anderem geben, auch das was schon da liegt?",
+    "page": "erp-wiki/de/grundlagen/vertretung.md"
+  },
+  {
+    "id": "L06",
+    "group": "german",
+    "question": "Der Kunde hat 30 Prozent für die Maschine vorab überwiesen, aber in der Endabrechnung wird das Geld gar nicht abgezogen. Woran liegt das?",
+    "page": "erp-wiki/de/verkauf/anzahlung-und-schlussrechnung.md"
+  },
+  {
+    "id": "L07",
+    "group": "german",
+    "question": "Die höheren Verkaufspreise ab Januar sind schon eingespielt, jetzt will der Chef sie doch nicht. Es ist noch Dezember, kriege ich das komplett wieder raus?",
+    "page": "erp-wiki/de/verkauf/preisaenderung-zum-stichtag.md"
+  },
+  {
+    "id": "L08",
+    "group": "german",
+    "question": "Habe vorhin an der Maschine 50 statt 5 schlechte Teile eingetippt, die Schicht läuft noch. Kann ich das selber wieder geradebiegen?",
+    "page": "mes-manual/mes-manual-de.pdf#3",
+    "also": ["mes-manual/mes-manual-en.pdf#3"]
+  },
+  {
+    "id": "L09",
+    "group": "german",
+    "question": "Kollege ist gestern heimgegangen und hat vergessen, sich am Terminal auszuloggen. Zählen seine Stunden jetzt ewig weiter?",
+    "page": "mes-manual/mes-manual-de.pdf#5",
+    "also": [
+      "mes-manual/mes-manual-en.pdf#5",
+      "mes-manual/mes-manual-de.pdf#7",
+      "mes-manual/mes-manual-en.pdf#7"
+    ]
+  },
+  {
+    "id": "L10",
+    "group": "german",
+    "question": "Seit heute früh kommen wir in der Halle nicht ans ERP. Können wir an den Maschinen normal weiter Stückzahlen eingeben oder müssen wir alles auf Zettel schreiben und später nachtragen?",
+    "page": "mes-manual/mes-manual-de.pdf#6",
+    "also": ["mes-manual/mes-manual-en.pdf#6"]
+  },
+  {
+    "id": "L11",
+    "group": "german",
+    "question": "Die Presse macht ein Teil, am Bildschirm geht die Stückzahl aber gleich um zwei oder drei hoch. Was muss man da einstellen?",
+    "page": "mes-manual/mes-manual-de.pdf#7",
+    "also": ["mes-manual/mes-manual-en.pdf#7"]
+  },
+  {
+    "id": "L12",
+    "group": "german",
+    "question": "Laut Auswertung arbeitet unsere Drehmaschine mit 115 % Tempo, das kann doch gar nicht sein. Was stimmt da nicht und wer bringt das in Ordnung?",
+    "page": "mes-manual/mes-manual-de.pdf#10",
+    "also": ["mes-manual/mes-manual-en.pdf#10"]
+  },
+  {
+    "id": "L13",
+    "group": "german",
+    "question": "In meinem Protokoll vom Kundentermin vor zwei Wochen steht was Falsches, ich kann aber nichts mehr daran ändern. Wer kann das noch?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#3"
+  },
+  {
+    "id": "L14",
+    "group": "german",
+    "question": "Meine Kollegin und ich haben beim selben Kunden beide die Telefonnummer geändert, sie war dabei ohne Empfang. Welche bleibt am Ende stehen und ist die andere dann weg?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#5"
+  },
+  {
+    "id": "L15",
+    "group": "german",
+    "question": "Ein möglicher Auftrag, um den ich mich länger nicht gekümmert habe, ist in der Liste plötzlich orange. Macht das Programm den irgendwann von alleine zu?",
+    "page": "crm-slides/crm-grundlagen-de.pptx#4"
+  },
+  {
+    "id": "L16",
+    "group": "english",
+    "question": "Die Abteilung gibt es seit dem Umbau der Firma nicht mehr und ich kann nichts mehr auf ihre Kostenstelle buchen. Wo sehe ich, welche ich stattdessen nehmen muss?",
+    "page": "erp-wiki/en/finance/cost-centers.md"
+  },
+  {
+    "id": "L17",
+    "group": "english",
+    "question": "Kunde reklamiert gerade eine Rechnung, solange das nicht geklärt ist soll er dafür keine Zahlungserinnerung kriegen. Wie stelle ich das ein und laufen die Zinsen trotzdem weiter?",
+    "page": "erp-wiki/en/finance/dunning.md"
+  },
+  {
+    "id": "L18",
+    "group": "english",
+    "question": "Beim Überweisen an die Lieferanten ist mir mittendrin alles abgestürzt. Kann ich einfach nochmal von vorne anfangen oder geht das Geld dann doppelt raus?",
+    "page": "erp-wiki/en/finance/payment-run.md"
+  },
+  {
+    "id": "L19",
+    "group": "english",
+    "question": "Eine Lieferung Granulat war schlecht und ist schon verarbeitet. Ich brauche eine Aufstellung, welche Kunden Teile daraus bekommen haben, damit wir sie zurückholen können",
+    "page": "erp-wiki/en/inventory/batches-and-serial-numbers.md"
+  },
+  {
+    "id": "L20",
+    "group": "english",
+    "question": "LKW steht auf dem Hof, aber die Bestellung ist oben noch gar nicht genehmigt. Wohin mit der Ware und wann kann ich sie einbuchen?",
+    "page": "erp-wiki/en/inventory/goods-receipt.md"
+  },
+  {
+    "id": "L21",
+    "group": "english",
+    "question": "Hab mich gestern beim Einbuchen einer Lieferung verzählt. Kann ich das noch zurücknehmen, obwohl die Buchhaltung die Rechnung vom Lieferanten schon erfasst hat?",
+    "page": "erp-wiki/en/inventory/reverse-a-goods-receipt.md"
+  },
+  {
+    "id": "L22",
+    "group": "english",
+    "question": "Will eine Kiste Schrauben umlagern, das System lässt mich aber nicht, weil der Artikel angeblich gerade gezählt wird. Wie komme ich da weiter?",
+    "page": "erp-wiki/en/inventory/stocktaking.md"
+  },
+  {
+    "id": "L23",
+    "group": "english",
+    "question": "Bei uns hängen Aufträge rum, die längst komplett gefertigt sind, aber immer noch Maschinenzeit und Material blockieren. Wie finde ich die alle und warum ist das so?",
+    "page": "erp-wiki/en/production/confirm-production.md"
+  },
+  {
+    "id": "L24",
+    "group": "english",
+    "question": "Wir stellen auf eine neue Dichtung um, wollen aber erst die alten verbauen, bis das Regal leer ist. Einen festen Tag kann ich nicht sagen, wie stelle ich das ein?",
+    "page": "erp-wiki/en/production/where-used-and-engineering-changes.md"
+  },
+  {
+    "id": "L25",
+    "group": "english",
+    "question": "Hab bei einer Bestellung das falsche Werk als Empfänger drin und schon gespeichert, das Feld ist jetzt zu. Was mache ich, geliefert ist noch nichts?",
+    "page": "erp-wiki/en/purchasing/change-a-purchase-order.md"
+  },
+  {
+    "id": "L26",
+    "group": "english",
+    "question": "Unser Jahresvertrag mit dem Blechlieferanten ist letzte Woche ausgelaufen, wir wollen zu den gleichen Konditionen weitermachen. Kann ich den einfach verlängern?",
+    "page": "erp-wiki/en/purchasing/framework-agreements.md"
+  },
+  {
+    "id": "L27",
+    "group": "english",
+    "question": "Brauche Arbeitshandschuhe für ungefähr 300 Euro und will das beim Einkauf anmelden. Muss mein Chef das vorher abnicken?",
+    "page": "erp-wiki/en/purchasing/purchase-requisitions.md"
+  },
+  {
+    "id": "L28",
+    "group": "english",
+    "question": "Der Kunde wollte eigentlich alles auf einmal haben, jetzt fehlt ein Teil und er braucht den Rest doch sofort. Ich kriege aber keinen Lieferschein für das, was da ist",
+    "page": "erp-wiki/en/sales/deliver-in-one-shipment.md"
+  },
+  {
+    "id": "L29",
+    "group": "english",
+    "question": "Auftrag kam im Dezember rein, raus geht die Ware erst im Januar. Der Rabatt für den Kunden gilt nur bis Silvester, bekommt er ihn trotzdem noch?",
+    "page": "erp-wiki/en/sales/prices-and-discounts.md"
+  },
+  {
+    "id": "L30",
+    "group": "english",
+    "question": "Im Lager steht ein Paket mit unserer Ware, das ein Kunde zurückgeschickt hat, ohne Zettel und ohne Rücksendenummer. Wie buche ich das und wie finde ich raus, von wem es ist?",
+    "page": "erp-wiki/en/sales/returns-from-customers.md"
+  },
+  {
+    "id": "L31",
+    "group": "english",
+    "question": "Der Fahrer hat den Lieferschein von letzter Woche verloren. Kann ich den nochmal ausdrucken und sieht man dem Papier an, dass es nicht das erste ist?",
+    "page": "erp-wiki/en/system/printing.md"
+  },
+  {
+    "id": "L32",
+    "group": "english",
+    "question": "Die Kollegin hat schon Feierabend und den Auftrag bei sich noch offen, ich kann deshalb nichts daran ändern. Wie lange dauert das, bis ich ran kann?",
+    "page": "erp-wiki/en/system/record-is-locked.md"
+  },
+  {
+    "id": "L33",
+    "group": "english",
+    "question": "Beim Öffnen einer Maske heißt es, ich darf das nicht. Was soll ich der IT schicken, damit die nicht ewig suchen müssen, was mir fehlt?",
+    "page": "erp-wiki/en/system/users-and-roles.md"
+  },
+  {
+    "id": "L34",
+    "group": "english",
+    "question": "Habe heute früh die Besucherliste von der Messe ins CRM geladen und es ist alles Murks. Kann man die Leute auf einen Schlag wieder rausnehmen?",
+    "page": "crm-slides/crm-administration-en.pptx#2"
+  },
+  {
+    "id": "L35",
+    "group": "english",
+    "question": "Ein Kunde war zweimal drin, ich habe die beiden zusammengelegt. Am nächsten Tag war der zweite wieder da, was habe ich falsch gemacht?",
+    "page": "crm-slides/crm-administration-en.pptx#3"
+  },
+  {
+    "id": "L36",
+    "group": "english",
+    "question": "Eine neue Anfrage liegt seit Tagen bei einem Kollegen im Vertrieb und der schaut einfach nicht rein. Bleibt die da liegen oder kriegt sie irgendwann ein anderer?",
+    "page": "crm-slides/crm-administration-en.pptx#4"
+  },
+  {
+    "id": "L37",
+    "group": "english",
+    "question": "Ein Außendienstler hört Ende des Monats bei uns auf. Was machen wir mit seinen Kunden und offenen Sachen, und können wir seinen Zugang einfach löschen?",
+    "page": "crm-slides/crm-administration-en.pptx#8"
+  },
+  {
+    "id": "L38",
+    "group": "english",
+    "question": "Der neue Kollege hat sich an der Maschine dreimal bei seiner Geheimzahl vertippt und kommt nicht mehr rein. Wie lange dauert das und wer kann ihm eine neue geben?",
+    "page": "mes-manual/mes-manual-en.pdf#2",
+    "also": ["mes-manual/mes-manual-de.pdf#2"]
+  },
+  {
+    "id": "L39",
+    "group": "english",
+    "question": "Gestern stand die Fräse drei Stunden, erst war kein Material da, danach war sie kaputt. Eingetragen ist nur das eine, kann man die Zeit hinterher noch auseinandernehmen?",
+    "page": "mes-manual/mes-manual-en.pdf#4",
+    "also": ["mes-manual/mes-manual-de.pdf#4"]
+  },
+  {
+    "id": "L40",
+    "group": "english",
+    "question": "Ich habe einen Auftrag mit Absicht auf eine bestimmte Maschine gelegt. Wie verhindere ich, dass das Programm ihn wieder verschiebt, wenn es die Reihenfolge neu ausrechnet?",
+    "page": "mes-manual/mes-manual-en.pdf#5",
+    "also": ["mes-manual/mes-manual-de.pdf#5"]
+  }
+]

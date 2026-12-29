@@ -1,4 +1,5 @@
 import { getResolvedPDFJS } from "unpdf";
+import { type Bar, type Blend, CONTRAST, type Coat, Covers } from "./covers";
 import { common, isInside, type Shape, shapeOf, stretches } from "./shape";
 
 // What one page of a PDF draws, in one pass over its operations: every piece of text a person sees, with its place, and which pictures,
@@ -43,6 +44,10 @@ export interface DrawnPicture {
   readonly source: string | Pixels;
   /** As of a text. */
   readonly mark: TextPiece["mark"];
+  /** Where it stands among everything the page draws. */
+  readonly at: number;
+  /** What else cuts it, but for upright boxes. */
+  readonly clips: readonly Shape[];
 }
 
 /** Pixels as pdf.js hands them out. */
@@ -59,9 +64,13 @@ export interface PageDrawing {
   readonly height: number;
   /** In the order they are drawn. */
   readonly texts: readonly TextPiece[];
-  /** What a scanner lays invisibly over its picture, and any other text drawn as invisible, beside the page or below something. */
+  /** What nobody sees: covered, beside the page, cut away, or in the colour of its ground. */
   readonly unseen: readonly TextPiece[];
+  /** What a scanner has recognised: drawn as invisible, or below its picture, and never anything a bar covers. */
+  readonly recognised: readonly TextPiece[];
   readonly pictures: readonly DrawnPicture[];
+  /** What comes over them; `null`: more than anybody can put onto a picture. */
+  readonly bars: readonly Bar[] | null;
   /** The part of the page that pictures cover, 0 to 1. */
   readonly covered: number;
   /** Straight lines, also those drawn as thin boxes: the borders of tables. */
@@ -69,6 +78,25 @@ export interface PageDrawing {
   /** Curves and slanted lines: a drawing or a chart. */
   readonly shapes: readonly Box[];
 }
+
+/** A remark of a reader, a pen stroke, a form field, a link. */
+interface Annotation {
+  readonly id?: string;
+  readonly subtype?: string;
+  readonly rect?: ArrayLike<number>;
+  readonly annotationFlags?: number;
+  /** Whether the file says what it looks like. */
+  readonly hasAppearance?: boolean;
+}
+
+/** They mark a place and cover nothing. */
+const MARKS: ReadonlySet<string> = new Set(["Link", "Popup"]);
+/** What pdf.js draws of these, when the file does not say how they look, is all there is to them. */
+const TEXT_MARKS: ReadonlySet<string> = new Set([
+  ...["Highlight", "Underline", "StrikeOut", "Squiggly"],
+]);
+/** Of the flags of an annotation: hidden, and not to be seen. */
+const HIDDEN = 2 | 32;
 
 /** The little of pdf.js this needs; its own types do not describe the arguments of the operations. */
 export interface PdfPage {
@@ -78,6 +106,7 @@ export interface PdfPage {
     readonly fnArray: readonly number[];
     readonly argsArray: readonly unknown[];
   }>;
+  getAnnotations(): Promise<readonly Annotation[]>;
   readonly commonObjs: { get(id: string, done: (value: unknown) => void): unknown };
   readonly objs: { get(id: string, done: (value: unknown) => void): unknown };
 }
@@ -89,6 +118,7 @@ export interface Layers {
 interface Font {
   readonly fontMatrix?: readonly number[];
   readonly vertical?: boolean;
+  readonly isType3Font?: boolean;
   readonly bold?: boolean;
   readonly black?: boolean;
   readonly name?: string;
@@ -113,7 +143,8 @@ interface State {
   fill: number;
   stroke: number;
   alpha: number;
-  normal: boolean;
+  strokeAlpha: number;
+  blend: Blend;
   font: Font | undefined;
   size: number;
   letterGap: number;
@@ -132,10 +163,12 @@ interface State {
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 /** A colour nobody can say: a picture, a pattern. Text on it counts as seen. */
 const UNKNOWN = -1;
+/** What lies there takes too long to work out. No text on it counts as seen. */
+const TOO_MUCH = -2;
+/** Corners times lines of cells that are worked out for the grounds of one page. */
+const WORK_MAX = 200_000_000;
 /** Cells along the longer side of the page in the two small maps below. */
 const CELLS = 512;
-/** The difference in red, green or blue, of 255, below which text is not told from its ground; for text that lets light through a part of it counts. */
-const CONTRAST = 32;
 /** Letters smaller than this many points, or squeezed to less than this part of their width, are not meant to be read. */
 const SMALLEST = 2.5;
 const NARROWEST = 0.2;
@@ -148,6 +181,15 @@ const CLIPS_MAX = 20;
 /** A gap that parts words, in parts of the letters' size. */
 const GAP = 0.12;
 const RULES_MAX = 20_000;
+/** Pieces of one path that are looked at one by one. */
+const PIECES_MAX = 20_000;
+/** A picture is that of a scanned page when it covers this part of it, or is a strip from edge to edge. */
+const PAGE = 0.85;
+const STRIP = 0.8;
+/** Signs that are a box, a disc or a drawing, whatever font they are of. */
+const SOLID = /[\u2580-\u25ff\u2700-\u27bf\u2b00-\u2bff\ue000-\uf8ff\ufffd\p{Cc}]/u;
+/** A letter so many times as large as the one below it hides it with a single stroke. */
+const HUGE = 6;
 const SHAPES_MAX = 2000;
 
 const times = (a: Matrix, b: ArrayLike<number>): Matrix => {
@@ -193,8 +235,11 @@ const parts = (colour: number): readonly number[] => [
   colour & 255,
 ];
 
+const WHITE = 0xffffff;
+
 /** Whether a colour that covers this part of its ground stands out from it. */
 function standsOut(colour: number, ground: number, alpha: number): boolean {
+  if (ground === TOO_MUCH) return false;
   if (colour === UNKNOWN || ground === UNKNOWN) return alpha > 2 * LIGHTEST;
   const below = parts(ground);
   return parts(colour).some(
@@ -205,6 +250,7 @@ function standsOut(colour: number, ground: number, alpha: number): boolean {
 /** What is seen where a colour lets a part of its ground through. */
 function mixed(colour: number, ground: number, alpha: number): number {
   if (alpha > 1 - LIGHTEST) return colour;
+  if (ground === TOO_MUCH) return TOO_MUCH;
   if (colour === UNKNOWN || ground === UNKNOWN) return UNKNOWN;
   const below = parts(ground);
   return parts(colour).reduce(
@@ -213,46 +259,43 @@ function mixed(colour: number, ground: number, alpha: number): number {
   );
 }
 
-/** Something that comes over the page. */
-interface Paint {
-  readonly colour: number;
-  readonly alpha: number;
-  /** Where its operation stands, when it hides what was there before. */
-  readonly hides: number | null;
-  readonly isPicture?: boolean;
-  /** Only where this says so. */
-  readonly only?: (x: number, y: number) => boolean;
-}
-
 /**
- * What lies on the page, in cells of about a point and a half: the colour of the ground, and which operation last put something over
- * it that hides what was there. Two small maps instead of a comparison of every text with every shape, which a page with many of both
- * would turn into hours.
+ * The colour of the ground, in cells of about a point and a half, as far as it is known when a letter is drawn: white letters on a dark box are read, the same
+ * ones on paper are not.
  */
 class Ground {
   readonly #columns: number;
   readonly #rows: number;
   readonly #cell: number;
   readonly #colours: Int32Array;
-  readonly #hidden: Int32Array;
+  /** 1: a picture lies there, 2: one with something to see on it. */
   readonly #pictures: Uint8Array;
+  #work = 0;
 
   constructor(width: number, height: number) {
     this.#cell = Math.max(width, height, 1) / CELLS;
     this.#columns = Math.max(1, Math.ceil(width / this.#cell));
     this.#rows = Math.max(1, Math.ceil(height / this.#cell));
     const cells = this.#columns * this.#rows;
-    this.#colours = new Int32Array(cells).fill(0xffffff);
-    this.#hidden = new Int32Array(cells).fill(-1);
+    this.#colours = new Int32Array(cells).fill(WHITE);
     this.#pictures = new Uint8Array(cells);
   }
 
   /** Paints a box, or a shape inside it, as far as `clips` let it. A thin line changes nothing: the middle of a cell counts. */
-  paint(box: Box, shape: Shape | undefined, clips: readonly Shape[], paint: Paint): void {
+  paint(
+    box: Box,
+    given: Shape | undefined,
+    clips: readonly Shape[],
+    coat: { readonly colour: number; readonly alpha: number },
+    picture = 0,
+  ): void {
     const cell = this.#cell;
     const bottom = Math.max(0, Math.ceil(box[1] / cell - 0.5));
     const top = Math.min(this.#rows, Math.floor(box[3] / cell - 0.5) + 1);
-    const { colour, alpha, hides, isPicture, only } = paint;
+    if (given?.isBox === false) this.#work += (given.edges.length / 4) * Math.max(0, top - bottom);
+    const isTooMuch = given?.isBox === false && this.#work > WORK_MAX;
+    const shape = isTooMuch ? undefined : given;
+    const { colour, alpha } = isTooMuch ? { colour: TOO_MUCH, alpha: 1 } : coat;
     for (let row = bottom; row < top; row++) {
       const y = (row + 0.5) * cell;
       let inside: readonly number[] = [box[0], box[2]];
@@ -266,42 +309,41 @@ class Ground {
           Math.floor((inside[at + 1] as number) / cell - 0.5) + 1,
         );
         if (first >= last) continue;
+        if (picture > 0) this.#pictures.fill(picture, start + first, start + last);
         // Nearly always it is one colour, and strong.
-        if (only === undefined && alpha > 1 - LIGHTEST) {
-          this.#colours.fill(colour, start + first, start + last);
-          if (hides !== null) this.#hidden.fill(hides, start + first, start + last);
-          if (isPicture) this.#pictures.fill(1, start + first, start + last);
-          continue;
-        }
-        for (let column = first; column < last; column++) {
-          if (only !== undefined && !only((column + 0.5) * cell, y)) continue;
-          const place = start + column;
-          this.#colours[place] = mixed(colour, this.#colours[place] as number, alpha);
-          if (hides !== null) this.#hidden[place] = hides;
-          if (isPicture) this.#pictures[place] = 1;
-        }
+        if (alpha > 1 - LIGHTEST) this.#colours.fill(colour, start + first, start + last);
+        else
+          for (let place = start + first; place < start + last; place++)
+            this.#colours[place] = mixed(colour, this.#colours[place] as number, alpha);
       }
     }
   }
 
-  #at(x: number, y: number): number {
+  colour(x: number, y: number): number {
     const column = Math.min(this.#columns - 1, Math.max(0, Math.floor(x / this.#cell)));
     const row = Math.min(this.#rows - 1, Math.max(0, Math.floor(y / this.#cell)));
-    return row * this.#columns + column;
+    return this.#colours[row * this.#columns + column] as number;
   }
 
-  colour(x: number, y: number): number {
-    return this.#colours[this.#at(x, y)] as number;
-  }
-
-  /** Whether something came over this place after the operation `at`. */
-  isHidden(x: number, y: number, at: number): boolean {
-    return (this.#hidden[this.#at(x, y)] as number) > at;
+  /** The part of a box where a picture lies already. */
+  pictured([x0, y0, x1, y1]: Box): number {
+    const cell = this.#cell;
+    let [all, there] = [0, 0];
+    for (let row = Math.max(0, Math.floor(y0 / cell)); row < Math.min(this.#rows, y1 / cell); row++)
+      for (
+        let column = Math.max(0, Math.floor(x0 / cell));
+        column < Math.min(this.#columns, x1 / cell);
+        column++
+      ) {
+        all++;
+        if ((this.#pictures[row * this.#columns + column] as number) > 0) there++;
+      }
+    return there / Math.max(1, all);
   }
 
   get covered(): number {
     let count = 0;
-    for (const cell of this.#pictures) count += cell;
+    for (const cell of this.#pictures) if (cell === 2) count++;
     return count / this.#pictures.length;
   }
 }
@@ -318,10 +360,21 @@ interface Letter {
   readonly mark: TextPiece["mark"];
   readonly look: string;
   readonly seen: boolean;
+  /** Where it would be seen: on the page, not cut away and on a layer that is switched on. */
+  readonly isOnPage: boolean;
+  /** Drawn as invisible, as a scanner writes what it has recognised. */
+  readonly isInvisible: boolean;
   readonly middle: readonly [number, number];
   readonly from: readonly [number, number];
   readonly to: readonly [number, number];
   readonly at: number;
+  /** Where its body stands: from the line it stands on to the height of a capital. */
+  readonly box: Box;
+  /** What it lays over others: a sign of a drawing font, a letter pulled wide, one of a font whose signs are drawings of their own. */
+  readonly isSolid: boolean;
+  readonly coat: Coat;
+  /** That of the ground where it is drawn. */
+  readonly ground: number;
 }
 
 /** The page as it is looked at: its corner at 0, turned as the file says. */
@@ -418,22 +471,6 @@ function thinBoxes(data: ArrayLike<number> | null | undefined, matrix: Matrix): 
   return boxes;
 }
 
-/** Where a picture whose pixels say how much they cover lets nothing through. */
-function coverOf(
-  { width, height, data }: Pixels,
-  matrix: Matrix,
-): ((x: number, y: number) => boolean) | undefined {
-  const [a, b, c, d, e, f] = matrix;
-  const by = a * d - b * c;
-  if (!data || typeof data === "string" || Math.abs(by) < 1e-9) return undefined;
-  return (x, y) => {
-    const across = Math.floor((((x - e) * d - (y - f) * c) / by) * width);
-    const down = Math.floor((1 - ((y - f) * a - (x - e) * b) / by) * height);
-    if (across < 0 || down < 0 || across >= width || down >= height) return false;
-    return (data[(down * width + across) * 4 + 3] ?? 0) > 240;
-  };
-}
-
 /** The name of a tag comes as a text, or as pdf.js holds it. */
 const isArtifact = (tag: unknown): boolean =>
   tag === "Artifact" ||
@@ -457,6 +494,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   const { matrix, width, height } = upright(page);
   const list = await page.getOperatorList();
   const ground = new Ground(width, height);
+  const covers = new Covers(width, height);
   const letters: Letter[] = [];
   const pictures: DrawnPicture[] = [];
   const rules: Box[] = [];
@@ -466,7 +504,15 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   let now: State = {
     matrix,
     ...{ clip: [0, 0, width, height], clips: [], line: 1 },
-    ...{ fill: 0, stroke: 0, alpha: 1, normal: true, font: undefined, size: 0 },
+    ...{
+      fill: 0,
+      stroke: 0,
+      alpha: 1,
+      strokeAlpha: 1,
+      blend: "over" as const,
+      font: undefined,
+      size: 0,
+    },
     ...{ letterGap: 0, wordGap: 0, stretch: 1, leading: 0, rise: 0, mode: 0 },
     ...{ text: IDENTITY, x: 0, y: 0, lineX: 0, lineY: 0 },
   };
@@ -475,9 +521,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     now = kept.pop() ?? now;
   };
   let clipNext: "winding" | "evenOdd" | undefined;
-  const { closeFillStroke, closeEOFillStroke, eoFill, eoFillStroke, fill, fillStroke } = OPS;
+  const { closeFillStroke, closeEOFillStroke, eoFill, eoFillStroke, fillStroke } = OPS;
+  const { endPath, stroke, closeStroke } = OPS;
   const EVEN_ODD = new Set([eoFill, eoFillStroke, closeEOFillStroke]);
-  const FILLS = new Set([fill, fillStroke, closeFillStroke, ...EVEN_ODD]);
   const STROKES = new Set([
     ...[OPS.stroke, OPS.closeStroke],
     ...[fillStroke, closeFillStroke, eoFillStroke, closeEOFillStroke],
@@ -493,19 +539,40 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     const own = marks.slice(0, form === -1 ? marks.length : form);
     return (own.findLast((one) => one !== null) as number | undefined) ?? null;
   };
-  /** Groups are drawn as a whole: how strong each is, and whether in the usual way. */
-  const groups: { readonly mask: boolean; readonly alpha: number; readonly normal: boolean }[] = [];
-  /** How strong everything around makes what is drawn now, and whether it is drawn in the usual way. */
-  let around = { alpha: 1, normal: true };
+  /** Groups are drawn as a whole: how strong each is, and in which way. */
+  const groups: { readonly mask: boolean; readonly alpha: number; readonly blend: Blend }[] = [];
+  /** How strong everything around makes what is drawn now, and in which way. */
+  let around: { readonly alpha: number; readonly blend: Blend } = { alpha: 1, blend: "over" };
   const strength = () => now.alpha * around.alpha;
-  const isNormal = () => now.normal && around.normal;
-  const isOpaque = () => isNormal() && strength() > 1 - LIGHTEST;
-  const paintOf = (colour: number, at: number, more: Partial<Paint> = {}): Paint => ({
-    colour: isNormal() ? colour : UNKNOWN,
-    alpha: isNormal() ? strength() : 1,
-    hides: isOpaque() ? at : null,
-    ...more,
+  const blendNow = (): Blend =>
+    now.blend === "over" ? around.blend : around.blend === "over" ? now.blend : "other";
+  const coatOf = (colour: number, alpha = strength()): Coat => ({
+    ...{ colour: colour === UNKNOWN ? undefined : colour, alpha, blend: blendNow() },
   });
+
+  /** Lays something over the page that is no picture. */
+  const layOver = (box: Box, shape: Shape | undefined, coat: Coat, at: number, fills = 1) => {
+    const colour = coat.blend === "over" ? (coat.colour ?? UNKNOWN) : UNKNOWN;
+    ground.paint(box, shape, now.clips, { colour, alpha: coat.blend === "over" ? coat.alpha : 1 });
+    covers.add(box, shape, now.clips, coat, at, fills);
+  };
+
+  /** Lays a line over the page, of whatever form: cut into pieces, each with its width. */
+  const layLine = (data: ArrayLike<number> | null | undefined, outline: Box, at: number) => {
+    const coat = coatOf(now.stroke, now.strokeAlpha * around.alpha);
+    if (coat.alpha < LIGHTEST) return;
+    const { matrix: m } = now;
+    const wide = Math.max(0.2, now.line * Math.max(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])));
+    const pieces = piecesOf(data, m, wide, Math.max(width, height) / 1000);
+    if (pieces === undefined || covers.isFull) {
+      const [x0, y0, x1, y1] = outline;
+      const whole: Box = [x0 - wide / 2, y0 - wide / 2, x1 + wide / 2, y1 + wide / 2];
+      covers.add(both(whole, now.clip), undefined, now.clips, coat, at);
+      return;
+    }
+    for (const { box, fills } of pieces)
+      covers.add(both(box, now.clip), undefined, now.clips, coat, at, fills);
+  };
 
   const move = (x: number, y: number) => {
     now.lineX += x;
@@ -527,7 +594,14 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   const setState = async (settings: readonly (readonly [string, unknown])[]) => {
     for (const [name, value] of settings) {
       if (name === "ca") now.alpha = Number(value);
-      else if (name === "BM") now.normal = value === "source-over";
+      else if (name === "CA") now.strokeAlpha = Number(value);
+      else if (name === "BM")
+        now.blend =
+          value === "source-over"
+            ? "over"
+            : value === "multiply" || value === "darken"
+              ? "marker"
+              : "other";
       else if (name === "Font" && Array.isArray(value))
         await setFont(String(value[0]), Number(value[1]));
       else if (name === "LW") now.line = Number(value);
@@ -556,6 +630,10 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       off === 0 &&
       tall >= SMALLEST &&
       along * Math.abs(now.stretch) > NARROWEST * Math.hypot(place[2], place[3]);
+    // From the line a letter stands on to the height of a capital; of upright writing as wide as that.
+    const height = (isVertical ? 0.5 : 0.7) * size;
+    const [liftX, liftY] = [place[2] * height, place[3] * height];
+    const coat = coatOf(colour, isDrawn ? alpha : 0);
     for (const glyph of glyphs) {
       if (typeof glyph === "number") {
         const step = (-glyph * size) / 1000;
@@ -588,19 +666,34 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       const text = (glyph.unicode ?? "").replace(/[\ufb00-\ufb4f]/g, (one) =>
         one.normalize("NFKC"),
       );
+      const below = ground.colour(x, y);
       letters.push({
         ...{ text, x: Math.min(startX, endX), end: Math.max(startX, endX), y: startY },
         ...{ size: tall, bold, turned: turned || isVertical, mark, middle, from, to, at },
-        seen:
+        seen: isDrawn && isShown && text.length <= SIGN_LETTERS && standsOut(colour, below, alpha),
+        isOnPage: isShown && off === 0 && tall >= SMALLEST,
+        isInvisible: drawn === 3,
+        look: `${colour} ${below}`,
+        box: [
+          Math.min(startX, to[0]) + Math.min(0, liftX),
+          Math.min(startY, to[1]) + Math.min(0, liftY),
+          Math.max(startX, to[0]) + Math.max(0, liftX),
+          Math.max(startY, to[1]) + Math.max(0, liftY),
+        ],
+        isSolid:
           isDrawn &&
-          isShown &&
-          text.length <= SIGN_LETTERS &&
-          standsOut(colour, ground.colour(x, y), alpha),
-        look: `${colour} ${ground.colour(x, y)}`,
+          (font?.isType3Font === true ||
+            text === "" ||
+            SOLID.test(text) ||
+            along * Math.abs(now.stretch) > 2 * Math.hypot(place[2], place[3])),
+        coat,
+        ground: below,
       });
     }
   };
 
+  /** What the pictures of the page show, in their order. */
+  const sights: Sight[] = [];
   const addPicture = async (
     source: DrawnPicture["source"],
     put: Matrix,
@@ -610,21 +703,30 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
     if (off > 0 || strength() < LIGHTEST) return;
     const box = both(boxAfter(put, [0, 0, 1, 1]), now.clip);
     if (!(box[0] < box[2] && box[1] < box[3])) return;
-    pictures.push({ box, matrix: put, ink, source, mark: markNow() });
-    const pixels =
-      ink !== null || !isOpaque()
-        ? undefined
-        : typeof source === "string"
-          ? await objectOf<Pixels>(page, source)
-          : source;
-    const isSolid =
-      pixels?.kind === ImageKind.RGB_24BPP || pixels?.kind === ImageKind.GRAYSCALE_1BPP;
-    const add = (more: Partial<Paint>) =>
-      ground.paint(box, undefined, now.clips, paintOf(UNKNOWN, at, { alpha: 1, ...more }));
-    add({ hides: isSolid ? at : null, isPicture: true });
-    // One that lets light through in places hides only where it does not.
-    const covers = pixels?.kind === ImageKind.RGBA_32BPP ? coverOf(pixels, put) : undefined;
-    if (covers !== undefined) add({ only: covers });
+    pictures.push({ box, matrix: put, ink, source, mark: markNow(), at, clips: now.clips });
+    const pixels = typeof source === "string" ? await objectOf<Pixels>(page, source) : source;
+    const look = pixels === undefined ? undefined : lookAt(pixels, ink, ImageKind);
+    const isEmpty = look === undefined || look.isPlain;
+    const part = ((box[2] - box[0]) * (box[3] - box[1])) / (width * height);
+    const isStrip = box[2] - box[0] > STRIP * width || box[3] - box[1] > STRIP * height;
+    // The picture of a page is all of it, or parts beside each other. What lies on another picture is there to cover something.
+    const isScan =
+      !isEmpty &&
+      (part > PAGE || ((isStrip || part > 0.5) && ground.pictured(box) < 0.1)) &&
+      (look.solid > 0.5 || ink !== null || covers.scanned > 0.5);
+    ground.paint(box, undefined, now.clips, { colour: UNKNOWN, alpha: 1 }, isEmpty ? 1 : 2);
+    const coat = { ...coatOf(look?.colour ?? UNKNOWN), alpha: strength() };
+    if (isScan && coat.blend === "over" && coat.alpha > 0.5) covers.addScan(box, now.clips, at);
+    else if (look === undefined || look.solid === 1 || coat.blend !== "over" || coat.alpha < 0.5)
+      covers.add(box, undefined, now.clips, coat, at);
+    else {
+      const colourAt = look.colourIn(put);
+      if (colourAt === undefined) covers.add(box, undefined, now.clips, coat, at);
+      else covers.addSampled(box, (x, y) => colourAt(x, y) !== undefined, at);
+    }
+    covers.addPicture(box);
+    const colourAt = look?.colourIn(put);
+    if (colourAt !== undefined && coat.alpha >= 0.5) sights.push({ box, colourAt });
   };
   /** The colour a form is filled with; black for a pattern. */
   const ink = () => (now.fill === UNKNOWN ? 0 : now.fill);
@@ -660,7 +762,8 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         const [, , place, form] = args as readonly ArrayLike<number>[];
         now = {
           ...now,
-          ...{ clip: [0, 0, width, height], clips: [], alpha: 1, normal: true, mode: 0 },
+          ...{ clip: [0, 0, width, height], clips: [], alpha: 1, strokeAlpha: 1, mode: 0 },
+          blend: "over",
         };
         now.matrix = times(times(matrix, place ?? IDENTITY), form ?? IDENTITY);
         break;
@@ -669,18 +772,19 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         const group = args[0] as { readonly smask?: unknown } | undefined;
         const mask = Boolean(group?.smask);
         groups.push({ mask, ...around });
-        around = { alpha: strength(), normal: isNormal() };
+        around = { alpha: strength(), blend: blendNow() };
         if (mask) off++;
         kept.push({ ...now });
         now.alpha = 1;
-        now.normal = true;
+        now.strokeAlpha = 1;
+        now.blend = "over";
         break;
       }
       case OPS.endGroup:
         {
           const group = groups.pop();
           if (group?.mask) off--;
-          if (group !== undefined) around = { alpha: group.alpha, normal: group.normal };
+          if (group !== undefined) around = { alpha: group.alpha, blend: group.blend };
         }
         back();
         break;
@@ -726,8 +830,7 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         clipNext = "evenOdd";
         break;
       case OPS.shadingFill:
-        if (off === 0)
-          ground.paint(now.clip, undefined, now.clips, paintOf(UNKNOWN, at, { hides: null }));
+        if (off === 0) layOver(now.clip, undefined, coatOf(UNKNOWN), at);
         break;
       case OPS.setLineWidth:
         now.line = args[0] as number;
@@ -741,26 +844,22 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         const outline = box
           ? boxAfter(now.matrix, Array.from(box) as unknown as Box)
           : ([0, 0, 0, 0] as const);
-        const isFilled = FILLS.has(how);
+        // Whatever is no mere line is taken for something that fills.
+        const isFilled = how !== stroke && how !== closeStroke && how !== endPath;
         const isEvenOdd = EVEN_ODD.has(how);
-        if (off === 0 && box && how !== OPS.endPath && strength() >= LIGHTEST) {
-          if (isFilled) {
+        if (off === 0 && box && how !== endPath) {
+          if (isFilled && strength() >= LIGHTEST) {
             const shape = shapeOf(data, now.matrix, isEvenOdd);
-            const paint =
-              shape === undefined
-                ? paintOf(UNKNOWN, at, { hides: null })
-                : paintOf(now.fill, at, now.fill === UNKNOWN ? { hides: null } : {});
-            ground.paint(both(outline, now.clip), shape, now.clips, paint);
+            const thin = isStraight(data) ? thinBoxes(data, now.matrix) : [];
+            const whole = both(outline, now.clip);
+            // A path of many lines drawn as boxes covers what they cover, not all between them.
+            if (thin.length > 1)
+              for (const one of thin)
+                covers.add(both(one, now.clip), undefined, now.clips, coatOf(now.fill), at);
+            layOver(whole, shape, coatOf(now.fill), at);
           }
+          if (STROKES.has(how)) layLine(data, outline, at);
           const isLevel = now.matrix[1] === 0 || now.matrix[0] === 0;
-          const wide = now.line * Math.hypot(now.matrix[0], now.matrix[1]);
-          // A thick line hides as much as a bar.
-          if (STROKES.has(how) && wide > 3 && isLevel)
-            for (const [x0, y0, x1, y1] of straightLines(data, now.matrix)) {
-              const [across, up] = x1 - x0 < y1 - y0 ? [wide / 2, 0] : [0, wide / 2];
-              const bar: Box = [x0 - across, y0 - up, x1 + across, y1 + up];
-              ground.paint(both(bar, now.clip), undefined, now.clips, paintOf(now.stroke, at));
-            }
           if (!isLevel || !isStraight(data)) {
             if (shapes.length < SHAPES_MAX) shapes.push(both(outline, now.clip));
           } else if (rules.length < RULES_MAX) {
@@ -858,13 +957,38 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         await addPicture(typeof mask.data === "string" ? mask.data : mask, now.matrix, at, ink());
         break;
       }
+      case OPS.paintImageMaskXObjectRepeat: {
+        const [mask, a, b, c, d, places] = args as readonly unknown[] as readonly [
+          Pixels,
+          ...(readonly [number, number, number, number]),
+          ArrayLike<number>,
+        ];
+        for (let one = 0; one + 1 < places.length; one += 2) {
+          const put = times(now.matrix, [a, b, c, d, places[one] ?? 0, places[one + 1] ?? 0]);
+          await addPicture(typeof mask.data === "string" ? mask.data : mask, put, at, ink());
+        }
+        break;
+      }
+      case OPS.paintImageMaskXObjectGroup: {
+        const [masks] = args as readonly unknown[] as readonly [
+          readonly (Pixels & { readonly transform: ArrayLike<number> })[],
+        ];
+        for (const { transform, ...mask } of masks)
+          await addPicture(
+            typeof mask.data === "string" ? mask.data : mask,
+            times(now.matrix, transform),
+            at,
+            ink(),
+          );
+        break;
+      }
       case OPS.paintSolidColorImageMask:
         if (off === 0)
-          ground.paint(
+          layOver(
             both(boxAfter(now.matrix, [0, 0, 1, 1]), now.clip),
             undefined,
-            now.clips,
-            paintOf(ink(), at),
+            coatOf(now.fill),
+            at,
           );
         break;
       default:
@@ -873,14 +997,356 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
 
   const texts: Letter[] = [];
   const unseen: Letter[] = [];
-  for (const letter of letters) {
-    const [x, y] = letter.middle;
-    (letter.seen && !ground.isHidden(x, y, letter.at) ? texts : unseen).push(letter);
+  const recognised: Letter[] = [];
+  // How an annotation looks that the file does not say it of, each viewer decides: a pen stroke or a line may lie anywhere in its box.
+  const drawn = new Set(
+    list.fnArray.flatMap((fn, at) =>
+      fn === OPS.beginAnnotation ? [(list.argsArray[at] as readonly unknown[])[0]] : [],
+    ),
+  );
+  for (const annotation of await page.getAnnotations()) {
+    const { id, subtype = "", rect, annotationFlags = 0, hasAppearance } = annotation;
+    if (rect === undefined || MARKS.has(subtype) || annotationFlags & HIDDEN) continue;
+    if (drawn.has(id) && (hasAppearance === true || TEXT_MARKS.has(subtype))) continue;
+    const box = both(boxAfter(matrix, Array.from(rect) as unknown as Box), [0, 0, width, height]);
+    covers.add(box, undefined, [], { colour: 0, alpha: 1, blend: "over" }, list.fnArray.length);
+  }
+  layLetters(letters, covers);
+  covers.settle();
+  const huge = letters.filter(({ size, coat }) => size > 4 * HUGE && coat.alpha >= 0.5);
+  const isCovered = ({ box, at, size, coat, ground: below }: Letter) =>
+    covers.isHidden(box, at, coat.colour, below < 0 ? undefined : below) ||
+    huge.some((other) => other.at > at && other.size > HUGE * size && touches(other.box, box));
+  /** Whether a scanner has recognised it: with room around it, because it stands only roughly where the picture shows it. */
+  const isScanners = ({ box: [x0, y0, x1, y1], size, isOnPage, isInvisible }: Letter) => {
+    // What is drawn as usual and lies below a picture is what somebody has covered.
+    if (!isOnPage || !isInvisible) return false;
+    const room = 0.3 * size;
+    return covers.scanAt([x0 - 1, y0 - room, x1 + 1, y1 + room]) !== undefined;
+  };
+  for (const word of wordsOf(letters)) {
+    const [seen, below] = [word.filter((one) => one.seen), word.filter((one) => !one.seen)];
+    // One letter less makes another name or another code of it.
+    if (seen.length > 0 && !seen.some(isCovered)) {
+      texts.push(...seen);
+      unseen.push(...below);
+    } else if (word.every(isScanners))
+      for (const part of partedAt(word, SPACE))
+        (isBlank(part, sights) ? unseen : recognised).push(...part);
+    else unseen.push(...word);
   }
   return {
     ...{ width, height, pictures, covered: ground.covered, rules, shapes },
+    bars: covers.bars,
     texts: joined(once(texts)),
-    unseen: joined(unseen),
+    ...{ unseen: joined(unseen), recognised: joined(recognised) },
+  };
+}
+
+/** A gap as wide as a space, in parts of the size: some scanners write none between their words. */
+const SPACE = 0.2;
+
+/** A line of letters cut where a gap is wider than this part of their size. */
+function partedAt(letters: readonly Letter[], gap: number): Letter[][] {
+  const parted: Letter[][] = [];
+  for (const [at, letter] of letters.entries()) {
+    const before = letters[at - 1];
+    if (before !== undefined && letter.x - before.end <= gap * letter.size)
+      parted.at(-1)?.push(letter);
+    else parted.push([letter]);
+  }
+  return parted;
+}
+
+/** A picture as one looks at it. */
+interface Sight {
+  readonly box: Box;
+  colourAt(x: number, y: number): number | undefined;
+}
+
+/** So many places along a word are looked at, and so many across it. */
+const ALONG = 400;
+const ACROSS = 12;
+
+/**
+ * Whether the picture shows nothing where a scanner has recognised a word, or not all of it: somebody has blackened or wiped it out in the picture itself and
+ * left the text. It shows one colour there, below the whole word or for longer than any letter is wide.
+ */
+function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
+  if (!word.some(({ text }) => /[\p{L}\p{N}]/u.test(text))) return false;
+  const box: Box = [
+    Math.min(...word.map((one) => one.box[0])),
+    Math.min(...word.map((one) => one.box[1])),
+    Math.max(...word.map((one) => one.box[2])),
+    Math.max(...word.map((one) => one.box[3])),
+  ];
+  const own = sights.filter((sight) => touches(sight.box, box)).reverse();
+  const [wide, high] = [box[2] - box[0], box[3] - box[1]];
+  const isUpright = high > wide;
+  const long = Math.max(wide, high);
+  const size = Math.max(...word.map((one) => one.size));
+  const steps = Math.min(ALONG, Math.max(ACROSS, Math.ceil(6 * long)));
+  let run = 0;
+  let [least, most] = [
+    [255, 255, 255],
+    [0, 0, 0],
+  ];
+  for (let step = 0; step < steps; step++) {
+    const along = 0.05 + (0.9 * (step + 0.5)) / steps;
+    // Only the middle of its height: above and below may be other lines, or the end of the bar.
+    const colours = Array.from({ length: ACROSS }, (_, at) => {
+      const across = 0.25 + (0.5 * (at + 0.5)) / ACROSS;
+      const [x, y] = isUpright
+        ? [box[0] + across * wide, box[1] + along * high]
+        : [box[0] + along * wide, box[1] + across * high];
+      for (const { colourAt } of own) {
+        const colour = colourAt(x, y);
+        if (colour !== undefined) return parts(colour);
+      }
+      return parts(WHITE);
+    });
+    const [low, up] = [0, 1, 2].reduce<[number[], number[]]>(
+      ([lows, ups], channel) => {
+        const all = colours.map((colour) => colour[channel] as number);
+        return [
+          [...lows, Math.min(...all)],
+          [...ups, Math.max(...all)],
+        ];
+      },
+      [[], []],
+    );
+    const isPlain = (from: readonly number[], to: readonly number[]) =>
+      to.every((part, channel) => part - (from[channel] as number) < CONTRAST);
+    const [nextLeast, nextMost] = [
+      least.map((part, channel) => Math.min(part, low[channel] as number)),
+      most.map((part, channel) => Math.max(part, up[channel] as number)),
+    ];
+    if (isPlain(nextLeast, nextMost)) {
+      [least, most] = [nextLeast, nextMost];
+      run++;
+    } else [least, most, run] = isPlain(low, up) ? [low, up, 1] : [[255, 255, 255], [0, 0, 0], 0];
+    // A dark place is a bar sooner than a bright one: no letter is dark all over, but paper shows between two of them.
+    const widest = Math.max(...most) < 0.4 * 255 ? 0.9 : 1.5;
+    if (run === steps || (run / steps) * 0.9 * long > widest * size) return true;
+  }
+  return false;
+}
+
+/** Letters in their order, cut at spaces and where the line changes. */
+function wordsOf(letters: readonly Letter[]): Letter[][] {
+  const words: Letter[][] = [];
+  let before: Letter | undefined;
+  for (const letter of letters) {
+    const goesOn =
+      before !== undefined &&
+      before.text.trim() !== "" &&
+      letter.text.trim() !== "" &&
+      Math.abs(before.y - letter.y) < 0.5 * letter.size &&
+      Math.abs(letter.x - before.end) < 0.5 * letter.size;
+    if (goesOn) words.at(-1)?.push(letter);
+    else words.push([letter]);
+    before = letter;
+  }
+  return words;
+}
+
+const touches = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/** Lays the letters over each other: signs that are no letters, and letters drawn onto letters until nothing is left to read. */
+function layLetters(letters: readonly Letter[], covers: Covers): void {
+  const lay = ({ box: [x0, y0, x1, y1], coat, at, size }: Letter) =>
+    covers.add([x0, y0 - 0.15 * size, x1, y1 + 0.1 * size], undefined, [], coat, at);
+  const SQUARE = 24;
+  const places = new Map<number, Letter[]>();
+  const over = new Set<Letter>();
+  for (const [at, letter] of letters.entries()) {
+    // Some fonts say that a letter is wider than the step to the next one.
+    const before = letters[at - 1];
+    const isNext = before !== undefined && before.y === letter.y && before.x < letter.x;
+    if (letter.coat.alpha < LIGHTEST || letter.text === " ") continue;
+    if (letter.isSolid) {
+      lay(letter);
+      continue;
+    }
+    // An accent belongs onto its letter.
+    if (!/[\p{L}\p{N}]/u.test(letter.text)) continue;
+    const [x0, y0, x1, y1] = letter.box;
+    const area = (x1 - x0) * (y1 - y0);
+    for (let x = Math.floor(x0 / SQUARE); x <= Math.floor(x1 / SQUARE); x++)
+      for (let y = Math.floor(y0 / SQUARE); y <= Math.floor(y1 / SQUARE); y++) {
+        const key = x * 65_536 + y;
+        const own = places.get(key) ?? [];
+        places.set(key, own);
+        // More letters than fit there once.
+        if (own.length > 400) over.add(letter);
+        else
+          for (const other of own) {
+            if (
+              other === letter ||
+              (isNext && other === before) ||
+              other.size > 2 * letter.size ||
+              letter.size > 2 * other.size
+            )
+              continue;
+            const isAgain =
+              other.text === letter.text &&
+              Math.hypot(other.from[0] - letter.from[0], other.from[1] - letter.from[1]) <
+                AGAIN * letter.size;
+            const [a0, b0, a1, b1] = other.box;
+            const common =
+              Math.max(0, Math.min(x1, a1) - Math.max(x0, a0)) *
+              Math.max(0, Math.min(y1, b1) - Math.max(y0, b0));
+            if (!isAgain && common > 0.6 * Math.min(area, (a1 - a0) * (b1 - b0)))
+              over.add(letter).add(other);
+          }
+        own.push(letter);
+      }
+  }
+  for (const letter of over) lay(letter);
+}
+
+/**
+ * A line as boxes, each with the part of it that the line fills: a level or upright one is a box, any other is cut into short pieces. `undefined`: too many, or a
+ * path nobody can read.
+ */
+function piecesOf(
+  data: ArrayLike<number> | null | undefined,
+  matrix: Matrix,
+  wide: number,
+  least: number,
+): { readonly box: Box; readonly fills: number }[] | undefined {
+  if (data === null || data === undefined) return undefined;
+  const pieces: { box: Box; fills: number }[] = [];
+  let [x, y, startX, startY] = [0, 0, 0, 0];
+  const half = wide / 2;
+  const to = (toX: number, toY: number) => {
+    const [across, up] = [toX - x, toY - y];
+    const isStraight = Math.abs(across) < 0.01 || Math.abs(up) < 0.01;
+    const long = Math.hypot(across, up);
+    const steps = isStraight ? 1 : Math.min(PIECES_MAX, Math.ceil(long / Math.max(wide, least)));
+    for (let step = 0; step < steps && pieces.length <= PIECES_MAX; step++) {
+      const [a, b] = [x + (across * step) / steps, y + (up * step) / steps];
+      const [c, d] = [x + (across * (step + 1)) / steps, y + (up * (step + 1)) / steps];
+      const box: Box = [
+        Math.min(a, c) - half,
+        Math.min(b, d) - half,
+        Math.max(a, c) + half,
+        Math.max(b, d) + half,
+      ];
+      const area = (box[2] - box[0]) * (box[3] - box[1]);
+      pieces.push({ box, fills: isStraight ? 1 : Math.min(1, ((long / steps) * wide) / area) });
+    }
+    [x, y] = [toX, toY];
+  };
+  for (let at = 0; at < data.length; ) {
+    if (pieces.length > PIECES_MAX) return undefined;
+    const kind = data[at];
+    if (kind === 4) {
+      to(startX, startY);
+      at += 1;
+      continue;
+    }
+    const points = kind === 0 || kind === 1 ? 1 : kind === 3 ? 2 : kind === 2 ? 3 : 0;
+    if (points === 0) return undefined;
+    const p = Array.from({ length: points }, (_, one) =>
+      point(matrix, data[at + 1 + 2 * one] as number, data[at + 2 + 2 * one] as number),
+    ) as (readonly [number, number])[];
+    const [endX, endY] = p.at(-1) as readonly [number, number];
+    if (kind === 0) [x, y, startX, startY] = [endX, endY, endX, endY];
+    else if (kind === 1) to(endX, endY);
+    else {
+      const [fromX, fromY] = [x, y];
+      const [ax, ay] = p[0] as readonly [number, number];
+      const [bx, by] = (kind === 2 ? p[1] : p[0]) as readonly [number, number];
+      const STEPS = 12;
+      for (let step = 1; step <= STEPS; step++) {
+        const t = step / STEPS;
+        const [m, n, o, q] =
+          kind === 2
+            ? [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]
+            : [(1 - t) ** 2, 2 * t * (1 - t), 0, t * t];
+        to(m * fromX + n * ax + o * bx + q * endX, m * fromY + n * ay + o * by + q * endY);
+      }
+    }
+    at += 1 + 2 * points;
+  }
+  return pieces.length > PIECES_MAX ? undefined : pieces;
+}
+
+/** What a picture's own pixels say of it. */
+interface PictureLook {
+  /** One colour everywhere, or nothing that is seen: no scan of anything. */
+  readonly isPlain: boolean;
+  readonly colour: number;
+  /** The part of its pixels that let nothing through. */
+  readonly solid: number;
+  /** Its colour at a point of the page, `undefined` where it lets through what is below. `undefined` itself: its place cannot be worked out. */
+  colourIn(matrix: Matrix): Sight["colourAt"] | undefined;
+}
+
+/** Looks at some of the pixels of a picture. `undefined`: they are of a kind nobody knows, or missing. */
+function lookAt(
+  { data, width, height, kind }: Pixels,
+  ink: number | null,
+  kinds: { GRAYSCALE_1BPP: number; RGB_24BPP: number; RGBA_32BPP: number },
+): PictureLook | undefined {
+  if (!data || typeof data === "string") return undefined;
+  const line = Math.ceil(width / 8);
+  const bytes = kind === kinds.RGB_24BPP ? 3 : kind === kinds.RGBA_32BPP ? 4 : 0;
+  const isBits = ink !== null || kind === kinds.GRAYSCALE_1BPP;
+  if (!isBits && bytes === 0) return undefined;
+  if (data.length < (isBits ? line * height : width * height * bytes)) return undefined;
+  const bit = (x: number, y: number) =>
+    ((data[y * line + (x >> 3)] as number) >> (7 - (x & 7))) & 1;
+  const colourAt = (x: number, y: number): number => {
+    if (ink !== null) return ink;
+    if (isBits) return bit(x, y) === 0 ? 0 : WHITE;
+    const at = (y * width + x) * bytes;
+    return (
+      ((data[at] as number) << 16) | ((data[at + 1] as number) << 8) | (data[at + 2] as number)
+    );
+  };
+  /** A mask paints where its bit is 0. */
+  const isSolidAt = (x: number, y: number): boolean =>
+    ink !== null
+      ? bit(x, y) === 0
+      : bytes !== 4 || (data[(y * width + x) * 4 + 3] as number) >= 128;
+  const SOME = 96;
+  const [least, most] = [
+    [255, 255, 255],
+    [0, 0, 0],
+  ];
+  let [solid, all, colour] = [0, 0, 0];
+  const steps = (size: number) =>
+    Array.from({ length: Math.min(SOME, size) }, (_, at) =>
+      Math.floor(((at + 0.5) / Math.min(SOME, size)) * size),
+    );
+  const columns = steps(width);
+  for (const y of steps(height))
+    for (const x of columns) {
+      all++;
+      if (!isSolidAt(x, y)) continue;
+      solid++;
+      colour = colourAt(x, y);
+      for (const [channel, part] of parts(colour).entries()) {
+        least[channel] = Math.min(least[channel] as number, part);
+        most[channel] = Math.max(most[channel] as number, part);
+      }
+    }
+  const isOneColour = most.every((part, channel) => part - (least[channel] as number) < CONTRAST);
+  return {
+    isPlain: solid === 0 || (isOneColour && (ink === null || solid === all)),
+    ...{ colour, solid: solid / Math.max(1, all) },
+    colourIn([a, b, c, d, e, f]) {
+      const by = a * d - b * c;
+      if (Math.abs(by) < 1e-9) return undefined;
+      return (x, y) => {
+        const across = Math.floor((((x - e) * d - (y - f) * c) / by) * width);
+        const down = Math.floor((1 - ((y - f) * a - (x - e) * b) / by) * height);
+        const isIn = across >= 0 && down >= 0 && across < width && down < height;
+        return isIn && isSolidAt(across, down) ? colourAt(across, down) : undefined;
+      };
+    },
   };
 }
 

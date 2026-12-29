@@ -74,6 +74,10 @@ const INPUT_BORDER_USES: Record<string, { readonly uses: number; readonly what: 
     uses: 1,
     what: "the maturity panel's comparison picker",
   },
+  "apps/web/src/features/process-journey/next-steps.tsx": {
+    uses: 1,
+    what: "the pickers of what helps a value stream next",
+  },
   "apps/web/src/features/process-journey/process-map-section.tsx": {
     uses: 1,
     what: "the process map's value stream picker",

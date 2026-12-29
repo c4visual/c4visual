@@ -174,11 +174,8 @@ einmal.
 Dokumentation über ein System, die andere geschrieben haben, liegt in der Datenbank, getrennt von den eigenen Dokumenten des
 Unternehmens.
 
-**Um eine Quelle aus einem Wiki im Internet zu füllen**, brauchen Sie den [Wissens-Container](knowledge-container.md#ein-wiki-im-internet-lesen) und einen Host, den ein Admin erlaubt hat. Auf der Seite des Systems legt ein Experte eine
-Quelle der Art „Wiki“ an und beantwortet ihre beiden Fragen. Dann fragt „Seiten aus dem Internet lesen“ nach der Adresse und sieht die Website zuerst an: wie viele Seiten ihre Übersicht nennt, wie lange das
-dauert, welche Lizenz sie nennt und ob sie das Lesen überhaupt erlaubt. Erst dann lässt es sich starten. Gelesen werden diese Seite und alles, was in ihrem Ordner liegt, ohne Adressen mit einem Fragezeichen.
-Es geht im Hintergrund weiter; die Karte der Quelle zeigt, wie viele Seiten noch auf der Liste stehen, mit „Lesen anhalten“ und „Weiterlesen“. Das Ergebnis ist ein vorbereiteter Stand, den nur Experten und Admins
-sehen, bis jemand von ihnen ihn verwendet.
+Was sich einzubringen lohnt, was Sie vor dem Kopieren klären und wie es geht: [Wissen über Ihre Systeme](../model/knowledge-sources.md). Neue Inhalte brauchen den
+[Wissens-Container](knowledge-container.md).
 
 Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
 
@@ -200,7 +197,8 @@ Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellu
   mit den Quellen; planen Sie Speicherplatz und Sicherungen dafür ein.
 
 **Was aus einer PDF-Datei wird.** Überschriften, Listen, Tabellen und Bilder kommen aus den Angaben in der Datei, sonst aus der Anordnung des Textes. Eine Tabelle, die nicht eindeutig ist, bleibt Zeile für Zeile so stehen, wie
-sie gedruckt ist. Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
+sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt.
+Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
 Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
 Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
 

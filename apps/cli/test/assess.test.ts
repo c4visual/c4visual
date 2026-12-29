@@ -13,21 +13,21 @@ describe("assess", () => {
     expect(code).toBe(0);
     expect(stderr).toBe("");
     expect(stdout.trimEnd().split("\n")).toEqual([
-      "Maschinenauftrag: maturity 8.4 / 10",
+      "Maschinenauftrag: maturity 8.6 / 10",
       "  Coverage: 90 % (weight 17 %)",
       "  Flow continuity: 93 % (weight 17 %)",
       "  System support: 91 % (weight 17 %)",
       "  Data: 61 % (weight 13 %)",
-      "  Steering: 10 % (weight 9 %)",
+      "  Steering: 40 % (weight 9 %)",
       "  Consistency: 100 % (weight 13 %)",
       "  Target fit: 95 % (weight 13 %)",
       "",
-      "Aftermarket-Auftrag: maturity 7.9 / 10",
+      "Aftermarket-Auftrag: maturity 8.0 / 10",
       "  Coverage: 78 % (weight 20 %)",
       "  Flow continuity: 94 % (weight 20 %)",
       "  System support: 93 % (weight 20 %)",
       "  Data: 55 % (weight 15 %)",
-      "  Steering: 10 % (weight 10 %)",
+      "  Steering: 21 % (weight 10 %)",
       "  Consistency: 100 % (weight 15 %)",
     ]);
   });
@@ -37,7 +37,7 @@ describe("assess", () => {
       const { code, stdout } = await runCli(["assess", DEMO, "--stream", stream, "--lang", "de"]);
       expect(code).toBe(0);
       expect(stdout.split("\n").slice(0, 3)).toEqual([
-        "Aftermarket-Auftrag: Reifegrad 7,9 / 10",
+        "Aftermarket-Auftrag: Reifegrad 8,0 / 10",
         "  Abdeckung: 78 % (Gewicht 20 %)",
         "  Durchgängigkeit: 94 % (Gewicht 20 %)",
       ]);
@@ -56,7 +56,7 @@ describe("assess", () => {
     ]);
     const first = json.valueStreams[0];
     if (first?.assessable !== true) throw new Error("expected a score");
-    expect(first.score).toBe(8.4);
+    expect(first.score).toBe(8.6);
     expect(first.dimensions.map((entry) => entry.dimension).at(-1)).toBe("targetFit");
     expect(first.dimensions[0]?.criteria).toEqual([
       { criterion: "stagesWithProcess", met: 8, total: 8 },

@@ -45,5 +45,15 @@ export const row = (y: number, ...cells: readonly Cell[]) =>
 export const head = (y: number, ...cells: readonly Cell[]) =>
   cells.map(([x, text]) => line(text, x, y, 8, "F2")).join("");
 
+/** Lines drawn around a table and between its columns, and level ones at these heights. */
+export const box = (levels: readonly number[], uprights: readonly number[]) => {
+  const [left, right] = [uprights[0] ?? 0, uprights.at(-1) ?? 0];
+  const [top, bottom] = [levels[0] ?? 0, levels.at(-1) ?? 0];
+  return [
+    ...levels.map((y) => `${left} ${y} m ${right} ${y} l S `),
+    ...uprights.map((x) => `${x} ${bottom} m ${x} ${top} l S `),
+  ].join("");
+};
+
 /** Text with each wide gap as one sign. */
 export const gaps = (text: string) => text.replace(/ {2,}/g, " … ");

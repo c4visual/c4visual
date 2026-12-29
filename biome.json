@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/src/generated", "!**/dist", "!**/*.md", "!pnpm-workspace.yaml"]
+    "includes": [
+      "**",
+      "!**/src/generated",
+      "!**/dist",
+      "!**/*.md",
+      "!pnpm-workspace.yaml",
+      "!examples/demo-company-layer/knowledge"
+    ]
   },
   "formatter": {
     "enabled": true,

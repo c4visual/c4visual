@@ -287,7 +287,8 @@ export interface PictureEvent {
  */
 export interface KnowledgeSourceEvent {
   readonly type: "knowledge-source";
-  readonly actor: AuditActor;
+  /** `null`: the schedule an Expert has set. */
+  readonly actor: AuditActor | null;
   readonly action: KnowledgeAction;
   readonly source: string;
   readonly element: string;

@@ -27,6 +27,11 @@ export const UNSEEDED_TABLES = {
   knowledge_sites:
     "the reading of a site that is still going on; what it leaves is a prepared state",
   knowledge_site_pages: "the list of pages of such a reading",
+  search_passages: "the index of the search in the knowledge base, made anew by itself",
+  search_terms: "the words of that index",
+  search_totals: "how much it holds",
+  search_vectors:
+    "the numbers of its passages for the search by meaning, computed anew by the container",
   knowledge_container:
     "when the knowledge container was last seen; written anew at its next request",
 };
@@ -46,6 +51,9 @@ export const FILLED_AT_START = [
   "work_summary_mails",
   "picture_totals",
   "knowledge_totals",
+  "search_passages",
+  "search_terms",
+  "search_totals",
 ];
 
 /** The tables whose rows are a cache: another version makes them anew. */

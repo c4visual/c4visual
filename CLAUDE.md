@@ -13,9 +13,8 @@ package goes into its `CLAUDE.md`. No change logs, no dated amendments, no numbe
 **C4visual** merges department architecture files into one **company architecture** for
 manufacturing SMEs (200–1500 employees, ERP-centric). Departments describe their roles, processes
 (BPMN), system usage and local tools. IT maintains a catalog of systems, Stammdaten (master data),
-interfaces, capabilities and shop-floor (OT) assets. C4visual merges everything, finds gaps
-(Medienbrüche, missing leading systems, shadow IT) and renders audience-specific views for
-**Management**, **KeyUsers** and **Experts**.
+interfaces, capabilities and shop-floor (OT) assets. C4visual finds gaps (Medienbrüche, missing leading
+systems, shadow IT) and renders views for **Management**, **KeyUsers** and **Experts**.
 
 It takes the C4 idea "one model, many views" with its own DSL (`.c4v`). Self-hosted, MIT.
 
@@ -45,7 +44,7 @@ only the decision: read the ADR before changing what it covers.
 
 | ADR | Decision |
 |---|---|
-| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one single-instance install per company: Docker image, PostgreSQL, git volume, plus an optional knowledge container; also on Kubernetes |
+| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one single-instance install per company: Docker image, PostgreSQL, git volume; also on Kubernetes |
 | [0002](docs/adr/0002-own-dsl-with-langium.md) | Own DSL built with Langium, English keywords. Minor spec versions only add; a breaking change needs a new major |
 | [0003](docs/adr/0003-catalog-departments-local-elements.md) | `catalog/` is IT's, `departments/<id>/` the department's; shadow IT is `local` |
 | [0004](docs/adr/0004-app-managed-git-repository.md) | An app-managed git repository is the source of truth; branches are scenarios and proposals, tags snapshots |
@@ -94,10 +93,11 @@ only the decision: read the ADR before changing what it covers.
 | [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension, without vsce |
 | [0048](docs/adr/0048-a-step-calls-a-process.md) | A step may call one process (`calls`), never a follow-up; the step keeps its own links |
 | [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: instructions, test cases and system guides as Markdown in git, never merged by lines, no compile input; pictures and approvals are app data |
-| [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions (C4V-DOC-006) is set in `c4visual.json`; default: departments that have one |
+| [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions is set in `c4visual.json`; default: departments that have one |
 | [0051](docs/adr/0051-departments-approve-their-own-documents.md) | A KeyUser merges, declines and asks back on a proposal of nothing but the own department's documents, decided from the merge result, session only |
 | [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: no person, no time, only the day |
-| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Knowledge about the systems: outside documentation and a data dictionary as app data, never approved, never in git or the compile; an optional second container reads it |
+| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Knowledge about the systems: outside documentation and a data dictionary as app data, never approved, never in git or the compile; an optional container reads it |
+| [0054](docs/adr/0054-eigen-inside-onnx-runtime.md) | MPL-2.0: Eigen in ONNX only |
 
 ## Architecture map
 
@@ -167,11 +167,11 @@ Work is tracked as GitHub Issues: [workflow.md](docs/process/workflow.md). `/sto
 stories, `/story-start <n>` claims one (the pushed branch `story/<n>` is the lock), `/story-finish`
 verifies, rebases and opens the PR. Contributors work in a fork ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
-- One story per session, each in its own git worktree. Stay in its scope; new findings become new issues.
-- **The owner reviews and squash-merges every PR.** A session stops at an open PR with green CI; it never
-  merges and never pushes to `main`.
-- Shared hot spots (this file, the spec, the example workspace, i18n, diagnostic codes, ADR numbers,
-  migrations) follow the rules in the workflow doc.
+- One story per session, each in its own worktree. Stay in its scope; new findings become issues.
+- **A story session stops at an open PR with green CI.** The coordinating session reads the PR and squash-merges it
+  when all required checks are green, on the owner's standing word. Nobody pushes to `main` directly. Releases, tags,
+  ADRs and changes to security or access rights wait for the owner.
+- Shared hot spots (this file, the spec, i18n, ADR numbers, migrations …): see the workflow doc.
 - One full server suite at a time on one machine; beside another, run only the server test files you
   changed. Never raise a timeout: a slow test does less work.
 
@@ -203,7 +203,7 @@ pnpm ci-runner status|up|prune   # the private archive's runners; never down|rem
   `src/index.ts`, no build step); only apps are bundled.
 - **Names:** packages `@c4visual/<dir>`; files `kebab-case.ts`; types `PascalCase`; no default exports.
 - **Biome only**, no ESLint or Prettier. It leaves out `src/generated/`, Markdown (write it tidily by
-  hand) and `pnpm-workspace.yaml`; pass `process.env` on as a whole
+  hand), the demo's `knowledge/` and `pnpm-workspace.yaml`; pass `process.env` on as a whole
   ([testing.md](docs/process/testing.md)).
 - **Cross-platform scripts:** the main dev machine is Windows: Node scripts, no bash-only npm scripts.
 - **Domain language:** code identifiers are English (`MasterData`, `leadingSystem`). Established German

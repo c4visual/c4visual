@@ -134,7 +134,7 @@ export type EditOperationKind = (typeof EDIT_OPERATION_KINDS)[number];
  * offers them (ADR-0017: one department). `addSite`, `addCapability` and `supportCapability`
  * write the company block, the capability map and a system's `supports`. `setProperty` may also
  * address capabilities and the org structure, a department's declaration block under
- * `departments/<id>/` included; planned-path authorization decides which files it may touch. The
+ * `departments/<id>/` included, and set who answers for a process; planned-path authorization decides which files it may touch. The
  * field and record structure operations write the catalog's Stammdaten file, also a department's
  * `local` data; ADR-0041's key-user exception (`addField`, `setElementField` on a field,
  * `keyUserFieldOperation`) is the server's and the interview's, which
@@ -680,10 +680,22 @@ export type ElementFieldTarget = LandscapeKey | InterfaceKey | DataKey | Capabil
  * The declarations `SetProperty` addresses, by the shape of the key: the `ElementFieldKind`s
  * (an `element:<id>` any declaration of that shape: a system, actor, zone or asset), and a
  * capability `capability:<id>`, a module `element:<system>.<module>` and the org
- * structure `org:<id>` (company, legal entity, site, department; ADR-0009). Whether the key is
- * declared and of that kind the planner checks.
+ * structure `org:<id>` (company, legal entity, site, department; ADR-0009). A process
+ * `process:<id>` takes the keys of `PROCESS_PROPERTIES` only (ADR-0022 update 2026-12-28). Whether
+ * the key is declared and of that kind the planner checks.
  */
-export type PropertyTargetKind = ElementFieldKind | "module" | "org";
+export type PropertyTargetKind = ElementFieldKind | "module" | "org" | "process";
+
+/**
+ * The properties of a process that `SetProperty` may set: who answers for it. Its `lifecycle` and `review_status` have operations
+ * of their own (`archiveProcess`, `setProcessReviewStatus`) with rules nobody should get around here.
+ */
+export const PROCESS_PROPERTIES = ["business_owner"] as const;
+
+/** Whether `SetProperty` may set `key` on a declaration of `kind`. */
+export function isSettableProperty(kind: PropertyTargetKind, key: string): boolean {
+  return kind !== "process" || (PROCESS_PROPERTIES as readonly string[]).includes(key);
+}
 
 /** The kind a `SetProperty` key addresses, or `undefined` for another key. */
 export function propertyTargetKind(key: string): PropertyTargetKind | undefined {
@@ -694,11 +706,12 @@ export function propertyTargetKind(key: string): PropertyTargetKind | undefined 
   const depth = parsed.segments.length;
   if (parsed.namespace === "element" && depth === 2) return "module";
   if (parsed.namespace === "org" && depth === 1) return "org";
+  if (parsed.namespace === "process" && depth === 1) return "process";
   return undefined;
 }
 
 /** The key of a declaration `SetProperty` addresses (`propertyTargetKind`). */
-export type PropertyTarget = ElementFieldTarget | CapabilityKey | OrgKey;
+export type PropertyTarget = ElementFieldTarget | CapabilityKey | OrgKey | ProcessKey;
 
 /**
  * Sets or clears one field of an existing catalog element (ADR-0032: a re-import updates

@@ -1,6 +1,6 @@
 import { asPrinted, itemOf, linesOf, type PdfBlock, runsOf, textOf } from "./blocks";
 import type { Box, TextPiece } from "./drawing";
-import { isProven } from "./grid";
+import { type Grid, gridsOf, isProven, type Part, partsOf } from "./grid";
 
 // Headings, lists and tables as the file itself names them, where the program that made it did: Office, LibreOffice and browsers do.
 
@@ -172,7 +172,9 @@ export function blocksByTags(
         .map((cell) => cellOf(cell, depth + 1)),
     );
 
+  let hasTable = false;
   const table = (node: TagNode, depth: number): void => {
+    hasTable = true;
     const rows = rowsOf(node, depth);
     const captions = inside(node, "Caption", 0).flatMap((caption) => piecesOf(caption));
     const caption = textOf(captions);
@@ -187,7 +189,8 @@ export function blocksByTags(
 
   for (const child of tree.children ?? []) walk(child, 0);
   addPictures();
-  if (!blocks.some(({ kind }) => kind === "heading" || kind === "table")) return undefined;
+  // Also when its table is printed: without the tags it would look more certain than it is.
+  if (!hasTable && !blocks.some(({ kind }) => kind === "heading")) return undefined;
   const content = pieces.filter(({ mark }) => mark !== "artifact");
   const letters = (all: Iterable<TextPiece>) => {
     let count = 0;
@@ -349,6 +352,104 @@ interface Cell {
 }
 
 /**
+ * A table with cells over several rows or columns, when what the file names and the lines that are drawn say the same about every one of them: as many rows,
+ * each text in one cell and alone there, each cell in the row where it begins, none of the wide ones empty. `undefined`: they differ somewhere.
+ */
+function mergedTable(
+  rows: readonly (readonly Cell[])[],
+  { xs, ys, merged }: Grid,
+): (Cell | undefined)[][] | undefined {
+  if (!merged || rows.length !== merged.length) return undefined;
+  const owners = new Map<number, Cell>();
+  for (const [row, cells] of rows.entries()) {
+    for (const cell of cells) {
+      if (cell.pieces.length === 0) continue;
+      const places = cell.pieces.map(({ x, y, end, size }) => {
+        const middle = y + 0.3 * size;
+        const line = ys.findIndex((top, at) => middle <= top && middle > (ys[at + 1] ?? Infinity));
+        const columnAt = (edge: number) =>
+          xs.findIndex((from, at) => edge >= from && edge < (xs[at + 1] ?? -Infinity));
+        const [first, last] = [columnAt(x + 0.5), columnAt(end - 0.5)].map(
+          (column) => merged[line]?.[column],
+        );
+        return first === last ? first : undefined;
+      });
+      const [number] = places;
+      if (number === undefined || owners.has(number)) return undefined;
+      if (places.some((place) => place !== number)) return undefined;
+      // It begins in this row and not above it.
+      if (merged.findIndex((own) => own.includes(number)) !== row) return undefined;
+      owners.set(number, cell);
+    }
+  }
+  const sizes = new Map<number, number>();
+  for (const number of merged.flat()) sizes.set(number, (sizes.get(number) ?? 0) + 1);
+  for (const [number, size] of sizes) if (size > 1 && !owners.has(number)) return undefined;
+  const table = merged.map((own) => own.map((number) => owners.get(number)));
+  // Two columns below one head without a line between them, "yes" and "no": the lines do not say so.
+  const isAlone = (own: readonly (Cell | undefined)[], at: number) =>
+    own[at - 1] !== own[at] && own[at + 1] !== own[at];
+  const alone = table.map((own) => own.map((cell, at) => (isAlone(own, at) ? cell : undefined)));
+  const isPlain = xs.slice(1).every((_, at) => {
+    const parts = partsBelowHead(alone, at);
+    return parts !== undefined && parts.length < 2;
+  });
+  return isPlain ? table : undefined;
+}
+
+/** The drawn table without the head it repeats on each page: the file calls that decoration, and the rows it names begin below it. */
+function withoutHead(
+  grid: Grid,
+  own: readonly TextPiece[],
+  decoration: readonly TextPiece[],
+): Grid {
+  const [x0, , x1] = grid.box;
+  let { ys, merged } = grid;
+  const isIn = ({ x, y, end, size }: TextPiece) => {
+    const middle = y + 0.3 * size;
+    return x >= x0 && end <= x1 && middle <= (ys[0] ?? 0) && middle > (ys[1] ?? 0);
+  };
+  while (ys.length > 2 && decoration.some(isIn) && !own.some(isIn)) {
+    // A cell that begins in the head and goes on below it.
+    if (merged?.[0]?.some((number) => merged?.[1]?.includes(number))) return grid;
+    ys = ys.slice(1);
+    merged = merged?.slice(1);
+  }
+  return { ...grid, ys, merged: grid.merged === null ? null : merged };
+}
+
+/** The rows of such a table. A head over several columns stands above each, with a number from the second one on. */
+function writtenOf(
+  table: readonly (readonly (Cell | undefined)[])[],
+  xs: readonly number[],
+  decoration: readonly TextPiece[],
+): string[][] {
+  const [top = [], ...others] = table;
+  const rows = table.map((own) => own.map((cell) => cell?.text ?? ""));
+  const runs = (row: readonly (Cell | undefined)[]) => row.flatMap((cell) => cell?.pieces ?? []);
+  if (
+    top.some((cell) => cell?.isHead) ||
+    isProven(runsOf(runs(top)), runsOf(others.flatMap(runs)))
+  ) {
+    const head = top.map((cell, at) => {
+      const before = top.slice(0, at).filter((other) => other === cell).length;
+      return cell === undefined || before === 0
+        ? (cell?.text ?? "")
+        : `${cell.text} (${before + 1})`;
+    });
+    return [head, ...rows.slice(1)];
+  }
+  const spans = xs.slice(1).map((to, at) => {
+    const from = xs[at] as number;
+    return { from, to, from2: from, to2: to };
+  });
+  const cells = top.flatMap((cell) => (cell === undefined ? [] : [cell]));
+  const above = headAbove(cells, spans, decoration) ?? [];
+  const isClear = above.length > 0 && new Set(above).size === above.length;
+  return [isClear ? above : top.map(() => ""), ...rows];
+}
+
+/**
  * The tags say which cells a row has, but not when one spans several rows or columns. A row with fewer cells than the others gets them by
  * where they stand; when that is not clear for every one of them, the table stays as it is printed.
  */
@@ -360,17 +461,38 @@ function tableOf(
   const filled = rows.filter((row) => row.some(({ text }) => text !== ""));
   const [top] = filled;
   if (top === undefined) return undefined;
+  const all = filled.flatMap((row) => row.flatMap(({ pieces }) => pieces));
+  const grids = gridsOf(rules)
+    .filter(({ box: [x0, y0, x1, y1] }) =>
+      all.some(({ x, y, end }) => x >= x0 && end <= x1 && y >= y0 && y <= y1),
+    )
+    .map((grid) => withoutHead(grid, all, decoration));
+  const open = grids.find(({ merged }) => merged !== null);
+  // Lines that leave a side of a cell open: they and the tags have to agree about every cell.
+  if (open !== undefined) {
+    const drawn = mergedTable(filled, open);
+    if (drawn === undefined) return { kind: "printed", lines: printed(filled) };
+    return { kind: "table", rows: writtenOf(drawn, open.xs, decoration) };
+  }
+  // Lines around groups of rows: a name may belong to all of its group, and nothing says so.
+  const heights = grids.map(({ ys }) => ys.length - 1);
+  if (heights.length === 1 && !heights.includes(filled.length) && !heights.includes(rows.length))
+    return { kind: "printed", lines: printed(filled) };
   const width = Math.max(...filled.map((row) => row.length));
   const whole = filled.filter((row) => row.length === width);
   const spans = Array.from({ length: width }, (_, at) =>
     extentOf(whole.map((row) => row[at]?.pieces ?? [])),
   );
   const table: string[][] = [];
+  /** The cells each text of a row comes from. */
+  const sources: (readonly (Cell | undefined)[])[] = [];
   let above: readonly (Cell | undefined)[] = [];
+  const inPlace: (readonly (Cell | undefined)[])[] = [];
   for (const row of filled) {
     const placed = row.length === width ? row : placedIn(spans, row);
     if (placed === undefined || !isInPlace(placed, spans, filled.length))
       return { kind: "printed", lines: printed(filled) };
+    inPlace.push(placed);
     const texts: string[] = [];
     for (const [at, cell] of placed.entries()) {
       if (cell !== undefined) {
@@ -380,11 +502,13 @@ function tableOf(
       // Empty, or part of the cell above or on the left: only the missing line between the two says so.
       const from = above[at];
       const isBelow = from !== undefined && isOpen(from.pieces, placed, spans[at] as Span, rules);
-      const isBehind = at > 0 && isOpenBehind(placed, at, spans, rules);
-      texts.push(isBelow ? (table.at(-1)?.[at] ?? "") : isBehind ? (texts[at - 1] ?? "") : "");
+      if (isBelow || (at > 0 && isOpenBehind(placed, at, spans, rules)))
+        return { kind: "printed", lines: printed(filled) };
+      texts.push("");
     }
     table.push(texts);
     above = placed.map((cell, at) => cell ?? above[at]);
+    sources.push(above);
   }
   if (!top.some(({ isHead }) => isHead)) {
     // A page that goes on with a table begins with a row like any other.
@@ -393,9 +517,45 @@ function tableOf(
     const head =
       headAbove(top, spans, decoration) ??
       (isProven(own, others) ? undefined : Array.from({ length: width }, () => ""));
-    if (head !== undefined) table.unshift(head);
+    if (head !== undefined) {
+      table.unshift(head);
+      sources.unshift([]);
+    }
   }
-  return { kind: "table", rows: table };
+  const parts = spans.map((_, at) => partsBelowHead(inPlace, at));
+  // A cell over several columns, "entfällt" below yes and no: the tags do not say so. Between the two it looks like a third one.
+  if (parts.some((own) => own === undefined || own.length > 2))
+    return { kind: "printed", lines: printed(filled) };
+  if (!parts.some((own) => (own?.length ?? 0) > 1)) return { kind: "table", rows: table };
+  const split = table.map((texts, row) =>
+    texts.flatMap((text, at) => {
+      const own = parts[at] ?? [];
+      if (own.length < 2) return [text];
+      // The head stands above all of its columns.
+      if (row === 0)
+        return own.map((_, one) => (one === 0 || text === "" ? text : `${text} (${one + 1})`));
+      const [x, end] = edgesOf(sources[row]?.[at]?.pieces ?? []);
+      return own.map(({ from, to }) => (x < to && end > from ? text : ""));
+    }),
+  );
+  return { kind: "table", rows: split, isDoubtful: true };
+}
+
+/**
+ * Where the texts below a head leave an empty strip between them: browsers do not tag an empty cell, so "yes" on the left and "no" on the right have the same
+ * place in their rows. `undefined`: the short ones leave one, and a longer one closes it.
+ */
+function partsBelowHead(
+  rows: readonly (readonly (Cell | undefined)[])[],
+  column: number,
+): readonly Part[] | undefined {
+  const [first, ...others] = rows;
+  const isHead = first?.[column]?.isHead === true;
+  const cells = (isHead ? others : rows).flatMap((row) => {
+    const pieces = row[column]?.pieces ?? [];
+    return pieces.length === 0 ? [] : [{ edges: edgesOf(pieces), size: pieces[0]?.size ?? 0 }];
+  });
+  return partsOf(cells);
 }
 
 /** The head of a table that goes on from the page before: decoration in the line right above it, with a text in more than one column. */
@@ -531,13 +691,30 @@ function isOpenBehind(
   return !isParted(at - 1) && spans.some((_, left) => left !== at - 1 && isParted(left));
 }
 
-const printed = (rows: readonly (readonly Cell[])[]): string[] =>
-  asPrinted(
-    rows.map((row) =>
-      row.flatMap(({ pieces, text }) => {
-        if (pieces.length === 0) return [];
-        const [x, end] = edgesOf(pieces);
-        return [{ text, x, end }];
+/**
+ * The lines of a table as they stand on the page. Not each cell in one line: a long one would push what stands behind it below another head. And cell by cell,
+ * however close they stand: the tags say where one ends.
+ */
+function printed(rows: readonly (readonly Cell[])[]): string[] {
+  const texts = rows.flatMap((row) =>
+    row.flatMap(({ pieces }) =>
+      linesOf(runsOf(pieces)).flatMap((line) => {
+        const [first, last] = [line[0], line.at(-1)];
+        if (first === undefined || last === undefined) return [];
+        const text = line.map((run) => run.text.trim()).join("  ");
+        return [{ text, x: first.x, end: last.end, y: first.y, size: first.size }];
       }),
     ),
-  ).filter((line) => line !== "");
+  );
+  const lines: (typeof texts)[] = [];
+  for (const text of texts.sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const line = lines.at(-1);
+    const [first] = line ?? [];
+    if (first !== undefined && first.y - text.y < 0.5 * Math.min(first.size, text.size))
+      line?.push(text);
+    else lines.push([text]);
+  }
+  return asPrinted(lines.map((line) => line.sort((a, b) => a.x - b.x))).filter(
+    (line) => line !== "",
+  );
+}

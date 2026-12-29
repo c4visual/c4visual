@@ -11,12 +11,16 @@
 // Tests: scripts/check-licenses.test.mjs, scripts/third-party-notices.test.mjs,
 // apps/web/test/font-license-guard.test.ts.
 
+// What is in the native library of `onnxruntime-node`, looked up in its version's `cmake/deps.txt`, its notices and the library itself.
+import ONNX_RUNTIME from "../apps/knowledge/licences/onnxruntime/parts.json" with { type: "json" };
+
 /**
  * @typedef {object} EmbeddedFile
  * @property {string} package Exact package name.
  * @property {string} file The file's path inside the package folder, with forward slashes.
  * @property {string} license SPDX id of the file's license.
  * @property {string} reason The decision that allows it.
+ * @property {string} [sha256] The very file the decision was made for; another one fails the check.
  * @property {string[]} attribution Lines the third-party notices print for the file.
  */
 
@@ -133,6 +137,8 @@ const BPMN_FONT_ATTRIBUTION = Object.freeze([
   ...BPMN_FONT_LICENSE.split("\n"),
 ]);
 
+const EIGEN = ONNX_RUNTIME.parts.find(({ name }) => name === "eigen");
+
 /** @type {readonly EmbeddedFile[]} */
 export const EMBEDDED_FILES = Object.freeze([
   {
@@ -153,6 +159,31 @@ export const EMBEDDED_FILES = Object.freeze([
       "concerning it (Section 5 of the license).",
     ],
   },
+  // Its other parts: apps/knowledge/licences/onnxruntime/. The checksum is there so that no new version of the library passes before
+  // somebody has looked at its parts and notices again (docs/process/dependencies.md).
+  ...Object.entries(ONNX_RUNTIME.libraries).map(([arch, sha256]) => ({
+    package: "onnxruntime-node",
+    file: `bin/napi-v6/linux/${arch}/libonnxruntime.so.1`,
+    license: EIGEN.license,
+    sha256,
+    reason:
+      "ADR-0054: Eigen inside the unmodified library of ONNX Runtime, in the knowledge container's image only",
+    attribution: [
+      "The library contains parts of Eigen, compiled by the maker of ONNX Runtime. C4visual ships the",
+      "library unmodified, and only in the image of the knowledge container.",
+      "Eigen is under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/; its text is in",
+      "licences/onnxruntime/ThirdPartyNotices.txt). Its source code, in the version ONNX Runtime",
+      `${ONNX_RUNTIME.version} is built with, is available free of charge at`,
+      `${EIGEN.source}/tree/${EIGEN.version}`,
+      "The other parts found in the library:",
+      ...ONNX_RUNTIME.parts
+        .filter((part) => part !== EIGEN && part.in.includes(arch))
+        .map(
+          ({ name, version, license, source }) =>
+            `  ${name}${version ? ` ${version}` : ""} (${license}): ${source}`,
+        ),
+    ],
+  })),
   ...BPMN_FONT_FILES.map((name) => ({
     package: "bpmn-js",
     file: `dist/assets/bpmn-font/font/${name}`,

@@ -69,7 +69,7 @@ const aboutProposal = {
 const aboutText = { ...entry, document: DocumentKeySchema, name: z.string() };
 
 /** Why a knowledge source has to be looked after; of several the first. */
-export const KNOWLEDGE_UPDATE_REASONS = ["failed", "decide", "outdated"] as const;
+export const KNOWLEDGE_UPDATE_REASONS = ["failed", "halted", "decide", "due", "outdated"] as const;
 
 export const KnowledgeUpdateReason = z.enum(KNOWLEDGE_UPDATE_REASONS);
 

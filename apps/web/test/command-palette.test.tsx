@@ -108,7 +108,8 @@ describe("command palette", () => {
     ]);
     await user.clear(within(palette()).getByRole("combobox"));
     await user.keyboard("xyz-nothing");
-    expect(within(palette()).getByText("Keine Treffer")).toBeTruthy();
+    // Once the server has found nothing in the knowledge about systems either.
+    expect(await within(palette()).findByText("Keine Treffer")).toBeTruthy();
   });
 
   test("changing mode refreshes technical search results", async () => {

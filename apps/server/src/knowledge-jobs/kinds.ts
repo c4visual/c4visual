@@ -22,7 +22,7 @@ import { knowledgeJobs } from "../db/schema.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeFiles } from "../knowledge/files.ts";
 import { cleanPicture, InvalidPicture } from "../pictures/clean.ts";
-import { type SiteEntrance, siteJob, siteLookJob } from "./sites.ts";
+import { type OnSiteRest, type SiteEntrance, siteJob, siteLookJob } from "./sites.ts";
 
 export type KnowledgeJobRow = typeof knowledgeJobs.$inferSelect;
 
@@ -265,9 +265,10 @@ export const knowledgeJobHandlers = (
   db: Database,
   entrance: SiteEntrance & Parameters<typeof dictionaryFile>[0],
   files: Parameters<typeof pdfFile>[0],
+  onSiteRest?: OnSiteRest,
 ): Readonly<Record<KnowledgeJobKind, KnowledgeJobHandler>> => ({
   "self-test": selfTest(db),
   file: fileJob({ probe: probe(db), dictionary: dictionaryFile(entrance), pdf: pdfFile(files) }),
   "site-look": siteLookJob(db),
-  site: siteJob(db, entrance),
+  site: siteJob(db, entrance, onSiteRest),
 });

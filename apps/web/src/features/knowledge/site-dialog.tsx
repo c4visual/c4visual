@@ -7,6 +7,7 @@ import {
   type KnowledgeSiteLooked,
   type KnowledgeSource,
   knowledgeHostOf,
+  type MediaWikiChoice,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
@@ -18,11 +19,15 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
+import { articlesOf, type ByInterface, MediaWikiChoices, usualChoice } from "./media-wiki-choice";
 import { siteLookQuery, useSiteWrites } from "./site-data";
+import { languageName } from "./source-dialog";
 
 export function SiteDialog(props: {
   readonly source: KnowledgeSource;
   readonly hosts: readonly string[];
+  /** So many pages a source can hold here. */
+  readonly mostPages: number;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -32,6 +37,8 @@ export function SiteDialog(props: {
   const [address, setAddress] = useState("");
   const [pictures, setPictures] = useState(false);
   const [problem, setProblem] = useState<string>();
+  /** Of a MediaWiki; until somebody changes it, what the wiki counts as its content. */
+  const [chosen, setChosen] = useState<MediaWikiChoice>();
   const asked = look.data;
   const { data = asked, isError } = useQuery({
     ...siteLookQuery(source.id, asked?.id ?? ""),
@@ -40,6 +47,9 @@ export function SiteDialog(props: {
   const names = hosts.map((host) => host.replace(/:443$/, "")).join(", ");
   const isLooking = look.isPending || data?.status === "waiting";
   const busy = isLooking || start.isPending;
+  const looked = data?.looked ?? undefined;
+  const wiki = looked?.mediaWiki?.way === "interface" ? looked.mediaWiki : undefined;
+  const choice = wiki === undefined ? undefined : (chosen ?? usualChoice(wiki));
 
   const ask = () => {
     const text = address.trim();
@@ -59,6 +69,7 @@ export function SiteDialog(props: {
   const change = (work: () => void) => {
     work();
     setProblem(undefined);
+    setChosen(undefined);
     look.reset();
     start.reset();
   };
@@ -122,7 +133,24 @@ export function SiteDialog(props: {
               <DialogNote role="alert">{t("knowledge.site.lookFailed")}</DialogNote>
             )}
             {data?.closed != null && <SiteClosedNote closed={data.closed} />}
-            {data?.looked != null && <Looked looked={data.looked} pictures={data.pictures} />}
+            {looked !== undefined && wiki !== undefined && choice !== undefined && (
+              <MediaWikiChoices
+                looked={wiki}
+                choice={choice}
+                pictures={data?.pictures === true}
+                sourceLanguage={source.details?.language ?? null}
+                disabled={start.isPending}
+                onChange={setChosen}
+              />
+            )}
+            {looked !== undefined && (
+              <Looked
+                looked={looked}
+                choice={choice}
+                pictures={data?.pictures === true}
+                mostPages={props.mostPages}
+              />
+            )}
           </div>
           {start.isError && <DialogNote role="alert">{t(problemOf(start.error))}</DialogNote>}
         </div>
@@ -130,11 +158,16 @@ export function SiteDialog(props: {
           <Button onClick={props.onClose} disabled={start.isPending}>
             {t("knowledge.cancel")}
           </Button>
-          {data?.looked != null && !data.looked.onlyQueries ? (
+          {data !== undefined && looked !== undefined && !looked.onlyQueries ? (
             <Button
               variant="primary"
-              disabled={busy}
-              onClick={() => start.mutate(data.id, { onSuccess: props.onClose })}
+              disabled={busy || choice?.nameSpaces.length === 0}
+              onClick={() =>
+                start.mutate(
+                  { look: data.id, ...(choice === undefined ? {} : { mediaWiki: choice }) },
+                  { onSuccess: props.onClose },
+                )
+              }
             >
               {t("knowledge.site.start")}
             </Button>
@@ -168,10 +201,15 @@ export function problemOf(error: Error | null) {
   }
 }
 
-function Looked(props: { readonly looked: KnowledgeSiteLooked; readonly pictures: boolean }) {
+function Looked(props: {
+  readonly looked: KnowledgeSiteLooked;
+  readonly choice: MediaWikiChoice | undefined;
+  readonly pictures: boolean;
+  readonly mostPages: number;
+}) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { looked } = props;
+  const { looked, choice, mostPages } = props;
   if (looked.onlyQueries)
     return (
       <DialogNote role="alert">
@@ -179,7 +217,13 @@ function Looked(props: { readonly looked: KnowledgeSiteLooked; readonly pictures
       </DialogNote>
     );
   const number = new Intl.NumberFormat(locale);
-  const { pages, pause } = looked;
+  const { pause, mediaWiki } = looked;
+  const wiki = mediaWiki?.way === "interface" && choice !== undefined ? mediaWiki : undefined;
+  const chosen = wiki && choice ? articlesOf(wiki, choice) : undefined;
+  // Not a single one before the time was over says nothing.
+  const pages = chosen === 0 && wiki?.isWhole === false ? null : (chosen ?? looked.pages);
+  const atLeast = (seconds: number) =>
+    t("knowledge.site.timeAtLeast", { duration: duration(t, seconds) });
   return (
     <DialogSection title={t("knowledge.site.found", { title: looked.title })}>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-[13px]">
@@ -187,7 +231,7 @@ function Looked(props: { readonly looked: KnowledgeSiteLooked; readonly pictures
         <dd className="m-0">
           {pages === null
             ? t("knowledge.site.pagesUnknown")
-            : t("knowledge.site.pagesAbout", { count: pages, number: number.format(pages) })}
+            : t(pagesText(wiki), { count: pages, number: number.format(pages) })}
         </dd>
         <dt className="text-text-muted">{t("knowledge.site.time")}</dt>
         <dd className="m-0">
@@ -198,7 +242,7 @@ function Looked(props: { readonly looked: KnowledgeSiteLooked; readonly pictures
                 pages: number.format(1000),
                 duration: duration(t, 1000 * pause),
               })
-            : t("knowledge.site.timeAtLeast", { duration: duration(t, pages * pause) })}
+            : atLeast(pages * pause)}
           {props.pictures && ` ${t("knowledge.site.timePictures")}`}
         </dd>
         <dt className="text-text-muted">{t("knowledge.site.rules")}</dt>
@@ -207,17 +251,55 @@ function Looked(props: { readonly looked: KnowledgeSiteLooked; readonly pictures
         </dd>
         <dt className="text-text-muted">{t("knowledge.site.licence")}</dt>
         <dd className="m-0 break-words">
-          {looked.licences.length === 0
-            ? t("knowledge.site.licenceNone")
-            : looked.licences.join(", ")}
+          {licenceText(looked) ?? t("knowledge.site.licenceNone")}
         </dd>
         <dt className="text-text-muted">{t("knowledge.site.way")}</dt>
-        <dd className="m-0">{t("knowledge.site.wayPages")}</dd>
+        <dd className="m-0">
+          {t(wiki === undefined ? "knowledge.site.wayPages" : "knowledge.site.wayInterface")}
+          {mediaWiki?.way === "pages" &&
+            mediaWiki.articles !== null &&
+            `. ${
+              mediaWiki.language === null
+                ? t("knowledge.site.wikiPages")
+                : t("knowledge.site.wikiPagesIn", {
+                    language: languageName(mediaWiki.language, locale),
+                  })
+            }`}
+        </dd>
       </dl>
+      {pages !== null && pages > mostPages && (
+        <DialogNote>
+          {t(wiki === undefined ? "knowledge.site.tooMany" : "knowledge.site.tooManyArticles", {
+            most: number.format(mostPages),
+          })}
+        </DialogNote>
+      )}
+      {props.pictures && mediaWiki?.way === "pages" && (
+        <DialogNote>{t("knowledge.site.picturesUnknown")}</DialogNote>
+      )}
+      {props.pictures && looked.pictureHosts.length > 0 && (
+        <DialogNote>
+          {t("knowledge.site.pictureHosts", { hosts: looked.pictureHosts.join(", ") })}
+        </DialogNote>
+      )}
       {!looked.reservations && <DialogNote>{t("knowledge.site.reservationsUnknown")}</DialogNote>}
       <p className="m-0 text-[13px]">{t("knowledge.site.background")}</p>
     </DialogSection>
   );
+}
+
+const pagesText = (wiki: ByInterface | undefined) => {
+  if (wiki === undefined) return "knowledge.site.pagesAbout" as const;
+  return wiki.isWhole
+    ? ("knowledge.site.articles" as const)
+    : ("knowledge.site.articlesLeast" as const);
+};
+
+/** What the site says about its rights: a MediaWiki over its interface, any other on its page. */
+function licenceText({ mediaWiki, licences }: KnowledgeSiteLooked): string | undefined {
+  const said = mediaWiki?.way === "interface" ? mediaWiki.licence : null;
+  const all = said === null ? licences : [said.name, said.address].filter((one) => one !== null);
+  return all.length === 0 ? undefined : all.join(", ");
 }
 
 /** In words, rounded up: a site may be slower than its pauses, so this is always the least. */

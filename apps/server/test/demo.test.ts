@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -286,6 +287,26 @@ describe("POST /api/v1/admin/demo on an empty repository", () => {
     ]);
     for (const event of events) expect(event.actor).toEqual(actor);
     expect(server.logs.some((line) => line.includes('"msg":"demo loaded"'))).toBe(true);
+
+    // Its knowledge sources came along, and an AI client may read them (#668).
+    const ask = async (name: string, args: object) => {
+      const answer = await app.inject({
+        ...{ method: "POST", url: "/mcp" },
+        headers: { cookie, accept: "application/json, text/event-stream" },
+        payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+      });
+      return JSON.parse(answer.json().result.content[0].text);
+    };
+    const { sources } = await ask("list_knowledge_sources", { element: "erp" });
+    const [wiki] = sources.filter(({ language }: { language?: string }) => language === "en");
+    const page = createHash("sha256").update("en/purchasing/error-ek-2140").digest("hex");
+    const read = await ask("get_knowledge_page", { source: wiki.source, page: page.slice(0, 32) });
+    expect(read).toMatchObject({
+      ...{ source: { state: "not-approved" }, page: { above: [{ title: "Purchasing" }] } },
+      foreignText: expect.stringContaining("> ## Why it appears"),
+    });
+    const { dictionaries } = await ask("search_tables", { text: "lieferant_bank" });
+    expect(dictionaries[0].tables[0]).toMatchObject({ name: "LIEFERANT_BANK", match: "table" });
 
     // Once loaded, never again.
     const again = await loadDemo(app, { cookie });

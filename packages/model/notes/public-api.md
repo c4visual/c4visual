@@ -496,7 +496,7 @@ change there is deliberate and updates this section.
   and a list field the empty list; both remove every statement of the field. `SetProperty`'s
   `value` is `string | null` (`null` removes every entry with the key), and its `element` is a
   `PropertyTarget`: the `ElementFieldTarget` keys plus `capability:<id>`,
-  `element:<system>.<module>` and `org:<id>`, read with `propertyTargetKind`
+  `element:<system>.<module>`, `org:<id>` and `process:<id>` (`PROCESS_PROPERTIES` only), read with `propertyTargetKind`
   (`PropertyTargetKind`, extending `ElementFieldKind` by `capability`, `module`, `org`).
   `clearsCatalogValue(operation)` is true for `null` or an empty list on `setElementField` and for
   `null` on `setProperty`; the import refuses those operations (ADR-0032).

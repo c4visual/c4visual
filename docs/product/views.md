@@ -584,6 +584,14 @@ beside them.
   list shows each process's status, filters by it and its count line names how many are
   approved. The scenario diff and the proposal review show a change as one line („Status:
   Entwurf → Abgestimmt“).
+- **„Was hilft als Nächstes?“** (#727), at the top of the maturity badge's panel, also without a score: at most three steps by fixed rules (what was right and is no longer, then the
+  process with the fewest open checks along the flow, then a stage without a process), each a sentence with who does it and what for, and a button to the place, or who can do it. Three alike
+  steps of one department are one sentence. A table shows six checks per process: met, open, does not apply, not known. „Worum geht es gerade?“ (in general, a system is replaced, knowledge
+  sits with single people) changes the order within the rules and stands in the address. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management
+  mode and snapshots have no buttons.
+- **Who answers for a process** (#727): below the name the process page says „Fachlich verantwortlich:“ with the role or function
+  (`business_owner`), or „nicht angegeben“ outside Management mode. Who may change the process here states it in a dialog that asks for a role
+  and no person's name and suggests those other processes name; a KeyUser sends a proposal for the own department.
 - **Without a value stream:** an explanation, and for Experts and admins „Order-to-Cash als
   Vorlage übernehmen“.
 - **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;
@@ -754,8 +762,8 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
 6. **Wissensquellen ohne System**, only in the list of the Experts at „Prüfung“: knowledge sources whose system or module neither `main` nor a scenario
    has any more, with „Verschieben“ to another system or module and „Löschen“. They belong to no version, so every one lists them, and the weekly
    mail does not count them.
-7. **Wissensquellen: Aktualisierung**, in the same list and also without the mail: sources whose update failed, whose new state waits for a decision, or whose last
-   update is longer ago than the source allows; each once, with the first of these reasons and its day. For an ended source only a new state is listed, and
+7. **Wissensquellen: Aktualisierung**, in the same list and also without the mail: sources whose update failed, whose reading came to a stop, whose new state waits for a decision,
+   whose due update could not begin for a day, or whose last update is longer ago than the source allows; each once, with the first of these reasons and its day. For an ended source only a new state is listed, and
    what a person uploaded is only theirs to look into. It leads to the page of the system, in another version when the open one does not have it. There a failed update says
    why, until an Expert closes the note or the next one begins.
 
@@ -1238,8 +1246,8 @@ reply, admins always.
   page for the department. Under „Zu prüfen“ a finding about a document leads to it, and that a process of a value
   stream has no instruction (C4V-DOC-006) leads to the process
   ([who is warned](#who-is-warned-about-missing-work-instructions)).
-- **Element pages:** „Dokumente“ on a role's page lists those of the steps it performs, on a system's page also those of
-  its modules, on a module's page also those of its system. A step's system in the process journey links to that page.
+- **Element pages:** „Dokumente“ on a role's page lists those of the steps it performs. On the page of a system or a module they stand in „Wissen“, those of its modules or its
+  system included. A step's system in the process journey links to that page.
 
 ## Which documents a change touches
 
@@ -1264,7 +1272,10 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
 - **The numbers** per state stand on top, of the rows shown. `department` (with those below it) and `kind` are in the address.
   „Exportieren“ saves the rows shown as Excel, CSV or picture.
 - It is no finding and blocks nothing.
-- **On the page of a system or a module**, „Anleitungen zu den Schritten in diesem System“ lists the documents of the steps that
+- **On the page of a system or a module everything about it stands in one section „Wissen“** (#666), in the order in which it can be trusted, with the system's lifecycle at the top: the documents about it, those of the steps that run in it, then the knowledge sources. Each part shows only
+  where it exists. Without any only Experts and admins see the section, in Key-User and Expert mode. A system has the sources of its modules as well, a module those of its system, each naming its place; a snapshot says that the sources are those of today. **From a step** „Wissen zu <System>“ in „Anleitungen“ leads
+  there, with the number of documents and sources; without any knowledge it is not there, nor in a snapshot of a process without any document, which has no rail.
+- „Anleitungen zu den Schritten in diesem System“ lists the documents of the steps that
   run in it, by process, below the documents about it; archived processes are left out.
 - **Below them „Wissensquellen“** (#660, [ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)): documentation about the system that others wrote, each source
   with „Nicht freigegeben“, its publisher, holder of the rights, licence, version, language, who answers for it,
@@ -1272,8 +1283,11 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   the sentence that new content waits for the knowledge container while it is not connected. They add up to 20 sources („Wissensquelle anlegen“), where the dialog asks the two questions with
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
   was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
+- **A site is read again** (#663) with „Jetzt aktualisieren“, for a MediaWiki also „Alles neu lesen“, or by itself every week or month („Automatisch aktualisieren“, „Nie“ until an Expert chooses). The card says when the next one is due, or what a due one waits for. A finished update is
+  used by itself, unless it is incomplete, has fewer than half of the pages, names another licence, has new text where a page was removed for good, or the original is said to exist no more: then the card says which, and for another licence „Neuen Stand verwenden“ asks for the basis again.
 - **A source of the kind „Wiki“ is filled from its address** (#662) with „Seiten aus dem Internet lesen“, once both questions are answered, the container is connected and a host is allowed; without a host the card names the setting.
-  The dialog looks at the site first and says pages, time, pause, licence and what it could not check; a site that says no is not read, and the dialog names the reason and, where it helps, the zip. While it reads, the prepared state says
+  The dialog looks at the site first and says pages, time, pause, licence and what it could not check; a site that says no is not read, and the dialog names the reason and, where it helps, the zip. Of a MediaWiki whose interface is open the person chooses its areas („Bereiche des Wikis (Namensräume)“) and translations, each with its number of articles; the wiki's own content in its own language is chosen already, a translation never, also when it is the language of the source. Without
+  the interface it says that the articles are read page by page. With pictures it asks whether the licence of the wiki covers those that name none, never ticked by itself, names the hosts of pictures nobody has allowed, and says where the rights to a single picture cannot be seen; below each picture read over the interface stands its licence. While it reads, the prepared state says
   how many pages are left and how long that takes at least, and has „Lesen anhalten“; one that was stopped has „Weiterlesen“. One that a site ended says why, and has „Noch einmal versuchen“ with the sentence that the site is asked again first.
 - **PDF files into a source of the kind „Dateien“** (#661): „Dateien einbringen“ takes up to 200 files at once and asks who holds the rights, on what basis the copy is kept and whether excerpts may go to an AI, for exactly
   these files. The page sends them one after the other and has to stay open meanwhile; somebody can read on elsewhere in the app. Whoever closes it finds the rest as „Noch nicht gesendet“ and chooses them again within 24 hours. Each file says
@@ -1286,8 +1300,11 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
 - **The pages of a source** (#666, `/r/<ref>/e/knowledge/<source>/<page>`), in all three modes: the name of a source leads to its table of contents, loaded by level, with the page beside it; on a phone
   the table of contents waits behind a button, and so does most of what is said about the source. Above the text stands in words that the page is not approved, that it is an excerpt and what was lost, that a vendor's page describes the standard and not the
   company's adaptations, and whose it is: system with lifecycle, source, holder of the rights, licence, version, date, original. A file shows its edition and the day it was brought in, a wiki page the day it was last read, never „Stand“. A file whose edition is more than 12 months old, or that was brought in so long ago without one, and a wiki page not read for as long say „Möglicherweise veraltet“ (#663); an Expert chooses the time per source.
-  A scanned page shows its picture and says so, one that was not read says why and where the original has it. „Zum Original“ opens a new tab. Experts take a page out for good, after a question.
+  A scanned page shows its picture and says so, one that was not read says why and where the original has it. „Zum Original“ opens a new tab. Experts take a page out for good, after a question. „Stimmt nicht oder fehlt?“ reports about the system, with title and address of the page in the text already; not in a snapshot.
   The address names source and page only, so it survives an update, a rename and a move; a page that is gone says since when and leads to its source. Those who decide on a prepared state can look into it first.
+- **The tables and columns** (#666, `/r/<ref>/e/knowledge/<source>` of a „Datenlexikon“), in Expert mode: a search by names, parts of names and words of the descriptions, each hit with why it is one, and a table (`…/tables/<table>`, an address that survives a new upload) with type, key and description of its columns. Where
+  the open version describes the table, it links to it and names the field each column stores; where several fit, all are named and none is picked. Above it stands „Aus dem Datenbankschema, hochgeladen am <Datum>, nicht freigegeben“ and that the list need not be complete: a name nobody finds is „nicht in der
+  hochgeladenen Liste“, never missing in the database. Experts and admins open „Abweichungen zum Modell“: what is not in the list, fits several or differs in type or key, both values side by side. It is no finding. The other modes read one line that there is a list, also at a table's address.
 - **A knowledge source follows its system.** Renamed in the app on `main`, or in a scenario while no other open version has the system, the source goes along. One whose
   system or module is neither on `main` nor in a scenario any more waits for the Experts under [Zu erledigen](#zu-erledigen).
 

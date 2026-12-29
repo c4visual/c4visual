@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { KNOWLEDGE_BATCH_LIMITS, KnowledgeLost } from "./knowledge";
-import { KnowledgeSiteParameters } from "./knowledge-site";
+import { KnowledgeSiteParameters, MediaWikiRun } from "./knowledge-site";
 import { PictureHash } from "./pictures";
 
 // What the knowledge container and the server say to each other (ADR-0053 §3). The container asks, the server
@@ -19,6 +19,8 @@ export const KNOWLEDGE_JOBS_PATHS = {
   picture: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/pictures`,
   batch: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/batches/:number`,
   end: `${KNOWLEDGE_JOBS_PREFIX}/jobs/:id/end`,
+  /** No job: the texts the search by meaning needs numbers for (`KnowledgeTextsRequest`). */
+  texts: `${KNOWLEDGE_JOBS_PREFIX}/texts/next`,
 } as const;
 
 /** Beside `authorization: Bearer <credential>`: the version on every request, the lease on those of a job. */
@@ -147,7 +149,13 @@ export const PdfBatch = z.union([
 
 export type PdfBatch = z.infer<typeof PdfBatch>;
 /** The reading of a site; `hasRead`: a run before this one has read pages of it. */
-export const SiteJobParameters = KnowledgeSiteParameters.extend({ hasRead: z.boolean() });
+export const SiteJobParameters = KnowledgeSiteParameters.extend({
+  hasRead: z.boolean(),
+  /** Over its interface; `null`: page by page. */
+  mediaWiki: MediaWikiRun.nullable().default(null),
+  /** Its list is on the server already. */
+  hasList: z.boolean().default(false),
+});
 
 export type SiteJobParameters = z.infer<typeof SiteJobParameters>;
 
