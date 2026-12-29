@@ -36,6 +36,9 @@ it to send someone exactly the picture you are looking at.
 ::: info No value stream yet
 Until IT declares a value stream, the map explains what it needs. Experts and admins can start
 from a template there: [Value streams and hand-offs](../model/value-streams.md) shows how.
+
+Does **Processes** show only a list, titled **All processes**? Then your company has switched value streams off
+([A page is missing](troubleshooting.md#a-page-or-an-entry-in-the-menu-is-missing)).
 :::
 
 ## Read the grid

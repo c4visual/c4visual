@@ -10,13 +10,13 @@ den Ihr Unternehmen für ihn gewählt hat ([Welche KI ein MCP-Client verwendet](
 
 | Er kann | Er kann nicht |
 |---|---|
-| Die veröffentlichten Anleitungen lesen und sagen, ob sie freigegeben sind | Ein Dokument oder das Modell ändern, wenn sein Token nur den Bereich „Lesen“ hat |
+| Die veröffentlichten Anleitungen lesen und sagen, ob sie freigegeben sind | Ein Dokument oder das Modell ändern, wenn sein Token nur die Berechtigung „Lesen“ hat |
 | Die Seite eines Herstellers oder ein Datenlexikon lesen, **wo ein Experte „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet hat** | Eine Quelle mit Nein lesen: Er erfährt den Namen und verweist auf die App |
 | Die Adresse der Seite nennen, aus der eine Antwort stammt | Melden, dass etwas nicht stimmt oder fehlt: Das macht ein Mensch auf der Seite, mit „Stimmt nicht oder fehlt?“ |
 
 ## Ihm ein eigenes Konto geben
 
-Nehmen Sie nie das Konto einer Person: Sein Token würde enden, wenn sie das Unternehmen verlässt, und das Audit-Log würde die falsche nennen.
+Nehmen Sie nie das Konto einer Person: Sein Token würde enden, wenn sie das Unternehmen verlässt, und das Protokoll würde die falsche nennen.
 
 1. **Legen Sie ein Konto für den Assistenten an,** zum Beispiel `helpdesk-assistent`, mit der Rolle `viewer` und sonst nichts:
    - *Ohne Firmen-Login:* ein [lokales Konto](sign-in.md#ohne-firmen-login); die Rolle wählen Sie beim Anlegen.
@@ -29,8 +29,8 @@ Nehmen Sie nie das Konto einer Person: Sein Token würde enden, wenn sie das Unt
 
 ## Begrenzen, was er fragt
 
-**Das Token liest das ganze Modell,** nicht nur Anleitungen: die Kommentare an Prozessen mit den Namen ihrer Verfasser, die KI-Bewertungen der Wertströme, Vorschläge, Kennzahlen und die Namen Ihrer Datenbanken. Einen
-kleineren Bereich hat C4visual nicht. Wählen Sie deshalb im Assistenten aus, welche Werkzeuge er aufrufen darf. Für einen Helpdesk reichen diese:
+**Das Token liest das ganze Modell,** nicht nur Anleitungen: die Kommentare an Prozessen mit den Namen ihrer Verfasser, die KI-Bewertungen der Wertströme, Vorschläge, Kennzahlen und die Namen Ihrer Datenbanken. Eine
+engere Berechtigung gibt es in C4visual nicht. Wählen Sie deshalb im Assistenten aus, welche Werkzeuge er aufrufen darf. Für einen Helpdesk reichen diese:
 
 | Werkzeug | Wofür |
 |---|---|

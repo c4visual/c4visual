@@ -15,6 +15,8 @@ Eine Datei hochzuladen sendet noch nichts. Vor jedem Entwurf nennt die Seite, wa
   mitgesendet. Steht so etwas auf einem Bild, nehmen Sie das Häkchen weg: Dann
   wird es nicht gesendet.
 - *Eine PDF-Datei geht immer ganz hinaus*, mit allen Bildern darin. Darf eine Seite davon nicht hinaus, laden Sie die Datei nicht hoch.
+- *Bei Testfällen gehen alle Texte hinaus, die die Seite nennt,* auch die einer anderen Abteilung. Einzelne weglassen können Sie nicht. Darf einer davon nicht hinaus,
+  starten Sie nicht, und bitten Sie seine Abteilung, ihn zuerst zu korrigieren.
 - *Nur Sie sehen Ihre Dateien und den Entwurf.* Der Server löscht sie, wenn Sie speichern oder verwerfen, spätestens nach 24 Stunden. Was Sie
   korrigiert haben, bleibt in diesem Browser, bis Sie speichern, verwerfen oder sich abmelden.
 - *Anthropic bewahrt Anfragen eine Zeit lang selbst auf.* Dass der Entwurf hier gelöscht wird, verkürzt das nicht.
@@ -74,7 +76,7 @@ Bevor eine Änderung live geht, sollte jemand jeden Schritt ausprobiert haben, u
 ::: tip Viele Ergebnisse sind offen?
 
 Das ist kein Fehler. Die KI darf ein erwartetes Ergebnis nur eintragen, wenn sie einen Ihrer Texte als Quelle nennt. Vergleichen Sie beides
-selbst, C4visual tut das nicht. Hat der Prozess hier noch keinen Text, keine Anweisung, keine Systemanleitung und keinen Testfall, sind alle Ergebnisse offen. Schreiben Sie zuerst die Anweisungen, oder tragen Sie die Ergebnisse selbst ein.
+selbst, C4visual tut das nicht. Gibt es keinen solchen Text, also keine Anweisung, keine Systemanleitung, keinen Testfall und auch keine Anweisung eines Prozesses, den ein Schritt aufruft, sind alle Ergebnisse offen. Schreiben Sie zuerst die Anweisungen, oder tragen Sie die Ergebnisse selbst ein.
 :::
 
 ## Einen Prozess aus Anweisungen entwerfen lassen

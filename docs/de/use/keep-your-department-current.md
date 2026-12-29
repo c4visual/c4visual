@@ -425,7 +425,7 @@ ihren Bildern. Abtippen müssen Sie nichts. Für ein ganzes Projekt, alte `.doc`
    der Tabelle. Experten können für eine Systemanleitung auch ein **System** wählen.
 4. **Vorschau** zeigt den Text, wie er erscheinen wird. **Fehlt im Text** listet, was eine Word-Datei enthält und ein
    Dokument nicht, etwa Textfelder oder Fußnoten.
-5. Prüfen Sie Texte und Bilder auf Namen und Kundendaten. Texte bleiben für immer in der Versionsgeschichte.
+5. Prüfen Sie Texte und Bilder auf Namen, Kundendaten und Passwörter. Aus der Adresse eines Links entfernt C4visual Benutzername und Passwort, und **Fehlt im Text** nennt das; eine Adresse, die als einfacher Text dasteht, bleibt, wie sie ist. Texte bleiben für immer in der Versionsgeschichte.
 6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Sie oder ein anderer Key-User
    der Abteilung [geben sie frei](#eine-anleitung-freigeben), oder ein Experte übernimmt sie. Danach stehen die Dokumente bei
    ihrem Prozess. Systemanleitungen gibt ein Experte frei.
@@ -570,7 +570,7 @@ die üblichen Änderungen ab.
 |---|---|
 | Bleibt in Ihren Abteilungen | Sie laden nur Dateien unter `departments/<Ihre Abteilung>/` hoch. Liegt eine Datei woanders, etwa unter `catalog/`, lehnt der Server den ganzen Upload ab. |
 | Ist nur Text | Jede Datei muss eine UTF-8-Textdatei sein. Dateien außerhalb des Workspace stehen unter **Ignoriert (außerhalb des Workspace)** und werden nicht übernommen. |
-| Lässt ein Dokument weg, das sich nicht speichern lässt | Der `.md`-Text eines Dokuments, der nicht UTF-8 ist, größer als 1 MiB ist oder einen Namen hat, der sich nicht speichern lässt, wird weggelassen und mit dem Grund genannt. Die anderen Dateien werden trotzdem übernommen. |
+| Lässt ein Dokument weg, das sich nicht speichern lässt | Der `.md`-Text eines Dokuments, der nicht UTF-8 ist, größer als 1 MiB ist oder einen Namen hat, der sich nicht speichern lässt, wird weggelassen und mit dem Grund genannt. Dazu zählt ein Name, der sich von einer anderen Datei nur in Groß- und Kleinschreibung unterscheidet. Die anderen Dateien werden trotzdem übernommen; gibt es keine, wird der Upload mit der Liste abgelehnt. |
 | Hat eine Größengrenze | Höchstens 20 MB und 2000 Dateien, wenn Ihr Administrator nichts anderes eingestellt hat |
 | Bringt keine neuen Fehler | Sonst lässt er sich nicht senden: Korrigieren Sie die Dateien und prüfen Sie erneut. |
 

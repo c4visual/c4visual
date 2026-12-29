@@ -34,7 +34,7 @@ Three kinds of setting, three places:
 | Language | Each person (app); `--lang` (command line); the display language (VS Code) | The browser's language, else the workspace's (`defaultLocale`), else German | [Languages](#languages) |
 | Upload limits | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 files | [Uploads](#uploads) |
 | Limits for pictures | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | 10 MB each, 2000 MB together | [Pictures of documents](#pictures-of-documents) |
-| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together; 100 MB per file, 200 files at once; 50,000 files and 1024 MB per zip; 100 MB and 1,000,000 columns per list of tables | [Knowledge sources](#knowledge-sources) |
+| Limits for knowledge sources | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20,000 pages and 1000 MB of pictures per source; 250 MB of text and 3000 MB of pictures together; 100 MB per file, 200 files per source; 50,000 files and 1024 MB per zip; 100 MB and 1,000,000 columns per list of tables | [Knowledge sources](#knowledge-sources) |
 | Git push limit | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git pushes](#git-pushes) |
 | Compiling | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus one (1 to 4), no memory limit, 100 rows, 7 days | [Compiling](#compiling) |
 | Session lifetime | `C4V_SESSION_TTL_HOURS` | 12 hours | [Sessions](#sessions) |
@@ -109,22 +109,23 @@ disappears from the app, for everybody and in every view mode. After the install
 
 | Area | What disappears |
 |---|---|
-| „Value streams“ | The process map with the maturity score, what helps next and the AI review |
+| „Value streams“ | The process map with the maturity score, „What helps next?“ and the AI review. „Processes“ then shows the list of processes |
 | „KPIs and reports“ | The KPIs, the reports and where their numbers come from |
 | „Capabilities“ | The capability map |
-| „Comments on processes“ | The comments beside a process and the list of all comments |
-| „Knowledge about systems“ | The knowledge sources and data dictionaries of the systems |
+| „Comments on processes“ | The comments beside a process, the list of all comments, and the question about open comments when somebody sets a process to „Approved“ |
+| „Knowledge about systems“ | The knowledge sources and data dictionaries of the systems, with their hits in the search and their entries under „To do“. Your own documents about a system stay |
 
 - **Nothing is deleted.** The page shows how much there is. Switch the area on again, and everything is there as before.
 - **It tidies up, it does not protect.** What a person may read is decided by their role. The editor, git, the API and MCP
-  clients still give everything. So never switch an area off to hide something from somebody.
-- **What stays:** the findings and open proposals. Another page may still name a KPI or a report, without a link. The command line
+  clients give what they gave before. So never switch an area off to hide something from somebody.
+- **What stays:** the findings, all of them under „Diagnostics“, and open proposals. Another page may still name a KPI, a report or a capability, without a link. The command line
   and AI clients go on computing the maturity score as before.
 - **An old link** says that the area is switched off and who can switch it on.
-- **The weekly AI review rests** while value streams are off. Its schedule stays; what came due meanwhile is made once when
-  they are on again. Websites in knowledge sources are still updated, because AI clients read them.
+- **The weekly AI review rests** while value streams are off. Its schedule stays; what came due meanwhile is checked once when
+  they are on again, and a review is made if `main` has changed. Websites in knowledge sources are still updated, because AI clients read them.
 - **When it applies:** for you at once, for others while they move through the app, which can take some minutes. A page somebody
   has open stays open.
+- **The demo shows everything:** the read-only demo company and a public demo ignore these switches.
 - **Who may do it:** admins in the app, never with an API token. Each change is in the audit log (type „Features“).
 
 The page also names the switches that are elsewhere, with their state: the AI assistant, the warnings about missing instructions,
@@ -203,14 +204,14 @@ These limits hold for the sources. For the first four each default is also the h
   them under „Knowledge sources“.
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 to 200, default 100): the largest file somebody may bring in. The reverse proxy must let a request of this size
   through. A file is read in a part of the knowledge container's memory: with files over 100 MB, raise `C4V_KNOWLEDGE_MEMORY`, too.
-- `C4V_KNOWLEDGE_FILES_MAX` (1 to 1000, default 200): how many files may be brought in at once. They are read one after the other.
+- `C4V_KNOWLEDGE_FILES_MAX` (1 to 1000, default 200): how many files one source may hold, those that stay with a new edition included. They are read one after the other.
 - `C4V_KNOWLEDGE_ZIP_MAX_FILES` (1 to 200000, default 50000) and `C4V_KNOWLEDGE_ZIP_MAX_MB` (1 to 4096, default 1024): what one zip of web pages may hold, by
   number and unpacked. It is checked before anything is unpacked. The second one holds for PowerPoint and Word files, too, which are zips inside.
 - `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 to 250, default 100) and `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 to 3000000, default 1000000): the file with
   [all tables and columns of a system](../model/import.md#all-tables-and-columns-of-a-system) and what it may hold. A list with more columns is refused
   as a whole. Its tables count for none of the limits above. The reverse proxy must let the file through; packed with gzip it is much smaller. A list of 1,000,000
   columns takes about 120 MB in the database, one of 3,000,000 about 300 MB.
-- When one of the first four is reached, reading stops, and an Expert decides whether to use what was read. For the two that hold for all sources, deleting
+- When one of the first four is reached, reading a site stops, and an Expert decides whether to use what was read. Of files, one that no longer fits is left out as a whole, and the others stay. For the two that hold for all sources, deleting
   one that nobody needs makes room about a minute later. The database and each dump of it grow with the sources, so plan the disk and
   the backups for them.
 
@@ -222,7 +223,7 @@ the names of their rows.
 
 **What comes out of the other files.**
 
-- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. A cropped picture comes whole, and the app says so. A text whose box lies wholly below a shape that lets nothing through is left out and counted. When the shape covers only a part, or a picture lies over it, the whole text comes along, and the app says so: take out of the file before what nobody may read. Charts, drawings and formulas are missing, and the app says how many.
+- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. A cropped picture comes whole, and the app says so. A text whose box lies wholly below one rectangle or ellipse that lets nothing through is left out and counted. When it is covered only in part, by a picture, by another form or only for a while in the show, the whole text comes along, and the app says so: take out of the file before what nobody may read. Charts, drawings and formulas are missing, and the app says how many.
 - *Word* (`.docx`): one page per main chapter. Text boxes, footnotes and formulas are missing and counted, hidden text too.
 - *Zip* with HTML or Markdown pages and their pictures, such as a wiki saved as files: the folders become the table of contents, and links between the pages work. PDF, PowerPoint and Word files in it are not read; the app gives their number, and you choose them directly.
 

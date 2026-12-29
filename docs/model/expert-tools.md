@@ -953,7 +953,7 @@ directly: a change they make is a proposal, and a person decides on it, never th
 user of the department in the app when the proposal changes nothing but documents of that department
 ([Who writes where](../operate/security.md#sign-in-and-permissions)).
 
-An area an admin switched off is hidden in the app only: an MCP client still reads all of it
+An area an admin switched off is hidden in the app only: an MCP client reads as much of it as before
 ([Features on or off](../operate/customization.md#features-on-or-off)).
 
 ### Which AI an MCP client uses
@@ -1012,7 +1012,7 @@ should propose changes; „Token created“ shows the URL, the header and the co
   }
   ```
 
-- **opencode** (`~/.config/opencode/opencode.json`), with the token in the environment variable `C4VISUAL_TOKEN`. By itself opencode calls every tool without asking; the last line makes it ask before a proposal:
+- **opencode** (`~/.config/opencode/opencode.json`), with the token in the environment variable `C4VISUAL_TOKEN`. By itself opencode calls every tool without asking; the last line makes it ask before a proposal or a comment:
 
   ```json
   {
@@ -1025,9 +1025,11 @@ should propose changes; „Token created“ shows the URL, the header and the co
         "headers": { "Authorization": "Bearer {env:C4VISUAL_TOKEN}" }
       }
     },
-    "permission": { "c4visual_propose_change": "ask" }
+    "permission": { "c4visual_propose_change": "ask", "c4visual_comment_on_proposal": "ask" }
   }
   ```
+
+  This is the format of opencode 1, tried with 1.19.6. Another version may write it differently: after an update, check that it still asks before a proposal.
 
 - **Other clients** need the URL and a custom header. A client that can neither sign in with
   OAuth nor send a header, or one that cannot reach the server itself (claude.ai connectors
@@ -1308,7 +1310,7 @@ A failed tool call answers an error code with a message in the answer's language
 
 | Code | Meaning |
 |---|---|
-| `forbidden` | You may not do this. For a proposal the message names each reason: the connection lacks the permission „Propose“ („Vorschlagen“), your role may not propose, or a file is outside your departments |
+| `forbidden` | You may not do this. For a proposal the message names each reason: the connection lacks the permission „Propose“ („Vorschlagen“), your role may not propose, a file is outside your departments, or the proposal is somebody else's |
 | `unknown_ref` | No such ref (see `list_refs`) |
 | `not_found` | No element, file, proposal, knowledge source, page or table by that name or id; `candidates` lists similar ones where there are any |
 | `ambiguous_key`, `wrong_kind` | The id matches several elements, or an element or knowledge source of another kind |

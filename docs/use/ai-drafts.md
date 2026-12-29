@@ -13,6 +13,8 @@ Uploading a file sends nothing yet. Before each draft the page lists what goes t
 
 - *Take out names and customer data first*, in texts and in pictures. For a revision that holds for the present text as well: it is sent too. Untick a picture that shows some: it is not sent.
 - *A PDF file always goes whole*, with every picture in it. If a page of it must not leave, do not upload the file.
+- *For test cases all the texts go that the page names,* also those of another department. You cannot leave one out. If one of them must not go, do not start, and ask
+  its department to correct it first.
 - *Only you see your files and the draft.* The server deletes them when you save or discard, and after 24 hours at the latest. What you have
   corrected stays in this browser until you save, discard or sign out.
 - *Anthropic keeps requests for a time of its own.* Deleting the draft here does not shorten it.
@@ -72,7 +74,7 @@ Before a change goes live, somebody should have tried every step, and the except
 ::: tip Many results are open?
 
 That is no failure. The AI may fill in an expected result only when it names one of your texts as the source. Compare the two yourself, C4visual
-does not. When the process has no text here yet, no instruction, no guide and no test case, all results are open. Write the instructions first, or fill the results in yourself.
+does not. When there is no text to go by, no instruction, no guide and no test case, and no instruction of a process that a step calls, all results are open. Write the instructions first, or fill the results in yourself.
 :::
 
 ## Have a process drafted from instructions

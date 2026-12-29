@@ -55,9 +55,10 @@ C4visual asks these questions, but it does not check the answers. When you are n
 1. Open the page of the system or module and choose „Add a knowledge source“ („Wissensquelle anlegen“).
 2. Name it so that people recognise it, choose the kind, and say who published it, which version of the product it covers and in which language it is. A version nobody knows is shown as „Unknown“; that is better
    than a guess.
-3. Answer the two questions, or let somebody else do it later. Until then no content comes in.
+3. Answer the two questions; without them the source cannot be saved. For files and lists of tables they are asked again at each upload, with your last answers filled in. The new answers hold
+   for the whole source once you use the new state; a no on AI holds at once.
 4. Bring in the content, as described below for each kind.
-5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is seen **only by you, and is deleted after 24 hours** when you have not decided. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them. Then
+5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is opened **only by you, and is deleted 24 hours after the last change** when you have not decided. Other Experts and admins see that there is a new state, and can refuse it. Admins can also see its pictures, under Administration → „Pictures“. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them, for a list „Look at the prepared tables“ („Vorbereitete Tabellen ansehen“). Then
    „Use the new state“ („Neuen Stand verwenden“) or „Refuse the new state“ („Neuen Stand verwerfen“).
 
 Bringing in content needs the [knowledge container](../operate/knowledge-container.md). Reading what is there does not.
@@ -106,11 +107,12 @@ Remove such places in the file itself before, with a program that really deletes
 
 1. **Take the best version.** Best is the file the publisher saved as a PDF: headings and tables are often marked as such in it. A printout somebody scanned is made of pictures only.
 2. **Only a scan?** C4visual recognises no text in pictures, and the search finds nothing in them. Let the program of your scanner or your PDF software recognise the text before, and bring in the new file.
-3. Choose „Bring in files“ („Dateien einbringen“), then the files. Say who holds the rights to them, and answer the two questions from above for exactly these files. Files with other rights belong in a source of their own.
+3. Choose „Bring in files“ („Dateien einbringen“), then the files. Say who holds the rights to them, and answer the two questions from above for exactly these files. Files with other rights belong in a source of their own. Pictures come along unless you take the tick away from „Read pictures, too“ („Bilder mit einlesen“).
 4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
-5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Correct title, version and edition under „Change details“.
+5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Look into the original for such marks as well: headers, footers and page numbers do not come along, and C4visual does not say so. Correct title, version and edition under „Change details“.
 
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
+Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
 
 **The PDF says that copying is not allowed?** Then it is read only after you confirm for this file that a licence or a contract allows it all the same.
 
@@ -123,7 +125,7 @@ Remove such places in the file itself before, with a program that really deletes
 
 ### What the marks on the pages mean
 
-A page rather shows less than something wrong. What is missing or uncertain stands with it:
+A page rather shows less than something wrong. What is missing or uncertain stands with it, except headers, footers and page numbers. For Word it stands at the file as a whole, not at the single chapter:
 
 | Mark | What it means |
 |---|---|
@@ -165,7 +167,7 @@ From your work you get there from a process: choose a step and open **Instructio
 The tables and columns of a data dictionary show in **Expert** mode. Search for a name, from three characters on also for a part of one or a word of a description. Beside each column stands the field your model stores in it. A name that is not in the list
 need not be missing in the database: the list need not be complete. Experts and admins also open **Differences to the model** there.
 
-When something on a page is wrong, choose the button for reports. The report goes to the system, with title and address of the page in it already.
+When something on a page is wrong, choose „Wrong or missing?“ („Stimmt nicht oder fehlt?“). The report goes to the system, with title and address of the page in it already.
 
 ## Search it
 
@@ -180,7 +182,7 @@ A result opens the page at the chapter with the passage. When other systems have
 **Instructions** and the search with Ctrl+K have a group **Knowledge about systems** below their own results. It names the systems first: a search inside one system finds the right page much more often than one over everything.
 
 - **Words and their forms** it always finds: `order` in `orders` as well. Codes such as `ORD-REL` count most.
-- **It also searches by meaning** when the install has the [knowledge container](../operate/knowledge-container.md#search-by-meaning). Then you can ask a whole question, and a German question finds an English page too. Some results then say „May fit only loosely“: your words are not there, and the meaning is not near. Have a look all the same, above all at pages in another language. When everything fits only loosely, there may be nothing about it. After a pause the first search may go by words only; then search once more a moment later. In a scenario or another version than `main` your own documents are searched by words only.
+- **It also searches by meaning** when the install has the [knowledge container](../operate/knowledge-container.md#search-by-meaning). Then you can ask a whole question, and a German question finds an English page too. Some results then say „May fit only loosely“: your words are not there, and the meaning is not near. Have a look all the same, above all at pages in another language. When everything fits only loosely, there may be nothing about it. After a pause, or while a file is being read, a search may go by words only. A line above the results says so; after a pause „Search again“ („Noch einmal suchen“) helps. In a scenario or another version than `main` your own documents are searched by words only.
 - **Without the container** a German word finds hardly any English page. Then search a source in another language with a word of that language.
 - **It does not see what a page has only in a picture**, or what was not read. The page says so.
 - **After a new state** the search is prepared for a moment. Until then it says that results may be missing, and they appear by themselves.
@@ -191,7 +193,7 @@ C4visual does not store what you search for, and it stands in no address or log.
 ## Keep it in order
 
 - **Who answers for it:** name a department or role in „Responsible in the company“ („Zuständig im Unternehmen“).
-- **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, for a wiki the last reading.
+- **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, or the day they were brought in when nobody knows it; for a wiki the last reading. For a list of tables „To do“ reminds you to bring in a new one.
 - **The original is gone:** tick it. The pages stay and say so.
 - **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. The same page of a wiki never comes in again. **With files look again after the next edition:** a page there with another
   text comes in again, and the new state names the place. Only the reference and a fingerprint of the text stay.

@@ -1058,7 +1058,7 @@ ein Szenario direkt: Eine Änderung, die sie machen, ist ein Vorschlag, und dar�
 Client. Das ist ein Experte, oder in der App ein Key-User der Abteilung, wenn der Vorschlag nichts als Dokumente dieser
 Abteilung ändert ([Wer wohin schreibt](../operate/security.md#anmeldung-und-berechtigungen)).
 
-Ein Bereich, den ein Admin ausgeschaltet hat, fehlt nur in der App: Ein MCP-Client liest ihn weiterhin ganz
+Ein Bereich, den ein Admin ausgeschaltet hat, fehlt nur in der App: Ein MCP-Client liest davon so viel wie vorher
 ([Funktionen ein oder aus](../operate/customization.md#funktionen-ein-oder-aus)).
 
 ### Welche KI ein MCP-Client verwendet
@@ -1099,7 +1099,7 @@ Header und den Befehl für Claude Code.
 - **Claude Code:**
 
   ```sh
-  claude mcp add --transport http c4visual "https://c4visual.example.com/mcp?lang=en" --header "Authorization: Bearer c4v_…"
+  claude mcp add --transport http c4visual "https://c4visual.example.com/mcp?lang=de" --header "Authorization: Bearer c4v_…"
   ```
 
 - **VS Code** (`.vscode/mcp.json` oder die MCP-Konfiguration des Benutzers), wobei das Token einmal
@@ -1113,14 +1113,14 @@ Header und den Befehl für Claude Code.
     "servers": {
       "c4visual": {
         "type": "http",
-        "url": "https://c4visual.example.com/mcp?lang=en",
+        "url": "https://c4visual.example.com/mcp?lang=de",
         "headers": { "Authorization": "Bearer ${input:c4visual-token}" }
       }
     }
   }
   ```
 
-- **opencode** (`~/.config/opencode/opencode.json`), mit dem Token in der Umgebungsvariablen `C4VISUAL_TOKEN`. Von sich aus ruft opencode jedes Werkzeug auf, ohne zu fragen; mit der letzten Zeile fragt es vor einem Vorschlag:
+- **opencode** (`~/.config/opencode/opencode.json`), mit dem Token in der Umgebungsvariablen `C4VISUAL_TOKEN`. Von sich aus ruft opencode jedes Werkzeug auf, ohne zu fragen; mit der letzten Zeile fragt es vor einem Vorschlag und vor einem Kommentar:
 
   ```json
   {
@@ -1133,9 +1133,11 @@ Header und den Befehl für Claude Code.
         "headers": { "Authorization": "Bearer {env:C4VISUAL_TOKEN}" }
       }
     },
-    "permission": { "c4visual_propose_change": "ask" }
+    "permission": { "c4visual_propose_change": "ask", "c4visual_comment_on_proposal": "ask" }
   }
   ```
+
+  Das ist das Format von opencode 1, erprobt mit 1.19.6. Eine andere Version kann es anders schreiben: Prüfen Sie nach einem Update, ob es vor einem Vorschlag noch fragt.
 
 - **Andere Clients** brauchen die Adresse und einen eigenen Header. Ein Client, der sich weder mit
   OAuth anmelden noch einen Header senden kann, oder einer, der den Server nicht selbst erreicht
@@ -1147,7 +1149,7 @@ Header und den Befehl für Claude Code.
     "mcpServers": {
       "c4visual": {
         "command": "npx",
-        "args": ["mcp-remote", "https://c4visual.example.com/mcp?lang=en", "--header", "Authorization:${C4V_AUTH}"],
+        "args": ["mcp-remote", "https://c4visual.example.com/mcp?lang=de", "--header", "Authorization:${C4V_AUTH}"],
         "env": { "C4V_AUTH": "Bearer c4v_…" }
       }
     }
@@ -1393,7 +1395,7 @@ mit `validate_dsl` prüfen, dann mit `base` vorschlagen.
 Ein Skill ist ein kurzer Text, der einem KI-Client sagt, wie er eine Aufgabe mit den Werkzeugen oben gut erledigt. Drei davon liegen jeder Version bei. Sie installieren sie in Ihrem eigenen
 Client; C4visual selbst startet nichts und sendet nichts.
 
-| Skill | Sie sagen zum Beispiel | Er macht | Bereich des Tokens |
+| Skill | Sie sagen zum Beispiel | Er macht | Berechtigungen des Tokens |
 |---|---|---|---|
 | `c4visual-answer` | *Wie storniere ich im ERP einen Wareneingang?* | Sucht zuerst in Ihren eigenen Anleitungen, dann in der Dokumentation von außen, sagt, wie weit auf den Text Verlass ist, und endet mit der Adresse der Seite | „Lesen“ |
 | `c4visual-complete-instruction` | *Ergänze die offenen Punkte in unserer Anweisung zum Stornieren eines Wareneingangs.* | Sucht zu jedem Punkt, der mit `Offen:` oder `Open:` beginnt, eine Antwort, zeigt den genauen Text mit seinen Quellen und schlägt ihn nach Ihrem Ja vor. Was keine Quelle sagt, bleibt offen | „Lesen“ und „Vorschlagen“ |
@@ -1405,7 +1407,7 @@ Client; C4visual selbst startet nichts und sendet nichts.
 2. Lesen Sie sie: drei Texte von je etwa einer Seite. Sie enthalten kein Programm.
 3. Entpacken Sie das Archiv in den Ordner, in dem Ihr Client nach Skills sucht. Bei Claude Code ist das `~/.claude/skills/` für Sie selbst oder `.claude/skills/` in einem Projekt; jeder Skill ist dann ein Ordner mit einer `SKILL.md`.
    **opencode** liest dieselben beiden Ordner, mehr ist dort nicht zu tun; `opencode debug skill` zeigt, was es gefunden hat.
-4. [Verbinden Sie den Client](#mit-dem-server-verbinden) mit den Bereichen aus der Tabelle.
+4. [Verbinden Sie den Client](#mit-dem-server-verbinden) mit den Berechtigungen aus der Tabelle.
 
 Die Skills haben das offene Format von [agentskills.io](https://agentskills.io), das mehrere Clients lesen. Erprobt sind sie mit Claude Code und in drei Fällen mit opencode 1.19.6, beide mit Claude Opus 5.6. Sie sind auf Englisch geschrieben und antworten in Ihrer Sprache.
 
@@ -1418,12 +1420,12 @@ Die Skills haben das offene Format von [agentskills.io](https://agentskills.io),
 - **Einen Befund beheben:** Der Webshop nutzt Kundendaten, die keine Schnittstelle dorthin bringt. Der Client erklärt das und fragt, wie die Daten wirklich in den Shop kommen. Sie antworten: *jede Nacht, als CSV-Datei aus dem ERP*. Er
   zeigt die neue Schnittstelle, sagt, dass der Befund damit behoben ist und kein neuer dazukommt, und schlägt sie nach Ihrem Ja vor. Wissen Sie die Antwort nicht, hört er auf und nennt, wer sie wissen könnte.
 
-**Was hält und was nicht:** Ein Skill ist eine Bitte an die KI, kein Schloss. Sie kann ihn übergehen oder falsch verstehen, auch wegen eines Satzes in einem Text, den sie liest. Was wirklich hält, ist der
-Bereich des Tokens, und dass über jeden Vorschlag ein Mensch entscheidet. Sehen Sie sich eine Änderung also an, bevor Sie Ja sagen, und in C4visual noch einmal, bevor sie angenommen wird.
+**Was hält und was nicht:** Ein Skill ist eine Bitte an die KI, kein Schloss. Sie kann ihn übergehen oder falsch verstehen, auch wegen eines Satzes in einem Text, den sie liest. Was wirklich hält, sind die
+Berechtigungen des Tokens, und dass über jeden Vorschlag ein Mensch entscheidet. Sehen Sie sich eine Änderung also an, bevor Sie Ja sagen, und in C4visual noch einmal, bevor sie angenommen wird.
 
 **Ein Assistent, der antwortet, ohne dass jemand zusieht, bekommt ein Token nur mit „Lesen“.** Die beiden Skills, die etwas vorschlagen, sind für eine Person, die davorsitzt und jeden Schritt sieht.
 
-Ohne den Bereich „Vorschlagen“ funktionieren diese beiden trotzdem: Am Ende zeigen sie Ihnen den fertigen Text zum Kopieren.
+Ohne die Berechtigung „Vorschlagen“ funktionieren diese beiden trotzdem: Am Ende zeigen sie Ihnen den fertigen Text zum Kopieren.
 
 ### Wenn ein Aufruf fehlschlägt
 
@@ -1432,7 +1434,7 @@ der Antwort (siehe **Sprache** oben); der Code bleibt in jeder Sprache derselbe:
 
 | Code | Bedeutung |
 |---|---|
-| `forbidden` | Sie dürfen das nicht. Bei einem Vorschlag nennt die Meldung jeden Grund: Der Verbindung fehlt die Berechtigung „Vorschlagen“, Ihre Rolle darf nicht vorschlagen, oder eine Datei liegt außerhalb Ihrer Abteilungen |
+| `forbidden` | Sie dürfen das nicht. Bei einem Vorschlag nennt die Meldung jeden Grund: Der Verbindung fehlt die Berechtigung „Vorschlagen“, Ihre Rolle darf nicht vorschlagen, eine Datei liegt außerhalb Ihrer Abteilungen, oder der Vorschlag gehört jemand anderem |
 | `unknown_ref` | Diesen Stand gibt es nicht (siehe `list_refs`) |
 | `not_found` | Kein Element, keine Datei, kein Vorschlag, keine Wissensquelle, Seite oder Tabelle mit diesem Namen oder dieser ID; `candidates` listet ähnliche, wo es welche gibt |
 | `ambiguous_key`, `wrong_kind` | Die ID passt zu mehreren Elementen, oder zu einem Element oder einer Wissensquelle einer anderen Art |

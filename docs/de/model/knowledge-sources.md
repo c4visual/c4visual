@@ -53,9 +53,10 @@ C4visual stellt diese Fragen, prüft die Antworten aber nicht. Fragen Sie im Zwe
 1. Öffnen Sie die Seite des Systems oder Moduls, und wählen Sie „Wissensquelle anlegen“.
 2. Geben Sie ihr einen Namen, den alle wiedererkennen, wählen Sie die Art, und sagen Sie, wer sie herausgegeben hat, welche Version des Produkts sie beschreibt und in welcher Sprache sie ist. Eine Version, die niemand kennt, steht als „Unbekannt“ da; das ist
    besser als geraten.
-3. Beantworten Sie die beiden Fragen, oder überlassen Sie das jemand anderem für später. Bis dahin kommt kein Inhalt herein.
+3. Beantworten Sie die beiden Fragen; ohne sie lässt sich die Quelle nicht speichern. Bei Dateien und Tabellenlisten werden sie jedes Mal neu gestellt, wenn Sie etwas einbringen; Ihre letzten Antworten
+   sind schon ausgefüllt. Die neuen gelten für die ganze Quelle, sobald Sie den neuen Stand verwenden; ein Nein bei der KI gilt sofort.
 4. Bringen Sie den Inhalt ein, wie unten für jede Art beschrieben.
-5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Was Sie hochgeladen haben, Dateien oder eine Tabellenliste, sehen **nur Sie, und es wird nach 24 Stunden gelöscht**, wenn Sie nicht entschieden haben. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie. Danach
+5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Was Sie hochgeladen haben, Dateien oder eine Tabellenliste, öffnen **nur Sie, und es wird 24 Stunden nach der letzten Änderung gelöscht**, wenn Sie nicht entschieden haben. Andere Experten und Admins sehen, dass es einen neuen Stand gibt, und können ihn verwerfen. Admins sehen außerdem seine Bilder, unter Administration → „Bilder“. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie, bei einer Liste „Vorbereitete Tabellen ansehen“. Danach
    „Neuen Stand verwenden“ oder „Neuen Stand verwerfen“.
 
 Um Inhalte einzubringen, brauchen Sie den [Wissens-Container](../operate/knowledge-container.md). Um zu lesen, was da ist, nicht.
@@ -104,11 +105,12 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 
 1. **Nehmen Sie die beste Fassung.** Am besten ist die Datei, die der Herausgeber selbst als PDF gespeichert hat: Darin stehen Überschriften und Tabellen oft als solche. Ein Ausdruck, den jemand eingescannt hat, besteht nur aus Bildern.
 2. **Nur ein Scan da?** C4visual erkennt keinen Text in Bildern, und die Suche findet darin nichts. Lassen Sie den Text vorher mit dem Programm Ihres Scanners oder Ihrer PDF-Software erkennen, und bringen Sie die neue Datei ein.
-3. Wählen Sie „Dateien einbringen“, dann die Dateien. Sagen Sie, wer die Rechte daran hat, und beantworten Sie die beiden Fragen von oben für genau diese Dateien. Dateien mit anderen Rechten gehören in eine eigene Quelle.
+3. Wählen Sie „Dateien einbringen“, dann die Dateien. Sagen Sie, wer die Rechte daran hat, und beantworten Sie die beiden Fragen von oben für genau diese Dateien. Dateien mit anderen Rechten gehören in eine eigene Quelle. Bilder kommen mit, wenn Sie das Häkchen bei „Bilder mit einlesen“ nicht wegnehmen.
 4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
-5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
+5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Sehen Sie wegen solcher Vermerke auch ins Original: Kopf- und Fußzeilen und Seitenzahlen kommen nicht mit, und C4visual sagt es nicht. Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
 
 **Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
+Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
 
 **Im PDF steht, dass Kopieren nicht erlaubt ist?** Dann wird es erst gelesen, wenn Sie für diese Datei bestätigen, dass eine Lizenz oder ein Vertrag es doch erlaubt.
 
@@ -121,7 +123,7 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 
 ### Was die Hinweise auf den Seiten bedeuten
 
-Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei:
+Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei, außer Kopf- und Fußzeilen und Seitenzahlen. Bei Word steht es an der Datei als Ganzes, nicht am einzelnen Kapitel:
 
 | Hinweis | Was er bedeutet |
 |---|---|
@@ -178,7 +180,7 @@ Ein Treffer öffnet die Seite bei dem Kapitel mit der Fundstelle. Gibt es zu den
 **Anleitungen** und die Suche mit Strg+K haben unter ihren eigenen Treffern die Gruppe **Wissen zu Systemen**. Sie nennt zuerst die Systeme: Die Suche in einem System findet die richtige Seite viel öfter als die über alles.
 
 - **Wörter und ihre Formen** findet sie immer: `Bestellung` auch in `Bestellungen`. Kürzel wie `BST-FREI` zählen am meisten.
-- **Auch nach Sinn** sucht sie, wenn die Installation den [Wissens-Container](../operate/knowledge-container.md#suche-nach-sinn) hat. Dann können Sie eine ganze Frage stellen, und eine deutsche Frage findet auch eine englische Seite. An manchem Treffer steht dann „Passt vielleicht nur lose“: Ihre Wörter kommen dort nicht vor, und der Sinn ist nicht nah. Sehen Sie trotzdem hinein, gerade bei Seiten in einer anderen Sprache. Passt alles nur lose, steht vielleicht nichts dazu da. Nach einer Pause kann die erste Suche nur nach Wörtern gehen; suchen Sie dann einen Moment später noch einmal. In einem Szenario oder einer anderen Version als `main` werden Ihre eigenen Dokumente nur nach Wörtern durchsucht.
+- **Auch nach Sinn** sucht sie, wenn die Installation den [Wissens-Container](../operate/knowledge-container.md#suche-nach-sinn) hat. Dann können Sie eine ganze Frage stellen, und eine deutsche Frage findet auch eine englische Seite. An manchem Treffer steht dann „Passt vielleicht nur lose“: Ihre Wörter kommen dort nicht vor, und der Sinn ist nicht nah. Sehen Sie trotzdem hinein, gerade bei Seiten in einer anderen Sprache. Passt alles nur lose, steht vielleicht nichts dazu da. Nach einer Pause, oder während eine Datei eingelesen wird, kann eine Suche nur nach Wörtern gehen. Eine Zeile über den Treffern sagt es; nach einer Pause hilft „Noch einmal suchen“. In einem Szenario oder einer anderen Version als `main` werden Ihre eigenen Dokumente nur nach Wörtern durchsucht.
 - **Ohne den Container** findet ein deutsches Wort kaum eine englische Seite. Suchen Sie dann in einer Quelle in anderer Sprache mit einem Wort dieser Sprache.
 - **Was nur in einem Bild steht**, findet sie nicht, und auch nicht, was nicht gelesen wurde. Die Seite sagt es.
 - **Nach einem neuen Stand** wird die Suche einen Moment vorbereitet. Solange sagt sie, dass Treffer fehlen können; sie erscheinen von selbst.
@@ -189,7 +191,7 @@ C4visual speichert nicht, wonach Sie suchen, und es steht in keiner Adresse und 
 ## Ordnung halten
 
 - **Wer dafür zuständig ist:** Nennen Sie unter „Zuständig im Unternehmen“ eine Abteilung oder Rolle.
-- **Wie alt es ist:** Nach so vielen Monaten, wie Sie einstellen, steht auf den Seiten „Möglicherweise veraltet.“. Bei Dateien zählt die Ausgabe, bei einem Wiki das letzte Einlesen.
+- **Wie alt es ist:** Nach so vielen Monaten, wie Sie einstellen, steht auf den Seiten „Möglicherweise veraltet.“. Bei Dateien zählt die Ausgabe, oder der Tag des Einlesens, wenn niemand sie kennt; bei einem Wiki das letzte Einlesen. Bei einer Tabellenliste erinnert „Zu erledigen“ daran, eine neue einzubringen.
 - **Das Original gibt es nicht mehr:** Kreuzen Sie es an. Die Seiten bleiben und sagen es.
 - **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, und mit ihr jede Seite mit demselben Text. Dieselbe Seite eines Wikis kommt nicht wieder herein. **Bei Dateien sehen Sie nach der nächsten Ausgabe noch einmal nach:** Eine
   Seite mit anderem Text an derselben Stelle kommt wieder herein, und der neue Stand nennt die Stelle. Nur der Verweis und ein Fingerabdruck des Textes bleiben.

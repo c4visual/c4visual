@@ -13,7 +13,7 @@ switch alone is on as soon as that switch is.
 | [Interview](#what-is-sent-to-anthropic): a department describes its work in a chat; the result is one change proposal | The conversation with pasted notes; the department's own model; names from the catalog and of other departments; the project briefing and the focus | The conversation and the working draft until 90 days after the proposal is merged or declined. The summary of the changes and the open points stay with the proposal without a time limit. Of an interview that was not sent, everything until 30 days after its end. Who was interviewed and when, who invited them, the focus and the token counts: without a time limit | Key users for their own department, and whoever an Expert or admin invites | The main switch alone |
 | [Value stream review](#value-stream-review): a report on one value stream, and a draft proposal from one of its ideas | The model of that value stream with its findings and its score, also the free texts in it: descriptions and the owner named at a process; for a draft proposal also the idea | The report, which everyone who can read the value stream may read, the drafts from its ideas and who asked for them: without a time limit | Experts and admins; also the weekly schedule an admin sets | The main switch alone |
 | [Draft or revise a document](#drafts-of-documents): a work instruction, a test case or a guide to a system | The uploaded files and the note; for a revision the present text and what has changed since its approval; the process, system or interface it is about | Files, note and draft until the text is saved or the draft discarded, 24 hours at most. What the person has changed stays in their own browser until they save, discard or sign out. For a saved text the mark „Drafted with AI“, without a name: without a time limit | Key users for their own department, Experts and admins; guides to systems only Experts and admins | „Draft documents with AI“ |
-| [Draft test cases](#test-cases-from-a-process) for a process | The process; the texts of its instructions, of the guides to its systems and of the test cases it has; the work instructions of a process that one of its steps calls | The proposals, and the mark, as in the row above | Key users for their own department, Experts and admins | „Draft documents with AI“ |
+| [Draft test cases](#test-cases-from-a-process) for a process | The process; the texts of its instructions, of the guides to its systems and of the test cases it has; the work instructions of every process that one of its steps calls, also one of another department | The proposals, and the mark, as in the row above | Key users for their own department, Experts and admins | „Draft documents with AI“ |
 | [Draft a process from instructions](#draft-processes-from-instructions), in an interview | What an interview sends, and the complete texts of the chosen instructions and test cases | As for an interview; the texts are part of it | As for an interview | „Draft processes from instructions“ |
 | *Planned for later, not in this release:* questions to the model in a chat | – | – | – | – |
 
@@ -71,8 +71,15 @@ approved for this use. The assistant cannot tell what is confidential.
   It has always been so. Until 0.6.1 this guide said that they are deleted, and the data notice did not name them;
   that was wrong. Check whether your agreement repeats it.
 
-**And with 0.6.3?** Nothing new goes to Anthropic, and the data notice stays as it is. New are the knowledge about your systems and the search in it,
-which run inside your install ([above](#ai-in-c4visual)). Whether a person's own AI client may read a knowledge source is decided for each source; the
+**And with 0.6.3?** Two things change for an agreement you already have:
+
+- *Test cases send more.* When a step of the process calls another process, the texts of that process's work instructions go to Anthropic as well, also when
+  another department owns it ([what is sent](#test-cases-from-a-process)). There is no switch of its own for this: where „Draft documents with AI“ is on, it holds from the upgrade
+  on. The page names each of these texts, and nothing goes out before the person confirms.
+- *The audit log records one more thing:* who asked for a draft proposal from an idea of a value stream review.
+
+The data notice of the interviews stays as it is. The knowledge about your systems and the search in it are new as well; both
+run inside your install ([above](#ai-in-c4visual)). Whether a person's own AI client may read a knowledge source is decided for each source; the
 answer is no until somebody says yes.
 
 **Who can read a conversation**
@@ -324,7 +331,7 @@ Not sent: other documents, comments, reports of readers, findings, user accounts
 C4visual does not read PDF files: a protected or incomplete one is refused at the upload, everything else is found by Anthropic, and the person gets a plain
 message. A Word file is sent as the text C4visual reads, so without its author, its comments and its tracked changes; a PDF file may hold such details.
 
-**What comes back** is a text and a list of places where the AI sees the files and the model apart, with the sentences it found in the files that speak to an AI. The call has no tools: whatever a file says, it can neither
+**What comes back** is a text and a list of places where the AI sees the files and the model apart, with the sentences it found in the files or in the present text that speak to an AI. The call has no tools: whatever a file says, it can neither
 change anything in C4visual nor open an address. What no source says stands in the text as an open point that begins with **Open:**. The page asks the person to check numbers, transaction
 codes and names, and the dialog for saving counts the open points. The person who saves is the author, and the department approves the text like any other.
 The review page and the versions of a document show „Drafted with AI“ („Mit KI entworfen“), for that version of the text only.
@@ -347,8 +354,8 @@ without AI, which steps no test case describes. The person confirms what goes ou
 
 - the process: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, its branches, and which steps no test case describes yet;
 - the texts of its work instructions, of the guides to the systems and interfaces it uses, and of the test cases it has, with the descriptions of their pictures but not the pictures;
-- the texts of the work instructions of each process that one of its steps calls, also when another department owns that process, but not of an archived one. Of that process nothing else goes out but its name:
-  not its test cases and guides, its steps and roles, or what it calls in turn;
+- the texts of the work instructions of each process that one of its steps calls, also when another department owns it. Nothing else of a called process goes out but its name:
+  not its test cases and guides, its steps and roles, or what it calls in turn. Of an archived one only the name goes;
 - C4visual's fixed instructions.
 
 The page names every document whose text goes out, one of a called process together with that process, and every one whose text does not: kept in another system, unreadable, or too long. All texts together may have 120,000 characters; one that does

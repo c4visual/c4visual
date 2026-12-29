@@ -37,7 +37,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
-| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei, 200 Dateien auf einmal; 50.000 Dateien und 1024 MB je Zip-Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
+| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei, 200 Dateien je Quelle; 50.000 Dateien und 1024 MB je Zip-Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -118,22 +118,23 @@ verschwindet dann aus der App, für alle und in jedem Ansichtsmodus. Nach der In
 
 | Bereich | Was verschwindet |
 |---|---|
-| „Wertströme“ | Die Prozesslandkarte mit dem Reifegrad, dem nächsten Schritt und der KI-Bewertung |
+| „Wertströme“ | Die Prozesslandkarte mit dem Reifegrad, „Was hilft als Nächstes?“ und der KI-Bewertung. „Prozesse“ zeigt dann die Liste der Prozesse |
 | „Kennzahlen und Berichte“ | Die Kennzahlen, die Berichte und die Herkunft ihrer Zahlen |
 | „Fähigkeiten“ | Die Fähigkeitenlandkarte |
-| „Kommentare an Prozessen“ | Die Kommentare neben einem Prozess und die Liste aller Kommentare |
-| „Wissen zu Systemen“ | Die Wissensquellen und Datenlexika der Systeme |
+| „Kommentare an Prozessen“ | Die Kommentare neben einem Prozess, die Liste aller Kommentare und die Rückfrage zu offenen Kommentaren, wenn jemand einen Prozess auf „Abgestimmt“ setzt |
+| „Wissen zu Systemen“ | Die Wissensquellen und Datenlexika der Systeme mit ihren Treffern in der Suche und ihren Einträgen unter „Zu erledigen“. Ihre eigenen Dokumente zu einem System bleiben |
 
 - **Es wird nichts gelöscht.** Die Seite zeigt, wie viel es gibt. Schalten Sie den Bereich wieder ein, ist alles da wie vorher.
 - **Das räumt auf, es schützt nicht.** Was eine Person lesen darf, entscheidet ihre Rolle. Der Editor, git, die API und
-  MCP-Clients geben weiterhin alles heraus. Schalten Sie also nie einen Bereich aus, um etwas vor jemandem zu verbergen.
-- **Was bleibt:** die Befunde und offene Vorschläge. Eine andere Seite kann eine Kennzahl oder einen Bericht weiter nennen, ohne
+  MCP-Clients geben heraus, was sie vorher herausgegeben haben. Schalten Sie also nie einen Bereich aus, um etwas vor jemandem zu verbergen.
+- **Was bleibt:** die Befunde, alle unter „Diagnosen“, und offene Vorschläge. Eine andere Seite kann eine Kennzahl, einen Bericht oder eine Fähigkeit weiter nennen, ohne
   Link. Die Kommandozeile und KI-Clients berechnen den Reifegrad wie bisher.
 - **Ein alter Link** sagt, dass der Bereich ausgeschaltet ist und wer ihn einschalten kann.
 - **Die wöchentliche KI-Bewertung ruht,** solange die Wertströme aus sind. Ihr Zeitplan bleibt; was inzwischen fällig war, wird nach
-  dem Einschalten einmal erstellt. Websites in Wissensquellen werden weiter aktualisiert, weil KI-Clients sie lesen.
+  dem Einschalten einmal geprüft, und eine Bewertung entsteht, wenn sich `main` geändert hat. Websites in Wissensquellen werden weiter aktualisiert, weil KI-Clients sie lesen.
 - **Ab wann es gilt:** für Sie sofort, für andere, während sie in der App weitergehen; das kann einige Minuten dauern. Eine Seite,
   die jemand offen hat, bleibt offen.
+- **Die Demo zeigt alles:** Für das schreibgeschützte Beispielunternehmen und eine öffentliche Demo gelten diese Schalter nicht.
 - **Wer das darf:** Admins in der App, nie mit einem API-Token. Jede Änderung steht im Protokoll (Art „Funktionen“).
 
 Die Seite nennt auch die Schalter, die es an anderer Stelle gibt, mit ihrem Zustand: den KI-Assistenten, die Warnungen bei
@@ -217,14 +218,14 @@ Für die Quellen gelten diese Grenzen. Bei den ersten vier ist die Voreinstellun
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 bis 200, Voreinstellung 100): die größte Datei, die jemand einbringen darf. Der Reverse-Proxy muss eine Anfrage
   dieser Größe durchlassen. Eine Datei wird in einem Teil des Speichers des Wissens-Containers gelesen: Erhöhen Sie bei Dateien über 100 MB auch
   `C4V_KNOWLEDGE_MEMORY`.
-- `C4V_KNOWLEDGE_FILES_MAX` (1 bis 1000, Voreinstellung 200): wie viele Dateien jemand auf einmal einbringen darf. Sie werden nacheinander gelesen.
+- `C4V_KNOWLEDGE_FILES_MAX` (1 bis 1000, Voreinstellung 200): wie viele Dateien eine Quelle enthalten darf; die mitgezählt, die bei einer neuen Ausgabe bleiben. Sie werden nacheinander gelesen.
 - `C4V_KNOWLEDGE_ZIP_MAX_FILES` (1 bis 200000, Voreinstellung 50000) und `C4V_KNOWLEDGE_ZIP_MAX_MB` (1 bis 4096, Voreinstellung 1024): was eine Zip-Datei mit Webseiten enthalten darf,
   nach Anzahl und entpackt. Geprüft wird das, bevor etwas entpackt wird. Die zweite Grenze gilt auch für PowerPoint- und Word-Dateien, denn die sind innen Zip-Dateien.
 - `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 bis 250, Voreinstellung 100) und `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 bis 3000000, Voreinstellung 1000000): die Datei mit
   [allen Tabellen und Spalten eines Systems](../model/import.md#alle-tabellen-und-spalten-eines-systems) und was sie enthalten darf. Eine Liste mit mehr Spalten
   wird als Ganzes abgewiesen. Ihre Tabellen zählen zu keiner der Grenzen oben. Der Reverse-Proxy muss die Datei durchlassen; mit gzip gepackt ist sie viel kleiner. Eine
   Liste mit 1.000.000 Spalten belegt in der Datenbank etwa 120 MB, eine mit 3.000.000 etwa 300 MB.
-- Ist eine der ersten vier erreicht, endet das Lesen, und ein Experte entscheidet, ob das Gelesene verwendet wird. Bei den beiden Grenzen für alle
+- Ist eine der ersten vier erreicht, endet das Lesen einer Website, und ein Experte entscheidet, ob das Gelesene verwendet wird. Von Dateien fällt nur die weg, die nicht mehr passt, und zwar ganz; die anderen bleiben. Bei den beiden Grenzen für alle
   Quellen schafft es nach etwa einer Minute Platz, eine Quelle zu löschen, die niemand mehr braucht. Die Datenbank und jeder Dump wachsen
   mit den Quellen; planen Sie Speicherplatz und Sicherungen dafür ein.
 
@@ -236,7 +237,7 @@ Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
 
 **Was aus den anderen Dateien wird.**
 
-- *PowerPoint* (`.pptx`): eine Seite je Folie mit Titel, Texten, Tabellen, Bildern und Notizen. Eine Folie, die in der Präsentation ausgeblendet ist, ist gekennzeichnet. Was neben der Folie steht, wird weggelassen und gezählt. Ein zugeschnittenes Bild kommt ganz mit, und die App sagt es. Text, dessen Kasten ganz unter einer undurchsichtigen Form liegt, wird weggelassen und gezählt. Verdeckt die Form nur einen Teil oder liegt ein Bild darüber, kommt der Text ganz mit, und die App sagt es: Was niemand lesen darf, nehmen Sie vorher aus der Datei. Diagramme, Zeichnungen und Formeln fehlen; die App sagt, wie viele.
+- *PowerPoint* (`.pptx`): eine Seite je Folie mit Titel, Texten, Tabellen, Bildern und Notizen. Eine Folie, die in der Präsentation ausgeblendet ist, ist gekennzeichnet. Was neben der Folie steht, wird weggelassen und gezählt. Ein zugeschnittenes Bild kommt ganz mit, und die App sagt es. Text, dessen Kasten ganz unter einem undurchsichtigen Rechteck oder einer Ellipse liegt, wird weggelassen und gezählt. Ist er nur zum Teil verdeckt, von einem Bild, von einer anderen Form oder in der Vorführung nur zeitweise, kommt er ganz mit, und die App sagt es: Was niemand lesen darf, nehmen Sie vorher aus der Datei. Diagramme, Zeichnungen und Formeln fehlen; die App sagt, wie viele.
 - *Word* (`.docx`): eine Seite je Hauptkapitel. Textfelder, Fußnoten und Formeln fehlen und werden gezählt, verborgener Text auch.
 - *Zip* mit HTML- oder Markdown-Seiten und ihren Bildern, zum Beispiel ein als Dateien gespeichertes Wiki: Die Ordner werden zum Inhaltsverzeichnis, und Links zwischen den Seiten funktionieren. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; die App nennt ihre Anzahl, und Sie wählen sie direkt.
 

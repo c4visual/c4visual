@@ -33,6 +33,12 @@ Check the ref and the view mode:
 See [the key user guide](keep-your-department-current.md) and
 [the plan and earlier states](read-the-architecture.md#look-at-the-plan-or-an-earlier-state).
 
+## A page or an entry in the menu is missing
+
+A guide names a page, a button or a form that you do not have? Your company may have switched that area off: value streams, KPIs
+and reports, capabilities, comments on processes, or knowledge about systems. An old link to such a page says so. Nothing is deleted.
+An admin can switch the area on again ([Features on or off](../operate/customization.md#features-on-or-off)).
+
 ## A proposal, save or import was refused
 
 Keep the message, and the diagnostic code if one is shown: typed into the search (<kbd>Ctrl K</kbd>), it leads to what it means and how
