@@ -48,6 +48,7 @@ beforeAll(async () => {
 });
 
 const WIKI = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0001";
+const OTHER_WIKI = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0003";
 const LIST = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
 const source = (
   id: string,
@@ -601,6 +602,34 @@ test("nothing by meaning means that it did not look everywhere: another language
   await type("zahnrad");
   await waitFor(() => expect(status()).toContain(NOTHING));
   expect(section().textContent).toContain("in anderer Sprache: Englisch.");
+});
+
+const OTHER = "in anderer Sprache";
+const GERMAN_AND_ENGLISH = [source(WIKI, "files", "de"), source(OTHER_WIKI, "files", "en")];
+
+test("hits by words name the languages that have none", async () => {
+  const { type } = await open({
+    sources: GERMAN_AND_ENGLISH,
+    answers: () => answer({ pages: { hits: [page()], more: false } }),
+  });
+  await type("freigabe");
+  await screen.findByRole("link", { name: "Bestellungen" });
+  expect(section().textContent).toContain(`${OTHER}: Englisch.`);
+});
+
+test.each([
+  ["by meaning", answer({ by: "meaning", pages: { hits: [page()], more: false } })],
+  [
+    "with a page in that language",
+    answer({
+      pages: { hits: [page(), page({ source: OTHER_WIKI, key: "c".repeat(32) })], more: false },
+    }),
+  ],
+])("hits %s name no other language", async (_, found) => {
+  const { type } = await open({ sources: GERMAN_AND_ENGLISH, answers: () => found });
+  await type("freigabe");
+  await screen.findAllByRole("link", { name: "Bestellungen" });
+  expect(section().textContent).not.toContain(OTHER);
 });
 
 test("while the index is made, loose hits are no reason to say that there may be nothing", async () => {
