@@ -229,13 +229,9 @@ const TEXTS = Object.fromEntries(
     ),
   ]),
 );
+/** The whole text of a key, without markup. */
 const textOf = (locale, key) =>
-  squash(
-    key
-      .split(".")
-      .reduce((tree, name) => tree?.[name], TEXTS[locale])
-      ?.replace(/<\/?[a-z]+>/gi, "") ?? "",
-  );
+  labelForms(key.split(".").reduce((tree, name) => tree?.[name], TEXTS[locale]) ?? "")[0];
 
 /** The German words the app has for an English label that is a whole text, not a bold part of one. */
 const germanWords = (label) =>
