@@ -109,7 +109,7 @@ Remove such places in the file itself before, with a program that really deletes
 2. **Only a scan?** C4visual recognises no text in pictures, and the search finds nothing in them. Let the program of your scanner or your PDF software recognise the text before, and bring in the new file.
 3. Choose „Bring in files“ („Dateien einbringen“), then the files. Say who holds the rights to them, and answer the two questions from above for exactly these files. Files with other rights belong in a source of their own. Pictures come along unless you take the tick away from „Read pictures, too“ („Bilder mit einlesen“).
 4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
-5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Look into the original for such marks as well: headers, footers and page numbers do not come along, and C4visual does not say so. Correct title, version and edition under „Change details“.
+5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Headers and footers do not come along. C4visual counts them and says so when a mark such as *confidential* or *internal* stands in them, but does not find every one: look into the original for these as well. Correct title, version and edition under „Change details“.
 
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
@@ -125,7 +125,7 @@ Your answers to the two questions then hold for the files that stay as well, als
 
 ### What the marks on the pages mean
 
-A page rather shows less than something wrong. What is missing or uncertain stands with it, except headers, footers and page numbers. For Word it stands at the file as a whole, not at the single chapter:
+A page rather shows less than something wrong. What is missing or uncertain stands with it, except page numbers. For Word it stands at the file as a whole, not at the single chapter:
 
 | Mark | What it means |
 |---|---|

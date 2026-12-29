@@ -107,7 +107,7 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 2. **Nur ein Scan da?** C4visual erkennt keinen Text in Bildern, und die Suche findet darin nichts. Lassen Sie den Text vorher mit dem Programm Ihres Scanners oder Ihrer PDF-Software erkennen, und bringen Sie die neue Datei ein.
 3. Wählen Sie „Dateien einbringen“, dann die Dateien. Sagen Sie, wer die Rechte daran hat, und beantworten Sie die beiden Fragen von oben für genau diese Dateien. Dateien mit anderen Rechten gehören in eine eigene Quelle. Bilder kommen mit, wenn Sie das Häkchen bei „Bilder mit einlesen“ nicht wegnehmen.
 4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
-5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Sehen Sie wegen solcher Vermerke auch ins Original: Kopf- und Fußzeilen und Seitenzahlen kommen nicht mit, und C4visual sagt es nicht. Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
+5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Kopf- und Fußzeilen kommen nicht mit. C4visual zählt sie und sagt es, wenn ein Vermerk wie *vertraulich* oder *intern* darin steht, findet aber nicht jeden: Sehen Sie dafür auch ins Original. Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
 
 **Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
@@ -123,7 +123,7 @@ Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die blei
 
 ### Was die Hinweise auf den Seiten bedeuten
 
-Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei, außer Kopf- und Fußzeilen und Seitenzahlen. Bei Word steht es an der Datei als Ganzes, nicht am einzelnen Kapitel:
+Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei, außer Seitenzahlen. Bei Word steht es an der Datei als Ganzes, nicht am einzelnen Kapitel:
 
 | Hinweis | Was er bedeutet |
 |---|---|
