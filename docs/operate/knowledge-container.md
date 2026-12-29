@@ -209,7 +209,7 @@ The search in the knowledge base always works by words. With the container it al
 does that, which is part of the image: it compares texts, writes nothing, and **no question and no text leaves the install** for it. The main switch for AI has nothing to do with it.
 
 - **It begins by itself.** New texts are worked through in the background, about 12 passages a second on our machine with 2 processors: 200 pages in two minutes, 20,000 pages in 3 to 4
-  hours. Until then the search finds the rest by words. While the container reads a file, the search goes by words, too; then a line above the results says so, and people can search again.
+  hours. Until then the search finds the rest by words. While the container reads a file, the search goes by words, too. A line above the results says so when an answer went by words for this reason.
 - **What the container gets for it:** the texts of all published documents and knowledge sources and every question, a few at a time. It keeps none of them ([What it sees](security.md#the-knowledge-container)).
 - **How far it is** stands under Administration · „Knowledge container“, in the part „Search“ („Suche“).
 - **What it needs:** the model starts with the first text and ends after ten minutes without work. From the first search on the server keeps the numbers in its memory: about 50 MB for 200,000 passages.

@@ -206,7 +206,7 @@ Die Suche im Wissen geht immer nach Wörtern. Mit dem Container geht sie auch na
 das im Image steckt: Es vergleicht Texte, schreibt nichts, und **keine Frage und kein Text verlässt dafür die Installation**. Mit dem Hauptschalter für KI hat es nichts zu tun.
 
 - **Sie beginnt von selbst.** Neue Texte werden im Hintergrund durchgearbeitet, auf unserer Maschine mit 2 Prozessoren etwa 12 Abschnitte je Sekunde: 200 Seiten in zwei Minuten, 20.000 Seiten in
-  3 bis 4 Stunden. Bis dahin findet die Suche den Rest nach Wörtern. Auch während der Container eine Datei liest, geht die Suche nach Wörtern; dann sagt das eine Zeile über den Treffern, und man kann noch einmal suchen.
+  3 bis 4 Stunden. Bis dahin findet die Suche den Rest nach Wörtern. Auch während der Container eine Datei liest, geht die Suche nach Wörtern. Eine Zeile über den Treffern sagt, wenn eine Antwort deshalb nur nach Wörtern ging.
 - **Was der Container dafür bekommt:** die Texte aller veröffentlichten Dokumente und Wissensquellen und jede Frage, wenige auf einmal. Er behält nichts davon ([Was er sieht](security.md#der-wissens-container)).
 - **Wie weit sie ist,** steht unter Administration · „Wissens-Container“ im Teil „Suche“.
 - **Was sie braucht:** Das Modell startet mit dem ersten Text und endet nach zehn Minuten ohne Arbeit. Von der ersten Suche an hält der Server die Zahlen in seinem Speicher: etwa 50 MB für 200.000 Abschnitte.

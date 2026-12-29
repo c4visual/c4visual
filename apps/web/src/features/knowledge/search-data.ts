@@ -29,6 +29,8 @@ const SHORTEST = 2;
 /** While the index is being made the same is asked again. */
 const INDEXING_MS = 3000;
 
+const SEARCH_KEY = [...KNOWLEDGE_KEY, "search"];
+
 export const isSearchable = (text: string) => text.trim().length >= SHORTEST;
 
 /** What is typed, as the server takes it. */
@@ -51,8 +53,9 @@ export interface KnowledgeSearchOptions {
 export function useKnowledgeSearch(text: string, options: KnowledgeSearchOptions) {
   const { ref, element, layers, limit } = options;
   const enabled = options.enabled && layers.length > 0 && isSearchable(text);
+  const client = useQueryClient();
   const answer = useQuery({
-    queryKey: [...KNOWLEDGE_KEY, "search", ref, element ?? null, layers, limit, text],
+    queryKey: [...SEARCH_KEY, ref, element ?? null, layers, limit, text],
     queryFn: ({ signal }) =>
       callApi(ROUTES.searchKnowledge, {
         body: {
@@ -75,14 +78,23 @@ export function useKnowledgeSearch(text: string, options: KnowledgeSearchOptions
     data: enabled ? answer.data : undefined,
     pending: enabled && (answer.isPending || answer.isPlaceholderData),
     failed: enabled && answer.isError,
-    /** Asked again, while the answer from before still stands there. */
-    retrying: enabled && answer.isRefetching,
+    /** Why this answer went by words although the install searches by meaning, and the way to ask once more: everything on the page that comes from this search. */
+    wordsOnly: {
+      why:
+        enabled && !answer.isPlaceholderData && !answer.isError && answer.data?.complete
+          ? answer.data.withoutMeaning
+          : undefined,
+      isAsking: answer.isRefetching,
+      again: () => void client.invalidateQueries({ queryKey: SEARCH_KEY }),
+    },
     /** Never of a search that is not asked: that would go out without a layer. */
     retry: () => {
       if (enabled) void answer.refetch();
     },
   };
 }
+
+export type WordsOnlyState = ReturnType<typeof useKnowledgeSearch>["wordsOnly"];
 
 export type KnowledgeFound = Pick<
   KnowledgeSearchResponse,
@@ -159,7 +171,7 @@ export function useKnowledgeEverywhere(
   const showsLoose = text.split(/\s+/).length >= looseFrom;
   const isShown = useAreas(currentRef).isOn("knowledge");
   const isAsked = compiled !== undefined && isShown && hasKnowledgeSources(currentRef);
-  const { data, pending } = useKnowledgeSearch(text, {
+  const { data, pending, wordsOnly } = useKnowledgeSearch(text, {
     layers: audience === "expert" ? EVERYWHERE_EXPERT : EVERYWHERE,
     ref: currentRef,
     // Loose ones that are left out take places of others.
@@ -177,6 +189,7 @@ export function useKnowledgeEverywhere(
     here !== undefined && here.systems.length + here.tables.hits.length + pages.length > 0;
   return {
     pending: isAsked && isSearchable(typed) && !isCurrent,
+    wordsOnly: isCurrent ? wordsOnly : { ...wordsOnly, why: undefined },
     found: isFound
       ? {
           ...here,

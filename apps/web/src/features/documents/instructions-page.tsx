@@ -20,7 +20,7 @@ import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
-import { KnowledgeEverywhere } from "../knowledge/hits";
+import { KnowledgeEverywhere, WordsOnly } from "../knowledge/hits";
 import { hasKnowledgeSources } from "../knowledge/knowledge-section-id";
 import { useKnowledgeEverywhere, useWakeKnowledgeSearch } from "../knowledge/search-data";
 import { FilterSelect } from "../proposals/proposal-list-page";
@@ -341,6 +341,7 @@ function Instructions({
           currentRef={currentRef}
         />
       )}
+      {!found.pending && <WordsOnly state={everywhere.wordsOnly} />}
       {knowledge !== undefined && (
         <KnowledgeEverywhere
           currentRef={currentRef}

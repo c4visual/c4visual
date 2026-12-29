@@ -7244,6 +7244,7 @@
       "allLoose": "Vielleicht steht dazu nichts hier. Das kommt Ihrer Suche am nächsten.",
       "also": "weiter unten: Wissen zu Systemen",
       "best": "Die besten {{count}} Treffer. Ein weiteres Wort grenzt die Suche ein.",
+      "busy": "Im Hintergrund wird gerade eine Datei eingelesen. So lange geht die Suche nur nach Wörtern, nicht nach Sinn.",
       "chapter": "Kapitel: {{chapter}}",
       "count_one": "{{count}} Treffer.",
       "count_other": "{{count}} Treffer.",

@@ -9,9 +9,10 @@ import {
 } from "@c4visual/api-contract";
 import type { ElementKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { MarkedText } from "../documents/document-search";
@@ -23,7 +24,7 @@ import { tableName } from "./dictionary-data";
 import { KNOWLEDGE_ID } from "./knowledge-section-id";
 import { useLifecycleText } from "./lifecycle";
 import { placeText } from "./original";
-import { elementName, type KnowledgeFound } from "./search-data";
+import { elementName, type KnowledgeFound, type WordsOnlyState } from "./search-data";
 
 /** „Muster-ERP · Lebenszyklus: Aktiv“, by the open version. */
 function useElementWords(compiled: Compiled) {
@@ -43,6 +44,45 @@ const LINE = "block break-words text-[13px] text-text-muted";
 export function LooseMark() {
   const { t } = useTranslation();
   return <span className={`${LINE} italic`}>{t("knowledge.search.loose")}</span>;
+}
+
+/**
+ * A search that went by words although the install searches by meaning. The paragraph is there without a text, too: it is read out when it gets one, and the
+ * keyboard stays in it when the button goes.
+ */
+export function WordsOnly(props: { readonly state: WordsOnlyState; readonly className?: string }) {
+  const { t } = useTranslation();
+  const place = useRef<HTMLParagraphElement>(null);
+  const { why, isAsking, again } = props.state;
+  return (
+    <p
+      ref={place}
+      role="status"
+      tabIndex={-1}
+      data-words-only={why}
+      className={cn("m-0 text-[13px] empty:sr-only focus:outline-none", props.className)}
+    >
+      {why !== undefined &&
+        (isAsking
+          ? t("knowledge.search.pending")
+          : t(`knowledge.search.${why === "busy" ? "busy" : "later"}`))}
+      {why === "late" && !isAsking && (
+        <>
+          {" "}
+          <button
+            type="button"
+            className={LINK_LOOK}
+            onClick={() => {
+              place.current?.focus();
+              again();
+            }}
+          >
+            {t("knowledge.search.again")}
+          </button>
+        </>
+      )}
+    </p>
+  );
 }
 
 export function PageHit(props: {

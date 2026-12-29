@@ -258,10 +258,10 @@ test("without numbers in time the words answer alone, and nobody else waits for 
   const tables = await w.search("Lager", { layers: ["tables"] });
   expect(tables.by).toBe("words");
   // The dictionaries always go by words: there is nothing to wait for.
-  expect(tables).not.toHaveProperty("meaningLater");
+  expect(tables).not.toHaveProperty("withoutMeaning");
   expect(isOver).toBe(false);
   expect(await search).toMatchObject({
-    ...{ by: "words", meaningLater: true },
+    ...{ by: "words", withoutMeaning: "late" },
     pages: { hits: [{ title: "Lager" }] },
   });
 });
@@ -283,19 +283,20 @@ test("an admin sees why the search goes by words alone", async () => {
   const admin = await sessionFor(w.server, [{ role: "admin" }]);
   const state = async () =>
     (await w.call(admin, "GET", "/api/v1/admin/knowledge-index")).json.meaning;
-  // Whoever searches is told only where the same search may find more in a moment.
-  const isLater = async () => (await w.search("Lager")).meaningLater === true;
-  expect([await state(), await isLater()]).toEqual(["no-container", false]);
+  // Whoever searches is told only where the same search may find more later, and only where there is a text for it.
+  const why = async () => (await w.search("Lager")).withoutMeaning;
+  await w.inUse({ Lager: "Das Lager" });
+  expect([await state(), await why()]).toEqual(["no-container", undefined]);
   void w.ask({ model: "memory", done: [] });
   await vi.waitFor(async () => expect(await state()).toBe("memory"));
   for (const [model, seen, later] of [
-    ["busy", "busy", true],
-    ["broken", "broken", false],
-    ["ready", "on", true],
+    ["busy", "busy", "busy"],
+    ["broken", "broken", undefined],
+    ["ready", "on", "late"],
   ] as const) {
     void w.ask({ model, done: [] });
     await vi.waitFor(async () => expect(await state()).toBe(seen));
-    expect(await isLater(), model).toBe(later);
+    expect(await why(), model).toBe(later);
   }
   // Whatever waits is answered when the server ends.
 });

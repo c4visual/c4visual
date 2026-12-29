@@ -632,23 +632,60 @@ test.each([
   expect(section().textContent).not.toContain(OTHER);
 });
 
-test("where the search by meaning was not in time the page says so once, and asks again on request", async () => {
+const LATE = "Diesmal wurde nur nach Wörtern gesucht, nicht nach Sinn.";
+const wordsOnly = () => section().querySelector("[data-words-only]");
+
+test("where the search by meaning was not in time the page says so, and asks again on request", async () => {
   const pages = { hits: [page()], more: false };
   let isLate = true;
-  const { type, user } = await open({
+  const { type, user, asked } = await open({
     sources: GERMAN_AND_ENGLISH,
-    answers: () => answer(isLate ? { pages, meaningLater: true } : { pages, by: "meaning" }),
+    answers: () => answer(isLate ? { pages, withoutMeaning: "late" } : { pages, by: "meaning" }),
   });
   await type("freigabe");
   const again = await screen.findByRole("button", { name: "Noch einmal suchen" });
-  expect(section().textContent).toContain(
-    "Diesmal wurde nur nach Wörtern gesucht, nicht nach Sinn.",
-  );
+  expect(wordsOnly()?.textContent).toContain(LATE);
+  // To ask again helps more than a word in another language.
   expect(section().textContent).not.toContain(OTHER);
   isLate = false;
+  const before = asked.length;
   await user.click(again);
-  await waitFor(() => expect(section().querySelector("[data-knowledge-later]")).toBeNull());
+  await waitFor(() => expect(wordsOnly()).toBeNull());
+  // The hits and the other systems below them.
+  expect(asked.length).toBe(before + 2);
   expect(screen.getByRole("link", { name: "Bestellungen" })).toBeTruthy();
+  // Whoever uses the keyboard is still there.
+  expect(document.activeElement?.getAttribute("role")).toBe("status");
+});
+
+test("while a file is read nobody is sent to ask again, and the tip with the language stays", async () => {
+  const { type } = await open({
+    sources: GERMAN_AND_ENGLISH,
+    answers: () => answer({ withoutMeaning: "busy" }),
+  });
+  await type("freigabe");
+  await waitFor(() => expect(wordsOnly()?.textContent).toMatch(/gerade eine Datei eingelesen/));
+  expect(screen.queryByRole("button", { name: "Noch einmal suchen" })).toBeNull();
+  expect(section().textContent).toContain(OTHER);
+});
+
+test("nothing is said of it while the index is made", async () => {
+  const { type } = await open({
+    answers: () => answer({ complete: false, withoutMeaning: "late" }),
+  });
+  await type("freigabe");
+  await waitFor(() => expect(status()).toContain("vorbereitet"));
+  expect(wordsOnly()).toBeNull();
+});
+
+test("„Anleitungen“ says it also when no page about a system was found", async () => {
+  const { type } = await open({
+    path: "/instructions",
+    documents: { hits: [], total: 0, everyWord: true },
+    answers: () => answer({ withoutMeaning: "late" }),
+  });
+  await type("freigabe", /./);
+  expect((await screen.findByText(LATE, { exact: false })).tagName).toBe("P");
 });
 
 test("while the index is made, loose hits are no reason to say that there may be nothing", async () => {
