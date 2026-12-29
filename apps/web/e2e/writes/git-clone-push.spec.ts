@@ -318,7 +318,7 @@ test("a push to proposal/<slug> creates a proposal and prints the link to its re
     expect(remoteLines(run.stderr)).toContain(
       t("gitPush.refusal", {
         ref: "refs/heads/main",
-        text: t("gitPush.rule.tokenScope", { scope: "commit" }),
+        text: t("gitPush.rule.tokenScope", { scope: t("scope.commit") }),
         rule: "token-scope",
       }),
     );
