@@ -36,7 +36,8 @@ in `text`; callouts are tinted cards with a coloured left rule (tip: info card, 
 card); screenshots are framed figures with a one-line caption, dimmed slightly on the dark page.
 The home page has a value statement with two actions, three „Start here“ paths (Management, Key
 users, IT and Experts), the landscape screenshot and four facts. Search is local, with German
-texts in the German locale. The stylesheet is `apps/docs/.vitepress/theme/c4v.css`.
+texts in the German locale. The public site has one line above every page: it describes the version in development, and the help
+in an installation fits that version (the owner, 2026-12-29); the help in the app has none. The stylesheet is `apps/docs/.vitepress/theme/c4v.css`.
 
 ## Typography
 

@@ -1040,6 +1040,18 @@ describe("the documentation site (apps/docs)", () => {
     expect(german.filter((path) => !pages.some((page) => page.path === path))).toEqual([]);
   });
 
+  test("the public site says that it is ahead of a release, the help in the app does not", async () => {
+    const { developmentNote } = await import("../apps/docs/.vitepress/development-note.ts");
+    // Pages at the root and below a path; the base of the help is the one the image builds with.
+    for (const base of ["/", "/c4visual/"]) {
+      expect(developmentNote(base, "en")).toMatch(/version in development/);
+      expect(developmentNote(base, "de")).toMatch(/an der gerade gearbeitet wird/);
+    }
+    const helpBase = /C4V_DOCS_BASE=(\S+)/.exec(read("Dockerfile"))?.[1];
+    expect(helpBase).toBe("/help/");
+    for (const locale of ["en", "de"]) expect(developmentNote(helpBase, locale)).toBeUndefined();
+  });
+
   test.each([
     ["docs/index.md", ""],
     ["docs/de/index.md", "de/"],
