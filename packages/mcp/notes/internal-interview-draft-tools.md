@@ -219,7 +219,7 @@ accepted change that took places away (`InterviewDraftOutcome.droppedLinks`) say
 
 `runTogether` (#695): the calls of one answer that stand in a row are one `applyOperations`, on one read of the draft, because each
 change plans the whole draft anew. Every call keeps an answer of its own. A call that is refused before planning, two calls for one document or
-a plan that refuses let them run one by one; a refusal that holds for all of them (capacity, permission, revision) is the answer to each.
+a plan that refuses let them run one by one; only a lack of capacity, permission or revision is the answer to each at once.
 
 ### The id of `draft_process` (#695)
 

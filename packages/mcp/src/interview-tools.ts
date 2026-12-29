@@ -1125,10 +1125,17 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
   const linkOperation = ({ document, describes }: LinkInput): InterviewOperation => ({
     op: "setDocumentField",
     document,
-    describes: describes.map(({ process, step }) => ({
-      target: process,
-      ...(step === undefined ? {} : { step }),
-    })),
+    // A place said twice is one; the stored operation takes each once.
+    describes: describes
+      .filter(
+        ({ process, step }, index) =>
+          describes.findIndex((other) => other.process === process && other.step === step) ===
+          index,
+      )
+      .map(({ process, step }) => ({
+        target: process,
+        ...(step === undefined ? {} : { step }),
+      })),
   });
   function linkDocument(): InterviewDraftTool {
     const single = tool(
@@ -1186,8 +1193,14 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
       const operations = links.map(linkOperation);
       const result = await host.applyOperations(operations);
       if (!result.ok) {
-        // The draft is as it was. What refuses all of them would refuse each; anything else is one call's own.
-        if ("code" in result && result.code !== "compile_errors")
+        // The draft is as it was. Without capacity, permission or revision no single call fares better; anything else
+        // may be the fault of one of them, or of their number.
+        if (
+          "code" in result &&
+          (result.code === "service_unavailable" ||
+            result.code === "forbidden" ||
+            result.code === "ref_changed")
+        )
           return operations.map((operation) => plannerResult(result, operation, ownPath));
         return undefined;
       }
@@ -1250,6 +1263,18 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             "prefix",
             "Only the interview department's files may be listed",
           );
+        if (definition.name === "search_elements" && typeof input.department === "string") {
+          const { elements } = current.compiled.result.model;
+          const named = input.department.startsWith("org:")
+            ? input.department
+            : `org:${input.department}`;
+          if (elements[named as OrgKey]?.kind !== "department")
+            return refused(
+              "not_found",
+              "department",
+              "Expected the key or id of a department, such as org:einkauf; omit it to search everything",
+            );
+        }
         const args = z.strictObject(definition.input).parse({ ...input, ref: "interview" });
         const call: ToolCall = {
           ctx: current.ctx,

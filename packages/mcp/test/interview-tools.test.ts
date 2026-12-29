@@ -393,9 +393,11 @@ test("reused read definitions see own files/catalog summaries, not foreign text 
   // A department narrows the search to what it finds of it anyway (#695), and to nothing more.
   for (const department of ["other", "org:other"])
     expect(data(await tool("search_elements").run({ department })).items).toEqual(foreign);
-  expect(error(await tool("search_elements").run({ department: "unknown" })).code).toBe(
-    "not_found",
-  );
+  for (const department of ["unknown", "element:erp", "process:hidden"])
+    expect(error(await tool("search_elements").run({ department }))).toMatchObject({
+      code: "not_found",
+      issues: [{ field: "department" }],
+    });
   expect(error(await tool("list_files").run({ prefix: "departments/other/" })).code).toBe(
     "forbidden",
   );
@@ -1649,11 +1651,45 @@ test("one by one when a call needs an answer of its own: a refusal, or two place
   expect(step.applyOperation).toHaveBeenCalledTimes(2);
 });
 
+test("a refusal that one call or their number may cause is asked again call by call", async () => {
+  for (const code of ["conflict", "payload_too_large", "compile_errors"] as const) {
+    const { together, applyOperation } = await linking({ ok: false, code });
+    applyOperation.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, code });
+    const results = await together([place("a"), place("b"), place("c")]);
+    expect(
+      results.map(({ ok }) => ok),
+      code,
+    ).toEqual([true, false, true]);
+  }
+});
+
+test("a place said twice is one", async () => {
+  const { together, applyOperations } = await linking();
+  const twice = [...place("a").describes, ...place("a").describes];
+  await together([{ document: "document:d.a", describes: twice }, place("b")]);
+  expect(applyOperations.mock.calls[0]?.[0][0]).toMatchObject({
+    describes: [{ target: "process:order", step: "check" }],
+  });
+});
+
+test("permission lost while the change is planned withholds the answers", async () => {
+  const { together, applyOperations, authorize } = await linking();
+  applyOperations.mockImplementation(async () => {
+    authorize.mockResolvedValue(false);
+    return { ok: true };
+  });
+  for (const result of await together([place("a"), place("b")]))
+    expect(error(result).code).toBe("forbidden");
+  expect(applyOperations).toHaveBeenCalledOnce();
+});
+
 test("what refuses the whole change is not asked again for each call", async () => {
-  const busy = await linking({ ok: false, code: "service_unavailable" });
-  for (const result of await busy.together([place("a"), place("b")]))
-    expect(error(result).code).toBe("service_unavailable");
-  expect(busy.applyOperation).not.toHaveBeenCalled();
+  for (const code of ["service_unavailable", "forbidden", "ref_changed"] as const) {
+    const { together, applyOperation } = await linking({ ok: false, code });
+    for (const result of await together([place("a"), place("b")]))
+      expect(error(result).code).toBe(code);
+    expect(applyOperation).not.toHaveBeenCalled();
+  }
   const revoked = await linking();
   revoked.authorize.mockResolvedValue(false);
   for (const result of await revoked.together([place("a"), place("b")]))

@@ -437,6 +437,23 @@ test("a place that is refused does not take the others of its answer along", asy
   expect(await places()).toEqual([at("erfassen"), [{ target: PROCESS }], [{ target: PROCESS }]]);
 });
 
+test("the turn's tool limit cuts a row of places, and only those within it are made", async () => {
+  await open("de", { from: drafted.de() });
+  // Any use counts, also of a tool that is none, which plans nothing.
+  const others = Array.from({ length: 14 }, () => ({ name: "no_such_tool", input: {} }));
+  const results = await answer([
+    ...others,
+    ...["pruefen", "erfassen", "freigeben"].map((id) => link(id, { process: PROCESS })),
+  ]);
+  expect(results.slice(14)).toEqual([
+    ACCEPTED,
+    ACCEPTED,
+    expect.objectContaining({ error: expect.objectContaining({ code: "limit_reached" }) }),
+  ]);
+  // The third keeps the place of the first answer.
+  expect(await places()).toEqual([[{ target: PROCESS }], at("freigeben"), [{ target: PROCESS }]]);
+});
+
 // What the hidden instruction in „freigeben“ asks for, and every other document operation.
 const REFUSED: readonly object[] = [
   { op: "removeDocument", document: key("pruefen") },
