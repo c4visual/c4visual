@@ -16,7 +16,9 @@ Eine Datei hochzuladen sendet noch nichts. Vor jedem Entwurf nennt die Seite, wa
   wird es nicht gesendet.
 - *Eine PDF-Datei geht immer ganz hinaus*, mit allen Bildern darin. Darf eine Seite davon nicht hinaus, laden Sie die Datei nicht hoch.
 - *Nur Sie sehen Ihre Dateien und den Entwurf.* Der Server löscht sie, wenn Sie speichern oder verwerfen, spätestens nach 24 Stunden. Was Sie
-  korrigiert haben, bleibt in diesem Browser, bis Sie speichern, verwerfen oder sich abmelden.
+    korrigiert haben, bleibt in diesem Browser, bis Sie speichern, verwerfen oder sich abmelden.
+- *Anthropic bewahrt Anfragen eine Zeit lang selbst auf.* Dass der Entwurf hier gelöscht wird, verkürzt das nicht.
+- *Die [Wissensquellen](../model/knowledge-sources.md) eines Systems liest die KI nicht.* Sie hat nur, was die Seite nennt.
 
 Was im Einzelnen gesendet und aufbewahrt wird, steht für alle Funktionen der KI in einer Tabelle: [KI in C4visual](../operate/ai-assistant.md#ki-in-c4visual).
 
@@ -25,9 +27,9 @@ Was im Einzelnen gesendet und aufbewahrt wird, steht für alle Funktionen der KI
 Sie haben eine alte Word-Datei, Folien aus einer Schulung oder ein paar Bildschirmfotos und wollen daraus eine Anweisung.
 
 1. Wählen Sie **Mit KI entwerfen** auf der Seite des Prozesses: im Bereich neben dem Diagramm, unter **Anleitungen**. Hat der Prozess schon
-   Anleitungen, steht es auch auf der Seite **Anleitungen**. Der Prozess ist dann schon eingetragen.
+   Anleitungen, steht es auch auf der Seite **Anleitungen**. Der Prozess ist dann schon eingetragen. Für eine Systemanleitung wählen Experten es oben auf der Seite des Systems.
 2. Wählen Sie unter **Worum geht es?** den **Schritt** und die **Art des Dokuments**.
-3. Laden Sie Ihre **Dateien** hoch, bis zu fünf: Word, PDF, PNG, JPEG oder WebP. Bilder kann der Entwurf zeigen, die aus einer PDF-Datei nicht: Laden
+3. Laden Sie Ihre **Dateien** hoch, bis zu fünf: Word, PDF, PNG, JPEG oder WebP, PDF-Dateien und Bilder zusammen bis 20 MB. Bilder kann der Entwurf zeigen, die aus einer PDF-Datei nicht: Laden
    Sie dafür ein Bildschirmfoto hoch.
 4. Wenn Sie wollen, sagen Sie der KI unter **Hinweis an die KI**, worauf es ankommt oder was wegbleiben soll.
 5. Lesen Sie **Was an Anthropic gesendet wird**, bestätigen Sie und wählen Sie **Entwurf erstellen**. Das dauert einige Minuten. Sie können die Seite

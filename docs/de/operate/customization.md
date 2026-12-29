@@ -36,7 +36,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
-| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
+| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei, 200 Dateien auf einmal; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -71,9 +71,9 @@ vollständigen Leitfaden; kurz gefasst:
 
 - **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles,
   kommentiert und meldet Fehler ohne Namen, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor, setzt den
-  Status ihrer Prozesse und gibt ihre Dokumente direkt frei, `expert` ändert das ganze Modell und prüft Vorschläge, `admin`
+  Status ihrer Prozesse und gibt ihre Dokumente direkt frei, `expert` ändert das ganze Modell, prüft Vorschläge und pflegt die Wissensquellen, `admin`
   führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile,
-  Warnungen bei fehlenden Arbeitsanweisungen, Bilder, Hilfe für Leser).
+  Warnungen bei fehlenden Arbeitsanweisungen, Bilder, Hilfe für Leser, der Wissens-Container).
   Die höchste Rolle, die eine Person hat, gilt.
 - **Der Abteilungsbereich** gilt nur für Key-User: Ein Key-User schlägt Änderungen an den Dateien
   seiner Abteilungen vor (`departments/<id>/`, wobei `<id>` die ID der Abteilung ist), per
@@ -177,13 +177,14 @@ Unternehmens.
 Was sich einzubringen lohnt, was Sie vor dem Kopieren klären und wie es geht: [Wissen über Ihre Systeme](../model/knowledge-sources.md). Neue Inhalte brauchen den
 [Wissens-Container](knowledge-container.md).
 
-Für die Quellen gelten sieben Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
+Für die Quellen gelten acht Grenzen. Bei den ersten vier ist die Voreinstellung zugleich der höchste Wert.
 
 - `C4V_KNOWLEDGE_MAX_PAGES` (1 bis 20000, Voreinstellung 20000) und `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB` (1 bis 1000, Voreinstellung
   1000): was eine Quelle enthalten darf. Ein neuer Stand, der vorbereitet wird, zählt für sich, neben dem verwendeten.
 - `C4V_KNOWLEDGE_TEXT_MAX_MB` (1 bis 250, Voreinstellung 250) und `C4V_KNOWLEDGE_PICTURES_MAX_MB` (1 bis 3000, Voreinstellung 3000): was die
   Texte und die Bilder aller Quellen zusammen belegen dürfen, in MB, vorbereitete Stände eingeschlossen. Eine Seite oder ein Bild, das
-  gleich bleibt, zählt einmal. Zu den Bildern von Dokumenten zählen sie nicht.
+  gleich bleibt, zählt einmal. Zu den Bildern von Dokumenten zählen sie nicht. Ein einzelnes Bild darf so groß sein, wie `C4V_PICTURE_MAX_MB` erlaubt.
+  **Administration → Bilder** zeigt sie unter „Wissensquellen“.
 - `C4V_KNOWLEDGE_FILE_MAX_MB` (1 bis 200, Voreinstellung 100): die größte Datei, die jemand einbringen darf. Der Reverse-Proxy muss eine Anfrage
   dieser Größe durchlassen. Eine Datei wird in einem Teil des Speichers des Wissens-Containers gelesen: Erhöhen Sie bei Dateien über 100 MB auch
   `C4V_KNOWLEDGE_MEMORY`.

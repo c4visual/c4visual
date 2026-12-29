@@ -22,7 +22,8 @@ next. It is a direction, not a promise of dates.
   weaknesses and ideas, an idea drafted as a change proposal ([value streams](../model/value-streams.md)).
   Each process carries a review status from draft to approved, which key users set for their own
   department without a proposal; comments on processes and steps collect what a review session
-  finds; a process the department no longer runs is archived.
+  finds;   a process the department no longer runs is archived. A process says who answers for it, and the map names at most three steps
+  that help a value stream next.
 - **Process hierarchies.** A step that a process of its own describes, in the same department or
   another one, is linked to it, with or without a BPMN diagram; the process page shows the link in
   both directions and the process editor draws the step as a call activity
@@ -40,8 +41,10 @@ next. It is a direction, not a promise of dates.
   scenario or a proposal C4visual lists the instructions, test cases and guides it touches and which are ready. What waits for a
   department, or for the Experts, stands in one list, and a weekly mail says when something is new.
 - **Knowledge about the systems.** What others wrote about a system, a vendor's wiki or manuals, and the list of its tables and columns stand
-  beside the company's own documents, marked as not approved, with their source, version and licence; an optional second container reads them. AI clients
-  read them over MCP only when an Expert allows it ([guide](../model/knowledge-sources.md)).
+  beside the company's own documents,   marked as not approved, with their source, version and licence; an optional second container reads them. One search goes through all of it, by words and,
+  with that container, by meaning, inside the install. AI clients read these sources over MCP only when an Expert allows it ([guide](../model/knowledge-sources.md)).
+- **Findings that explain themselves.** Each has a name in plain words and says what it means, why it matters and how to fix it, in German and
+  English ([diagnostics](../reference/diagnostics.md)).
 - **Interview assistant.** An optional AI assistant interviews a department, or the people who
   run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
   places on the value streams as one proposal; it is off until an admin turns it on, and its
@@ -61,14 +64,13 @@ next. It is a direction, not a promise of dates.
   matrices, KPI handbooks and table lists; the `c4visual` command line for CI; an MCP server for
   AI clients; API tokens; the VS Code extension on the Visual Studio Marketplace; a read-only
   demo company.
-- **Operations.** One Docker image with PostgreSQL and a git volume per company, run with Docker
+- **Operations.** One Docker image with PostgreSQL and a git volume per company, and an optional second container, run with Docker
   Compose or the Kubernetes reference manifests, sign-in with the company login (OIDC) or local
   accounts, a push mirror, email notifications, audit, branding and colour profiles
   ([deployment](../operate/install.md)).
 
 ## Ideas for later
 
-- **Work instructions:** a draft of a process straight from its documents.
 - **Interop:** Structurizr DSL and JSON import; PlantUML, Mermaid, Structurizr JSON and
   ArchiMate export.
 - **More views:** OT zones and conduits; an org chart with system usage; create, read and write

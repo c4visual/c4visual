@@ -113,6 +113,9 @@ several thousand.
 
 When the store is full, new pictures are refused and everything else goes on.
 
+The pictures of [knowledge sources](customization.md#knowledge-sources) have a limit (3000 MB) and lists of their own: choose „Knowledge sources“ at the top of the
+page. They do not count against the 2000 MB, but the database and its dumps grow with them, too.
+
 ## The archive of the documents, beside the backup
 
 An Expert downloads all documents of a version with their pictures: Architecture, „Export catalog“, „Documents with
@@ -120,7 +123,7 @@ pictures (.zip)“. Inside are text files (`.md`)
 with the pictures beside them, which open without C4visual.
 
 - *Good for:* reading during an outage, handing over a state to an auditor, keeping the state of a go-live.
-- *No replacement for the backup:* it holds no history, no approvals and no processes, and cannot be brought in again. The
+- *No replacement for the backup:* it holds no history, no approvals, no processes and no knowledge sources, and cannot be brought in again. The
   [backup](backup.md) needs both halves, the repository and the database: without the database the texts come back
   without their pictures and without who approved them.
 

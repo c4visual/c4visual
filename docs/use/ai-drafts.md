@@ -14,7 +14,9 @@ Uploading a file sends nothing yet. Before each draft the page lists what goes t
 - *Take out names and customer data first*, in texts and in pictures. For a revision that holds for the present text as well: it is sent too. Untick a picture that shows some: it is not sent.
 - *A PDF file always goes whole*, with every picture in it. If a page of it must not leave, do not upload the file.
 - *Only you see your files and the draft.* The server deletes them when you save or discard, and after 24 hours at the latest. What you have
-  corrected stays in this browser until you save, discard or sign out.
+    corrected stays in this browser until you save, discard or sign out.
+- *Anthropic keeps requests for a time of its own.* Deleting the draft here does not shorten it.
+- *The AI does not read the [knowledge sources](../model/knowledge-sources.md) of a system.* It has only what the page lists.
 
 What is sent and kept in detail, for all uses of the AI, stands in one table: [AI in C4visual](../operate/ai-assistant.md#ai-in-c4visual).
 
@@ -23,9 +25,9 @@ What is sent and kept in detail, for all uses of the AI, stands in one table: [A
 You have an old Word file, slides from a training or a few screenshots, and want an instruction made of them.
 
 1. Choose **Draft with AI** on the page of the process: in the panel beside the diagram, under **Instructions**. A process that has instructions
-   already also shows it on the page **Instructions**. The process is then filled in.
+   already also shows it on the page **Instructions**. The process is then filled in. For a guide to a system, Experts choose it at the top of the system's page.
 2. Under **What is it about?** choose the **Step** and the **Kind of document**.
-3. Upload your **Files**, up to five: Word, PDF, PNG, JPEG or WebP. Pictures may stand in the draft; those in a PDF file may not, so upload a
+3. Upload your **Files**, up to five: Word, PDF, PNG, JPEG or WebP, PDF files and pictures up to 20 MB together. Pictures may stand in the draft; those in a PDF file may not, so upload a
    screenshot instead.
 4. If you like, tell the AI under **Note to the AI** what matters or what to leave out.
 5. Read **What is sent to Anthropic**, confirm, and choose **Create draft**. It takes a few minutes. You can leave the page: choose **Draft with AI** again,

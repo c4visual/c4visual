@@ -22,7 +22,7 @@ company of this size has.
 |---|---|
 | Departments | 20, along lead-to-cash (Marketing → Vertrieb → Angebotswesen → Auftragszentrum → Entwicklung und Konstruktion → Arbeitsvorbereitung → Einkauf → Verzahnung und Teilefertigung and Montage und Endprüfung → Qualität → Lager → Versand → Finanzen) plus Geschäftsführung, Produktion, Service, Controlling, Personal and IT |
 | Roles | 55, about 510 people |
-| Processes | 79: 22 with a BPMN file (the lead-to-cash core), 57 as DSL steps; their review status (`review_status`, spec 1.3): 41 approved, 14 in review, 14 drafts, 3 to rework, 7 without a status (Personal's and three more) |
+| Processes | 79: 22 with a BPMN file (the lead-to-cash core), 57 as DSL steps; their review status (`review_status`, spec 1.3): 41 approved, 14 in review, 14 drafts, 3 to rework, 7 without a status (Personal's and three more); 21 core processes say who answers for them (`business_owner`) |
 | Systems | 39 catalog systems (the central ERP with five modules and the assembly plant's own small ERP, CRM, CPQ, PLM, CAD, E-CAD, MES, assembly control station, DNC, CAM, LVS, QM, test bench, DMS, EDI, webshop, service management, BI, HR, payroll, time recording, …) and 9 local tools (shadow IT) |
 | Shop floor | 3 OT zones, 15 assets (gear cutting and grinding machines, hardening furnace, PLCs, press-fit robot, AGV, terminals, gateway, test bench SCADA) |
 | Interfaces | 95 (5 of them local), 6 manual |
@@ -176,14 +176,14 @@ two direct OT accesses (C4V-OT-001), two capability gaps (C4V-CAP-001), and the 
 findings: one KPI name in two departments (C4V-KPI-008, at each), a report built in Excel
 (C4V-KPI-010) and a KPI without data (C4V-KPI-002). The fields, the headers and lines and the
 reports' interfaces are complete, so no other KPI or data rule (C4V-MD-006 to C4V-MD-010, C4V-KPI-001,
--003 to -007, -009, -011 to -014) has a finding. The physical sources have eight (spec 1.2): the
+-003 to -007, -009, -011 to -015) has a finding. The physical sources have eight (spec 1.2): the
 customer dimension loaded without an agreed interface (C4V-SRC-005), the CRM's schema without a
 dialect (C4V-SRC-020), five loads from the ERP's copies of data another system creates or leads
 (C4V-SRC-003: the confirmations, the delivery notes and their lines, the material numbers) and
 the stock value the ERP does not store (C4V-SRC-009); no other SRC rule (C4V-SRC-001, -002, -004,
 -006 to -008, -010 to -019) has a finding. The value streams (spec 1.3) have two: the hand-off
 hints (C4V-VS-004) the tour shows on the process map, one in each stream; every core process sits
-on a stage and every stage holds a process, so no other VS rule (C4V-VS-001 to -003, -005 to -008)
+on a stage and every stage holds a process, so no other VS rule (C4V-VS-001 to -003, -005 to -009)
 has one. The Maschinenauftrag states its target (spec 1.4): CRM and ERP, no spreadsheets, each
 stage with the systems it needs. Six steps miss it (C4V-VS-010): four Excel files the target
 avoids and two steps in the separate project planning tool; the Aftermarket-Auftrag states no

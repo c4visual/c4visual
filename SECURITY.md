@@ -7,7 +7,8 @@ connections. That map is useful to attackers too, so we take reports about weakn
 
 Security fixes go into the **latest release** only; an older release gets none, so please upgrade
 ([Upgrade](docs/operate/install.md#upgrade)). A fix comes as a new patch
-release with a signed image, `ghcr.io/c4visual/c4visual:<version>`
+release with signed images, `ghcr.io/c4visual/c4visual:<version>` and, for the optional knowledge container,
+`ghcr.io/c4visual/c4visual-knowledge:<version>`
 ([releases](https://github.com/c4visual/c4visual/releases)).
 
 | Version | Supported |
@@ -55,13 +56,13 @@ level:
 
 ## Scope
 
-In scope: the code in this repository and the Docker image built from it, in particular
+In scope: the code in this repository and the Docker images built from it (the server's and the optional knowledge container's), in particular
 authentication (OIDC, local accounts, sessions, API tokens, MCP sign-in), the server-side role
 and department checks, the write path for every channel (editor, forms, uploads, imports, git
-push over HTTPS, MCP), the interview assistant and the AI review of value streams, comments on
-proposals and processes, email notifications, the public demo mode, the Kubernetes reference
+push over HTTPS, MCP), the interview assistant, the AI review of value streams and the AI drafts of documents and test cases, comments on
+proposals and processes, reports of readers, the knowledge sources with their search, the reading of files and sites in the knowledge container, email notifications, the public demo mode, the Kubernetes reference
 manifests, the command line and the VS Code extension, and the parsing of uploaded `.c4v` and
-`.bpmn` files and of imported spreadsheets (`.xlsx`, `.xls`, `.ods`, `.csv`).
+`.bpmn` files, imported spreadsheets (`.xlsx`, `.xls`, `.ods`, `.csv`), Word files, pictures, PDF files and lists of tables.
 
 Out of scope: weaknesses of a particular installation's own setup (its identity provider, reverse
 proxy, TLS, host or database), and findings that need an admin's own deliberate configuration,

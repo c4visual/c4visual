@@ -17,8 +17,7 @@ page shows each of them:
 Whatever the tool, a change reaches the company repository through the same checks: a save or
 push to `main` or a scenario is refused when it brings new errors (errors that were there before
 never block; a proposal is checked when it is merged), it is limited to the files your role may
-change, and it is recorded in the audit log with its origin. The language,
-its constructs are in [The .c4v language](language.md) and the [language
+change, and it is recorded in the audit log with its origin. The language and its constructs are in [The .c4v language](language.md) and the [language
 specification](../reference/language-specification.md), the findings in
 [Diagnostics](../reference/diagnostics.md), the layout of the files in [Concepts](concepts.md).
 
@@ -42,9 +41,9 @@ label beside them. Switch the language top right (DE / EN).
 
   | Scope | Lets the token |
   |---|---|
-  | „Read“ („Lesen“) | Read the model, the findings and the proposals over MCP; `git clone` and `git fetch` |
+  | „Read“ („Lesen“) | Read the model, the findings, the proposals, the documents and the [knowledge sources open to an AI](#knowledge-about-the-systems) over MCP; `git clone` and `git fetch` |
   | „Propose“ („Vorschlagen“) | Create and extend proposals over MCP (`propose_change`); push `proposal/*` branches; comment on and withdraw proposals through the [API](../operate/running.md#api-tokens) |
-  | „Commit“ („Ändern“) | Push to `main` and to scenarios (over MCP, changes stay proposals) |
+  | „Commit“ („Ändern“) | Push to `main` and to scenarios; through the API also save there, create scenarios and snapshots, and merge or decline proposals, as far as your role may (over MCP, changes stay proposals) |
 
   „Token created“ („Token angelegt“) shows the token once, with the lines to paste for git and for
   MCP clients. C4visual keeps only a hash: a lost token is revoked and replaced. A token never does
@@ -53,8 +52,8 @@ label beside them. Switch the language top right (DE / EN).
 - **Two keys, not to be confused.** Your **C4visual API token** (`c4v_…`, above) is yours: you
   create it under „API tokens“ („API-Tokens“), and it signs your git and MCP clients in to
   C4visual. The **provider key** (`sk-ant-…`, Anthropic's) is the admin's: it is set on the server
-  and used only by the built-in AI features: the interview assistant and the value stream review
-  with its draft proposals ([AI assistant](../operate/ai-assistant.md#set-it-up)). You never need it, and no token or
+  and used only by the built-in AI features: the interview assistant, the value stream review
+  with its draft proposals, and the drafts of documents and test cases ([AI assistant](../operate/ai-assistant.md#set-it-up)). You never need it, and no token or
   client of yours sees it. An MCP client's AI uses neither: it runs on your own AI provider or
   subscription ([MCP clients](#which-ai-an-mcp-client-uses)).
 
@@ -198,7 +197,7 @@ The row under the tabs names the declaration the cursor is in (`system erp`).
   and every edit, unsaved ones included. „Pin“ („Anheften“) keeps the view while you move on.
 - **„Diagnostics“** („Diagnosen“) below compares the working copy with the commit you loaded:
   „Changes“ („Änderungen“) lists the new and the fixed findings, „All“ every finding. A `file:line`
-  opens the place.
+  opens the place. The name of a finding opens what it means, why it matters and how to fix it.
 
 ### New, renamed and deleted files
 
@@ -536,7 +535,7 @@ package.
   `c4visual-cli.cdx.json` for its version, covered by the release's signed `SHA256SUMS`
   ([Verify the image](../operate/install.md#verify-the-image) shows the check). With the GitHub
   CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual.mjs'
-  --pattern 'c4visual-cli*'` (the release's other files are the image's and the extension's).
+  --pattern 'c4visual-cli*'` (the release's other files are the images' and the extension's).
 - **From CI:** for a commit of `main` between releases, every completed CI run on `main` of the
   C4visual repository builds it, once every check passed, and keeps the three files for 7 days as
   the run's artifact `c4visual-cli` (a run cancelled by a newer merge keeps none) (Actions →
@@ -959,10 +958,10 @@ user of the department in the app when the proposal changes nothing but document
 An MCP client brings its own AI. Claude Code, Claude Desktop, VS Code or any other client runs on
 the AI provider and subscription that you or your company set up for it, not on the server's
 provider key ([Before you start](#before-you-start)). The admin's „AI assistant“ („KI-Assistent“)
-switch and key cover only the built-in AI features, the interview assistant and the value stream
-review with its draft proposals: they neither allow nor stop an MCP client. What the client reads
+switch and key cover only the built-in AI features, the interview assistant, the value stream
+review with its draft proposals, and the drafts of documents and test cases: they neither allow nor stop an MCP client. What the client reads
 through MCP (files with the texts of documents, elements, KPI definitions and fields, findings,
-proposals, as far as your role reaches) becomes part of its conversation and may go to that
+proposals, and pages and tables of the knowledge sources open to an AI, as far as your role reaches) becomes part of its conversation and may go to that
 provider, under the provider's terms and outside C4visual's roles and audit log. Use a client and a
 provider your company has approved for the architecture map ([What leaves with
 people](../operate/security.md#trust-boundaries)).
@@ -1073,7 +1072,7 @@ there instead of guessing them.
 | Tool | Answers |
 |---|---|
 | `list_refs` | The refs: `main`, scenarios, proposals, snapshots; a snapshot with when, by whom and why it was taken |
-| `search_elements` | Elements by words in key, name, other names (aliases: the other name Umsatz finds the KPI Nettoumsatz), description or tags; schemas, tables and columns also by their physical name, qualified too (`RECHNUNGSPOS.NETTO`), and a table by its dbt model; documents by their name (the words in their texts are found by the app's search); filter by kind or department, or local elements only |
+| `search_elements` | Elements by words in key, name, other names (aliases: the other name Umsatz finds the KPI Nettoumsatz), description or tags; schemas, tables and columns also by their physical name, qualified too (`RECHNUNGSPOS.NETTO`), and a table by its dbt model; documents by their name (the words in their texts are found by `search_knowledge`); filter by kind or department, or local elements only |
 | `get_element` | One element: its fields, its source file and line, its parts, interfaces, users, steps and findings; for a KPI the reports that show it, for data and fields the KPIs that use them; for a process the steps that call it (`calls`, spec 1.5); for a schema, table or column its qualified physical name (as written and as its SQL dialect writes it), dialect and system, a table's columns, role (source, fact, dimension or other warehouse table), what it stores and its loads, a column's field, lineage and the foreign keys that point to it; for a process, a system, a module, an interface or a document the documents with their state ([below](#the-documents-of-a-step)); for a system or module also what others wrote about it, and the address of its page ([below](#knowledge-about-the-systems)) |
 | `list_diagnostics` | Findings, filtered by severity, code, target, department or file |
 | `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the process a step calls (`calls`, spec 1.5) with its department (a step's data is not checked against the called process), the handovers and Medienbrüche, and its hand-offs: its stage on each value stream, its follow-ups, predecessors and hand-off hints, and its review status (`get_element` names them for a process too); and its documents, those of each step too, with their state ([below](#the-documents-of-a-step)) |
@@ -1108,7 +1107,8 @@ there instead of guessing them.
 
 *How do I post a delivery that is short?* An MCP client finds the instruction of the step and says how far it can be relied on:
 
-1. `search_elements` finds the process, `get_process_journey` names its documents and those of each step.
+1. `search_knowledge` finds a document by the words in its text (server only). By process: `search_elements` finds the process, `get_process_journey` names
+   its documents and those of each step.
 2. `get_document` gives the text of one. For the guides to the system a step runs on, `get_element` with that system or module; for a
    step that another process describes (`calls`), `get_process_journey` with that process.
 
@@ -1140,7 +1140,7 @@ Beside the company's own documents stands what others wrote: a vendor's manuals,
 answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name and that it is not open to it, nothing else.
 
 - `search_knowledge` is where a question starts, such as *How do I reverse a goods receipt?* or an error message. Your own documents of the version that is read come first, then tables, then pages from outside.
-  The client sends several short searches, in German and in the language of the source, best with the system. With the [search by meaning](../operate/knowledge-container.md#search-by-meaning) a German question also finds an English page; what is only loosely related is marked as `weak`. Every hit comes with its address in C4visual, which opens at the passage.
+  The client sends several short searches, in German and in the language of the source, best with the system. With the [search by meaning](../operate/knowledge-container.md#search-by-meaning) a German question also finds an English page; your own documents are searched by meaning on `main` only. What is only loosely related is marked as `weak`. Every hit comes with its address in C4visual, which opens at the passage.
 - `list_knowledge_sources` or `get_element` name the sources of a system. A source counts where the version that is read has its system, so the manual of a new ERP is found in the scenario that brings it.
   The texts and lists themselves are always those of today, also when a snapshot is read.
 - `get_knowledge_page` starts at the top of a source and goes down by titles.
@@ -1253,8 +1253,8 @@ A failed tool call answers an error code with a message in the answer's language
 |---|---|
 | `forbidden` | Your role, department scope or the token's scopes do not allow it |
 | `unknown_ref` | No such ref (see `list_refs`) |
-| `not_found` | No element, file or proposal by that name; `candidates` lists similar ones |
-| `ambiguous_key`, `wrong_kind` | The id matches several elements, or an element of another kind |
+| `not_found` | No element, file, proposal, knowledge source, page or table by that name or id; `candidates` lists similar ones where there are any |
+| `ambiguous_key`, `wrong_kind` | The id matches several elements, or an element or knowledge source of another kind |
 | `compile_errors` | The change brings new errors, listed in `diagnostics`; nothing was proposed |
 | `ref_changed` | The ref or the proposal moved, or a file changed since `base`: read again |
 | `base_required` | A whole-file replacement or delete without `base` |
@@ -1262,10 +1262,10 @@ A failed tool call answers an error code with a message in the answer's language
 | `no_changes`, `proposal_closed` | The change changes nothing; the proposal is merged, declined or withdrawn |
 | `invalid_path`, `too_large` | A path outside the workspace files, or texts above the limits |
 | `invalid_content` | A file's text is not valid Unicode (a lone surrogate); nothing was proposed |
-| `invalid_cursor` | A `cursor` that the tool did not hand out: start the listing again |
+| `invalid_cursor` | A `cursor` that the tool did not hand out, or the text has changed since: start again without it |
 | `unrelated_histories` | `compare_refs` from the branch point, but the two refs share no history: compare them with `mode` `direct` |
 | `knowledge_not_for_ai` | The company does not open this knowledge source to AI clients; a person reads it in the app |
-| `busy` | Too many searches at once, or one that takes too long; the same call works a moment later |
+| `busy` | Too many searches at once, or one that takes too long: try again in a moment, with fewer or rarer words |
 | `internal_error` | The server failed; your admin finds `mcp tool failed` in its log |
 
 Before a tool runs: a 401 means the token is missing, wrong, expired or revoked; a 403 that the

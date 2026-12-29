@@ -84,7 +84,7 @@ scenarios without losing that baseline.
 
 ## Bring one process to the end first
 
-Start with one value stream and open the maturity badge above its map: **What helps next?** names three steps, who does each and what it is good for
+Start with one value stream and open the maturity badge above its map: **What helps next?** names at most three steps, who does each and what it is good for
 ([See what helps next](../use/process-map.md#see-what-helps-next)). Bring one process to the point where people can rely on it before you begin with all of them.
 
 ## Walk the processes along the value streams
@@ -101,7 +101,9 @@ Then hold review sessions along the **Process map**, one value stream or one are
    ([Note remarks during a review](../use/read-the-architecture.md#note-remarks-during-a-review)).
 2. Set the process's review status as the discussion ends: **In review** while it is being agreed,
    **Approved** once it matches how the department works, **Needs rework** when something has to
-   change ([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
+     change ([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
+   Also state who answers for it, a role or function and never a person
+   ([Say who answers for a process](../use/keep-your-department-current.md#say-who-answers-for-a-process)).
    When two departments describe the same work, one describes it and the other links its step to
    that process ([Linked processes](../model/linked-processes.md)).
 3. Colour the map by **Review status** to see the progress; Experts follow up the open comments
@@ -123,7 +125,7 @@ Each kind of content has one owner, and each builds on the one before. Start fro
 | 2 | *Processes*: steps, roles, the systems they use | The department's key users; an Expert reviews | The department and its systems are in the catalog |
 | 3 | *Work instructions and test cases* | The department whose process it is: its key users approve them, or an Expert accepts them | The process stands on its value stream with its steps |
 | 4 | *Guides to systems*: known errors, settings | IT, as Experts | The system is in the catalog |
-| 5 | *Knowledge about systems*: a vendor's wiki and manuals, the list of tables | IT, as Experts, after clearing whether you may keep a copy ([guide](../model/knowledge-sources.md)) | The guides to that system say what is different in your company |
+| 5 | *Knowledge about systems*: a vendor's wiki and manuals, the list of tables | IT, as Experts, after clearing whether you may keep a copy ([guide](../model/knowledge-sources.md)); an admin sets up the [knowledge container](../operate/knowledge-container.md) first | The guides to that system say what is different in your company |
 | 6 | *Pictures in documents* | Whoever writes the text; an admin watches the room and deletes one for good | Together with the text |
 | 7 | *Approvals*: is the text right, and does it still hold after a change of its step | The department's key users; Experts for guides to systems and where a department has no key user | The department has a key user and its first text is in |
 | 8 | *Reports of readers*: what is wrong or missing | Whoever approves the text; an Expert for systems and interfaces | People work with the first instructions. Before that, an admin enters where they get help |

@@ -18,7 +18,7 @@ Abteilung entscheiden ([Wer einen Text freigegeben hat](../operate/documents.md#
 ## Finden, was auf Sie wartet
 
 1. Öffnen Sie **Prüfung** in der Navigation; das Abzeichen zählt, was für Sie neu ist, ohne die Vorschläge, die eine Abteilung selbst freigibt. Die Seite hat
-   die Reiter **Vorschläge**, **Zu erledigen** (siehe unten), **Lokale Elemente** und, für Experten und Admins, solange der
+      die Reiter **Vorschläge**, **Lokale Elemente** und, für Experten und Admins, **Zu erledigen** (siehe unten, nicht im Modus **Management**) sowie, solange der
    KI-Assistent eingeschaltet ist, **Interviews** (bei ausgeschaltetem Assistenten bleibt er, solange
    eine Einladung noch offen ist, damit Sie sie widerrufen können). Hat Ihr Admin E-Mail eingerichtet, erreichen Sie ein neuer Vorschlag und die
    Antwort eines Autors auf Ihre Rückfrage auch per Mail; Sie schalten das im Kontomenü unter
@@ -34,6 +34,17 @@ Abteilung entscheiden ([Wer einen Text freigegeben hat](../operate/documents.md#
 **Zu erledigen** zeigt, wofür keine Abteilung zuständig ist: Vorschläge und geänderte Texte zu Systemen und von Abteilungen ohne Key-User, Hinweise von
 Lesern zu Systemen und Schnittstellen, Vorschläge zu Dokumenten, deren Konflikt nur Sie lösen können, und Vorschläge, für die es in der Abteilung keinen zweiten Key-User gibt, der sie ansehen könnte. Es funktioniert wie die Liste, die eine Abteilung in
 **Mein Bereich** hat ([Abarbeiten, was wartet](keep-your-department-current.md#abarbeiten-was-wartet)).
+
+Dort stehen auch die [Wissensquellen](../model/knowledge-sources.md#ordnung-halten), um die sich jemand kümmern muss. Sie gehören zu keinem Stand,
+deshalb zeigt jeder Stand sie, und die wöchentliche E-Mail lässt sie weg:
+
+- **Wissensquellen ohne System**: Das System oder Modul gibt es weder auf `main` noch in einem Szenario. **Verschieben** Sie die Quelle an ein
+  anderes, oder wählen Sie **Löschen**. Das Löschen lässt sich nicht rückgängig machen.
+- **Wissensquellen: Aktualisierung**: Eine Aktualisierung ist gescheitert, nicht zu Ende gekommen oder überfällig, ein neuer Stand wartet auf eine
+  Entscheidung, oder die letzte Aktualisierung ist länger her, als die Quelle erlaubt. **Ansehen** führt zum System.
+
+Eine Wissensquelle geht mit, wenn Sie ihr System in der App umbenennen, in den Katalog übernehmen oder zuordnen. Einer mit Git gepushten
+Umbenennung folgt sie nicht, und wer ein System löscht, löscht seine Quellen nicht: Beide stehen dann hier.
 
 Die Status-Chips:
 
@@ -57,7 +68,7 @@ Der Kopf nennt Nummer, Titel, Ziel (*nach main*) und Autor des Vorschlags, mit *
 | **Änderungen am Modell** | Jedes Element unter **Neu**, **Geändert** oder **Entfernt**, eine Zeile je geändertem Feld (alt → neu, hinzugefügte und entfernte Einträge). Eine umbenannte Kennung erscheint als **Umbenannt**, eine Änderung; die Verweise, die nur der neuen Kennung folgen, stehen nicht in der Liste. Eine geänderte Reihenfolge der Werte einer Eigenschaft folgt als eigener Block. |
 | **Änderungen im Ablauf** | Bei einem geänderten BPMN-Diagramm die vorgeschlagene Zeichnung (nur lesbar) und ihre hinzugefügten, verschobenen, umbenannten und neu verknüpften Schritte. Ein Schritt, der neu mit dem Prozess verknüpft ist, der ihn beschreibt, nennt diesen Prozess; der Prozess-Editor zeichnet ihn auch als Aufrufaktivität, deshalb ändert sich sein Typ mit ([Verknüpfte Prozesse](../model/linked-processes.md)). |
 | **Dateien** | Die geänderten Dateien, jede **neu**, **geändert** oder **gelöscht**. **Änderungen anzeigen** öffnet einen nur lesbaren Textvergleich, mit Kommentaren und Formatierung, zwischen zwei festen Commits; **Im Editor öffnen** öffnet die Datei. |
-| **Diagnosen** | Die Befunde, die die Übernahme brächte (**neu**) und entfernte (**behoben**). Ein Vorschlag mit einem neuen Fehler lässt sich nicht übernehmen. |
+| **Diagnosen** | Die Befunde, die die Übernahme brächte (**neu**) und entfernte (**behoben**). Ein Vorschlag mit einem neuen Fehler lässt sich nicht übernehmen. Ein Klick auf den Namen eines Befunds erklärt, was er heißt und wie Sie ihn beheben. |
 | **Übernahme** | Die Übernahmeprüfung, etwa *Geprüft gegen main, Commit 3f2a91c*, **Ohne Konflikte**, **Keine neuen Fehler** |
 | **Gespräch**, **Verlauf** | Die Kommentare, und wer den Vorschlag angelegt, geändert, aktualisiert, übernommen oder abgelehnt hat, mit jedem Commit |
 
@@ -113,8 +124,8 @@ geändert.** oder **main hat sich geändert.** Lesen Sie den neuen Stand und üb
 
 ### Die Vorschläge eines Word-Imports zusammen übernehmen
 
-Wer viele Word-Dateien einbringt, macht viele Vorschläge auf einmal. Sie bekommen darüber eine E-Mail, und ihr Link öffnet
-die Liste nur mit diesem Import. **Vorschläge ansehen** auf der Seite des Imports tut dasselbe.
+Wer viele Word-Dateien einbringt, macht viele Vorschläge auf einmal. Ist E-Mail eingerichtet, bekommen Sie eine E-Mail über die, die keine Abteilung selbst freigibt, und ihr Link öffnet
+die Liste nur mit diesem Import; die Key-User bekommen eine über ihre. **Vorschläge ansehen** auf der Seite des Imports tut dasselbe.
 
 1. Öffnen Sie ein oder zwei Vorschläge und sehen Sie sich Texte und Bilder an.
 2. Wählen Sie oben den Modus **Expert** und markieren Sie die Vorschläge in der Liste, oder alle mit dem Kästchen im
@@ -408,7 +419,7 @@ wird. MCP-Clients lesen dieselbe Liste mit `list_process_comments`
 | Prozesse und Schritte kommentieren, antworten | ✓ | ✓ | ✓ |
 | Den Status eines Prozesskommentars setzen | | Prozesse der eigenen Abteilung | ✓ |
 | Den Status eines Prozesses setzen, ohne Vorschlag | | Prozesse der eigenen Abteilung | ✓ |
-| Die Übersicht **Kommentare** lesen | | | ✓ |
+| Die Übersicht **Kommentare** öffnen (die Kommentare selbst dürfen alle lesen) | | | ✓ |
 | Mit **Stimmt nicht oder fehlt?** einen Hinweis geben, ohne Namen | ✓ | ✓ | ✓ |
 | Diese Hinweise lesen, erledigen, weitergeben und löschen | | Eigene Abteilung | ✓ |
 

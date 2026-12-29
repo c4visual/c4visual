@@ -15,7 +15,7 @@ Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald
 | [Ein Dokument entwerfen oder überarbeiten](#entwürfe-von-dokumenten): Arbeitsanweisung, Testfall oder Systemanleitung | Die hochgeladenen Dateien und der Hinweis; bei einer Überarbeitung der jetzige Text und was sich seit seiner Freigabe geändert hat; der Prozess, das System oder die Schnittstelle, um die es geht | Dateien, Hinweis und Entwurf, bis der Text gespeichert oder der Entwurf verworfen ist, höchstens 24 Stunden. Was die Person geändert hat, bleibt in ihrem eigenen Browser, bis sie speichert, verwirft oder sich abmeldet. Zu einem gespeicherten Text die Kennzeichnung „Mit KI entworfen“, ohne Namen: ohne Frist | Key-User für die eigene Abteilung, Experten und Admins; Systemanleitungen nur Experten und Admins | „Dokumente mit KI entwerfen“ |
 | [Testfälle entwerfen](#testfälle-aus-einem-prozess) für einen Prozess | Der Prozess; die Texte seiner Anweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat | Die Vorschläge und die Kennzeichnung, wie in der Zeile darüber | Key-User für die eigene Abteilung, Experten und Admins | „Dokumente mit KI entwerfen“ |
 | [Einen Prozess aus Anleitungen entwerfen](#prozesse-aus-anleitungen-entwerfen), in einem Interview | Was ein Interview sendet, und die vollständigen Texte der ausgewählten Arbeitsanweisungen und Testfälle | Wie bei einem Interview; die Texte gehören dazu | Wie bei einem Interview | „Prozesse aus Anleitungen entwerfen“ |
-| *Geplant für 0.7.0, nicht in dieser Version:* Fragen an das Modell in einem Chat | – | – | – | – |
+| *Geplant für später, nicht in dieser Version:* Fragen an das Modell in einem Chat | – | – | – | – |
 
 - **Schalter.** Jede Funktion braucht den Hauptschalter „KI-Assistent aktivieren“ und einen Anbieterschlüssel. Ein eigener Schalter wirkt nur,
   solange der Hauptschalter an ist.
@@ -28,14 +28,19 @@ Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald
   die Sicherungen selbst gelöscht werden.
 - **Bei Anthropic.** Die Tabelle sagt, was C4visual aufbewahrt. Anthropic bewahrt Anfragen eine Zeit lang selbst auf: beim Standardmodell
   [30 Tage](#was-das-standardmodell-voraussetzt).
-- **Im Auditprotokoll** steht, wer wen eingeladen hat, wer eine Bewertung erstellen ließ (eine geplante ohne Person) und wer einen Entwurf
+- **Im Protokoll** steht, wer wen eingeladen hat, wer eine Bewertung erstellen ließ (eine geplante ohne Person) und wer einen Entwurf
   eines Dokuments oder Testfälle angefordert hat, nie ein Text. Ein Vorschlagsentwurf aus einer Idee steht nicht im Protokoll; wer ihn
   angefordert hat, steht beim Entwurf. Das Protokoll bewahrt Ereignisse 365 Tage auf, wenn Sie keine andere Frist setzen
   ([Aufbewahrung](running.md#aufbewahrung)).
 - **Der eigene KI-Client einer Person** (Claude Code, Claude Desktop, VS Code), über MCP verbunden, nutzt weder diesen Schalter noch diesen
   Schlüssel. Er läuft über den KI-Anbieter dieser Person, und was er im Rahmen ihrer Rechte liest, kann dorthin gehen
   ([Welche KI ein MCP-Client nutzt](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet),
-  [Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)).
+    [Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)). Von einer [Wissensquelle](../model/knowledge-sources.md#bevor-sie-kopieren) bekommt er nur Name und
+  System, bis ein Experte oder Admin „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet.
+- **Das Wissen über Ihre Systeme** (Wissensquellen und Datenlexikon) sendet keine dieser Funktionen an Anthropic, und die Suche darin fragt
+  keinen KI-Anbieter. Mit dem optionalen Wissens-Container vergleicht ein kleines Modell in Ihrer eigenen Installation Fragen und Texte
+  ([Suche nach Sinn](knowledge-container.md#suche-nach-sinn)). Es schreibt nichts und hängt an keinem der Schalter oben: Es arbeitet, sobald der
+  Container läuft, bis Sie `C4V_KNOWLEDGE_MEANING=false` setzen.
 - **Datensätze anderer Systeme** liest keine dieser Funktionen. Sie live zu lesen, zum Beispiel eine Bestellung im ERP, ist für später
   geplant und braucht eine eigene Vereinbarung.
 
@@ -73,6 +78,10 @@ was vertraulich ist.
 - *Nichts wird länger aufbewahrt als bisher.* Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Das
   war schon immer so. Bis 0.6.1 stand in dieser Anleitung, dass sie gelöscht
   werden, und der Datenhinweis nannte sie nicht; das war falsch. Prüfen Sie, ob Ihre Vereinbarung das übernommen hat.
+
+**Und mit 0.6.3?** Es geht nichts Neues an Anthropic, und der Datenhinweis bleibt, wie er ist. Neu sind das Wissen über Ihre Systeme und die Suche darin;
+beides läuft in Ihrer eigenen Installation ([oben](#ki-in-c4visual)). Ob der eigene KI-Client einer Person eine Wissensquelle lesen darf, wird für jede
+Quelle entschieden; die Antwort ist Nein, bis jemand Ja sagt.
 
 **Wer ein Gespräch lesen kann**
 
@@ -779,7 +788,7 @@ Die Antwort erscheint unter der Schaltfläche:
 | „Kein Schlüssel“ | Der Server hat keinen Schlüssel; nichts wurde gesendet | Setzen Sie den Schlüssel ([Einrichten](#einrichten)) und starten Sie den Dienst neu |
 | „Schlüssel abgelehnt“ | Der Anbieter hat den Schlüssel abgelehnt, oder das Konto darf ihn nicht nutzen (HTTP 401, 402, 403) | Prüfen Sie in Ihrem Konto beim Anbieter, dass der Schlüssel gültig und aktiv ist und das Konto Guthaben hat; setzen Sie den richtigen Schlüssel und starten Sie neu |
 | „Modell nicht verfügbar“ | Der Anbieter kennt das Modell nicht, oder der Schlüssel hat keinen Zugriff darauf (404) | Prüfen Sie die Schreibweise in „Modell“ und den Zugriff Ihres Kontos auf dieses Modell |
-| „Anfrage nicht angenommen“ | Das Modell lehnt die Anfrage ab (400), etwa weil es den eingestellten Aufwand nicht unterstützt | Nutzen Sie ein unterstütztes Modell oder ändern Sie `effort` über die Einstellungs-API ([Einrichten](#einrichten)) |
+| „Anfrage nicht angenommen“ | Das Modell lehnt die Anfrage ab (400), etwa weil es den eingestellten Aufwand nicht unterstützt oder weil Ihre Organisation ohne Datenaufbewahrung arbeitet ([Was das Standardmodell voraussetzt](#was-das-standardmodell-voraussetzt)) | Nutzen Sie ein unterstütztes Modell oder ändern Sie `effort` über die Einstellungs-API ([Einrichten](#einrichten)) |
 | „Anfragelimit erreicht“ | Das Anfragelimit des Anbieters für Ihr Konto (429) | Warten Sie und prüfen Sie erneut; sehen Sie sich die Limits in Ihrem Konto beim Anbieter an |
 | „Anbieter nicht verfügbar“ | Der Anbieter ist überlastet oder hat eine Störung (529, 5xx) | Prüfen Sie später erneut; siehe die Statusseite des Anbieters |
 | „Keine Antwort“ | Keine Antwort innerhalb von 15 Sekunden | Prüfen Sie erneut; prüfen Sie dann die ausgehende Verbindung des Servers |

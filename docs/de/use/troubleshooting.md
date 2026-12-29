@@ -15,12 +15,12 @@ Eine Person ohne Rolle landet unter **Meine Interviews**. Ohne eigene Einladunge
 steht dort, dass dem Konto noch keine Rolle zugewiesen ist; ein Link in den Arbeitsbereich zeigt
 **Kein Zugriff**. Bitten Sie die IT, die Rollen-Zuordnung oder die direkte Rolle zu prüfen. Eine
 Einladung zum Interview gibt nur den Zugriff auf dieses Interview und seinen Vorschlag. Die
-[Anmeldeanleitung](../operate/sign-in.md) der IT erklärt die Prüfung.
+[Anmeldeanleitung](../operate/sign-in.md#die-erste-anmeldung-prüfen) der IT erklärt die Prüfung.
 
 Meldet die lokale Anmeldung, dass der Browser die Sitzung nicht behalten hat, verwenden Sie die
 korrekte HTTPS-Adresse des Unternehmens. Schwächen Sie nicht die Cookie-Einstellungen des Browsers
 ab. Die IT prüft öffentliche Adresse und Proxy nach der
-[Installationsanleitung](../operate/install.md).
+[Installationsanleitung](../operate/install.md#reverse-proxy).
 
 ## Ich sehe kein Formular oder keine Aktion zum Speichern
 
@@ -37,8 +37,8 @@ Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
 
 ## Ein Vorschlag, Speichern oder Import wurde abgelehnt
 
-Behalten Sie die Meldung und, falls angezeigt, den Diagnosecode. Prüfen Sie dann, was sich geändert
-hat:
+Behalten Sie die Meldung und, falls angezeigt, den Diagnosecode: In die Suche getippt (<kbd>Strg K</kbd>), führt er zu dem, was er heißt und wie Sie
+den Befund beheben. Prüfen Sie dann, was sich geändert hat:
 
 | Was die Ablehnung sagt | Was Sie tun |
 |---|---|
@@ -48,7 +48,7 @@ hat:
 | Die Importdatei wurde geändert | Prüfen Sie sie erneut: Die Vorschau einer Datei gibt keine andere frei. Eine neue Installation kann mit dem Systemblatt beginnen, das Abteilungen und Standorte nennen darf; prüfen Sie seine Vorschau, statt vorher unnötig einen Arbeitsbereich per Kommandozeile anzulegen. |
 
 Siehe [Vorschlagsweg](keep-your-department-current.md#wie-eine-änderung-zum-vorschlag-wird),
-[Prüfung](review-and-decide.md), [Speichern im Editor](../model/expert-tools.md) und
+[Prüfung](review-and-decide.md), [Speichern im Editor](../model/expert-tools.md#speichern-oder-als-vorschlag-speichern) und
 [den Import](../model/import.md).
 
 ## Eine Word-Datei oder ein Bild wurde abgelehnt
@@ -62,6 +62,14 @@ Die Meldung nennt den Grund. Das sind die häufigsten:
 | Kein lesbarer Text | Der Text steht in Textfeldern. Schreiben Sie ihn direkt auf die Seite. |
 | Die Datei oder das Bild ist zu groß | Verkleinern Sie die Bilder oder schneiden Sie sie zu. Nennt die Meldung eine Grenze in MB, kann Ihr Admin sie erhöhen. |
 | Der Speicher für Bilder ist voll | Da hilft nur ein Admin: [Bilder und ihre Grenzen](../operate/documents.md#bilder-und-ihre-grenzen). |
+
+## Unter **Wissen** finde ich nichts, oder eine Datei wird nicht gelesen
+
+- Ohne den Wissens-Container geht die Suche nur nach Wörtern, und eine deutsche Frage findet kaum eine
+  englische Seite: Suchen Sie mit einem Wort in der Sprache der Quelle.
+- Tabellen und Spalten zeigt nur der Modus **Expert**. Eine Seite, die nur ein Bild ist, findet die Suche nicht.
+- Neue Dateien und Wikis kommen nur herein, solange der Wissens-Container verbunden ist. Ein Admin sieht das
+  unter **Administration**, **Wissens-Container** ([Wenn es nicht klappt](../operate/knowledge-container.md#wenn-es-nicht-klappt)).
 
 ## Ich finde **Freigeben** nicht
 
@@ -88,7 +96,7 @@ Siehe [Interview-Leitfaden](interview.md).
 Melden Sie sich über den angebotenen Anmeldeweg erneut an. Löschen Sie nicht als erste Maßnahme den
 Speicher des Browsers. Der Editor kann für dieselbe Person einen lokalen Entwurf behalten; eine
 ausdrückliche Abmeldung entfernt deren Entwürfe nach der Bestätigung, die sie verlangt. Siehe
-[Entwürfe und schreibgeschützte Stände](../model/expert-tools.md).
+[Entwürfe und schreibgeschützte Stände](../model/expert-tools.md#entwürfe-und-nur-lesbare-stände).
 
 ::: warning Wenn das Speichern fehlgeschlagen ist
 Meldet die Seite eine fehlgeschlagene Speicherung, bewahren Sie Text und Meldung für die IT auf.
@@ -104,8 +112,8 @@ Fehlermeldung. Siehe [die Unternehmenslandschaft](read-the-architecture.md#mit-d
 
 ## Die Hilfe ist Englisch oder ein Verweis ist nicht verfügbar
 
-Die Leitfäden gibt es auf Deutsch und Englisch, die Referenzseiten nur auf Englisch. Eine
-Referenzseite zeigt die deutsche Hilfe in ihrem eigenen deutschen Rahmen, mit dem Hinweis, dass der
+Die Leitfäden und die Diagnosen gibt es auf Deutsch und Englisch, die anderen Referenzseiten nur auf Englisch. Eine solche
+Seite zeigt die deutsche Hilfe in ihrem eigenen deutschen Rahmen, mit dem Hinweis, dass der
 Text englisch ist; der Sprachwechsel führt zur anderen Fassung eines Leitfadens.
 
 Die installierten Leitfäden und Bilder brauchen kein Internet. Ein externer Verweis kann weiterhin

@@ -25,7 +25,8 @@ licence at `/LICENSE.txt`; **About C4visual** in the account menu links to them.
 
 The server sends no telemetry. It connects only to PostgreSQL, the configured sign-in provider
 and, when you configure them, the AI provider, the [push mirror](git-and-mirror.md#push-mirror)'s
-git host and your SMTP server ([Email notifications](email-notifications.md)). The full account
+git host and your SMTP server ([Email notifications](email-notifications.md)). The optional [knowledge container](knowledge-container.md)
+reads the sites you name in `C4V_KNOWLEDGE_HOSTS`, over https; without a name there it opens no connection to the internet. The full account
 for a security review: [Security](security.md).
 
 Every setting is an environment variable: [Configuration](../reference/configuration.md). Backups
@@ -43,8 +44,8 @@ have a page of their own: [Backup and restore](backup.md).
 | Instances | Exactly one `c4visual` container per install (staged uploads and the mirror status live in its memory), with the `postgres` service of `compose.yaml`, or on [Kubernetes](#kubernetes) exactly one pod of the Deployment `c4visual` with the StatefulSet `c4visual-postgres`; CI applies those manifests to a kind cluster (Kubernetes 1.37) and checks health, a sign-in, an upload, a git clone over `/git` and a restart, but no ingress controller or other distribution. Podman, Swarm and an external PostgreSQL are not part of the reference deployment and are untested |
 | Reverse proxy | Any proxy that terminates TLS and forwards HTTP/1.1 to port 3000, streaming request and response bodies on `/git` and passing `text/event-stream` answers unbuffered: [Caddy, Traefik, nginx and IIS](#reverse-proxy) below |
 | Browsers | Current Edge, Chrome, Firefox and Safari. The end-to-end tests run in Chromium |
-| Network, install | The host pulls the released image from `ghcr.io` and the `postgres` image from Docker Hub over HTTPS. A [build from source](#build-the-image-from-source) also needs Docker Hub (the `node` image), `registry.npmjs.org` (pnpm and the npm packages) and `deb.debian.org` (git and the CA certificates). Behind a company proxy, configure it in Docker's proxy settings for the daemon (image pulls) and for a build; a proxy that inspects TLS also needs its CA in a build ([Behind a TLS-inspecting proxy](#behind-a-tls-inspecting-proxy)) |
-| Network, runtime | Users reach the reverse proxy over HTTPS. The server connects out only to the OIDC provider and, when configured, the AI provider, the push mirror's git host and your SMTP server ([Email notifications](email-notifications.md)). The mirror can reach its git host through an outbound HTTP proxy: `C4V_MIRROR_PROXY` ([Through an outbound proxy](git-and-mirror.md#through-an-outbound-proxy)) |
+| Network, install | The host pulls the released image from `ghcr.io` (two with the [knowledge container](knowledge-container.md)) and the `postgres` image from Docker Hub over HTTPS. A [build from source](#build-the-image-from-source) also needs Docker Hub (the `node` image), `registry.npmjs.org` (pnpm and the npm packages) and `deb.debian.org` (git and the CA certificates). Behind a company proxy, configure it in Docker's proxy settings for the daemon (image pulls) and for a build; a proxy that inspects TLS also needs its CA in a build ([Behind a TLS-inspecting proxy](#behind-a-tls-inspecting-proxy)) |
+| Network, runtime | Users reach the reverse proxy over HTTPS. The server connects out only to the OIDC provider and, when configured, the AI provider, the push mirror's git host and your SMTP server ([Email notifications](email-notifications.md)). The mirror can reach its git host through an outbound HTTP proxy: `C4V_MIRROR_PROXY` ([Through an outbound proxy](git-and-mirror.md#through-an-outbound-proxy)). The optional [knowledge container](knowledge-container.md#read-a-wiki-on-the-internet) reads the sites you name in `C4V_KNOWLEDGE_HOSTS`, over https; without a name there it opens no connection to the internet |
 
 ### Sizing
 
@@ -72,9 +73,11 @@ Experts.
   each MB of `C4V_UPLOAD_MAX_MB` when that is more (above 32): count it beside the compile workers.
 - **Disk:** the image is about 360 MB, but building it from source needs the base images, the
   pnpm store and the build cache: keep 10 GB free for Docker (`docker image prune` and
-  `docker builder prune` reclaim space after upgrades). The pictures of documents can take the most room: up to
+  `docker builder prune` reclaim space after upgrades). The pictures of documents can take much room: up to
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#pictures-of-documents) (2000 MB by default) in PostgreSQL and
-  about as much again in every dump you keep. While people bring in Word files, the files and what was read from
+    about as much again in every dump you keep. [Knowledge sources](customization.md#knowledge-sources) can take more: by default up to
+  3000 MB of pictures and 250 MB of texts, with a search index of about four times the texts, and about 120 MB for a list of 1,000,000 columns.
+  While people bring in Word files, the files and what was read from
   them take up to 2000 MB more for at most 24 hours. The rest is small: the company
   repository is megabytes; PostgreSQL holds the compile cache (one row per compiled commit,
   megabytes for a large model, 100 kept by default), the audit log and the interview texts. API
@@ -82,6 +85,8 @@ Experts.
   pruned` in the log with the count); the period is fixed ([Lifetime](running.md#lifetime)).
   An expired MCP connection goes at the latest then, usually sooner: the next MCP sign-in
   approval or registration removes expired connections.
+- **With the optional [knowledge container](knowledge-container.md#sizing)** add 2 GB of RAM, or 1 GB without the search by meaning, and
+  about 620 MB of disk for its image. The example for a 4 GB host below has no room for it.
 - **Backups** need space off the host for one bundle and one dump per day under your retention
   policy ([Backup and restore](backup.md)).
 
@@ -351,7 +356,9 @@ there makes the session cookie `Secure`. What the proxy must do:
 - **Body size:** allow request bodies of at least twice `C4V_UPLOAD_MAX_MB` plus 1 MB for uploads
   (41 MB with the default of 20; the examples use 64 MB for headroom), at least 1.4 times
   `C4V_PICTURE_MAX_MB` plus 1 MB for pictures (15 MB with the default of 10), and at least
-  `C4V_GIT_MAX_PUSH_MB` (default 100) on `/git`.
+    `C4V_GIT_MAX_PUSH_MB` (default 100) on `/git`. With the knowledge container also at least
+  `C4V_KNOWLEDGE_FILE_MAX_MB` and `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (default 100 each); the examples need a change for that
+  ([Large files for the container](#the-knowledge-containers-routes)).
 - **`/git`** ([Git access](git-and-mirror.md#git-access)): streamed in both directions, unbuffered
   and uncompressed, with the `Authorization` header passed untouched; a large first clone or push
   takes minutes, so allow 300 seconds between two reads. A proxy that runs its own Basic
@@ -921,7 +928,7 @@ bundle, resources) that names the base of the release it runs. There is no Helm 
 | NetworkPolicy `c4visual-postgres` | Only the server's pod reaches PostgreSQL (where the cluster's network plugin enforces policies) |
 | ConfigMap `c4visual-config` | Every non-secret variable of `compose.yaml`, empty ([`config.env`](../../deploy/kubernetes/base/config.env)); empty counts as unset, as in `.env` |
 | Component `knowledge` | **Optional, not in the base:** the knowledge container as a Deployment without a Service, with a NetworkPolicy of its own ([The knowledge container](knowledge-container.md#kubernetes)) |
-| Secret `c4visual-secrets` | **Not in the base.** You create it; [`secret.example.yaml`](../../deploy/kubernetes/base/secret.example.yaml) names its keys: `POSTGRES_PASSWORD`, `C4V_SESSION_SECRET`, the local admin's password or hash, and the secrets of OIDC, the mirror, mail and the AI provider |
+| Secret `c4visual-secrets` | **Not in the base.** You create it; [`secret.example.yaml`](../../deploy/kubernetes/base/secret.example.yaml) names its keys: `POSTGRES_PASSWORD`, `C4V_SESSION_SECRET`, the local admin's password or hash, and the secrets of OIDC, the mirror, mail and the AI provider. The component `knowledge` needs `C4V_KNOWLEDGE_TOKEN` too |
 
 The base has no namespace, no ingress (installs differ; an example follows) and no
 `HorizontalPodAutoscaler`. Every key of the ConfigMap and the Secret is a variable of
@@ -957,6 +964,11 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
   two reads, HSTS only.
 - The nodes pull `ghcr.io/c4visual/c4visual` and `postgres` (Docker Hub), as in
   [Platforms](#platforms). The sizing of [Sizing](#sizing) applies to the two pods.
+- **Room for the database.** Its volume has 10 GiB. That is little when you fill
+  [knowledge sources](customization.md#knowledge-sources) up to their limits, and a full volume stops the database. A larger one, for example 20 GiB,
+  goes into the overlay **before the first install**: a patch like the one for the storage class below, with the path
+  `/spec/volumeClaimTemplates/0/spec/resources/requests/storage`. Kubernetes does not let you change that line in an existing
+  StatefulSet: there, enlarge the claim `data-c4visual-postgres-0` itself, if the storage class allows it, and leave the overlay as it is.
 
 ### Install on Kubernetes
 
@@ -1208,7 +1220,8 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
 An upgrade is the base of the new release. Read its release notes and take a backup as in
 [Upgrade](#upgrade), then change `?ref=v<version>` (or your copy of the base) and the image's
 digest in the overlay, compare the new base's `config.env` and `secret.example.yaml` with your
-overlay and Secret for new variables, and apply it:
+overlay and Secret for new variables, and apply it. With the [knowledge container](knowledge-container.md#kubernetes), change the
+`?ref=` of its component and the digest of its image in the same step: another version than the server's gets no work.
 
 ```sh
 kubectl apply -k .
@@ -1239,12 +1252,13 @@ the last release of every minor version since then. From an older version it wor
 tested, so take the backup of step 1 and, if you can, try the upgrade on a restored copy first.
 
 1. Read the release notes and **take a backup** ([Backup and restore](backup.md#take-a-backup)). Database migrations only go forward; a
-   rollback means restoring that backup. An older version refuses to start on a database that a
+   rollback means going back to the old release first (check out its tag, set the old `C4V_IMAGE`, and the old
+   `C4V_KNOWLEDGE_IMAGE` if `.env` has one) and then restoring that backup. An older version refuses to start on a database that a
    newer version migrated: with `restart: unless-stopped` its container then restarts in a loop,
    and `docker compose logs c4visual` shows `startup failed` with `The database was migrated by a
    newer C4visual than this build`. Start the newer version again, or restore the backup.
 2. Get the new release, set `C4V_IMAGE` in `.env` to its version
-   (`ghcr.io/c4visual/c4visual:<new version>`), pull its image and
+      (`ghcr.io/c4visual/c4visual:<new version>`), and `C4V_KNOWLEDGE_IMAGE` too if it is set there, pull its image and
    [verify](#verify-the-image) it, then start it:
 
    ```sh
@@ -1256,7 +1270,8 @@ tested, so take the backup of step 1 and, if you can, try the upgrade on a resto
 
    Built [from source](#build-the-image-from-source): set `C4V_VERSION` in `.env` to the new
    version (or its tag) and rebuild instead of pulling; the build command stamps the new commit.
-   A `C4V_COMMIT` line in `.env` has no effect; you can delete it.
+      A `C4V_COMMIT` line in `.env` has no effect; you can delete it. With the knowledge container, build
+   [both images](knowledge-container.md#build-both-from-source).
 
    ```sh
    docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)

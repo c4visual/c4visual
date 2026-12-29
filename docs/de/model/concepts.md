@@ -68,7 +68,7 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
 - **Alles andere** (ein README auf oberster Ebene, Bilder) wird ignoriert. Eine `.c4v`- oder `.bpmn`-Datei außerhalb
   dieser Ordner, etwa eine `systems.c4v` auf oberster Ebene, wird ebenfalls ignoriert und gemeldet
   (C4V-FILE-006), damit sie nicht unbemerkt verloren geht. Eine BPMN-Datei, die kein Prozess nennt,
-  wird ebenso gemeldet (C4V-PR-008).
+  wird ebenso gemeldet (C4V-PR-008), und auch eine `.md`-Datei in diesen Ordnern, die kein Dokument nennt (C4V-DOC-002).
 
 Spezifikation: [§3 Dateien und Aufbau des Arbeitsbereichs](../../reference/language-specification.md#3-files-and-workspace-layout).
 
@@ -120,7 +120,7 @@ hereinkommt: die App, die MCP-Werkzeuge und Git.
 |---|---|---|
 | Key-User einer Abteilung | Die Dateien des Ordners der eigenen Abteilung, ihre Kennzahlen und Berichte eingeschlossen; im Katalog nur zwei Dinge: die eigene Abteilung im `maintainedBy` einer Stammdatengruppe hinzufügen oder entfernen, und die Felder der Daten ihrer Abteilung hinzufügen und beschreiben (die Gruppen, die sie pflegt, die Bewegungsdaten, die ihre Prozessschritte schreiben: Name, Bedeutung, Codeliste, andere Namen, Vorbehalte; nie Typ, Schlüssel, Verweise oder das führende System, [ADR-0041](../../adr/0041-keyuser-fields-of-department-data.md)) | Geführte Formulare, der Prozess-Editor, Uploads und MCP `propose_change`, innerhalb des Ordners ihrer Abteilung; die beiden Katalogänderungen nur über die geführten Formulare (und das Interview). Jede Änderung wird zu einem Änderungsvorschlag, den ein Experte prüft, außer dem Status eines Prozesses, den sie direkt speichern ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)); einen Vorschlag, der nichts als Dokumente ihrer Abteilung ändert, dürfen sie selbst freigeben ([ADR-0051](../../adr/0051-departments-approve-their-own-documents.md)) |
 | Experte, Admin | Jede Datei | Der DSL-Editor, Uploads und Git-Push schreiben direkt einen Commit; sie prüfen und übernehmen außerdem Vorschläge und übernehmen lokale Elemente in den Katalog oder ordnen sie zu |
-| Betrachter | Nichts | Liest, wie alle, das ganze Modell und kommentiert Vorschläge |
+| Betrachter | Nichts | Liest, wie alle, das ganze Modell und kommentiert Vorschläge und Prozesse |
 
 Alle lesen das ganze Unternehmensmodell: Der Abteilungsbereich begrenzt, was jemand ändert, nie, was
 er sieht. Ein Key-User, der etwas Neues im Katalog braucht, deklariert es in seiner Abteilung als
@@ -263,6 +263,8 @@ process o2c "Order-to-Cash" {
 - **Verknüpfte Prozesse.** Ein Schritt, den ein eigener Prozess beschreibt, in welcher Abteilung
   auch immer, nennt ihn mit `calls`: Dieser Prozess läuft innerhalb des Schritts. Daten werden nicht
   in ihn verfolgt: siehe [Verknüpfte Prozesse](linked-processes.md).
+- **Wer verantwortlich ist.** Die bekannte Eigenschaft `business_owner` nennt eine Rolle oder Funktion, etwa *Leitung Einkauf*, nie eine
+  Person. C4visual prüft sie nicht. Key-User schlagen sie auf der Prozessseite vor; Experten und Admins können sie sofort speichern.
 - **Status.** Die bekannte Eigenschaft `review_status` (`draft`, `in_review`, `approved`,
   `rework`) sagt, wie weit die Modellierung des Prozesses ist; ein Prozess ohne sie hat keinen
   Status. Experten und die Key-User der Abteilung setzen ihn auf der Prozessseite ohne

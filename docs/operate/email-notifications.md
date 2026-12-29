@@ -22,7 +22,7 @@ address and gets no mail.
 | A new proposal (from the app, an MCP client, a git push or an interview) | every Expert and admin, not its author. A proposal that changes nothing but documents of one department goes to the **key users of that department** instead. If the author is its only key user, or it has none, the Experts and admins get it |
 | Somebody else has to decide on an open proposal now, because a commit was added or its target moved | those who decide now, once for each proposal |
 | A proposal its department could approve conflicts with its target | every Expert and admin, once for each proposal |
-| Something new came under „To do“ in the last week | the key users of the department; for documents about systems and departments without a key user the Experts and admins. **One summary on Monday**, with numbers only |
+| Something new came under „To do“ in the last week (knowledge sources left out) | the key users of the department; for documents about systems and departments without a key user the Experts and admins. **One summary on Monday**, with numbers only |
 | Somebody who may decide on the proposal marked a comment as Rückfrage („Changes requested“): an Expert, an admin or, for documents of their department, a key user | the proposal's author |
 | Someone else commented | the author |
 | The author replied | everyone who asked a Rückfrage on that proposal |
@@ -58,7 +58,8 @@ address and gets no mail.
 
 - **The weekly summary** comes on Mondays from 05:00 UTC, and only when something was added since the Monday before: a document to approve, a Rückfrage, a
   reader's report, a changed step. It names how many of each wait, on `main` and in scenarios together, and has one link. It never contains a title, a text, a report or
-  a name. Reports and changed steps send no mail of their own. The first Monday after the upgrade, after you turned mail on or after a person got their role
+  a name. Reports and changed steps send no mail of their own. **Knowledge sources never cause a mail:** an update that failed or waits for a decision stands only
+  under „To do“ in „Review“, so Experts look there. The first Monday after the upgrade, after you turned mail on or after a person got their role
   only takes note of what waits.
 
 - **An interview invitation** goes out once, shortly after the invitation, while it still waits:

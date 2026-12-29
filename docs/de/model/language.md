@@ -351,9 +351,13 @@ abgestimmt. Key-User der Abteilung setzen ihn auf der Prozessseite ohne Vorschla
 ```c4v
 process q2o "Quote-to-Order" {
   category core
-  properties { review_status "approved" }
+    properties { review_status "approved" }
 }
 ```
+
+Wer für einen Prozess verantwortlich ist, sagt `business_owner`, eine Rolle oder Funktion, nie eine Person:
+`properties { business_owner "Leitung Vertrieb" }`. Auf der Prozessseite schlagen Key-User sie vor
+([Den eigenen Bereich pflegen](../use/keep-your-department-current.md#angeben-wer-für-einen-prozess-verantwortlich-ist)).
 
 ## Dokumente
 
@@ -391,7 +395,8 @@ document erp_errors "ERP: bekannte Fehlermeldungen" {
 - **`kind`** ist `work_instruction` oder `test_case` in einer Abteilung, `system_guide` im Katalog.
 - **`file`** ist relativ zur `.c4v`-Datei, im Ordner der Abteilung oder in `catalog/`. An seiner Stelle steht **`url`**, wenn der Text
   woanders bleibt.
-- **Ohne `describes`** gehört das Dokument zur ganzen Abteilung. Die Zeile darf mehrmals stehen.
+- **Ohne `describes`** gehört das Dokument zur ganzen Abteilung. Die Zeile darf mehrmals stehen. Eine Anleitung im Katalog nennt ein System oder
+  Modul, oder mit `describes interface <id>` eine Schnittstelle.
 - **Bilder und Freigaben** stehen nicht in den Dateien: C4visual bewahrt sie in seiner Datenbank auf.
 
 Die meisten schreiben Dokumente in der App, und die legt diese Zeilen für sie an

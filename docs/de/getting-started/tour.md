@@ -47,6 +47,8 @@ das Beispielunternehmen in der App lädt, bekommt Modell, Snapshot und Szenario 
   je einem Übergabehinweis.
 - Seine 32 Dokumente: Arbeitsanweisungen, zwei Testfälle und eine Anleitung zu den Fehlermeldungen des ERP. Neun haben ihren Text und
   ihre Bilder hier, etwa Bestellung anlegen; die anderen sind Links in eine Dokumentenlenkung.
+- Was andere über seine Systeme geschrieben haben, etwa das erfundene Wiki des ERP-Herstellers, auf Englisch und teils auf Deutsch, und die Liste der 300 Tabellen des ERP. Niemand
+  im Unternehmen hat sie freigegeben. In der schreibgeschützten Demo neben Ihrem eigenen Unternehmen fehlen sie.
 - Der Snapshot `snapshot/ist-2026-q3`: der Stand zum Ende von Q3 2026, bevor das Lagersystem
   Versandaufträge an das Speditionsportal übergab.
 - Das Szenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): Das kleine eigene ERP des
@@ -101,8 +103,8 @@ Melden Sie sich als `management` an.
    der Anfrage bis zur Faktura von links nach rechts, eine Zeile je Abteilung. Klicken Sie in der
    Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein Vorgänger und
    sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Das Abzeichen
-   **Reifegrad 8,6 / 10** über der Karte öffnet, wie vollständig der Wertstrom beschrieben ist und
-   was ihn Punkte kostet. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
+   **Reifegrad 8,6 / 10** über der Karte öffnet **Was hilft als Nächstes?**, höchstens drei Schritte und wer sie tut, und darunter, wie
+   vollständig der Wertstrom beschrieben ist; in den Modi **Key-User** und **Expert** auch, was ihn Punkte kostet. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
    Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und Service. Im Modus **Key-User** trägt eine
    Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse nahelegen, die aber niemand eingetragen
    hat ([Die Prozesslandkarte lesen](../use/process-map.md)).
@@ -110,7 +112,7 @@ Melden Sie sich als `management` an.
    Daten jedes Schritts, darunter der **Systemweg**. Der Prozess läuft durch sechs Abteilungen, vom
    Vertriebsinnendienst bis zum Versand. Der Schritt vom Auftrag im ERP zum Montageauftrag im eigenen
    ERP des Montagewerks (ERP Montagewerk) ist ein **Medienbruch**: Der Auftrag wird von Hand neu
-   eingetippt. Die Anzeige **Status: Abgestimmt** im Kopf sagt, dass der Prozess abgestimmt ist; in
+      eingetippt. **Fachlich verantwortlich:** unter dem Namen sagt, wer für den Prozess verantwortlich ist, hier die Vertriebsleitung. Die Anzeige **Status: Abgestimmt** im Kopf sagt, dass der Prozess abgestimmt ist; in
    einer Prüfrunde halten alle Anmerkungen unter **Kommentare** neben dem Ablauf fest. Ein Schritt
    kann auch in einem eigenen Prozess beschrieben sein: Öffnen Sie Wareneingang buchen und einlagern
    und klicken Sie auf Ware prüfen lassen; **Verknüpfter Prozess** führt zur Prüfung, die das
@@ -120,7 +122,8 @@ Melden Sie sich als `management` an.
    aufklappen**, dann den Reiter **Anleitungen**: Zu dem Schritt gibt es eine Anweisung und einen Testfall. Klicken Sie auf Bestellung
    anlegen: Der Text öffnet sich neben dem Ablauf, darüber steht, wer ihn übernommen hat. *Finden Sie ein
    Wort in den Texten*: Gehen Sie zurück zu **Anleitungen** und geben Sie oben in das Feld EK-2140 ein, eine Fehlernummer des ERP; unter den Namen
-   erscheinen die Textstellen. *Drucken*: Öffnen Sie Bestellung anlegen und wählen Sie **Drucken**. Der QR-Code auf dem Blatt öffnet die
+   erscheinen die Textstellen. Darunter nennt **Wissen zu Systemen** das ERP. Klicken Sie darauf: **Wissen** zeigt auf seiner Seite zuerst die eigene
+   Anleitung des Unternehmens und dann die Seite des Herstellers, mit **Nicht freigegeben** ([Wissen über Ihre Systeme](../model/knowledge-sources.md#wo-alle-das-finden)). *Drucken*: Öffnen Sie Bestellung anlegen und wählen Sie **Drucken**. Der QR-Code auf dem Blatt öffnet die
    Fassung, die an dem Tag gilt ([Eine Anleitung lesen und drucken](../use/read-the-architecture.md#eine-anleitung-lesen-und-drucken)). In der
    schreibgeschützten Demo heißt die Schaltfläche **Anleitungen aufklappen**, und das Blatt hat keinen QR-Code.
 6. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
@@ -136,7 +139,8 @@ Melden Sie sich als `management` an.
 8. **Fähigkeiten**: Qualitätsprüfung und Instandhaltung haben kein System, jede eine **Lücke (kein
    System)**.
 9. **Diagnosen** listet jeden Befund von `main`, mit **Fehler**, **Warnungen** und **Hinweise** als
-   Filter.
+   Filter. Klicken Sie im Modus **Key-User** oder **Expert** auf den Namen eines Befunds: Dort steht, was er heißt, warum er wichtig ist und wie Sie
+   ihn beheben. <kbd>Strg K</kbd> findet einen Befund über seinen Code, etwa C4V-PR-003.
 
 ## Heute, der Plan und ein Snapshot
 
@@ -250,7 +254,7 @@ hier sind die Schritte am Beispielunternehmen.
    die **Änderungen am Modell** und schreibt einen Commit nach `main`, **Als Vorschlag speichern**
    schickt sie stattdessen in die Prüfung.
 6. *Ein Interview-Vorschlag*: Öffnen Sie #3, Herkunft **Interview**, mit dem Chip **aus dem
-   Interview**. Der Bereich **Aus dem Interview** zeigt die **Gespeicherte Änderungen**, die **Offene
+   Interview**. Der Bereich **Aus dem Interview** zeigt **Gespeicherte Änderungen**, **Offene
    Punkte** (ab welcher Bewertung ein Lieferant zum Gespräch eingeladen wird) und das
    **Interview-Transkript (nur lesen)**: Markus Beckers zwei Antworten, die Frage des Assistenten und
    seine Zusammenfassung. Der Prozess Lieferanten bewerten kommt mit seinem erzeugten Diagramm, das
@@ -261,8 +265,8 @@ hier sind die Schritte am Beispielunternehmen.
 Bleiben Sie als `expert` angemeldet, im Modus **Expert**. [Szenarien: Ist und
 Soll](../use/scenarios.md) erklärt jeden Schritt vollständig.
 
-1. *Ein Snapshot*: Auf `main` die Standliste öffnen, **Snapshot anlegen**, einen **Name** wie Nach
-   dem Rundgang und eine **Notiz (optional)** eingeben. Der Dialog erinnert daran, dass ein Snapshot
+1. *Ein Snapshot*: Auf `main` die Standliste öffnen, **Snapshot anlegen**, unter **Name** etwa Nach
+   dem Rundgang und unter **Notiz (optional)** eine Notiz eingeben. Der Dialog erinnert daran, dass ein Snapshot
    sich weder ändern noch löschen lässt; **Anlegen** öffnet ihn. Von da an steht er unter
    **Snapshots**.
 2. *Aus main aktualisieren*: Öffnen Sie `scenario/soll-2027`. `main` hat die Übernahmen aus dem

@@ -2231,8 +2231,8 @@ document erp_fehler "Bekannte Fehler im ERP" {
 ## 15. Diagnostics
 
 Every diagnostic has a stable code, severity, params and source range. Messages are localized in
-`packages/i18n` (`diagnostics.<code>`). The audience mode filters what is shown: KeyUsers see their
-department's items, Management sees aggregated counts, Experts see everything.
+`packages/i18n` (`diagnostics.<code>`). The audience mode decides how findings are shown: Key user mode opens
+on the own department, Expert mode adds the code and the source, Management mode shows the messages alone.
 
 The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-PR-010 and C4V-SRC-006 holds at most 64
 keys: a cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its

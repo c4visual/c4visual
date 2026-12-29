@@ -30,7 +30,7 @@ Fachbereichs, für Key-User die ihres eigenen. Im Modus **Expert** kommt der **E
 
 Die Leiste oben enthält von links nach rechts: den Stand, den Sie gerade sehen (meist `main` ·
 **Ist-Stand**), das Suchfeld, den **Ansichtsmodus**, DE / EN, das Design und Ihre Initialen. Die
-Initialen zeigen, als wer Sie angemeldet sind, und bieten **Abmelden**.
+Initialen zeigen, als wer Sie angemeldet sind, und bieten **Abmelden**. Das Fragezeichen neben dem Titel einer Seite öffnet die Hilfe zu dieser Seite.
 
 **Menü einklappen** unten in der Navigation verkleinert sie auf ihre Symbole, **Menü ausklappen**
 zeigt die Namen wieder; <kbd>Strg B</kbd> (<kbd>⌘ B</kbd> auf dem Mac) tut dasselbe. Ihr Browser
@@ -79,7 +79,8 @@ Zeiger auf einer Linie steht oder die Linie ausgewählt ist. So bleibt ein groß
 
 ::: info Der Ansichtsmodus ist keine Berechtigung
 Was Sie sehen und ändern dürfen, entscheidet Ihre Rolle auf dem Server, in jedem Modus gleich. Der
-Wechsel zu **Expert** zeigt mehr Detail, nicht mehr Rechte.
+Wechsel zu **Expert** zeigt mehr Detail, nicht mehr Rechte. Der Modus **Management** lässt die Knöpfe zum Ändern der Architektur weg,
+gleich welche Rolle Sie haben; wechseln Sie zu **Key-User** oder **Expert**, um Ihre zu sehen.
 :::
 
 ## Mit der Unternehmenslandschaft beginnen
@@ -117,7 +118,7 @@ eine gefilterte Landschaft in jedem Modus.
 
 ### Filtern und einfärben
 
-**Filter** über dem Diagramm grenzen es ein nach **Standort**, **Abteilung**, **Kategorie**,
+**Filter** über dem Diagramm grenzen es ein nach **Werk**, **Abteilung**, **Kategorie**,
 **Tag**, **Herkunft** (**Nur Katalog** oder **Nur lokal (Schatten-IT)**) und, wo die IT sie
 erfasst hat, **Lebenszyklus** und **Kritikalität**. Wählen Sie unter Lebenszyklus **Auslaufend**,
 um zu sehen, welche Systeme auf dem Weg hinaus sind. Der Knopf zählt die aktiven Filter, die Chips
@@ -171,7 +172,8 @@ Farben.
 System?**, was noch daran hängt; [Sehen, was an einem System
 hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Dazwischen steht unter **Wissen** alles, was es über das System zu lesen gibt: die Systemanleitungen, unter
 **Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen, und die Wissensquellen, die
-andere geschrieben haben und die niemand im Unternehmen freigegeben hat. Wählen Sie in einem Prozess einen Schritt und öffnen Sie **Anleitungen**: Der Link **Wissen zu …**
+andere geschrieben haben und die niemand im Unternehmen freigegeben hat. Das Feld oben durchsucht alles davon auf einmal ([Darin suchen](../model/knowledge-sources.md#darin-suchen)). Gibt es zu
+einem System nichts, sehen Leser **Wissen** nicht. Wählen Sie in einem Prozess einen Schritt und öffnen Sie **Anleitungen**: Der Link **Wissen zu …**
 darunter führt hierher.
 
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
@@ -199,7 +201,7 @@ Der Pfad über dem Titel (*Landschaft › ERP › Module*) führt Schritt für S
 
 ### Die Befunde lesen
 
-Unter der Landschaft zeigt **Befunde** als Karten, was Aufmerksamkeit verdient: einen Medienbruch
+Unter der Landschaft zeigt **Auffälligkeiten** als Karten, was Aufmerksamkeit verdient: einen Medienbruch
 in einem Prozess, Stammdaten, die ein System ohne Schnittstelle bekommt, einen OT-Zugriff an Ebene 3
 vorbei, eine Fähigkeitslücke. Jede Karte öffnet die Ansicht, die ihn zeigt. **Alle Diagnosen**
 listet jeden Befund, auch die Schatten-IT und die manuellen Schnittstellen, die die Zahlen auf einen
@@ -224,6 +226,9 @@ der Wertströme des Unternehmens auf ([Die Prozesslandkarte lesen](process-map.m
    die Daten, die der Schritt **liest** und **schreibt**, und **über** welche Schnittstelle.
 3. Der **Systemweg** darunter zeigt, welche Systeme und Schnittstellen der Prozess nacheinander
    berührt. Ein Klick auf ein System hebt seine Schritte im Ablauf hervor.
+
+Unter dem Namen des Prozesses sagt **Fachlich verantwortlich:**, wer für ihn zuständig ist, eine Rolle oder Funktion wie *Leitung Einkauf*
+([Angeben, wer für einen Prozess verantwortlich ist](keep-your-department-current.md#angeben-wer-für-einen-prozess-verantwortlich-ist)).
 
 **Präsentieren** neben **Systemnamen anzeigen** zeigt nur den Ablauf, bildschirmfüllend und ganz,
 für einen Workshop: Seitenkopf, Schritt-Details und Systemweg sind ausgeblendet. Die kleine Leiste
@@ -464,12 +469,12 @@ führendes System; keines oder mehrere sind ein Befund.
 
 ### Ein Objekt öffnen
 
-*Klicken Sie auf den Namen eines Objekts*, oder wählen Sie **Objekt** unter **Ansehen**, um seine
+*Klicken Sie auf den Namen eines Objekts*, oder wählen Sie **Objekt** unter **Darstellung**, um seine
 Stammdatenkarte zu öffnen: **Wer führt was, wohin fließt es** zeichnet den Datenfluss, und
 **Befunde** daneben nennt die Befunde des Objekts. **Matrix** führt zurück.
 
 Unter der Karte listet **Felder** die Felder jeder Attributgruppe: **Feld**, **Typ**,
-**Schlüssel**, **Verweist auf** (das Objekt, auf das ein Feld zeigt), **Werte** (die Codeliste, ein
+**Schlüssel**, **Verweis auf** (das Objekt, auf das ein Feld zeigt), **Werte** (die Codeliste, ein
 Code und seine Bezeichnung je Zeile) und **Bedeutung**. Eine Gruppe ohne Felder zeigt stattdessen
 ihre Attribute; Experten wandeln sie mit **Attribute in Felder umwandeln** in Felder um.
 
@@ -481,7 +486,7 @@ das Feld halten, das führende System zuerst. Im Modus **Expert** nennt es Tabel
 
 In den Modi **Key-User** und **Expert** stehen unter der Überschrift die Reiter **Datenhoheit**,
 **Bewegungsdaten** und **Datenmodell**. **Bewegungsdaten** listet die Belege (Aufträge, Rechnungen,
-Bestände …) mit ihrer **Herkunft** (dem System, das sie erzeugt), **Körnung** (was ein Datensatz
+Bestände …) mit ihrem **Ursprung** (dem System, das sie erzeugt), **Körnung** (was ein Datensatz
 ist, etwa eine Zeile je Rechnungsposition), **Kopf** (dem Beleg, zu dem eine Zeile gehört), der
 Zahl der **Felder**, den daraus berechneten **Kennzahlen** und **Stichtag** (Bestand zum
 Periodenende, nie über die Zeit summiert). Ein Name öffnet die Seite des Belegs mit seinen Befunden
@@ -512,7 +517,7 @@ Weitere Einfärbungen:
 - **Anteil Schatten-IT**: welche Fähigkeiten **ohne Schatten-IT**, mit **teilweise Schatten-IT**
   oder mit **nur Schatten-IT** laufen.
 - Eine Eigenschaft, die die IT erfasst hat, etwa **Kritikalität** oder **Lebenszyklus**. Eine
-  Fähigkeit ohne Wert zeigt **nicht gesetzt**. Eine Eigenschaft der Systeme färbt eine Fähigkeit
+  Fähigkeit ohne Wert zeigt **nicht angegeben**. Eine Eigenschaft der Systeme färbt eine Fähigkeit
   nach ihren unterstützenden Systemen: deren Wert, wenn alle ihn teilen, **gemischt**, wenn sie sich
   unterscheiden. Die Kacheln nehmen dieselben Farben wie die Karten der Landschaft an und das
   Farbprofil, das neben **Einfärben nach** gewählt ist.
@@ -552,12 +557,12 @@ Snapshots anlegen und vergleichen, steht in [Szenarien: Ist und Soll](scenarios.
 Schnittstellen, Stammdaten ohne oder mit mehreren führenden Systemen, Maschinen, die Systeme an der
 Betriebsebene vorbei erreichen.
 
-- Jede Zeile nennt die **Schwere**, den **Befund** und das **Element**. Einen **Fehler** muss die
+- Jede Zeile nennt die **Schwere**, den **Befund** (im Modus **Management** die **Meldung**) und das **Element**. Einen **Fehler** muss die
   IT beheben, eine **Warnung** verdient einen Blick, ein **Hinweis** dient Ihrer Information.
 - In den Modi **Key-User** und **Expert** steht über jeder Meldung ihr Name. Ein Klick darauf erklärt den
   Befund: **Was das heißt**, **Warum es wichtig ist** und **So beheben Sie es**. Dort zeigen Sie auch nur die
   Befunde dieser Art, und **In der Hilfe öffnen** führt zum Eintrag in [Diagnosen](../reference/diagnostics.md).
-  <kbd>Esc</kbd> schließt die Erklärung. Überall sonst, wo Befunde stehen, öffnet der Name sie genauso.
+  <kbd>Esc</kbd> schließt die Erklärung. Auf den Seiten von Elementen und Prozessen, in **Mein Bereich**, im Editor und in einem Vergleich öffnet der Name sie genauso.
 - **Alle**, **Fehler**, **Warnungen** und **Hinweise** filtern nach Schwere; unter **Abteilung**
   wählen Sie eine Abteilung statt **Alle Abteilungen**. Im Modus **Key-User** öffnet die Liste mit
   Ihrer eigenen Abteilung.
@@ -572,18 +577,20 @@ Dieselben Befunde stehen auch an den Elementen selbst: als Marken in den Diagram
 ## Mit Strg+K überallhin springen
 
 Drücken Sie <kbd>Strg K</kbd> (<kbd>⌘ K</kbd> auf dem Mac) oder klicken Sie ins Suchfeld, um die
-**Befehlspalette** zu öffnen. Tippen Sie ein paar Buchstaben, wählen Sie mit den Pfeiltasten und
-drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
+**Befehlspalette** zu öffnen. Tippen Sie ein paar Buchstaben, oder fügen Sie einen Code oder eine Meldungsnummer ein:
+Der erste Treffer ist markiert. Mit den Pfeiltasten wählen Sie einen anderen. Drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 
 | Gruppe | Enthält |
 |---|---|
-| **Elemente** | Systeme, Module, Prozesse, Stammdaten und Attributgruppen, Fähigkeiten, Abteilungen, Werke, Gesellschaften, Rollen, externe Akteure, Schnittstellen, Bewegungsdaten, OT-Zonen und Anlagen, Kennzahlen, Berichte, Felder und Dokumente. Im Modus **Expert** auch Container, Komponenten und die Datenbanktabellen und -spalten. |
+| **Elemente** | Systeme, Module, Prozesse, Stammdaten und Attributgruppen, Fähigkeiten, Abteilungen, Werke, Gesellschaften, Rollen, externe Akteure, Schnittstellen, Bewegungsdaten, OT-Zonen und Anlagen, Kennzahlen, Berichte, Felder, Wertströme mit ihren Abschnitten und Dokumente. Im Modus **Expert** auch Container, Komponenten und die Datenbanktabellen und -spalten. |
 | **Ansichten** | Jede Seite der Navigation, mit einer kurzen Erklärung. **Medienbrüche** und **Schatten-IT** öffnen die Diagnosen, auf sie gefiltert. |
 | **Ansichtsmodus**, **Design**, **Sprache** | Umschalten, ohne zur Maus zu greifen |
 | **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
-| **Konto** | Ihre API-Tokens; Admins finden hier auch die Seiten der **Administration** |
+| **Konto** | Ihre API-Tokens |
+| **Administration** | Für Admins: viele Seiten der Administration, etwa **Personen** und **Protokoll** |
+| **Aktionen** | **Dateien hochladen** und **Aus Tabelle übernehmen**, wo Sie sie nutzen dürfen |
 | **Befunde** | Jede Art von Befund, nach ihrem Code (`MD-003`) oder einem Wort ihres Namens, mit der Zahl in dieser Version. Öffnet die Liste mit der Erklärung |
-| **In Anleitungen** | Zuletzt: Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |
+| **In Anleitungen** | Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |
 | **Wissen zu Systemen** | Darunter, wenn ein System [Wissensquellen](../model/knowledge-sources.md#darin-suchen) hat: zuerst die Systeme, dann Tabellen im Modus **Expert** und Seiten aus Handbüchern und Wikis |
 
 Jedes Element sagt, was es ist, und wo es hilft seine Abteilung oder seine Endpunkte, etwa
@@ -591,8 +598,8 @@ Jedes Element sagt, was es ist, und wo es hilft seine Abteilung oder seine Endpu
 Kennzahl oder ein Bericht seine Seite unter **Kennzahlen**, jedes andere Element seine Seite in
 **Architektur**.
 
-Die Palette durchsucht den Stand, den Sie sehen, nach Name oder Kennung, die besten Treffer zuerst.
-Jedes Wort, das Sie tippen, muss vorkommen, in beliebiger Reihenfolge; Groß- und Kleinschreibung
+Die Palette durchsucht den Stand, den Sie sehen. Elemente findet sie nach Name oder Kennung, die besten Treffer zuerst.
+Jedes Wort, das Sie tippen, muss darin vorkommen, in beliebiger Reihenfolge; Groß- und Kleinschreibung
 zählen nicht, Umlaute schon (*geschaftskritisch* findet *geschäftskritisch* nicht). Eine Kennzahl,
 ein Bericht, ein Stammdaten-Objekt oder ein Feld wird auch über seine anderen Namen gefunden:
 *Net sales* findet *Nettoumsatz*. Eine Datenbanktabelle wird über ihren physischen Namen
@@ -600,7 +607,7 @@ ein Bericht, ein Stammdaten-Objekt oder ein Feld wird auch über seine anderen N
 
 ::: tip Die Systeme eines Herstellers finden
 Tippen Sie den Namen eines Herstellers, etwa *SAP*. Elemente, die nur über Beschreibung,
-Hersteller, Kategorie, Tags oder Eigenschaftswerte passen, stehen zuletzt unter **Weitere
+Hersteller, Kategorie, Tags oder Eigenschaftswerte passen, stehen unter den Seiten bei **Weitere
 Elemente**, sodass <kbd>Enter</kbd> weiterhin die Seite öffnet, deren Namen Sie getippt haben.
 :::
 

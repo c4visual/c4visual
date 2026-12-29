@@ -148,7 +148,8 @@ lokale Konten ausgeschaltet sind.
   nennt ([Reverse Proxy](install.md#reverse-proxy)). Ohne diese Einstellung kommt
   jeder Browser mit der Adresse des Proxys an, und die Grenze zählt für die ganze Installation:
   Zehn Fehlversuche irgendeiner Person sperren die lokale Anmeldung aller für bis zu zehn Minuten.
-  Setzen Sie `C4V_TRUST_PROXY`.
+    Setzen Sie `C4V_TRUST_PROXY`, und nennen Sie nur Ihren Proxy: Ein weiter Bereich, der das Netz des
+  [Wissens-Containers](knowledge-container.md#eigene-compose-datei-oder-eigene-netze) einschließt, ließe diesen Container Client-Adressen erfinden.
 - **Im Protokoll:** jede Anmeldung (wer, mit dem Passwort des lokalen Administrators oder per
   Single Sign-on) und die fehlgeschlagenen Versuche beim lokalen Administrator, als ein Eintrag je
   Minute mit ihrer Anzahl ([Was es aufzeichnet](running.md#was-es-festhält)). Die
@@ -163,10 +164,10 @@ an, und die Zuordnungen in der App beziehen sich über den Namen auf sie.
 
 | Rolle | Darf | Typische Personen |
 |---|---|---|
-| `viewer` | Jede Ansicht, jede Diagnose und jeden Vorschlag lesen, auf jedem Zweig und jedem Snapshot; Vorschläge und Prozesse kommentieren; einen Fehler ohne Namen melden | Geschäftsführung, alle, die nur lesen |
+| `viewer` | Jede Ansicht, jede Diagnose und jeden Vorschlag lesen, auf jedem Zweig und jedem Snapshot, und die Wissensquellen der Systeme; Vorschläge und Prozesse kommentieren; einen Fehler ohne Namen melden | Geschäftsführung, alle, die nur lesen |
 | `keyuser` | Alles lesen; Änderungen an den Dateien **ihrer eigenen Abteilungen** (`departments/<id>/`) vorschlagen, per Formular, Prozess-Editor, Upload oder Interview, und die Felder der Daten ihrer Abteilungen hinzufügen und beschreiben ([ADR-0041](../../adr/0041-keyuser-fields-of-department-data.md)); den Status der Prozesse ihrer Abteilungen direkt setzen und den Status der Kommentare dazu; Vorschläge freigeben, die nichts als **Dokumente ihrer Abteilungen** ändern ([ADR-0051](../../adr/0051-departments-approve-their-own-documents.md)); die Hinweise der Leser zu ihren Abteilungen lesen und erledigen | Ein oder zwei Personen je Abteilung, die deren Abläufe kennen |
-| `expert` | Das ganze Modell ändern: Editor, Uploads, Commits, Vorschläge übernehmen, Szenarien und Snapshots; Systemanleitungen freigeben; alle Hinweise der Leser lesen und erledigen | IT-Architekten, die Menschen, die den Katalog pflegen |
-| `admin` | Alles, was ein Experte darf, dazu die Administration: Rollen-Zuordnung, direkte Rollen, lokale Konten, die API-Tokens aller, das Protokoll, der KI-Assistent und seine wöchentlichen Bewertungen, E-Mail, Farbprofile, wer bei fehlenden Arbeitsanweisungen gewarnt wird, die Bilder von Dokumenten (eines endgültig löschen), wo es für Leser Hilfe gibt, der Spiegel | Zwei oder drei IT-Admins |
+| `expert` | Das ganze Modell ändern: Editor, Uploads, Commits, Vorschläge übernehmen, Szenarien und Snapshots; Systemanleitungen freigeben; [Wissensquellen](../model/knowledge-sources.md) einbringen, aktualisieren und löschen und entscheiden, ob eine KI sie lesen darf; alle Hinweise der Leser lesen und erledigen | IT-Architekten, die Menschen, die den Katalog pflegen |
+| `admin` | Alles, was ein Experte darf, dazu die Administration: Rollen-Zuordnung, direkte Rollen, lokale Konten, die API-Tokens aller, das Protokoll, der KI-Assistent und seine wöchentlichen Bewertungen, E-Mail, Farbprofile, wer bei fehlenden Arbeitsanweisungen gewarnt wird, die Bilder von Dokumenten und Wissensquellen (eines endgültig löschen), der Wissens-Container, wo es für Leser Hilfe gibt, der Spiegel | Zwei oder drei IT-Admins |
 
 Jede angemeldete Person mit einer Rolle liest das ganze Unternehmensmodell; C4visual hat keine
 Leseeinschränkung je Abteilung. Die Ansichtsmodi (Management, KeyUser, Expert) in der oberen
@@ -199,7 +200,7 @@ Wie sich die Rolle einer Person ergibt, bei jeder Anfrage:
   ab, wenn das ID-Token keine Gruppen enthält. Stehen die Gruppen im ID-Token, muss also auch
   `email_verified` dort stehen. Der IdP muss `email` aus einem
   Verzeichnisattribut ausgeben, das Personen nicht selbst ändern können: bei AD FS das
-  AD-Attribut E-Mail (die Regel oben), bei Entra ID nur für Mitgliedskonten verifizierter
+  AD-Attribut E-Mail (die Regel [unten](#ad-fs)), bei Entra ID nur für Mitgliedskonten verifizierter
   Domänen, bei Keycloak nur bestätigte Adressen. C4visual kann das nicht prüfen; können Personen
   ihre Adresse in Ihrem Verzeichnis selbst ändern, laden Sie nur bekannte Konten ein.
 

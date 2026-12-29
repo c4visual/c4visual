@@ -50,7 +50,7 @@ and how admins revoke them: [API tokens](running.md#api-tokens).
   tags. Archived proposals (`refs/archive/*`), the read-only demo (`refs/demo/*`) and any other
   ref are not advertised. That keeps
   clones tidy; it is no secrecy, since every reader may read every ref. The texts of documents are files
-  (`.md`) in the clone; their pictures and approvals lie in the database and are not.
+  (`.md`) in the clone; their pictures and approvals lie in the database and are not, nor are the knowledge sources.
 - **Protocols:** git's smart HTTP with protocol v0 and v2 (`Git-Protocol` header; v2 is git's
   default since 2.26), so any current git client works. The dumb HTTP protocol is not served.
 - **Pushes** (experts and admins): to `main` and scenarios with a token that has „Commit“, as
@@ -156,7 +156,7 @@ both a URL and a token.
 
 - **The mirror is not a PostgreSQL backup.** It holds the architecture files and the history of
   the mirrored refs only: no users, roles, sessions, API tokens, comments, proposal metadata or
-  proposal branches, no audit log and no interview data. Of the work instructions it holds the texts, not their pictures or who approved them. Back up with `git bundle` and `pg_dump`
+  proposal branches, no audit log, no interview data and no knowledge about your systems (knowledge sources, data dictionary). Of the work instructions it holds the texts, not their pictures or who approved them. Back up with `git bundle` and `pg_dump`
   as described in [Backup and restore](backup.md); the mirror does not
   replace that.
 - **The external repository exposes the map.** Anyone who can read it sees every system,

@@ -14,6 +14,7 @@ sie, und ein Szenario trägt den neuen Text bis zum Go-live.
 | *Wie ein Schritt im System geht* | Hierher, als **Arbeitsanweisung** beim Schritt |
 | *Wie man einen Schritt nach einer Änderung testet* | Hierher, als **Testfall** beim Schritt |
 | *Bekannte Fehler und Einstellungen eines Systems* | Hierher, als **Systemanleitung** beim System. Die IT pflegt sie |
+| *Was andere über ein System geschrieben haben*: das Handbuch des Herstellers, ein Wiki | Zum System, als Wissensquelle, die ein Experte anlegt ([Wissen über Ihre Systeme](../model/knowledge-sources.md)). Niemand gibt sie frei, und das steht auf jeder Seite |
 | *Ein gelenktes Dokument*: mit Dokumentnummer, Ablaufdatum, Unterschrift oder dem Nachweis, dass es gelesen wurde | In Ihre Dokumentenlenkung. Hier steht nur der Link darauf |
 
 ::: warning C4visual ist keine Dokumentenlenkung
@@ -30,7 +31,7 @@ findet sie bei einem Schritt.
 
 - *Mit den Formularen:* **Neuer Prozess**, dann **Schritte auflisten**. Fünf bis zehn Schritte reichen für den Anfang
   ([Einen neuen Prozess anlegen](keep-your-department-current.md#einen-neuen-prozess-anlegen)).
-- *Aus den Anweisungen selbst*, wo Ihr Admin das eingeschaltet hat: Bringen Sie sie zuerst ohne Prozess ein. Dann lässt
+- *Aus den Anweisungen selbst*, wo Ihr Admin das eingeschaltet hat: Bringen Sie sie zuerst ohne Prozess ein. Sobald sie auf `main` stehen, lässt
   **Prozess daraus entwerfen** auf der Seite **Anleitungen** den KI-Assistenten den Prozess entwerfen und jede Anweisung an
   ihren Schritt stellen ([Ein Interview zu Anleitungen](interview.md#ein-interview-zu-anleitungen)). Die Texte gehen an den
   KI-Anbieter: Nehmen Sie Namen und Kundendaten vorher heraus.
@@ -162,7 +163,8 @@ nur, was sich an seinem Tag ändert, und jedes kommt an seinem Tag nach `main`.
 - Arbeitet ein Werk noch im alten System und das andere schon im neuen, gelten beide Anweisungen. Machen Sie daraus zwei
   Dokumente mit dem Werk im Namen, *Bestellung anlegen (Werk Süd)*, statt eines Textes mit zwei Hälften.
 - Nach dem ersten Go-live aktualisieren Sie das zweite Szenario aus `main`.
-- Mit dem letzten Go-live nimmt ein Experte die Dokumente des alten Systems im **Editor** heraus.
+- Mit dem letzten Go-live löschen Sie die Dokumente des alten Systems: jedes öffnen, **Bearbeiten** und dann **Dokument löschen** wählen. Das kann ein
+  Key-User der Abteilung oder ein Experte.
 
 ## Nach dem Import: den alten Ordner schließen
 

@@ -42,13 +42,13 @@ wechseln Sie oben rechts (DE / EN).
   MCP-Clients und Git verwenden ein API-Token. Öffnen Sie das Kontomenü (Ihre Initialen, oben
   rechts) → „API-Tokens“ → „Token anlegen“, geben Sie ihm einen Namen, der sagt, wofür es ist
   (`Laptop git`, `Claude Code`, `CI pipeline`), eine Gültigkeit („Gültig“, 1 bis 365 Tage) und
-  nur die Bereiche, die es braucht:
+    nur die Berechtigungen, die es braucht:
 
-  | Bereich | Erlaubt dem Token |
+  | Berechtigung | Erlaubt dem Token |
   |---|---|
-  | „Lesen“ | Das Modell, die Befunde und die Vorschläge über MCP lesen; `git clone` und `git fetch` |
+  | „Lesen“ | Das Modell, die Befunde, die Vorschläge, die Dokumente und die [für eine KI freigegebenen Wissensquellen](#wissen-zu-den-systemen) über MCP lesen; `git clone` und `git fetch` |
   | „Vorschlagen“ | Vorschläge über MCP anlegen und ergänzen (`propose_change`); Zweige `proposal/*` pushen; Vorschläge über die [API](../operate/running.md#api-tokens) kommentieren und zurückziehen |
-  | „Ändern“ | Auf `main` und auf Szenarien pushen (über MCP bleiben Änderungen Vorschläge) |
+  | „Ändern“ | Auf `main` und auf Szenarien pushen; über die API auch dort speichern, Szenarien und Snapshots anlegen und Vorschläge übernehmen oder ablehnen, soweit Ihre Rolle es darf (über MCP bleiben Änderungen Vorschläge) |
 
   „Token angelegt“ zeigt das Token ein einziges Mal, mit den Zeilen zum Einfügen für Git und für
   MCP-Clients. C4visual behält nur einen Hash: Ein verlorenes Token wird widerrufen und ersetzt.
@@ -57,8 +57,8 @@ wechseln Sie oben rechts (DE / EN).
 - **Zwei Schlüssel, nicht zu verwechseln.** Ihr **C4visual-API-Token** (`c4v_…`, oben) gehört
   Ihnen: Sie legen es unter „API-Tokens“ an, und es meldet Ihre Git- und MCP-Clients bei C4visual
   an. Der **Anbieterschlüssel** (`sk-ant-…`, von Anthropic) gehört dem Admin: Er ist auf dem
-  Server gesetzt und wird nur von den eingebauten KI-Funktionen verwendet: dem Interview-Assistenten
-  und der Bewertung eines Wertstroms mit ihren Vorschlagsentwürfen
+  Server gesetzt und wird nur von den eingebauten KI-Funktionen verwendet: dem Interview-Assistenten,
+  der Bewertung eines Wertstroms mit ihren Vorschlagsentwürfen und den Entwürfen von Dokumenten und Testfällen
   ([KI-Assistent](../operate/ai-assistant.md#einrichten)). Sie brauchen ihn nie, und kein Token
   und kein Client von Ihnen sieht ihn. Die KI eines MCP-Clients verwendet keinen von beiden: Sie
   läuft bei Ihrem eigenen KI-Anbieter oder in Ihrem eigenen Abonnement
@@ -234,7 +234,7 @@ Die Zeile unter den Reitern nennt die Deklaration, in der der Cursor steht (`sys
   ungespeicherten. „Anheften“ behält die Ansicht, während Sie weitergehen.
 - **„Diagnosen“** darunter vergleicht die Arbeitskopie mit dem Commit, den Sie geladen haben:
   „Änderungen“ listet die neuen und die behobenen Befunde, „Alle“ jeden Befund. Ein `file:line`
-  öffnet die Stelle.
+  öffnet die Stelle. Der Name eines Befunds öffnet, was er heißt, warum er wichtig ist und wie Sie ihn beheben.
 
 ### Neue, umbenannte und gelöschte Dateien
 
@@ -421,7 +421,7 @@ c4visual validate . --ref scenario/erp-2027
 `--ref` prüft einen Zweig oder ein Tag, ohne ihn auszuchecken. Ein Push, den Git als nicht
 vorspulbar ablehnt (`fetch first`, `non-fast-forward`), heißt, dass jemand anders zuerst gepusht
 oder gespeichert hat: `git pull`, dann erneut pushen. Ein 401 bedeutet, dass das Token falsch,
-abgelaufen oder widerrufen ist; ein 403, dass Ihre Rolle oder die Bereiche des Tokens den Push
+abgelaufen oder widerrufen ist; ein 403, dass Ihre Rolle oder die Berechtigungen des Tokens den Push
 nicht erlauben.
 
 ### Mit der Spiegelung des Unternehmens arbeiten
@@ -608,7 +608,7 @@ Abhängigkeitsscanner. Sie ist nicht als npm-Paket veröffentlicht.
   `c4visual-cli.cdx.json` seiner Version, abgedeckt von der signierten `SHA256SUMS` des Release
   ([Das Image prüfen](../operate/install.md#das-image-prüfen) zeigt die Prüfung). Mit der
   GitHub-CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual.mjs'
-  --pattern 'c4visual-cli*'` (die übrigen Dateien des Release gehören zum Image und zur
+  --pattern 'c4visual-cli*'` (die übrigen Dateien des Release gehören zu den Images und zur
   Erweiterung).
 - **Aus der CI:** Für einen Commit von `main` zwischen zwei Releases baut jeder abgeschlossene
   CI-Lauf auf `main` des C4visual-Repositorys sie, sobald jede Prüfung bestanden ist, und behält die
@@ -1064,10 +1064,10 @@ Ein MCP-Client bringt seine eigene KI mit. Claude Code, Claude Desktop, VS Code 
 Client läuft beim KI-Anbieter und in dem Abonnement, das Sie oder Ihr Unternehmen für ihn
 eingerichtet haben, nicht mit dem Anbieterschlüssel des Servers ([Bevor Sie
 beginnen](#bevor-sie-beginnen)). Der Schalter „KI-Assistent“ und der Schlüssel des Admins betreffen
-nur die eingebauten KI-Funktionen, den Interview-Assistenten und die Bewertung eines Wertstroms mit
-ihren Vorschlagsentwürfen: Sie erlauben einen MCP-Client weder, noch halten sie ihn auf. Was der
+nur die eingebauten KI-Funktionen, den Interview-Assistenten, die Bewertung eines Wertstroms mit
+ihren Vorschlagsentwürfen und die Entwürfe von Dokumenten und Testfällen: Sie erlauben einen MCP-Client weder, noch halten sie ihn auf. Was der
 Client über MCP liest (Dateien mit den Texten von Dokumenten, Elemente, Definitionen und Felder von
-Kennzahlen, Befunde, Vorschläge, so weit Ihre Rolle reicht), wird Teil seines Gesprächs und kann an
+Kennzahlen, Befunde, Vorschläge und Seiten und Tabellen der für eine KI freigegebenen Wissensquellen, so weit Ihre Rolle reicht), wird Teil seines Gesprächs und kann an
 diesen Anbieter gehen, unter dessen Bedingungen und außerhalb der Rollen und des Protokolls von
 C4visual. Verwenden Sie einen Client und einen Anbieter, die Ihr Unternehmen für die
 Architekturlandkarte freigegeben hat ([Was mit Menschen
@@ -1184,7 +1184,7 @@ sie zu raten.
 | Werkzeug | Antwortet mit |
 |---|---|
 | `list_refs` | Den Ständen: `main`, Szenarien, Vorschläge, Snapshots; ein Snapshot mit wann, von wem und warum er angelegt wurde |
-| `search_elements` | Elementen nach Wörtern in Schlüssel, Name, anderen Namen (Aliasse: der andere Name Umsatz findet die Kennzahl Nettoumsatz), Beschreibung oder Tags; Schemas, Tabellen und Spalten auch nach ihrem physischen Namen, auch qualifiziert (`RECHNUNGSPOS.NETTO`), und eine Tabelle nach ihrem dbt-Modell; Dokumente nach ihrem Namen (die Wörter in ihren Texten findet die Suche der App); gefiltert nach Art oder Abteilung, oder nur lokale Elemente |
+| `search_elements` | Elementen nach Wörtern in Schlüssel, Name, anderen Namen (Aliasse: der andere Name Umsatz findet die Kennzahl Nettoumsatz), Beschreibung oder Tags; Schemas, Tabellen und Spalten auch nach ihrem physischen Namen, auch qualifiziert (`RECHNUNGSPOS.NETTO`), und eine Tabelle nach ihrem dbt-Modell; Dokumente nach ihrem Namen (die Wörter in ihren Texten findet `search_knowledge`); gefiltert nach Art oder Abteilung, oder nur lokale Elemente |
 | `get_element` | Einem Element: seinen Feldern, seiner Quelldatei und Zeile, seinen Teilen, Schnittstellen, Nutzern, Schritten und Befunden; bei einer Kennzahl den Berichten, die sie zeigen, bei Daten und Feldern den Kennzahlen, die sie verwenden; bei einem Prozess den Schritten, die ihn aufrufen (`calls`, Spec 1.5); bei einem Schema, einer Tabelle oder einer Spalte ihrem qualifizierten physischen Namen (wie geschrieben und wie ihr SQL-Dialekt ihn schreibt), Dialekt und System, den Spalten einer Tabelle, ihrer Rolle (Quelle, Fakt, Dimension oder andere Tabelle des Data Warehouse), was sie speichert, und ihren Ladestrecken, dem Feld, der Herkunft und den Fremdschlüsseln, die auf eine Spalte zeigen; bei einem Prozess, einem System, einem Modul, einer Schnittstelle oder einem Dokument den Dokumenten mit ihrem Stand ([unten](#die-dokumente-eines-schritts)); bei einem System oder Modul auch dem, was andere darüber geschrieben haben, und der Adresse seiner Seite ([unten](#wissen-zu-den-systemen)) |
 | `list_diagnostics` | Befunden, gefiltert nach Schweregrad, Code, Ziel, Abteilung oder Datei |
 | `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, dem verknüpften Prozess eines Schritts (`calls`, Spec 1.5) mit seiner Abteilung (die Daten eines Schritts werden nicht mit dem verknüpften Prozess abgeglichen), den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabehinweisen und seinem Status (`get_element` nennt sie bei einem Prozess ebenso); und seinen Dokumenten, auch denen jedes Schritts, mit ihrem Stand ([unten](#die-dokumente-eines-schritts)) |
@@ -1212,14 +1212,15 @@ sie zu raten.
 | `get_knowledge_page` | Einer Seite einer solchen Quelle als Zitat, bei langen Texten in Teilen, mit ihrem Platz, ihrem Original, ihren Daten und dem, was unterwegs verloren ging; ohne Angabe einer Seite dem Anfang der Quelle (nur Server) |
 | `search_tables` | Tabellen und Spalten der Datenlexika nach Name, Teil eines Namens oder Wörtern der Beschreibungen (nur Server) |
 | `get_table` | Einer Tabelle eines Datenlexikons mit ihren Spalten, der Tabelle und den Spalten des Modells, die dazu passen, den Feldern, die sie speichern, und Abweichungen bei Datentyp oder Schlüssel (nur Server) |
-| `propose_change` | Legt einen Vorschlag an oder fügt einem einen Commit hinzu (nur Server, Bereich „Vorschlagen“) |
-| `comment_on_proposal` | Fügt einem offenen Vorschlag einen Kommentar hinzu, etwa um eine Rückfrage zu beantworten (nur Server, Bereich „Vorschlagen“) |
+| `propose_change` | Legt einen Vorschlag an oder fügt einem einen Commit hinzu (nur Server, Berechtigung „Vorschlagen“) |
+| `comment_on_proposal` | Fügt einem offenen Vorschlag einen Kommentar hinzu, etwa um eine Rückfrage zu beantworten (nur Server, Berechtigung „Vorschlagen“) |
 
 ### Die Dokumente eines Schritts
 
 *Wie buche ich eine Lieferung mit Mindermenge?* Ein MCP-Client findet die Anleitung des Schritts und sagt, wie weit man sich auf sie verlassen kann:
 
-1. `search_elements` findet den Prozess, `get_process_journey` nennt seine Dokumente und die jedes Schritts.
+1. `search_knowledge` findet ein Dokument über die Wörter in seinem Text (nur Server). Über den Prozess: `search_elements` findet den Prozess, `get_process_journey`
+   nennt seine Dokumente und die jedes Schritts.
 2. `get_document` liefert den Text eines Dokuments. Die Anleitungen zum System, auf dem ein Schritt läuft, nennt `get_element` mit diesem
    System oder Modul; die eines Schritts, den ein anderer Prozess beschreibt (`calls`), `get_process_journey` mit diesem Prozess.
 
@@ -1252,7 +1253,7 @@ eines Systems ([Wissen über Ihre Systeme](knowledge-sources.md)). Ein MCP-Clien
 hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen und dass sie für ihn nicht freigegeben ist, sonst nichts.
 
 - Mit `search_knowledge` beginnt eine Frage, etwa *Wie storniere ich einen Wareneingang?*, oder eine Fehlermeldung. Zuerst kommen Ihre eigenen Dokumente der gelesenen Version, dann Tabellen, dann Seiten von außen.
-  Der Client schickt mehrere kurze Suchen, auf Deutsch und in der Sprache der Quelle, am besten mit dem System. Mit der [Suche nach Sinn](../operate/knowledge-container.md#suche-nach-sinn) findet eine deutsche Frage auch eine englische Seite; was nur entfernt verwandt ist, trägt das Kennzeichen `weak`. Zu jedem Treffer gehört seine Adresse in C4visual, die an der Textstelle öffnet.
+  Der Client schickt mehrere kurze Suchen, auf Deutsch und in der Sprache der Quelle, am besten mit dem System. Mit der [Suche nach Sinn](../operate/knowledge-container.md#suche-nach-sinn) findet eine deutsche Frage auch eine englische Seite; Ihre eigenen Dokumente werden nur auf `main` nach Sinn durchsucht. Was nur entfernt verwandt ist, trägt das Kennzeichen `weak`. Zu jedem Treffer gehört seine Adresse in C4visual, die an der Textstelle öffnet.
 - `list_knowledge_sources` oder `get_element` nennen die Quellen eines Systems. Eine Quelle zählt dort, wo die gelesene Version ihr System enthält; das Handbuch eines neuen ERP findet sich also in dem Szenario, das es einführt.
   Die Texte und Listen selbst sind immer die von heute, auch wenn ein Snapshot gelesen wird.
 - `get_knowledge_page` beginnt oben in einer Quelle und geht über die Titel nach unten.
@@ -1360,7 +1361,7 @@ trotzdem mit ihrer Definition, ohne Additivität und Ursprung.
 - **In Worten antworten:** `comment_on_proposal` fügt dem Prüfgespräch eines offenen Vorschlags
   einen Kommentar hinzu, wahlweise an einem Element verankert, das der Vorschlag ändert. Es ändert
   keine Dateien. Wie in der App darf jeder, der einen Vorschlag liest, ihn kommentieren (ein Token
-  braucht den Bereich „Vorschlagen“), und Ihr Kommentar zu Ihrem eigenen Vorschlag beantwortet
+    braucht die Berechtigung „Vorschlagen“), und Ihr Kommentar zu Ihrem eigenen Vorschlag beantwortet
   seine Rückfrage: Der Vorschlag zeigt sie nicht mehr als offen. Geschlossene Vorschläge nehmen
   keine Kommentare an.
 
@@ -1374,10 +1375,10 @@ der Antwort (siehe **Sprache** oben); der Code bleibt in jeder Sprache derselbe:
 
 | Code | Bedeutung |
 |---|---|
-| `forbidden` | Ihre Rolle, Ihr Abteilungsbereich oder die Bereiche des Tokens erlauben es nicht |
+| `forbidden` | Ihre Rolle, Ihr Abteilungsbereich oder die Berechtigungen des Tokens erlauben es nicht |
 | `unknown_ref` | Diesen Stand gibt es nicht (siehe `list_refs`) |
-| `not_found` | Kein Element, keine Datei und kein Vorschlag dieses Namens; `candidates` listet ähnliche |
-| `ambiguous_key`, `wrong_kind` | Die ID passt zu mehreren Elementen, oder zu einem Element einer anderen Art |
+| `not_found` | Kein Element, keine Datei, kein Vorschlag, keine Wissensquelle, Seite oder Tabelle mit diesem Namen oder dieser ID; `candidates` listet ähnliche, wo es welche gibt |
+| `ambiguous_key`, `wrong_kind` | Die ID passt zu mehreren Elementen, oder zu einem Element oder einer Wissensquelle einer anderen Art |
 | `compile_errors` | Die Änderung bringt neue Fehler, aufgeführt in `diagnostics`; nichts wurde vorgeschlagen |
 | `ref_changed` | Der Stand oder der Vorschlag hat sich bewegt, oder eine Datei hat sich seit `base` geändert: erneut lesen |
 | `base_required` | Ersetzen oder Löschen einer ganzen Datei ohne `base` |
@@ -1385,10 +1386,10 @@ der Antwort (siehe **Sprache** oben); der Code bleibt in jeder Sprache derselbe:
 | `no_changes`, `proposal_closed` | Die Änderung ändert nichts; der Vorschlag ist übernommen, abgelehnt oder zurückgezogen |
 | `invalid_path`, `too_large` | Ein Pfad außerhalb der Dateien des Arbeitsbereichs, oder Texte über den Grenzen |
 | `invalid_content` | Der Text einer Datei ist kein gültiges Unicode (ein einzelnes Surrogat); nichts wurde vorgeschlagen |
-| `invalid_cursor` | Ein `cursor`, den das Werkzeug nicht ausgegeben hat: Beginnen Sie die Auflistung von vorn |
+| `invalid_cursor` | Ein `cursor`, den das Werkzeug nicht ausgegeben hat, oder der Text hat sich seither geändert: Beginnen Sie ohne ihn von vorn |
 | `unrelated_histories` | `compare_refs` ab dem Abzweigpunkt, aber die beiden Stände haben keinen gemeinsamen Verlauf: Vergleichen Sie sie mit `mode` `direct` |
 | `knowledge_not_for_ai` | Das Unternehmen gibt diese Wissensquelle nicht für KI-Clients frei; in der App kann ein Mensch sie lesen |
-| `busy` | Zu viele Suchen auf einmal, oder eine dauert zu lange; derselbe Aufruf geht einen Moment später |
+| `busy` | Zu viele Suchen auf einmal, oder eine dauert zu lange: einen Moment später noch einmal versuchen, mit weniger oder selteneren Wörtern |
 | `internal_error` | Der Server ist gescheitert; Ihr Admin findet `mcp tool failed` in seinem Protokoll |
 
 Bevor ein Werkzeug läuft: Ein 401 bedeutet, dass das Token fehlt, falsch, abgelaufen oder

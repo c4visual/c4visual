@@ -44,6 +44,8 @@ app gives the model, the snapshot and the scenario without them.
   core process on a stage, the hand-offs between the departments and one hand-off hint in each.
 - Its 32 documents: work instructions, two test cases and a guide to the ERP's error messages. Nine have their text and pictures here,
   such as Bestellung anlegen (creating a purchase order); the others are links into a document control system.
+- What others wrote about its systems, such as the invented wiki of the ERP's vendor, in English and partly in German, and the list of the ERP's 300 tables. Nobody
+  in the company has approved them. The read-only demo beside your own company has none.
 - The snapshot `snapshot/ist-2026-q3`: the state at the end of Q3 2026, before the warehouse system
   handed shipping orders to the carrier portal.
 - The scenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): the assembly plant's own small
@@ -100,7 +102,8 @@ Sign in as `management`.
    Anfrage to Faktura from left to right, one row per department. In the row Angebotswesen und
    Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
    marked, and the details below the map name them. The badge **Maturity 8.6 / 10** above the map
-   opens how completely the value stream is described and what costs it points. Switch **Value
+   opens **What helps next?**, at most three steps with who does each, and below it how completely the value stream is described; in **Key user** and **Expert**
+   mode also what costs it points. Switch **Value
    stream** in the map's corner to the Aftermarket-Auftrag, the business with spare parts and
    service. In **Key user** mode a card carries **1 hint**: a hand-off the data flows suggest but
    nobody has written down ([Read the process map](../use/process-map.md)).
@@ -108,7 +111,7 @@ Sign in as `management`.
    each step, below it the **System path**. The process runs through six departments, from the
    Vertriebsinnendienst to Versand. The step from the order in the ERP to the assembly order in the
    assembly plant's own ERP (ERP Montagewerk) is a **Manual handover**: the order is typed in again
-   by hand. The chip **Status: Approved** in the header says that the process has been agreed;
+      by hand. **Responsible:** below the name says who answers for the process, here the Vertriebsleitung. The chip **Status: Approved** in the header says that the process has been agreed;
    in a review session, everyone notes remarks under **Comments** beside the flow. A step can also be
    described in a process of its own: open Wareneingang buchen und einlagern and click Ware prüfen
    lassen; **Linked process** leads to the inspection that Quality describes.
@@ -116,7 +119,8 @@ Sign in as `management`.
    Procure-to-Pay, the purchasing process, and click the step Bestellung anlegen. Choose **Expand comments and instructions**, then
    the tab **Instructions**: the step has an instruction and a test case. Click Bestellung anlegen: the text opens beside the flow,
    and above it stands who took it over. *Find a word inside the texts*: back on
-   **Instructions**, type EK-2140, an error number of the ERP, into the field on top; the passages show under the names. *Print*:
+   **Instructions**, type EK-2140, an error number of the ERP, into the field on top; the passages show under the names. Below them, **Knowledge about systems** names the ERP. Click it: **Knowledge** on its page shows the
+   company's own guide first and then the vendor's page, marked **Not approved** ([Knowledge about your systems](../model/knowledge-sources.md#where-everybody-finds-this)). *Print*:
    open Bestellung anlegen and choose **Print**. The QR code on the sheet opens the version that is valid that day
    ([Read and print an instruction](../use/read-the-architecture.md#read-and-print-an-instruction)). In the read-only demo the button is
    called **Expand instructions**, and the sheet has no QR code.
@@ -131,7 +135,8 @@ Sign in as `management`.
    **Reports** lists the three reports; Einkauf's Lieferantenbericht is **local**, built in Excel.
 8. **Capabilities**: quality inspection and maintenance have no system, each a **Gap (no system)**.
 9. **Diagnostics** lists every finding of `main`, with **Errors**, **Warnings** and **Info** as
-   filters.
+   filters. In **Key user** or **Expert** mode click the name of a finding: it says what it means, why it matters and how to fix it.
+   <kbd>Ctrl K</kbd> finds a finding by its code, such as C4V-PR-003.
 
 ## Today, the plan and a snapshot
 

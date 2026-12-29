@@ -44,7 +44,10 @@ place this import before department input and proposal review.
   exist, or be named on the systems sheet of the same file. In the DSL a department is
   `department finanzen "Finanzen" {}` in `departments/finanzen/finanzen.c4v`, and a site is
   `site werk_a "Werk A" { city "…" }` inside the `company … { }` block of
-  `catalog/organization.c4v`.
+    `catalog/organization.c4v`.
+- **Not for looking things up.** This import brings in what the model describes. The list of all tables and columns of a system
+  ([data dictionary](#all-tables-and-columns-of-a-system)), a vendor's manuals and wikis are [knowledge sources](knowledge-sources.md);
+  work instructions in Word have [their own way in](../use/keep-your-department-current.md#bring-in-word-files).
 
 ### Starting an empty install
 
@@ -580,17 +583,19 @@ reads without renaming a column (capitals do not matter):
 #### All tables and columns of a system
 
 The sheet above maps the few tables the model describes. So that every field can be looked up, an Expert brings the whole
-list in as a [knowledge source](knowledge-sources.md#the-list-of-tables-and-columns) of the system: on its page „Wissensquelle anlegen“ with the kind
+list in as a [knowledge source](knowledge-sources.md#the-list-of-tables-and-columns) of the system: on its page „Add a knowledge source“ („Wissensquelle anlegen“) with the kind
 „Data dictionary“, then „Bring in a list“. It needs the [knowledge container](../operate/knowledge-container.md).
 
 - **The file:** `.csv`, also packed as `.csv.gz`, or `.xlsx` and `.xls` with at most 200,000 columns, `.ods` with at most 50,000. The headers are those of the sheet above;
   only the table and the column are needed. Database, schema, data type, key and description are kept too, everything else is ignored and named.
+  At most 100 MB per file and 1,000,000 columns per list, unless [the admin changed it](../operate/customization.md#knowledge-sources).
 - **Every row counts,** also without a key and without „Maps“.
 - **The queries below without their last filter:** leave out the line `AND … TABLE_NAME IN (…)`, and all tables of the schema come out. For several schemas or databases, put the results into one file.
 - **The list need not be complete.** The tables of the modules in use and all your own ones are enough. The number of rows may help you to choose them; it is never brought in.
-- **A new list replaces the old one** as a whole, after a preview of what is new, changed and gone.
-- **The model is compared with the list** by the names of database, schema, table and column, as the dialect of the schema reads them. What differs is the data
-  type or the key; both values are given. Two names that the database's own manual calls the same type, such as `int` and `integer`, are no difference, another
+- **A new list replaces the old one** as a whole, after a preview of what is new, changed and gone. Only you see the preview. Choose „Use the new state“
+  („Neuen Stand verwenden“) within 24 hours, otherwise the new list is deleted.
+- **The model is compared with the list** by the names of database, schema, table and column, as the dialect of the schema reads them. Named are a data type or key that differs, with
+  both values, and tables and columns that are not in the list or fit several of it. Two names that the database's own manual calls the same type, such as `int` and `integer`, are no difference, another
   length is one. A table that is not in the list need not be missing in the database.
 - **Reading it:** in Expert mode the name of the source on the system's page leads to its tables. Search for a name, a part of one or a word of a description. Beside each column stands the field the model stores in it. Experts
   and admins open „Differences to the model“ below the search.

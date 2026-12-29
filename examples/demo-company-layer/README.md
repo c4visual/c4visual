@@ -199,8 +199,8 @@ What others wrote about the ERP ([ADR-0053](../../docs/adr/0053-knowledge-base-a
 
 | File | Source at `element:erp` | Content |
 |---|---|---|
-| `erp-wiki-en.json` | „Beispiel ERP: Wiki des Herstellers (englisch)“ | 40 pages in six folders |
-| `erp-wiki-de.json` | „Beispiel ERP: Wiki des Herstellers (deutsch)“ | 10 pages in four folders |
+| `erp-wiki-en.json` | „Beispiel ERP: Wiki des Herstellers (englisch)“ | 40 pages in six folders; each folder is a page too, 46 in all |
+| `erp-wiki-de.json` | „Beispiel ERP: Wiki des Herstellers (deutsch)“ | 10 pages in four folders; each folder is a page too, 14 in all |
 | `erp-datenbank.json` | „ERP-Datenbank“ | 300 tables with 3,062 columns |
 
 `node scripts/demo-knowledge.mjs` makes them from [the invented material](../knowledge-material/README.md); never edit them by hand (`scripts/demo-knowledge.test.mjs`). Each file holds the

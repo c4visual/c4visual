@@ -21,7 +21,7 @@ neuen Tab. Kehren Sie danach zu diesem Plan zurück, um den nächsten Schritt ab
 | *Die Geschäftsführung* | Benennt die Fragen, die eine erste Besprechung beantworten soll. |
 
 Bitten Sie die IT um die [Installation](../operate/install.md) und die
-[Rollenplanung](../operate/sign-in.md). Zuerst braucht der Experte Zugriff. Sobald die Abteilungen
+[Rollenplanung](../operate/sign-in.md#rollen-und-abteilungen-planen). Zuerst braucht der Experte Zugriff. Sobald die Abteilungen
 im Modell stehen, ordnet die IT den Key-Usern ihre Bereiche zu. Eine Person ohne
 unternehmensweite Rolle kann zu ihrem eigenen Interview eingeladen werden; die Einladung gibt ihr
 keinen Zugriff auf das Unternehmensmodell.
@@ -32,7 +32,7 @@ Wählen Sie einen Anfang:
 
 | Anfang | Für | Was er tut |
 |---|---|---|
-| *Eine Tabelle* | Eine Liste der Systeme liegt vor | Ein Experte lädt die Systemvorlage herunter, trägt bekannte Systeme, verantwortliche Abteilungen, Standorte und nutzende Abteilungen ein und prüft die Vorschau. Der erste Import legt den Arbeitsbereich, das Unternehmen und die auf dem Systemblatt genannten Abteilungen und Standorte an. Er wird zum ersten Commit auf `main`, nicht zu einem Vorschlag ([Tabellen-Import](../model/import.md)). |
+| *Eine Tabelle* | Eine Liste der Systeme liegt vor | Ein Experte lädt die Systemvorlage herunter, trägt bekannte Systeme, verantwortliche Abteilungen, Standorte und nutzende Abteilungen ein und prüft die Vorschau. Der erste Import legt den Arbeitsbereich, das Unternehmen und die auf dem Systemblatt genannten Abteilungen und Standorte an. Er wird zum ersten Commit auf `main`, nicht zu einem Vorschlag ([Tabellen-Import](../model/import.md#mit-einer-leeren-installation-beginnen)). |
 | *Architekturdateien* | Die IT pflegt sie bereits | Ein Experte legt einen Arbeitsbereich nach dem [Tutorial](../model/tutorial.md) und dem [Dateiaufbau](../model/concepts.md) an und lädt ihn hoch. |
 | **Eigenes Unternehmen anlegen** | Keine Liste zur Hand | Ein Experte oder Admin legt in der leeren Landschaft das Unternehmen mit der Abteilung IT als ersten Commit an, standardmäßig mit dem Wertstrom Order-to-Cash; der Import ergänzt es danach. |
 
@@ -90,7 +90,7 @@ verlieren.
 
 ## Erst einen Prozess zu Ende bringen
 
-Beginnen Sie mit einem Wertstrom, und öffnen Sie das Abzeichen mit dem Reifegrad über seiner Karte: **Was hilft als Nächstes?** nennt drei Schritte, wer sie tut und wofür
+Beginnen Sie mit einem Wertstrom, und öffnen Sie das Abzeichen mit dem Reifegrad über seiner Karte: **Was hilft als Nächstes?** nennt höchstens drei Schritte, wer sie tut und wofür
 sie gut sind ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)). Bringen Sie erst einen Prozess so weit, dass man sich darauf verlassen kann, bevor Sie mit allen anfangen.
 
 ## Die Prozesse entlang der Wertströme durchgehen
@@ -110,7 +110,9 @@ nach dem anderen:
 2. Setzen Sie am Ende der Besprechung den Status des Prozesses: **In Abstimmung**, solange er
    abgestimmt wird, **Abgestimmt**, sobald er der Arbeit der Abteilung entspricht,
    **Überarbeitung nötig**, wenn sich etwas ändern muss
-   ([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
+      ([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
+   Geben Sie auch an, wer für ihn verantwortlich ist, eine Rolle oder Funktion und nie eine Person
+   ([Angeben, wer für einen Prozess verantwortlich ist](../use/keep-your-department-current.md#angeben-wer-für-einen-prozess-verantwortlich-ist)).
    Beschreiben zwei Abteilungen dieselbe Arbeit, beschreibt sie eine, und die andere verknüpft ihren
    Schritt mit diesem Prozess ([Verknüpfte Prozesse](../model/linked-processes.md)).
 3. Färben Sie die Karte nach **Status** ein, um den Fortschritt zu sehen; Experten verfolgen die
@@ -133,7 +135,7 @@ Jede Art von Inhalt hat genau eine zuständige Stelle, und jede baut auf der vor
 | 2 | *Prozesse*: Schritte, Rollen, genutzte Systeme | Die Key-User der Abteilung; ein Experte prüft | Die Abteilung und ihre Systeme im Katalog stehen |
 | 3 | *Arbeitsanweisungen und Testfälle* | Die Abteilung, der der Prozess gehört: Ihre Key-User geben sie frei, oder ein Experte übernimmt sie | Der Prozess mit seinen Schritten auf seinem Wertstrom steht |
 | 4 | *Systemanleitungen*: bekannte Fehler, Einstellungen | Die IT, als Experten | Das System im Katalog steht |
-| 5 | *Wissen über Systeme*: Wiki und Handbücher eines Herstellers, die Liste der Tabellen | Die IT, als Experten, nachdem geklärt ist, ob Sie eine Kopie aufbewahren dürfen ([Anleitung](../model/knowledge-sources.md)) | Die Anleitungen zu diesem System sagen, was bei Ihnen anders ist |
+| 5 | *Wissen über Systeme*: Wiki und Handbücher eines Herstellers, die Liste der Tabellen | Die IT, als Experten, nachdem geklärt ist, ob Sie eine Kopie aufbewahren dürfen ([Anleitung](../model/knowledge-sources.md)); vorher richtet ein Admin den [Wissens-Container](../operate/knowledge-container.md) ein | Die Anleitungen zu diesem System sagen, was bei Ihnen anders ist |
 | 6 | *Bilder in Dokumenten* | Wer den Text schreibt; ein Admin behält den Platz im Blick und löscht eines endgültig | Zusammen mit dem Text |
 | 7 | *Freigaben*: ob der Text stimmt und ob er nach einer Änderung am Schritt noch gilt | Die Key-User der Abteilung; Experten bei Systemanleitungen und wo eine Abteilung keinen Key-User hat | Die Abteilung einen Key-User hat und ihr erster Text steht |
 | 8 | *Hinweise der Leser*: was nicht stimmt oder fehlt | Wer den Text freigibt; ein Experte bei Systemen und Schnittstellen | Mit den ersten Anleitungen gearbeitet wird. Vorher trägt ein Admin ein, wo es Hilfe gibt |
@@ -208,7 +210,7 @@ von Feldern: Lassen Sie die Nutzung die Arbeit ziehen, in dieser Reihenfolge.
    ([Key-User-Leitfaden](../use/keep-your-department-current.md#eine-kennzahl-oder-einen-bericht-vorschlagen)).
    Oder das Controlling füllt das Kennzahlenhandbuch aus, das
    **Kennzahlenhandbuch herunterladen (.xlsx)** unter **Kennzahlen** liefert, je Kennzahl eine
-   Zeile, und ein Experte übernimmt es ([Import-Leitfaden](../model/import.md)). Ein Interview mit
+   Zeile, und ein Experte übernimmt es ([Import-Leitfaden](../model/import.md#kennzahlen-das-kennzahlenhandbuch)). Ein Interview mit
    dem Schwerpunkt **Kennzahlen und Berichte** geht ebenso
    ([Interview-Leitfaden](../use/interview.md#wenn-der-schwerpunkt-kennzahlen-und-berichte-ist)).
    Jede Kennzahl gehört einer Abteilung; die Kennzahlen des ganzen Unternehmens liegen beim
@@ -222,7 +224,7 @@ von Feldern: Lassen Sie die Nutzung die Arbeit ziehen, in dieser Reihenfolge.
    Typ, Schlüssel und Verweise legt die IT fest. Listet ein Stammdaten-Objekt noch nur Attribute,
    macht ein Experte mit **Attribute in Felder umwandeln** auf seiner Seite auf einmal Felder
    daraus. Danach verknüpft ein Experte jede Kennzahl mit ihren Daten
-   ([Dateiaufbau](../model/concepts.md)). Der Reiter **Datenmodell** unter **Stammdaten** (in den
+      ([Dateiaufbau](../model/concepts.md#die-kennzahlen-mit-ihren-daten-verknüpfen)). Der Reiter **Datenmodell** unter **Stammdaten** (in den
    Modi Key-User und Expert) zeigt unter **Busmatrix**, wie weit Sie sind, etwa **14 Kennzahlen**
    und **8 mit Daten verknüpft**; **Nur ohne Daten** im Kennzahlenkatalog listet den Rest.
 3. *Die technischen Quellen, wo die Kennzahlen sie brauchen.* Sind die Kennzahlen mit ihren Daten
@@ -236,19 +238,19 @@ von Feldern: Lassen Sie die Nutzung die Arbeit ziehen, in dieser Reihenfolge.
      ([Kennzahlen und woher die Zahlen kommen](../use/kpis.md#die-datenbanktabellen-nachschlagen)).
      Oder eine Filterabfrage liest die Spalten der genannten Tabellen direkt aus dem Katalog der
      Datenbank, für SQL Server, PostgreSQL, Oracle und SAP HANA
-     ([Import-Leitfaden](../model/import.md)).
+     ([Import-Leitfaden](../model/import.md#filterabfragen)).
    - *Der Import.* Der BI-Partner oder die IT füllt **Bildet ab** für jede Spalte, die ein Feld
      hält, und ein Experte übernimmt die Datei mit **Aus Tabelle übernehmen** und nennt dabei das
-     System, zu dem die Tabellen gehören ([Import-Leitfaden](../model/import.md)). Danach ergänzt
+          System, zu dem die Tabellen gehören ([Import-Leitfaden](../model/import.md#tabellen-physische-spalten)). Danach ergänzt
      ein Experte im Editor, was eine Liste nicht sagen kann: was jede Tabelle hält, die Ladungen ins
      DWH und die Schlüssel, über die sich die Tabellen verknüpfen
-     ([Dateiaufbau](../model/concepts.md)); die Diagnosen nennen, was noch fehlt, etwa eine Ladung,
+          ([Dateiaufbau](../model/concepts.md#physische-quellen-und-das-data-warehouse)); die Diagnosen nennen, was noch fehlt, etwa eine Ladung,
      die keine Schnittstelle trägt.
    - *Der dbt-Download.* Für ein DWH, das mit dbt gebaut wird, lädt der BI-Partner die dbt-Datei
      des DWH-Systems aus dem Menü **Exportieren** (**dbt für das DWH-System**,
      **dbt-Datei (_c4visual.yml)**) und legt sie ins dbt-Projekt: die Quellen mit ihren Tests, die
      Berichte und die Kennzahlen, einmal aufgeschrieben
-     ([Experten-Werkzeuge](../model/expert-tools.md)).
+          ([Experten-Werkzeuge](../model/expert-tools.md#die-dbt-datei-exportieren)).
 
    Bis der Weg einer Kennzahl eine Spalte im Quellsystem erreicht, sagt ein Hinweis an der
    Kennzahl, aus welchem System oder welcher Liste ihre Zahl heute kommt.
