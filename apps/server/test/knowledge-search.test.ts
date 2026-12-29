@@ -174,6 +174,20 @@ test("in a version stand only the sources of its own systems, and they take no p
   expect([unknown.status, unknown.json.code]).toEqual([404, "ref_not_found"]);
 });
 
+test("a merge while a search in `main` waits does not take its documents away", async () => {
+  const w = await world({
+    "catalog/hilfe.c4v":
+      'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
+    "catalog/hilfe.md": "Das Lager\n",
+  });
+  vi.spyOn(w.server.app.knowledgeMeaning, "ask").mockImplementationOnce(async () => {
+    await w.commit({ "catalog/hilfe.md": "Das Lager ist voll\n" });
+    return null;
+  });
+  const { documents } = await w.search("Lager", { ref: "main" });
+  expect(documents.hits.map(({ document }) => document)).toEqual(["document:hilfe"]);
+});
+
 test("a version of the demo company shows nothing of the install's own sources, though its systems have the same keys", async () => {
   const w = await world();
   await w.inUse("Handbuch", ERP);

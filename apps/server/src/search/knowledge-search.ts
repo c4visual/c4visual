@@ -150,9 +150,11 @@ export class KnowledgeSearch {
     }
     // Before this search is in line, too: another version may have to be compiled first.
     const { ref } = request;
-    const version = ref === undefined ? undefined : await this.deps.models().getCompiled(ref);
+    // `main` is read once, in `answer`: a merge between two readings would make it another version than itself.
+    const isOther = ref !== undefined && ref !== "main";
+    const version = isOther ? await this.deps.models().getCompiled(ref) : undefined;
     if (version === null) throw new ApiProblem("ref_not_found", `No ref or commit ${ref}`);
-    if (ref !== undefined && (await this.deps.isDemo(ref))) return NOTHING;
+    if (isOther && (await this.deps.isDemo(ref))) return NOTHING;
     const wait = { waitMs: this.deps.waitMs ?? WAIT_MS };
     // Before this search is in line: while the container computes, others can search. The dictionary goes by words only.
     const needsNumbers = request.layers?.some((layer) => layer !== "tables") ?? true;
@@ -169,11 +171,12 @@ export class KnowledgeSearch {
 
   private async answer(
     reader: KnowledgeReader,
-    { queries, element, layers, limit }: KnowledgeSearchRequest,
+    { queries, element, layers, limit, ref }: KnowledgeSearchRequest,
     numbers: readonly Int8Array[] | null,
     version: CompiledRef | undefined,
   ): Promise<KnowledgeSearchResponse> {
     const main = await this.deps.models().getCompiled("main");
+    if (ref === "main" && main === null) throw new ApiProblem("ref_not_found", "No ref main");
     const complete = await this.deps.index.fill(main, FILL_MS);
     const plans: Plan[] = [];
     for (const [at, query] of queries.entries()) {
@@ -183,7 +186,9 @@ export class KnowledgeSearch {
     const model = (version ?? main)?.result.model;
     const wants = (layer: KnowledgeLayer) => layers === undefined || layers.includes(layer);
     const all =
-      wants("tables") || wants("pages") ? await this.sources(element, version?.result.model) : [];
+      wants("tables") || wants("pages")
+        ? await this.sources(element, ref === undefined ? undefined : model)
+        : [];
     const isOpen = ({ source }: LiveSource) => source.ai || !asksForAi(reader);
     const open = all.filter(isOpen);
 
