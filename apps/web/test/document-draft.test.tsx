@@ -308,10 +308,22 @@ describe("on the page", () => {
     expect(whyNot()).toBe("Es fehlt noch die Abteilung");
     const place = screen.getByRole<HTMLSelectElement>("combobox", { name: "Zuständig" });
     expect(place.value).toBe("");
+    // Another detail changes; the draft keeps its department until one is chosen, for the day the right is back.
+    await pasteInto(app.user, screen.getByRole("textbox", { name: "Name" }), " am Tor");
+    await app.user.click(await screen.findByRole("button", { name: "Markdown" }));
+    await act(async () => void window.dispatchEvent(new Event("pagehide")));
+    const [kept] = await adapter.list(USER, slot);
+    expect((kept?.changes as DocumentDraft).value).toEqual({
+      ...elsewhere.value,
+      name: "Ware scannen am Tor",
+    });
+    expect(place.value).toBe("");
     // The only one there is can still be chosen.
     await app.user.selectOptions(place, "org:lager");
     await waitFor(() => expect(saveButton().disabled).toBe(false));
-    expect(editor.textContent).toBe("Meins");
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Markdown" }).value).toBe(
+      "Meins\n",
+    );
   });
 
   test("a stored draft of another shape does not keep the page from opening", async () => {
