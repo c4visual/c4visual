@@ -52,6 +52,7 @@ async function open(
     readonly most?: number;
     readonly fallingAway?: string[];
     readonly inUse?: KnowledgeFilesResponse["inUse"];
+    readonly version?: string;
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
     readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
   } = {},
@@ -71,7 +72,8 @@ async function open(
   const source = (): KnowledgeSource => ({
     ...{ id, element: "element:erp", name: "Handbücher", ai: false },
     details: {
-      ...{ kind: "files", publisher: "vendor", version: null, language: null, licence: null },
+      ...({ kind: "files", publisher: "vendor", language: null, licence: null } as const),
+      version: options.version ?? null,
       ...{ rightsHolder: null, responsible: null, ended: false, outdatedMonths: 12 },
       live:
         options.confirmed == null
@@ -370,6 +372,33 @@ test("a file that stays was confirmed with other answers: the question names the
   );
   // Without a file that stays there is nothing to say.
   expect(await ask([file("bb.pdf")], { ai: true })).not.toContain("Bestätigt waren");
+});
+
+test("a new edition leaves the version of the source: the question says so, and nothing without one", async () => {
+  const confirmed = {
+    ...{ by: "Eva Beispiel", at: AT, files: [] },
+    answers: {
+      ...({ basis: "contract", text: "Wartungsvertrag 12", ai: false } as const),
+      rightsHolder: "Beispiel ERP AG",
+    },
+  };
+  const ask = async (files: KnowledgeFile[], options: Parameters<typeof open>[1]) => {
+    const { user, region } = await open(files, options);
+    await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+    const { textContent } = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
+    cleanup();
+    return textContent;
+  };
+  const fresh = file("a.pdf");
+  const kept = file("bb.pdf", { status: "kept" });
+  expect(await ask([fresh, kept], { confirmed, version: "7.2" })).toContain(
+    "Bei der Quelle steht weiter Version 7.2. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.",
+  );
+  const line = "Bei der Quelle steht weiter";
+  expect(await ask([fresh], { confirmed })).not.toContain(line);
+  // Nothing new came in, or nothing was in use before: the version is not older than the files.
+  expect(await ask([kept], { confirmed, version: "7.2" })).not.toContain(line);
+  expect(await ask([fresh], { version: "7.2" })).not.toContain(line);
 });
 
 test("while a file is being read nothing can be decided or changed", async () => {

@@ -7173,6 +7173,7 @@
       "useText_other": "Sie bestätigen für {{number}} Dateien von {{holder}}: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}. Ihr Name, der Tag und die Dateinamen werden dazu gespeichert. Haben Sie nachgesehen, ob Namen, Gesichter, Kundendaten oder vertrauliche Vermerke darin stehen?",
       "version": "Version {{version}}",
       "versionField": "Version",
+      "versionStays": "Bei der Quelle steht weiter Version {{version}}. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.",
       "wait": {
         "busy": "Gerade wird eine andere Datei gelesen, vielleicht von jemand anderem. Ihre kommt danach an die Reihe.",
         "no-container": "Der Wissens-Container ist gerade nicht verbunden. Es geht weiter, sobald er wieder da ist.",
