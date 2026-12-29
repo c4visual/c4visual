@@ -12,13 +12,13 @@ Kubernetes, take the same pair as [Run it on Kubernetes](install.md#run-it-on-ku
 | What | Holds | Without it |
 |---|---|---|
 | `repo` volume, as a `git bundle` | All architecture content with its full history, every ref below `refs/`: `main`, the scenarios (`refs/heads/scenario/*`), the open proposals (`refs/heads/proposal/<n>`), the snapshot tags (`refs/tags/snapshot/*`), the heads of closed proposals (`refs/archive/proposal/<n>`) and the read-only demo beside real data (`refs/demo/*`) | Nothing can replace it |
-| Database, as a `pg_dump` | Users, roles, sessions and API tokens; local accounts; MCP connections; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; comments on processes and their replies; the reports of readers, without who sent them; the AI settings and usage; interviews with their consent, project briefing (with its notes on the organization), turns and submission evidence; interview invitations waiting for a first sign-in; AI value stream reports, their draft proposals and weekly schedules; the pictures of documents; the knowledge sources with their pages, pictures and lists of tables and columns; who approved, took over or confirmed which text of a document, and the facts of its step then; Word files somebody is bringing in at that moment; files and drafts of somebody who has a document drafted with AI at that moment; which texts came from such a draft; the mail outbox; the compile and search caches (rebuilt automatically) | The git history remains, but people, accounts, permissions, proposals, comments, reports of readers, interviews, AI reports, the pictures of documents, the knowledge sources and the audit log cannot be rebuilt from it: the documents come back as texts without their pictures, and each text then counts as taken over, not as approved, and without a name, since the accounts are gone too. Confirmations with „Still valid“ are lost as well, so a text can say again that its step changed, and so is the mark „Drafted with AI“. Restoring git alone does not safely restore an interview. |
+| Database, as a `pg_dump` | Users, roles, sessions and API tokens; local accounts; MCP connections; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; comments on processes and their replies; the reports of readers, without who sent them; the AI settings and usage; interviews with their consent, project briefing (with its notes on the organization), turns and submission evidence; interview invitations waiting for a first sign-in; AI value stream reports, their draft proposals and weekly schedules; the pictures of documents; who approved, took over or confirmed which text of a document, and the facts of its step then; Word files somebody is bringing in at that moment; files and drafts of somebody who has a document drafted with AI at that moment; which texts came from such a draft; the mail outbox; the compile and search caches (rebuilt automatically) | The git history remains, but people, accounts, permissions, proposals, comments, reports of readers, interviews, AI reports, the pictures of documents and the audit log cannot be rebuilt from it: the documents come back as texts without their pictures, and each text then counts as taken over, not as approved, and without a name, since the accounts are gone too. Confirmations with „Still valid“ are lost as well, so a text can say again that its step changed, and so is the mark „Drafted with AI“. Restoring git alone does not safely restore an interview. |
 | `.env` and any secret file a `_FILE` variable names | The install's secrets and settings. A `_FILE` path does not back up the secret it points to | Keep copies in the company's password manager or secret store, apart from the app's data |
 
 ## Prepare once
 
 A git bundle and a database dump are each consistent, but
-separate commands do not form one atomic cross-store snapshot. So the backup stops the application while it runs (the more pictures and knowledge sources the database holds, the longer), keeps PostgreSQL
+separate commands do not form one atomic cross-store snapshot. So the backup stops the application for a moment, keeps PostgreSQL
 running, and reads the repository through a one-off helper that mounts the `repo` volume
 read-only, without starting the server.
 
@@ -107,17 +107,12 @@ Restore onto a new host, or to replace the current data:
    `C4V_SESSION_SECRET` keeps existing sessions valid), but do not start the stack yet.
 2. Set `PAIR` to the absolute path of the completed backup directory. On an existing installation,
    keep users out for the maintenance window and record its current Compose project name.
-   **Only if this host has the [firewall rule](knowledge-container.md#the-firewall-rule) of the knowledge container:**
-   run `docker compose down` first, without `-v`, so that the volumes stay. The rule gives two networks fixed names, which only one
-   project can have; otherwise the restore stops with `networks have same bridge name`. The app is then away until the restore
-   is finished.
 3. Run:
 
 ```sh
 (
 set -eu
 PAIR=${PAIR:-/var/backups/c4visual/2026-11-08.ABC123}
-PAIR=${PAIR%/}
 NAME=${PAIR##*/}
 DAY=${NAME%.*}
 BUNDLE="$PAIR/c4visual-repo-$DAY.bundle"
@@ -140,23 +135,13 @@ restore up -d --wait c4visual
 ```
 
 The commands verify both files and restore into a new Compose project. The original volumes stay
-available, so the host needs room for both sets. Record the printed project name. The new project has a network of its own
+available. Record the printed project name. The new project has a network of its own
 (`<restore-project>_default`): with the reverse proxy on the same host, set `C4V_TRUST_PROXY` to
 its gateway ([Reverse proxy](install.md#reverse-proxy)). After checking health, proposal history and a login,
 set `COMPOSE_PROJECT_NAME` in the install's `.env` to that name for subsequent commands and backups.
 If startup fails at cutover, stop the new app with `docker compose -p <restore-project> stop c4visual`,
 then start the original with `docker compose -p <original-project> up -d --wait c4visual`.
-If you ran `docker compose down` in step 2, remove the new project's containers and networks first
-(`docker compose -p <restore-project> down`, without `-v`).
 Keep both sets of volumes until the restore is accepted.
-
-**With the [knowledge container](knowledge-container.md):** the commands above do not start it in the new project. Once
-`COMPOSE_PROJECT_NAME` is set, stop the old one, if it still runs, and start the new one:
-
-```sh
-docker compose -p <original-project> --profile knowledge stop knowledge
-docker compose up -d
-```
 
 For a backup taken before this procedure, copy the matching dated bundle and dump into a new
 directory named `YYYY-MM-DD.legacy`. Verify them against your retained backup records, then run
