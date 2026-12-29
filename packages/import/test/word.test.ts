@@ -192,6 +192,25 @@ describe("links", () => {
     expect(lostOf({ body, links })).toEqual({ link: 1 });
   });
 
+  test("a user name and a password in an address stay out, and that is said", () => {
+    const links = {
+      a: ["hyperlink", "https://erika:geh%40eim@example.com/a?b=1"],
+      b: ["hyperlink", "https://erika@example.com/b"],
+      c: ["hyperlink", "mailto:erika@example.com"],
+      d: ["hyperlink", "https://example.com/@erika"],
+    } as const;
+    const body = p(
+      ["a", "b", "c", "d"].map((id) => link(`r:id="${id}"`, id)).join(r(" ")) +
+        r(" ") +
+        field(' HYPERLINK "http://u:geheim@example.com/feld" \\l "teil" ', "e"),
+    );
+    const text = read({ body, links });
+    expect(text.markdown).toBe(
+      "[a](https://example.com/a?b=1) [b](https://example.com/b) [c](mailto:erika@example.com) [d](https://example.com/@erika) [e](http://example.com/feld#teil)\n",
+    );
+    expect(lost(text)).toEqual({ link_sign_in: 3 });
+  });
+
   test("anything else keeps its text only", () => {
     const links = {
       a: ["hyperlink", "file:///C:/Daten/plan.xlsx"],

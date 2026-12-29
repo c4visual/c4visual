@@ -47,7 +47,8 @@ export type InvalidWordFileReason = z.infer<typeof InvalidWordFileReason>;
  *
  * The text is there, but not how it looked or worked: `tracked_change` (read as if accepted), `link` (to a
  * file or a place in the document), `numbering` (of headings, and "a)", "1.1" or "Step 1"),
- * `table_layout` (merged cells, a table in a cell), `strikethrough`, `raised_lowered` (superscript, subscript).
+ * `table_layout` (merged cells, a table in a cell), `strikethrough`, `raised_lowered` (superscript, subscript),
+ * `link_sign_in` (a user name or a password in the address of a link, which stays without them).
  */
 export const WORD_LOST_KINDS = [
   "picture_type",
@@ -76,6 +77,7 @@ export const WORD_LOST_KINDS = [
   "table_layout",
   "strikethrough",
   "raised_lowered",
+  "link_sign_in",
 ] as const;
 
 export const WordLostKind = z.enum(WORD_LOST_KINDS);

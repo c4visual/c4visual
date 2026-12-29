@@ -10653,6 +10653,7 @@
       "header_footer": "Kopf- oder Fußzeile",
       "hidden_text": "Ausgeblendeter Text",
       "link": "Links zu Dateien oder zu Stellen im Dokument (der Text bleibt)",
+      "link_sign_in": "Benutzernamen und Passwörter in den Adressen von Links (die Links bleiben ohne sie)",
       "numbering": "Nummern von Überschriften und Listen wie a), 1.1 oder „Schritt 1“ (sie zählen 1, 2, 3)",
       "picture_broken": "Bilder, die nicht lesbar sind",
       "picture_cropped": "Zugeschnittene Bilder: Die abgeschnittenen Teile sind wieder sichtbar",

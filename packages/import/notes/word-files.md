@@ -31,6 +31,9 @@ XML reader without them, writes HTML first and does not say what it left out.
   Word for Microsoft 365 showed for the same constructed files: a step in a deleted row does not count, one in a
   hidden row does; a list whose style is missing has no numbers; a paragraph style and a character style that both
   hide cancel each other out. Look it up in Word before changing one of them.
+- **Links** keep `http`, `https` and `mailto` (`safeHref` of `packages/markdown`). A user name and a password in an address
+  are taken out and counted (`link_sign_in`): the text goes into git, where nobody gets them out again. As a knowledge source
+  (`chapters.ts`) and in slides they are taken out as well, without a word, as the HTML reader does.
 - **Names.** Authors of changes and comments are attributes nobody reads. Fields and content controls that print a
   person or a path from the properties are left out and counted.
 - **A cropped picture comes back whole**: cutting it needs an image library (ADR-0014). `picture_cropped` says so,

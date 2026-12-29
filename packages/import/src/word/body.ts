@@ -207,14 +207,32 @@ interface Skip {
   end?: (hadText: boolean) => void;
 }
 
-/** The address of a link a browser may open, written so that it cannot leave its place in Markdown. */
-export function linkAddress(address: string): string | undefined {
-  const written = safeHref(address.trim())?.replace(
+interface LinkTarget {
+  readonly address: string;
+  /** Whether a user name or a password was taken out of it. */
+  readonly hadSignIn: boolean;
+}
+
+/**
+ * The address of a link a browser may open, written so that it cannot leave its place in Markdown. A user name and a
+ * password in it stay out: the text goes into git, where nobody gets them out again.
+ */
+function linkTarget(address: string): LinkTarget | undefined {
+  const href = safeHref(address.trim());
+  if (href === undefined) return undefined;
+  const url = new URL(href);
+  const hadSignIn = url.username !== "" || url.password !== "";
+  url.username = "";
+  url.password = "";
+  const written = url.href.replace(
     /[\s()<>|\\`]/g,
     (character) => `%${character.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
   );
-  return written !== undefined && written.length <= MAX_LINK ? written : undefined;
+  return written.length <= MAX_LINK ? { address: written, hadSignIn } : undefined;
 }
+
+/** {@link linkTarget} for a reader that does not say what it took out. */
+export const linkAddress = (address: string): string | undefined => linkTarget(address)?.address;
 
 /** The start of a path; "/SCWM/MON" is a transaction, and "A: Maske" a sentence. */
 const PATH_START =
@@ -899,9 +917,8 @@ class BodyReader {
       if (kind === "table_of_contents") this.leaveOutContents();
       else this.lost.add(kind);
     } else if (name === "HYPERLINK" && !outer) {
-      const address = linkAddress(fieldLink(field.instruction) ?? "");
-      if (address === undefined) this.miss("link");
-      else field.link = address;
+      const address = this.linkTo(fieldLink(field.instruction));
+      if (address !== undefined) field.link = address;
     }
   }
 
@@ -909,9 +926,15 @@ class BodyReader {
     const id = attributes["r:id"];
     const anchor = wordAttribute(attributes, "anchor");
     const target = id === undefined ? undefined : this.context.link(id);
-    const address = target === undefined ? undefined : linkAddress(withPlace(target, anchor));
-    if (address === undefined) this.miss("link");
-    return address;
+    return this.linkTo(target === undefined ? undefined : withPlace(target, anchor));
+  }
+
+  /** The address of a link in the text, and what is lost of it. */
+  private linkTo(address: string | undefined): string | undefined {
+    const target = address === undefined ? undefined : linkTarget(address);
+    if (target === undefined) this.miss("link");
+    else if (target.hadSignIn) this.miss("link_sign_in");
+    return target?.address;
   }
 
   /** The properties of a content control: whether it is a table of contents, a hint or a person's name. */
