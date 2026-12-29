@@ -20,7 +20,7 @@ import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { refDisplayKind } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
-import { DocumentLinks } from "../documents/instructions-page";
+import { DocumentLinks } from "../documents/document-links";
 import { SystemStepDocuments, useSystemStepDocuments } from "../documents/system-step-documents";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";

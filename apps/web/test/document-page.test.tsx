@@ -9,6 +9,7 @@ import { expect, test, vi } from "vitest";
 import { differingBlocks } from "../src/features/documents/differing-blocks";
 import { printedAddress } from "../src/features/documents/document-print";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
+import { macrotask } from "./settle";
 
 const COMMIT = "4d2882ba4f8cc7f7c056a168adf69de1b942039c";
 const HASH = "a".repeat(64);
@@ -243,6 +244,33 @@ test("the sheet has the title, the version, the approval and a code without a ve
   await waitFor(() => expect(print).toHaveBeenCalledOnce());
 });
 
+test("„Drucken“ waits for the pictures, also for one that cannot be shown", async () => {
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const pending: { readonly done: () => void; readonly failed: (why: Error) => void }[] = [];
+  const decode = () =>
+    new Promise<void>((done, failed) => {
+      pending.push({ done, failed });
+    });
+  // jsdom loads no picture and has no `decode`.
+  Object.defineProperty(HTMLImageElement.prototype, "decode", {
+    value: decode,
+    configurable: true,
+  });
+  try {
+    const { user } = await open();
+    await shown();
+    await user.click(screen.getByRole("button", { name: "Drucken" }));
+    expect(pending.length).toBeGreaterThan(0);
+    await macrotask();
+    expect(print).not.toHaveBeenCalled();
+    for (const { failed } of pending) failed(new Error("no picture"));
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+  } finally {
+    Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+  }
+});
+
 test("a print is light, also in the dark theme", async () => {
   await open();
   await shown();
@@ -285,6 +313,15 @@ test("in a scenario: its text, how main stands to it, and both beside each other
   await within(here).findByText("Maske öffnen");
   expect(within(main).getAllByText("Unterschied:")).toHaveLength(1);
   expect(within(here).getAllByText("Unterschied:")).toHaveLength(2);
+});
+
+test("in a scenario that has main's text it says so", async () => {
+  await open({
+    ref: SCENARIO,
+    link: { main: place("main", own.content), scenario: place(SCENARIO, own.content) },
+  });
+  await shown();
+  expect(await screen.findByText("Derselbe Text gilt heute auf main.")).toBeDefined();
 });
 
 test("a document only the scenario has is valid from the go-live, and there is nothing to compare", async () => {

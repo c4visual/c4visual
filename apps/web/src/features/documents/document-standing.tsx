@@ -29,12 +29,7 @@ import { formatDate } from "../account/api-tokens";
 import { portfolioWord } from "../portfolio/portfolio";
 import { type Translate, usePlainT } from "../views/text";
 import { refreshWaiting } from "../waiting/queries";
-import {
-  AFFECTED_DOCUMENTS,
-  DOCUMENT_STATES,
-  documentChangeOriginsQuery,
-  documentStatesQuery,
-} from "./queries";
+import { documentChangeOriginsQuery, documentStatesQuery, isStandingQuery } from "./queries";
 
 type Answer = Pick<DocumentTextResponse, "approval" | "standing">;
 type Change = DocumentTextResponse["standing"]["changes"][number];
@@ -311,13 +306,7 @@ type Click = ReturnType<typeof useConfirmation>;
 export function refreshStandings(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([
     refreshWaiting(queryClient),
-    queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === "ref" &&
-        (queryKey[2] === "document" ||
-          queryKey[2] === DOCUMENT_STATES ||
-          queryKey[2] === AFFECTED_DOCUMENTS),
-    }),
+    queryClient.invalidateQueries({ predicate: isStandingQuery }),
   ]);
 }
 

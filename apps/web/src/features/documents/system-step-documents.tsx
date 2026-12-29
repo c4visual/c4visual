@@ -8,8 +8,8 @@ import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { findElement } from "../views/text";
+import { DocumentLinks } from "./document-links";
 import type { GroupedDocument } from "./instructions-data";
-import { DocumentLinks } from "./instructions-page";
 
 export interface StepDocumentGroup {
   readonly key: string;

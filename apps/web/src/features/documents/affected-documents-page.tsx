@@ -13,7 +13,7 @@ import { useNarrowNavigation } from "../../components/shell/use-narrow-navigatio
 import { Button } from "../../components/ui/button";
 import { useContentLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
-import { refDisplayName } from "../../lib/refs";
+import { DEFAULT_REF, refDisplayName } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { Note } from "../editor/note";
@@ -23,7 +23,7 @@ import { FilterSelect } from "../proposals/proposal-list-page";
 import { proposalQuery } from "../proposals/queries";
 import { useRefCompare } from "../scenarios/change-overlay";
 import { ComparePicker, comparisonProblem } from "../scenarios/comparison-panel";
-import { type Comparison, FORK_CHOICE } from "../scenarios/scenarios";
+import { type Comparison, FORK_CHOICE, scenarioSlug } from "../scenarios/scenarios";
 import { TestCasesLink } from "../test-cases/test-cases-link";
 import { type Compiled, useCompiled } from "../views/compiled";
 import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
@@ -390,8 +390,8 @@ function Documents(props: {
                   onCompare={
                     row.baseDocument !== undefined &&
                     row.state !== undefined &&
-                    props.comparison.base === "main" &&
-                    currentRef.startsWith("scenario/")
+                    props.comparison.base === DEFAULT_REF &&
+                    scenarioSlug(currentRef) !== undefined
                       ? () => setCompared(row)
                       : undefined
                   }
@@ -620,7 +620,7 @@ function CompareTexts(props: {
   return (
     <CompareDialog
       mainKey={props.mainKey}
-      scenario={props.currentRef.slice("scenario/".length)}
+      scenario={scenarioSlug(props.currentRef) ?? ""}
       text={own.data?.text ?? (own.isPending ? undefined : null)}
       pictures={own.data?.pictures ?? []}
       onClose={props.onClose}

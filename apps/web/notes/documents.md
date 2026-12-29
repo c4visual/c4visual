@@ -69,14 +69,20 @@ compared (`affectedComparison`: `comparisonOf`, for a proposal its target in `fo
 The server says why and how far (`affectedDocumentsQuery`, never stale-kept, since an approval moves no ref). The facts' wording is `changeLines` of
 `document-standing.tsx`, the picker the comparison panel's `ComparePicker`. `system-step-documents.tsx` is a part of „Wissen“ on the page of a system ([knowledge-sources.md](knowledge-sources.md)).
 
+**What other pages show too** stands in a file of its own, so that they do not load a whole page for it: `document-links.tsx`,
+`write-document-button.tsx`, `word-import/word-import-button.tsx`. `document-place.ts` says who answers for a document about an element.
+A query about how texts stand joins `isStandingQuery` (`queries.ts`), else „Gilt weiterhin“ leaves it old.
+
 **A document that loses its place** (#562). `last-documents.tsx` is the one question „behalten oder löschen“, without a
 preselected answer. `OperationDialog` shows it for any operation the server refuses with `documents_unanswered`: the
 refusal names the documents, and the operation gets the answer once each has one, so a document that appeared
-meanwhile is asked about too. The save dialog of the process editor asks from its own preparation.
+meanwhile is asked about too. The save dialog of the process editor asks from its own preparation. Both hold what was asked and
+answered in `useLastDocuments`.
 
 **„Vorhandenes Dokument verknüpfen“** (#562). `LinkDocumentButton` (`link-document-dialog.tsx`) decides by itself whether it
 shows (`editPanelAccess` of the process's department) and opens the short form: on C4V-DOC-006 in Mein Bereich, in the
-rail, on „Anleitungen“ in the header and on each process card. `link-document.ts` is the pure part.
+rail, on „Anleitungen“ in the header and on each process card. `link-document.ts` is the pure part. An archived process gets no
+link, though a text can be written for it (`documentPlaceOf`): two rules on purpose.
 
 **Who is told about a missing work instruction** (#604, ADR-0050). The page of a process says that one is missing whatever
 is chosen: `processDocuments` takes `missing` from `processesWithoutInstruction(model)`, never from C4V-DOC-006. Mein

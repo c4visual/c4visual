@@ -18,6 +18,7 @@ import { HeaderButtonIcon } from "../element/element-rail";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { useDocumentAccess } from "./document-access";
+import { documentPlaceOf } from "./document-place";
 
 export function WriteDocumentButton(props: {
   readonly currentRef: string;
@@ -35,13 +36,12 @@ export function WriteDocumentButton(props: {
   const { model } = props.compiled;
   const element = props.about ?? props.process;
   const found = element === undefined ? undefined : findElement(model, element);
+  const place = found === undefined ? undefined : documentPlaceOf(model, found);
   const offered =
     found === undefined
       ? access("catalog") !== undefined ||
         elementsOfKind(model, "department").some(({ key }) => access(key) !== undefined)
-      : found.kind === "process"
-        ? access(found.department) !== undefined
-        : found.provenance.local !== true && access("catalog") !== undefined;
+      : place !== undefined && access(place) !== undefined;
   if (!offered) return null;
   const link = (
     <Link
