@@ -410,6 +410,61 @@ describe("the proposals of an import", () => {
     expect(failing.compiledAside).toHaveBeenCalledTimes(1);
   });
 
+  test("a proposal made of files says which documents it changes, too, until its target or somebody closes it", async () => {
+    const s = await setup();
+    const propose = async (changes: object, title = "Text") => {
+      const answer = await s.call(s.expert, "POST", "/proposals", {
+        title,
+        target: "main",
+        baseCommit: s.commits[0],
+        changes: { delete: [], ...changes },
+        origin: "editor",
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+      return answer.body.number as number;
+    };
+    // The most common one: a text saved in the editor.
+    const text = await propose({
+      upsert: [{ path: "departments/lager/Anleitungen/scan.md", content: "# Anders scannen\n" }],
+    });
+    const file = (await s.workspace.readFile("main", LAGER)) as string;
+    const declared = await propose({
+      upsert: [
+        {
+          path: LAGER,
+          content: file.replace(
+            "document scan",
+            'document neu "Neue Anleitung" {\n    kind work_instruction\n    file "neu.md"\n  }\n  document scan',
+          ),
+        },
+        { path: LAGER.replace("lager.c4v", "neu.md"), content: "# Neu\n" },
+      ],
+    });
+    // Nothing about a document.
+    await propose({ upsert: [{ path: "catalog/neu.c4v", content: 'system neu "Neu" {\n}\n' }] });
+    const found = async () => {
+      const { body } = await s.call(s.keyuser, "GET", "/proposed-documents?target=main");
+      return ProposedDocumentsResponse.parse(body).documents;
+    };
+    expect(await found()).toEqual([
+      { proposal: text, document: "document:lager.scan" },
+      { proposal: declared, document: "document:lager.neu", name: "Neue Anleitung" },
+    ]);
+    // The import chooses its ids and file names without them, as ever (ADR-0023).
+    expect(await openDocuments({ db: s.server.db, models: s.server.app.models }, "main")).toEqual(
+      [],
+    );
+    // A summary of an older head says nothing about the proposal as it is.
+    await s.server.db
+      .update(proposalChangeSummaries)
+      .set({ commit: s.commits[0] as string })
+      .where(eq(proposalChangeSummaries.number, declared));
+    expect((await found()).map(({ proposal }) => proposal)).toEqual([text]);
+    const closed = await s.call(s.expert, "POST", `/proposals/${text}/withdraw`);
+    expect(closed.status, JSON.stringify(closed.body)).toBeLessThan(300);
+    expect(await found()).toEqual([]);
+  });
+
   test("the search finds the texts in their proposals, and on main once they are merged together (#566)", async () => {
     const s = await setup();
     const { id, files } = await s.bringIn(s.expert, {

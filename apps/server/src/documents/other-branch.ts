@@ -1,7 +1,7 @@
 import type { CompanyModel, ModelDocument } from "@c4visual/model";
 import type { ModelService } from "../model/model-service.ts";
 import type { Histories } from "./histories.ts";
-import type { RefHistory } from "./history.ts";
+import { type RefHistory, settleAll } from "./history.ts";
 import { documentIn, elementOf, type VersionNames } from "./standing.ts";
 
 // The same document on two branches, through the version both left from.
@@ -27,9 +27,7 @@ export async function across(
     [head, base, other].map(async (at) => (await models.readCompiled(at)).result.model),
   );
   const sides = { here, there, base, ownModel, baseModel, otherModel } as Sides;
-  const work = () => counterparts(key, sides);
-  await there.settle(work);
-  return here.settle(work);
+  return settleAll([here, there], () => counterparts(key, sides));
 }
 
 /** Two branches that left each other in `base`: each with its model. */

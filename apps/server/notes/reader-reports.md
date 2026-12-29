@@ -33,7 +33,7 @@ having heard of the end. `settledAudit` also settles when a branch is deleted, s
 scenario merged into `main` that lives on, only what was read up to the go-live (`source_head`) moves. A proposal of an earlier scenario of the same name does not count: its
 `source_head` is not on the line of the living branch (`RefHistory.indexOf`).
 
-**The department** follows a rename (`followRenames`, `onKeysRenamedOnMain`); one that came in meanwhile with the next `upkeep`.
+**The department** is stored as an org key (`org:lager`), not as the id every other table holds, and follows a rename (`followRenames`, `onKeysRenamedOnMain`); one that came in meanwhile with the next `upkeep`.
 
 **What was made of it:** the client sends the proposal or commit (`answerReaderReport`) after it saved. `merged` offers to close
 the report; nothing closes one by itself. A commit or a merged proposal is an answer only while the head of the version the report belongs to

@@ -1,7 +1,7 @@
 // The commits a version contains and the names of its elements (ADR-0049 §7): each rule of notes/document-approvals.md on a graph
 // written by hand. What git and the database add is in document-versions.test.ts.
 import { describe, expect, test } from "vitest";
-import type { RefHistory } from "../src/documents/history.ts";
+import { type RefHistory, settleAll } from "../src/documents/history.ts";
 import { historyWith, line } from "./document-version-fixtures.ts";
 
 const later = (history: RefHistory, key: string, commit: string, index = 0) =>
@@ -244,4 +244,25 @@ test("an older version is read only where a merge leaves the question open, and 
   await later(history, "x", "ours");
   await later(history, "x", "ours");
   expect(read).toEqual(["base"]);
+});
+
+test("two histories: what one of them answers can make the work ask the other for something new", async () => {
+  const facts = { own: ["merge"], renames: { theirs: { x: "y" } }, elements: { base: [] } };
+  const read: string[] = [];
+  const [here, there] = [historyWith(FORK, { ...facts, read }), historyWith(FORK, facts)];
+  // An unread version is taken to have every name, so the first answer of `here` is another one than the last.
+  const work = () => {
+    const [name] = here.laterKeys("x", "ours");
+    return name === "y" ? "not asked yet" : [...there.laterKeys("x", "ours")];
+  };
+  expect(await settleAll([here, there], work)).toEqual(["x"]);
+  expect(read).toEqual(["base"]);
+  // One after the other the second is left with the name it cannot have.
+  const [one, other] = [historyWith(FORK, facts), historyWith(FORK, facts)];
+  const wrong = () => {
+    const [name] = one.laterKeys("x", "ours");
+    return name === "y" ? "not asked yet" : [...other.laterKeys("x", "ours")];
+  };
+  await other.settle(wrong);
+  expect(await one.settle(wrong)).toEqual(["y", "x"]);
 });

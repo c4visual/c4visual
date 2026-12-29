@@ -482,6 +482,22 @@ describe("„Statusverlauf“ after review (#424)", () => {
     expect(move.status, JSON.stringify(move.body)).toBe(201);
     const later = await historyOf(server.app, viewer.cookie, "angebot_neu");
     expect(entriesOf(later.body)).toEqual([[null, "approved", "log", "rest"]]);
+
+    // Also from and to a path with a space.
+    for (const [from, to] of [
+      [moved, "departments/vertrieb/Neue Prozesse.c4v"],
+      ["departments/vertrieb/Neue Prozesse.c4v", VERTRIEB],
+    ] as const) {
+      const again = await call(server.app, expert.cookie, "POST", "/api/v1/refs/main/commits", {
+        expectedParent: (await server.app.models.resolve("main")) as string,
+        origin: "editor",
+        changes: { upsert: [{ path: to, content: renamedText }], delete: [from] },
+        movedPaths: { [from]: to },
+      });
+      expect(again.status, JSON.stringify(again.body)).toBe(201);
+      const now = await historyOf(server.app, viewer.cookie, "angebot_neu");
+      expect(entriesOf(now.body), to).toEqual([[null, "approved", "log", "rest"]]);
+    }
   });
 
   test("a change merged in by a pushed `git pull` keeps its logged person", async () => {

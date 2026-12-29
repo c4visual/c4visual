@@ -1,5 +1,6 @@
 import { RENAMED_KEY_TRAILER } from "@c4visual/model";
 import type { Database } from "../db/client.ts";
+import { arrowOf } from "../write/trailers.ts";
 import { appWrittenCommits } from "./app-commits.ts";
 import type { ModelService } from "./model-service.ts";
 
@@ -11,8 +12,8 @@ import type { ModelService } from "./model-service.ts";
 /** The `<to>` of a trailer value `<key> -> <to>`, else `key` itself. */
 function laterOf(values: readonly string[], key: string): string {
   for (const value of values) {
-    const match = /^(\S+) -> (\S+)$/.exec(value);
-    if (match !== null && match[1] === key) return match[2] as string;
+    const arrow = arrowOf(value);
+    if (arrow?.[0] === key) return arrow[1];
   }
   return key;
 }

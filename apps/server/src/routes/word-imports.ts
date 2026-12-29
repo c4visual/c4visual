@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { principalOf, transportOf } from "../auth/access.ts";
 import { authorOf } from "../auth/author.ts";
 import type { UploadConfig } from "../config.ts";
-import { openDocuments } from "../proposals/proposed-documents.ts";
+import { proposedDocuments } from "../proposals/proposed-documents.ts";
 import { IMAGE_CONTENT_SECURITY_POLICY } from "../web/security-headers.ts";
 import {
   type ProposeWordImportDependencies,
@@ -124,7 +124,7 @@ export function registerWordImportRoutes(
   });
 
   addContractRoute(app, API.proposedDocuments, async ({ query }) => ({
-    documents: await openDocuments(deps, query.target),
+    documents: await proposedDocuments(deps, query.target),
   }));
 
   addContractRoute(app, API.discardWordImport, async ({ params }, request) => {

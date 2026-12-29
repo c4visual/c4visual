@@ -731,7 +731,7 @@ export class ModelService {
   /**
    * The compile of a file set that is no commit's, in the compile pool and never kept: the
    * „Statusverlauf“ compiles one department file at a time this way, so it never displaces the
-   * models of the compile cache (#424). Without the documents: it reads statuses only.
+   * models of the compile cache (#424). Without the list of the documents: whoever asks reads statuses or declarations, never findings.
    */
   compileUncached(files: FileSet): Promise<CompileResult> {
     return this.compile(files, []);
@@ -744,6 +744,11 @@ export class ModelService {
    */
   async compileOld(commit: string): Promise<CompileResult> {
     if (this.cache.has(commit)) return this.compiledAt(commit);
+    return this.compileFilesOf(commit);
+  }
+
+  /** Reads and compiles a commit; keeps neither its files nor the result. */
+  private async compileFilesOf(commit: string): Promise<CompileResult> {
     const workspace = await this.workspace();
     const [files, documents] = await Promise.all([
       workspace.readFiles(commit),
@@ -844,14 +849,7 @@ export class ModelService {
 
   /** {@link compiledCommit} without keeping files or model in memory (`CompileCache.getAside`). */
   compiledAside(commit: string): Promise<CompileResult> {
-    return this.cache.getAside(commit, async () => {
-      const workspace = await this.workspace();
-      const [files, documents] = await Promise.all([
-        workspace.readFiles(commit),
-        workspace.readDocuments(commit, contentIdOf),
-      ]);
-      return this.compile(files, documentList(documents));
-    });
+    return this.cache.getAside(commit, () => this.compileFilesOf(commit));
   }
 
   /**

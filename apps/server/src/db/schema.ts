@@ -764,8 +764,11 @@ export const elementCommentReplies = pgTable(
 /**
  * Reports of readers (ADR-0052): something is wrong or missing at an element or a step. **No column names a person or a
  * time**: not who reported, closed or passed one on, only the day. The id is random. `element_key`, `step`, `read_ref`
- * and `commit` are what was read and never change; `ref` is the version the report belongs to now, `department` (an org key) who answers
+ * and `commit` are what was read and never change; `ref` is the version the report belongs to now, `department` who answers
  * for it (`null`: the Experts). Written by `reader-reports/service.ts` only.
+ *
+ * **`department` is an org key (`org:lager`), other than in every other table**, which hold the id: it follows a rename of the department as
+ * `element_key` follows one of its element. Whoever compares it with a role's or a proposal's department takes the prefix off first.
  */
 export const readerReports = pgTable(
   "reader_reports",

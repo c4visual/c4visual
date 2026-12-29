@@ -174,15 +174,16 @@ class Graph {
     return elements?.has(key) ?? true;
   }
 
-  /** The result of `work` once every version it asked for with {@link existed} is read. */
-  async settle<T>(work: () => T): Promise<T> {
-    for (;;) {
-      this.asked = new Set();
-      const result = work();
-      const { asked } = this;
-      if (asked.size === 0) return result;
-      for (const commit of asked) this.elements.set(commit, await this.read(commit));
-    }
+  /** Forgets which versions were asked for with {@link existed}. */
+  listen(): void {
+    this.asked = new Set();
+  }
+
+  /** Reads the versions that were asked for since {@link listen}; `false` when there are none. */
+  async readAsked(): Promise<boolean> {
+    const { asked } = this;
+    for (const commit of asked) this.elements.set(commit, await this.read(commit));
+    return asked.size > 0;
   }
 
   /** Whether `commit` is, or contains, `other`. */
@@ -306,7 +307,12 @@ export class RefHistory {
    * runs again when an older version had to be read to tell whether two branches mean the same element.
    */
   settle<T>(work: () => T): Promise<T> {
-    return this.graph.settle(work);
+    return settleAll([this], work);
+  }
+
+  /** For {@link settleAll}. */
+  get commits(): Pick<Graph, "listen" | "readAsked"> {
+    return this.graph;
   }
 
   /** Whether `commit` is a merge of which nobody can say which side is the ref's own. */
@@ -481,6 +487,20 @@ export class RefHistory {
       })
       .sort((a, b) => a.rank - b.rank)
       .map(({ rank: _, ...earlier }) => earlier);
+  }
+}
+
+/**
+ * {@link RefHistory.settle} for work that asks several histories: again until none of them had to read anything. One after the other would
+ * not do, since what one of them answers can make the work ask the one before for something new.
+ */
+export async function settleAll<T>(histories: readonly RefHistory[], work: () => T): Promise<T> {
+  const graphs = [...new Set(histories.map(({ commits }) => commits))];
+  for (;;) {
+    for (const graph of graphs) graph.listen();
+    const result = work();
+    const read = await Promise.all(graphs.map((graph) => graph.readAsked()));
+    if (!read.includes(true)) return result;
   }
 }
 
