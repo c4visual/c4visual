@@ -97,8 +97,8 @@ die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder 
 PDF, PowerPoint (`.pptx`), Word (`.docx`) oder eine Zip-Datei mit HTML- oder Markdown-Seiten, zum Beispiel ein gespeichertes Wiki. Wie viele und wie groß sie sein dürfen, steht unter [Grenzen und Speicherplatz](../operate/customization.md#wissensquellen).
 
 ::: danger Was niemand lesen darf, muss vorher aus der Datei heraus
-**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Nur in einer PDF-Datei lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Farbige Balken auf einer gescannten Seite und unscharf oder grob gerastert gemachte Namen können trotzdem als Text herauskommen.
-**Aus PowerPoint und Word kommt auch Text mit, der unter einem Balken oder Bild liegt,** und von einem zugeschnittenen Bild auch der abgeschnittene Teil.
+**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Es findet nicht jede verdeckte Stelle. Nur in PDF und PowerPoint lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Farbige Balken auf einer gescannten Seite und unscharf oder grob gerastert gemachte Namen können trotzdem als Text herauskommen.
+**Aus PowerPoint kommt ein Text ganz mit, wenn der Balken nur einen Teil seines Kastens verdeckt oder ein Bild darüber liegt.** Die Seite sagt es dann, aber der Name steht da. **Aus Word kommt alles mit, was unter einem Balken oder Bild liegt,** ohne Hinweis. Und von einem zugeschnittenen Bild kommt auch der abgeschnittene Teil.
 Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das sie wirklich löscht und nicht nur überdeckt. Prüfen Sie es: Lässt sich die Stelle in der neuen Datei noch markieren, kopieren oder über die Suche finden, ist sie noch da.
 :::
 
@@ -130,7 +130,8 @@ Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist,
 | „1 Seite nur als Bild“ | Eine gescannte Seite. Sie ist als Bild zu sehen, und die Suche findet nichts darin, außer der nächste Hinweis steht dabei |
 | „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
 | „1 zugeschnittenes Bild steht ganz da“ | Auch der abgeschnittene Teil ist jetzt zu sehen. Darf das niemand, schneiden Sie das Bild vorher wirklich zu, und bringen Sie die Datei neu ein |
-| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
+| „1 Text steht ganz da, im Original ist er vielleicht nicht zu sehen“ | Auf der Folie liegt eine Form, eine Tabelle oder ein Bild über dem Text oder einem Teil davon. Oft ist das nur ein Bild am Rand. **Sehen Sie nach, ob dort etwas verdeckt werden sollte:** Dann löschen Sie es in der Datei, und bringen Sie sie neu ein |
+| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie oder ganz unter einer Form, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
 
 ## Die Liste der Tabellen und Spalten
 
