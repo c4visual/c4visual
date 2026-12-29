@@ -23,7 +23,7 @@ import * as out from "../tools/output";
 import type { ToolCall } from "../tools/tool";
 import { appPage } from "./documents";
 
-/** What stands where nobody knows a version, holder of the rights or licence: said, not left out. */
+/** What stands where nobody knows a version, holder of the rights, licence or the edition of a file: said, not left out. */
 export const UNKNOWN = "unknown";
 
 export const sourceFacts = {
@@ -60,9 +60,15 @@ export const originFields = {
       file: z.string().optional(),
       page: out.count.optional(),
       slide: out.count.optional(),
+      path: z.string().optional().describe("Of a zip: the file in it."),
     })
     .describe("Where the original is; a company's file is named, not linked."),
-  originalDate: z.string().optional().describe("The day the original names for itself."),
+  originalDate: z
+    .string()
+    .optional()
+    .describe(
+      `Of a file: the day of its edition, or "${UNKNOWN}". Of a wiki: the day the original names for itself.`,
+    ),
   broughtInAt: z.string().optional().describe("Of a file: when it was brought in."),
   lastReadAt: z
     .string()
@@ -88,9 +94,11 @@ export const originOf = (
           file: original.file,
           ...(original.page === undefined ? {} : { page: original.page }),
           ...(original.slide === undefined ? {} : { slide: original.slide }),
+          ...(original.path === undefined ? {} : { path: original.path }),
         },
-  ...(date === null ? {} : { originalDate: date }),
-  ...(kind === "wiki" ? { lastReadAt: readAt } : { broughtInAt: readAt }),
+  ...(kind === "wiki"
+    ? { ...(date === null ? {} : { originalDate: date }), lastReadAt: readAt }
+    : { originalDate: date ?? UNKNOWN, broughtInAt: readAt }),
   ...(outdated ? { possiblyOutdated: true as const } : {}),
 });
 
