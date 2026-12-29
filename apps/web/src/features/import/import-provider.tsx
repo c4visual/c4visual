@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useMemo, useState } from "re
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { DEFAULT_REF } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
 import { useMissingNonMainRef } from "../views/compiled";
@@ -18,6 +19,8 @@ interface ImportContextValue {
    * ref the server plans a first commit for. A scenario without a commit stays `ref_not_found`.
    */
   readonly startsWorkspace: boolean;
+  /** What the import reads, for the palette: without the capabilities while they are switched off (ADR-0055). */
+  readonly hint: "import.palette.hint" | "import.palette.hintWithoutCapabilities";
   /** Opens the import dialog; does nothing when the import is not available. */
   readonly open: () => void;
   /**
@@ -31,6 +34,7 @@ const ImportContext = createContext<ImportContextValue>({
   available: false,
   local: false,
   startsWorkspace: false,
+  hint: "import.palette.hint",
   open: () => {},
   openStarter: () => {},
 });
@@ -55,6 +59,9 @@ export function ImportProvider(props: {
   const available = mode !== undefined && !missing;
   const local = mode === "local";
   const startsWorkspace = mode === "catalog" && props.currentRef === DEFAULT_REF;
+  const hint: ImportContextValue["hint"] = useAreas(props.currentRef).isOn("capabilities")
+    ? "import.palette.hint"
+    : "import.palette.hintWithoutCapabilities";
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState<ImportStart | undefined>(undefined);
   const value = useMemo(
@@ -62,6 +69,7 @@ export function ImportProvider(props: {
       available,
       local,
       startsWorkspace,
+      hint,
       open: () => {
         setStart(undefined);
         setOpen(available);
@@ -72,7 +80,7 @@ export function ImportProvider(props: {
         setOpen(true);
       },
     }),
-    [available, local, startsWorkspace],
+    [available, local, startsWorkspace, hint],
   );
   return (
     <ImportContext value={value}>

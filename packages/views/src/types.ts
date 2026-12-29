@@ -201,6 +201,8 @@ export interface DataModelRequest extends ViewRequestBase {
   readonly type: "dataModel";
   /** Default `standard`. */
   readonly colorBy?: DataModelColorBy;
+  /** `false`: a record's star without its KPIs, for a company that has switched them off (ADR-0055). */
+  readonly measures?: boolean;
 }
 
 /**

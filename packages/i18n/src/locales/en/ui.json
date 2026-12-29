@@ -4330,9 +4330,12 @@
       "empty": "This version describes no transaction data with fields yet.",
       "fileName": "Bus matrix",
       "hint": "Click a record: its star · Click master data or a KPI: details",
+      "hintWithoutKpis": "Click a record: its star · Click master data: details",
       "show": "Show in the data model",
       "starSubtitle": "The record with its KPIs, around it its master data with their roles, its header and its lines",
+      "starSubtitleWithoutKpis": "The record, around it its master data with their roles, its header and its lines",
       "subtitle": "Which master data, sites, legal entities and dates the transaction data reaches, and how far the KPIs are linked to data",
+      "subtitleWithoutKpis": "Which master data, sites, legal entities and dates the transaction data reaches",
       "title": "Data model",
       "viaHeader": "through the header {{header}}",
       "views": {
@@ -5694,6 +5697,7 @@
         "noMeasures": "no KPI"
       },
       "subtitle": "What one record is, where it is created, which fields it has and which KPIs read it",
+      "subtitleWithoutKpis": "What one record is, where it is created and which fields it has",
       "title": "Transaction data",
       "withFields_one": "{{count}} with fields",
       "withFields_other": "{{count}} with fields"
@@ -6064,6 +6068,7 @@
     },
     "palette": {
       "hint": "Systems, interfaces, master data and capabilities from Excel or CSV",
+      "hintWithoutCapabilities": "Systems, interfaces and master data from Excel or CSV",
       "label": "Import from spreadsheet"
     },
     "sheet": {
@@ -10437,6 +10442,7 @@
     "page": {
       "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
       "subtitle": "Documents about systems and of departments without a key user, document proposals whose conflict you resolve, and knowledge sources that have no system any more or need an update",
+      "subtitleWithoutKnowledge": "Documents about systems and of departments without a key user, and document proposals whose conflict you resolve",
       "version": "Nothing is approved in this version. Open main or a scenario."
     },
     "question": {

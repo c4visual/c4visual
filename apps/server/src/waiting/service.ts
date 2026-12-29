@@ -46,6 +46,8 @@ export interface WaitingServiceDeps {
   readonly texts: VersionTexts;
   /** The knowledge sources without a system (#660). */
   readonly knowledge: Pick<KnowledgeAnchors, "look" | "still">;
+  /** Whether an admin left „Wissen zu Systemen“ on (ADR-0055): off, no entry about a source waits for anybody. */
+  readonly showsKnowledge: () => Promise<boolean>;
   /** The knowledge sources somebody has to update or decide on (#663). */
   readonly updates: () => Promise<readonly SourceToUpdate[]>;
   readonly log: { error(object: object, message: string): void };
@@ -87,6 +89,9 @@ export interface WaitingForPerson {
   readonly open: { readonly ref: string; readonly experts: boolean } | undefined;
   readonly complete: boolean;
 }
+
+/** Nothing to look up, so the list is complete without it. */
+const NO_SOURCES: Snapshot["homeless"] = { open: [], versions: new Map(), current: true };
 
 /** After this many failures in a row nobody waits for the reports any more: the list has those last known. */
 const REPORT_FAILURES = 3;
@@ -227,13 +232,14 @@ export class WaitingService {
         (a, b) =>
           Number(b.ref === "main") - Number(a.ref === "main") || compareStrings(a.ref, b.ref),
       );
+    const showsKnowledge = await this.deps.showsKnowledge();
     const [waiting, reported, standing, staffed, homeless, updates] = await Promise.all([
       proposals.openForApproval(),
       this.openReports(),
       texts.read(versions, open),
       departmentKeyUsers(db),
-      this.homeless(),
-      this.deps.updates(),
+      showsKnowledge ? this.homeless() : NO_SOURCES,
+      showsKnowledge ? this.deps.updates() : [],
     ]);
     return {
       ...{ versions, proposals: waiting, reports: reported, texts: standing, staffed },

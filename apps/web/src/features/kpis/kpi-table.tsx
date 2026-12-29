@@ -11,6 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useContentLocale } from "../../i18n/use-locale";
+import { areaOfKind, useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { SourceLink } from "../editor/source-link";
 import { type ActiveFilter, FilterMenu } from "../landscape/filter-menu";
@@ -58,7 +59,7 @@ export function isKpiPageKey(key: string): key is ElementKey<"measure" | "report
 
 /**
  * A link to the page of a KPI or a report (`/r/$ref/kpis/$key`), else to the element page; a key
- * the model lacks is its name as text.
+ * the model lacks, and an element of an area that is switched off (ADR-0055), is its name as text.
  */
 export function KpiLink(props: {
   readonly model: CompanyModel;
@@ -67,8 +68,11 @@ export function KpiLink(props: {
   readonly className?: string;
 }) {
   const content = useContentLocale();
+  const areas = useAreas(props.currentRef);
   const name = nameOf(props.model, props.element);
-  if (props.model.elements[props.element] === undefined) return <span lang={content}>{name}</span>;
+  const element = props.model.elements[props.element];
+  if (element === undefined || !areas.isOn(areaOfKind(element.kind)))
+    return <span lang={content}>{name}</span>;
   const params = { ref: props.currentRef, key: props.element };
   return isKpiPageKey(props.element) ? (
     <Link to="/r/$ref/kpis/$key" params={params} lang={content} className={props.className}>

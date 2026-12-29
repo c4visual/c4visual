@@ -32,6 +32,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale } from "../../i18n/use-locale";
+import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { TableExportMenu } from "../export/export-menu";
@@ -153,6 +154,7 @@ function BusMatrixPage(props: { readonly currentRef: string }) {
   const { audience } = useAudience();
   const technical = audience === "expert";
   const { currentRef } = props;
+  const kpis = useAreas(currentRef).isOn("kpis");
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
   const data = useDataModel(model);
@@ -162,7 +164,7 @@ function BusMatrixPage(props: { readonly currentRef: string }) {
       <PageHeader
         eyebrow={t("nav.masterData")}
         title={t("explore.dataModel.title")}
-        subtitle={t("explore.dataModel.subtitle")}
+        subtitle={t(kpis ? "explore.dataModel.subtitle" : "explore.dataModel.subtitleWithoutKpis")}
         actions={
           <>
             <DataModelViewSwitch currentRef={currentRef} value="busMatrix" />
@@ -200,7 +202,10 @@ function BusMatrixPage(props: { readonly currentRef: string }) {
             title={t("explore.dataModel.busMatrix")}
             className={MATRIX_FILL_PANEL}
             bodyClassName={MATRIX_FILL_BODY}
-            hint={<span data-coverage-line="">{coverageText(pt, data.coverage)}</span>}
+            // Its numbers are all about KPIs.
+            {...(kpis && {
+              hint: <span data-coverage-line="">{coverageText(pt, data.coverage)}</span>,
+            })}
           >
             {data.matrix.rows.length === 0 ? (
               <PanelMessage>{t("explore.dataModel.empty")}</PanelMessage>

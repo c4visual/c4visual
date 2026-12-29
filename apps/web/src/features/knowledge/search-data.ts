@@ -8,6 +8,7 @@ import {
 import { type ElementKey, systemOf } from "@c4visual/model";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { useSettled } from "../../lib/use-settled";
 import { useAudience } from "../../preferences/audience-provider";
 import { DOCUMENT_SEARCH_DELAY_MS } from "../documents/document-search";
@@ -154,7 +155,8 @@ export function useKnowledgeEverywhere(
   const { audience } = useAudience();
   const text = useSettledSearch(typed);
   const showsLoose = text.split(/\s+/).length >= looseFrom;
-  const isAsked = compiled !== undefined && hasKnowledgeSources(currentRef);
+  const isShown = useAreas(currentRef).isOn("knowledge");
+  const isAsked = compiled !== undefined && isShown && hasKnowledgeSources(currentRef);
   const { data, pending } = useKnowledgeSearch(text, {
     layers: audience === "expert" ? EVERYWHERE_EXPERT : EVERYWHERE,
     ref: currentRef,
