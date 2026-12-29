@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { KnowledgeBatch, KnowledgeSource, KnowledgeSourceFacts } from "../src/index";
+import {
+  KnowledgeBatch,
+  KnowledgeSource,
+  KnowledgeSourceFacts,
+  knowledgePictureUrl,
+} from "../src/index";
 
 const HASH = "ab".repeat(32);
 const page = {
@@ -76,4 +81,11 @@ test.each([
   ["too many pages", { ...batch(), pages: Array.from({ length: 101 }, () => page) }],
 ])("refuses %s", (_, value) => {
   expect(accepted(value)).toBe(false);
+});
+
+test("the address of a picture says when it is one of the state nobody has decided on", () => {
+  expect(knowledgePictureUrl("s", "h")).toBe("/api/v1/knowledge/sources/s/pictures/h");
+  expect(knowledgePictureUrl("s", "h", true)).toBe(
+    "/api/v1/knowledge/sources/s/pictures/h?prepared=true",
+  );
 });
