@@ -150,7 +150,7 @@ changes the table.
    `renamedKeys`), never a silent edit.
 4. **UI edits are targeted text edits.** Forms, BPMN linking and AI produce minimal `TextEdit`s
    through the `dsl` edit API and keep the author's formatting and comments. Never regenerate or
-   pretty-print a `.c4v` file; a `.bpmn` file follows ADR-0025.
+   pretty-print a `.c4v` file; `.bpmn` follows ADR-0025, `.md` ADR-0049.
 5. **Catalog + departments.** `catalog/` declares shared elements. `departments/<id>/` references
    them and may declare `local` elements, which stay review items until promoted or mapped.
 6. **Exactly one leading system per Stammdaten attribute group.** Violations are errors.
