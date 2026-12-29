@@ -69,7 +69,7 @@ export function internalMessage(locale: Locale): string {
 }
 
 /** The text of one refusal, without the ref and rule. */
-function refusalText(refusal: PushRefusal, t: GitPushTexts): string {
+function refusalText(refusal: PushRefusal, locale: Locale, t: GitPushTexts): string {
   const path = refusal.path ?? "";
   if (refusal.rule === "too-large") {
     const limits = refusal.limits ?? { maxBytes: 0, maxFiles: 0 };
@@ -93,7 +93,8 @@ function refusalText(refusal: PushRefusal, t: GitPushTexts): string {
     reason: refusal.reason ?? "",
     number: refusal.number ?? "",
     target: refusal.target ?? "",
-    scope: refusal.scope ?? "",
+    // As the page of the tokens names it, not as the API does.
+    scope: refusal.scope === undefined ? "" : getResources(locale, "ui").scope[refusal.scope],
   });
 }
 
@@ -128,7 +129,7 @@ export function refusalMessages(refusals: readonly PushRefusal[], locale: Locale
     lines.push(
       interpolate(t.refusal, {
         ref: refusal.ref,
-        text: refusalText(refusal, t),
+        text: refusalText(refusal, locale, t),
         rule: refusal.rule,
       }),
     );

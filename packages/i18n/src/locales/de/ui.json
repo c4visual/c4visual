@@ -437,7 +437,7 @@
       "usageHint": "Ausstehende Aufrufe und unbekannter Verbrauch bleiben angerechnet. Diese Token-Zähler sind keine Zusage über die Abrechnung des Anbieters.",
       "uses": {
         "documentDraftsEnabled": {
-          "hint": "Arbeitsanweisungen und Testfälle aus hochgeladenen Dateien und dem Modell entwerfen oder überarbeiten.",
+          "hint": "Arbeitsanweisungen, Testfälle und Anleitungen zu Systemen aus hochgeladenen Dateien und dem Modell entwerfen oder überarbeiten. An den Anbieter geht auch der Text, der überarbeitet wird, und bei Testfällen die Texte vorhandener Anweisungen, Anleitungen und Testfälle. Darunter können Anweisungen anderer Abteilungen sein.",
           "label": "Dokumente mit KI entwerfen"
         },
         "mainOff": "Erst möglich, wenn der KI-Assistent aktiviert ist.",
@@ -566,7 +566,7 @@
       "gone": "Ausgeschaltet fehlen: {{parts}}",
       "isOff": "„{{area}}“ ist ausgeschaltet.",
       "isOn": "„{{area}}“ ist eingeschaltet.",
-      "note": "<b>Ausschalten räumt auf, mehr nicht.</b> Es wird nichts gelöscht, und wieder eingeschaltet ist alles wie vorher. Es ist kein Schutz: Wer was darf, bestimmen die Rollen, und über den Editor, Git, die API und MCP bleibt alles erreichbar.",
+      "note": "<b>Ausschalten räumt auf, mehr nicht.</b> Es wird nichts gelöscht, und wieder eingeschaltet ist alles wie vorher. Es ist kein Schutz: Wer was darf, bestimmen die Rollen, und der Editor, Git, die API und MCP geben heraus, was sie vorher herausgegeben haben.",
       "off": "Aus",
       "on": "An",
       "panel": "Bereiche",
@@ -5890,7 +5890,7 @@
       "symlink": "„{{path}}“ ist ein symbolischer Link; erlaubt sind nur normale Dateien.",
       "tag": "Tags werden nicht gepusht; Snapshots entstehen in der App.",
       "targetFixed": "Vorschlag #{{number}} hat das Ziel {{target}}; das Ziel eines Vorschlags ändert sich nicht.",
-      "tokenScope": "Ihrem API-Token fehlt der Scope {{scope}}.",
+      "tokenScope": "Ihrem API-Token fehlt die Berechtigung „{{scope}}“.",
       "tooManyBytes": "Die geänderten Dateien sind größer als {{maxMb}} MB (C4V_UPLOAD_MAX_MB).",
       "tooManyFiles": "Die Änderung betrifft mehr als {{maxFiles}} Dateien (C4V_UPLOAD_MAX_FILES).",
       "unknownTarget": "Das Ziel {{target}} gibt es nicht. Nennen Sie ein bestehendes Szenario mit -o target=scenario/<name>.",
@@ -7162,7 +7162,7 @@
       "title": "Dateien",
       "titleField": "Titel",
       "tooLarge": "Größer als {{size}} MB: {{names}}",
-      "tooMany": "Höchstens {{number}} Dateien auf einmal.",
+      "tooMany": "Eine Quelle fasst höchstens {{number}} Dateien. Ausgewählt: {{chosen}}, es bleiben: {{stay}}.",
       "underWay": "{{done}} von {{all}} Dateien sind fertig. Bitte lassen Sie C4visual so lange offen.",
       "useText_one": "Sie bestätigen für {{number}} Datei von {{holder}}: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}. Ihr Name, der Tag und der Dateiname werden dazu gespeichert. Haben Sie nachgesehen, ob Namen, Gesichter, Kundendaten oder vertrauliche Vermerke darin stehen?",
       "useText_other": "Sie bestätigen für {{number}} Dateien von {{holder}}: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}. Ihr Name, der Tag und die Dateinamen werden dazu gespeichert. Haben Sie nachgesehen, ob Namen, Gesichter, Kundendaten oder vertrauliche Vermerke darin stehen?",
@@ -7496,7 +7496,7 @@
     "state": {
       "complete": "Neuer Stand, vorbereitet {{by}} am {{date}}",
       "filling": "Ein neuer Stand wird gerade vorbereitet, {{by}} seit {{date}}",
-      "hidden": "Nur diese Person sieht, was darin steht. Verwerfen können Sie ihn trotzdem.",
+      "hidden": "Öffnen kann ihn nur diese Person; Bilder daraus sehen auch Admins. Verwerfen können Sie ihn trotzdem.",
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "look": "Vorbereitete Seiten ansehen",
       "lookTables": "Vorbereitete Tabellen ansehen",

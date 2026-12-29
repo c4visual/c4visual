@@ -49,6 +49,7 @@ async function open(
   options: {
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
     readonly container?: boolean;
+    readonly most?: number;
     readonly fallingAway?: string[];
     readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
@@ -98,7 +99,7 @@ async function open(
           },
     inUse: options.inUse ?? [],
     confirmed: options.confirmed ?? null,
-    limits: { files: 200, bytes: 100 * 2 ** 20 },
+    limits: { files: options.most ?? 200, bytes: 100 * 2 ** 20 },
   });
   const app = await renderApp({
     url: "/r/main/e/element%3Aerp",
@@ -199,6 +200,28 @@ test("files in use stay unless somebody unticks them or chooses a new one of the
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   await waitFor(() => expect(asked[0]?.body).toMatchObject({ stay: ["b.pdf"] }));
   expect(asked[0]?.body).toMatchObject({ files: [{ name: "a.pdf" }] });
+});
+
+test("files that stay count for the most a source holds, and the message says how many", async () => {
+  const one = (name: string) => ({
+    ...{ name, title: name, version: null, edition: null, restricted: false },
+  });
+  const { user, region, asked } = await open(null, {
+    most: 2,
+    inUse: [one("a.pdf"), one("b.pdf")],
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT, files: [] },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neue Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("c.pdf")]);
+  expect(
+    dialog.getByText("Eine Quelle fasst höchstens 2 Dateien. Ausgewählt: 1, es bleiben: 2."),
+  ).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  expect(asked).toEqual([]);
 });
 
 test("two files of one name are refused before anything is sent", async () => {
