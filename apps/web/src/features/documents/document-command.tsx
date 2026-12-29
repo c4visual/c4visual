@@ -72,7 +72,7 @@ export function DocumentCommandGroup(props: {
     search,
     KNOWLEDGE_SHOWN,
     // Most people type a name here, to go there. A question gets what comes near, too.
-    search.trim().split(/\s+/).length >= QUESTION_WORDS,
+    QUESTION_WORDS,
   );
   const { states } = useDocumentStates(
     currentRef,

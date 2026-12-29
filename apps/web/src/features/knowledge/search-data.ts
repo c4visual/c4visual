@@ -6,7 +6,7 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import { type ElementKey, systemOf } from "@c4visual/model";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
 import { useSettled } from "../../lib/use-settled";
 import { useAudience } from "../../preferences/audience-provider";
@@ -86,9 +86,29 @@ export type KnowledgeFound = Pick<
   "tables" | "pages" | "systems" | "complete"
 >;
 
-/** Wakes the model of the search by meaning, so that it has not to start with the first question. Without an answer nothing is lost. */
-export function wakeKnowledgeSearch(): void {
-  callApi(ROUTES.searchKnowledge, { body: { queries: [""], limit: 1 } }).catch(() => undefined);
+/** The model ends after ten minutes without a question. */
+const AWAKE_MS = 5 * 60_000;
+
+/**
+ * Wakes the model of the search by meaning when somebody is about to search, so that it has not to start with the first question: one empty search, and no
+ * other for some minutes. Without an answer nothing is lost.
+ */
+export function useWakeKnowledgeSearch(): () => void {
+  const client = useQueryClient();
+  return () => {
+    client
+      .fetchQuery({
+        queryKey: ["knowledge-wake"],
+        queryFn: async () => {
+          await callApi(ROUTES.searchKnowledge, { body: { queries: [""], limit: 1 } });
+          return true;
+        },
+        staleTime: AWAKE_MS,
+        gcTime: AWAKE_MS,
+        retry: false,
+      })
+      .catch(() => undefined);
+  };
 }
 
 /** The hits whose system or module the model on this page has: a moment ago somebody may have changed it. */
@@ -128,11 +148,12 @@ export function useKnowledgeEverywhere(
   typed: string,
   /** Hits of each layer to show. */
   shown: number,
-  /** Also what only the search by meaning found and that is not near. Something is always the nearest, so there is then a hit for every word. */
-  showsLoose = true,
+  /** From so many words on also what only the search by meaning found and that is not near: something is always the nearest, so there is then a hit for every word. */
+  looseFrom = 1,
 ) {
   const { audience } = useAudience();
   const text = useSettledSearch(typed);
+  const showsLoose = text.split(/\s+/).length >= looseFrom;
   const isAsked = compiled !== undefined && hasKnowledgeSources(currentRef);
   const { data, pending } = useKnowledgeSearch(text, {
     layers: audience === "expert" ? EVERYWHERE_EXPERT : EVERYWHERE,

@@ -44,7 +44,7 @@ import {
   searchTextOf,
   useKnowledgeSearch,
   useSettledSearch,
-  wakeKnowledgeSearch,
+  useWakeKnowledgeSearch,
 } from "./search-data";
 import { languageName } from "./source-dialog";
 
@@ -72,6 +72,7 @@ export function KnowledgeSearch(props: Props) {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const id = useId();
+  const wake = useWakeKnowledgeSearch();
   const { text, asked, setText } = useQueryInHistory();
   const { sources, children } = props;
   const texts = useMemo(
@@ -83,6 +84,10 @@ export function KnowledgeSearch(props: Props) {
   const hasTables = audience === "expert" && live.length > pages.length;
   // Nothing to look in: no field that could only find nothing.
   const hasField = texts.length > 0 || pages.length > 0 || hasTables;
+  // Documents of another version than `main` are searched by words only.
+  const mayGoByMeaning =
+    hasKnowledgeSources(props.currentRef) &&
+    (pages.length > 0 || (texts.length > 0 && props.currentRef === DEFAULT_REF));
   const isSearching = hasField && isSearchable(text);
   return (
     <>
@@ -98,8 +103,7 @@ export function KnowledgeSearch(props: Props) {
             maxLength={KNOWLEDGE_QUERY_LENGTH_MAX}
             placeholder={t("knowledge.search.label", { name: props.element.name })}
             autoComplete="off"
-            // The model of the search by meaning sleeps after a while, and needs a second or two to wake.
-            onFocus={() => hasKnowledgeSources(props.currentRef) && wakeKnowledgeSearch()}
+            onFocus={() => mayGoByMeaning && wake()}
             onChange={(event) => setText(event.currentTarget.value)}
             className={fieldClass(undefined, "min-h-11 w-full max-w-[520px] px-3")}
           />
@@ -221,7 +225,10 @@ function Results(
   const byMeaning = search.data?.by === "meaning";
   // A hint and no verdict: some of them are the right answer, so they stay where they are and only the words above them change.
   const isLoose =
-    count > 0 && tables.length === 0 && [...documents, ...pages].every(({ weak }) => weak);
+    !isIndexing &&
+    count > 0 &&
+    tables.length === 0 &&
+    [...documents, ...pages].every(({ weak }) => weak);
   const isNothing = count === 0 && !isPending && !isFailed && !isIndexing;
   const drawDocument = (hit: (typeof documents)[number]) => (
     <DocumentHit
@@ -277,7 +284,7 @@ function Results(
         </div>
       )}
       {(isNothing || (isLoose && !isPending && !isFailed)) && (
-        <Nothing {...props} byWords={!byMeaning} />
+        <Nothing {...props} namesLanguages={isNothing} />
       )}
       <div aria-busy={isPending} className={cn(isPending && "opacity-60")}>
         {documents.length > 0 && (
@@ -382,8 +389,8 @@ function Nothing(props: {
   readonly compiled: Compiled;
   readonly element: System | Module;
   readonly pages: readonly KnowledgeSource[];
-  /** The search by meaning finds a page in another language too. */
-  readonly byWords: boolean;
+  /** Nothing at all: the search by meaning would have found something near, so it did not look, or not everywhere yet. */
+  readonly namesLanguages: boolean;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -399,7 +406,7 @@ function Nothing(props: {
     <div className="flex flex-col items-start gap-2 px-[18px] pt-1.5 text-[13px]">
       <p className="m-0">
         {t("knowledge.search.otherWord")}
-        {props.byWords &&
+        {props.namesLanguages &&
           foreign.size > 0 &&
           ` ${t("knowledge.search.otherLanguage", {
             languages: new Intl.ListFormat(locale).format(foreign),

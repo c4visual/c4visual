@@ -191,6 +191,10 @@ export function KnowledgeEverywhere(props: {
   const { t } = useTranslation();
   const heading = useId();
   const { currentRef, compiled, found } = props;
+  const isLoose =
+    found.complete &&
+    found.systems.length + found.tables.hits.length === 0 &&
+    found.pages.hits.every(({ weak }) => weak);
   return (
     <section
       aria-labelledby={heading}
@@ -203,6 +207,7 @@ export function KnowledgeEverywhere(props: {
       <p className="m-0 text-[13px] text-text-muted">
         {t("knowledge.search.everywhereHelp")}
         {!found.complete && ` ${t("knowledge.search.indexing")}`}
+        {isLoose && ` ${t("knowledge.search.allLoose")}`}
       </p>
       {found.systems.length > 0 && (
         <div className="mt-3">

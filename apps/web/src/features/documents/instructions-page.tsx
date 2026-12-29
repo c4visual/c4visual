@@ -19,7 +19,8 @@ import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
 import { KnowledgeEverywhere } from "../knowledge/hits";
-import { useKnowledgeEverywhere } from "../knowledge/search-data";
+import { hasKnowledgeSources } from "../knowledge/knowledge-section-id";
+import { useKnowledgeEverywhere, useWakeKnowledgeSearch } from "../knowledge/search-data";
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { LostReportsPanel } from "../reader-reports/report-cards";
 import { type Compiled, useCompiled } from "../views/compiled";
@@ -141,6 +142,7 @@ function Instructions({
     written.current = written.current.slice(index + 1);
   }, [shownQuery]);
   const searchId = useId();
+  const wake = useWakeKnowledgeSearch();
 
   const counts = useMemo(() => instructionCounts(model), [model]);
   const choices = useMemo(
@@ -228,6 +230,7 @@ function Instructions({
           value={query}
           maxLength={200}
           placeholder={t("documents.list.search")}
+          onFocus={() => hasKnowledgeSources(currentRef) && wake()}
           onChange={(event) => {
             const value = event.currentTarget.value;
             const next = value.trim() === "" ? "" : value;

@@ -264,7 +264,7 @@ test("in a snapshot the documents are those of the snapshot", async () => {
   await waitFor(() => expect(status()).toBe("1 Treffer."));
   expect(section().textContent).toContain("Damals galt");
   expect(section().textContent).not.toContain("Freigabe im ERP");
-  expect(asked[0]?.layers).toEqual(["pages"]);
+  expect(asked[0]).toMatchObject({ ref: "snapshot/alt", layers: ["pages"] });
 });
 
 test("without a text, a page or a table there is no field", async () => {
@@ -331,14 +331,14 @@ test("trying again asks for the documents of a snapshot too, and for nothing wit
 });
 
 test("the demo company asks nothing of the install's sources", async () => {
-  const { asked, type } = await open({
+  const { asked, type, wakes } = await open({
     ref: "demo/main",
     sources: [],
     documents: { commit: "2".repeat(40), hits: [], total: 0, everyWord: true },
   });
   await type("freigabe");
   await waitFor(() => expect(status()).toContain(NOTHING));
-  expect(asked).toEqual([]);
+  expect([asked, wakes]).toEqual([[], []]);
 });
 
 test("many hits of one group do not push the next one away", async () => {
@@ -526,7 +526,7 @@ const LOOSE = "Passt vielleicht nur lose";
 
 test("a hit that fits only loosely stays in its place and says so", async () => {
   const loose = page({ key: "c".repeat(32), title: "Quantity contract", weak: true });
-  const { type, wakes } = await open({
+  const { type, user, wakes } = await open({
     answers: () => answer({ by: "meaning", pages: { hits: [loose, page()], more: true } }),
   });
   expect(wakes).toEqual([]);
@@ -540,7 +540,9 @@ test("a hit that fits only loosely stays in its place and says so", async () => 
     "Bestellungen",
   ]);
   expect(hits.map((one) => one.textContent?.includes(LOOSE))).toEqual([true, false]);
-  // The field woke the model once, with nothing to look for.
+  // The field woke the model once, with nothing to look for, however often somebody comes back to it.
+  await user.click(document.body);
+  await user.click(screen.getByRole("searchbox"));
   expect(wakes).toEqual([{ queries: [""], limit: 1 }]);
 });
 
@@ -573,6 +575,7 @@ test("„Anleitungen“ shows loose hits with their mark, the palette only for a
   await type("zahnrad", /./);
   const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
   expect(group.textContent).toContain(LOOSE);
+  expect(group.textContent).toContain("Vielleicht steht dazu nichts hier.");
   await user.keyboard("{Control>}k{/Control}");
   const field = await screen.findByRole("combobox");
   await user.click(field);
@@ -580,7 +583,49 @@ test("„Anleitungen“ shows loose hits with their mark, the palette only for a
   await screen.findByText("Keine Treffer");
   await user.clear(field);
   await user.paste("wer prüft das zahnrad");
-  expect((await screen.findByRole("group", { name: "Wissen zu Systemen" })).textContent).toContain(
-    LOOSE,
-  );
+  const found = await screen.findByRole("group", { name: "Wissen zu Systemen" });
+  // In front, since the line is cut at its end.
+  expect(within(found).getByText(new RegExp(`^${LOOSE} · Nicht freigegeben`))).toBeDefined();
+});
+
+test("nothing by meaning means that it did not look everywhere: another language is named", async () => {
+  const { type } = await open({
+    sources: [source(WIKI, "files", "en")],
+    answers: () => answer({ by: "meaning" }),
+  });
+  await type("zahnrad");
+  await waitFor(() => expect(status()).toContain(NOTHING));
+  expect(section().textContent).toContain("in anderer Sprache: Englisch.");
+});
+
+test("while the index is made, loose hits are no reason to say that there may be nothing", async () => {
+  const { type } = await open({
+    answers: () =>
+      answer({
+        by: "meaning",
+        complete: false,
+        pages: { hits: [page({ weak: true })], more: false },
+      }),
+  });
+  await type("zahnrad");
+  await waitFor(() => expect(status()).toContain("Die Suche wird noch vorbereitet."));
+  expect(status()).not.toContain("Vielleicht");
+  expect(within(section()).queryByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeNull();
+});
+
+test("an answer by words is not asked for again by itself", async () => {
+  const { type, asked } = await open({
+    answers: () => answer({ pages: { hits: [page()], more: false } }),
+  });
+  // Before the first search, so that every timer of its answer is one of these.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await type("freigabe");
+    await screen.findByRole("link", { name: "Bestellungen" });
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(asked).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -83,8 +83,9 @@ export function KnowledgeCommandGroup(props: {
           <span className="flex min-w-0 flex-col py-1.5">
             <b className="truncate">{hit.title}</b>
             <span className="truncate text-[13px] text-text-3">
+              {/* First, since the line is cut at its end. */}
+              {hit.weak && `${t("knowledge.search.loose")} · `}
               {hint(hit.element, placeText(t, hit))}
-              {hit.weak && ` · ${t("knowledge.search.loose")}`}
             </span>
             {hit.passage.length > 0 && (
               <span className="line-clamp-2 text-[13px] text-text-3">
