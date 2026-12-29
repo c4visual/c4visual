@@ -58,6 +58,9 @@ their numbers `by` is "meaning" all the same: the rest is found by words.
 
 **One at a time,** in a line of its own beside that of „Anleitungen“; the visitors of a public demo queue by address.
 
+**Over MCP** (`search_knowledge`, `mcp/knowledge.ts`) the reader is always an AI, a login session too. It always passes the `ref`, `main` too. Documents of a version whose text is not that of `main` come from the search on „Anleitungen“, each query
+on its own and joined the same way; that search goes by words only. A search that waits or takes too long is `busy`, not a failure.
+
 ## Measured
 
 PostgreSQL 17 with 2 processors and 2 GB, the server's own code, 22,644 pages (107 of ours among real ones) in 167,312 passages; the questions of #658

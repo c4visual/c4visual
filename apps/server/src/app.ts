@@ -1632,7 +1632,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     valueStreamReports,
     approvals,
     readerReports,
-    knowledge: knowledgeSourceService,
+    knowledge: { sources: knowledgeSourceService, search: knowledgeSearch, documents: search },
   });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {

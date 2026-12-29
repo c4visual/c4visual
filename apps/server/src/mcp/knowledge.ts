@@ -1,11 +1,22 @@
 import { createHash } from "node:crypto";
-import { type KnowledgePageGoneDetails, refKind } from "@c4visual/api-contract";
-import type { McpContext, McpKnowledge, McpKnowledgeRefused } from "@c4visual/mcp";
+import { KNOWLEDGE_HITS_MAX, type KnowledgePageGoneDetails, refKind } from "@c4visual/api-contract";
+import type {
+  McpContext,
+  McpDocumentHit,
+  McpKnowledge,
+  McpKnowledgeFound,
+  McpKnowledgeQuery,
+  McpKnowledgeRefused,
+} from "@c4visual/mcp";
+import { compareStrings, type DocumentKey, elementsOfKind } from "@c4visual/model";
 import type { GitWorkspace } from "@c4visual/workspace";
 import type { Principal } from "../auth/permissions.ts";
+import { findErrorCode } from "../db/errors.ts";
+import type { DocumentSearch } from "../documents/search.ts";
 import { ApiProblem } from "../errors.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
-import type { ModelService } from "../model/model-service.ts";
+import type { CompiledRef, ModelService } from "../model/model-service.ts";
+import { isNearSystem, type KnowledgeSearch, namesOf } from "../search/knowledge-search.ts";
 import { refPageUrl } from "./documents.ts";
 
 // Knowledge sources and dictionaries for the MCP tools (ADR-0053). Whoever calls, a client with an AI behind it reads: so `ai` is always true, and the answer
@@ -13,16 +24,25 @@ import { refPageUrl } from "./documents.ts";
 
 export interface McpKnowledgeDependencies {
   readonly sources: Pick<KnowledgeSourceService, "about" | "tree" | "page" | "tables" | "table">;
+  readonly search: Pick<KnowledgeSearch, "search">;
+  /** The search over the documents of any version (#566): the other one has those of `main` only. */
+  readonly documents: Pick<DocumentSearch, "search">;
+  readonly models: Pick<ModelService, "getCompiled">;
   /** `C4V_PUBLIC_URL`, for the addresses of the pages. */
   readonly publicUrl: string;
   /** Whether a version, a commit id too, is one of the demo company: it has the same keys as others, and none of the install's sources. */
   readonly isDemo: (ref: string) => Promise<boolean>;
+  /** Nobody waits for the answer any more. */
+  readonly isGone: () => boolean;
+  /** A search the database gave up, for the log. */
+  readonly onTimeout: (error: unknown) => void;
 }
 
 export function mcpKnowledge(
-  { sources, publicUrl, isDemo }: McpKnowledgeDependencies,
+  deps: McpKnowledgeDependencies,
   principal: Principal,
 ): Required<Pick<McpContext, "knowledge">> {
+  const { sources, publicUrl, isDemo } = deps;
   const reader = { principal, ai: true } as const;
   const inUse = { prepared: false } as const;
   const knowledge: McpKnowledge = {
@@ -42,11 +62,101 @@ export function mcpKnowledge(
     tables: (source, text) => refusable(sources.tables(reader, source, { text })),
     table: (source, table, ref) =>
       refusable(sources.table(reader, source, table, { ...inUse, ref })),
+    search: async (ref, query) => {
+      try {
+        return await found(deps, reader, ref, query);
+      } catch (error) {
+        // Too many others wait, or too many texts have these words: neither is a failure.
+        if (error instanceof ApiProblem && error.code === "service_unavailable") return "busy";
+        if (findErrorCode(error, TIMED_OUT) === undefined) throw error;
+        deps.onTimeout(error);
+        return "busy";
+      }
+    },
     address: (ref, source, below) =>
       `${refPageUrl(publicUrl, ref)}/e/knowledge/${source}${below === undefined ? "" : `/${below}`}`,
   };
   return { knowledge };
 }
+
+/**
+ * Tables and pages of the systems `ref` has, documents as it has them: from the search on „Anleitungen“, unless it is the text of `main`. The demo company's
+ * versions have documents of their own and none of the sources.
+ */
+async function found(
+  { search, documents, models, isGone }: McpKnowledgeDependencies,
+  reader: { readonly principal: Principal; readonly ai: true },
+  ref: string,
+  query: McpKnowledgeQuery,
+): Promise<McpKnowledgeFound> {
+  const version = ref === "main" ? null : await models.getCompiled(ref);
+  const isMain = version === null || version.commit === (await models.getCompiled("main"))?.commit;
+  const layers = query.layers.filter((layer) => layer !== "documents" || isMain);
+  const user = reader.principal.userId;
+  const answer =
+    layers.length === 0
+      ? NOTHING
+      : await search.search(
+          reader,
+          { ...query, queries: [...query.queries], layers, ref },
+          user,
+          isGone,
+        );
+  const names = layers.includes("tables") ? namesOf(query.queries) : [];
+  if (isMain || !query.layers.includes("documents")) return { ...answer, names };
+  return {
+    ...answer,
+    names,
+    documents: await documentsIn(documents, version, query, user, isGone),
+  };
+}
+
+/** The documents of a version by the words of each search, joined as `KnowledgeSearch` joins them: each place is worth 1 / (60 + place). */
+async function documentsIn(
+  documents: McpKnowledgeDependencies["documents"],
+  compiled: CompiledRef,
+  { queries, element, limit }: McpKnowledgeQuery,
+  user: string,
+  isGone: () => boolean,
+): Promise<McpKnowledgeFound["documents"]> {
+  const { model } = compiled.result;
+  const isIn = isNearSystem(model, element);
+  const among = elementsOfKind(model, "document")
+    .map(({ key }) => key as DocumentKey)
+    .filter(isIn);
+  const best = new Map<DocumentKey, { hit: McpDocumentHit; place: number; worth: number }>();
+  let isCut = false;
+  for (const query of queries) {
+    const request = { query, documents: among, limit: KNOWLEDGE_HITS_MAX };
+    const { hits, total } = await documents.search(compiled, request, user, isGone);
+    isCut ||= total > hits.length;
+    for (const [place, { document, passage }] of hits.entries()) {
+      const known = best.get(document);
+      const worth = (known?.worth ?? 0) + 1 / (61 + place);
+      const isBetter = known === undefined || place < known.place;
+      best.set(
+        document,
+        isBetter ? { hit: { document, passage }, place, worth } : { ...known, worth },
+      );
+    }
+  }
+  const hits = [...best.values()]
+    .sort((a, b) => b.worth - a.worth || compareStrings(a.hit.document, b.hit.document))
+    .map(({ hit }) => hit);
+  return { hits: hits.slice(0, limit), more: isCut || hits.length > limit };
+}
+
+/** PostgreSQL ended a statement that took too long. */
+const TIMED_OUT: ReadonlySet<string> = new Set(["57014"]);
+
+const NOTHING: Omit<McpKnowledgeFound, "names"> = {
+  documents: { hits: [], more: false },
+  tables: { hits: [], more: false },
+  pages: { hits: [], more: false },
+  systems: [],
+  complete: true,
+  by: "words",
+};
 
 /** The commits only the demo company has, and its refs. A commit that `main` or another ref of the company has too is the company's. */
 export async function isOfDemo(

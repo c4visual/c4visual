@@ -8,8 +8,11 @@ import type {
   CompareResponse,
   DictionarySearchResponse,
   DictionaryTableResponse,
+  DocumentSearchPiece,
   FileChanges,
+  KnowledgeLayer,
   KnowledgePage,
+  KnowledgeSearchResponse,
   KnowledgeSource,
   KnowledgeTreeResponse,
   ProposalComment,
@@ -416,6 +419,37 @@ export interface McpKnowledgeRefused {
   readonly since?: string;
 }
 
+/** What `search_knowledge` asks its host. */
+export interface McpKnowledgeQuery {
+  /** Searches whose hits become one list for each layer. */
+  readonly queries: readonly string[];
+  /** A system with its modules, or a module with its system. */
+  readonly element?: ElementKey;
+  readonly layers: readonly KnowledgeLayer[];
+  /** Hits of each layer. */
+  readonly limit: number;
+}
+
+/** A document that was found; what it is called and how it stands say the model and `documentRecord`. */
+export interface McpDocumentHit {
+  readonly document: DocumentKey;
+  /** The place in the text; only of `main`. */
+  readonly path?: readonly string[];
+  readonly heading?: number;
+  readonly passage: readonly DocumentSearchPiece[] | null;
+  /** Found by meaning alone, and not near. */
+  readonly weak?: boolean;
+}
+
+export type McpKnowledgeFound = Pick<
+  KnowledgeSearchResponse,
+  "tables" | "pages" | "systems" | "complete" | "by"
+> & {
+  readonly documents: { readonly hits: readonly McpDocumentHit[]; readonly more: boolean };
+  /** What was looked up in the dictionaries: only of these can be said that a list lacks them. */
+  readonly names: readonly string[];
+};
+
 /**
  * What stands in the install about systems beside the model (ADR-0053). **Every method answers as for an AI client,** however it signed in: a source with a
  * "no" to excerpts for an AI gives its name in `sources` and nothing anywhere else.
@@ -440,6 +474,8 @@ export interface McpKnowledge {
     table: string,
     ref: string,
   ): Promise<DictionaryTableResponse | McpKnowledgeRefused>;
+  /** Documents of the version `ref`, and tables and pages about its systems, the best first; none of a source with a "no", and nothing that tells of it. */
+  search(ref: string, query: McpKnowledgeQuery): Promise<McpKnowledgeFound | "busy">;
   /** The address of a source in the app, or of what is `below` it: `<page>` or `tables/<table>`. */
   address(ref: string, source: string, below?: string): string;
 }

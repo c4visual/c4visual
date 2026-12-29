@@ -83,6 +83,8 @@ export const MCP_ERROR_CODES = [
   "unrelated_histories",
   /** The company does not open a knowledge source to AI clients (ADR-0053 §6). The message names it. */
   "knowledge_not_for_ai",
+  /** Too many searches at once, or one that takes too long. Nothing is wrong with the call: try again in a moment. */
+  "busy",
 ] as const;
 
 export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];

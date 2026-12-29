@@ -120,6 +120,8 @@ async function world(change: Partial<McpKnowledge> = {}) {
       };
     },
     table: async () => TABLE_ANSWER,
+    // Its tests stand in search-knowledge.test.ts.
+    search: async () => "busy",
     address: (ref, source, page) => `app/${ref}/${source}/${page ?? ""}`,
     ...change,
   };
@@ -478,7 +480,7 @@ test("every tool says that the texts are from outside and of today", async () =>
   const ours = tools.filter(({ name }) =>
     (KNOWLEDGE_TOOL_NAMES as readonly string[]).includes(name),
   );
-  expect(ours).toHaveLength(4);
+  expect(ours).toHaveLength(5);
   for (const { name, description } of ours) {
     for (const note of [FOREIGN_TEXT_NOTE, TODAY_NOTE]) expect(description, name).toContain(note);
   }

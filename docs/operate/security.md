@@ -143,8 +143,8 @@ it does for every extension; VS Code's own policies control that
   `find_source`); never business records, samples or row counts)
   and may pass what it reads to its own AI provider; the mirror exposes the map to everyone who
   can read the external repository.
-- **Texts of knowledge sources leave with an MCP client or an API token** (`get_knowledge_page`, `search_tables`, `get_table`), but only of the sources for which an Expert allowed excerpts to an AI;
-  the answer is no until then, and holds for a login session at `/mcp` too. Pictures never do. What a client has read before a change to no is out.
+- **Texts of knowledge sources leave with an MCP client or an API token** (`search_knowledge`, `get_knowledge_page`, `search_tables`, `get_table`), but only of the sources for which an Expert allowed excerpts to an AI;
+  the answer is no until then, and holds for a login session at `/mcp` too. Pictures never leave with an MCP client; an API token gets those of a source with a yes. What a client has read before a change to no is out.
 - **The texts of documents leave the same way,** with a clone, the mirror and an MCP client
   (`get_document`, `list_files`, `get_file`). Work instructions, test cases and system guides are free text: they can
   hold whatever people wrote, names and examples from real orders included. The promise above,
