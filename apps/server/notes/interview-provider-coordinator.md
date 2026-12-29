@@ -41,6 +41,8 @@ No provider tool submits a proposal or commits architecture.
   80 participant turns, 16,000 answer bytes and 2,000,000 private journal bytes. Limits stop
   resumably without silent compaction or dropping accepted draft intent. These are separate
   from token budgets and the trusted 200-operation confirmed-submit allowance.
+- A tool with `runTogether` (`link_document`, #695) gets the uses of it that stand in a row in one answer together, as many as the limit
+  leaves; the checks, events and tool results stay one per use.
 - The turn-start preview runs as the writer's task (`drafts.preview(…, "turn")`, the interview id
   as pool key). A `CompilePoolError` there stops the turn before the participant's text is
   published or any provider call starts: `queue_timeout` as `draft_queue_timeout` (InterviewStates

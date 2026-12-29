@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { afterEach, beforeAll, expect } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
+import type { InterviewAgentObservation } from "../src/ai/interview-agent.ts";
 import { InterviewAnthropic } from "../src/ai/interview-anthropic.ts";
 import type { InterviewDraftActor } from "../src/ai/interview-drafts.ts";
 import { invitationGrantSource } from "../src/ai/invitations.ts";
@@ -276,6 +277,7 @@ export async function agentFixture(
         onText?: (delta: string) => void | Promise<void>;
         /** The assistant's opening reply instead of an answer. */
         opening?: true;
+        observe?: (event: InterviewAgentObservation) => void;
       } = {},
     ) =>
       server.app.interviewAgent.turn({
@@ -289,6 +291,7 @@ export async function agentFixture(
           : { text: options.text ?? "We take sales orders" }),
         locale: options.locale ?? "en",
         ...(options.onText ? { onText: options.onText } : {}),
+        ...(options.observe ? { observe: options.observe } : {}),
       }),
   };
 }
