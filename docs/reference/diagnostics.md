@@ -26,8 +26,9 @@ rule exactly.
 ## Where findings show
 
 - **Diagnostics** in the app lists every finding of the version you look at, filtered by
-  severity or department. Management sees the counts, KeyUsers their own department's findings,
-  Experts every finding. On a writable version, **Record data flow** opens the responsible
+  severity, department or code. **Key user** mode opens with your own department; choose **All departments** to see the rest.
+  **Expert** mode also shows the code and the place in the file. **Management** mode shows the messages without the names that open the
+  explanation. On a writable version, **Record data flow** opens the responsible
   department's form with both systems and the data filled in. Recording a manual transfer keeps
   its warning visible. **Review successor** opens the suggested hand-off on its process for
   confirmation or dismissal. Experts in Expert mode can also use **Review local element** to
@@ -248,7 +249,7 @@ A name in a file points to nothing, or to the wrong kind of element. The message
 
 **Error.** C4visual says: A relationship in the system “…” refers to “…”, a part of another system. A relationship (-&gt;) relates only the parts of its own system; systems are connected by an interface.
 
-**What it means:** In the block of a system, arrows (`-&gt;`) show how its own parts are connected. This arrow starts or ends at a part of another system.
+**What it means:** In the block of a system, arrows (`->`) show how its own parts are connected. This arrow starts or ends at a part of another system.
 
 **Why it matters:** Two systems are connected by an interface. Only there is it recorded which data is transferred, and only then can C4visual find missing connections and manual handovers.
 
@@ -539,7 +540,7 @@ A system lacks what an architecture review asks for first. The rules: [specifica
 
 ## VAL: Values and properties
 
-A value is outside the values a statement or a property allows. VAL-008 and VAL-009 depend on a date: they appear on the Diagnostics page and with `c4visual validate` (`--today` sets the date), never in a compile of the files alone, so the VS Code extension does not show them. The rules: [specification](language-specification.md#5-common-attributes).
+A value is outside the values a statement or a property allows. VAL-008 and VAL-009 depend on a date: the app shows them under **Architecture** › **Overview**, as **Date hints**, and in the details of the system or asset, not on the page **Diagnostics**. `c4visual validate` prints them too (`--today` sets the date). A compile of the files alone never has them, so the VS Code extension does not show them. The rules: [specification](language-specification.md#5-common-attributes).
 
 <!-- codes: VAL, written by scripts/diagnostics-page.mjs -->
 
@@ -1490,7 +1491,7 @@ KPIs (`measure`) and reports (`report`): their definitions, their link to the da
 
 **How to fix it:**
 
-- Start the path at the data of the KPI, and follow the references from there with `-&gt;`, for example from the invoice to the customer and to its customer group.
+- Start the path at the data of the KPI, and follow the references from there with `->`, for example from the invoice to the customer and to its customer group.
 - If `from` names the wrong data, correct it there.
 - If the data are lines of a header and that is not recorded, add `partOf` to them.
 - If the statement is not needed, remove it.
@@ -1742,7 +1743,7 @@ Source tables, the data warehouse and their loads, checked against the leading s
 
 - If the table holds this data too, add it to `holds`. If there is no `holds` at all, enter it.
 - If the data of the table are lines of a header and that is not recorded, add `partOf` to the data.
-- If the value comes through a reference, write the whole way from the content of the table, for example `rechnung.kunde -&gt; branche` instead of `kunde.branche` in an invoice table.
+- If the value comes through a reference, write the whole way from the content of the table, for example `rechnung.kunde -> branche` instead of `kunde.branche` in an invoice table.
 - If the column stores another field, correct `maps`.
 - If the table holds only sites, legal entities or calendar days, remove `maps`. No column maps a field there.
 

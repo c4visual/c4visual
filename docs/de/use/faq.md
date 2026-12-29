@@ -22,7 +22,7 @@ Nein. Die Modi **Management**, **Key-User** und **Expert** verändern, wie viele
 Ansicht zeigt. Rolle und Abteilungszuordnung bestimmen, was der Server erlaubt: Auch im Modus
 **Expert** darf ein Betrachter keine Änderungen speichern. Siehe
 [Ansichtsmodi](read-the-architecture.md#wählen-wie-viel-detail-sie-sehen) und
-[Rollen](../operate/sign-in.md).
+[Rollen](../operate/sign-in.md#die-vier-rollen).
 
 ## Warum sehe ich andere Bereiche, darf aber nur meinen eigenen ändern?
 
@@ -65,9 +65,24 @@ ist der Hinweis erledigt. Brauchen Sie jetzt Hilfe, steht vielleicht im Dialog, 
 ## Brauchen wir KI, um das Unternehmen zu modellieren?
 
 Nein. Formulare, Prozess-Editor, Tabellen-Import und Architekturdateien funktionieren ohne den
-Assistenten, Anweisungen und Testfälle ebenso. Für Interviews und [Entwürfe von Texten](ai-drafts.md) muss er eingeschaltet sein. Lesen Sie vor dem Beginn den Datenhinweis;
+Assistenten, Anweisungen und Testfälle ebenso. Für Interviews und [Entwürfe von Texten](ai-drafts.md) muss er eingeschaltet sein, für die Entwürfe mit einem eigenen Schalter. Lesen Sie vor dem Beginn den Datenhinweis;
 er erklärt, was übertragen wird und welche Aufbewahrung eingestellt ist. Die
 [Einrichtung](../operate/ai-assistant.md) übernimmt die IT, nicht die Person im Fachbereich.
+
+## Gilt, was unter **Wissen** steht, und brauchen wir dafür einen zweiten Container?
+
+Es gelten die eigenen Dokumente Ihres Unternehmens. Handbücher, Wikis und Tabellenlisten von anderen stehen
+darunter, mit **Nicht freigegeben**. Sie zu lesen und nach Wörtern zu durchsuchen braucht keinen zweiten
+Container, neue einzubringen und nach Sinn zu suchen schon
+([Der Wissens-Container](../operate/knowledge-container.md#brauchen-sie-ihn)). Keine Suche geht an einen
+KI-Anbieter, und ein KI-Client liest eine Quelle erst, wenn jemand dafür Ja gesagt hat
+([Wissen über Ihre Systeme](../model/knowledge-sources.md)).
+
+## Was heißt ein Befund, und hält er uns auf?
+
+Klicken Sie im Modus **Key-User** oder **Expert** auf seinen Namen: Dort steht, was er heißt, warum er wichtig
+ist und wie Sie ihn beheben. Abgelehnt wird nur eine Änderung, die einen neuen Fehler mitbringt; Warnungen und
+Hinweise halten nichts auf ([Die Befunde abarbeiten](read-the-architecture.md#die-befunde-abarbeiten)).
 
 ## Können wir Visio-, draw.io- oder Structurizr-Diagramme importieren?
 
@@ -87,7 +102,7 @@ Links auf denselben Stand können Sie dasselbe Modell gemeinsam besprechen. Sieh
 
 Beim Laden in eine leere Installation kommt das Beispiel in die Repository-Historie. Es gibt keine
 Aktion, die es entfernt. Bitten Sie die IT, neu zu beginnen, wie es die
-[Installationsanleitung](../operate/install.md) beschreibt, mit einer Sicherung davor, falls etwas
+[Installationsanleitung](../operate/install.md#installieren) beschreibt, mit einer Sicherung davor, falls etwas
 erhalten bleiben soll.
 
 Das schreibgeschützte Beispiel neben Ihren Daten ersetzt Ihr Modell nicht; auch dafür gibt es keine
@@ -103,10 +118,10 @@ Siehe [Vorschlagsweg](keep-your-department-current.md#wie-eine-änderung-zum-vor
 
 ## Warum ist eine Seite auf Englisch?
 
-Die Leitfäden gibt es auf Deutsch und Englisch; die Referenzseiten (die Sprache, die
-Kommandozeile, die Konfiguration, die Diagnosen und das Glossar) nur auf Englisch. Die Hilfe öffnet
+Die Leitfäden und die [Diagnosen](../reference/diagnostics.md) gibt es auf Deutsch und Englisch; die anderen Referenzseiten (die Sprache, die
+Kommandozeile, die Konfiguration und das Glossar) nur auf Englisch. Die Hilfe öffnet
 den Leitfaden Ihres Ansichtsmodus in der Sprache Ihrer Oberfläche, und ihr Sprachwechsel führt zur
-anderen Fassung einer Seite. Eine Referenzseite zeigt die deutsche Hilfe in ihrem eigenen deutschen
+anderen Fassung einer Seite. Eine englische Referenzseite zeigt die deutsche Hilfe in ihrem eigenen deutschen
 Rahmen, mit dem Hinweis, dass der Text englisch ist.
 
 Hilfeseiten und Bilder gehören zu dieser Installation und funktionieren ohne Internet; externe

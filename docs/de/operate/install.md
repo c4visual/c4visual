@@ -28,7 +28,8 @@ verlinkt beide.
 Der Server sendet keine Telemetrie. Er verbindet sich nur mit PostgreSQL, dem eingerichteten
 Anmeldedienst und, wenn Sie sie einrichten, mit dem KI-Anbieter, dem Git-Host des
 [Push-Spiegels](git-and-mirror.md#push-spiegelung) und Ihrem SMTP-Server
-([E-Mail-Benachrichtigungen](email-notifications.md)). Die vollständige Aufstellung für
+([E-Mail-Benachrichtigungen](email-notifications.md)). Der optionale [Wissens-Container](knowledge-container.md) liest
+die Websites, die Sie in `C4V_KNOWLEDGE_HOSTS` nennen, über https; ohne einen Namen dort baut er keine Verbindung ins Internet auf. Die vollständige Aufstellung für
 eine Sicherheitsprüfung: [Sicherheit](security.md).
 
 Jede Einstellung ist eine Umgebungsvariable: [Konfiguration](../../reference/configuration.md).
@@ -46,8 +47,8 @@ Sicherungen haben eine eigene Seite: [Sichern und wiederherstellen](backup.md).
 | Instanzen | Genau ein Container `c4visual` je Installation (vorbereitete Uploads und der Status des Spiegels liegen in seinem Arbeitsspeicher), mit dem Dienst `postgres` aus `compose.yaml`, oder auf [Kubernetes](#kubernetes) genau ein Pod des Deployments `c4visual` mit dem StatefulSet `c4visual-postgres`; die CI wendet diese Manifeste auf einen kind-Cluster (Kubernetes 1.37) an und prüft Health, eine Anmeldung, einen Upload, einen git clone über `/git` und einen Neustart, aber keinen Ingress-Controller und keine andere Distribution. Podman, Swarm und ein externes PostgreSQL gehören nicht zur Referenzinstallation und sind ungetestet |
 | Reverse Proxy | Jeder Proxy, der TLS terminiert und HTTP/1.1 an Port 3000 weiterleitet, dabei Anfrage- und Antwortinhalte auf `/git` streamt und Antworten vom Typ `text/event-stream` ungepuffert durchreicht: [Caddy, Traefik, nginx und IIS](#reverse-proxy) weiter unten |
 | Browser | Aktuelle Versionen von Edge, Chrome, Firefox und Safari. Die End-to-End-Tests laufen in Chromium |
-| Netz, Installation | Der Host lädt das veröffentlichte Image von `ghcr.io` und das Image `postgres` von Docker Hub über HTTPS. Ein [Build aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) braucht zusätzlich Docker Hub (das Image `node`), `registry.npmjs.org` (pnpm und die npm-Pakete) und `deb.debian.org` (git und die CA-Zertifikate). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für einen Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA in einem Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
-| Netz, Betrieb | Die Benutzer erreichen den Reverse Proxy über HTTPS. Der Server verbindet sich nach außen nur mit dem OIDC-Anbieter und, wenn eingerichtet, mit dem KI-Anbieter, dem Git-Host des Push-Spiegels und Ihrem SMTP-Server ([E-Mail-Benachrichtigungen](email-notifications.md)). Der Spiegel kann seinen Git-Host über einen ausgehenden HTTP-Proxy erreichen: `C4V_MIRROR_PROXY` ([Über einen ausgehenden Proxy](git-and-mirror.md#über-einen-ausgehenden-proxy)) |
+| Netz, Installation | Der Host lädt das veröffentlichte Image von `ghcr.io` (mit dem [Wissens-Container](knowledge-container.md) zwei) und das Image `postgres` von Docker Hub über HTTPS. Ein [Build aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) braucht zusätzlich Docker Hub (das Image `node`), `registry.npmjs.org` (pnpm und die npm-Pakete) und `deb.debian.org` (git und die CA-Zertifikate), für das Image des Wissens-Containers auch `github.com` (sein Suchmodell). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für einen Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA in einem Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
+| Netz, Betrieb | Die Benutzer erreichen den Reverse Proxy über HTTPS. Der Server verbindet sich nach außen nur mit dem OIDC-Anbieter und, wenn eingerichtet, mit dem KI-Anbieter, dem Git-Host des Push-Spiegels und Ihrem SMTP-Server ([E-Mail-Benachrichtigungen](email-notifications.md)). Der Spiegel kann seinen Git-Host über einen ausgehenden HTTP-Proxy erreichen: `C4V_MIRROR_PROXY` ([Über einen ausgehenden Proxy](git-and-mirror.md#über-einen-ausgehenden-proxy)). Der optionale [Wissens-Container](knowledge-container.md#ein-wiki-im-internet-lesen) liest die Websites, die Sie in `C4V_KNOWLEDGE_HOSTS` nennen, über https; ohne einen Namen dort baut er keine Verbindung ins Internet auf |
 
 ### Dimensionierung
 
@@ -77,10 +78,12 @@ und eine Handvoll Experten.
   `C4V_UPLOAD_MAX_MB`, wenn das mehr ist (über 32): Rechnen Sie ihn neben den Compile-Workern ein.
 - **Festplatte:** Das Image hat etwa 360 MB, aber der Bau aus dem Quellcode braucht die
   Basis-Images, den pnpm-Speicher und den Build-Cache: Halten Sie 10 GB für Docker frei
-  (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Am
-  meisten Platz können die Bilder von Dokumenten brauchen: bis zu
+  (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Viel
+  Platz können die Bilder von Dokumenten brauchen: bis zu
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten) (Standard 2000 MB) in PostgreSQL und
-  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Während Personen Word-Dateien einbringen, brauchen
+  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Mehr können die [Wissensquellen](customization.md#wissensquellen) brauchen:
+  standardmäßig bis zu 3000 MB Bilder und 250 MB Texte, dazu ein Suchindex, etwa viermal so groß wie die Texte, und etwa 120 MB für eine Liste mit
+  1.000.000 Spalten. Während Personen Word-Dateien einbringen, brauchen
   die Dateien und was daraus gelesen wurde für höchstens 24 Stunden bis zu 2000 MB mehr. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
   Compile-Cache (eine Zeile je kompiliertem Commit, Megabytes bei einem großen Modell, standardmäßig
   100 aufbewahrt), das Audit-Log und die Interviewtexte. API-Tokens werden 90 Tage nach ihrem
@@ -88,6 +91,8 @@ und eine Handvoll Experten.
   Frist ist fest ([Lebensdauer](running.md#lebensdauer)). Eine abgelaufene
   MCP-Verbindung verschwindet spätestens dann, meist früher: Die nächste Freigabe oder
   Registrierung einer MCP-Anmeldung entfernt abgelaufene Verbindungen.
+- **Mit dem optionalen [Wissens-Container](knowledge-container.md#dimensionierung)** rechnen Sie 2 GB Arbeitsspeicher dazu, oder 1 GB ohne die
+  Suche nach Sinn, und etwa 620 MB Festplatte für sein Image. Im Beispiel für einen Host mit 4 GB unten ist dafür kein Platz.
 - **Sicherungen** brauchen Platz außerhalb des Hosts für ein Bundle und einen Dump je Tag, nach
   Ihren Aufbewahrungsregeln ([Sichern und wiederherstellen](backup.md)).
 
@@ -380,7 +385,9 @@ aus `C4V_PUBLIC_URL`, und `https` dort macht das Sitzungscookie `Secure`. Was de
 - **Größe des Anfrageinhalts:** Erlauben Sie Anfrageinhalte von mindestens dem Doppelten von
   `C4V_UPLOAD_MAX_MB` plus 1 MB für Uploads (41 MB beim Standard von 20; die Beispiele nutzen
   64 MB als Reserve), vom 1,4-Fachen von `C4V_PICTURE_MAX_MB` plus 1 MB für Bilder (15 MB beim Standard
-  von 10) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`.
+  von 10) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`. Mit dem Wissens-Container außerdem mindestens
+  `C4V_KNOWLEDGE_FILE_MAX_MB` und `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (Standard je 100); dafür brauchen die Beispiele eine Änderung
+  ([Große Dateien für den Container](#die-routen-des-wissens-containers)).
 - **`/git`** ([Git-Zugriff](git-and-mirror.md#git-zugriff)): in beide Richtungen
   gestreamt, ungepuffert und unkomprimiert, mit unverändert durchgereichtem Header
   `Authorization`; ein großer erster Clone oder Push dauert Minuten, erlauben Sie deshalb
@@ -768,7 +775,7 @@ Prüfen Sie es von einem anderen Rechner aus. Die Antwort muss 404 sein, und `do
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://c4visual.example.com/internal/knowledge/jobs/wait
 ```
 
-**Große Dateien für den Container.** Sobald sich Dateien für ihn hochladen lassen, gehen sie durch den Proxy und den Server zum Container, bis zu 100 MB je Datei. C4visual
+**Große Dateien für den Container.** Dateien für Wissensquellen gehen durch den Proxy und den Server zum Container, bis zu 100 MB je Datei. C4visual
 speichert eine solche Datei nirgends, ein Proxy aber vielleicht:
 
 - **nginx** weist sie mit der Grenze des Beispiels ab (413), und mit einer höheren Grenze allein sammelt es zuerst die ganze Datei auf der eigenen Festplatte. Setzen Sie
@@ -975,7 +982,7 @@ betreibt. Ein Helm-Chart gibt es nicht.
 | NetworkPolicy `c4visual-postgres` | Nur der Pod des Servers erreicht PostgreSQL (wo das Netzwerk-Plugin des Clusters Policies durchsetzt) |
 | ConfigMap `c4visual-config` | Jede nicht geheime Variable aus `compose.yaml`, leer ([`config.env`](../../../deploy/kubernetes/base/config.env)); leer gilt als nicht gesetzt, wie in `.env` |
 | Komponente `knowledge` | **Optional, nicht in der Basis:** der Wissens-Container als Deployment ohne Service, mit einer eigenen NetworkPolicy ([Der Wissens-Container](knowledge-container.md#kubernetes)) |
-| Secret `c4visual-secrets` | **Nicht in der Basis.** Sie legen es an; [`secret.example.yaml`](../../../deploy/kubernetes/base/secret.example.yaml) nennt seine Schlüssel: `POSTGRES_PASSWORD`, `C4V_SESSION_SECRET`, Passwort oder Hash des lokalen Admins und die Geheimnisse von OIDC, Spiegel, Mail und KI-Anbieter |
+| Secret `c4visual-secrets` | **Nicht in der Basis.** Sie legen es an; [`secret.example.yaml`](../../../deploy/kubernetes/base/secret.example.yaml) nennt seine Schlüssel: `POSTGRES_PASSWORD`, `C4V_SESSION_SECRET`, Passwort oder Hash des lokalen Admins und die Geheimnisse von OIDC, Spiegel, Mail und KI-Anbieter. Die Komponente `knowledge` braucht außerdem `C4V_KNOWLEDGE_TOKEN` |
 
 Die Basis hat keinen Namespace, keinen Ingress (Installationen unterscheiden sich; ein Beispiel
 folgt) und keinen `HorizontalPodAutoscaler`. Jeder Schlüssel der ConfigMap und des Secrets ist
@@ -1014,6 +1021,11 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
   (100 MB auf `/git`), 300 Sekunden zwischen zwei Lesevorgängen, nur HSTS.
 - Die Knoten laden `ghcr.io/c4visual/c4visual` und `postgres` (Docker Hub) wie unter
   [Plattformen](#plattformen). Die [Dimensionierung](#dimensionierung) gilt für die beiden Pods.
+- **Platz für die Datenbank.** Ihr Volume hat 10 GiB. Das ist wenig, wenn Sie die
+  [Wissensquellen](customization.md#wissensquellen) bis an ihre Grenzen füllen, und ein volles Volume hält die Datenbank an. Ein größeres, etwa
+  20 GiB, tragen Sie **vor der ersten Installation** im Overlay ein: mit einem Patch wie dem für die Storage Class unten und dem Pfad
+  `/spec/volumeClaimTemplates/0/spec/resources/requests/storage`. In einem bestehenden StatefulSet lässt Kubernetes diese Zeile nicht ändern:
+  Vergrößern Sie dort den Claim `data-c4visual-postgres-0` selbst, wenn die Storage Class es erlaubt, und lassen Sie das Overlay, wie es ist.
 
 ### Auf Kubernetes installieren
 
@@ -1275,7 +1287,8 @@ Eine Aktualisierung ist die Basis des neuen Release. Lesen Sie seine Release Not
 Sie eine Sicherung wie unter [Aktualisieren](#aktualisieren), ändern Sie dann `?ref=v<version>`
 (oder Ihre Kopie der Basis) und den Digest des Images im Overlay, vergleichen Sie `config.env` und
 `secret.example.yaml` der neuen Basis mit Ihrem Overlay und Secret auf neue Variablen, und wenden
-Sie es an:
+Sie es an. Mit dem [Wissens-Container](knowledge-container.md#kubernetes) ändern Sie im selben Schritt auch `?ref=` seiner Komponente
+und den Digest seines Images: Eine andere Version als die des Servers bekommt keine Aufträge.
 
 ```sh
 kubectl apply -k .
@@ -1308,14 +1321,15 @@ probieren Sie die Aktualisierung nach Möglichkeit zuerst an einer wiederhergest
 
 1. Lesen Sie die Release Notes und **erstellen Sie eine Sicherung**
    ([Sichern und wiederherstellen](backup.md#eine-sicherung-erstellen)). Datenbankmigrationen
-   gehen nur vorwärts; ein Zurückgehen heißt, diese Sicherung wiederherzustellen. Eine ältere
+   gehen nur vorwärts; ein Zurückgehen heißt, zuerst das alte Release wieder zu nehmen (seinen Tag auschecken, das alte `C4V_IMAGE` eintragen und
+   das alte `C4V_KNOWLEDGE_IMAGE`, falls es in `.env` steht; aus dem Quellcode gebaut: das alte `C4V_VERSION` eintragen und neu bauen) und dann diese Sicherung wiederherzustellen. Eine ältere
    Version verweigert den Start auf einer Datenbank, die eine neuere Version migriert hat: Mit
    `restart: unless-stopped` startet ihr Container dann in einer Schleife neu, und
    `docker compose logs c4visual` zeigt `startup failed` mit
    `The database was migrated by a newer C4visual than this build`. Starten Sie wieder die neuere
    Version, oder stellen Sie die Sicherung wieder her.
 2. Holen Sie das neue Release, setzen Sie `C4V_IMAGE` in `.env` auf seine Version
-   (`ghcr.io/c4visual/c4visual:<new version>`), laden Sie sein Image,
+   (`ghcr.io/c4visual/c4visual:<new version>`), ebenso `C4V_KNOWLEDGE_IMAGE`, falls es dort steht, laden Sie sein Image,
    [prüfen](#das-image-prüfen) Sie es und starten Sie es:
 
    ```sh
@@ -1328,7 +1342,7 @@ probieren Sie die Aktualisierung nach Möglichkeit zuerst an einer wiederhergest
    [Aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) gebaut: Setzen Sie `C4V_VERSION` in
    `.env` auf die neue Version (oder ihren Tag) und bauen Sie neu, statt zu laden; der Build-Befehl
    stempelt den neuen Commit ein. Eine Zeile `C4V_COMMIT` in `.env` wirkt nicht; Sie können sie
-   löschen.
+   löschen. Mit dem Wissens-Container bauen Sie [beide Images](knowledge-container.md#beide-aus-dem-quellcode-bauen).
 
    ```sh
    docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)

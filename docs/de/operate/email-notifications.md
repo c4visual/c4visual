@@ -23,7 +23,7 @@ E-Mail.
 | Ein neuer Vorschlag (aus der App, von einem MCP-Client, über git-Push oder aus einem Interview) | jeder Experte und Administrator, nicht der Verfasser. Ein Vorschlag, der nur Dokumente einer Abteilung ändert, geht stattdessen an die **Key-User dieser Abteilung**. Ist der Verfasser ihr einziger Key-User oder hat sie keinen, bekommen ihn die Experten und Administratoren |
 | Über einen offenen Vorschlag entscheidet jetzt jemand anderes, weil etwas dazukam oder sich sein Ziel bewegt hat | wer jetzt entscheidet, einmal je Vorschlag |
 | Ein Vorschlag, den die Abteilung freigeben könnte, steht im Konflikt mit seinem Ziel | jeder Experte und Administrator, einmal je Vorschlag |
-| In der letzten Woche ist etwas unter „Zu erledigen“ dazugekommen | die Key-User der Abteilung; bei Dokumenten über Systeme und bei Abteilungen ohne Key-User die Experten und Administratoren. **Eine Zusammenfassung am Montag**, nur mit Zahlen |
+| In der letzten Woche ist etwas unter „Zu erledigen“ dazugekommen (Wissensquellen ausgenommen) | die Key-User der Abteilung; bei Dokumenten über Systeme und bei Abteilungen ohne Key-User die Experten und Administratoren. **Eine Zusammenfassung am Montag**, nur mit Zahlen |
 | Jemand, der über den Vorschlag entscheiden darf, hat einen Kommentar als Rückfrage markiert („Als Rückfrage markieren“): ein Experte, ein Administrator oder, bei Dokumenten der eigenen Abteilung, ein Key-User | der Verfasser des Vorschlags |
 | Jemand anderes hat kommentiert | der Verfasser |
 | Der Verfasser hat geantwortet | alle, die zu diesem Vorschlag eine Rückfrage gestellt haben |
@@ -59,7 +59,8 @@ E-Mail.
 
 - **Die wöchentliche Zusammenfassung** kommt montags ab 05:00 UTC, und nur, wenn seit dem Montag davor etwas dazugekommen ist: ein Dokument zur Freigabe, eine
   Rückfrage, ein Hinweis von Lesern, ein geänderter Schritt. Sie nennt, wie viel davon wartet, auf `main` und in Szenarien zusammen, und hat einen Link. Sie enthält nie einen
-  Titel, einen Text, einen Hinweis oder einen Namen. Hinweise und geänderte Schritte lösen keine eigene E-Mail aus. Der erste Montag nach dem Upgrade, nach dem
+  Titel, einen Text, einen Hinweis oder einen Namen. Hinweise und geänderte Schritte lösen keine eigene E-Mail aus. **Wissensquellen lösen nie eine E-Mail aus:** Eine
+  Aktualisierung, die gescheitert ist oder auf eine Entscheidung wartet, steht nur unter „Zu erledigen“ in der „Prüfung“. Experten sehen also dort nach. Der erste Montag nach dem Upgrade, nach dem
   Einschalten der E-Mail oder nachdem eine Person ihre Rolle bekommen hat, merkt sich nur, was wartet.
 
 - **Eine Interview-Einladung** geht einmal hinaus, kurz nach der Einladung, solange sie noch

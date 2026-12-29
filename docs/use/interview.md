@@ -146,7 +146,8 @@ two passes:
    into the draft.
 2. Filling in: then it asks about what is missing, the most important first: steps without a
    system, data a step reads or writes, data typed in again by hand between systems, what comes
-   before and after the process, the KPIs that measure it, and who owns it.
+   before and after the process, the KPIs that measure it, and who owns it. The owner becomes an open point; state it afterwards on the process page
+   ([Say who answers for a process](keep-your-department-current.md#say-who-answers-for-a-process)).
 
 If you mention another process of your department on the way, the assistant records that too, and
 the review marks it as outside the interview's process. If the process has a diagram drawn by IT,
@@ -158,7 +159,7 @@ the assistant does not redraw it: a missing step or another order becomes an ope
 Your department has brought in its work instructions, but no process yet? The assistant reads the texts, drafts the
 process they describe and puts each instruction at its step. Your admin must have switched this on.
 
-1. Open **Instructions** and find the card **Without a process**. Choose **Draft a process from these**.
+1. On `main`, open **Instructions** and find the card **Without a process**. Choose **Draft a process from these**.
 2. Tick the instructions and test cases that belong together, up to ten of one department. The line below shows how
    much text that is. Nothing is cut: when it is too much, choose fewer. An instruction kept in another system cannot
    be chosen, because its text is not here.
@@ -230,7 +231,7 @@ do not fit together, and changes the draft could not take on.
    moves it to this window.
 
 ::: info An interview left alone ends
-An interview without activity for some time, active or paused, ends as **Not continued**. The
+An interview without activity for some time, active or paused, ends as **Not continued**. Every interview also has a last day, counted from its beginning; after it, it reads **Expired**. The
 periods are shown under **Data notice and retention**.
 :::
 
@@ -325,13 +326,14 @@ or declines the proposal. Your installation stores the conversation and the draf
 only you see them in the app; once you have sent the proposal, the Experts and admins see the
 conversation with it, and you see it while the proposal is open. The
 conversation is deleted after the periods shown under **Data notice and retention**. The summary of the changes and the open points stay with the proposal without a time limit.
+Anthropic keeps requests for a time of its own ([AI in C4visual](../operate/ai-assistant.md#ai-in-c4visual)).
 :::
 
 ## Start an interview as a key user
 
 Key users can start an interview for their own department themselves, without an invitation.
 
-1. Open **My area**. When the AI assistant is switched on, it shows **Department interview**.
+1. Open **My area** on `main`. When the AI assistant is switched on, it shows **Department interview**.
 2. **Begin interview** creates the interview and takes you in; from there it continues as in
    [Read the data notice](#read-the-data-notice). When you already have an open interview, its one
    action stands there instead, for example **Continue interview**.

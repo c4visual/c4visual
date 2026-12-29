@@ -23,7 +23,7 @@ scenario.
 |---|---|
 | *Your role* | Creating scenarios and snapshots, archiving a scenario, updating it from `main` and proposing it for `main` need the role Expert or admin. Viewers and key users read and compare every scenario and snapshot, and key users propose changes in a scenario as they do on `main`; their proposal then targets the scenario. |
 | *Expert mode* | Choose **Expert** under **View mode**. The version list's actions show in every mode, but **Update from main** only in **Expert** mode, and only this mode shows element keys and the compared commits. |
-| *The version list* | The button at the top left names the version you have open, such as `main` · **As-is** or `scenario/soll-2027` · **To-be**. It opens **Choose a ref** with the groups **As-is**, **Scenarios**, **Snapshots** and **Proposals**; an entry opens the same page at that version. |
+| *The version list* | The button at the top left names the version you have open, such as `main` · **As-is** or `scenario/soll-2027` · **To-be**. It opens **Choose a ref** with the groups **As-is**, **Scenarios**, **Snapshots** and **Proposals** (and **Demo**, when the demo company is loaded alongside); an entry opens the same page at that version. |
 
 ## Create a scenario
 
@@ -293,7 +293,8 @@ Archive a scenario when it is finished or no longer wanted.
    decline or withdraw them first.
 
 A proposal *from* the scenario for `main` does not block the archive. Archiving deletes nothing: the
-scenario's commits and the snapshots taken from it stay, and its name is free again. An archived
+scenario's commits and the snapshots taken from it stay, and its name is free again. A knowledge source of a system that only this scenario has stays too, but it then
+stands under **To do** as one without a system ([Review and decide](review-and-decide.md#find-what-waits-for-you)). An archived
 scenario also leaves the push mirror and git clones
 ([push mirror](../operate/git-and-mirror.md#push-mirror)).
 
@@ -318,7 +319,7 @@ offers **Switch to main**.
 |---|:-:|:-:|:-:|
 | Open scenarios and snapshots, show changes, compare | ✓ | ✓ | ✓ |
 | Propose changes in a scenario | | Own department | ✓ |
-| Save directly in a scenario | | Only a process's review status, own department | ✓ |
+| Save directly in a scenario | | Only a process's review status, and documents with **Save and approve**, own department | ✓ |
 | Create a scenario or snapshot, archive or restore a scenario | | | ✓ |
 | Update from `main` | | | ✓ (in **Expert** mode) |
 | Update from another scenario | | | ✓ |

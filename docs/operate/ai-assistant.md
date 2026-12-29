@@ -15,7 +15,7 @@ switch alone is on as soon as that switch is.
 | [Draft or revise a document](#drafts-of-documents): a work instruction, a test case or a guide to a system | The uploaded files and the note; for a revision the present text and what has changed since its approval; the process, system or interface it is about | Files, note and draft until the text is saved or the draft discarded, 24 hours at most. What the person has changed stays in their own browser until they save, discard or sign out. For a saved text the mark „Drafted with AI“, without a name: without a time limit | Key users for their own department, Experts and admins; guides to systems only Experts and admins | „Draft documents with AI“ |
 | [Draft test cases](#test-cases-from-a-process) for a process | The process; the texts of its instructions, of the guides to its systems and of the test cases it has | The proposals, and the mark, as in the row above | Key users for their own department, Experts and admins | „Draft documents with AI“ |
 | [Draft a process from instructions](#draft-processes-from-instructions), in an interview | What an interview sends, and the complete texts of the chosen instructions and test cases | As for an interview; the texts are part of it | As for an interview | „Draft processes from instructions“ |
-| *Planned for 0.7.0, not in this release:* questions to the model in a chat | – | – | – | – |
+| *Planned for later, not in this release:* questions to the model in a chat | – | – | – | – |
 
 - **Switches.** Every use needs the main switch „Enable AI assistant“ and a provider key. A switch of its own works only while the main
   switch is on.
@@ -32,7 +32,12 @@ switch alone is on as soon as that switch is.
 - **A person's own AI client** (Claude Code, Claude Desktop, VS Code) connected over MCP is no use of this switch and this key. It runs on
   that person's AI provider, and what it reads within the person's rights may go there
   ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
-  [What leaves with people](security.md#trust-boundaries)).
+  [What leaves with people](security.md#trust-boundaries)). Of a [knowledge source](../model/knowledge-sources.md#before-you-copy) it gets only the name and the
+  system until an Expert or admin answers „May excerpts go to an AI?“ with yes.
+- **The knowledge about your systems** (knowledge sources and the data dictionary) is sent to Anthropic by none of these uses, and the search in it
+  asks no AI provider. With the optional knowledge container, a small model inside your install compares questions and texts
+  ([Search by meaning](knowledge-container.md#search-by-meaning)). It writes nothing, and it hangs on none of the switches above: it works as soon
+  as the container runs, until you set `C4V_KNOWLEDGE_MEANING=false`.
 - **Records of other systems** are read by none of these uses. Reading them live, for example one order in the ERP, is planned for later and
   needs an agreement of its own.
 
@@ -66,6 +71,10 @@ approved for this use. The assistant cannot tell what is confidential.
 - *Nothing is kept longer than before.* The summary of the changes and the open points stay with the proposal without a time limit.
   It has always been so. Until 0.6.1 this guide said that they are deleted, and the data notice did not name them;
   that was wrong. Check whether your agreement repeats it.
+
+**And with 0.6.3?** Nothing new goes to Anthropic, and the data notice stays as it is. New are the knowledge about your systems and the search in it,
+which run inside your install ([above](#ai-in-c4visual)). Whether a person's own AI client may read a knowledge source is decided for each source; the
+answer is no until somebody says yes.
 
 **Who can read a conversation**
 
@@ -714,7 +723,7 @@ The answer appears under the button:
 | „No key“ | The server has no key; nothing was sent | Set the key ([Set it up](#set-it-up)) and restart the service |
 | „Key refused“ | The provider rejected the key, or the account may not use it (HTTP 401, 402, 403) | Check in your provider account that the key is valid and active and that the account has credit; set the right key and restart |
 | „Model not available“ | The provider does not know the model, or the key has no access to it (404) | Check the spelling in „Model“ and your account's access to that model |
-| „Request not accepted“ | The model rejects the request (400), for example because it does not support the configured effort | Use a supported model, or change `effort` through the settings API ([Set it up](#set-it-up)) |
+| „Request not accepted“ | The model rejects the request (400), for example because it does not support the configured effort, or because your organization has zero data retention ([What the default model asks for](#what-the-default-model-asks-for)) | Use a supported model, or change `effort` through the settings API ([Set it up](#set-it-up)) |
 | „Rate limit reached“ | The provider's rate limit for your account (429) | Wait and check again; review the limits in your provider account |
 | „Provider unavailable“ | The provider is overloaded or has a fault (529, 5xx) | Check again later; see the provider's status page |
 | „No answer“ | No answer within 15 seconds | Check again; then check the server's outbound connection |

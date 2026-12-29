@@ -59,6 +59,10 @@ builder.
   Every reader can say that something is wrong or missing.
   [Picture](docs/img/instructions-en.png) ·
   [Bring your work instructions in](docs/use/work-instructions.md)
+- **What others wrote about your systems stands beside your own guides.** A vendor's manuals and
+  wiki and the list of a database's tables are found at the system, below your own documents and
+  marked as not approved. One search goes through all of it, inside your install.
+  [Knowledge about your systems](docs/model/knowledge-sources.md)
 - **Plan the to-be state as a scenario and compare it with today.** A scenario changes a copy of
   the model, and the landscape shows what it adds, changes and removes; a snapshot keeps an
   earlier state to compare with later.

@@ -150,7 +150,7 @@
   },
   "knowledge": {
     "container": {
-      "description": "Der optionale zweite Container, der Dateien und Webseiten liest; ohne ihn bleibt vorhandenes Wissen lesbar",
+      "description": "Der optionale zweite Container, der Dateien und Webseiten liest und mit genug Speicher nach Sinn suchen lässt; ohne ihn bleibt vorhandenes Wissen lesbar und wird nach Wörtern durchsucht",
       "term": "Wissens-Container"
     },
     "dataDictionary": {
@@ -306,6 +306,10 @@
       "description": "Fachlicher Teil eines Systems (FiBu, PPS)",
       "term": "Modul"
     },
+    "nextSteps": {
+      "description": "Höchstens drei Schritte, die einem Wertstrom am meisten helfen, nach festen Regeln gewählt; nicht Teil des Reifegrads",
+      "term": "Was hilft als Nächstes?"
+    },
     "plc": {
       "description": "Speicherprogrammierbare Steuerung",
       "term": "SPS"
@@ -420,6 +424,10 @@
     }
   },
   "portfolio": {
+    "businessOwner": {
+      "description": "Die Rolle oder Funktion, die für ein System oder einen Prozess verantwortlich ist, nie eine Person (Eigenschaft „business_owner“)",
+      "term": "Fachlich verantwortlich"
+    },
     "criticality": {
       "description": "Wie schwer ein Ausfall des Systems wiegt (Eigenschaft „criticality“)",
       "term": "Kritikalität"

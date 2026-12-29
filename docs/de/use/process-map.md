@@ -136,11 +136,11 @@ Anleitungen hingewiesen wird, bei **Passt noch** ohne Anleitung oder wenn das Un
 2. *Was fast fertig ist:* der Prozess mit den wenigsten offenen Punkten, bei zwei gleichen der frühere im Ablauf. Einer, auf den man sich verlassen kann, hilft mehr als fünf halbe.
 3. *Ein Abschnitt ohne Prozess.*
 
-**Worum geht es gerade?** ändert nur die Reihenfolge innerhalb dieser Regeln. **Ein System wird abgelöst** stellt die Prozesse mit einem Schritt in diesem System
-nach vorn, **Wissen steckt bei Einzelnen** die mit einem Schritt einer Rolle, die nur eine Person hat. Die Wahl steht in der Adresse, ein Link zeigt anderen also dasselbe.
+**Worum geht es gerade?** ändert nur die Reihenfolge innerhalb dieser Regeln. **Ein System wird abgelöst** stellt die Prozesse mit einem Schritt in dem System nach vorn, das Sie unter **Welches System?**
+wählen, **Wissen steckt bei Einzelnen** die mit einem Schritt einer Rolle, die nur eine Person hat. Die Wahl steht in der Adresse, ein Link zeigt anderen also dasselbe.
 
-**Zurückstellen** blendet einen Schritt für Sie aus, in diesem Browser und für diesen Wertstrom, und der nächste rückt nach. Er kommt wieder, wenn sich etwas daran ändert. Wer einen Schritt
-nicht tun darf, liest, wer es kann. Der Modus **Management** und Snapshots zeigen die Schritte und die Tabelle ohne Schaltflächen.
+**Zurückstellen** blendet einen Schritt für Sie aus, in diesem Browser und für diesen Wertstrom, und der nächste rückt nach. Er kommt wieder, wenn sich etwas daran ändert; **Wieder zeigen** holt alle auf einmal zurück. Wer einen Schritt
+nicht tun darf, liest, wer es kann. Der Modus **Management**, Snapshots und Vorschläge zeigen die Schritte und die Tabelle ohne Schaltflächen.
 
 Die Schritte sind keine Note: Es gibt keine Zahl für eine Abteilung oder das Unternehmen, und der Reifegrad darunter bleibt, wie er ist.
 
@@ -153,7 +153,7 @@ Wertstrom ohne Abschnitte oder ohne zugeordneten Kernprozess zeigt **Reifegrad: 
 bewertbar**. [Wertströme und Übergaben](../model/value-streams.md#der-reifegrad) erklärt jede
 Regel.
 
-Unter den nächsten Schritten zeigt das Panel den Reifegrad:
+Die Zahl steht oben im Panel; unter den nächsten Schritten folgen ihre Teile:
 
 | Teil | Zeigt |
 |---|---|

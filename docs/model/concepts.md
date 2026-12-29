@@ -63,7 +63,8 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   file relative to its `.c4v` file: `bpmn "processes/order-to-cash.bpmn"`.
 - **Anything else** (a README at the top, images) is ignored. A `.c4v` or `.bpmn` file outside these folders,
   such as a `systems.c4v` at the top, is ignored too, and reported (C4V-FILE-006) so it does not go
-  missing unnoticed. A BPMN file that no process names is reported as well (C4V-PR-008).
+  missing unnoticed. A BPMN file that no process names is reported as well (C4V-PR-008), and
+  so is a `.md` file in these folders that no document names (C4V-DOC-002).
 
 Spec: [§3 Files and workspace layout](../reference/language-specification.md#3-files-and-workspace-layout).
 
@@ -113,7 +114,7 @@ the MCP tools and git.
 |---|---|---|
 | KeyUser of a department | The files of their own department's folder, its KPIs and reports included; in the catalog only two things: adding or removing their own department in a Stammdaten group's `maintainedBy`, and adding and describing the fields of their department's data (the groups it maintains, the transaction data its process steps write: name, meaning, code list, other names, caveats; never type, key, references or the leading system, [ADR-0041](../adr/0041-keyuser-fields-of-department-data.md)) | Guided forms, the process editor, uploads and MCP `propose_change`, within their department's folder; the two catalog changes are made only through the guided forms (and the interview). Every change becomes a change proposal that an Expert reviews, except a process's review status, which they save directly ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)); a proposal that changes nothing but their department's documents they may approve themselves ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)) |
 | Expert, admin | Every file | The DSL editor, uploads and git push commit directly; they also review and merge proposals, and promote or map local elements |
-| Viewer | Nothing | Reads the whole model, like everyone, and comments on proposals |
+| Viewer | Nothing | Reads the whole model, like everyone, and comments on proposals and processes |
 
 Everyone reads the whole company model: department scope limits what a user changes, never what
 they see. A KeyUser who needs something new in the catalog declares it `local` in their department;
@@ -253,6 +254,8 @@ process o2c "Order-to-Cash" {
 - **Linked processes.** A step that a process of its own describes, in any department, names it
   with `calls`: that process runs inside the step. Data is not followed into it: see [linked
   processes](linked-processes.md).
+- **Who answers for it.** The well-known property `business_owner` names a role or function, such as *Head of Purchasing*, never a
+  person. C4visual does not check it. Key users propose it on the process page; Experts and admins may save it at once.
 - **Review status.** The well-known property `review_status` (`draft`, `in_review`, `approved`,
   `rework`) says how far the process's modelling has got; a process without it has none. Experts
   and the department's key users set it on the process page without a proposal.
@@ -712,10 +715,10 @@ field a column maps.
 
 | Start from | How | Good for |
 |---|---|---|
-| Nothing | `c4visual init <dir> --name "<company>"`, or in the app on an empty install: „Eigenes Unternehmen anlegen“ in the empty landscape (Experts and admins), which commits the same files as the first state of `main`, by default with the value stream Order-to-Cash as a template | Your own company: a workspace without findings, with the company, a commented system and the IT department (with Order-to-Cash: one info per stage until processes stand on it) |
+| Nothing | `c4visual init <dir> --name "<company>"`, or in the app on an empty install: „Set up your own company“ („Eigenes Unternehmen anlegen“) in the empty landscape (Experts and admins), which commits the same files as the first state of `main`, by default with the value stream Order-to-Cash as a template | Your own company: a workspace without findings, with the company, a commented system and the IT department (with Order-to-Cash: one info per stage until processes stand on it) |
 | The reference workspace | `c4visual init --example <dir>` | Learning the language: Muster Fertigung GmbH, a fictional series manufacturer of components with nearly every construct of the DSL and intentional findings, each explained in its [README](../../examples/muster-fertigung/README.md) |
-| The demo company | In the app, on an empty install: „Beispielunternehmen laden“ in the empty landscape (admins) | Trying the app: Muster Antriebstechnik as a larger company (20 departments, 79 processes, [its README](../../examples/demo-company/README.md)) with a snapshot of an earlier state and a Soll scenario ([the demo layer](../../examples/demo-company-layer/README.md)) |
-| The demo company beside your data | In the app, on an install in use: „Beispielunternehmen daneben laden“ in the ref switcher (admins) | Showing the app without touching your own refs: the same demo as the read-only refs `demo/main`, `demo/ist-2026-q3` and `demo/soll-2027` ([ADR-0035](../adr/0035-read-only-demo-refs.md)) |
+| The demo company | In the app, on an empty install: „Load the demo company“ („Beispielunternehmen laden“) in the empty landscape (admins) | Trying the app: Muster Antriebstechnik as a larger company (20 departments, 79 processes, [its README](../../examples/demo-company/README.md)) with a snapshot of an earlier state and a Soll scenario ([the demo layer](../../examples/demo-company-layer/README.md)) |
+| The demo company beside your data | In the app, on an install in use: „Load the demo company alongside“ („Beispielunternehmen daneben laden“) in the ref switcher (admins) | Showing the app without touching your own refs: the same demo as the read-only refs `demo/main`, `demo/ist-2026-q3` and `demo/soll-2027` ([ADR-0035](../adr/0035-read-only-demo-refs.md)) |
 | The tutorial's result | [examples/tutorial](../../examples/tutorial/README.md) in a C4visual checkout | A small workspace in English: one department, one process with BPMN, two findings |
 
 `c4visual` is the command line of the [tutorial](tutorial.md#1-get-the-command-line). `init` never
