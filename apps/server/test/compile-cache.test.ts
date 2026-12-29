@@ -113,6 +113,21 @@ describe("CompileCache", () => {
     expect(cache.stats).toEqual({ memoryHits: 1, databaseHits: 0, compiles: 1 });
   });
 
+  test("a look aside is stored, and neither kept in memory nor pushes anything out of it", async () => {
+    const { db } = await newDatabase();
+    const cache = cacheOn(db, { capacity: 1 });
+    const { compile, calls } = counter();
+    await cache.get(SHA("a"), compile);
+    await cache.getAside(SHA("b"), compile);
+    await cache.getAside(SHA("b"), compile);
+    expect(calls()).toBe(2);
+    expect([cache.has(SHA("a")), cache.has(SHA("b"))]).toEqual([true, false]);
+    expect(cache.stats).toEqual({ memoryHits: 0, databaseHits: 1, compiles: 2 });
+    // What is in memory is taken from there.
+    await cache.getAside(SHA("a"), compile);
+    expect(cache.stats).toEqual({ memoryHits: 1, databaseHits: 1, compiles: 2 });
+  });
+
   test("falls back to the table after the LRU dropped a commit, and after a restart", async () => {
     const { db } = await newDatabase();
     const cache = cacheOn(db, { capacity: 1 });

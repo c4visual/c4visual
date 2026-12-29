@@ -96,6 +96,22 @@ const CLOSE: Readonly<Record<string, string>> = {
 }
 `,
 };
+const LONG_NAME = "Goods receipt with weighing, labelling and booking into the warehouse, "
+  .repeat(3)
+  .trim();
+/** A company that writes in English, without a folder for texts yet. */
+const english = useSeededRepository([
+  {
+    ref: "main",
+    parent: null,
+    files: {
+      "c4visual.json": '{ "dslVersion": "0", "defaultLocale": "en" }\n',
+      "catalog/organization.c4v": 'company muster "Sample Ltd" {\n}\n',
+      "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
+      [LAGER]: `department lager "Warehouse" {\n  process annehmen "${LONG_NAME}" {\n  }\n}\n`,
+    },
+  },
+]);
 const seeded = useSeededRepository(
   [
     { ref: "main", parent: null, files: BASE },
@@ -116,8 +132,10 @@ const PICTURE = {
 
 type Session = Awaited<ReturnType<typeof sessionFor>>;
 
-async function setup(options: { stepsBudgetMs?: number; uploadBytes?: number } = {}) {
-  const { commits, copy } = seeded();
+async function setup(
+  options: { stepsBudgetMs?: number; uploadBytes?: number; of?: typeof seeded } = {},
+) {
+  const { commits, copy } = (options.of ?? seeded)();
   const { repoPath, workspace } = await copy();
   const server = await startServer({
     config: {
@@ -408,6 +426,56 @@ describe("the proposals of an import", () => {
     }
     // One read for the base, though two documents have no id.
     expect(failing.compiledAside).toHaveBeenCalledTimes(1);
+  });
+
+  test("two people who save the same name at once get two ids and two files", async () => {
+    const s = await setup();
+    const other = await sessionFor(s.server, [{ role: "keyuser", department: "lager" }]);
+    const saves = await Promise.all(
+      [s.keyuser, other].map(async (who, index) => {
+        const { id, files } = await s.bringIn(who, { a: `Text ${index}\n` });
+        return () => s.save(who, id, [instruction(files.a, "Ware prüfen")]);
+      }),
+    );
+    const answers = await Promise.all(saves.map((save) => save()));
+    expect(answers.flatMap(({ refused }) => refused)).toEqual([]);
+    const numbers = answers.flatMap(({ proposals }) => proposals.map(({ number }) => number));
+    const texts = await Promise.all(
+      numbers.flatMap((number) =>
+        ["ware-pruefen.md", "ware-pruefen-2.md"].map((file) =>
+          s.read(`${ANLEITUNGEN}/${file}`, `refs/heads/proposal/${number}`),
+        ),
+      ),
+    );
+    // One file in each proposal, and not the same one.
+    expect(texts.filter((text) => text !== null).sort()).toEqual(["Text 0\n", "Text 1\n"]);
+    expect([texts[0] === null, texts[1] === null]).toEqual([texts[2] !== null, texts[3] !== null]);
+  });
+
+  test("in English: the folders, the titles, and a title that would be too long", async () => {
+    const s = await setup({ of: english });
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n", c: "c\n" });
+    const answer = await s.call(s.expert, "POST", `/word-imports/${id}/proposals`, {
+      target: "main",
+      base: s.commits[0],
+      locale: "en",
+      files: [
+        instruction(files.a, "Weighing", { process: "process:annehmen" }),
+        instruction(files.b, "Try it", { process: "process:annehmen", kind: "test_case" }),
+        { file: files.c, name: "Printers", kind: "system_guide", system: "element:erp" },
+      ],
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const { proposals } = SaveWordImportResponse.parse(answer.body);
+    expect(proposals).toHaveLength(2);
+    const [process, system] = proposals as [(typeof proposals)[0], (typeof proposals)[0]];
+    expect(process.title.length).toBeLessThanOrEqual(120);
+    expect(process.title).toMatch(/Goods receipt with weighing.*…/);
+    const at = (path: string, { number }: { readonly number: number }) =>
+      s.read(path, `refs/heads/proposal/${number}`);
+    expect(await at("departments/lager/instructions/weighing.md", process)).toBe("a\n");
+    expect(await at("departments/lager/test-cases/try-it.md", process)).toBe("b\n");
+    expect(await at("catalog/guides/printers.md", system)).toBe("c\n");
   });
 
   test("the search finds the texts in their proposals, and on main once they are merged together (#566)", async () => {

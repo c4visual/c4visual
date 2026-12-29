@@ -1,6 +1,11 @@
 import type { MessageCreateParamsStreaming } from "@anthropic-ai/sdk/resources/messages";
-import { beforeEach, expect, test } from "vitest";
-import { AGENT_DSL, agentFixture, withAgentFiles } from "./interview-agent-fixture.ts";
+import { describe, expect, test } from "vitest";
+import {
+  AGENT_DSL,
+  agentFixture,
+  useAgentState,
+  withAgentFiles,
+} from "./interview-agent-fixture.ts";
 import { anthropicEvents, scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 
 // A process whose diagram this interview drew (draw_process_diagram) stays editable like a
@@ -23,9 +28,9 @@ withAgentFiles({
 let s: Awaited<ReturnType<typeof agentFixture>>;
 let bodies: MessageCreateParamsStreaming[];
 let script: (index: number) => unknown[];
-beforeEach(async () => {
+/** Starts the interview, or goes on from where another one stands. */
+async function open(options: Parameters<typeof agentFixture>[1] = {}) {
   bodies = [];
-  script = () => anthropicEvents();
   s = await agentFixture((request, response) => {
     if (request.path.endsWith("count_tokens")) {
       response.writeHead(200, { "content-type": "application/json" });
@@ -34,8 +39,8 @@ beforeEach(async () => {
     }
     bodies.push(request.body as MessageCreateParamsStreaming);
     sendAnthropicEvents(response, script(bodies.length - 1));
-  });
-});
+  }, options);
+}
 /** The tool results the request of `index` answers, parsed. */
 function toolResults(index: number): unknown[] {
   const last = bodies[index]?.messages.at(-1);
@@ -48,92 +53,106 @@ function toolResults(index: number): unknown[] {
 const PATH = "departments/sales/processes/quote.bpmn";
 const QUOTE = "process:quote";
 
-test("linkStep, renameProcess, setLanePerformer and a role rename redraw a drawn diagram", async () => {
-  const turns: unknown[][] = [
-    scriptedEvents([
-      {
-        name: "draft_operations",
-        input: {
-          operations: [
-            {
-              op: "addProcess",
-              department: "org:sales",
-              id: "quote",
-              name: "Quote",
-              steps: [{ id: "Send_quote", name: "Send quote" }],
-            },
-            { op: "linkStep", process: QUOTE, step: "Send_quote", performer: "role:sales.clerk" },
-          ],
+describe("a diagram that was drawn for the first answer", () => {
+  const drawn = useAgentState(async () => {
+    const turns: unknown[][] = [
+      scriptedEvents([
+        {
+          name: "draft_operations",
+          input: {
+            operations: [
+              {
+                op: "addProcess",
+                department: "org:sales",
+                id: "quote",
+                name: "Quote",
+                steps: [{ id: "Send_quote", name: "Send quote" }],
+              },
+              { op: "linkStep", process: QUOTE, step: "Send_quote", performer: "role:sales.clerk" },
+            ],
+          },
         },
-      },
-      { name: "draw_process_diagram", input: { process: QUOTE } },
-    ]),
-    anthropicEvents(),
-    scriptedEvents([
-      {
-        name: "draft_operations",
-        input: {
-          operations: [
-            { op: "linkStep", process: QUOTE, step: "Send_quote", system: "element:crm" },
-            { op: "renameProcess", process: QUOTE, name: "Quotation" },
-            { op: "updateRole", role: "role:sales.clerk", name: "Sales clerk" },
-          ],
-        },
-      },
-    ]),
-    anthropicEvents(),
-    scriptedEvents([
-      {
-        name: "draft_operations",
-        input: {
-          operations: [
-            { op: "setLanePerformer", process: QUOTE, lane: "Lane_clerk", performer: "org:sales" },
-          ],
-        },
-      },
-    ]),
-    anthropicEvents(),
-  ];
-  script = (index) => turns[index] ?? anthropicEvents();
-
-  expect((await s.turn({ text: "The clerk sends each quote." })).kind).toBe("complete");
-  expect(toolResults(1)).toEqual([
-    { ok: true, data: { accepted: true, operations: 2 } },
-    { ok: true, data: { accepted: true, kind: "process" } },
-  ]);
-
-  expect((await s.turn({ text: "From the CRM; we call it Quotation." })).kind).toBe("complete");
-  expect(toolResults(3)).toEqual([{ ok: true, data: { accepted: true, operations: 3 } }]);
-  let row = await s.current();
-  // The drawn segment is drawn again at the end of the intent; the DSL carries the changes.
-  expect(row.content.operations.at(-2)).toEqual({
-    op: "setProcessBpmn",
-    process: QUOTE,
-    bpmn: PATH,
+        { name: "draw_process_diagram", input: { process: QUOTE } },
+      ]),
+    ];
+    script = (index) => turns[index] ?? anthropicEvents();
+    await open({ forFile: true });
+    expect((await s.turn({ text: "The clerk sends each quote." })).kind).toBe("complete");
+    expect(toolResults(1)).toEqual([
+      { ok: true, data: { accepted: true, operations: 2 } },
+      { ok: true, data: { accepted: true, kind: "process" } },
+    ]);
+    return s;
   });
-  expect(row.content.operations.filter((op) => op.op === "setProcessBpmn")).toHaveLength(1);
-  expect(row.content.draft?.processes).toEqual([
-    expect.objectContaining({ process: QUOTE, path: PATH }),
-  ]);
-  const process = row.content.draft?.preview.elements.find((element) => element.key === QUOTE) as
-    | { name: string; steps: { id: string; system?: string }[] }
-    | undefined;
-  expect(process?.name).toBe("Quotation");
-  expect(process?.steps).toEqual([
-    expect.objectContaining({ id: "Send_quote", system: "element:crm" }),
-  ]);
-  expect(row.content.generatedBpmn.map((file) => file.path)).toEqual([PATH]);
-  expect(row.content.generatedBpmn[0]?.content).toContain('name="Sales clerk"');
-  expect(row.content.generatedBpmn[0]?.content).toContain('name="Quotation"');
+  /** The next answer, whose operations are all taken. */
+  async function answer(
+    text: string,
+    operations: readonly object[],
+    options: Parameters<typeof open>[0] = { from: drawn() },
+  ) {
+    const turns: unknown[][] = [
+      scriptedEvents([{ name: "draft_operations", input: { operations } }]),
+    ];
+    script = (index) => turns[index] ?? anthropicEvents();
+    await open(options);
+    expect((await s.turn({ text })).kind).toBe("complete");
+    expect(toolResults(1)).toEqual([
+      { ok: true, data: { accepted: true, operations: operations.length } },
+    ]);
+    return s.current();
+  }
 
-  expect((await s.turn({ text: "The department as a whole sends it." })).kind).toBe("complete");
-  expect(toolResults(5)).toEqual([{ ok: true, data: { accepted: true, operations: 1 } }]);
-  row = await s.current();
-  expect(row.content.generatedBpmn[0]?.content).toContain('name="Sales"');
-  expect(row.content.generatedBpmn[0]?.content).not.toContain('name="Sales clerk"');
+  const renamed = [
+    "From the CRM; we call it Quotation.",
+    [
+      { op: "linkStep", process: QUOTE, step: "Send_quote", system: "element:crm" },
+      { op: "renameProcess", process: QUOTE, name: "Quotation" },
+      { op: "updateRole", role: "role:sales.clerk", name: "Sales clerk" },
+    ],
+  ] as const;
+  const redrawn = useAgentState(async () => {
+    await answer(...renamed, { from: drawn(), forFile: true });
+    return s;
+  });
+
+  test("linkStep, renameProcess and a role rename redraw it", async () => {
+    const row = await answer(...renamed);
+    // The drawn segment is drawn again at the end of the intent; the DSL carries the changes.
+    expect(row.content.operations.at(-2)).toEqual({
+      op: "setProcessBpmn",
+      process: QUOTE,
+      bpmn: PATH,
+    });
+    expect(row.content.operations.filter((op) => op.op === "setProcessBpmn")).toHaveLength(1);
+    expect(row.content.draft?.processes).toEqual([
+      expect.objectContaining({ process: QUOTE, path: PATH }),
+    ]);
+    const process = row.content.draft?.preview.elements.find((element) => element.key === QUOTE) as
+      | { name: string; steps: { id: string; system?: string }[] }
+      | undefined;
+    expect(process?.name).toBe("Quotation");
+    expect(process?.steps).toEqual([
+      expect.objectContaining({ id: "Send_quote", system: "element:crm" }),
+    ]);
+    expect(row.content.generatedBpmn.map((file) => file.path)).toEqual([PATH]);
+    expect(row.content.generatedBpmn[0]?.content).toContain('name="Sales clerk"');
+    expect(row.content.generatedBpmn[0]?.content).toContain('name="Quotation"');
+  });
+
+  test("setLanePerformer redraws one that was redrawn already", async () => {
+    const row = await answer(
+      "The department as a whole sends it.",
+      [{ op: "setLanePerformer", process: QUOTE, lane: "Lane_clerk", performer: "org:sales" }],
+      { from: redrawn() },
+    );
+    expect(row.content.generatedBpmn[0]?.content).toContain('name="Sales"');
+    expect(row.content.generatedBpmn[0]?.content).not.toContain('name="Sales clerk"');
+    expect(row.content.generatedBpmn[0]?.content).toContain('name="Quotation"');
+  });
 });
 
 test("an existing step that names its process is drawn as a call activity, also when redrawn", async () => {
+  await open();
   const CLAIM = "process:claim";
   const turns: unknown[][] = [
     scriptedEvents([{ name: "draw_process_diagram", input: { process: CLAIM } }]),
@@ -177,6 +196,7 @@ test("an existing step that names its process is drawn as a call activity, also 
 });
 
 test("a lane the drawn diagram does not have is refused as that operation", async () => {
+  await open();
   const turns: unknown[][] = [
     scriptedEvents([
       {
@@ -228,6 +248,7 @@ test("a lane the drawn diagram does not have is refused as that operation", asyn
 });
 
 test("reassigning a lane the DSL declares keeps that one lane in the redrawn diagram", async () => {
+  await open();
   const turns: unknown[][] = [
     scriptedEvents([
       {
@@ -292,6 +313,7 @@ test("reassigning a lane the DSL declares keeps that one lane in the redrawn dia
 });
 
 test("a declared lane reassigned twice in one batch ends with the last performer", async () => {
+  await open();
   const turns: unknown[][] = [
     scriptedEvents([
       {

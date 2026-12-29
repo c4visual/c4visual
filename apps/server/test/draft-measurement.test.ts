@@ -3,12 +3,19 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { draftFileContent } from "../src/ai/draft-files.ts";
 import { DRAFT_CASES } from "../src/ai/eval/draft-cases.ts";
 import { draftCaseProblems, executeDraftCli } from "../src/ai/eval/draft-cli.ts";
 import { TEST_CASE_MEASUREMENTS, testCaseProblems } from "../src/ai/eval/test-case-measurement.ts";
 import { scriptedAnthropic, scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
+
+// Every run compiles the demo company, which is the same each time.
+vi.mock("@c4visual/engine", async (importOriginal) => {
+  const engine = await importOriginal<typeof import("@c4visual/engine")>();
+  const { answeringRepeats } = await import("./answering-repeats.ts");
+  return { ...engine, compile: answeringRepeats(engine.compile) };
+});
 
 const never: typeof fetch = async () => {
   throw new Error("nothing may be sent");

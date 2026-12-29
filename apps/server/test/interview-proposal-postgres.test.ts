@@ -31,7 +31,7 @@ import { ModelService } from "../src/model/model-service.ts";
 import { ProposalService } from "../src/proposals/proposal-service.ts";
 import { insertEvent, insertProposal } from "../src/proposals/store.ts";
 import { unflushed, writeCommits } from "./git-seed.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 import { eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
@@ -50,16 +50,6 @@ function connection(index: number) {
   const value = pools[index];
   if (!value) throw Error("Missing independent pool");
   return value;
-}
-async function admin(statement: string) {
-  if (!/^c4v_proposal_access_[0-9a-f]{12}$/.test(name)) throw Error("Invalid owned database name");
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
 }
 async function capture<T>(task: Promise<T>) {
   try {
@@ -219,7 +209,7 @@ async function fixture() {
 }
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   created = true;
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;

@@ -26,6 +26,7 @@ import { diagramBranches, diagramNodes } from "../src/model/diagram-nodes.ts";
 import { engineVersion } from "../src/model/engine-version.ts";
 import type { RecordAudit } from "../src/write/audit.ts";
 import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
+import { answeringRepeats } from "./answering-repeats.ts";
 import type { MigrationBefore } from "./database.setup.ts";
 import { unflushed } from "./git-seed.ts";
 
@@ -412,6 +413,7 @@ export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer
   const compiler = hooks.compileInProcess
     ? { compile, applyOperations }
     : { compile: compilePool.compile, applyOperations: compilePool.applyOperations };
+  compiler.compile = answeringRepeats(compiler.compile);
   // Once per process, before the first test: buildApp needs the engine version, a hash of the
   // compiler sources.
   beforeAll(() => engineVersion());

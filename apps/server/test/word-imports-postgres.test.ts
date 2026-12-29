@@ -3,12 +3,11 @@
 // test/postgres.test.ts). Each run creates and drops its own database.
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { Client } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { users, wordImportFiles, wordImports } from "../src/db/schema.ts";
 import { connectDatabase, type DatabaseConnection, migrateDatabase } from "../src/index.ts";
 import { WordImportService } from "../src/word-imports/service.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 import { eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
@@ -17,13 +16,7 @@ let connection: DatabaseConnection | undefined;
 
 beforeAll(async () => {
   if (!adminUrl) return;
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(`create database ${name}`);
-  } finally {
-    await client.end();
-  }
+  await createOwnedPostgresDatabase(adminUrl, name);
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   connection = connectDatabase(url.toString());

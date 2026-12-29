@@ -897,7 +897,7 @@ describe("what clients are told", () => {
     expect((await s.detail(s.keyuser, mixed.number)).approval).toMatchObject({ by: "experts" });
   });
 
-  test("50 open document proposals: after a merge the list answers within one second and compiles nothing", async () => {
+  test("50 open document proposals: after a merge the list answers at once and compiles nothing", async () => {
     // As in the app: it does not wait for the merge checks either.
     const s = await setup({ conflictWaitMs: CONFLICT_CHECK_WAIT_MS });
     const numbers = Array.from({ length: 50 }, (_, index) => 101 + index);
@@ -932,7 +932,7 @@ describe("what clients are told", () => {
       target: "main",
     });
     expect(merged.status, JSON.stringify(merged.body)).toBe(200);
-    // The work behind the list gets no compile until the list has answered.
+    // The work behind the list gets no compile and no merge until the list has answered.
     const { models } = s.server.app;
     const compile = models.compileTree.bind(models);
     let release = () => {};
@@ -942,13 +942,15 @@ describe("what clients are told", () => {
     const compiles = vi
       .spyOn(models, "compileTree")
       .mockImplementation((tree) => released.then(() => compile(tree)));
+    const mergeTree = s.workspace.mergeTree.bind(s.workspace);
+    const merges = vi
+      .spyOn(s.workspace, "mergeTree")
+      .mockImplementation((...of) => released.then(() => mergeTree(...of)));
     try {
-      const started = performance.now();
+      // An answer at all is the proof: a list that compiled or waited for every merge would wait for `release`.
       const items = await s.list(s.keyuser);
-      const elapsed = performance.now() - started;
       expect(items).toHaveLength(49);
       expect(items.every(({ approval }) => approval?.by === "checking")).toBe(true);
-      expect(elapsed).toBeLessThan(1000);
     } finally {
       release();
     }
@@ -959,7 +961,8 @@ describe("what clients are told", () => {
     );
     // One look at each pair of heads, however often the list is read.
     expect(compiles).toHaveBeenCalledTimes(49);
-    compiles.mockRestore();
+    expect(merges).toHaveBeenCalled();
+    for (const spy of [compiles, merges]) spy.mockRestore();
   });
 });
 
