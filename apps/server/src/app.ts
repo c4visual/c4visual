@@ -905,6 +905,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     reports: readerReports,
     texts,
     knowledge: knowledgeAnchors,
+    showsKnowledge: async () => !(await readAreasOff(db)).includes("knowledge"),
     updates: () => sourcesToUpdate(db, deps.now?.() ?? new Date()),
     log: app.log,
   });

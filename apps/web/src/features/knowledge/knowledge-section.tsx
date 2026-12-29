@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { refDisplayKind } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
@@ -44,9 +45,16 @@ export function KnowledgeSection(props: {
   const about = useDocumentsAbout(compiled, element);
   const steps = useSystemStepDocuments(model, element.key);
   const { maintains } = useKnowledgeRights(currentRef);
-  const { data, isError, isPending, refetch } = useQuery(
-    knowledgeSourcesQuery(currentRef, element.key),
-  );
+  // What others wrote is an area of its own (ADR-0055); the company's own documents always stand here.
+  const showsSources = useAreasOnArrival(currentRef).isOn("knowledge");
+  const answer = useQuery({
+    ...knowledgeSourcesQuery(currentRef, element.key),
+    enabled: showsSources,
+  });
+  const { refetch } = answer;
+  const data = showsSources ? answer.data : undefined;
+  const isError = showsSources && answer.isError;
+  const isPending = showsSources && answer.isPending;
   const lifecycle = useLifecycleWord(model);
   const documents = useMemo(
     () => [
@@ -110,6 +118,7 @@ export function KnowledgeSection(props: {
         documents={documents}
         sources={data?.sources ?? NONE}
         isLoading={isPending}
+        showsSources={showsSources}
         onReload={isError && data === undefined ? () => void refetch() : undefined}
       >
         {about.length > 0 && (

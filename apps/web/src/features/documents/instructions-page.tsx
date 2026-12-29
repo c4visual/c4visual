@@ -17,6 +17,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { useAreas } from "../../lib/areas";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
 import { KnowledgeEverywhere } from "../knowledge/hits";
 import { hasKnowledgeSources } from "../knowledge/knowledge-section-id";
@@ -143,6 +144,7 @@ function Instructions({
   }, [shownQuery]);
   const searchId = useId();
   const wake = useWakeKnowledgeSearch();
+  const showsKnowledge = useAreas(currentRef).isOn("knowledge") && hasKnowledgeSources(currentRef);
 
   const counts = useMemo(() => instructionCounts(model), [model]);
   const choices = useMemo(
@@ -230,7 +232,7 @@ function Instructions({
           value={query}
           maxLength={200}
           placeholder={t("documents.list.search")}
-          onFocus={() => hasKnowledgeSources(currentRef) && wake()}
+          onFocus={() => showsKnowledge && wake()}
           onChange={(event) => {
             const value = event.currentTarget.value;
             const next = value.trim() === "" ? "" : value;

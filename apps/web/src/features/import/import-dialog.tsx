@@ -1,4 +1,5 @@
 import {
+  type Area,
   type CommitImportRequest,
   type CommitImportResponse,
   type EditPreview,
@@ -24,6 +25,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { callApi, refQueryKey, refsQuery } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { DeltaTable, deltaRows, MAX_DELTA_ROWS } from "../diagnostics/delta-table";
@@ -626,10 +628,13 @@ function SelectStep(props: {
   const input = useRef<HTMLInputElement>(null);
   const csvContent = props.content ?? "systems";
   const { local } = props;
-  const contentOrder =
-    local === undefined
-      ? CONTENT_ORDER
-      : CONTENT_ORDER.filter((kind) => localContent(kind) !== undefined);
+  const areas = useAreas(props.currentRef);
+  const contentOrder = CONTENT_ORDER.filter(
+    (kind) =>
+      (local === undefined || localContent(kind) !== undefined) &&
+      // What a chosen file holds stays named, whatever is switched off (ADR-0055).
+      (areas.isOn(areaOfSheet(kind)) || kind === props.content),
+  );
   return (
     <>
       {local !== undefined && local.departments.length > 1 && (
@@ -735,6 +740,7 @@ function SelectStep(props: {
  */
 function TemplateLinks(props: { readonly currentRef: string; readonly content: ImportSheetKind }) {
   const { locale } = useLocale();
+  const areas = useAreas(props.currentRef);
   const link = "text-accent underline hover:text-accent-hover";
   const csvContent = props.content;
   return (
@@ -762,17 +768,19 @@ function TemplateLinks(props: { readonly currentRef: string; readonly content: I
           }}
         />
       </p>
-      <p className="text-[13px] text-text-2">
-        <Trans
-          i18nKey="import.dialog.starter"
-          components={{
-            map: (
-              // biome-ignore lint/a11y/useAnchorContent: the text comes from the translation
-              <a className={link} href={starterUrl(props.currentRef, locale)} download />
-            ),
-          }}
-        />
-      </p>
+      {areas.isOn("capabilities") && (
+        <p className="text-[13px] text-text-2">
+          <Trans
+            i18nKey="import.dialog.starter"
+            components={{
+              map: (
+                // biome-ignore lint/a11y/useAnchorContent: the text comes from the translation
+                <a className={link} href={starterUrl(props.currentRef, locale)} download />
+              ),
+            }}
+          />
+        </p>
+      )}
     </>
   );
 }
@@ -791,6 +799,10 @@ const CONTENT_ORDER = [
   "fields",
   "tables",
 ] as const satisfies readonly ImportSheetKind[];
+
+/** The area a sheet of a table file belongs to. */
+const areaOfSheet = (kind: ImportSheetKind): Area | undefined =>
+  kind === "capabilities" ? "capabilities" : kind === "measures" ? "kpis" : undefined;
 
 /**
  * Step 2 "Vorschau": the file's notes, for a tables sheet the select "System der Tabellen",

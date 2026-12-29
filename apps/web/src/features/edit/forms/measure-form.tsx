@@ -309,6 +309,7 @@ export function TextArea(props: {
 export const MEASURE_FORM: EditFormDefinition = {
   id: "measure",
   label: "edit.forms.measure.label",
+  area: "kpis",
   Form: MeasureForm,
   fields: () => [
     "name",

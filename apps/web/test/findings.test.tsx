@@ -44,7 +44,7 @@ describe("Auffälligkeiten", () => {
       "medienbruch",
       "gap",
     ]);
-    expect(landscapeFindings(diagnostics, 2)).toMatchObject({ hidden: 2 });
+    expect(landscapeFindings(diagnostics, { limit: 2 })).toMatchObject({ hidden: 2 });
   });
 
   test("errors come first, then warnings, then hints, each in the diagnostics' order", () => {

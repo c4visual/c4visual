@@ -2,7 +2,7 @@
 import { GitWorkspace } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { knowledgeSources } from "../src/db/schema.ts";
+import { areasOff, knowledgeSources } from "../src/db/schema.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -168,4 +168,23 @@ test("an entry names a version that has the system, first the open one", async (
   ]);
   await without();
   expect(await versionIn("main")).toEqual(["scenario/neu"]);
+});
+
+test("with „Wissen zu Systemen“ switched off no source waits for anybody, in the list and for the mail (ADR-0055)", async () => {
+  const { w, clock, list, waiting, inUse } = await world();
+  await inUse("Wiki");
+  await inUse("Ohne System");
+  await w.server.db
+    .update(knowledgeSources)
+    .set({ element: "element:fort" })
+    .where(eq(knowledgeSources.name, "Ohne System"));
+  clock.now = new Date("2025-01-10T09:00:00.000Z");
+  const all = await waiting();
+  expect(all.map(([kind]: string[]) => kind).sort()).toEqual(["knowledge", "update"]);
+  await w.server.db.insert(areasOff).values([{ area: "knowledge" }]);
+  expect(await waiting()).toEqual([]);
+  // Nothing has to be looked up, so nobody reads that something is still being looked up.
+  expect((await list()).json.complete).toBe(true);
+  await w.server.db.delete(areasOff);
+  expect(await waiting()).toEqual(all);
 });

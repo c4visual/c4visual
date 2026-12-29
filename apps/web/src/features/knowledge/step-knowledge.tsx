@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
+import { useAreas } from "../../lib/areas";
 import { LINK_LOOK } from "../documents/document-look";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
@@ -35,11 +36,12 @@ function Way(props: {
   const { locale } = useLocale();
   const { currentRef, compiled, element } = props;
   const documents = useKnowledgeDocuments(compiled, element);
+  const showsSources = useAreas(currentRef).isOn("knowledge") && hasKnowledgeSources(currentRef);
   const { data } = useQuery({
     ...knowledgeSourcesQuery(currentRef, element.key),
-    enabled: props.visible && hasKnowledgeSources(currentRef),
+    enabled: props.visible && showsSources,
   });
-  const sources = data?.sources.length ?? 0;
+  const sources = showsSources ? (data?.sources.length ?? 0) : 0;
   if (documents + sources === 0) return null;
   const number = new Intl.NumberFormat(locale);
   const counts = [
