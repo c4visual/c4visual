@@ -2,14 +2,7 @@
  * „Word-Dateien einbringen“ (`/r/$ref/instructions/import`, #564): up to 50 Word files become documents in one go. The
  * table says what each becomes and what of it is lost; saving makes change proposals, for an Expert as well.
  */
-import {
-  hasRole,
-  ROUTES,
-  routeUrl,
-  type Session,
-  WORD_IMPORT_LIMITS,
-  WritableRef,
-} from "@c4visual/api-contract";
+import { ROUTES, routeUrl, WORD_IMPORT_LIMITS, WritableRef } from "@c4visual/api-contract";
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
@@ -23,11 +16,9 @@ import { useRefNavigation } from "../../components/shell/use-ref-navigation";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { useRefs, useSession } from "../../lib/api";
+import { useRefs } from "../../lib/api";
 import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
 import { wordWritingHelp } from "../../lib/help";
-import { showsEditEntries } from "../../preferences/audience";
-import { useAudience } from "../../preferences/audience-provider";
 import { DocumentMarkdown } from "../documents/document-markdown";
 import { fieldClass, LABEL } from "../edit/fields";
 import { type HeldSession, useHeldSession } from "../process-edit/held-session";
@@ -38,7 +29,6 @@ import { StateMessage } from "../views/view-frame";
 import { proposedDocumentsQuery } from "./queries";
 import {
   type DepartmentOption,
-  departmentChoices,
   type ImportRow,
   isIncomplete,
   openProposalsOf,

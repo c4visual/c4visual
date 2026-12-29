@@ -18,7 +18,6 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useAreas } from "../../lib/areas";
-import { cn } from "../../lib/utils";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
 import { KnowledgeEverywhere } from "../knowledge/hits";
 import { hasKnowledgeSources } from "../knowledge/knowledge-section-id";
@@ -26,7 +25,7 @@ import { useKnowledgeEverywhere, useWakeKnowledgeSearch } from "../knowledge/sea
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { LostReportsPanel } from "../reader-reports/report-cards";
 import { type Compiled, useCompiled } from "../views/compiled";
-import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
+import { findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { WordImportButton } from "../word-import/word-import-button";
@@ -36,7 +35,6 @@ import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-sear
 import { StandingMark, useDocumentStates } from "./document-standing";
 import {
   documentsInState,
-  type GroupedDocument,
   INSTRUCTION_LISTS,
   INSTRUCTION_STATES,
   type InstructionGroup,

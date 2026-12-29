@@ -4,7 +4,7 @@
  * (`Session.aiUses`). The page is a chunk of its own, so this file must not import it.
  */
 import { refKind } from "@c4visual/api-contract";
-import type { DocumentTarget, ModelDocument, OrgKey, ProcessKey } from "@c4visual/model";
+import type { DocumentTarget, ModelDocument, ProcessKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { SparklesIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
