@@ -9,7 +9,7 @@ import {
   type DocumentKind,
   type DocumentTarget,
   documentFolder,
-  documentKindsAt,
+  documentKindsIn,
   type EditFailure,
   isDocumentPath,
   isPortableWorkspacePath,
@@ -251,7 +251,7 @@ function departmentOf(node: AstNode): string | undefined {
 }
 
 function fitsPlace(kind: DocumentKind, department: string | undefined): boolean {
-  return documentKindsAt(department).includes(kind);
+  return documentKindsIn(department === undefined ? "catalog" : "department").includes(kind);
 }
 
 /** Whether `file` may be the text of a document there (C4V-DOC-001: `.md`, below its own folder). */

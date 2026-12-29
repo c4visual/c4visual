@@ -124,7 +124,7 @@ test("the package exports exactly the documented runtime API", () => {
     "documentFileOf",
     "documentFolder",
     "documentKey",
-    "documentKindsAt",
+    "documentKindsIn",
     "documentList",
     "documentPerformers",
     "documentsByElement",

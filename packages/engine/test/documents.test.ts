@@ -212,6 +212,23 @@ describe("findings about documents", () => {
     }
   });
 
+  test("a department without a valid id is a department: the kinds of its documents fit", async () => {
+    for (const head of [
+      'department "Einkauf"',
+      "department",
+      'department 1a "A"',
+      'department ö "Ö"',
+    ]) {
+      const text = `${head} { document d "D" { kind work_instruction  file "x.md" } }`;
+      const found = codes(await compile(fileSet({ "departments/e/e.c4v": text }), []));
+      expect(
+        found.some((code) => code.startsWith("C4V-SYN-")),
+        head,
+      ).toBe(true);
+      expect(found, head).not.toContain("C4V-VAL-001");
+    }
+  });
+
   test("a document that lost nothing keeps its finding beside a syntax error", async () => {
     const found = async (text: string) =>
       codes(await compile(fileSet({ "departments/e/e.c4v": text }), []));

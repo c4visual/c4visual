@@ -574,6 +574,28 @@ describe("what is left out", () => {
       expect(readAll(long, { ...TEST_LIMITS, maxTextBytes: 500 }).markdown).toBe("Text\n");
     }
     expect(taken).toEqual([]);
+    // A hint and the instruction of a field are not counted themselves, so what stands in them is.
+    const mark = '<w:r><w:commentReference w:id="0"/></w:r>';
+    const hint = `<w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr><w:sdtContent>${p(`<w:ins>${r("Klicken")}</w:ins>${mark}`)}</w:sdtContent></w:sdt>`;
+    expect(lost(readAll(hint) as WordText)).toEqual({ tracked_change: 1, comment: 1 });
+    const character = (type: string) => `<w:r><w:fldChar w:fldCharType="${type}"/></w:r>`;
+    const instruction = (text: string) => `<w:r><w:instrText>${text}</w:instrText></w:r>`;
+    const date = p(
+      `${character("begin")}<w:ins>${instruction(" DATE ")}</w:ins>${mark}${character("separate")}${r("Montag")}${character("end")}`,
+    );
+    expect(readAll(date)).toMatchObject({
+      markdown: "Text\n\nMontag\n",
+      lost: [
+        { kind: "comment", count: 1 },
+        { kind: "tracked_change", count: 1 },
+      ],
+    });
+    // A field that begins in such a row and goes on behind it leaves out what everybody sees.
+    const across = tbl(
+      `<w:tr><w:trPr><w:hidden/></w:trPr>${tc(p(character("begin") + instruction(" TOC ") + character("separate")))}</w:tr>`,
+      tr(tc(p(r("1 Zweck") + character("end")))),
+    );
+    expect(lost(readAll(across) as WordText)).toEqual({ hidden_text: 1, table_of_contents: 1 });
     // What stands behind them counts again.
     const behind = readAll(row("<w:del/>") + contents + inside);
     expect(behind.lost).toContainEqual({ kind: "comment", count: 1 });

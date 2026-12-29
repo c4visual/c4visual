@@ -205,7 +205,8 @@ export interface InterviewDraftTool {
 /**
  * The operations the interview drafts with, each with its form: the `shared` one of `EditOperationSchema`, or a
  * narrower one of its own. **An operation that is not named here never reaches the interview**, neither the schema
- * the provider gets nor what the draft accepts; adding one changes what the AI may propose (ADR-0017).
+ * the provider gets nor what the draft accepts; adding one changes what the AI may propose (ADR-0017). The only others
+ * are ADR-0041's two field operations in their key-user form (`DepartmentOperationSchema`).
  *
  * Named are the department operations, the KPI and report operations (ADR-0022 update 2026-11-28) and a process's place
  * and hand-offs (ADR-0017 update 2026-12-06) among them: a focus steers the questions, it grants nothing. Not named are

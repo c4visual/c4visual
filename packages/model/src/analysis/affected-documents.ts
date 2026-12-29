@@ -123,7 +123,7 @@ export function affectedDocuments(
   const { renamedKeys = {}, base } = options;
   // The renames the diff follows, new key -> old key: an old key that is still there names another element.
   const former = appliedRenames(before.model, after.model, renamedKeys);
-  // Of several old keys with one new key only the first was that element, and what rested on the others rests on it now.
+  // Of several old keys with one new key one was that element (`former`), and what rested on the others rests on it now.
   const renames = new Map<string, ElementKey>();
   for (const [from, to] of Object.entries(renamedKeys)) {
     if (find(before.model, from) !== undefined && former.has(to))

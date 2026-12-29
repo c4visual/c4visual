@@ -140,7 +140,7 @@ change there is deliberate and updates this section.
   where a fact has a key. `documentChanges(model, sequences, document, basis, later)` tells what of a stored basis is
   different now, `DocumentTargetChange` per line with `changed`, `added` and `gone` parts (#571).
   `documentPerformers(model, sequences, document)` are the roles that perform what a document describes.
-  `documentKindsAt(department)` are the `kind` values that fit a department's document, with `undefined` the catalog's.
+  `documentKindsIn("catalog" | "department")` are the `kind` values that fit a document there.
   `affectedDocuments(before, after, { renamedKeys, base })` (`analysis/affected-documents.ts`, #574) lists the documents a
   change touches with their reasons (`added`, `removed`, `text`, `base-text`, `facts`, `element`) and the active processes
   whose facts changed with `instructionMissing` and their test cases; how far each document is, only the server knows.

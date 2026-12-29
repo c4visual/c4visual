@@ -716,7 +716,7 @@ export {
   type DocumentKind,
   defaultAssetLevel,
   defaultSystemLevel,
-  documentKindsAt,
+  documentKindsIn,
   FIELD_TYPES,
   FILTER_OPERATORS,
   type FieldType,

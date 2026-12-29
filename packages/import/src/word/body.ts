@@ -289,10 +289,11 @@ class BodyReader {
   private readonly fields: Field[] = [];
   private readonly links: (string | undefined)[] = [];
   private readonly alternatives: { chosen: boolean; readonly skipped: boolean }[] = [];
-  /** The content controls being read, and whether the content of each is left out. */
-  private readonly controls: boolean[] = [];
-  /** How many of them are left out: asked for every text, however deep it stands. */
+  /** The content controls being read, and as what the content of each is left out. */
+  private readonly controls: (WordLostKind | "hint" | undefined)[] = [];
+  /** How many of them are left out, and how many of those are counted: asked for every text, however deep it stands. */
   private controlsLeftOut = 0;
+  private controlsCounted = 0;
   private inBoxText = false;
   private boxRunHidden = false;
   private drawing: OpenDrawing | undefined;
@@ -317,7 +318,7 @@ class BodyReader {
     else if (name === "mc:Choice" || name === "mc:Fallback") this.alternative(name, attrs);
     else if (this.drawing !== undefined) this.openInDrawing(this.drawing, name, attrs);
     else if (BEFORE_CHANGE.has(name)) {
-      this.miss("tracked_change");
+      this.missMark("tracked_change");
       this.skip();
     } else if (this.properties !== undefined) {
       this.properties.depth++;
@@ -373,7 +374,7 @@ class BodyReader {
         while (this.fields.length > 0 && this.endField()?.simple !== true);
         return;
       case "w:sdtContent":
-        if (this.controls.pop() === true) this.controlsLeftOut--;
+        this.endControl(this.controls.pop());
         return;
       case "w:tc":
         this.endCell();
@@ -427,9 +428,19 @@ class BodyReader {
     this.skip();
   }
 
-  /** Counts what is lost here, unless the place itself is left out: that is counted already. */
+  /** Counts what the text lacks here, unless nothing of this place was to be in it. */
   private miss(kind: WordLostKind): void {
     if (!this.leftOut()) this.lost.add(kind);
+  }
+
+  /**
+   * Counts a change or a comment, unless the place it stands in is counted as a whole. An instruction of a field and a
+   * hint are not: nothing else would tell of a comment there.
+   */
+  private missMark(kind: "tracked_change" | "comment"): void {
+    const isCounted =
+      this.controlsCounted > 0 || this.fields.some(({ leftOut }) => leftOut) || this.inLeftOutRow();
+    if (!isCounted) this.lost.add(kind);
   }
 
   /** Counted once, however many paragraphs, fields and controls a table of contents is made of. */
@@ -515,7 +526,7 @@ class BodyReader {
         return;
       case "w:ins":
       case "w:moveTo":
-        this.miss("tracked_change");
+        this.missMark("tracked_change");
         return;
       case "w:del":
       case "w:moveFrom":
@@ -541,7 +552,7 @@ class BodyReader {
         this.miss("footnote");
         return;
       case "w:commentReference":
-        this.miss("comment");
+        this.missMark("comment");
         return;
       case "m:oMath":
       case "m:oMathPara":
@@ -616,9 +627,9 @@ class BodyReader {
       const style = wordAttribute(attrs(), "val");
       if (style !== undefined) paragraph.style = style;
     } else if (name === "w:del" || name === "w:moveFrom") {
-      this.miss("tracked_change");
+      this.missMark("tracked_change");
       paragraph.joined = true;
-    } else if (name === "w:ins" || name === "w:moveTo") this.miss("tracked_change");
+    } else if (name === "w:ins" || name === "w:moveTo") this.missMark("tracked_change");
     else if (name === "w:headerReference" || name === "w:footerReference") {
       const id = attrs()["r:id"];
       if (id !== undefined) this.margins.add(id);
@@ -629,11 +640,12 @@ class BodyReader {
     const table = this.tables.at(-1);
     if (table?.row === undefined) return;
     if (name === "w:del") {
-      this.miss("tracked_change");
+      this.missMark("tracked_change");
       table.rowLeftOut = "deleted";
-    } else if (name === "w:ins") this.miss("tracked_change");
+    } else if (name === "w:ins") this.missMark("tracked_change");
     else if (name === "w:hidden" && onOff(attrs())) {
-      this.miss("hidden_text");
+      // Also in a hint, which is not counted itself.
+      if (this.controlsCounted === 0 && !this.inLeftOutRow()) this.lost.add("hidden_text");
       table.rowLeftOut ??= "hidden";
     } else if (name === "w:gridBefore")
       addCells(
@@ -647,11 +659,17 @@ class BodyReader {
    * that is left out, or to a deleted or hidden row.
    */
   private leftOut(): boolean {
+    return this.inLeftOutContent() || this.inLeftOutRow();
+  }
+
+  private inLeftOutContent(): boolean {
     return (
-      this.controlsLeftOut > 0 ||
-      this.fields.some(({ result, leftOut }) => leftOut || !result) ||
-      this.tables.some(({ rowLeftOut }) => rowLeftOut !== undefined)
+      this.controlsLeftOut > 0 || this.fields.some(({ result, leftOut }) => leftOut || !result)
     );
+  }
+
+  private inLeftOutRow(): boolean {
+    return this.tables.some(({ rowLeftOut }) => rowLeftOut !== undefined);
   }
 
   private showsResult(): void {
@@ -865,7 +883,8 @@ class BodyReader {
     if (field === undefined || field.result) return;
     // Whether what is around the field is left out: the field itself still counts as its instruction.
     this.fields.pop();
-    const outer = this.leftOut();
+    // Not the row: a field may go on behind it, and what it leaves out there must be counted.
+    const outer = this.inLeftOutContent();
     this.fields.push(field);
     field.result = true;
     const name = fieldName(field.instruction);
@@ -881,7 +900,7 @@ class BodyReader {
       else this.lost.add(kind);
     } else if (name === "HYPERLINK" && !outer) {
       const address = linkAddress(fieldLink(field.instruction) ?? "");
-      if (address === undefined) this.lost.add("link");
+      if (address === undefined) this.miss("link");
       else field.link = address;
     }
   }
@@ -922,8 +941,14 @@ class BodyReader {
       else if (left !== "hint") this.lost.add(left);
     }
     // Read all the same: the control may stand around a cell, whose place in the row stays.
-    this.controls.push(left !== undefined);
+    this.controls.push(left);
     if (left !== undefined) this.controlsLeftOut++;
+    if (left !== undefined && left !== "hint") this.controlsCounted++;
+  }
+
+  private endControl(left: WordLostKind | "hint" | undefined): void {
+    if (left !== undefined) this.controlsLeftOut--;
+    if (left !== undefined && left !== "hint") this.controlsCounted--;
   }
 
   // ------------------------------------------------------------------------- pictures and shapes

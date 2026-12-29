@@ -215,6 +215,13 @@ describe("affectedDocuments", () => {
       expect(found.processes).toMatchObject([{ process: "process:a", change: "added" }]);
     });
 
+    test("two processes that became one: one was it, and the other's document rests on it now", () => {
+      const before = of(named("a", "A"), named("b", "A"), about("da", "a"), about("db", "b"));
+      const after = of(named("c", "A"), about("da", "c"), about("db", "c"));
+      const renamedKeys = { "process:a": "process:c", "process:b": "process:c" } as const;
+      expect(compare(before, after, { renamedKeys })).toEqual({ documents: [], processes: [] });
+    });
+
     test("a target that was there before is no rename", () => {
       const before = of(named("a", "A"), named("b", "B"), about("d", "a"));
       const after = of(named("b", "B"), about("d", "b"));

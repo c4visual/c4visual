@@ -18,8 +18,8 @@ XML reader without them, writes HTML first and does not say what it left out.
 
 - **Nothing is lost in silence.** Whatever a reader of the Word file sees and the text does not have is counted in
   `lost` (`WORD_LOST_KINDS`). A new element that is passed over gets a kind, a text in `wordImport.lost` (de, en)
-  and a test. What stands in a place that is left out itself (a table of contents, a deleted or hidden row) is not
-  counted a second time, nor towards the length of the text (`miss`, `leftOut` in `body.ts`). Never read in part: a file that cannot be read to its end is refused.
+  and a test. What stands in a place that is counted as a whole (a table of contents, a deleted or hidden row) is not
+  counted a second time, nor towards the length of the text (`miss` and `missMark` in `body.ts`). Never read in part: a file that cannot be read to its end is refused.
 - **Text stays text.** Every character that Markdown would read as a mark is escaped, and only those.
   `test/word-markdown.test.ts` writes thousands of random mixes and reads them back with a strict CommonMark
   reader (`micromark`, a dev dependency). Change `markdown.ts` only with that test at hand; for a larger change
