@@ -1,5 +1,6 @@
 import { parsePart } from "../document/office";
 import type { LostCode } from "../document/page";
+import { type LinkTarget, withoutSignIn } from "../link-target";
 import { OFFICE_RELATIONSHIPS_NAMESPACES } from "../ooxml";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "../word/blocks";
@@ -73,8 +74,10 @@ export interface Print {
 }
 
 export interface ShapesOptions {
-  /** The address behind a relationship, when a browser may open it. */
-  readonly link: (id: string) => string | undefined;
+  /** Where a relationship leads, when a browser may open it: the same object for the same one. */
+  readonly link: (id: string) => LinkTarget | undefined;
+  /** The text of a link stays without its address. */
+  readonly withoutLinks?: boolean;
   /** Levels of the body, from 0, whose lines the master shows without a sign in front. */
   readonly plainLevels?: ReadonlySet<number>;
 }
@@ -112,7 +115,7 @@ interface OpenParagraph {
 interface OpenRun {
   bold: boolean;
   italic: boolean;
-  link: string | undefined;
+  link: LinkTarget | undefined;
   struck: boolean;
   shift: "raised" | "lowered" | undefined;
 }
@@ -185,7 +188,7 @@ const pair = (x: string | undefined, y: string | undefined): readonly [number, n
 export function readShapes(
   xml: string,
   part: string,
-  { link, plainLevels = new Set() }: ShapesOptions,
+  { link, withoutLinks = false, plainLevels = new Set() }: ShapesOptions,
 ): {
   readonly shapes: Shape[];
   readonly hidden: boolean;
@@ -196,6 +199,8 @@ export function readShapes(
   const open: OpenShape[] = [];
   const groups: Group[] = [];
   const tables: OpenTable[] = [];
+  /** Where the texts of links lead. */
+  const targets = new Map<Inline, LinkTarget>();
   let hidden = false;
   let paragraph: OpenParagraph | undefined;
   let run: OpenRun | undefined;
@@ -249,7 +254,8 @@ export function readShapes(
   const endParagraph = () => {
     const shape = open.at(-1);
     if (paragraph === undefined || shape === undefined) return;
-    const { inlines, level, bullet } = paragraph;
+    const { level, bullet } = paragraph;
+    const inlines = withoutSignIns(paragraph.inlines, targets);
     paragraph = undefined;
     const isEmpty = !inlines.some((one) => one.kind === "text" && one.text.trim() !== "");
     const table = tables.at(-1);
@@ -513,13 +519,15 @@ export function readShapes(
     },
     text(value) {
       if (skipped > 0 || !inText || paragraph === undefined || run === undefined) return;
-      const { bold, italic, link: address, struck, shift } = run;
+      const { bold, italic, link: target, struck, shift } = run;
       if (struck) open.at(-1)?.lost.push("strikethrough");
-      paragraph.inlines.push({
+      const inline: Inline = {
         ...{ kind: "text", bold, italic },
         text: shift === undefined ? value : scriptOf(value, shift === "raised"),
-        ...(address === undefined ? {} : { link: address }),
-      });
+        ...(target === undefined || withoutLinks ? {} : { link: target.address }),
+      };
+      if (target !== undefined) targets.set(inline, target);
+      paragraph.inlines.push(inline);
     },
     close(name) {
       if (skipped > 0) {
@@ -564,6 +572,30 @@ export function readShapes(
     },
   });
   return { shapes, hidden, moving };
+}
+
+/** Takes the password out of each link that shows its own address. One link may be several texts, and the password may run over them. */
+function withoutSignIns(
+  inlines: readonly Inline[],
+  targets: ReadonlyMap<Inline, LinkTarget>,
+): Inline[] {
+  const clean: Inline[] = [];
+  for (let at = 0; at < inlines.length; ) {
+    const target = targets.get(inlines[at] as Inline);
+    let end = at + 1;
+    while (target !== undefined && targets.get(inlines[end] as Inline) === target) end++;
+    const own = inlines.slice(at, end);
+    clean.push(
+      ...(target === undefined
+        ? own
+        : withoutSignIn(
+            own.filter((one) => one.kind === "text"),
+            target,
+          )),
+    );
+    at = end;
+  }
+  return clean;
 }
 
 /** The levels of the body the master shows without a sign in front, from 0. */

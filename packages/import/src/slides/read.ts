@@ -10,8 +10,8 @@ import {
   titleOf,
 } from "../document/page";
 import { DocumentRefused } from "../document/refused";
+import { type LinkTarget, linkTarget } from "../link-target";
 import type { Block, Paragraph } from "../word/blocks";
-import { linkAddress } from "../word/body";
 import { writeMarkdown } from "../word/markdown";
 import { Covers, type Drawn } from "./covers";
 import { type Place, plainLevelsOf, readShapes, readShow, type Shape } from "./shapes";
@@ -46,6 +46,8 @@ export async function readSlides(file: OfficePackage, options: DocumentOptions):
   return slides.length;
 }
 
+type Relationships = ReturnType<OfficePackage["relationships"]>;
+
 interface Show {
   readonly file: OfficePackage;
   readonly size: readonly [number, number];
@@ -61,10 +63,7 @@ async function slideOf(
   number: number,
 ): Promise<DocumentPage> {
   const relationships = file.relationships(part);
-  const link = (id: string) => {
-    const found = relationships.get(id);
-    return found?.external === true ? linkAddress(found.target) : undefined;
-  };
+  const link = linksOf(relationships);
   const layout = layouts.of(relationships);
   const { shapes, hidden, moving } = readShapes(xml, part, {
     ...{ link, plainLevels: layout.plainLevels },
@@ -161,6 +160,17 @@ const textOf = (blocks: readonly Block[]): string =>
     .map((one) => (one.kind === "text" ? one.text : " "))
     .join("");
 
+/** Where the links of a part lead. */
+function linksOf(relationships: Relationships): (id: string) => LinkTarget | undefined {
+  const known = new Map<string, LinkTarget | undefined>();
+  return (id) => {
+    const found = relationships.get(id);
+    if (!known.has(id))
+      known.set(id, found?.external === true ? linkTarget(found.target) : undefined);
+    return known.get(id);
+  };
+}
+
 /** What the speaker wrote below the slide. */
 function notesOf(
   file: OfficePackage,
@@ -173,7 +183,7 @@ function notesOf(
   const xml = part === undefined ? undefined : file.text(part);
   if (part === undefined || xml === undefined) return [];
   const { shapes, moving } = readShapes(xml, part, {
-    ...{ link: () => undefined, plainLevels: ALL_LEVELS },
+    ...{ link: linksOf(file.relationships(part)), withoutLinks: true, plainLevels: ALL_LEVELS },
   });
   const seen = shapes.filter(({ isHidden }) => !isHidden);
   const over = new Covers().over(
