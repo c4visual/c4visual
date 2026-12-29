@@ -43,8 +43,8 @@ export const TestCaseDraftDocument = z.object({
   key: DocumentKeySchema,
   name: z.string(),
   source: z.enum(TEST_CASE_SOURCES),
-  /** The name of the process it is an instruction of, when a step calls that process. Left out for the process's own. */
-  calledProcess: z.string().optional(),
+  /** The names of the processes it is an instruction of, when steps call those. Left out for the process's own. */
+  calledProcesses: z.array(z.string()).min(1).optional(),
   /** Its text is not sent, only its name and what it describes. Left out for one that is sent. */
   missing: z.enum(TEST_CASE_TEXT_MISSING).optional(),
 });

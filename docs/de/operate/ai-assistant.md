@@ -359,7 +359,7 @@ C4visual liest PDF-Dateien nicht: Eine geschützte oder unvollständige wird sch
 verständliche Meldung. Eine Word-Datei geht als der Text hinaus, den C4visual liest, also ohne Autor, Kommentare und nachverfolgte Änderungen; eine PDF-Datei kann
 solche Angaben enthalten.
 
-**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht. Der Aufruf hat keine Werkzeuge: Was auch
+**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht, dazu die Sätze, die sie in den Dateien gefunden hat und die sich an eine KI richten. Der Aufruf hat keine Werkzeuge: Was auch
 immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als offener Punkt, der mit **Offen:** beginnt. Die Seite bittet
 die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum Speichern zählt die offenen Punkte. Wer speichert, ist der Autor, und die Abteilung gibt
 den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
@@ -381,7 +381,7 @@ ohne KI, welche Schritte kein Testfall beschreibt. Die Person bestätigt, was hi
 
 - der Prozess: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und verknüpften Prozessen, seine Zweige und welche Schritte noch kein Testfall beschreibt;
 - die Texte seiner Arbeitsanweisungen, der Anleitungen zu den Systemen und Schnittstellen, die er nutzt, und der Testfälle, die er schon hat, mit den Beschreibungen ihrer Bilder, aber ohne die Bilder;
-- die Texte der Arbeitsanweisungen jedes Prozesses, den einer seiner Schritte aufruft, auch wenn dieser Prozess einer anderen Abteilung gehört. Von ihm geht sonst nur der Name hinaus:
+- die Texte der Arbeitsanweisungen jedes Prozesses, den einer seiner Schritte aufruft, auch wenn dieser Prozess einer anderen Abteilung gehört, aber nicht die eines archivierten. Von ihm geht sonst nur der Name hinaus:
   nicht seine Testfälle und Anleitungen zu Systemen, seine Schritte und Rollen oder was er selbst wieder aufruft;
 - die festen Anweisungen von C4visual.
 

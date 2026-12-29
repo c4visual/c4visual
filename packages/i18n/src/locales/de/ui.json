@@ -9915,7 +9915,8 @@
     "notice": {
       "confirm": "Diese Texte enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
       "document": "der Text von „{{name}}“",
-      "documentCalled": "der Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "documentCalled_one": "der Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "documentCalled_other": "der Text von „{{name}}“ aus Prozessen, die Schritte aufrufen: {{process}}",
       "missing": {
         "elsewhere": "liegt in einem anderen System",
         "size": "zu lang, die Texte zusammen passen nicht hinein",
@@ -9923,7 +9924,8 @@
       },
       "process": "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
       "text": "Text von „{{name}}“",
-      "textCalled": "Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft"
+      "textCalled_one": "Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "textCalled_other": "Text von „{{name}}“ aus Prozessen, die Schritte aufrufen ({{process}})"
     },
     "open": "Offen: {{question}}",
     "openResult": "erwartetes Ergebnis klären",

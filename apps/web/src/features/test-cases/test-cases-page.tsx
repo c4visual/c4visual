@@ -357,7 +357,7 @@ function Drafting(props: {
     );
   const { blocked, commit, coverage, documents, others } = basis.data;
   const running = made?.state === "running" && made.id !== undefined;
-  const notice = noticeOf(documents, t);
+  const notice = noticeOf(documents, t, locale);
   let form: ReactNode;
   if (running) {
     form = (

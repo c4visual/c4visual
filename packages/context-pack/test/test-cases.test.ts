@@ -396,7 +396,7 @@ describe("the processes a step calls (#695)", () => {
 
   test("their work instructions go along, last and once, with the process and without its steps; nothing else of it", async () => {
     const found = await contextOf();
-    const calledProcess = "process:wareneingang";
+    const calledProcesses = ["process:wareneingang"];
     expect(found.documents.slice(0, 2).map(({ key }) => key)).toEqual([
       "document:einkauf.anlegen",
       "document:einkauf.test",
@@ -406,21 +406,21 @@ describe("the processes a step calls (#695)", () => {
         key: "document:lager.dms",
         name: "Im DMS",
         source: "instruction",
-        calledProcess,
+        calledProcesses,
         missing: "elsewhere",
       },
       {
         key: "document:lager.ganz",
         name: "Lieferung annehmen",
         source: "instruction",
-        calledProcess,
+        calledProcesses,
         text: "Lieferung annehmen.",
       },
       {
         key: "document:lager.teil",
         name: "Teillieferung",
         source: "instruction",
-        calledProcess,
+        calledProcesses,
         text: "Teillieferung buchen.",
       },
     ]);
@@ -437,6 +437,41 @@ describe("the processes a step calls (#695)", () => {
       ["document:lager.dms", "elsewhere"],
       ["document:lager.ganz", undefined],
       ["document:lager.teil", "size"],
+    ]);
+  });
+
+  test("one text of two called processes names both; an own one, the process itself and an archived one add nothing", async () => {
+    const files = new Map<string, string>([
+      ...[...FILES].filter(([path]) => !path.startsWith("departments/")),
+      [
+        "departments/einkauf/einkauf.c4v",
+        `department einkauf "Einkauf" {
+  process p2p "Beschaffung" {
+    step a "A" { manual calls eins }
+    step b "B" { manual calls zwei }
+    step c "C" { manual calls alt }
+    step d "D" { manual calls p2p }
+  }
+  process eins "Eins" { step a "A" { manual } }
+  process zwei "Zwei" { step a "A" { manual } }
+  process alt "Alt" { properties { lifecycle "end_of_life" } step a "A" { manual } }
+  document beide "Beide" { kind work_instruction file "x.md" describes eins describes zwei }
+  document eigen "Eigen" { kind work_instruction file "x.md" describes p2p describes eins }
+  document archiv "Archiv" { kind work_instruction file "x.md" describes alt }
+}`,
+      ],
+      ["departments/einkauf/x.md", "x"],
+      ["departments/it/it.c4v", 'department it "IT" {}'],
+    ]);
+    const found = testCaseContext(await compile(files), "process:p2p", { locale: "de", texts: {} });
+    expect(
+      found?.documents.map(({ key, wholeProcess, calledProcesses }) => [
+        key,
+        wholeProcess ?? calledProcesses,
+      ]),
+    ).toEqual([
+      ["document:einkauf.eigen", true],
+      ["document:einkauf.beide", ["process:eins", "process:zwei"]],
     ]);
   });
 });

@@ -40,7 +40,7 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
   the text's git content id with the document's key, so nothing in the write path knows of it. `aiTextsAmong` answers for `documentText` and
   `documentVersions`; a mark under a key that the version no longer has belongs to a renamed document of the same department. #578 uses the same route.
 - **Gone after 24 hours at the latest:** a draft lives 23 hours, the prune runs every half hour and at startup.
-- **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs five fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
+- **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
   sends nothing. A changed instruction, schema or context is measured again.
 
 ## Test cases (#578)

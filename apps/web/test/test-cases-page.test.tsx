@@ -76,13 +76,13 @@ const VERSION: Omit<TestCaseDraftResult, "cases"> = {
       key: "document:qs.pruefen",
       name: "Ware prüfen",
       source: "instruction",
-      calledProcess: "Wareneingangsprüfung",
+      calledProcesses: ["Wareneingangsprüfung"],
     },
     {
       key: "document:qs.sperren",
       name: "Ware sperren",
       source: "instruction",
-      calledProcess: "Wareneingangsprüfung",
+      calledProcesses: ["Wareneingangsprüfung", "Sperrlager"],
       missing: "size",
     },
   ],
@@ -253,7 +253,7 @@ describe("asking for test cases", () => {
     ]);
     expect(textOf("[data-ai-left-out] li")).toEqual([
       "Text von „Ware scannen (2)“: zu lang, die Texte zusammen passen nicht hinein",
-      "Text von „Ware sperren“ aus dem Prozess „Wareneingangsprüfung“, den ein Schritt aufruft: zu lang, die Texte zusammen passen nicht hinein",
+      "Text von „Ware sperren“ aus Prozessen, die Schritte aufrufen (Wareneingangsprüfung und Sperrlager): zu lang, die Texte zusammen passen nicht hinein",
     ]);
     expect(at.sent).toEqual([]);
 

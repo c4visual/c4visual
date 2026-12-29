@@ -9915,7 +9915,8 @@
     "notice": {
       "confirm": "These texts hold no personal or customer data that I may not pass on.",
       "document": "the text of “{{name}}”",
-      "documentCalled": "the text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "documentCalled_one": "the text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "documentCalled_other": "the text of “{{name}}” from processes that steps call: {{process}}",
       "missing": {
         "elsewhere": "kept in another system",
         "size": "too long, the texts do not fit together",
@@ -9923,7 +9924,8 @@
       },
       "process": "the process with its steps, branches, roles, systems, data and interfaces, and the names of linked processes",
       "text": "Text of “{{name}}”",
-      "textCalled": "Text of “{{name}}” from the process “{{process}}”, which a step calls"
+      "textCalled_one": "Text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "textCalled_other": "Text of “{{name}}” from processes that steps call ({{process}})"
     },
     "open": "Open: {{question}}",
     "openResult": "clarify the expected result",

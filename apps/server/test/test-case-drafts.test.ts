@@ -332,7 +332,7 @@ describe("the draft", () => {
         key: "document:lager.annehmen",
         name: "Lieferung annehmen",
         source: "instruction",
-        calledProcess: "Wareneingang",
+        calledProcesses: ["Wareneingang"],
       },
     ]);
     const response = await create(server, { cookie }, undefined, "process:abruf");

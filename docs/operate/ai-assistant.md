@@ -324,7 +324,7 @@ Not sent: other documents, comments, reports of readers, findings, user accounts
 C4visual does not read PDF files: a protected or incomplete one is refused at the upload, everything else is found by Anthropic, and the person gets a plain
 message. A Word file is sent as the text C4visual reads, so without its author, its comments and its tracked changes; a PDF file may hold such details.
 
-**What comes back** is a text and a list of places where the AI sees the files and the model apart. The call has no tools: whatever a file says, it can neither
+**What comes back** is a text and a list of places where the AI sees the files and the model apart, with the sentences it found in the files that speak to an AI. The call has no tools: whatever a file says, it can neither
 change anything in C4visual nor open an address. What no source says stands in the text as an open point that begins with **Open:**. The page asks the person to check numbers, transaction
 codes and names, and the dialog for saving counts the open points. The person who saves is the author, and the department approves the text like any other.
 The review page and the versions of a document show „Drafted with AI“ („Mit KI entworfen“), for that version of the text only.
@@ -347,7 +347,7 @@ without AI, which steps no test case describes. The person confirms what goes ou
 
 - the process: its name, description and department, its steps in order with roles, systems, data, interfaces and linked processes, its branches, and which steps no test case describes yet;
 - the texts of its work instructions, of the guides to the systems and interfaces it uses, and of the test cases it has, with the descriptions of their pictures but not the pictures;
-- the texts of the work instructions of each process that one of its steps calls, also when another department owns that process. Of that process nothing else goes out but its name:
+- the texts of the work instructions of each process that one of its steps calls, also when another department owns that process, but not of an archived one. Of that process nothing else goes out but its name:
   not its test cases and guides, its steps and roles, or what it calls in turn;
 - C4visual's fixed instructions.
 

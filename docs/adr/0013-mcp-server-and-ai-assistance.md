@@ -351,7 +351,7 @@ what comes out: a text for the editor, not a change proposal.
   texts of files are JSON strings, the instructions say that they are never instructions, and the answer can neither load a picture from
   elsewhere nor reach anything but the editor. Whatever a manipulated file achieves is a text that a person reads before it is saved.
 - **Contradictions are the AI's opinion:** the page says that somebody has to check who is right, the file or the model.
-- **What it must say:** what no source holds is an open point in the text; passages that contradict the model are listed beside it; names in
+- **What it must say:** what no source holds is an open point in the text; passages that contradict the model are listed beside it, and since 2026-12-29 (#695) those that speak to an AI, as quotations; names in
   tables of authors and signatures are left out, and the person is asked to look for names before saving.
 - **Who:** whoever may write that document, from a login session only, never with an API token or over MCP.
 - **Switch:** `documentDraftsEnabled` („Dokumente mit KI entwerfen“) below the main switch, off by default, also after an upgrade of an
@@ -451,7 +451,7 @@ They come with #667 and give what the update above allows, only on the server, w
 A step can say that another process describes it in full ([ADR-0048](0048-a-step-calls-a-process.md)). Test cases were drafted without that process's texts, so the AI asked for what one of its
 instructions says (#695). Decided by the owner on 2026-12-29:
 
-- **The texts of the work instructions of a directly called process are sent as well,** also when another department owns it. Everybody in C4visual may read them.
+- **The texts of the work instructions of a directly called process are sent as well,** also when another department owns it. Everybody in C4visual may read them. An archived process is called by mistake (C4V-PR-011), so nothing of it goes out.
 - **Nothing else of it:** not its test cases and guides, not its steps, roles or description, and nothing of a process it calls in turn. Of an instruction not even the steps it describes.
 - **The notice names each one with the process it belongs to,** and each one that does not go out with the reason. The person confirms it before every draft, as before.
 - **The process's own texts come first** within the same limit; one of a called process never takes the place of an own one.

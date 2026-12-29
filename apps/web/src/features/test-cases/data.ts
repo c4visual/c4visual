@@ -61,11 +61,16 @@ export const discardTestCaseDraft = (id: string) =>
 export function noticeOf(
   documents: readonly TestCaseDraftDocument[],
   t: TFunction,
+  locale: UiLocale,
 ): {
   readonly sent: string[];
   readonly leftOut: { readonly what: string; readonly why: string }[];
 } {
   const { sent, leftOut } = sentDocuments(documents);
+  const processesOf = (names: readonly string[]) => ({
+    count: names.length,
+    process: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
+  });
   const seen = new Map<string, number>();
   // Two documents may have one name: then they are numbered, so that both are read.
   const named = ({ name }: TestCaseDraftDocument) => {
@@ -77,21 +82,21 @@ export function noticeOf(
     sent: [
       t("testCases.notice.process"),
       ...sent.map((document) =>
-        document.calledProcess === undefined
+        document.calledProcesses === undefined
           ? t("testCases.notice.document", { name: named(document) })
           : t("testCases.notice.documentCalled", {
               name: named(document),
-              process: document.calledProcess,
+              ...processesOf(document.calledProcesses),
             }),
       ),
     ],
     leftOut: leftOut.map((document) => ({
       what:
-        document.calledProcess === undefined
+        document.calledProcesses === undefined
           ? t("testCases.notice.text", { name: named(document) })
           : t("testCases.notice.textCalled", {
               name: named(document),
-              process: document.calledProcess,
+              ...processesOf(document.calledProcesses),
             }),
       why: t(`testCases.notice.missing.${document.missing ?? "unreadable"}`),
     })),

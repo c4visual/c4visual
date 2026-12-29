@@ -11,6 +11,7 @@ import {
   documentsByElement,
   type ElementKey,
   type InterfaceKey,
+  isArchivedProcess,
   type LandscapeKey,
   type OrgKey,
   type PerformerKey,
@@ -95,8 +96,8 @@ export interface TestCaseDocument {
   readonly key: DocumentKey;
   readonly name: string;
   readonly source: TestCaseSource;
-  /** An instruction of this process, which a step `calls`: without the steps it describes, and never of a process called in turn. */
-  readonly calledProcess?: ProcessKey;
+  /** An instruction of these processes, which steps `call`: without the steps it describes, and never of a process called in turn. */
+  readonly calledProcesses?: readonly ProcessKey[];
   /** An instruction or a test case for the process as a whole. */
   readonly wholeProcess?: true;
   /** The steps it describes. */
@@ -147,7 +148,7 @@ const SOURCES: readonly TestCaseSource[] = ["instruction", "guide", "testCase"];
 /**
  * The documents a context for `process` names, without their texts: the instructions and test cases of the process and
  * its steps, and the guides to the systems and modules its steps run in and the interfaces they use. A guide to a module
- * no step names is not among them. Behind them the work instructions of the processes its steps call (#695).
+ * no step names is not among them. Behind them the work instructions of the processes its steps call, but not of an archived one (#695).
  */
 export function testCaseDocuments(model: CompanyModel, process: ProcessKey): TestCaseDocument[] {
   const element = model.elements[process];
@@ -197,23 +198,33 @@ export function testCaseDocuments(model: CompanyModel, process: ProcessKey): Tes
       (a, b) =>
         SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source) || compareStrings(a.key, b.key),
     );
-  const named = new Set(found.keys());
-  const called: TestCaseDocument[] = [];
+  const called = new Map<DocumentKey, ProcessKey[]>();
   const calls = new Set(element.steps.flatMap(({ calls }) => (calls === undefined ? [] : [calls])));
-  for (const calledProcess of [...calls].sort(compareStrings)) {
-    if (calledProcess === process || model.elements[calledProcess]?.kind !== "process") continue;
-    const keys = (described[calledProcess] ?? [])
-      .map(({ document }) => document)
-      .filter((key) => model.elements[key]?.documentKind === "work_instruction");
-    for (const key of [...new Set(keys)].sort(compareStrings)) {
+  for (const key of [...calls].sort(compareStrings)) {
+    const target = model.elements[key];
+    // An archived process is called by mistake (C4V-PR-011), and what it says no longer holds.
+    if (key === process || target?.kind !== "process" || isArchivedProcess(model, target)) continue;
+    for (const { document } of described[key] ?? []) {
       // What describes this process as well is one of its own.
-      if (named.has(key)) continue;
-      named.add(key);
-      const name = model.elements[key]?.name ?? key;
-      called.push({ key, name, source: "instruction", calledProcess });
+      if (model.elements[document]?.documentKind !== "work_instruction" || found.has(document))
+        continue;
+      const processes = called.get(document) ?? [];
+      if (!processes.includes(key)) called.set(document, [...processes, key]);
     }
   }
-  return [...own, ...called];
+  return [
+    ...own,
+    ...[...called]
+      .sort(([a], [b]) => compareStrings(a, b))
+      .map(
+        ([key, calledProcesses]): TestCaseDocument => ({
+          key,
+          name: model.elements[key]?.name ?? key,
+          source: "instruction",
+          calledProcesses,
+        }),
+      ),
+  ];
 }
 
 /**

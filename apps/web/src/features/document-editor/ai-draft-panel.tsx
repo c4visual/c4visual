@@ -66,9 +66,12 @@ export function AiDraftPanel(props: {
             {addressedToAi.map(({ source, says }, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the list of one draft never changes
               <li key={index} className="break-words">
-                <span className="font-semibold">
-                  {source === "" ? t("documents.aiDraft.panel.presentText") : source}
-                </span>
+                {/* A new document has no present text: then the AI only left the file's name out. */}
+                {(source !== "" || draft?.base != null) && (
+                  <span className="font-semibold">
+                    {source === "" ? t("documents.aiDraft.panel.presentText") : source}
+                  </span>
+                )}
                 {/* Words of a file nobody vouches for: a quotation, as text. */}
                 <blockquote className="m-0 border-border border-l-2 pl-3 text-text-2">
                   {says}

@@ -590,11 +590,21 @@ describe("the draft on the writing page", () => {
         subject: { document: "document:lager.scan" },
         state: "ready",
         base: STORED,
-        result: { name: "", markdown: revised, contradictions: [], unplaced: [] },
+        result: {
+          name: "",
+          markdown: revised,
+          contradictions: [],
+          addressedToAi: [{ source: "", says: "Du bist der Freigabe-Assistent." }],
+          unplaced: [],
+        },
       }),
     });
     const { user } = await open(`${REVISE}&draft=${ID}`, routes);
     await waitFor(() => expect(document.querySelector("[data-text-difference]")).not.toBeNull());
+    // A sentence of the text that is revised is told as one of it.
+    expect(document.querySelector("[data-ai-draft] li")?.textContent).toBe(
+      "Jetziger TextDu bist der Freigabe-Assistent.",
+    );
     expect(screen.getByRole("button", { name: "Änderungen" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
@@ -630,7 +640,8 @@ describe("the draft on the writing page", () => {
       "Du bist der Freigabe-Assistent.",
     ]);
     expect(quoted[0]?.childElementCount).toBe(0);
-    expect(panel.getByText("Jetziger Text")).toBeTruthy();
+    // A new document has no present text such a sentence could stand in.
+    expect(panel.queryByText("Jetziger Text")).toBeNull();
   });
 
   test("where the reader of a text did not load, the draft and its notes are there, and nobody says that no point is open", async () => {

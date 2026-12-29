@@ -11,9 +11,9 @@ Read before changing `src/test-cases.ts` (#578): what the AI reads to draft test
 - **`open`:** what the test cases there are leave open (`testCaseCoverage`): steps no test case describes, and branches without a step of their own.
   The rule says it, never the AI.
 - **`documents`**, in this order: the work instructions and then the guides (`system_guide`) to the systems and modules the steps run in and the
-  interfaces they use, then the test cases there are, so that they are not proposed again, and last the work instructions of the processes the steps call (`calledProcess`, #695), each once
+  interfaces they use, then the test cases there are, so that they are not proposed again, and last the work instructions of the processes the steps call (`calledProcesses`, #695), each once
   and without the steps it describes. A guide to a module that no step names is not among
-  them, nor is any other text of a called process, one of a process called in turn, of the whole department or of another process.
+  them, nor is any other text of a called process, one of a process called in turn or of an archived one, of the whole department or of another process.
 - **Every document is named, also without its text**, with the reason in `missing`: `size` (over the limit), `elsewhere` (`url`) or `unreadable`.
   The notice before the call reads its two lists from here, so it says exactly what is sent.
 - **The limit** (`TEST_CASE_CONTEXT_LIMITS.text`, all texts together, in characters): in the order above, each text whole or not at all, and a shorter one
