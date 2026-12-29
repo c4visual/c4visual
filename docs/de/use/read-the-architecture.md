@@ -177,6 +177,8 @@ andere geschrieben haben und die niemand im Unternehmen freigegeben hat. Das Fel
 einem System nichts, sehen Leser **Wissen** nicht. Wählen Sie in einem Prozess einen Schritt und öffnen Sie **Anleitungen**: Der Link **Wissen zu …**
 darunter führt hierher.
 
+![Wissen auf der Seite des ERP: ein Suchfeld, die Systemanleitung zu bekannten Fehlermeldungen, die Anleitungen zu den Schritten darin und darunter die Tabellenliste und das Wiki des Herstellers, beide als nicht freigegeben gekennzeichnet](../../img/system-knowledge-de.png "Wissen zum ERP. Die Dokumente des eigenen Unternehmens stehen zuerst.")
+
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
 betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien; ein
 Klick auf **Legende** blendet ihre Einträge aus oder wieder ein, und Ihr Browser merkt sich das für
