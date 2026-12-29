@@ -288,7 +288,10 @@ export async function requireNoForeignAppData(
   if (await holds(documentConfirmations)) found.push("confirmations of documents");
   // Also one that is on its way out: its pages may still be there.
   if (!(await holdsOnlyDemoKnowledge(db, demoKnowledge))) found.push("knowledge sources");
-  const own = demoPictures.map(({ hash }) => hash);
+  const own = [
+    ...demoPictures.map(({ hash }) => hash),
+    ...demoKnowledge.flatMap(({ pictures }) => [...(pictures?.keys() ?? [])]),
+  ];
   if (await holds(pictures, own.length === 0 ? undefined : notInArray(pictures.hash, own)))
     found.push("pictures of documents");
   if (found.length > 0) {

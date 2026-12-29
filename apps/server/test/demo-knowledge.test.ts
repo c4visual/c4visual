@@ -1,6 +1,5 @@
 // The demo company's knowledge sources (#668): they come in without the container, one that fails leaves nothing behind, and a public demo tells its own
 // from any other.
-import type { CompanyModel } from "@c4visual/model";
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, test } from "vitest";
 import {
@@ -12,13 +11,13 @@ import {
 import {
   type DemoSource,
   holdsOnlyDemoKnowledge,
-  loadDemoKnowledge,
   readDemoKnowledge,
 } from "../src/demo/demo-knowledge.ts";
-import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
+import { requireNoForeignAppData } from "../src/demo/public-demo-content.ts";
 import { DEMO_DIR } from "./demo-company.ts";
+import { demoKnowledgeWorld } from "./demo-knowledge-world.ts";
 import { useTestServer } from "./helpers.ts";
-import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
+import { KNOWLEDGE_URL } from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
 let demo: readonly DemoSource[];
@@ -26,24 +25,10 @@ beforeAll(async () => {
   demo = await readDemoKnowledge(DEMO_DIR);
 });
 
-async function world(
+const world = (
   toLoad: readonly DemoSource[],
-  { dictionaryColumns = 5000, tokenId = null as string | null } = {},
-) {
-  const w = await knowledgeWorld(startServer, { limits: { dictionaryColumns } });
-  const { db } = w.server;
-  const recordAudit = async () => {};
-  const model = { elements: { "element:erp": { kind: "system" } } } as unknown as CompanyModel;
-  const sources = new KnowledgeSourceService({
-    ...{ db, recordAudit, model: async () => model, hasRef: async () => true },
-    pictures: { drop: async () => {} } as never,
-  });
-  const failed: unknown[] = [];
-  const log = { info: () => {}, error: (one: object) => failed.push(one) };
-  const principal = { userId: w.expert.userId, role: "admin", tokenId } as never;
-  await loadDemoKnowledge({ sources, entrance: w.entrance }, principal, toLoad, log as never);
-  return { ...w, db, failed };
-}
+  options: Parameters<typeof demoKnowledgeWorld>[2] = {},
+) => demoKnowledgeWorld(startServer, toLoad, options);
 
 test("the wiki and the list of tables are in use, and count as the demo's own", async () => {
   const w = await world(demo);
@@ -57,6 +42,66 @@ test("the wiki and the list of tables are in use, and count as the demo's own", 
     ["ERP-Datenbank", 300],
   ]);
   expect(await holdsOnlyDemoKnowledge(w.db, demo)).toBe(true);
+});
+
+test("the manual and the slides are in use as if a person had brought them in", async () => {
+  const files = demo.filter((source) => source.files !== undefined);
+  const w = await world(files);
+  expect([w.failed, files.length]).toEqual([[], 2]);
+  const rows = await w.db.select().from(knowledgeSources).orderBy(knowledgeSources.element);
+  const [crm, mes] = rows.map(({ id }) => id);
+  // A new edition finds the old one, which would stay or be replaced by one of the same name.
+  const { json } = await w.call(w.expert, "GET", `${mes}/files`);
+  expect(json.open).toBeNull();
+  expect(json.inUse).toMatchObject([{ name: "mes-manual-de.pdf", edition: "2026-03-01" }]);
+  expect(json.confirmed).toMatchObject({ files: [{ name: "mes-manual-de.pdf" }] });
+  expect(await w.titles(crm ?? "")).toEqual(["CRM: Grundlagen für den Außendienst"]);
+  // The page of the emergency forms is a scan: it shows the picture and says so.
+  const address = await w.addressOf(mes ?? "", "mes-manual-de.pdf#9");
+  const scan = (await w.call(w.viewer, "GET", `${mes}/pages/${address}`)).json;
+  expect(JSON.stringify(scan)).toContain('"scanned"');
+  const [hash] = [...(files.find((one) => one.element === "element:mes")?.pictures?.keys() ?? [])];
+  expect(JSON.stringify(scan)).toContain(hash);
+  const picture = await w.call(w.viewer, "GET", `${mes}/pictures/${hash}`);
+  expect([picture.status, picture.raw.headers["content-type"]]).toEqual([200, "image/png"]);
+  // A public demo starts with them, their pictures included, and with nothing else.
+  expect(await holdsOnlyDemoKnowledge(w.db, demo)).toBe(true);
+  await expect(requireNoForeignAppData(w.db, [], demo)).resolves.toBeUndefined();
+  const others = demo.map(({ pictures: _, ...source }) => source);
+  await expect(requireNoForeignAppData(w.db, [], others)).rejects.toThrow("pictures of documents");
+});
+
+test("an AI client reads each of them over MCP, because the demo says yes to it", async () => {
+  const w = await world(demo);
+  const client = await w.token();
+  const ask = async (name: string, args: object) => {
+    const { raw } = await w.call(
+      client,
+      "POST",
+      "/mcp?lang=en",
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+      { accept: "application/json, text/event-stream" },
+    );
+    return JSON.parse(raw.json().result.content[0].text);
+  };
+  const { sources } = await ask("list_knowledge_sources", {});
+  expect(sources).toHaveLength(demo.length);
+  const idOf = (start: string) =>
+    sources.find(({ name }: { name: string }) => name.startsWith(start)).source;
+  for (const [start, reference, says] of [
+    ["Beispiel ERP: Wiki des Herstellers (englisch)", "en/purchasing/error-ek-2140", "EK-2140"],
+    ["Beispiel ERP: Wiki des Herstellers (deutsch)", "de/grundlagen/vertretung", "Vertretung"],
+    ["Beispiel MES", "mes-manual-de.pdf#4", "S23"],
+    ["Beispiel CRM", "crm-grundlagen-de.pptx#6", "CRM-E19"],
+  ] as const) {
+    const source = idOf(start);
+    const page = await w.addressOf(source, reference);
+    expect(JSON.stringify(await ask("get_knowledge_page", { source, page })), start).toContain(
+      says,
+    );
+  }
+  const tables = await ask("search_tables", { text: "AUSSCHUSSGRUND" });
+  expect(JSON.stringify(tables)).toContain("RUECKMELDUNG");
 });
 
 test("anything else in them or beside them is not the demo's own", async () => {
@@ -92,7 +137,7 @@ test("anything else in them or beside them is not the demo's own", async () => {
 });
 
 test("a source over a limit is taken away again, the others come in, and a public demo still starts", async () => {
-  const some = demo.filter(({ facts }) => facts.language === "de");
+  const some = demo.filter(({ files, facts }) => files === undefined && facts.language === "de");
   const w = await world(some, { dictionaryColumns: 100 });
   expect(w.failed).toMatchObject([{ source: "ERP-Datenbank" }]);
   const rows = await w.db.select().from(knowledgeSources);
@@ -123,5 +168,23 @@ test("a page that went missing on the way counts as a failure", async () => {
     pages: pages.map((page, at) => (at === 0 ? { ...page, text: "slow" } : page)),
   }));
   const w = await world(slow);
-  expect(w.failed).toMatchObject([{ err: { message: "13 of 14 pages and tables" } }]);
+  expect(w.failed).toMatchObject([{ err: { message: "13 of 14 pages and tables, 1 unread" } }]);
+});
+
+test("so does a file with such a page or without its picture, and a public demo still starts", async () => {
+  const manual = demo.filter(({ element }) => element === "element:mes");
+  const slow = manual.map(({ files = [], ...source }) => ({
+    ...source,
+    files: files.map((file) => ({
+      ...file,
+      pages: file.pages.map((page, at) => (at === 1 ? { ...page, text: "slow" } : page)),
+    })),
+  }));
+  const w = await world([...slow, ...manual.map((source) => ({ ...source, pictures: new Map() }))]);
+  expect(w.failed).toMatchObject([
+    { err: { message: "11 of 11 pages and tables, 1 unread" } },
+    { source: "Beispiel MES: Bedienhandbuch" },
+  ]);
+  expect(await w.db.$count(knowledgeStates, eq(knowledgeStates.status, "live"))).toBe(0);
+  await expect(requireNoForeignAppData(w.db, [], demo)).resolves.toBeUndefined();
 });

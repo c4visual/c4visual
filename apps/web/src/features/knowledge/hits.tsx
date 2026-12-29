@@ -21,21 +21,18 @@ import { findElement } from "../views/text";
 import { Chip } from "../views/ui/panel";
 import { tableName } from "./dictionary-data";
 import { KNOWLEDGE_ID } from "./knowledge-section-id";
-import { useLifecycleWord } from "./lifecycle";
+import { useLifecycleText } from "./lifecycle";
 import { placeText } from "./original";
 import { elementName, type KnowledgeFound } from "./search-data";
 
 /** „Muster-ERP · Lebenszyklus: Aktiv“, by the open version. */
 function useElementWords(compiled: Compiled) {
-  const { t } = useTranslation();
-  const lifecycle = useLifecycleWord(compiled.model);
+  const text = useLifecycleText(compiled.model);
   return (key: ElementKey) => {
     const element = findElement(compiled.model, key);
     if (element === undefined) return undefined;
-    return t("knowledge.section.lifecycle", {
-      name: elementName(compiled, key),
-      lifecycle: lifecycle(element) ?? t("knowledge.unknown"),
-    });
+    const name = elementName(compiled, key);
+    return text(element, name) ?? name;
   };
 }
 

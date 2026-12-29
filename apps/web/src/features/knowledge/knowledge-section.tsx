@@ -67,6 +67,13 @@ export function KnowledgeSection(props: {
   );
   const system = findElement(model, systemOf(model, element.key));
   const isModule = system !== undefined && system.key !== element.key;
+  // Whatever says none is left out: a module then goes with its system.
+  const lifecycles = (isModule ? [system, element] : [element]).flatMap((one) => {
+    const word = lifecycle(one);
+    return word === undefined
+      ? []
+      : [t("knowledge.section.lifecycle", { name: one.name, lifecycle: word })];
+  });
   const hasSources = (data?.sources.length ?? 0) > 0;
   // Whoever may name a source gets the place for it, but not in the mode that only looks.
   const offersSources = maintains && audience !== "management" && (data !== undefined || isError);
@@ -95,16 +102,9 @@ export function KnowledgeSection(props: {
         >
           {t("knowledge.section.title")}
         </h2>
-        <p className="m-0 mt-0.5 text-[13px] text-text-3">
-          {(isModule ? [system, element] : [element])
-            .map((one) =>
-              t("knowledge.section.lifecycle", {
-                name: one.name,
-                lifecycle: lifecycle(one) ?? t("knowledge.unknown"),
-              }),
-            )
-            .join(" · ")}
-        </p>
+        {lifecycles.length > 0 && (
+          <p className="m-0 mt-0.5 text-[13px] text-text-3">{lifecycles.join(" · ")}</p>
+        )}
         {isOld && hasSources && (
           <p className="m-0 mt-0.5 text-[13px] text-text-3 print:hidden">
             {t("knowledge.section.today")}
@@ -188,6 +188,7 @@ function AboutDocuments(props: {
         documents={props.documents.map((document) => ({ document, steps: [] }))}
         currentRef={props.currentRef}
         kinds
+        columns
       />
     </section>
   );

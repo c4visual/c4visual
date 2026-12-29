@@ -523,7 +523,7 @@ docker start c4visual-knowledge
 
 On Unraid the options from `--init` on belong into *Extra Parameters* of the template (without `--network`, `--env` and the image, which have fields of their own). No port and no path
 is mapped. The two networks carry the names that [the firewall rule](#the-firewall-rule) looks for. On a platform without systemd, such as Unraid, step 3 there does not
-fit: let the script run at the platform's own start, before its containers. We have not tried that.
+fit: let the script run at the platform's own start, before its containers. These steps have not been tried on a real Unraid.
 
 **Update both together,** also where a tool offers the updates one by one. In between, the page in the administration shows „Different versions“ („Verschiedene Versionen“) with
 both numbers. That is normal and nothing is lost: the jobs wait until both are the same, then they go on.

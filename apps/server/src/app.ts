@@ -1508,7 +1508,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
-    knowledge: { sources: knowledgeSourceService, entrance },
+    knowledge: { sources: knowledgeSourceService, entrance, files: uploadedFiles },
     publicDemoCommits,
     recordAudit,
     quickStartLogins: config.quickStartLogins,

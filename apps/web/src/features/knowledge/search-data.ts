@@ -128,7 +128,7 @@ export function hitsHere(
 }
 
 /** A module with its system: two systems may each have a module „Einkauf“. */
-export function elementName({ model }: Compiled, key: ElementKey): string {
+export function elementName({ model }: Pick<Compiled, "model">, key: ElementKey): string {
   const element = findElement(model, key);
   if (element?.kind !== "module") return element?.name ?? key;
   const system = findElement(model, systemOf(model, element.key));

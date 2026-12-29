@@ -130,9 +130,9 @@ test("a system's section has the documents about it first, then what others wrot
 test("a module has the documents and sources of its system", async () => {
   await open("element:erp.pps", { sources: [source(1, "Hersteller-Wiki", "element:erp")] });
   expect(parts()).toEqual(["Dokumente über PPS und ERP", "Wissensquellen"]);
-  expect(section()?.textContent).toContain(
-    "ERP · Lebenszyklus: Aktiv · PPS · Lebenszyklus: Unbekannt",
-  );
+  // The module says no lifecycle of its own.
+  expect(section()?.textContent).toContain("ERP · Lebenszyklus: Aktiv");
+  expect(section()?.textContent).not.toMatch(/PPS · Lebenszyklus|Lebenszyklus: Unbekannt/);
   const here = within(section() as HTMLElement);
   expect(here.getByRole("link", { name: "Gehört zum System ERP" })).toBeDefined();
 });
@@ -140,6 +140,7 @@ test("a module has the documents and sources of its system", async () => {
 test("the documents of the steps stand alone where there is nothing else", async () => {
   await open("element:mes");
   expect(parts()).toEqual(["Anleitungen zu den Schritten in diesem System"]);
+  expect(section()?.textContent).not.toContain("Lebenszyklus");
   expect(screen.getByRole("link", { name: "Erfassen im MES" })).toBeDefined();
 });
 
