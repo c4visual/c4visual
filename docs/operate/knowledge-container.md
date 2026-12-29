@@ -106,7 +106,15 @@ images:
     digest: sha256:<digest>       # the release's KNOWLEDGE-IMAGE-DIGEST
 ```
 
-Add the key `C4V_KNOWLEDGE_TOKEN` to the Secret `c4visual-secrets`, apply the overlay and start the server again, because it reads the Secret only when it starts:
+Add the key `C4V_KNOWLEDGE_TOKEN` to the Secret `c4visual-secrets`. With the private `secrets.env` of the [install](kubernetes.md#install-on-kubernetes), these lines generate the value and add it, and it does not land in the
+history of your shell. A warning about a missing annotation is harmless. If a secret manager creates the Secret, add the key there.
+
+```sh
+printf '\nC4V_KNOWLEDGE_TOKEN=%s\n' "$(openssl rand -hex 32)" >> secrets.env
+kubectl create secret generic c4visual-secrets --namespace c4visual --from-env-file=secrets.env --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Then apply the overlay and start the server again, because it reads the Secret only when it starts:
 
 ```sh
 kubectl apply -k .
@@ -123,11 +131,14 @@ gets that one key of the Secret, and the proxy when you set one. Number of proce
 because it may hold a password. [What it does](#read-a-wiki-on-the-internet).
 
 **Its NetworkPolicy** lets nothing in, and out only the cluster's DNS, the server and port 443 on public addresses (so also the cluster's API where that has a public address; the pod has no token for it). It works only where the network plugin of the cluster enforces
-policies: check that with a connection that must fail, for example to PostgreSQL:
+policies: check that with a connection that must fail, here to the cluster's API:
 
 ```sh
-kubectl --namespace c4visual exec deployment/c4visual-knowledge -- node -e 'require("node:net").connect(5432, "c4visual-postgres").on("connect", () => { console.log("NOT enforced"); process.exit(); }).on("error", (e) => console.log("closed", e.code)).setTimeout(4000, () => { console.log("closed"); process.exit(); })'
+kubectl --namespace c4visual exec deployment/c4visual-knowledge -- node -e 'require("node:net").connect(443, "kubernetes.default").on("connect", () => { console.log("NOT enforced"); process.exit(); }).on("error", (e) => console.log("closed", e.code)).setTimeout(4000, () => { console.log("closed"); process.exit(); })'
 ```
+
+`closed` is right. `NOT enforced` means that this policy is missing or that the network plugin ignores it. Where the cluster's API has a public address, take a machine of your company network instead, with a port that is open
+there. PostgreSQL is no test for it, because a policy of its own closes it as well.
 
 Policies add up, so what else it may reach goes into a policy of your own beside this one. For a proxy at `10.1.2.3`, port 3128:
 
