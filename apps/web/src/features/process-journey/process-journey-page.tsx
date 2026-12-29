@@ -18,6 +18,7 @@
  * lists its changes (`ReviewHistorySection`). The rail beside the Flow pane holds the comments and
  * the instructions of the chosen step (`process-rail.tsx`, #561).
  */
+
 import {
   BpmnView,
   type BpmnViewChanges,
@@ -40,6 +41,8 @@ import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
+import { useAreasOnArrival } from "../../lib/areas-on-arrival";
 import { useBpmnPane } from "../../lib/bpmn-pane";
 import { refDisplayName } from "../../lib/refs";
 import { useSelectionParam } from "../../lib/use-selection-param";
@@ -148,6 +151,8 @@ export function ProcessJourneyPage(props: {
   const { currentRef } = props;
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // „Als Nachfolger eintragen“ stays open while an admin switches them off (ADR-0055).
+  const hasStreams = useAreasOnArrival(currentRef).isOn("valueStreams");
   const { audience } = useAudience();
   const technical = audience === "expert";
   const [drawing, setDrawing] = useState<JourneyDrawing | undefined>();
@@ -241,7 +246,7 @@ export function ProcessJourneyPage(props: {
       )}
       {compiled.data !== undefined && process !== undefined && (
         <>
-          {showsHandOffs(compiled.data.model, key) && (
+          {showsHandOffs(compiled.data.model, key, hasStreams) && (
             <HandOffsSection compiled={compiled.data} currentRef={currentRef} process={key} />
           )}
           <UsedBySection compiled={compiled.data} currentRef={currentRef} process={key} />
@@ -325,6 +330,7 @@ function JourneyHeader(props: {
   // steps (the editor starts from the template), and with DSL steps "Diagramm erzeugen" opens an
   // explicit preview in that same editor.
   const entry = process === undefined ? undefined : diagramEntry(process);
+  const areas = useAreas(props.currentRef);
   const editable =
     showsEditEntries(audience) &&
     process !== undefined &&
@@ -387,6 +393,7 @@ function JourneyHeader(props: {
               </Chip>
               {props.compiled !== undefined &&
                 process !== undefined &&
+                areas.isOn("valueStreams") &&
                 (processHandOffView(props.compiled.model, process.key)?.places ?? []).map(
                   (place) => (
                     <Link
@@ -1370,11 +1377,11 @@ function StepFindings(props: {
 }
 
 /**
- * Whether the process page shows „Vorher / Nachher“: once the workspace has a value stream, or
+ * Whether the process page shows „Vorher / Nachher“: once the workspace has a value stream (and shows it), or
  * the process has a predecessor or a follow-up without one.
  */
-function showsHandOffs(model: Compiled["model"], key: ProcessKey): boolean {
-  if (hasValueStreams(model)) return true;
+function showsHandOffs(model: Compiled["model"], key: ProcessKey, hasStreams: boolean): boolean {
+  if (hasStreams && hasValueStreams(model)) return true;
   const view = processHandOffView(model, key);
   return view !== undefined && (view.predecessors.length > 0 || view.followUps.length > 0);
 }

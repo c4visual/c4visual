@@ -2,6 +2,8 @@
  * What every view page shares: the loading and failure messages of the compiled model and of the
  * derived view, the diagram panel (ViewCanvas sized to its graph) and navigation to the views.
  */
+
+import { ROUTES, roleAllows } from "@c4visual/api-contract";
 import {
   FIT_PADDING,
   FitAllIcon,
@@ -28,7 +30,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { ApiRequestError, useRefs } from "../../lib/api";
+import { ApiRequestError, useRefs, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useWindowSize, type WindowSize } from "../../lib/window-size";
 import { readPreference, writePreference } from "../../preferences/storage";
@@ -98,10 +100,13 @@ export function StateMessage(props: {
       <PanelMessage
         action={
           props.offerDemo === true && key === "explore.state.noModel" ? (
-            <div className="flex flex-wrap gap-2 empty:hidden">
-              <DemoLoadAction />
-              <StartWorkspaceAction />
-            </div>
+            <>
+              <div className="flex flex-wrap gap-2 empty:hidden">
+                <DemoLoadAction />
+                <StartWorkspaceAction />
+              </div>
+              <AreasHint />
+            </>
           ) : undefined
         }
       >
@@ -123,6 +128,21 @@ export function StateMessage(props: {
     );
   }
   return null;
+}
+
+/** A new install shows everything there is. Its admin is told here that this can be less; with the first content the message is gone by itself. */
+function AreasHint() {
+  const { t } = useTranslation();
+  const { data: session } = useSession();
+  if (!roleAllows(ROUTES.areas.role, session?.role) || session?.publicDemo === true) return null;
+  return (
+    <p className="m-0 text-sm text-text-3">
+      {t("explore.state.noModelAreas")}{" "}
+      <Link to="/admin/areas" className="text-accent underline">
+        {t("explore.state.noModelAreasLink")}
+      </Link>
+    </p>
+  );
 }
 
 /** From this second on, "Ansicht wird berechnet …" also says how long it has been at it. */

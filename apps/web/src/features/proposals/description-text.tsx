@@ -11,6 +11,8 @@ import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { callApi, useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
+import { DEFAULT_REF } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
 import { formatDate } from "../account/api-tokens";
 import type { DiagnosticLabels } from "../diagnostics/render";
@@ -157,10 +159,12 @@ const AI_REPORT_LINK = /^(.*?)\/r\/main\/process\?stream=([A-Za-z0-9_-]+)&report
  * report's app path as a link to the process map with that report open. Never HTML.
  */
 export function AiDescription(props: { readonly description: string }) {
+  const hasStreams = useAreas(DEFAULT_REF).isOn("valueStreams");
   return (
     <div className="flex flex-col text-sm leading-[21px]" data-ai-description="">
       {props.description.split(/\r?\n/).map((line, index) => {
-        const link = AI_REPORT_LINK.exec(line);
+        // Without value streams the address leads nowhere: the line stands as it was written.
+        const link = hasStreams ? AI_REPORT_LINK.exec(line) : null;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: the description's lines never move.
           <p key={index} className="min-h-[21px] whitespace-pre-wrap">

@@ -8,6 +8,7 @@ import {
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { useAreas } from "../../lib/areas";
 import { dataFlowFindingId, MEDIENBRUCH } from "../edit/forms/data-flow";
 import { editPanelAccess } from "../edit/panel-access";
 import { editSubmitModes } from "../edit/submit";
@@ -29,6 +30,7 @@ export function FindingAction(props: {
   readonly currentRef: string;
 }) {
   const { t } = useTranslation();
+  const areas = useAreas(props.currentRef);
   const { diagnostic, currentRef: ref } = props;
   const { model, session, audience, proposal, localItems } = props.context;
   const { code, target, params } = diagnostic;
@@ -72,7 +74,9 @@ export function FindingAction(props: {
   )
     return null;
   if (code === "C4V-VS-004") {
+    // The hint it leads to is not on the process's page while value streams are switched off.
     if (
+      !areas.isOn("valueStreams") ||
       !isElementKey(params.followUp, "process") ||
       model.elements[params.followUp]?.kind !== "process"
     )

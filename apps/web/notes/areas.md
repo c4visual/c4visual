@@ -12,6 +12,6 @@ every mode. It is no permission,** deletes nothing, and the API, git, MCP, the e
   writing on it.
 - **Everything else** (a card, a column, a button on a page of another area, a group of the palette with a search of its own) asks `isOn` where it is drawn. What leads into an area goes. **What states a fact stays, as a name without a link:** a system still says that a report runs
   on it. A score is computed as before, or the command line and AI clients would say another number.
-- **An area stands on the page „Funktionen“ only once all of it can be hidden.** Until then nothing switches it off.
+- **An area stands on the page „Funktionen“ only once all of it can be hidden** (`SWITCHABLE_AREAS`, api-contract; `features/admin/areas-page.tsx`). Its texts: `areas.names`, `admin.areas`.
 
 Tests: `areas.test.tsx` (menu, palette, search, old links, an open page); the parts beside the pages they are on.

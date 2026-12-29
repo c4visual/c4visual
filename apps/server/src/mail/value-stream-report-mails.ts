@@ -1,6 +1,7 @@
 import type { UiLocale, ValueStreamReportRunReason } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
 import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
+import { readAreasOff } from "../areas/areas.ts";
 import { loadAuthContext } from "../auth/grants.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
@@ -186,6 +187,8 @@ export async function deliverReportMails(delivery: MailDelivery): Promise<number
       valueStream: valueStreamReportMails.valueStream,
     });
   for (const row of dropped) log.warn(row, "value stream report mail dropped after 24 hours");
+  // The link would lead to a page that is switched off (ADR-0055). They wait, and are dropped as others that cannot be sent.
+  if ((await readAreasOff(db)).includes("valueStreams")) return 0;
   const due = await db
     .select({ id: valueStreamReportMails.id })
     .from(valueStreamReportMails)

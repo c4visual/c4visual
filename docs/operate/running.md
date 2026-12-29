@@ -323,6 +323,8 @@ By the types of the „Type“ filter:
 - **„Colour profiles“** („Farbprofile“): each colour profile created, changed or deleted and each
   change of the company default, with the profile's name, never its colours
   ([Colours](customization.md#colours)).
+- **„Features“** („Funktionen“): each area an admin switched off or on, with its name
+  ([Features on or off](customization.md#features-on-or-off)).
 - **„Process status“** („Prozessstatus“): each change of a process's review status through the
   app (the status chip, a form commit, a merged proposal): the person and their role, the
   process key (never its name), the old and new status, the ref, the commit and the channel. The

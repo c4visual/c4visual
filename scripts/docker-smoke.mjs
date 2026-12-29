@@ -1719,6 +1719,7 @@ async function fillRelease(publicUrl) {
   // The first search makes the index, which the old version would else make 10 seconds after a start.
   if (document !== null) await findsDocument(cookie, "documents");
   const help = await sayWhereHelpIs(cookie);
+  const areasOff = await switchAreaOff(cookie);
   await readMailEvents(proposals.open.number);
   // Last, so that no restart of the old version finishes it.
   const pending = await submitHalfway(cookie, interview.process);
@@ -1730,6 +1731,7 @@ async function fillRelease(publicUrl) {
     "marks of texts from an AI draft": aiText,
     "reports of readers": reports,
     "place that says where readers find help": help,
+    "areas that can be switched off": areasOff,
     "Word imports": wordImport,
     "knowledge sources": knowledge,
   })) {
@@ -1753,6 +1755,7 @@ async function fillRelease(publicUrl) {
     aiText,
     reports,
     wordImport,
+    areasOff,
     appData,
   };
 }
@@ -1788,16 +1791,25 @@ async function settledTables(startedAt, documents) {
   throw new Error("check failed: the work of the first start ends within a minute");
 }
 
-/**
- * The areas an admin can switch off (ADR-0055): the upgrade hides none, and what is stored reaches the app. Nothing in the app
- * can switch one off yet, so the row is written here.
- */
-async function showsEveryArea(cookie) {
+/** An admin switches an area off (ADR-0055); `null` from a release before 0.6.3, which has no such route. */
+async function switchAreaOff(cookie) {
+  const path = "/api/v1/admin/areas/processComments";
+  const switched = await request("PUT", path, { cookie, body: { on: false } });
+  if (switched.status === 404) return null;
+  check(switched.status === 204, "an admin switches an area of the app off");
+  return ["processComments"];
+}
+
+/** The upgrade hides nothing and shows nothing again: what is off is what an admin switched off before. */
+async function checkAreas(cookie, before) {
   const areasOff = async () => (await request("GET", "/api/v1/session", { cookie })).json.areasOff;
-  check((await areasOff()) === undefined, "upgrade: every area of the app is on");
-  await fixtureSql("INSERT INTO areas_off (area) VALUES ('capabilities');");
   check(
-    isDeepStrictEqual(await areasOff(), ["capabilities"]),
+    isDeepStrictEqual(await areasOff(), before ?? undefined),
+    `upgrade: ${before === null ? "every area of the app is on" : "the area that was off is off, and no other"}`,
+  );
+  if (before !== null) return;
+  check(
+    isDeepStrictEqual(await switchAreaOff(cookie), await areasOff()),
     "upgrade: an area that is switched off reaches the app",
   );
 }
@@ -2130,7 +2142,7 @@ async function checkUpgraded(before, knowledgeImage) {
   check((await sayWhereHelpIs(cookie)) !== null, "upgrade: and the dialog shows it");
 
   await switchKnowledge(cookie, knowledgeImage);
-  await showsEveryArea(cookie);
+  await checkAreas(cookie, before.areasOff);
   // What only the new version stores is seeded as well by now.
   const unseeded = unseededTables(await readTables(fixtureSql));
   check(

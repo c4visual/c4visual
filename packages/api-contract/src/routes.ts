@@ -11,6 +11,7 @@ import {
   CreateApiTokenRequest,
   CreatedApiToken,
 } from "./api-tokens";
+import { AreaParams, AreasResponse, SwitchAreaRequest } from "./areas";
 import { AuditEventsResponse, AuditQuery, AuditUsersResponse } from "./audit";
 import {
   AuthMethods,
@@ -2699,6 +2700,27 @@ export const ROUTES = {
       "invalid_changes",
       "compile_errors",
     ],
+  },
+  /** Administration · Funktionen (ADR-0055): the areas, and what there is of each. Everybody else reads what is off with the session. */
+  areas: {
+    method: "GET",
+    path: "/api/v1/admin/areas",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: AreasResponse,
+    errors: [],
+  },
+  /** Switches an area off or on for the whole company; `not_found` for one without a switch. It hides, and no other route answers differently because of it but the lists of work. Audited. */
+  switchArea: {
+    method: "PUT",
+    path: "/api/v1/admin/areas/:area",
+    role: "admin",
+    tokenScope: "none",
+    status: 204,
+    request: { params: AreaParams, body: SwitchAreaRequest },
+    response: NoContent,
+    errors: ["not_found"],
   },
   /**
    * The colour profiles of „Einfärben nach“ (ADR-0039): the saved ones by name and the company
