@@ -41,3 +41,23 @@ They were checked against the real documentation, five were written again, and t
 `last-questions.json` holds 40 more, again 15 and 25, for the one last run after the model and the way of joining were chosen.
 They were written in the same way, were not read before that run, and are in no result that a choice was made on. Three of the
 25 "English" ones are about the MES, whose German manual says the same; its page counts as well (`also`).
+
+## On the demo company
+
+`demo-questions.json` holds 20 questions for the demo company as people load it
+([#668](https://github.com/c4visual/c4visual/issues/668)), whose sources are part of this material. They were written before the first search ran on it, by
+someone who had read the pages, and the questions are unchanged since. After the run the file was corrected, not the questions: the keys of five documents
+lacked their department, and documents are asked for over everything, since three of them belong to no step of the ERP.
+
+Found among the first five of its layer (2026-12-29, one run on a real stack; the target was 17):
+
+| Where the answer stands | Questions | With the knowledge container | By words alone |
+|---|---|---|---|
+| A document of the company | 5 | 5 | 5 |
+| A German page of the vendor | 4 | 4 | 4 |
+| The list of tables | 3 | 3 | 3 |
+| **An English page of the vendor** | 8 | 7 | 0 |
+| All | 20 | **19** | 12 |
+
+By words a German question finds no English page. `apps/server/test/demo-questions.test.ts` holds the 12 found by words. Asked only inside the ERP it is 16
+and 9, because the ERP leaves out the three documents.

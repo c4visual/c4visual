@@ -11,6 +11,8 @@ geschrieben haben: als **Wissensquelle** des Systems oder eines seiner Module.
 | Datenlexikon | Die Liste der Tabellen und Spalten aus der Datenbank des Systems | Sagt, was die Datenbank enthält, nicht, was es für Sie bedeutet |
 | Wissensquellen | Das Handbuch des Herstellers, ein Wiki, Dateien | Beschreiben den Standard, nicht Ihre Anpassungen. Niemand hat sie freigegeben, und jede Seite sagt das |
 
+Sie möchten nur lesen und suchen, was schon da ist? Dann gehen Sie gleich zu [Wo alle das finden](#wo-alle-das-finden). Alles davor ist für die, die Wissen einbringen.
+
 ## Was zu welchem System passt
 
 | Sie haben | Nehmen Sie | Hinweise |
@@ -88,7 +90,7 @@ Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Expe
 - wenn dort, wo früher eine Seite endgültig entfernt wurde, jetzt ein anderer Text steht,
 - wenn inzwischen angegeben ist, dass es das Original nicht mehr gibt.
 
-Ist eine Aktualisierung fällig und der Wissens-Container aus, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
+Ist eine Aktualisierung fällig und der Wissens-Container aus, der Host nicht mehr erlaubt, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
 die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder eine Aktualisierung gelingt.
 
 ## Die Liste der Tabellen und Spalten

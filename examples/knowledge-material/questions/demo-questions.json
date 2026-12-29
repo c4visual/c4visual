@@ -1,0 +1,177 @@
+{
+  "about": "20 questions for the demo company (#668), written on 2026-12-29 by the session of #665 before the first run; the questions are unchanged since. Whoever wrote them had read the pages. Corrected after the first run: the keys of five documents (the department was missing), and that documents are asked for over everything, since three of them belong to no step of the ERP. Right: one of `right` among the first five of its layer.",
+  "questions": [
+    {
+      "id": "D1",
+      "question": "Die Bestellung lässt sich nicht sichern, da steht EK-2140 und der Lieferant sei nicht freigegeben. Was mache ich jetzt?",
+      "language": "de",
+      "layer": "documents",
+      "right": ["document:erp_fehlermeldungen", "document:einkauf.bestellung_anlegen"],
+      "asked": "everything"
+    },
+    {
+      "id": "D2",
+      "question": "Ab welchem Betrag muss bei einer Bestellung auch die Geschäftsführung unterschreiben?",
+      "language": "de",
+      "layer": "documents",
+      "right": ["document:einkauf.bestellung_freigeben"],
+      "asked": "everything"
+    },
+    {
+      "id": "D3",
+      "question": "Der Fahrer steht hier und ein Karton ist eingedrückt. Was muss ich tun, bevor ich die Ware buche?",
+      "language": "de",
+      "layer": "documents",
+      "right": ["document:logistik.lieferung_annehmen"],
+      "asked": "everything"
+    },
+    {
+      "id": "D4",
+      "question": "Der Motor ist auf dem Prüfstand durchgefallen, wohin damit?",
+      "language": "de",
+      "layer": "documents",
+      "right": ["document:qualitaet.endpruefung_am_pruefstand"],
+      "asked": "everything"
+    },
+    {
+      "id": "D5",
+      "question": "Der neue Artikel taucht beim Bestellen nicht auf, welche Angaben fehlen da noch?",
+      "language": "de",
+      "layer": "documents",
+      "right": ["document:arbeitsvorbereitung.neuteil_anlegen", "document:erp_fehlermeldungen"],
+      "asked": "everything"
+    },
+    {
+      "id": "G1",
+      "question": "Ich bin ab Montag zwei Wochen weg, wer kriegt solange meine Genehmigungen?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (deutsch)",
+      "right": ["Vertretung einrichten"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "G2",
+      "question": "Beim Export nach Excel fehlen bei den Artikelnummern vorne die Nullen",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (deutsch)",
+      "right": ["Listen in eine Tabellenkalkulation übernehmen"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "G3",
+      "question": "Der Kunde hat viel zu spät bezahlt und trotzdem 2 Prozent abgezogen, was mache ich mit dem Rest?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (deutsch)",
+      "right": ["Skonto nachträglich gewähren oder zurückfordern"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "G4",
+      "question": "Wir schicken Teile zum Härten raus, wie bestelle ich das?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (deutsch)",
+      "right": ["Lohnbearbeitung mit Beistellung"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E1",
+      "question": "Aus dem Drucker kommt kein Lieferschein, wo sehe ich, woran es hängt?",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Printing and output"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E2",
+      "question": "Mein Kollege ist schon heim und hat den Auftrag noch offen, ich kann nichts ändern",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Record is being edited by another user"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E3",
+      "question": "Ein Kunde meldet einen Riss. Welche anderen Kunden haben Teile aus derselben Charge bekommen?",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Trace batches and serial numbers"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E4",
+      "question": "Laut System ist nichts mehr da, ich stehe aber vor dem vollen Regal und will die Teile ausbuchen",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Stock would become negative"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E5",
+      "question": "Ich habe bei der Rückmeldung eine Null zu viel getippt, wie kriege ich das wieder weg?",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Confirm production quantities"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E6",
+      "question": "Vom anderen Programm kommen keine Daten mehr rüber, angeblich hängt eine Nachricht",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Interface monitor"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E7",
+      "question": "In welchen Baugruppen steckt das alte Lager und wie tausche ich es ab März überall gegen das neue?",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Where is a part used? Replace it on a date"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "E8",
+      "question": "Der nächtliche Lauf ist abgebrochen, wo steht, warum?",
+      "language": "en",
+      "layer": "pages",
+      "source": "Beispiel ERP: Wiki des Herstellers (englisch)",
+      "right": ["Background jobs"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "T1",
+      "question": "In welcher Tabelle steht AUSSCHUSSGRUND?",
+      "language": "de",
+      "layer": "tables",
+      "right": ["RUECKMELDUNG"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "T2",
+      "question": "bestellpos",
+      "language": "de",
+      "layer": "tables",
+      "right": ["BESTELLPOS"],
+      "asked": "element:erp"
+    },
+    {
+      "id": "T3",
+      "question": "Was bedeutet das Feld RUECKMELDE_NR?",
+      "language": "de",
+      "layer": "tables",
+      "right": ["RUECKMELDUNG"],
+      "asked": "element:erp"
+    }
+  ]
+}

@@ -13,6 +13,8 @@ company's own documents: as a **knowledge source** („Wissensquelle“) of the 
 
 Labels in `„…“` are quoted as the English interface shows them, with the German one beside it where it helps.
 
+You only want to read and search what is there already? Then go straight to [Where everybody finds this](#where-everybody-finds-this). Everything before that is for those who bring knowledge in.
+
 ## What fits which system
 
 | You have | Take | Notes |
@@ -90,7 +92,7 @@ A finished update is used by itself. It waits for an Expert
 - when another text stands where a page was once removed for good,
 - when somebody has said meanwhile that the original does not exist any more.
 
-When an update is due while the knowledge container is off, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
+When an update is due while the knowledge container is off, its host is no longer allowed, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
 That entry stays until somebody acts or an update succeeds.
 
 ## The list of tables and columns
