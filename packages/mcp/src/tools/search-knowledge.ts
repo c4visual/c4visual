@@ -199,7 +199,7 @@ export const searchKnowledgeTool = defineTool({
           });
     const layers = KNOWLEDGE_LAYERS.filter((layer) => args.layers?.includes(layer) ?? true);
     const before = await sourcesAbout(call, compiled, element);
-    const found = await knowledgeOf(call).search(compiled.ref, {
+    const found = await knowledgeOf(call).search(compiled, {
       // A pasted message may hold signs that no database takes.
       queries: args.queries.map((query) => oneLine(query).toWellFormed()),
       ...(element === undefined ? {} : { element: element.key }),

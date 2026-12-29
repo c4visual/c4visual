@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { searchTerms, searchTotals } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { documentsOf } from "../src/search/passage-index.ts";
@@ -481,4 +481,60 @@ test("what people search for stands in no table and no log line, also when the d
     (await w.server.app.inject({ method: "POST", url: SEARCH, payload: { queries: ["a"] } }))
       .statusCode,
   ).toBe(401);
+});
+
+describe("tables of several dictionaries", () => {
+  /** A dictionary in use with these tables of one column each. */
+  const dictionary = async (
+    w: Awaited<ReturnType<typeof world>>,
+    name: string,
+    element: string,
+    names: readonly string[],
+  ) => {
+    const { id } = await w.source(name, element, "dictionary");
+    const state = await w.entrance.open(id, w.by(), { uploaded: true });
+    const columns = [{ name: "ID", type: "int", key: false, description: null }];
+    const tables = names.map((table) => ({ database: null, schema: "dbo", name: table, columns }));
+    await w.entrance.addTables(state, 1, { tables });
+    await w.entrance.addTables(state, 2, {
+      ...{ unread: {}, unreadExamples: [], cut: 0, ignoredColumns: [], ignoredSheets: [] },
+    });
+    await w.entrance.end(state, "complete");
+    expect((await w.use(id)).status).toBe(200);
+  };
+
+  test("the best table stands first, whatever its source is called", async () => {
+    const w = await world({ "catalog/crm.c4v": 'system crm "CRM" {\n  category crm\n}\n' });
+    await dictionary(w, "Alpha", "element:erp", ["FAUF02", "FAUF01", "KUNDE_ALT"]);
+    await dictionary(w, "Zulu", "element:crm", ["FAUF", "KUNDE", "FAUF01"]);
+    const found = async (queries: string | readonly string[], limit = 20) =>
+      (await w.search(queries, { limit })).tables.hits.map(
+        ({ sourceName, table }) => `${sourceName} ${table.name}`,
+      );
+    expect(await found("FAUF", 1)).toEqual(["Zulu FAUF"]);
+    // Then by how well they fit; what is equally good in the order of the sources.
+    expect(await found("FAUF")).toEqual([
+      "Zulu FAUF",
+      "Alpha FAUF01",
+      "Zulu FAUF01",
+      "Alpha FAUF02",
+    ]);
+    // The exact name of the second search before the longer names of the first.
+    expect((await found(["FAUF0", "KUNDE"], 2))[0]).toBe("Zulu KUNDE");
+    // Inside one system the other one counts for nothing.
+    const { hits } = (await w.search("FAUF", { element: "element:erp" })).tables;
+    expect(hits.map(({ table }) => table.name)).toEqual(["FAUF01", "FAUF02"]);
+  });
+
+  test("whether there are more is known at the largest page, too", async () => {
+    const w = await world();
+    const fifty = Array.from({ length: 50 }, (_, at) => `KUNDE_FAUF${at}`);
+    await dictionary(w, "Alpha", "element:erp", ["FAUF", ...fifty]);
+    const all = async (queries: string | readonly string[]) =>
+      (await w.search(queries, { limit: 50 })).tables;
+    expect(await all("FAUF")).toMatchObject({ hits: { length: 50 }, more: true });
+    expect(await all("KUNDE")).toMatchObject({ hits: { length: 50 }, more: false });
+    // The same tables again are no others.
+    expect(await all(["KUNDE", "KUND"])).toMatchObject({ hits: { length: 50 }, more: false });
+  });
 });

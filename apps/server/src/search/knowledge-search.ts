@@ -33,7 +33,7 @@ import {
   searchWords,
 } from "../documents/search-text.ts";
 import { ApiProblem } from "../errors.ts";
-import { findTables } from "../knowledge/dictionary-search.ts";
+import { findTablesIn } from "../knowledge/dictionary-search.ts";
 import type { SourceRow, StateRow } from "../knowledge/rows.ts";
 import { asksForAi, type KnowledgeReader } from "../knowledge/sources.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
@@ -468,27 +468,36 @@ export class KnowledgeSearch {
     return { hits: found.slice(0, limit), more: hits.length > limit || found.length > limit };
   }
 
-  /** The dictionaries have a search of their own (#664); a question is looked up by the names in it. */
+  /**
+   * The dictionaries have a search of their own (#664); a question is looked up by the names in it. All of them make one list for each name. What is called exactly
+   * like one of the names stands in front of everything else, so no longer name in another dictionary or for an earlier name takes its place.
+   */
   private async tables(
     queries: readonly string[],
     open: readonly LiveSource[],
     model: CompanyModel | undefined,
     limit: number,
   ): Promise<KnowledgeSearchResponse["tables"]> {
-    const hits = new Map<string, KnowledgeTableHit>();
+    const dictionaries = new Map(
+      open.filter(({ source }) => source.kind === "dictionary").map((one) => [one.state.id, one]),
+    );
+    if (dictionaries.size === 0) return NO_HITS;
+    const lists = [];
     for (const name of namesOf(queries))
-      for (const { source, state } of open.filter(({ source }) => source.kind === "dictionary")) {
-        if (hits.size > limit) break;
-        const { tables } = await findTables(this.db, state.id, name);
-        for (const table of tables)
-          if (!hits.has(`${source.id} ${table.key}`))
-            hits.set(`${source.id} ${table.key}`, {
-              ...factsOf(source, model),
-              uploadedAt: state.createdAt.toISOString(),
-              table,
-            });
-      }
-    return { hits: [...hits.values()].slice(0, limit), more: hits.size > limit };
+      lists.push(await findTablesIn(this.db, [...dictionaries.keys()], name));
+    const all = lists.flatMap(({ hits }) => hits);
+    const isExact = ({ table }: (typeof all)[number]) => table.match === "table";
+    const hits = new Map<string, KnowledgeTableHit>();
+    for (const hit of [...all.filter(isExact), ...all]) {
+      const { source, state } = dictionaries.get(hit.state) ?? {};
+      const key = `${hit.state} ${hit.table.key}`;
+      if (source === undefined || state === undefined || hits.has(key)) continue;
+      const uploadedAt = state.createdAt.toISOString();
+      hits.set(key, { ...factsOf(source, model), uploadedAt, table: hit.table });
+    }
+    // Of one name no more than a page of hits comes, and how many there are.
+    const isCut = lists.some(({ hits, total }) => total > hits.length);
+    return { hits: [...hits.values()].slice(0, limit), more: isCut || hits.size > limit };
   }
 
   private async pages(

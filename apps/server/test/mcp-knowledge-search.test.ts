@@ -3,7 +3,9 @@
 import { execFileSync } from "node:child_process";
 import { GitWorkspace } from "@c4visual/workspace";
 import { DrizzleQueryError, sql } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { DocumentApprovals } from "../src/documents/approvals.ts";
+import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, KNOWLEDGE_URL, knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -16,8 +18,9 @@ const FILES = {
   "catalog/erp.md": "# Hilfe\n\n## Storno\n\nDen Wareneingang stornieren Sie über das Lager.\n",
 };
 
-async function world() {
-  const w = await knowledgeWorld(startServer, { files: FILES });
+/** An install with one document and, over MCP, the search of `search_knowledge`. */
+async function searching(files: Readonly<Record<string, string>> = {}) {
+  const w = await knowledgeWorld(startServer, { files: { ...FILES, ...files } });
   type Who = Parameters<typeof w.call>[0];
   const search = async (who: Who, args: Record<string, unknown>) => {
     const { raw } = await w.call(
@@ -35,6 +38,13 @@ async function world() {
     // biome-ignore lint/suspicious/noExplicitAny: tests read arbitrary JSON answers.
     return { text, json: JSON.parse(text) as any };
   };
+  return { ...w, search };
+}
+
+/** The same with a manual and a dictionary. */
+async function world() {
+  const w = await searching();
+  const { search } = w;
   const manual = await w.source("Handbuch");
   await w.prepare(manual.id, [
     batch([
@@ -278,4 +288,66 @@ test("what a client searches for stands in no log line, also when the search fai
   expect(output).toContain("mcp tool failed");
   expect(output).toContain("a search of an mcp client took too long");
   expect(output).not.toContain(word.toLowerCase());
+});
+
+describe("a version that moves between its compile and the answer", () => {
+  const CRM = "catalog/crm.c4v";
+  /** Text, commit and standing belong together, and the systems are those of this commit, too: here the one before the change, which takes a system away. */
+  const searchWhile = async (
+    ref: "main" | "commit" | "scenario/neu",
+    moves: "before the search" | "while the search waits",
+  ) => {
+    const w = await searching({ [CRM]: 'system crm "CRM" {\n  category crm\n}\n' });
+    const git = await GitWorkspace.open(w.server.repoPath);
+    const main = (await git.resolve("main")) as string;
+    const { id } = await w.source("Handbuch CRM", "element:crm");
+    await w.prepare(id, [batch([page("a", { title: "Rueckgabe", text: "Wareneingang im CRM" })])]);
+    await w.use(id);
+    await w.call(w.expert, "PUT", `${id}/ai`, { ai: true });
+    if (ref === "scenario/neu") await git.createBranch(ref, main);
+    const moved = ref === "commit" ? "main" : ref;
+    const move = async () => {
+      await git.commit({
+        ...{ ref: moved, expectedParent: main, message: "Neue Anweisung" },
+        author: { name: "Jörg", email: "joerg@example.invalid" },
+        changes: {
+          upsert: new Map([["catalog/erp.md", "Wareneingang: ZITRONENFLUSS\n"]]),
+          delete: [CRM],
+        },
+      });
+    };
+    if (moves === "before the search") {
+      // The tool has compiled the version and asks for the sources next.
+      const about = vi.spyOn(KnowledgeSourceService.prototype, "about");
+      onTestFinished(() => about.mockRestore());
+      about.mockImplementationOnce(async function (this: KnowledgeSourceService, ...of) {
+        await move();
+        return this.about(...of);
+      });
+    } else {
+      // A search asks for its numbers before it is in line.
+      const ask = vi.spyOn(w.server.app.knowledgeMeaning, "ask");
+      ask.mockImplementationOnce(() => move().then(() => null));
+    }
+    const standing = vi.spyOn(DocumentApprovals.prototype, "statesAt");
+    onTestFinished(() => standing.mockRestore());
+    const { text, json } = await w.search(w.viewer, {
+      queries: ["Wareneingang", "ZITRONENFLUSS"],
+      ref: ref === "commit" ? main : ref,
+    });
+    expect(await git.resolve(moved)).not.toBe(main);
+    expect(json.commit).toBe(main);
+    expect(json.documents).toMatchObject([
+      { document: "document:erp_hilfe", passage: expect.stringContaining("Den Wareneingang") },
+    ]);
+    expect(text).not.toContain("ZITRONENFLUSS");
+    // The last one to ask how the documents stand is the tool.
+    expect(standing.mock.lastCall?.[1]).toBe(main);
+    expect(json.pages).toMatchObject([{ element: "element:crm", title: "Rueckgabe" }]);
+  };
+
+  test("main, before the search", () => searchWhile("main", "before the search"));
+  test("main, while the search waits", () => searchWhile("main", "while the search waits"));
+  test("a commit that was main", () => searchWhile("commit", "while the search waits"));
+  test("a scenario, before the search", () => searchWhile("scenario/neu", "before the search"));
 });
