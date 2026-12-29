@@ -616,6 +616,6 @@ export function useSharedRepository<T>(
   };
 }
 
-function removeRepository(path: string): Promise<void> {
+export function removeRepository(path: string): Promise<void> {
   return rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
