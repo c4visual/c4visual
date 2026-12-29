@@ -385,15 +385,7 @@ export class KnowledgeFiles {
     // One after the other, or two would claim the same place.
     if (pages.some((page, at) => page.number !== row.pages + at + 1)) return "refused";
     if (lost.length > 0 && row.pages > 0) return "refused";
-    const names = await this.chapterNames(state, row, pages);
-    const input: KnowledgePageInput[] = pages.map((page) => ({
-      ...placeOf(row.name, page),
-      position: page.number,
-      title: page.title ?? `${names(chapterOf(page))}, ${page.number}`,
-      text: page.text,
-      ...namedBy(row),
-      lost: page.lost,
-    }));
+    const input = pagesOf(row, pages, await this.chapterNames(state, row, pages));
     if (row.pages === 0) input.unshift({ ...filePage(row), lost });
     const answer = await this.deps.entrance.addBatch(
       state,
@@ -427,7 +419,7 @@ export class KnowledgeFiles {
     { name }: FileRow,
     pages: readonly DocumentPageInput[],
   ): Promise<(chapter: number | null) => string> {
-    const titles = new Map(pages.map(({ number, title }) => [number, title]));
+    const titles = titlesOf(pages);
     const missing = new Set(
       pages.flatMap((page) => {
         const chapter = chapterOf(page);
@@ -448,9 +440,7 @@ export class KnowledgeFiles {
         );
       for (const { key, title } of rows) titles.set(keys.get(key) as number, title);
     }
-    const whole = name.replace(/\.[a-z0-9]{1,5}$/i, "") || name;
-    // Room for the number behind it.
-    return (chapter) => ((chapter === null ? null : titles.get(chapter)) ?? whole).slice(0, 280);
+    return namesOf(name, titles);
   }
 
   /** Ends the reading of the file: it is there as a whole, or nothing of it. `false`: it is not complete. */
@@ -624,6 +614,16 @@ const isTextless = ({ kind, title, text, lost }: DocumentPageInput) =>
 const chapterOf = (page: DocumentPageInput): number | null =>
   page.kind === "entry" || page.below === page.number ? null : page.below;
 
+export const titlesOf = (pages: readonly DocumentPageInput[]) =>
+  new Map(pages.map(({ number, title }) => [number, title]));
+
+/** After its chapter, else after the file, with room for the number behind it. */
+export const namesOf = (file: string, titles: ReadonlyMap<number, string | null>) => {
+  const whole = file.replace(/\.[a-z0-9]{1,5}$/i, "") || file;
+  return (chapter: number | null) =>
+    ((chapter === null ? null : titles.get(chapter)) ?? whole).slice(0, 280);
+};
+
 /** What names a page in its source, the page it stands below, and the way to the original. */
 function placeOf(
   file: string,
@@ -646,6 +646,21 @@ function placeOf(
     },
   };
 }
+
+/** The pages of a file as they are stored. */
+export const pagesOf = (
+  file: Pick<FileRow, "name" | "version" | "edition">,
+  pages: readonly DocumentPageInput[],
+  names: (chapter: number | null) => string,
+): KnowledgePageInput[] =>
+  pages.map((page) => ({
+    ...placeOf(file.name, page),
+    position: page.number,
+    title: page.title ?? `${names(chapterOf(page))}, ${page.number}`,
+    text: page.text,
+    ...namedBy(file),
+    lost: page.lost,
+  }));
 
 /** What ends the reading of one file and not the state. */
 const LIMITS: Partial<Record<KnowledgeBatchRefusal["code"], KnowledgeFileReason>> = {
@@ -698,7 +713,10 @@ const namedBy = ({ version, edition }: Pick<FileRow, "version" | "edition">) => 
 });
 
 /** The page that stands for the file, above its own ones. */
-const filePage = ({ position, ...row }: FileRow): KnowledgePageInput => ({
+export const filePage = ({
+  position,
+  ...row
+}: Pick<FileRow, "name" | "position" | "title" | "version" | "edition">): KnowledgePageInput => ({
   ...{ reference: row.name, parent: null, position, title: row.title, text: "" },
   original: { kind: "file", file: row.name },
   ...namedBy(row),

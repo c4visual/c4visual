@@ -3,12 +3,16 @@ import { join, resolve } from "node:path";
 import {
   DICTIONARY_LIMITS,
   DictionaryTable,
+  DocumentPageInput,
   ElementKeySchema,
   KNOWLEDGE_BATCH_LIMITS,
   KnowledgeBasisRequest,
+  KnowledgeLost,
   KnowledgePageInput,
   KnowledgeSourceFacts,
+  OpenKnowledgeFilesRequest,
 } from "@c4visual/api-contract";
+import { picturesOf } from "@c4visual/markdown";
 import { z } from "zod";
 import type { Principal } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -20,11 +24,19 @@ import {
 } from "../db/schema.ts";
 import { rowOf as tableRow } from "../knowledge/dictionary.ts";
 import { type KnowledgeEntrance, pageRow } from "../knowledge/entrance.ts";
+import { filePage, type KnowledgeFiles, namesOf, pagesOf, titlesOf } from "../knowledge/files.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { DEMO_TRANSPORT, type DemoLog } from "./load-demo.ts";
 
 // The demo company's knowledge sources (ADR-0053, #668): finished pages and tables beside the demo layer, made by `scripts/demo-knowledge.mjs`. A load brings
 // them in through the service and the entrance a person uses, without the knowledge container.
+
+/** A file as the knowledge container hands it out. */
+const DemoFile = z.strictObject({
+  ...OpenKnowledgeFilesRequest.shape.files.element.omit({ pictures: true }).shape,
+  lost: z.array(KnowledgeLost),
+  pages: z.array(DocumentPageInput).max(KNOWLEDGE_BATCH_LIMITS.pages),
+});
 
 const DemoSource = z.strictObject({
   element: ElementKeySchema,
@@ -33,9 +45,13 @@ const DemoSource = z.strictObject({
   ai: z.boolean(),
   pages: z.array(KnowledgePageInput).optional(),
   tables: z.array(DictionaryTable).optional(),
+  files: z.array(DemoFile).optional(),
 });
 
-export type DemoSource = z.infer<typeof DemoSource>;
+/** `pictures`: what its files show, by the names their pages use, which are those of the store. */
+export type DemoSource = z.infer<typeof DemoSource> & {
+  readonly pictures?: ReadonlyMap<string, Uint8Array>;
+};
 
 /** The sources in `<dir>/knowledge/*.json`, by file name. A layer without that folder has none. */
 export async function readDemoKnowledge(dir: string): Promise<readonly DemoSource[]> {
@@ -45,10 +61,18 @@ export async function readDemoKnowledge(dir: string): Promise<readonly DemoSourc
     throw error;
   });
   const sources: DemoSource[] = [];
-  for (const name of names.filter((file) => file.endsWith(".json")).sort())
-    sources.push(DemoSource.parse(JSON.parse(await readFile(join(folder, name), "utf8"))));
+  for (const name of names.filter((file) => file.endsWith(".json")).sort()) {
+    const source = DemoSource.parse(JSON.parse(await readFile(join(folder, name), "utf8")));
+    const pictures = new Map<string, Uint8Array>();
+    for (const picture of (source.files ?? []).flatMap(shownIn))
+      pictures.set(picture, await readFile(join(folder, "pictures", `${picture}.png`)));
+    sources.push({ ...source, pictures });
+  }
   return sources;
 }
+
+const shownIn = ({ pages }: Pick<z.infer<typeof DemoFile>, "pages">) =>
+  pages.flatMap(({ text }) => picturesOf(text));
 
 export interface DemoKnowledgeDependencies {
   readonly sources: Pick<
@@ -56,6 +80,10 @@ export interface DemoKnowledgeDependencies {
     "create" | "setBasis" | "setAi" | "openState" | "delete"
   >;
   readonly entrance: Pick<KnowledgeEntrance, "open" | "addBatch" | "addTables" | "end" | "use">;
+  readonly files: Pick<
+    KnowledgeFiles,
+    "open" | "list" | "sending" | "addPicture" | "addPages" | "end"
+  >;
 }
 
 /**
@@ -80,16 +108,22 @@ export async function loadDemoKnowledge(
 }
 
 async function loadSource(
-  { sources, entrance }: DemoKnowledgeDependencies,
+  deps: DemoKnowledgeDependencies,
   principal: Principal,
-  { element, facts, basis, ai, pages = [], tables }: DemoSource,
+  source: DemoSource,
 ): Promise<void> {
+  const { sources, entrance } = deps;
+  const { element, facts, basis, ai, pages = [], tables, files = [] } = source;
   const { id } = await sources.create(principal, DEMO_TRANSPORT, {
     ...facts,
     element,
     ref: "main",
   });
   try {
+    if (files.length > 0) {
+      await loadFiles(deps, principal, id, source);
+      return;
+    }
     await sources.setBasis(principal, DEMO_TRANSPORT, id, basis);
     await sources.setAi(principal, DEMO_TRANSPORT, id, ai);
     const by = { kind: "person", userId: principal.userId } as const;
@@ -119,18 +153,68 @@ async function loadSource(
       }
     }
     await entrance.end(state, "complete");
-    // As in a login session: an API token may load the demo, but it sees no prepared state.
-    const reader = { principal: { ...principal, tokenId: null } };
-    const { changedAt, live, pages: stored } = await sources.openState(reader, id);
-    // A page that is checked too slowly is left out without a word, and this one would not be the demo's then.
-    const expected = pages.length + (tables?.length ?? 0);
-    if (stored !== expected) throw new Error(`${stored} of ${expected} pages and tables`);
-    await entrance.use(principal, DEMO_TRANSPORT, id, { state, changedAt, live });
+    await putInUse(deps, principal, id, state, pages.length + (tables?.length ?? 0));
   } catch (error) {
     await sources.delete(principal, DEMO_TRANSPORT, id);
     throw error;
   }
 }
+
+async function putInUse(
+  { sources, entrance }: DemoKnowledgeDependencies,
+  principal: Principal,
+  id: string,
+  state: string,
+  expected: number,
+): Promise<void> {
+  // As in a login session: an API token may load the demo, but it sees no prepared state.
+  const reader = { principal: { ...principal, tokenId: null } };
+  const { changedAt, live, pages: stored, report } = await sources.openState(reader, id);
+  // A page that is checked too slowly is left out or stays without its text, and this one would not be the demo's then.
+  const unread = Object.values(report.unread).reduce((sum, count) => sum + count, 0);
+  if (stored !== expected || unread > 0)
+    throw new Error(`${stored} of ${expected} pages and tables, ${unread} unread`);
+  await entrance.use(principal, DEMO_TRANSPORT, id, { state, changedAt, live });
+}
+
+/** As if a person had sent them and the container had read them, so that a new edition finds them in use. */
+async function loadFiles(
+  deps: DemoKnowledgeDependencies,
+  principal: Principal,
+  id: string,
+  { facts, basis, ai, files = [], pictures }: DemoSource,
+): Promise<void> {
+  const answers = { rightsHolder: facts.rightsHolder ?? facts.name, ...basis, ai };
+  const chosen = files.map(({ lost: _, pages: __, ...file }) => ({ ...file, pictures: true }));
+  await deps.files.open(principal, id, { ...answers, files: chosen, stay: [] });
+  const { open } = await deps.files.list(principal, id);
+  if (open === null) throw new Error("No prepared state");
+  const { state } = open;
+  const nothing = async () => {};
+  for (const file of files) {
+    const row = open.files.find(({ name }) => name === file.name);
+    const place = { bytes: file.bytes, pictures: true, copyConfirmed: false };
+    await (await deps.files.sending(principal, id, row?.id ?? "", place)).begin();
+    for (const name of shownIn(file)) {
+      const answer = await deps.files.addPicture(state, pictures?.get(name) ?? new Uint8Array());
+      if (!("hash" in answer) || answer.hash !== name) throw new Error(`Picture ${name}`);
+    }
+    const parts = [{ pages: file.pages, lost: file.lost }, { total: file.pages.length }];
+    for (const [at, part] of parts.entries()) {
+      const answer = await deps.files.addPages(state, at + 1, part, nothing);
+      if (answer !== "stored") throw new Error(`${file.name}, part ${at + 1}: ${answer}`);
+    }
+    if (!(await deps.files.end(state, "complete", "error", nothing)))
+      throw new Error(`${file.name} is not complete`);
+  }
+  await putInUse(deps, principal, id, state, pagesOfFiles(files).length);
+}
+
+const pagesOfFiles = (files: readonly z.infer<typeof DemoFile>[]): KnowledgePageInput[] =>
+  files.flatMap(({ lost, ...file }, position) => [
+    { ...filePage({ ...file, position }), lost },
+    ...pagesOf(file, file.pages, namesOf(file.name, titlesOf(file.pages))),
+  ]);
 
 const partsOf = <Item>(items: readonly Item[], size: number): Item[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, at) =>
@@ -184,10 +268,12 @@ export async function holdsOnlyDemoKnowledge(
     ([
       id,
       {
-        source: { pages = [], tables = [] },
+        source: { pages = [], tables = [], files = [] },
       },
     ]) => [
-      ...pages.map((page) => pageRow(id, page, [])).map((row) => ({ ...row, name: row.reference })),
+      ...[...pages, ...pagesOfFiles(files)]
+        .map((page) => pageRow(id, page, []))
+        .map((row) => ({ ...row, name: row.reference })),
       ...tables.map((table) => tableRow(id, table)).map((row) => ({ ...row, name: row.key })),
     ],
   );
