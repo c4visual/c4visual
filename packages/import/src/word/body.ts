@@ -1,5 +1,5 @@
 import type { WordLostKind } from "@c4visual/api-contract";
-import { safeHref } from "@c4visual/markdown";
+import { type LinkTarget, linkTarget, MAX_LINK_LENGTH, withoutSignIn } from "../link-target";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph, TextInline } from "./blocks";
 import { damagedWord, WordFileError } from "./errors";
@@ -42,7 +42,6 @@ const MAX_COLUMNS = 63;
 const MAX_CELLS_PER_ROW = 500;
 /** Tables in tables. Word allows more; nobody can read them. */
 const MAX_TABLE_DEPTH = 20;
-const MAX_LINK = 2000;
 const MAX_ALTERNATIVE_TEXT = 300;
 
 /** Characters XML can name and neither Markdown nor PostgreSQL should get; tabs and breaks are kept. */
@@ -209,70 +208,7 @@ interface Skip {
   end?: (hadText: boolean) => void;
 }
 
-interface LinkTarget {
-  readonly address: string;
-  /** Whether a user name or a password was taken out of it. */
-  readonly hadSignIn: boolean;
-  /** With a password, how a text that shows the address may write the two: `erika:geheim@`. */
-  readonly signIns: readonly string[];
-}
-
-/**
- * The address of a link a browser may open, written so that it cannot leave its place in Markdown. A user name and a
- * password in it stay out: the text goes into git, where nobody gets them out again.
- */
-function linkTarget(address: string): LinkTarget | undefined {
-  const href = safeHref(address.trim());
-  if (href === undefined) return undefined;
-  const url = new URL(href);
-  const hadSignIn = url.username !== "" || url.password !== "";
-  const asWritten = /\/\/([^/?#]*@)/.exec(address)?.[1] ?? "";
-  const signIns = [asWritten, unescaped(asWritten), `${url.username}:${url.password}@`];
-  const hadPassword = url.password !== "";
-  url.username = "";
-  url.password = "";
-  const written = url.href.replace(
-    /[\s()<>|\\`]/g,
-    (character) => `%${character.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
-  );
-  if (written.length > MAX_LINK) return undefined;
-  return { address: written, hadSignIn, signIns: hadPassword ? signIns : [] };
-}
-
-function unescaped(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
-}
-
-/** The text of one link without `words`, which may run over several of its parts. A link always keeps something to be seen. */
-function withoutWords(parts: readonly TextInline[], words: readonly string[]): TextInline[] {
-  const text = parts.map((part) => part.text).join("");
-  const isCut = new Set<number>();
-  for (const word of words) {
-    if (word === "") continue;
-    for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + word.length))
-      for (let sign = 0; sign < word.length; sign++) isCut.add(at + sign);
-  }
-  if (isCut.size === 0) return [...parts];
-  let start = 0;
-  const left = parts.flatMap((part): TextInline[] => {
-    const from = start;
-    start += part.text.length;
-    const kept = part.text
-      .split("")
-      .filter((_, at) => !isCut.has(from + at))
-      .join("");
-    return kept === "" ? [] : [{ ...part, text: kept }];
-  });
-  const [first] = parts;
-  const isSeen = left.some((part) => part.text.trim() !== "");
-  return isSeen || first === undefined ? left : [{ ...first, text: first.link ?? "" }];
-}
-
-/** {@link linkTarget} for a reader that does not say what it took out. */
+/** The address alone, for the slides, which do not say what was taken out of it. */
 export const linkAddress = (address: string): string | undefined => linkTarget(address)?.address;
 
 /** The start of a path; "/SCWM/MON" is a transaction, and "A: Maske" a sentence. */
@@ -347,8 +283,8 @@ class BodyReader {
   private capture: "text" | "instruction" | undefined;
   private readonly fields: Field[] = [];
   private readonly links: (LinkTarget | undefined)[] = [];
-  /** What was taken out of the address of a link, by each text that is part of it. */
-  private readonly signIns = new WeakMap<Inline, readonly string[]>();
+  /** The link with a password that a text is part of. */
+  private readonly signIns = new WeakMap<Inline, LinkTarget>();
   private readonly alternatives: { chosen: boolean; readonly skipped: boolean }[] = [];
   /** The content controls being read, whether the content of each is left out, and whether that was counted. */
   private readonly controls: { readonly isLeftOut: boolean; readonly isCounted: boolean }[] = [];
@@ -464,7 +400,7 @@ class BodyReader {
     if (this.capture === "text") this.addText(value);
     else if (this.capture === "instruction") {
       const field = this.fields.at(-1);
-      if (field !== undefined && !field.result && field.instruction.length < MAX_LINK * 2)
+      if (field !== undefined && !field.result && field.instruction.length < MAX_LINK_LENGTH * 2)
         field.instruction += value;
     }
   }
@@ -792,7 +728,7 @@ class BodyReader {
       italic: this.toggled(run, "italic"),
       ...(target === undefined ? {} : { link: target.address }),
     };
-    if (target !== undefined && target.signIns.length > 0) this.signIns.set(inline, target.signIns);
+    if (target !== undefined && target.signIns.length > 0) this.signIns.set(inline, target);
     paragraph.inlines.push(inline);
   }
 
@@ -997,15 +933,15 @@ class BodyReader {
   private withoutSignIns(inlines: Inline[]): Inline[] {
     const clean: Inline[] = [];
     for (let at = 0; at < inlines.length; ) {
-      const words = this.signIns.get(inlines[at] as Inline);
+      const target = this.signIns.get(inlines[at] as Inline);
       const parts: TextInline[] = [];
-      for (let next = inlines[at]; words !== undefined && next?.kind === "text"; ) {
-        if (this.signIns.get(next) !== words) break;
+      for (let next = inlines[at]; target !== undefined && next?.kind === "text"; ) {
+        if (this.signIns.get(next) !== target) break;
         parts.push(next);
         next = inlines[at + parts.length];
       }
-      if (words === undefined) clean.push(inlines[at] as Inline);
-      else for (const part of withoutWords(parts, words)) clean.push(part);
+      if (target === undefined) clean.push(inlines[at] as Inline);
+      else for (const part of withoutSignIn(parts, target)) clean.push(part);
       at += Math.max(1, parts.length);
     }
     return clean;
