@@ -1,5 +1,7 @@
-import { createServer } from "node:net";
-import { afterEach, describe, expect, test } from "vitest";
+import { readFileSync } from "node:fs";
+import net, { createServer } from "node:net";
+import tls from "node:tls";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { parseSmtpUrl, type SmtpConfig } from "../src/config.ts";
 import { sanitizeMailError, smtpTransport } from "../src/mail/transport.ts";
 import { type FakeSmtpServer, startFakeSmtp } from "./fake-smtp.ts";
@@ -7,7 +9,8 @@ import { type FakeSmtpServer, startFakeSmtp } from "./fake-smtp.ts";
 // The SMTP transport (ADR-0036: nodemailer) against a fake SMTP server on loopback, no network:
 // a mail arrives with its envelope, both parts and the auto-submitted headers; the URL's login is
 // used; a refusal rejects with the server's line; a server that is not there fails fast; and what
-// a failure shows never carries the login or an address.
+// a failure shows never carries the login or an address. How a connection is encrypted is held here too, since an update of the
+// library could change it for installs that send mail today.
 
 const USER = "mailer";
 const PASS = "pass:with/special@chars";
@@ -172,6 +175,96 @@ describe("smtpTransport", () => {
       port: 465,
     });
   });
+});
+
+describe("encryption", () => {
+  const TLS_FILES = new URL(
+    "../../../packages/workspace/test/fixtures/mirror-tls/",
+    import.meta.url,
+  );
+  const file = (name: string) => readFileSync(new URL(name, TLS_FILES), "utf8");
+  // For 127.0.0.1 and localhost, signed by a test CA.
+  const certificate = { key: file("server-key.pem"), cert: file("server.pem") };
+  const credentials = { user: USER, pass: PASS };
+  const LOGIN = `${USER}:${encodeURIComponent(PASS)}@`;
+  const usual = tls.getCACertificates("default");
+  // What NODE_EXTRA_CA_CERTS does for a company's own CA, which Node reads only at its start.
+  beforeAll(() => tls.setDefaultCACertificates([...usual, file("ca.pem")]));
+  afterAll(() => tls.setDefaultCACertificates(usual));
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Connects to the fake server whatever address and port the URL names: the well-known ports are not free everywhere. */
+  function redirect(to: FakeSmtpServer) {
+    const connect = net.connect.bind(net) as (
+      options: net.TcpNetConnectOpts,
+      connected?: () => void,
+    ) => net.Socket;
+    const redirected: typeof connect = (options, connected) =>
+      connect({ ...options, host: "127.0.0.1", port: to.port }, connected);
+    return vi.spyOn(net, "connect").mockImplementation(redirected as typeof net.connect);
+  }
+  const failureOf = (url: string) =>
+    smtpTransport(smtpOf(url))(MESSAGE).then(
+      () => "sent",
+      (error: unknown) => sanitizeMailError(error, smtpOf(url)),
+    );
+  const MAIL = ["tls:EHLO", "tls:AUTH", "tls:MAIL", "tls:RCPT", "tls:DATA"];
+
+  test("smtp:// encrypts with STARTTLS where the server offers it, and logs in only then", async () => {
+    server = await startFakeSmtp({ credentials, tls: { ...certificate, atOnce: false } });
+    await smtpTransport(smtpOf(`smtp://${LOGIN}127.0.0.1:${server.port}`))(MESSAGE);
+    expect(server.commands.slice(0, 7)).toEqual(["EHLO", "STARTTLS", ...MAIL]);
+    expect(server.received[0]?.auth).toEqual(credentials);
+  });
+
+  test("smtps:// encrypts from the first byte, on any port", async () => {
+    server = await startFakeSmtp({ credentials, tls: { ...certificate, atOnce: true } });
+    await smtpTransport(smtpOf(`smtps://${LOGIN}127.0.0.1:${server.port}`))(MESSAGE);
+    expect(server.commands.slice(0, 5)).toEqual(MAIL);
+  });
+
+  test("smtp:// on port 465 starts plain and takes STARTTLS: the URL says how, not the port", async () => {
+    server = await startFakeSmtp({ credentials, tls: { ...certificate, atOnce: false } });
+    const connect = redirect(server);
+    await smtpTransport(smtpOf(`smtp://${LOGIN}127.0.0.1:465`))(MESSAGE);
+    expect(connect.mock.calls[0]?.[0]).toMatchObject({ host: "127.0.0.1", port: 465 });
+    expect(server.commands.slice(0, 7)).toEqual(["EHLO", "STARTTLS", ...MAIL]);
+  });
+
+  test("another machine without STARTTLS gets neither the login nor the mail", async () => {
+    server = await startFakeSmtp({ credentials });
+    redirect(server);
+    expect(await failureOf(`smtp://${LOGIN}192.0.2.1`)).toContain("STARTTLS");
+    expect(server.commands).not.toContain("AUTH");
+    expect(server.received).toEqual([]);
+  });
+
+  test("a certificate for another host is refused, before the login", async () => {
+    server = await startFakeSmtp({ credentials, tls: { ...certificate, atOnce: false } });
+    redirect(server);
+    expect(await failureOf(`smtp://${LOGIN}192.0.2.1`)).toContain("192.0.2.1");
+    expect(server.commands).toEqual(["EHLO", "STARTTLS"]);
+  });
+
+  test.each([
+    ["smtp", false],
+    ["smtps", true],
+  ])(
+    "a certificate of an unknown CA is refused, before the login (%s://)",
+    async (scheme, atOnce) => {
+      tls.setDefaultCACertificates(usual);
+      try {
+        server = await startFakeSmtp({ credentials, tls: { ...certificate, atOnce } });
+        expect(await failureOf(`${scheme}://${LOGIN}127.0.0.1:${server.port}`)).toContain(
+          "certificate",
+        );
+        expect(server.commands).toEqual(atOnce ? [] : ["EHLO", "STARTTLS"]);
+        expect(server.received).toEqual([]);
+      } finally {
+        tls.setDefaultCACertificates([...usual, file("ca.pem")]);
+      }
+    },
+  );
 });
 
 describe("sanitizeMailError", () => {
