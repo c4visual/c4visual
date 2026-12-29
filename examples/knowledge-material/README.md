@@ -22,6 +22,7 @@ index, which would unpack it. So whoever needs it makes it in a temporary folder
 | `erp-wiki/` | The ERP vendor's wiki: 40 English and 10 German pages with menu paths, transaction codes and messages | written by hand |
 | `erp-dictionary/` | All 300 tables of the ERP's database with 3,062 columns, as an `INFORMATION_SCHEMA` export | `make/dictionary.mjs` |
 | `mes-manual/` | The MES manual in German and English, 10 pages each: tables with merged cells, a table over two pages, two columns, page 9 as a scan without text | `make/mes-manual.mjs` (Chromium) |
+| `mes-manual-7.3/` | The next edition of the German manual under the same name: the first page and the reasons for a standstill changed, the scan gone, a chapter new | `make/mes-manual.mjs` (Chromium) |
 | `crm-slides/` | Two slide decks with notes, one per language, each with a hidden slide, a slide that is only a picture, merged cells and a text outside the slide | `make/crm_slides.py` (python-pptx) |
 | `names/` | 20 pages on short, cryptic and nearly equal names | written by hand |
 | `pdf-samples/` | Nine short PDF files from different programs, see below | see below |

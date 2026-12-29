@@ -51,8 +51,8 @@ a temporary folder (`make/hostile-pdf.mjs`) and never committed ([README](knowle
 - The demo company's documents (spec 1.6) stand in `dokumente.c4v` files of their own, so no patch hunk meets them.
   Their pictures lie in `demo-company-layer/pictures/`, drawn from `pictures.html` by `node scripts/demo-pictures.mjs`,
   which also corrects the addresses in the texts (`apps/server/test/demo-pictures.test.ts`).
-- Its knowledge sources lie in `demo-company-layer/knowledge/`, made from `knowledge-material/` by `node scripts/demo-knowledge.mjs`: after a change of the wiki or the
-  dictionary there run it again.
+- Its knowledge sources lie in `demo-company-layer/knowledge/`, made from `knowledge-material/` by `node scripts/demo-knowledge.mjs`: after a change of the wiki, the
+  dictionary, the German MES manual or slides there, or of what the readers make of these two, run it again.
 - The demo layer never changes the demo company. Its patches change existing files, may add new ones and
   find each hunk by its lines, so edits elsewhere keep them working; an edit inside a hunk's
   lines, or a rule change that moves a finding, means regenerating the patch or updating the
