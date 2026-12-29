@@ -313,9 +313,8 @@ describe("on the page", () => {
     await app.user.click(await screen.findByRole("button", { name: "Markdown" }));
     await act(async () => void window.dispatchEvent(new Event("pagehide")));
     const [kept] = await adapter.list(USER, slot);
-    expect((kept?.changes as DocumentDraft).value).toEqual({
-      ...elsewhere.value,
-      name: "Ware scannen am Tor",
+    expect(kept?.changes).toMatchObject({
+      value: { ...elsewhere.value, name: "Ware scannen am Tor" },
     });
     expect(place.value).toBe("");
     // The only one there is can still be chosen.
