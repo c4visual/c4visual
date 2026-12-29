@@ -35,7 +35,7 @@ import { fieldClass } from "../edit/fields";
 import { ReportButton } from "../reader-reports/report-button";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
-import { LooseMark, PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit } from "./hits";
+import { LooseMark, PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit, WordsOnly } from "./hits";
 import { hasKnowledgeSources } from "./knowledge-section-id";
 import { chapterText } from "./original";
 import {
@@ -232,6 +232,15 @@ function Results(
     tables.length === 0 &&
     [...documents, ...pages].every(({ weak }) => weak);
   const isNothing = count === 0 && !isPending && !isFailed && !isIndexing;
+  // By words a question finds no page in another language, and the hits do not show that. By meaning it would, unless there is nothing at all.
+  const byWords = search.data?.by === "words" && !isPending && !isFailed && !isIndexing;
+  const wordsOnly = byWords ? search.wordsOnly : { ...search.wordsOnly, why: undefined };
+  // To ask again helps more than a word in another language.
+  const isLater = wordsOnly.why === "late";
+  const unfound = useOtherLanguages(
+    isNothing || byWords ? props.pages : [],
+    pages.map((hit) => languages.get(hit.source)),
+  );
   const drawDocument = (hit: (typeof documents)[number]) => (
     <DocumentHit
       key={hit.document.key}
@@ -285,8 +294,12 @@ function Results(
           </Button>
         </div>
       )}
+      <WordsOnly state={wordsOnly} className="px-[18px] pt-1.5" />
       {(isNothing || (isLoose && !isPending && !isFailed)) && (
-        <Nothing {...props} namesLanguages={isNothing} />
+        <Nothing {...props} otherLanguages={isLater ? undefined : unfound} />
+      )}
+      {!isNothing && !isLoose && !isLater && unfound !== undefined && (
+        <p className="m-0 px-[18px] pt-1.5 text-[13px]">{unfound}</p>
       )}
       <div aria-busy={isPending} className={cn(isPending && "opacity-60")}>
         {documents.length > 0 && (
@@ -388,34 +401,42 @@ function DocumentHit(props: {
   );
 }
 
+/** The sentence on sources in a language that is neither the reader's nor that of a page found. */
+function useOtherLanguages(
+  sources: readonly KnowledgeSource[],
+  found: readonly (string | undefined)[],
+): string | undefined {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const primary = (language: string | undefined) => language?.split("-")[0];
+  const known = new Set([locale, ...found.map(primary)]);
+  const others = new Set(
+    sources.flatMap(({ details }) =>
+      details?.language == null || known.has(primary(details.language))
+        ? []
+        : [languageName(details.language, locale)],
+    ),
+  );
+  if (others.size === 0) return undefined;
+  return t("knowledge.search.otherLanguage", {
+    languages: new Intl.ListFormat(locale).format(others),
+  });
+}
+
 /** What helps when nothing was found: another word, a word in the language of a source, or a word to those who look after the system. */
 function Nothing(props: {
   readonly currentRef: string;
   readonly compiled: Compiled;
   readonly element: System | Module;
-  readonly pages: readonly KnowledgeSource[];
-  /** Nothing at all: the search by meaning would have found something near, so it did not look, or not everywhere yet. */
-  readonly namesLanguages: boolean;
+  readonly otherLanguages: string | undefined;
 }) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const { element } = props;
-  const foreign = new Set(
-    props.pages.flatMap(({ details }) =>
-      details?.language == null || details.language.split("-")[0] === locale
-        ? []
-        : [languageName(details.language, locale)],
-    ),
-  );
   return (
     <div className="flex flex-col items-start gap-2 px-[18px] pt-1.5 text-[13px]">
       <p className="m-0">
         {t("knowledge.search.otherWord")}
-        {props.namesLanguages &&
-          foreign.size > 0 &&
-          ` ${t("knowledge.search.otherLanguage", {
-            languages: new Intl.ListFormat(locale).format(foreign),
-          })}`}
+        {props.otherLanguages !== undefined && ` ${props.otherLanguages}`}
       </p>
       <ReportButton
         currentRef={props.currentRef}

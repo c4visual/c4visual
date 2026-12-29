@@ -48,6 +48,7 @@ beforeAll(async () => {
 });
 
 const WIKI = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0001";
+const OTHER_WIKI = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0003";
 const LIST = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
 const source = (
   id: string,
@@ -601,6 +602,95 @@ test("nothing by meaning means that it did not look everywhere: another language
   await type("zahnrad");
   await waitFor(() => expect(status()).toContain(NOTHING));
   expect(section().textContent).toContain("in anderer Sprache: Englisch.");
+});
+
+const OTHER = "in anderer Sprache";
+const GERMAN_AND_ENGLISH = [source(WIKI, "files", "de"), source(OTHER_WIKI, "files", "en")];
+
+test("hits by words name the languages that have none", async () => {
+  const { type } = await open({
+    sources: GERMAN_AND_ENGLISH,
+    answers: () => answer({ pages: { hits: [page()], more: false } }),
+  });
+  await type("freigabe");
+  await screen.findByRole("link", { name: "Bestellungen" });
+  expect(section().textContent).toContain(`${OTHER}: Englisch.`);
+});
+
+test.each([
+  ["by meaning", answer({ by: "meaning", pages: { hits: [page()], more: false } })],
+  [
+    "with a page in that language",
+    answer({
+      pages: { hits: [page(), page({ source: OTHER_WIKI, key: "c".repeat(32) })], more: false },
+    }),
+  ],
+])("hits %s name no other language", async (_, found) => {
+  const { type } = await open({ sources: GERMAN_AND_ENGLISH, answers: () => found });
+  await type("freigabe");
+  await screen.findAllByRole("link", { name: "Bestellungen" });
+  expect(section().textContent).not.toContain(OTHER);
+});
+
+const LATE = "Diesmal wurde nur nach Wörtern gesucht, nicht nach Sinn.";
+const wordsOnly = () => section().querySelector("[data-words-only]");
+
+test("where the search by meaning was not in time the page says so, and asks again on request", async () => {
+  const pages = { hits: [page()], more: false };
+  let isLate = true;
+  const { type, user, asked } = await open({
+    sources: GERMAN_AND_ENGLISH,
+    answers: () => answer(isLate ? { pages, withoutMeaning: "late" } : { pages, by: "meaning" }),
+  });
+  await type("freigabe");
+  const again = await screen.findByRole("button", { name: "Noch einmal suchen" });
+  expect(wordsOnly()?.textContent).toContain(LATE);
+  // To ask again helps more than a word in another language.
+  expect(section().textContent).not.toContain(OTHER);
+  isLate = false;
+  const before = asked.length;
+  await user.click(again);
+  await waitFor(() => expect(wordsOnly()).toBeNull());
+  // The hits and the other systems below them.
+  expect(asked.length).toBe(before + 2);
+  expect(screen.getByRole("link", { name: "Bestellungen" })).toBeTruthy();
+  // Whoever uses the keyboard is still there.
+  expect(document.activeElement?.getAttribute("aria-live")).toBe("polite");
+});
+
+test("while a file is read nobody is sent to ask again, and the tip with the language stays", async () => {
+  const { type } = await open({
+    sources: GERMAN_AND_ENGLISH,
+    answers: () => answer({ withoutMeaning: "busy" }),
+  });
+  await type("freigabe");
+  await waitFor(() => expect(wordsOnly()?.textContent).toMatch(/gerade eine Datei eingelesen/));
+  expect(screen.queryByRole("button", { name: "Noch einmal suchen" })).toBeNull();
+  expect(section().textContent).toContain(OTHER);
+});
+
+test("nothing is said of it while the index is made", async () => {
+  const { type } = await open({
+    answers: () => answer({ complete: false, withoutMeaning: "late" }),
+  });
+  await type("freigabe");
+  await waitFor(() => expect(status()).toContain("vorbereitet"));
+  expect(wordsOnly()).toBeNull();
+});
+
+test("„Anleitungen“ says it also when no page about a system was found", async () => {
+  const { type } = await open({
+    path: "/instructions",
+    documents: { hits: [], total: 0, everyWord: true },
+    answers: () => answer({ withoutMeaning: "late" }),
+  });
+  expect(document.querySelector("p[aria-live]")).toBeNull();
+  await type("freigabe", /./);
+  // The page has one status, the number of documents.
+  expect((await screen.findByText(LATE, { exact: false })).getAttribute("aria-live")).toBe(
+    "polite",
+  );
+  expect(screen.getAllByRole("status")).toHaveLength(1);
 });
 
 test("while the index is made, loose hits are no reason to say that there may be nothing", async () => {

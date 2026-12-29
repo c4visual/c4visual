@@ -16,8 +16,11 @@ import type { Near } from "./vectors.ts";
 // The search by meaning (#665, ADR-0053 §10): the knowledge container turns texts into numbers, the server keeps and compares them. The container asks with one
 // request that waits; a question goes out before any passage. A question stands in memory only: it is in no table, no log and no error.
 
-/** Passages of one answer: a question that comes meanwhile waits for them, about half a second. */
-const PASSAGES = 5;
+/**
+ * Signs of the passages of one answer, about one of full length: a question that comes meanwhile waits until the container is done with them, and the time grows
+ * with their length, not with their number.
+ */
+const SIGNS = 1500;
 /** Passages without numbers that are looked up at once. */
 const AHEAD = 200;
 /** Passages on their way at most. */
@@ -204,7 +207,7 @@ export class Meaning {
       const late = this.unsent();
       if (late.length > 0) return late;
     }
-    const passages = this.ahead.splice(0, PASSAGES);
+    const passages = this.ahead.splice(0, together(this.ahead));
     for (const { id } of passages) this.handed.add(id);
     // What was never brought back is given out again by the database.
     for (const id of [...this.handed].slice(0, -HANDED_MAX)) this.handed.delete(id);
@@ -303,4 +306,14 @@ export class Meaning {
   ): Promise<readonly Near[] | null> {
     return this.vectors.nearest(question, allowed, limit);
   }
+}
+
+/** How many of the next passages go together: as many short ones as {@link SIGNS} allows, and a long one alone. */
+function together(ahead: readonly { readonly text: string }[]): number {
+  let signs = 0;
+  const end = ahead.findIndex(({ text }, at) => {
+    signs += text.length;
+    return at === KNOWLEDGE_TEXTS_MAX || (at > 0 && signs > SIGNS);
+  });
+  return end === -1 ? ahead.length : end;
 }

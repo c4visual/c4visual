@@ -120,6 +120,8 @@ export const KnowledgeSearchResponse = z.object({
   complete: z.boolean(),
   /** `words`: nobody turned the question into numbers in time, or nobody can. The same search a moment later may answer by meaning. */
   by: z.enum(["words", "meaning"]),
+  /** With `words`, where the install does search by meaning and there is a text for it: its container was not in time (`late`), or reads a file (`busy`), which takes longer. */
+  withoutMeaning: z.enum(["late", "busy"]).optional(),
 });
 
 export type KnowledgeSearchResponse = z.infer<typeof KnowledgeSearchResponse>;

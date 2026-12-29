@@ -23,7 +23,12 @@ beforeAll(async () => {
   await migrateDatabase(connection.db);
 });
 
-const WORDS_ONLY = { ask: async () => null, nearest: async () => null, warm: () => {} };
+const WORDS_ONLY = {
+  state: "off" as const,
+  ask: async () => null,
+  nearest: async () => null,
+  warm: () => {},
+};
 const PASSAGES = 20_000;
 
 /** Pages of 10 passages. A passage has about 40 words, the commonest in every second one, and a code of its own. */

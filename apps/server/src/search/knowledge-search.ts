@@ -38,7 +38,7 @@ import type { SourceRow, StateRow } from "../knowledge/rows.ts";
 import { asksForAi, type KnowledgeReader } from "../knowledge/sources.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import { KeyedLock, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
-import type { Meaning } from "./meaning.ts";
+import type { Meaning, MeaningState } from "./meaning.ts";
 import { documentsOf, type PassageIndex } from "./passage-index.ts";
 import { documentOwner, pageOwner } from "./vector-index.ts";
 import type { Near } from "./vectors.ts";
@@ -116,7 +116,7 @@ export interface KnowledgeSearchDeps {
   readonly db: Database;
   readonly models: () => Pick<ModelService, "getCompiled">;
   readonly index: PassageIndex;
-  readonly meaning: Pick<Meaning, "ask" | "nearest" | "warm">;
+  readonly meaning: Pick<Meaning, "ask" | "nearest" | "warm" | "state">;
   readonly statesOnMain: (commit: string) => Promise<DocumentStates>;
   /** Whether a version, a commit id too, is one of the demo company: it has the same keys as others, and none of the install's sources. */
   readonly isDemo: (ref: string) => Promise<boolean>;
@@ -192,15 +192,18 @@ export class KnowledgeSearch {
     const isOpen = ({ source }: LiveSource) => source.ai || !asksForAi(reader);
     const open = all.filter(isOpen);
 
-    const documents =
-      // The index holds the documents of `main` only: under another version they would be wrong.
-      wants("documents") && main && (version ?? main).commit === main.commit
-        ? await this.documents(plans, main, element, limit)
-        : NO_HITS;
+    // The index holds the documents of `main` only: under another version they would be wrong.
+    const hasDocuments = wants("documents") && main && (version ?? main).commit === main.commit;
+    const documents = hasDocuments ? await this.documents(plans, main, element, limit) : NO_HITS;
     const tables = wants("tables") ? await this.tables(queries, open, model, limit) : NO_HITS;
     const pages = wants("pages") ? await this.pages(plans, open, model, limit) : NO_PAGES;
     const by = plans.some((plan) => plan.numbers !== null) ? "meaning" : "words";
-    return { documents, tables, ...pages, complete, by };
+    return {
+      ...{ documents, tables, ...pages, complete, by },
+      ...(by === "words" && (hasDocuments || (wants("pages") && open.some(hasPages)))
+        ? WITHOUT_MEANING[this.deps.meaning.state]
+        : {}),
+    };
   }
 
   // -------------------------------------------------------------------------------------------------- the words
@@ -506,9 +509,7 @@ export class KnowledgeSearch {
     model: CompanyModel | undefined,
     limit: number,
   ): Promise<Pick<KnowledgeSearchResponse, "pages" | "systems">> {
-    const sources = new Map(
-      open.filter(({ source }) => source.kind !== "dictionary").map((one) => [one.state.id, one]),
-    );
+    const sources = new Map(open.filter(hasPages).map((one) => [one.state.id, one]));
     if (sources.size === 0 || plans.length === 0) return NO_PAGES;
     const hits = await this.ranked(plans, { kind: "page", states: [...sources.keys()] });
     if (hits.length === 0) return NO_PAGES;
@@ -601,6 +602,11 @@ export class KnowledgeSearch {
   }
 }
 
+/** Why a search went by words where it need not: in every other state nothing changes in a moment. */
+const WITHOUT_MEANING: Partial<
+  Record<MeaningState, Pick<KnowledgeSearchResponse, "withoutMeaning">>
+> = { on: { withoutMeaning: "late" }, busy: { withoutMeaning: "busy" } };
+const hasPages = ({ source }: LiveSource) => source.kind !== "dictionary";
 const NO_HITS = { hits: [], more: false };
 const NO_PAGES = { pages: NO_HITS, systems: [] };
 const NOTHING: KnowledgeSearchResponse = {
