@@ -1,4 +1,5 @@
 import { createServer, type Server, type Socket } from "node:net";
+import { createSecureContext, TLSSocket } from "node:tls";
 
 /** One mail the fake server took: the envelope and the raw message (headers and MIME body). */
 export interface ReceivedMail {
@@ -12,6 +13,8 @@ export interface ReceivedMail {
 export interface FakeSmtpServer {
   readonly port: number;
   readonly received: ReceivedMail[];
+  /** The verb of every command, in order, with `tls:` before those that came encrypted (`["EHLO", "STARTTLS", "tls:EHLO"]`). */
+  readonly commands: string[];
   /** Answers every `RCPT TO` with this line from now on (`"550 5.1.1 no such user"`); `null`: accepts. */
   rejectRecipients: string | null;
   close(): Promise<void>;
@@ -19,18 +22,25 @@ export interface FakeSmtpServer {
 
 /**
  * A fake SMTP server on loopback (no network): speaks enough of RFC 5321 for nodemailer to hand
- * over a mail (`EHLO`, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA`, `QUIT`), without TLS. With
- * `credentials` it takes mail only after that login.
+ * over a mail (`EHLO`, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA`, `QUIT`). With
+ * `credentials` it takes mail only after that login. Without `tls` it speaks no TLS; with it, it encrypts from the first
+ * byte (`atOnce`) or offers `STARTTLS`.
  */
 export async function startFakeSmtp(
-  options: { readonly credentials?: { readonly user: string; readonly pass: string } } = {},
+  options: {
+    readonly credentials?: { readonly user: string; readonly pass: string };
+    readonly tls?: { readonly key: string; readonly cert: string; readonly atOnce: boolean };
+  } = {},
 ): Promise<FakeSmtpServer> {
   const received: ReceivedMail[] = [];
+  const commands: string[] = [];
   const sockets = new Set<Socket>();
   const state = { rejectRecipients: null as string | null };
-  const server: Server = createServer((socket) => {
-    sockets.add(socket);
-    socket.on("close", () => sockets.delete(socket));
+  const encrypted = (socket: Socket) => {
+    const secureContext = createSecureContext({ key: options.tls?.key, cert: options.tls?.cert });
+    return new TLSSocket(socket, { isServer: true, secureContext });
+  };
+  const converse = (socket: Socket, secure: boolean) => {
     socket.on("error", () => {});
     socket.setEncoding("utf8");
     let buffer = "";
@@ -41,8 +51,15 @@ export async function startFakeSmtp(
     const reply = (line: string) => socket.write(`${line}\r\n`);
     const command = (line: string) => {
       const verb = line.slice(0, 4).toUpperCase();
+      const isStartTls = line.toUpperCase() === "STARTTLS";
+      commands.push(`${secure ? "tls:" : ""}${isStartTls ? "STARTTLS" : verb}`);
       if (verb === "EHLO") {
-        socket.write("250-fake-smtp\r\n250-AUTH PLAIN\r\n250 8BITMIME\r\n");
+        const offer = options.tls !== undefined && !secure ? "250-STARTTLS\r\n" : "";
+        socket.write(`250-fake-smtp\r\n${offer}250-AUTH PLAIN\r\n250 8BITMIME\r\n`);
+      } else if (isStartTls && options.tls !== undefined && !secure) {
+        reply("220 2.0.0 go ahead");
+        socket.removeAllListeners("data");
+        converse(encrypted(socket), true);
       } else if (verb === "HELO") reply("250 fake-smtp");
       else if (verb === "AUTH") {
         const [, mechanism, token] = line.split(" ");
@@ -100,7 +117,15 @@ export async function startFakeSmtp(
         command(line);
       }
     });
-    reply("220 fake-smtp ESMTP");
+  };
+  const server: Server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    socket.on("error", () => {});
+    const atOnce = options.tls?.atOnce === true;
+    const talk = atOnce ? encrypted(socket) : socket;
+    converse(talk, atOnce);
+    talk.write("220 fake-smtp ESMTP\r\n");
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -111,6 +136,7 @@ export async function startFakeSmtp(
   return {
     port: address.port,
     received,
+    commands,
     get rejectRecipients() {
       return state.rejectRecipients;
     },
