@@ -1,4 +1,5 @@
 import { KNOWLEDGE_BATCH_LIMITS } from "@c4visual/api-contract";
+import { countMargins } from "../document/margins";
 import type { OfficePackage } from "../document/office";
 import {
   count,
@@ -18,8 +19,9 @@ import { type Place, plainLevelsOf, readShapes, readShow, type Shape } from "./s
 
 // A presentation as pages of a source (#661), one for each slide.
 
-/** Places of every slide that say nothing of it. */
+/** Places of every slide that say nothing of it: its number, the day, header and footer. */
 const MARGINS: ReadonlySet<string> = new Set(["sldNum", "ftr", "dt", "hdr"]);
+const TEXT_MARGINS: ReadonlySet<string> = new Set(["ftr", "hdr"]);
 const TITLES: ReadonlySet<string> = new Set(["title", "ctrTitle"]);
 /** What the notes of the speaker stand below: the file does not say in which language it speaks. */
 const NOTES = "Notizen / Notes";
@@ -65,7 +67,7 @@ async function slideOf(
   const relationships = file.relationships(part);
   const link = linksOf(relationships);
   const layout = layouts.of(relationships);
-  const { shapes, hidden, moving } = readShapes(xml, part, {
+  const { shapes, hidden, moving, showsLayout } = readShapes(xml, part, {
     ...{ link, plainLevels: layout.plainLevels },
   });
   const lost: LostCounts = {};
@@ -77,6 +79,12 @@ async function slideOf(
     moving,
   );
   const above = new Map(drawn.map((shape, at) => [shape, over[at]]));
+  countMargins(lost, [
+    ...drawn
+      .filter(({ role }) => TEXT_MARGINS.has(role ?? ""))
+      .map(({ blocks }) => allTextOf(blocks)),
+    ...(showsLayout ? layout.texts : []),
+  ]);
   const placed = shapes
     .filter(({ role }) => !MARGINS.has(role ?? ""))
     .map((shape) => ({ shape, place: shape.place ?? layout.shapeOf(shape)?.place }));
@@ -171,6 +179,19 @@ function linksOf(relationships: Relationships): (id: string) => LinkTarget | und
   };
 }
 
+/** The same with what stands in tables. */
+const allTextOf = (blocks: readonly Block[]): string =>
+  blocks
+    .map((block) =>
+      block.kind === "table"
+        ? block.rows
+            .flat(2)
+            .map((cell) => textOf([cell]))
+            .join(" ")
+        : textOf([block]),
+    )
+    .join(" ");
+
 /** What the speaker wrote below the slide. */
 function notesOf(
   file: OfficePackage,
@@ -259,6 +280,8 @@ function inOrder(shapes: readonly Placed[], depth = 0): readonly Placed[] {
 }
 
 interface Layout {
+  /** What stands on every slide with it, and in none of them. */
+  readonly texts: readonly string[];
   readonly plainLevels: ReadonlySet<number>;
   /** What the layout has where the shape stands. */
   shapeOf(shape: Shape): Shape | undefined;
@@ -284,6 +307,9 @@ class Layouts {
     }) as [Shape[], Shape[]];
     const xml = master === "" ? undefined : this.file.text(master);
     const layout: Layout = {
+      texts: [...own, ...above]
+        .filter(({ role, isHidden }) => role === undefined && !isHidden)
+        .map(({ blocks }) => allTextOf(blocks)),
       plainLevels: xml === undefined ? new Set() : plainLevelsOf(xml, master),
       shapeOf({ role, index }) {
         if (role === undefined) return undefined;

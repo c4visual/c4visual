@@ -218,6 +218,8 @@ test("each file says what was read, what is missing and why it was not", async (
       lost: [
         { code: "scanned", count: 12 },
         { code: "table-printed", count: 3 },
+        { code: "header-footer", count: 239 },
+        { code: "header-marked", count: 1 },
       ],
     }),
     file("scan.pdf", { status: "no-text", pages: 2, textless: 2 }),
@@ -233,7 +235,9 @@ test("each file says what was read, what is missing and why it was not", async (
   expect(text("handbuch.pdf")).toContain(
     "Titel: handbuch, Version 24.1, Ausgabe vom 01.03.2024240 Seiten, 12 von 240 Seiten sind Bilder ohne Text, 1 Tabelle, 30 Bilder",
   );
-  expect(text("handbuch.pdf")).toContain("Anders als im Original: 3 Tabellen wie gedruckt.");
+  expect(text("handbuch.pdf")).toContain(
+    "Anders als im Original: 3 Tabellen wie gedruckt, 239 Kopf- oder Fußzeilen weggelassen, 1 Kopf- oder Fußzeile mit einem Vermerk wie vertraulich oder intern weggelassen.",
+  );
   expect(text("scan.pdf")).toContain("Nicht als Text lesbar");
   expect(text("scan.pdf")).toContain("Diese Datei besteht nur aus Bildern");
   expect(text("kaputt.pdf")).toContain("Nicht gelesenDie Datei ist beschädigt.");

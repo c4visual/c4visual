@@ -72,6 +72,10 @@ export const KNOWLEDGE_LOST_CODES = [
   "unseen-text",
   /** Perhaps nobody sees it in the original, or not all of it, and the file does not say so for certain: the text is there as a whole. */
   "doubtful-text",
+  /** Headers and footers of a file: they say the same on every page. */
+  "header-footer",
+  /** The same with a mark such as "confidential" or "internal". */
+  "header-marked",
   "scanned",
   /** The slide is not shown in the presentation. */
   "hidden-slide",
@@ -100,6 +104,11 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-no-licence",
   "picture-not-free",
 ] as const;
+
+/** What is said of a file as a whole, and not on each of its pages. */
+export const KNOWLEDGE_LOST_OF_FILES: readonly (typeof KNOWLEDGE_LOST_CODES)[number][] = [
+  "header-footer",
+];
 
 export const KnowledgeLost = z.strictObject({
   code: z.enum(KNOWLEDGE_LOST_CODES),

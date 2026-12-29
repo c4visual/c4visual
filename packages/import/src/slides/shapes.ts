@@ -192,6 +192,8 @@ export function readShapes(
 ): {
   readonly shapes: Shape[];
   readonly hidden: boolean;
+  /** Whether what stands on its layout is seen on it. */
+  readonly showsLayout: boolean;
   /** What comes, goes or moves during the show. */
   readonly moving: ReadonlySet<string>;
 } {
@@ -202,6 +204,7 @@ export function readShapes(
   /** Where the texts of links lead. */
   const targets = new Map<Inline, LinkTarget>();
   let hidden = false;
+  let showsLayout = true;
   let paragraph: OpenParagraph | undefined;
   let run: OpenRun | undefined;
   let inParagraphProperties = false;
@@ -339,6 +342,8 @@ export function readShapes(
           return;
         case "p:sld":
           hidden = attrs().show !== undefined && !TRUE.has(attrs().show as string);
+          showsLayout =
+            attrs().showMasterSp === undefined || TRUE.has(attrs().showMasterSp as string);
           return;
         case "p:grpSp":
           groups.push({ isHidden: groups.at(-1)?.isHidden });
@@ -571,7 +576,7 @@ export function readShapes(
       }
     },
   });
-  return { shapes, hidden, moving };
+  return { shapes, hidden, showsLayout, moving };
 }
 
 /** Takes the password out of each link that shows its own address. One link may be several texts, and the password may run over them. */
