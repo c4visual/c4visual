@@ -628,6 +628,27 @@ describe("what a KeyUser does not approve", () => {
     expect(await refusedAll(s, s.stranger, theirs)).toEqual(three({ reason: "department" }));
   });
 
+  test("a KeyUser of two departments approves for each of them alone, never for both at once", async () => {
+    const s = await setup();
+    const both = await s.person("Kim", [
+      { role: "keyuser", department: "lager" },
+      { role: "keyuser", department: "zoll" },
+    ]);
+    const RENAMED = { [ZOLL]: zoll.replace('"Merkblatt"', '"Merkblatt Zoll"') };
+    // Whether somebody may ask at all is judged by one of their departments; the answer always goes by the documents.
+    const second = await s.propose(s.expert, RENAMED);
+    expect(await refusedAll(s, s.keyuser, second)).toEqual(three({ reason: "department" }));
+    expect((await s.merge(both, second)).status).toBe(200);
+    const mixed = await s.propose(s.expert, {
+      ...TEXT,
+      [ZOLL]: zoll.replace('"Merkblatt"', '"Merkblatt neu"'),
+    });
+    expect(await refusedAll(s, both, mixed)).toEqual(
+      three({ reason: "role", expertsOnly: "departments" }),
+    );
+    expect((await s.merge(both, await s.propose(s.expert, TEXT))).status).toBe(200);
+  });
+
   test("a viewer nothing, a token nothing, also one that kept commit from an earlier role", async () => {
     const s = await setup();
     const proposal = await s.propose(s.expert, TEXT);

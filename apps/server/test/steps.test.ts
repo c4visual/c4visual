@@ -45,6 +45,20 @@ describe("runSteps", () => {
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
 
+  test("a content that takes too long to compile says so, as a request of its own would", async () => {
+    const step = () => Promise.reject(new CompilePoolError("execution_timeout"));
+    const { refused } = await runSteps(["a"], step, { log: log() });
+    expect(refused).toMatchObject([
+      {
+        error: {
+          code: "service_unavailable",
+          message: "The content is too complex: compiling it took longer than the time limit",
+          details: { reason: "execution_timeout", retryable: false },
+        },
+      },
+    ]);
+  });
+
   test("starts none once the time is over, but always one", async () => {
     let clock = 0;
     const run = (budgetMs: number) => {

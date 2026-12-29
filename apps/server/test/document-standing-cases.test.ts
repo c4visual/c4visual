@@ -1,8 +1,8 @@
 // Rare histories for whether a text is still approved for its step (#571): keys used again, lines given up on one side of a merge,
 // versions nothing is recorded for. In each the list of a version says what the page of the document says.
 import { isNotNull } from "drizzle-orm";
-import { expect, test, vi } from "vitest";
-import { documentFactRows } from "../src/db/schema.ts";
+import { describe, expect, test, vi } from "vitest";
+import { documentApprovals, documentFactRows } from "../src/db/schema.ts";
 import {
   BASE,
   call,
@@ -16,6 +16,7 @@ import {
   mark,
   ORDER,
   propose,
+  proposeScenario,
   RELEASE,
   SCENARIO,
   type Started,
@@ -441,3 +442,36 @@ test.each(["scenario first", "main first"])(
     expect(await mark(s)).toEqual([]);
   },
 );
+
+describe("texts nothing is recorded for yet, in a proposal", () => {
+  /** As in an adopted repository, or after a crash, before the sweep has run. */
+  const unrecorded = async (s: Started) => {
+    await s.db.delete(documentApprovals);
+    await s.db.delete(documentFactRows);
+    s.app.documentApprovals.records.changed();
+  };
+
+  test("the list says what the page says: only what the proposal changes is nobody's yet", async () => {
+    const s = await start();
+    const { ref } = await propose(s, { [TEXT]: "Neu.\n" });
+    await unrecorded(s);
+    expect(await agree(s, ref)).toEqual({ [DOCUMENT]: "proposed", [GUIDE]: "taken-over" });
+  });
+
+  test("also for a text its target has by now", async () => {
+    const s = await start();
+    const { ref } = await propose(s, { [TEXT]: "Neu.\n" });
+    await commit(s, "main", { [TEXT]: "Neu.\n" });
+    await unrecorded(s);
+    expect(await agree(s, ref)).toEqual({ [DOCUMENT]: "taken-over", [GUIDE]: "taken-over" });
+  });
+
+  test("and for one made from a scenario", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, { [TEXT]: "Im Szenario.\n" });
+    const { ref } = await proposeScenario(s);
+    await unrecorded(s);
+    expect(await agree(s, ref)).toEqual({ [DOCUMENT]: "taken-over", [GUIDE]: "taken-over" });
+  });
+});

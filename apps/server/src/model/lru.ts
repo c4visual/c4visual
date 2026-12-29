@@ -46,6 +46,26 @@ export class LruCache<K, V> {
 }
 
 /**
+ * What `cache` has for `key`, else what `read` answers, kept while it is being read already, so that everybody who asks meanwhile gets the same.
+ * One that fails is not kept: the next one who asks tries again.
+ */
+export function remembered<K, T>(
+  cache: LruCache<K, Promise<T>>,
+  key: K,
+  read: () => Promise<T>,
+): Promise<T> {
+  const kept = cache.get(key);
+  if (kept !== undefined) return kept;
+  const reading = read();
+  cache.set(key, reading);
+  reading.catch(() => {
+    // Somebody may have forgotten it and read it anew meanwhile.
+    if (cache.get(key) === reading) cache.delete(key);
+  });
+  return reading;
+}
+
+/**
  * A least-recently-used cache bounded by bytes: each entry is set with its size, and the oldest
  * entries go first until the total fits `maxBytes`. An entry larger than `maxBytes` is not kept.
  */

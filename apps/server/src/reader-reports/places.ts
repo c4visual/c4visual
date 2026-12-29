@@ -3,6 +3,7 @@ import type { CompanyModel, ElementKey, Process } from "@c4visual/model";
 import { WorkspaceError } from "@c4visual/workspace";
 import { isUnreadable } from "../documents/document-walk.ts";
 import type { RefHistory } from "../documents/history.ts";
+import { LruCache, remembered } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { elementAt } from "./owner.ts";
 
@@ -42,10 +43,13 @@ const MODELS = 3;
 
 export class Places {
   private readonly deps: PlaceDependencies;
-  private readonly standing = new Map<string, Promise<Standing>>();
-  private readonly read = new Map<string, Promise<Names>>();
-  private readonly models = new Map<string, Promise<CompanyModel>>();
-  private readonly nodes = new Map<string, Promise<ReadonlyMap<string, string | undefined>>>();
+  private readonly standing = new LruCache<string, Promise<Standing>>(KEPT);
+  private readonly today = new LruCache<string, Promise<PlaceToday>>(KEPT);
+  private readonly read = new LruCache<string, Promise<Names>>(KEPT);
+  private readonly models = new LruCache<string, Promise<CompanyModel>>(MODELS);
+  private readonly nodes = new LruCache<string, Promise<ReadonlyMap<string, string | undefined>>>(
+    KEPT,
+  );
 
   constructor(deps: PlaceDependencies) {
     this.deps = deps;
@@ -57,12 +61,13 @@ export class Places {
    */
   forget(): void {
     this.standing.clear();
+    this.today.clear();
   }
 
   /** Where it stands in the version `head`. Never fails for a commit that cannot be read any more: then the key itself counts. */
   standingAt(head: string, read: ReadPlace): Promise<Standing> {
     const id = `${head} ${read.commit} ${read.element} ${read.step ?? ""}`;
-    return keep(this.standing, id, () => this.find(head, read));
+    return remembered(this.standing, id, () => this.find(head, read));
   }
 
   /**
@@ -70,10 +75,8 @@ export class Places {
    * of what waits asks for every open report of every version, each minute.
    */
   at(head: string, read: ReadPlace): Promise<PlaceToday> {
-    const id = `names ${head} ${read.commit} ${read.element} ${read.step ?? ""}`;
-    return keep(this.standing as Map<string, Promise<PlaceToday>>, id, () =>
-      this.placeAt(head, read),
-    );
+    const id = `${head} ${read.commit} ${read.element} ${read.step ?? ""}`;
+    return remembered(this.today, id, () => this.placeAt(head, read));
   }
 
   private async placeAt(head: string, read: ReadPlace): Promise<PlaceToday> {
@@ -88,7 +91,7 @@ export class Places {
       return { ...standing, name: element.name, stepName: step?.name ?? null };
     }
     const id = `${read.commit} ${read.element} ${read.step ?? ""}`;
-    const before = await keep(this.read, id, () => this.asRead(read));
+    const before = await remembered(this.read, id, () => this.asRead(read));
     return { ...standing, ...before, ...(element === undefined ? {} : { name: element.name }) };
   }
 
@@ -108,7 +111,7 @@ export class Places {
   private drawnNodes(commit: string, process: Process) {
     const { bpmnFile } = process;
     if (bpmnFile === undefined) return new Map<string, string | undefined>();
-    return keep(this.nodes, `${commit} ${bpmnFile}`, async () => {
+    return remembered(this.nodes, `${commit} ${bpmnFile}`, async () => {
       const xml = await this.deps.models.readFile(commit, bpmnFile);
       const nodes = xml === null ? null : await this.deps.models.diagramNodes(xml);
       return new Map((nodes ?? []).map(({ id, name }) => [id, name]));
@@ -173,16 +176,10 @@ export class Places {
    * The model of a version, which must not push out those of the open pages. The last few are held here, since the reports of one version
    * are looked up one after the other.
    */
-  private async modelAt(commit: string): Promise<CompanyModel> {
-    let reading = this.models.get(commit);
-    if (reading === undefined) {
-      reading = this.deps.models.compiledAside(commit).then(({ model }) => model);
-      this.models.set(commit, reading);
-      reading.catch(() => this.models.delete(commit));
-      const [oldest] = this.models.keys();
-      if (this.models.size > MODELS && oldest !== undefined) this.models.delete(oldest);
-    }
-    return reading;
+  private modelAt(commit: string): Promise<CompanyModel> {
+    return remembered(this.models, commit, async () => {
+      return (await this.deps.models.compiledAside(commit)).model;
+    });
   }
 
   /**
@@ -214,15 +211,3 @@ export class Places {
 
 type Names = Pick<PlaceToday, "name" | "stepName">;
 const named = (name: string, stepName: string | null = null): Names => ({ name, stepName });
-
-/** The kept answer of `id`, else a new one; a failure is not kept, and the oldest goes first. */
-function keep<T>(kept: Map<string, Promise<T>>, id: string, make: () => Promise<T>): Promise<T> {
-  const known = kept.get(id);
-  if (known !== undefined) return known;
-  const made = make();
-  kept.set(id, made);
-  made.catch(() => kept.delete(id));
-  const [oldest] = kept.keys();
-  if (kept.size > KEPT && oldest !== undefined) kept.delete(oldest);
-  return made;
-}
