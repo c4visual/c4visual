@@ -111,6 +111,7 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 
 **Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
+Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der neuen unter „Angaben ändern“ ein, bevor Sie den neuen Stand verwenden. **Die Version der Quelle bleibt, bis jemand sie ändert,** und steht auf jeder Seite, deren Datei keine eigene nennt. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.
 
 **Im PDF steht, dass Kopieren nicht erlaubt ist?** Dann wird es erst gelesen, wenn Sie für diese Datei bestätigen, dass eine Lizenz oder ein Vertrag es doch erlaubt.
 

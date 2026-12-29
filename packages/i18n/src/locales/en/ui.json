@@ -7173,6 +7173,7 @@
       "useText_other": "You confirm for {{number}} files by {{holder}}: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}. Your name, the day and the names of the files are stored with it. Have you looked for names, faces, customer data or confidential marks in them?",
       "version": "version {{version}}",
       "versionField": "Version",
+      "versionStays": "The source still says version {{version}}. If that is no longer right, change it afterwards under “Edit”.",
       "wait": {
         "busy": "Another file is being read right now, perhaps somebody else's. Yours comes next.",
         "no-container": "The knowledge container is not connected right now. It goes on as soon as it is back.",

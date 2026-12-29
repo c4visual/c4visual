@@ -718,6 +718,22 @@ export function FallingAway({ names }: { readonly names: readonly string[] }) {
   );
 }
 
+/** That a new edition leaves the version of the source as it is: it stands on every page whose file names none of its own. */
+export function VersionStays(props: {
+  readonly source: KnowledgeSource;
+  readonly files: readonly KnowledgeFile[];
+}) {
+  const { t } = useTranslation();
+  const { details } = props.source;
+  const isNew = props.files.some((file) => isUsable(file) && file.status !== "kept");
+  if (details == null || details.version === null || details.live === null || !isNew) return null;
+  return (
+    <DialogNote data-knowledge-version-stays="">
+      {t("knowledge.files.versionStays", { version: details.version })}
+    </DialogNote>
+  );
+}
+
 /** A file of a prepared state that comes into use with it: read, a file of pictures only, or one that stays as it is. */
 export const isUsable = ({ status }: Pick<KnowledgeFile, "status">): boolean =>
   status === "read" || status === "no-text" || status === "kept";

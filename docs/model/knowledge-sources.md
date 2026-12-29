@@ -113,6 +113,7 @@ Remove such places in the file itself before, with a program that really deletes
 
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
+Title, version and edition of the old file do not come along: enter those of the new one under „Change details“ before you use the new state. **The version of the source stays until somebody changes it,** and stands on every page whose file names none of its own. If it is no longer right, change it afterwards under „Edit“ („Bearbeiten“).
 
 **The PDF says that copying is not allowed?** Then it is read only after you confirm for this file that a licence or a contract allows it all the same.
 

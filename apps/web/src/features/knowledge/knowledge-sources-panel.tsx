@@ -36,6 +36,7 @@ import {
   isUsable,
   PreparedFiles,
   useFilesQuestion,
+  VersionStays,
 } from "./files";
 import {
   knowledgeFilesQuery,
@@ -631,6 +632,7 @@ function PreparedState(props: {
           onClose={props.onClose}
         >
           <FallingAway names={files?.fallingAway ?? []} />
+          <VersionStays source={source} files={files?.files ?? []} />
           <AnswersChange source={source} files={uploaded} />
         </Confirm>
       )}
