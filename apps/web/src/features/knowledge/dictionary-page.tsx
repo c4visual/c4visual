@@ -41,6 +41,7 @@ import {
 } from "./dictionary-data";
 import { type KnowledgeReading, useKnowledgeRights } from "./knowledge-data";
 import { useLifecycleText } from "./lifecycle";
+import { elementName } from "./search-data";
 
 const CARD = "min-w-0 rounded-xl border border-border bg-surface";
 const HEAD = "px-3 py-2 text-left font-semibold text-text-muted text-xs first:pl-[18px]";
@@ -174,6 +175,7 @@ function About(props: {
   const { source, model, uploadedAt } = props;
   const element = model && findElement(model, source.element);
   const lifecycleText = useLifecycleText(model);
+  const lifecycle = model && element && lifecycleText(element, elementName({ model }, element.key));
   return (
     <div className={cn(CARD, "px-[18px] py-3.5 text-[13px]")} data-dictionary-about="">
       <p className="m-0 font-semibold">
@@ -183,10 +185,8 @@ function About(props: {
       </p>
       <p className="m-0 mt-1 text-text-2">{props.children}</p>
       <p className="m-0 mt-1 text-text-2">
-        {model !== undefined &&
-          (element === undefined
-            ? `${t("knowledge.notHere")}. `
-            : `${lifecycleText(element, element.name)}. `)}
+        {model !== undefined && element === undefined && `${t("knowledge.notHere")}. `}
+        {lifecycle !== undefined && `${lifecycle}. `}
         {t("knowledge.tables.incomplete")}
       </p>
     </div>

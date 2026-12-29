@@ -16,16 +16,18 @@ export function useLifecycleWord(
   };
 }
 
-/** „ERP · Lebenszyklus: Aktiv“ behind `name`. A module without a word of its own has that of its system; where neither says one, only the name stands there. */
+/** „ERP · Lebenszyklus: Aktiv“ behind `name`. A module without a word of its own has that of its system; `undefined` where neither says one. */
 export function useLifecycleText(model: CompanyModel | undefined) {
   const { t } = useTranslation();
   const word = useLifecycleWord(model);
-  return (element: ModelElement, name: string): string => {
+  return (element: ModelElement, name: string): string | undefined => {
     const system =
       model !== undefined && element.kind === "module"
         ? findElement(model, systemOf(model, element.key))
         : undefined;
     const lifecycle = word(element) ?? word(system);
-    return lifecycle === undefined ? name : t("knowledge.section.lifecycle", { name, lifecycle });
+    return lifecycle === undefined
+      ? undefined
+      : t("knowledge.section.lifecycle", { name, lifecycle });
   };
 }

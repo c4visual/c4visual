@@ -30,7 +30,9 @@ function useElementWords(compiled: Compiled) {
   const text = useLifecycleText(compiled.model);
   return (key: ElementKey) => {
     const element = findElement(compiled.model, key);
-    return element === undefined ? undefined : text(element, elementName(compiled, key));
+    if (element === undefined) return undefined;
+    const name = elementName(compiled, key);
+    return text(element, name) ?? name;
   };
 }
 

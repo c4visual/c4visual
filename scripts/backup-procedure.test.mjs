@@ -122,10 +122,12 @@ describe("a restore", () => {
 
   test("says what is missing, and takes a path that ends with a slash", () => {
     const { pair, run } = restored();
-    expect(run("", `${pair}/`).status).toBe(0);
+    expect(run("", `${pair}//`).status).toBe(0);
     const missing = run("", "2026-01-01.nothing");
     expect([missing.status, missing.calls]).toEqual([1, ""]);
-    expect(missing.stderr).toMatch(/No complete backup in .*2026-01-01\.nothing/);
+    expect(missing.stderr).toMatch(
+      /No complete backup.*2026-01-01\.nothing\/c4visual-repo-2026-01-01\.bundle/,
+    );
   });
 
   test("starts the target app when all went well, and touches nothing with a damaged dump", () => {

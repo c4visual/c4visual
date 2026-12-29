@@ -118,13 +118,13 @@ Wiederherstellen auf einem neuen Host oder um die aktuellen Daten zu ersetzen:
 (
 set -eu
 PAIR=${PAIR:-/var/backups/c4visual/2026-11-08.ABC123}
-PAIR=${PAIR%/}
+while [ "$PAIR" != "${PAIR%/}" ]; do PAIR=${PAIR%/}; done
 NAME=${PAIR##*/}
 DAY=${NAME%.*}
 BUNDLE="$PAIR/c4visual-repo-$DAY.bundle"
 DUMP="$PAIR/c4visual-db-$DAY.dump"
 if ! test -s "$BUNDLE" || ! test -s "$DUMP"; then
-  printf 'No complete backup in %s\n' "$PAIR" >&2
+  printf 'No complete backup. Missing or empty: %s or %s\n' "$BUNDLE" "$DUMP" >&2
   exit 1
 fi
 (cd "$PAIR" && sha256sum --check SHA256SUMS)
