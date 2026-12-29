@@ -450,6 +450,25 @@ test("an AI value stream review names its value stream and commit, never its tex
   expect(auditWhat(entry(made))).toEqual({ key: "unknown" });
 });
 
+test("a draft proposal from an idea names the value stream and the commit, never the idea (#690)", () => {
+  const drafted = {
+    type: "value-stream-idea-draft",
+    origin: null,
+    ref: null,
+    old: null,
+    new: null,
+  } as const;
+  const about = {
+    valueStream: "valueStream:o2c",
+    commit: "0123456789abcdef0123456789abcdef01234567",
+  };
+  expect(auditWhat(entry({ ...drafted, valueStreamIdeaDraft: about }))).toEqual({
+    key: "valueStreamIdeaDrafted",
+    ...about,
+  });
+  expect(auditWhat(entry(drafted))).toEqual({ key: "unknown" });
+});
+
 test("a value stream's report schedule names the stream and the weekday, or that it went off (#398)", () => {
   const made = {
     type: "value-stream-report-schedule",

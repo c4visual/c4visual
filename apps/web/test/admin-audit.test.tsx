@@ -282,6 +282,38 @@ describe("audit log page", () => {
   test.each([
     [
       "de",
+      "hat aus einer Idee der KI-Bewertung des Wertstroms o2c einen Vorschlagsentwurf mit KI angefordert (Stand 0123456)",
+    ],
+    [
+      "en",
+      "asked the AI for a draft proposal from an idea of the review of the value stream o2c (commit 0123456)",
+    ],
+  ] as const)(
+    "a draft proposal's audit sentence in %s names the stream and commit (#690)",
+    async (locale, sentence) => {
+      await openPage({
+        locale,
+        server: auditServer([
+          entry(1, {
+            type: "value-stream-idea-draft",
+            origin: null,
+            ref: null,
+            old: null,
+            new: null,
+            valueStreamIdeaDraft: {
+              valueStream: "valueStream:o2c",
+              commit: "0123456789abcdef0123456789abcdef01234567",
+            },
+          }),
+        ]),
+      });
+      await screen.findByRole("table");
+      expect(screen.getByText(sentence)).toBeTruthy();
+    },
+  );
+  test.each([
+    [
+      "de",
       [
         "hat die KI-Bewertung des Wertstroms o2c wöchentlich am Montag geplant",
         "hat die geplante KI-Bewertung des Wertstroms o2c ausgeschaltet",

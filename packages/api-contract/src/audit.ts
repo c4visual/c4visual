@@ -55,7 +55,9 @@ import { TokenScope } from "./scopes";
  * (`reader-report-delete`, ADR-0052: id, place and state, never the text; that somebody reports is never recorded)
  * and changes of the help shown to them (`reader-report-help`) and drafts of documents the AI was asked for (`document-draft`, #577:
  * the document or the place by key, the ref and its head; never a file's name, the note or a text) and changes of knowledge
- * sources (`knowledge-source`, ADR-0053: the action, the source's id and name and its system; never a page). One event per action except collapsed failed sign-ins.
+ * sources (`knowledge-source`, ADR-0053: the action, the source's id and name and its system; never a page) and draft proposals
+ * the AI was asked for from an idea of a value stream review (`value-stream-idea-draft`, #690: the value stream and the commit
+ * whose facts were sent; never the idea or the draft). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -95,6 +97,7 @@ export const AUDIT_EVENT_TYPES = [
   "document-draft",
   "knowledge-source",
   "area-switch",
+  "value-stream-idea-draft",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -348,6 +351,14 @@ export const AuditValueStreamReport = z.object({
 export type AuditValueStreamReport = z.infer<typeof AuditValueStreamReport>;
 
 /**
+ * What a `value-stream-idea-draft` event was about (#690): the value stream whose review held the idea, and the commit of
+ * `main` whose facts were sent. Never the idea or the draft; a stored draft returned again records nothing.
+ */
+export const AuditValueStreamIdeaDraft = z.object({ valueStream: z.string(), commit: z.string() });
+
+export type AuditValueStreamIdeaDraft = z.infer<typeof AuditValueStreamIdeaDraft>;
+
+/**
  * A `value-stream-report-schedule` event (#398): an admin set `valueStream`'s weekly report to
  * `weekday` (1 Monday … 7 Sunday), or turned it off (`null`). Nothing else.
  */
@@ -536,7 +547,8 @@ export type AuditReaderReport = z.infer<typeof AuditReaderReport>;
  * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
  * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`, `picture` events
  * `picture`, `document-confirmation` events `ref`, `new` (the head) and `documentConfirmation`,
- * `reader-report-delete` events `readerReport`, `area-switch` events `areaSwitch`.
+ * `reader-report-delete` events `readerReport`, `area-switch` events `areaSwitch`,
+ * `value-stream-idea-draft` events `valueStreamIdeaDraft`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -576,6 +588,8 @@ export const AuditEntry = z.object({
   account: AuditLocalAccount.nullable().optional(),
   /** Set on a `colour-profile` event only (ADR-0039); left out on every other event. */
   colourProfile: AuditColourProfile.nullable().optional(),
+  /** Set on a `value-stream-idea-draft` event only (#690); left out on every other event. */
+  valueStreamIdeaDraft: AuditValueStreamIdeaDraft.nullable().optional(),
   /** Set on an `area-switch` event only (ADR-0055); left out on every other event. */
   areaSwitch: AuditAreaSwitch.nullable().optional(),
   /** Set on an `interview-briefing-change` event only; left out on every other event. */

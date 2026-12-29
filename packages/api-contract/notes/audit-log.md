@@ -25,7 +25,10 @@ IP addresses.
   never the report's text; a stored report returned again records nothing; actor `null` for a
   scheduled one), and `value-stream-report-schedule` (an admin set or turned off a value stream's
   weekly report, #398; kind `ai-settings`, the entry's optional `valueStreamReportSchedule`
-  (`AuditValueStreamReportSchedule { valueStream, weekday }`, `weekday` `null` when off)). **Kinds**
+  (`AuditValueStreamReportSchedule { valueStream, weekday }`, `weekday` `null` when off)), and
+  `value-stream-idea-draft` (an Expert asked the AI for a draft proposal from an idea of a review, #690; kind `ai-settings`, the
+  entry's optional `valueStreamIdeaDraft` (`AuditValueStreamIdeaDraft { valueStream, commit }`), never the idea or the draft).
+  **Kinds**
   `AUDIT_KINDS` (the page's "Art" filter): `model` (ref updates outside `proposal/*`),
   `proposals` (ref updates of `proposal/*`, a merge naming its proposal, `proposal-redact`,
   `comment-delete` and `proposal-edit` events), `role-mappings`, `api-tokens`, `role-assignments`, `sessions` (`sessions-end`, `login`, `login-failed`).

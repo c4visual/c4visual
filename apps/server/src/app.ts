@@ -1193,6 +1193,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     defaultModel: ai.defaultModel,
     providerStatus: aiProviderStatus,
     signal: reportsClosing.signal,
+    recordAudit,
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });

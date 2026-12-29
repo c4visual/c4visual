@@ -113,6 +113,7 @@ test("the package exports exactly the documented runtime API", () => {
     "AuditTransport",
     "AuditUser",
     "AuditUsersResponse",
+    "AuditValueStreamIdeaDraft",
     "AuditValueStreamReport",
     "AuditValueStreamReportSchedule",
     "AuthMethods",

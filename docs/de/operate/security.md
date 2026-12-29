@@ -587,7 +587,8 @@ KI-Einstellungen und des Projektbriefings der Interviews (Aktion und Version, ni
 „Verbindung prüfen“ beim KI-Anbieter mit seiner Antwort, jede Wertstrom-Bewertung, die die KI
 erstellt hat (der Bericht, sein Wertstrom und Stand, nie sein Text; eine geplante ohne Person),
 jeder Entwurf eines Dokuments oder von Testfällen, den jemand von der KI angefordert hat (das Dokument oder der Prozess mit Schritt
-und der Stand, nie der Name einer Datei, der Hinweis oder ein Text), jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag), Schwärzungen, jedes „Jetzt spiegeln“ des
+und der Stand, nie der Name einer Datei, der Hinweis oder ein Text), jeder Vorschlagsentwurf, den jemand aus einer Idee einer Bewertung von der KI angefordert hat (der Wertstrom
+und der Stand, nie die Idee oder der Entwurf), jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag), Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
 Name, nie seine Farben), jeder aus- oder eingeschaltete Bereich, jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
