@@ -110,7 +110,6 @@ async function open(
     readonly sources?: readonly KnowledgeSource[];
     readonly answers?: (request: KnowledgeSearchRequest) => KnowledgeSearchResponse;
     readonly documents?: unknown;
-    readonly areasOff?: string[];
     /** Answers with an error as long as it says so. */
     readonly fails?: (url: string) => boolean;
   } = {},
@@ -122,10 +121,7 @@ async function open(
   const urls: string[] = [];
   const app = await renderApp({
     url: `/r/${encodeURIComponent(ref)}${options.path ?? "/e/element%3Aerp"}`,
-    session: session({
-      role: "viewer",
-      ...(options.areasOff && { areasOff: options.areasOff }),
-    }),
+    session: session({ role: "viewer" }),
     refs: [...REFS, refInfo("snapshot/alt", "snapshot"), refInfo("demo/main", "demo")],
     preferences: { audience: options.mode ?? "keyuser" },
     workspace: { result, files: FILES, commit: "2".repeat(40) },
@@ -148,8 +144,7 @@ async function open(
     },
   });
   await queriesSettled(app.queryClient);
-  const hasSources = !ref.startsWith("demo/") && options.areasOff === undefined;
-  if (options.path !== "/instructions" && options.fails === undefined && hasSources)
+  if (options.path !== "/instructions" && options.fails === undefined && !ref.startsWith("demo/"))
     await screen.findByRole("region", { name: "Wissensquellen" });
   const type = async (text: string, name: RegExp | string = "In allem Wissen zu ERP suchen") => {
     await app.user.click(screen.getByRole("searchbox", { name }));
@@ -633,25 +628,6 @@ test("an answer by words is not asked for again by itself", async () => {
   } finally {
     vi.useRealTimers();
   }
-});
-
-test("with „Wissen zu Systemen“ off the search of a system goes over the company's own documents alone", async () => {
-  const { asked, type } = await open({ areasOff: ["knowledge"] });
-  await type("freigabe");
-  await waitFor(() => expect(asked.length).toBeGreaterThan(0));
-  // The route that knows them is asked as before, for this layer only, and never for other systems.
-  for (const { layers } of asked) expect(layers).toEqual(["documents"]);
-  expect(section().querySelector("[data-knowledge-elsewhere]")).toBeNull();
-});
-
-test("„Anleitungen“ then asks nothing about systems, and wakes no model", async () => {
-  const list = await open({ path: "/instructions", areasOff: ["knowledge"] });
-  await list.type("freigabe", /./);
-  await waitFor(() =>
-    expect(list.urls.some((url) => url.endsWith("/documents/search"))).toBe(true),
-  );
-  expect([list.asked, list.wakes]).toEqual([[], []]);
-  expect(screen.queryByRole("region", { name: "Wissen zu Systemen" })).toBeNull();
 });
 
 test("a module without a lifecycle has that of its system, and a system without one says nothing of it", async () => {

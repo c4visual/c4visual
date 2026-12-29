@@ -36,7 +36,6 @@ import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { currentLocale } from "../../i18n";
 import { useContentLocale } from "../../i18n/use-locale";
-import { areaOfKind, useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { TableExportMenu } from "../export/export-menu";
@@ -634,12 +633,8 @@ export function ElementLink(props: {
   readonly element: ElementKey;
 }) {
   const content = useContentLocale();
-  const areas = useAreas(props.currentRef);
   const name = nameOf(props.model, props.element);
-  const element = props.model.elements[props.element];
-  // Without a page of its own (ADR-0055) it is a name.
-  if (element === undefined || !areas.isOn(areaOfKind(element.kind)))
-    return <span lang={content}>{name}</span>;
+  if (props.model.elements[props.element] === undefined) return <span lang={content}>{name}</span>;
   return (
     <Link
       to="/r/$ref/e/$key"

@@ -60,8 +60,6 @@ interface Props {
   /** Everything „Wissen“ shows. */
   readonly documents: readonly ModelDocument[];
   readonly sources: readonly KnowledgeSource[];
-  /** Whether what others wrote is shown at all (ADR-0055): the search then names other systems, too. */
-  readonly showsSources: boolean;
   /** The sources are not known yet: nobody can say that there is nothing. */
   readonly isLoading: boolean;
   /** They could not be loaded: tries again. */
@@ -306,10 +304,7 @@ function Results(
         )}
         {pages.length > 0 && <Group title={t("knowledge.title")}>{pages.map(drawPage)}</Group>}
       </div>
-      <Elsewhere
-        {...props}
-        enabled={!isPending && !isFailed && props.showsSources && hasKnowledgeSources(currentRef)}
-      />
+      <Elsewhere {...props} enabled={!isPending && !isFailed && hasKnowledgeSources(currentRef)} />
       <div className="h-3.5" />
     </div>
   );

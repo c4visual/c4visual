@@ -12,7 +12,6 @@ import type { CompanyModel, Diagnostic } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { areaOfKind, useAreas } from "../../lib/areas";
 import { useAudience } from "../../preferences/audience-provider";
 import { SeverityCountChips } from "../diagnostics/severity";
 import { ReportingOverviewSection } from "../kpis/reporting-overview";
@@ -37,16 +36,9 @@ export function CatalogOverviewPanel(props: {
   const { audience } = useAudience();
   const technical = audience === "expert";
   const { model, diagnostics, currentRef, onReveal } = props;
-  const areas = useAreas(currentRef);
   const overview = useMemo(
-    () =>
-      catalogOverview(
-        catalogTree(model, i18n.language, (kind) => areas.isOn(areaOfKind(kind))),
-        model,
-        diagnostics,
-        i18n.language,
-      ),
-    [model, diagnostics, i18n.language, areas],
+    () => catalogOverview(catalogTree(model, i18n.language), model, diagnostics, i18n.language),
+    [model, diagnostics, i18n.language],
   );
   // The space is a text node, so the row's accessible name keeps it ("Einkauf 3 · 2 lokal einkauf");
   // a margin alone gives none in browsers. With the margin it keeps the 8px gap (a 13px Plex Sans

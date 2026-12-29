@@ -1,5 +1,4 @@
 import {
-  type Area,
   INTERVIEW_FOCUS_AREAS,
   INTERVIEW_FOCUS_NOTE_MAX,
   type InterviewFocus,
@@ -7,21 +6,12 @@ import {
 } from "@c4visual/api-contract";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { useAreas } from "../../lib/areas";
-import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { fieldClass } from "../edit/fields";
 import { Chip } from "../views/ui/panel";
 
 // The inviter's focus of an interview (ADR-0017, 2026-11-17): areas the interviewer asks about
 // first and deeper, and a short note. None: the general interview.
-
-/** The areas of the interview about something that can be switched off (ADR-0055). */
-const AREA_OF_FOCUS: Partial<Record<InterviewFocusArea, Area>> = {
-  capabilities: "capabilities",
-  "kpis-and-reports": "kpis",
-  "value-stream": "valueStreams",
-};
 
 /** The form's state of a focus. */
 export interface FocusDraft {
@@ -60,8 +50,6 @@ export function FocusFields(props: {
   readonly invalid: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  // An interview is about the main version.
-  const areas = useAreas(DEFAULT_REF);
   const id = useId();
   const number = new Intl.NumberFormat(i18n.resolvedLanguage);
   const length = focusNoteLength(props.value.note);
@@ -78,9 +66,7 @@ export function FocusFields(props: {
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend className="mb-1.5 p-0 font-semibold text-xs">{t("interview.focus.legend")}</legend>
         <div className="flex flex-wrap gap-2">
-          {INTERVIEW_FOCUS_AREAS.filter(
-            (area) => areas.isOn(AREA_OF_FOCUS[area]) || props.value.areas.includes(area),
-          ).map((area) => {
+          {INTERVIEW_FOCUS_AREAS.map((area) => {
             const active = props.value.areas.includes(area);
             return (
               <button

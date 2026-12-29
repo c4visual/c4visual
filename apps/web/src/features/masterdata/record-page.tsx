@@ -12,7 +12,6 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { ELEMENT_CARD, ElementRail, ElementRow } from "../element/element-rail";
@@ -99,7 +98,6 @@ function RecordDetails(props: {
   const t = usePlainT();
   const { locale } = useLocale();
   const { row, record, model, currentRef } = props;
-  const kpis = useAreas(currentRef).isOn("kpis");
   const label = (name: string) => t(`explore.transactions.column.${name}`);
   const kind = enumLabel(t, "elementKind", "transactionData");
   return (
@@ -136,15 +134,13 @@ function RecordDetails(props: {
             ))}
           </Fact>
         )}
-        {kpis && (
-          <Fact name="measures" label={label("measures")} t={t}>
-            {row.measures.length === 0 ? (
-              <span className="text-text-muted">{t("explore.transactions.record.noMeasures")}</span>
-            ) : (
-              <KpiLinks model={model} currentRef={currentRef} elements={row.measures} />
-            )}
-          </Fact>
-        )}
+        <Fact name="measures" label={label("measures")} t={t}>
+          {row.measures.length === 0 ? (
+            <span className="text-text-muted">{t("explore.transactions.record.noMeasures")}</span>
+          ) : (
+            <KpiLinks model={model} currentRef={currentRef} elements={row.measures} />
+          )}
+        </Fact>
         <Fact name="snapshot" label={label("snapshot")} t={t}>
           {row.snapshot === undefined ? (
             <span className="text-text-muted">{t("explore.transactions.record.events")}</span>

@@ -76,24 +76,16 @@ export interface LandscapeFindings {
   readonly hidden: number;
 }
 
-/**
- * The findings of the cards, in the diagnostics' order within each severity. Those about capabilities lead to their map, so they get no card while
- * that area is switched off (ADR-0055); "Alle Diagnosen" lists them.
- */
+/** The findings of the cards, in the diagnostics' order within each severity. */
 export function landscapeFindings(
   diagnostics: readonly Diagnostic[],
-  {
-    limit = MAX_FINDING_CARDS,
-    capabilities = true,
-  }: { limit?: number; capabilities?: boolean } = {},
+  limit = MAX_FINDING_CARDS,
 ): LandscapeFindings {
   const eligible = diagnostics
     .map((diagnostic, index) => ({ diagnostic, index }))
     .filter(
       ({ diagnostic }) =>
-        !NO_CARD.has(diagnostic.code) &&
-        !NO_CARD_AREAS.has(diagnostic.code.split("-")[1] ?? "") &&
-        (capabilities || !diagnostic.code.startsWith("C4V-CAP-")),
+        !NO_CARD.has(diagnostic.code) && !NO_CARD_AREAS.has(diagnostic.code.split("-")[1] ?? ""),
     )
     .sort(
       (a, b) =>

@@ -11,7 +11,6 @@ import type { CompanyModel, ModelElement } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { areaOfKind, useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { Label } from "../views/ui/panel";
 import {
@@ -61,11 +60,7 @@ export function CatalogTreePanel(props: {
 }) {
   const { t, i18n } = useTranslation();
   const { model, currentKey } = props;
-  const areas = useAreas(props.currentRef);
-  const tree = useMemo(
-    () => catalogTree(model, i18n.language, (kind) => areas.isOn(areaOfKind(kind))),
-    [model, i18n.language, areas],
-  );
+  const tree = useMemo(() => catalogTree(model, i18n.language), [model, i18n.language]);
   const entry = currentKey === undefined ? undefined : catalogEntryOf(tree, model, currentKey);
   // The design opens the current element's entry; without one, "Systeme".
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([entry ?? "systems"]));

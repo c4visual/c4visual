@@ -4,11 +4,10 @@
  * submits and maps the refusals (`features/edit/use-edit.ts`) and hands each form the error text
  * of its refused fields. A new form is one more entry of `EDIT_FORMS` (edit-forms.ts).
  */
-import type { Area, EditPreview } from "@c4visual/api-contract";
+import type { EditPreview } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
 import type { CompanyModel, DataKey, Diagnostic, EditOperation, OrgKey } from "@c4visual/model";
 import type { ComponentType } from "react";
-import type { Areas } from "../../lib/areas";
 
 export interface EditFormProps {
   readonly model: CompanyModel;
@@ -43,8 +42,6 @@ export interface EditFormProps {
    * unserer Daten“, a „Felder“ section of an object or record page).
    */
   readonly dataField?: DataFieldStart;
-  /** The areas the panel shows (ADR-0055): the form offers no element of one that is off. */
-  readonly areas?: Areas;
 }
 
 /** The start of „Feld vorschlagen / beschreiben“: the data and whether to describe a field. */
@@ -68,8 +65,6 @@ export interface EditFormDefinition {
   readonly id: string;
   /** The segment's label ("Beschreibung korrigieren"). */
   readonly label: ResourceKey<"ui">;
-  /** The area it changes something of; the form goes when an admin switched that off (ADR-0055). */
-  readonly area?: Area;
   readonly Form: ComponentType<EditFormProps>;
   /**
    * The fields of `operation` the form shows, so the panel knows which refusals go under a field

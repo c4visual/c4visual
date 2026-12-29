@@ -8,7 +8,6 @@ import type { ElementKey } from "@c4visual/model";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../../i18n/use-locale";
-import { areaOfKind } from "../../../lib/areas";
 import { findElement } from "../../views/names";
 import { enumLabel, usePlainT } from "../../views/text";
 import type { EditFormDefinition, EditFormProps } from "../edit-form";
@@ -20,16 +19,10 @@ export function DescriptionForm(props: EditFormProps) {
   const plain = usePlainT();
   const { locale } = useLocale();
   const id = useId();
-  const { model, department, onOperations, areas } = props;
+  const { model, department, onOperations } = props;
   const groups = useMemo(
-    () =>
-      describableElements(
-        model,
-        department,
-        locale,
-        (kind) => areas?.isOn(areaOfKind(kind)) ?? true,
-      ),
-    [model, department, locale, areas],
+    () => describableElements(model, department, locale),
+    [model, department, locale],
   );
   // The department itself first; a department declared in the catalog starts at its first role.
   const [element, setElement] = useState<ElementKey | undefined>(groups[0]?.elements[0]?.key);

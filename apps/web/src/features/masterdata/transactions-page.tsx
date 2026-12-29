@@ -13,7 +13,6 @@ import { type ReactNode, useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale } from "../../i18n/use-locale";
-import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import {
@@ -58,7 +57,6 @@ export function TransactionsPage(props: { readonly currentRef: string }) {
   const model = compiled.data?.model;
   const rows = useTransactionRows(model);
 
-  const kpis = useAreas(currentRef).isOn("kpis");
   let body: ReactNode = null;
   if (rows !== undefined && model !== undefined) {
     body =
@@ -81,9 +79,7 @@ export function TransactionsPage(props: { readonly currentRef: string }) {
       <PageHeader
         eyebrow={t("nav.masterData")}
         title={t("explore.transactions.title")}
-        subtitle={t(
-          kpis ? "explore.transactions.subtitle" : "explore.transactions.subtitleWithoutKpis",
-        )}
+        subtitle={t("explore.transactions.subtitle")}
       />
       <div className="flex flex-col gap-4">
         <MasterDataTabs currentRef={currentRef} active="transactions" />
@@ -132,7 +128,6 @@ function TransactionTable(props: {
   readonly t: Translate;
 }) {
   const { rows, model, currentRef, technical, t } = props;
-  const kpis = useAreas(currentRef).isOn("kpis");
   const content = useContentLocale();
   const column = (name: string, padding: string) => (
     <th scope="col" className={cn(HEAD, padding)}>
@@ -160,7 +155,7 @@ function TransactionTable(props: {
             {column("grain", MIDDLE)}
             {column("header", MIDDLE)}
             {column("fields", MIDDLE)}
-            {kpis && column("measures", MIDDLE)}
+            {column("measures", MIDDLE)}
             {column("snapshot", technical ? MIDDLE : LAST)}
             {technical && technicalColumn("path", MIDDLE)}
             {technical && technicalColumn("source", LAST)}
@@ -199,11 +194,9 @@ function TransactionTable(props: {
               <td className={cn(CELL, MIDDLE, "tabular-nums")}>
                 {row.fields === 0 ? "" : row.fields}
               </td>
-              {kpis && (
-                <td className={cn(CELL, MIDDLE)}>
-                  <KpiLinks model={model} currentRef={currentRef} elements={row.measures} />
-                </td>
-              )}
+              <td className={cn(CELL, MIDDLE)}>
+                <KpiLinks model={model} currentRef={currentRef} elements={row.measures} />
+              </td>
               <td className={cn(CELL, technical ? MIDDLE : LAST)}>
                 {row.snapshot === undefined ? "" : enumLabel(t, "snapshotKind", row.snapshot)}
               </td>

@@ -32,14 +32,14 @@ export function UploadCommandGroup(props: { readonly run: (action: () => void) =
           value="action:import"
           keywords={[
             t("import.palette.label"),
-            spreadsheet.local ? t("import.local.palette") : t(spreadsheet.hint),
+            spreadsheet.local ? t("import.local.palette") : t("import.palette.hint"),
           ]}
           onSelect={props.run(spreadsheet.open)}
         >
           <FileSpreadsheetIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
           <b>{t("import.palette.label")}</b>
           <CommandItemHint>
-            {spreadsheet.local ? t("import.local.palette") : t(spreadsheet.hint)}
+            {spreadsheet.local ? t("import.local.palette") : t("import.palette.hint")}
           </CommandItemHint>
         </CommandItem>
       )}

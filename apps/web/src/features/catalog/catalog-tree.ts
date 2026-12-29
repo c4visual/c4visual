@@ -56,23 +56,14 @@ const PARTS: ReadonlySet<ElementKind> = new Set<ElementKind>([
   "field",
 ]);
 
-/**
- * The tree of `model`; elements sorted by name in `locale`, then by key. `isShown`: the kinds it lists and counts, all but those of an area that is switched
- * off (ADR-0055); a group without any is left out.
- */
-export function catalogTree(
-  model: CompanyModel,
-  locale: string,
-  isShown: (kind: ElementKind) => boolean = () => true,
-): CatalogTree {
+/** The tree of `model`; elements sorted by name in `locale`, then by key. */
+export function catalogTree(model: CompanyModel, locale: string): CatalogTree {
   const collator = new Intl.Collator(locale);
   const byName = (a: ModelElement, b: ModelElement) =>
     collator.compare(a.name, b.name) || compareElementKeys(a.key, b.key);
-  const elements = Object.values(model.elements as Readonly<Record<string, ModelElement>>).filter(
-    ({ kind }) => isShown(kind),
-  );
+  const elements = Object.values(model.elements as Readonly<Record<string, ModelElement>>);
   const catalog = elements.filter((element) => element.provenance.department === undefined);
-  const groups = CATALOG_GROUPS.filter(({ kinds }) => kinds.some(isShown)).map(({ id, kinds }) => ({
+  const groups = CATALOG_GROUPS.map(({ id, kinds }) => ({
     id,
     elements: catalog
       .filter((element) => (kinds as readonly ElementKind[]).includes(element.kind))

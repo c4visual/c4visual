@@ -27,7 +27,6 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useId, useMemo } from "react";
 import { useLocale } from "../../i18n/use-locale";
-import { useAreas } from "../../lib/areas";
 import { DEPENDENTS_ID } from "../element/system-dependents";
 import { DataModelLink } from "../masterdata/data-model-links";
 import { formatIsoDate } from "../portfolio/portfolio";
@@ -93,15 +92,7 @@ export function ReportingOverviewSection(props: {
   const { model, currentRef } = props;
   const overview = useMemo(() => reportingOverview(model), [model]);
   const contractEnd = useMemo(() => contractEndReports(model), [model]);
-  const isShown = useAreas(currentRef).isOn("kpis");
   if (overview === undefined) return null;
-  // The way to the data model stands here, and is no part of the KPIs (ADR-0055).
-  const dataModel = (
-    <p className="m-0 px-1.5 pt-1.5">
-      <DataModelLink currentRef={currentRef} />
-    </p>
-  );
-  if (!isShown) return dataModel;
   const share = linkedShare(overview, locale);
   const sourced = sourcedShare(overview, locale);
   const params = { ref: currentRef };
@@ -172,7 +163,9 @@ export function ReportingOverviewSection(props: {
         )}
       </div>
       {/* The data model diagram's overview, in every mode. */}
-      {dataModel}
+      <p className="m-0 px-1.5 pt-1.5">
+        <DataModelLink currentRef={currentRef} />
+      </p>
     </section>
   );
 }

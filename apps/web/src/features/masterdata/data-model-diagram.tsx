@@ -17,7 +17,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
-import { useAreas } from "../../lib/areas";
 import { useAudience } from "../../preferences/audience-provider";
 import { useColourProfile } from "../../preferences/colour-profile";
 import { ElementPanel } from "../element/element-panel";
@@ -60,7 +59,6 @@ export function DataModelDiagram(props: {
   const colorBy = dataModelColoring(search);
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
-  const kpis = useAreas(currentRef).isOn("kpis");
   const record = focus === undefined || model === undefined ? undefined : model.elements[focus];
 
   const request = useMemo(
@@ -68,12 +66,11 @@ export function DataModelDiagram(props: {
       type: "dataModel",
       ...(focus === undefined ? {} : { focus }),
       ...(colorBy === undefined ? {} : { colorBy }),
-      ...(kpis ? {} : { measures: false }),
       audience: viewAudience(audience),
       filters: {},
       ref: currentRef,
     }),
-    [focus, colorBy, kpis, audience, currentRef],
+    [focus, colorBy, audience, currentRef],
   );
   const view = useViewGraph(compiled.data, request);
   const graph = view.error === null ? view.data : undefined;
@@ -131,9 +128,7 @@ export function DataModelDiagram(props: {
           subtitle={t(
             focus === undefined
               ? "explore.dataModel.diagramSubtitle"
-              : kpis
-                ? "explore.dataModel.starSubtitle"
-                : "explore.dataModel.starSubtitleWithoutKpis",
+              : "explore.dataModel.starSubtitle",
           )}
           actions={
             <>
@@ -186,7 +181,7 @@ export function DataModelDiagram(props: {
                   onSelect={onSelect}
                   onOpen={onOpen}
                   openable={openable}
-                  hint={t(kpis ? "explore.dataModel.hint" : "explore.dataModel.hintWithoutKpis")}
+                  hint={t("explore.dataModel.hint")}
                   presentation={{ title, ...(trail === undefined ? {} : { trail }) }}
                   toolbar={
                     <>

@@ -27,7 +27,6 @@ import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { areaOfKind, useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { SystemTables } from "../catalog/system-tables";
@@ -46,7 +45,6 @@ import { Chip, Label, SIDE_SHEET } from "../views/ui/panel";
 import { ElementViewLinks } from "./element-links";
 import { ELEMENT_CARD, ElementRail, ElementRow, FindingList } from "./element-rail";
 import { ExternalUrl } from "./external-url";
-import { shownFacts } from "./shown-facts";
 
 /** The facts of one element as a definition list (the approved page/panel label width). */
 function FactList(props: {
@@ -135,7 +133,6 @@ function Value(props: {
   readonly t: Translate;
 }): ReactNode {
   const { value } = props;
-  const areas = useAreas(props.currentRef);
   // Texts and names are the workspace's, in its language; value words are the UI's.
   const content = useContentLocale();
   if (value.kind === "text") {
@@ -150,10 +147,7 @@ function Value(props: {
     props.short === true ? nameOf(props.model, value.key) : qualifiedName(props.model, value.key);
   // An unresolved reference (C4V-REF-001/002) stays a key the model lacks: text, not a link to
   // a page that does not exist.
-  // One of an area that is switched off has no page to go to either.
-  const element = findElement(props.model, value.key);
-  if (element === undefined || !areas.isOn(areaOfKind(element.kind)))
-    return <span lang={content}>{name}</span>;
+  if (findElement(props.model, value.key) === undefined) return <span lang={content}>{name}</span>;
   return (
     <Link
       to="/r/$ref/e/$key"
@@ -349,11 +343,9 @@ export function ElementPanel(props: {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const technical = audience === "expert";
-  const areas = useAreas(props.currentRef);
-  const all = elementFacts(props.model, props.diagnostics, props.elementKey, props.stepSequences);
+  const facts = elementFacts(props.model, props.diagnostics, props.elementKey, props.stepSequences);
   const { locale } = useLocale();
-  if (all === undefined) return null;
-  const facts = shownFacts(all, props.model, areas);
+  if (facts === undefined) return null;
   const sheet = props.sheet === true;
   return (
     <aside
@@ -440,10 +432,9 @@ export function ElementDetails(props: {
   readonly diagnostics: readonly Diagnostic[];
   readonly currentRef: string;
 }) {
-  const areas = useAreas(props.currentRef);
   const facts = elementFacts(props.model, props.diagnostics, props.elementKey, props.stepSequences);
   if (facts === undefined) return null;
-  return <ElementBody {...props} facts={shownFacts(facts, props.model, areas)} />;
+  return <ElementBody {...props} facts={facts} />;
 }
 
 function ElementBody(props: {

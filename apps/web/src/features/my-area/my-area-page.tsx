@@ -53,7 +53,6 @@ import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
-import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
@@ -207,7 +206,6 @@ function MyArea(props: {
   const session = useSession().data;
   const role = session?.role;
   const { area, compiled, currentRef } = props;
-  const areas = useAreas(currentRef);
   const model = compiled.model;
   // "Meine Vorschläge": the own proposals of those who may propose (`createProposal`), in Key-User
   // and Expert mode only.
@@ -540,14 +538,12 @@ function MyArea(props: {
                   sent={sentIn(MAINTENANCE_FORM_ID)}
                   onPropose={proposeField}
                 />
-                {areas.isOn("kpis") && (
-                  <KpisPanel
-                    area={area}
-                    model={model}
-                    currentRef={currentRef}
-                    onPropose={proposeKpi}
-                  />
-                )}
+                <KpisPanel
+                  area={area}
+                  model={model}
+                  currentRef={currentRef}
+                  onPropose={proposeKpi}
+                />
               </div>
             </div>
           </div>

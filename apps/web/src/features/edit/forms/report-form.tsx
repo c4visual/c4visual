@@ -231,7 +231,6 @@ export function ReportForm(props: EditFormProps) {
 export const REPORT_FORM: EditFormDefinition = {
   id: "report",
   label: "edit.forms.report.label",
-  area: "kpis",
   Form: ReportForm,
   fields: () => ["name", "id", "system", "measures", "recipients", "schedule"],
 };

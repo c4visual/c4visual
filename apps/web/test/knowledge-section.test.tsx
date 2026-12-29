@@ -2,7 +2,7 @@
 import type { KnowledgeSource } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test, vi } from "vitest";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
@@ -82,14 +82,13 @@ async function open(
     readonly mode?: "management" | "keyuser" | "expert";
     readonly ref?: string;
     readonly search?: string;
-    readonly areasOff?: string[];
   } = {},
 ) {
   const { ref = "main", role = "viewer", sources = [] } = options;
   const asked: string[] = [];
   const app = await renderApp({
     url: `/r/${encodeURIComponent(ref)}/e/${encodeURIComponent(element)}${options.search ?? ""}`,
-    session: session({ role, ...(options.areasOff && { areasOff: options.areasOff }) }),
+    session: session({ role }),
     refs: [...REFS, refInfo("snapshot/alt", "snapshot")],
     ...(options.mode === undefined ? {} : { preferences: { audience: options.mode } }),
     workspace: { result, files: FILES, commit: "2".repeat(40) },
@@ -227,24 +226,3 @@ test.each([
     expect(screen.getByRole("button", { name: "Wissensquelle anlegen" })).toBeDefined();
   },
 );
-
-test("with „Wissen zu Systemen“ off the company's own documents stay, and nobody is asked for a source", async () => {
-  const sources = [source(1, "Hersteller-Wiki", "element:erp")];
-  const { asked } = await open("element:erp", {
-    ...{ sources, role: "expert", mode: "expert", areasOff: ["knowledge"] },
-  });
-  expect(parts()).toEqual(["Dokumente über ERP"]);
-  // Its own search stays with it, and does not wait for a list that never comes.
-  const field = within(section() as HTMLElement).getByRole("searchbox");
-  expect(field).toBeDefined();
-  expect(asked).toEqual([]);
-  expect(screen.queryByRole("button", { name: "Wissensquelle anlegen" })).toBeNull();
-});
-
-test("a system without a document of the company has no section then, also for an Expert", async () => {
-  await open("element:leer", { role: "expert", mode: "expert" });
-  expect(parts()).toEqual(["Wissensquellen"]);
-  cleanup();
-  await open("element:leer", { role: "expert", mode: "expert", areasOff: ["knowledge"] });
-  expect(section()).toBeNull();
-});
