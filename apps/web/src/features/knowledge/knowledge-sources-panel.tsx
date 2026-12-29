@@ -28,7 +28,14 @@ import {
   DictionaryInUse,
   DictionaryUploadDialog,
 } from "./dictionary";
-import { ConfirmedFiles, FallingAway, FilesDialog, PreparedFiles, useFilesQuestion } from "./files";
+import {
+  AnswersChange,
+  ConfirmedFiles,
+  FallingAway,
+  FilesDialog,
+  PreparedFiles,
+  useFilesQuestion,
+} from "./files";
 import {
   knowledgeFilesQuery,
   knowledgeSourcesQuery,
@@ -368,7 +375,12 @@ function SourceCard(props: {
         <DictionaryUploadDialog source={source} onClose={() => setBringing(false)} />
       )}
       {bringing && details.kind === "files" && uploaded !== undefined && (
-        <FilesDialog source={source} limits={uploaded.limits} onClose={() => setBringing(false)} />
+        <FilesDialog
+          source={source}
+          limits={uploaded.limits}
+          inUse={uploaded.inUse}
+          onClose={() => setBringing(false)}
+        />
       )}
       {asking?.what === "delete" && (
         <Confirm
@@ -618,6 +630,7 @@ function PreparedState(props: {
           onClose={props.onClose}
         >
           <FallingAway names={files?.fallingAway ?? []} />
+          <AnswersChange source={source} files={uploaded} />
         </Confirm>
       )}
       {asking === "refuse" && (

@@ -20,6 +20,8 @@ export interface ZipEntry {
   readonly size: number;
   /** The CRC-32 of the uncompressed bytes the central directory declares. */
   readonly crc: number;
+  /** Whether it is a symbolic link, as Unix writes one. */
+  readonly isLink: boolean;
   /** Where the entry's data starts in the archive (after its local header). */
   readonly dataStart: number;
 }
@@ -155,6 +157,7 @@ export function readZipDirectory(data: Uint8Array, limit?: ZipFileLimit): ZipEnt
     const nameLength = bytes.u16(offset + 28);
     const extraLength = bytes.u16(offset + 30);
     const commentLength = bytes.u16(offset + 32);
+    const isLink = ((bytes.u32(offset + 38) >>> 16) & 0xf000) === 0xa000;
     let header = bytes.u32(offset + 42);
     const name = entryName(bytes.slice(offset + 46, nameLength), flags);
     if (limit !== undefined && !name.endsWith("/") && ++files > limit.maxFiles) {
@@ -184,7 +187,7 @@ export function readZipDirectory(data: Uint8Array, limit?: ZipFileLimit): ZipEnt
     }
     const dataStart = header + 30 + bytes.u16(header + 26) + bytes.u16(header + 28);
     bytes.slice(dataStart, compressedSize);
-    entries.push({ name, method, flags, compressedSize, size, crc, dataStart });
+    entries.push({ name, method, flags, compressedSize, size, crc, isLink, dataStart });
     ranges.push([header, dataStart + compressedSize]);
     offset = extra + extraLength + commentLength;
   }

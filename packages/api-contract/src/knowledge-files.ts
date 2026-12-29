@@ -7,6 +7,7 @@ import {
   KnowledgePageKey,
   line,
 } from "./knowledge";
+import { KNOWLEDGE_FILE_PROBLEMS } from "./knowledge-jobs";
 import { IsoDateTime } from "./primitives";
 
 // The files of one upload into a source (#661): a prepared state with a row for each. Every file is sent on its own and read whole or not at all.
@@ -14,10 +15,10 @@ import { IsoDateTime } from "./primitives";
 /** The most files of one upload; the setting of the install may be lower. */
 export const KNOWLEDGE_FILES_MAX = 1000;
 
-/** Its name is part of the reference of each of its pages. `#12` at the end would be the place of a page. */
+/** Its name is part of the reference of each of its pages. `#12` at the end would be the place of a page, and what follows a slash a page of a zip. */
 const fileName = line(KNOWLEDGE_BATCH_LIMITS.label).refine(
-  (name) => !/#\d+$/.test(name),
-  "Expected a name that does not end like the number of a page",
+  (name) => !/\/|#\d+$/.test(name),
+  "Expected the name of a file that does not end like the number of a page",
 );
 const title = line(KNOWLEDGE_BATCH_LIMITS.title);
 const version = line(KNOWLEDGE_BATCH_LIMITS.label);
@@ -35,6 +36,8 @@ export const KNOWLEDGE_FILE_STATUSES = [
   "waiting",
   "reading",
   "read",
+  /** Taken over from the state in use as it is there. */
+  "kept",
   /** Read to its end, and not one page has a text: a scan. Never shown as read. */
   "no-text",
   "failed",
@@ -42,15 +45,10 @@ export const KNOWLEDGE_FILE_STATUSES = [
 ] as const;
 
 /**
- * Why nothing of a file is there. `restricted`: the PDF opens without a password and says that its text must not be copied; it is read once a person
- * has confirmed the right to do so. `needed-again`: it did not arrive whole, or the server or the container was stopped. `limit-*`: as of a state.
+ * Why nothing of a file is there: what the reader found (`KNOWLEDGE_FILE_PROBLEMS`), or what happened on the way. `needed-again`: it did not arrive whole, or the server or the container was stopped. `limit-*`: as of a state.
  */
 export const KNOWLEDGE_FILE_REASONS = [
-  "type",
-  "damaged",
-  "encrypted",
-  "restricted",
-  "too-many-pages",
+  ...KNOWLEDGE_FILE_PROBLEMS,
   "too-large",
   "too-slow",
   "needed-again",
@@ -129,6 +127,10 @@ export const KnowledgeFilesResponse = z.object({
       counts: z.object({ added: count, changed: count, same: count, gone: count }).nullable(),
     })
     .nullable(),
+  /** The files of the state in use, which may stay without being sent again. */
+  inUse: z.array(
+    KnowledgeFile.pick({ name: true, title: true, version: true, edition: true, restricted: true }),
+  ),
   /** The last confirmation. */
   confirmed: KnowledgeConfirmation.nullable(),
   limits: z.object({ files: count, bytes: count }),
@@ -136,8 +138,10 @@ export const KnowledgeFilesResponse = z.object({
 
 export type KnowledgeFilesResponse = z.infer<typeof KnowledgeFilesResponse>;
 
-/** Body of `openKnowledgeFiles`: what the person chose, before a byte is sent, with the answers for these very files. */
+/** Body of `openKnowledgeFiles`: what the person chose, before a byte is sent, with the answers for these very files and those that stay. */
 export const OpenKnowledgeFilesRequest = KnowledgeFilesAnswers.extend({
+  /** Names of files in use that stay as they are. */
+  stay: z.array(fileName).max(KNOWLEDGE_FILES_MAX).default([]),
   files: z
     .array(
       z.strictObject({
@@ -149,13 +153,11 @@ export const OpenKnowledgeFilesRequest = KnowledgeFilesAnswers.extend({
         pictures: z.boolean(),
       }),
     )
-    .min(1)
-    .max(KNOWLEDGE_FILES_MAX)
-    .refine(
-      (files) => new Set(files.map(({ name }) => name)).size === files.length,
-      "Expected each name once",
-    ),
-});
+    .max(KNOWLEDGE_FILES_MAX),
+}).refine(({ files, stay }) => {
+  const names = [...stay, ...files.map(({ name }) => name)];
+  return names.length > 0 && new Set(names).size === names.length;
+}, "Expected at least one file, and each name once");
 
 export type OpenKnowledgeFilesRequest = z.infer<typeof OpenKnowledgeFilesRequest>;
 

@@ -36,7 +36,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
 | Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
-| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei, 200 Dateien auf einmal; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
+| Grenzen für Wissensquellen | `C4V_KNOWLEDGE_MAX_PAGES`, `C4V_KNOWLEDGE_TEXT_MAX_MB`, `C4V_KNOWLEDGE_SOURCE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_PICTURES_MAX_MB`, `C4V_KNOWLEDGE_FILE_MAX_MB`, `C4V_KNOWLEDGE_FILES_MAX`, `C4V_KNOWLEDGE_ZIP_MAX_FILES`, `C4V_KNOWLEDGE_ZIP_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_MB`, `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` | 20.000 Seiten und 1000 MB Bilder je Quelle; 250 MB Text und 3000 MB Bilder zusammen; 100 MB je Datei, 200 Dateien auf einmal; 50.000 Dateien und 1024 MB je Zip-Datei; 100 MB und 1.000.000 Spalten je Tabellenliste | [Wissensquellen](#wissensquellen) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -189,6 +189,8 @@ Für die Quellen gelten acht Grenzen. Bei den ersten vier ist die Voreinstellung
   dieser Größe durchlassen. Eine Datei wird in einem Teil des Speichers des Wissens-Containers gelesen: Erhöhen Sie bei Dateien über 100 MB auch
   `C4V_KNOWLEDGE_MEMORY`.
 - `C4V_KNOWLEDGE_FILES_MAX` (1 bis 1000, Voreinstellung 200): wie viele Dateien jemand auf einmal einbringen darf. Sie werden nacheinander gelesen.
+- `C4V_KNOWLEDGE_ZIP_MAX_FILES` (1 bis 200000, Voreinstellung 50000) und `C4V_KNOWLEDGE_ZIP_MAX_MB` (1 bis 4096, Voreinstellung 1024): was eine Zip-Datei mit Webseiten enthalten darf,
+  nach Anzahl und entpackt. Geprüft wird das, bevor etwas entpackt wird. Die zweite Grenze gilt auch für PowerPoint- und Word-Dateien, denn die sind innen Zip-Dateien.
 - `C4V_KNOWLEDGE_DICTIONARY_MAX_MB` (1 bis 250, Voreinstellung 100) und `C4V_KNOWLEDGE_DICTIONARY_MAX_COLUMNS` (1 bis 3000000, Voreinstellung 1000000): die Datei mit
   [allen Tabellen und Spalten eines Systems](../model/import.md#alle-tabellen-und-spalten-eines-systems) und was sie enthalten darf. Eine Liste mit mehr Spalten
   wird als Ganzes abgewiesen. Ihre Tabellen zählen zu keiner der Grenzen oben. Der Reverse-Proxy muss die Datei durchlassen; mit gzip gepackt ist sie viel kleiner. Eine
@@ -202,6 +204,14 @@ sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt
 Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
 Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
 Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+
+**Was aus den anderen Dateien wird.**
+
+- *PowerPoint* (`.pptx`): eine Seite je Folie mit Titel, Texten, Tabellen, Bildern und Notizen. Eine Folie, die in der Präsentation ausgeblendet ist, ist gekennzeichnet. Was neben der Folie steht, wird weggelassen und gezählt. Ein zugeschnittenes Bild kommt ganz mit, und die App sagt es. Text unter einer anderen Form, etwa ein Name unter einem schwarzen Rechteck, kommt ohne Hinweis mit: Nehmen Sie ihn vorher aus der Datei. Diagramme, Zeichnungen und Formeln fehlen; die App sagt, wie viele.
+- *Word* (`.docx`): eine Seite je Hauptkapitel. Textfelder, Fußnoten und Formeln fehlen und werden gezählt, verborgener Text auch.
+- *Zip* mit HTML- oder Markdown-Seiten und ihren Bildern, zum Beispiel ein als Dateien gespeichertes Wiki: Die Ordner werden zum Inhaltsverzeichnis, und Links zwischen den Seiten funktionieren. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; die App nennt ihre Anzahl, und Sie wählen sie direkt.
+
+Ältere Formate (`.ppt`, `.doc`, `.chm`) und Dateien mit Makros werden abgewiesen, und die App sagt, wie man sie speichert.
 
 ### Git-Pushs
 

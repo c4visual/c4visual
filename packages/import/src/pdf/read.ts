@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { extractOutline, registerImageDecoders } from "unpdf";
 import {
   hasSigns,
@@ -584,7 +583,3 @@ function isGarbled(pieces: readonly TextPiece[]): boolean {
   const unknown = text.match(/[\p{Co}\p{Cc}\p{Cn}\ufffd]/gu)?.length ?? 0;
   return text.length > 0 && unknown > 0.3 * text.length;
 }
-
-/** A provisional name for a picture. */
-export const pictureName = (png: Uint8Array): string =>
-  createHash("sha256").update(png).digest("hex");

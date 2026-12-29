@@ -62,7 +62,7 @@ and department checks, the write path for every channel (editor, forms, uploads,
 push over HTTPS, MCP), the interview assistant, the AI review of value streams and the AI drafts of documents and test cases, comments on
 proposals and processes, reports of readers, the knowledge sources with their search, the reading of files and sites in the knowledge container, email notifications, the public demo mode, the Kubernetes reference
 manifests, the command line and the VS Code extension, and the parsing of uploaded `.c4v` and
-`.bpmn` files, imported spreadsheets (`.xlsx`, `.xls`, `.ods`, `.csv`), Word files, pictures, PDF files and lists of tables.
+`.bpmn` files, imported spreadsheets (`.xlsx`, `.xls`, `.ods`, `.csv`), Word, PowerPoint, PDF and zip files, pictures and lists of tables.
 
 Out of scope: weaknesses of a particular installation's own setup (its identity provider, reverse
 proxy, TLS, host or database), and findings that need an admin's own deliberate configuration,

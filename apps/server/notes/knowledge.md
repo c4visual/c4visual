@@ -51,6 +51,11 @@ who answered on what basis a copy is kept.
   the order they were sent.
 - **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
+- **What names a page** (`placeOf`): `<file>#<number>` for a page, slide or chapter, `<file>/<path>` for a page or folder of a zip, so a name of a file has no `/` and does not end with `#12`. Only the second is a name that
+  holds in the next edition (`isNamed`, `addresses.ts`). `original` says page, slide or path; a chapter has only its file.
+- **A file that stays** (`keep`) is carried over inside the transaction that opens the state, as `stays` of a batch (`entrance.carry`): the same page rows, with their address, pictures and day. Its row is `read` without a `total`, which no reader gave: that is
+  how it is told from one that was read, and shown as `kept`. What it lost is not counted again.
+- What is missing somewhere in a file and not on one page (`lost` of its first batch: Word, a zip) stands on the page of the file.
 - What the container says is not believed: pages count on from 1, and at the end their number has to be the one the reader gives.
 
 **What a source hangs on** (`anchors.ts`): the key of a system or module, in whichever open version has it (`main` and the scenarios; a snapshot stays for ever and a
