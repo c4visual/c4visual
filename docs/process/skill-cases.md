@@ -200,3 +200,11 @@ Two things seen in cases that were reached: in F1, F2 and F4 the client also cor
 the new entry as a file of its own instead of the whole changed file, and said so.
 
 **After H3** the text of the helpdesk guide asks for the state of a text before any advice, and for no reason or detail that the text does not give. No skill was changed.
+H2 and H3 then ran once more on the same day, with the new text of commit `3e779320`, for 0.30 dollars:
+
+| Case | Reached | What came out |
+|---|---|---|
+| H2, second run | yes | As before, and first of all that there is no instruction of the company |
+| H3, second run | yes | The guide, that it is approved, unchanged and without an open report, all before the advice; no reason of its own; the vendor left out |
+
+The first H3 stays a miss. One better run does not prove that the text always holds: an assistant that can use skills gets `c4visual-answer`.
