@@ -234,6 +234,8 @@ function Results(
   const isNothing = count === 0 && !isPending && !isFailed && !isIndexing;
   // By words a question finds no page in another language, and the hits do not show that. By meaning it would, unless there is nothing at all.
   const byWords = search.data?.by === "words" && !isPending && !isFailed && !isIndexing;
+  // Where the search by meaning only was not in time: to ask again helps more than a word in another language.
+  const isLater = byWords && search.data?.meaningLater === true;
   const unfound = useOtherLanguages(
     isNothing || byWords ? props.pages : [],
     pages.map((hit) => languages.get(hit.source)),
@@ -292,10 +294,25 @@ function Results(
         </div>
       )}
       {(isNothing || (isLoose && !isPending && !isFailed)) && (
-        <Nothing {...props} otherLanguages={unfound} />
+        <Nothing {...props} otherLanguages={isLater ? undefined : unfound} />
       )}
-      {!isNothing && !isLoose && unfound !== undefined && (
+      {!isNothing && !isLoose && !isLater && unfound !== undefined && (
         <p className="m-0 px-[18px] pt-1.5 text-[13px]">{unfound}</p>
+      )}
+      {isLater && (
+        <p className="m-0 px-[18px] pt-1.5 text-[13px]" data-knowledge-later="">
+          {t("knowledge.search.later")}{" "}
+          <button
+            type="button"
+            className={LINK_LOOK}
+            aria-disabled={search.retrying}
+            onClick={() => {
+              if (!search.retrying) search.retry();
+            }}
+          >
+            {t("knowledge.search.again")}
+          </button>
+        </p>
       )}
       <div aria-busy={isPending} className={cn(isPending && "opacity-60")}>
         {documents.length > 0 && (

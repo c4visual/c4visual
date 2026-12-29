@@ -632,6 +632,25 @@ test.each([
   expect(section().textContent).not.toContain(OTHER);
 });
 
+test("where the search by meaning was not in time the page says so once, and asks again on request", async () => {
+  const pages = { hits: [page()], more: false };
+  let isLate = true;
+  const { type, user } = await open({
+    sources: GERMAN_AND_ENGLISH,
+    answers: () => answer(isLate ? { pages, meaningLater: true } : { pages, by: "meaning" }),
+  });
+  await type("freigabe");
+  const again = await screen.findByRole("button", { name: "Noch einmal suchen" });
+  expect(section().textContent).toContain(
+    "Diesmal wurde nur nach Wörtern gesucht, nicht nach Sinn.",
+  );
+  expect(section().textContent).not.toContain(OTHER);
+  isLate = false;
+  await user.click(again);
+  await waitFor(() => expect(section().querySelector("[data-knowledge-later]")).toBeNull());
+  expect(screen.getByRole("link", { name: "Bestellungen" })).toBeTruthy();
+});
+
 test("while the index is made, loose hits are no reason to say that there may be nothing", async () => {
   const { type } = await open({
     answers: () =>

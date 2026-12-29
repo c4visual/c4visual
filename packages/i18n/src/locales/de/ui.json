@@ -7240,6 +7240,7 @@
     },
     "save": "Speichern",
     "search": {
+      "again": "Noch einmal suchen",
       "allLoose": "Vielleicht steht dazu nichts hier. Das kommt Ihrer Suche am nächsten.",
       "also": "weiter unten: Wissen zu Systemen",
       "best": "Die besten {{count}} Treffer. Ein weiteres Wort grenzt die Suche ein.",
@@ -7254,6 +7255,7 @@
       "inSystem": "In einem System suchen",
       "indexing": "Die Suche wird noch vorbereitet. Es können Treffer fehlen; sie erscheinen von selbst.",
       "label": "In allem Wissen zu {{name}} suchen",
+      "later": "Diesmal wurde nur nach Wörtern gesucht, nicht nach Sinn. Dieselbe Suche findet gleich vielleicht mehr.",
       "less": "Weniger zeigen",
       "loose": "Passt vielleicht nur lose",
       "nearest": "Die besten {{count}} Treffer.",

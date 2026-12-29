@@ -49,7 +49,9 @@ search reads through until a vacuum, and right after filling a question took 1.3
 
 **By meaning, when the knowledge container is there** ([its side](../../knowledge/notes/search-model.md)). It asks with one request that waits, `knowledgeTexts`: a question goes out before any passage, a passage is
 any without a row of `SEARCH_MODEL` in `search_vectors`, so nothing has to be planned or repeated. A question has a random number as its name, stands in memory for 0.7 s at most, and is in no table, log or
-error. When its numbers are not there in time (the container is away, reads a file, or its model starts), the search goes by words and says `by: "words"`. A request with only empty queries starts the model and
+error. When its numbers are not there in time (the container is away, reads a file, or its model starts), the search goes by words and says `by: "words"`. With `meaningLater` where the same search may find more in a moment.
+**Passages go out together by their length** (`SIGNS`), at most one of full length or as many short ones: a question that comes meanwhile waits for them. It was five of any length, and while a large source came in 5 to 39 of 100 searches
+went by words, the more the slower the machine. A request with only empty queries starts the model and
 reads the vectors: a page sends it when its field opens. The wait is before the line of searches, so nobody waits for the numbers of another. A text the model cannot do comes back as zeros and is near to nothing.
 What the container says of its model (`ready`, `memory`, `busy`, `broken`) is what an admin sees.
 

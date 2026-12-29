@@ -7240,6 +7240,7 @@
     },
     "save": "Save",
     "search": {
+      "again": "Search again",
       "allLoose": "Perhaps there is nothing about it here. This comes nearest to your search.",
       "also": "further down: knowledge about systems",
       "best": "The best {{count}} results. Another word narrows the search.",
@@ -7254,6 +7255,7 @@
       "inSystem": "Search in one system",
       "indexing": "The search is still being prepared. Results may be missing; they appear by themselves.",
       "label": "Search all knowledge about {{name}}",
+      "later": "This time the search went by words only, not by meaning. In a moment the same search may find more.",
       "less": "Show fewer",
       "loose": "May fit only loosely",
       "nearest": "The best {{count}} results.",

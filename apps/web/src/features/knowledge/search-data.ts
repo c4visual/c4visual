@@ -75,6 +75,8 @@ export function useKnowledgeSearch(text: string, options: KnowledgeSearchOptions
     data: enabled ? answer.data : undefined,
     pending: enabled && (answer.isPending || answer.isPlaceholderData),
     failed: enabled && answer.isError,
+    /** Asked again, while the answer from before still stands there. */
+    retrying: enabled && answer.isRefetching,
     /** Never of a search that is not asked: that would go out without a layer. */
     retry: () => {
       if (enabled) void answer.refetch();

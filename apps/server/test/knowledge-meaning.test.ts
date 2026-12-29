@@ -190,6 +190,18 @@ test("a token gets by meaning, too, only what is open to an AI, and what has gon
   await container.stop();
 });
 
+test("passages go together by their length, so a question never waits for more than a full one", async () => {
+  const w = await world();
+  const texts = [1300, 1300, 100, 100, 1300, 700, 700, 700];
+  await w.inUse(
+    Object.fromEntries(texts.map((length, at) => [`S${at}`, `${at} `.padEnd(length, "x ").trim()])),
+  );
+  const given: number[] = [];
+  for (let left = texts.length; left > 0; left -= given.at(-1) as number)
+    given.push((await w.ask({ model: "ready", done: [] })).json.texts.length);
+  expect(given).toEqual([1, 2, 2, 2, 1]);
+});
+
 test("a question goes out before the passages, and stands in no table and no log", async () => {
   const w = await world();
   await w.inUse(
@@ -197,7 +209,7 @@ test("a question goes out before the passages, and stands in no table and no log
   );
   const meaning = w.server.app.knowledgeMeaning;
   const first = await w.ask({ model: "ready", done: [] });
-  expect(first.json.texts).toHaveLength(5);
+  expect(first.json.texts).toHaveLength(8);
   const searches: Promise<unknown>[] = [];
   // Once the vectors are read, the question is sent.
   await vi.waitFor(async () => {
@@ -243,9 +255,15 @@ test("without numbers in time the words answer alone, and nobody else waits for 
   void search.then(() => {
     isOver = true;
   });
-  expect(await w.search("Lager", { layers: ["tables"] })).toMatchObject({ by: "words" });
+  const tables = await w.search("Lager", { layers: ["tables"] });
+  expect(tables.by).toBe("words");
+  // The dictionaries always go by words: there is nothing to wait for.
+  expect(tables).not.toHaveProperty("meaningLater");
   expect(isOver).toBe(false);
-  expect(await search).toMatchObject({ by: "words", pages: { hits: [{ title: "Lager" }] } });
+  expect(await search).toMatchObject({
+    ...{ by: "words", meaningLater: true },
+    pages: { hits: [{ title: "Lager" }] },
+  });
 });
 
 test("what is only the nearest there is counts for no system", async () => {
@@ -265,16 +283,19 @@ test("an admin sees why the search goes by words alone", async () => {
   const admin = await sessionFor(w.server, [{ role: "admin" }]);
   const state = async () =>
     (await w.call(admin, "GET", "/api/v1/admin/knowledge-index")).json.meaning;
-  expect(await state()).toBe("no-container");
+  // Whoever searches is told only where the same search may find more in a moment.
+  const isLater = async () => (await w.search("Lager")).meaningLater === true;
+  expect([await state(), await isLater()]).toEqual(["no-container", false]);
   void w.ask({ model: "memory", done: [] });
   await vi.waitFor(async () => expect(await state()).toBe("memory"));
-  for (const [model, seen] of [
-    ["busy", "busy"],
-    ["broken", "broken"],
-    ["ready", "on"],
+  for (const [model, seen, later] of [
+    ["busy", "busy", true],
+    ["broken", "broken", false],
+    ["ready", "on", true],
   ] as const) {
     void w.ask({ model, done: [] });
     await vi.waitFor(async () => expect(await state()).toBe(seen));
+    expect(await isLater(), model).toBe(later);
   }
   // Whatever waits is answered when the server ends.
 });

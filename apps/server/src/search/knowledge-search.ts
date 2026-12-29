@@ -116,7 +116,7 @@ export interface KnowledgeSearchDeps {
   readonly db: Database;
   readonly models: () => Pick<ModelService, "getCompiled">;
   readonly index: PassageIndex;
-  readonly meaning: Pick<Meaning, "ask" | "nearest" | "warm">;
+  readonly meaning: Pick<Meaning, "ask" | "nearest" | "warm" | "state">;
   readonly statesOnMain: (commit: string) => Promise<DocumentStates>;
   /** Whether a version, a commit id too, is one of the demo company: it has the same keys as others, and none of the install's sources. */
   readonly isDemo: (ref: string) => Promise<boolean>;
@@ -200,7 +200,15 @@ export class KnowledgeSearch {
     const tables = wants("tables") ? await this.tables(queries, open, model, limit) : NO_HITS;
     const pages = wants("pages") ? await this.pages(plans, open, model, limit) : NO_PAGES;
     const by = plans.some((plan) => plan.numbers !== null) ? "meaning" : "words";
-    return { documents, tables, ...pages, complete, by };
+    const { state } = this.deps.meaning;
+    const isLater =
+      by === "words" &&
+      (wants("documents") || wants("pages")) &&
+      (state === "on" || state === "busy");
+    return {
+      ...{ documents, tables, ...pages, complete, by },
+      ...(isLater ? { meaningLater: true as const } : {}),
+    };
   }
 
   // -------------------------------------------------------------------------------------------------- the words
