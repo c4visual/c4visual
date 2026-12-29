@@ -1,3 +1,4 @@
+import { textBytes } from "@c4visual/model";
 import { z } from "zod";
 import { InterviewWriter } from "./interview-sessions";
 
@@ -9,14 +10,6 @@ export const INTERVIEW_STREAM_LIMITS = {
   connectionBytes: 4_000_000,
   events: 16_384,
 } as const;
-function textBytes(text: string): number {
-  let bytes = 0;
-  for (const char of text) {
-    const point = char.codePointAt(0) ?? 0;
-    bytes += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
-  }
-  return bytes;
-}
 const boundedText = (maximum: number) =>
   z
     .string()

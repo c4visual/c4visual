@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { DocumentKey } from "../../../src";
 import { doc002 } from "../../../src/rules/doc/doc-002";
 import { document, model } from "../../builders";
 
@@ -33,4 +34,20 @@ test("a text C4V-DOC-001 suggests for a misspelled file is not called needless",
   expect(doc002.check(company, { documents: both }).map(({ params }) => params.file)).toEqual([
     "catalog/edi.md",
   ]);
+});
+
+test("nothing is said of a folder whose document may have lost its file to a syntax error", () => {
+  const company = model(document("einkauf.a"), document("einkauf.b", { url: "https://x.example" }));
+  const documents = [
+    { path: "catalog/x.md", id: "1" },
+    { path: "departments/einkauf/x.md", id: "2" },
+  ];
+  const found = (...keys: DocumentKey[]) =>
+    doc002
+      .check(company, { documents, documentsWithLostStatements: new Set(keys) })
+      .map(({ params }) => params.file);
+  expect(found("document:einkauf.a")).toEqual(["catalog/x.md"]);
+  // One that has a text all the same lost something else.
+  expect(found("document:einkauf.b")).toEqual(["catalog/x.md", "departments/einkauf/x.md"]);
+  expect(found("document:einkauf.weg")).toEqual(["catalog/x.md", "departments/einkauf/x.md"]);
 });

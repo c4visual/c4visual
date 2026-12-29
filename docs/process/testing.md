@@ -15,6 +15,13 @@ its `notes/tests.md`.
 - **Time:** every test finishes well inside its timeout, also when other jobs run beside it. A slow
   test does less work (lay out or boot once per file, one case per view); it never gets a higher
   timeout. A timeout seen beside other suites or CI jobs is rerun alone before it counts.
+  **What may have a time of its own in the server's tests** is set before the test is slow, not when it fails: `UPLOAD_TIMEOUT` (15 s) for server
+  tests whose steps each commit, merge or push through git, `EXAMPLE_UPLOAD_TIMEOUT` (30 s) for one that writes the example many
+  times over or once in full, and a number of its own for a test of speed with a large
+  workspace or of the built bundle. A file sets it for all its tests
+  (`vi.setConfig`) only when most of them commit. Every other server test has Vitest's 5 seconds. CI takes three to four times as long
+  as a fast machine, so aim at one second.
+- **A test proves the branch it names:** it fails once the rule is taken out. Look at least once.
 - **One full server suite at a time** on one machine; beside another, a session runs only the server
   test files it changed ([workflow.md](workflow.md#3-work)).
 
@@ -134,5 +141,5 @@ list once it authorizes and gates first.
   It posts the workspace's files and the list of its documents, as the server does.
 - `pnpm eval-interview` runs the interview persona evaluation. A live run costs money: it needs the
   explicit cost acknowledgement and the model, token, turn and time caps, and refuses CI.
-- `pnpm eval-drafts` measures the drafts of documents over five fictional cases, once each, under the same rule: a live run needs
+- `pnpm eval-drafts` measures the drafts of documents over fictional cases, once each, under the same rule: a live run needs
   `--ack-api-cost` and the maintainer's approval; `--estimate` sends nothing. With `--test-cases` it measures drafted test cases over five processes of the demo company.

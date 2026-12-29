@@ -6,6 +6,7 @@ import {
 } from "@c4visual/api-contract";
 import { inflateZipEntry, readZipDirectory, type ZipEntry, ZipFormatError } from "@c4visual/import";
 import {
+  caseSpellings,
   documentFileOf,
   isDocumentPath,
   isPortableWorkspacePath,
@@ -108,15 +109,20 @@ function byPath(a: string, b: string): number {
  * sit in `.git/` or have such a name and are ignored; no duplicates; workspace files valid UTF-8; at
  * least one workspace file (`invalid_upload`, with `details.reason` and `path`). Files outside the
  * layout are only listed in `ignored`. A Markdown file of the layout (the text of a document) that
- * breaks one of these rules or is larger than 1 MiB is left out alone (`skippedDocuments`); an upload
- * of nothing else is refused with that list in the details.
+ * breaks one of these rules, is larger than 1 MiB or differs only in letter case from another file of the upload or of
+ * `branch`, the paths it will be laid over, is left out alone (`skippedDocuments`); an upload of nothing else is
+ * refused with that list in the details.
  *
  * A zip whose entries all sit in one top-level folder (as when the workspace folder itself was
  * zipped) and that has no workspace file outside it is read relative to that folder.
  *
  * @throws ApiProblem
  */
-export function extractUpload(request: UploadRequest, limits: UploadConfig): ExtractedUpload {
+export function extractUpload(
+  request: UploadRequest,
+  limits: UploadConfig,
+  branch: readonly string[] = [],
+): ExtractedUpload {
   const entries =
     request.kind === "files" ? fromFiles(request.files, limits) : fromZip(request.data, limits);
   const files = new Map<string, string>();
@@ -129,6 +135,11 @@ export function extractUpload(request: UploadRequest, limits: UploadConfig): Ext
       if (content !== null) skippedDocuments.push({ path, reason: content.skipped });
     }
   }
+  for (const path of documentTwins([...files.keys()].sort(byPath), branch)) {
+    files.delete(path);
+    ignored.push(path);
+    skippedDocuments.push({ path, reason: "name" });
+  }
   skippedDocuments.sort((a, b) => byPath(a.path, b.path));
   if (files.size === 0) throw noWorkspaceFiles(skippedDocuments);
   return {
@@ -136,6 +147,19 @@ export function extractUpload(request: UploadRequest, limits: UploadConfig): Ext
     ignored: ignored.sort(byPath),
     skippedDocuments,
   };
+}
+
+/** The documents of `paths` whose path differs only in letter case from another of them or from one of `branch`. */
+function documentTwins(paths: readonly string[], branch: readonly string[]): string[] {
+  const documents = paths.filter(isDocumentPath);
+  if (documents.length === 0) return [];
+  const spellings = caseSpellings(branch);
+  for (const path of paths) if (!isDocumentPath(path)) spellings.add(path);
+  return documents.filter((path) => {
+    if (spellings.hasTwin(path)) return true;
+    spellings.add(path);
+    return false;
+  });
 }
 
 /**
@@ -153,29 +177,39 @@ const DOCUMENT_WORK = 5;
 /** Paths with what each gives. */
 type Entries = ReadonlyArray<readonly [string, Entry]>;
 
-/** A document's name the server refuses to write. */
-function isRefusedDocumentName(path: string): boolean {
-  return isDocumentPath(path) && !(isSafeWorkspacePath(path) && isPortableWorkspacePath(path));
+/**
+ * What becomes of a file that cannot be stored: the text of a document is left out with `reason`, every other file
+ * refuses the upload with `problem` (ADR-0049).
+ */
+function refused(path: string, reason: SkippedDocumentReason, problem: () => ApiProblem): Entry {
+  if (isDocumentPath(path)) return { skipped: reason };
+  throw problem();
 }
 
-/** The entry of a document's stored text: the text, or `size` above the limit. */
-function documentEntry(path: string, text: string): Entry {
-  return documentFileOf(path, text).unreadable === "size" ? { skipped: "size" } : text;
-}
-
-function isWorkspacePath(path: string): boolean {
-  if (!isWorkspaceFilePath(path)) return false;
+/** What the place and the name alone say of an entry; `undefined` for a file whose text is needed. */
+function entryOfPath(path: string): Entry | undefined {
+  if (!isDocumentPath(path) && !isWorkspaceFilePath(path)) return null;
   // isSafeRelativePath allows `.git` segments (a zipped clone has them); git does not, and
   // isSafeWorkspacePath refuses `.git` and its NTFS/HFS+ aliases as git does.
   if (!isSafeWorkspacePath(path)) {
-    throw invalid("unsafe-path", `Unsupported path in the upload: ${path}`, path);
+    return refused(path, "name", () =>
+      invalid("unsafe-path", `Unsupported path in the upload: ${path}`, path),
+    );
   }
   // A workspace file is written into the repository: Windows must be able to check it out
   // (no device name, none of < > " | ? *, no dot or space at the end of a name).
   if (!isPortableWorkspacePath(path)) {
-    throw invalid("unsafe-path", `Windows cannot check out this path of the upload: ${path}`, path);
+    return refused(path, "name", () =>
+      invalid("unsafe-path", `Windows cannot check out this path of the upload: ${path}`, path),
+    );
   }
-  return true;
+  return undefined;
+}
+
+/** The entry of a workspace file by its stored text: that text, or `size` for a document above the limit. */
+function entryOfText(path: string, text: string): Entry {
+  const isTooLarge = isDocumentPath(path) && documentFileOf(path, text).unreadable === "size";
+  return isTooLarge ? { skipped: "size" } : text;
 }
 
 function fromFiles(
@@ -185,20 +219,21 @@ function fromFiles(
   if (files.length > limits.maxFiles) throw tooLarge(limits, "maxFiles");
   let bytes = 0;
   return files.map((file) => {
-    if (isRefusedDocumentName(file.path)) return [file.path, { skipped: "name" }] as const;
-    if (!isWorkspacePath(file.path)) return [file.path, null] as const;
-    if (isDocumentPath(file.path)) {
-      if (!file.content.isWellFormed()) return [file.path, { skipped: "encoding" }] as const;
-      const entry = documentEntry(file.path, toStoredText(file.content));
-      if (typeof entry !== "string") return [file.path, entry] as const;
+    const { path, content } = file;
+    const place = entryOfPath(path);
+    if (place !== undefined) return [path, place] as const;
+    // JSON strings may hold lone surrogates, which have no UTF-8 encoding. The web app sends a document that is not
+    // UTF-8 as one (`UploadFile`).
+    if (!content.isWellFormed()) {
+      const problem = () => invalid("not-utf8", `${path} is not valid Unicode text`, path);
+      return [path, refused(path, "encoding", problem)] as const;
     }
-    // JSON strings may hold lone surrogates, which have no UTF-8 encoding.
-    if (!file.content.isWellFormed()) {
-      throw invalid("not-utf8", `${file.path} is not valid Unicode text`, file.path);
+    const entry = entryOfText(path, toStoredText(content));
+    if (typeof entry === "string") {
+      bytes += Buffer.byteLength(content, "utf8");
+      if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
     }
-    bytes += Buffer.byteLength(file.content, "utf8");
-    if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
-    return [file.path, toStoredText(file.content)] as const;
+    return [path, entry] as const;
   });
 }
 
@@ -244,12 +279,9 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
       throw invalid("duplicate-path", `Duplicate path in the zip: ${path}`, path);
     }
     paths.add(path);
-    if (!name.startsWith(MACOS_METADATA) && isRefusedDocumentName(path)) {
-      entries.push([path, { skipped: "name" }]);
-      continue;
-    }
-    if (name.startsWith(MACOS_METADATA) || !isWorkspacePath(path)) {
-      entries.push([path, null]);
+    const place = name.startsWith(MACOS_METADATA) ? null : entryOfPath(path);
+    if (place !== undefined) {
+      entries.push([path, place]);
       continue;
     }
     // A CRLF is stored as one byte and a BOM is dropped: anything larger cannot fit.
@@ -276,26 +308,20 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
     try {
       content = inflateZipEntry(data, entry);
     } catch (error) {
-      if (error instanceof ZipFormatError) {
-        if (isDocumentPath(path)) {
-          entries.push([path, { skipped: "encoding" }]);
-          continue;
-        }
-        throw invalid("invalid-zip", `Unreadable zip entry: ${entry.name}`, path);
-      }
-      throw error;
+      if (!(error instanceof ZipFormatError)) throw error;
+      const problem = () => invalid("invalid-zip", `Unreadable zip entry: ${entry.name}`, path);
+      entries.push([path, refused(path, "encoding", problem)]);
+      continue;
     }
     let text: string;
     try {
       text = toStoredText(utf8.decode(content));
     } catch {
-      if (isDocumentPath(path)) {
-        entries.push([path, { skipped: "encoding" }]);
-        continue;
-      }
-      throw invalid("not-utf8", `${path} is not valid UTF-8`, path);
+      const problem = () => invalid("not-utf8", `${path} is not valid UTF-8`, path);
+      entries.push([path, refused(path, "encoding", problem)]);
+      continue;
     }
-    const given = isDocumentPath(path) ? documentEntry(path, text) : text;
+    const given = entryOfText(path, text);
     if (isDocumentPath(path) && typeof given === "string") {
       bytes += entry.size;
       if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");

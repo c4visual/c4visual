@@ -29,7 +29,7 @@ import { CompilePool } from "../src/model/compile-pool.ts";
 import { ModelService } from "../src/model/model-service.ts";
 import { ProposalService } from "../src/proposals/proposal-service.ts";
 import { useSeededRepository } from "./git-seed.ts";
-import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-postgres.ts";
 import { eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
@@ -62,16 +62,6 @@ function connection(index = 0) {
   const value = connections[index];
   if (!value) throw new Error("Missing owned test pool");
   return value;
-}
-async function admin(statement: string) {
-  if (!/^c4v_submit_[0-9a-f]{12}$/.test(name)) throw new Error("Invalid owned database name");
-  const client = new Client({ connectionString: adminUrl });
-  await client.connect();
-  try {
-    await client.query(statement);
-  } finally {
-    await client.end();
-  }
 }
 async function holding<T>(id: string, tasks: () => readonly Promise<T>[]) {
   if (!control || !observer) throw new Error("Missing independent controls");
@@ -112,7 +102,7 @@ async function holding<T>(id: string, tasks: () => readonly Promise<T>[]) {
 }
 beforeAll(async () => {
   if (!adminUrl) return;
-  await admin(`create database ${name}`);
+  await createOwnedPostgresDatabase(adminUrl, name);
   created = true;
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;

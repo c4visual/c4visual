@@ -2,7 +2,7 @@
 // the content ids to every compile and follows them on disk, and one that cannot be read stops
 // nothing else. The engine's compiler is the real one, wrapped to see its results: no finding, view
 // or preview shows a content id yet. Two tiny checkouts, one inside the other, each with its server;
-// the cases run in order.
+// each case finds the files as they were at the start.
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { PassThrough } from "node:stream";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { contentIdOf, MAX_DOCUMENT_BYTES, type ModelDocument } from "@c4visual/model";
 import { FolderWorkspace } from "@c4visual/workspace";
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   createConnection,
   createProtocolConnection,
@@ -92,6 +92,8 @@ interface RunningServer {
 let dir: string;
 let outer: RunningServer;
 let inner: RunningServer;
+/** What the outer server compiled first, before any event. */
+let firstCompile: CompileResult | undefined;
 
 const onDisk = (path: string) => join(dir, ...path.split("/"));
 
@@ -159,9 +161,11 @@ async function fileEvents(...changes: [type: FileChangeType, path: string][]): P
 }
 
 /** The content id of each declared document in the server's newest compile. */
-function contents({ results }: RunningServer): Record<string, string | undefined> {
+const contents = ({ results }: RunningServer) => contentsOf(results.at(-1));
+
+function contentsOf(result: CompileResult | undefined): Record<string, string | undefined> {
   return Object.fromEntries(
-    Object.entries(results.at(-1)?.model.elements ?? {})
+    Object.entries(result?.model.elements ?? {})
       .filter((entry): entry is [string, ModelDocument] => entry[1].kind === "document")
       .map(([key, element]) => [key, element.content]),
   );
@@ -190,7 +194,24 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "c4visual-vscode-documents-"));
   for (const [path, text] of Object.entries(FILES)) await write(path, text);
   outer = await start(dir);
+  firstCompile = outer.results[0];
   inner = await start(onDisk("catalog/inner"));
+});
+
+/** The files of the outer checkout as they were, and the server has seen them. */
+beforeEach(async () => {
+  await rm(onDisk("departments"), { recursive: true, force: true });
+  for (const text of ["stoerung.md", "Stoerung.md"])
+    await rm(onDisk(`catalog/${text}`), { force: true });
+  const own = Object.keys(FILES).filter((path) => !path.startsWith("catalog/inner/"));
+  for (const path of own) await write(path, FILES[path] as string);
+  await fileEvents(
+    [FileChangeType.Changed, "departments"],
+    [FileChangeType.Deleted, "catalog/Stoerung.md"],
+    ...own.map((path): [FileChangeType, string] => [FileChangeType.Changed, path]),
+  );
+  outer.errors.length = 0;
+  outer.warnings.length = 0;
 });
 
 afterEach(() => {
@@ -204,6 +225,7 @@ afterAll(async () => {
 
 describe("the texts of documents", () => {
   test("reach the first compile with their content ids, each checkout's its own", async () => {
+    expect(contentsOf(firstCompile)).toEqual(ALL);
     expect(contents(outer)).toEqual(ALL);
     expect(contents(inner)).toEqual({ "document:stoerung": contentIdOf("# Innen\n") });
     expect(outer.results.at(-1)?.stats.files.document).toBe(3);
@@ -228,7 +250,7 @@ describe("the texts of documents", () => {
   test("an event without a change compiles nothing", async () => {
     const before = outer.results.length;
     // The same stored text, other bytes on disk.
-    await write(PRUEFEN, "# Prüfen 2\r\n");
+    await write(PRUEFEN, "# Prüfen\r\n");
     await fileEvents([FileChangeType.Changed, PRUEFEN], [FileChangeType.Changed, ANNEHMEN]);
     await fileEvents([FileChangeType.Created, STOERUNG]);
     await fileEvents([FileChangeType.Created, "README.md"]);
@@ -342,10 +364,8 @@ describe("a text that cannot be read at all", () => {
     stop(outer);
     outer = await start(dir);
     expect(outer.server.files.paths()).toContain(LOGISTIK);
-    expect(contents(outer)).toEqual({
-      "document:logistik.annehmen": contentIdOf("# Neu\n"),
-      "document:stoerung": STOERUNG_ID,
-    });
+    const { "document:logistik.pruefen": _, ...others } = ALL;
+    expect(contents(outer)).toEqual(others);
     expect(outer.errors).toEqual([]);
 
     vi.restoreAllMocks();
@@ -355,9 +375,14 @@ describe("a text that cannot be read at all", () => {
   });
 
   test("not even the list: the checkout is served as before", async () => {
+    const more = "departments/logistik/mehr.c4v";
+    await write(more, 'department logistik { role lager "Lager" {} }\n');
+    await fileEvents([FileChangeType.Created, more]);
+    expect(outer.server.files.paths()).toContain(more);
     vi.spyOn(FolderWorkspace.prototype, "readDocuments").mockRejectedValue(new Error("EACCES"));
     const before = contents(outer);
-    await rm(onDisk("departments/logistik/mehr.c4v"));
+    expect(before).toEqual(ALL);
+    await rm(onDisk(more));
     await fileEvents([FileChangeType.Changed, "departments"]);
     expect(outer.server.files.paths()).not.toContain("departments/logistik/mehr.c4v");
     expect(contents(outer)).toEqual(before);

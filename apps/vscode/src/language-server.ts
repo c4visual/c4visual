@@ -64,7 +64,7 @@ import {
 } from "@c4visual/dsl/lsp";
 import { type CompileResult, createCompiler } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
-import { contentIdOf, type DocumentFile } from "@c4visual/model";
+import { contentIdOf, type DocumentFile, documentList, sameDocumentList } from "@c4visual/model";
 import {
   FolderWorkspace,
   isDocumentFile,
@@ -144,11 +144,8 @@ function sameTexts(
   a: ReadonlyMap<string, DocumentFile>,
   b: ReadonlyMap<string, DocumentFile>,
 ): boolean {
-  if (a.size !== b.size) return false;
-  return [...a.values()].every(({ path, id, unreadable }) => {
-    const other = b.get(path);
-    return other !== undefined && other.id === id && other.unreadable === unreadable;
-  });
+  // Sorted anew: a file that came later stands last in the map.
+  return sameDocumentList(documentList(a.values()), documentList(b.values()));
 }
 
 /** Starts the language server on `connection`. */

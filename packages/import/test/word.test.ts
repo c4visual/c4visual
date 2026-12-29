@@ -29,10 +29,15 @@ const lost = (text: WordText) =>
 
 const PICTURE = "15734acf1adefd453b256eedf8536be2138e071a8731a3b751c1eeb788d1c2da";
 
-describe("a document saved by Word", () => {
+describe("a document saved by Word and by LibreOffice", () => {
   // Title, contents, headings, bold, italic, a link, an arrow of a symbol font, both kinds of list, a picture,
   // a table with merged cells, a footnote, a comment, a text box, a header and a tracked change.
-  test.each(["word.docx", "word-strict.docx"])("%s", (name) => {
+  // LibreOffice writes the one header into two parts, so it is missed twice.
+  test.each([
+    ["word.docx", 1],
+    ["word-strict.docx", 1],
+    ["word-libreoffice.docx", 2],
+  ] as const)("%s", (name, headers) => {
     const text = readWordFile(fixture(name), TEST_LIMITS);
     expect(text.markdown).toBe(`# Bestellung im ERP anlegen
 
@@ -67,7 +72,7 @@ Der zweite Satz mit einer Fußnote.
       text_box: 1,
       footnote: 1,
       comment: 1,
-      header_footer: 1,
+      header_footer: headers,
       table_of_contents: 1,
       tracked_change: 2,
       table_layout: 1,
@@ -175,6 +180,61 @@ describe("links", () => {
       "[hier](https://example.com/a%20%28b%29?x=[1]%7C2#teil) [Mail](mailto:einkauf@example.com) [Feld](https://example.com/feld)\n",
     );
     expect(htmlOf(markdown).match(/href="[^"]*"/g)).toHaveLength(3);
+  });
+
+  test("an address with spaces behind it, also one that does not break, and one that is too long", () => {
+    const links = {
+      a: ["hyperlink", "https://example.com/a &#xA0;"],
+      b: ["hyperlink", `https://example.com/${"x".repeat(2000)}`],
+    } as const;
+    const body = p(`${link('r:id="a"', "a")} ${link('r:id="b"', "b")}`);
+    expect(markdownOf(body, { links })).toBe("[a](https://example.com/a)b\n");
+    expect(lostOf({ body, links })).toEqual({ link: 1 });
+  });
+
+  test("a user name and a password in an address stay out, and that is said", () => {
+    const links = {
+      a: ["hyperlink", "https://erika:geh%40eim@example.com/a?b=1"],
+      b: ["hyperlink", "https://erika@example.com/b"],
+      c: ["hyperlink", "mailto:erika@example.com"],
+      d: ["hyperlink", "https://example.com/@erika"],
+    } as const;
+    const body = p(
+      ["a", "b", "c", "d"].map((id) => link(`r:id="${id}"`, id)).join(r(" ")) +
+        r(" ") +
+        field(' HYPERLINK "http://u:geheim@example.com/feld" \\l "teil" ', "e"),
+    );
+    const text = read({ body, links });
+    expect(text.markdown).toBe(
+      "[a](https://example.com/a?b=1) [b](https://example.com/b) [c](mailto:erika@example.com) [d](https://example.com/@erika) [e](http://example.com/feld#teil)\n",
+    );
+    expect(lost(text)).toEqual({ link_sign_in: 3 });
+  });
+
+  test("a link that shows its own address does not show the password either", () => {
+    const links = {
+      a: ["hyperlink", "https://erika:geh%40eim@example.com/x"],
+      b: ["hyperlink", "https://erika@example.com/y"],
+    } as const;
+    const markdown = (...runs: string[]) =>
+      markdownOf(p(`<w:hyperlink r:id="a">${runs.join("")}</w:hyperlink>`), { links });
+    const clean = "[https://example.com/x](https://example.com/x)\n";
+    expect(markdown(r("https://erika:geh%40eim@example.com/x"))).toBe(clean);
+    // As a person reads it, and cut into runs in the middle of the password.
+    expect(markdown(r("https://erika:geh@eim@example.com/x"))).toBe(clean);
+    expect(markdown(r("https://eri"), r("ka:geh%4", "<w:noProof/>"), r("0eim@example.com/x"))).toBe(
+      clean,
+    );
+    expect(markdown(r("erika:geh@eim@"))).toBe(clean);
+    expect(markdown(r("Portal von Erika (erika@firma.example)"))).toBe(
+      "[Portal von Erika (erika@firma.example)](https://example.com/x)\n",
+    );
+    // A name alone is no secret and may be an address for mail.
+    const mail = p(`<w:hyperlink r:id="b">${r("erika@example.com")}</w:hyperlink>`);
+    expect(markdownOf(mail, { links })).toBe("[erika@example.com](https://example.com/y)\n");
+    // What stands beside the link is the person's own text.
+    const beside = p(`${link('r:id="a"', "Portal")}${r(" erika:geh@eim@")}`);
+    expect(markdownOf(beside, { links })).toContain("erika:geh@eim@");
   });
 
   test("anything else keeps its text only", () => {
@@ -412,6 +472,29 @@ describe("pictures", () => {
     expect(/^!\[(.*)]\(/.exec(markdown)?.[1]).toBe(expected);
   });
 
+  test.each([
+    ["PNG", png(1), true],
+    ["JPEG", new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]), true],
+    ["WebP", new TextEncoder().encode("RIFF1234WEBPVP8 "), true],
+    ["a sound, which is a RIFF file too", new TextEncoder().encode("RIFF1234WAVEfmt "), false],
+    ["a GIF", new TextEncoder().encode("GIF89a"), false],
+  ])("told by its first bytes: %s", (_, data, isTaken) => {
+    const text = read({
+      body: p(r("x") + drawing("a")),
+      links,
+      parts: { "word/media/a.png": data },
+    });
+    expect(text.pictures).toHaveLength(isTaken ? 1 : 0);
+    expect(lost(text)).toEqual(isTaken ? {} : { picture_type: 1 });
+  });
+
+  test("an empty picture is a broken one", () => {
+    const empty = { "word/media/a.png": new Uint8Array() };
+    expect(lostOf({ body: p(r("x") + drawing("a")), links, parts: empty })).toEqual({
+      picture_broken: 1,
+    });
+  });
+
   test("what cannot be shown is counted", () => {
     const linked = '<w:r><w:drawing><pic:pic><a:blip r:link="fremd"/></pic:pic></w:drawing></w:r>';
     const body = p(
@@ -504,6 +587,72 @@ describe("what is left out", () => {
       "oben\n\nEin Ende\n",
     );
     expect(lostOf({ body: p("oben") + p("Ende", joined) })).toEqual({ tracked_change: 1 });
+  });
+
+  test("what a left out row or table of contents holds is not missed a second time", () => {
+    const inside = p(
+      `<w:ins>${r("neu")}</w:ins><w:r><w:commentReference w:id="0"/></w:r>${r("x", "<w:strike/>")}${drawing("a")}`,
+      "<w:rPr><w:ins/></w:rPr><w:pPrChange/>",
+    );
+    const links = { a: ["image", "media/a.png"] } as const;
+    const parts = { "word/media/a.png": png(1) };
+    const taken: string[] = [];
+    const readAll = (body: string, limits = TEST_LIMITS) =>
+      readWordFile(wordFileOf({ body: p("Text") + body, links, parts }), limits, (_, part) => {
+        taken.push(part);
+        return { address: "bild" };
+      });
+    const row = (property: string) =>
+      tbl(
+        `<w:tr><w:trPr>${property}</w:trPr>${tc(inside)}${tc(tbl(tr(tc(inside), tc(inside))))}</w:tr>`,
+      );
+    const contents = `<w:sdt><w:sdtPr><w:docPartGallery w:val="Table of Contents"/></w:sdtPr><w:sdtContent>${inside}</w:sdtContent></w:sdt>`;
+    for (const [body, kind] of [
+      [row("<w:del/>"), "tracked_change"],
+      [row("<w:hidden/>"), "hidden_text"],
+      [contents, "table_of_contents"],
+    ] as const) {
+      const text = readAll(body);
+      expect(text).toEqual({ markdown: "Text\n", pictures: [], lost: [{ kind, count: 1 }] });
+      // Nor does it count towards the length of the text.
+      const long = body.replaceAll("neu", "x".repeat(600));
+      expect(readAll(long, { ...TEST_LIMITS, maxTextBytes: 500 }).markdown).toBe("Text\n");
+    }
+    expect(taken).toEqual([]);
+    // A hint and the instruction of a field are not counted themselves, so what stands in them is.
+    const mark = '<w:r><w:commentReference w:id="0"/></w:r>';
+    const hint = `<w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr><w:sdtContent>${p(`<w:ins>${r("Klicken")}</w:ins>${mark}`)}</w:sdtContent></w:sdt>`;
+    expect(lost(readAll(hint) as WordText)).toEqual({ tracked_change: 1, comment: 1 });
+    const character = (type: string) => `<w:r><w:fldChar w:fldCharType="${type}"/></w:r>`;
+    const instruction = (text: string) => `<w:r><w:instrText>${text}</w:instrText></w:r>`;
+    const date = p(
+      `${character("begin")}<w:ins>${instruction(" DATE ")}</w:ins>${mark}${character("separate")}${r("Montag")}${character("end")}`,
+    );
+    expect(readAll(date)).toMatchObject({
+      markdown: "Text\n\nMontag\n",
+      lost: [
+        { kind: "comment", count: 1 },
+        { kind: "tracked_change", count: 1 },
+      ],
+    });
+    // Also in what is left out within them, which is not counted there.
+    const author = `<w:sdt><w:sdtPr><w:dataBinding w:xpath="/ns1:coreProperties[1]/ns0:creator[1]"/></w:sdtPr><w:sdtContent>${mark}</w:sdtContent></w:sdt>`;
+    const field = `${character("begin")}${instruction(" AUTHOR ")}${character("separate")}${mark}${character("end")}`;
+    for (const inner of [author, field, `<w:del>${r("weg")}</w:del>${mark}`]) {
+      const outer = `<w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr><w:sdtContent>${p(inner)}</w:sdtContent></w:sdt>`;
+      expect(lost(readAll(outer) as WordText), inner).toMatchObject({ comment: 1 });
+    }
+    expect(lost(readAll(p(author + field)) as WordText)).toEqual({ property_field: 2 });
+    // A field that begins in such a row and goes on behind it leaves out what everybody sees.
+    const across = tbl(
+      `<w:tr><w:trPr><w:hidden/></w:trPr>${tc(p(character("begin") + instruction(" TOC ") + character("separate")))}</w:tr>`,
+      tr(tc(p(r("1 Zweck") + character("end")))),
+    );
+    expect(lost(readAll(across) as WordText)).toEqual({ hidden_text: 1, table_of_contents: 1 });
+    // What stands behind them counts again.
+    const behind = readAll(row("<w:del/>") + contents + inside);
+    expect(behind.lost).toContainEqual({ kind: "comment", count: 1 });
+    expect(taken).toEqual(["word/media/a.png"]);
   });
 
   test("a sentence that was moved stands in its new place only", () => {

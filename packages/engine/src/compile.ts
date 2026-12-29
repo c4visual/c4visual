@@ -18,7 +18,6 @@ import {
   compareDiagnostics,
   type Diagnostic,
   type DocumentList,
-  documentFolder,
   documentList,
   type FileSet,
   merge,
@@ -208,44 +207,14 @@ export async function compileLinked(input: LinkedInput): Promise<CompileResult> 
     ...merged.diagnostics,
     ...propertyValueDiagnostics(linked.files, merged.model),
     ...links.diagnostics,
-    ...withoutLostTexts(
-      runRules(model, RULES, {
-        stepSequences,
-        ...(classified.documents === undefined ? {} : { documents: classified.documents }),
-      }),
-      model,
-      linked,
-    ),
+    ...runRules(model, RULES, {
+      stepSequences,
+      documentsWithLostStatements: documentsWithLostStatements(linked.files),
+      ...(classified.documents === undefined ? {} : { documents: classified.documents }),
+    }),
     ...layoutFindings(classified.outsideLayout, classified.bpmnSources.keys(), model),
   ];
   return result(model, diagnostics, stepSequences, links.coverage, classified.fileCounts);
-}
-
-/**
- * `findings` without what a syntax error makes of a document (`file x.md` without quotes): that it names
- * neither `file` nor `url` (C4V-DOC-001), and that nobody names a text of its folder (C4V-DOC-002). The
- * syntax error is the finding.
- */
-function withoutLostTexts(
-  findings: readonly Diagnostic[],
-  model: CompanyModel,
-  linked: LinkedWorkspace,
-): readonly Diagnostic[] {
-  const lost = documentsWithLostStatements(linked.files);
-  if (lost.size === 0) return findings;
-  const folders = [...lost].flatMap((key) => {
-    const document = model.elements[key];
-    return document?.kind === "document" &&
-      document.file === undefined &&
-      document.url === undefined
-      ? [documentFolder(document)]
-      : [];
-  });
-  return findings.filter(({ code, params, target, source }) => {
-    if (code === "C4V-DOC-001")
-      return params.textProblem !== "neither" || target === undefined || !lost.has(target);
-    return code !== "C4V-DOC-002" || !folders.some((folder) => source?.file.startsWith(folder));
-  });
 }
 
 function result(

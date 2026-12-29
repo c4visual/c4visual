@@ -1,7 +1,7 @@
 import { type CompileResult, compile } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import type { McpCompiled, McpContext, McpFile, McpFileListing, McpRef } from "@c4visual/mcp";
-import { compareStrings, contentIdOf, type DocumentList, isDocumentPath } from "@c4visual/model";
+import { compareStrings, contentIdOf, isDocumentPath, sameDocumentList } from "@c4visual/model";
 import { type FileSet, FolderWorkspace } from "@c4visual/workspace";
 import { withOverlay } from "./mcp-overlay";
 import { readFolderContent, type WorkspaceContent } from "./workspace";
@@ -112,18 +112,7 @@ class FolderCompiler {
 }
 
 function sameContent(a: WorkspaceContent, b: WorkspaceContent): boolean {
-  return sameFiles(a.files, b.files) && sameDocuments(a.documents, b.documents);
-}
-
-/** The same texts, by what a compile sees of them. Both lists are sorted by path. */
-function sameDocuments(a: DocumentList, b: DocumentList): boolean {
-  if (a.length !== b.length) return false;
-  return a.every((file, index) => {
-    const other = b[index];
-    return (
-      file.path === other?.path && file.id === other.id && file.unreadable === other.unreadable
-    );
-  });
+  return sameFiles(a.files, b.files) && sameDocumentList(a.documents, b.documents);
 }
 
 function sameFiles(a: FileSet, b: FileSet): boolean {

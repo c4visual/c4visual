@@ -1,7 +1,7 @@
 // The options of scripts/e2e.mjs (`pnpm e2e`). The run itself needs Docker and a browser: CI job
 // `e2e` does it.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   DEMO_SETTINGS,
@@ -301,4 +301,24 @@ test("explicit interview mode reserves only its adjacent mock port and preserves
   expect(composition).toContain("network_mode: service:c4visual");
   expect(composition).toContain('"--import"');
   expect(composition).not.toContain("volumes:");
+});
+
+test("every write spec stands in the table of the write paths, and what stands there exists", () => {
+  // Specs that save nothing of their own: the helpers, the editor's layout, marks in a comparison.
+  const exceptions = ["editor-layout", "harness", "scenario-process-comparison"];
+  const note = readFileSync(new URL("../apps/web/notes/e2e.md", import.meta.url), "utf8");
+  const table = note.split("\n").filter((line) => /^\| \d+ \|/.test(line));
+  expect(table.length).toBeGreaterThan(30);
+  const named = table.flatMap((line) =>
+    [...line.matchAll(/`((?:[\w-]+\/)?[\w-]+)\.(?:spec|setup)\.ts`/g)].map(([, name]) => name),
+  );
+  const specsIn = (folder) =>
+    readdirSync(new URL(`../apps/web/e2e/${folder}`, import.meta.url))
+      .filter((file) => /\.(?:spec|setup)\.ts$/.test(file))
+      .map((file) => `${folder}${file.replace(/\.(?:spec|setup)\.ts$/, "")}`);
+  const folders = new Set(named.map((name) => name.replace(/[^/]+$/, "")));
+  const there = new Set([...folders].flatMap(specsIn));
+  expect(named.filter((name) => !there.has(name))).toEqual([]);
+  const writes = specsIn("writes/").filter((name) => !named.includes(name));
+  expect(writes.sort()).toEqual(exceptions.map((name) => `writes/${name}`));
 });

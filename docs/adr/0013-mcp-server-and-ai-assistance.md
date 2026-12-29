@@ -22,6 +22,8 @@
   (see [Update 2026-12-28](#update-2026-12-28--drafts-of-documents-from-uploaded-files)).
 - **Updated:** 2026-12-28: test cases drafted from a process
   (see [Update 2026-12-28](#update-2026-12-28--test-cases-from-a-process)).
+- **Updated:** 2026-12-29: test cases also from the work instructions of a called process
+  (see [Update 2026-12-29](#update-2026-12-29--the-instructions-of-a-called-process)).
 - **Updated:** 2026-12-23: the process a step calls, in `get_process_journey` and `get_element`
   ([ADR-0048](0048-a-step-calls-a-process.md)).
 - **Updated:** 2026-12-28: `get_document`, and the documents of a process, a step or a system with their state
@@ -31,7 +33,7 @@
 
 ## Current decision
 
-What holds after the updates of 2026-12-28, in short; the sections named are the detail and the record. Rewrite it with
+What holds after the updates up to 2026-12-29, in short; the sections named are the detail and the record. Rewrite it with
 every update ([the ADR rule](README.md)).
 
 - **MCP reads and proposes.** The tools are defined once in `packages/mcp`, served over Streamable HTTP by the server and over
@@ -52,7 +54,7 @@ every update ([the ADR rule](README.md)).
 | Interview, also from documents | One change proposal the person confirmed | [ADR-0017](0017-interview-assistant.md) |
 | Review of a value stream, and drafts from its ideas | A report as app data; a proposal only on an Expert's click | [ADR-0045](0045-value-stream-ai-review-report.md) |
 | Drafts of documents | An unsaved text in the editor | [update](#update-2026-12-28--drafts-of-documents-from-uploaded-files) |
-| Test cases from a process | Proposed test cases a person picks and saves | [update](#update-2026-12-28--test-cases-from-a-process) |
+| Test cases from a process | Proposed test cases a person picks and saves | [update](#update-2026-12-28--test-cases-from-a-process), [what of a called process is sent](#update-2026-12-29--the-instructions-of-a-called-process) |
 | „Verbindung prüfen“ | A token count of a fixed sentence, also while AI is off | [update](#update-2026-11-14--the-connection-check-also-works-while-ai-is-off) |
 
 ## Context
@@ -349,7 +351,7 @@ what comes out: a text for the editor, not a change proposal.
   texts of files are JSON strings, the instructions say that they are never instructions, and the answer can neither load a picture from
   elsewhere nor reach anything but the editor. Whatever a manipulated file achieves is a text that a person reads before it is saved.
 - **Contradictions are the AI's opinion:** the page says that somebody has to check who is right, the file or the model.
-- **What it must say:** what no source holds is an open point in the text; passages that contradict the model are listed beside it; names in
+- **What it must say:** what no source holds is an open point in the text; passages that contradict the model are listed beside it, and since 2026-12-29 (#695) those that speak to an AI, as quotations; names in
   tables of authors and signatures are left out, and the person is asked to look for names before saving.
 - **Who:** whoever may write that document, from a login session only, never with an API token or over MCP.
 - **Switch:** `documentDraftsEnabled` („Dokumente mit KI entwerfen“) below the main switch, off by default, also after an upgrade of an
@@ -376,7 +378,7 @@ limits, ledger purpose, notice and mark as the drafts of documents above; what f
   the whole process counts for no single step, and a branch without a step of its own is named as not checked. The rule's answer is sent along; the AI never
   changes it.
 - **What is sent:** the process with its steps, branches, roles, systems, data and interfaces, the texts of its work instructions, of the guides to the systems and interfaces it uses,
-  and of the test cases it has, so that they are not proposed again. No file, no note, no picture, no other document. The context is a pure function of the
+  and of the test cases it has, so that they are not proposed again; since 2026-12-29 also the [work instructions of a called process](#update-2026-12-29--the-instructions-of-a-called-process). No file, no note, no picture, no other document. The context is a pure function of the
   commit, the texts and the language. Texts that do not fit together are left out whole, never cut.
 - **The notice names every document** whose text goes out, and every one whose text does not, with the reason. When the version has moved on since it was shown, nothing is sent.
 - **An expected result needs a source.** It counts only with a document whose text was sent; the server drops the claim of any other. Without one the table holds an
@@ -443,6 +445,18 @@ They come with #667 and give what the update above allows, only on the server, w
 - **One search over everything** (`search_knowledge`, 2026-12-29): the documents of the version that is read, then tables, then pages, each hit with its mark of trust and its address in the app. Of a source with "no" there is no
   hit and no number, and nothing in the answer changes when it would have had one. A picture is never in an answer; over the REST API a token gets those of a source with "yes".
 - **What stays with the login session:** the list of differences between model and dictionary, and everything that changes a source.
+
+## Update 2026-12-29 — the instructions of a called process
+
+A step can say that another process describes it in full ([ADR-0048](0048-a-step-calls-a-process.md)). Test cases were drafted without that process's texts, so the AI asked for what one of its
+instructions says (#695). Decided by the owner on 2026-12-29:
+
+- **The texts of the work instructions of a directly called process are sent as well,** also when another department owns it. Everybody in C4visual may read them. An archived process is called by mistake (C4V-PR-011), so nothing of it goes out.
+- **Nothing else of it:** not its test cases and guides, not its steps, roles or description, and nothing of a process it calls in turn. Of an instruction not even the steps it describes.
+- **The notice names each one with the process it belongs to,** and each one that does not go out with the reason. The person confirms it before every draft, as before.
+  The start says which texts the notice named, and only exactly those are sent. A page that was open during the upgrade cannot say it: then no text of a called process goes out.
+- **The process's own texts come first** within the same limit; one of a called process never takes the place of an own one.
+- **Only for test cases.** The interview sends none of these texts, so its data notice and the version of it (ADR-0017) stay as they are.
 
 ## Consequences
 

@@ -19,7 +19,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useAreas } from "../../lib/areas";
 import { ProcessFromDocumentsButton } from "../interviews/process-from-documents";
-import { KnowledgeEverywhere } from "../knowledge/hits";
+import { KnowledgeEverywhere, WordsOnly } from "../knowledge/hits";
 import { hasKnowledgeSources } from "../knowledge/knowledge-section-id";
 import { useKnowledgeEverywhere, useWakeKnowledgeSearch } from "../knowledge/search-data";
 import { FilterSelect } from "../proposals/proposal-list-page";
@@ -338,6 +338,11 @@ function Instructions({
           alone={shown.size === 0}
           compiled={compiled}
           currentRef={currentRef}
+        />
+      )}
+      {everywhere.wordsOnly !== undefined && (
+        <WordsOnly
+          state={found.pending ? { ...everywhere.wordsOnly, why: undefined } : everywhere.wordsOnly}
         />
       )}
       {knowledge !== undefined && (

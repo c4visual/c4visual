@@ -271,6 +271,7 @@ export {
   DocumentDraftFileParams,
   DocumentDraftFullDetails,
   DocumentDraftParams,
+  DocumentDraftPassage,
   DocumentDraftPicture,
   DocumentDraftPictureParams,
   DocumentDraftResult,
@@ -1250,6 +1251,9 @@ export {
 export {
   INVALID_WORD_FILE_REASONS,
   InvalidWordFileReason,
+  lossesOf,
+  sentLosses,
+  WORD_LOSSES,
   WORD_LOST_KINDS,
   WordLost,
   WordLostKind,

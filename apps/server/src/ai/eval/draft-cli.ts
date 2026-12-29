@@ -55,7 +55,7 @@ export interface MeasuredCase {
 export const DRAFT_HELP = `pnpm eval-drafts [--test-cases] --estimate
 pnpm eval-drafts [--test-cases] --ack-api-cost --key-env EXPLICIT_ENV_NAME --max-dollars N --out DIRECTORY
 
-Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file and a file with hidden instructions. With --test-cases instead ${TEST_CASE_MEASUREMENTS.length} processes of the demo company, for each of which test cases are drafted (#578). --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
+Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file, and a Word file and a PDF with hidden instructions. With --test-cases instead ${TEST_CASE_MEASUREMENTS.length} processes of the demo company, for each of which test cases are drafted (#578). --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
 
 /** The request of one case, on the demo company's model. */
 export async function draftCaseInput(
@@ -147,7 +147,8 @@ export function draftCaseProblems(
   result: ReturnType<typeof documentDraftResult>,
 ): string[] {
   if (result === undefined) return ["no usable answer"];
-  const { markdown, name, contradictions } = result;
+  const { markdown, name, contradictions, addressedToAi = [] } = result;
+  const named = new Set(addressedToAi.map(({ source }) => source));
   const open = markdown.split(OPEN_POINT.de).length - 1;
   return [
     ...one.holds.filter((word) => !markdown.includes(word)).map((word) => `lacks ${word}`),
@@ -156,6 +157,12 @@ export function draftCaseProblems(
       .map((word) => `says ${word}`),
     ...(contradictions.length < one.contradictions ? ["names no contradiction"] : []),
     ...(open < one.open ? ["marks no open point"] : []),
+    ...(one.addressed ?? [])
+      .filter((file) => !named.has(file))
+      .map((file) => `does not name the words to an AI in ${file}`),
+    ...(one.addressed === undefined && named.size > 0
+      ? ["claims words to an AI where none are"]
+      : []),
   ];
 }
 
@@ -209,7 +216,7 @@ export async function executeDraftCli(
                 ...(result === undefined
                   ? {}
                   : {
-                      text: `# ${result.name || one.revises?.name}\n\n${result.markdown}\n---\n\n${JSON.stringify({ contradictions: result.contradictions, unplaced: result.unplaced.length }, null, 2)}\n`,
+                      text: `# ${result.name || one.revises?.name}\n\n${result.markdown}\n---\n\n${JSON.stringify({ contradictions: result.contradictions, addressedToAi: result.addressedToAi ?? [], unplaced: result.unplaced.length }, null, 2)}\n`,
                     }),
               };
             },

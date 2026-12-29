@@ -2,9 +2,9 @@
 // about an element (moved from apps/web for the VS Code preview; apps/web's element tests
 // cover them on the golden example).
 import type { ModelDocument } from "@c4visual/model";
-import { elementDetails, elementFacts, previewTarget } from "@c4visual/views";
+import { documentsAbout, elementDetails, elementFacts, previewTarget } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
-import { department, iface, model as modelOf, process, system } from "./builders";
+import { department, iface, model as modelOf, module, process, system } from "./builders";
 import { exampleDiagnostics, exampleModel, exampleStepSequences } from "./example";
 
 const model = exampleModel();
@@ -340,6 +340,19 @@ describe("documents (spec 1.6)", () => {
       expect(documents(key)).toEqual([{ kind: "element", key: "document:hilfe" }]);
     }
     expect(documents("process:versand")).toBeUndefined();
+  });
+
+  test("a system also names those of its modules, and a module those of its system", () => {
+    const erp = document("erp", { describes: [{ target: "element:erp" }] });
+    const lager = document("lager", { describes: [{ target: "element:erp.lager" }] });
+    const parts = modelOf(system("erp"), module("erp.lager"), module("erp.einkauf"), erp, lager);
+    const about = (key: string) => {
+      const element = parts.elements[key as `element:${string}`];
+      return element === undefined ? [] : documentsAbout(parts, element, {});
+    };
+    expect(about("element:erp")).toEqual([erp.key, lager.key]);
+    expect(about("element:erp.lager")).toEqual([lager.key, erp.key]);
+    expect(about("element:erp.einkauf")).toEqual([erp.key]);
   });
 
   test("a role names those of the steps it performs, also by its lane", () => {

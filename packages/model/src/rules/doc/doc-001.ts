@@ -14,7 +14,8 @@ import { isInFolder, textFiles } from "./text-files";
  * (C4V-FILE-001, C4V-FILE-002) is not told that a text beside it lies outside: the text moves with it.
  *
  * Whether a file exists is known only with the workspace's Markdown files (`RuleContext.documents`).
- * One that cannot be read exists: C4V-DOC-005 is the only finding about it.
+ * One that cannot be read exists: C4V-DOC-005 is the only finding about it. `neither` is not said of a document
+ * that may have lost its `file` to a syntax error (`RuleContext.documentsWithLostStatements`).
  */
 export const doc001: Rule = {
   code: "C4V-DOC-001",
@@ -23,7 +24,11 @@ export const doc001: Rule = {
     const files = context?.documents && textFiles(context.documents);
     const problemOf = (document: ModelDocument): Record<string, string> | undefined => {
       const { file, url } = document;
-      if (file === undefined) return url === undefined ? { textProblem: "neither" } : undefined;
+      if (file === undefined) {
+        if (url !== undefined || context?.documentsWithLostStatements?.has(document.key))
+          return undefined;
+        return { textProblem: "neither" };
+      }
       if (url !== undefined) return { textProblem: "both" };
       if (!isDocumentPath(file) || !isInFolder(file, document))
         return { textProblem: "outside", file };

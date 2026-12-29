@@ -102,3 +102,21 @@ describe("C4V-DOC-001: a document without a valid text", () => {
     expect(doc001.check(company, { documents: [] })).toHaveLength(2);
   });
 });
+
+test("a document that may have lost its file to a syntax error is not told that it has none", () => {
+  const company = model(
+    document("einkauf.a"),
+    document("einkauf.b"),
+    document("einkauf.c", { file: "README.md" }),
+  );
+  const documentsWithLostStatements = new Set([
+    "document:einkauf.a",
+    "document:einkauf.c",
+  ] as const);
+  const found = doc001.check(company, { documents: DOCUMENTS, documentsWithLostStatements });
+  expect(found.map(({ target, params }) => [target, params.textProblem])).toEqual([
+    ["document:einkauf.b", "neither"],
+    // What it does say is still judged.
+    ["document:einkauf.c", "outside"],
+  ]);
+});

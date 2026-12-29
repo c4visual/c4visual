@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { READER_REPORT_LIMITS } from "@c4visual/api-contract";
+import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { createSession } from "../src/auth/sessions.ts";
 import { auditEvents, readerReportHelp, readerReports } from "../src/db/schema.ts";
+import { seedProposals } from "./git-seed.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 import {
   DOCUMENT,
@@ -14,6 +16,7 @@ import {
   STEP,
   useReportWorld,
 } from "./reader-report-world.ts";
+import { eventually } from "./waiting.ts";
 
 // Reports of readers (ADR-0052, #572): who sends and reads them, to whom they go, and where they stand when versions and names
 // change. That nobody can find out who sent one: reader-report-privacy.test.ts.
@@ -102,11 +105,13 @@ describe("reporting", () => {
     });
   });
 
-  test("a person sends 30 an hour, however many sessions, and a place holds 30 open ones", async () => {
+  // Each limit by itself: two of them are the same number today.
+  test("a person sends 30 an hour, however many sessions", async () => {
     let now = new Date("2027-03-03T08:00:00Z");
     const s = await world({ deps: { now: () => now } });
+    // Two places, so that none of them is full.
     for (let index = 0; index < READER_REPORT_LIMITS.perHour; index++) {
-      await s.report(s.viewer, DOCUMENT);
+      await s.report(s.viewer, index % 2 === 0 ? DOCUMENT : STEP);
     }
     const again = await s.send(s.viewer, STEP);
     expect([again.status, again.body.code]).toEqual([429, "rate_limited"]);
@@ -120,32 +125,50 @@ describe("reporting", () => {
       cookie: `c4v_session=${s.server.app.signCookie(token)}`,
     };
     expect((await s.send(otherSession, STEP)).status).toBe(429);
-    // Somebody else is not held up, but the place is full until one is closed.
+    // Somebody else is not held up.
+    await s.report(s.keyuser, STEP);
+    now = new Date("2027-03-03T09:00:01Z");
+    await s.report(s.viewer, STEP);
+  });
+
+  /** An install where one report was sent and `count` more like it are open, at `element`. */
+  async function filled(count: number, element?: string) {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    const [row] = await s.server.db.select().from(readerReports);
+    if (row === undefined) throw new Error("no report");
+    await s.server.db.insert(readerReports).values(
+      Array.from({ length: count }, () => ({
+        ...row,
+        id: randomUUID(),
+        ...(element === undefined ? {} : { elementKey: element }),
+      })),
+    );
+    return s;
+  }
+
+  test("a place holds 30 open ones, and takes the next once one is closed", async () => {
+    const s = await filled(READER_REPORT_LIMITS.openPerPlace - 2);
+    await s.report(s.viewer, DOCUMENT);
     const full = await s.send(s.keyuser, DOCUMENT);
     expect([full.status, full.body.code, full.body.details]).toEqual([
       409,
       "conflict",
       { limit: "place", max: READER_REPORT_LIMITS.openPerPlace },
     ]);
-    const [first] = await s.list(s.keyuser);
+    // Another place of the same version still does.
+    await s.report(s.keyuser, STEP);
+    const here = (await s.list(s.keyuser)).find(({ element }) => element === DOCUMENT.element);
     await s.ok(
-      s.call(s.keyuser, "PUT", `/api/v1/reader-reports/${first?.id}/state`, { state: "done" }),
+      s.call(s.keyuser, "PUT", `/api/v1/reader-reports/${here?.id}/state`, { state: "done" }),
     );
     await s.report(s.keyuser, DOCUMENT);
-    now = new Date("2027-03-03T09:00:01Z");
-    await s.report(s.viewer, STEP);
-    // And a version 500, so nobody fills the table.
-    const [row] = await s.server.db.select().from(readerReports);
-    await s.server.db.insert(readerReports).values(
-      Array.from({ length: READER_REPORT_LIMITS.openPerVersion }, () => ({
-        ...(row as NonNullable<typeof row>),
-        id: randomUUID(),
-        state: "open" as const,
-        closedOn: null,
-        elementKey: "element:erp",
-      })),
-    );
-    expect((await s.send(s.expert, { element: "data:artikel" })).body.details).toEqual({
+  });
+
+  test("a version holds 500 open ones, so nobody fills the table", async () => {
+    const s = await filled(READER_REPORT_LIMITS.openPerVersion - 1, "element:erp");
+    const full = await s.send(s.expert, { element: "data:artikel" });
+    expect(full.body.details).toEqual({
       limit: "version",
       max: READER_REPORT_LIMITS.openPerVersion,
     });
@@ -509,6 +532,47 @@ describe("a report outlives its version", () => {
     expect(reports.every(({ read: { ref } }) => ref === SCENARIO)).toBe(true);
   });
 
+  test("a proposal made from it that is withdrawn is no answer any more", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    const [report] = await s.list(s.keyuser);
+    const { number } = await s.propose(s.keyuser, { [SCAN]: "# Scannen\n\nRichtig.\n" });
+    await s.ok(
+      s.call(s.keyuser, "PUT", `/api/v1/reader-reports/${report?.id}/answer`, { proposal: number }),
+    );
+    const answer = async () => (await s.list(s.keyuser))[0]?.answer;
+    expect(await answer()).toEqual({ proposal: number, merged: false });
+    await s.ok(s.call(s.keyuser, "POST", `/api/v1/proposals/${number}/withdraw`), 200);
+    expect(await answer()).toBeNull();
+  });
+
+  test("what an answer costs with reports in eight open proposals: no look into git for any of them", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    const [row] = await s.server.db.select().from(readerReports);
+    if (row === undefined) throw new Error("no report");
+    const numbers = Array.from({ length: 8 }, (_, index) => index + 1);
+    const heads = await seedProposals(
+      s.server,
+      numbers.map((number) => ({
+        number,
+        base: row.commit,
+        files: { [SCAN]: `# Vorschlag ${number}\n` },
+        createdBy: s.expert.userId,
+      })),
+    );
+    await s.server.db
+      .insert(readerReports)
+      .values(numbers.map((number) => ({ ...row, id: randomUUID(), ref: `proposal/${number}` })));
+    const resolve = vi.spyOn(s.server.app.models, "resolve");
+    const { histories } = s.server.app.documentApprovals;
+    const reads = [vi.spyOn(histories, "aside"), vi.spyOn(histories, "at")];
+    expect((await s.open(s.viewer)).open).toMatchObject([{ count: 1 }]);
+    const looked = [resolve, ...reads].flatMap(({ mock }) => mock.calls.map(([of]) => of));
+    expect(looked).toContain("main");
+    expect(looked.filter((of) => of.startsWith("proposal/") || heads.includes(of))).toEqual([]);
+  });
+
   test("a change made from it is in only where its version contains it: not on main when the scenario is given up", async () => {
     const s = await world();
     const text = { [SCAN]: "# Scannen im neuen ERP\n\nRichtig.\n" };
@@ -606,6 +670,19 @@ describe("a report outlives its version", () => {
     ]);
   });
 
+  test("a rename on main that is saved in the app takes the reports of the department along", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    const upkeep = vi.spyOn(s.server.app.readerReports, "upkeep");
+    const moved = await s.renamedDepartment();
+    await s.commit(s.expert, moved.files, moved.options);
+    await eventually(async () => {
+      const [row] = await s.server.db.select().from(readerReports);
+      return row?.department === "org:logistik";
+    });
+    expect(upkeep).not.toHaveBeenCalled();
+  });
+
   test("the department's own rename", async () => {
     const s = await world();
     await s.report(s.viewer, DOCUMENT);
@@ -642,4 +719,18 @@ test("a closed report is deleted after 90 days, an open one never", async () => 
   failing.mockRestore();
   const left = await s.server.db.select().from(readerReports);
   expect(left.map(({ text }) => text)).toEqual(["offen"]);
+});
+
+test("a start after a long stop deletes the closed ones whose time is over", async () => {
+  const s = await world({ deps: { now: () => new Date("2027-03-03T10:00:00Z") } });
+  for (const text of ["offen", "erledigt"]) await s.report(s.viewer, DOCUMENT, { text });
+  await s.server.db
+    .update(readerReports)
+    .set({ state: "done", closedOn: "2027-03-03" })
+    .where(eq(readerReports.text, "erledigt"));
+  // 91 days later, with the same database and repository.
+  const later = new Date("2027-06-02T10:00:00Z");
+  await s.restarted({ now: () => later });
+  await eventually(async () => (await s.server.db.$count(readerReports)) === 1);
+  expect((await s.server.db.select().from(readerReports))[0]?.text).toBe("offen");
 });

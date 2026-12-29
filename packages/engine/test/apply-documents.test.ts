@@ -100,6 +100,8 @@ test("a later operation of the batch sees the text as gone", async () => {
     { op: "removeDocument", document: "document:lager.neu" },
   ]);
   expect(applied.deleted).toEqual([SCAN]);
+  // The last one names the same text, which is no longer there to delete.
+  expect(applied.edits.map(({ deletes }) => deletes)).toEqual([[SCAN], [], []]);
 });
 
 test("a new document and its text are one change", async () => {

@@ -135,6 +135,7 @@ src/
                          canUpload, UploadCommandGroup (palette), files.ts, errors.ts,
                          propose.ts (uploadMode, proposeUploadRequest), interview-target.ts
                          (openInterviewProposalsQuery)
+  features/export/       views and tables as files: the menus, Excel and CSV, dbt; downloadBlob, the one download path
   features/import/       "Aus Tabelle übernehmen" (see Review): access.ts (canImport,
                          importMode), file.ts (IMPORT_ACCEPT, importFormat, readImportFile), errors.ts
                          (importProblem, changedPreview), rows.ts (sheetRows, canToggle, isTaken,
@@ -315,6 +316,22 @@ src/
                          newProcessOperations, newProcessDiagram, newProcessProposal,
                          suggestedProcessId, no React),
                          new-process-dialog.tsx (NewProcessDialog)
+  features/documents/    the page of a document with its print, versions and approval,
+                         „Anleitungen“, the search, what a change touches
+  features/document-editor/ writing a document (see [writing-documents.md](writing-documents.md)): the
+                         visual editor, its dialogs, the AI draft
+  features/test-cases/   the page of a process's test cases
+  features/word-import/  „Word-Dateien einbringen“: page, table, the queue of files (use-word-
+                         import.ts), the save (saving.ts)
+  features/reader-reports/ „Stimmt nicht oder fehlt?“ and the cards of those who answer
+  features/process-comments/ comments on a process and its steps: rail, popover, page
+  features/waiting/      „Zu erledigen“: the page and the panel in Mein Bereich
+  features/knowledge/    documentation from outside: a source's page and search, tables, files,
+                         websites and wikis
+  features/kpis/         KPIs, reports, coverage and lineage
+  features/portfolio/    the overview of the roadmap views
+  features/interviews/   the interview assistant (see its own notes)
+  features/oauth/        the consent page of the MCP sign-in
   features/scenarios/    scenarios and snapshots (see Scenarios and snapshots):
                          scenarios.ts (canManageRefs, refSlugOf, REF_GROUPS, refGroups,
                          compareTarget, snapshotSource, scenarioSlug, nameProblem, writeProblem,

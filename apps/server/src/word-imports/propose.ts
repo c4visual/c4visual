@@ -150,6 +150,12 @@ async function proposeGroup(
   const folderLocale = await deps.workspaceLocale();
   const title = titleOf(group.about, model, locale);
 
+  /** The final texts. Their pictures enter the store with the first call, and only once, however often the group is planned. */
+  let taken: ReturnType<WordImportSave["take"]> | undefined;
+  const textsOf = async () => {
+    taken ??= save.take(group.rows.map(({ file }) => file));
+    return new Map((await taken).map((file) => [file.id, file]));
+  };
   /** What the files change on the target, or on the open proposal, as the documents are there. */
   const prepare = async (there: CompiledFiles) => {
     const names = new FreeNames([compiled, there], await openDocuments(deps, target), folderLocale);
@@ -157,9 +163,7 @@ async function proposeGroup(
       row,
       ...plannedDocument(row, there.result.model, names),
     }));
-    const texts = new Map(
-      (await save.take(group.rows.map(({ file }) => file))).map((file) => [file.id, file]),
-    );
+    const texts = await textsOf();
     const changed = planned.filter(({ row, content }) => {
       const { markdown } = texts.get(row.file) as WordImportFileText;
       return content === undefined || contentIdOf(toStoredText(markdown)) !== content;

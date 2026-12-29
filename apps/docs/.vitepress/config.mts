@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import {
   createMarkdownRenderer,
   type DefaultTheme,
-  defineConfig,
+  defineConfigWithTheme,
   type MarkdownOptions,
   type Plugin,
 } from "vitepress";
 import { fontLicenseGuard } from "../../web/vite-plugins/font-license-guard.ts";
 import { sameOriginFonts } from "../../web/vite-plugins/same-origin-fonts.ts";
 import { siteFiles, writeManifest } from "./build.ts";
+import { developmentNote } from "./development-note.ts";
 import { configureMarkdown, INTERNAL, REPOSITORY, slugify } from "./markdown.ts";
 import { checkGermanSearch, germanFrameSections, type SearchSection } from "./search.ts";
 import { PARTS } from "./structure.ts";
@@ -77,7 +78,10 @@ const markdown: MarkdownOptions = {
 
 const editLink = (text: string) => ({ pattern: `${REPOSITORY}/edit/main/docs/:path`, text });
 
-export default defineConfig({
+/** The default theme's settings and the note of the public site (theme/index.ts shows it). */
+type ThemeConfig = DefaultTheme.Config & { readonly developmentNote?: string | undefined };
+
+export default defineConfigWithTheme<ThemeConfig>({
   title: "C4visual",
   description:
     "One living map of your company's systems, processes and master data, kept current by the departments themselves.",
@@ -133,6 +137,7 @@ export default defineConfig({
       label: "English",
       lang: "en",
       themeConfig: {
+        developmentNote: developmentNote(base, "en"),
         nav: nav("en"),
         sidebar: sidebar("en"),
         outline: { level: [2, 3], label: "On this page" },
@@ -145,6 +150,7 @@ export default defineConfig({
       lang: "de",
       link: "/de/",
       themeConfig: {
+        developmentNote: developmentNote(base, "de"),
         nav: nav("de"),
         sidebar: sidebar("de"),
         outline: { level: [2, 3], label: "Auf dieser Seite" },

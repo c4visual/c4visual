@@ -33,7 +33,9 @@ export const InvalidWordFileReason = z.enum(INVALID_WORD_FILE_REASONS);
 export type InvalidWordFileReason = z.infer<typeof InvalidWordFileReason>;
 
 /**
- * What a Word file holds and its text does not, in the order it is listed. Stable codes. Append only.
+ * What a Word file holds and its text does not, in the order it is listed. Stable codes. **This list is closed:** a page
+ * that is still open after an upgrade was loaded with the kinds of its own version and refuses a whole answer with
+ * another one in `lost`. A new kind goes into `LATER_KINDS` and is sent beside it ({@link sentLosses}).
  *
  * Pictures: `picture_type` (a format no browser shows, such as EMF or TIFF), `picture_broken`,
  * `picture_too_large`, `picture_linked` (only linked; nothing is ever loaded from outside),
@@ -49,7 +51,7 @@ export type InvalidWordFileReason = z.infer<typeof InvalidWordFileReason>;
  * file or a place in the document), `numbering` (of headings, and "a)", "1.1" or "Step 1"),
  * `table_layout` (merged cells, a table in a cell), `strikethrough`, `raised_lowered` (superscript, subscript).
  */
-export const WORD_LOST_KINDS = [
+const CLOSED_KINDS = [
   "picture_type",
   "picture_broken",
   "picture_too_large",
@@ -78,6 +80,15 @@ export const WORD_LOST_KINDS = [
   "raised_lowered",
 ] as const;
 
+/**
+ * The kinds that came after 0.6.2. Append only. `link_sign_in`: a user name or a password in the address of a link, which
+ * stays without them.
+ */
+const LATER_KINDS = ["link_sign_in"] as const;
+
+/** Every kind, in the order they are listed. */
+export const WORD_LOST_KINDS = [...CLOSED_KINDS, ...LATER_KINDS] as const;
+
 export const WordLostKind = z.enum(WORD_LOST_KINDS);
 
 export type WordLostKind = z.infer<typeof WordLostKind>;
@@ -86,3 +97,29 @@ export type WordLostKind = z.infer<typeof WordLostKind>;
 export const WordLost = z.object({ kind: WordLostKind, count: z.int().positive() });
 
 export type WordLost = z.infer<typeof WordLost>;
+
+/** The fields of an answer that say what a Word file lost. {@link lossesOf} reads them, {@link sentLosses} writes them. */
+export const WORD_LOSSES = {
+  /** What the Word file holds and the text does not, of the kinds every page knows. */
+  lost: z.array(z.object({ kind: z.enum(CLOSED_KINDS), count: z.int().positive() })),
+  /** The same of later kinds: as text, so that no page refuses the answer. Left out without one, and by an older server. */
+  laterLost: z.array(z.object({ kind: z.string(), count: z.int().positive() })).optional(),
+};
+
+type SentLosses = z.infer<z.ZodObject<typeof WORD_LOSSES>>;
+
+const isClosed = (lost: WordLost): lost is SentLosses["lost"][number] =>
+  (CLOSED_KINDS as readonly string[]).includes(lost.kind);
+
+/** What a file lost, as an answer says it. */
+export function sentLosses(all: readonly WordLost[]): SentLosses {
+  const laterLost = all.filter((lost) => !isClosed(lost));
+  return { lost: all.filter(isClosed), ...(laterLost.length === 0 ? {} : { laterLost }) };
+}
+
+/** What a file of an answer lost, in the order of {@link WORD_LOST_KINDS}: of later kinds only those this version knows. */
+export function lossesOf({ lost, laterLost = [] }: SentLosses): WordLost[] {
+  return [...lost, ...laterLost.flatMap((later) => WordLost.safeParse(later).data ?? [])].sort(
+    (a, b) => WORD_LOST_KINDS.indexOf(a.kind) - WORD_LOST_KINDS.indexOf(b.kind),
+  );
+}

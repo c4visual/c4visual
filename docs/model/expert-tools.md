@@ -1012,6 +1012,23 @@ should propose changes; „Token created“ shows the URL, the header and the co
   }
   ```
 
+- **opencode** (`~/.config/opencode/opencode.json`), with the token in the environment variable `C4VISUAL_TOKEN`. By itself opencode calls every tool without asking; the last line makes it ask before a proposal:
+
+  ```json
+  {
+    "$schema": "https://opencode.ai/config.json",
+    "mcp": {
+      "c4visual": {
+        "type": "remote",
+        "url": "https://c4visual.example.com/mcp?lang=en",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {env:C4VISUAL_TOKEN}" }
+      }
+    },
+    "permission": { "c4visual_propose_change": "ask" }
+  }
+  ```
+
 - **Other clients** need the URL and a custom header. A client that can neither sign in with
   OAuth nor send a header, or one that cannot reach the server itself (claude.ai connectors
   connect from Anthropic's cloud), needs a local bridge that adds the header, such as
@@ -1263,9 +1280,10 @@ starts nothing and sends nothing.
 1. Download `c4visual-skills-<version>.zip` from the [releases page](https://github.com/c4visual/c4visual/releases), best of the version your server runs. `SHA256SUMS` beside it holds its checksum.
 2. Read them: three texts of about one page each. They hold no program.
 3. Unpack the archive into the folder where your client looks for skills. For Claude Code that is `~/.claude/skills/` for yourself, or `.claude/skills/` in a project; each skill is then a folder with a `SKILL.md`.
+   **opencode** reads the same two folders, so there is nothing more to do; `opencode debug skill` lists what it found.
 4. [Connect the client](#connect-to-the-server) with the scopes of the table.
 
-The skills are in the open format of [agentskills.io](https://agentskills.io), which several clients read. They are in English and answer in your language.
+The skills are in the open format of [agentskills.io](https://agentskills.io), which several clients read. They were tried with Claude Code, and three cases with opencode 1.19.6, both with Claude Opus 5.6. They are in English and answer in your language.
 
 **What it looks like.** Three examples from the trial of the skills, shortened:
 

@@ -11,6 +11,7 @@ import {
   documentsByElement,
   type ElementKey,
   type InterfaceKey,
+  isArchivedProcess,
   type LandscapeKey,
   type OrgKey,
   type PerformerKey,
@@ -65,6 +66,8 @@ export interface TestCaseContextOptions {
   readonly texts: Readonly<Partial<Record<DocumentKey, string>>>;
   /** The branches of the process's drawing (`processBranches` in `packages/bpmn`), when it has one that can be read. */
   readonly branches?: ProcessBranches;
+  /** Without the instructions of called processes, not even by name. */
+  readonly ownOnly?: boolean;
   /** The characters of all texts together, instead of `TEST_CASE_CONTEXT_LIMITS.text`. */
   readonly textLimit?: number;
 }
@@ -81,7 +84,7 @@ export interface TestCaseStep {
   readonly reads?: readonly DataKey[];
   readonly writes?: readonly DataKey[];
   readonly via?: readonly InterfaceKey[];
-  /** The process that describes the step in full; its own documents are not part of the context. */
+  /** The process that describes the step in full; of it the context has the name and the work instructions, nothing else. */
   readonly calls?: ProcessKey;
 }
 
@@ -95,6 +98,8 @@ export interface TestCaseDocument {
   readonly key: DocumentKey;
   readonly name: string;
   readonly source: TestCaseSource;
+  /** An instruction of these processes, which steps `call`: without the steps it describes, and never of a process called in turn. */
+  readonly calledProcesses?: readonly ProcessKey[];
   /** An instruction or a test case for the process as a whole. */
   readonly wholeProcess?: true;
   /** The steps it describes. */
@@ -134,7 +139,7 @@ export interface TestCaseContext {
   readonly systems: readonly ReviewSystem[];
   readonly interfaces: readonly ReviewInterface[];
   readonly data: readonly ReviewData[];
-  /** Instructions, then guides, then test cases, each by key. Every one is named, also without its text. */
+  /** Instructions, then guides, then test cases, each by key, then the instructions of called processes. Every one is named, also without its text. */
   readonly documents: readonly TestCaseDocument[];
   /** The name of every element key above. */
   readonly names: Readonly<Record<string, string>>;
@@ -145,7 +150,7 @@ const SOURCES: readonly TestCaseSource[] = ["instruction", "guide", "testCase"];
 /**
  * The documents a context for `process` names, without their texts: the instructions and test cases of the process and
  * its steps, and the guides to the systems and modules its steps run in and the interfaces they use. A guide to a module
- * no step names is not among them.
+ * no step names is not among them. Behind them the work instructions of the processes its steps call, but not of an archived one (#695).
  */
 export function testCaseDocuments(model: CompanyModel, process: ProcessKey): TestCaseDocument[] {
   const element = model.elements[process];
@@ -180,7 +185,7 @@ export function testCaseDocuments(model: CompanyModel, process: ProcessKey): Tes
   for (const key of [...used].sort(compareStrings))
     for (const { document } of described[key] ?? []) add(document, "guide").about.push(key);
 
-  return [...found]
+  const own = [...found]
     .map(([key, { source, whole, steps, about }]) =>
       compact<TestCaseDocument>({
         key,
@@ -195,17 +200,51 @@ export function testCaseDocuments(model: CompanyModel, process: ProcessKey): Tes
       (a, b) =>
         SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source) || compareStrings(a.key, b.key),
     );
+  const called = new Map<DocumentKey, ProcessKey[]>();
+  const calls = new Set(element.steps.flatMap(({ calls }) => (calls === undefined ? [] : [calls])));
+  for (const key of [...calls].sort(compareStrings)) {
+    const target = model.elements[key];
+    // An archived process is called by mistake (C4V-PR-011), and what it says no longer holds.
+    if (key === process || target?.kind !== "process" || isArchivedProcess(model, target)) continue;
+    for (const { document } of described[key] ?? []) {
+      // What describes this process as well is one of its own.
+      if (model.elements[document]?.documentKind !== "work_instruction" || found.has(document))
+        continue;
+      const processes = called.get(document) ?? [];
+      if (!processes.includes(key)) called.set(document, [...processes, key]);
+    }
+  }
+  return [
+    ...own,
+    ...[...called]
+      .sort(([a], [b]) => compareStrings(a, b))
+      .map(
+        ([key, calledProcesses]): TestCaseDocument => ({
+          key,
+          name: model.elements[key]?.name ?? key,
+          source: "instruction",
+          calledProcesses,
+        }),
+      ),
+  ];
 }
 
 /**
  * The context of `process` on `compiled`, or `undefined` when there is no such process. The texts are taken in the order
  * of `documents`, each whole or not at all, while they fit the limit: the instructions first, because the expected
- * results come from them, and the test cases last, because their names and steps already say what exists.
+ * results come from them, then the guides and the test cases, whose names and steps already say what exists. Those of
+ * the called processes come last: they never take the place of an own text.
  */
 export function testCaseContext(
   compiled: TestCaseContextInput,
   process: ProcessKey,
-  { locale, texts, branches, textLimit = TEST_CASE_CONTEXT_LIMITS.text }: TestCaseContextOptions,
+  {
+    locale,
+    texts,
+    branches,
+    ownOnly = false,
+    textLimit = TEST_CASE_CONTEXT_LIMITS.text,
+  }: TestCaseContextOptions,
 ): TestCaseContext | undefined {
   const { model } = compiled;
   const element = model.elements[process];
@@ -258,7 +297,10 @@ export function testCaseContext(
   });
 
   let left = textLimit;
-  const documents = testCaseDocuments(model, process).map((found): TestCaseDocument => {
+  const wanted = testCaseDocuments(model, process).filter(
+    ({ calledProcesses }) => !ownOnly || calledProcesses === undefined,
+  );
+  const documents = wanted.map((found): TestCaseDocument => {
     const listed = (found.steps ?? []).filter((id) => keptSteps.has(id));
     const others = (found.steps ?? []).length - listed.length;
     const document = compact<TestCaseDocument>({

@@ -49,6 +49,7 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   Otherwise it is not touched, because a refresh also ends a "Rückfrage". A refresh that needs a person is refused
   with the number of the proposal (`ProposalBehindDetails`), and the page says so.
 - **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.
+  The pictures enter the store once per group (`textsOf`), however often it is planned.
   `newDocumentPlace` must always find a name: a condition that refuses every candidate would loop for ever, so what
   concerns the folder is checked before it.
 - **Names:** ids and files are free on the target, among the documents that open operation proposals add

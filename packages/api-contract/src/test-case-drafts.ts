@@ -43,6 +43,8 @@ export const TestCaseDraftDocument = z.object({
   key: DocumentKeySchema,
   name: z.string(),
   source: z.enum(TEST_CASE_SOURCES),
+  /** The names of the processes it is an instruction of, when steps call those. Left out for the process's own. */
+  calledProcesses: z.array(z.string()).min(1).optional(),
   /** Its text is not sent, only its name and what it describes. Left out for one that is sent. */
   missing: z.enum(TEST_CASE_TEXT_MISSING).optional(),
 });
@@ -152,6 +154,11 @@ export const TestCaseDraftQuery = z.strictObject({ locale: UiLocale });
  */
 export const StartTestCaseDraftRequest = z.strictObject({
   commit: CommitId,
+  /**
+   * The documents whose text the notice named (`sentDocuments`): exactly those are sent, or nothing. A page that was
+   * open during an upgrade leaves it out: then no text goes that such a page cannot have named, those of called processes.
+   */
+  named: z.array(DocumentKeySchema).max(10_000).optional(),
   locale: UiLocale,
   confirmed: z.literal(true),
 });

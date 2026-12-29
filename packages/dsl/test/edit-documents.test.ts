@@ -134,6 +134,8 @@ async function apply(
   };
   const linked = files === FILES ? { linked: workspace } : {};
   const result = await roundTrip(files, plan, { idempotent, ...linked });
+  // The same operation once more has nothing left to delete.
+  if (idempotent) expect(plans.map(({ deletes }) => deletes).slice(1)).toEqual([[]]);
   return { text: result.files[file] ?? "", edit: plans[0] as WorkspaceEdit };
 }
 

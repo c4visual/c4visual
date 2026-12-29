@@ -1,9 +1,11 @@
 import { getResources, type Locale, locales } from "@c4visual/i18n";
 import {
+  type CompanyModel,
   type CoverageStatus,
   elementsOfKind,
   FIELD_TYPES,
   KIND_NAMESPACE,
+  type ModelElement,
   SEVERITIES,
   TABLE_ROLES,
 } from "@c4visual/model";
@@ -73,6 +75,7 @@ import {
   tileLineWidth,
   titleLineWidth,
 } from "../src/layout/sizes";
+import { department, model as modelOf, process, system } from "./builders";
 import { scenarioChanges, scenarioHead } from "./changes-fixture";
 import { exampleDiagnostics, exampleElements, exampleModel, exampleStepSequences } from "./example";
 import { heatmap, journey, landscape, masterDataMap } from "./request";
@@ -258,9 +261,44 @@ function exampleTableLabels(): unknown[] {
  * (a `property` fact is named by its key) and the `enums` key of every enum value.
  */
 function exampleFactKeys(): EmittedKey[] {
-  const model = exampleModel();
+  return factKeys(exampleModel(), exampleElements());
+}
+
+/** The labels of the facts of documents and of what they describe: the hand-built example has none. */
+function documentFactKeys(): EmittedKey[] {
+  const base = { tags: [], properties: {}, provenance: system("x").provenance };
+  const elements: ModelElement[] = [
+    department("einkauf"),
+    system("erp"),
+    process("p2p", { department: "einkauf", steps: [] }),
+    {
+      ...base,
+      kind: "document",
+      key: "document:einkauf.bestellen",
+      id: "bestellen",
+      name: "Bestellen",
+      department: "org:einkauf",
+      documentKind: "work_instruction",
+      file: "departments/einkauf/bestellen.md",
+      describes: [{ target: "process:p2p" }],
+    },
+    {
+      ...base,
+      kind: "document",
+      key: "document:hilfe",
+      id: "hilfe",
+      name: "Hilfe",
+      documentKind: "system_guide",
+      url: "https://dms.example/1",
+      describes: [{ target: "element:erp" }],
+    },
+  ];
+  return factKeys(modelOf(...elements), elements);
+}
+
+function factKeys(model: CompanyModel, elements: readonly ModelElement[]): EmittedKey[] {
   const found: EmittedKey[] = [];
-  for (const element of exampleElements()) {
+  for (const element of elements) {
     const facts = elementFacts(model, exampleDiagnostics(), element.key, {});
     for (const fact of [...(facts?.details ?? []), ...(facts?.usage ?? [])]) {
       if (fact.name !== "property") {
@@ -383,7 +421,21 @@ describe("i18n keys of the views", () => {
     ...labelKeys(exampleGraphs()),
     ...labelKeys(exampleTableLabels()),
     ...exampleFactKeys(),
+    ...documentFactKeys(),
   ];
+
+  test("the element facts of documents use their labels", () => {
+    const keys = documentFactKeys().map((entry) => entry.key);
+    for (const key of [
+      "explore.element.fact.describes",
+      "explore.element.fact.documentKind",
+      "explore.element.fact.documents",
+      "explore.element.fact.file",
+      "enums:documentKind.work_instruction",
+      "enums:documentKind.system_guide",
+    ])
+      expect(keys, key).toContain(key);
+  });
 
   test("the example's graphs use generated labels of every view type", () => {
     const keys = new Set(labelKeys(exampleGraphs()).map((entry) => entry.key));

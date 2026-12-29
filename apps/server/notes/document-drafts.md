@@ -33,12 +33,14 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
   `documentDraftContext` (`packages/context-pack`), the changes from `DocumentApprovals.approvalAt`.
 - **The answer** (`documentDraftResult`): only chosen pictures and those of the present text keep an address, every other picture is taken out, also one with
   an address elsewhere. A file can make the AI write anything, so whatever reads the answer is linear in its length (`document-draft-answer.test.ts`). `OPEN_POINT` begins an open point; the web finds them by it.
+  `addressedToAi` quotes what in the files speaks to an AI (#695), cut and counted, and is shown as text only. The AI finds it, because a PDF and a picture have no text here; its absence
+  says nothing about a file, and no page may say so.
 - **Each start is a draft of its own for the ledger** (a new accounting id), so a second try is not refused for what the first one used.
 - **Saving is the normal save.** Before it the web sends `keepDraftPictures` (pictures into the store) and `markAiTexts` (key and text). The mark is
   the text's git content id with the document's key, so nothing in the write path knows of it. `aiTextsAmong` answers for `documentText` and
   `documentVersions`; a mark under a key that the version no longer has belongs to a renamed document of the same department. #578 uses the same route.
 - **Gone after 24 hours at the latest:** a draft lives 23 hours, the prune runs every half hour and at startup.
-- **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs five fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
+- **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
   sends nothing. A changed instruction, schema or context is measured again.
 
 ## Test cases (#578)
@@ -49,7 +51,9 @@ Read before changing `ai/test-case-draft*.ts` or `routes/test-case-drafts.ts`.
   `DraftRuns`. One per person, process and version: one that failed gives way to a new start, proposals that wait do not (`conflict`), since they have cost tokens. Each use counts its own five open drafts, because a
   person can only discard what the page shows (`others` of `basis`). `DocumentDraftService` never sees these rows, nor the other way round.
 - **`basis`** answers without sending: the rule's coverage, the documents with those left out, the limit that refuses, and the person's draft. `start` reads everything anew and refuses with
-  `ref_changed` when the commit is not the one the notice was made of, and a process without steps with `invalid_edit`.
+  `ref_changed` when the commit is not the one the notice was made of or `named` is not exactly what would be sent, and a process without steps with `invalid_edit`.
+- **An upgrade can change what is sent of the same commit.** So the start carries `named`, the documents of the notice. A page from before leaves it out and gets the draft without the called processes (`ownOnly`): send
+  nothing new without a field that says the page named it.
 - **What is sent** is `testCaseContext` (`packages/context-pack`, [its note](../../../packages/context-pack/notes/test-cases.md)); the branches come from `ModelService.diagramBranches`, parsed in the
   compile pool. `<` is escaped in the JSON, so no text closes the tags around it.
 - **The answer** (`checkTestCases`): a case without a step of the process or without a row is dropped, unknown steps and branches go. An expected result counts only with a document whose text was sent;

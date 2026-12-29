@@ -189,6 +189,43 @@ test("a Key-User has test cases proposed, picks, corrects and approves them in o
   expect(now.coverage.untested.map((step) => step.id)).not.toContain(first);
 });
 
+test("the instruction of a called process goes out only after the notice named it with that process (#695)", async ({
+  page,
+}, info) => {
+  await signIn(page, "keyuser-einkauf", `/r/${REF}/instructions/test-cases?process=process%3Ap2p`);
+  await expect(page.locator("[data-ai-sent] li").last()).toHaveText(
+    "der Text von „Lieferung annehmen“ aus dem Prozess „Ware annehmen und einlagern“, den ein Schritt aufruft",
+  );
+  await info.attach("test-cases-called", {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  });
+  const about = { branches: [], initial: "", data: "", kind: "normal", steps: ["wareneingang"] };
+  const rows = [
+    {
+      action: "Buchen",
+      expected: "Etikett",
+      source: "document:logistik.lieferung_annehmen",
+    },
+  ];
+  await programSteps(admin, [
+    { text: JSON.stringify({ cases: [{ ...about, name: "Fall", rows }] }) },
+  ]);
+  await page.getByRole("checkbox", { name: t("testCases.notice.confirm") }).check();
+  await button(page, t("testCases.run.start")).click();
+  await expect(page.locator("[data-proposed-case]")).toContainText("Lieferung annehmen");
+  const { requests } = await mockState(admin);
+  const sent = JSON.stringify(requests.at(-1)?.body);
+  expect(sent).toContain("document:logistik.lieferung_annehmen");
+  expect(sent).not.toContain("wareneingang_testen");
+  await button(page, t("testCases.discard.action")).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("documents.aiDraft.discard.confirm"), exact: true })
+    .click();
+  await expect(button(page, t("testCases.run.start"))).toBeVisible();
+});
+
 test("the saved text says that it came from the AI", async ({ page }) => {
   await signIn(page, "expert", `/r/${REF}/instructions/changes?compare=main`);
   const row = page.locator("[data-affected]", { hasText: CORRECTED });

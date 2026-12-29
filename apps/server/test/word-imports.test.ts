@@ -95,6 +95,28 @@ async function kept({ db }: TestServer) {
 const NOTHING = { imports: 0, files: 0, importPictures: 0, stored: 0 };
 
 describe("one person's import", () => {
+  test("a password in a link's address is not stored, and a page of an older version still reads the answer", async () => {
+    const server = await startServer();
+    const { cookie, userId } = await keyuser(server);
+    const id = await opened(server, cookie);
+    const link = `<w:hyperlink r:id="a">${r("Portal")}</w:hyperlink>`;
+    const links = { a: ["hyperlink", "https://erika:geheim@example.com/x"] } as const;
+    const file = await added(server, cookie, id, { body: p(link), links });
+    // Beside `lost`, whose kinds an open page of 0.6.2 has as a closed list.
+    const losses = { lost: [], laterLost: [{ kind: "link_sign_in", count: 1 }] };
+    expect(file).toMatchObject({ markdown: "[Portal](https://example.com/x)\n", ...losses });
+    const one = await call(server, cookie, "GET", `${URL}/${id}/files/${file.id}`);
+    expect(one.json()).toMatchObject(losses);
+    const all = await call(server, cookie, "GET", `${URL}/${id}`);
+    expect(all.json().files).toMatchObject([losses]);
+    const [stored] = await server.db.select().from(wordImportFiles);
+    expect(stored).toMatchObject({ lost: [{ kind: "link_sign_in", count: 1 }] });
+    expect(stored?.markdown).not.toContain("geheim");
+    await server.app.wordImports.save({ userId }, id, async ({ take }) => {
+      expect(await take([file.id])).toMatchObject([losses]);
+    });
+  });
+
   test("a KeyUser brings in a file and gets its text, its cleaned pictures and the file back", async () => {
     const server = await startServer();
     const { cookie } = await keyuser(server);
@@ -260,7 +282,7 @@ describe("files that are refused", () => {
     }
   });
 
-  test("more than an import, or all of them, may hold", async () => {
+  describe("more than an import, or all of them, may hold", () => {
     const small = {
       files: 2,
       bytes: 1_000_000,
@@ -270,21 +292,13 @@ describe("files that are refused", () => {
     };
     const text = { body: p("x") };
     const size = wordFile(text).byteLength + 2;
-    for (const [limits, details] of [
-      [small, { limit: "files", max: 2 }],
-      [
-        { ...small, files: 9, bytes: 2.5 * size },
-        { limit: "bytes", max: 2.5 * size },
-      ],
-      [
-        { ...small, files: 9, personBytes: 2.5 * size },
-        { limit: "person", max: 2.5 * size },
-      ],
-      [
-        { ...small, files: 9, totalBytes: 2.5 * size },
-        { limit: "total", max: 2.5 * size },
-      ],
-    ] as const) {
+    test.each([
+      ["files", small, 2],
+      ["bytes", { ...small, files: 9, bytes: 2.5 * size }, 2.5 * size],
+      ["person", { ...small, files: 9, personBytes: 2.5 * size }, 2.5 * size],
+      ["total", { ...small, files: 9, totalBytes: 2.5 * size }, 2.5 * size],
+    ] as const)("the limit of its %s", async (limit, limits, max) => {
+      const details = { limit, max };
       const server = await startServer({ deps: { wordImportLimits: limits } });
       const { cookie } = await keyuser(server);
       const id = await opened(server, cookie);
@@ -294,7 +308,7 @@ describe("files that are refused", () => {
       expect(answer.statusCode).toBe(409);
       expect(answer.json()).toMatchObject({ code: "word_import_full", details });
       expect(await server.db.$count(wordImportFiles)).toBe(2);
-      if (details.limit !== "total" && details.limit !== "person") continue;
+      if (limit !== "total" && limit !== "person") return;
       // A second import of the same person takes none either; one of another person only when all are full.
       const again = await opened(server, cookie);
       const more = await call(server, cookie, "POST", `${URL}/${again}/files`, body(text));
@@ -302,9 +316,9 @@ describe("files that are refused", () => {
       const other = await keyuser(server);
       const second = await opened(server, other.cookie);
       const theirs = await call(server, other.cookie, "POST", `${URL}/${second}/files`, body(text));
-      if (details.limit === "total") expect(theirs.json()).toMatchObject({ details });
+      if (limit === "total") expect(theirs.json()).toMatchObject({ details });
       else expect(theirs.statusCode).toBe(201);
-    }
+    });
   });
 });
 

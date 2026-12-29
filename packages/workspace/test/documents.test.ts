@@ -209,6 +209,32 @@ test("commitParents lists every commit with its parents", async () => {
   expect(await workspace.commitParents("main", first)).toEqual(new Map([[second, [first]]]));
 });
 
+test("commitParents puts a commit before its parents, whatever its clock says, and a merge's own line first", async () => {
+  const workspace = await emptyRepo();
+  // The first commit is from a computer whose clock is years ahead: by date it would come before one that contains it.
+  const commit = (mark: number, time: number, more = "") =>
+    `commit refs/heads/main\nmark :${mark}\ncommitter J <j@x> ${time} +0000\ndata 1\nx\n${more}\n`;
+  const input = [
+    commit(1, 2_000_000_000),
+    commit(2, 1_000_000_000, "from :1\n"),
+    commit(3, 1_500_000_000, "from :1\n"),
+    commit(4, 1_600_000_000, "from :2\nmerge :3\n"),
+    ...[1, 2, 3, 4].map((mark) => `get-mark :${mark}\n`),
+    "done\n",
+  ].join("");
+  const [first, own, other, merge] = (
+    await rawGit(workspace.gitDir, ["fast-import", "--quiet", "--force", "--done"], input)
+  )
+    .trimEnd()
+    .split("\n") as [string, string, string, string];
+  const parents = await workspace.commitParents("main");
+  expect(parents.get(merge)).toEqual([own, other]);
+  const order = [...parents.keys()];
+  expect(order[0]).toBe(merge);
+  expect(order.at(-1)).toBe(first);
+  expect(order).toHaveLength(4);
+});
+
 test("holdsCommit asks git for the commit itself, never for another object", async () => {
   const workspace = await emptyRepo();
   const commit = await mustCommit(workspace, "main", null, {

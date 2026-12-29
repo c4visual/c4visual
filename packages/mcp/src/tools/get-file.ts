@@ -3,6 +3,7 @@ import {
   isSafeWorkspacePath,
   MAX_DOCUMENT_BYTES,
   MAX_PATH_LENGTH,
+  textBytes,
 } from "@c4visual/model";
 import { z } from "zod";
 import type { McpFile } from "../context";
@@ -73,7 +74,7 @@ export const getFileTool = defineTool({
         await sameName(call, path),
       );
     }
-    const size = utf8Length(file.content);
+    const size = textBytes(file.content);
     const max = isDocumentPath(path) ? MAX_DOCUMENT_BYTES : MAX_FILE_BYTES;
     if (size > max) {
       throw new McpToolError("too_large", { key: "fileTooLarge", params: { path, size, max } });
@@ -113,23 +114,4 @@ async function sameName(call: ToolCall, path: string): Promise<readonly string[]
     .sort()
     .slice(0, MAX_CANDIDATES);
   return candidates.length === 0 ? undefined : candidates;
-}
-
-/** The UTF-8 length of `text` in bytes (a lone surrogate counts as U+FFFD, 3 bytes). */
-export function utf8Length(text: string): number {
-  let bytes = 0;
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && isLowSurrogate(text.charCodeAt(index + 1))) {
-      bytes += 4;
-      index++;
-    } else bytes += 3;
-  }
-  return bytes;
-}
-
-function isLowSurrogate(code: number): boolean {
-  return code >= 0xdc00 && code <= 0xdfff;
 }

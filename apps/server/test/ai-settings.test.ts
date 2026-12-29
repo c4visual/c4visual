@@ -68,37 +68,31 @@ describe("session-only AI settings", () => {
     );
   });
 
-  test("an install on an earlier default hears of the new one, and nothing changes by itself (#549)", async () => {
-    const stored = (model: string) => ({
-      id: 1,
-      settings: { ...defaultAiSettings(model), enabled: true },
-    });
-    const answered = async (model: string, defaultModel = "claude-opus-5-6") => {
-      const server = await startServer({
-        config: { ai: { apiKey: "test-key", defaultModel } },
-      });
+  // On the new default, or on a model the company chose, in the app or for the install: it hears nothing.
+  test.each([
+    ["claude-opus-5-5", "claude-opus-5-6", { model: "claude-opus-5-6", providerRetentionDays: 30 }],
+    ["claude-opus-5-6", "claude-opus-5-6", undefined],
+    ["claude-chosen", "claude-opus-5-6", undefined],
+    ["claude-opus-5-5", "claude-opus-5-5", undefined],
+  ])(
+    "an install on %s hears of the default %s, and nothing changes by itself (#549)",
+    async (model, defaultModel, heard) => {
+      const server = await startServer({ config: { ai: { apiKey: "test-key", defaultModel } } });
+      const settings = { ...defaultAiSettings(model), enabled: true };
       await server.db
         .insert(aiSettings)
-        .values(stored(model))
-        .onConflictDoUpdate({
-          target: aiSettings.id,
-          set: stored(model),
-        });
+        .values({ id: 1, settings })
+        .onConflictDoUpdate({ target: aiSettings.id, set: { settings } });
       const response = await server.app.inject({
         method: "GET",
         url,
         headers: { cookie: await login(server.app) },
       });
-      return AiSettingsResponse.parse(response.json());
-    };
-    const old = await answered("claude-opus-5-5");
-    expect(old.settings.model).toBe("claude-opus-5-5");
-    expect(old.recommendedModel).toEqual({ model: "claude-opus-5-6", providerRetentionDays: 30 });
-    // On the new default, or on a model the company chose, in the app or for the install: nothing.
-    expect((await answered("claude-opus-5-6")).recommendedModel).toBeUndefined();
-    expect((await answered("claude-chosen")).recommendedModel).toBeUndefined();
-    expect((await answered("claude-opus-5-5", "claude-opus-5-5")).recommendedModel).toBeUndefined();
-  });
+      const answer = AiSettingsResponse.parse(response.json());
+      expect(answer.settings.model).toBe(model);
+      expect(answer.recommendedModel).toEqual(heard);
+    },
+  );
 
   test("key alone does not enable AI; changes persist and never expose keys in responses, DB or audit", async () => {
     const server = await startServer({
@@ -163,11 +157,28 @@ describe("session-only AI settings", () => {
     expect(disabled.json()).toMatchObject({ availability: "disabled", aiAvailable: false });
   });
 
-  test("the session names an AI use only while its switch, the main switch and the key are all on (#577)", async () => {
-    const uses = async (
-      apiKey: string | null,
-      stored: Partial<ReturnType<typeof defaultAiSettings>>,
-    ) => {
+  describe("the session names an AI use only while its switch, the main switch and the key are all on (#577)", () => {
+    const none = { documentDrafts: false, processDrafts: false };
+    const both = { documentDraftsEnabled: true, processDraftsEnabled: true };
+    test.each<
+      [string, string | null, Partial<ReturnType<typeof defaultAiSettings>>, Partial<typeof none>]
+    >([
+      ["the main switch alone", "key", { enabled: true }, {}],
+      ["without the main switch", "key", { enabled: false, ...both }, {}],
+      ["without a key", null, { enabled: true, ...both }, {}],
+      [
+        "drafts of documents",
+        "key",
+        { enabled: true, documentDraftsEnabled: true },
+        { documentDrafts: true },
+      ],
+      [
+        "drafts of processes",
+        "key",
+        { enabled: true, processDraftsEnabled: true },
+        { processDrafts: true },
+      ],
+    ])("%s", async (_, apiKey, stored, on) => {
       const server = await startServer({ config: { ai: { apiKey, defaultModel: "claude-x" } } });
       const settings = { ...defaultAiSettings("claude-x"), ...stored };
       await server.db
@@ -179,20 +190,7 @@ describe("session-only AI settings", () => {
         url: ROUTES.session.path,
         headers: { cookie: await login(server.app) },
       });
-      return session.json().aiUses;
-    };
-    const none = { documentDrafts: false, processDrafts: false };
-    const both = { documentDraftsEnabled: true, processDraftsEnabled: true };
-    expect(await uses("key", { enabled: true })).toEqual(none);
-    expect(await uses("key", { enabled: false, ...both })).toEqual(none);
-    expect(await uses(null, { enabled: true, ...both })).toEqual(none);
-    expect(await uses("key", { enabled: true, documentDraftsEnabled: true })).toEqual({
-      documentDrafts: true,
-      processDrafts: false,
-    });
-    expect(await uses("key", { enabled: true, processDraftsEnabled: true })).toEqual({
-      documentDrafts: false,
-      processDrafts: true,
+      expect(session.json().aiUses).toEqual({ ...none, ...on });
     });
   });
 

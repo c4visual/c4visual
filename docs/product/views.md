@@ -1356,6 +1356,25 @@ reads the instruction of a step beside the diagram and comments on the step with
 - **In scenarios and proposals** the rail holds the instructions alone, with that version's texts and approvals. Where
   there is neither a document nor the text that one is missing, there is no rail.
 
+**„Vorhandenes Dokument verknüpfen“** (#562): a short form with name, kind, process or step and the address in the other
+system, for whoever may change the process's department (a Key-User proposes, an Expert saves), in Key-User and Expert
+mode. It opens from the warning C4V-DOC-006 in Mein Bereich, from the rail beside a process, and from „Anleitungen“ (its
+header, or a process's card), with the process filled in where there is one.
+
+### Who is warned about missing work instructions
+
+*We do not write instructions, so stop telling us.* An admin decides who gets the warning C4V-DOC-006 on „Administration ·
+Arbeitsanweisungen“ (#604, [ADR-0050](../adr/0050-missing-instruction-warning-follows-the-department.md)).
+
+- **Three choices:** „Automatisch“ (the default) warns a department once it has a work instruction of its own, „Immer“ from
+  the start, „Nie“ not at all. One choice for the whole company; a department can have its own.
+- **The list of departments** shows each one's choice and the number of warnings it has on `main` now, with a link to them.
+- **One save for all changes**, because each save is a commit on `main`: the AI reviews of the value streams then read
+  „veraltet“, and a weekly one runs again.
+- **The choice is part of the version** (`c4visual.json`). A scenario takes it over when it is refreshed, and a comparison
+  or a review lists the change under „Arbeitsbereichseinstellungen“.
+- **The page of a process** says in any case that it has no work instruction.
+
 ## Reports of readers
 
 *This is wrong, or something is missing: whom do I tell?* Every reader says so where they stand, without a name (#572,
@@ -1376,25 +1395,6 @@ reads the instruction of a step beside the diagram and comments on the step with
   never closes one by itself.
 - **Reports without a place**, whose document is gone, stand at the end of „Anleitungen“.
 - **Administration · „Hinweise“** holds the help of the dialog.
-
-**„Vorhandenes Dokument verknüpfen“** (#562): a short form with name, kind, process or step and the address in the other
-system, for whoever may change the process's department (a Key-User proposes, an Expert saves), in Key-User and Expert
-mode. It opens from the warning C4V-DOC-006 in Mein Bereich, from the rail beside a process, and from „Anleitungen“ (its
-header, or a process's card), with the process filled in where there is one.
-
-### Who is warned about missing work instructions
-
-*We do not write instructions, so stop telling us.* An admin decides who gets the warning C4V-DOC-006 on „Administration ·
-Arbeitsanweisungen“ (#604, [ADR-0050](../adr/0050-missing-instruction-warning-follows-the-department.md)).
-
-- **Three choices:** „Automatisch“ (the default) warns a department once it has a work instruction of its own, „Immer“ from
-  the start, „Nie“ not at all. One choice for the whole company; a department can have its own.
-- **The list of departments** shows each one's choice and the number of warnings it has on `main` now, with a link to them.
-- **One save for all changes**, because each save is a commit on `main`: the AI reviews of the value streams then read
-  „veraltet“, and a weekly one runs again.
-- **The choice is part of the version** (`c4visual.json`). A scenario takes it over when it is refreshed, and a comparison
-  or a review lists the change under „Arbeitsbereichseinstellungen“.
-- **The page of a process** says in any case that it has no work instruction.
 
 ## Word files
 
@@ -1466,7 +1466,7 @@ the department's documents, on `main` and in scenarios, with the same switch as 
 
 - **„Was noch offen ist“** comes from a rule, not from the AI: the steps no test case describes, each with the branch it stands on; the test cases for the whole process,
   which count for no single step; the branches without a step of their own, as not checked.
-- **„Was an Anthropic gesendet wird“** names every document whose text goes out, and every one whose text does not, with the reason.
+- **„Was an Anthropic gesendet wird“** names every document whose text goes out, and every one whose text does not, with the reason. An instruction of a process that a step calls stands there with that process.
 - **The proposals** are a list to pick from: the normal case first, then branches and exceptions, each with its way, the documents its results come from and how many
   results are open. Nothing is ticked beforehand.
 - **The chosen ones** stand side by side with the editor of every document, in the template of a test case. What no text says is there as „Offen: …“. Taking one out and picking it

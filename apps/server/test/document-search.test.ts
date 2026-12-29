@@ -2,7 +2,7 @@ import { DocumentSearchResponse } from "@c4visual/api-contract";
 import { contentIdOf, type DocumentKey } from "@c4visual/model";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import type { AppDependencies } from "../src/app.ts";
 import { documentTexts } from "../src/db/schema.ts";
 import {
@@ -14,7 +14,7 @@ import {
 import { companyUpload } from "./demo-company.ts";
 import { DEMO_QUERIES, DOCUMENTS, QUERIES, WORD_FORMS } from "./document-search-fixture.ts";
 import { type SeedCommit, useSeededRepository, writeCommits } from "./git-seed.ts";
-import { sessionFor, useTestServer } from "./helpers.ts";
+import { restoreTables, sessionFor, snapshotTables, useTestServer } from "./helpers.ts";
 import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
 // Finding words in documents (#566) over REST on real git: the twenty German queries, codes and parts of words, every
@@ -23,6 +23,19 @@ import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
 const startServer = useTestServer({ warm: true, compiles: true });
 
 afterEach(() => vi.restoreAllMocks());
+
+/** No text is known that cannot be prepared: one with this word stands for it. */
+const UNPREPARABLE = vi.hoisted(() => "XQ-unlesbar");
+vi.mock("../src/documents/search-text.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/documents/search-text.ts")>();
+  return {
+    ...actual,
+    searchableText: (text: string) => {
+      if (text.includes(UNPREPARABLE)) throw new Error("cannot be prepared");
+      return actual.searchableText(text);
+    },
+  };
+});
 
 const FOLDER = "departments/einkauf";
 const document = (id: string, name: string, of: string) =>
@@ -101,35 +114,60 @@ const textOf = (pieces: readonly { text: string }[] | null | undefined) =>
 const foundIn = (pieces: readonly { text: string; found: boolean }[] | null | undefined) =>
   (pieces ?? []).filter(({ found }) => found).map(({ text }) => text);
 
-describe("what a search finds", () => {
-  test("twenty German queries: at least 18 have the document among the first five", async () => {
-    const { search } = await start();
-    const missed: string[] = [];
-    for (const [query, id] of QUERIES) {
-      const keys = keysOf(await search(query));
-      if (!keys.slice(0, 5).includes(keyOf(id))) missed.push(`${query}: ${keys.join(", ")}`);
-    }
-    expect(QUERIES).toHaveLength(20);
-    expect(missed).toEqual([]);
-  });
+/** „Lieferung annehmen“ never says „Wareneingang“, the word somebody types for it. At most two of twenty may be missed (#566). */
+const MISSED: readonly string[] = ["Wareneingang buchen"];
 
-  test("twenty more on the demo company: at least 18", async () => {
-    const { copy } = seeded();
-    const { repoPath, workspace: opened } = await copy();
-    await writeCommits(repoPath, [
-      { ref: "scenario/demo", parent: null, files: Object.fromEntries(companyUpload) },
-    ]);
-    const server = await startServer({ config: { repoPath }, deps: { workspace: opened } });
-    const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
-    const missed: string[] = [];
-    for (const [query, id] of DEMO_QUERIES) {
-      const keys = keysOf(await searchAt(server.app, cookie, "scenario/demo", { query }));
-      if (!keys.slice(0, 5).includes(`document:${id}` as DocumentKey))
-        missed.push(`${query}: ${keys.join(", ")}`);
-    }
-    expect(DEMO_QUERIES).toHaveLength(20);
-    // „Lieferung annehmen“ never says „Wareneingang“, the word somebody types for it.
-    expect(missed.length, missed.join("\n")).toBeLessThanOrEqual(2);
+describe("what a search finds", () => {
+  // #566 asked for 18 of 20 among the first five; all twenty are.
+  test.each([0, 10])(
+    "ten of twenty German queries, from %i on, have the document among the first five",
+    async (from) => {
+      expect(QUERIES).toHaveLength(20);
+      const { search } = await start();
+      const missed: string[] = [];
+      for (const [query, id] of QUERIES.slice(from, from + 10)) {
+        const keys = keysOf(await search(query));
+        if (!keys.slice(0, 5).includes(keyOf(id))) missed.push(`${query}: ${keys.join(", ")}`);
+      }
+      expect(missed).toEqual([]);
+    },
+  );
+
+  describe("twenty more on the demo company", () => {
+    const REF = "scenario/demo";
+    let kept: { readonly repoPath: string; readonly rows: string; readonly cookie: string };
+    // Compiled and indexed once, by the first search; each test gets the tables of it.
+    beforeAll(async () => {
+      const { repoPath, workspace: opened } = await seeded().copy({ forFile: true });
+      await writeCommits(repoPath, [
+        { ref: REF, parent: null, files: Object.fromEntries(companyUpload) },
+      ]);
+      const server = await startServer({ config: { repoPath }, deps: { workspace: opened } });
+      const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+      await searchAt(server.app, cookie, REF, { query: "Wareneingang" });
+      kept = { repoPath, rows: await snapshotTables(server.client), cookie };
+      await startServer.recycle();
+    });
+
+    test("so many are asked, and every one that is missed is one of them", () => {
+      expect(DEMO_QUERIES).toHaveLength(20);
+      expect(DEMO_QUERIES.map(([query]) => query)).toEqual(expect.arrayContaining([...MISSED]));
+    });
+
+    test.each([0, 10])("ten of them from %i on", async (from) => {
+      const { repoPath, rows, cookie } = kept;
+      const server = await startServer({ config: { repoPath } });
+      await server.app.ready();
+      await restoreTables(server.client, rows);
+      const missed: string[] = [];
+      const asked = DEMO_QUERIES.slice(from, from + 10);
+      for (const [query, id] of asked) {
+        const keys = keysOf(await searchAt(server.app, cookie, REF, { query }));
+        if (!keys.slice(0, 5).includes(`document:${id}` as DocumentKey)) missed.push(query);
+      }
+      const known = asked.map(([query]) => query).filter((query) => MISSED.includes(query));
+      expect(missed).toEqual(known);
+    });
   });
 
   test("codes and parts of them are found, and marked as a whole", async () => {
@@ -215,7 +253,9 @@ describe("what a search finds", () => {
 });
 
 /** A server on a version of its own whose documents are `name: text`. */
-async function startWith(texts: Readonly<Record<string, string>>) {
+const startWith = async (texts: Readonly<Record<string, string>>) => (await startOn(texts)).search;
+
+async function startOn(texts: Readonly<Record<string, string>>) {
   const { copy } = seeded();
   const { repoPath, workspace: opened } = await copy();
   const documents = Object.fromEntries(
@@ -226,10 +266,11 @@ async function startWith(texts: Readonly<Record<string, string>>) {
   ]);
   const server = await startServer({ config: { repoPath }, deps: { workspace: opened } });
   const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
-  return async (query: string) => {
+  const search = async (query: string) => {
     const { hits } = await searchAt(server.app, cookie, "scenario/eigen", { query });
     return hits.map((hit) => ({ ...hit, title: textOf(hit.name) }));
   };
+  return { search, logs: server.logs };
 }
 
 describe("ordinary German words", () => {
@@ -276,10 +317,17 @@ describe("ordinary German words", () => {
 
 describe("the index", () => {
   test("a text that cannot be prepared costs the others nothing", async () => {
-    // More list markers in one line than a call takes arguments (`replacePictures`).
-    const hostile = `${"- ".repeat(200_000)}![x](picture:${"a".repeat(64)})\n`;
-    const search = await startWith({ Eins: hostile, Zwei: "Den Gabelstapler laden.\n" });
+    const unpreparable = `Den Gabelstapler laden. ${UNPREPARABLE}\n`;
+    const { search, logs } = await startOn({
+      Eins: unpreparable,
+      Zwei: "Den Gabelstapler laden.\n",
+    });
     expect((await search("Gabelstapler")).map(({ title }) => title)).toEqual(["Zwei"]);
+    const told = logs.filter((line) => line.includes("document search: text not searchable"));
+    expect(told).toHaveLength(1);
+    // Which one it is, by the id of its content; nothing of the text.
+    expect(told[0]).toContain(contentIdOf(unpreparable));
+    expect(told[0]).not.toContain("Gabelstapler");
   });
 
   test("nobody waits for more than one search of somebody else", async () => {

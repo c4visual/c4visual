@@ -24,13 +24,13 @@ import {
   type DocumentKey,
   DSL_RESERVED_WORDS,
   type EditFailure,
+  type EditOperationKind,
   type ElementKey,
   fieldHolderDepartments,
   fieldOperationDepartments,
   type InterviewOperation,
   isCatalogOperationKind,
   isDocumentFinding,
-  isDocumentOperationKind,
   isElementKey,
   isProcessDescriptionText,
   isSafeWorkspacePath,
@@ -48,11 +48,12 @@ import {
   type ProcessKey,
   type ProcessOpenPoint,
   type Role,
+  textBytes,
 } from "@c4visual/model";
 import { z } from "zod";
 import type { McpCompiled, McpContext } from "./context";
 import { McpToolError, renderMcpMessage } from "./errors";
-import { getFileTool, utf8Length } from "./tools/get-file";
+import { getFileTool } from "./tools/get-file";
 import { listFilesTool } from "./tools/list-files";
 import { searchElementsTool } from "./tools/search-elements";
 import type { ToolCall, ToolDefinition } from "./tools/tool";
@@ -202,53 +203,72 @@ export interface InterviewDraftTool {
   runTogether?(inputs: readonly unknown[]): Promise<readonly InterviewToolResult[]>;
 }
 /**
- * `true` for an operation name the interview drafts with in its full shared form: every one but
- * the catalog operations (ADR-0032), which are Experts' (ADR-0017: one department). The KPI and
- * report operations (ADR-0022 update 2026-11-28) and a process's place and hand-offs
- * (`setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff`; ADR-0017 update
- * 2026-12-06) are department operations and part of it in every interview: a focus steers the
- * questions, it grants nothing. `removeProcess`, `archiveProcess` and `restoreProcess` (ADR-0022
- * updates 2026-12-06) are not: deleting and archiving a process are the process page's and the
- * editor's, never the interview's. The document operations (ADR-0022 update 2026-12-27) are not yet.
+ * The operations the interview drafts with, each with its form: the `shared` one of `EditOperationSchema`, or a
+ * narrower one of its own. **An operation that is not named here never reaches the interview**, neither the schema
+ * the provider gets nor what the draft accepts; adding one changes what the AI may propose (ADR-0017). The only others
+ * are ADR-0041's two field operations in their key-user form (`DepartmentOperationSchema`).
+ *
+ * Named are the department operations, the KPI and report operations (ADR-0022 update 2026-11-28) and a process's place
+ * and hand-offs (ADR-0017 update 2026-12-06) among them: a focus steers the questions, it grants nothing. Not named are
+ * the catalog operations (ADR-0032), which are Experts' (ADR-0017: one department); `removeProcess`,
+ * `archiveProcess` and `restoreProcess` (ADR-0022 updates 2026-12-06), which are the process page's and the editor's;
+ * and the document operations (ADR-0022 update 2026-12-27).
+ *
+ * Forms of their own: `setMeasureField` (ADR-0017 update 2026-11-28: a KPI's business statements, never its data
+ * links), `linkStep` (never `calls`, ADR-0022 update 2026-12-23), `removeStep` (never an answer for documents, update
+ * 2026-12-27) and `setProcessReviewStatus` (`draft` or `in_review`, update 2026-12-12).
  */
-function isInterviewOperationKind(op: string): boolean {
-  return (
-    !isCatalogOperationKind(op) && !PROCESS_PAGE_OPERATIONS.has(op) && !isDocumentOperationKind(op)
-  );
+const INTERVIEW_OPERATIONS: Readonly<Partial<Record<EditOperationKind, "shared" | z.ZodType>>> = {
+  setDescription: "shared",
+  ensureDepartment: "shared",
+  addRole: "shared",
+  updateRole: "shared",
+  addUsage: "shared",
+  removeUsage: "shared",
+  addLocalSystem: "shared",
+  addLocalInterface: "shared",
+  addProcess: "shared",
+  removeDeclaration: "shared",
+  linkStep: InterviewLinkStepSchema,
+  setLanePerformer: "shared",
+  removeStep: InterviewRemoveStepSchema,
+  setProcessBpmn: "shared",
+  mapLocal: "shared",
+  promoteLocal: "shared",
+  setMaintainedBy: "shared",
+  setDepartmentPartOf: "shared",
+  setDepartmentSites: "shared",
+  setProcessCategory: "shared",
+  setProcessCapabilities: "shared",
+  renameProcess: "shared",
+  addMeasure: "shared",
+  addReport: "shared",
+  setMeasureField: InterviewSetMeasureFieldSchema,
+  setReportField: "shared",
+  setProcessStage: "shared",
+  addFollowUp: "shared",
+  removeFollowUp: "shared",
+  declineHandOff: "shared",
+  setProcessReviewStatus: InterviewSetProcessReviewStatusSchema,
+};
+
+function interviewForm(op: string): "shared" | z.ZodType | undefined {
+  return Object.hasOwn(INTERVIEW_OPERATIONS, op)
+    ? INTERVIEW_OPERATIONS[op as EditOperationKind]
+    : undefined;
 }
 
-/** The operations on a whole process that only the process page and the editor send. */
-const PROCESS_PAGE_OPERATIONS: ReadonlySet<string> = new Set([
-  "removeProcess",
-  "archiveProcess",
-  "restoreProcess",
-]);
-
 /**
- * The vocabulary the interview drafts with: `EditOperationSchema` without the catalog operations,
- * `setMeasureField` in its interview form (ADR-0017 update 2026-11-28: a KPI's business
- * statements, never its data links), `linkStep` in its interview form (never `calls`, ADR-0022
- * update 2026-12-23), `removeStep` in its interview form (never an answer for documents, update
- * 2026-12-27), `setProcessReviewStatus` in its interview form (`draft` or
- * `in_review`, update 2026-12-12), plus ADR-0041's two field operations in their key-user form:
- * `addField` and `setElementField` on a field with only what a key user sets.
- * `operationAllowed` checks their target (data the department maintains or writes) and refuses
+ * The vocabulary the interview drafts with: `INTERVIEW_OPERATIONS` in the order of `EditOperationSchema`, plus
+ * ADR-0041's two field operations in their key-user form: `addField` and `setElementField` on a field with only
+ * what a key user sets. `operationAllowed` checks their target (data the department maintains or writes) and refuses
  * every other catalog operation.
  */
 const DepartmentOperationSchema = z.discriminatedUnion("op", [
-  ...EditOperationSchema.options
-    .filter((option) => isInterviewOperationKind(option.unwrap().shape.op.value))
-    .map((option) =>
-      option.unwrap().shape.op.value === "setMeasureField"
-        ? InterviewSetMeasureFieldSchema
-        : option.unwrap().shape.op.value === "linkStep"
-          ? InterviewLinkStepSchema
-          : option.unwrap().shape.op.value === "removeStep"
-            ? InterviewRemoveStepSchema
-            : option.unwrap().shape.op.value === "setProcessReviewStatus"
-              ? InterviewSetProcessReviewStatusSchema
-              : option,
-    ),
+  ...EditOperationSchema.options.flatMap((option) => {
+    const form = interviewForm(option.unwrap().shape.op.value);
+    return form === undefined ? [] : [form === "shared" ? option : form];
+  }),
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,
 ] as unknown as typeof EditOperationSchema.options);
@@ -941,7 +961,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           ? undefined
           : {
               ref,
-              files: [...files].map(([path, content]) => ({ path, size: utf8Length(content) })),
+              files: [...files].map(([path, content]) => ({ path, size: textBytes(content) })),
             },
       readFile: async (ref, path) => {
         if (ref !== "interview" || !ownPath(path))
@@ -1008,7 +1028,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     if (operation.op === "writeDepartmentText") return ownPath(operation.path);
     if (operation.op === "promoteLocal" || operation.op === "mapLocal") return false;
     if (isCatalogOperationKind(operation.op)) return fieldTargetAllowed(operation, current);
-    if (!isInterviewOperationKind(operation.op)) return false;
+    if (interviewForm(operation.op) === undefined) return false;
     for (const [key, value] of Object.entries(operation)) {
       if (key === "department" && value !== department) return false;
       if (MutationFields.has(key) && typeof value === "string" && !current.own.has(value))

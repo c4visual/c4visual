@@ -5,7 +5,8 @@
   `buildPartialModels` → `merge`; `propertyValueDiagnostics` (`dsl`, C4V-VAL-003: the linked
   files against the merged `propertyScales`); `parseBpmnFiles` over the classified BPMN files for
   `bpmnFilePaths(model)`; `withBpmnStepNames` (keeps every model field but the replaced elements); `checkBpmnLinks`; `stepSequencesOf`;
-  `runRules(model, RULES, { stepSequences })`; `layoutFindings` (FILE-006, PR-008); concatenate
+  `runRules(model, RULES, { stepSequences, documentsWithLostStatements, documents })` (the second from `dsl`: the documents a
+  syntax error may have taken lines from); `layoutFindings` (FILE-006, PR-008); concatenate
   and sort all diagnostics. Links, rules and the result all see the named model. Rules also run on
   a model with syntax or reference errors (they skip dangling keys).
 - **C4V-FILE-005** (error, spec §3 and §15) when `c4visual.json` is missing, is not a JSON

@@ -13,7 +13,7 @@ Assistent an ist. Eine Funktion, die nur am Hauptschalter hängt, ist an, sobald
 | [Interview](#was-an-anthropic-gesendet-wird): Eine Abteilung beschreibt ihre Arbeit im Chat; heraus kommt ein Änderungsvorschlag | Das Gespräch mit eingefügten Notizen; das eigene Modell der Abteilung; Namen aus dem Katalog und von anderen Abteilungen; Projektbriefing und Schwerpunkt | Das Gespräch und der Arbeitsentwurf bis 90 Tage, nachdem der Vorschlag übernommen oder abgelehnt ist. Die Zusammenfassung der Änderungen und die offenen Punkte bleiben ohne Frist beim Vorschlag. Von einem Interview, das nicht gesendet wurde, alles bis 30 Tage nach seinem Ende. Wer wann interviewt wurde, wer eingeladen hat, der Schwerpunkt und die Token-Zahlen: ohne Frist | Key-User für die eigene Abteilung, und wen ein Experte oder Admin einlädt | Nur der Hauptschalter |
 | [Wertstrom-Bewertung](#wertstrom-bewertung): ein Bericht über einen Wertstrom und ein Vorschlagsentwurf aus einer seiner Ideen | Das Modell dieses Wertstroms mit seinen Befunden und seinem Reifegrad, auch die freien Texte darin: Beschreibungen und der Verantwortliche, der bei einem Prozess eingetragen ist; für einen Vorschlagsentwurf auch die Idee | Der Bericht, den alle lesen dürfen, die den Wertstrom lesen dürfen, die Entwürfe aus seinen Ideen und wer sie angefordert hat: ohne Frist | Experten und Admins; auch der Wochenplan, den ein Admin setzt | Nur der Hauptschalter |
 | [Ein Dokument entwerfen oder überarbeiten](#entwürfe-von-dokumenten): Arbeitsanweisung, Testfall oder Systemanleitung | Die hochgeladenen Dateien und der Hinweis; bei einer Überarbeitung der jetzige Text und was sich seit seiner Freigabe geändert hat; der Prozess, das System oder die Schnittstelle, um die es geht | Dateien, Hinweis und Entwurf, bis der Text gespeichert oder der Entwurf verworfen ist, höchstens 24 Stunden. Was die Person geändert hat, bleibt in ihrem eigenen Browser, bis sie speichert, verwirft oder sich abmeldet. Zu einem gespeicherten Text die Kennzeichnung „Mit KI entworfen“, ohne Namen: ohne Frist | Key-User für die eigene Abteilung, Experten und Admins; Systemanleitungen nur Experten und Admins | „Dokumente mit KI entwerfen“ |
-| [Testfälle entwerfen](#testfälle-aus-einem-prozess) für einen Prozess | Der Prozess; die Texte seiner Anweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat | Die Vorschläge und die Kennzeichnung, wie in der Zeile darüber | Key-User für die eigene Abteilung, Experten und Admins | „Dokumente mit KI entwerfen“ |
+| [Testfälle entwerfen](#testfälle-aus-einem-prozess) für einen Prozess | Der Prozess; die Texte seiner Anweisungen, der Anleitungen zu seinen Systemen und der Testfälle, die er schon hat; die Arbeitsanweisungen eines Prozesses, den einer seiner Schritte aufruft | Die Vorschläge und die Kennzeichnung, wie in der Zeile darüber | Key-User für die eigene Abteilung, Experten und Admins | „Dokumente mit KI entwerfen“ |
 | [Einen Prozess aus Anleitungen entwerfen](#prozesse-aus-anleitungen-entwerfen), in einem Interview | Was ein Interview sendet, und die vollständigen Texte der ausgewählten Arbeitsanweisungen und Testfälle | Wie bei einem Interview; die Texte gehören dazu | Wie bei einem Interview | „Prozesse aus Anleitungen entwerfen“ |
 | *Geplant für später, nicht in dieser Version:* Fragen an das Modell in einem Chat | – | – | – | – |
 
@@ -359,7 +359,7 @@ C4visual liest PDF-Dateien nicht: Eine geschützte oder unvollständige wird sch
 verständliche Meldung. Eine Word-Datei geht als der Text hinaus, den C4visual liest, also ohne Autor, Kommentare und nachverfolgte Änderungen; eine PDF-Datei kann
 solche Angaben enthalten.
 
-**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht. Der Aufruf hat keine Werkzeuge: Was auch
+**Was zurückkommt**, ist ein Text und eine Liste der Stellen, an denen die KI die Dateien und das Modell verschieden versteht, dazu die Sätze, die sie in den Dateien gefunden hat und die sich an eine KI richten. Der Aufruf hat keine Werkzeuge: Was auch
 immer in einer Datei steht, es kann in C4visual nichts ändern und keine Adresse öffnen. Was keine Quelle sagt, steht im Text als offener Punkt, der mit **Offen:** beginnt. Die Seite bittet
 die Person, Zahlen, Transaktionscodes und Namen zu prüfen, und der Dialog zum Speichern zählt die offenen Punkte. Wer speichert, ist der Autor, und die Abteilung gibt
 den Text frei wie jeden anderen. Die Prüfseite und die Fassungen eines Dokuments zeigen „Mit KI entworfen“, nur für diese Fassung des Textes.
@@ -381,10 +381,13 @@ ohne KI, welche Schritte kein Testfall beschreibt. Die Person bestätigt, was hi
 
 - der Prozess: Name, Beschreibung und Abteilung, seine Schritte in ihrer Reihenfolge mit Rollen, Systemen, Daten, Schnittstellen und verknüpften Prozessen, seine Zweige und welche Schritte noch kein Testfall beschreibt;
 - die Texte seiner Arbeitsanweisungen, der Anleitungen zu den Systemen und Schnittstellen, die er nutzt, und der Testfälle, die er schon hat, mit den Beschreibungen ihrer Bilder, aber ohne die Bilder;
+- die Texte der Arbeitsanweisungen jedes Prozesses, den einer seiner Schritte aufruft, auch wenn dieser Prozess einer anderen Abteilung gehört, aber nicht die eines archivierten. Von ihm geht sonst nur der Name hinaus:
+  nicht seine Testfälle und Anleitungen zu Systemen, seine Schritte und Rollen oder was er selbst wieder aufruft;
 - die festen Anweisungen von C4visual.
 
-Die Seite nennt jedes Dokument, dessen Text hinausgeht, und jedes, dessen Text nicht hinausgeht: weil es in einem anderen System liegt, nicht lesbar oder zu lang ist. Alle Texte zusammen dürfen 120.000 Zeichen haben;
-einer, der nicht hineinpasst, bleibt ganz weg. Zuerst kommen die Arbeitsanweisungen, dann die Anleitungen zu Systemen, dann die Testfälle.
+Die Seite nennt jedes Dokument, dessen Text hinausgeht, eines aus einem aufgerufenen Prozess zusammen mit diesem Prozess, und jedes, dessen Text nicht hinausgeht: weil es in einem anderen System liegt, nicht lesbar oder zu lang ist. Alle Texte zusammen dürfen 120.000 Zeichen haben;
+einer, der nicht hineinpasst, bleibt ganz weg. Zuerst kommen die Arbeitsanweisungen, dann die Anleitungen zu Systemen, dann die Testfälle
+und zuletzt die Anweisungen aufgerufener Prozesse: Sie nehmen einem eigenen Text nie den Platz.
 
 Nicht gesendet werden Dateien, ein Hinweis an die KI, Bilder, andere Dokumente, Kommentare, Hinweise der Leser, Befunde, Benutzerkonten und wer was freigegeben hat.
 
@@ -624,13 +627,13 @@ Ein Entwurf, eine Überarbeitung und ein Satz Testfälle sind je ein Aufruf. Jed
 
 | Entwurf | Tokens (gemessen) | Kosten (Listenpreis) |
 |---|---|---|
-| Eine Arbeitsanweisung aus einer kurzen Word-Datei mit einem Bildschirmfoto | 3.181 gesendet, 1.560 empfangen | etwa 0,04 USD |
-| Eine Arbeitsanweisung aus einer PDF-Datei mit 8 Folien und wenig Text | 14.932 gesendet, 1.460 empfangen | etwa 0,09 USD |
-| Eine Systemanleitung aus zwei Bildschirmfotos und einem Hinweis | 3.089 gesendet, 2.031 empfangen | etwa 0,05 USD |
-| Ein Testfall aus einer kurzen Word-Datei | 2.033 gesendet, 1.397 empfangen | etwa 0,04 USD |
-| Die Überarbeitung einer Arbeitsanweisung, ohne Datei | 2.679 gesendet, 1.546 empfangen | etwa 0,04 USD |
+| Eine Arbeitsanweisung aus einer kurzen Word-Datei mit einem Bildschirmfoto | 3.488 gesendet, 1.917 empfangen | etwa 0,05 USD |
+| Eine Arbeitsanweisung aus einer PDF-Datei mit 8 Folien und wenig Text | 15.239 gesendet, 1.385 empfangen | etwa 0,09 USD |
+| Eine Systemanleitung aus zwei Bildschirmfotos und einem Hinweis | 3.396 gesendet, 1.757 empfangen | etwa 0,05 USD |
+| Ein Testfall aus einer kurzen Word-Datei | 2.340 gesendet, 1.233 empfangen | etwa 0,03 USD |
+| Die Überarbeitung einer Arbeitsanweisung, ohne Datei | 3.026 gesendet, 1.475 empfangen | etwa 0,04 USD |
 
-Gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel: je ein Lauf, mit kleinen erfundenen Dateien des Beispielunternehmens. Das sind keine Durchschnittswerte;
+Gemessen am 29.12.2026 mit `claude-opus-5-6` bei Aufwand mittel: je ein Lauf, mit kleinen erfundenen Dateien des Beispielunternehmens. Das sind keine Durchschnittswerte;
 Ihre Dateien und Texte sind vielleicht länger.
 
 *Am meisten kosten PDF-Dateien.* Eine Folie mit wenig Text zählte etwa 1.600 Tokens. Eine Seite voller Text wurde nicht gemessen: Aus den Angaben des Anbieters geschätzt, zählt
@@ -641,11 +644,11 @@ rechnerisch etwa 1,40 USD.
 
 | Prozess | Tokens (gemessen) | Kosten (Listenpreis) |
 |---|---|---|
-| Der teuerste von fünf: 12 Testfälle, mehr sind nicht erlaubt | 6.566 gesendet, 8.852 empfangen | etwa 0,20 USD |
-| Der günstigste von fünf: 9 Testfälle | 5.629 gesendet, 4.898 empfangen | etwa 0,12 USD |
+| Der teuerste von fünf: 12 Testfälle, mehr sind nicht erlaubt | 7.490 gesendet, 7.797 empfangen | etwa 0,19 USD |
+| Der günstigste von fünf: 8 Testfälle | 6.211 gesendet, 4.682 empfangen | etwa 0,12 USD |
 
-Einmal gemessen am 28.12.2026 mit `claude-opus-5-6` bei Aufwand mittel, an fünf Prozessen des Beispielunternehmens mit kurzen Texten. Ein Prozess, dessen Texte die Grenze
-von 120.000 Zeichen erreichen, sendet rechnerisch etwa 55.000 Tokens und kostet etwa 0,40 USD. In diesem Lauf kamen 157 von 222 erwarteten Ergebnissen als
+Einmal gemessen am 29.12.2026 mit `claude-opus-5-6` bei Aufwand mittel, an fünf Prozessen des Beispielunternehmens mit kurzen Texten. Ein Prozess, dessen Texte die Grenze
+von 120.000 Zeichen erreichen, sendet rechnerisch etwa 55.000 Tokens und kostet etwa 0,40 USD. In diesem Lauf kamen 119 von 187 erwarteten Ergebnissen als
 offene Fragen zurück, weil kein Text sie nennt: Je mehr in den Anweisungen steht, desto weniger bleiben offen.
 
 Die Standardgrenzen lassen für all das Platz. „Nutzung“ auf der Admin-Seite zeigt, was die Entwürfe des Monats verbraucht haben: Sehen Sie nach den ersten

@@ -66,6 +66,7 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
 .vitepress/structure.ts the five parts and their pages (en/de labels)
 .vitepress/markdown.ts  slugs, site and repository links, German anchors, placeholders, figures
 .vitepress/search.ts    the German search's sections of the English-only pages, and its build check
+.vitepress/development-note.ts  the note of the public site: it describes the version in development
 .vitepress/build.ts     manifest (files, inline-script hashes), favicon, bundle modules
 .vitepress/theme/       the theme: fonts and tokens from diagram-ui, c4v.css (the approved look)
 ```

@@ -1,6 +1,6 @@
 /**
  * „Entwurf der KI“ above a text that came from a draft (#577): what to check in it, the points it leaves open, where the AI sees the
- * files and the model apart, and the pictures the text does not show.
+ * files and the model apart, the sentences it found that speak to an AI, and the pictures the text does not show.
  */
 import type { DocumentDraft } from "@c4visual/api-contract";
 import { useState } from "react";
@@ -27,6 +27,7 @@ export function AiDraftPanel(props: {
   const [asking, setAsking] = useState(false);
   const { draft, openPoints } = props;
   const contradictions = draft?.result?.contradictions ?? [];
+  const addressedToAi = draft?.result?.addressedToAi ?? [];
   const chosen = new Set(draft?.result?.unplaced);
   const unplaced =
     draft === undefined
@@ -55,6 +56,31 @@ export function AiDraftPanel(props: {
         </p>
       )}
       {draft === undefined && <DialogNote>{t("documents.aiDraft.panel.picturesGone")}</DialogNote>}
+      {addressedToAi.length > 0 && (
+        <section className="flex flex-col gap-2 border-border border-t pt-3">
+          <h3 className="m-0 font-semibold text-sm">
+            {t("documents.aiDraft.panel.addressedToAi")}
+          </h3>
+          <p className="m-0 text-text-2">{t("documents.aiDraft.panel.addressedToAiHelp")}</p>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13px]">
+            {addressedToAi.map(({ source, says }, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the list of one draft never changes
+              <li key={index} className="break-words">
+                {/* A new document has no present text: then the AI only left the file's name out. */}
+                {(source !== "" || draft?.base != null) && (
+                  <span className="font-semibold">
+                    {source === "" ? t("documents.aiDraft.panel.presentText") : source}
+                  </span>
+                )}
+                {/* Words of a file nobody vouches for: a quotation, as text. */}
+                <blockquote className="m-0 border-border border-l-2 pl-3 text-text-2">
+                  {says}
+                </blockquote>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {contradictions.length > 0 && (
         <section className="flex flex-col gap-2 border-border border-t pt-3">
           <h3 className="m-0 font-semibold text-sm">

@@ -3,7 +3,7 @@
 `src/meaning/`: `loop.ts` asks the server for texts and brings back their numbers, `model.ts` is the process seen from outside, `model-process.ts` is that process
 (`model.mjs`). The other side is [the server's search](../../server/notes/knowledge-search.md).
 
-**One request that waits** (`POST …/texts/next`) brings the numbers of the last texts and takes the next ones: a question at once, otherwise five passages. It keeps nothing. Whatever is
+**One request that waits** (`POST …/texts/next`) brings the numbers of the last texts and takes the next ones: a question at once, otherwise the next passages, as many as make one of full length together, so that a question that comes meanwhile does not wait long. It keeps nothing. Whatever is
 lost on the way, the server gives out again. No text and no error message about one is ever logged, because it may be a question somebody asks.
 
 **The process** has an empty environment but for `ORT_DISABLE_TELEMETRY=1`, reads its own files only, and has the network and signals taken away like a reader. `--allow-addons`

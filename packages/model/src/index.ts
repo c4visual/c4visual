@@ -21,6 +21,7 @@ export {
   type DocumentTargetFacts,
   documentChanges,
   documentFacts,
+  documentPerformers,
   type LaterKeys,
   sameFacts,
 } from "./analysis/document-facts";
@@ -247,7 +248,7 @@ export {
   ownInstructionWarnings,
   processesWithoutInstruction,
 } from "./analysis/work-instructions";
-export { contentIdOf, storedText, textBytes } from "./content-id";
+export { contentIdOf, encodeUtf8, storedText, textBytes } from "./content-id";
 export {
   compareDiagnostics,
   type Diagnostic,
@@ -306,6 +307,7 @@ export {
   summarizeDiff,
 } from "./diff-summary";
 export {
+  DOCUMENT_PROBLEMS,
   type DocumentFile,
   type DocumentList,
   type DocumentProblem,
@@ -314,6 +316,7 @@ export {
   documentList,
   isDocumentPath,
   MAX_DOCUMENT_BYTES,
+  sameDocumentList,
   withDocumentContents,
 } from "./document-files";
 export {
@@ -713,6 +716,7 @@ export {
   type DocumentKind,
   defaultAssetLevel,
   defaultSystemLevel,
+  documentKindsIn,
   FIELD_TYPES,
   FILTER_OPERATORS,
   type FieldType,

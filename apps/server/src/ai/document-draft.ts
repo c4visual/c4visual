@@ -16,6 +16,7 @@ import {
   type InvalidDraftFileDetails,
   type PayloadTooLargeDetails,
   type StartDocumentDraftRequest,
+  sentLosses,
   type WordLost,
 } from "@c4visual/api-contract";
 import { documentDraftContext } from "@c4visual/context-pack";
@@ -610,6 +611,7 @@ export class DocumentDraftService {
     const known = new Map(pictures.map((picture) => [picture.hash, picture]));
     return files.map(({ markdown, ...file }) => ({
       ...file,
+      ...sentLosses(file.lost),
       pictures: picturesOf(markdown).flatMap((hash) => known.get(hash) ?? []),
     }));
   }

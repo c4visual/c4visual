@@ -2362,6 +2362,8 @@
       },
       "off": "AI drafts are not switched on here. You can still write documents yourself.",
       "panel": {
+        "addressedToAi": "Sentences that speak to an AI",
+        "addressedToAiHelp": "The AI reported them and is told not to follow them. Read the draft with that in mind, and ask where they come from.",
         "changes": "Changes",
         "contradictions": "Contradictions to the model",
         "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
@@ -7352,9 +7354,11 @@
     },
     "save": "Save",
     "search": {
+      "again": "Search again",
       "allLoose": "Perhaps there is nothing about it here. This comes nearest to your search.",
       "also": "further down: knowledge about systems",
       "best": "The best {{count}} results. Another word narrows the search.",
+      "busy": "A file is being read in the background. Until that is done, the search goes by words only, not by meaning.",
       "chapter": "Chapter: {{chapter}}",
       "count_one": "{{count}} result.",
       "count_other": "{{count}} results.",
@@ -7366,6 +7370,7 @@
       "inSystem": "Search in one system",
       "indexing": "The search is still being prepared. Results may be missing; they appear by themselves.",
       "label": "Search all knowledge about {{name}}",
+      "later": "This time the search went by words only, not by meaning. In a moment the same search may find more.",
       "less": "Show fewer",
       "loose": "May fit only loosely",
       "nearest": "The best {{count}} results.",
@@ -9915,13 +9920,17 @@
     "notice": {
       "confirm": "These texts hold no personal or customer data that I may not pass on.",
       "document": "the text of “{{name}}”",
+      "documentCalled_one": "the text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "documentCalled_other": "the text of “{{name}}” from processes that steps call: {{process}}",
       "missing": {
         "elsewhere": "kept in another system",
         "size": "too long, the texts do not fit together",
         "unreadable": "cannot be read"
       },
       "process": "the process with its steps, branches, roles, systems, data and interfaces, and the names of linked processes",
-      "text": "Text of “{{name}}”"
+      "text": "Text of “{{name}}”",
+      "textCalled_one": "Text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "textCalled_other": "Text of “{{name}}” from processes that steps call ({{process}})"
     },
     "open": "Open: {{question}}",
     "openResult": "clarify the expected result",
@@ -10653,6 +10662,7 @@
       "header_footer": "Header or footer",
       "hidden_text": "Hidden text",
       "link": "Links to files or places in the document (the text stays)",
+      "link_sign_in": "User names and passwords in the addresses of links (the links stay without them)",
       "numbering": "Numbers of headings, and lists such as a), 1.1 or “Step 1” (they count 1, 2, 3)",
       "picture_broken": "Pictures that cannot be read",
       "picture_cropped": "Cropped pictures: the cropped parts are visible again",

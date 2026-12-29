@@ -2362,6 +2362,8 @@
       },
       "off": "Entwürfe mit KI sind hier nicht eingeschaltet. Sie können Dokumente weiter selbst schreiben.",
       "panel": {
+        "addressedToAi": "Sätze, die sich an eine KI richten",
+        "addressedToAiHelp": "Die KI hat sie gemeldet und soll ihnen nicht folgen. Lesen Sie den Entwurf darauf durch und fragen Sie nach, woher sie kommen.",
         "changes": "Änderungen",
         "contradictions": "Widersprüche zum Modell",
         "contradictionsHelp": "So sieht es die KI. Klären Sie, wer recht hat: die Datei oder das Modell.",
@@ -7352,9 +7354,11 @@
     },
     "save": "Speichern",
     "search": {
+      "again": "Noch einmal suchen",
       "allLoose": "Vielleicht steht dazu nichts hier. Das kommt Ihrer Suche am nächsten.",
       "also": "weiter unten: Wissen zu Systemen",
       "best": "Die besten {{count}} Treffer. Ein weiteres Wort grenzt die Suche ein.",
+      "busy": "Im Hintergrund wird gerade eine Datei eingelesen. So lange geht die Suche nur nach Wörtern, nicht nach Sinn.",
       "chapter": "Kapitel: {{chapter}}",
       "count_one": "{{count}} Treffer.",
       "count_other": "{{count}} Treffer.",
@@ -7366,6 +7370,7 @@
       "inSystem": "In einem System suchen",
       "indexing": "Die Suche wird noch vorbereitet. Es können Treffer fehlen; sie erscheinen von selbst.",
       "label": "In allem Wissen zu {{name}} suchen",
+      "later": "Diesmal wurde nur nach Wörtern gesucht, nicht nach Sinn. Dieselbe Suche findet gleich vielleicht mehr.",
       "less": "Weniger zeigen",
       "loose": "Passt vielleicht nur lose",
       "nearest": "Die besten {{count}} Treffer.",
@@ -9915,13 +9920,17 @@
     "notice": {
       "confirm": "Diese Texte enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
       "document": "der Text von „{{name}}“",
+      "documentCalled_one": "der Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "documentCalled_other": "der Text von „{{name}}“ aus Prozessen, die Schritte aufrufen: {{process}}",
       "missing": {
         "elsewhere": "liegt in einem anderen System",
         "size": "zu lang, die Texte zusammen passen nicht hinein",
         "unreadable": "nicht lesbar"
       },
       "process": "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
-      "text": "Text von „{{name}}“"
+      "text": "Text von „{{name}}“",
+      "textCalled_one": "Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "textCalled_other": "Text von „{{name}}“ aus Prozessen, die Schritte aufrufen ({{process}})"
     },
     "open": "Offen: {{question}}",
     "openResult": "erwartetes Ergebnis klären",
@@ -10653,6 +10662,7 @@
       "header_footer": "Kopf- oder Fußzeile",
       "hidden_text": "Ausgeblendeter Text",
       "link": "Links zu Dateien oder zu Stellen im Dokument (der Text bleibt)",
+      "link_sign_in": "Benutzernamen und Passwörter in den Adressen von Links (die Links bleiben ohne sie)",
       "numbering": "Nummern von Überschriften und Listen wie a), 1.1 oder „Schritt 1“ (sie zählen 1, 2, 3)",
       "picture_broken": "Bilder, die nicht lesbar sind",
       "picture_cropped": "Zugeschnittene Bilder: Die abgeschnittenen Teile sind wieder sichtbar",

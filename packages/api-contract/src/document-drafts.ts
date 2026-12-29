@@ -6,7 +6,7 @@ import { PictureHash, UploadedPicture } from "./pictures";
 import { UiLocale } from "./preferences";
 import { CommitId, IsoDateTime, WritableRef } from "./primitives";
 import { DocumentDraftBlock } from "./value-stream-reports";
-import { InvalidWordFileReason, WordLost } from "./word-files";
+import { InvalidWordFileReason, WORD_LOSSES } from "./word-files";
 
 // Drafts of documents made by the AI from uploaded files (#577): working data of one person, in PostgreSQL until the
 // text is saved, the draft is discarded or its time is over. The AI saves nothing: the text opens in the editor.
@@ -171,8 +171,8 @@ export const DocumentDraftFile = z.object({
   bytes: z.int().positive(),
   /** Of a Word file each once, of a picture file itself; none of a PDF, whose pictures cannot be taken out. */
   pictures: z.array(DocumentDraftPicture),
-  /** What the Word file holds and the text that is sent does not. */
-  lost: z.array(WordLost),
+  /** Of the text that is sent. */
+  ...WORD_LOSSES,
 });
 export type DocumentDraftFile = z.infer<typeof DocumentDraftFile>;
 
@@ -227,12 +227,22 @@ export const DocumentDraftContradiction = z.object({
 });
 export type DocumentDraftContradiction = z.infer<typeof DocumentDraftContradiction>;
 
+/** A passage that speaks to an AI instead of the people who do the work. A quotation of an untrusted file: text only. */
+export const DocumentDraftPassage = z.object({
+  /** Where it stands: a file's name, or empty for the text that is revised. */
+  source: z.string(),
+  says: z.string(),
+});
+export type DocumentDraftPassage = z.infer<typeof DocumentDraftPassage>;
+
 export const DocumentDraftResult = z.object({
   /** A name for a new document; empty for a revision. */
   name: z.string(),
   /** Names its pictures as a document does, `picture:<hash>`; those of the files are here until the text is saved. */
   markdown: z.string(),
   contradictions: z.array(DocumentDraftContradiction),
+  /** Those the AI found; left out when it named none, which does not say that there is none. */
+  addressedToAi: z.array(DocumentDraftPassage).optional(),
   /** Chosen pictures the text does not show. */
   unplaced: z.array(PictureHash),
 });

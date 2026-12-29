@@ -48,7 +48,10 @@ and a tracked change.
 | `word-strict.docx` | the same document as "Strict Open XML-Dokument" |
 | `word-encrypted.docx` | the same document with a password to open it ("geheim") |
 | `word-97.doc` | the same document as "Word 97-2003-Dokument" |
+| `word-libreoffice.docx` | LibreOffice Writer 7.4.7 (headless), `word.docx` opened and saved as "Word 2007-365" |
 
 Word saved them through its COM automation with personal information removed
-(`Document.RemovePersonalInformation`), so authors read "Author". Constructed cases are built in the tests
+(`Document.RemovePersonalInformation`), so authors read "Author". LibreOffice ran once in a
+`debian:12` container (`apt-get install --no-install-recommends libreoffice-writer-nogui`,
+`soffice --headless --convert-to 'docx:MS Word 2007 XML' word.docx`). Constructed cases are built in the tests
 (`test/word-fixtures.ts`).

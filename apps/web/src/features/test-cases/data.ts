@@ -3,6 +3,7 @@ import {
   type DocumentDraftFailure,
   ROUTES,
   sentDocuments,
+  type TestCaseDraftBasis,
   type TestCaseDraftDocument,
   type UiLocale,
 } from "@c4visual/api-contract";
@@ -45,10 +46,20 @@ export const testCaseDraftQuery = (id: string) =>
     refetchInterval: ({ state }) => (state.data?.state === "running" ? POLL_MS : false),
   });
 
-export const startTestCaseDraft = (place: TestCasePlace, commit: string, locale: UiLocale) =>
+/** `documents`: those the notice was made of, so that no other text goes out than it named. */
+export const startTestCaseDraft = (
+  place: TestCasePlace,
+  { commit, documents }: Pick<TestCaseDraftBasis, "commit" | "documents">,
+  locale: UiLocale,
+) =>
   callApi(ROUTES.startTestCaseDraft, {
     params: paramsOf(place),
-    body: { commit, locale, confirmed: true },
+    body: {
+      commit,
+      named: sentDocuments(documents).sent.map(({ key }) => key),
+      locale,
+      confirmed: true,
+    },
   });
 
 /** Gone already is what was asked for. */
@@ -57,15 +68,20 @@ export const discardTestCaseDraft = (id: string) =>
     if (!isDraftGone(error)) throw error;
   });
 
-/** The notice's two lists: every document whose text goes, and every one whose text does not, by name. */
+/** The notice's two lists: every document whose text goes, and every one whose text does not, by name; one of a called process with that process. */
 export function noticeOf(
   documents: readonly TestCaseDraftDocument[],
   t: TFunction,
+  locale: UiLocale,
 ): {
   readonly sent: string[];
   readonly leftOut: { readonly what: string; readonly why: string }[];
 } {
   const { sent, leftOut } = sentDocuments(documents);
+  const processesOf = (names: readonly string[]) => ({
+    count: names.length,
+    process: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
+  });
   const seen = new Map<string, number>();
   // Two documents may have one name: then they are numbered, so that both are read.
   const named = ({ name }: TestCaseDraftDocument) => {
@@ -76,10 +92,23 @@ export function noticeOf(
   return {
     sent: [
       t("testCases.notice.process"),
-      ...sent.map((document) => t("testCases.notice.document", { name: named(document) })),
+      ...sent.map((document) =>
+        document.calledProcesses === undefined
+          ? t("testCases.notice.document", { name: named(document) })
+          : t("testCases.notice.documentCalled", {
+              name: named(document),
+              ...processesOf(document.calledProcesses),
+            }),
+      ),
     ],
     leftOut: leftOut.map((document) => ({
-      what: t("testCases.notice.text", { name: named(document) }),
+      what:
+        document.calledProcesses === undefined
+          ? t("testCases.notice.text", { name: named(document) })
+          : t("testCases.notice.textCalled", {
+              name: named(document),
+              ...processesOf(document.calledProcesses),
+            }),
       why: t(`testCases.notice.missing.${document.missing ?? "unreadable"}`),
     })),
   };

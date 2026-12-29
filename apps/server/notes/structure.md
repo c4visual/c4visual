@@ -96,6 +96,8 @@ src/
                 writer of the approval tables), histories, pushed-merges, search
   knowledge/    documentation from outside ([knowledge.md](knowledge.md)): entrance (the one writer of its content),
                 sources (who reads and maintains them), tidy, page-checker with its worker, check-page
+  search/       the search in knowledge ([knowledge-search.md](knowledge-search.md)): passages and their index, words,
+                meaning with its vectors in a worker
   pictures/     the pictures of documents ([pictures.md](pictures.md)): service (the one writer of the store),
                 archive (the download of all documents), zip
   comments/     comments on processes ([process-comments.md](process-comments.md))
@@ -112,6 +114,7 @@ src/
                 accountsWithRole), texts (renderDigest, renderTestMail, the report mails),
                 transport (smtpTransport on nodemailer, sanitizeMailError),
                 value-stream-report-mails (#398: who gets a scheduled report's mail, its queue)
+  ai/           the interview assistant, the value stream reports and the drafts (below)
   areas/        areas.ts: readAreasOff, what the session and the lists of work leave out (ADR-0055); nothing is refused because of it
   branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
   demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
