@@ -1,6 +1,7 @@
 // The mark „Schritt seit der Freigabe geändert“ and the click „Gilt weiterhin“ (#571) on the document's page, on its
 // printed sheet, in „Anleitungen“ with its filter, among the documents found and in the palette.
 import type {
+  Audience,
   DocumentApproval,
   DocumentChangeOriginsResponse,
   DocumentStanding,
@@ -103,6 +104,7 @@ async function open(
   options: {
     url?: string;
     role?: "viewer" | "keyuser" | "expert";
+    audience?: Audience;
     standing?: Partial<DocumentStanding>;
     approval?: DocumentApproval;
     origins?: DocumentChangeOriginsResponse["origins"];
@@ -118,6 +120,7 @@ async function open(
   const rendered = await renderApp({
     url: options.url ?? `/r/main/e/documents/${encodeURIComponent(KEY)}`,
     session: session({ role: options.role ?? "keyuser", departments: ["org:einkauf"] }),
+    ...(options.audience === undefined ? {} : { preferences: { audience: options.audience } }),
     workspace: { result, files, commit: COMMIT, documents: texts },
     routes: async ({ url, body }: ApiRequest) => {
       const path = decodeURIComponent(url);
@@ -268,6 +271,13 @@ test("„Gilt weiterhin“ sends what the page was given, clears the mark and na
   expect(standing().dataset.documentStanding).toBe("holds");
   expect(within(standing()).getByRole("status").textContent).toBe("Der Text ist bestätigt.");
   expect(document.activeElement).toBe(standing());
+});
+
+test("Management mode reads the mark and is offered no click", async () => {
+  const standing = { changes: SYSTEM, confirm: "seal" };
+  await open({ standing, audience: "management" });
+  expect((await note()).textContent).toBe("Schritt seit der Freigabe geändert");
+  expect(screen.queryByRole("button", { name: "Gilt weiterhin" })).toBeNull();
 });
 
 test("a refusal says that something changed, and the page shows it", async () => {
