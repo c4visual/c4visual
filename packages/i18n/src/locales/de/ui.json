@@ -7758,6 +7758,12 @@
       "compileErrors_one": "Die Änderung bringt {{count}} neuen Fehler; nichts wurde vorgeschlagen. Beheben Sie ihn (siehe diagnostics) und prüfen Sie die Dateien mit validate_dsl.",
       "compileErrors_other": "Die Änderung bringt {{count}} neue Fehler; nichts wurde vorgeschlagen. Beheben Sie sie (siehe diagnostics) und prüfen Sie die Dateien mit validate_dsl.",
       "contextPackNoChunk": "„{{key}}“ hat keinen Abschnitt im Kontextpaket: Abschnitte gibt es für den Kopf (header), Stammdaten, Fakten (Bewegungsdaten mit Feldern), Kennzahlen, je Fakt und System die physischen Tabellen (physical:<Fakt>@<System>) und die Liste der Dokumente (documents).",
+      "denied": {
+        "department_one": "Diese Datei liegt außerhalb Ihrer Abteilungen: {{paths}}.",
+        "department_other": "Diese Dateien liegen außerhalb Ihrer Abteilungen: {{paths}}.",
+        "role": "Ihre Rolle darf keine Änderungen vorschlagen.",
+        "token": "Dieser Verbindung fehlt die Berechtigung „Vorschlagen“."
+      },
       "documentNotUtf8": "Der Text des Dokuments „{{path}}“ ist nicht als UTF-8 gespeichert und lässt sich nicht lesen. propose_change kann ihn ganz ersetzen (`content`) oder löschen, mit dem `commit` von list_files als `base`.",
       "documentTooLarge": "Der Text des Dokuments „{{path}}“ ist zu groß: Erlaubt sind höchstens {{max}} Bytes (1 MB).",
       "documentTooLargeToRead": "Der Text des Dokuments „{{path}}“ ist größer als {{max}} Bytes (1 MB) und lässt sich nicht lesen. propose_change kann ihn ganz ersetzen (`content`) oder löschen, mit dem `commit` von list_files als `base`.",
@@ -7811,6 +7817,8 @@
       "notTargetBranch": "Die Ref „{{ref}}“ ist kein Branch, auf den ein Vorschlag zielen kann; list_refs nennt die Refs.",
       "notWorkspaceFile": "„{{path}}“ ist keine Workspace-Datei: c4visual.json, catalog/**/*.c4v und *.md oder departments/<id>/**/*.c4v, *.bpmn und *.md.",
       "outsideScope": "Die Änderung liegt außerhalb dessen, was Sie vorschlagen dürfen; nichts wurde vorgeschlagen.",
+      "outsideScopeDepartment": "Der Vorschlag ändert auch Dateien außerhalb Ihrer Abteilungen; nichts wurde vorgeschlagen.",
+      "outsideScopeProposal": "Zu diesem Vorschlag fügen nur die Autorin oder der Autor, Experten und Admins etwas hinzu, bei einem Vorschlag aus einem Interview nur Experten und Admins. Nichts wurde vorgeschlagen.",
       "outsideScopeReason": "Die Änderung liegt außerhalb dessen, was Sie vorschlagen dürfen ({{reason}}); nichts wurde vorgeschlagen.",
       "proposalClosed": {
         "declined": "Vorschlag #{{number}} ist abgelehnt: Abgeschlossene Vorschläge nehmen keine Commits an, daher wurde nichts vorgeschlagen. Lassen Sie `proposal` weg, um einen neuen zu öffnen.",

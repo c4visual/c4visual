@@ -10,8 +10,14 @@ import { isDocumentPath } from "@c4visual/model";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { McpCompiled, McpContext, McpPermission } from "../context";
-import { McpToolError, renderMcpMessage } from "../errors";
+import type {
+  McpCompiled,
+  McpContext,
+  McpDenial,
+  McpDenialReason,
+  McpPermission,
+} from "../context";
+import { type McpMessage, McpToolError, renderMcpMessage } from "../errors";
 import type { Answer } from "./output";
 
 /**
@@ -236,13 +242,18 @@ async function runTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>(
       ...(paths === undefined ? {} : { paths }),
     });
     if (allowed !== true) {
+      const why = { because: denialText(allowed) };
       throw new McpToolError(
         "forbidden",
         proposal !== undefined
-          ? { key: "forbiddenProposal", params: { tool: definition.name, number: proposal } }
+          ? {
+              key: "forbiddenProposal",
+              params: { tool: definition.name, number: proposal },
+              ...why,
+            }
           : definition.readsRef
-            ? { key: "forbiddenRef", params: { tool: definition.name, ref } }
-            : { key: "forbidden", params: { tool: definition.name } },
+            ? { key: "forbiddenRef", params: { tool: definition.name, ref }, ...why }
+            : { key: "forbidden", params: { tool: definition.name }, ...why },
       );
     }
     const call: ToolCall = {
@@ -264,6 +275,21 @@ async function runTool<Shape extends z.ZodRawShape, Output extends z.ZodObject>(
     }
     return errorResult(new McpToolError("internal_error", { key: "internal" }), ctx.locale);
   }
+}
+
+/**
+ * The reasons of a denied call as sentences, in the host's order: which it is, never how to get around it (#760). A host that
+ * answers anything else has denied without a reason.
+ */
+function denialText(denial: false | McpDenial): McpMessage[] {
+  const { reasons, outside = [] }: Partial<McpDenial> = denial || {};
+  if (!Array.isArray(reasons)) return [];
+  const sentences: Readonly<Record<McpDenialReason, McpMessage>> = {
+    token: { key: "denied.token" },
+    role: { key: "denied.role" },
+    department: { key: "denied.department", count: outside.length, params: { paths: outside } },
+  };
+  return (reasons as readonly McpDenialReason[]).flatMap((reason) => sentences[reason] ?? []);
 }
 
 export function unknownRef(ref: string): McpToolError {

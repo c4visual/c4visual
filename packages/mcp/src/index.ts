@@ -12,6 +12,8 @@ export type {
   McpCompareRefused,
   McpCompiled,
   McpContext,
+  McpDenial,
+  McpDenialReason,
   McpDocumentHit,
   McpDocumentRecord,
   McpDocumentStanding,

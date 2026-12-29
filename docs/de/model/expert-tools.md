@@ -1414,7 +1414,7 @@ der Antwort (siehe **Sprache** oben); der Code bleibt in jeder Sprache derselbe:
 
 | Code | Bedeutung |
 |---|---|
-| `forbidden` | Ihre Rolle, Ihr Abteilungsbereich oder die Berechtigungen des Tokens erlauben es nicht |
+| `forbidden` | Sie dürfen das nicht. Bei einem Vorschlag nennt die Meldung jeden Grund: Der Verbindung fehlt die Berechtigung „Vorschlagen“, Ihre Rolle darf nicht vorschlagen, oder eine Datei liegt außerhalb Ihrer Abteilungen |
 | `unknown_ref` | Diesen Stand gibt es nicht (siehe `list_refs`) |
 | `not_found` | Kein Element, keine Datei, kein Vorschlag, keine Wissensquelle, Seite oder Tabelle mit diesem Namen oder dieser ID; `candidates` listet ähnliche, wo es welche gibt |
 | `ambiguous_key`, `wrong_kind` | Die ID passt zu mehreren Elementen, oder zu einem Element oder einer Wissensquelle einer anderen Art |

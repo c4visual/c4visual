@@ -98,6 +98,83 @@ describe("a denied call", () => {
     expect(ctx.compiledRefs).toEqual(["main"]);
   });
 
+  test.each([
+    ["de", ["token"], "Dieser Verbindung fehlt die Berechtigung „Vorschlagen“."],
+    ["en", ["token"], 'This connection lacks the permission "Propose".'],
+    ["de", ["role"], "Ihre Rolle darf keine Änderungen vorschlagen."],
+    ["en", ["role"], "Your role may not propose changes."],
+    [
+      "de",
+      ["token", "role"],
+      "Dieser Verbindung fehlt die Berechtigung „Vorschlagen“. Ihre Rolle darf keine Änderungen vorschlagen.",
+    ],
+    [
+      "en",
+      ["token", "role"],
+      'This connection lacks the permission "Propose". Your role may not propose changes.',
+    ],
+  ] as const)(
+    "the answer names the host's reasons in its order (%s, %j, #760)",
+    async (locale, reasons, text) => {
+      const ctx = exampleContext({ locale });
+      const session = await connect({ ...ctx, authorize: () => ({ reasons }) });
+      const outcome = await session.call("get_element", { key: "erp" });
+      await session.close();
+      const first =
+        locale === "de"
+          ? "Sie dürfen get_element nicht auf der Ref „main“ aufrufen."
+          : 'You may not call get_element on ref "main".';
+      expect(outcome.isError).toBe(true);
+      expect(outcome.json).toEqual({ error: { code: "forbidden", message: `${first} ${text}` } });
+      expect(ctx.compiledRefs).toEqual([]);
+    },
+  );
+
+  test.each([
+    ["de", ["a.c4v"], "Diese Datei liegt außerhalb Ihrer Abteilungen: „a.c4v“."],
+    ["en", ["a.c4v"], 'This file is outside your departments: "a.c4v".'],
+    [
+      "de",
+      ["a.c4v", "b.c4v"],
+      "Diese Dateien liegen außerhalb Ihrer Abteilungen: „a.c4v“, „b.c4v“.",
+    ],
+    ["en", ["a.c4v", "b.c4v"], 'These files are outside your departments: "a.c4v", "b.c4v".'],
+  ] as const)("the files outside the departments (%s, %j, #760)", async (locale, outside, text) => {
+    const ctx = exampleContext({ locale });
+    const session = await connect({
+      ...ctx,
+      authorize: () => ({ reasons: ["department"], outside }),
+    });
+    const outcome = await session.call("get_element", { key: "erp" });
+    await session.close();
+    expect(outcome.json.error.code).toBe("forbidden");
+    expect(outcome.json.error.message.endsWith(` ${text}`), outcome.json.error.message).toBe(true);
+  });
+
+  test("anything but true denies, whatever a host answers", async () => {
+    const odd = [
+      undefined,
+      null,
+      1,
+      "yes",
+      {},
+      { reasons: [] },
+      { reasons: ["x"] },
+      { allowed: true },
+    ];
+    for (const answer of odd) {
+      const ctx = exampleContext();
+      const session = await connect({ ...ctx, authorize: () => answer as unknown as boolean });
+      const outcome = await session.call("get_element", { key: "erp" });
+      await session.close();
+      expect(outcome.isError, JSON.stringify(answer)).toBe(true);
+      expect(outcome.json, JSON.stringify(answer)).toEqual({
+        error: { code: "forbidden", message: 'You may not call get_element on ref "main".' },
+      });
+      expect(ctx.compiledRefs).toEqual([]);
+    }
+  });
+
   test("an async authorize works the same", async () => {
     const ctx = exampleContext();
     const session = await connect({ ...ctx, authorize: async () => false });
