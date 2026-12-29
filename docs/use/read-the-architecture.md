@@ -26,7 +26,8 @@ The navigation on the left leads to the main pages. Each answers one question:
 | **Review** | Which changes have departments proposed? Everyone may read them; IT's Experts decide, for a department's documents its key users too. |
 
 Everyone also sees **My area**: a department's roles, systems, processes and master data, for key
-users their own department's. In **Expert** mode the **Editor** is added.
+users their own department's. In **Expert** mode the **Editor** is added. Is one of the views missing? Your company may have
+switched it off; an admin can switch it on again.
 
 The bar along the top holds, from left to right: the version you are looking at (usually `main`
 · **As-is**), the search field, the **View mode**, DE / EN, the theme and your initials. Your

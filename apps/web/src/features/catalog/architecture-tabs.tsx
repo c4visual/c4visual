@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { useAudience } from "../../preferences/audience-provider";
 import { Segmented } from "../views/ui/panel";
 
@@ -33,13 +34,14 @@ export function ArchitectureTabs(props: {
   const navigate = useNavigate();
   const { audience } = useAudience();
   const role = useSession().data?.role;
+  const areas = useAreas(props.currentRef);
   const tabs = (Object.keys(ROUTES) as ArchitectureTab[]).filter(
     (tab) =>
       props.active === tab ||
       (tab === "dataSources"
         ? audience === "expert"
         : tab === "comments"
-          ? role === "expert" || role === "admin"
+          ? areas.isOn("processComments") && (role === "expert" || role === "admin")
           : true),
   );
   return (

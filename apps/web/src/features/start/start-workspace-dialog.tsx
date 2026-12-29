@@ -20,6 +20,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { callApi, refsQuery, useRefs, useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useBranding } from "../../theme/branding-provider";
@@ -73,7 +74,9 @@ export function StartWorkspaceDialog(props: {
   const [typed, setTyped] = useState(branding.name ?? "");
   const [tried, setTried] = useState(false);
   // The starter value stream, on by default: the process map has its stream from the start.
-  const [withStream, setWithStream] = useState(true);
+  const [wantsStream, setWithStream] = useState(true);
+  const hasStreams = useAreas(DEFAULT_REF).isOn("valueStreams");
+  const withStream = wantsStream && hasStreams;
   const problem = companyNameProblem(typed);
   const showProblem = problem !== undefined && (tried || typed !== "");
 
@@ -156,7 +159,7 @@ export function StartWorkspaceDialog(props: {
           <div className="border-border border-b px-[18px] py-3.5">
             <DialogTitle>{t("explore.start.title")}</DialogTitle>
             <DialogDescription className="mt-1 leading-5">
-              {t("explore.start.description")}
+              {t(hasStreams ? "explore.start.description" : "explore.start.descriptionNoStream")}
             </DialogDescription>
           </div>
           <div className="flex flex-col gap-3 px-[18px] py-4">
@@ -190,27 +193,29 @@ export function StartWorkspaceDialog(props: {
                     : t("explore.start.nameHint")}
               </p>
             </div>
-            <label
-              htmlFor={`${id}-stream`}
-              className="flex cursor-pointer items-start gap-2.5 text-[14px] text-text"
-            >
-              <input
-                id={`${id}-stream`}
-                type="checkbox"
-                checked={withStream}
-                onChange={(event) => setWithStream(event.currentTarget.checked)}
-                disabled={start.isPending}
-                aria-describedby={`${id}-stream-hint`}
-                className="mt-0.5 size-4 shrink-0 accent-[var(--c4v-accent-fill)]"
-                data-start-value-stream=""
-              />
-              <span className="flex flex-col gap-0.5">
-                {t("explore.start.valueStream")}
-                <span id={`${id}-stream-hint`} className="text-[13px] text-text-3 leading-[19px]">
-                  {t("explore.start.valueStreamHint")}
+            {hasStreams && (
+              <label
+                htmlFor={`${id}-stream`}
+                className="flex cursor-pointer items-start gap-2.5 text-[14px] text-text"
+              >
+                <input
+                  id={`${id}-stream`}
+                  type="checkbox"
+                  checked={withStream}
+                  onChange={(event) => setWithStream(event.currentTarget.checked)}
+                  disabled={start.isPending}
+                  aria-describedby={`${id}-stream-hint`}
+                  className="mt-0.5 size-4 shrink-0 accent-[var(--c4v-accent-fill)]"
+                  data-start-value-stream=""
+                />
+                <span className="flex flex-col gap-0.5">
+                  {t("explore.start.valueStream")}
+                  <span id={`${id}-stream-hint`} className="text-[13px] text-text-3 leading-[19px]">
+                    {t("explore.start.valueStreamHint")}
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+            )}
             <DialogNote>{t("explore.start.note")}</DialogNote>
             {start.isError && <DialogNote role="alert">{t(startProblem(start.error))}</DialogNote>}
           </div>

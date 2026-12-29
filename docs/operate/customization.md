@@ -17,8 +17,8 @@ Three kinds of setting, three places:
   that names the variable (`docker compose logs c4visual`, the lines below
   `Invalid configuration:`). The lines after them say where to fix it: `.env` for compose,
   `apps/server/.env` for local development, and this page for a `C4V_BRAND_*` value.
-- **The app**, for what an admin assigns there (role mappings, direct roles and the colour
-  profiles) and what each person chooses for themselves (view mode, language, theme, colour
+- **The app**, for what an admin assigns there (role mappings, direct roles, the areas that are on and the
+  colour profiles) and what each person chooses for themselves (view mode, language, theme, colour
   profile).
 - **The workspace**, in the company repository: `c4visual.json` holds the workspace's language
   (`defaultLocale`), its currency, the start of the fiscal year and who gets warnings about missing work
@@ -30,6 +30,7 @@ Three kinds of setting, three places:
 |---|---|---|---|
 | Roles and department scope | The app: Administration, from IdP groups | No role, no access | [Roles and department scope](#roles-and-department-scope) |
 | View mode | Each person, in the top bar | From the role | [View modes](#view-modes) |
+| Features on or off | The app: Administration → „Features“ | Everything is on | [Features on or off](#features-on-or-off) |
 | Language | Each person (app); `--lang` (command line); the display language (VS Code) | The browser's language, else the workspace's (`defaultLocale`), else German | [Languages](#languages) |
 | Upload limits | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 files | [Uploads](#uploads) |
 | Limits for pictures | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | 10 MB each, 2000 MB together | [Pictures of documents](#pictures-of-documents) |
@@ -68,7 +69,7 @@ one person a role directly. [Sign-in and roles](sign-in.md) has the full guide; 
   reports mistakes without a name, `keyuser` also proposes changes for their own departments, sets the review status
   of their processes and approves their documents directly, `expert` changes the whole model, reviews proposals and keeps the knowledge sources, `admin` also
   runs Administration (roles, local accounts, the AI assistant, email, colour profiles,
-  warnings about missing work instructions, pictures, help for readers, the knowledge container). The highest role a person has wins.
+  warnings about missing work instructions, pictures, help for readers, which areas are on, the knowledge container). The highest role a person has wins.
 - **Department scope** applies to Key-Users only: a Key-User proposes changes to the files of
   their departments (`departments/<id>/`, `<id>` being the department's id), by form, process
   editor, upload or interview, and may add or remove their department as a maintainer of a
@@ -100,6 +101,34 @@ readers.
   sign-in. Until they pick one, the role's mode applies.
 - **No setting.** There is no company-wide default mode and no way to hide a mode; since a mode
   grants nothing, there is nothing to lock.
+
+## Features on or off
+
+Your company does not use an area of C4visual? Switch it off under **Administration → „Features“** („Funktionen“). It then
+disappears from the app, for everybody and in every view mode. After the install everything is on, and an upgrade switches nothing off.
+
+| Area | What disappears |
+|---|---|
+| „Value streams“ | The process map with the maturity score, what helps next and the AI review |
+| „KPIs and reports“ | The KPIs, the reports and where their numbers come from |
+| „Capabilities“ | The capability map |
+| „Comments on processes“ | The comments beside a process and the list of all comments |
+| „Knowledge about systems“ | The knowledge sources and data dictionaries of the systems |
+
+- **Nothing is deleted.** The page shows how much there is. Switch the area on again, and everything is there as before.
+- **It tidies up, it does not protect.** What a person may read is decided by their role. The editor, git, the API and MCP
+  clients still give everything. So never switch an area off to hide something from somebody.
+- **What stays:** the findings and open proposals. Another page may still name a KPI or a report, without a link. The command line
+  and AI clients go on computing the maturity score as before.
+- **An old link** says that the area is switched off and who can switch it on.
+- **The weekly AI review rests** while value streams are off. Its schedule stays; what came due meanwhile is made once when
+  they are on again. Websites in knowledge sources are still updated, because AI clients read them.
+- **When it applies:** for you at once, for others while they move through the app, which can take some minutes. A page somebody
+  has open stays open.
+- **Who may do it:** admins in the app, never with an API token. Each change is in the audit log (type „Features“).
+
+The page also names the switches that are elsewhere, with their state: the AI assistant, the warnings about missing instructions,
+email, the mirror, the knowledge container and its search by meaning.
 
 ## Languages
 

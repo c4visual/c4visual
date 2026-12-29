@@ -33,6 +33,17 @@ beside them.
 | **KeyUser** (Fachbereich) | keyuser | "My area" | Own processes (BPMN with system badges), systems and modules used, Stammdaten maintained, review items of the department | Containers, components, technical interface details |
 | **Expert** (Architektur) | expert | Everything, technically precise | All elements down to components, interface details, diagnostics, ids, links to DSL source | Nothing |
 
+## Areas that are switched off
+
+An admin switches areas a company does not use off on „Administration · Funktionen“ ([ADR-0055](../adr/0055-areas-switched-off.md)): value streams, KPIs and reports,
+capabilities, comments on processes, knowledge about systems. It holds for everybody and in every mode. Menu entry, pages, cards, buttons, hits of the
+search and entries in „Zu erledigen“ that belong only to the area are gone. A fact on another page stays, as a name without a link; the page of an area that
+is off says so. Findings, scores, the editor, git, the API and MCP stay as they are. The demo company shows everything.
+
+- **The page:** a row for each area with what it is for, what goes without it, how much there is and a switch with „An“ or „Aus“ beside it. Switching off asks first. Below it the
+  switches that are elsewhere, with their state and the way there.
+- **Without value streams** „Prozesse“ is the list of processes, titled „Alle Prozesse“, and „Vorher / Nachher“ names what is entered, without hints.
+
 ## Cross-cutting UI
 
 - **Ref switcher:** `main` (Ist), scenarios (Soll), snapshots, proposals and, once an admin

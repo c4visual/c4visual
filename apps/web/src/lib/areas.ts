@@ -26,6 +26,7 @@ export const AREA_OF_ROUTE = {
   "/account/password": "core",
   "/admin/ai-settings": "core",
   "/admin/api-tokens": "core",
+  "/admin/areas": "core",
   "/admin/audit": "core",
   "/admin/colours": "core",
   "/admin/knowledge-container": "core",

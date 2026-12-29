@@ -12,8 +12,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
 import { docsUrl } from "../../lib/help";
+import { DEFAULT_REF } from "../../lib/refs";
 import { formatDateTime } from "../account/api-tokens";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { Chip, Panel } from "../views/ui/panel";
@@ -99,6 +101,8 @@ function SettingsForm({
   readonly onForbidden: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  // Their numbers stay as they are and are sent along; nobody has to look at them.
+  const hasStreams = useAreas(DEFAULT_REF).isOn("valueStreams");
   const [draft, setDraft] = useState(() => settingsDraft(data.settings));
   // The saved settings the draft starts from. When they change (a reload, a retry after a failed
   // one, another admin's save), untouched fields follow, so a save never writes old values back.
@@ -272,11 +276,15 @@ function SettingsForm({
               {field("monthlyTokenLimit")}
             </div>
             <p className="text-sm text-text-2">{t("admin.aiSettings.limitsHint")}</p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {field("reportTokenLimit")}
-              {field("reportMonthlyTokenLimit")}
-            </div>
-            <p className="text-sm text-text-2">{t("admin.aiSettings.reportLimitsHint")}</p>
+            {hasStreams && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {field("reportTokenLimit")}
+                  {field("reportMonthlyTokenLimit")}
+                </div>
+                <p className="text-sm text-text-2">{t("admin.aiSettings.reportLimitsHint")}</p>
+              </>
+            )}
             {OFFERED_AI_USES.includes("documentDraftsEnabled") && (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -386,7 +394,7 @@ function SettingsForm({
               <p className="text-text-2">{t("admin.aiSettings.lastFailureHint")}</p>
             </div>
           )}
-          {data.usage.reportConsumedTokens !== undefined && (
+          {hasStreams && data.usage.reportConsumedTokens !== undefined && (
             <dl className="grid gap-3 sm:grid-cols-3" data-report-usage="">
               {(
                 [
