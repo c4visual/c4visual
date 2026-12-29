@@ -142,7 +142,9 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
     `comment_on_proposal` asks for `comment` with `proposal`, no `ref` and no `paths` (server: every
     role that reads, with the `propose` scope, as ADR-0023's permission table lets viewers comment).
     Returning anything but `true` denies (`forbidden`); throwing denies too, as `internal_error`
-    with the error sent to `onError`.
+    with the error sent to `onError`. A host may deny with `McpDenial { reasons, outside? }` (#760): the answer then names each
+    reason in the host's order after its first sentence (`token`, `role`, `department` with the paths in `outside`), never how to
+    get around it. The explanation is text only and never makes a call allowed.
   - `compiled(ref)` comes from the host's compile cache (server: keyed by commit SHA; CLI: the
     folder or a git ref). It may accept commit ids; `undefined` → `unknown_ref`.
   - `compileOverlay(ref, files)` compiles the ref's files with `files` added or replaced by path,
