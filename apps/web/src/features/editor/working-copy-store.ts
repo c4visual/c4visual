@@ -17,6 +17,7 @@ import {
   type MovedPaths,
   movedPathsOf,
   type RenamedKeys,
+  sameDocumentList,
 } from "@c4visual/model";
 import { APP_VERSION } from "../../lib/version";
 import { newDiagramTemplate } from "../process-edit/new-diagram";
@@ -25,7 +26,6 @@ import {
   comparable,
   documentListOf,
   isUnreadable,
-  sameDocuments,
   type WorkingDocument,
   type WorkingDocuments,
   withKnownTexts,
@@ -817,6 +817,7 @@ export function unsentChange(
 ): WorkingCopyChange | undefined {
   const files = workingCopyChange(worker.files(), store.files);
   const documents = documentListOf(store.documents);
-  if (documents === undefined || sameDocuments(worker.documents(), documents)) return files;
+  if (documents === undefined || sameDocumentList(worker.documents() ?? [], documents))
+    return files;
   return { ...files, documents };
 }

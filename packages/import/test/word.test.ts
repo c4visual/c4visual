@@ -177,6 +177,16 @@ describe("links", () => {
     expect(htmlOf(markdown).match(/href="[^"]*"/g)).toHaveLength(3);
   });
 
+  test("an address with spaces behind it, also one that does not break, and one that is too long", () => {
+    const links = {
+      a: ["hyperlink", "https://example.com/a &#xA0;"],
+      b: ["hyperlink", `https://example.com/${"x".repeat(2000)}`],
+    } as const;
+    const body = p(`${link('r:id="a"', "a")} ${link('r:id="b"', "b")}`);
+    expect(markdownOf(body, { links })).toBe("[a](https://example.com/a)b\n");
+    expect(lostOf({ body, links })).toEqual({ link: 1 });
+  });
+
   test("anything else keeps its text only", () => {
     const links = {
       a: ["hyperlink", "file:///C:/Daten/plan.xlsx"],

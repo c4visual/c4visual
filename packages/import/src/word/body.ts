@@ -1,4 +1,5 @@
 import type { WordLostKind } from "@c4visual/api-contract";
+import { safeHref } from "@c4visual/markdown";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "./blocks";
 import { damagedWord, WordFileError } from "./errors";
@@ -208,18 +209,11 @@ interface Skip {
 
 /** The address of a link a browser may open, written so that it cannot leave its place in Markdown. */
 export function linkAddress(address: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(address.trim());
-  } catch {
-    return undefined;
-  }
-  if (!["http:", "https:", "mailto:"].includes(url.protocol)) return undefined;
-  const written = url.href.replace(
+  const written = safeHref(address.trim())?.replace(
     /[\s()<>|\\`]/g,
     (character) => `%${character.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
   );
-  return written.length <= MAX_LINK ? written : undefined;
+  return written !== undefined && written.length <= MAX_LINK ? written : undefined;
 }
 
 /** The start of a path; "/SCWM/MON" is a transaction, and "A: Maske" a sentence. */

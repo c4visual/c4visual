@@ -88,20 +88,3 @@ export function withKnownTexts(
   }
   return next;
 }
-
-/** True when two lists name the same files with the same content ids and problems. */
-export function sameDocuments(
-  a: DocumentList | undefined = [],
-  b: DocumentList | undefined = [],
-): boolean {
-  return (
-    a === b ||
-    (a.length === b.length &&
-      a.every((file, index) => {
-        const other = b[index];
-        return (
-          file.path === other?.path && file.id === other.id && file.unreadable === other.unreadable
-        );
-      }))
-  );
-}
