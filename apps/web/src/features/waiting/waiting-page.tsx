@@ -2,6 +2,7 @@ import { WritableRef } from "@c4visual/api-contract";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { localReviewCount } from "../proposals/local-elements";
 import { ReviewTabs } from "../proposals/review-tabs";
 import { useCompiled } from "../views/compiled";
@@ -16,6 +17,7 @@ import { WaitingPanel } from "./waiting-panel";
 export function WaitingPage(props: { readonly currentRef: string }) {
   const { t } = useTranslation();
   const { currentRef } = props;
+  const knowledge = useAreas(currentRef).isOn("knowledge");
   const session = useSession().data;
   const compiled = useCompiled(currentRef).data;
   const sees = seesExpertsWaiting(session);
@@ -30,7 +32,7 @@ export function WaitingPage(props: { readonly currentRef: string }) {
         eyebrow={t("proposals.page.eyebrow")}
         documentTitle={t("waiting.title")}
         title={t("proposals.page.title")}
-        subtitle={t("waiting.page.subtitle")}
+        subtitle={t(knowledge ? "waiting.page.subtitle" : "waiting.page.subtitleWithoutKnowledge")}
       />
       <div className="flex flex-col gap-4">
         <ReviewTabs

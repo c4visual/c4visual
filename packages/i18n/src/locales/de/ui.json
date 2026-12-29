@@ -4330,9 +4330,12 @@
       "empty": "Dieser Stand beschreibt noch keine Bewegungsdaten mit Feldern.",
       "fileName": "Busmatrix",
       "hint": "Klick auf Bewegungsdaten: ihr Stern · Klick auf Stammdaten oder Kennzahlen: Details",
+      "hintWithoutKpis": "Klick auf Bewegungsdaten: ihr Stern · Klick auf Stammdaten: Details",
       "show": "Im Datenmodell zeigen",
       "starSubtitle": "Der Datensatz mit seinen Kennzahlen, darum seine Stammdaten mit ihren Rollen, sein Kopf und seine Positionen",
+      "starSubtitleWithoutKpis": "Der Datensatz, darum seine Stammdaten mit ihren Rollen, sein Kopf und seine Positionen",
       "subtitle": "Welche Stammdaten, Werke, Gesellschaften und Zeiten die Bewegungsdaten erreichen, und wie weit die Kennzahlen mit Daten verknüpft sind",
+      "subtitleWithoutKpis": "Welche Stammdaten, Werke, Gesellschaften und Zeiten die Bewegungsdaten erreichen",
       "title": "Datenmodell",
       "viaHeader": "über den Kopf {{header}}",
       "views": {
@@ -5694,6 +5697,7 @@
         "noMeasures": "keine Kennzahl"
       },
       "subtitle": "Was ein Datensatz ist, wo er entsteht, welche Felder er hat und welche Kennzahlen ihn auswerten",
+      "subtitleWithoutKpis": "Was ein Datensatz ist, wo er entsteht und welche Felder er hat",
       "title": "Bewegungsdaten",
       "withFields_one": "{{count}} mit Feldern",
       "withFields_other": "{{count}} mit Feldern"
@@ -6064,6 +6068,7 @@
     },
     "palette": {
       "hint": "Systeme, Schnittstellen, Stammdaten und Fähigkeiten aus Excel oder CSV",
+      "hintWithoutCapabilities": "Systeme, Schnittstellen und Stammdaten aus Excel oder CSV",
       "label": "Aus Tabelle übernehmen"
     },
     "sheet": {
@@ -10437,6 +10442,7 @@
     "page": {
       "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
       "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, Vorschläge zu Dokumenten, deren Konflikt Sie lösen, und Wissensquellen, die kein System mehr haben oder zu aktualisieren sind",
+      "subtitleWithoutKnowledge": "Dokumente über Systeme und von Abteilungen ohne Key-User, und Vorschläge zu Dokumenten, deren Konflikt Sie lösen",
       "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
     },
     "question": {
