@@ -14,6 +14,7 @@
  * The page remounts it for another ref or process (`PresentationFrame`): no line or question
  * outlives its process (#424).
  */
+
 import { EditableRef, ROUTES, type SetProcessReviewStatusResponse } from "@c4visual/api-contract";
 import { PALETTE_CLASSES } from "@c4visual/diagram-ui";
 import {
@@ -41,6 +42,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useLocale } from "../../i18n/use-locale";
 import { callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { editProblem, editProblemText } from "../edit/errors";
@@ -73,6 +75,7 @@ export function ReviewStatusChip(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const session = useSession().data;
+  const areas = useAreas(props.currentRef);
   const queryClient = useQueryClient();
   const { model, process, currentRef } = props;
   const status = processReviewStatus(model, process);
@@ -89,7 +92,7 @@ export function ReviewStatusChip(props: {
   const [changed, setChanged] = useState<Changed | undefined>(undefined);
   // The open comments of the process (#401), on `main` only: „Abgestimmt“ asks first while there
   // are any.
-  const commented = currentRef === COMMENTS_REF;
+  const commented = currentRef === COMMENTS_REF && areas.isOn("processComments");
   useQuery({ ...processCommentCountsQuery, enabled: editable && commented });
   /** The open comments' count the question names; `undefined` when it could not be read. */
   const [confirming, setConfirming] = useState<{ readonly open: number | undefined }>();

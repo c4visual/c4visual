@@ -6,6 +6,7 @@
  * value stream beside this one, with the change per dimension. Shown in every audience mode.
  * Below the dimensions the AI review report of the value stream (#397, `value-stream-report.tsx`).
  */
+
 import {
   type CompanyModel,
   type ElementKey,
@@ -24,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
 import { refDisplayName } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { compiledQuery } from "../views/compiled";
@@ -338,6 +340,7 @@ function DimensionRow(props: {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const headingId = useId();
+  const areas = useAreas(props.currentRef);
   const { dimension, before } = props;
   const percent = percentOf(dimension);
   const name = t(`explore.processMap.maturity.dimension.${dimension.dimension}`);
@@ -383,6 +386,10 @@ function DimensionRow(props: {
                     total: criterion.total,
                   })}
             </span>
+            {/* The number is that of the command line and of AI clients, whatever is switched off here. */}
+            {criterion.criterion === "dataWithMeasure" && !areas.isOn("kpis") && (
+              <> ({t("explore.processMap.maturity.kpisOff")})</>
+            )}
           </li>
         ))}
       </ul>

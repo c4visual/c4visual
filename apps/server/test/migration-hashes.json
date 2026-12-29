@@ -334,5 +334,9 @@
   "0083_areas_off": {
     "sha256": "ce90c75811fc83a794ca7469b01aefd0cd2807d3e4df14db3756c56c58a8f4fb",
     "when": 1798533128921
+  },
+  "0084_area_switch_audit": {
+    "sha256": "9992fad39224b94c58a937538f2621ee1d1caaed47d02076499e838ef6456c77",
+    "when": 1798534953383
   }
 }

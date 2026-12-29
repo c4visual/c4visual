@@ -24,6 +24,7 @@ import {
   ShieldIcon,
   SparklesIcon,
   Table2Icon,
+  ToggleRightIcon,
   UserCogIcon,
   UserPlusIcon,
   UserSearchIcon,
@@ -451,6 +452,14 @@ export const ADMIN_PAGES = [
     title: "shell.palette.allApiTokens",
     hint: "shell.palette.allApiTokensHint",
     icon: KeyRoundIcon,
+  },
+  {
+    id: "areas",
+    to: "/admin/areas",
+    tab: "admin.tabs.areas",
+    title: "admin.areas.title",
+    hint: "admin.areas.subtitle",
+    icon: ToggleRightIcon,
   },
   {
     id: "ai-settings",

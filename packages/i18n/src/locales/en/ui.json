@@ -93,6 +93,7 @@
       "activity": "Activity on my proposals",
       "activityHint": "Requested changes, a comment, the acceptance, the decline or an update of your proposal; for Experts and admins also scheduled value stream reviews.",
       "activityHintInterview": "Requested changes on your proposal from the interview.",
+      "activityHintNoReports": "Requested changes, a comment, the acceptance, the decline or an update of your proposal.",
       "address": "Emails go to <b>{{address}}</b>, the address from your sign-in.",
       "group": "What you get emails about",
       "hint": "Events of one proposal arrive bundled: at most one email per proposal in 10 minutes. You get no email about your own actions.",
@@ -492,6 +493,101 @@
       "subtitle": "Every user’s tokens. Tokens do not expire just because someone stops signing in: revoke the tokens of people who leave the company here.",
       "title": "All API tokens"
     },
+    "areas": {
+      "ask": {
+        "back": "You can switch the area on again at any time.",
+        "cancel": "Cancel",
+        "confirm": "Switch off",
+        "nothing": "Nothing is deleted.",
+        "then": {
+          "capabilities": "The capability map is missing in the menu and the search.\nOther pages name a capability without a link.",
+          "knowledge": "On the pages of the systems and in the search there are only your own documents.\nWebsites go on being updated.\nAI clients still read the sources you opened to them.",
+          "kpis": "All pages on KPIs and reports are missing in the menu and the search.\nOther pages name a KPI or a report without a link.",
+          "processComments": "Nobody sees the comments, and nobody writes new ones.\nA process can be agreed without a reminder of open comments.",
+          "valueStreams": "On “Processes” everybody sees only the list of processes.\nThe weekly AI review rests meanwhile."
+        },
+        "there": {
+          "capabilities": "The main state has: {{counts}}. That stays as it is.",
+          "knowledge": "There are: {{counts}}. That stays as it is.",
+          "kpis": "The main state has: {{counts}}. That stays as it is.",
+          "processComments": "There are: {{counts}}. That stays as it is.",
+          "valueStreams": "The main state has: {{counts}}. That stays as it is."
+        },
+        "title": "Switch off “{{area}}”?"
+      },
+      "core": "<b>Always there:</b> Landscape, My area, Processes, Instructions, Master data, Architecture, Review and Diagnostics. Everything else rests on them.",
+      "counts": {
+        "capabilities_one": "{{number}} capability",
+        "capabilities_other": "{{number}} capabilities",
+        "comments_one": "{{number}} comment",
+        "comments_other": "{{number}} comments",
+        "measures_one": "{{number}} KPI",
+        "measures_other": "{{number}} KPIs",
+        "openComments_one": "{{number}} of them open",
+        "openComments_other": "{{number}} of them open",
+        "pages_one": "{{number}} page",
+        "pages_other": "{{number}} pages",
+        "reports_one": "{{number}} report",
+        "reports_other": "{{number}} reports",
+        "sources_one": "{{number}} source",
+        "sources_other": "{{number}} sources",
+        "stages_one": "{{number}} stage",
+        "stages_other": "{{number}} stages",
+        "valueStreams_one": "{{number}} value stream",
+        "valueStreams_other": "{{number}} value streams"
+      },
+      "elsewhere": {
+        "aiState": {
+          "available": "On",
+          "disabled": "Off",
+          "missing_key": "The key is missing"
+        },
+        "hint": "These switches exist already",
+        "loading": "loading …",
+        "meaningState": {
+          "broken": "Failed",
+          "busy": "Paused, the container reads a file",
+          "memory": "Too little memory",
+          "no-container": "Needs the knowledge container",
+          "off": "Off",
+          "on": "On"
+        },
+        "names": {
+          "ai": "AI assistant",
+          "container": "Knowledge container",
+          "instructions": "Warnings about missing instructions",
+          "mail": "Email",
+          "meaning": "Search by meaning",
+          "mirror": "Mirror"
+        },
+        "title": "Set elsewhere",
+        "unknown": "not known"
+      },
+      "gone": "Missing when switched off: {{parts}}",
+      "isOff": "“{{area}}” is switched off.",
+      "isOn": "“{{area}}” is switched on.",
+      "note": "<b>Switching off tidies up and nothing more.</b> Nothing is deleted, and switched on again everything is as before. It is no protection: the roles decide who may do what, and everything stays within reach in the editor and over git, the API and MCP.",
+      "off": "Off",
+      "on": "On",
+      "panel": "Areas",
+      "panelHint": "For everybody, in every view",
+      "parts": {
+        "capabilities": "the menu entry “Capabilities” with the capability map",
+        "knowledge": "the knowledge sources on the pages of the systems and their hits in the search",
+        "kpis": "the menu entry “KPIs”, the card in “My area” and its forms",
+        "processComments": "the counts at the diagram, the tab “Comments” and the overview in “Architecture”",
+        "valueStreams": "the map on “Processes”, the maturity score, “What helps next?” and the AI review"
+      },
+      "subtitle": "Which areas your company uses",
+      "title": "Features",
+      "what": {
+        "capabilities": "Show what the company has to be able to do and which systems support it.",
+        "knowledge": "Manuals, wikis and data dictionaries from outside, at the system they belong to.",
+        "kpis": "Record what a figure means, how it is computed and where it comes from.",
+        "processComments": "Notes, questions and change requests on a process or a step.",
+        "valueStreams": "Show how an order runs through all departments and how well that is described so far."
+      }
+    },
     "assign": {
       "cancel": "Cancel",
       "conflict": "This person has this role already.",
@@ -531,6 +627,7 @@
         "aiSettings": "Interview AI settings",
         "all": "All types",
         "apiTokens": "API tokens",
+        "areas": "Features",
         "colourProfiles": "Colour profiles",
         "documents": "Documents",
         "interviews": "Interviews",
@@ -602,6 +699,8 @@
       "what": {
         "aiConnectionChecked": "checked the connection to the AI provider: {{outcome}}",
         "aiSettingsChanged": "changed the interview AI settings",
+        "areaSwitchedOff": "switched the area “{{area}}” off",
+        "areaSwitchedOn": "switched the area “{{area}}” on",
         "assignmentCreated": "assigned the role {{role}} to {{person}}",
         "assignmentDeleted": "removed the role {{role}} from {{person}}",
         "briefingReset": "reset the project briefing (version {{version}})",
@@ -1290,6 +1389,7 @@
     "tabs": {
       "aiSettings": "AI assistant",
       "apiTokens": "API tokens",
+      "areas": "Features",
       "audit": "Audit log",
       "colours": "Colours",
       "knowledge": "Knowledge container",
@@ -4107,6 +4207,7 @@
         "description": "“{{process}}” of {{department}} is archived: the department no longer runs it.",
         "followedBy": "These processes still name it as a follow-up and get a warning afterwards: {{processes}}.",
         "leaves": "It leaves the process list, the process map and the hand-offs. You find it under Processes · Archived, where you can restore it.",
+        "leavesNoMap": "It leaves the process list and the hand-offs. You find it under Processes · Archived, where you can restore it.",
         "stays": "It keeps its steps, its diagram and its history.",
         "title": "Archive process"
       },
@@ -4116,6 +4217,7 @@
         "action": "Restore process",
         "description": "“{{process}}” of {{department}} is restored.",
         "returns": "It returns to the process list, the process map and the hand-offs.",
+        "returnsNoMap": "It returns to the process list and the hand-offs.",
         "title": "Restore process"
       }
     },
@@ -4690,6 +4792,8 @@
       "hintReason": "Reads {{data}}, which this process writes, but is not declared as its follow-up.",
       "line": "Who starts this process and whom it starts.",
       "lineHints": "Who starts this process and whom it starts. Hints come from the data flows and are not declared yet.",
+      "noFollowUps": "No successor entered",
+      "noPredecessors": "No predecessor entered",
       "none": "No predecessors or follow-ups declared yet.",
       "predecessors": "← Predecessors",
       "remove": "Remove “{{name}}” as a follow-up",
@@ -5184,6 +5288,7 @@
         "empty": "Nothing recorded yet that supports this dimension: 0 points.",
         "instead": "{{system}} instead of {{targets}}",
         "intro": "Computed by fixed rules from the model: the same version gives the same score. Six weighted dimensions, a seventh (Target fit) when the value stream states a target, each from 0 to 100 %.",
+        "kpisOff": "KPIs are switched off",
         "lossesTitle": "What costs points",
         "more_one": "… and {{count}} more element",
         "more_other": "… and {{count}} more elements",
@@ -5560,6 +5665,7 @@
       "title": "Who is responsible?"
     },
     "processes": {
+      "allTitle": "All processes",
       "approved": "{{count}} of them approved",
       "archived": {
         "chip": "Archived",
@@ -5655,6 +5761,7 @@
       "confirm": "Set up",
       "creating": "Setting up …",
       "description": "Creates the first state of main: c4visual.json, your company, a file for the systems, the department IT and, if you like, the value stream Order-to-Cash.",
+      "descriptionNoStream": "Creates the first state of main: c4visual.json, your company, a file for the systems and the department IT.",
       "errors": {
         "failed": "The company could not be set up. Nothing was saved; the server log has the details.",
         "forbidden": "Only experts and admins can set up a company.",
@@ -5675,6 +5782,8 @@
       "failed": "The view could not be loaded. Reload the page.",
       "loading": "Loading the model …",
       "noModel": "There is no model at this ref yet. An expert can upload the architecture files.",
+      "noModelAreas": "Not everything at once: areas you do not use you switch off under",
+      "noModelAreasLink": "Administration → Features",
       "noModelStart": "To start: “Import from spreadsheet” reads your list of systems from Excel or CSV, “Upload” takes the architecture files as a zip, and under Architecture → Editor you create the first files yourself with “New file”.",
       "notFound": "This element does not exist at this ref."
     },

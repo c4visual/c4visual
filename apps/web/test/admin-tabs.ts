@@ -8,6 +8,7 @@ export const ADMIN_TAB_NAMES = {
   "/admin/people": "Personen",
   "/admin/audit": "Protokoll",
   "/admin/api-tokens": "API-Tokens",
+  "/admin/areas": "Funktionen",
   "/admin/ai-settings": "KI-Assistent",
   "/admin/mirror": "Spiegelung",
   "/admin/mail": "E-Mail",

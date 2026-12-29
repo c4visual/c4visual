@@ -21,6 +21,7 @@ import { nextRunAt, ValueStreamReportScheduler } from "../src/ai/value-stream-re
 import { parseSmtpUrl } from "../src/config.ts";
 import {
   aiSettings,
+  areasOff,
   roleAssignments,
   userPreferences,
   users,
@@ -403,6 +404,30 @@ describe("the hourly check", () => {
     // The week's run is used: the next check does nothing.
     expect(await scheduler.runDue()).toBe(0);
     expect(generations(provider)).toBe(1);
+  });
+
+  test("while value streams are switched off nothing is made or mailed, and it goes on afterwards (ADR-0055)", async () => {
+    const { server, provider, sent, anthropic } = await withServer();
+    await scheduleMondays(server);
+    await olderReport(server);
+    await person(server, "expert", { name: "Erika Expert" });
+    const before = await scheduleRow(server);
+    await server.db.insert(areasOff).values({ area: "valueStreams" });
+    expect(await schedulerOf(server, anthropic).runDue()).toBe(0);
+    expect(generations(provider)).toBe(0);
+    // Not even a look is recorded: the schedule is as an admin left it.
+    expect(await scheduleRow(server)).toEqual(before);
+
+    await server.db.delete(areasOff);
+    expect(await schedulerOf(server, anthropic).runDue()).toBe(1);
+    expect(generations(provider)).toBe(1);
+    // Switched off between the report and its mail: the link would lead nowhere.
+    await server.db.insert(areasOff).values({ area: "valueStreams" });
+    await server.app.mail.tick();
+    expect(sent).toEqual([]);
+    await server.db.delete(areasOff);
+    await server.app.mail.tick();
+    expect(sent).toHaveLength(1);
   });
 
   test("the last report already judged main's head: unchanged, nothing sent, also while AI is off", async () => {

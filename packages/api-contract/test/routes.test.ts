@@ -304,6 +304,9 @@ describe("route table", () => {
       loginWithNewPassword: "none",
       // ADR-0039: colour profiles are presentation, read as every read; admins save them from a
       // session only.
+      // ADR-0055: everybody else reads what is off with the session.
+      areas: "none",
+      switchArea: "none",
       listColourProfiles: "read",
       setInstructionWarnings: "none",
       createColourProfile: "none",

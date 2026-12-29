@@ -46,6 +46,7 @@
 | `/admin/knowledge-container` | Administration · Wissens-Container: whether it is there, its jobs and the self-test; admins only |
 | `/admin/work-instructions` | Administration · Arbeitsanweisungen: who is told about missing work instructions, for the company and per department; admins only (ADR-0050, [documents.md](documents.md)) |
 | `/admin/mail` | Administration · E-Mail: whether notification mails are sent, the SMTP host and sender, "Testmail an mich senden"; admins only (ADR-0036) |
+| `/admin/areas` | Administration · Funktionen: which areas the app shows, with the question before one is switched off, and the switches that are elsewhere ([areas.md](areas.md)); admins only (ADR-0055) |
 | `/admin/role-mappings` | Administration · Rollen-Zuordnung: IdP group → role mappings, admins only (see Administration) |
 | `/admin/role-assignments` | Administration · Direkte Rollen: roles given to one person directly, admins only |
 | `/admin/local-accounts` | Administration · Lokale Konten: accounts for people without a company login, admins only (ADR-0038) |

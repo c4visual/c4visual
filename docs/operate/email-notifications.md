@@ -76,7 +76,7 @@ address and gets no mail.
   on the process map. It never contains the review's text. A review the schedule skipped for the
   budget mails those of them who are admins, each at most once a week, with the value stream, the limit that
   refused it and a link to „AI assistant“. A review started by hand mails nobody, nor does a
-  quiet week (`main` unchanged) or a schedule that rests while the assistant is off. Both are in
+  quiet week (`main` unchanged) or a schedule that rests while the assistant or value streams are off. Both are in
   the person's language, else the workspace's.
 
 The in-app notifications (the numbers at „Review“ and „My area“, „To do“, the unread markers, „My proposals“) work with or

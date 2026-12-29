@@ -5,6 +5,8 @@ import { Trans, useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { useAreas } from "../../lib/areas";
+import { DEFAULT_REF } from "../../lib/refs";
 import { userPreferencesQuery } from "../../preferences/audience";
 import {
   type MailSwitch,
@@ -27,6 +29,7 @@ import {
 export function NotificationsPage() {
   const { t } = useTranslation();
   const { data: session } = useSession();
+  const hasStreams = useAreas(DEFAULT_REF).isOn("valueStreams");
   const userId = session?.user.id ?? "";
   const mail = useQuery(myMailQuery);
   const preferences = useQuery({ ...userPreferencesQuery(userId), enabled: userId !== "" });
@@ -111,7 +114,11 @@ export function NotificationsPage() {
             hint={
               roleless
                 ? t("account.notifications.activityHintInterview")
-                : t("account.notifications.activityHint")
+                : t(
+                    hasStreams
+                      ? "account.notifications.activityHint"
+                      : "account.notifications.activityHintNoReports",
+                  )
             }
             checked={mailSwitchOn(preferences.data, "mailActivity")}
             disabled={save.isPending}

@@ -21,6 +21,7 @@ import { Route as AccountPasswordRouteImport } from "./../routes/account.passwor
 import { Route as AdminIndexRouteImport } from "./../routes/admin.index";
 import { Route as AdminAiSettingsRouteImport } from "./../routes/admin.ai-settings";
 import { Route as AdminApiTokensRouteImport } from "./../routes/admin.api-tokens";
+import { Route as AdminAreasRouteImport } from "./../routes/admin.areas";
 import { Route as AdminAuditRouteImport } from "./../routes/admin.audit";
 import { Route as AdminColoursRouteImport } from "./../routes/admin.colours";
 import { Route as AdminKnowledgeContainerRouteImport } from "./../routes/admin.knowledge-container";
@@ -142,6 +143,11 @@ const AdminAiSettingsRoute = AdminAiSettingsRouteImport.update({
 const AdminApiTokensRoute = AdminApiTokensRouteImport.update({
   id: "/api-tokens",
   path: "/api-tokens",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminAreasRoute = AdminAreasRouteImport.update({
+  id: "/areas",
+  path: "/areas",
   getParentRoute: () => AdminRoute,
 } as any);
 const AdminAuditRoute = AdminAuditRouteImport.update({
@@ -472,6 +478,7 @@ export interface FileRoutesByFullPath {
   "/account/password": typeof AccountPasswordRoute;
   "/admin/ai-settings": typeof AdminAiSettingsRoute;
   "/admin/api-tokens": typeof AdminApiTokensRoute;
+  "/admin/areas": typeof AdminAreasRoute;
   "/admin/audit": typeof AdminAuditRoute;
   "/admin/colours": typeof AdminColoursRoute;
   "/admin/knowledge-container": typeof AdminKnowledgeContainerRoute;
@@ -545,6 +552,7 @@ export interface FileRoutesByTo {
   "/account/password": typeof AccountPasswordRoute;
   "/admin/ai-settings": typeof AdminAiSettingsRoute;
   "/admin/api-tokens": typeof AdminApiTokensRoute;
+  "/admin/areas": typeof AdminAreasRoute;
   "/admin/audit": typeof AdminAuditRoute;
   "/admin/colours": typeof AdminColoursRoute;
   "/admin/knowledge-container": typeof AdminKnowledgeContainerRoute;
@@ -620,6 +628,7 @@ export interface FileRoutesById {
   "/account/password": typeof AccountPasswordRoute;
   "/admin/ai-settings": typeof AdminAiSettingsRoute;
   "/admin/api-tokens": typeof AdminApiTokensRoute;
+  "/admin/areas": typeof AdminAreasRoute;
   "/admin/audit": typeof AdminAuditRoute;
   "/admin/colours": typeof AdminColoursRoute;
   "/admin/knowledge-container": typeof AdminKnowledgeContainerRoute;
@@ -698,6 +707,7 @@ export interface FileRouteTypes {
     | "/account/password"
     | "/admin/ai-settings"
     | "/admin/api-tokens"
+    | "/admin/areas"
     | "/admin/audit"
     | "/admin/colours"
     | "/admin/knowledge-container"
@@ -771,6 +781,7 @@ export interface FileRouteTypes {
     | "/account/password"
     | "/admin/ai-settings"
     | "/admin/api-tokens"
+    | "/admin/areas"
     | "/admin/audit"
     | "/admin/colours"
     | "/admin/knowledge-container"
@@ -845,6 +856,7 @@ export interface FileRouteTypes {
     | "/account/password"
     | "/admin/ai-settings"
     | "/admin/api-tokens"
+    | "/admin/areas"
     | "/admin/audit"
     | "/admin/colours"
     | "/admin/knowledge-container"
@@ -1006,6 +1018,13 @@ declare module "@tanstack/react-router" {
       path: "/api-tokens";
       fullPath: "/admin/api-tokens";
       preLoaderRoute: typeof AdminApiTokensRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/areas": {
+      id: "/admin/areas";
+      path: "/areas";
+      fullPath: "/admin/areas";
+      preLoaderRoute: typeof AdminAreasRouteImport;
       parentRoute: typeof AdminRoute;
     };
     "/admin/audit": {
@@ -1465,6 +1484,7 @@ const AccountRouteWithChildren =
 interface AdminRouteChildren {
   AdminAiSettingsRoute: typeof AdminAiSettingsRoute;
   AdminApiTokensRoute: typeof AdminApiTokensRoute;
+  AdminAreasRoute: typeof AdminAreasRoute;
   AdminAuditRoute: typeof AdminAuditRoute;
   AdminColoursRoute: typeof AdminColoursRoute;
   AdminKnowledgeContainerRoute: typeof AdminKnowledgeContainerRoute;
@@ -1483,6 +1503,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAiSettingsRoute: AdminAiSettingsRoute,
   AdminApiTokensRoute: AdminApiTokensRoute,
+  AdminAreasRoute: AdminAreasRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminColoursRoute: AdminColoursRoute,
   AdminKnowledgeContainerRoute: AdminKnowledgeContainerRoute,
