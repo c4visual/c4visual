@@ -107,6 +107,7 @@ test("the compose file of the mock IdP shares the server's network and waits on 
 test("the knowledge container of the suite is the real program with an invented wiki, and no setting leads there", () => {
   expect(knowledgeSettings("c4visual-e2e-7")).toEqual({
     COMPOSE_PROFILES: "knowledge",
+    C4V_KNOWLEDGE_MEANING: "false",
     C4V_KNOWLEDGE_IMAGE: "c4visual-e2e-7-knowledge",
     C4V_KNOWLEDGE_TOKEN: expect.stringMatching(/^\S{40,}$/),
     C4V_KNOWLEDGE_HOSTS: "wiki.example.com, hilfe.example.com",

@@ -10,8 +10,8 @@ import { safeEqual } from "../auth/password.ts";
 import type { ContainerPresence } from "./presence.ts";
 import type { HeldJob, KnowledgeJobs } from "./service.ts";
 
-/** Waiting requests at once: one per lane, and as many again while a container is replaced. */
-export const KNOWLEDGE_MAX_WAITING = 4;
+/** Waiting requests at once: one per lane and one for texts, and as many again while a container is replaced. */
+export const KNOWLEDGE_MAX_WAITING = 6;
 /** Other requests at once: they may carry a picture or a batch, which stand in memory. */
 export const KNOWLEDGE_MAX_REQUESTS = 8;
 

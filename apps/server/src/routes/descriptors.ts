@@ -182,6 +182,7 @@ export const ROUTES = {
   knowledgeJobPicture: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.picture),
   knowledgeJobBatch: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.batch),
   knowledgeJobEnd: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.end),
+  knowledgeTexts: knowledgeJobRoute(KNOWLEDGE_JOBS_PATHS.texts),
   // The web app's hashed build output; the app shell itself needs no session (it shows the login).
   webAssets: { method: "GET", url: "/assets/*", role: "public", tokenScope: "none" },
   // The company logo (`BRAND_LOGO_PATH`): public like the branding, for the sign-in page.

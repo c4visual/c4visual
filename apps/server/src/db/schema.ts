@@ -1329,6 +1329,16 @@ export const searchPassages = pgTable(
   ],
 );
 
+/** What a passage means, as the numbers of a model (`KNOWLEDGE_VECTOR_BYTES`): derived like the passage, and gone with it. */
+export const searchVectors = pgTable("search_vectors", {
+  passage: bigint("passage", { mode: "number" })
+    .primaryKey()
+    .references(() => searchPassages.id, { onDelete: "cascade" }),
+  /** Two models cannot be compared: one of another model counts as missing. */
+  model: text("model").notNull(),
+  vector: bytea("vector").notNull(),
+});
+
 /** In how many passages each word stands. The sweep counts anew once passages have gone, so no word of a deleted page stays. */
 export const searchTerms = pgTable("search_terms", {
   term: text("term").primaryKey(),

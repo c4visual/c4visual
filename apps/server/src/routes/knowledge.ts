@@ -9,6 +9,7 @@ import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.
 import type { SiteUpdates } from "../knowledge-jobs/site-updates.ts";
 import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
 import type { KnowledgeSearch } from "../search/knowledge-search.ts";
+import type { Meaning } from "../search/meaning.ts";
 import type { PassageIndex } from "../search/passage-index.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { sendPicture } from "./pictures.ts";
@@ -31,6 +32,7 @@ export function registerKnowledgeRoutes(
     readonly sites: KnowledgeSites;
     readonly search: KnowledgeSearch;
     readonly index: PassageIndex;
+    readonly meaning: Meaning;
     readonly updates: SiteUpdates;
     /** Ends a job that still fills a state that is refused or deleted. */
     readonly stopFilling: (state: string) => Promise<void>;
@@ -64,6 +66,8 @@ export function registerKnowledgeRoutes(
   const indexed = async () => ({
     passages: await deps.index.size(),
     complete: deps.index.isComplete,
+    meaning: deps.meaning.state,
+    vectors: await deps.meaning.count(),
   });
   addContractRoute(app, API.knowledgeIndex, indexed);
   addContractRoute(app, API.rebuildKnowledgeIndex, async (_input, request) => {

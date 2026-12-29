@@ -12,6 +12,7 @@ import { readSite, type SiteTools, siteLook } from "./jobs/site";
 import { errorName, type Log } from "./log";
 import { NotRead } from "./reading/read-file";
 import { type Held, Refused, type ServerClient, Unavailable } from "./server-client";
+import { sleep } from "./sleep";
 
 /** Pauses in milliseconds. */
 export interface Pauses {
@@ -33,6 +34,8 @@ export interface LaneOptions {
     "wait" | "renew" | "next" | "input" | "picture" | "batch" | "end"
   >;
   readonly log: Log;
+  /** Makes room for a file while it is read: a large one and the search model do not fit side by side. */
+  readonly alone: <T>(work: () => Promise<T>) => Promise<T>;
   /** Ends the loop. */
   readonly signal: AbortSignal;
   /** What a job needs to read a site on the internet. */
@@ -174,7 +177,7 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
         number += 1;
       },
     };
-    await work(offer, context, options.site);
+    await work(offer, context, options);
     await send(() => client.end(held, { outcome: "done" }, signal));
     log.info(about, "job done");
   } catch (error) {
@@ -213,29 +216,21 @@ async function runJob(offer: KnowledgeJobOffer, options: LaneOptions): Promise<v
   }
 }
 
-function work(offer: KnowledgeJobOffer, context: JobContext, site: SiteTools): Promise<void> {
+function work(
+  offer: KnowledgeJobOffer,
+  context: JobContext,
+  { site, alone }: Pick<LaneOptions, "site" | "alone">,
+): Promise<void> {
   switch (offer.job.kind) {
     case "self-test":
       return selfTest(offer.job.parameters, context);
-    case "file":
-      return fileJob(offer.job.parameters, context);
+    case "file": {
+      const { parameters } = offer.job;
+      return alone(() => fileJob(parameters, context));
+    }
     case "site-look":
       return siteLook(offer.job.parameters, context, site);
     case "site":
       return readSite(offer.job.parameters, context, site);
   }
-}
-
-/** Waits, or ends at once with `signal` (without an error: the caller looks at the signal). */
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done);
-  });
 }

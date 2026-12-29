@@ -41,6 +41,8 @@ const place = {
   heading: z.int().min(0),
   /** The passage with the words found in it. */
   passage: z.array(DocumentSearchPiece),
+  /** Found by meaning alone, and not near: a page says so, and "nothing found" stays possible. */
+  weak: z.boolean(),
 };
 
 /** A document of the company on `main`. */
@@ -89,6 +91,16 @@ export const KnowledgePageHit = z.object({
 
 export type KnowledgePageHit = z.infer<typeof KnowledgePageHit>;
 
+/** Why the search goes by words alone: switched off, no container in touch, one with too little memory, one that reads a file, a model that does not work. `on`: it also goes by meaning. */
+export const KNOWLEDGE_MEANING_STATES = [
+  "on",
+  "off",
+  "no-container",
+  "memory",
+  "busy",
+  "broken",
+] as const;
+
 /** The hits of one layer, the best ones first; `more`: there are others behind them. */
 const hitsOf = <Hit extends z.ZodType>(hit: Hit) =>
   z.object({ hits: z.array(hit).max(KNOWLEDGE_HITS_MAX), more: z.boolean() });
@@ -97,10 +109,12 @@ export const KnowledgeSearchResponse = z.object({
   documents: hitsOf(KnowledgeDocumentHit),
   tables: hitsOf(KnowledgeTableHit),
   pages: hitsOf(KnowledgePageHit),
-  /** The systems and modules of the best 100 pages, those with the most of them first: the first thing to narrow a search by. */
+  /** The systems and modules of the best 100 pages without the weak ones, those with the most of them first: the first thing to narrow a search by. */
   systems: z.array(z.object({ element: ElementKeySchema, hits: z.int().positive() })),
   /** `false`: the index is still being made, and a page may be missing. */
   complete: z.boolean(),
+  /** `words`: nobody turned the question into numbers in time, or nobody can. The same search a moment later may answer by meaning. */
+  by: z.enum(["words", "meaning"]),
 });
 
 export type KnowledgeSearchResponse = z.infer<typeof KnowledgeSearchResponse>;
@@ -109,6 +123,9 @@ export type KnowledgeSearchResponse = z.infer<typeof KnowledgeSearchResponse>;
 export const KnowledgeIndexResponse = z.object({
   passages: z.int().min(0),
   complete: z.boolean(),
+  meaning: z.enum(KNOWLEDGE_MEANING_STATES),
+  /** Passages that can be found by meaning so far. */
+  vectors: z.int().min(0),
 });
 
 export type KnowledgeIndexResponse = z.infer<typeof KnowledgeIndexResponse>;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import type { TestProject } from "vitest/node";
-import { HEALTH_MODE, READER_MODE } from "../vite.config";
+import { HEALTH_MODE, MODEL_MODE, READER_MODE } from "../vite.config";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -15,7 +15,7 @@ declare module "vitest" {
 
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const outDir = await mkdtemp(join(tmpdir(), "c4visual-knowledge-bundle-"));
-  for (const mode of ["production", HEALTH_MODE, READER_MODE]) {
+  for (const mode of ["production", HEALTH_MODE, READER_MODE, MODEL_MODE]) {
     await build({
       root: fileURLToPath(new URL("..", import.meta.url)),
       configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)),

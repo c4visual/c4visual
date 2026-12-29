@@ -14,6 +14,7 @@ import {
 import type { InjectOptions } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
+import { KNOWLEDGE_MAX_WAITING } from "../src/knowledge-jobs/guard.ts";
 import { ContainerPresence, KNOWLEDGE_GONE_MS } from "../src/knowledge-jobs/presence.ts";
 import { addRoute, ROUTES } from "../src/routes/descriptors.ts";
 import { buildInfo } from "../src/version.ts";
@@ -24,6 +25,8 @@ import { eventually } from "./waiting.ts";
 const startServer = useTestServer({ warm: true });
 const TOKEN = "knowledge-test-credential-0123456789";
 const VERSION = buildInfo().version;
+/** One for each request that may wait at once. */
+const EACH_PLACE = Array.from({ length: KNOWLEDGE_MAX_WAITING }, (_, at) => at);
 const PAGE = API.knowledgeContainer.path;
 const SELF_TEST = API.startKnowledgeSelfTest.path;
 const NO_JOB = "11111111-1111-4111-8111-111111111111";
@@ -264,8 +267,8 @@ describe("what the container sends", () => {
 
   test("too many requests at once are turned away", async () => {
     const server = await withContainer();
-    // `inject` starts with its first `then`: these four go first.
-    const waiting = [1, 2, 3, 4].map(() => wait(server).then((response) => response));
+    // `inject` starts with its first `then`: these go first, as many as may wait.
+    const waiting = EACH_PLACE.map(() => wait(server).then((response) => response));
     await eventually(async () => (await wait(server)).statusCode === 429);
     await server.app.close();
     for (const response of await Promise.all(waiting)) expect(response.statusCode).toBe(204);
@@ -287,20 +290,21 @@ describe("what a container that was taken over cannot leave behind", () => {
       "",
       body,
     ].join("\r\n");
-    const wait4 = vi.spyOn(server.app.knowledgeJobs, "wait");
+    const waits = vi.spyOn(server.app.knowledgeJobs, "wait");
     const socket = connect(Number(port), "127.0.0.1");
     socket.on("error", () => {});
-    socket.write(one.repeat(6));
-    await eventually(() => wait4.mock.calls.length >= 4);
+    // More than may wait: the others are turned away.
+    socket.write(one.repeat(KNOWLEDGE_MAX_WAITING + 2));
+    await eventually(() => waits.mock.calls.length === KNOWLEDGE_MAX_WAITING);
     socket.destroy();
-    // Every place is free again: four new requests wait side by side.
+    // Every place is free again: as many new requests wait side by side.
     await eventually(async () => {
-      const gone = wait4.mock.calls.slice(0, 4).every(([, signal]) => signal.aborted);
+      const gone = waits.mock.calls.every(([, signal]) => signal.aborted);
       return gone;
     });
-    const calls = wait4.mock.calls.length;
-    const waiting = [1, 2, 3, 4].map(() => wait(server).then((response) => response));
-    await eventually(() => wait4.mock.calls.length === calls + 4);
+    const calls = waits.mock.calls.length;
+    const waiting = EACH_PLACE.map(() => wait(server).then((response) => response));
+    await eventually(() => waits.mock.calls.length === calls + KNOWLEDGE_MAX_WAITING);
     await server.app.close();
     for (const response of await Promise.all(waiting)) expect(response.statusCode).toBe(204);
   });

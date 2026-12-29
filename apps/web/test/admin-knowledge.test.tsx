@@ -58,8 +58,10 @@ async function openPage(
     session: session({ role: options.role ?? "admin" }),
     ...(options.locale ? { locale: options.locale } : {}),
     routes: (request) => {
-      if (request.url === INDEX) return json(200, { passages: 12340, complete: true });
-      if (request.url === `${INDEX}/rebuild`) return json(200, { passages: 0, complete: false });
+      if (request.url === INDEX)
+        return json(200, { passages: 12340, complete: true, meaning: "on", vectors: 9000 });
+      if (request.url === `${INDEX}/rebuild`)
+        return json(200, { passages: 0, complete: false, meaning: "no-container", vectors: 0 });
       if (request.url !== STATUS && request.url !== SELF_TEST) return undefined;
       requests.push(request);
       if (request.url === STATUS) return json(200, initial);
@@ -84,18 +86,27 @@ describe("Administration · Wissens-Container", () => {
   test.each([
     [
       "de",
-      "12.340 Abschnitte, gefunden wird nach Wörtern.",
+      "12.340 Abschnitte sind nach Wörtern durchsuchbar.",
       "Index neu aufbauen",
       /^Der Index wird gerade erstellt: 0/,
     ],
-    ["en", "12,340 passages, found by words.", "Rebuild the index", /^The index is being built: 0/],
+    [
+      "en",
+      "12,340 passages can be searched by words.",
+      "Rebuild the index",
+      /^The index is being built: 0/,
+    ],
   ] as const)(
     "the index of the search, also without a container (%s)",
     async (locale, now, action, after) => {
       const { user } = await openPage(OFF, { locale });
+      expect(screen.getByText(/(?:9\.000 von 12\.340|9,000 of 12,340)/)).toBeTruthy();
       await user.click(await screen.findByRole("button", { name: action, description: "" }));
       expect(await screen.findByText(after)).toBeTruthy();
       expect(screen.queryByText(now)).toBeNull();
+      expect(
+        screen.getByText(/(?:nur mit dem Wissens-Container|only with the knowledge)/),
+      ).toBeTruthy();
     },
   );
 

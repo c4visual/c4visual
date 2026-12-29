@@ -568,6 +568,13 @@
       "when": 1798494807056,
       "tag": "0080_search_passages",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798494978378,
+      "tag": "0081_search_vectors",
+      "breakpoints": true
     }
   ]
 }

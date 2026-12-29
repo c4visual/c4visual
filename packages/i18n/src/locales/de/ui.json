@@ -836,9 +836,17 @@
       "retry": "Erneut versuchen",
       "search": {
         "building": "Der Index wird gerade erstellt: {{passages}} Abschnitte bisher. Die Suche findet schon, was da ist.",
-        "complete": "{{passages}} Abschnitte, gefunden wird nach Wörtern.",
+        "complete": "{{passages}} Abschnitte sind nach Wörtern durchsuchbar.",
         "error": "Der Index ließ sich nicht neu aufbauen. Bitte versuchen Sie es noch einmal.",
         "hint": "Die Suche im Wissen geht durch Dokumente, Datenlexikon und Seiten von außen. Ihr Index ist aus ihnen abgeleitet und erstellt sich selbst.",
+        "meaning": {
+          "broken": "Nach Sinn sucht sie gerade nicht: Das Suchmodell im Wissens-Container läuft nicht. Sein Protokoll nennt den Fehler; der Container versucht es weiter.",
+          "busy": "Nach Sinn sucht sie gerade nicht: Der Wissens-Container liest eine Datei. Danach geht es von selbst weiter.",
+          "memory": "Nach Sinn sucht sie nicht: Der Wissens-Container hat dafür zu wenig Speicher. Er braucht mindestens 1,5 GB, besser 2 (C4V_KNOWLEDGE_MEMORY).",
+          "no-container": "Nach Sinn sucht sie nur mit dem Wissens-Container. Ohne ihn findet eine deutsche Frage kaum eine englische Seite.",
+          "off": "Die Suche nach Sinn ist abgeschaltet (C4V_KNOWLEDGE_MEANING).",
+          "on": "Sie sucht auch nach Sinn, über Deutsch und Englisch hinweg: {{vectors}} von {{passages}} Abschnitten sind dafür berechnet."
+        },
         "panel": "Suche",
         "rebuild": "Index neu aufbauen"
       },
