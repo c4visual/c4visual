@@ -211,6 +211,32 @@ describe("links", () => {
     expect(lost(text)).toEqual({ link_sign_in: 3 });
   });
 
+  test("a link that shows its own address does not show the password either", () => {
+    const links = {
+      a: ["hyperlink", "https://erika:geh%40eim@example.com/x"],
+      b: ["hyperlink", "https://erika@example.com/y"],
+    } as const;
+    const markdown = (...runs: string[]) =>
+      markdownOf(p(`<w:hyperlink r:id="a">${runs.join("")}</w:hyperlink>`), { links });
+    const clean = "[https://example.com/x](https://example.com/x)\n";
+    expect(markdown(r("https://erika:geh%40eim@example.com/x"))).toBe(clean);
+    // As a person reads it, and cut into runs in the middle of the password.
+    expect(markdown(r("https://erika:geh@eim@example.com/x"))).toBe(clean);
+    expect(markdown(r("https://eri"), r("ka:geh%4", "<w:noProof/>"), r("0eim@example.com/x"))).toBe(
+      clean,
+    );
+    expect(markdown(r("erika:geh@eim@"))).toBe(clean);
+    expect(markdown(r("Portal von Erika (erika@firma.example)"))).toBe(
+      "[Portal von Erika (erika@firma.example)](https://example.com/x)\n",
+    );
+    // A name alone is no secret and may be an address for mail.
+    const mail = p(`<w:hyperlink r:id="b">${r("erika@example.com")}</w:hyperlink>`);
+    expect(markdownOf(mail, { links })).toBe("[erika@example.com](https://example.com/y)\n");
+    // What stands beside the link is the person's own text.
+    const beside = p(`${link('r:id="a"', "Portal")}${r(" erika:geh@eim@")}`);
+    expect(markdownOf(beside, { links })).toContain("erika:geh@eim@");
+  });
+
   test("anything else keeps its text only", () => {
     const links = {
       a: ["hyperlink", "file:///C:/Daten/plan.xlsx"],
@@ -609,6 +635,14 @@ describe("what is left out", () => {
         { kind: "tracked_change", count: 1 },
       ],
     });
+    // Also in what is left out within them, which is not counted there.
+    const author = `<w:sdt><w:sdtPr><w:dataBinding w:xpath="/ns1:coreProperties[1]/ns0:creator[1]"/></w:sdtPr><w:sdtContent>${mark}</w:sdtContent></w:sdt>`;
+    const field = `${character("begin")}${instruction(" AUTHOR ")}${character("separate")}${mark}${character("end")}`;
+    for (const inner of [author, field, `<w:del>${r("weg")}</w:del>${mark}`]) {
+      const outer = `<w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr><w:sdtContent>${p(inner)}</w:sdtContent></w:sdt>`;
+      expect(lost(readAll(outer) as WordText), inner).toMatchObject({ comment: 1 });
+    }
+    expect(lost(readAll(p(author + field)) as WordText)).toEqual({ property_field: 2 });
     // A field that begins in such a row and goes on behind it leaves out what everybody sees.
     const across = tbl(
       `<w:tr><w:trPr><w:hidden/></w:trPr>${tc(p(character("begin") + instruction(" TOC ") + character("separate")))}</w:tr>`,

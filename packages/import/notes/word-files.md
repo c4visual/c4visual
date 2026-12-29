@@ -19,7 +19,8 @@ XML reader without them, writes HTML first and does not say what it left out.
 - **Nothing is lost in silence.** Whatever a reader of the Word file sees and the text does not have is counted in
   `lost` (`WORD_LOST_KINDS`). A new element that is passed over gets a kind (in `LATER_KINDS`: an open page of an older version refuses unknown ones in `lost`), a text in `wordImport.lost` (de, en)
   and a test. What stands in a place that is counted as a whole (a table of contents, a deleted or hidden row) is not
-  counted a second time, nor towards the length of the text (`miss` and `missMark` in `body.ts`). Never read in part: a file that cannot be read to its end is refused.
+  counted a second time, nor towards the length of the text (`miss` and `missMark` in `body.ts`). Only a field that begins in such
+  a row is, because it may go on behind the row. Never read in part: a file that cannot be read to its end is refused.
 - **Text stays text.** Every character that Markdown would read as a mark is escaped, and only those.
   `test/word-markdown.test.ts` writes thousands of random mixes and reads them back with a strict CommonMark
   reader (`micromark`, a dev dependency). Change `markdown.ts` only with that test at hand; for a larger change
@@ -32,7 +33,8 @@ XML reader without them, writes HTML first and does not say what it left out.
   hidden row does; a list whose style is missing has no numbers; a paragraph style and a character style that both
   hide cancel each other out. Look it up in Word before changing one of them.
 - **Links** keep `http`, `https` and `mailto` (`safeHref` of `packages/markdown`). A user name and a password in an address
-  are taken out and counted (`link_sign_in`): the text goes into git, where nobody gets them out again. As a knowledge source
+  are taken out and counted (`link_sign_in`): the text goes into git, where nobody gets them out again. A password is also
+  taken out of the text of that link, which often shows the address; an address in any other text stays as it was written. As a knowledge source
   (`chapters.ts`) and in slides they are taken out as well, without a word, as the HTML reader does.
 - **Names.** Authors of changes and comments are attributes nobody reads. Fields and content controls that print a
   person or a path from the properties are left out and counted.

@@ -1,7 +1,7 @@
 import type { WordLostKind } from "@c4visual/api-contract";
 import { safeHref } from "@c4visual/markdown";
 import { scriptOf } from "../scripts";
-import type { Block, Inline, Paragraph } from "./blocks";
+import type { Block, Inline, Paragraph, TextInline } from "./blocks";
 import { damagedWord, WordFileError } from "./errors";
 import type { LostContent } from "./lost";
 import type { Lists } from "./numbering";
@@ -147,9 +147,11 @@ interface Field {
   result: boolean;
   /** Its result is left out. */
   leftOut: boolean;
+  /** Whether it was counted that it is left out. */
+  counted: boolean;
   /** Whether the result showed anything. */
   shown: boolean;
-  link?: string;
+  link?: LinkTarget;
   /** A box to tick or a list to choose from, of the forms before Word 2007. */
   form?: { ticked?: boolean; readonly entries: string[]; chosen?: number; preset: number };
 }
@@ -211,6 +213,8 @@ interface LinkTarget {
   readonly address: string;
   /** Whether a user name or a password was taken out of it. */
   readonly hadSignIn: boolean;
+  /** With a password, how a text that shows the address may write the two: `erika:geheim@`. */
+  readonly signIns: readonly string[];
 }
 
 /**
@@ -222,13 +226,50 @@ function linkTarget(address: string): LinkTarget | undefined {
   if (href === undefined) return undefined;
   const url = new URL(href);
   const hadSignIn = url.username !== "" || url.password !== "";
+  const asWritten = /\/\/([^/?#]*@)/.exec(address)?.[1] ?? "";
+  const signIns = [asWritten, unescaped(asWritten), `${url.username}:${url.password}@`];
+  const hadPassword = url.password !== "";
   url.username = "";
   url.password = "";
   const written = url.href.replace(
     /[\s()<>|\\`]/g,
     (character) => `%${character.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
   );
-  return written.length <= MAX_LINK ? { address: written, hadSignIn } : undefined;
+  if (written.length > MAX_LINK) return undefined;
+  return { address: written, hadSignIn, signIns: hadPassword ? signIns : [] };
+}
+
+function unescaped(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** The text of one link without `words`, which may run over several of its parts. A link always keeps something to be seen. */
+function withoutWords(parts: readonly TextInline[], words: readonly string[]): TextInline[] {
+  const text = parts.map((part) => part.text).join("");
+  const isCut = new Set<number>();
+  for (const word of words) {
+    if (word === "") continue;
+    for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + word.length))
+      for (let sign = 0; sign < word.length; sign++) isCut.add(at + sign);
+  }
+  if (isCut.size === 0) return [...parts];
+  let start = 0;
+  const left = parts.flatMap((part): TextInline[] => {
+    const from = start;
+    start += part.text.length;
+    const kept = part.text
+      .split("")
+      .filter((_, at) => !isCut.has(from + at))
+      .join("");
+    return kept === "" ? [] : [{ ...part, text: kept }];
+  });
+  const [first] = parts;
+  const isSeen = left.some((part) => part.text.trim() !== "");
+  return isSeen || first === undefined ? left : [{ ...first, text: first.link ?? "" }];
 }
 
 /** {@link linkTarget} for a reader that does not say what it took out. */
@@ -305,10 +346,12 @@ class BodyReader {
   private readonly runs: CharacterFormat[] = [];
   private capture: "text" | "instruction" | undefined;
   private readonly fields: Field[] = [];
-  private readonly links: (string | undefined)[] = [];
+  private readonly links: (LinkTarget | undefined)[] = [];
+  /** What was taken out of the address of a link, by each text that is part of it. */
+  private readonly signIns = new WeakMap<Inline, readonly string[]>();
   private readonly alternatives: { chosen: boolean; readonly skipped: boolean }[] = [];
-  /** The content controls being read, and as what the content of each is left out. */
-  private readonly controls: (WordLostKind | "hint" | undefined)[] = [];
+  /** The content controls being read, whether the content of each is left out, and whether that was counted. */
+  private readonly controls: { readonly isLeftOut: boolean; readonly isCounted: boolean }[] = [];
   /** How many of them are left out, and how many of those are counted: asked for every text, however deep it stands. */
   private controlsLeftOut = 0;
   private controlsCounted = 0;
@@ -392,7 +435,7 @@ class BodyReader {
         while (this.fields.length > 0 && this.endField()?.simple !== true);
         return;
       case "w:sdtContent":
-        this.endControl(this.controls.pop());
+        this.endControl();
         return;
       case "w:tc":
         this.endCell();
@@ -457,7 +500,7 @@ class BodyReader {
    */
   private missMark(kind: "tracked_change" | "comment"): void {
     const isCounted =
-      this.controlsCounted > 0 || this.fields.some(({ leftOut }) => leftOut) || this.inLeftOutRow();
+      this.controlsCounted > 0 || this.fields.some(({ counted }) => counted) || this.inLeftOutRow();
     if (!isCounted) this.lost.add(kind);
   }
 
@@ -548,7 +591,7 @@ class BodyReader {
         return;
       case "w:del":
       case "w:moveFrom":
-        this.miss("tracked_change");
+        this.missMark("tracked_change");
         this.skip({
           // A field may end in a text that was deleted.
           open: (inside, attributes) => {
@@ -742,16 +785,18 @@ class BodyReader {
     }
     this.showsResult();
     const target = this.linkHere();
-    paragraph.inlines.push({
+    const inline: Inline = {
       kind: "text",
       text: shift && this.context.isForReading ? scriptOf(text, shift === "raised") : text,
       bold: this.toggled(run, "bold"),
       italic: this.toggled(run, "italic"),
-      ...(target === undefined ? {} : { link: target }),
-    });
+      ...(target === undefined ? {} : { link: target.address }),
+    };
+    if (target !== undefined && target.signIns.length > 0) this.signIns.set(inline, target.signIns);
+    paragraph.inlines.push(inline);
   }
 
-  private linkHere(): string | undefined {
+  private linkHere(): LinkTarget | undefined {
     return this.links.at(-1) ?? this.fields.findLast((field) => field.link !== undefined)?.link;
   }
 
@@ -787,7 +832,7 @@ class BodyReader {
       for (const inline of paragraph.inlines) this.carried.push(inline);
       return;
     }
-    const inlines = [...this.carried, ...paragraph.inlines];
+    const inlines = this.withoutSignIns([...this.carried, ...paragraph.inlines]);
     this.carried = [];
     const style = this.context.styles.paragraph(paragraph.style);
     const outline = paragraph.format.outline ?? style.outline ?? 9;
@@ -836,7 +881,7 @@ class BodyReader {
   /** A paragraph whose end was deleted, and nothing follows it in its place. */
   private flushCarried(): void {
     if (this.carried.length === 0) return;
-    const inlines = this.carried;
+    const inlines = this.withoutSignIns(this.carried);
     this.carried = [];
     this.addBlock({ kind: "paragraph", inlines, heading: 0, quote: false });
   }
@@ -852,7 +897,14 @@ class BodyReader {
 
   private startField(simple: boolean, instruction: string): void {
     if (this.fields.length >= MAX_FIELD_DEPTH) throw damagedWord("Too many fields in fields");
-    this.fields.push({ simple, instruction, result: false, leftOut: false, shown: false });
+    this.fields.push({
+      simple,
+      instruction,
+      result: false,
+      leftOut: false,
+      counted: false,
+      shown: false,
+    });
   }
 
   /** What a box to tick or a list to choose from says about itself. */
@@ -914,27 +966,49 @@ class BodyReader {
     if (kind !== undefined) {
       field.leftOut = true;
       if (outer) return;
+      field.counted = true;
       if (kind === "table_of_contents") this.leaveOutContents();
       else this.lost.add(kind);
     } else if (name === "HYPERLINK" && !outer) {
-      const address = this.linkTo(fieldLink(field.instruction));
-      if (address !== undefined) field.link = address;
+      const target = this.linkTo(fieldLink(field.instruction), (lost) => this.lost.add(lost));
+      if (target !== undefined) field.link = target;
     }
   }
 
-  private hyperlink(attributes: Readonly<Record<string, string>>): string | undefined {
+  private hyperlink(attributes: Readonly<Record<string, string>>): LinkTarget | undefined {
     const id = attributes["r:id"];
     const anchor = wordAttribute(attributes, "anchor");
     const target = id === undefined ? undefined : this.context.link(id);
     return this.linkTo(target === undefined ? undefined : withPlace(target, anchor));
   }
 
-  /** The address of a link in the text, and what is lost of it. */
-  private linkTo(address: string | undefined): string | undefined {
+  /** Where a link in the text leads, and what is lost of it. */
+  private linkTo(
+    address: string | undefined,
+    count = (lost: WordLostKind) => this.miss(lost),
+  ): LinkTarget | undefined {
     const target = address === undefined ? undefined : linkTarget(address);
-    if (target === undefined) this.miss("link");
-    else if (target.hadSignIn) this.miss("link_sign_in");
-    return target?.address;
+    if (target === undefined) count("link");
+    else if (target.hadSignIn) count("link_sign_in");
+    return target;
+  }
+
+  /** A link often shows its own address: a password that is taken out of the one must not stay in the other. */
+  private withoutSignIns(inlines: Inline[]): Inline[] {
+    const clean: Inline[] = [];
+    for (let at = 0; at < inlines.length; ) {
+      const words = this.signIns.get(inlines[at] as Inline);
+      const parts: TextInline[] = [];
+      for (let next = inlines[at]; words !== undefined && next?.kind === "text"; ) {
+        if (this.signIns.get(next) !== words) break;
+        parts.push(next);
+        next = inlines[at + parts.length];
+      }
+      if (words === undefined) clean.push(inlines[at] as Inline);
+      else for (const part of withoutWords(parts, words)) clean.push(part);
+      at += Math.max(1, parts.length);
+    }
+    return clean;
   }
 
   /** The properties of a content control: whether it is a table of contents, a hint or a person's name. */
@@ -959,19 +1033,22 @@ class BodyReader {
   private controlContent(): void {
     const left = this.control;
     this.control = undefined;
-    if (left !== undefined && !this.leftOut()) {
+    const isCounted = left !== undefined && left !== "hint" && !this.leftOut();
+    if (isCounted) {
       if (left === "table_of_contents") this.leaveOutContents();
-      else if (left !== "hint") this.lost.add(left);
+      else this.lost.add(left);
     }
     // Read all the same: the control may stand around a cell, whose place in the row stays.
-    this.controls.push(left);
-    if (left !== undefined) this.controlsLeftOut++;
-    if (left !== undefined && left !== "hint") this.controlsCounted++;
+    const isLeftOut = left !== undefined;
+    this.controls.push({ isLeftOut, isCounted });
+    if (isLeftOut) this.controlsLeftOut++;
+    if (isCounted) this.controlsCounted++;
   }
 
-  private endControl(left: WordLostKind | "hint" | undefined): void {
-    if (left !== undefined) this.controlsLeftOut--;
-    if (left !== undefined && left !== "hint") this.controlsCounted--;
+  private endControl(): void {
+    const control = this.controls.pop();
+    if (control?.isLeftOut) this.controlsLeftOut--;
+    if (control?.isCounted) this.controlsCounted--;
   }
 
   // ------------------------------------------------------------------------- pictures and shapes

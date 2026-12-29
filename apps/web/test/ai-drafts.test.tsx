@@ -95,6 +95,7 @@ const WORD = {
   bytes: 1000,
   pictures: [picture(ONE), picture(TWO)],
   lost: [{ kind: "text_box" as const, count: 2 }],
+  laterLost: [{ kind: "link_sign_in", count: 1 }],
 };
 const RESULT = {
   name: "Ware buchen",
@@ -239,7 +240,9 @@ describe("asking for a draft", () => {
     expect(sent).toEqual([]);
     await user.upload(document.querySelector("[data-ai-files]") as HTMLInputElement, word());
     expect(await screen.findByText("alt.docx")).toBeTruthy();
-    expect(screen.getByText(/Nicht alles aus dieser Datei kommt mit/)).toBeTruthy();
+    const notice = screen.getByText(/Nicht alles aus dieser Datei kommt mit/).textContent;
+    expect(notice).toContain("2 × Textfelder");
+    expect(notice).toContain("1 × Benutzernamen und Passwörter");
     expect(sent.map(({ url }) => url)).toEqual([
       "/api/v1/document-drafts",
       `/api/v1/document-drafts/${ID}/files`,
