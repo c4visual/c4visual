@@ -40,6 +40,8 @@ for (const group of ["apps", "packages"]) {
         "--hookTimeout=60000",
         "--testTimeout=30000",
         "--maxWorkers=4",
+        // They check nothing but a time, which the measuring makes several times longer. Ordinary CI runs them.
+        "--exclude=**/*-speed.test.ts",
         "--coverage.enabled",
         "--coverage.include=src/**/*.{ts,tsx,mjs}",
         "--coverage.exclude=**/generated/**",
