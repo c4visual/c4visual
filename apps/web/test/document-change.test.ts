@@ -6,7 +6,6 @@ import { documentFileOf, type ModelDocument } from "@c4visual/model";
 import { beforeAll, expect, test } from "vitest";
 import {
   addOperation,
-  catalogTarget,
   changeOperations,
   type DocumentValue,
   lacksExpectedResults,
@@ -16,6 +15,7 @@ import {
   valueOfDocument,
   withPlace,
 } from "../src/features/document-editor/document-change";
+import { catalogTarget } from "../src/features/documents/document-place";
 
 const FILES = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],

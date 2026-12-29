@@ -37,9 +37,8 @@ import { DeltaTable, deltaRows, MAX_DELTA_ROWS } from "../diagnostics/delta-tabl
 import { type DiagnosticLabels, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import {
   type AskedDocument,
-  type DocumentAnswers,
   LastDocumentsQuestion,
-  lastLineAnswer,
+  useLastDocuments,
 } from "../documents/last-documents";
 import { type SaveProblem, saveProblem, saveProblemParams } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
@@ -160,25 +159,12 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
   const { mode, currentRef, baseCommit } = props;
   const ref = refDisplayName(currentRef);
   // The documents a preparation asked about stay on screen with their answers; it runs again once all are answered.
-  const [asked, setAsked] = useState<readonly AskedDocument[]>([]);
-  const [answers, setAnswers] = useState<DocumentAnswers>({});
-  const answer = useMemo(
-    () =>
-      lastLineAnswer(
-        asked.map(({ key }) => key),
-        answers,
-      ),
-    [asked, answers],
-  );
+  const { asked, answers, answer, ask, onAnswer } = useLastDocuments<AskedDocument>();
   const preparation = usePreparation(props.prepare, answer);
   const asking = preparation.kind === "asks" ? preparation.documents : undefined;
   useEffect(() => {
-    if (asking === undefined) return;
-    setAsked((before) => {
-      const more = asking.filter(({ key }) => before.every((known) => known.key !== key));
-      return more.length === 0 ? before : [...before, ...more];
-    });
-  }, [asking]);
+    if (asking !== undefined) ask(asking);
+  }, [asking, ask]);
   const ready = preparation.kind === "ready" ? preparation : undefined;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -312,7 +298,7 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
             answers={answers}
             onAnswer={(key, next) => {
               setProblem(null);
-              setAnswers((before) => ({ ...before, [key]: next }));
+              onAnswer(key, next);
             }}
             disabled={pending !== undefined}
           />

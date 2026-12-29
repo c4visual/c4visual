@@ -763,7 +763,10 @@ function Writer(
   // The new document as it was sent: once it is saved, its place counts as taken.
   const sent = useRef<DocumentKey>(undefined);
   const tooLarge = textBytes(text) > MAX_DOCUMENT_BYTES;
-  const missing = missingIn(value, !writes || text.trim() !== "");
+  // A kept draft may name a department the person can no longer write for: they choose another, and the draft stays as it is.
+  const isElsewhere = document === undefined && value.place !== "" && !places.includes(value.place);
+  const offered: DocumentValue = isElsewhere ? { ...value, place: "" } : value;
+  const missing = missingIn(offered, !writes || text.trim() !== "");
   // What the document lacks of a text only matters for a new one: an emptied one is the person's decision.
   const lacks = missing === "text" && document !== undefined ? undefined : missing;
   /** What is saved; `undefined`: nothing. */
@@ -1045,7 +1048,7 @@ function Writer(
         {details ? (
           <DetailsForm
             compiled={compiled}
-            value={value}
+            value={offered}
             onChange={setValue}
             places={document === undefined ? places : undefined}
             disabled={locked}

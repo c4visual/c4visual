@@ -60,7 +60,7 @@ import { useAudience } from "../../preferences/audience-provider";
 import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { AffectedDocumentsLink } from "../documents/affected-documents-link";
-import { DocumentLinks } from "../documents/instructions-page";
+import { DocumentLinks } from "../documents/document-links";
 import { LinkDocumentButton, LinkDocumentForm } from "../documents/link-document-dialog";
 import { WriteDocumentButton } from "../documents/write-document-button";
 import type { DataFieldStart } from "../edit/edit-form";

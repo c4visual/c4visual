@@ -15,7 +15,13 @@ import {
   takesReports,
 } from "@c4visual/api-contract";
 import type { ElementKey, OrgKey } from "@c4visual/model";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { callApi, refQueryKey, useSession } from "../../lib/api";
 import { refreshWaiting } from "../waiting/queries";
 
@@ -25,10 +31,17 @@ export interface ReportPlace {
   readonly step?: string | undefined;
 }
 
+/** Last part of the key of {@link openReportsQuery}. */
+const OPEN_REPORTS = "open-reader-reports";
+
+/** What is open is asked anew, in every version. */
+export const reloadOpenReports = (client: QueryClient) =>
+  client.invalidateQueries({ predicate: ({ queryKey }) => queryKey.at(-1) === OPEN_REPORTS });
+
 /** How many are open at each place of a version, and the help of the dialog: one request for all places. */
 export const openReportsQuery = (ref: string) =>
   queryOptions({
-    queryKey: [...refQueryKey(ref), "open-reader-reports"],
+    queryKey: [...refQueryKey(ref), OPEN_REPORTS],
     queryFn: ({ signal }) => callApi(ROUTES.openReaderReports, { params: { ref }, signal }),
     staleTime: 30_000,
   });
@@ -119,9 +132,7 @@ export function useReportWrites() {
     Promise.all([
       refreshWaiting(client),
       client.invalidateQueries({ queryKey: REPORTS_KEY }),
-      client.invalidateQueries({
-        predicate: ({ queryKey }) => queryKey.at(-1) === "open-reader-reports",
-      }),
+      reloadOpenReports(client),
     ]);
   const setState = useMutation({
     mutationFn: ({ id, state }: { readonly id: string; readonly state: ReaderReportState }) =>

@@ -3,21 +3,30 @@ import type { DocumentKey } from "@c4visual/model";
 import { hashKey, queryOptions } from "@tanstack/react-query";
 import { callApi, refQueryKey } from "../../lib/api";
 
+/** Third part of the keys of the queries about one document. */
+const DOCUMENT = "document";
+/** Third part of the key of {@link documentStatesQuery}. */
+const DOCUMENT_STATES = "document-states";
+/** Third part of the key of {@link affectedDocumentsQuery}. */
+const AFFECTED_DOCUMENTS = "affected-documents";
+
+/** Whether a query says how texts stand, in whatever version: a confirmation changes that without a commit. */
+export const isStandingQuery = ({ queryKey }: { readonly queryKey: readonly unknown[] }): boolean =>
+  queryKey[0] === refQueryKey("")[0] &&
+  [DOCUMENT, DOCUMENT_STATES, AFFECTED_DOCUMENTS].some((part) => part === queryKey[2]);
+
 /** A document's text at a ref, with its pictures and who stands behind it. */
 export const documentTextQuery = (ref: string, key: DocumentKey) =>
   queryOptions({
-    queryKey: [...refQueryKey(ref), "document", key, "text"],
+    queryKey: [...refQueryKey(ref), DOCUMENT, key, "text"],
     queryFn: ({ signal }) => callApi(ROUTES.documentText, { params: { ref, key }, signal }),
   });
 
 export const documentVersionsQuery = (ref: string, key: DocumentKey) =>
   queryOptions({
-    queryKey: [...refQueryKey(ref), "document", key, "versions"],
+    queryKey: [...refQueryKey(ref), DOCUMENT, key, "versions"],
     queryFn: ({ signal }) => callApi(ROUTES.documentVersions, { params: { ref, key }, signal }),
   });
-
-/** Third part of the key of {@link documentStatesQuery}. */
-export const DOCUMENT_STATES = "document-states";
 
 /** How every text of a version stands (#571): asked beside a list, which never waits for it. */
 export const documentStatesQuery = (ref: string) =>
@@ -26,9 +35,6 @@ export const documentStatesQuery = (ref: string) =>
     queryFn: ({ signal }) => callApi(ROUTES.documentStates, { params: { ref }, signal }),
     retry: false,
   });
-
-/** Third part of the key of {@link affectedDocumentsQuery}. */
-export const AFFECTED_DOCUMENTS = "affected-documents";
 
 export const affectedDocumentsQuery = (base: string, head: string, mode: CompareMode) =>
   queryOptions({
@@ -42,7 +48,7 @@ export const affectedDocumentsQuery = (base: string, head: string, mode: Compare
 /** Since when each change of a document's step or system is there. */
 export const documentChangeOriginsQuery = (ref: string, key: DocumentKey) =>
   queryOptions({
-    queryKey: [...refQueryKey(ref), "document", key, "changes"],
+    queryKey: [...refQueryKey(ref), DOCUMENT, key, "changes"],
     queryFn: ({ signal }) =>
       callApi(ROUTES.documentChangeOrigins, { params: { ref, key }, signal }),
     retry: false,

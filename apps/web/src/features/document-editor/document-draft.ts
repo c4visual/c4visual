@@ -4,7 +4,12 @@
  * what the work started from, so a change somebody else made meanwhile is found and nothing is overwritten.
  */
 import { refKind } from "@c4visual/api-contract";
-import { type CompanyModel, isElementKey, type ModelDocument } from "@c4visual/model";
+import {
+  type CompanyModel,
+  DOCUMENT_KINDS,
+  isElementKey,
+  type ModelDocument,
+} from "@c4visual/model";
 import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
@@ -15,7 +20,7 @@ import type { DocumentValue, Place } from "./document-change";
 const Value = z.object({
   name: z.string(),
   place: z.string(),
-  kind: z.enum(["work_instruction", "test_case", "system_guide"]),
+  kind: z.enum(DOCUMENT_KINDS),
   targets: z.array(z.object({ target: z.string(), step: z.string() })),
   url: z.string().optional(),
 });

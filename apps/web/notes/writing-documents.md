@@ -15,8 +15,10 @@ There is no second reader or writer of Markdown, and `schema.ts` allows exactly 
 loses what is not in it. A new kind of block goes into the tree, the page, the schema, `docOf`/`treeOf` and
 `write-markdown.ts`, and into the random texts of `test/random-markdown.ts`, with which `write-markdown.test.ts` checks the whole way.
 
-**One form.** `writeMarkdown` writes as the Word reader does (`packages/import/src/word/markdown.ts`), through
-`mdast-util-to-markdown`. `title` of a link and `info` of a code block are kept though no page shows them.
+**One form.** `writeMarkdown` writes through `mdast-util-to-markdown`, with the same marks for lists, tables and line breaks as the
+Word reader (`packages/import/src/word/markdown.ts`). They escape differently: the reader writes `a \| b` and `F&E`, this one `a | b`
+and `F\&E`. So the first save of an imported text here changes such lines in the file, though nothing a reader sees; that stays, since
+another rule in either would rewrite texts that companies have. `title` of a link and `info` of a code block are kept though no page shows them.
 `settledText` (in `settle.worker.ts`, under the limits of `parse-markdown.ts`) reads, writes and reads again: a text
 that would not say the same (`saysTheSame`) or cannot be drawn is edited as Markdown only and saved as it is. A change is
 measured against the settled form of the text that is stored, so opening a file of another form is no change. In the

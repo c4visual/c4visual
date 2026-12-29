@@ -36,6 +36,7 @@ import { ReportButton } from "../reader-reports/report-button";
 import { ReportsPanel } from "../reader-reports/report-cards";
 import type { ReportPlace } from "../reader-reports/reports-data";
 import { useOtherRefSearch } from "../scenarios/ref-search";
+import { scenarioSlug } from "../scenarios/scenarios";
 import { useCompiled } from "../views/compiled";
 import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
@@ -50,10 +51,6 @@ import { StandingNote, useStandingSheet } from "./document-standing";
 import { DocumentVersions } from "./document-versions";
 import { documentLinkQuery, documentTextQuery, documentVersionsQuery } from "./queries";
 import { EditDocumentButton } from "./write-document-button";
-
-/** The scenario's short name (`erp-2027`) of its ref. */
-const scenarioOf = (ref: string) =>
-  refKind(ref) === "scenario" ? ref.slice("scenario/".length) : undefined;
 
 export function DocumentPage(props: {
   readonly currentRef: string;
@@ -148,7 +145,7 @@ function DocumentDetails(props: {
     ...documentVersionsQuery(currentRef, document.key),
     enabled: hasText,
   });
-  const scenario = scenarioOf(currentRef);
+  const scenario = scenarioSlug(currentRef);
   const other = scenario ?? (currentRef === DEFAULT_REF ? props.printedFrom : undefined);
   const places = useQuery({
     ...documentLinkQuery(document.key, other),
@@ -185,7 +182,7 @@ function DocumentDetails(props: {
   const code = !proposed && refKind(currentRef) !== "demo";
   const here = ({ element }: ReportPlace) => element === document.key;
   // What a proposal for a scenario does not change is the scenario's text, valid from its go-live.
-  const sheetScenario = scenarioOf(answer.data?.target ?? currentRef);
+  const sheetScenario = scenarioSlug(answer.data?.target ?? currentRef);
   return (
     <>
       <div className="contents print:hidden">

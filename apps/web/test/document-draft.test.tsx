@@ -292,6 +292,28 @@ describe("on the page", () => {
     await holds(() => adapter.size() === 0);
   });
 
+  test("a new document's draft for a department the person has no more right in asks for another, and keeps the text", async () => {
+    const adapter = memoryDraftAdapter();
+    const slot = draftSlot("main", ["new", "", "", ""]);
+    const begun = draft("Meins\n", null);
+    const elsewhere = { ...begun, value: { ...begun.value, place: "org:zoll" } };
+    await adapter.replace(USER, slot, { ...stored(elsewhere), ref: slot });
+    const server = writingServer("");
+    const app = await openWriting("/r/main/instructions/new", server, {
+      who: { role: "keyuser", departments: ["org:lager"] },
+      drafts: guardDrafts(() => adapter),
+    });
+    const editor = await screen.findByRole("textbox", { name: "Text des Dokuments" });
+    expect(editor.textContent).toBe("Meins");
+    expect(whyNot()).toBe("Es fehlt noch die Abteilung");
+    const place = screen.getByRole<HTMLSelectElement>("combobox", { name: "Zuständig" });
+    expect(place.value).toBe("");
+    // The only one there is can still be chosen.
+    await app.user.selectOptions(place, "org:lager");
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    expect(editor.textContent).toBe("Meins");
+  });
+
   test("a stored draft of another shape does not keep the page from opening", async () => {
     const { editor } = await withDraft({ files: {} }, "Alt\n");
     expect(editor.textContent).toBe("Alt");

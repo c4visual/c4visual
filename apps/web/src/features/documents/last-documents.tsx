@@ -5,7 +5,7 @@
  */
 
 import type { DocumentKey, LastLineAnswer } from "@c4visual/model";
-import { useId } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogSection } from "../../components/dialog-parts";
 import { useContentLocale } from "../../i18n/use-locale";
@@ -33,6 +33,33 @@ export function lastLineAnswer(
     ...(keep.length === 0 ? {} : { keepDocuments: keep }),
     ...(remove.length === 0 ? {} : { removeDocuments: remove }),
   };
+}
+
+/**
+ * The question while a dialog is open: `ask` adds the documents a refusal names, and those asked about before stay with
+ * their answers, since each refusal names only some.
+ */
+export function useLastDocuments<T extends { readonly key: DocumentKey }>() {
+  const [asked, setAsked] = useState<readonly T[]>([]);
+  const [answers, setAnswers] = useState<DocumentAnswers>({});
+  const ask = useCallback((documents: readonly T[]) => {
+    setAsked((before) => {
+      const more = documents.filter(({ key }) => before.every((known) => known.key !== key));
+      return more.length === 0 ? before : [...before, ...more];
+    });
+  }, []);
+  const onAnswer = useCallback((key: DocumentKey, answer: DocumentAnswer) => {
+    setAnswers((before) => ({ ...before, [key]: answer }));
+  }, []);
+  const answer = useMemo(
+    () =>
+      lastLineAnswer(
+        asked.map(({ key }) => key),
+        answers,
+      ),
+    [asked, answers],
+  );
+  return { asked, answers, answer, ask, onAnswer };
 }
 
 export function LastDocumentsQuestion(props: {

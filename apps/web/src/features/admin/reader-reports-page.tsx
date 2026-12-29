@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { callApi } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
+import { reloadOpenReports } from "../reader-reports/reports-data";
 import { Panel, PanelMessage } from "../views/ui/panel";
 import { AdminNote, AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import { AUDIT_QUERY_KEY } from "./queries";
@@ -70,9 +71,7 @@ function HelpForm(props: {
     onSuccess: (saved) => {
       client.setQueryData(helpQuery.queryKey, saved);
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
-      void client.invalidateQueries({
-        predicate: ({ queryKey }) => queryKey.at(-1) === "open-reader-reports",
-      });
+      void reloadOpenReports(client);
     },
   });
   const next = { text: text.trim() || null, link: link.trim() || null };
