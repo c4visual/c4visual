@@ -157,7 +157,7 @@ function contents(name) {
 }
 
 test("the binary files are small and tell nothing about who made them where", () => {
-  expect(binaries).toHaveLength(13);
+  expect(binaries).toHaveLength(14);
   for (const name of binaries) {
     expect(statSync(url(name)).size, name).toBeLessThan(300_000);
     const text = contents(name);
@@ -167,7 +167,7 @@ test("the binary files are small and tell nothing about who made them where", ()
     );
     // Times are fixed and in no time zone.
     for (const [date] of text.matchAll(/D:\d{14}[^)>\s]*/g))
-      expect(date, name).toMatch(/^D:2026(?:0202|0301)080000(?:Z|\+00)/);
+      expect(date, name).toMatch(/^D:2026(?:0202|0301|0901)080000(?:Z|\+00)/);
     // Encrypted: its metadata, too. pdf_samples.py writes a title only.
     if (name.includes("encrypted")) continue;
     const people = [

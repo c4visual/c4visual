@@ -1,5 +1,5 @@
 {
-  "about": "20 questions for the demo company (#668), written on 2026-12-29 by the session of #665 before the first run; the questions are unchanged since. Whoever wrote them had read the pages. Corrected after the first run: the keys of five documents (the department was missing), and that documents are asked for over everything, since three of them belong to no step of the ERP. Right: one of `right` among the first five of its layer.",
+  "about": "29 questions for the demo company (#668), written on 2026-12-29 by the session of #665: 20 before the first run, and 9 (M, K) for the MES manual and the CRM slides before these were in the demo. The questions are unchanged since. Whoever wrote them had read the pages. Corrected after the first run: the keys of five documents (the department was missing), and that documents are asked for over everything, since three of them belong to no step of the ERP. Of the 9 the titles of the pages were filled in once the sources were there. Right: one of `right` among the first five of its layer.",
   "questions": [
     {
       "id": "D1",
@@ -172,6 +172,98 @@
       "layer": "tables",
       "right": ["RUECKMELDUNG"],
       "asked": "element:erp"
+    },
+    {
+      "id": "M1",
+      "question": "Meine Maschine ist auf dem Terminal rot, sie steht aber nur, weil ich gerade das Werkzeug wechsle. Was muss ich da auswählen?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel MES: Bedienhandbuch",
+      "right": ["1 Anmelden und Aufbau des Terminals", "3 Störungen und Stillstände"],
+      "asked": "element:mes"
+    },
+    {
+      "id": "M2",
+      "question": "Wohin schreibe ich der nächsten Schicht, dass die Spindel komische Geräusche macht?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel MES: Bedienhandbuch",
+      "right": ["4 Schichtwechsel und Feinplanung"],
+      "asked": "element:mes"
+    },
+    {
+      "id": "M3",
+      "question": "Wofür steht S23 in der Liste der Stillstände?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel MES: Bedienhandbuch",
+      "right": ["3 Störungen und Stillstände"],
+      "asked": "element:mes"
+    },
+    {
+      "id": "M4",
+      "question": "Eine einzige Rückmeldung von gestern ist nie im ERP angekommen, alle anderen schon. Wo finde ich sie?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel MES: Bedienhandbuch",
+      "right": ["5 Verbindung zum ERP"],
+      "asked": "element:mes"
+    },
+    {
+      "id": "M5",
+      "question": "Aus welchen drei Anteilen wird die OEE berechnet?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel MES: Bedienhandbuch",
+      "right": ["8 Kennzahlen"],
+      "asked": "element:mes"
+    },
+    {
+      "id": "K1",
+      "question": "Wie viel Prozent Aussicht hat eine Verkaufschance, wenn das Angebot schon beim Kunden liegt?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel CRM: Schulungsunterlagen",
+      "right": ["Phasen einer Verkaufschance"],
+      "asked": "element:crm"
+    },
+    {
+      "id": "K2",
+      "question": "Ich finde eine Firma im CRM nicht, obwohl wir sie seit Jahren beliefern. Woran kann das liegen?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel CRM: Schulungsunterlagen",
+      "right": ["Kundenkonto finden"],
+      "asked": "element:crm"
+    },
+    {
+      "id": "K3",
+      "question": "Was heißt CRM-E19 auf meinem Handy?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel CRM: Schulungsunterlagen",
+      "right": ["Wenn der Abgleich hakt"],
+      "asked": "element:crm"
+    },
+    {
+      "id": "K4",
+      "question": "Morgen bin ich in einem Werk ohne Empfang. Was muss ich heute noch tun, damit ich dort an meine Kunden komme?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel CRM: Schulungsunterlagen",
+      "right": ["Unterwegs ohne Netz arbeiten"],
+      "asked": "element:crm"
+    }
+  ],
+  "notCounted": [
+    {
+      "id": "M6",
+      "question": "Das Terminal ist komplett ausgefallen. Auf welchem Zettel melde ich jetzt meine Stückzahlen?",
+      "language": "de",
+      "layer": "pages",
+      "source": "Beispiel MES: Bedienhandbuch",
+      "asked": "element:mes",
+      "why": "That page is only a scan. Its text is not recognised (ADR-0053), so no search finds it; the page says so itself."
     }
   ]
 }

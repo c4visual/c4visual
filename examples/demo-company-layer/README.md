@@ -22,7 +22,7 @@ companies, places, vendors and URLs are fictional.
 | `predecessor.patch` | Unified diff on the demo company: the predecessor state |
 | `scenario.patch` | Unified diff on the demo company: the scenario's overlay |
 | `pictures/` | The pictures the company's documents name, see [below](#the-pictures) |
-| `knowledge/` | The knowledge sources of the company's ERP, see [below](#the-knowledge-sources) |
+| `knowledge/` | The knowledge sources of the company's ERP, MES and CRM, see [below](#the-knowledge-sources) |
 | `import/` | Excel/CSV samples for the import: `systeminventar.xlsx` (three sheets) and `systeme.csv` (`;`, Windows-1252), saved by Excel; [its README](import/README.md) lists what each row does |
 
 ## The manifest
@@ -195,17 +195,22 @@ The remainder `bi_mart.dim_kunde` keeps the demo's intended gap, C4V-SRC-005 wit
 
 ## The knowledge sources
 
-What others wrote about the ERP ([ADR-0053](../../docs/adr/0053-knowledge-base-about-the-systems.md)), as finished pages and tables, so that the demo needs no knowledge container:
+What others wrote about the ERP, the MES and the CRM ([ADR-0053](../../docs/adr/0053-knowledge-base-about-the-systems.md)), as finished pages and tables, so that the demo needs no knowledge container:
 
-| File | Source at `element:erp` | Content |
-|---|---|---|
-| `erp-wiki-en.json` | „Beispiel ERP: Wiki des Herstellers (englisch)“ | 40 pages in six folders |
-| `erp-wiki-de.json` | „Beispiel ERP: Wiki des Herstellers (deutsch)“ | 10 pages in four folders |
-| `erp-datenbank.json` | „ERP-Datenbank“ | 300 tables with 3,062 columns |
+| File | System | Source | Content |
+|---|---|---|---|
+| `erp-wiki-en.json` | `erp` | „Beispiel ERP: Wiki des Herstellers (englisch)“ | 40 pages in six folders |
+| `erp-wiki-de.json` | `erp` | „Beispiel ERP: Wiki des Herstellers (deutsch)“ | 10 pages in four folders |
+| `erp-datenbank.json` | `erp` | „ERP-Datenbank“ | 300 tables with 3,062 columns |
+| `mes-handbuch.json` | `mes` | „Beispiel MES: Bedienhandbuch“ | a PDF manual of 10 pages; page 9 is a scan, which no search finds |
+| `crm-schulung.json` | `crm` | „Beispiel CRM: Schulungsunterlagen“ | 8 PowerPoint slides with their notes, one hidden, one only a picture |
+| `pictures/` | | | The two pictures of the manual and the slides, named by their hash |
 
 `node scripts/demo-knowledge.mjs` makes them from [the invented material](../knowledge-material/README.md); never edit them by hand (`scripts/demo-knowledge.test.mjs`). Each file holds the
 system, what is said about the source, the basis of the copy (invented for the demo) and a yes for excerpts to an AI. The load brings them in after the company
 (`apps/server/src/demo/demo-knowledge.ts`); the demo beside real data (`demo/*`) has none, and a public demo starts only with exactly these or none.
+The manual and the slides are kept as the knowledge container would hand them out and take the way of an uploaded file, so an Expert finds them under „Diese Dateien bleiben“ and can replace the manual by
+its next edition (`../knowledge-material/mes-manual-7.3/`).
 
 The company's guide „ERP: bekannte Fehlermeldungen“ and the English page on `EK-2140` answer the same question. The page on releasing suppliers says something else than the company does: the company's
 own document counts.

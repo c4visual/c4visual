@@ -99,7 +99,8 @@ That entry stays until somebody acts or an update succeeds.
 PDF, PowerPoint (`.pptx`), Word (`.docx`) or a zip file with HTML or Markdown pages, for example a saved wiki. How many and how large they may be stands in [Limits and disk space](../operate/customization.md#knowledge-sources).
 
 ::: danger What nobody may read has to be out of the file before
-**Never rely on C4visual to black something out.** It leaves out text below a bar as far as it can tell. Coloured bars on a scanned page, and names that were blurred or pixelated, can still come out as text.
+**Never rely on C4visual to black something out.** Only in a PDF file does it leave out text below a bar, and there only as far as it can tell: coloured bars on a scanned page, and names that were blurred or pixelated, can still come out as text.
+**From PowerPoint and Word, text below a bar or a picture comes along, too,** and of a cropped picture also the part that was cut off.
 Remove such places in the file itself before, with a program that really deletes them and does not just cover them. Check it: if the place can still be selected, copied or found by the search in the new file, it is still there.
 :::
 
@@ -109,7 +110,7 @@ Remove such places in the file itself before, with a program that really deletes
 4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
 5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Correct title, version and edition under „Change details“.
 
-**A new edition:** the files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
+**A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
 
 **The PDF says that copying is not allowed?** Then it is read only after you confirm for this file that a licence or a contract allows it all the same.
 
@@ -126,11 +127,11 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 
 | Mark | What it means |
 |---|---|
-| „The order of the text on this page is uncertain. Please look at the original: page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. The original counts |
+| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. The original counts |
 | „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
-| „3 pages only as a picture“ | Scanned pages. You see them as a picture, and the search does not find their text |
-| „1 text recognised automatically“ | The text below the picture comes from a scanner. Letters and numbers may be wrong; if in doubt, the picture counts |
-| „2 places with invisible text left out“ | Nobody sees them in the original, for example white on white or below a bar. **This is no proof that everything covered is gone** |
+| „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
+| „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
+| „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide, in Word marked as hidden. **This is no proof that everything covered is gone** |
 
 ## The list of tables and columns
 

@@ -3,11 +3,10 @@
 // README beside the questions has the numbers.
 import { readFileSync } from "node:fs";
 import { KnowledgeSearchResponse } from "@c4visual/api-contract";
-import type { CompanyModel } from "@c4visual/model";
 import { expect, test } from "vitest";
-import { loadDemoKnowledge, readDemoKnowledge } from "../src/demo/demo-knowledge.ts";
-import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
+import { readDemoKnowledge } from "../src/demo/demo-knowledge.ts";
 import { companyUpload, DEMO_DIR } from "./demo-company.ts";
+import { demoKnowledgeWorld } from "./demo-knowledge-world.ts";
 import { useTestServer } from "./helpers.ts";
 import { knowledgeWorld } from "./knowledge-world.ts";
 
@@ -44,11 +43,11 @@ async function ask({ call, viewer }: World, { question, asked }: Question) {
   };
 }
 
-/** The ids of the questions whose answer is not among the first five of its layer. */
-async function notFound(w: World, some: readonly Question[]) {
+/** The ids of the questions whose answer is not among the first hits of its layer. */
+async function notFound(w: World, some: readonly Question[], first = 5) {
   const missed: string[] = [];
   for (const one of some) {
-    const found = (await ask(w, one))[one.layer].slice(0, 5);
+    const found = (await ask(w, one))[one.layer].slice(0, first);
     if (!one.right.some((right) => found.includes(right))) missed.push(one.id);
   }
   return missed;
@@ -71,23 +70,20 @@ test("the five answered by a document of the company", async () => {
   expect(message && (await ask(w, message)).documents[0]).toBe("document:erp_fehlermeldungen");
 });
 
-test("the seven answered by the vendor's German wiki or the list of tables", async () => {
-  const w = await knowledgeWorld(startServer, { limits: { dictionaryColumns: 5000 } });
-  const model = { elements: { "element:erp": { kind: "system" } } } as unknown as CompanyModel;
-  const sources = new KnowledgeSourceService({
-    ...{ db: w.server.db, recordAudit: async () => {}, model: async () => model },
-    ...{ hasRef: async () => true, pictures: { drop: async () => {} } as never },
-  });
-  const principal = { userId: w.expert.userId, role: "admin", tokenId: null } as never;
-  const log = { info: () => {}, error: (failed: object) => expect(failed).toBeUndefined() };
+test("the 16 answered by the documentation from outside or the list of tables", async () => {
   const demo = await readDemoKnowledge(DEMO_DIR);
-  await loadDemoKnowledge({ sources, entrance: w.entrance }, principal, demo, log as never);
+  const w = await demoKnowledgeWorld(startServer, demo);
+  expect(w.failed).toEqual([]);
 
   const byWords = questions.filter(
     ({ layer, language }) => layer !== "documents" && language === "de",
   );
-  expect(byWords).toHaveLength(7);
+  expect(byWords).toHaveLength(16);
   expect(await notFound(w, byWords)).toEqual([]);
+  // The manual has ten pages and the slides are eight: five of them would say little.
+  const small = byWords.filter(({ asked }) => ["element:mes", "element:crm"].includes(asked));
+  expect(small).toHaveLength(9);
+  expect(await notFound(w, small, 1)).toEqual([]);
   // What the English questions ask for is there, for whoever measures them.
   const titles = new Set(demo.flatMap(({ pages = [] }) => pages.map(({ title }) => title)));
   const english = questions.filter(({ language }) => language === "en");

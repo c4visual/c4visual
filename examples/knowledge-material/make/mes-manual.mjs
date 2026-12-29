@@ -1,6 +1,7 @@
 // Prints the MES manuals of mes-manual/ from make/mes-manual/: headings that become the outline,
 // a running header and footer, tables with merged cells, a table over two pages, a page in two
-// columns, and page 9 (chapter 7) as a picture like a photocopy on a scanner, without any text behind it.
+// columns, and page 9 (chapter 7) as a picture like a photocopy on a scanner, without any text behind it. Then the next
+// edition of the German one, 7.3, for mes-manual-7.3/: a page changed, one gone and one new.
 // Run: node examples/knowledge-material/make/mes-manual.mjs [--browser <path of a Chromium>]
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import { parseArgs } from "node:util";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const SOURCE = fileURLToPath(new URL("./mes-manual/", import.meta.url));
 const OUT = fileURLToPath(new URL("../mes-manual/", import.meta.url));
+const NEXT = fileURLToPath(new URL("../mes-manual-7.3/", import.meta.url));
 const read = (name) => readFileSync(path.join(SOURCE, name), "utf8");
 
 const fonts = createRequire(path.join(ROOT, "packages/diagram-ui/package.json"));
@@ -49,11 +51,32 @@ const RUNNING = {
   en: running("MES User Manual 7.2", "Edition March 2026", "Page"),
 };
 
+/** What the edition 7.3 says instead. The scan is gone, and the last chapter is new. */
+const CHANGES = [
+  ["Version 7.2 · Ausgabe März 2026", "Version 7.3 · Ausgabe September 2026"],
+  [
+    '<td rowspan="4">Organisation</td><td><code>S20</code></td>',
+    '<td rowspan="5">Organisation</td><td><code>S20</code></td>',
+  ],
+  [
+    "<td>Warten auf Freigabe des Erstteils</td><td>Qualität</td></tr>",
+    "<td>Warten auf Freigabe des Erstteils</td><td>Qualität</td></tr>\n<tr><td><code>S24</code></td><td>Warten auf den Kran</td><td>Verfügbarkeit</td></tr>",
+  ],
+  ['<section class="scan"></section>\n', ""],
+  ["</body>", `<h1>9 Mobile Geräte</h1>\n${read("mobile-de.html")}</body>`],
+];
+const nextEdition = (html) =>
+  CHANGES.reduce((text, [from, to]) => {
+    if (text.split(from).length !== 2) throw new Error(`Not there once: ${from}`);
+    return text.replace(from, to);
+  }, html);
+
 const { values } = parseArgs({ options: { browser: { type: "string" } } });
 const { chromium } = createRequire(path.join(ROOT, "apps/web/package.json"))("@playwright/test");
 const browser = await chromium.launch({ executablePath: values.browser });
 const work = mkdtempSync(path.join(tmpdir(), "mes-manual-"));
 mkdirSync(OUT, { recursive: true });
+mkdirSync(NEXT, { recursive: true });
 try {
   for (const locale of ["de", "en"]) {
     const style = `<style>${FACES}\n${read("manual.css")}</style>`;
@@ -89,18 +112,26 @@ try {
           `<section class="scan"><img src="data:image/jpeg;base64,${scan.toString("base64")}"></section>`,
         ),
     );
-    const pdf = await page.pdf({
-      preferCSSPageSize: true,
-      outline: true,
-      tagged: true,
-    });
-    // The time of printing is the one thing that would change the file with every run.
-    const fixed = Buffer.from(
-      pdf.toString("latin1").replace(/D:\d{14}/g, "D:20260301080000"),
-      "latin1",
-    );
-    writeFileSync(path.join(OUT, `mes-manual-${locale}.pdf`), fixed);
-    console.log(`mes-manual-${locale}.pdf  ${fixed.length} bytes, scan ${scan.length} bytes`);
+    const print = async (folder, day) => {
+      const pdf = await page.pdf({ preferCSSPageSize: true, outline: true, tagged: true });
+      // The time of printing is the one thing that would change the file with every run.
+      const fixed = Buffer.from(
+        pdf.toString("latin1").replace(/D:\d{14}/g, `D:${day}080000`),
+        "latin1",
+      );
+      writeFileSync(path.join(folder, `mes-manual-${locale}.pdf`), fixed);
+      console.log(`${path.basename(folder)}/mes-manual-${locale}.pdf  ${fixed.length} bytes`);
+    };
+    await print(OUT, "20260301");
+    if (locale === "de") {
+      const footer = running("MES Bedienhandbuch 7.3", "Ausgabe September 2026", "Seite");
+      await open(
+        nextEdition(read("manual-de.html"))
+          .replace("</head>", `${style}<style>${footer}</style></head>`)
+          .replace("<!--ERRORS-->", rows("de")),
+      );
+      await print(NEXT, "20260901");
+    }
     await page.close();
   }
 } finally {

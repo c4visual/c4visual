@@ -97,7 +97,8 @@ die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder 
 PDF, PowerPoint (`.pptx`), Word (`.docx`) oder eine Zip-Datei mit HTML- oder Markdown-Seiten, zum Beispiel ein gespeichertes Wiki. Wie viele und wie groß sie sein dürfen, steht unter [Grenzen und Speicherplatz](../operate/customization.md#wissensquellen).
 
 ::: danger Was niemand lesen darf, muss vorher aus der Datei heraus
-**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Text unter einem Balken lässt es weg, soweit es ihn erkennt. Farbige Balken auf einer gescannten Seite und unscharf oder grob gerastert gemachte Namen können trotzdem als Text herauskommen.
+**Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Nur in einer PDF-Datei lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Farbige Balken auf einer gescannten Seite und unscharf oder grob gerastert gemachte Namen können trotzdem als Text herauskommen.
+**Aus PowerPoint und Word kommt auch Text mit, der unter einem Balken oder Bild liegt,** und von einem zugeschnittenen Bild auch der abgeschnittene Teil.
 Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das sie wirklich löscht und nicht nur überdeckt. Prüfen Sie es: Lässt sich die Stelle in der neuen Datei noch markieren, kopieren oder über die Suche finden, ist sie noch da.
 :::
 
@@ -107,7 +108,7 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
 5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
 
-**Eine neue Ausgabe:** Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
+**Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
 
 **Im PDF steht, dass Kopieren nicht erlaubt ist?** Dann wird es erst gelesen, wenn Sie für diese Datei bestätigen, dass eine Lizenz oder ein Vertrag es doch erlaubt.
 
@@ -124,11 +125,11 @@ Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist,
 
 | Hinweis | Was er bedeutet |
 |---|---|
-| „Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: Seite 12.“ | Der Text steht im Original in Spalten oder Kästen, und C4visual ist nicht sicher, was zuerst kommt. Sätze können vertauscht sein. Es zählt das Original |
+| „Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: handbuch.pdf, Seite 12.“ | Der Text steht im Original in Spalten oder Kästen, und C4visual ist nicht sicher, was zuerst kommt. Sätze können vertauscht sein. Es zählt das Original |
 | „2 Tabellen wie gedruckt“ | Welcher Wert zu welcher Spalte gehört, war nicht sicher. Die Zeilen stehen deshalb so da, wie sie gedruckt sind, auch mit ihren Lücken |
-| „3 Seiten nur als Bild“ | Gescannte Seiten. Sie sind als Bild zu sehen, und die Suche findet ihren Text nicht |
-| „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
-| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel Weiß auf Weiß oder unter einem Balken. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
+| „1 Seite nur als Bild“ | Eine gescannte Seite. Sie ist als Bild zu sehen, und die Suche findet nichts darin, außer der nächste Hinweis steht dabei |
+| „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
+| „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist** |
 
 ## Die Liste der Tabellen und Spalten
 
