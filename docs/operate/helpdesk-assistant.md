@@ -3,7 +3,7 @@
 <p class="lead">For admins: connect the assistant of your IT helpdesk to C4visual, so that it answers from your instructions and the knowledge about your systems, and cannot change anything.</p>
 
 Many companies have an assistant already, in their ticket system or their chat. Over [MCP](../model/expert-tools.md#5-mcp-clients) it can read what C4visual knows: how a step is
-done, what a message of the ERP means, what is behind a field name. C4visual does not bring such an assistant, and it does not see the questions people ask yours. What it reads goes to the AI provider
+done, what a message of the ERP means, what is behind a field name. C4visual does not bring such an assistant, and of the questions people ask yours it sees only what the assistant searches for. It does not store that. What it reads goes to the AI provider
 your company chose for it ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses)).
 
 Labels in `„…“` are quoted as the English interface shows them, with the German one beside it.

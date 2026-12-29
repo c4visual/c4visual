@@ -3,7 +3,7 @@
 <p class="lead">Für Admins: Verbinden Sie den Assistenten Ihres IT-Helpdesks mit C4visual, damit er aus Ihren Anleitungen und dem Wissen über Ihre Systeme antwortet und nichts ändern kann.</p>
 
 Viele Unternehmen haben schon einen Assistenten, in ihrem Ticketsystem oder ihrem Chat. Über [MCP](../model/expert-tools.md#5-mcp-clients) kann er lesen, was C4visual weiß: wie ein Schritt
-geht, was eine Meldung des ERP bedeutet, was hinter einem Feldnamen steckt. C4visual bringt keinen solchen Assistenten mit und sieht die Fragen nicht, die Ihrem gestellt werden. Was er liest, geht an den KI-Anbieter,
+geht, was eine Meldung des ERP bedeutet, was hinter einem Feldnamen steckt. C4visual bringt keinen solchen Assistenten mit. Von den Fragen, die Ihrem gestellt werden, sieht es nur, wonach er sucht, und speichert das nicht. Was er liest, geht an den KI-Anbieter,
 den Ihr Unternehmen für ihn gewählt hat ([Welche KI ein MCP-Client verwendet](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet)).
 
 ## Was er kann und was nicht
