@@ -29,11 +29,12 @@
   (permission `read`, on the default ref, whose model names the keys); `stale` when it judged
   another commit than the default ref's. Registered only when the host implements it (the server;
   the CLI has no reports). No MCP tool makes a report.
-- **Knowledge from outside (ADR-0053):** `list_knowledge_sources`, `get_knowledge_page`,
+- **Knowledge from outside (ADR-0053):** `list_knowledge_sources`, `search_knowledge`, `get_knowledge_page`,
   `search_tables` and `get_table` read what `ctx.knowledge` has (the server; the CLI has none). Every
   method answers as for an AI client. The systems and modules of the version that is read decide which
-  sources there are (`sourcesAbout`), also when a source is read by its id (`sourceOf`). The search
-  over documents, dictionaries and pages comes with #665.
+  sources there are (`sourcesAbout`), also when a source is read by its id (`sourceOf`). `search_knowledge` asks
+  `ctx.knowledge.search`, which joins the searches and orders the hits; the tool drops hits of sources and
+  documents this version lacks, adds each document's state (`documentStates`, one call; `documentRecord` reads a history for each) and says what no hit means.
 - **Comparing refs:** `compare_refs` answers the semantic diff of two refs (`base`,
   default `defaultRef`; `head`; `mode` `fork` or `direct`, default `fork`) through
   `ctx.compareRefs`, which answers exactly the compare route's `CompareResponse` (server:

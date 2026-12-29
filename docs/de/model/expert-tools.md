@@ -1208,6 +1208,7 @@ sie zu raten.
 | `list_process_comments` | Die Kommentare, die Beteiligte in Prüfungen zu Prozessen und ihren Schritten notiert haben: Änderungswünsche, Fragen, Hinweise und Probleme, offen, erledigt oder verworfen, nach Wertstrom, Abschnitt, Abteilung, Prozess, Art, Status, Autor oder Datum, mit den Zahlen je Prozess und Abschnitt und ob sich der Prozess seither geändert hat (nur Server) |
 | `get_value_stream_report` | Dem KI-Bewertungsbericht eines Wertstroms: standardmäßig dem neuesten, oder einem über seine ID (`report`): dem Gesamtkommentar, den Stärken, Schwächen und Ideen mit Dimension, Schweregrad (niedrig, mittel, hoch), den Elementen, die jeder nennt, und den anderen Wertströmen, die er auch betrifft, dem Commit und Datum, das er bewertet hat, seiner Sprache und seinem Modell und dem regelbasierten Reifegrad dieses Commits ([der KI-Bewertungsbericht](value-streams.md#der-ki-bewertungsbericht)). Liest nur; kein Werkzeug startet einen Bericht (nur Server) |
 | `list_knowledge_sources` | Dem, was andere über die Systeme geschrieben haben, und ihren Datenlexika: Name, Art, Herausgeber, Version, Rechteinhaber, Lizenz und Umfang, für ein System oder alle; von einer Quelle, die nicht für KI-Clients freigegeben ist, nur dem Namen ([unten](#wissen-zu-den-systemen)) (nur Server) |
+| `search_knowledge` | Einer Suche über Ihre Dokumente, die Datenlexika und die Dokumentation von außen, für ein System oder alle: zu jedem Treffer die Textstelle, wie weit man ihr trauen kann, und ihre Adresse in der App ([unten](#wissen-zu-den-systemen)) (nur Server) |
 | `get_knowledge_page` | Einer Seite einer solchen Quelle als Zitat, bei langen Texten in Teilen, mit ihrem Platz, ihrem Original, ihren Daten und dem, was unterwegs verloren ging; ohne Angabe einer Seite dem Anfang der Quelle (nur Server) |
 | `search_tables` | Tabellen und Spalten der Datenlexika nach Name, Teil eines Namens oder Wörtern der Beschreibungen (nur Server) |
 | `get_table` | Einer Tabelle eines Datenlexikons mit ihren Spalten, der Tabelle und den Spalten des Modells, die dazu passen, den Feldern, die sie speichern, und Abweichungen bei Datentyp oder Schlüssel (nur Server) |
@@ -1250,6 +1251,8 @@ Neben den eigenen Dokumenten des Unternehmens steht, was andere geschrieben habe
 eines Systems ([Wissen über Ihre Systeme](knowledge-sources.md)). Ein MCP-Client darf eine Quelle nur lesen, wenn ein Experte „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet
 hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen und dass sie für ihn nicht freigegeben ist, sonst nichts.
 
+- Mit `search_knowledge` beginnt eine Frage, etwa *Wie storniere ich einen Wareneingang?*, oder eine Fehlermeldung. Zuerst kommen Ihre eigenen Dokumente der gelesenen Version, dann Tabellen, dann Seiten von außen.
+  Der Client schickt mehrere kurze Suchen, auf Deutsch und in der Sprache der Quelle, am besten mit dem System. Mit der [Suche nach Sinn](../operate/knowledge-container.md#suche-nach-sinn) findet eine deutsche Frage auch eine englische Seite; was nur entfernt verwandt ist, trägt das Kennzeichen `weak`. Zu jedem Treffer gehört seine Adresse in C4visual, die an der Textstelle öffnet.
 - `list_knowledge_sources` oder `get_element` nennen die Quellen eines Systems. Eine Quelle zählt dort, wo die gelesene Version ihr System enthält; das Handbuch eines neuen ERP findet sich also in dem Szenario, das es einführt.
   Die Texte und Listen selbst sind immer die von heute, auch wenn ein Snapshot gelesen wird.
 - `get_knowledge_page` beginnt oben in einer Quelle und geht über die Titel nach unten.
@@ -1258,7 +1261,20 @@ hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gil
 **Niemand in Ihrem Unternehmen hat diese Texte freigegeben.** Die Werkzeuge verlangen vom Client, Ihnen das zuerst zu sagen und die Quelle, ihre Version und ihre Seite zu nennen. Jede Zeile eines
 solchen Textes beginnt mit `> `, damit der Client sie von dem unterscheiden kann, was C4visual sagt, und er soll nie einem Satz darin folgen. Ob er sich daran hält, liegt am Client. Ein Bild steht als seine Beschreibung.
 
-**Nicht gefunden heißt nicht, dass es das nicht gibt:** Eine Liste muss nicht jede Tabelle der Datenbank enthalten, und die Antwort sagt das.
+**Nicht gefunden heißt nicht, dass es das nicht gibt:** Eine Liste muss nicht jede Tabelle der Datenbank enthalten, und die Antwort sagt das. Eine Suche für ein bestimmtes System nennt auch die Adresse seiner Seite; dort
+meldet ein Mensch mit **Stimmt nicht oder fehlt?**, was fehlt.
+
+**Auch ein API-Token mit „Lesen“ liest Wissensquellen, über die API,** und auch dort gilt die Antwort auf „Dürfen Auszüge an eine KI gehen?“. Es gibt acht Routen. Bei einem Nein liefern die ersten beiden nur den Namen der Quelle, die Suche lässt sie weg, und die übrigen lehnen mit `knowledge_not_for_ai` ab:
+
+| Route | Liefert |
+|---|---|
+| `GET /api/v1/knowledge/sources`, `GET /api/v1/knowledge/sources/:id` | Die Quellen oder eine davon |
+| `GET /api/v1/knowledge/sources/:id/pages`, `GET /api/v1/knowledge/sources/:id/pages/:page` | Die Titel einer Quelle Ebene für Ebene oder eine Seite mit ihrem Text |
+| `GET /api/v1/knowledge/sources/:id/pictures/:hash` | Ein Bild einer Seite |
+| `POST /api/v1/knowledge/sources/:id/tables/search`, `GET /api/v1/knowledge/sources/:id/tables/:table` | Tabellen eines Datenlexikons oder eine mit ihren Spalten |
+| `POST /api/v1/knowledge/search` | Die Suche über alles, mit den Dokumenten von `main` |
+
+**Bilder:** Bei einem Ja bekommt ein Token über die API die Bilder einer Seite. Ein MCP-Client bekommt nie eines, nur die Beschreibung.
 
 ### Eigene Daten des Unternehmens neben C4visual
 
@@ -1372,6 +1388,7 @@ der Antwort (siehe **Sprache** oben); der Code bleibt in jeder Sprache derselbe:
 | `invalid_cursor` | Ein `cursor`, den das Werkzeug nicht ausgegeben hat: Beginnen Sie die Auflistung von vorn |
 | `unrelated_histories` | `compare_refs` ab dem Abzweigpunkt, aber die beiden Stände haben keinen gemeinsamen Verlauf: Vergleichen Sie sie mit `mode` `direct` |
 | `knowledge_not_for_ai` | Das Unternehmen gibt diese Wissensquelle nicht für KI-Clients frei; in der App kann ein Mensch sie lesen |
+| `busy` | Zu viele Suchen auf einmal, oder eine dauert zu lange; derselbe Aufruf geht einen Moment später |
 | `internal_error` | Der Server ist gescheitert; Ihr Admin findet `mcp tool failed` in seinem Protokoll |
 
 Bevor ein Werkzeug läuft: Ein 401 bedeutet, dass das Token fehlt, falsch, abgelaufen oder

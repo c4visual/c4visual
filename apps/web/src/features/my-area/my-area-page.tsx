@@ -36,6 +36,7 @@ import {
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import {
+  Fragment,
   type ReactNode,
   type Ref,
   useCallback,
@@ -55,6 +56,7 @@ import { useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
+import { useExplanations } from "../diagnostics/diagnostic-explanation";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { AffectedDocumentsLink } from "../documents/affected-documents-link";
 import { DocumentLinks } from "../documents/instructions-page";
@@ -1497,6 +1499,7 @@ function FindingsPanel(props: {
     { readonly process: ProcessKey; readonly button: HTMLButtonElement } | undefined
   >();
   const title = useRef<HTMLSpanElement>(null);
+  const explanations = useExplanations<HTMLDivElement>(props.findings, { level: 4 });
   return (
     <AreaPanel
       label={t("explore.myArea.findings.title")}
@@ -1512,74 +1515,89 @@ function FindingsPanel(props: {
       {props.findings.length === 0 ? (
         <Quiet>{t("explore.myArea.findings.empty")}</Quiet>
       ) : (
-        findingGroups(props.findings).map(({ kind, findings }) => (
-          <div key={kind} className="flex flex-col gap-2" data-finding-kind={kind}>
-            <h3 className="m-0 font-semibold text-[13px] text-text-2">
-              {t(`explore.myArea.findings.kind.${kind}`)}
-              <span className="font-normal text-text-muted"> · {findings.length}</span>
-            </h3>
-            {findings.map((diagnostic, index) => (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
-                key={index}
-                data-code={diagnostic.code}
-                className={cn(
-                  "flex gap-2.5 rounded-lg border p-3",
-                  FINDING_CARD[diagnostic.severity],
-                )}
-              >
-                <span
-                  className={cn(
-                    "min-w-[72px] font-semibold text-xs",
-                    SEVERITY_TEXT[diagnostic.severity],
-                  )}
-                >
-                  {pt(`diagnostics.severity.${diagnostic.severity}`)}
-                </span>
-                {/* The message wraps at its spaces; a single word wider than the card breaks inside it,
-                as it has to be read in full. */}
-                <span className="min-w-0 break-words text-[13px]">
-                  {diagnosticMessage(locale, diagnostic, labels)}
-                  {labels.technical && (
-                    <span className="ml-2 font-mono text-text-muted text-xs">
-                      {diagnostic.code}
-                    </span>
-                  )}
-                  {diagnostic.code === MEDIENBRUCH && props.onRecordDataFlow !== undefined && (
-                    <button
-                      type="button"
-                      onClick={() => props.onRecordDataFlow?.(diagnostic)}
-                      className="mt-1.5 block cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
+        <div ref={explanations.region} className="contents">
+          {findingGroups(props.findings).map(({ kind, findings }) => (
+            <div key={kind} className="flex flex-col gap-2" data-finding-kind={kind}>
+              <h3 className="m-0 font-semibold text-[13px] text-text-2">
+                {t(`explore.myArea.findings.kind.${kind}`)}
+                <span className="font-normal text-text-muted"> · {findings.length}</span>
+              </h3>
+              {findings.map((diagnostic, index) => {
+                const { name, explanation } = explanations.of(
+                  props.findings.indexOf(diagnostic),
+                  diagnostic,
+                );
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
+                  <Fragment key={index}>
+                    <div
+                      data-code={diagnostic.code}
+                      className={cn(
+                        "flex gap-2.5 rounded-lg border p-3",
+                        FINDING_CARD[diagnostic.severity],
+                      )}
                     >
-                      {t("explore.myArea.findings.recordDataFlow")}
-                    </button>
-                  )}
-                  <DocumentFindingLink diagnostic={diagnostic} currentRef={props.currentRef} />
-                  {diagnostic.code === NO_INSTRUCTION &&
-                    isElementKey(diagnostic.target ?? "", "process") && (
-                      <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
-                        <WriteDocumentButton
-                          currentRef={props.currentRef}
-                          compiled={props.compiled}
-                          process={diagnostic.target as ProcessKey}
-                          inline
-                        />
-                        <LinkDocumentButton
-                          currentRef={props.currentRef}
-                          compiled={props.compiled}
-                          process={diagnostic.target as ProcessKey}
-                          inline
-                          onOpen={(button) =>
-                            setLinking({ process: diagnostic.target as ProcessKey, button })
-                          }
-                        />
+                      <span
+                        className={cn(
+                          "min-w-[72px] font-semibold text-xs",
+                          SEVERITY_TEXT[diagnostic.severity],
+                        )}
+                      >
+                        {pt(`diagnostics.severity.${diagnostic.severity}`)}
                       </span>
-                    )}
-                </span>
-              </div>
-            ))}
-          </div>
-        ))
+                      {/* The message wraps at its spaces; a single word wider than the card breaks inside it,
+                as it has to be read in full. */}
+                      <span className="min-w-0 break-words text-[13px]">
+                        {name}
+                        {diagnosticMessage(locale, diagnostic, labels)}
+                        {labels.technical && (
+                          <span className="ml-2 font-mono text-text-muted text-xs">
+                            {diagnostic.code}
+                          </span>
+                        )}
+                        {diagnostic.code === MEDIENBRUCH &&
+                          props.onRecordDataFlow !== undefined && (
+                            <button
+                              type="button"
+                              onClick={() => props.onRecordDataFlow?.(diagnostic)}
+                              className="mt-1.5 block cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
+                            >
+                              {t("explore.myArea.findings.recordDataFlow")}
+                            </button>
+                          )}
+                        <DocumentFindingLink
+                          diagnostic={diagnostic}
+                          currentRef={props.currentRef}
+                        />
+                        {diagnostic.code === NO_INSTRUCTION &&
+                          isElementKey(diagnostic.target ?? "", "process") && (
+                            <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
+                              <WriteDocumentButton
+                                currentRef={props.currentRef}
+                                compiled={props.compiled}
+                                process={diagnostic.target as ProcessKey}
+                                inline
+                              />
+                              <LinkDocumentButton
+                                currentRef={props.currentRef}
+                                compiled={props.compiled}
+                                process={diagnostic.target as ProcessKey}
+                                inline
+                                onOpen={(button) =>
+                                  setLinking({ process: diagnostic.target as ProcessKey, button })
+                                }
+                              />
+                            </span>
+                          )}
+                      </span>
+                    </div>
+                    {explanation}
+                  </Fragment>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       )}
       {linking !== undefined && (
         <LinkDocumentForm

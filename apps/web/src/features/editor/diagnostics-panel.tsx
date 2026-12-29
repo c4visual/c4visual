@@ -6,12 +6,13 @@
  * the new and the fixed findings. A row's `file:line` opens that place in the editor and selects
  * the finding's whole range.
  */
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
 import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { ExplanationRow, useExplanations } from "../diagnostics/diagnostic-explanation";
 import { type DiagnosticLabels, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { Chip, PanelMessage, SEVERITY_TEXT, Segmented } from "../views/ui/panel";
 import type { CompiledParams } from "../working-copy/worker/protocol";
@@ -150,16 +151,22 @@ function FindingsTable(props: {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const expert = props.labels.after.technical;
+  const explanations = useExplanations<HTMLDivElement>(
+    props.rows.slice(0, MAX_ROWS).map(({ diagnostic }) => diagnostic),
+  );
   return (
     <>
-      <div className="relative overflow-x-auto overflow-y-hidden">
+      <div
+        ref={explanations.region}
+        className="@container relative overflow-x-auto overflow-y-hidden"
+      >
         <table className="w-full min-w-[640px] border-collapse text-[13px]">
           <thead className="sr-only">
             <tr>
               <th scope="col">{t("review.diagnostics.column.severity")}</th>
-              {expert && <th scope="col">{t("review.diagnostics.column.code")}</th>}
               <th scope="col">{t("review.diagnostics.column.message")}</th>
               <th scope="col">{t("review.diagnostics.column.source")}</th>
+              {expert && <th scope="col">{t("review.diagnostics.column.code")}</th>}
               <th scope="col">{t("editor.save.diagnosticState")}</th>
             </tr>
           </thead>
@@ -168,43 +175,49 @@ function FindingsTable(props: {
               const { diagnostic, state } = row;
               const resolved = state === "resolved";
               const labels = resolved ? props.labels.before : props.labels.after;
+              const { name, explanation } = explanations.of(index, diagnostic);
               return (
-                <tr
-                  // Findings may repeat; the position is their identity here.
-                  // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                  key={index}
-                  className={cn(
-                    "border-border border-b last:border-b-0",
-                    resolved && "text-text-3",
-                  )}
-                  data-code={diagnostic.code}
-                  data-state={state}
-                >
-                  <td
+                // Findings may repeat; the position is their identity here.
+                // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                <Fragment key={index}>
+                  <tr
                     className={cn(
-                      "whitespace-nowrap px-4 py-2.5 align-top font-semibold",
-                      !resolved && SEVERITY_TEXT[diagnostic.severity],
+                      "border-border border-b last:border-b-0",
+                      resolved && "text-text-3",
                     )}
+                    data-code={diagnostic.code}
+                    data-state={state}
                   >
-                    {t(`diagnostics.severity.${diagnostic.severity}`)}
-                  </td>
-                  {expert && (
-                    <td className="whitespace-nowrap px-2 py-2.5 align-top font-mono text-xs leading-5">
-                      {diagnostic.code}
+                    <td
+                      className={cn(
+                        "whitespace-nowrap px-4 py-2.5 align-top font-semibold",
+                        !resolved && SEVERITY_TEXT[diagnostic.severity],
+                      )}
+                    >
+                      {t(`diagnostics.severity.${diagnostic.severity}`)}
                     </td>
-                  )}
-                  <td className="px-2 py-2.5 align-top">
-                    {diagnosticMessage(locale, diagnostic, labels)}
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-2.5 align-top font-mono text-xs leading-5">
-                    <Location row={row} onOpen={props.onOpen} />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right align-top">
-                    {state !== "unchanged" && (
-                      <Chip tone={resolved ? "ok" : "neutral"}>{t(`editor.save.${state}`)}</Chip>
+                    <td className="px-2 py-2.5 align-top">
+                      {name}
+                      <div>{diagnosticMessage(locale, diagnostic, labels)}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2.5 align-top font-mono text-xs leading-5">
+                      <Location row={row} onOpen={props.onOpen} />
+                    </td>
+                    {expert && (
+                      <td className="whitespace-nowrap px-2 py-2.5 align-top font-mono text-text-muted text-xs leading-5">
+                        {diagnostic.code}
+                      </td>
                     )}
-                  </td>
-                </tr>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right align-top">
+                      {state !== "unchanged" && (
+                        <Chip tone={resolved ? "ok" : "neutral"}>{t(`editor.save.${state}`)}</Chip>
+                      )}
+                    </td>
+                  </tr>
+                  {explanation !== undefined && (
+                    <ExplanationRow columns={expert ? 5 : 4}>{explanation}</ExplanationRow>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

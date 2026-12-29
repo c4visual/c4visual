@@ -11,10 +11,13 @@ import {
   knowledgeOf,
   oneLine,
   oneLined,
+  originFields,
+  originOf,
   quoted,
   sourceFactsOf,
   sourceOf,
   TODAY_NOTE,
+  UNKNOWN,
 } from "../format/knowledge";
 import { namesOf } from "../format/names";
 import { partOf } from "../format/parts";
@@ -36,21 +39,7 @@ export const GetKnowledgePageOutputSchema = z.strictObject({
         .optional()
         .describe("The pages above it, the top one first."),
       version: z.string().describe('The product version it covers, or "unknown".'),
-      original: z
-        .strictObject({
-          url: z.string().optional(),
-          file: z.string().optional(),
-          page: out.count.optional(),
-          slide: out.count.optional(),
-        })
-        .describe("Where the original is; a company's file is named, not linked."),
-      originalDate: z.string().optional().describe("The day the original names for itself."),
-      broughtInAt: z.string().optional().describe("Of a file: when it was brought in."),
-      lastReadAt: z
-        .string()
-        .optional()
-        .describe("Of a wiki: when it was last read or found unchanged."),
-      possiblyOutdated: out.flag,
+      ...originFields,
       simplified: z
         .array(z.string())
         .optional()
@@ -97,7 +86,7 @@ export const getKnowledgePageTool = defineTool({
   title: "Get knowledge page",
   description: [
     "Returns a page of documentation from outside (a vendor's manual, a wiki): its text, where it comes from and how far it can be trusted. Without `page` it returns the top pages of the source, to look for the right one by title.",
-    "`source` comes from list_knowledge_sources or get_element, `page` from `below`, `above` or a link page:<page> in a text. For the tables of a dictionary use search_tables.",
+    "`source` comes from list_knowledge_sources or get_element, `page` from `below`, `above` or a link page:<page> in a text. For the tables of a dictionary use search_tables. search_knowledge finds the right page by words in all of them.",
     FOREIGN_TEXT_NOTE,
     TODAY_NOTE,
     "Say too when it is possiblyOutdated, simplified or of another version than the company's. What `simplified` says about tables, drawings or the order of the text you tell your user before you rely on one of them. Something wrong or missing is reported by a person, not by you: give your user the `address`.",
@@ -202,25 +191,14 @@ function pageOutput(
   address: string | undefined,
   locale: Locale,
 ) {
-  const { original } = page;
   return {
     page: page.key,
     title: page.title,
     ...(page.above.length === 0
       ? {}
       : { above: page.above.map(({ key, title }) => ({ page: key, title })) }),
-    version: page.version ?? version ?? "unknown",
-    original:
-      original.kind === "web"
-        ? { url: original.url }
-        : {
-            file: original.file,
-            ...(original.page === undefined ? {} : { page: original.page }),
-            ...(original.slide === undefined ? {} : { slide: original.slide }),
-          },
-    ...(page.date === null ? {} : { originalDate: page.date }),
-    ...(kind === "wiki" ? { lastReadAt: page.readAt } : { broughtInAt: page.readAt }),
-    ...(page.outdated ? { possiblyOutdated: true as const } : {}),
+    version: page.version ?? version ?? UNKNOWN,
+    ...originOf(page, kind),
     ...(page.lost.length === 0
       ? {}
       : { simplified: page.lost.map((lost) => inWords(lost, locale)) }),

@@ -43,6 +43,7 @@ test("the package exports exactly the documented runtime API", () => {
       "REPORT_TOOL_NAMES",
       "SERVER_INSTRUCTIONS",
       "SearchElementsOutputSchema",
+      "SearchKnowledgeOutputSchema",
       "SearchTablesOutputSchema",
       "ValidateDslOutputSchema",
       "WRITE_TOOL_NAMES",
@@ -62,8 +63,8 @@ test("the proposal read tools are list_proposals and get_proposal", () => {
   expect([...mcp.PROPOSAL_TOOL_NAMES]).toEqual(["list_proposals", "get_proposal"]);
 });
 
-test("the error codes only grow at the end: knowledge_not_for_ai is the last one", () => {
-  expect(mcp.MCP_ERROR_CODES.slice(-9)).toEqual([
+test("the error codes only grow at the end: busy is the last one", () => {
+  expect(mcp.MCP_ERROR_CODES.slice(-10)).toEqual([
     "compile_errors",
     "no_changes",
     "ref_changed",
@@ -73,6 +74,7 @@ test("the error codes only grow at the end: knowledge_not_for_ai is the last one
     "invalid_content",
     "unrelated_histories",
     "knowledge_not_for_ai",
+    "busy",
   ]);
 });
 
@@ -80,9 +82,10 @@ test("the comparison read tool is compare_refs", () => {
   expect([...mcp.COMPARE_TOOL_NAMES]).toEqual(["compare_refs"]);
 });
 
-test("the knowledge tools list, read a page, and search and read tables", () => {
+test("the knowledge tools list, search everything, read a page, and search and read tables", () => {
   expect([...mcp.KNOWLEDGE_TOOL_NAMES]).toEqual([
-    ...["list_knowledge_sources", "get_knowledge_page", "search_tables", "get_table"],
+    ...["list_knowledge_sources", "search_knowledge", "get_knowledge_page"],
+    ...["search_tables", "get_table"],
   ]);
 });
 

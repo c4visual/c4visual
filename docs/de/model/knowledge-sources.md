@@ -174,7 +174,9 @@ Ein Treffer öffnet die Seite bei dem Kapitel mit der Fundstelle. Gibt es zu den
 
 **Anleitungen** und die Suche mit Strg+K haben unter ihren eigenen Treffern die Gruppe **Wissen zu Systemen**. Sie nennt zuerst die Systeme: Die Suche in einem System findet die richtige Seite viel öfter als die über alles.
 
-- **Verglichen werden Wörter, nicht die Bedeutung.** Die Suche kennt ihre Formen (`Bestellung`, `Bestellungen`), und Kürzel wie `BST-FREI` zählen am meisten. Ein deutsches Wort findet kaum eine englische Seite. Suchen Sie in einer Quelle in anderer Sprache mit einem Wort dieser Sprache.
+- **Wörter und ihre Formen** findet sie immer: `Bestellung` auch in `Bestellungen`. Kürzel wie `BST-FREI` zählen am meisten.
+- **Auch nach Sinn** sucht sie, wenn die Installation den [Wissens-Container](../operate/knowledge-container.md#suche-nach-sinn) hat. Dann können Sie eine ganze Frage stellen, und eine deutsche Frage findet auch eine englische Seite. An manchem Treffer steht dann „Passt vielleicht nur lose“: Ihre Wörter kommen dort nicht vor, und der Sinn ist nicht nah. Sehen Sie trotzdem hinein, gerade bei Seiten in einer anderen Sprache. Passt alles nur lose, steht vielleicht nichts dazu da. Nach einer Pause kann die erste Suche nur nach Wörtern gehen; suchen Sie dann einen Moment später noch einmal. In einem Szenario oder einer anderen Version als `main` werden Ihre eigenen Dokumente nur nach Wörtern durchsucht.
+- **Ohne den Container** findet ein deutsches Wort kaum eine englische Seite. Suchen Sie dann in einer Quelle in anderer Sprache mit einem Wort dieser Sprache.
 - **Was nur in einem Bild steht**, findet sie nicht, und auch nicht, was nicht gelesen wurde. Die Seite sagt es.
 - **Nach einem neuen Stand** wird die Suche einen Moment vorbereitet. Solange sagt sie, dass Treffer fehlen können; sie erscheinen von selbst.
 - **Wird nichts gefunden**, können Sie gleich dort melden, was fehlt.

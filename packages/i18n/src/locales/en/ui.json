@@ -7071,6 +7071,7 @@
     },
     "save": "Save",
     "search": {
+      "allLoose": "Perhaps there is nothing about it here. This comes nearest to your search.",
       "also": "further down: knowledge about systems",
       "best": "The best {{count}} results. Another word narrows the search.",
       "chapter": "Chapter: {{chapter}}",
@@ -7085,9 +7086,11 @@
       "indexing": "The search is still being prepared. Results may be missing; they appear by themselves.",
       "label": "Search all knowledge about {{name}}",
       "less": "Show fewer",
+      "loose": "May fit only loosely",
+      "nearest": "The best {{count}} results.",
       "nothing": "Nothing was found here for “{{text}}”.",
       "otherLanguage": "Some knowledge sources here are in another language: {{languages}}. Search with a word in that language as well.",
-      "otherWord": "Try another or a shorter word.",
+      "otherWord": "Try other or fewer words.",
       "pending": "Searching …",
       "rest_one": "Show one more result",
       "rest_other": "Show {{count}} more results",
@@ -7507,6 +7510,8 @@
       "knowledgeHasPages": "\"{{name}}\" has pages and no tables. Read it with get_knowledge_page.",
       "knowledgeHasTables": "\"{{name}}\" is a data dictionary. Use search_tables and get_table.",
       "knowledgeNotForAi": "The company does not open the source \"{{name}}\" to AI clients. A person can read it in the app.",
+      "knowledgeNothingFound": "Nothing was found. That does not mean that there is nothing about it: try other words, in German and in the language of the source, or another system.",
+      "knowledgeOnlyWeak": "Only texts that are loosely related were found (`weak`). They may not answer the question: try other words, in German and in the language of the source, or another system.",
       "knowledgePageGone": "The source \"{{name}}\" has this page no more, since {{day}}. Look for it again from the top of the source.",
       "knowledgePageNotFound": "The source \"{{name}}\" has no such page. Call get_knowledge_page without `page` for its top pages.",
       "knowledgeSourceNotFound": "No knowledge source \"{{id}}\" in this version. Call list_knowledge_sources for all of them.",
@@ -7523,6 +7528,7 @@
       "notAFact": "\"{{key}}\" is transaction data without fields of its own, so it is no fact yet; call get_data_object for it.",
       "notARole": "{{path}} is no role of \"{{fact}}\": call get_fact for its roles (dimensions[].roles) and date fields (timeRoles).",
       "notInUploadedList": "\"{{text}}\" is not in \"{{name}}\", the list uploaded on {{day}}. The list need not be complete, so this does not say that the database lacks it.",
+      "notInUploadedLists": "Not found in the uploaded lists {{names}}: {{texts}}. A list need not be complete, so this does not say that the database lacks it.",
       "notTargetBranch": "Ref \"{{ref}}\" is not a branch a proposal can target; call list_refs for the refs.",
       "notWorkspaceFile": "\"{{path}}\" is not a workspace file: c4visual.json, catalog/**/*.c4v and *.md, or departments/<id>/**/*.c4v, *.bpmn and *.md.",
       "outsideScope": "The change is outside what you may propose; nothing was proposed.",
@@ -7544,6 +7550,7 @@
       "refMoved": "The ref moved while the change was checked; nothing was proposed. Call propose_change again.",
       "refMovedWhileValidating": "The ref moved while the files were checked; call validate_dsl again.",
       "reportNotFound": "No value stream report {{report}}; leave out `report` for the newest report of a value stream.",
+      "searchBusy": "Too many searches at once, or this one takes too long. Try again in a moment, with fewer or rarer words.",
       "unknownBase": "Base {{base}} is not a commit of this workspace; nothing was proposed. Pass the `commit` get_file or list_files answered.",
       "unknownRef": "Unknown ref \"{{ref}}\". Call list_refs for the refs.",
       "unrelatedHistories": "\"{{base}}\" and \"{{head}}\" share no history, so there is no branch point; compare them with mode \"direct\".",
@@ -8901,6 +8908,7 @@
       "column": {
         "code": "Code",
         "element": "Element",
+        "finding": "Finding",
         "message": "Message",
         "severity": "Severity",
         "source": "Source"
@@ -8914,8 +8922,21 @@
         "warning_other": "{{count}} warnings"
       },
       "empty": "No findings: all checks passed.",
+      "emptyCode": "This version has no such finding.",
       "emptyFiltered": "No findings for this filter.",
       "error": "The diagnostics could not be loaded.",
+      "explanation": {
+        "blocks": "A new error blocks: the change that brings it is not saved.",
+        "blocksNothing": "Blocks nothing: changes are saved all the same.",
+        "close": "Close the explanation",
+        "failed": "The explanations could not be loaded. Reload the page.",
+        "fix": "How to fix it",
+        "help": "Open in the help",
+        "label": "Explanation",
+        "matters": "Why it matters",
+        "means": "What it means",
+        "only": "Show only these findings ({{number}})"
+      },
       "filter": {
         "allDepartments": "All departments",
         "code": "Code",
@@ -8928,6 +8949,9 @@
           "warning": "Warnings"
         }
       },
+      "findings_one": "{{count}} finding",
+      "findings_other": "{{count}} findings",
+      "findings_zero": "No finding",
       "heading": "Findings",
       "loading": "Loading diagnostics …",
       "refMissing": "This version has no architecture files yet.",

@@ -1,5 +1,6 @@
 // „No hard-coded strings“: every text of the resources in marks, and what a page shows outside of them.
 import { type LocaleResources, resources } from "@c4visual/i18n";
+import { diagnosticHelp } from "@c4visual/i18n/diagnostic-help";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
@@ -52,3 +53,12 @@ export function unmarkedTexts(root: HTMLElement, known: readonly string[]): stri
     .map((text) => text.trim())
     .filter((text) => /\p{L}/u.test(text) && !known.includes(text));
 }
+
+/** The German names of the diagnostic codes: texts of `@c4visual/i18n` that are no resource, so nothing marks them. */
+export const CODE_NAMES: ReadonlySet<string> = new Set(
+  // Also the two pieces of the button: its last word stands with the question mark.
+  Object.values(diagnosticHelp.de).flatMap(({ name }) => {
+    const lastWord = name.lastIndexOf(" ") + 1;
+    return [name, name.slice(0, lastWord).trim(), name.slice(lastWord)];
+  }),
+);

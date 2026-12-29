@@ -7071,6 +7071,7 @@
     },
     "save": "Speichern",
     "search": {
+      "allLoose": "Vielleicht steht dazu nichts hier. Das kommt Ihrer Suche am nächsten.",
       "also": "weiter unten: Wissen zu Systemen",
       "best": "Die besten {{count}} Treffer. Ein weiteres Wort grenzt die Suche ein.",
       "chapter": "Kapitel: {{chapter}}",
@@ -7085,9 +7086,11 @@
       "indexing": "Die Suche wird noch vorbereitet. Es können Treffer fehlen; sie erscheinen von selbst.",
       "label": "In allem Wissen zu {{name}} suchen",
       "less": "Weniger zeigen",
+      "loose": "Passt vielleicht nur lose",
+      "nearest": "Die besten {{count}} Treffer.",
       "nothing": "Zu „{{text}}“ wurde hier nichts gefunden.",
       "otherLanguage": "Hier gibt es auch Wissensquellen in anderer Sprache: {{languages}}. Suchen Sie auch mit einem Wort in dieser Sprache.",
-      "otherWord": "Versuchen Sie ein anderes oder kürzeres Wort.",
+      "otherWord": "Versuchen Sie es mit anderen oder weniger Wörtern.",
       "pending": "Wird gesucht …",
       "rest_one": "Einen weiteren Treffer zeigen",
       "rest_other": "{{count}} weitere Treffer zeigen",
@@ -7507,6 +7510,8 @@
       "knowledgeHasPages": "„{{name}}“ hat Seiten und keine Tabellen. get_knowledge_page liest sie.",
       "knowledgeHasTables": "„{{name}}“ ist ein Datenlexikon. search_tables und get_table lesen es.",
       "knowledgeNotForAi": "Das Unternehmen gibt die Quelle „{{name}}“ nicht für KI-Clients frei. In der App kann ein Mensch sie lesen.",
+      "knowledgeNothingFound": "Nichts gefunden. Das heißt nicht, dass es dazu nichts gibt: Versuchen Sie andere Wörter, auf Deutsch und in der Sprache der Quelle, oder ein anderes System.",
+      "knowledgeOnlyWeak": "Nur entfernt Verwandtes gefunden (`weak`). Die Frage beantwortet es vielleicht nicht: Versuchen Sie andere Wörter, auf Deutsch und in der Sprache der Quelle, oder ein anderes System.",
       "knowledgePageGone": "Die Quelle „{{name}}“ hat diese Seite seit {{day}} nicht mehr. Suchen Sie sie von oben in der Quelle neu.",
       "knowledgePageNotFound": "Die Quelle „{{name}}“ hat keine solche Seite. get_knowledge_page ohne `page` nennt ihre obersten Seiten.",
       "knowledgeSourceNotFound": "In dieser Version gibt es keine Wissensquelle „{{id}}“. list_knowledge_sources nennt alle.",
@@ -7523,6 +7528,7 @@
       "notAFact": "„{{key}}“ sind Bewegungsdaten ohne eigene Felder und damit noch kein Fakt; rufen Sie get_data_object dafür auf.",
       "notARole": "{{path}} ist keine Rolle von „{{fact}}“: get_fact nennt ihre Rollen (dimensions[].roles) und Datumsfelder (timeRoles).",
       "notInUploadedList": "„{{text}}“ steht nicht in „{{name}}“, der am {{day}} hochgeladenen Liste. Sie muss nicht vollständig sein: Dass es das in der Datenbank nicht gibt, heißt das nicht.",
+      "notInUploadedLists": "In den hochgeladenen Listen {{names}} nicht gefunden: {{texts}}. Eine Liste muss nicht vollständig sein: Dass es das in der Datenbank nicht gibt, heißt das nicht.",
       "notTargetBranch": "Die Ref „{{ref}}“ ist kein Branch, auf den ein Vorschlag zielen kann; list_refs nennt die Refs.",
       "notWorkspaceFile": "„{{path}}“ ist keine Workspace-Datei: c4visual.json, catalog/**/*.c4v und *.md oder departments/<id>/**/*.c4v, *.bpmn und *.md.",
       "outsideScope": "Die Änderung liegt außerhalb dessen, was Sie vorschlagen dürfen; nichts wurde vorgeschlagen.",
@@ -7544,6 +7550,7 @@
       "refMoved": "Die Ref hat sich während der Prüfung geändert; nichts wurde vorgeschlagen. Rufen Sie propose_change erneut auf.",
       "refMovedWhileValidating": "Die Ref hat sich während der Prüfung der Dateien geändert; rufen Sie validate_dsl erneut auf.",
       "reportNotFound": "Es gibt keinen Wertstrom-Bericht {{report}}; lassen Sie `report` weg für den neuesten Bericht eines Wertstroms.",
+      "searchBusy": "Zu viele Suchen auf einmal, oder diese dauert zu lange. Versuchen Sie es gleich noch einmal, mit weniger oder selteneren Wörtern.",
       "unknownBase": "Base {{base}} ist kein Commit dieses Workspaces; nichts wurde vorgeschlagen. Übergeben Sie den `commit`, den get_file oder list_files genannt hat.",
       "unknownRef": "Unbekannte Ref „{{ref}}“. list_refs nennt die Refs.",
       "unrelatedHistories": "„{{base}}“ und „{{head}}“ haben keine gemeinsame Geschichte und damit keinen Abzweig; vergleichen Sie sie mit mode „direct“.",
@@ -8901,6 +8908,7 @@
       "column": {
         "code": "Code",
         "element": "Element",
+        "finding": "Befund",
         "message": "Meldung",
         "severity": "Schwere",
         "source": "Quelle"
@@ -8914,8 +8922,21 @@
         "warning_other": "{{count}} Warnungen"
       },
       "empty": "Keine Befunde: alle Prüfungen bestanden.",
+      "emptyCode": "Diese Version hat keinen solchen Befund.",
       "emptyFiltered": "Keine Befunde für diesen Filter.",
       "error": "Die Diagnosen konnten nicht geladen werden.",
+      "explanation": {
+        "blocks": "Ein neuer Fehler hält auf: Die Änderung, die ihn mitbringt, wird nicht gespeichert.",
+        "blocksNothing": "Hält nichts auf: Änderungen werden trotzdem gespeichert.",
+        "close": "Erklärung schließen",
+        "failed": "Die Erklärungen konnten nicht geladen werden. Laden Sie die Seite neu.",
+        "fix": "So beheben Sie es",
+        "help": "In der Hilfe öffnen",
+        "label": "Erklärung",
+        "matters": "Warum es wichtig ist",
+        "means": "Was das heißt",
+        "only": "Nur diese Befunde zeigen ({{number}})"
+      },
       "filter": {
         "allDepartments": "Alle Abteilungen",
         "code": "Code",
@@ -8928,6 +8949,9 @@
           "warning": "Warnungen"
         }
       },
+      "findings_one": "{{count}} Befund",
+      "findings_other": "{{count}} Befunde",
+      "findings_zero": "Kein Befund",
       "heading": "Befunde",
       "loading": "Diagnosen werden geladen …",
       "refMissing": "Für diese Version gibt es noch keine Architekturdateien.",

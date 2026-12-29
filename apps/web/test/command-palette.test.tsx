@@ -170,6 +170,34 @@ describe("command palette", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Company landscape");
   });
 
+  test("a pasted text highlights the first entry it brings, so Enter opens it", async () => {
+    const { user, router } = await renderApp({
+      preferences: { audience: "expert" },
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+    });
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("REST-API");
+    const option = await within(palette()).findByRole("option", { name: /^REST-API/ });
+    await waitFor(() => expect(option.getAttribute("aria-selected")).toBe("true"));
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(currentPath(router)).toMatch(/^\/r\/main\/e\//));
+
+    // Also when cmdk matches an entry further down that was in the list before ("Prozesse × Systeme").
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("ERP");
+    const highlighted = () => palette().querySelector("[cmdk-item][aria-selected=true]");
+    await waitFor(() => expect(highlighted()?.querySelector("b")?.textContent).toBe("ERP"));
+    expect(highlighted()).toBe(palette().querySelector("[cmdk-item]"));
+    // The arrow keys move on from there.
+    await user.keyboard("{ArrowDown}");
+    expect(highlighted()).toBe(palette().querySelectorAll("[cmdk-item]")[1]);
+    await user.keyboard("{Escape}");
+
+    // The next search starts with its own first entry again.
+    await user.keyboard("{Control>}k{/Control}");
+    expect(within(palette()).getAllByRole("option")[0]?.getAttribute("aria-selected")).toBe("true");
+  });
+
   test("Enter runs the highlighted entry", async () => {
     const { user, router } = await renderApp();
     await user.keyboard("{Control>}k{/Control}");
@@ -279,6 +307,91 @@ describe("diagnostic search aliases", () => {
       expect(router.state.location.search).toEqual({
         code: "C4V-PR-003",
         department: "org:vertrieb",
+      }),
+    );
+  });
+});
+
+describe("the diagnostic codes in the palette", () => {
+  async function workspace() {
+    return { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT };
+  }
+
+  /** The rows of the group "Befunde": name, code and number of findings. */
+  function codes(dialog: HTMLElement): string[][] {
+    const heading = [...dialog.querySelectorAll("[cmdk-group-heading]")].find(
+      (node) => node.textContent === "Befunde",
+    );
+    return [...(heading?.parentElement?.querySelectorAll("[role=option]") ?? [])].map((option) =>
+      [...option.querySelectorAll(":scope > :not(svg)")].map((node) => node.textContent ?? ""),
+    );
+  }
+
+  test("a code is found by its number, a part of it and the words of its name in either language", async () => {
+    const { user } = await renderApp({ workspace: await workspace() });
+    await user.keyboard("{Control>}k{/Control}");
+    expect(codes(palette())).toEqual([]);
+    const row = ["Stammdaten ohne Schnittstelle", "C4V-MD-003", "1 Befund"];
+    const both = "C4V-MD-003 Stammdaten ohne Schnittstelle";
+    for (const query of [
+      both,
+      "C4V-MD-003",
+      "md-003",
+      "stammdaten schnittstelle",
+      "without interface",
+    ]) {
+      await user.clear(within(palette()).getByRole("combobox"));
+      await user.paste(query);
+      await waitFor(() => expect(codes(palette()), query).toContainEqual(row));
+    }
+  });
+
+  test("it stands below the elements, and opens the diagnostics filtered by the code", async () => {
+    const { user, router } = await renderApp({ workspace: await workspace() });
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("stammdaten");
+    await waitFor(() => expect(codes(palette()).length).toBeGreaterThan(0));
+    expect(groupHeadings(palette()).at(-1)).toBe("Befunde");
+
+    await user.clear(within(palette()).getByRole("combobox"));
+    await user.paste("MD-003");
+    // The only match, so Enter takes it.
+    await waitFor(() => {
+      const options = within(palette()).getAllByRole("option");
+      expect(options.map((option) => option.getAttribute("aria-selected"))).toEqual(["true"]);
+    });
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(currentPath(router)).toBe("/r/main/diagnostics"));
+    expect(router.state.location.search).toEqual({ code: "C4V-MD-003", explain: "C4V-MD-003" });
+    expect(
+      await screen.findByRole("region", { name: "Stammdaten ohne Schnittstelle" }),
+    ).toBeTruthy();
+  });
+
+  test("a code without a finding is found, too", async () => {
+    const { user } = await renderApp({ workspace: await workspace() });
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("DOC-001");
+    await waitFor(() =>
+      expect(codes(palette())).toEqual([
+        ["Dokument ohne gültigen Text", "C4V-DOC-001", "Kein Befund"],
+      ]),
+    );
+  });
+
+  test("in Key-User mode the list opens with every department, as the number counts them", async () => {
+    const { user, router } = await renderApp({
+      session: session({ role: "keyuser", departments: ["org:vertrieb"] }),
+      workspace: await workspace(),
+    });
+    await user.keyboard("{Control>}k{/Control}");
+    await user.paste("MD-003");
+    await user.click(await within(palette()).findByRole("option", { name: /C4V-MD-003/ }));
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({
+        code: "C4V-MD-003",
+        explain: "C4V-MD-003",
+        department: "all",
       }),
     );
   });
