@@ -142,7 +142,7 @@ Portfolio“.
 |---|---|---|---|
 | Betrieb und Portfolio | operations and portfolio | well-known `properties` | Section of the element panel, the element page and the Architektur overview with a system's well-known properties |
 | Lebenszyklus | lifecycle | `lifecycle` | Phase of a system: `planned` (Geplant), `active` (Aktiv), `phase_out` (Auslaufend), `end_of_life` (Abgekündigt); `lifecycle_until` is the planned end of the phase. Also on processes, where `end_of_life` archives the process |
-| Fachlich verantwortlich | business owner; on a process: responsible | `business_owner` | The role or function that answers for a system or a process, never a person |
+| Fachlich verantwortlich | business owner | `business_owner` | The role or function that answers for a system or a process, never a person. On a process the English app says „Responsible“ |
 | Kritikalität | criticality | `criticality` | How much an outage hurts: `low`, `medium`, `high`, `critical`, or the words of the catalog's own `propertyScale` |
 | Herstellersupport | vendor support | `vendor_support_until` | The date until which the vendor supports the system („Herstellersupport bis“) |
 | Kündigungsfrist | notice period | `notice_period_months` | Months before the contract end (`contract_end`, Vertragsende) by which notice must be given |
