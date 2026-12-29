@@ -148,6 +148,16 @@ export function asPrinted(lines: readonly (readonly Reach[])[]): string[] {
 /** Words behind which a hyphen stands for the rest of a word: "Ein- und Ausgang". */
 const LEFT_OPEN = /^(?:und|oder|bzw|sowie|bis|and|or|to)\b/;
 
+/** Words that stand for a whole one with their hyphen: "Ein-/Aus-" beside "schalter". No word is cut between two of them. */
+const HALF =
+  "ein|aus|an|ab|auf|zu|vor|nach|hin|her|rein|raus|innen|au\u00dfen|oben|unten|links|rechts|be|ent|hoch|runter|plus|minus|on|off|in|out|up|down";
+const ENDS_HALF = new RegExp(`(?:^|[\\s/])(?:${HALF})[-\\u2010]$`, "iu");
+const BEGINS_HALF = new RegExp(`^(?:${HALF})[-\\u2010](?:$|\\s)`, "iu");
+
+/** Whether "ein-" stands above "aus-": two entries, or two halves of one, and never a word that was cut. */
+export const areHalves = (before: string, after: string): boolean =>
+  ENDS_HALF.test(before) && BEGINS_HALF.test(after);
+
 /** Joins two lines of a text: a word cut at the end of a line becomes whole again, a hyphen that belongs to a name stays. */
 export function joinLines(before: string, after: string): string {
   if (before === "" || after === "") return before + after;
@@ -158,7 +168,8 @@ export function joinLines(before: string, after: string): string {
     if (before.endsWith("-") && /[\d_\\/@]|\.\p{L}/u.test(name)) return before + after;
     // "MES-" + "305" is a code; "Auf-" + "trag" is a word.
     if (/^[\d\p{Lu}]/u.test(after)) return before + after;
-    if (/\p{Ll}.$/u.test(before) && /^\p{Ll}/u.test(after)) return before.slice(0, -1) + after;
+    if (/\p{Ll}.$/u.test(before) && /^\p{Ll}/u.test(after) && !areHalves(before, after))
+      return before.slice(0, -1) + after;
   }
   return `${before} ${after}`;
 }

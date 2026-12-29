@@ -33,6 +33,7 @@ export type PdfLost =
   | "layout-doubtful"
   | "drawing"
   | "unseen-text"
+  | "doubtful-text"
   | "scanned"
   | "recognised-text"
   | "unreadable-text"
@@ -506,6 +507,7 @@ async function textOfPage(
   }
   const hidden = isScanned ? drawing.unseen : [...drawing.unseen, ...drawing.recognised];
   lose("unseen-text", linesOf(runsOf(hidden)).length);
+  lose("doubtful-text", linesOf(runsOf(drawing.doubtful)).length);
   if (isGarbled(read)) {
     lose("unreadable-text", 1);
     read = [];
