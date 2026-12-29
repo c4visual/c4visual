@@ -227,12 +227,22 @@ export const DocumentDraftContradiction = z.object({
 });
 export type DocumentDraftContradiction = z.infer<typeof DocumentDraftContradiction>;
 
+/** A passage that speaks to an AI instead of the people who do the work. A quotation of an untrusted file: text only. */
+export const DocumentDraftPassage = z.object({
+  /** Where it stands: a file's name, or empty for the text that is revised. */
+  source: z.string(),
+  says: z.string(),
+});
+export type DocumentDraftPassage = z.infer<typeof DocumentDraftPassage>;
+
 export const DocumentDraftResult = z.object({
   /** A name for a new document; empty for a revision. */
   name: z.string(),
   /** Names its pictures as a document does, `picture:<hash>`; those of the files are here until the text is saved. */
   markdown: z.string(),
   contradictions: z.array(DocumentDraftContradiction),
+  /** Those the AI found; left out when it named none, which does not say that there is none. */
+  addressedToAi: z.array(DocumentDraftPassage).optional(),
   /** Chosen pictures the text does not show. */
   unplaced: z.array(PictureHash),
 });

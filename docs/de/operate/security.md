@@ -414,6 +414,9 @@ nichts aus Ihrem Unternehmen und erzeugt keine Antwort. Sie braucht einen Schlü
 aktivierten Assistenten, sodass sich ein Schlüssel prüfen lässt, bevor der Assistent eingeschaltet
 wird.
 
+Testfälle können einen Text einer anderen Abteilung mitnehmen: Ruft ein Schritt des Prozesses einen anderen Prozess auf, gehen auch dessen Arbeitsanweisungen hinaus.
+Der Hinweis nennt jede mit ihrem Prozess, bevor die Person bestätigt ([Testfälle aus einem Prozess](ai-assistant.md#testfälle-aus-einem-prozess)).
+
 **Nie gesendet** bei einem Interview: die Dateien anderer Abteilungen, der API-Schlüssel (er authentifiziert die Anfrage
 und steht in keinem Inhalt), Benutzerkonten, die Kommentare zu Prozessen
 ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)), die Bilder der Dokumente und wer sie freigegeben hat, die Texte von Dokumenten, die niemand für das Interview ausgewählt hat, die Hinweise der Leser und alles außerhalb der

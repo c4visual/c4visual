@@ -2362,6 +2362,8 @@
       },
       "off": "Entwürfe mit KI sind hier nicht eingeschaltet. Sie können Dokumente weiter selbst schreiben.",
       "panel": {
+        "addressedToAi": "Sätze, die sich an eine KI richten",
+        "addressedToAiHelp": "Die KI hat sie gemeldet und soll ihnen nicht folgen. Lesen Sie den Entwurf darauf durch und fragen Sie nach, woher sie kommen.",
         "changes": "Änderungen",
         "contradictions": "Widersprüche zum Modell",
         "contradictionsHelp": "So sieht es die KI. Klären Sie, wer recht hat: die Datei oder das Modell.",
@@ -9918,13 +9920,17 @@
     "notice": {
       "confirm": "Diese Texte enthalten keine Personen- oder Kundendaten, die ich nicht weitergeben darf.",
       "document": "der Text von „{{name}}“",
+      "documentCalled_one": "der Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "documentCalled_other": "der Text von „{{name}}“ aus Prozessen, die Schritte aufrufen: {{process}}",
       "missing": {
         "elsewhere": "liegt in einem anderen System",
         "size": "zu lang, die Texte zusammen passen nicht hinein",
         "unreadable": "nicht lesbar"
       },
       "process": "der Prozess mit seinen Schritten, Zweigen, Rollen, Systemen, Daten und Schnittstellen und den Namen verknüpfter Prozesse",
-      "text": "Text von „{{name}}“"
+      "text": "Text von „{{name}}“",
+      "textCalled_one": "Text von „{{name}}“ aus dem Prozess „{{process}}“, den ein Schritt aufruft",
+      "textCalled_other": "Text von „{{name}}“ aus Prozessen, die Schritte aufrufen ({{process}})"
     },
     "open": "Offen: {{question}}",
     "openResult": "erwartetes Ergebnis klären",

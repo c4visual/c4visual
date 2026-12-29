@@ -63,7 +63,8 @@ Bevor eine Änderung live geht, sollte jemand jeden Schritt ausprobiert haben, u
 1. Wählen Sie **Testfälle entwerfen**: im Bereich neben dem Diagramm des Prozesses, unter **Anleitungen**, oder in **Betroffene Dokumente** unter
    **Geänderte Prozesse**.
 2. **Was noch offen ist** zeigt, welche Schritte kein Testfall beschreibt. Das ermittelt C4visual selbst, ohne KI.
-3. Lesen Sie, was gesendet wird: der Prozess, seine Anweisungen, die Anleitungen zu seinen Systemen und seine Testfälle. Bestätigen Sie und wählen Sie
+3. Lesen Sie, was gesendet wird: der Prozess, seine Anweisungen, die Anleitungen zu seinen Systemen und seine Testfälle. Ruft ein Schritt einen anderen Prozess auf,
+   gehen auch dessen Anweisungen mit; jede steht dort mit ihrem Prozess. Bestätigen Sie und wählen Sie
    **Testfälle vorschlagen lassen**. Die Vorschläge warten auf dieser Seite des Prozesses, nicht unter **Ihre Entwürfe**.
 4. Wählen Sie aus, was Sie behalten, und gehen Sie zum Bearbeiten. Ein guter Testfall für eine Ausnahme ist mehr wert als fünf für den Normalfall.
 5. Korrigieren Sie die Texte und speichern Sie sie zusammen.
@@ -93,6 +94,7 @@ Die KI kann sich irren und trotzdem sicher klingen. Lesen Sie den Entwurf deshal
 | *Sätze, die einleuchten* | Die KI ergänzt Schlüsse, die in keiner Ihrer Dateien stehen, zum Beispiel einen weiteren Schritt in einem Testfall. Lassen Sie sie nur stehen, wenn sie stimmen |
 | *Namen von Personen* | Sie gehören nicht in eine Anweisung. Schreiben Sie die Rolle |
 | **Widersprüche zum Modell** | Entweder ist die Datei veraltet oder das Modell. Finden Sie heraus, was von beiden, und korrigieren Sie auch das |
+| **Sätze, die sich an eine KI richten** | Jemand hat sie in die Datei geschrieben, damit eine KI etwas anderes tut. Die KI soll ihnen nicht folgen. Prüfen Sie den Entwurf besonders genau, und fragen Sie, woher die Datei kommt. Steht der Hinweis nicht da, heißt das nicht, dass die Datei harmlos ist |
 | *Bilder* | Zeigt das Bild die heutige Maske? Eine Überarbeitung lässt das alte vielleicht weg: Fügen Sie ein neues ein |
 | *Den Schritt, zu dem er gehört*, bei einem Testfall | Prüft er wirklich diese Schritte, und sagt jedes erwartete Ergebnis, was man sehen kann? Teilen Sie einen Fall, der zwei Dinge auf einmal prüft |
 

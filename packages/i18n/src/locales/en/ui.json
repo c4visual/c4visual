@@ -2362,6 +2362,8 @@
       },
       "off": "AI drafts are not switched on here. You can still write documents yourself.",
       "panel": {
+        "addressedToAi": "Sentences that speak to an AI",
+        "addressedToAiHelp": "The AI reported them and is told not to follow them. Read the draft with that in mind, and ask where they come from.",
         "changes": "Changes",
         "contradictions": "Contradictions to the model",
         "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
@@ -9918,13 +9920,17 @@
     "notice": {
       "confirm": "These texts hold no personal or customer data that I may not pass on.",
       "document": "the text of “{{name}}”",
+      "documentCalled_one": "the text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "documentCalled_other": "the text of “{{name}}” from processes that steps call: {{process}}",
       "missing": {
         "elsewhere": "kept in another system",
         "size": "too long, the texts do not fit together",
         "unreadable": "cannot be read"
       },
       "process": "the process with its steps, branches, roles, systems, data and interfaces, and the names of linked processes",
-      "text": "Text of “{{name}}”"
+      "text": "Text of “{{name}}”",
+      "textCalled_one": "Text of “{{name}}” from the process “{{process}}”, which a step calls",
+      "textCalled_other": "Text of “{{name}}” from processes that steps call ({{process}})"
     },
     "open": "Open: {{question}}",
     "openResult": "clarify the expected result",

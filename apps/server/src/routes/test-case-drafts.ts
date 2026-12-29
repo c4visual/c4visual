@@ -19,6 +19,7 @@ export function registerTestCaseDraftRoutes(
     const draft = await drafts.start(principalOf(request), {
       ...params,
       commit: body.commit,
+      named: body.named,
       locale: body.locale,
     });
     request.log.info({ draft: draft.id }, "test case draft started");

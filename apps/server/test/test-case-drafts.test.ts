@@ -49,6 +49,7 @@ document erp_fehler "Bekannte Fehler" {
   }
   process leer "Ohne Anleitung" { step a "Prüfen" { manual } }
   process nichts "Ohne Schritte" {}
+  process abruf "Abruf" { step holen "Holen" { manual calls empfang } }
   document anlegen "Bestellung anlegen" {
     kind work_instruction
     file "anlegen.md"
@@ -65,6 +66,13 @@ document erp_fehler "Bekannte Fehler" {
     describes p2p step "senden"
   }
 }`,
+  "departments/lager/lager.c4v": `department lager "Lager" {
+  process empfang "Wareneingang" { step a "A" { manual } }
+  document annehmen "Lieferung annehmen" { kind work_instruction file "annehmen.md" describes empfang }
+  document test "Testfall Lager" { kind test_case file "test.md" describes empfang }
+}`,
+  "departments/lager/annehmen.md": "Teillieferung einzeln buchen\n",
+  "departments/lager/test.md": "Testtext des Lagers\n",
   "departments/einkauf/p2p.bpmn": BPMN,
   "departments/einkauf/anlegen.md": "Geheimtext der Anweisung\n",
   "departments/einkauf/test-senden.md": "| Schritt | Erwartetes Ergebnis |\n",
@@ -152,12 +160,13 @@ const create = (
   headers: Record<string, string>,
   commit = repository().seeded.main,
   process = "process:p2p",
+  named?: readonly string[],
 ) =>
   server.app.inject({
     method: "POST",
     url: url(process),
     headers,
-    payload: { commit, locale: "de", confirmed: true },
+    payload: { commit, locale: "de", confirmed: true, ...(named === undefined ? {} : { named }) },
   });
 
 describe("what is open and what would be sent", () => {
@@ -308,6 +317,39 @@ describe("the draft", () => {
     ]);
   });
 
+  test("a called process: its instruction is named with the process, sent and a source; nothing else of it (#695)", async () => {
+    const rows = [
+      { action: "Buchen", expected: "Einzeln", source: "document:lager.annehmen" },
+      { action: "Prüfen", expected: "Alles gut", source: "document:lager.test" },
+    ];
+    const { server, provider } = await start(
+      answer({ cases: [{ ...CASE, kind: "normal", steps: ["holen"], branches: [], rows }] }),
+    );
+    // A KeyUser of the calling department only.
+    const { cookie } = await keyUser(server);
+    const basis = (await read(server, cookie, "process:abruf")).json();
+    expect(basis.documents).toEqual([
+      {
+        key: "document:lager.annehmen",
+        name: "Lieferung annehmen",
+        source: "instruction",
+        calledProcesses: ["Wareneingang"],
+      },
+    ]);
+    const response = await create(server, { cookie }, undefined, "process:abruf", [
+      "document:lager.annehmen",
+    ]);
+    expect(response.statusCode, response.body).toBe(200);
+    const draft = await ended(server, cookie, "process:abruf");
+    expect(draft?.result?.cases[0]?.rows).toEqual([
+      { ...rows[0], open: false },
+      { action: "Prüfen", expected: "", open: true },
+    ]);
+    const sent = JSON.stringify(provider.requests.map(({ body }) => body));
+    expect(sent).toContain("Teillieferung einzeln buchen");
+    expect(sent).not.toMatch(/Testtext des Lagers|Testfall Lager|document:lager.test/);
+  });
+
   test.each([
     ["not the agreed JSON", answer("nein"), "invalid_response"],
     ["cut off", answer({ cases: [CASE] }, "max_tokens"), "max_tokens"],
@@ -331,6 +373,44 @@ describe("refused, and nothing is sent", () => {
     for (const response of [await read(server, cookie), await create(server, { cookie })])
       expect([response.statusCode, response.json().code]).toEqual([409, "ai_unavailable"]);
     expect(provider.requests).toEqual([]);
+  });
+
+  test("a page from before the upgrade: the called process's text it never named stays here, everything else works", async () => {
+    const { server, provider } = await start(
+      answer({ cases: [{ ...CASE, kind: "normal", steps: ["holen"], branches: [] }] }),
+    );
+    const { cookie } = await keyUser(server);
+    const response = await create(server, { cookie }, undefined, "process:abruf");
+    expect(response.statusCode, response.body).toBe(200);
+    expect((await ended(server, cookie, "process:abruf"))?.result).toMatchObject({
+      documents: [],
+      cases: [{ steps: ["holen"] }],
+    });
+    const sent = JSON.stringify(provider.requests.map(({ body }) => body));
+    expect(sent).toContain("Holen");
+    expect(sent).not.toMatch(/Teillieferung|Lieferung annehmen/);
+  });
+
+  test("the notice named other documents than would be sent now, in the same version", async () => {
+    const { server, provider } = await start();
+    const { cookie } = await keyUser(server);
+    const [own, guide, test] = [
+      "document:einkauf.anlegen",
+      "document:erp_fehler",
+      "document:einkauf.test_senden",
+    ];
+    // One less, one more, one of them twice.
+    for (const named of [
+      [own, guide],
+      [own, guide, test, "document:x"],
+      [own, guide, guide],
+    ]) {
+      const response = await create(server, { cookie }, undefined, undefined, named);
+      expect([response.statusCode, response.json().code]).toEqual([409, "ref_changed"]);
+    }
+    expect(provider.requests).toEqual([]);
+    const all = await create(server, { cookie }, undefined, undefined, [test, own, guide]);
+    expect(all.statusCode, all.body).toBe(200);
   });
 
   test("the version moved on since the notice was shown", async () => {

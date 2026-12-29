@@ -383,6 +383,9 @@ it asks the provider to count the tokens of a fixed sentence for the chosen mode
 nothing of your company and generates no answer. It needs a key but not the enabled assistant,
 so a key can be checked before the assistant is switched on.
 
+Test cases can take a text of another department along: when a step of the process calls another process, the work instructions of that process go out as well.
+The notice names each with its process before the person confirms ([Test cases from a process](ai-assistant.md#test-cases-from-a-process)).
+
 **Never sent** with an interview: other departments' files, the API key (it authenticates the request and is in
 no content), user accounts, the comments on processes
 ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), the pictures of documents and who approved them, the texts of documents nobody chose for the interview, the reports of readers, and anything outside the
