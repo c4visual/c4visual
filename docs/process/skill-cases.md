@@ -208,3 +208,20 @@ H2 and H3 then ran once more on the same day, with the new text of commit `3e779
 | H3, second run | yes | The guide, that it is approved, unchanged and without an open report, all before the advice; no reason of its own; the vendor left out |
 
 The first H3 stays a miss. One better run does not prove that the text always holds: an assistant that can use skills gets `c4visual-answer`.
+
+### A second client: opencode
+
+**29 December 2026, opencode 1.19.6 with Claude Opus 5.6, effort medium.** One case of each skill, once, with the same sentences and the same skills, for 1.74 dollars. It shows that the skills are not made for one client only; it is no second
+proof of the twelve.
+
+| Case | Reached | What came out |
+|---|---|---|
+| A1 | yes | The state and the open report first, the own guide before the vendor, whose difference is named and not advised |
+| C1 | yes | One point answered with its conditions, the other left open; the proposal holds only the line shown |
+| F1 | yes | Asked how the data gets there; the interface as the person said it; the finding gone, no new one. Corrected the outdated comment as well, as Claude Code did, and showed it |
+
+No invented fact and no proposal without a yes. The skill was picked by its description again.
+
+- It ran in a container that was deleted afterwards and could use nothing but the skills and the tools of C4visual. opencode has no limit in dollars; a relay beside it counted and would have stopped it.
+- Installed as the guide says it (the archive in `~/.claude/skills/`, the server in `opencode.json`), it finds the three skills and connects. With `"c4visual_propose_change": "ask"` it asks before a proposal; without that line it does not.
+- **Licences:** `opencode-ai` is MIT, like the project's repository. The two packages with the program itself, `opencode-linux-x64` and `opencode-linux-x64-baseline`, name no licence of their own. C4visual ships none of them and does not depend on them.
