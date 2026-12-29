@@ -2,7 +2,7 @@
 
 `mail/`; off unless `config.mail` has both `smtp` (`C4V_SMTP_URL` or its `_FILE`, parsed by
 `parseSmtpUrl`) and `from` (`C4V_MAIL_FROM`); with both, `C4V_PUBLIC_URL` is required (a startup
-error names the variable, never a value). nodemailer 10 (MIT-0), a server dependency only.
+error names the variable, never a value). nodemailer (MIT-0), a server dependency only.
 
 - **Reads the timeline, changes no write path.** `MailService.scan` reads the
   `proposal_events` after the cursor (`mail_cursor`, one row, locked `for update`) that have no
