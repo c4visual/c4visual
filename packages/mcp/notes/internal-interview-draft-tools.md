@@ -144,7 +144,8 @@ here.
   physical name is searched, answered or counted in the 2,000-element bound, as in the host's
   catalog summary (`test/interview-physical-scope.test.ts`). Other departments contribute their
   reviewed roles only, reduced to key and name (no description, tags, count, usages or
-  properties), counted in the 2,000-element bound. File listing/reading exposes only own
+  properties), counted in the 2,000-element bound. `search_elements` with a `department` narrows to what the
+  scope holds of it, so another department's gives what the search without it gives (#695). File listing/reading exposes only own
   department `.c4v` files. No ref selection, foreign department file text, global diagnostics,
   journeys, proposal readers or arbitrary element detail are offered. No golden expected answers
   are loaded. Output never includes arbitrary planner params, thrown errors or host secrets.
@@ -215,3 +216,12 @@ list and with it the cached prefix of every other interview stay as they are. It
 processes of the department with an optional step, and applies `setDocumentField` with `describes` through `applyOperation`;
 the document operations stay out of `draft_operations`. A step the process has not is answered with the ids of its steps. An
 accepted change that took places away (`InterviewDraftOutcome.droppedLinks`) says so in the tool's answer.
+
+`runTogether` (#695): the calls of one answer that stand in a row are one `applyOperations`, on one read of the draft, because each
+change plans the whole draft anew. Every call keeps an answer of its own. A call that is refused before planning, two calls for one document or
+a plan that refuses let them run one by one; a refusal that holds for all of them (capacity, permission, revision) is the answer to each.
+
+### The id of `draft_process` (#695)
+
+The AI often writes the process's key where the id belongs. `withProcessId` takes the `process:` off before the schema reads the input;
+the advertised schema does not mention it, and a wrong rest is refused as before.

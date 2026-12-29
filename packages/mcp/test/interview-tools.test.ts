@@ -390,7 +390,12 @@ test("reused read definitions see own files/catalog summaries, not foreign text 
   const missing = await tool("get_file").run({ path: "departments/d/other.c4v" });
   expect(error(missing).code).toBe("not_found");
   expect(JSON.stringify(missing)).not.toMatch(/FOREIGN_|other\/other/);
-  expect(error(await tool("search_elements").run({ department: "other" })).code).toBe("forbidden");
+  // A department narrows the search to what it finds of it anyway (#695), and to nothing more.
+  for (const department of ["other", "org:other"])
+    expect(data(await tool("search_elements").run({ department })).items).toEqual(foreign);
+  expect(error(await tool("search_elements").run({ department: "unknown" })).code).toBe(
+    "not_found",
+  );
   expect(error(await tool("list_files").run({ prefix: "departments/other/" })).code).toBe(
     "forbidden",
   );
@@ -1572,4 +1577,114 @@ test("link_document places only the interview's documents, on processes of the d
     accepted: true,
     droppedLinks,
   });
+});
+
+/** An interview from the documents a, b and c, whose changes answer `outcome` (accepted when left out). */
+async function linking(outcome?: InterviewDraftOutcome) {
+  const { host, authorize, snapshot } = await setup();
+  const applyOperation = vi.fn(
+    async (_: InterviewOperation): Promise<InterviewDraftOutcome> => ({ ok: true }),
+  );
+  const applyOperations = vi.fn(
+    async (_: readonly InterviewOperation[]) => outcome ?? { ok: true as const },
+  );
+  const tools = createInterviewDraftTools({
+    ...host,
+    documents: ["document:d.a", "document:d.b", "document:d.c"],
+    applyOperation,
+    applyOperations,
+  });
+  const together = tools.find(({ name }) => name === "link_document")?.runTogether;
+  if (!together) throw new Error("link_document cannot run together");
+  return { tools, together, applyOperation, applyOperations, authorize, snapshot };
+}
+const place = (id: string, process = "process:order") => ({
+  document: `document:d.${id}`,
+  describes: [{ process, step: "check" }],
+});
+
+test("link_document calls in a row are one change on one read of the draft, each with its answer (#695)", async () => {
+  const { tools, together, applyOperation, applyOperations, snapshot } = await linking();
+  const accepted = {
+    ok: true,
+    data: { accepted: true, op: "setDocumentField", freeText: false },
+  };
+  expect(await together([place("a"), place("b"), place("c")])).toEqual([
+    accepted,
+    accepted,
+    accepted,
+  ]);
+  expect(applyOperations).toHaveBeenCalledExactlyOnceWith(
+    ["a", "b", "c"].map((id) => ({
+      op: "setDocumentField",
+      document: `document:d.${id}`,
+      describes: [{ target: "process:order", step: "check" }],
+    })),
+  );
+  expect(applyOperation).not.toHaveBeenCalled();
+  expect(snapshot).toHaveBeenCalledOnce();
+  // No other tool is planned with its neighbours.
+  expect(tools.filter(({ runTogether }) => runTogether).map(({ name }) => name)).toEqual([
+    "link_document",
+  ]);
+});
+
+test("one by one when a call needs an answer of its own: a refusal, or two places for one document", async () => {
+  const refused = await linking();
+  const results = await refused.together([place("a"), place("b", "process:unknown"), place("c")]);
+  expect(results.map(({ ok }) => ok)).toEqual([true, false, true]);
+  expect(refused.applyOperations).not.toHaveBeenCalled();
+  expect(refused.applyOperation).toHaveBeenCalledTimes(2);
+
+  const twice = await linking();
+  await twice.together([place("a"), { ...place("a"), describes: [] }]);
+  expect(twice.applyOperations).not.toHaveBeenCalled();
+  expect(twice.applyOperation).toHaveBeenCalledTimes(2);
+
+  const step = await linking({
+    ok: false,
+    failure: { reason: "not_found", params: { element: "process:order", step: "check" } },
+  });
+  expect(await step.together([place("a"), place("b")])).toHaveLength(2);
+  expect(step.applyOperation).toHaveBeenCalledTimes(2);
+});
+
+test("what refuses the whole change is not asked again for each call", async () => {
+  const busy = await linking({ ok: false, code: "service_unavailable" });
+  for (const result of await busy.together([place("a"), place("b")]))
+    expect(error(result).code).toBe("service_unavailable");
+  expect(busy.applyOperation).not.toHaveBeenCalled();
+  const revoked = await linking();
+  revoked.authorize.mockResolvedValue(false);
+  for (const result of await revoked.together([place("a"), place("b")]))
+    expect(error(result).code).toBe("forbidden");
+  expect(revoked.applyOperations).not.toHaveBeenCalled();
+});
+
+test("draft_process takes the process's key for its id, without a word of it in the schema (#695)", async () => {
+  const { tool, setProcess } = await setup();
+  const description = {
+    id: "returns",
+    name: "Returns",
+    department: "org:d",
+    pool: { id: "Pool" },
+    lanes: [{ id: "Lane", name: "Staff", performer: "role:d.staff" }],
+    nodes: [
+      { id: "Start", kind: "noneStart", lane: "Lane" },
+      { id: "Check", kind: "task", name: "Check", lane: "Lane" },
+      { id: "End", kind: "noneEnd", lane: "Lane" },
+    ],
+    flows: [
+      { id: "f1", source: "Start", target: "Check" },
+      { id: "f2", source: "Check", target: "End" },
+    ],
+    openPoints: [],
+  };
+  const run = (id: string) => tool("draft_process").run({ description: { ...description, id } });
+  data(await run("process:returns"));
+  expect(setProcess).toHaveBeenLastCalledWith(expect.objectContaining({ id: "returns" }));
+  for (const id of ["process:", "process:process:returns", "element:returns", "process:two words"])
+    expect(error(await run(id)).code, id).toBe("invalid_input");
+  for (const input of [null, "process:returns", { description: null }, {}])
+    expect(error(await tool("draft_process").run(input)).code).toBe("invalid_input");
 });
