@@ -606,7 +606,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
         layDown(own, undefined, fills === 1 ? coat : { ...coat, colour: undefined }, {
           paint: fills === 1 ? now.strokePaint : undefined,
         });
-      if (off === 0) covers.add(own, undefined, now.clips, coat, at, fills);
+      if (off > 0) continue;
+      covers.add(own, undefined, now.clips, coat, at, fills);
+      if (wide < BROAD) covers.addLine(own, at, fills);
     }
   };
 
@@ -1187,7 +1189,8 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   for (const word of wordsOf(letters)) {
     const found = standingOut(word);
     // Its shadow makes a white heading visible on a bright sky.
-    const standing = found === "yes" || !hasShadow(word) ? found : "yes";
+    const isOnLines = found === "no" && word.some((one) => covers.isOnLines(one.box, one.at));
+    const standing = found !== "yes" && hasShadow(word) ? "yes" : isOnLines ? "perhaps" : found;
     if (standing === "no") {
       unseen.push(...word);
       continue;
@@ -1199,8 +1202,11 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       unseen.push(...below);
       if (standing === "perhaps") doubtful.push(...seen);
     } else if (word.every(isScanners))
-      for (const part of partedAt(word, SPACE))
-        (isBlank(part, sights) ? unseen : recognised).push(...part);
+      for (const part of partedAt(word, SPACE)) {
+        const own = shownIn(part, sights);
+        (own === "no" ? unseen : recognised).push(...part);
+        if (own === "perhaps") doubtful.push(...part);
+      }
     else unseen.push(...word);
   }
   return {
@@ -1345,8 +1351,8 @@ const brightness = (colour: number): number =>
  * picture itself and left the text. It shows one colour there, below most of the word (a bar may end a little before it) or for longer than any letter is wide,
  * or it shows no strokes of letters.
  */
-function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
-  if (!word.some(({ text }) => /[\p{L}\p{N}]/u.test(text))) return false;
+function shownIn(word: readonly Letter[], sights: readonly Sight[]): "yes" | "no" | "perhaps" {
+  if (!word.some(({ text }) => /[\p{L}\p{N}]/u.test(text))) return "yes";
   const box: Box = [
     Math.min(...word.map((one) => one.box[0])),
     Math.min(...word.map((one) => one.box[1])),
@@ -1379,13 +1385,22 @@ function isBlank(word: readonly Letter[], sights: readonly Sight[]): boolean {
       seen[step * ACROSS + at] = colour;
     }
   }
-  if (showsOneColour(seen, long / size)) return true;
-  const letters = word.reduce((sum, { text }) => sum + text.length, 0);
-  return letters > 2 && isSharp && !showsStrokes(seen, (0.9 * long) / steps, size);
+  const step = (0.9 * long) / steps;
+  if (showsOneColour(seen, long / size, 1)) return "no";
+  // JPEG blurs the colours of a bar, and leaves its brightness. Print on a paper as bright as itself looks nearly the same.
+  if (showsOneColour(seen, long / size, HUE))
+    return showsStrokes(seen, step, size, CONTRAST) ? "perhaps" : "no";
+  const text = word.map((one) => one.text).join("");
+  if (text.length < 3 || !isSharp || showsStrokes(seen, step, size)) return "yes";
+  // Few strokes are what "F-7" and "iii" have, too. Only a word of other letters is sure to have more.
+  return /^[("\u201e\u201a\u00bb]*\p{L}{4,}[.,;:!?)"\u201c\u2018\u00ab]*$/u.test(text) &&
+    text.replace(/[^\p{L}]|[IJLTfijlrt]/gu, "").length > 2
+    ? "no"
+    : "perhaps";
 }
 
-/** Whether most of a word lies on one colour, or more of it than a letter is wide. `long`: its length, in sizes of its letters. */
-function showsOneColour(seen: Int32Array, long: number): boolean {
+/** Whether most of a word lies on one colour, or more of it than a letter is wide. `long`: its length, in sizes of its letters; `hue`: so many times {@link CONTRAST} its red, green and blue may differ. */
+function showsOneColour(seen: Int32Array, long: number, hue: number): boolean {
   const steps = seen.length / ACROSS;
   // The least and the most of red, green, blue and brightness, in this place and in all since it was one colour.
   const [here, all] = [new Float64Array(8), new Float64Array(8)];
@@ -1394,7 +1409,7 @@ function showsOneColour(seen: Int32Array, long: number): boolean {
   const isPlain = (of: Float64Array): boolean => {
     for (let part = 0; part < 4; part++) {
       const between = (of[part + 4] as number) - (of[part] as number);
-      if (between >= (part === 3 ? 1 : HUE) * CONTRAST) return false;
+      if (between >= (part === 3 ? 1 : hue) * CONTRAST) return false;
     }
     return true;
   };
@@ -1440,10 +1455,15 @@ const VIEWS: readonly ((colour: number) => number)[] = [
 ];
 
 /** Whether there are places darker, or brighter, than those a little before and a little behind them, as the strokes of letters are. `step`: from one place to the next. */
-const showsStrokes = (seen: Int32Array, step: number, size: number): boolean =>
+const showsStrokes = (
+  seen: Int32Array,
+  step: number,
+  size: number,
+  least = HUE * CONTRAST,
+): boolean =>
   VIEWS.some((view, at) =>
     // A single colour is noisy where JPEG has blurred it: only strong strokes count there.
-    hasPeaks(Float64Array.from(seen, view), step, size, at === 0 ? CONTRAST : HUE * CONTRAST),
+    hasPeaks(Float64Array.from(seen, view), step, size, at === 0 ? CONTRAST : least),
   );
 
 function hasPeaks(values: Float64Array, step: number, size: number, least: number): boolean {

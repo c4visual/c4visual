@@ -53,6 +53,11 @@ test("text in the colour of the picture below it is left out, a caption on a pho
   expect(
     await over(() => grey(255), WHITE, `${DRAW} 0 0 0.5 RG 20 w 15 104 m 180 104 l S`),
   ).toEqual(SEEN);
+  // On a block of thin lines nobody can say it.
+  const hatch = Array.from({ length: 160 }, (_, at) => `${15 + at} 95 m ${15 + at} 115 l S`);
+  expect(await over(() => grey(255), WHITE, `${DRAW} 0 0 0.5 RG 1.2 w ${hatch.join(" ")}`)).toEqual(
+    ["Geheimer Satz", { "doubtful-text": 1 }],
+  );
   // A veil over a white picture: white on nearly white, and on dark.
   const veil = (colour: string) => `${DRAW} /Half gs ${colour} rg 10 80 180 60 re f /Full gs`;
   const states = {
@@ -202,8 +207,8 @@ test("a name that somebody has blurred, pixelated or painted over in colour does
   // Pixelated: squares of four points.
   const square = (x: number, y: number) => noise(Math.floor(x * 50), Math.floor(y * 50));
   expect(await scan((x, y) => grey(80 + 120 * square(x, y)))).toBe(false);
-  // Yellow and dark blue, as JPEG leaves them: equally bright, and not of one colour.
-  const blurry = (x: number, y: number) => 50 * noise(x, y);
+  // Yellow and dark blue, as JPEG leaves them: equally bright, and in blocks not of one colour.
+  const blurry = (x: number, y: number) => 50 * noise(Math.floor(x * 40), Math.floor(y * 40));
   expect(await scan((x, y) => [230, 200, blurry(x, y)])).toBe(false);
   expect(await scan((x, y) => [20, 30, 90 + blurry(x, y)])).toBe(false);
 });

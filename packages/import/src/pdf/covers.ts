@@ -43,6 +43,8 @@ export const CONTRAST = 32;
 /** More pieces of lines, or things over a picture, than this are a map; then each path counts with its whole box. */
 const THIN_MAX = 60_000;
 const BARS_MAX = 60_000;
+/** Lines that are remembered as the ground of a text. */
+const LINES_MAX = 20_000;
 /** Of a pattern or a gradient. */
 const GREY = 0x808080;
 /** Weak coats that are looked at one by one; any more of them hide. */
@@ -87,6 +89,9 @@ export class Covers {
   #last = -1;
   /** By rows of the page: a line through a letter is looked up where the letter stands. */
   readonly #thin = new Map<number, Thin[]>();
+  /** The same for lines below a text. */
+  readonly #lines = new Map<number, Thin[]>();
+  #lineCount = 0;
   #scanCount = 0;
   #thinCount = 0;
   #shapes = 0;
@@ -212,11 +217,15 @@ export class Covers {
   }
 
   #addThin(thin: Thin): void {
-    const { box } = thin;
     this.#thinCount++;
+    this.#enter(this.#thin, thin);
+  }
+
+  #enter(into: Map<number, Thin[]>, thin: Thin): void {
+    const { box } = thin;
     for (let row = Math.floor(box[1] / ROW); row <= Math.floor(box[3] / ROW); row++) {
-      const own = this.#thin.get(row);
-      if (own === undefined) this.#thin.set(row, [thin]);
+      const own = into.get(row);
+      if (own === undefined) into.set(row, [thin]);
       else own.push(thin);
     }
   }
@@ -288,6 +297,27 @@ export class Covers {
     return isWhole && this.#thinOver(box, from) <= READABLE && !this.#isDimmed(box, from)
       ? from
       : undefined;
+  }
+
+  /** Whether lines drawn before the operation `before` fill much of a box: a hatching is a ground, and no map of colours shows it. */
+  isOnLines(box: Box, before: number): boolean {
+    const area = Math.max(areaOf(box), 1e-6);
+    const seen = new Set<Thin>();
+    let sum = 0;
+    for (let row = Math.floor(box[1] / ROW); row <= Math.floor(box[3] / ROW); row++)
+      for (const line of this.#lines.get(row) ?? []) {
+        if (line.at >= before || seen.has(line)) continue;
+        seen.add(line);
+        sum += shared(line.box, box) * line.fills;
+        if (sum > READABLE * area) return true;
+      }
+    return false;
+  }
+
+  /** A line that something may stand on. */
+  addLine(box: Box, at: number, fills: number): void {
+    if (this.#lineCount++ > LINES_MAX) return;
+    this.#enter(this.#lines, { box, at, fills });
   }
 
   #look([x0, y0, x1, y1]: Box, see: (place: number) => void): void {
