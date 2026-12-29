@@ -68,6 +68,21 @@ test("three steps, one is done, the next takes its place, and one is put aside",
     text("table.complete"),
   );
 
+  // Ticks and badges stand in the middle of their cell, also in a row of several lines.
+  const offCentre = await section.locator("[data-check]").evaluateAll((cells) =>
+    Math.max(
+      ...cells.map((cell) => {
+        const [box, mark] = [cell, cell.querySelector("svg, [data-tone]") as Element].map((one) =>
+          one.getBoundingClientRect(),
+        ) as [DOMRect, DOMRect];
+        const across = box.left + box.right - mark.left - mark.right;
+        const down = box.top + box.bottom - mark.top - mark.bottom;
+        return Math.max(Math.abs(across), Math.abs(down)) / 2;
+      }),
+    ),
+  );
+  expect(offCentre).toBeLessThan(2);
+
   // On a phone and a tablet everything stays within the page; only the table scrolls in itself.
   for (const width of [390, 768]) {
     await page.setViewportSize({ width, height: 844 });

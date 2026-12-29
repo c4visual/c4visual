@@ -5344,7 +5344,7 @@
           "writeInstruction": "Write an instruction"
         },
         "allAside": "You have put aside all steps that are open just now.",
-        "allMet": "Every process of this value stream meets all points. For the time after there are test cases before a system changes, and your own AI client, which can read the texts and answer questions about them.",
+        "allMet": "Nothing is left open in any process of this value stream. For the time after there are test cases before a system changes, and your own AI client, which can read the texts and answer questions about them.",
         "aside_one": "{{count}} step put aside, only for you in this browser.",
         "aside_other": "{{count}} steps put aside, only for you in this browser.",
         "bringIn": "Bring in files",
@@ -5375,12 +5375,17 @@
         "nowShown": "The steps you had put aside are back.",
         "putAside": "Put aside",
         "putAsideNamed": "Put aside: {{name}}",
+        "reason": {
+          "elsewhere": "Instruction lies in another system",
+          "noInstruction": "No instruction yet",
+          "notChecked": "Instructions are not checked here",
+          "ownStatusWords": "Own status words"
+        },
         "retry": "Load again",
         "showAgain": "Show again",
         "someUnknown": "For some processes nobody can say how their instructions stand. These points count as neither met nor open.",
         "state": {
           "met": "met",
-          "notApplicable": "does not apply",
           "open": "open",
           "unknown": "not known"
         },
@@ -5397,7 +5402,7 @@
           "writeInstruction": "{{who}} writes an instruction for “{{process}}” or brings in an existing one. Then somebody who does not usually do the work can step in."
         },
         "table": {
-          "complete": "People can rely on this",
+          "complete": "Nothing left open",
           "empty": "No process yet",
           "process": "Process",
           "stage": "Stage",

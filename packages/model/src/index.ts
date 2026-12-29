@@ -224,6 +224,7 @@ export {
   type NextStepCheck,
   type NextStepCheckState,
   type NextStepGoal,
+  type NextStepReason,
   type NextStepRule,
   type NextSteps,
   type NextStepsInput,

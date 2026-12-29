@@ -9,16 +9,19 @@ import {
   type LandscapeKey,
   NEXT_STEP_CHECKS,
   type NextStep,
+  type NextStepCheck,
   type NextStepCheckState,
   type NextStepGoal,
+  type NextStepReason,
   type NextSteps,
   type Process,
+  type ProcessStanding,
   type ValueStreamKey,
   valueStreamNextSteps,
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, CircleIcon, HelpCircleIcon, MinusIcon } from "lucide-react";
+import { CheckIcon, HelpCircleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
@@ -34,6 +37,7 @@ import { useProposalAuthor } from "../process-edit/proposal-author";
 import { openReportsQuery } from "../reader-reports/reports-data";
 import type { Compiled } from "../views/compiled";
 import { dslPath, nameOf } from "../views/text";
+import { Chip } from "../views/ui/panel";
 import { journeyEditAccess } from "./journey-access";
 import {
   isOneSentence,
@@ -573,12 +577,44 @@ function StepLink(props: {
   );
 }
 
-const STATE_ICONS = {
-  met: <CheckIcon aria-hidden="true" className="size-4 text-ok-text" />,
-  open: <CircleIcon aria-hidden="true" className="size-3.5 text-text-3" />,
-  notApplicable: <MinusIcon aria-hidden="true" className="size-4 text-text-muted" />,
-  unknown: <HelpCircleIcon aria-hidden="true" className="size-4 text-text-muted" />,
-} as const satisfies Record<NextStepCheckState, ReactNode>;
+/** A check that is judged by itself: met is the tick alone, open a word that stands out. One that does not apply never comes here, its reason stands instead. */
+function CheckState({ state }: { readonly state: NextStepCheckState }) {
+  const { t } = useTranslation();
+  const word = t(
+    `explore.processMap.nextSteps.state.${state === "notApplicable" ? "unknown" : state}`,
+  );
+  if (state === "open")
+    return (
+      <Chip tone="warning" className="border border-warning-card-border font-semibold">
+        {word}
+      </Chip>
+    );
+  if (state === "met")
+    return (
+      <>
+        <CheckIcon aria-hidden="true" className="mx-auto size-4 text-ok-text" />
+        <span className="sr-only">{word}</span>
+      </>
+    );
+  return (
+    <span className="inline-flex items-center gap-1">
+      <HelpCircleIcon aria-hidden="true" className="size-4 text-text-muted" />
+      {word}
+    </span>
+  );
+}
+
+/** The checks of a process side by side; those with the same reason are one cell. */
+function cellsOf({ checks, reasons }: ProcessStanding) {
+  const cells: { readonly checks: NextStepCheck[]; readonly reason?: NextStepReason }[] = [];
+  for (const check of NEXT_STEP_CHECKS) {
+    const reason = reasons[check];
+    const last = cells.at(-1);
+    if (reason !== undefined && last?.reason === reason) last.checks.push(check);
+    else cells.push({ checks: [check], ...(reason === undefined ? {} : { reason }) });
+  }
+  return cells.map((cell) => ({ ...cell, state: checks[cell.checks[0] as NextStepCheck] }));
+}
 
 /** One row per process in the order of the flow, and one for a stage without any. */
 function StandingTable(props: {
@@ -588,12 +624,17 @@ function StandingTable(props: {
 }) {
   const { t } = useTranslation();
   const content = useContentLocale();
+  const id = useId();
   const { model, next } = props;
   const stages = [...new Set([...next.processes.map(({ stage }) => stage), ...next.emptyStages])];
   // Stages stand in their written order, also those nobody works on.
   stages.sort((a, b) => (model.elements[a]?.order ?? 0) - (model.elements[b]?.order ?? 0));
   if (stages.length === 0) return null;
-  const cell = "border-border border-t px-2 py-1.5 text-left align-top font-normal";
+  // The columns have fixed widths: a long word breaks instead of running into the next one.
+  const cell =
+    "border-border border-t px-2 py-1.5 text-left align-middle font-normal [overflow-wrap:anywhere]";
+  // A tick or a badge stands under its heading and in the middle of a row, however many lines the name has.
+  const judged = cn(cell, "text-center");
   return (
     <details className="text-[13px]">
       <summary className="cursor-pointer text-text-2">
@@ -602,17 +643,34 @@ function StandingTable(props: {
       <div className="relative mt-2 overflow-x-auto overflow-y-hidden">
         <table
           aria-label={t("explore.processMap.nextSteps.table.title")}
-          className="w-full min-w-[820px] border-collapse"
+          className="w-full min-w-[960px] table-fixed border-collapse"
         >
+          <colgroup>
+            <col className="w-[9%]" />
+            <col className="w-[22%]" />
+            {NEXT_STEP_CHECKS.map((check) => (
+              <col key={check} className="w-[11.5%]" />
+            ))}
+          </colgroup>
           <thead>
             <tr className="text-text-3">
               {(["stage", "process"] as const).map((column) => (
-                <th key={column} scope="col" className="px-2 py-1.5 text-left font-semibold">
+                <th
+                  key={column}
+                  id={`${id}${column}`}
+                  scope="col"
+                  className="px-2 py-1.5 text-left align-bottom font-semibold"
+                >
                   {t(`explore.processMap.nextSteps.table.${column}`)}
                 </th>
               ))}
               {NEXT_STEP_CHECKS.map((check) => (
-                <th key={check} scope="col" className="px-2 py-1.5 text-left font-semibold">
+                <th
+                  key={check}
+                  id={`${id}${check}`}
+                  scope="col"
+                  className="px-2 py-1.5 text-center align-bottom font-semibold"
+                >
                   {t(`explore.processMap.nextSteps.check.${check}`)}
                 </th>
               ))}
@@ -626,39 +684,58 @@ function StandingTable(props: {
                 return [
                   <tr key={stage} data-standing={stage}>
                     <td className={cell}>{name}</td>
-                    <td className={`${cell} text-text-3`} colSpan={1 + NEXT_STEP_CHECKS.length}>
+                    <td
+                      className={`${cell} text-text-3`}
+                      colSpan={1 + NEXT_STEP_CHECKS.length}
+                      headers={`${id}process`}
+                    >
                       {t("explore.processMap.nextSteps.table.empty")}
                     </td>
                   </tr>,
                 ];
-              return rows.map(({ process, checks, complete }) => (
-                <tr key={`${stage} ${process}`} data-standing={process}>
-                  <td className={cell}>{name}</td>
-                  <th scope="row" className={cell}>
-                    <Link
-                      to="/r/$ref/process/$id"
-                      params={{ ref: props.currentRef, id: dslPath(process) }}
-                      lang={content}
-                      className="font-semibold"
-                    >
-                      {nameOf(model, process)}
-                    </Link>
-                    {complete && (
-                      <span className="block text-ok-text">
-                        {t("explore.processMap.nextSteps.table.complete")}
-                      </span>
+              return rows.map((row) => {
+                const { process, complete } = row;
+                // A process can stand on two stages.
+                const header = `${id}${stage}${process}`;
+                return (
+                  <tr key={`${stage} ${process}`} data-standing={process}>
+                    <td className={cell}>{name}</td>
+                    <th scope="row" id={header} className={cell}>
+                      <Link
+                        to="/r/$ref/process/$id"
+                        params={{ ref: props.currentRef, id: dslPath(process) }}
+                        lang={content}
+                        className="font-semibold"
+                      >
+                        {nameOf(model, process)}
+                      </Link>
+                      {complete && (
+                        <span className="block text-ok-text">
+                          {t("explore.processMap.nextSteps.table.complete")}
+                        </span>
+                      )}
+                    </th>
+                    {cellsOf(row).map(({ checks, reason, state }) =>
+                      reason === undefined ? (
+                        <td key={checks[0]} className={judged} data-check={state}>
+                          <CheckState state={state} />
+                        </td>
+                      ) : (
+                        <td
+                          key={checks[0]}
+                          className={`${judged} text-text-3`}
+                          data-reason={reason}
+                          colSpan={checks.length}
+                          // A joined cell names the headers of all its columns, which `scope` alone does not give it.
+                          headers={[header, ...checks.map((check) => `${id}${check}`)].join(" ")}
+                        >
+                          {t(`explore.processMap.nextSteps.reason.${reason}`)}
+                        </td>
+                      ),
                     )}
-                  </th>
-                  {NEXT_STEP_CHECKS.map((check) => (
-                    <td key={check} className={cell} data-check={checks[check]}>
-                      <span className="inline-flex items-center gap-1">
-                        {STATE_ICONS[checks[check]]}
-                        {t(`explore.processMap.nextSteps.state.${checks[check]}`)}
-                      </span>
-                    </td>
-                  ))}
-                </tr>
-              ));
+                  </tr>
+                );
+              });
             })}
           </tbody>
         </table>

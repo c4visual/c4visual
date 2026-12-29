@@ -111,7 +111,7 @@ department that owns this step links it to that process, also when it is not the
 A click on the maturity badge opens the panel below the map. At its top, **What helps next?** names at most three steps that bring one process
 after the other to the point where people can rely on it. Each says what to do, which department or whether IT does it, and what it is good for.
 
-![What helps next: three steps for the Maschinenauftrag, each with a button and Put aside](../img/process-map-next-steps-en.png "Three steps, each for another process. The button leads to where it is done.")
+![What helps next: three steps for the Maschinenauftrag, each with Put aside, and below them the table of where the processes stand](../img/process-map-next-steps-en.png "Three steps, each for another process. A button leads to where it is done. The table below them shows where every process stands.")
 
 A process is there when it meets six points. **Where the processes stand** shows them for every process, in the order of the flow:
 
@@ -122,10 +122,17 @@ A process is there when it meets six points. **Where the processes stand** shows
 | **Approved** | Its review status is **Approved** |
 | **Has an instruction** | An instruction describes it, one of its steps, or a process that one of its steps calls |
 | **Instruction approved** | The department that owns the instruction has approved its text |
-| **Still right** | No step has changed since, and no reader's report is open. A report counts for every process, also where the rest does not apply |
+| **Still right** | No step has changed since, and no reader's report is open. A report counts for every process, also where the rest is not judged |
 
-A point **does not apply** where nobody can judge it here: an instruction that lies in another system, a department that is never told about missing instructions,
-a process without an instruction for **Still right**, or a company with its own words for the review status. It is **not known** when the state could not be loaded or a text cannot be read. Neither counts as open.
+A green tick says that a point is met, and **open** stands out. Where points cannot be judged by themselves, the reason stands in their place, once for all of them:
+
+- **Instruction lies in another system**: whether it is approved and still right shows there, not in C4visual.
+- **No instruction yet**: so there is none to approve or to check again. Its approval counts as open.
+- **Instructions are not checked here**: the department is never told about missing instructions. An instruction it has all the same is not judged either.
+- **Own status words**: the company has its own words for the review status, and nobody can say which of them stands for **Approved**.
+
+A point is **not known** when the state could not be loaded or a text cannot be read. It does not count as open, and neither do the points with a reason, except the approval that is still to come.
+**Nothing left open** below the name of a process says that every point is met or has such a reason.
 
 **Why the steps come in this order**
 
