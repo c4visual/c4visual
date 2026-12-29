@@ -273,7 +273,7 @@ describe("who may push, and git's own limits", () => {
         await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` });
         const lines = await expectRefused(p, ["main"], "token-scope", "refs/heads/main");
         expect(lines[1]).toBe(
-          "refs/heads/main: Your API token lacks the commit scope. (rule token-scope)",
+          "refs/heads/main: Your API token lacks the permission “Commit”. (rule token-scope)",
         );
       } finally {
         await p.cleanup();
