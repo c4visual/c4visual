@@ -386,3 +386,52 @@ test("without the container nothing new comes in, and what is there stays to be 
   expect(within(region).queryByRole("button", { name: "Neue Dateien einbringen" })).toBeNull();
   expect(region.textContent).toContain("Neuer Inhalt kommt über den Wissens-Container");
 });
+
+test("when only files that stay are left, the new state can be used and names them", async () => {
+  const { region, user } = await open([file("b.pdf", { status: "kept" })], {
+    fallingAway: ["a.pdf"],
+    counts: { added: 0, changed: 0, same: 241, gone: 2 },
+  });
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
+  expect(dialog.textContent).toContain("Sie bestätigen für 1 Datei");
+  expect(dialog.textContent).toContain("a.pdf");
+});
+
+test("a correction for which there is no room says so, and what helps", async () => {
+  const { user, row } = await open([file("a.pdf", { status: "kept" })], {
+    answer: ({ method }) =>
+      method === "PUT" ? json(409, { code: "knowledge_texts_full", message: "" }) : undefined,
+  });
+  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText("Version"), "3");
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  expect((await dialog.findByRole("alert")).textContent).toContain(
+    "Es hilft, eine Quelle zu löschen, die niemand braucht.",
+  );
+});
+
+test("an upload that got stuck says so and goes on with a click", async () => {
+  let fails = false;
+  const { user, list, asked, region } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url }, files) => {
+      if (method === "GET" && url.endsWith("/files") && fails)
+        return json(403, { code: "forbidden", message: "" });
+      if (method === "POST" && url.endsWith("/place")) return json(201, { place: PLACE });
+      if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+      Object.assign(files[0] as object, { status: "read", pages: 2 });
+      return json(200, { job: STATE, lost: false });
+    },
+  });
+  fails = true;
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  const note = await within(region).findByRole("alert");
+  expect(note.textContent).toContain("Deshalb wird gerade nichts übertragen.");
+  expect(asked).toEqual([]);
+  fails = false;
+  await user.click(within(note).getByRole("button", { name: "Weiter übertragen" }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[0]?.url).toBe(`${list}/files/${file("a.pdf").id}/place`);
+  await waitFor(() => expect(within(region).queryByRole("alert")).toBeNull());
+});

@@ -3177,7 +3177,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeFileParams, body: ChangeKnowledgeFileRequest },
     response: KnowledgeFilesResponse,
-    errors: ["not_found", "conflict"],
+    errors: ["not_found", "conflict", "knowledge_texts_full"],
   },
   /**
    * The bytes of one file (`application/octet-stream`), whatever it is for: it passes through the server into the knowledge container and is

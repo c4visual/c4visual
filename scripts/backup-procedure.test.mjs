@@ -85,37 +85,38 @@ test("the English and German backup and restore commands are identical", () => {
   expect(commands("../docs/de/operate/backup.md")).toEqual([backup, restore]);
 });
 
-test("failed same-day backups leave earlier verified pairs intact and restart the source app", () => {
-  const { dir, run, pairs } = fixture();
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+// One backup for all: each shell takes most of a second on Windows, and more on a busy runner.
+let made;
+beforeAll(() => {
+  made = mkdtempSync(join(tmpdir(), "c4visual-backup-pair-"));
+  const { dir, run } = fixture();
   expect(run(backup).status).toBe(0);
-  const [good] = pairs();
-  const manifest = join(dir, "backups", good, "SHA256SUMS");
-  const before = readFileSync(manifest, "utf8");
-  for (const fail of ["bundle", "dump"]) {
+  cpSync(join(dir, "backups"), made, { recursive: true });
+  rmSync(dir, { recursive: true, force: true });
+});
+afterAll(() => rmSync(made, { recursive: true, force: true }));
+
+test.each(["bundle", "dump"])(
+  "a same-day backup that fails at the %s leaves an earlier verified pair intact and restarts the source app",
+  (fail) => {
+    const { dir, run, pairs } = fixture();
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    cpSync(made, join(dir, "backups"), { recursive: true });
+    const [good] = pairs();
+    const manifest = join(dir, "backups", good, "SHA256SUMS");
+    const before = readFileSync(manifest, "utf8");
     const result = run(backup, fail);
     expect(result.status).not.toBe(0);
     expect(result.calls.trim().split("\n").at(-1)).toBe("compose up -d --wait c4visual");
-  }
-  expect(pairs()).toHaveLength(3);
-  expect(pairs().filter((pair) => existsSync(join(dir, "backups", pair, "SHA256SUMS")))).toEqual([
-    good,
-  ]);
-  expect(readFileSync(manifest, "utf8")).toBe(before);
-});
+    expect(pairs()).toHaveLength(2);
+    expect(pairs().filter((pair) => existsSync(join(dir, "backups", pair, "SHA256SUMS")))).toEqual([
+      good,
+    ]);
+    expect(readFileSync(manifest, "utf8")).toBe(before);
+  },
+);
 
 describe("a restore", () => {
-  // One backup for both: each shell takes most of a second on Windows.
-  let made;
-  beforeAll(() => {
-    made = mkdtempSync(join(tmpdir(), "c4visual-backup-pair-"));
-    const { dir, run } = fixture();
-    expect(run(backup).status).toBe(0);
-    cpSync(join(dir, "backups"), made, { recursive: true });
-    rmSync(dir, { recursive: true, force: true });
-  });
-  afterAll(() => rmSync(made, { recursive: true, force: true }));
-
   function restored() {
     const { dir, run, pairs } = fixture();
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
