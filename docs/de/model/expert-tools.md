@@ -1250,7 +1250,7 @@ Beschreibung. Nur `get_proposal` nennt Personen, wie bei jedem Vorschlag: wer ei
 
 Neben den eigenen Dokumenten des Unternehmens steht, was andere geschrieben haben: Handbücher eines Herstellers, ein Wiki und das Datenlexikon, die hochgeladene Liste aller Tabellen und Spalten
 eines Systems ([Wissen über Ihre Systeme](knowledge-sources.md)). Ein MCP-Client darf eine Quelle nur lesen, wenn ein Experte „Dürfen Auszüge an eine KI gehen?“ mit Ja beantwortet
-hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen und dass sie für ihn nicht freigegeben ist, sonst nichts.
+hat; bis jemand etwas anderes antwortet, gilt Nein, und ein Wechsel auf Nein gilt ab dem nächsten Aufruf. Von einer Quelle mit Nein erfährt der Client den Namen, das System und dass sie für ihn nicht freigegeben ist, sonst nichts.
 
 - Mit `search_knowledge` beginnt eine Frage, etwa *Wie storniere ich einen Wareneingang?*, oder eine Fehlermeldung. Zuerst kommen Ihre eigenen Dokumente der gelesenen Version, dann Tabellen, dann Seiten von außen.
   Der Client schickt mehrere kurze Suchen, auf Deutsch und in der Sprache der Quelle, am besten mit dem System. Mit der [Suche nach Sinn](../operate/knowledge-container.md#suche-nach-sinn) findet eine deutsche Frage auch eine englische Seite; Ihre eigenen Dokumente werden nur auf `main` nach Sinn durchsucht. Was nur entfernt verwandt ist, trägt das Kennzeichen `weak`. Zu jedem Treffer gehört seine Adresse in C4visual, die an der Textstelle öffnet.

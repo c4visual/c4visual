@@ -476,8 +476,8 @@ Entscheiden Sie ihn mit Ihrem Datenschutzbeauftragten und, wo vorhanden, dem Bet
 C4visual meldet nichts an das Projekt oder an sonst jemanden: keine Nutzungsstatistik, keine
 Absturzberichte, keine Updateprüfung, keine Lizenzprüfung. So wird das sichergestellt:
 
-- **Der Server** hat neben seiner Datenbankverbindung genau die ersten vier der oben genannten ausgehenden
-  Clients. Der KI-Client ist an eine Adresse und zwei Anfragepfade gebunden, sendet nur die Header,
+- **Der Server** hat neben seiner Datenbankverbindung genau vier der oben genannten ausgehenden
+  Clients: Identitätsanbieter, Push-Mirror, Mailserver und KI-Anbieter. Der KI-Client ist an eine Adresse und zwei Anfragepfade gebunden, sendet nur die Header,
   die die Anfrage braucht, und hat das Tracing des SDK abgeschaltet.
 - **Der Wissens-Container** hat sein Suchmodell im Image und lädt dafür nichts herunter. Die Bibliothek, die das Modell ausführt (ONNX Runtime),
   würde ihrem Hersteller Microsoft Nutzungsdaten senden; der Container startet sie so, dass das abgeschaltet ist (`ORT_DISABLE_TELEMETRY=1`), und ein

@@ -1137,7 +1137,7 @@ proposed a change of a document and who merged it.
 
 Beside the company's own documents stands what others wrote: a vendor's manuals, a wiki, and the data dictionary, the uploaded list of all tables and columns of a system
 ([Knowledge about your systems](knowledge-sources.md)). An MCP client may read a source only when an Expert answered „yes“ to „May excerpts go to an AI?“; the
-answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name and that it is not open to it, nothing else.
+answer is no until somebody gives another one, and a change to no counts from the next call. Of a source with a no the client learns the name, the system and that it is not open to it, nothing else.
 
 - `search_knowledge` is where a question starts, such as *How do I reverse a goods receipt?* or an error message. Your own documents of the version that is read come first, then tables, then pages from outside.
   The client sends several short searches, in German and in the language of the source, best with the system. With the [search by meaning](../operate/knowledge-container.md#search-by-meaning) a German question also finds an English page; your own documents are searched by meaning on `main` only. What is only loosely related is marked as `weak`. Every hit comes with its address in C4visual, which opens at the passage.

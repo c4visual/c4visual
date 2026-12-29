@@ -47,7 +47,7 @@ Sicherungen haben eine eigene Seite: [Sichern und wiederherstellen](backup.md).
 | Instanzen | Genau ein Container `c4visual` je Installation (vorbereitete Uploads und der Status des Spiegels liegen in seinem Arbeitsspeicher), mit dem Dienst `postgres` aus `compose.yaml`, oder auf [Kubernetes](#kubernetes) genau ein Pod des Deployments `c4visual` mit dem StatefulSet `c4visual-postgres`; die CI wendet diese Manifeste auf einen kind-Cluster (Kubernetes 1.37) an und prüft Health, eine Anmeldung, einen Upload, einen git clone über `/git` und einen Neustart, aber keinen Ingress-Controller und keine andere Distribution. Podman, Swarm und ein externes PostgreSQL gehören nicht zur Referenzinstallation und sind ungetestet |
 | Reverse Proxy | Jeder Proxy, der TLS terminiert und HTTP/1.1 an Port 3000 weiterleitet, dabei Anfrage- und Antwortinhalte auf `/git` streamt und Antworten vom Typ `text/event-stream` ungepuffert durchreicht: [Caddy, Traefik, nginx und IIS](#reverse-proxy) weiter unten |
 | Browser | Aktuelle Versionen von Edge, Chrome, Firefox und Safari. Die End-to-End-Tests laufen in Chromium |
-| Netz, Installation | Der Host lädt das veröffentlichte Image von `ghcr.io` (mit dem [Wissens-Container](knowledge-container.md) zwei) und das Image `postgres` von Docker Hub über HTTPS. Ein [Build aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) braucht zusätzlich Docker Hub (das Image `node`), `registry.npmjs.org` (pnpm und die npm-Pakete) und `deb.debian.org` (git und die CA-Zertifikate). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für einen Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA in einem Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
+| Netz, Installation | Der Host lädt das veröffentlichte Image von `ghcr.io` (mit dem [Wissens-Container](knowledge-container.md) zwei) und das Image `postgres` von Docker Hub über HTTPS. Ein [Build aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) braucht zusätzlich Docker Hub (das Image `node`), `registry.npmjs.org` (pnpm und die npm-Pakete) und `deb.debian.org` (git und die CA-Zertifikate), für das Image des Wissens-Containers auch `github.com` (sein Suchmodell). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für einen Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA in einem Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
 | Netz, Betrieb | Die Benutzer erreichen den Reverse Proxy über HTTPS. Der Server verbindet sich nach außen nur mit dem OIDC-Anbieter und, wenn eingerichtet, mit dem KI-Anbieter, dem Git-Host des Push-Spiegels und Ihrem SMTP-Server ([E-Mail-Benachrichtigungen](email-notifications.md)). Der Spiegel kann seinen Git-Host über einen ausgehenden HTTP-Proxy erreichen: `C4V_MIRROR_PROXY` ([Über einen ausgehenden Proxy](git-and-mirror.md#über-einen-ausgehenden-proxy)). Der optionale [Wissens-Container](knowledge-container.md#ein-wiki-im-internet-lesen) liest die Websites, die Sie in `C4V_KNOWLEDGE_HOSTS` nennen, über https; ohne einen Namen dort baut er keine Verbindung ins Internet auf |
 
 ### Dimensionierung
@@ -1021,6 +1021,11 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
   (100 MB auf `/git`), 300 Sekunden zwischen zwei Lesevorgängen, nur HSTS.
 - Die Knoten laden `ghcr.io/c4visual/c4visual` und `postgres` (Docker Hub) wie unter
   [Plattformen](#plattformen). Die [Dimensionierung](#dimensionierung) gilt für die beiden Pods.
+- **Platz für die Datenbank.** Ihr Volume hat 10 GiB. Das ist wenig, wenn Sie die
+  [Wissensquellen](customization.md#wissensquellen) bis an ihre Grenzen füllen, und ein volles Volume hält die Datenbank an. Ein größeres, etwa
+  20 GiB, tragen Sie **vor der ersten Installation** im Overlay ein: mit einem Patch wie dem für die Storage Class unten und dem Pfad
+  `/spec/volumeClaimTemplates/0/spec/resources/requests/storage`. In einem bestehenden StatefulSet lässt Kubernetes diese Zeile nicht ändern:
+  Vergrößern Sie dort den Claim `data-c4visual-postgres-0` selbst, wenn die Storage Class es erlaubt, und lassen Sie das Overlay, wie es ist.
 
 ### Auf Kubernetes installieren
 
@@ -1317,7 +1322,7 @@ probieren Sie die Aktualisierung nach Möglichkeit zuerst an einer wiederhergest
 1. Lesen Sie die Release Notes und **erstellen Sie eine Sicherung**
    ([Sichern und wiederherstellen](backup.md#eine-sicherung-erstellen)). Datenbankmigrationen
    gehen nur vorwärts; ein Zurückgehen heißt, zuerst das alte Release wieder zu nehmen (seinen Tag auschecken, das alte `C4V_IMAGE` eintragen und
-   das alte `C4V_KNOWLEDGE_IMAGE`, falls es in `.env` steht) und dann diese Sicherung wiederherzustellen. Eine ältere
+   das alte `C4V_KNOWLEDGE_IMAGE`, falls es in `.env` steht; aus dem Quellcode gebaut: das alte `C4V_VERSION` eintragen und neu bauen) und dann diese Sicherung wiederherzustellen. Eine ältere
    Version verweigert den Start auf einer Datenbank, die eine neuere Version migriert hat: Mit
    `restart: unless-stopped` startet ihr Container dann in einer Schleife neu, und
    `docker compose logs c4visual` zeigt `startup failed` mit

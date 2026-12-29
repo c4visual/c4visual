@@ -441,8 +441,8 @@ decide it with your data protection officer and, where there is one, the works c
 C4visual reports nothing to the project or to anyone else: no usage statistics, no crash
 reports, no update check, no licence check. How that is kept:
 
-- **The server** has, beside its database connection, exactly the first four outbound clients
-  above. The AI client is bound to one address and two request paths, sends only the headers
+- **The server** has, beside its database connection, exactly four of the outbound clients
+  above: identity provider, push mirror, mail server and AI provider. The AI client is bound to one address and two request paths, sends only the headers
   the request needs and has the SDK's tracing switched off.
 - **The knowledge container** has its search model in the image and downloads nothing for it. The library that runs the model (ONNX Runtime)
   would send usage data to its maker, Microsoft; the container starts it with that switched off (`ORT_DISABLE_TELEMETRY=1`), and a test in CI
