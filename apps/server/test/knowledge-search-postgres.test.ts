@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { KNOWLEDGE_QUERY_LENGTH_MAX } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { KnowledgeSearch } from "../src/search/knowledge-search.ts";
@@ -113,5 +113,44 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
     const begin = performance.now();
     expect(await index.progress(null)).toEqual({ passages: PASSAGES, vectors: 0, complete: true });
     expect(performance.now() - begin).toBeLessThan(1000);
+  });
+
+  // The last one: it adds pages.
+  test("a page whose transaction ends after a later number was seen is found by the next search", async () => {
+    const { db } = connection as DatabaseConnection;
+    const index = new PassageIndex({ db, models: () => ({}) as never, log: { error: () => {} } });
+    /** Stores a page as the reader of a file does, and answers its number. */
+    const store = async (on: Pick<typeof db, "execute">, title: string) => {
+      const { rows } = (await on.execute(sql`
+        insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
+        select id, ${title}, ${title}, 'Ein Text', 0, '{"kind":"file","file":"a.pdf"}', '[]', '{}', ${title} from knowledge_sources
+        returning id`)) as unknown as { rows: { id: string }[] };
+      return Number(rows[0]?.id);
+    };
+    const passagesOf = async (page: number) => {
+      const { rows } = (await db.execute(
+        sql`select count(*) as count from search_passages where page = ${page}`,
+      )) as unknown as { rows: { count: string }[] };
+      return Number(rows[0]?.count);
+    };
+    expect(await index.fill(null)).toBe(true);
+    let corrected = -1;
+    // A corrected title puts a new page into the state in use …
+    await db.transaction(async (tx) => {
+      corrected = await store(tx, "Neuer Titel");
+      await tx.execute(sql`
+        update knowledge_state_pages set page = ${corrected}
+        where key = md5('1') and state = (select live_state from knowledge_sources)`);
+      // … a prepared state gets one with a higher number and is through first, and somebody searches: twice, since the second one goes by what the first remembered.
+      expect(await store(db, "Vorbereitet")).toBeGreaterThan(corrected);
+      expect(await index.fill(null)).toBe(true);
+      expect(await index.fill(null)).toBe(true);
+    });
+    expect(await index.fill(null)).toBe(true);
+    expect(await passagesOf(corrected)).toBe(1);
+    const asked = vi.spyOn(db, "execute");
+    expect(await index.fill(null)).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
   });
 });

@@ -58,7 +58,17 @@ interface Missing {
   readonly length: number;
 }
 
-const NONE = { states: "", page: -1 };
+/** Which pages in use were looked through and have their passages. */
+interface LookedThrough {
+  /** The states that were in use. */
+  readonly states: string;
+  /** Up to this number every page there will ever be was seen. */
+  readonly page: number;
+  /** Up to this one all that could be seen: a transaction before `until` may still bring in a page with a lower number. */
+  readonly open: { readonly page: number; readonly until: bigint } | null;
+}
+
+const NONE: LookedThrough = { states: "", page: -1, open: null };
 
 export interface PassageIndexDeps {
   readonly db: Database;
@@ -80,8 +90,8 @@ export class PassageIndex {
   private again: () => void = () => {};
   /** The commit whose documents all have their passages. */
   private commit: string | null = null;
-  /** Of the pages in use these have theirs: those of these states, up to this number of a page. */
-  private inUse = NONE;
+  /** The pages in use that have theirs. */
+  private inUse: LookedThrough = NONE;
   /** Counts how often the index was thrown away: what was looked up before says nothing afterwards. */
   private made = 0;
 
@@ -333,19 +343,35 @@ export class PassageIndex {
     const { made } = this;
     const { rows: now } = (await this.db.execute(sql`
       select coalesce((select string_agg(live_state::text, ',' order by live_state) from ${knowledgeSources} where deleted_at is null), '') as states,
-        coalesce((select max(id) from knowledge_pages), -1) as last`)) as unknown as {
-      rows: { states: string; last: string | number }[];
+        coalesce((select max(id) from knowledge_pages), -1) as last,
+        pg_snapshot_xmin(pg_current_snapshot())::text as oldest, pg_snapshot_xmax(pg_current_snapshot())::text as next`)) as unknown as {
+      rows: { states: string; last: string | number; oldest: string; next: string }[];
     };
-    const { states = "", last = -1 } = now[0] ?? {};
-    const seen = states === this.inUse.states ? this.inUse.page : -1;
-    if (states === "" || Number(last) <= seen) return [];
+    const [row] = now;
+    if (row === undefined || row.states === "") return [];
+    const { states } = row;
+    const last = Number(row.last);
+    const known = states === this.inUse.states ? this.inUse : NONE;
+    if (last <= known.page) return [];
+    // A page gets its number before its transaction ends, so a lower one may come after a higher one. A number counts as looked through once every transaction
+    // has ended that was open when it was the last.
+    const isOver = (until: bigint) => BigInt(row.oldest) >= until;
+    const before = known.open;
+    const isClosed = before !== null && isOver(before.until);
+    const until = BigInt(row.next);
+    const looked: LookedThrough = isOver(until)
+      ? { states, page: last, open: null }
+      : isClosed
+        ? { states, page: before.page, open: { page: last, until } }
+        : // An older look stays the one that is waited for: else a new transaction each time would put the end off for ever.
+          { states, page: known.page, open: before ?? { page: last, until } };
     const { rows } = (await this.db.execute(sql`
       select id, length(text) as length from knowledge_pages k
-      where id > ${seen}
+      where id > ${known.page}
         and id in (select sp.page from ${knowledgeStatePages} sp join ${knowledgeSources} s on s.live_state = sp.state where s.deleted_at is null)
         and not exists (select 1 from ${searchPassages} p where p.page = k.id and p.format = ${PASSAGE_FORMAT})
       order by id limit ${BATCH_TEXTS}`)) as unknown as { rows: { id: string; length: number }[] };
-    if (rows.length === 0 && made === this.made) this.inUse = { states, page: Number(last) };
+    if (rows.length === 0 && made === this.made) this.inUse = looked;
     return rows.map(({ id, length }) => ({ id: Number(id), length }));
   }
 
