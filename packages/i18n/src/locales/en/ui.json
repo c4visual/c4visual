@@ -2609,13 +2609,13 @@
         "approved": "System changed since the approval",
         "takenOver": "System changed since the text was taken over"
       },
-      "version": "See that version",
-      "yes": "yes",
       "unsure": {
         "mark": "Still being looked up",
         "note_one": "For one text C4visual is still looking in the version history for who brought it in and whether its step has changed since. The list completes itself.",
         "note_other": "For {{count}} texts C4visual is still looking in the version history for who brought them in and whether their step has changed since. The list completes itself."
-      }
+      },
+      "version": "See that version",
+      "yes": "yes"
     },
     "text": {
       "asWritten": "The text could not be laid out. It is shown here as it is written.",

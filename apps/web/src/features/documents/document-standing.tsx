@@ -370,10 +370,10 @@ export function useDocumentStates(
 /** Above a list with texts whose history is still looked up (#823): what it says of them, and what a filter finds, is not all yet. */
 export function UnsureNote({ count }: { readonly count: number }) {
   const { t } = useTranslation();
-  // There from the start: a screen reader tells only what changes in it.
+  // There from the start: a screen reader tells only what changes in it. Not a second `status`: that of the page says how much was found.
   return (
     <p
-      role="status"
+      aria-live="polite"
       className={cn("m-0 text-[13px] text-text-2", count === 0 && "sr-only")}
       data-unsure={count === 0 ? undefined : count}
     >

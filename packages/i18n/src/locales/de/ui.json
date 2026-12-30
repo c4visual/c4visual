@@ -2609,13 +2609,13 @@
         "approved": "System seit der Freigabe geändert",
         "takenOver": "System seit der Übernahme geändert"
       },
-      "version": "Version ansehen",
-      "yes": "ja",
       "unsure": {
         "mark": "Stand wird noch nachgesehen",
         "note_one": "Bei einem Text sieht C4visual noch in der Versionsgeschichte nach, wer ihn eingebracht hat und ob sich sein Schritt seither geändert hat. Die Liste ergänzt sich von selbst.",
         "note_other": "Bei {{count}} Texten sieht C4visual noch in der Versionsgeschichte nach, wer sie eingebracht hat und ob sich ihr Schritt seither geändert hat. Die Liste ergänzt sich von selbst."
-      }
+      },
+      "version": "Version ansehen",
+      "yes": "ja"
     },
     "text": {
       "asWritten": "Der Text ließ sich nicht aufbereiten. Er steht hier so, wie er geschrieben ist.",
