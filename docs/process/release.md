@@ -291,7 +291,7 @@ not by the history (`lastReleaseTag` in `scripts/release.mjs`); `git describe` o
 
 An install may skip releases, and no version refuses an older database: the new version applies all
 pending migrations in order at its start, and its work at start-up holds everything the start of an
-earlier release did (compared from 0.1.1 to 0.6.5). A release that takes such work out again has to do it
+earlier release did (compared from 0.1.1 to 0.6.6). A release that takes such work out again has to do it
 in a migration, or a jump would miss it.
 
 The upgrade is tested from the newest release and from the last release of each earlier minor down to the
