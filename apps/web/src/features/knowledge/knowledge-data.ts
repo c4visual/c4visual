@@ -235,8 +235,17 @@ const listeners = new Set<() => void>();
 
 const queueApi: FileQueueApi = {
   list: (id) => callApi(ROUTES.knowledgeFiles, { params: { id } }),
-  place: async (id, file, body) =>
-    (await callApi(ROUTES.placeKnowledgeFile, { params: { id, file }, body })).place,
+  place: async (id, file, body) => {
+    const params = { id, file };
+    try {
+      return (await callApi(ROUTES.placeKnowledgeFile, { params, body })).place;
+    } catch (error) {
+      // A server that went back to a version before 0.6.5 does not know `leftOut`, and this page is still open.
+      if (!(error instanceof ApiRequestError && error.code === "bad_request")) throw error;
+      const { leftOut: _, ...known } = body;
+      return (await callApi(ROUTES.placeKnowledgeFile, { params, body: known })).place;
+    }
+  },
   isLost: (place, file) => isLost(place, file, BROKEN_MS),
 };
 

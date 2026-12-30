@@ -282,7 +282,7 @@ export function PreparedFiles(props: {
   const id = useId();
   const { source, open } = props;
   const queue = useFileQueue(source, open.state);
-  const { here, sending, wait, stuck, problems } = queue.state;
+  const { here, sending, wait, stuck, problems, pending } = queue.state;
   const number = new Intl.NumberFormat(locale);
   const { files } = open;
   const missing = files.filter(
@@ -302,7 +302,9 @@ export function PreparedFiles(props: {
         status === "reading" ||
         (here.has(name) &&
           !problems.has(name) &&
-          (status === "waiting" || (status === "failed" && reason === "needed-again"))),
+          (pending.has(name) ||
+            status === "waiting" ||
+            (status === "failed" && reason === "needed-again"))),
     );
   // The page has the files, nobody else: closing it now would leave the rest unsent.
   useEffect(() => {
@@ -400,8 +402,12 @@ function FileRow(props: {
   const [editing, setEditing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const { name, status, reason } = file;
+  const again = (choice: Pick<KnowledgeFile, "pictures" | "copyConfirmed">) =>
+    queue.again(name, { ...choice, leftOut: status === "left-out" });
   const isHere = queue.state.here.has(name);
   const problem = queue.state.problems.get(name);
+  /** What stands at the row is about the file before, until this one was sent. */
+  const isPending = problem === undefined && status !== "reading" && queue.state.pending.has(name);
   const isTooLarge = problem === "too-large" || problem === "proxy";
   const needsBetter = status === "failed" && reason !== null && NEEDS_ANOTHER.has(reason);
   const number = new Intl.NumberFormat(locale);
@@ -440,9 +446,11 @@ function FileRow(props: {
         <span className="text-text-2">
           {isSending
             ? t("knowledge.files.sending")
-            : status === "waiting" && (!isHere || problem !== undefined)
-              ? t(`knowledge.files.status.${isHere ? "refused" : "notSent"}`)
-              : t(`knowledge.files.status.${status}`)}
+            : isPending
+              ? t("knowledge.files.status.waiting")
+              : status === "waiting" && (!isHere || problem !== undefined)
+                ? t(`knowledge.files.status.${isHere ? "refused" : "notSent"}`)
+                : t(`knowledge.files.status.${status}`)}
         </span>
       </div>
       {isRead && (
@@ -494,9 +502,7 @@ function FileRow(props: {
                   className="min-h-9"
                   disabled={!confirmed || isLocked}
                   aria-label={t("knowledge.files.readNamed", { name })}
-                  onClick={() =>
-                    queue.again(name, { pictures: file.pictures, copyConfirmed: true })
-                  }
+                  onClick={() => again({ pictures: file.pictures, copyConfirmed: true })}
                 >
                   {t("knowledge.files.read")}
                 </Button>
@@ -520,9 +526,7 @@ function FileRow(props: {
             label={t(needsBetter ? "knowledge.files.chooseBetter" : "knowledge.files.chooseOther", {
               name,
             })}
-            onChosen={() =>
-              queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
-            }
+            onChosen={() => again({ pictures: file.pictures, copyConfirmed: false })}
           />
         </div>
       )}
@@ -553,9 +557,7 @@ function FileRow(props: {
             className="min-h-9"
             disabled={isLocked}
             aria-label={t("knowledge.files.withoutPicturesNamed", { name })}
-            onClick={() =>
-              queue.again(name, { pictures: false, copyConfirmed: file.copyConfirmed })
-            }
+            onClick={() => again({ pictures: false, copyConfirmed: file.copyConfirmed })}
           >
             {t("knowledge.files.withoutPictures")}
           </Button>
@@ -565,9 +567,7 @@ function FileRow(props: {
             className="min-h-9"
             disabled={isLocked}
             aria-label={t("knowledge.files.againNamed", { name })}
-            onClick={() =>
-              queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
-            }
+            onClick={() => again({ pictures: file.pictures, copyConfirmed: file.copyConfirmed })}
           >
             {t("knowledge.files.again")}
           </Button>
@@ -577,9 +577,7 @@ function FileRow(props: {
             className="min-h-9"
             disabled={isLocked}
             aria-label={t("knowledge.files.sendAgainNamed", { name })}
-            onClick={() =>
-              queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
-            }
+            onClick={() => again({ pictures: file.pictures, copyConfirmed: file.copyConfirmed })}
           >
             {t("knowledge.files.sendAgain")}
           </Button>

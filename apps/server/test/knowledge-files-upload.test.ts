@@ -982,3 +982,17 @@ test("another title and a page taken out while a place is held change nothing ab
   expect((await w.tree("?prepared=true")).map(({ title }) => title)).toEqual(["a", "Handbuch"]);
   expect(await w.tree(`?prepared=true&parent=${top?.key}`)).toHaveLength(1);
 });
+
+test("another file of a name that was read takes its place as soon as it comes; when it fails nothing of either is there, and the list says so", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1), page(2)]);
+  // One that gets no place has begun nothing: the first one stays.
+  expect((await w.place("a.pdf", { bytes: 10 ** 9 })).status).toBe(413);
+  expect(await w.named("a.pdf")).toMatchObject({ status: "read", pages: 2 });
+  const { batch, end } = await w.send("a.pdf");
+  await batch(1, { pages: [page(1)] });
+  await end({ outcome: "failed", reason: "file-needed-again" });
+  expect(await w.named("a.pdf")).toMatchObject({ status: "failed", pages: 0 });
+  expect(await w.tree("?prepared=true")).toEqual([]);
+});

@@ -100,7 +100,7 @@ test("a file that must not be copied goes again only when somebody says so", asy
   one.add([blob("a.pdf")], STATE);
   await vi.waitFor(() => expect(by("a.pdf").reason).toBe("restricted"));
   expect(log).toEqual(["a.pdf"]);
-  one.again("a.pdf", { pictures: false, copyConfirmed: true });
+  one.again("a.pdf", { pictures: false, copyConfirmed: true, leftOut: false });
   await vi.waitFor(() => expect(log).toEqual(["a.pdf", "a.pdf confirmed bare"]));
   await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
   // And only once.
@@ -314,7 +314,7 @@ test("a file that is left out is not sent any more, also when somebody had asked
   const one = queue(api);
   one.add([blob("a.pdf")], STATE);
   await vi.waitFor(() => expect(one.state.problems.size).toBe(1));
-  one.again("a.pdf", { pictures: true, copyConfirmed: false });
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: false });
   await vi.waitFor(() => expect(one.state.problems.size).toBe(1));
   Object.assign(by("a.pdf"), { status: "left-out" });
   one.leaveOut("a.pdf");
@@ -322,7 +322,7 @@ test("a file that is left out is not sent any more, also when somebody had asked
   await vi.waitFor(() => expect(by("b.pdf").status).toBe("read"));
   expect(log).toEqual(["b.pdf"]);
   // Asked for once more after that, it goes.
-  one.again("a.pdf", { pictures: true, copyConfirmed: false });
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: true });
   await vi.waitFor(() => expect(log).toEqual(["b.pdf", "a.pdf"]));
 });
 
@@ -375,7 +375,7 @@ test.each(["list", "place"] as const)(
     expect(sent).toEqual([b]);
     expect([by("a.pdf").status, one.state.problems.size]).toEqual(["left-out", 0]);
     // Somebody wants it after all: right after that, and with what they say now.
-    one.again("a.pdf", { pictures: false, copyConfirmed: false });
+    one.again("a.pdf", { pictures: false, copyConfirmed: false, leftOut: true });
     await vi.waitFor(() => expect(sent).toEqual([b, a]));
   },
 );
@@ -437,6 +437,8 @@ test("a confirmation to copy a file does not hold for another one of its name", 
   await vi.waitFor(() => expect(log).toEqual(["a.pdf"]));
   Object.assign(by("a.pdf"), { copyConfirmed: true });
   one.add([blob("a.pdf")], STATE);
+  // Also when the page hands on what stands at the row of the file before.
+  one.again("a.pdf", { pictures: true, copyConfirmed: true, leftOut: false });
   await vi.waitFor(() => expect(log).toEqual(["a.pdf", "a.pdf"]));
 });
 
@@ -446,7 +448,7 @@ test("what somebody asks for while a file is on its way is done after it", async
   const one = queue(api);
   one.add([blob("a.pdf")], STATE);
   await asked;
-  one.again("a.pdf", { pictures: false, copyConfirmed: false });
+  one.again("a.pdf", { pictures: false, copyConfirmed: false, leftOut: false });
   release();
   await vi.waitFor(() => expect(log).toEqual(["a.pdf", "a.pdf bare"]));
 });
@@ -459,7 +461,7 @@ test("the server hears whether the file was left out when it was asked for", asy
   await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
   Object.assign(by("a.pdf"), { status: "left-out" });
   one.leaveOut("a.pdf");
-  one.again("a.pdf", { pictures: true, copyConfirmed: false });
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: true });
   await vi.waitFor(() => expect(place).toHaveBeenCalledTimes(2));
   expect(place.mock.calls.map(([, , { leftOut }]) => leftOut)).toEqual([false, true]);
 });
@@ -491,4 +493,70 @@ test("a server that refuses for ever is not asked for ever", async () => {
   one.add([blob("a.pdf")], STATE);
   await vi.waitFor(() => expect(one.state.problems.get("a.pdf")).toBe("other"));
   expect(place).toHaveBeenCalledTimes(3);
+});
+
+test("what was asked for before the file was left out in another window does not bring it back", async () => {
+  const { api, log, by } = server(["a.pdf"], [refusal("internal_error")]);
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(one.state.problems.size).toBe(1));
+  // It waits for its turn, and meanwhile the other window leaves it out.
+  vi.spyOn(api, "place").mockImplementationOnce(async () => {
+    Object.assign(by("a.pdf"), { status: "left-out" });
+    throw refusal("knowledge_busy");
+  });
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: false });
+  await quiet();
+  expect([log, one.state.pending.size]).toEqual([[], 0]);
+  // Whoever sees that it is left out and wants it after all gets it.
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: true });
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf"]));
+});
+
+test("asked for once more while it is on its way with the same choice, a file is not sent twice", async () => {
+  const { api, log } = server(["a.pdf"]);
+  const { asked, release } = held(api, "isLost");
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await asked;
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: false });
+  release();
+  await quiet();
+  expect(log).toEqual(["a.pdf"]);
+});
+
+test("a file that waits to take the place of one that was read is named as waiting", async () => {
+  const { api, by } = server(["a.pdf"]);
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
+  await quiet();
+  expect(one.state.pending.size).toBe(0);
+  const { asked, release } = held(api, "place");
+  one.add([blob("a.pdf")], STATE);
+  await asked;
+  expect([...one.state.pending]).toEqual(["a.pdf"]);
+  release();
+  await vi.waitFor(() => expect(one.state.pending.size).toBe(0));
+});
+
+test("a file that was wanted after all and broke off is not brought back when it is left out a second time", async () => {
+  const { api, log, by } = server(["a.pdf"], ["lost"]);
+  Object.assign(by("a.pdf"), { status: "left-out" });
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await quiet();
+  expect(log).toEqual([]);
+  const { list } = api;
+  api.list = async (...args) => {
+    const answer = await list(...args);
+    // The other window, once this one has seen that the file broke off.
+    if (log.length === 1 && by("a.pdf").status === "failed")
+      Object.assign(by("a.pdf"), { status: "left-out" });
+    return answer;
+  };
+  const place = vi.spyOn(api, "place");
+  one.again("a.pdf", { pictures: true, copyConfirmed: false, leftOut: true });
+  await vi.waitFor(() => expect(place).toHaveBeenCalledTimes(2));
+  expect(place.mock.calls.map(([, , { leftOut }]) => leftOut)).toEqual([true, false]);
 });

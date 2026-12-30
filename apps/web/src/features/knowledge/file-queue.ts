@@ -26,6 +26,8 @@ export interface QueueState {
   readonly here: ReadonlySet<string>;
   /** The one on its way. */
   readonly sending: string | null;
+  /** Those somebody asked for once more or in place of another one, until they were sent: what the server says of them is about the one before. */
+  readonly pending: ReadonlySet<string>;
   readonly wait: FileWait | null;
   readonly problems: ReadonlyMap<string, FileProblem>;
   /** The server did not answer for long: nothing goes on before a person says so ({@link FileQueue.goOn}). */
@@ -40,12 +42,14 @@ export const QUEUE_PAUSE = { reading: 1500, busy: 5000, "no-container": 10_000 }
 export const LIST_PAUSES: readonly number[] = [2000, 5000, 15_000, 30_000];
 
 type Choice = Pick<PlaceKnowledgeFileRequest, "pictures" | "copyConfirmed">;
+/** `leftOut`: what the person saw when they asked for the file: only then it is wanted after all. */
+type Asked = Choice & { readonly leftOut: boolean };
 
 interface Entry {
   readonly file: Blob;
   tries: number;
   /** A person asked for it once more, with these choices. */
-  again?: Choice | undefined;
+  again?: Asked | undefined;
   /** It takes the place of another file of its name, so it is sent although that one may be read. */
   instead?: boolean | undefined;
 }
@@ -53,6 +57,7 @@ interface Entry {
 export const NO_QUEUE: QueueState = {
   here: new Set(),
   sending: null,
+  pending: new Set(),
   wait: null,
   problems: new Map(),
   stuck: false,
@@ -106,11 +111,11 @@ export class FileQueue {
   }
 
   /** Sends a file once more, for example after the confirmation that it may be copied. */
-  again(name: string, choice: Choice): void {
+  again(name: string, asked: Asked): void {
     const entry = this.entries.get(name);
     if (entry === undefined) return;
     this.changes++;
-    entry.again = choice;
+    entry.again = asked;
     entry.tries = 0;
     const problems = new Map(this.state.problems);
     problems.delete(name);
@@ -147,7 +152,8 @@ export class FileQueue {
   }
 
   private set(next: Partial<QueueState>): void {
-    this.state = { ...this.state, ...next };
+    const pending = [...this.entries].filter(([, { again, instead }]) => again || instead);
+    this.state = { ...this.state, ...next, pending: new Set(pending.map(([name]) => name)) };
     this.onChange();
   }
 
@@ -170,6 +176,7 @@ export class FileQueue {
           await this.pause(QUEUE_PAUSE.reading);
           continue;
         }
+        for (const { name, status } of open.files) this.heed(name, status === "left-out");
         const next = open.files.find((file) => this.isNext(file));
         if (next === undefined) return;
         await this.send(next);
@@ -204,8 +211,7 @@ export class FileQueue {
   private isNext({ name, status, reason }: KnowledgeFile): boolean {
     const entry = this.entries.get(name);
     if (entry === undefined || this.state.problems.has(name)) return false;
-    if (entry.again !== undefined) return true;
-    if (entry.instead) return status !== "left-out";
+    if (entry.again !== undefined || entry.instead) return true;
     return status === "waiting" || (status === "failed" && reason === "needed-again");
   }
 
@@ -213,11 +219,11 @@ export class FileQueue {
     const { id, name, pictures } = row;
     const entry = this.entries.get(name) as Entry;
     if (entry.tries === TRIES) return this.fail(name, entry, "lost");
-    const { again } = entry;
-    // Whether a file may be copied was confirmed for that one alone.
-    const copyConfirmed = row.copyConfirmed && !entry.instead;
-    const choice = again ?? { pictures, copyConfirmed };
-    const leftOut = row.status === "left-out";
+    const { again, instead } = entry;
+    // Whether a file may be copied was confirmed for that one alone, and not for another one of its name.
+    const copyConfirmed = (again ?? row).copyConfirmed && !instead;
+    const choice = { pictures: again?.pictures ?? pictures, copyConfirmed };
+    const leftOut = again?.leftOut ?? false;
     let place: string;
     try {
       place = await this.api.place(this.source, id, {
@@ -238,13 +244,29 @@ export class FileQueue {
     try {
       if (!(await this.api.isLost(place, entry.file))) {
         entry.instead = false;
-        if (isSameChoice(entry.again, again)) entry.again = undefined;
+        // Asked for in another way meanwhile, it goes once more; in the same way it is what has just gone.
+        if (entry.again === again || isSameChoice(entry.again, choice)) entry.again = undefined;
       }
     } catch (error) {
       // The place is gone, too, once the file was left out in another window or the state decided on.
       if (!isOutdated(error) && !isGone(error)) this.fail(name, entry, problemOf(error));
     }
     this.set({ sending: null });
+  }
+
+  /**
+   * What the server says about leaving out, also in another window. What was asked for before a file was left out does not bring it back; and once it is not
+   * left out any more, who wanted it after all has got that, and has not said so about the next time.
+   */
+  private heed(name: string, isLeftOut: boolean): void {
+    const entry = this.entries.get(name);
+    if (entry === undefined || !(entry.again || entry.instead)) return;
+    if (!isLeftOut) {
+      if (entry.again?.leftOut) entry.again = { ...entry.again, leftOut: false };
+    } else if (!entry.again?.leftOut) {
+      this.entries.set(name, { file: entry.file, tries: 0 });
+      this.set({});
+    }
   }
 
   /** Whether what was begun with `entry` still holds: not once the file was left out, another one was chosen, or the queue has stopped. */
@@ -265,8 +287,8 @@ const isSameFile = (one: Blob, other: Blob): boolean =>
   "lastModified" in other &&
   one.lastModified === other.lastModified;
 
-const isSameChoice = (one: Choice | undefined, other: Choice | undefined): boolean =>
-  one?.pictures === other?.pictures && one?.copyConfirmed === other?.copyConfirmed;
+const isSameChoice = (one: Choice | undefined, other: Choice): boolean =>
+  one?.pictures === other.pictures && one.copyConfirmed === other.copyConfirmed;
 
 /** The page knew something older than the server, such as a file somebody left out in another window: the list says what holds. */
 const isOutdated = (error: unknown): boolean =>

@@ -764,3 +764,47 @@ test("a file that is left out is not sent, also when the person goes to another 
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(asked.map(({ url }) => url).filter((url) => url.endsWith(PLACE))).toEqual([]);
 });
+
+test("a server of the version before, that does not know every word of this page, gets the file all the same", async () => {
+  const { user, asked } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url, body }, files) => {
+      if (method === "POST" && url.endsWith("/place"))
+        return "leftOut" in (body as object)
+          ? json(400, { code: "bad_request", message: "" })
+          : json(201, { place: PLACE });
+      if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+      Object.assign(files[0] as object, { status: "read", pages: 2 });
+      return json(200, { job: STATE, lost: false });
+    },
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  await waitFor(() => expect(asked).toHaveLength(3));
+  expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
+});
+
+test("while another file of its name waits to take its place, a file that was read says that one waits", async () => {
+  let isBusy = false;
+  const { user, region, row, asked } = await open(
+    [file("a.pdf", waiting), file("bb.pdf", waiting)],
+    {
+      answer: ({ method, url }, files) => {
+        if (method === "POST" && url.endsWith("/place"))
+          return isBusy
+            ? json(409, { code: "knowledge_busy", message: "" })
+            : json(201, { place: PLACE });
+        if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+        Object.assign(files[0] as object, { status: "read", pages: 2 });
+        return json(200, { job: STATE, lost: false });
+      },
+    },
+  );
+  await user.upload(screen.getByLabelText(/2 Dateien wurden noch nicht gesendet/), pdf("a.pdf"));
+  await row("a.pdf").findByText("Gelesen");
+  isBusy = true;
+  const other = new File(["%PDF-2"], "a.pdf", { type: "application/pdf", lastModified: 1 });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), other);
+  await row("a.pdf").findByText("Wartet");
+  await waitFor(() => expect(asked).toHaveLength(3));
+  expect(asked[2]?.body).toMatchObject({ bytes: 6, leftOut: false });
+  await waitFor(() => expect(region.textContent).toContain(STAY));
+});
