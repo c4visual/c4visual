@@ -50,10 +50,13 @@ export function ChangedFigures(props: {
           </li>
         ))}
       </ul>
-      {shown.length < figures.length && (
+      {/* It stays when all are shown, so that the focus does. */}
+      {figures.length > SHOWN && (
         <div>
-          <Button className="min-h-9" onClick={() => setAll(true)}>
-            {t("documents.aiDraft.panel.figures.all", { count: figures.length })}
+          <Button className="min-h-9" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all
+              ? t("documents.aiDraft.panel.figures.fewer", { count: SHOWN })
+              : t("documents.aiDraft.panel.figures.all", { count: figures.length })}
           </Button>
         </div>
       )}

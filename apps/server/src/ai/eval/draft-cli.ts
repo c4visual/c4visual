@@ -162,7 +162,7 @@ export function draftCaseProblems(
   const figures =
     revised === undefined
       ? []
-      : changedFigures(readMarkdown(revised) ?? [], readMarkdown(markdown) ?? []);
+      : (changedFigures(readMarkdown(revised) ?? [], readMarkdown(markdown) ?? []) ?? []);
   return [
     ...one.holds.filter((word) => !markdown.includes(word)).map((word) => `lacks ${word}`),
     ...one.lacks

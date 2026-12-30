@@ -690,7 +690,10 @@ describe("the draft on the writing page", () => {
       expect(shown()).toHaveLength(5);
       await user.click(all);
       expect(shown()).toHaveLength(7);
-      expect(screen.queryByRole("button", { name: "Alle 7 zeigen" })).toBeNull();
+      const fewer = screen.getByRole("button", { name: "Nur die ersten 5 zeigen" });
+      expect(document.activeElement).toBe(fewer);
+      await user.click(fewer);
+      expect(shown()).toHaveLength(5);
     });
 
     test("a new document has no text before it: nothing is said", async () => {

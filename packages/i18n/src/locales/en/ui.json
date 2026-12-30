@@ -2372,6 +2372,7 @@
           "after": "In the draft",
           "all": "Show all {{count}}",
           "before": "Before",
+          "fewer": "Show the first {{count}} only",
           "help": "In the present text they name a number, an amount or a limit. Check that the rule still holds and is still complete.",
           "missing": "Missing in the draft",
           "notCompared": "Which sentences with numbers have changed cannot be shown here. Compare them with the present text yourself.",

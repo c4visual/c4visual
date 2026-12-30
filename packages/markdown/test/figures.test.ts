@@ -6,7 +6,7 @@ import { readMarkdown } from "../src/parse";
 import { ORDER, RELEASE, REVISIONS } from "./revisions";
 
 const read = (text: string) => readMarkdown(text) ?? [];
-const found = (before: string, after: string) => changedFigures(read(before), read(after));
+const found = (before: string, after: string) => changedFigures(read(before), read(after)) ?? [];
 /** Of one sentence that became another one: its kind, `undefined` when nothing is said. */
 const kindOf = (before: string, after: string) => found(before, after)[0]?.kind;
 
@@ -67,7 +67,7 @@ test.each([
 });
 
 test.each([
-  ["bis zu 5 Tage", "höchstens 5 Tage", "wording"],
+  ["bis zu 5 Tage", "höchstens 5 Tage", undefined],
   ["mehr als 5 Tage", "mindestens 5 Tage", "number"],
   ["nicht mehr als 5 Tage", "mehr als 5 Tage", "number"],
   ["5 Tage oder mehr", "5 Tage oder weniger", "number"],
@@ -75,7 +75,7 @@ test.each([
   ["within 5 days", "within five days", undefined],
   ["10–20 Tage", "10 bis 20 Tage", undefined],
   ["1.5 days", "1,5 days", undefined],
-  ["1,500 pieces", "1.5 pieces", "number"],
+  ["1.500 Stück", "1,5 Stück", "number"],
   ["bis 14:30 Uhr", "bis 15:30 Uhr", "number"],
   ["seit 01.03.2025", "seit 01.04.2025", "number"],
 ] as const)("„%s“ became „%s“: %s", (before, after, kind) => {
@@ -141,14 +141,163 @@ test("a point behind an abbreviation or a day ends no sentence", () => {
   ]);
 });
 
-test("a long text in which every number changed takes no time anybody notices", () => {
-  const line = (at: number, more: string) =>
-    `- Bei Teil Nummer Alpha${at} gilt ab ${at + 10} EUR die Regel${more} für alle Lager.`;
-  const text = (more: string) => Array.from({ length: 400 }, (_, at) => line(at, more)).join("\n");
-  const [before, after] = [read(text("")), read(text(" nicht"))];
-  const start = performance.now();
-  expect(changedFigures(before, after)).toHaveLength(400);
-  expect(performance.now() - start).toBeLessThan(2000);
+describe("what a review tried (2026-12-30)", () => {
+  const LEAD = "Ab 5.000 EUR unterschreibt die Leitung.";
+  test.each([
+    // What is added behind a rule, or before it, makes it another one.
+    ["Ab 80 °C läuft die Pumpe.", "Ab 80 °C läuft die Pumpe nicht."],
+    [LEAD, "Ab 5.000 EUR unterschreibt die Leitung nur auf Anfrage."],
+    [LEAD, "Ab 5.000 EUR unterschreibt die Leitung, außer bei Rahmenverträgen."],
+    [LEAD, "Ab 5.000 EUR unterschreibt die Leitung oder der Einkauf."],
+    [LEAD, "Bisher galt: Ab 5.000 EUR unterschreibt die Leitung."],
+    [
+      "Parts above 25 kg may be lifted by hand.",
+      "Parts above 25 kg may be lifted by hand only with a second person.",
+    ],
+    // Who does what, with all words there.
+    [
+      "Ab 6 bar Ventil A schließen und Ventil B öffnen.",
+      "Ab 6 bar Ventil A öffnen und Ventil B schließen.",
+    ],
+    [
+      "Ab 5.000 EUR unterschreibt die Leitung, nicht der Einkauf.",
+      "Ab 5.000 EUR unterschreibt der Einkauf, nicht die Leitung.",
+    ],
+    [
+      "Teile unter 5 mm sind gut, größere Ausschuss.",
+      "Teile unter 5 mm sind Ausschuss, größere gut.",
+    ],
+    // Ways to write a number.
+    ["Es kostet von 1.000–5.000 EUR.", "Es kostet von 1.000–8.000 EUR."],
+    ["Der Spalt ist 0.5–0.8 mm.", "Der Spalt ist 0.5–1.8 mm."],
+    ["Den Ofen auf 180° C heizen.", "Den Ofen auf 220° C heizen."],
+    ["Im Winkel von 45° biegen.", "Im Winkel von 60° biegen."],
+    ["Mit 5bar prüfen.", "Mit 8bar prüfen."],
+    ["Mit 16A absichern.", "Mit 32A absichern."],
+    ["Call before 3pm.", "Call before 5pm."],
+    ["Run at 1500rpm.", "Run at 1800rpm."],
+    ["Eine Fläche von 5m² reinigen.", "Eine Fläche von 8m² reinigen."],
+    ["Das Teil 3x spülen.", "Das Teil 5x spülen."],
+    ["Es gilt eine 5-tägige Frist.", "Es gilt eine 8-tägige Frist."],
+    ["Die 24-Stunden-Prüfung starten.", "Die 48-Stunden-Prüfung starten."],
+    ["Platte 100x200x5 nehmen.", "Platte 100x200x8 nehmen."],
+    ["Schraube M8x20 nehmen.", "Schraube M8x30 nehmen."],
+    ["Bohrer Ø8 nehmen.", "Bohrer Ø10 nehmen."],
+    ["Je Seite 5 kg auflegen.", "Je Seite 8 kg auflegen."],
+    ["In Schritten 5 °C heizen.", "In Schritten 10 °C heizen."],
+    ["Bestellungen über 1000000 EUR melden.", "Bestellungen über 2000000 EUR melden."],
+    ["Fünf Proben pro Schicht ziehen.", "Drei Proben pro Schicht ziehen."],
+    ["Nach einer Stunde prüfen.", "Nach zwei Stunden prüfen."],
+    ["Mindestens eine Person bleibt dort.", "Mindestens zwei Personen bleiben dort."],
+    ["Fünfzehn Minuten warten.", "Dreißig Minuten warten."],
+    ["Offen: 8 bis 16 Uhr.", "Offen: 9 bis 17 Uhr."],
+    // Signs and marks.
+    ["Bei -18 °C lagern.", "Bei 18 °C lagern."],
+    ["Bei −18 °C lagern.", "Bei 18 °C lagern."],
+    ["Das Maß ist 20 ± 0,1 mm.", "Das Maß ist 20 + 0,1 mm."],
+    ["Das Teil wiegt 1,250 kg.", "Das Teil wiegt 1.250 kg."],
+    ["Die Welle ist 1,250 mm dick.", "Die Welle ist 1250 mm dick."],
+    // Wrapped as in a file somebody wrote by hand.
+    [
+      "Ab 5.000 EUR Nettowert\nunterschreibt die Leitung.",
+      "Ab 5.000 EUR Nettowert unterschreibt der Einkauf.",
+    ],
+  ])("„%s“ → „%s“ is shown", (before, after) => {
+    expect(found(before, after)).toHaveLength(1);
+  });
+
+  test.each([
+    ["Die Leitung unterschreibt ab\n5.000 EUR.", "Die Leitung unterschreibt ab 5.000 EUR."],
+    [
+      "Aus jeder Palette mindestens 5 Teile entnehmen.",
+      "Entnehmen Sie aus jeder Palette mindestens 5 Teile.",
+    ],
+    ["Max. 5 Kartons stapeln.", "Höchstens 5 Kartons stapeln."],
+    ["Mind. 5 Teile prüfen.", "Mindestens 5 Teile prüfen."],
+    ["Bis 14 Uhr melden.", "Bis 14:00 Uhr melden."],
+    ["Um 14.30 Uhr beginnen.", "Um 14:30 Uhr beginnen."],
+    ["Es gilt seit dem 01.03.2025.", "Es gilt seit dem 1.3.2025."],
+    ["2 Exemplare drucken.", "Zwei Exemplare drucken."],
+    ["Zwischen 5 °C und 10 °C lagern.", "Zwischen 5 und 10 °C lagern."],
+    ["Die Schritte 3 bis 5 wiederholen.", "Die Schritte 4 bis 6 wiederholen."],
+    ["Repeat steps 3 to 5.", "Repeat steps 4 to 6."],
+    ["## 2.1 Waage einschalten", "## 3.1 Waage einschalten"],
+    ["Siehe Abb. 3 und Kap. 3.", "Siehe Abb. 4 und Kap. 5."],
+    ["Teile bei 180 °C 20 Minuten trocknen.", "Teile 20 Minuten bei 180 °C trocknen."],
+  ])("„%s“ → „%s“ is no change", (before, after) => {
+    expect(found(before, after)).toEqual([]);
+  });
+
+  test("of two that say the same one may be gone", () => {
+    const wait = "Mindestens 5 Minuten warten.";
+    const before = ["Kleber auftragen.", wait, "Lack auftragen.", wait].join("\n\n");
+    expect(found(before, before.slice(0, -wait.length))).toEqual([
+      { kind: "missing", before: wait },
+    ]);
+  });
+
+  test("a text spoken to somebody instead of in short form shows few of its rules", () => {
+    const before = `1. Die Lieferung bis 14 Uhr annehmen.
+2. Aus jeder Palette mindestens 5 Teile entnehmen.
+3. Die Teile bei 20 °C 30 Minuten lagern.
+4. Bei mehr als 2 Fehlern die Palette sperren.
+5. Den Bericht innerhalb von 3 Tagen ablegen.`;
+    const after = `1. Nehmen Sie die Lieferung bis 14:00 Uhr an.
+2. Entnehmen Sie aus jeder Palette mindestens 5 Teile.
+3. Lagern Sie die Teile 30 Minuten bei 20 °C.
+4. Sperren Sie bei mehr als 2 Fehlern die Palette.
+5. Legen Sie den Bericht innerhalb von 3 Tagen ab.`;
+    // „annehmen“ and „nehmen … an“ are two words here.
+    expect(found(before, after).map(({ kind }) => kind)).toEqual(["wording", "wording"]);
+  });
+});
+
+describe("a long text holds up nobody", () => {
+  const many = (count: number, line: (at: number) => string) =>
+    read(Array.from({ length: count }, (_, at) => line(at)).join("\n"));
+  const took = (before: ReturnType<typeof read>, after: ReturnType<typeof read>) => {
+    const start = performance.now();
+    const count = changedFigures(before, after)?.length;
+    return { count, ms: performance.now() - start };
+  };
+
+  test("every step has one word more", () => {
+    const text = (more: string) =>
+      many(
+        400,
+        (at) => `- Bei Teil Alpha${at} gilt ab ${at + 10} EUR die Regel${more} für alle Lager.`,
+      );
+    const { count, ms } = took(text(""), text(" nicht"));
+    expect(count).toBe(400);
+    expect(ms).toBeLessThan(1500);
+  });
+
+  test("a table whose rows are alike: each is held against the one in its place", () => {
+    const table = (more: number) =>
+      read(
+        `| Teil | Menge |\n|---|---|\n${Array.from({ length: 400 }, (_, at) => `| Teil | ${at + more} kg |`).join("\n")}`,
+      );
+    const [before, after] = [table(1000), table(5000)];
+    const { count, ms } = took(before, after);
+    expect(count).toBe(400);
+    expect(ms).toBeLessThan(1500);
+    expect(changedFigures(before, after)?.[399]).toMatchObject({ after: "Teil – 5399 kg" });
+  });
+
+  test("signs without end, and more sentences than anybody reads", () => {
+    const { ms } = took(read(`a${".".repeat(64_000)}b 5 kg`), read("c"));
+    expect(ms).toBeLessThan(500);
+    const block = (text: string) => ({
+      kind: "paragraph" as const,
+      children: [{ kind: "text" as const, text }],
+    });
+    expect(
+      changedFigures(
+        Array.from({ length: 4001 }, (_, at) => block(`Teil ${at} wiegt 5 kg.`)),
+        [],
+      ),
+    ).toBeUndefined();
+  });
 });
 
 test("no text of the examples makes it fail", () => {

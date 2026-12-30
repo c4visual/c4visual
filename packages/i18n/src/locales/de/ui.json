@@ -2372,6 +2372,7 @@
           "after": "Im Entwurf",
           "all": "Alle {{count}} zeigen",
           "before": "Bisher",
+          "fewer": "Nur die ersten {{count}} zeigen",
           "help": "Im bisherigen Text nennen sie eine Zahl, einen Betrag oder eine Grenze. Prüfen Sie, ob die Regel noch gilt und noch vollständig ist.",
           "missing": "Fehlt im Entwurf",
           "notCompared": "Welche Sätze mit Zahlen sich geändert haben, lässt sich hier nicht zeigen. Vergleichen Sie sie selbst mit dem bisherigen Text.",
