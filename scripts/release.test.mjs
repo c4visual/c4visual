@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { knowledgeImageOf } from "./knowledge-smoke.mjs";
 import { publicationTarget } from "./publish-release.mjs";
 import {
@@ -1016,17 +1016,9 @@ test("the real CHANGELOG names the public demo's step when the demo company chan
   ).toEqual([]);
 });
 
-/**
- * Calls `check` with a repository whose history two git processes make, whatever its length: a release, two READMEs of
- * the demo company, a change of it, and the next release. `at(commit, version)` moves HEAD there without git.
- */
-function withHistory(tags, check) {
-  const dir = mkdtempSync(join(tmpdir(), "c4visual-release-history-"));
-  const git = (args, input) => {
-    const { status, stderr } = spawnSync("git", args, { cwd: dir, encoding: "utf8", input });
-    expect(status, `git ${args[0]}: ${stderr}`).toBe(0);
-  };
-  const commits = [
+describe("whether the demo company changed since the last release", () => {
+  /** Each on the one before it: a release, two READMEs of the demo company, a change of it, and the next release. */
+  const COMMITS = [
     ["released", ["package.json", '{ "version": "1.0.0" }']],
     [
       "readmes",
@@ -1036,80 +1028,87 @@ function withHistory(tags, check) {
     ["changed", ["examples/demo-company/catalog/systems.c4v", "system erp {}"]],
     ["next", ["package.json", '{ "version": "1.1.0" }']],
   ];
-  const stream = commits.flatMap(([name, ...files], index) => [
-    ...[`commit refs/heads/${name}`, `mark :${index + 1}`],
-    ...[`committer t <t@example.invalid> ${1_700_000_000 + index} +0000`, "data 0", ""],
-    ...(index === 0 ? [] : [`from :${index}`]),
-    ...files.flatMap(([file, text]) => [`M 100644 inline ${file}`, `data ${text.length}`, text]),
-    "",
-  ]);
-  for (const [tag, name] of Object.entries(tags))
-    stream.push(`reset refs/tags/${tag}`, `from refs/heads/${name}`, "");
-  const at = (name, version) => {
-    writeFileSync(join(dir, ".git/HEAD"), `ref: refs/heads/${name}\n`);
+  /** One repository for all cases, made by two git processes: each of them can take a second on Windows (#984). */
+  let dir;
+  /** The id of each commit. */
+  let ids;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "c4visual-release-history-"));
+    const git = (args, input) => {
+      const { status, stderr } = spawnSync("git", args, { cwd: dir, encoding: "utf8", input });
+      expect(status, `git ${args[0]}: ${stderr}`).toBe(0);
+    };
+    const stream = COMMITS.flatMap(([name, ...files], index) => [
+      ...[`commit refs/heads/${name}`, `mark :${index + 1}`],
+      ...[`committer t <t@example.invalid> ${1_700_000_000 + index} +0000`, "data 0", ""],
+      ...(index === 0 ? [] : [`from :${index}`]),
+      ...files.flatMap(([file, text]) => [`M 100644 inline ${file}`, `data ${text.length}`, text]),
+      "",
+    ]);
+    git(["init", "--quiet", "--template="]);
+    git(["fast-import", "--quiet", "--export-marks=marks"], stream.join("\n"));
+    const marks = readFileSync(join(dir, "marks"), "utf8").trim().split("\n");
+    const byMark = new Map(marks.map((line) => line.split(" ")));
+    ids = Object.fromEntries(COMMITS.map(([name], index) => [name, byMark.get(`:${index + 1}`)]));
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** The repository with exactly these tags and HEAD on the commit `name`, where the root version is `version`. Moves both without git. */
+  const at = (tags, name, version) => {
+    const folder = join(dir, ".git/refs/tags");
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    for (const [tag, commit] of Object.entries(tags))
+      writeFileSync(join(folder, tag), `${ids[commit]}\n`);
+    writeFileSync(join(dir, ".git/HEAD"), `${ids[name]}\n`);
     writeFileSync(join(dir, "package.json"), JSON.stringify({ version }));
   };
-  try {
-    git(["init", "--quiet"]);
-    git(["fast-import", "--quiet"], stream.join("\n"));
-    check(dir, at);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 
-test("the comparison with the last release needs its tag in the history", () => {
-  // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
-  withHistory({}, (dir, at) => {
-    at("released", "1.0.0");
+  test("the comparison with the last release needs its tag in the history", () => {
+    // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
+    at({}, "released", "1.0.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
     expect(untaggedVersion(dir)).toBe("1.0.0");
   });
-});
 
-test("a changed demo company counts since the last tag, its READMEs do not", () => {
-  withHistory({ "v1.0.0": "released" }, (dir, at) => {
-    at("released", "1.0.0");
-    expect(untaggedVersion(dir)).toBeNull();
+  test("a changed demo company counts since the last tag, its READMEs do not", () => {
+    const tags = { "v1.0.0": "released" };
     // A public demo loads no README, so it starts as before.
-    at("readmes", "1.0.0");
+    at(tags, "readmes", "1.0.0");
+    expect(untaggedVersion(dir)).toBeNull();
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
-    at("changed", "1.0.0");
+    at(tags, "changed", "1.0.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
   });
-});
 
-test("the commit of the next release still counts the change", () => {
-  withHistory({ "v1.0.0": "released" }, (dir, at) => {
-    at("next", "1.1.0");
+  test("the commit of the next release still counts the change", () => {
+    at({ "v1.0.0": "released" }, "next", "1.1.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
     expect(untaggedVersion(dir)).toBe("1.1.0");
   });
-});
 
-test("a tag beside the history ends that too, as after a release that was merged once it was out (#818)", () => {
-  // v1.1.0 stands on a commit that is no ancestor of HEAD, here the one before the tagged files' change.
-  withHistory({ "v1.0.0": "released", "v1.1.0": "next" }, (dir, at) => {
-    at("changed", "1.1.0");
+  test("a tag beside the history ends that too, as after a release that was merged once it was out (#818)", () => {
+    // v1.1.0 stands on a commit that is no ancestor of HEAD, here the one after it.
+    const tags = { "v1.0.0": "released", "v1.1.0": "next" };
+    at(tags, "changed", "1.1.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
-    // The next version has no tag yet: compared with the highest one below it, 1.10.0 after 1.9.0 included.
-    at("changed", "1.2.0");
+    // The next version has no tag yet: compared with the highest one below it.
+    at(tags, "changed", "1.2.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
   });
-  withHistory({ "v1.9.0": "changed", "v1.10.0": "released", "v2.0.0": "changed" }, (dir, at) => {
-    at("changed", "1.11.0");
+
+  test("the highest tag below the version counts, 1.10.0 after 1.9.0 and none above it", () => {
+    at({ "v1.9.0": "changed", "v1.10.0": "released", "v2.0.0": "changed" }, "changed", "1.11.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
   });
-  // A release candidate is no release: its tag does not hide a change since the last one.
-  withHistory({ "v1.0.0": "released", "v1.1.0-rc.1": "changed" }, (dir, at) => {
-    at("changed", "1.1.0");
+
+  test("a release candidate is no release: its tag does not hide a change since the last one", () => {
+    at({ "v1.0.0": "released", "v1.1.0-rc.1": "changed" }, "changed", "1.1.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
   });
-});
 
-test("the tag of the next release ends that", () => {
-  withHistory({ "v1.0.0": "released", "v1.1.0": "next" }, (dir, at) => {
-    at("next", "1.1.0");
+  test("the tag of the next release ends that", () => {
+    at({ "v1.0.0": "released", "v1.1.0": "next" }, "next", "1.1.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
     expect(untaggedVersion(dir)).toBeNull();
   });
