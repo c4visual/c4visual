@@ -37,6 +37,91 @@ existing files.
 
 ## Unreleased
 
+## [0.6.4] - 2026-12-30
+
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: take a backup first, as before every upgrade. **A public demo** (`C4V_PUBLIC_DEMO=true`) has to be started over ([Upgrades of a public demo](docs/operate/public-demo.md#upgrades)). For all other installs, the first entry below lists the small steps after the upgrade
+
+### Changed
+
+- **After the upgrade:**
+  - Load pages of C4visual again that were open meanwhile. An old one cannot show some pages of PDF and PowerPoint files, nor in the administration the state of the search.
+  - Reconnect AI clients that stay connected over MCP.
+  - If a script of yours counts the infos of `c4visual validate`, it may need another number.
+  - A public demo does not start on the demo company it has loaded. Start it over with empty volumes, and load the demo company anew.
+- **Back to 0.6.3** you can go without restoring the backup, because the database stays as it is. Four things are different there:
+  - A page from a file that was brought in with 0.6.4 does not open when it says that a page is missing or that something lies over a picture. With 0.6.4 it opens again.
+  - An article of a wiki that was moved keeps its old address only until the next update of that wiki. Then a link to it ends, or leads to a new article that has the old title, and a later upgrade does not bring it back. Set the update of your wikis to „Never“ for as long as you stay on 0.6.3.
+  - The audit log says of a corrected file only that something was changed, by whom and when.
+  - A public demo has to be started over once more.
+- **What people notice after the upgrade,** without a change of your files:
+  - **Some hints of the model check come or go.** All of them are infos, none is an error or a warning, so everything that could be saved before can still be saved. Archived processes no longer count as use of a system: „System at end of life still in processes“ (C4V-VAL-007) and „Vendor support has ended“ (C4V-VAL-008) go
+    where only archived processes still name the system, and „System without recorded use“ (C4V-SYS-002) is new there: that system may be ready to be switched off. The page of a system goes on naming these processes, with „(archived)“ (#784).
+  - **The reminder of a contract's notice period comes 90 days before the last day to give notice** (C4V-VAL-009). Until now it came on that very day, too late to act. It names the day, and says when it has passed (#784).
+  - **„What helps next?“ on the process map shows other steps than before.** It names at most three real problems of the value stream instead of entries that are missing: data carried over by hand from system to system, a department's own tool that waits for its review, data no interface delivers, a missing instruction, a stage without a process. Before all of them comes what was right and is no longer. Each says where, what would help and
+    who can solve it, and leads to the place. What is missing is one line that leads to the table „Where the processes stand“. The table and the maturity score stay as they are, and what somebody put aside stays aside unless it was only a missing entry. The choice what it is about is gone (#826).
+  - **Texts that others wrote about your systems say where they come from** instead of „Not approved“: „From the vendor · version 7.2“, „From the internet“, „From outside your company“, „Internal document“ or „From the database schema“. At the top of the page stands whose text it is, and that your company's own instruction applies where there is one. An approved document of your company says „Applies in your company“ and which department approved it. AI clients still hear
+    that nobody in the company has approved a text from outside (#825).
+- **A backup keeps the app away for a shorter time.** The command in the guide compresses faster: with 3,000 MB of pictures about half a minute instead of about 3 minutes, and the dump is smaller. Backups you already have restore as before. If you back up with a script of your own, add `--compress=zstd:1` to its `pg_dump` ([Backup](docs/operate/backup.md#how-long-the-app-is-away)) (#816).
+- Dates in the hints about vendor support and contracts are written as elsewhere in the app. The command line keeps `2026-09-30` (#784).
+- `get_element` over MCP names the archived processes of a system in a field of their own, `archivedProcesses` (#784).
+- The demo company comes with four approved work instructions, so that one can see what an approval looks like. They read „Approved by Einkauf (Beispielunternehmen)“, because no person gave these approvals, and AI clients are told so. Only a demo company that is loaded anew into an empty install has them (#853).
+- The guide says what comes out of a PDF, PowerPoint, Word or zip file at the place where people bring files in. The security overview shows at a glance what is stored where and for how long (#824).
+
+### Fixed
+
+**What a file brings in without anybody seeing it.** These repairs hold for files that are brought in from now on. What came in before stays as it is; bring a file in again if you want to be sure.
+
+- **More hidden text of PDF, PowerPoint and Word files is found or marked.** Names that somebody blurred, pixelated or painted over in a scan come out without a mark far less often. White text on a dark page of a PDF, text in the colour of its background in Word and PowerPoint, and what lies below a thick line or a shape on a slide say so on the page or at the file. **It still does not find everything, and in Word it marks nothing that lies below a shape or a picture:** what
+  nobody may read has to be out of the file before ([Bring in files](docs/model/knowledge-sources.md#bring-in-files)) (#821).
+- Coloured print in a scan that is about as bright as its paper is far more seldom left out as hidden (#821).
+- **Tables of a PDF file that were put together wrongly** are read right or say that their order is uncertain: two columns of long texts side by side, cells hardly further apart than two words, a table turned by a quarter, a sheet that goes on on another page (#820).
+- **A damaged PDF file no longer loses pages without a word.** A page that is missing, or whose content is, says so, and the others are read. Until now a missing page ended the whole file, and one without content came in empty (#820, #876).
+- A PDF file with thousands of links over a page full of text is read. It ended with a message that the memory was not enough (#817).
+
+**Texts and approvals**
+
+- **A revision by the AI shows which rules with a number it changed.** A changed limit could go unnoticed in a long draft. The panel „Draft by the AI“ now shows each sentence of the present text with a number, an amount or a limit that is missing or worded differently, as it was and as it is. Fixed rules find them, not the AI. A rule without a number, such as „always in pairs“, they cannot find (#837).
+- Right after an existing repository was adopted, „Instructions“ could show many texts without the mark that their step has changed, although the page of the document knew better. The list now says of each such text that it is still being looked up, and completes itself (#823).
+
+**Knowledge about systems: files and wikis**
+
+- **Title, version and day of the edition of a file can be corrected while it is in use,** without bringing it in again: „Change details“ at the file, on the card of the source. Experts and admins can do that, in a login session only. It holds at once for everybody, links stay right, and the audit log says who corrected a file of which source (#803).
+- **Before a new state is used, you can see what is different.** The numbers of new, changed and gone pages lead to exactly these pages, and the table of contents marks the new and changed ones (#805). The prepared state says when it is ready (#804) and shows pages that come in while it is open (#860), and its numbers are right after a page was taken out (#836, #887).
+- **Links and bookmarks lead to the right page after a new edition of a zip** when its pages kept their titles, also when files are numbered and a chapter was put in between. The report also counts a page as changed when one of its links leads elsewhere. Where neither file nor title tells pages apart, an old link can still lead to another page (#828, #830).
+- **An update of a wiki asks for the licences of the pictures it keeps.** Until now a picture whose licence had changed was shown with the old one. One that the wiki no longer calls free, or names no licence for, is left out, and the source says on which pages. That is one question more to the wiki for up to fifty articles, to the host you have allowed, and to no other (#822).
+- An article of a MediaWiki that was moved to another title keeps its address in C4visual. In a wiki that is read page by page, a link over a redirect leads to its page from the next reading on (#836).
+- Files chosen again for an unfinished upload can no longer go into another upload that the same person has begun in a second tab (#827). After a file was refused, the page says what helps and no longer asks to stay open (#833).
+- Long dialogs such as „Add a knowledge source“, „Bring in files“, „New process“ and „Upload files“ have one scroll bar instead of two, and their buttons stay in sight, also on a phone (#808). „Add a knowledge source“ says what comes after saving and marks what is required (#809).
+- A page of a source that is opened from a hit shows at once whose text it is, and keeps showing it while you read (#802).
+
+**Search**
+
+- An abbreviation such as „MES“ among other words no longer finds words that only begin with it, such as „Messekontakte“ (#812).
+- While a large new state is being prepared, searches in „Knowledge“ no longer take up to two seconds longer and no longer call themselves incomplete (#844). A page stored in the very moment of a search is found by the next one, not up to a minute later (#873).
+- An AI client that sends several searches at once gets the passage that answers one of them. Until now a page found well by one search could be quoted with a passage another one had found only loosely (#831).
+- In a data dictionary, a column called exactly like the text searched for stands first (#832).
+- The search with Ctrl K puts a page first when what you type is exactly its name (#813).
+
+**Processes, findings and imports**
+
+- **Bringing in a large Excel list is faster,** above all in a company with many files: 500 changes in the demo company take about 6 seconds for the preview instead of about 19, and about 6 for the commit instead of about 23 (#870).
+- „What depends on this system?“ no longer counts the steps of archived processes. A line below the table names those that still name the system (#851).
+- The page of a process shows „Knowledge about …“ for the step it marks from the start, not only after a click (#806), and the search in „Knowledge“ no longer jumps to the top of the page at the first letter (#807).
+- When the state of the instructions or the readers' reports cannot be loaded again, „What helps next?“ says so, and no longer calls the entries of a process complete from the older answer (#829).
+- A finding opened from the search has the keyboard focus on its explanation (#814). With a department chosen, the explanation says how many findings are in this department and how many in total (#815).
+- When one change removes a process with its drawing, points another process at the same file and links steps there, the new steps no longer stand in the order of the removed drawing (#882).
+
+**Installing and running**
+
+- **The quick start works while a new version is being released.** Until now its file named the new version up to an hour before anybody could download it, and new installs failed in that time (#818).
+- After the knowledge container has stopped, the administration says „No contact right now“ after 50 seconds, with the time it was last heard from. Until now it said „Connected“ for a minute and a half beside a line that said the opposite (#811).
+- The page „Knowledge container“ counts only passages that can be found, and its numbers go on by themselves while the index is being made (#810, #834).
+
 ## [0.6.3] - 2026-12-30
 
 ### Upgrade notes
