@@ -218,6 +218,41 @@ test("a text in very many names finds every table, and a hit names a column for 
   ]);
 });
 
+test("a column called exactly like the text or a word of it stands first among those shown", async () => {
+  const w = await world();
+  const others = ["A_CODE", "B_CODE", "CODE_C"].map((name) => column(name));
+  await w.fill([
+    table("SALES", [...others, column("CODE", { key: true })]),
+    table("STOCK", [...others, column("Code")]),
+    table("MIXED", [...others, column("NR"), column("CODE")]),
+    table("TWICE", ["Code", "CODE", "code"].map((name) => column(name)).concat(column("RABATT"))),
+  ]);
+  await w.use(w.id);
+  const shown = async (text: string) => {
+    const { tables } = await w.find(text);
+    return Object.fromEntries(
+      tables.map(({ name, found }: { name: string; found: { name: string }[] }) => [
+        name,
+        found.map((one) => one.name),
+      ]),
+    );
+  };
+  expect(await shown("code")).toEqual({
+    SALES: ["CODE", "A_CODE", "B_CODE"],
+    STOCK: ["Code", "A_CODE", "B_CODE"],
+    MIXED: ["CODE", "A_CODE", "B_CODE"],
+    TWICE: ["Code", "CODE", "code"],
+  });
+  // Three that differ in upper and lower case leave room for the other word.
+  expect((await shown("code rabatt")).TWICE).toEqual(["Code", "RABATT", "CODE"]);
+  expect(await shown("sales code")).toEqual({ SALES: ["CODE", "A_CODE", "B_CODE"] });
+  expect((await shown("code nr")).MIXED).toEqual(["CODE", "NR", "A_CODE"]);
+  // A beginning before a part, as in the order of the tables.
+  expect((await shown("cod")).SALES?.[0]).toBe("CODE_C");
+  // Below three letters there are whole names only.
+  expect(await shown("nr")).toEqual({ MIXED: ["NR"] });
+});
+
 test("a batch is stored once and refused as a whole", async () => {
   const w = await world();
   const state = await w.entrance.open(w.id, w.by(), { uploaded: true });

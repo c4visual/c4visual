@@ -158,7 +158,7 @@ names ghcr.io. Plain HTTP is for that address only.
    what a release's upgrade notes promise for a starting release is asserted there
    (`checkUpgraded` in `scripts/docker-smoke.mjs`). Run the existing **Images** workflow
    on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
-   both images started on a native arm64 runner through the compose smoke test, then on the volumes of the newest release. The no-cache image build applies
+   both images started on a native arm64 runner through the compose smoke test, then on the volumes of each tested release. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
    Start the **Workspace coverage** workflow by hand on that commit (about 40 minutes) and have it green, so that no release goes
@@ -248,9 +248,9 @@ in a migration, or a jump would miss it.
 
 The upgrade is tested from the newest release and from the last release of each earlier minor down to the
 **oldest tested release**, today 0.4.0: `OLDEST_TESTED_RELEASE` in
-[`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs). The install guide names it and tells an older
+[`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs), on x86-64 and on arm64. The install guide names it and tells an older
 install to take its backup and try a copy first. A published release is a starting release from the day it is out, whatever the changelog says (the
-script asks the registry). Before a tag, read in the log of the Docker job which versions it started from (`Upgrading from …`): from 0.6.2 to #738 the newest one was
+script asks the registry). Before a tag, read in the logs of the Docker job and of the Images run's arm64 job which versions they started from (`Upgrading from …`): from 0.6.2 to #738 the newest one was
 left out without a word while `## Unreleased` was empty. A required stop, with a start-up check that refuses, comes
 only with a migration that needs one.
 
