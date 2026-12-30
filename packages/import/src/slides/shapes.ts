@@ -227,7 +227,7 @@ const percent = (value: string | undefined): number =>
   value === undefined ? 0 : value.endsWith("%") ? Number.parseFloat(value) : Number(value) / 1000;
 
 const isVeil = (name: string, attrs: () => Readonly<Record<string, string>>): boolean =>
-  name === "a:noFill" || (name === "a:alpha" && percent(attrs().val) < VEIL);
+  name === "a:alpha" && percent(attrs().val) < VEIL;
 
 const pair = (x: string | undefined, y: string | undefined): readonly [number, number] => [
   Number(x) || 0,
@@ -268,6 +268,13 @@ export function readShapes(
   let turn: Turn = UNTURNED;
   let fill: OpenFill | undefined;
   let background: number | null | undefined;
+  /** How thick the outline of the shape is, and whether it says that it has none. */
+  let thick = 0;
+  let isBare = false;
+  const inOutline = () => {
+    const at = path.lastIndexOf("a:ln");
+    return at > 0 && path[at - 1] === "p:spPr";
+  };
   /** What a colour is set for: the letters of a text, the marker behind them, a cell of a table, or the slide. */
   let place: "ink" | "marker" | "cell" | "slide" | undefined;
   /** How many elements were open when that colour began. */
@@ -411,11 +418,18 @@ export function readShapes(
       else if (name === "a:alpha" || name === "a:alphaMod") fill.alphas.push(percent(attrs().val));
       else if (name === "a:alphaOff") fill.alphas.push(0);
       else if (name === "a:alphaModFix") fill.alphas.push(percent(attrs().amt ?? "100%"));
-      if (shape !== undefined && path.at(-2) === "p:spPr" && name === "a:ln")
-        shape.stroke = Number(attrs().w) || 0;
-      // Nobody sees such a line, or everybody sees what is below it.
-      if (shape !== undefined && path.includes("a:ln") && isVeil(name, attrs)) shape.stroke = 0;
+      if (shape !== undefined && inOutline()) {
+        if (name === "a:ln") thick = Number(attrs().w) || 0;
+        else if (name === "a:noFill") isBare = true;
+        else if (LINES.has(name)) shape.stroke = thick;
+        // Everybody sees what is below it.
+        else if (isVeil(name, attrs)) shape.stroke = 0;
+      }
+      // A line that names no colour has that of its style, if it has one.
+      if (name === "a:lnRef" && shape !== undefined && attrs().idx !== "0" && !isBare)
+        shape.stroke ||= thick;
       if (SHAPES.has(name)) {
+        [thick, isBare] = [0, false];
         // A drawing between two shapes says something no text here says.
         open.push({
           ...{

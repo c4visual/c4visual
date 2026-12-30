@@ -215,17 +215,19 @@ test("a name that somebody has blurred, pixelated or painted over in colour does
   expect(await scan((x, y) => [20, 30, 90 + blurry(x, y)])).toBe(false);
 });
 
-test("print as bright as its paper stays, with the mark, and a noisy bar in its colours does not", async () => {
+test("print as bright as its paper stays among more of it, with the mark; among black print, or as a bar, it is a name somebody has hidden", async () => {
   const [ink, paper] = [
     [184, 128, 72],
     [143, 143, 143],
   ] as const;
-  const scan = async (isBar: boolean) => {
+  const scan = async (kind: "print" | "name" | "bar") => {
     const dot = (x: number, y: number): Dot => {
       const [left, up] = [x * 200, 200 - y * 200];
-      if (up > 40 && up < 46 && left > 20 && left < 140 && left % 3 < 1) return [20, 20, 20];
-      if (isBar && !(left > 60 && left < 122 && up > 126 && up < 140)) return [240, 240, 240];
-      // Letters whose strokes a coarse scan has blurred into each other, or places where JPEG has mixed the colours of a bar.
+      const isLetter = up > 40 && up < 46 && left > 20 && left < 140 && left % 3 < 1;
+      if (isLetter) return kind === "print" ? ink : [20, 20, 20];
+      if (kind === "bar" && !(left > 60 && left < 122 && up > 126 && up < 140))
+        return [240, 240, 240];
+      // Letters whose strokes a coarse scan or somebody has blurred into each other, or places where JPEG has mixed the colours of a bar.
       const isInk = left > 62 && left < 118 && up > 130 && up < 137 && left % 10 < 4;
       return isInk ? ink : paper;
     };
@@ -235,8 +237,9 @@ test("print as bright as its paper stays, with the mark, and a noisy bar in its 
     );
     return [text.includes("Mustermann"), lost];
   };
-  expect(await scan(false)).toMatchObject([true, { "doubtful-text": 1 }]);
-  expect(await scan(true)).toMatchObject([false, { "unseen-text": 1 }]);
+  expect(await scan("print")).toMatchObject([true, { "doubtful-text": 2 }]);
+  expect(await scan("name")).toMatchObject([false, { "unseen-text": 1 }]);
+  expect(await scan("bar")).toMatchObject([false, { "unseen-text": 1 }]);
 });
 
 test("a pixelated name of two letters stays, with the mark", async () => {
@@ -354,6 +357,9 @@ test("white text in a group that is multiplied onto a dark page is marked, on a 
   expect(await group("", card)).toEqual(SEEN);
   expect(await group("0.7 0.7 0.7 rg 0 0 200 200 re f", card)).toEqual(SEEN);
   expect(await group("0.9 0.9 0.6 rg 0 0 200 200 re f", "0 0 0 rg")).toEqual(SEEN);
+  // Colours in the middle that are far from what lies below them.
+  expect(await group("1 0.85 0.4 rg 0 0 200 200 re f", "0.27 0.27 0.27 rg")).toEqual(SEEN);
+  expect(await group("0.63 0.82 1 rg 0 0 200 200 re f", "0.75 0 0 rg")).toEqual(SEEN);
 });
 
 test("a value beside the end of a thick line in its colour keeps every digit", async () => {

@@ -187,6 +187,13 @@ test("a line as thick as letters over a text marks it, and so does a thick outli
   expect(await under(stroke([2, 5.75, 10, 0], 18))).toMatchObject(isMarked);
   expect(await under(stroke([1, 4, 12, 3.5], 14))).toMatchObject(isMarked);
   expect(await under(stroke([1, 4, 12, 3.5], 14, { flip: ' flipV="1"' }))).toMatchObject(isMarked);
+  expect(await under(stroke([1, 5.75, 14, 6], 16, { form: "ellipse" }))).toMatchObject(isMarked);
+  // It has the colour of its style.
+  const styled = stroke([2, 5.75, 10, 0], 18, { more: "" }).replace(
+    "</p:cxnSp>",
+    '<p:style><a:lnRef idx="1"/></p:style></p:cxnSp>',
+  );
+  expect(await under(styled)).toMatchObject(isMarked);
   // An outline of a frame without a fill, whose lower edge goes through the text.
   const frameOf = (points: number) =>
     stroke([1, 2, 14, 3.75], points, { form: "rect" }).replace("<a:ln", "<a:noFill/><a:ln");
@@ -201,6 +208,11 @@ test("a line as thick as letters over a text marks it, and so does a thick outli
       more: '<a:solidFill><a:srgbClr val="FFFF00"><a:alpha val="40000"/></a:srgbClr></a:solidFill>',
     }),
     frameOf(1),
+    // A bent connector, of which only the box around it reaches over the text, and a ring around it.
+    stroke([1, 4, 12, 3.5], 14, { form: "bentConnector3" }),
+    stroke([-4, 1, 24, 9.5], 14, { form: "ellipse" }),
+    // Without a colour and a style nobody draws it.
+    stroke([2, 5.75, 10, 0], 18, { more: "" }),
   ])
     expect(await under(over)).not.toHaveProperty("doubtful-text");
 });
@@ -227,6 +239,9 @@ test("a picture below a shape that hides a part of it comes as a whole, and the 
     bar([22, 2, 5, 5]),
     bar([5, 5, 6, 1], { fill: "<a:noFill/>" }),
     bar([5, 5, 6, 1], { fill: BLACK.replace("/>", '><a:alpha val="40000"/></a:srgbClr>') }),
+    // An arrow and a dot.
+    bar([5, 5, 6, 1], { form: "rightArrow" }),
+    bar([5, 5, 0.6, 0.6], { form: "ellipse" }),
     bar([5, 5, 1, 1]).replace("</p:sp>", `<p:txBody>${para("1")}</p:txBody></p:sp>`),
   ])
     expect(await pictureOf(over)).toEqual({ count: 1, covered: undefined });

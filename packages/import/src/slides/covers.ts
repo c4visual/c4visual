@@ -27,6 +27,14 @@ const INSET = [7.2 * POINT, 3.6 * POINT] as const;
 const CORNER = (1 - Math.SQRT1_2) / 2;
 /** A line at least this part of a letter high may hide it; a thinner one goes through it. */
 const THICK = 1 / 3;
+/** A shape no longer than this is a dot or the number of a step, about eight millimetres. */
+const DOT = 23 * POINT;
+const NOWHERE: Box = [
+  [0, 0],
+  [0, 0],
+  [0, 0],
+  [0, 0],
+];
 /** The part of its sides a picture has to be covered further than, to count as covered. */
 const RIM = 0.02;
 /** Pairs of a text and a shape above it that are compared in one file. A real one of 1,000 slides has far fewer. */
@@ -123,7 +131,10 @@ export function holds(outer: Box, form: Form, inner: Box): boolean {
   });
 }
 
-/** The places a thick line takes: a shape's outline, or a line from one corner to the other. Of another form only its box is known. */
+/** Pieces an ellipse is cut into. */
+const PIECES = 24;
+
+/** The places a thick line takes: a shape's outline, or a line from one corner to the other. Nobody knows where the line of another form runs, a bent connector's for one. */
 function strokesOf(box: Box, form: Form, thick: number): readonly Box[] {
   const [a, b, c, d] = box;
   const along = (from: Point, to: Point): Box => {
@@ -140,7 +151,18 @@ function strokesOf(box: Box, form: Form, thick: number): readonly Box[] {
   if (form === "line") return [along(a, c)];
   if (form === "rectangle" || form === "rounded")
     return [along(a, b), along(b, c), along(c, d), along(d, a)];
-  return [box];
+  if (form !== "ellipse") return [];
+  const [middle, right, up] = [
+    [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] as const,
+    minus(b, a),
+    minus(a, d),
+  ];
+  const at = (piece: number): Point => {
+    const angle = (piece / PIECES) * 2 * Math.PI;
+    const [x, y] = [Math.cos(angle) / 2, Math.sin(angle) / 2];
+    return [middle[0] + x * right[0] + y * up[0], middle[1] + x * right[1] + y * up[1]];
+  };
+  return Array.from({ length: PIECES }, (_, piece) => along(at(piece), at(piece + 1)));
 }
 
 /** Whether two boxes share a place: no side of either parts them. */
@@ -276,7 +298,7 @@ export class Covers {
 
   /**
    * For each of `shapes` whether it is a picture below a shape that lets nothing through and has no text: the slide hides a part of it, and the picture comes as a
-   * whole. A label or a number on a picture is none, and a frame around a part of it hides nothing.
+   * whole. A label or a number on a picture is none, and a frame around a part of it hides nothing. Nor is an arrow or a dot: what is meant to hide is a bar.
    */
   overPictures(shapes: readonly Drawn[]): boolean[] {
     const above: Above[] = [];
@@ -284,12 +306,22 @@ export class Covers {
     for (const { shape, box, cover } of [...shapes].reverse()) {
       this.pairs += shape.picture === undefined ? 0 : above.length;
       const own = box && grown(box, -RIM, -RIM);
+      const [left, top, right, bottom] = boundsOf(own ?? NOWHERE);
+      const isOver = ({ box: other, bounds }: Above) =>
+        bounds[0] < right &&
+        bounds[1] < bottom &&
+        bounds[2] > left &&
+        bounds[3] > top &&
+        meet(other, own ?? NOWHERE);
       found.push(
         shape.picture !== undefined &&
           above.length > 0 &&
-          (own === undefined || this.pairs > PAIRS || above.some((one) => meet(one.box, own))),
+          (own === undefined || this.pairs > PAIRS || above.some(isOver)),
       );
-      if (cover === "all" && box !== undefined && !shape.blocks.length && !shape.picture)
+      if (box === undefined || cover !== "all" || shape.blocks.length > 0 || shape.picture)
+        continue;
+      const [wide, high] = [lengthOf(minus(box[1], box[0])), lengthOf(minus(box[3], box[0]))];
+      if (shape.form !== "other" && Math.max(wide, high) > DOT)
         above.push({ box, form: shape.form, bounds: boundsOf(box), hidesAll: true });
     }
     return found.reverse();
