@@ -19,7 +19,7 @@ import type { ModelDocument } from "../types/document";
 import type { Process } from "../types/process";
 import { documentFacts } from "./document-facts";
 import { documentsByElement } from "./documents";
-import type { ProcessRuleContext } from "./journey";
+import type { ProcessRuleContext, StepSequences } from "./journey";
 import { type ProcessHandOffs, processHandOffs, valueStreamsInOrder } from "./process-handoffs";
 import { type DataWay, type WorkProblem, workProblems } from "./value-stream-problems";
 import { instructionWarningsOf, processesWithoutInstruction } from "./work-instructions";
@@ -180,7 +180,7 @@ export function valueStreamNextSteps(
   }
 
   const findings = [
-    ...facts.flatMap((one) => brokenOf(model, one, input) ?? []),
+    ...facts.flatMap((one) => brokenOf(model, one, input)),
     ...workProblems(
       model,
       facts.map(({ process }) => process),
@@ -400,13 +400,24 @@ const findingAt = (rule: NextStepRule, { process, standing, status }: Facts): Fi
   mark: `${rule} ${process.key} ${digest([status, processOwner(process), contentOf(process)])}`,
 });
 
-/** What was right at a process and is no longer: the first of it, for the rest mostly goes with it. */
+/** What was right at a process and is no longer: with its instruction the first of it, for the rest mostly goes with it, and with the process itself. */
 function brokenOf(
   model: CompanyModel,
   facts: Facts,
   { stepSequences = {} }: NextStepsInput,
-): Finding | undefined {
-  const { standing, texts, reported, status } = facts;
+): Finding[] {
+  const { standing, status } = facts;
+  const rework =
+    status === "rework" && standing.checks.agreed === "open" ? [findingAt("rework", facts)] : [];
+  return [...(brokenTextOf(model, facts, stepSequences) ?? []), ...rework];
+}
+
+function brokenTextOf(
+  model: CompanyModel,
+  facts: Facts,
+  stepSequences: StepSequences,
+): [Finding] | undefined {
+  const { standing, texts, reported } = facts;
   const { place } = findingAt("rework", facts);
   const ofDocument = (document: ModelDocument | undefined): NextStepPlace => ({
     ...place,
@@ -417,22 +428,21 @@ function brokenOf(
   if (standing.checks.stillRight === "open" && changed !== undefined) {
     const { document } = changed;
     const rests = documentFacts(model, stepSequences, document);
-    return {
+    return [{
       ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
       // Of the text, not of the process: it is one thing to do, however many processes it serves.
       mark: `instructionChanged ${document.key} ${digest([document.content, changed.standing?.state, rests])}`,
-    };
+    }];
   }
   const [report] = reported;
   if (standing.checks.stillRight === "open" && report !== undefined)
-    return {
+    return [{
       ...{ rule: "reportOpen", cause: "" },
       place: ofDocument(
         report.at.startsWith("document:") ? model.elements[report.at as DocumentKey] : undefined,
       ),
       mark: `reportOpen ${report.at} ${report.mark}`,
-    };
-  if (status === "rework" && standing.checks.agreed === "open") return findingAt("rework", facts);
+    }];
   return undefined;
 }
 

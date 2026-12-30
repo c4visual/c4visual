@@ -10,7 +10,7 @@ import type {
   NextStep,
   NextStepPlace,
 } from "@c4visual/model";
-import { nameOf, type Translate } from "../views/names";
+import { nameOf, qualifiedName, type Translate } from "../views/names";
 
 const KEY = "explore.processMap.nextSteps";
 /** Which entries are missing, in the order of the table's columns. */
@@ -35,14 +35,19 @@ export interface TextContext {
 const listOf = (names: readonly string[], locale: string) =>
   new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
 
-/** The texts of steps that are read together: two titles never are the same. */
+/** The texts of steps that are read together: two titles never are the same, so the second says more, and the third still more. */
 export function stepTexts(context: TextContext, steps: readonly NextStep[]): StepText[] {
+  const isTwice = (title: string, _: number, all: readonly string[]) =>
+    all.filter((other) => other === title).length > 1;
   const short = steps.map((step) => titleOf(context, step, false));
+  const long = short.map((title, at) =>
+    isTwice(title, at, short) ? titleOf(context, steps[at] as NextStep, true) : title,
+  );
   return steps.map((step, at) => {
-    const title = short[at] as string;
-    const isAlone = short.filter((other) => other === title).length === 1;
+    const title = long[at] as string;
+    const process = valuesOf(context, step).values.process;
     return {
-      title: isAlone ? title : titleOf(context, step, true),
+      title: isTwice(title, at, long) ? title.replace(/\.$/, ` (${process}).`) : title,
       help: helpOf(context, step),
       besides: besidesOf(context, step),
       who: whoOf(context, step),
@@ -53,7 +58,11 @@ export function stepTexts(context: TextContext, steps: readonly NextStep[]): Ste
 /** Whether the title says already which process or stage it is about. */
 export const isPlaceInTitle = ({ rule, places }: NextStep): boolean =>
   places.length === 1 &&
+  places[0]?.document === undefined &&
   ["reportOpen", "rework", "writeInstruction", "placeProcess"].includes(rule);
+
+/** How many tools there are: one that several processes use is one. */
+const toolsOf = ({ places }: NextStep) => new Set(places.flatMap(({ tool }) => tool ?? [])).size;
 
 /** Into and out of the same tool, or from several systems: no single way to name. */
 const hasOneWay = ({ ways }: NextStep) =>
@@ -62,7 +71,11 @@ const hasOneWay = ({ ways }: NextStep) =>
 function valuesOf({ locale, model, mark = (name) => name }: TextContext, step: NextStep) {
   const { places, ways, tool } = step;
   const name = (key: ElementKey | undefined) => (key === undefined ? "" : mark(nameOf(model, key)));
-  const quoted = (key: ElementKey) => (locale === "de" ? `„${name(key)}“` : `“${name(key)}”`);
+  // A part of master data is called with its object: „Kundenstamm · Preise“.
+  const quoted = (key: ElementKey) => {
+    const full = mark(qualifiedName(model, key));
+    return locale === "de" ? `„${full}“` : `“${full}”`;
+  };
   const [place] = places;
   const [way] = ways;
   const data = [...new Set(ways.map((one) => one.data))];
@@ -70,7 +83,7 @@ function valuesOf({ locale, model, mark = (name) => name }: TextContext, step: N
     quoted,
     name,
     values: {
-      count: way === undefined ? places.length : data.length,
+      count: way !== undefined ? data.length : toolsOf(step) || places.length,
       ...{ data: listOf(data.map(quoted), locale), from: name(way?.from), to: name(way?.to) },
       ...{ process: name(place?.process), stage: name(place?.stage) },
       ...{ document: name(place?.document), tool: name(tool ?? place?.tool) },
@@ -81,10 +94,12 @@ function valuesOf({ locale, model, mark = (name) => name }: TextContext, step: N
 }
 
 function titleOf(context: TextContext, step: NextStep, isLong: boolean): string {
-  const { rule } = step;
+  const { rule, places } = step;
   const key =
     rule !== "handover"
-      ? rule
+      ? rule === "reportOpen" && places.length === 1 && places[0]?.document !== undefined
+        ? "reportOpenAtDocument"
+        : rule
       : !hasOneWay(step)
         ? "handoverAround"
         : isLong
@@ -141,15 +156,14 @@ function whoOf({ t, model }: TextContext, step: NextStep): string {
 /** What a place is called: the instruction or the tool, where there are several, and the process with its step. */
 export function placeNames(
   model: CompanyModel,
-  { places }: NextStep,
+  all: NextStep,
   { process: key, step: id, stage, document, tool }: NextStepPlace,
 ): string[] {
   const process = key === undefined ? undefined : model.elements[key];
   const step = process?.steps.find((one) => one.id === id);
   return [
-    ...(places.length === 1
-      ? []
-      : [document ?? tool ?? []].flat().map((one) => nameOf(model, one))),
+    ...(all.places.length > 1 && document !== undefined ? [nameOf(model, document)] : []),
+    ...(toolsOf(all) > 1 && tool !== undefined ? [nameOf(model, tool)] : []),
     nameOf(model, key ?? stage),
     ...(id === undefined ? [] : [step?.name ?? id]),
   ];

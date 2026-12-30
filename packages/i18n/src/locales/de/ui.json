@@ -5406,6 +5406,7 @@
           "ownStatusWords": "Eigene Statuswörter"
         },
         "retry": "Noch einmal laden",
+        "seeProcess": "Prozess ansehen",
         "showAgain": "Wieder zeigen",
         "someUnknown": "Bei manchen Prozessen lässt sich nicht sagen, wie ihre Anleitungen stehen. Diese Punkte zählen weder als erfüllt noch als offen.",
         "state": {
@@ -5425,8 +5426,9 @@
           "localTool_other": "{{count}} eigene Werkzeuge der Abteilungen sind noch nicht geprüft.",
           "placeProcess_one": "Zum Abschnitt „{{stage}}“ gehört noch kein Prozess.",
           "placeProcess_other": "Zu {{count}} Abschnitten gehört noch kein Prozess.",
+          "reportOpenAtDocument": "Leser haben zur Anleitung „{{document}}“ gemeldet, dass etwas nicht stimmt.",
           "reportOpen_one": "Leser haben zu „{{process}}“ gemeldet, dass etwas nicht stimmt.",
-          "reportOpen_other": "Leser haben zu {{count}} Prozessen gemeldet, dass etwas nicht stimmt.",
+          "reportOpen_other": "Leser haben an {{count}} Stellen gemeldet, dass etwas nicht stimmt.",
           "rework_one": "„{{process}}“ muss überarbeitet werden.",
           "rework_other": "{{count}} Prozesse müssen überarbeitet werden.",
           "undelivered_one": "In „{{to}}“ wird {{data}} gebraucht, aber keine Schnittstelle bringt die Daten dorthin.",

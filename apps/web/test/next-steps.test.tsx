@@ -234,7 +234,7 @@ describe("who gets a button", () => {
       within(own).getByRole("link", { name: /^Hinweise ansehen: Leser haben zu „Packen“/ }),
     ).toBeTruthy();
     expect(within(own).getByRole("link", { name: /^Im Prozess ansehen/ })).toBeTruthy();
-    // Of two processes only the own one leads to writing; the other to the process.
+    // Of two processes only the own one leads to writing, the other to the process.
     const links = [...own.querySelectorAll('[data-next-step="writeInstruction"] li a')];
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/r/main/process/buchen",
@@ -243,6 +243,12 @@ describe("who gets a button", () => {
     app.unmount();
     const other = await section(await open({ role: "keyuser", reports }));
     expect(within(other).queryByRole("link", { name: /^Hinweise ansehen/ })).toBeNull();
+    // Who may not do it still gets to the place, also where the title has named it.
+    const [reported] = other.querySelectorAll('[data-next-step="reportOpen"] a');
+    expect([reported?.textContent, reported?.getAttribute("href")]).toEqual([
+      "Prozess ansehen",
+      expect.stringMatching(/^\/r\/main\/process\/packen/),
+    ]);
     expect(other.textContent).toContain("Wer das lösen kann: Logistik");
     expect(within(other).queryByRole("link", { name: /^Editor öffnen/ })).toBeNull();
   });
@@ -261,7 +267,7 @@ describe("who gets a button", () => {
       expect(element.textContent).not.toContain("Zurückstellen");
       const [first] = element.querySelectorAll("[data-next-step] a");
       expect([first?.textContent, first?.getAttribute("href")]).toEqual([
-        "Buchen › Auftrag erfassen",
+        "Im Prozess ansehen",
         expect.stringMatching(/\/process\/buchen\?step=b$/),
       ]);
       app.unmount();
@@ -419,6 +425,11 @@ describe("a question that fails after an older answer", () => {
       within(element).getByRole("button", { name: /^Zurückstellen: Leser haben zu „Packen“/ }),
     );
     await waitFor(() => expect(readPutAside(user, place)).toHaveLength(1));
+    // All that is known is put aside: that these are all is not claimed any more either.
+    for (const button of within(element).getAllByRole("button", { name: /^Zurückstellen: / }))
+      await app.user.click(button);
+    await waitFor(() => expect(element.textContent).toContain("haben Sie zurückgestellt"));
+    const aside = readPutAside(user, place);
     options.states = options.reports = "fails";
     await app.queryClient.invalidateQueries({ queryKey: documentStatesQuery("main").queryKey });
     await app.queryClient.invalidateQueries({ queryKey: openReportsQuery("main").queryKey });
@@ -426,7 +437,8 @@ describe("a question that fails after an older answer", () => {
       expect(element.textContent).toContain("Wie die Anleitungen stehen, ließ sich nicht laden.");
       expect(element.textContent).toContain("Ob Hinweise von Lesern offen sind, ließ sich nicht");
     });
-    expect(readPutAside(user, place)).toHaveLength(1);
+    expect(readPutAside(user, place)).toEqual(aside);
+    expect(element.textContent).not.toContain("haben Sie zurückgestellt");
   });
 });
 
@@ -633,6 +645,52 @@ describe("the sentences", () => {
     );
     expect(text?.who).toBe("A, B, zusammen mit der IT");
     expect(around?.title).toBe("Rund um „T.xlsx“ werden Daten von Hand übertragen.");
+  });
+
+  test("still the same with the source: then the process stands behind", () => {
+    const names = { "element:e1": "Excel", "element:e2": "Excel" };
+    const { model, ...rest } = context("de");
+    const elements = { ...model.elements };
+    for (const [key, name] of Object.entries(names))
+      Object.assign(elements, { [key]: { name, provenance: {} } });
+    const from = (tool: string, process: string) =>
+      step({
+        ...{ ways: [way(tool, "y")], tool: `element:${tool}` },
+        places: [{ stage: "stage:s.a", process: `process:${process}` }],
+      });
+    const all = [from("e1", "p"), from("e2", "q")];
+    expect(
+      stepTexts({ ...rest, model: { ...model, elements } }, all).map((one) => one.title),
+    ).toEqual([
+      "„D“ wird von Hand aus „Excel“ in „Y“ übertragen (p).",
+      "„D“ wird von Hand aus „Excel“ in „Y“ übertragen (q).",
+    ]);
+  });
+
+  test("one tool that two processes use is one; a report on an instruction names it", () => {
+    const place = { stage: "stage:s.a", department: "org:a" } as const;
+    const uses = (tools: readonly string[]) =>
+      step({
+        rule: "localTool",
+        places: tools.map((tool, at) => ({
+          ...{ ...place, process: `process:p${at}`, tool: `element:${tool}` },
+        })) as NextStep["places"],
+      });
+    const [one, two, reported] = stepTexts(context("de"), [
+      uses(["t", "t"]),
+      uses(["t", "x"]),
+      step({
+        rule: "reportOpen",
+        places: [{ ...place, process: "process:p", document: "document:d" }],
+      }),
+    ]);
+    expect(one?.title).toBe(
+      "„T.xlsx“ ist ein eigenes Werkzeug der Abteilung „B“ und noch nicht geprüft.",
+    );
+    expect(two?.title).toBe("2 eigene Werkzeuge der Abteilungen sind noch nicht geprüft.");
+    expect(reported?.title).toBe(
+      "Leser haben zur Anleitung „d“ gemeldet, dass etwas nicht stimmt.",
+    );
   });
 
   test("every rule has its texts for one place and for several, in both languages, and no name is left open", () => {

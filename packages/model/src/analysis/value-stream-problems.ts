@@ -1,5 +1,6 @@
 import { compareElementKeys, type DataKey, type LandscapeKey } from "../keys";
 import type { CompanyModel } from "../model";
+import { activeProcesses } from "../portfolio";
 import { pr005 } from "../rules/pr/pr-005";
 import type { Process } from "../types/process";
 import { type ProcessRuleContext, processJourney, relatedData, sequenceOf } from "./journey";
@@ -12,7 +13,7 @@ import { systemOf } from "./system-of";
 
 /** Data on its way into a system. */
 export interface DataWay {
-  /** Where the data comes from. Missing when no single system is known to hold it. */
+  /** Where the data comes from. Missing when several systems are said to lead it. */
   readonly from?: LandscapeKey;
   readonly data: DataKey;
   readonly to: LandscapeKey;
@@ -102,37 +103,42 @@ export function workProblems(
       .filter(({ params }) => !receives(params.system as LandscapeKey, params.data as DataKey))
       .map(({ params }) => `${params.process} ${params.step} ${params.data}`),
   );
-  // C4V-MD-003 where the work shows it: a step reads the data in the system that never gets it.
-  const isGap = (system: LandscapeKey, data: DataKey) =>
-    gaps.some(
-      (gap) => systemOf(model, gap.consumer) === system && related(data).includes(gap.data),
-    );
-  const undelivered = journeys.flatMap(({ process, steps }) =>
-    steps.flatMap(({ id: step, system: to, reads }) =>
-      // What a local tool lacks is part of its review.
-      to === undefined || isLocalElement(model, to)
-        ? []
-        : [...new Set(reads)]
-            .filter(
-              (data) =>
-                (unexplained.has(`${process.key} ${step} ${data}`) || isGap(to, data)) &&
-                !isHandedOver(process, step, data),
-            )
-            .map((data): WorkProblem => {
-              const from = homeOf(model, lineages, data);
-              return {
-                ...{
-                  rule: "undelivered",
-                  cause: `into ${to}`,
-                  process,
-                  step,
-                  besides: [],
-                  basis: [],
-                },
-                way: { ...(from === undefined ? {} : { from }), data, to },
-              };
-            }),
+  // C4V-MD-003 where the work shows it: a step reads the data, or a part of it, in the system that never gets it.
+  const gapsAt = (system: LandscapeKey, data: DataKey) =>
+    gaps
+      .filter((gap) => systemOf(model, gap.consumer) === system && related(data).includes(gap.data))
+      .map((gap) => gap.data);
+  // Both look at one process alone: what a step of any process enters in the system is there.
+  const entered = new Set(
+    activeProcesses(model).flatMap(({ steps }) =>
+      steps.flatMap(({ system, writes }) =>
+        system === undefined ? [] : writes.map((data) => `${data} ${systemOf(model, system)}`),
+      ),
     ),
+  );
+  const undelivered = journeys.flatMap(({ process, steps }) =>
+    steps.flatMap(({ id: step, system: to, reads }) => {
+      // What a local tool lacks is part of its review.
+      if (to === undefined || isLocalElement(model, to)) return [];
+      const missing = [...new Set(reads)].flatMap((data) => {
+        if (isHandedOver(process, step, data)) return [];
+        if (related(data).some((key) => entered.has(`${key} ${to}`))) return [];
+        const parts = gapsAt(to, data);
+        if (parts.length > 0) return parts;
+        return unexplained.has(`${process.key} ${step} ${data}`) ? [data] : [];
+      });
+      return [...new Set(missing)].flatMap((data): WorkProblem[] => {
+        const [from, ...others] = homesOf(model, lineages, data);
+        // Where nobody has entered where the data is kept, that is what is missing, and it may well be here.
+        if (from === undefined) return [];
+        return [
+          {
+            ...{ rule: "undelivered", cause: `into ${to}`, process, step, besides: [], basis: [] },
+            way: { ...(others.length > 0 ? {} : { from }), data, to },
+          },
+        ];
+      });
+    }),
   );
 
   // What a system never gets is said where somebody carries data into or out of it by hand anyway, once, and not again where a step of its own says it.
@@ -149,24 +155,26 @@ export function workProblems(
       said.add(key);
       return [{ data, to }];
     });
-    return { ...one, besides, basis: [...one.basis, ...besides.map(({ data }) => data)] };
+    // Not part of what it rests on: it moves to another handover when an earlier one comes or goes.
+    return { ...one, besides };
   });
   return [...handovers, ...localTools, ...undelivered];
 }
 
-/** The one system that leads or creates the data. */
-function homeOf(
+/** The systems that lead the data or create it, by key: with more than one nobody can say where it comes from. */
+function homesOf(
   model: CompanyModel,
   lineages: ReturnType<typeof masterDataLineage>,
   data: DataKey,
-): LandscapeKey | undefined {
-  const origin = model.elements[data]?.kind === "transactionData" && factOrigin(model, data);
-  if (origin) return systemOf(model, origin);
+): LandscapeKey[] {
+  if (model.elements[data]?.kind === "transactionData") {
+    const origin = factOrigin(model, data);
+    return origin === undefined ? [] : [systemOf(model, origin)];
+  }
   const leading = lineages
     .flatMap(({ object, groups }) =>
-      object === data ? groups : groups.filter((g) => g.data === data),
+      object === data ? groups : groups.filter((group) => group.data === data),
     )
     .flatMap((group) => group.leading.map(({ system }) => system));
-  const [home, ...others] = [...new Set(leading)].sort(compareElementKeys);
-  return others.length === 0 ? home : undefined;
+  return [...new Set(leading)].sort(compareElementKeys);
 }

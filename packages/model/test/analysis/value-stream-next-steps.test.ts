@@ -174,6 +174,19 @@ describe("what was right and is no longer comes first", () => {
   });
 });
 
+test("a process to be reworked is a step also where its instruction is wrong", () => {
+  const built = full(
+    at("auftrag", "a", { properties: { ...DONE, review_status: "rework" } }),
+    instruction("a"),
+  );
+  const documents = stands({ ...FULL_STANDS, a: "approved" });
+  const reports = new Map<ElementKey, string>([["process:a", "1"]]);
+  expect(steps(built, { documents, reports })).toEqual([
+    ["reportOpen", "a"],
+    ["rework", "a"],
+  ]);
+});
+
 describe("what the model knows about the work", () => {
   const SYSTEMS = [
     ...[...O2C, system("shop"), system("erp"), module("erp.verkauf"), system("wms")],
@@ -275,10 +288,14 @@ describe("what the model knows about the work", () => {
       ["handover", []],
       ["undelivered", []],
     ]);
-    // It is part of what the step rests on.
-    const marks = (...items: readonly ModelElement[]) => next(worked(...items)).marks;
-    const carries = work("p", "auftrag", sells, types);
-    expect(marks(part, carries)).not.toEqual(marks(carries));
+    // It moves to an earlier handover that comes; one that was put aside does not come back for that.
+    const late = work("q", "versand", sells, packs);
+    const putAside = new Set(next(worked(late)).marks);
+    const both = worked(late, work("p", "angebot", { ...sells, id: "x" }, { ...packs, id: "y" }));
+    expect(next(worked(late)).steps[0]?.besides).toHaveLength(1);
+    expect(next(both, { putAside }).steps.map(({ places }) => places)).toEqual([
+      [expect.objectContaining({ process: "process:p" })],
+    ]);
   });
 
   test("a local tool waits for its review; by hand into and out of it is one step and tells it", () => {
@@ -340,6 +357,40 @@ describe("what the model knows about the work", () => {
       work("p", "auftrag", { id: "lesen", system: "wms", reads: ["teil"] }),
     );
     expect(next(groups).steps[0]?.ways).toEqual([{ data: "data:teil", to: "element:wms" }]);
+  });
+
+  test("nothing is called undelivered that is entered there, or of which nobody has said where it is kept", () => {
+    const reads = { id: "lesen", system: "wms", reads: ["auftrag"] };
+    const enters = { id: "tippen", system: "wms", writes: ["auftrag"] };
+    // By another process, also one that is not on this value stream; not by an archived one.
+    expect(steps(worked(work("p", "auftrag", reads), work("q", "angebot", enters)))).toEqual([]);
+    const elsewhere = (properties: Record<string, string>) =>
+      worked(
+        work("p", "auftrag", reads),
+        process("fern", { department: "vertrieb", properties, steps: [enters] }),
+      );
+    expect(steps(elsewhere({}))).toEqual([]);
+    expect(steps(elsewhere({ lifecycle: "end_of_life" }))).toEqual([["undelivered", "p"]]);
+    // Without an origin it may well come into being right there.
+    const nowhere = worked(
+      ...[transactionData("notiz"), masterData("farbe")],
+      work("p", "auftrag", { id: "lesen", system: "wms", reads: ["notiz", "farbe"] }),
+    );
+    expect(steps(nowhere)).toEqual([]);
+  });
+
+  test("of master data that arrives in part, the part that is missing is named", () => {
+    const built = worked(
+      masterData("teil"),
+      ...["stamm", "preise"].map((id) =>
+        group(`teil.${id}`, { leading: "erp", consumers: ["wms"] }),
+      ),
+      iface("erp_wms", "erp", "wms", { protocol: "rest", carries: ["teil.stamm"] }),
+      work("p", "auftrag", { id: "lesen", system: "wms", reads: ["teil"] }),
+    );
+    expect(next(built).steps.map(({ rule, ways }) => [rule, ways])).toEqual([
+      ["undelivered", [{ from: "element:erp", data: "data:teil.preise", to: "element:wms" }]],
+    ]);
   });
 
   test("the order of the rules, at most three, and how many more there are", () => {

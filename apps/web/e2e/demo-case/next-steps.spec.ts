@@ -65,7 +65,7 @@ test("the Aftermarket-Auftrag: typed by hand twice, and no instruction for the r
   await expect(page).toHaveURL(/\/process\/ersatzteilauftrag\?step=Task_Erfassen$/);
 });
 
-test("the Maschinenauftrag: three of eight, the others unfold, and one is put aside", async ({
+test("the Maschinenauftrag: three of seven, the others unfold, and one is put aside", async ({
   page,
 }) => {
   await signIn(page, "expert", `${PAGE}maschinenauftrag`, t("shell.signIn.oidc.generic"));
@@ -75,7 +75,7 @@ test("the Maschinenauftrag: three of eight, the others unfold, and one is put as
   const more = section.locator("[data-next-steps-more]");
   await expect(more.locator("li").first()).toBeHidden();
   await more.locator("summary").click();
-  await expect(more.locator("li")).toHaveCount(5);
+  await expect(more.locator("li")).toHaveCount(4);
 
   // The line about missing entries leads to the table, which it opens.
   await section.getByRole("button", { name: text("toTable") }).click();

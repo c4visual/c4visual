@@ -44,7 +44,7 @@ import { useDocumentAccess } from "../documents/document-access";
 import { documentStatesQuery } from "../documents/queries";
 import { openReportsQuery } from "../reader-reports/reports-data";
 import type { Compiled } from "../views/compiled";
-import { dslPath, nameOf, usePlainT } from "../views/text";
+import { dslPath, nameOf, qualifiedName, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
 import { placeOf, readPutAside, reportsOf, standingOf, writePutAside } from "./next-steps-data";
 import {
@@ -169,9 +169,9 @@ export function NextStepsSection(props: {
                 settle(t("explore.processMap.nextSteps.nowAside", { name }));
               }}
             />
-          ) : next.putAside > 0 ? (
+          ) : certain.unknown ? null : next.putAside > 0 ? (
             <p className="m-0 text-[14px]">{t("explore.processMap.nextSteps.allAside")}</p>
-          ) : certain.unknown ? null : (
+          ) : (
             <NoProblem currentRef={currentRef} next={certain} />
           )}
           {(hasFailed || next.unknown) && (
@@ -373,7 +373,14 @@ function Step(
   const { rule, places } = step;
   const [only, ...others] = places;
   const isOne = others.length === 0;
-  const label = t(`explore.processMap.nextSteps.action.${rule}`);
+  const isAllowed = isOne && only !== undefined && mayAct && may(step, only);
+  const isLooking = rule === "handover" || rule === "localTool" || rule === "undelivered";
+  // Whoever may not do it here still gets to the place.
+  const label =
+    isAllowed || isLooking
+      ? t(`explore.processMap.nextSteps.action.${rule}`)
+      : t("explore.processMap.nextSteps.seeProcess");
+  const about = `${label}: ${name}`;
   return (
     <li
       className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-3 text-[14px]"
@@ -392,8 +399,8 @@ function Step(
                 currentRef={currentRef}
                 step={step}
                 place={place}
-                // With one place the button below leads there, where there is one.
-                isLink={!(isOne && mayAct)}
+                // With one place the button or the link below leads there.
+                isLink={!isOne}
                 isAllowed={mayAct && may(step, place)}
               />
             </li>
@@ -409,26 +416,25 @@ function Step(
       <span className="text-[13px] text-text-3">
         {t("explore.processMap.nextSteps.whoCan", { who: text.who })}
       </span>
-      {mayAct && (
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
-          {isOne && only !== undefined && may(step, only) && (
-            <Button asChild>
-              <PlaceLink
-                currentRef={currentRef}
-                step={step}
-                place={only}
-                isAllowed
-                aria-label={`${label}: ${name}`}
-              >
-                {label}
-              </PlaceLink>
-            </Button>
-          )}
-          {rule === "writeInstruction" && places.some((place) => may(step, place)) && (
-            <Link to="/r/$ref/instructions/import" params={{ ref: currentRef }}>
-              {t("explore.processMap.nextSteps.bringIn")}
-            </Link>
-          )}
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] empty:hidden">
+        {only !== undefined && isAllowed && (
+          <Button asChild>
+            <PlaceLink {...{ currentRef, step }} place={only} isAllowed aria-label={about}>
+              {label}
+            </PlaceLink>
+          </Button>
+        )}
+        {only?.process !== undefined && isOne && !isAllowed && (
+          <PlaceLink {...{ currentRef, step }} place={only} isAllowed={false} aria-label={about}>
+            {label}
+          </PlaceLink>
+        )}
+        {mayAct && rule === "writeInstruction" && places.some((place) => may(step, place)) && (
+          <Link to="/r/$ref/instructions/import" params={{ ref: currentRef }}>
+            {t("explore.processMap.nextSteps.bringIn")}
+          </Link>
+        )}
+        {mayAct && (
           <button
             type="button"
             aria-label={t("explore.processMap.nextSteps.putAsideNamed", { name })}
@@ -437,8 +443,8 @@ function Step(
           >
             {t("explore.processMap.nextSteps.putAside")}
           </button>
-        </span>
-      )}
+        )}
+      </span>
     </li>
   );
 }
@@ -495,7 +501,7 @@ function Way(props: {
         </>
       )}
       <span>
-        <span lang={content}>{nameOf(model, way.data)}</span>
+        <span lang={content}>{qualifiedName(model, way.data)}</span>
         {isByHand && `, ${t("explore.processMap.nextSteps.byHand")}`}
       </span>
       {arrow}

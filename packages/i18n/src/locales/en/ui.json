@@ -5406,6 +5406,7 @@
           "ownStatusWords": "Own status words"
         },
         "retry": "Load again",
+        "seeProcess": "See the process",
         "showAgain": "Show again",
         "someUnknown": "For some processes nobody can say how their instructions stand. These points count as neither met nor open.",
         "state": {
@@ -5425,8 +5426,9 @@
           "localTool_other": "{{count}} tools of the departments' own have not been reviewed yet.",
           "placeProcess_one": "No process belongs to the stage “{{stage}}” yet.",
           "placeProcess_other": "No process belongs to {{count}} of the stages yet.",
+          "reportOpenAtDocument": "Readers have reported that something is wrong with the instruction “{{document}}”.",
           "reportOpen_one": "Readers have reported that something is wrong with “{{process}}”.",
-          "reportOpen_other": "Readers have reported that something is wrong with {{count}} processes.",
+          "reportOpen_other": "Readers have reported in {{count}} places that something is wrong.",
           "rework_one": "“{{process}}” needs rework.",
           "rework_other": "{{count}} processes need rework.",
           "undelivered_one": "{{data}} is needed in “{{to}}”, but no interface brings the data there.",
