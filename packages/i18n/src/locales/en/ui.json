@@ -942,6 +942,7 @@
         "error": "The index could not be rebuilt. Please try again.",
         "hint": "The search in the knowledge base goes through documents, the data dictionary and pages from outside. Its index is derived from them and builds itself.",
         "meaning": {
+          "awaited": "Whether it also searches by meaning is shown here as soon as the knowledge container has been in touch.",
           "broken": "It does not search by meaning right now: the search model in the knowledge container does not work. Its log names the error; the container keeps trying.",
           "busy": "It does not search by meaning right now: the knowledge container is reading a file. It goes on by itself afterwards.",
           "memory": "It does not search by meaning: the knowledge container has too little memory for that. It needs at least 1.5 GB, better 2 (C4V_KNOWLEDGE_MEMORY).",
@@ -963,6 +964,7 @@
       "startGone": "The knowledge container is not connected right now.",
       "startSelfTest": "Start self-test",
       "state": {
+        "awaited": "Waiting for the container",
         "connected": "Connected",
         "off": "Not set up",
         "quiet": "No contact right now",
