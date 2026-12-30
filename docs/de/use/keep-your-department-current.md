@@ -547,7 +547,7 @@ etwas ändern möchte, weiß dann, an wen man sich wendet, und der [Reifegrad](p
 3. Als Key-User senden Sie es als Vorschlag; Experten und Admins können auch sofort **Speichern**. Ein leeres Feld entfernt die Angabe.
 
 Key-User tun das für die Prozesse der eigenen Abteilung, im Modus **Key-User** auf `main` oder in einem Szenario.
-Bei welchen Prozessen die Angabe noch fehlt, zeigt **Was hilft als Nächstes?** auf der Prozesslandkarte ([Sehen, was als Nächstes hilft](process-map.md#sehen-was-als-nächstes-hilft)).
+Bei welchen Prozessen die Angabe noch fehlt, zeigt die Tabelle **Wo die Prozesse stehen** auf der Prozesslandkarte ([Sehen, was als Nächstes hilft](process-map.md#sehen-was-als-nächstes-hilft)).
 In den Dateien ist es die Eigenschaft `business_owner` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
 
 ## Dateien hochladen

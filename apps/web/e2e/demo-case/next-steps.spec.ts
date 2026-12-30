@@ -1,5 +1,5 @@
-// What helps a value stream next (#727), on the demo company: the three steps of the Maschinenauftrag, one of them done, the next one in its place, and one
-// put aside. In a scenario of its own: `main` stays as it was loaded for the other cases.
+// What helps a value stream next (#727, #826), on the demo company: the problems of both value streams, the way to the very step, the line about what is
+// missing, and one put aside. In a scenario of its own: nothing the other cases change is seen here.
 import type { APIRequestContext, Page } from "@playwright/test";
 import { demoAdmin } from "../support/demo-case";
 import { signIn } from "../support/oidc";
@@ -7,8 +7,7 @@ import { expect, test } from "../support/test";
 import { t } from "../support/texts";
 
 const SLUG = "naechste-schritte";
-const PAGE = `/r/${encodeURIComponent(`scenario/${SLUG}`)}/process?stream=maschinenauftrag`;
-const LEAD = "Lead qualifizieren und Besuch planen";
+const PAGE = `/r/${encodeURIComponent(`scenario/${SLUG}`)}/process?stream=`;
 const text = (key: string) => t(`explore.processMap.nextSteps.${key}` as never);
 
 let admin: APIRequestContext;
@@ -31,40 +30,57 @@ const steps = (page: Page) =>
       ),
     );
 
-test("three steps, one is done, the next takes its place, and one is put aside", async ({
+const BY_HAND = [
+  "handover process:lead_gewinnen",
+  "handover process:auftragsklaerung",
+  "handover process:o2c",
+];
+const open = async (page: Page) => {
+  await page.locator("[data-maturity-badge]").click();
+  return page.getByRole("region", { name: text("title") });
+};
+
+test("the Aftermarket-Auftrag: typed by hand twice, and no instruction for the remote service", async ({
   page,
 }) => {
-  await signIn(page, "expert", PAGE, t("shell.signIn.oidc.generic"));
-  await page.locator("[data-maturity-badge]").click();
-  const section = page.getByRole("region", { name: text("title") });
+  await signIn(page, "expert", `${PAGE}aftermarket`, t("shell.signIn.oidc.generic"));
+  const section = await open(page);
   await expect
     .poll(() => steps(page))
     .toEqual([
-      "agree process:lead_gewinnen",
-      "nameResponsible process:lead_qualifizieren",
-      "approveInstruction process:auftrag_anlegen",
+      "handover process:ersatzteilauftrag",
+      "handover process:auftragsversand",
+      "writeInstruction process:fernwartung",
     ]);
-  await expect(section).not.toContainText("%");
+  const shop = section.locator("[data-next-step]").first();
+  await expect(shop.locator("[data-way]")).toHaveAttribute(
+    "data-way",
+    "element:webshop data:kundenauftrag element:erp",
+  );
+  // What the web shop never gets either is said there, and is no step of its own.
+  await expect(shop).toContainText("Kunde");
+  await expect(section.locator("[data-next-steps-more]")).toHaveCount(0);
+  // The button leads to the step itself.
+  await shop.getByRole("link", { name: text("action.handover") }).click();
+  await expect(page).toHaveURL(/\/process\/ersatzteilauftrag\?step=Task_Erfassen$/);
+});
 
-  // Done right here: the process says who answers for it, and meets every point that can be judged.
-  const act = text("action.nameResponsible");
-  await section.getByRole("button", { name: `${act}: ${LEAD}` }).click();
-  const dialog = page.getByRole("dialog", { name: t("explore.processOwner.title") });
-  await dialog.getByRole("combobox").fill("Vertriebsleitung");
-  await expect(dialog.locator('[data-preview-state="ready"]')).toBeVisible();
-  await dialog.getByRole("button", { name: t("edit.submit.commit"), exact: true }).click();
-  const after = [
-    "agree process:lead_gewinnen",
-    "approveInstruction process:auftrag_anlegen",
-    "agree process:aenderungswesen",
-  ];
-  await expect.poll(() => steps(page)).toEqual(after);
-  // The step has gone; the dialog stays to say that it is saved, and gives the focus to the heading.
-  await expect(dialog.getByRole("status")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(section.getByRole("heading", { name: text("title") })).toBeFocused();
-  await section.getByText(text("table.title"), { exact: true }).click();
-  await expect(section.locator('[data-standing="process:lead_qualifizieren"]')).toContainText(
+test("the Maschinenauftrag: three of eight, the others unfold, and one is put aside", async ({
+  page,
+}) => {
+  await signIn(page, "expert", `${PAGE}maschinenauftrag`, t("shell.signIn.oidc.generic"));
+  const section = await open(page);
+  await expect.poll(() => steps(page)).toEqual(BY_HAND);
+  await expect(section.locator("[data-next-step]").first()).not.toContainText("%");
+  const more = section.locator("[data-next-steps-more]");
+  await expect(more.locator("li").first()).toBeHidden();
+  await more.locator("summary").click();
+  await expect(more.locator("li")).toHaveCount(5);
+
+  // The line about missing entries leads to the table, which it opens.
+  await section.getByRole("button", { name: text("toTable") }).click();
+  await expect(section.getByText(text("table.title"), { exact: true })).toBeFocused();
+  await expect(section.locator('[data-standing="process:o2c"]')).toContainText(
     text("table.complete"),
   );
 
@@ -88,7 +104,7 @@ test("three steps, one is done, the next takes its place, and one is put aside",
     await page.setViewportSize({ width, height: 844 });
     await expect(section.locator("[data-next-step]")).toHaveCount(3);
     const widest = await section
-      .locator("h4, select, li, li button, li a, details")
+      .locator("h4, li, li button, li a, [data-way], [data-way] > *, details")
       .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
     expect(widest).toBeLessThanOrEqual(width);
     // The table scrolls instead of breaking a stage's name: every one stands on one line.
@@ -106,10 +122,12 @@ test("three steps, one is done, the next takes its place, and one is put aside",
     .getByRole("button", { name: new RegExp(`^${text("putAside")}: `) })
     .first()
     .click();
-  await expect.poll(() => steps(page)).not.toContain(after[0]);
-  await page.reload();
-  await page.locator("[data-maturity-badge]").click();
-  await expect(section.getByRole("button", { name: text("showAgain") })).toBeVisible();
-  await section.getByRole("button", { name: text("showAgain") }).click();
+  const after = [...BY_HAND.slice(1), "handover process:fertigung_planen"];
   await expect.poll(() => steps(page)).toEqual(after);
+  await expect(section.getByRole("heading", { name: text("title") })).toBeFocused();
+  await page.reload();
+  await open(page);
+  await expect.poll(() => steps(page)).toEqual(after);
+  await section.getByRole("button", { name: text("showAgain") }).click();
+  await expect.poll(() => steps(page)).toEqual(BY_HAND);
 });

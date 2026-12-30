@@ -108,12 +108,32 @@ department that owns this step links it to that process, also when it is not the
 
 ## See what helps next
 
-A click on the maturity badge opens the panel below the map. At its top, **What helps next?** names at most three steps that bring one process
-after the other to the point where people can rely on it. Each says what to do, which department or whether IT does it, and what it is good for.
+A click on the maturity badge opens the panel below the map. At its top, **What helps next?** names at most three real problems of the value stream: what happens, in which
+process and step, what would help and who can solve it. Where data is carried over by hand, it also shows the way: system, data, system.
 
-![What helps next: three steps for the Maschinenauftrag, each with Put aside, and below them the table of where the processes stand](../img/process-map-next-steps-en.png "Three steps, each for another process. A button leads to where it is done. The table below them shows where every process stands.")
+![What helps next: three problems of the Maschinenauftrag, each with its place, the way of the data, what would help and who can solve it, and below them the table of where the processes stand](../img/process-map-next-steps-en.png "Three problems, the most important first. A button leads to the very step. The table below them shows where every process stands.")
 
-A process is there when it meets six points. **Where the processes stand** shows them for every process, in the order of the flow:
+The order comes from fixed rules: first what was right and is no longer, then work by hand, then tools and data that nobody has looked after, then what does not exist yet.
+
+1. *What was right and is no longer:* a step has changed since its instruction was approved, a reader has reported a mistake, a process needs rework.
+2. *Data is carried over by hand:* a step needs data from another system, and no interface carries it. **Diagnostics** lists the same as C4V-PR-003 (Medienbruch).
+3. *A department's own tool waits for its review*, or a step needs data in a system to which no interface brings it.
+4. *A process has no instruction.*
+5. *No process belongs to a stage.*
+
+Within a rule, the earlier in the flow comes first, and what has the same cause is one problem. **… more problems** opens the others. C4visual says only what the version you look at knows: not how often something happens or what it costs.
+If an interface exists and is only not entered, the problem goes as soon as it is.
+
+Entries that are missing are no problem of the work. One line below says how many there are, such as processes without a responsible person, and **Show in the table** leads to them.
+
+**Put aside** hides a problem for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes; **Show again** brings back all of them at once.
+**Management** mode, snapshots and proposals show the problems and the table without buttons to act.
+
+The problems are no grade: there is no figure for a department or the company, and the maturity score below stays as it is.
+
+**Where the processes stand**
+
+The table shows for every process, in the order of the flow, which of six points it meets:
 
 | Point | Met when |
 |---|---|
@@ -133,20 +153,6 @@ A green tick says that a point is met, and **open** stands out. Where points can
 
 A point is **not known** when the state could not be loaded or a text cannot be read. It does not count as open, and neither do the points with a reason, except the approval that is still to come.
 **Nothing left open** below the name of a process says that every point is met or has such a reason.
-
-**Why the steps come in this order**
-
-1. *What was right and is no longer:* a changed step, a reader's report, a process that needs rework. People may be working by it right now.
-2. *What is nearly done:* the process with the fewest open points, and of two alike the earlier in the flow. One that people can rely on helps more than five half done.
-3. *A stage without a process.*
-
-**What is it about just now?** changes only the order within these rules. **A system is being replaced** puts the processes with a step in the system you choose under **Which system?**
-first, **Knowledge sits with single people** those with a step of a role of only one person. The choice stands in the address, so a link shows others the same.
-
-**Put aside** hides a step for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes; **Show again** brings back all of them at once. Whoever may not
-do a step reads who can. **Management** mode, snapshots and proposals show the steps and the table without buttons.
-
-The steps are no grade: there is no figure for a department or the company, and the maturity score below stays as it is.
 
 ## Read the maturity score
 

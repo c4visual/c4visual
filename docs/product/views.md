@@ -605,11 +605,10 @@ is off says so. Findings, scores, the editor, git, the API and MCP stay as they 
   list shows each process's status, filters by it and its count line names how many are
   approved. The scenario diff and the proposal review show a change as one line („Status:
   Entwurf → Abgestimmt“).
-- **„Was hilft als Nächstes?“** (#727), at the top of the maturity badge's panel, also without a score: at most three steps by fixed rules (what was right and is no longer, then the
-  process with the fewest open checks along the flow, then a stage without a process), each a sentence with who does it and what for, and a button to the place, or who can do it. Three alike
-  steps of one department are one sentence. A table shows six checks per process: a tick when met, „offen“ as a badge, „nicht bekannt“, and where checks cannot be judged by themselves the reason, once across their columns. „Worum geht es gerade?“ (in general, a system is replaced, knowledge
-  sits with single people) changes the order within the rules and stands in the address. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management
-  mode and snapshots have no buttons.
+- **„Was hilft als Nächstes?“** (#727, #826), at the top of the maturity badge's panel, also without a score: at most three real problems by fixed rules (what was right and is no longer; data entered by hand,
+  as C4V-PR-003; local tools that wait for a review and data no interface delivers; a missing instruction; a stage without a process), each with its place, the way of the data (system, data, system), what would help, who can solve it and a
+  button to the very step. The same cause is one problem; the others unfold as a list. Missing entries are one line, which leads to the table. The table shows six checks per process: a tick when met, „offen“ as a badge, „nicht bekannt“, and where
+  checks cannot be judged by themselves the reason, once across their columns. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management mode and snapshots have no buttons to act.
 - **Who answers for a process** (#727): below the name the process page says „Fachlich verantwortlich:“ with the role or function
   (`business_owner`), or „nicht angegeben“ outside Management mode. Who may change the process here states it in a dialog that asks for a role
   and no person's name and suggests those other processes name; a KeyUser sends a proposal for the own department.
