@@ -40,6 +40,7 @@ import {
   knowledgeGonePages,
   knowledgePages,
   knowledgeSources,
+  knowledgeStateLeads,
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
@@ -694,6 +695,22 @@ export class KnowledgeSourceService {
       [...text.matchAll(/page:([0-9a-f]{32})/g)].map(([, key]) => key as string),
     );
     const found = await this.addressesOf(state, [...places]);
+    const open = [...places].filter((key) => !found.has(key));
+    if (open.length > 0) {
+      const leads = await this.db
+        .select({ key: knowledgeStateLeads.key, address: knowledgeStatePages.address })
+        .from(knowledgeStateLeads)
+        .innerJoin(
+          knowledgeStatePages,
+          and(
+            eq(knowledgeStatePages.state, knowledgeStateLeads.state),
+            eq(knowledgeStatePages.key, knowledgeStateLeads.to),
+          ),
+        )
+        .where(and(eq(knowledgeStateLeads.state, state), inArray(knowledgeStateLeads.key, open)))
+        .orderBy(asc(knowledgeStateLeads.key));
+      for (const { key, address } of leads) found.set(key, address);
+    }
     return [...found].map(([page, key]) => ({ page, key }));
   }
 

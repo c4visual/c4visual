@@ -30,6 +30,7 @@ import {
   knowledgeSitePages,
   knowledgeSites,
   knowledgeSources,
+  knowledgeStateLeads,
   knowledgeStatePages,
   knowledgeStates,
 } from "../db/schema.ts";
@@ -178,6 +179,11 @@ export const siteJob = (
     const within = async (tx: Database) => {
       if (isNewList) await tx.delete(knowledgeSitePages).where(eq(knowledgeSitePages.state, id));
       await list(tx, id, [...step.found, ...step.articles]);
+      if (step.leads.length > 0)
+        await tx
+          .insert(knowledgeStateLeads)
+          .values(step.leads.map(([key, to]) => ({ state: id, key, to })))
+          .onConflictDoNothing();
       if (step.done.length > 0)
         await tx
           .update(knowledgeSitePages)
@@ -328,13 +334,24 @@ async function stepOf(
     return true;
   };
   const twice: { reference: string; code: "unreadable" }[] = [];
+  /** From the place of a listed address to that of the page it led to. */
+  const leads: (readonly [string, string])[] = [];
+  const leadsTo = (address: string, reference: string) => {
+    if (address !== reference) leads.push([pageKey(address), pageKey(reference)]);
+  };
   const stored = pages.flatMap(({ listed: address, page }) => {
     const position = Math.min(10_000_000, rows.get(pageKey(address))?.place ?? 0);
     const { reference, pageId } = page;
     const first = there.get(pageKey(reference));
-    if (isNew(reference, pageId)) return [{ ...page, position }];
+    if (isNew(reference, pageId)) {
+      leadsTo(address, reference);
+      return [{ ...page, position }];
+    }
     // The same article under another address, as a redirect gives it.
-    if (pageId === undefined || first == null || first === pageId) return [];
+    if (pageId === undefined || first == null || first === pageId) {
+      leadsTo(address, reference);
+      return [];
+    }
     // Another article that calls itself the same: it keeps the address it was asked for under, or is counted. None may disappear without a word.
     if (isNew(address, pageId))
       return [
@@ -354,6 +371,7 @@ async function stepOf(
         ...twice,
       ],
     },
+    leads,
     // An article may call itself what another one is: that one is read all the same.
     done: mediaWiki?.way === "pages" ? listed : [...new Set([...listed, ...keys])],
     found: found.flatMap((address) => {

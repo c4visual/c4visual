@@ -21,7 +21,7 @@ import {
   type UseKnowledgeStateRequest,
 } from "@c4visual/api-contract";
 import { cleanForeignText } from "@c4visual/markdown";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -41,8 +41,15 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { compareEdition, newAddress, rememberGone, writeAddresses } from "./addresses.ts";
+import {
+  compareEdition,
+  freshAddress,
+  newAddress,
+  rememberGone,
+  writeAddresses,
+} from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
+import { movedArticles } from "./moved.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -542,6 +549,24 @@ export class KnowledgeEntrance {
           ).map((row) => [row.key, row] as const),
     );
 
+    // Places that are the address of another article since it was moved: whoever stands there now needs one of its own.
+    const foreign = new Set(
+      !isWiki || state.base === null
+        ? []
+        : (
+            await tx
+              .select({ address: knowledgeStatePages.address })
+              .from(knowledgeStatePages)
+              .where(
+                and(
+                  eq(knowledgeStatePages.state, state.base),
+                  inArray(knowledgeStatePages.address, references),
+                  ne(knowledgeStatePages.address, knowledgeStatePages.key),
+                ),
+              )
+          ).map(({ address }) => address),
+    );
+
     const report = structuredClone(state.report) as {
       -readonly [Name in keyof KnowledgeReport]: KnowledgeReport[Name];
     };
@@ -554,7 +579,7 @@ export class KnowledgeEntrance {
       page: number,
       place: { readonly parent: string | null; readonly position: number },
       readAt: Date,
-      address = newAddress(state, isWiki, key),
+      address = foreign.has(key) ? freshAddress(state, key) : newAddress(state, isWiki, key),
     ) => {
       places.push({ state: stateId, key, address, page, ...place, below: place.parent, readAt });
     };
@@ -756,13 +781,23 @@ export class KnowledgeEntrance {
   }
 
   /** What a state is against the one in use. Pages of files get back the address they had: that needs every page of a file. */
-  private async compare(tx: Database, { id, base, source }: StateRow) {
+  private async compare(tx: Database, { id, base, source, report }: StateRow) {
     if (base === null) return { gone: 0 };
     const [of] = await tx
       .select({ kind: knowledgeSources.kind })
       .from(knowledgeSources)
       .where(eq(knowledgeSources.id, source));
-    if (of?.kind === "wiki") return { gone: await goneOf(tx, base, id) };
+    if (of?.kind === "wiki") {
+      const { addresses, counts } = await movedArticles(tx, { id, base });
+      // First out of the way: two articles may have changed places, and no address may be there twice.
+      await writeAddresses(tx, id, new Map([...addresses.keys()].map((key) => [key, `- ${key}`])));
+      await writeAddresses(tx, id, addresses);
+      return {
+        added: Math.max(0, report.added + counts.added),
+        changed: Math.max(0, report.changed + counts.changed),
+        gone: (await goneOf(tx, base, id)) + counts.gone,
+      };
+    }
     const { addresses, counts } = await compareEdition(tx, { id, base });
     await writeAddresses(tx, id, addresses);
     return counts;

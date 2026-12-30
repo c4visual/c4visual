@@ -208,6 +208,28 @@ describe("a reading", () => {
     expect(await w.state()).toMatchObject({ pages: 2, status: "complete" });
   });
 
+  test("a link over a redirect leads to the page, whichever of the two came first (#836)", async () => {
+    const w = await siteWorld();
+    const run = await w.start();
+    const linkTo = (path: string) => `[dort](page:${pageKey(START + path)})`;
+    const text = ["alt", "auch-alt", "a", "fehlt"].map(linkTo).join(" ");
+    await run.batch({
+      ...NOTHING,
+      pages: [read(START, { text })],
+      found: ["alt", "a", "auch-alt"].map((path) => START + path),
+    });
+    // The first brings the page under its own address, the others lead to one that is there.
+    await run.batch({ ...NOTHING, pages: [read(`${START}alt`, {}, `${START}a`)] });
+    await run.batch({ ...NOTHING, pages: [read(`${START}auch-alt`, {}, `${START}a`)] });
+    expect(await run.end()).toBe("ended");
+    expect((await w.use(w.id)).status).toBe(200);
+    const { json } = await w.call(w.expert, "GET", `${w.id}/pages/${pageKey(START)}`);
+    const to = pageKey(`${START}a`);
+    expect(
+      new Map(json.links.map((one: { page: string; key: string }) => [one.page, one.key])),
+    ).toEqual(new Map(["alt", "auch-alt", "a"].map((path) => [pageKey(START + path), to])));
+  });
+
   test("pictures come in before their page", async () => {
     const w = await siteWorld();
     const run = await w.start(true);

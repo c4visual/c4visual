@@ -1172,6 +1172,24 @@ export const knowledgeStatePages = pgTable(
 );
 
 /**
+ * Of a site read page by page: an address on its list that led to a page with another one, as a redirect does (#836). Texts name the address they were written with, and are never
+ * rewritten; so a link over a redirect finds its page here.
+ */
+export const knowledgeStateLeads = pgTable(
+  "knowledge_state_leads",
+  {
+    state: uuid("state")
+      .notNull()
+      .references(() => knowledgeStates.id, { onDelete: "cascade" }),
+    /** The place such an address would have (`pageKey`). */
+    key: text("key").notNull(),
+    /** The place of the page. */
+    to: text("to").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.state, table.key] })],
+);
+
+/**
  * Addresses that led to a page once, and since when they do not: whoever follows an old link learns that much. No title, no text and no reference, since the page
  * may have been taken out for one of them. A page of a wiki that comes back leaves this table.
  */

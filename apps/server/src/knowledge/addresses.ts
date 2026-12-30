@@ -16,10 +16,11 @@ export const newAddress = (
   state: Pick<StateRow, "id" | "base">,
   isWiki: boolean,
   key: string,
-): string =>
-  isWiki || state.base === null
-    ? key
-    : createHash("sha256").update(`${state.id} ${key}`).digest("hex").slice(0, 32);
+): string => (isWiki || state.base === null ? key : freshAddress(state, key));
+
+/** An address nobody ever had. */
+export const freshAddress = ({ id }: Pick<StateRow, "id">, key: string): string =>
+  createHash("sha256").update(`${id} ${key}`).digest("hex").slice(0, 32);
 
 export interface EditionComparison {
   /** By the place of a page: the address it had, for each that was there before and does not have it yet. */
