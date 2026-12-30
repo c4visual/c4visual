@@ -975,6 +975,33 @@ describe("the licences of pictures that are there already (#822)", () => {
       expect(answer).toMatchObject({ without: [], unread: { length: 2 }, closed: undefined });
     });
 
+    test("many of them in a row with the longest pauses: the server still hears of it in time", async () => {
+      const names = Array.from({ length: 12 }, (_, at) => `F${at}.png`);
+      const all = {
+        articles: names.map((name, at) => articleOf(at, [name])),
+        files: names.map((name) => ({ name, about: FREE })),
+      };
+      // The site answers, so nothing is tried again; but no answer is an article.
+      const { w } = await update(
+        all,
+        {},
+        (path) =>
+          path === "/robots.txt"
+            ? { body: "User-agent: *\nCrawl-delay: 120" }
+            : /action=parse.*pageid=/.test(path)
+              ? {
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ parse: { title: "X", pageid: 999, text: "" } }),
+                }
+              : undefined,
+        false,
+        undefined,
+        all.articles.map(({ title }) => title.replaceAll(" ", "_")),
+      );
+      expect(w.batches.flatMap(({ unread }) => unread)).toHaveLength(12);
+      expect(w.silence()).toBeLessThan(7);
+    });
+
     test("is not asked about when it was read, or when the wiki does not have it any more", async () => {
       expect(await changed(() => undefined)).toMatchObject({
         asked: 0,
@@ -994,6 +1021,32 @@ describe("the licences of pictures that are there already (#822)", () => {
         unread: [{ code: "not-found" }, { code: "not-found" }],
       });
     });
+  });
+
+  test("an article that lacks a picture only for today says so, and no other one (#924)", async () => {
+    const articles = [articleOf(0, ["A.png"]), articleOf(1, ["D.png"])];
+    const says = async (instead: Instead, about: InventedFile["about"] = FREE) => {
+      const files = [
+        { name: "A.png", about },
+        { name: "D.png", about: FREE },
+      ];
+      const w = await wikiWorld(instead, { articles, files });
+      const mediaWiki = runOf(lookedOf(await w.look(HOME)));
+      w.batches.length = 0;
+      await w.read({ start: HOME, mediaWiki, pictures: true });
+      return w.batches.flatMap(({ pages }) => pages.map(({ isOpen = false }) => isOpen));
+    };
+    const fails = (what: RegExp, status: number) => (path: string) =>
+      what.test(path) ? { status } : undefined;
+    expect(await says(() => undefined)).toEqual([false, false]);
+    // Nobody could ask for its pictures; the server of the picture has a bad day.
+    expect(
+      await says(fails(/generator=images.*pageids=1\b|pageids=1\b.*generator=images/, 500)),
+    ).toEqual([true, false]);
+    expect(await says(fails(/\/A\.png\//, 503))).toEqual([true, false]);
+    // These say something about the picture, and tomorrow the same.
+    expect(await says(fails(/\/A\.png\//, 404))).toEqual([false, false]);
+    expect(await says(() => undefined, { NonFree: "1" })).toEqual([false, false]);
   });
 
   test("a wiki that never answers the question ends no update: twice, and nobody asks any more", async () => {

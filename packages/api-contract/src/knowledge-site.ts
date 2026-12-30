@@ -195,6 +195,8 @@ export const SiteBatch = z.strictObject({
         ...{ listed: address, page: KnowledgePageInput },
         /** Of a MediaWiki: the pages of the files that were left out because of their licence, so that the server knows which of them it had. */
         barred: z.array(z.string().max(4000)).max(500).optional(),
+        /** Of a MediaWiki: pictures are missing that may come another day, so the next update reads the article once more, and only that one (#924). */
+        isOpen: z.literal(true).optional(),
       }),
     )
     .max(SITE_BATCH_LIMITS.pages),

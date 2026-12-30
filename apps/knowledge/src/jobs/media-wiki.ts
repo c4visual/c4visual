@@ -163,7 +163,10 @@ export async function readMediaWiki(
   const picturesOf = async (addresses: readonly string[], pageId: number, listed: string) => {
     if (shown === undefined || addresses.length === 0) return undefined;
     told.set(listed, { isWhole: false, barred: new Map(), missing: new Set() });
-    if (silent >= 3) return { hashes: {}, credits: {}, lost: addresses.map(() => MISSING) };
+    if (silent >= 3) {
+      step.leaveOpen(listed);
+      return { hashes: {}, credits: {}, lost: addresses.map(() => MISSING) };
+    }
     const answer = await wiki.files(pageId, listed, () => step.tell());
     silent = answer.isWhole || answer.files.size > 0 ? 0 : silent + 1;
     const { files, lost, barred } = allowed(addresses, answer, covering);
@@ -171,6 +174,8 @@ export async function readMediaWiki(
     const there = await shown.bring([
       ...new Set([...files.values()].map(({ address }) => address)),
     ]);
+    // Nobody would read the article again, since it does not change by that.
+    if (!answer.isWhole || there.mayCome) step.leaveOpen(listed);
     const hashes: Record<string, string> = {};
     const credits: Record<string, PictureCredit> = {};
     for (const [address, file] of files) {

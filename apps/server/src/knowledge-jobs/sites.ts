@@ -175,7 +175,7 @@ export const siteJob = (
       .where(eq(knowledgeSites.state, id));
     if (run === undefined) return "ended";
     const { batch, own, oldTexts } = await withTextInUse(db, id, run.base, parsed.data);
-    const step = await stepOf(db, id, run, batch, own);
+    const step = await stepOf(db, id, run, await leftOpen(db, run.base, batch), own);
     if (step === undefined) return "refused";
     const gone = await picturesGone(db, run.base, batch.pages);
     // Told again after a stop at the very end: the list that is whole stays the one that counts.
@@ -494,6 +494,41 @@ async function mayStay(
 }
 
 /**
+ * An article that lacks pictures which may come another day goes in without its revision: so the next update reads it again. Only once: when the one in use has none for the same reason,
+ * it keeps its revision now, or a wiki that never answers would have the same articles read for ever (#924).
+ */
+async function leftOpen(db: Database, base: string | null, batch: SiteBatch): Promise<SiteBatch> {
+  const open = batch.pages.filter(({ isOpen }) => isOpen === true);
+  if (open.length === 0) return batch;
+  const keys = open.map(({ page }) => pageKey(page.reference));
+  const tried = new Set(
+    base === null
+      ? []
+      : (
+          await db
+            .select({ key: knowledgeStatePages.key })
+            .from(knowledgeStatePages)
+            .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+            .where(
+              and(
+                eq(knowledgeStatePages.state, base),
+                inArray(knowledgeStatePages.key, keys),
+                isNull(knowledgePages.revision),
+              ),
+            )
+        ).map(({ key }) => key),
+  );
+  return {
+    ...batch,
+    pages: batch.pages.map((one) => {
+      if (one.isOpen !== true || tried.has(pageKey(one.page.reference))) return one;
+      const { revision: _, ...page } = one.page;
+      return { ...one, page };
+    }),
+  };
+}
+
+/**
  * What a batch says `without` pictures, as the page it means: the text in use as its reader would write it without them. With nothing to take out it is one that stays, or one that was
  * not read. Whether an article was given out as unchanged is asked where every other one that stays is ({@link mayStay}). `own`: the page is the server's, and not what the container says.
  */
@@ -538,7 +573,7 @@ async function withTextInUse(
   return {
     batch: { ...batch, pages: [...batch.pages, { listed, page, barred }] },
     own: listed,
-    ...(unread === undefined ? {} : { oldTexts: new Map([[reference, unread]]) }),
+    oldTexts: new Map([[reference, unread ?? null]]),
   };
 }
 

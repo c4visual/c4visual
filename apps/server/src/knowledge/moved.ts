@@ -142,7 +142,7 @@ export async function settleWiki(
 
 /**
  * The numbers of a prepared state of a wiki from its pages, as `store` counts them while they come in: for one that lost pages. A page that could not be read
- * stands there as it was, with its day, and is none of them.
+ * stands there as it was, with its day, and is none of them; without a picture that had to go it counts as changed.
  */
 export async function countWiki(
   tx: Database,

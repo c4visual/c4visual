@@ -110,8 +110,11 @@ export interface Ending {
   ) => ReadonlyMap<string, string | null>;
 }
 
-/** Pages of a batch that could not be read this time, by their reference: their text is the one in use, with less in it, and its day is that of before. */
-export type OldTexts = ReadonlyMap<string, KnowledgeUnread["code"]>;
+/**
+ * Pages of a batch whose text is the one in use, with less in it, by their reference. With a code it could not be read this time, and its day is that of before; `null`: it was found
+ * unchanged.
+ */
+export type OldTexts = ReadonlyMap<string, KnowledgeUnread["code"] | null>;
 
 type LostCode = KnowledgeLost["code"];
 export type PictureAnswer =
@@ -633,11 +636,12 @@ export class KnowledgeEntrance {
       }
       if (old === undefined) report.added++;
       else report.changed++;
-      if (removed.hadAt(input.reference))
-        Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
       const failed = oldTexts.get(input.reference);
-      if (failed !== undefined) countUnread(input.reference, failed);
-      fresh.push({ key, input, row, readAt: failed === undefined ? undefined : old?.readAt });
+      // What somebody took out there was another text than the one in use.
+      if (failed === undefined && removed.hadAt(input.reference))
+        Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
+      if (failed) countUnread(input.reference, failed);
+      fresh.push({ key, input, row, readAt: failed ? old?.readAt : undefined });
     }
     for (const { reference, place } of batch.stays) {
       const key = pageKey(reference);

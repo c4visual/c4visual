@@ -827,6 +827,49 @@ describe("a MediaWiki over its interface", () => {
         readAt: old?.knowledge_state_pages.readAt,
         address: old?.knowledge_state_pages.address,
       });
+      // Taken out for good meanwhile, it is missing from nothing any more.
+      const key = await w.addressOf(w.id, one);
+      expect((await w.call(w.expert, "DELETE", `${w.id}/pages/${key}`)).status).toBe(204);
+      expect((await w.state()).report).toMatchObject({ changed: 1 });
+      expect((await w.state()).report.unread).toEqual({ "not-found": 1 });
+    });
+
+    test("one that lacks pictures only for today is read once more by the next update, and not for ever (#924)", async () => {
+      const { w, update, page } = await updateOf([
+        ["Hauptseite", 1, 10],
+        ["Bestellung", 2, 21],
+        ["Rechnung", 3, 30],
+      ]);
+      const without = {
+        ...page(1, "Neuer Text"),
+        page: { ...article("Bestellung", 2, 21).page, text: "Neuer Text" },
+        isOpen: true,
+      };
+      const finish = async (run: typeof update, more: object = {}) => {
+        expect(await run.batch({ ...NOTHING, ...more })).toBe("stored");
+        expect(await run.end()).toBe("ended");
+        expect((await w.use(w.id)).status).toBe(200);
+      };
+      await finish(update, { pages: [without], stays: [at("Rechnung")] });
+      const again = async () => {
+        w.later(60_000);
+        const next = await begin(w, true);
+        await next.batch({
+          ...NOTHING,
+          articles: [
+            listed("Hauptseite", 1, 10),
+            listed("Bestellung", 2, 21),
+            listed("Rechnung", 3, 30),
+          ],
+        });
+        await next.batch({ ...NOTHING, isListed: true });
+        return next;
+      };
+      const second = await again();
+      expect(await second.next()).toEqual([at("Bestellung"), at("Rechnung")]);
+      // Its pictures cannot be asked for this time either: now it rests until it changes.
+      await finish(second, { pages: [without], stays: [at("Rechnung")] });
+      expect(await (await again()).next()).toEqual([at("Rechnung")]);
     });
 
     test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {

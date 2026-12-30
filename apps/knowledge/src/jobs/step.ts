@@ -80,6 +80,8 @@ export class Step {
   #stays: string[] = [];
   /** By the listed address: the pages of the files that were left out because of their licence. */
   readonly #barred = new Map<string, readonly string[]>();
+  /** The listed addresses of articles that lack pictures which may come another day. */
+  readonly #open = new Set<string>();
   #found: string[] = [];
   #bytes = 0;
   #sentAt: number;
@@ -104,7 +106,12 @@ export class Step {
     if ("leftOut" in page) return this.leaveOut(listed, page.leftOut);
     const barred = this.#barred.get(listed);
     this.#barred.delete(listed);
-    const one = { listed, page, ...(barred === undefined ? {} : { barred: [...barred] }) };
+    const isOpen = this.#open.delete(listed);
+    const one = {
+      ...{ listed, page },
+      ...(barred === undefined ? {} : { barred: [...barred] }),
+      ...(isOpen ? { isOpen: true as const } : {}),
+    };
     const bytes = size(one);
     if (this.#bytes + bytes > BATCH_BYTES) await this.send();
     this.#pages.push(one);
@@ -133,6 +140,7 @@ export class Step {
   async stayWithout(listed: string, files: Without, unread?: Unread): Promise<void> {
     await this.send();
     this.#barred.delete(listed);
+    this.#open.delete(listed);
     this.#sentAt = this.#now();
     const nothing = { pages: [], unread: [], found: [] };
     try {
@@ -148,6 +156,11 @@ export class Step {
   /** Says with the page that comes for `listed` which files its licence keeps out. */
   bar(listed: string, files: readonly string[]): void {
     if (files.length > 0) this.#barred.set(listed, files.slice(0, 500));
+  }
+
+  /** Says with the page that comes for `listed` that it lacks pictures only because nobody could ask for them, or their host did not answer. */
+  leaveOpen(listed: string): void {
+    this.#open.add(listed);
   }
 
   /** The articles that the interface of a MediaWiki names, and at the end that these were all. */
@@ -292,8 +305,11 @@ export async function readList(
   let unread = new Map<string, Unread>();
   let before = new Map<string, Kept[number]>();
   const leaveOut = async (listed: string, code: Unread) => {
-    if (before.has(listed) && KNOWLEDGE_FAILED_THIS_TIME.has(code)) unread.set(listed, code);
-    else await step.leaveOut(listed, code);
+    if (!before.has(listed) || !KNOWLEDGE_FAILED_THIS_TIME.has(code))
+      return step.leaveOut(listed, code);
+    unread.set(listed, code);
+    // Many of them in a row bring nothing, and the server would think that the run stands still.
+    await step.tell();
   };
   const settle = async (isOpen: boolean) => {
     const all = unread;

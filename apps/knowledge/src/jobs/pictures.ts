@@ -12,7 +12,7 @@ const PICTURES_MS = 5 * 60_000;
 export class Pictures {
   readonly #site: Pick<Site<ReadPageLike>, "picture">;
   readonly #context: JobContext;
-  readonly #known = new Map<string, string | { readonly lost: LostPicture }>();
+  readonly #known = new Map<string, string | Lost>();
 
   readonly #step: Step;
   readonly #now: () => number;
@@ -31,9 +31,11 @@ export class Pictures {
 
   async bring(
     addresses: readonly string[],
-  ): Promise<{ hashes: Record<string, string>; lost: LostPicture[] }> {
+  ): Promise<{ hashes: Record<string, string>; lost: LostPicture[]; mayCome: boolean }> {
     const hashes: Record<string, string> = {};
     const lost: LostPicture[] = [];
+    /** Whether one of those that are missing may come another day. */
+    let mayCome = false;
     const until = this.#now() + PICTURES_MS;
     for (const address of addresses) {
       await this.#step.tell();
@@ -42,18 +44,23 @@ export class Pictures {
       const known = this.#known.get(key);
       if (known === undefined && this.#now() >= until) {
         lost.push("picture-missing");
+        mayCome = true;
         continue;
       }
       const one = known ?? (await this.#ask(address));
       this.#known.set(key, one);
       if (typeof one === "string") hashes[address] = one;
-      else lost.push(one.lost);
+      else {
+        lost.push(one.lost);
+        mayCome ||= one.mayCome === true;
+      }
     }
-    return { hashes, lost };
+    return { hashes, lost, mayCome };
   }
 
-  async #ask(address: string): Promise<string | { readonly lost: LostPicture }> {
+  async #ask(address: string): Promise<string | Lost> {
     const bytes = await this.#site.picture(address);
+    if (bytes === "later") return { lost: "picture-missing", mayCome: true };
     if (typeof bytes === "string") return { lost: `picture-${bytes}` };
     try {
       const answer = await this.#context.picture(bytes);
@@ -65,6 +72,11 @@ export class Pictures {
       throw error;
     }
   }
+}
+
+interface Lost {
+  readonly lost: LostPicture;
+  readonly mayCome?: true;
 }
 
 type ReadPageLike = { readonly text: string; readonly head: SitePage["head"] };
