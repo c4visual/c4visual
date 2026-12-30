@@ -1,70 +1,78 @@
 {
   "apps/cli": {
-    "lines": 93.18,
-    "branches": 86.41
+    "lines": 93.28,
+    "branches": 86.6
+  },
+  "apps/knowledge": {
+    "lines": 90.22,
+    "branches": 84.42
   },
   "apps/server": {
-    "lines": 93.9,
-    "branches": 85.37
+    "lines": 96.03,
+    "branches": 87.33
   },
   "apps/vscode": {
-    "lines": 84.53,
-    "branches": 81.07
+    "lines": 84.95,
+    "branches": 82.21
   },
   "apps/web": {
-    "lines": 95.52,
-    "branches": 86.92
+    "lines": 96.21,
+    "branches": 88.2
   },
   "packages/api-contract": {
     "lines": 99.64,
     "branches": 95.32
   },
   "packages/bpmn": {
-    "lines": 99.16,
-    "branches": 89.28
+    "lines": 99.46,
+    "branches": 90.48
   },
   "packages/context-pack": {
-    "lines": 97.24,
-    "branches": 85.57
+    "lines": 97.55,
+    "branches": 85.92
   },
   "packages/diagnostic-text": {
     "lines": 100,
     "branches": 96.15
   },
   "packages/diagram-ui": {
-    "lines": 96.58,
-    "branches": 89.59
+    "lines": 96.62,
+    "branches": 89.85
   },
   "packages/dsl": {
     "lines": 98.47,
-    "branches": 89.98
+    "branches": 90.29
   },
   "packages/engine": {
-    "lines": 98.84,
-    "branches": 93.28
+    "lines": 98.87,
+    "branches": 95.19
   },
   "packages/i18n": {
     "lines": 100,
     "branches": 100
   },
   "packages/import": {
-    "lines": 79.84,
-    "branches": 73.12
+    "lines": 97.4,
+    "branches": 88.43
+  },
+  "packages/markdown": {
+    "lines": 93.96,
+    "branches": 86.76
   },
   "packages/mcp": {
-    "lines": 97.91,
-    "branches": 90.08
+    "lines": 98.23,
+    "branches": 90.18
   },
   "packages/model": {
     "lines": 99.02,
-    "branches": 90.68
+    "branches": 91.67
   },
   "packages/views": {
-    "lines": 98.08,
-    "branches": 87.59
+    "lines": 98.2,
+    "branches": 87.93
   },
   "packages/workspace": {
-    "lines": 97.19,
-    "branches": 88.35
+    "lines": 97.34,
+    "branches": 88.73
   }
 }

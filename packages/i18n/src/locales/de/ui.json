@@ -7068,6 +7068,7 @@
       "chooseBetter": "Eine berichtigte Datei mit dem Namen „{{name}}“ wählen:",
       "chooseHelp": "Höchstens {{number}} Dateien, jede bis {{size}} MB. PDF, PowerPoint (.pptx), Word (.docx) oder eine Zip-Datei mit HTML- oder Markdown-Seiten.",
       "chooseOne": "Diese Seite hat „{{name}}“ nicht mehr. Wählen Sie die Datei noch einmal:",
+      "chooseOther": "Eine andere Datei mit dem Namen „{{name}}“ wählen:",
       "confirmed_one": "{{number}} Datei, bestätigt von {{by}} am {{date}}",
       "confirmed_other": "{{number}} Dateien, bestätigt von {{by}} am {{date}}",
       "copyConfirmed": "Sie haben bestätigt, dass Ihr Unternehmen den Text kopieren darf.",
@@ -7108,8 +7109,8 @@
       "problem": {
         "lost": "Die Datei kam dreimal nicht vollständig an. Bitte prüfen Sie die Verbindung.",
         "other": "Die Datei konnte nicht übertragen werden.",
-        "proxy": "Die Datei ist größer, als der Weg zum Server erlaubt. Ein Admin kann das im vorgeschalteten Webserver ändern.",
-        "too-large": "Die Datei ist größer, als erlaubt ist."
+        "proxy": "Die Datei ist größer, als der Weg zum Server erlaubt. Ein Admin kann das im vorgeschalteten Webserver ändern. Oder Sie wählen eine kleinere mit demselben Namen oder lassen sie weg.",
+        "too-large": "Die Datei ist größer, als erlaubt ist. Wählen Sie eine kleinere mit demselben Namen, oder lassen Sie sie weg."
       },
       "read": "Trotzdem einlesen",
       "readNamed": "„{{name}}“ trotzdem einlesen",
@@ -7138,12 +7139,17 @@
         "unsafe-zip": "Die Zip-Datei enthält eine weitere Zip-Datei, eine Verknüpfung oder einen Pfad aus ihrem Ordner heraus. Bitte packen Sie nur die Seiten und ihre Bilder.",
         "zip-without-pages": "In der Zip-Datei sind keine HTML- oder Markdown-Seiten. PDF-, PowerPoint- und Word-Dateien wählen Sie bitte direkt, ohne Zip."
       },
+      "refused_one": "{{number}} Datei ließ sich nicht senden. Bei ihr steht, was Sie tun können.",
+      "refused_other": "{{number}} Dateien ließen sich nicht senden. Bei jeder steht, was Sie tun können.",
       "replace": "Neue Dateien einbringen",
+      "replaced": "Inzwischen ist ein anderer neuer Stand vorbereitet. Die Dateien, die Sie hier vorher gewählt hatten, wurden nicht für ihn gesendet.",
       "restricted": "Im PDF steht: Kopieren nicht erlaubt.",
       "rightsHolder": "Wer hat die Rechte an diesen Dateien?",
       "sameName": "Zwei Dateien haben denselben Namen. Bitte benennen Sie eine um.",
       "sameRights": "Dateien mit anderen Rechten gehören in eine eigene Wissensquelle.",
       "send": "Einlesen",
+      "sendAgain": "Noch einmal senden",
+      "sendAgainNamed": "„{{name}}“ noch einmal senden",
       "sending": "Wird gesendet",
       "status": {
         "failed": "Nicht gelesen",
@@ -7153,6 +7159,7 @@
         "notSent": "Noch nicht gesendet",
         "read": "Gelesen",
         "reading": "Wird gelesen",
+        "refused": "Nicht gesendet",
         "waiting": "Wartet"
       },
       "stay": "Diese Dateien bleiben",
