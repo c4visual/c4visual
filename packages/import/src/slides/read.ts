@@ -15,7 +15,8 @@ import { type LinkTarget, linkTarget } from "../link-target";
 import type { Block, Paragraph } from "../word/blocks";
 import { writeMarkdown } from "../word/markdown";
 import { Covers, type Drawn } from "./covers";
-import { type Place, plainLevelsOf, readShapes, readShow, type Shape } from "./shapes";
+import { Grounds, schemeOf } from "./ground";
+import { type Place, plainLevelsOf, readShapes, readShow, type Scheme, type Shape } from "./shapes";
 
 // A presentation as pages of a source (#661), one for each slide.
 
@@ -38,6 +39,7 @@ export async function readSlides(file: OfficePackage, options: DocumentOptions):
     layouts: new Layouts(file),
     pictures: new Pictures(options),
     covers: new Covers(),
+    grounds: new Grounds(),
   };
   for (const [index, id] of slides.entries()) {
     const part = parts.get(id)?.target ?? "";
@@ -56,10 +58,11 @@ interface Show {
   readonly layouts: Layouts;
   readonly pictures: Pictures;
   readonly covers: Covers;
+  readonly grounds: Grounds;
 }
 
 async function slideOf(
-  { file, size, layouts, pictures, covers }: Show,
+  { file, size, layouts, pictures, covers, grounds }: Show,
   part: string,
   xml: string,
   number: number,
@@ -67,18 +70,23 @@ async function slideOf(
   const relationships = file.relationships(part);
   const link = linksOf(relationships);
   const layout = layouts.of(relationships);
-  const { shapes, hidden, moving, showsLayout } = readShapes(xml, part, {
-    ...{ link, plainLevels: layout.plainLevels },
+  const { shapes, hidden, moving, showsLayout, background } = readShapes(xml, part, {
+    ...{ link, plainLevels: layout.plainLevels, scheme: schemeIn(xml, layout.scheme) },
   });
   const lost: LostCounts = {};
   if (hidden) count(lost, "hidden-slide");
 
   const drawn = shapes.filter(({ isHidden }) => !isHidden);
-  const over = covers.over(
-    drawn.map((shape) => drawnAs(shape, layout.shapeOf(shape))),
-    moving,
-  );
+  const placedShapes = drawn.map((shape) => drawnAs(shape, layout.shapeOf(shape)));
+  const over = covers.over(placedShapes, moving);
   const above = new Map(drawn.map((shape, at) => [shape, over[at]]));
+  const isCovered = covers.overPictures(placedShapes);
+  const covered = new Set(drawn.filter((_, at) => isCovered[at]));
+  const isFaint = grounds.faint(
+    ...([placedShapes, showsLayout ? layout.drawn : []] as const),
+    background === undefined ? layout.background : background,
+  );
+  const faint = new Set(drawn.filter((_, at) => isFaint[at]));
   countMargins(lost, [
     ...drawn
       .filter(({ role }) => TEXT_MARGINS.has(role ?? ""))
@@ -91,7 +99,8 @@ async function slideOf(
   const seen = placed.filter(({ shape, place }) => {
     const isSeen = !shape.isHidden && !isOutside(place, size) && above.get(shape) !== "hidden";
     if (!isSeen && shape.blocks.length > 0) count(lost, "unseen-text");
-    if (isSeen && above.get(shape) === "covered") count(lost, "doubtful-text");
+    if (isSeen && (above.get(shape) === "covered" || faint.has(shape)))
+      count(lost, "doubtful-text");
     return isSeen;
   });
   const titleShape = seen.find(({ shape }) => TITLES.has(shape.role ?? ""));
@@ -118,6 +127,7 @@ async function slideOf(
       continue;
     }
     if (isCropped) count(lost, "picture-cropped");
+    if (covered.has(shape)) count(lost, "picture-covered");
     blocks.push({
       ...{ kind: "paragraph", heading: 0, quote: false },
       inlines: [
@@ -148,6 +158,7 @@ const drawnAs = (shape: Shape, base?: Shape): Drawn => ({
   shape: base === undefined || shape.form !== "rectangle" ? shape : { ...shape, form: base.form },
   box: shape.box ?? base?.box,
   cover: shape.cover ?? base?.cover ?? "nothing",
+  paint: shape.cover === undefined ? base?.paint : shape.paint,
   size: base?.print.size ?? SIZES.get(shape.role ?? "") ?? 18,
 });
 
@@ -279,10 +290,19 @@ function inOrder(shapes: readonly Placed[], depth = 0): readonly Placed[] {
   return all;
 }
 
+/** The colours a part calls by the names of its master, unless it gives them other ones. */
+const schemeIn = (xml: string, scheme: Scheme): Scheme =>
+  xml.includes("overrideClrMapping") ? () => undefined : scheme;
+
 interface Layout {
   /** What stands on every slide with it, and in none of them. */
   readonly texts: readonly string[];
   readonly plainLevels: ReadonlySet<number>;
+  readonly scheme: Scheme;
+  /** What both show below the shapes of the slide, that of the master first. */
+  readonly drawn: readonly Drawn[];
+  /** The colour of a slide that says none itself. */
+  readonly background: number | null | undefined;
   /** What the layout has where the shape stands. */
   shapeOf(shape: Shape): Shape | undefined;
 }
@@ -301,16 +321,35 @@ class Layouts {
     const known = this.known.get(part);
     if (known !== undefined) return known;
     const master = this.partOf(this.file.relationships(part), "/slideMaster");
-    const [own, above] = [part, master].map((one) => {
-      const xml = one === "" ? undefined : this.file.text(one);
-      return xml === undefined ? [] : readShapes(xml, one, { link: () => undefined }).shapes;
-    }) as [Shape[], Shape[]];
     const xml = master === "" ? undefined : this.file.text(master);
+    const theme = this.partOf(this.file.relationships(master), "/theme");
+    const scheme: Scheme =
+      xml === undefined
+        ? () => undefined
+        : schemeOf(xml, master, theme === "" ? undefined : this.file.text(theme));
+    const read = (one: string) => {
+      const text = one === "" ? undefined : this.file.text(one);
+      return text === undefined
+        ? { shapes: [], background: undefined, showsLayout: true }
+        : readShapes(text, one, { link: () => undefined, scheme: schemeIn(text, scheme) });
+    };
+    const [{ shapes: own, background, showsLayout }, { shapes: above, background: behind }] = [
+      read(part),
+      read(master),
+    ];
+    // The places for the texts of a slide are not shown themselves.
+    const shown = (shapes: readonly Shape[]) =>
+      shapes
+        .filter(({ role, isHidden }) => role === undefined && !isHidden)
+        .map((shape) => drawnAs(shape));
     const layout: Layout = {
       texts: [...own, ...above]
         .filter(({ role, isHidden }) => role === undefined && !isHidden)
         .map(({ blocks }) => allTextOf(blocks)),
       plainLevels: xml === undefined ? new Set() : plainLevelsOf(xml, master),
+      scheme,
+      drawn: [...(showsLayout ? shown(above) : []), ...shown(own)],
+      background: background === undefined ? behind : background,
       shapeOf({ role, index }) {
         if (role === undefined) return undefined;
         const isSame = (one: Shape) => one.place !== undefined && one.role === role;

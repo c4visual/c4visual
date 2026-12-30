@@ -7269,6 +7269,8 @@
         "page-missing_other": "{{number}} Seiten fehlen in der Datei",
         "picture-animated_one": "{{number}} animiertes Bild fehlt",
         "picture-animated_other": "{{number}} animierte Bilder fehlen",
+        "picture-covered_one": "{{number}} Bild steht ganz da, auf der Folie liegt etwas darüber",
+        "picture-covered_other": "{{number}} Bilder stehen ganz da, auf der Folie liegt etwas darüber",
         "picture-cropped_one": "{{number}} zugeschnittenes Bild steht ganz da",
         "picture-cropped_other": "{{number}} zugeschnittene Bilder stehen ganz da",
         "picture-missing_one": "{{number}} Bild fehlt",
