@@ -5365,7 +5365,7 @@
           "localTool": "Klären, ob es bleibt oder ob ein gemeinsames System die Aufgabe übernimmt.",
           "placeProcess": "Klären, wer dort arbeitet, und den Prozess zuordnen.",
           "reportOpen": "Die Hinweise beantworten und den Text berichtigen, damit sich alle wieder darauf verlassen können.",
-          "rework": "Die Beschreibung an die Arbeit anpassen, wie es besprochen ist.",
+          "rework": "Die Beschreibung an die Arbeit anpassen und wieder abstimmen.",
           "undelivered": "Eine Schnittstelle würde sie liefern.",
           "undeliveredFrom": "Eine Schnittstelle aus „{{from}}“ würde sie liefern.",
           "writeInstruction": "Mit einer Anleitung kann einspringen, wer die Arbeit sonst nicht macht."

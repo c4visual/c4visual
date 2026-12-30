@@ -125,17 +125,15 @@ const ownerOf = (model: CompanyModel, tool: LandscapeKey | undefined) =>
   tool === undefined ? undefined : model.elements[tool]?.provenance.department;
 
 /** Whoever does the work decides about it; what lies in the catalog needs the IT as well. */
-function whoOf({ t, locale, model }: TextContext, step: NextStep): string {
+function whoOf({ t, model }: TextContext, step: NextStep): string {
   const departments = new Set(
     step.places.flatMap(({ department, tool = step.tool }) =>
       [department, ownerOf(model, tool)].flatMap((one) => one ?? []),
     ),
   );
   if (departments.size === 0) return t(`${KEY}.who.it`);
-  const names = listOf(
-    [...departments].map((key) => nameOf(model, key)),
-    locale,
-  );
+  // With commas alone: a department is often called „Montage und Endprüfung“.
+  const names = [...departments].map((key) => nameOf(model, key)).join(", ");
   const needsIt = ["handover", "localTool", "undelivered"].includes(step.rule);
   return needsIt ? t(`${KEY}.who.withIt`, { departments: names }) : names;
 }

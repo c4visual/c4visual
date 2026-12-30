@@ -140,7 +140,7 @@ test("the problems by their weight, each with the place, the way, what would hel
   ])
     expect(byHand).toContain(text);
   expect(unwritten).toContain("Für 2 Prozesse gibt es keine Anleitung.");
-  expect(unwritten).toContain("Wer das lösen kann: Vertrieb und Logistik");
+  expect(unwritten).toContain("Wer das lösen kann: Vertrieb, Logistik");
   // The title names the stage: it does not stand below once more.
   expect(empty?.match(/Faktura/g)).toHaveLength(1);
   const hrefs = within(element)
@@ -631,7 +631,7 @@ describe("the sentences", () => {
     expect(text?.help).toBe(
       "„T.xlsx“ ist ein eigenes Werkzeug der Abteilung „B“ und noch nicht geprüft. Wird gleich in „Y“ gearbeitet, entfällt das Übertragen.",
     );
-    expect(text?.who).toBe("A und B, zusammen mit der IT");
+    expect(text?.who).toBe("A, B, zusammen mit der IT");
     expect(around?.title).toBe("Rund um „T.xlsx“ werden Daten von Hand übertragen.");
   });
 

@@ -5346,7 +5346,7 @@
         "allMet": "Nothing is left open in any process of this value stream. For the time after there are test cases before a system changes, and your own AI client, which can read the texts and answer questions about them.",
         "aside_one": "{{count}} step put aside, only for you in this browser.",
         "aside_other": "{{count}} steps put aside, only for you in this browser.",
-        "besides": "Besides, no interface brings {{data}} to “{{to}}”.",
+        "besides": "No interface brings {{data}} to “{{to}}” either.",
         "bringIn": "Bring in files",
         "byHand": "by hand",
         "check": {
@@ -5365,7 +5365,7 @@
           "localTool": "Settle whether it stays or whether a shared system takes over the task.",
           "placeProcess": "Find out who works there, and place the process.",
           "reportOpen": "Answer the reports and correct the text, so that everybody can rely on it again.",
-          "rework": "Adapt the description to the work, as discussed.",
+          "rework": "Adapt the description to the work and have it approved again.",
           "undelivered": "An interface would deliver it.",
           "undeliveredFrom": "An interface from “{{from}}” would deliver it.",
           "writeInstruction": "With an instruction, somebody who does not usually do the work can step in."
