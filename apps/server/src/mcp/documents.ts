@@ -46,7 +46,10 @@ export function mcpDocuments({
     async documentStates(ref, commit) {
       const states = await approvals.statesAt(ref, commit);
       return new Map<DocumentKey, McpDocumentStanding>(
-        states.map(({ document, state, changed }) => [document, { state, changed }]),
+        // One that is still looked up is left out: it reads `unknown`, never a guess.
+        states.flatMap(({ document, state, changed, unsure }) =>
+          unsure === true ? [] : [[document, { state, changed }]],
+        ),
       );
     },
 

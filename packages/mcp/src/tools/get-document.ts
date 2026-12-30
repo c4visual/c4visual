@@ -31,7 +31,7 @@ export const GetDocumentOutputSchema = z.strictObject({
     .optional()
     .describe("The department that owns it and approves its text; absent: IT, for the catalog."),
   state: documentState.describe(
-    "approved: by the department that owns it (IT for a guide to a system); taken-over: in use, not approved by it; proposed: only a proposal has this text; elsewhere: kept in another system, at `url`; no-text: its file is missing or unreadable; unknown: this host has no records.",
+    "approved: by the department that owns it (IT for a guide to a system); taken-over: in use, not approved by it; proposed: only a proposal has this text; elsewhere: kept in another system, at `url`; no-text: its file is missing or unreadable; unknown: this host has no records of it, or is still looking them up after a repository was adopted (ask again later).",
   ),
   at: z.string().optional().describe("When the text was approved or taken over."),
   confirmedAt: z
