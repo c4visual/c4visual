@@ -420,11 +420,15 @@ test("an answer that changed meanwhile is asked about once more, and nothing is 
         name: "Neuen Stand verwenden",
       }),
     );
-  const said = "Eine der Antworten hat sich inzwischen geändert.";
+  const said = "Inzwischen geändert:";
   expect((await screen.findByRole("dialog")).textContent).toContain("Auszüge an eine KI: Nein.");
   expect(screen.queryByText(said, { exact: false })).toBeNull();
   await use();
-  expect((await screen.findByRole("alert")).textContent).toContain(said);
+  await screen.findByRole("alert");
+  expect(changes()).toEqual([
+    "Inzwischen geändert: Auszüge an eine KI, vorher Nein, jetzt Ja.",
+    "Es wurde noch nichts verwendet.",
+  ]);
   expect(screen.getByRole("dialog").textContent).toContain("Auszüge an eine KI: Ja.");
   // Whoever does not want that leaves, and nothing says that something went wrong.
   await user.click(screen.getByRole("button", { name: "Abbrechen" }));
@@ -440,16 +444,57 @@ test("an answer that changed meanwhile is asked about once more, and nothing is 
   ]);
 });
 
+/** What the question says has changed since the person saw it, line by line. */
+const changes = () =>
+  [...document.querySelectorAll("[data-knowledge-answers-changed] p")].map(
+    ({ textContent }) => textContent,
+  );
+
+test("„vorher“ is what the person confirmed last, and an answer that is back says so (#943)", async () => {
+  const answers = { ...ANSWERS };
+  // Somebody changes the answer to and fro, always a moment before this person confirms.
+  const now = [true, false, null];
+  const { user, region } = await open([file("a.pdf")], {
+    answers,
+    answer: ({ url }) => {
+      if (!url.endsWith("/state/use")) return undefined;
+      const next = now.shift();
+      if (next != null) answers.ai = next;
+      return apiErrorResponse(409, "knowledge_answers_changed");
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const use = async () =>
+    user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Neuen Stand verwenden" }),
+    );
+  await use();
+  await waitFor(() => expect(changes()[0]).toContain("vorher Nein, jetzt Ja."));
+  await use();
+  await waitFor(() => expect(changes()[0]).toContain("vorher Ja, jetzt Nein."));
+  await use();
+  await waitFor(() =>
+    expect(changes()).toEqual([
+      "Jemand hatte inzwischen eine Antwort geändert. Jetzt gilt wieder, was Sie gesehen haben. Es wurde noch nichts verwendet.",
+    ]),
+  );
+});
+
 test("answers that change while the question is open are not swapped in silence (#943)", async () => {
   const answers = { ...ANSWERS };
   const { user, region, queryClient } = await open([file("a.pdf")], { answers });
   await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
   await screen.findByRole("dialog");
-  answers.ai = true;
+  Object.assign(answers, { ai: true, text: "Vertrag <13> & Anlage", rightsHolder: "Neue AG" });
   await queryClient.invalidateQueries();
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "Eine der Antworten hat sich inzwischen geändert.",
-  );
+  await screen.findByRole("alert");
+  // One below the other, each from what to what, and whatever somebody typed as they typed it.
+  expect(changes()).toEqual([
+    "Inzwischen geändert: Auszüge an eine KI, vorher Nein, jetzt Ja.",
+    "Inzwischen geändert: Grundlage der Kopie, vorher Vertrag (Wartungsvertrag 12), jetzt Vertrag (Vertrag <13> & Anlage).",
+    "Inzwischen geändert: Rechteinhaber, vorher Beispiel ERP AG, jetzt Neue AG.",
+    "Es wurde noch nichts verwendet.",
+  ]);
   expect(screen.getByRole("dialog").textContent).toContain("Auszüge an eine KI: Ja.");
 });
 

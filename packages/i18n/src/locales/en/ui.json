@@ -7617,7 +7617,8 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
-      "answersChanged": "One of the answers has changed in the meantime. What holds now stands above. Nothing has been used yet.",
+      "answerChanged": "Changed in the meantime: {{what}}, before <b>{{before}}</b>, now <b>{{now}}</b>.",
+      "answersBack": "Somebody had changed an answer in the meantime. What you saw holds again now. Nothing has been used yet.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",
@@ -7636,6 +7637,7 @@
       "loadError": "What changes could not be loaded. Please reload the page.",
       "look": "Look at the prepared pages",
       "lookTables": "Look at the prepared tables",
+      "notUsedYet": "Nothing has been used yet.",
       "paused": "New state, stopped, {{by}} since {{date}}",
       "person": "by {{name}}",
       "refuse": "Refuse the new state",
