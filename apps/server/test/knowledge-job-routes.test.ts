@@ -542,6 +542,9 @@ describe("the page for admins", () => {
       expect(await r.said()).toBe("unreachable, no-container");
       await r.server.app.listen({ host: "127.0.0.1", port: 0 });
       expect(await r.said()).toBe("awaited, no-container");
+      // A clock that is set back does not prolong it.
+      r.advance(-3_600_000);
+      expect(await r.said()).not.toContain("awaited");
     });
 
     test("a job starts or is refused as without the wait, and is done once the container asks", async () => {

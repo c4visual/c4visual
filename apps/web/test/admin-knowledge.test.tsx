@@ -166,13 +166,16 @@ describe("Administration · Wissens-Container", () => {
     ["waiting", AT, /mit falschen Zugangsdaten/, "Noch nicht gemeldet"],
     ["unreachable", null, /ist nicht erreichbar/, "Nicht erreichbar"],
     ["unreachable", AT, /mit falschen Zugangsdaten/, "Nicht erreichbar"],
-  ] as const)("%s (refused: %s) says what to look at", async (state, refusedAt, words, chip) => {
+    ["quiet", AT, /mit falschen Zugangsdaten/, "Gerade kein Kontakt"],
+  ] as const)("%s (refused: %s) says what to look at", async (known, refusedAt, words, chip) => {
+    const quiet = known === "quiet";
+    const state = quiet ? "connected" : known;
     await openPage(
-      status({ state, refusedAt, ...(state === "waiting" ? { lastContactAt: null } : {}) }),
+      status({ state, quiet, refusedAt, ...(state === "waiting" ? { lastContactAt: null } : {}) }),
     );
     expect(note(words)).not.toBe("");
     expect(within(fact("Zustand")).getByText(chip)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Selbsttest starten" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Selbsttest starten" }) !== null).toBe(quiet);
   });
 
   test("different versions: no fault, but both numbers and what to do", async () => {

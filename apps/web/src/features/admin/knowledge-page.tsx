@@ -112,14 +112,16 @@ export function KnowledgeContainerPage() {
 function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  if (status.state === "connected" || status.awaited) return null;
   const asked = status.refusedAt !== null;
+  // Quiet, and somebody asks with a wrong credential: that may well be the container.
+  if (status.awaited || (status.state === "connected" && !(status.quiet && asked))) return null;
   const key = (
     {
       off: asked ? "admin.knowledge.note.offButAsked" : "admin.knowledge.note.off",
       waiting: asked ? "admin.knowledge.note.refused" : "admin.knowledge.note.waiting",
       unreachable: asked ? "admin.knowledge.note.refused" : "admin.knowledge.note.unreachable",
       version: "admin.knowledge.note.version",
+      connected: "admin.knowledge.note.refused",
     } as const
   )[status.state];
   return (

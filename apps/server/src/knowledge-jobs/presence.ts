@@ -10,7 +10,8 @@ export const KNOWLEDGE_GONE_MS = 90_000;
 export const KNOWLEDGE_QUIET_MS = 2 * KNOWLEDGE_TIMES.wait;
 /**
  * So long after the server's start nothing is said of a container that has not asked yet. One that is there needs less: it pauses 15 s at
- * most while the server is away, 20 s after a refusal (`PAUSES` in `apps/knowledge/src/lane.ts`).
+ * most while the server is away, 20 s after a refusal (`PAUSES` in `apps/knowledge/src/lane.ts`). Only when the server went without closing its
+ * connections, as with its host, may a request hang a few seconds longer.
  */
 export const KNOWLEDGE_AWAITED_MS = 30_000;
 /** How often the last contact is written down and a change of version is logged, at most. */
@@ -139,7 +140,9 @@ export class ContainerPresence {
   get isAwaited(): boolean {
     const { configured, now } = this.#options;
     if (!configured || this.#heard || this.refusedAt !== null) return false;
-    return now().getTime() - this.#open.getTime() < KNOWLEDGE_AWAITED_MS;
+    const since = now().getTime() - this.#open.getTime();
+    // Below zero: the clock was set back, and the wait would last as much longer.
+    return since >= 0 && since < KNOWLEDGE_AWAITED_MS;
   }
 
   /** The last such request, while it is recent and nobody has asked with the right credential since. */
