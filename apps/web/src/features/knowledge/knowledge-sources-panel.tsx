@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { ApiRequestError } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -190,9 +191,21 @@ function SourceCard(props: {
   const queue = useFileQueue(source.id);
   const takesFiles = details?.kind === "files" && edits && props.container;
   const { data: uploaded } = useQuery({ ...knowledgeFilesQuery(source.id), enabled: takesFiles });
-  const failed = use.isError || refuse.isError;
+  /** Somebody answered a question of the source meanwhile: the same state is asked about once more, with the answers that hold now. */
+  const hasOtherAnswers = saysOtherAnswers(use.error);
+  const isAskedAgain =
+    hasOtherAnswers &&
+    asking?.what === "use" &&
+    details?.maintenance?.open != null &&
+    asking.of === seenAs(details.maintenance.open);
+  const failed = (use.isError && !isAskedAgain) || refuse.isError;
   /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
-  const decided = { onSettled: () => setAsking(undefined), onSuccess: queue.end };
+  const decided = {
+    onSettled: (_: unknown, error: Error | null) => {
+      if (!saysOtherAnswers(error)) setAsking(undefined);
+    },
+    onSuccess: queue.end,
+  };
   const ask = (what: Question, of?: string) => {
     use.reset();
     refuse.reset();
@@ -372,7 +385,11 @@ function SourceCard(props: {
           edits={edits}
           asking={asking?.of === seenAs(maintenance.open) ? asking.what : undefined}
           onAsk={ask}
-          onClose={() => setAsking(undefined)}
+          onClose={() => {
+            setAsking(undefined);
+            if (hasOtherAnswers) use.reset();
+          }}
+          isAskedAgain={isAskedAgain}
           onUse={(state, basis) => use.mutate({ source: source.id, state, basis }, decided)}
           onRefuse={(state) => refuse.mutate({ source: source.id, state }, decided)}
           busy={use.isPending || refuse.isPending}
@@ -434,6 +451,9 @@ function Place(props: {
 /** A prepared state as somebody looked at it: another time of change is another one. */
 const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
 
+const saysOtherAnswers = (error: Error | null) =>
+  error instanceof ApiRequestError && error.code === "knowledge_answers_changed";
+
 type UsedBasis = Parameters<ReturnType<typeof useKnowledgeWrites>["use"]["mutate"]>[0]["basis"];
 
 /** Who prepared what, what it changes, and the decision. Somebody else's upload can be refused, and not looked into. */
@@ -447,6 +467,8 @@ function PreparedState(props: {
   readonly onClose: () => void;
   readonly onUse: (state: KnowledgeStateResponse, basis?: UsedBasis) => void;
   readonly onRefuse: (state: string) => void;
+  /** The answers have changed since the person confirmed the use, so nothing was used. */
+  readonly isAskedAgain: boolean;
   readonly busy: boolean;
 }) {
   const { t } = useTranslation();
@@ -470,7 +492,11 @@ function PreparedState(props: {
   });
   const files = uploaded?.open ?? undefined;
   useSameAge(source.id, open.changedAt, files?.changedAt);
-  const filesQuestion = useFilesQuestion(files);
+  const answersQuestion = useFilesQuestion(state, files);
+  /** The answers as they stood when the question was opened: a list that is loaded again may bring others below the hand of whoever reads them. */
+  const [askedWith, setAskedWith] = useState<string>();
+  const holding = JSON.stringify(state?.answers ?? null);
+  const areOthers = props.isAskedAgain || (askedWith !== undefined && askedWith !== holding);
   const done = open.status !== "filling";
   const isSite = !done && source.details?.kind === "wiki";
   const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
@@ -489,6 +515,8 @@ function PreparedState(props: {
       files.counts !== null &&
       files.changedAt === open.changedAt &&
       files.files.some(isUsable));
+  /** Never without the answers it is about, which are sent along as seen. */
+  const canAsk = state !== undefined && (state.answers === null || answersQuestion !== undefined);
   const changes = { ...state?.report, ...files?.counts };
   const number = new Intl.NumberFormat(locale);
   const leftOut = state !== undefined && (
@@ -602,8 +630,14 @@ function PreparedState(props: {
       )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {isReady && state !== undefined && isAsked && (
-            <Button className="min-h-9" onClick={() => props.onAsk("use", seen)}>
+          {isReady && canAsk && isAsked && (
+            <Button
+              className="min-h-9"
+              onClick={() => {
+                setAskedWith(holding);
+                props.onAsk("use", seen);
+              }}
+            >
               {t("knowledge.state.use")}
             </Button>
           )}
@@ -626,20 +660,21 @@ function PreparedState(props: {
           <HeldUpdate held={held} />
         </UseWithBasis>
       )}
-      {asking === "use" && state !== undefined && held?.for.includes("licence") !== true && (
+      {asking === "use" && canAsk && held?.for.includes("licence") !== true && (
         <Confirm
           title={t("knowledge.state.use")}
-          text={[t("knowledge.state.useText", { name: source.name }), filesQuestion]
+          text={[t("knowledge.state.useText", { name: source.name }), answersQuestion]
             .filter((text) => text !== undefined)
             .join(" ")}
           action={t("knowledge.state.use")}
+          error={areOthers && t("knowledge.state.answersChanged")}
           busy={busy}
           onConfirm={() => props.onUse(state)}
           onClose={props.onClose}
         >
           <FallingAway names={files?.fallingAway ?? []} />
           <VersionStays source={source} files={files?.files ?? []} />
-          <AnswersChange source={source} files={uploaded} />
+          <AnswersChange source={source} answers={state.answers} files={uploaded} />
         </Confirm>
       )}
       {asking === "refuse" && (

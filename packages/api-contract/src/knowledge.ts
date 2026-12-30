@@ -493,6 +493,13 @@ export const KnowledgeFileAnswers = KnowledgeBasisRequest.extend({ ai: z.boolean
 
 export type KnowledgeFileAnswers = z.infer<typeof KnowledgeFileAnswers>;
 
+/** What holds for a prepared state once it is in use: the newer of what was said for it and for its source since (#943). Files also name who holds the rights. */
+export const KnowledgeHoldingAnswers = KnowledgeFileAnswers.extend({
+  rightsHolder: line(KNOWLEDGE_BATCH_LIMITS.label).optional(),
+});
+
+export type KnowledgeHoldingAnswers = z.infer<typeof KnowledgeHoldingAnswers>;
+
 /**
  * Body of `placeDictionaryFile`: how long the file is, and both answers again. Whoever uploads confirms them for this very file; the page suggests the
  * last ones. They hold once the list is in use; only a "no" on AI holds at once.
@@ -605,6 +612,8 @@ export const KnowledgeStateResponse = KnowledgeOpenState.extend({
   dictionary: DictionaryReport.nullable(),
   /** The state in use, which this one would replace. */
   live: z.uuid().nullable(),
+  /** `null` for a state that brings none: those of its source stay as they are. */
+  answers: KnowledgeHoldingAnswers.nullable(),
 });
 
 export type KnowledgeStateResponse = z.infer<typeof KnowledgeStateResponse>;
@@ -635,6 +644,8 @@ export const UseKnowledgeStateRequest = z.strictObject({
   state: z.uuid(),
   changedAt: IsoDateTime,
   live: z.uuid().nullable(),
+  /** `answers` of the state as the person saw them. Without them, or with others than would hold now, a state that has some is not used. */
+  answers: KnowledgeHoldingAnswers.optional(),
   /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`). It holds from the moment the state is in use. */
   basis: KnowledgeBasisRequest.optional(),
 });

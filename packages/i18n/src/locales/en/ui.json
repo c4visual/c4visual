@@ -7059,6 +7059,7 @@
       "unnamed": "not named",
       "unread_one": "{{number}} row was not read",
       "unread_other": "{{number}} rows were not read",
+      "useText": "With the list these hold: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}.",
       "which": {
         "added": "New tables",
         "changed": "Changed tables",
@@ -7616,6 +7617,7 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "answersChanged": "One of the answers has changed in the meantime. What holds now stands above. Nothing has been used yet.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",

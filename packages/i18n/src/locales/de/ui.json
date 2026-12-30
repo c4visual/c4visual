@@ -7059,6 +7059,7 @@
       "unnamed": "ohne Angabe",
       "unread_one": "{{number}} Zeile wurde nicht gelesen",
       "unread_other": "{{number}} Zeilen wurden nicht gelesen",
+      "useText": "Mit der Liste gelten: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}.",
       "which": {
         "added": "Neue Tabellen",
         "changed": "Geänderte Tabellen",
@@ -7616,6 +7617,7 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
+      "answersChanged": "Eine der Antworten hat sich inzwischen geändert. Oben steht, was jetzt gilt. Es wurde noch nichts verwendet.",
       "changes": {
         "added": "Neue Seiten",
         "below": "unter „<foreign>{{title}}</foreign>“",

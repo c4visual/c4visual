@@ -119,7 +119,7 @@ function server(
         ...open,
         pages: 1300,
         live: options.live === undefined ? STATE : options.live,
-        dictionary: null,
+        ...{ dictionary: null, answers: null },
         report: {
           added: 120,
           changed: 30,

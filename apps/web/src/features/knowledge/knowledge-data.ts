@@ -386,6 +386,8 @@ export function useKnowledgeWrites() {
           state: input.state.id,
           changedAt: input.state.changedAt,
           live: input.state.live,
+          // Those the question was asked with: the server uses nothing when others would hold by now.
+          ...(input.state.answers === null ? {} : { answers: input.state.answers }),
           ...(input.basis === undefined ? {} : { basis: input.basis }),
         },
       }),
