@@ -271,6 +271,9 @@ export function useFileQueue(source: string, prepared?: string) {
     const made = new FileQueue(source, queueApi, () => {
       for (const listener of listeners) listener();
       void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "files", source] });
+      // Decided on somewhere else: the card still shows that state.
+      if (made.state.unsent.length > 0)
+        void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "list"] });
     });
     queues.set(source, made);
     return made;
@@ -283,6 +286,7 @@ export function useFileQueue(source: string, prepared?: string) {
     isOther,
     add: (...args: Parameters<FileQueue["add"]>) => queue().add(...args),
     again: (...args: Parameters<FileQueue["again"]>) => queue().again(...args),
+    takeBack: (name: string) => queue().takeBack(name),
     goOn: () => queue().goOn(),
     /** The state was used or refused: its files are nobody's any more. */
     end: () => {

@@ -115,6 +115,7 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 
 **Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen. In einer Zip-Datei hilft ein eigener Titel auf jeder Seite, *Bestellung anlegen* statt *Teil 3*: Daran erkennt C4visual die Seite in der neuen Ausgabe wieder, und Links auf sie bleiben richtig.
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
+**Kommt eine Datei ein zweites Mal,** weil Sie eine andere mit demselben Namen gewählt haben oder sie ohne Bilder neu lesen lassen, bleibt die gelesene Fassung, bis die neue ganz gelesen ist. Kommt die neue nicht an oder lässt sie sich nicht lesen, steht bei der Datei, warum. Wartet die neue noch, können Sie den Stand nicht verwenden, außer Sie wählen „Gelesene Fassung behalten“.
 Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der neuen unter „Angaben ändern“ ein, bevor Sie den neuen Stand verwenden. **Die Version der Quelle bleibt, bis jemand sie ändert,** und steht auf jeder Seite, deren Datei keine eigene nennt. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.
 
 **Etwas übersehen?** Titel, Version und Ausgabe berichtigen Sie auch noch, wenn die Datei schon in Verwendung ist, ohne sie noch einmal zu senden. Klappen Sie auf der Karte der Quelle die Zeile auf, in der steht, wer die Dateien bestätigt hat, und wählen Sie bei der Datei „Angaben ändern“.
@@ -135,7 +136,7 @@ Das kann jeder Experte und Admin, und es gilt sofort für alle: auf den Seiten, 
 sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt, wo C4visual sicher ist. Im Zweifel bleibt er stehen, mit einem Hinweis, und auf einer gescannten Seite können unkenntlich gemachte Namen trotzdem herauskommen ([was vorher aus der Datei heraus muss](#dateien-einbringen)).
 Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
 Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
-Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen. C4visual kennzeichnet diese Seite, wenn es sicher ist, also nicht bei einer Tabelle mit bis zu drei Zeilen und nicht, wenn neben dem ersten Teil noch Platz war.
 
 **Was aus den anderen Dateien wird.**
 

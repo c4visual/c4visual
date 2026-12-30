@@ -29,6 +29,8 @@ import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
+import type { Asked } from "./file-queue";
+import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-state";
 import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
 import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
@@ -283,30 +285,18 @@ export function PreparedFiles(props: {
   const id = useId();
   const { source, open } = props;
   const queue = useFileQueue(source, open.state);
-  const { here, sending, wait, stuck, problems, pending } = queue.state;
+  const { here, sending, wait, stuck, problems } = queue.state;
   const number = new Intl.NumberFormat(locale);
   const { files } = open;
-  const missing = files.filter(
-    ({ name, status, reason }) =>
-      !here.has(name) &&
-      (status === "waiting" || (status === "failed" && reason === "needed-again")),
-  );
+  const missing = files.filter((file) => !here.has(file.name) && isMissing(file));
   // One the server refused goes nowhere before a person does something about it.
   const refused = files.filter(
-    ({ name, status }) => problems.has(name) && (status === "waiting" || status === "failed"),
+    ({ name, status }) => problems.has(name) && status !== "reading" && status !== "left-out",
   );
   const isUnderWay =
     sending !== null ||
     wait !== null ||
-    files.some(
-      ({ name, status, reason }) =>
-        status === "reading" ||
-        (here.has(name) &&
-          !problems.has(name) &&
-          (pending.has(name) ||
-            status === "waiting" ||
-            (status === "failed" && reason === "needed-again"))),
-    );
+    files.some((file) => file.status === "reading" || willGo(file, queue.state));
   // The page has the files, nobody else: closing it now would leave the rest unsent.
   useEffect(() => {
     if (!isUnderWay) return;
@@ -314,7 +304,9 @@ export function PreparedFiles(props: {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [isUnderWay]);
-  const done = files.filter(({ status }) => status !== "waiting" && status !== "reading").length;
+  const done = files.filter(
+    (file) => file.status !== "waiting" && file.status !== "reading" && !willGo(file, queue.state),
+  ).length;
   return (
     <div className="mt-2 flex flex-col gap-2" data-knowledge-files="">
       <p role="status" className="m-0">
@@ -403,18 +395,33 @@ function FileRow(props: {
   const [editing, setEditing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const { name, status, reason } = file;
-  const again = (choice: Pick<KnowledgeFile, "pictures" | "copyConfirmed">) =>
+  const again = (choice: Omit<Asked, "leftOut"> = {}) =>
     queue.again(name, { ...choice, leftOut: status === "left-out" });
   const isHere = queue.state.here.has(name);
   const problem = queue.state.problems.get(name);
-  /** What stands at the row is about the file before, until this one was sent. */
-  const isPending = problem === undefined && status !== "reading" && queue.state.pending.has(name);
+  const isRead = isUsable(file);
+  /** One that was read stays, whatever became of the next one. */
+  const isWaitedFor = isToBeReplaced(file, queue.state) && !isSending;
+  /** What the server says of the name is about the file before, until this one was sent; also when that did not work. */
+  const isPending = status !== "reading" && queue.state.pending.has(name);
+  /** Whether what was sent last was not taken. */
+  const isRefused = (status === "failed" || isFormer(file)) && !isPending;
+  /** Two versions are spoken of at the row, and leaving out takes the one that was read as well. */
+  const goesWhole = isWaitedFor || isFormer(file);
   // A tick was about the file that stood there when it was set.
   if (isPending && confirmed) setConfirmed(false);
   const isTooLarge = problem === "too-large" || problem === "proxy";
-  const needsBetter = status === "failed" && reason !== null && NEEDS_ANOTHER.has(reason);
+  const needsBetter = isRefused && reason !== null && NEEDS_ANOTHER.has(reason);
+  const isPictures = isRefused && (reason === "limit-pictures" || reason === "limit-all-pictures");
+  const isRestricted = isRead ? isRefused && reason === "restricted" : file.restricted;
+  /** The page was loaded again since, and the file can be read once more: by itself as soon as it is chosen, but at a limit of pictures the person says how. */
+  const isLost =
+    !isHere &&
+    !isLocked &&
+    !isPending &&
+    (status === "left-out" || (isRefused && reason !== "needed-again" && mayHelp(reason)));
+  const isUnsure = isRead && queue.state.unsure.has(name);
   const number = new Intl.NumberFormat(locale);
-  const isRead = status === "read" || status === "no-text" || status === "kept";
   const facts = [
     ...(file.pages > 0
       ? [t("knowledge.files.pages", { count: file.pages, number: number.format(file.pages) })]
@@ -449,9 +456,9 @@ function FileRow(props: {
         <span className="text-text-2">
           {isSending
             ? t("knowledge.files.sending")
-            : isPending
-              ? t("knowledge.files.status.waiting")
-              : status === "waiting" && (!isHere || problem !== undefined)
+            : isPending && problem === undefined
+              ? t(`knowledge.files.status.${isRead ? "read" : "waiting"}`)
+              : (status === "waiting" || isPending) && !isRead && (!isHere || problem !== undefined)
                 ? t(`knowledge.files.status.${isHere ? "refused" : "notSent"}`)
                 : t(`knowledge.files.status.${status}`)}
         </span>
@@ -474,23 +481,40 @@ function FileRow(props: {
           })}
         </p>
       )}
+      {isWaitedFor && (
+        <p className="m-0 mt-0.5">
+          {t(`knowledge.files.pending.${queue.state.pending.get(name) ?? "other"}`)}
+        </p>
+      )}
+      {isUnsure && <p className="m-0 mt-0.5">{t("knowledge.files.unsure")}</p>}
       {status === "no-text" && !isPending && (
         <p className="m-0 mt-0.5">{t("knowledge.files.onlyPictures")}</p>
       )}
-      {status === "failed" && reason !== null && reason !== "restricted" && !isPending && (
-        <p className="m-0 mt-0.5">{t(`knowledge.files.reason.${reason}`)}</p>
+      {isRefused && reason !== null && (isRead || reason !== "restricted") && (
+        <p className="m-0 mt-0.5">
+          {isRead && `${t("knowledge.files.former")} `}
+          {reason !== "restricted" && t(`knowledge.files.reason.${reason}`)}
+          {isRead && reason === "limit-all-pictures" && ` ${t("knowledge.files.formerPictures")}`}
+        </p>
       )}
       {problem !== undefined && (
         <p role="alert" className="m-0 mt-0.5">
-          {t(`knowledge.files.problem.${problem}`)}
+          {t(
+            isRead && (problem === "too-large" || problem === "proxy")
+              ? `knowledge.files.problemKept.${problem}`
+              : `knowledge.files.problem.${problem}`,
+          )}
         </p>
       )}
-      {file.restricted && !isPending && (
+      {file.restricted && isRead && !isRestricted && !isPending && (
+        <p className="m-0 mt-1">
+          {t("knowledge.files.restricted")}
+          {file.copyConfirmed && ` ${t("knowledge.files.copyConfirmed")}`}
+        </p>
+      )}
+      {isRestricted && !isPending && (
         <div className="mt-1 flex flex-col items-start gap-1.5">
-          <p className="m-0">
-            {t("knowledge.files.restricted")}
-            {file.copyConfirmed && ` ${t("knowledge.files.copyConfirmed")}`}
-          </p>
+          <p className="m-0">{t("knowledge.files.restricted")}</p>
           {reason === "restricted" &&
             (isHere ? (
               <>
@@ -507,7 +531,7 @@ function FileRow(props: {
                   className="min-h-9"
                   disabled={!confirmed || isLocked}
                   aria-label={t("knowledge.files.readNamed", { name })}
-                  onClick={() => again({ pictures: file.pictures, copyConfirmed: true })}
+                  onClick={() => again({ copyConfirmed: true })}
                 >
                   {t("knowledge.files.read")}
                 </Button>
@@ -522,7 +546,7 @@ function FileRow(props: {
             ))}
         </div>
       )}
-      {(needsBetter || isTooLarge) && !isLocked && !isPending && (
+      {(needsBetter || isTooLarge) && !isLocked && (
         <div className="mt-1">
           <ChooseOne
             source={source}
@@ -531,11 +555,41 @@ function FileRow(props: {
             label={t(needsBetter ? "knowledge.files.chooseBetter" : "knowledge.files.chooseOther", {
               name,
             })}
-            onChosen={() => again({ pictures: file.pictures, copyConfirmed: false })}
+            onChosen={() => again()}
+          />
+        </div>
+      )}
+      {isLost && (
+        <div className="mt-1">
+          <ChooseOne
+            source={source}
+            state={state}
+            name={name}
+            label={t("knowledge.files.chooseOne", { name })}
+            onChosen={isPictures ? undefined : () => again()}
           />
         </div>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-2">
+        {isWaitedFor && (
+          <Button
+            className="min-h-9"
+            aria-label={t("knowledge.files.keepReadNamed", { name })}
+            onClick={() => queue.takeBack(name)}
+          >
+            {t("knowledge.files.keepRead")}
+          </Button>
+        )}
+        {isUnsure && (
+          <Button
+            className="min-h-9"
+            disabled={isLocked}
+            aria-label={t("knowledge.files.sendAnywayNamed", { name })}
+            onClick={() => again()}
+          >
+            {t("knowledge.files.sendAnyway")}
+          </Button>
+        )}
         {file.page !== null && (
           <Link
             to="/r/$ref/e/knowledge/$source/$page"
@@ -557,41 +611,45 @@ function FileRow(props: {
             {t("knowledge.files.correct")}
           </Button>
         )}
-        {isRead && file.pictureCount > 0 && isHere && (
+        {((isRead && file.pictureCount > 0) || isPictures) && isHere && !isWaitedFor && (
           <Button
             className="min-h-9"
             disabled={isLocked}
             aria-label={t("knowledge.files.withoutPicturesNamed", { name })}
-            onClick={() => again({ pictures: false, copyConfirmed: file.copyConfirmed })}
+            onClick={() => again({ pictures: false })}
           >
             {t("knowledge.files.withoutPictures")}
           </Button>
         )}
-        {(status === "left-out" || (status === "failed" && mayHelp(reason))) && isHere && (
+        {(status === "left-out" || (isRefused && mayHelp(reason))) && isHere && (
           <Button
             className="min-h-9"
             disabled={isLocked}
             aria-label={t("knowledge.files.againNamed", { name })}
-            onClick={() => again({ pictures: file.pictures, copyConfirmed: file.copyConfirmed })}
+            onClick={() => again()}
           >
             {t("knowledge.files.again")}
           </Button>
         )}
-        {status === "waiting" && problem !== undefined && problem !== "too-large" && (
-          <Button
-            className="min-h-9"
-            disabled={isLocked}
-            aria-label={t("knowledge.files.sendAgainNamed", { name })}
-            onClick={() => again({ pictures: file.pictures, copyConfirmed: file.copyConfirmed })}
-          >
-            {t("knowledge.files.sendAgain")}
-          </Button>
-        )}
+        {(status === "waiting" || isPending) &&
+          problem !== undefined &&
+          problem !== "too-large" && (
+            <Button
+              className="min-h-9"
+              disabled={isLocked}
+              aria-label={t("knowledge.files.sendAgainNamed", { name })}
+              onClick={() => again()}
+            >
+              {t("knowledge.files.sendAgain")}
+            </Button>
+          )}
         {status !== "left-out" && status !== "reading" && (
           <Button
             className="min-h-9"
             disabled={isLocked || change.isPending}
-            aria-label={t("knowledge.files.leaveOutNamed", { name })}
+            aria-label={t(`knowledge.files.${goesWhole ? "leaveOutWholeNamed" : "leaveOutNamed"}`, {
+              name,
+            })}
             onClick={() =>
               change.mutate({
                 ...{ file: file.id, name, title: file.title, leftOut: true },
@@ -599,7 +657,7 @@ function FileRow(props: {
               })
             }
           >
-            {t("knowledge.files.leaveOut")}
+            {t(`knowledge.files.${goesWhole ? "leaveOutWhole" : "leaveOut"}`)}
           </Button>
         )}
       </div>
@@ -619,7 +677,7 @@ function ChooseOne(props: {
   readonly state: string;
   readonly name: string;
   readonly label: string;
-  readonly onChosen?: () => void;
+  readonly onChosen?: (() => void) | undefined;
 }) {
   const { source, name } = props;
   const { t } = useTranslation();
@@ -821,14 +879,33 @@ export function FallingAway({ names }: { readonly names: readonly string[] }) {
           number: new Intl.NumberFormat(locale).format(names.length),
         })}
       </p>
-      <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
-        {names.map((name) => (
-          <li key={name} className="break-words">
-            {name}
-          </li>
-        ))}
-      </ul>
+      <Names names={names} />
     </DialogNote>
+  );
+}
+
+/** Of which files the one before comes into use, because another one was not read: whoever uses the state says so. */
+export function FormerFiles({ files }: { readonly files: readonly KnowledgeFile[] }) {
+  const { t } = useTranslation();
+  const names = files.filter(isFormer).map(({ name }) => name);
+  if (names.length === 0) return null;
+  return (
+    <DialogNote data-knowledge-former="">
+      <p className="m-0">{t("knowledge.files.formerUsed", { count: names.length })}</p>
+      <Names names={names} />
+    </DialogNote>
+  );
+}
+
+function Names({ names }: { readonly names: readonly string[] }) {
+  return (
+    <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
+      {names.map((name) => (
+        <li key={name} className="break-words">
+          {name}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -847,10 +924,6 @@ export function VersionStays(props: {
     </DialogNote>
   );
 }
-
-/** A file of a prepared state that comes into use with it: read, a file of pictures only, or one that stays as it is. */
-export const isUsable = ({ status }: Pick<KnowledgeFile, "status">): boolean =>
-  status === "read" || status === "no-text" || status === "kept";
 
 /**
  * What the person confirms once more with „Neuen Stand verwenden“: for which files, and the answers that hold for them from then on. Those of `state` are sent along, so ask with no

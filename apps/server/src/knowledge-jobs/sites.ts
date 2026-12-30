@@ -48,6 +48,7 @@ import {
   pageKey,
   type Within,
 } from "../knowledge/entrance.ts";
+import { forgetList } from "../knowledge/moved.ts";
 import { lockState, openState, type StateRow } from "../knowledge/rows.ts";
 import { parentsByAddress } from "../knowledge/tree.ts";
 import type { RecordAudit } from "../write/audit.ts";
@@ -261,9 +262,7 @@ const endingOf = (
 ): Ending => ({
   arrange: (pages) => parentsByAddress(mediaWiki?.home ?? start, pages),
   async within(tx) {
-    // But for the redirects of a wiki, which go with the state: links in its texts name them.
-    const redirects = mediaWiki?.way === "pages" ? isNull(knowledgeSitePages.pageId) : undefined;
-    await tx.delete(knowledgeSitePages).where(and(eq(knowledgeSitePages.state, state), redirects));
+    await forgetList(tx, state, mediaWiki);
     await settled?.(tx);
   },
 });

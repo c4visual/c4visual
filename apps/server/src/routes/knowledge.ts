@@ -246,7 +246,10 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.useKnowledgeState, async ({ params, body }, request) => {
     const principal = principalOf(request);
-    await entrance.use(principal, transportOf(request), params.id, body);
+    await entrance.use(principal, transportOf(request), params.id, body, () => {
+      const { taken } = deps.files;
+      return taken?.of[0] === body.state ? taken.of[1] : undefined;
+    });
     deps.files.release(body.state);
     return sources.one({ principal }, params.id);
   });

@@ -695,6 +695,44 @@ describe("a MediaWiki over its interface", () => {
       expect((await w.state()).report).toMatchObject({ same: 3, changed: 0, picturesGone: 0 });
     });
 
+    test("a moved article that could not be read has its old address again two updates later (#935)", async () => {
+      const w = await siteWorld();
+      const others: Named[] = [
+        ["Hauptseite", 1, 10],
+        ["Rechnung", 3, 30],
+      ];
+      /** A reading with this list, of which these are read; the others are as before, or cannot be read. */
+      const update = async (
+        named: readonly Named[],
+        readNow: readonly Named[],
+        unread?: string,
+      ) => {
+        w.later(60_000);
+        const run = await begin(w, named.length === 3 && readNow.length < 3);
+        const articles = named.map((one) => listed(...one));
+        await run.batch({ ...NOTHING, articles });
+        await run.batch({ ...NOTHING, isListed: true });
+        const missing =
+          unread === undefined ? [] : [{ listed: at(unread), code: "unreadable" as const }];
+        const pages = readNow.map((one) => article(...one));
+        expect(await run.batch({ ...NOTHING, pages, unread: missing })).toBe("stored");
+        await run.end();
+        expect((await w.use(w.id)).status).toBe(200);
+      };
+      const first: Named[] = [...others, ["Bestellung", 2, 20]];
+      await update(first, first);
+      const moved: Named[] = [...others, ["Bestellung_neu", 2, 21]];
+      await update(moved, [], "Bestellung_neu");
+      const old = `${w.id}/pages/${pageKey(at("Bestellung"))}`;
+      expect((await w.call(w.expert, "GET", old)).status).toBe(410);
+      // Nothing is left of the list but the one that waits.
+      expect(await w.server.db.$count(knowledgeSitePages)).toBe(1);
+      await update(moved, [], "Bestellung_neu");
+      await update(moved, [["Bestellung_neu", 2, 21]]);
+      const { json } = await w.call(w.expert, "GET", old);
+      expect(json.original.url).toBe(at("Bestellung_neu"));
+    });
+
     test("one that an Expert takes out for good meanwhile costs the others nothing", async () => {
       const { w, update } = await updateOf();
       const { addresses } = (await update.nextRaw()).json;

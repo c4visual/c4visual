@@ -117,6 +117,7 @@ If somebody changes one of these answers at the source before you use the new st
 
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away. In a zip a title of its own on every page helps, *Create a purchase order* and not *Part 3*: by it C4visual finds the page again in the new edition, and links to it stay right.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
+**When a file comes a second time,** because you have chosen another one of the same name or have it read again without pictures, the version that was read stays until the new one is read to its end. If the new one does not arrive or cannot be read, the file says why. While the new one still waits you cannot use the state, unless you choose „Keep the version that was read“ („Gelesene Fassung behalten“).
 Title, version and edition of the old file do not come along: enter those of the new one under „Change details“ before you use the new state. **The version of the source stays until somebody changes it,** and stands on every page whose file names none of its own. If it is no longer right, change it afterwards under „Edit“ („Bearbeiten“).
 
 **Overlooked something?** Title, version and edition can still be corrected when the file is already in use, without sending it again. On the card of the source, unfold the line that says who confirmed the files, and choose „Change details“ („Angaben ändern“) at the file.
@@ -137,7 +138,7 @@ Every Expert and admin can do that, and it holds at once for everybody: on the p
 Where the order of the text on a page can be read in two ways, the page says so and names the place in the original. Text nobody sees on the page, such as a name below a black bar, is left out and counted where C4visual is certain. In doubt it stays, with a mark, and on a scanned page names that somebody made unreadable can still come out ([what has to be out of the file before](#bring-in-files)).
 A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
 files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
-the names of their rows.
+the names of their rows. C4visual marks that page when it is certain, so not for a table of up to three rows, and not when there was room left beside its first part.
 
 **What comes out of the other files.**
 

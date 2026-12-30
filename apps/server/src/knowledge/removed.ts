@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { KNOWLEDGE_REPORT_EXAMPLES, type KnowledgeOriginal } from "@c4visual/api-contract";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   knowledgeGonePages,
@@ -11,6 +11,7 @@ import {
   knowledgeStates,
 } from "../db/schema.ts";
 import { countFiles } from "./addresses.ts";
+import { isSetAside, withoutMark } from "./aside.ts";
 import { countWiki } from "./moved.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
@@ -262,6 +263,8 @@ export async function takeOut(
         ? []
         : await (isWiki ? unreadOfWiki(tx, state, out) : unreadOfFiles(tx, state, out));
     const keys = out.map(({ key }) => key);
+    // Of a file that another one may replace: neither the state nor its report counts them.
+    const counted = out.filter(({ key }) => !isSetAside(key));
     await tx
       .delete(knowledgeStatePages)
       .where(
@@ -291,10 +294,14 @@ export async function takeOut(
     await tx
       .update(knowledgeStates)
       .set({
-        pages: state.pages - out.length,
-        bytes: state.bytes - out.reduce((sum, page) => sum + page.bytes, 0),
+        pages: state.pages - counted.length,
+        bytes: state.bytes - counted.reduce((sum, page) => sum + page.bytes, 0),
         pictureBytes: state.pictureBytes - bytes,
-        report: reportWithout(state, keys, unread),
+        report: reportWithout(
+          state,
+          counted.map(({ key }) => key),
+          unread,
+        ),
         // Whoever looks at a prepared state has to look again; one in use keeps its day.
         ...(state.status === "live" ? {} : { changedAt: input.now }),
       })
@@ -397,9 +404,9 @@ async function unreadOfFiles(
   });
   for (const { id, name, report, before } of rows) {
     const own = counted.filter(({ original }) => original.file === name);
-    // What was there before the file was read has nothing of the file itself.
+    // What was there before the file was read has nothing of the file itself, but for the pages that were set aside for it.
     const others = pages.filter(
-      ({ original }) => original.kind !== "file" || original.file !== name,
+      ({ key, original }) => isSetAside(key) || original.kind !== "file" || original.file !== name,
     );
     if (own.length === 0 && (before === null || others.length === 0)) continue;
     await tx
@@ -410,7 +417,7 @@ async function unreadOfFiles(
           ...before,
           report: reportWithout(
             { ...state, report: before.report },
-            others.map(({ key }) => key),
+            others.map(({ key }) => withoutMark(key)),
             counted.filter(({ original }) => original.file !== name),
           ),
         },
@@ -488,8 +495,28 @@ async function namePlaces(
   const found = [...there, ...of.pages.filter(({ key }) => !known.has(key))];
   const row = found.length === 0 ? undefined : await lockState(tx, state);
   if (row === undefined) return;
+  const shown = found.filter(({ key }) => !isSetAside(key));
   await tx
     .update(knowledgeStates)
-    .set({ report: { ...row.report, ...withPlaces(row.report, found) }, changedAt: now })
+    .set({ report: { ...row.report, ...withPlaces(row.report, shown) }, changedAt: now })
     .where(eq(knowledgeStates.id, state));
+  // While a file is read, what the state goes back to when that fails has the pages of the others, and those that were set aside for it.
+  const files = await tx
+    .select()
+    .from(knowledgeStateFiles)
+    .where(and(eq(knowledgeStateFiles.state, state), isNotNull(knowledgeStateFiles.before)));
+  for (const { id, name, before } of files) {
+    if (before === null) continue;
+    const places = found
+      .filter(
+        ({ key, original }) =>
+          isSetAside(key) || original.kind !== "file" || original.file !== name,
+      )
+      .map(({ key, original }) => ({ key: withoutMark(key), original }));
+    const report = { ...before.report, ...withPlaces(before.report, places) };
+    await tx
+      .update(knowledgeStateFiles)
+      .set({ before: { ...before, report } })
+      .where(eq(knowledgeStateFiles.id, id));
+  }
 }

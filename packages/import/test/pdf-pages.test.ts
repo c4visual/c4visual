@@ -269,6 +269,39 @@ test("a sheet that goes on beside the page before is marked there, one that goes
     expect(await marksOf(one, other)).toEqual([undefined, undefined]);
 });
 
+test("two lists of different things get no mark, short ones and ones with room beside them (#932)", async () => {
+  type Column = readonly [x: number, name: string];
+  const list = (heights: readonly number[], ...columns: readonly Column[]) => ({
+    draw: heights
+      .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
+      .join(""),
+  });
+  const wide: readonly Column[] = [
+    [20, "Teil"],
+    [90, "Ort"],
+    [150, "Halle"],
+  ];
+  const narrow: readonly Column[] = [
+    [20, "Teil"],
+    [50, "Ort"],
+  ];
+  const other: readonly Column[] = [
+    [20, "Kunde"],
+    [70, "Rang"],
+  ];
+  // Data sheets in groups, as one template makes them, stand at the same uneven heights.
+  const groups = [180, 168, 156, 136, 124, 112, 92, 80, 68];
+  for (const [heights, first] of [
+    [[180, 166, 152], wide],
+    [[180, 166], wide],
+    [[180, 166, 152, 138, 124, 110], narrow],
+    [groups, narrow],
+  ] as const) {
+    const { pages } = await readAll(pdfFile([list(heights, ...first), list(heights, ...other)]));
+    expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined]);
+  }
+});
+
 test("a shape of many corners is as wide at each height as its edges say", () => {
   // A star whose corners go in and out, with a hole of another one in it.
   const ring = (count: number, size: number, isBack: boolean) =>

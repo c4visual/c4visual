@@ -106,7 +106,8 @@ test("while a file is being read nothing is compared: what is still to come woul
   const file = (name: string) => page(name, { original: { kind: "file", file: name } });
   await w.prepare(id, [batch([file("a.pdf"), file("b.pdf")])]);
   await w.use(id);
-  const state = await w.entrance.open(id, w.by(), { uploaded: true });
+  const answers = { basis: "contract", text: "x", ai: false, rightsHolder: "x" } as const;
+  const state = await w.entrance.open(id, w.by(), { uploaded: true, answers });
   await w.entrance.addBatch(state, 1, batch([file("a.pdf"), file("c.pdf")]));
   const row = { state, bytes: 1, pictures: false, title: "", version: null, edition: null };
   await w.server.db.insert(knowledgeStateFiles).values([
@@ -118,8 +119,9 @@ test("while a file is being read nothing is compared: what is still to come woul
     .insert(knowledgeJobs)
     .values({ ...job, parameters: {} as never, createdAt: new Date() });
   expect(await listed("gone")).toEqual([]);
-  // Left behind by a stop of the server: nobody reads it any more, and the card shows numbers again.
+  // Left behind by a stop of the server: the card looks at the files first, and that ends it.
   await w.server.db.delete(knowledgeJobs);
+  await w.call(w.expert, "GET", `${id}/files`);
   expect(await listed("gone")).toEqual(["Seite b.pdf"]);
   expect(await listed("added")).toEqual(["Seite c.pdf"]);
 });
