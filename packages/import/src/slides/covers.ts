@@ -105,7 +105,7 @@ function grown([a, b, , d]: Box, wide: number, high: number): Box {
 }
 
 /** Whether every corner of `inner` lies in the part of `outer` that is certainly filled. */
-function holds(outer: Box, form: Form, inner: Box): boolean {
+export function holds(outer: Box, form: Form, inner: Box): boolean {
   if (form === "other" || form === "line") return false;
   const [a, b, , d] = outer;
   const [across, down] = [minus(b, a), minus(d, a)];
@@ -144,7 +144,7 @@ function strokesOf(box: Box, form: Form, thick: number): readonly Box[] {
 }
 
 /** Whether two boxes share a place: no side of either parts them. */
-function meet(one: Box, other: Box): boolean {
+export function meet(one: Box, other: Box): boolean {
   for (const [a, b, , d] of [one, other])
     for (const [x, y] of [minus(b, a), minus(d, a)]) {
       const along = (box: Box) => box.map((point) => point[1] * x - point[0] * y);
@@ -169,7 +169,7 @@ function linesOf(block: Block): string[] {
 }
 
 /** The place its letters may take: a text that is longer than its box runs out of it. */
-function inkOf(box: Box, blocks: readonly Block[], print: Print, size: number): Box {
+export function inkOf(box: Box, blocks: readonly Block[], print: Print, size: number): Box {
   const [a, b, , d] = box;
   const sides = [lengthOf(minus(b, a)), lengthOf(minus(d, a))] as const;
   const [wide, high] = print.isUpright ? [sides[1], sides[0]] : sides;
@@ -213,6 +213,8 @@ export interface Drawn {
   readonly shape: Shape;
   readonly box: Box | undefined;
   readonly cover: Cover;
+  /** The one colour it is filled with. */
+  readonly paint: number | undefined;
   /** The height of its letters in points when nothing else says it. */
   readonly size: number;
 }
