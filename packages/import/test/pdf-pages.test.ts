@@ -269,6 +269,47 @@ test("a sheet that goes on beside the page before is marked there, one that goes
     expect(await marksOf(one, other)).toEqual([undefined, undefined]);
 });
 
+test("a sheet with room beside its first part is marked when its rows are not all as high, and only then", async () => {
+  type Column = readonly [x: number, name: string];
+  const sheet = (heights: readonly number[], ...columns: readonly Column[]) => ({
+    draw: heights
+      .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
+      .join(""),
+  });
+  const marksOf = async (heights: readonly number[], others = heights) => {
+    const first = sheet(heights, [20, "Teil"], [50, "Ort"]);
+    const second = sheet(others, [20, "Menge"], [70, "Preis"]);
+    const { pages } = await readAll(pdfFile([first, second]));
+    expect(pages[0]?.lost["layout-doubtful"]).toBeUndefined();
+    return pages[1]?.lost["layout-doubtful"];
+  };
+  const uneven = [180, 166, 146, 132, 112, 98];
+  expect(await marksOf(uneven)).toBe(1);
+  // One row of it is empty in the second part.
+  expect(await marksOf(uneven, [180, 166, 146, 132, 98])).toBe(1);
+  // Lists that are not the same: all rows as high, a higher head, some rows left empty, a single one that is higher, and rows of another height.
+  for (const [heights, others] of [
+    [[180, 166, 152, 138, 124, 110]],
+    [[180, 158, 144, 130, 116, 102]],
+    [[180, 158, 144, 116, 102, 60]],
+    [[180, 166, 146, 132, 118, 104]],
+    [uneven, [180, 166, 152, 132, 112, 98]],
+  ] as const)
+    expect(await marksOf(heights, others)).toBeUndefined();
+});
+
+test("two short lists of up to three rows get no mark, for nobody can tell them from one sheet", async () => {
+  const list = (...columns: readonly (readonly [number, string])[]) => ({
+    draw: [180, 166, 152]
+      .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
+      .join(""),
+  });
+  const { pages } = await readAll(
+    pdfFile([list([20, "Teil"], [90, "Ort"], [150, "Halle"]), list([20, "Kunde"], [60, "Rang"])]),
+  );
+  expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined]);
+});
+
 test("a shape of many corners is as wide at each height as its edges say", () => {
   // A star whose corners go in and out, with a hole of another one in it.
   const ring = (count: number, size: number, isBack: boolean) =>
