@@ -309,11 +309,9 @@ const ENDINGS = "ierungen ierung ieren iert ungen ung ien ern ier en er em es et
 const STEM_MIN = 4;
 /** Up to three capitals; with a digit or a sign it is a code. */
 const ABBREVIATION = /^\p{Lu}{2,3}$/u;
-/** Where an abbreviation stands for itself, folded: `mes.example.com`. */
+/** Where an abbreviation in small letters stands for itself beside a sign, folded: `mes.example.com`. Between spaces it is a whole word. */
 const standingAlone = (word: string): string[] =>
-  [" ", "-", "_", "."].flatMap((before) =>
-    [" ", "-", "_", "."].map((behind) => `${before}${word}${behind}`),
-  );
+  [" ", "-", "."].flatMap((before) => [" ", "-", "."].map((behind) => `${before}${word}${behind}`));
 /** First parts that take the `ge` and the `zu` behind them: anlegen, angelegt, anzulegen. */
 const PREFIXES =
   "zusammen zuruck weiter wieder durch frei fest nach ab an auf aus bei ein her hin los mit um vor weg zu".split(
