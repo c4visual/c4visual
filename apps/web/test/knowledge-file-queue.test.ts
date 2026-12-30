@@ -305,3 +305,23 @@ test("what went wrong with a file is forgotten once it is left out", async () =>
   one.leaveOut("a.pdf");
   expect([one.state.problems.size, one.state.here.size]).toEqual([0, 1]);
 });
+
+test("a file that is left out is not sent any more, also when somebody had asked for it once more", async () => {
+  const { api, log, by } = server(
+    ["a.pdf", "b.pdf"],
+    [refusal("internal_error"), refusal("internal_error")],
+  );
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(one.state.problems.size).toBe(1));
+  one.again("a.pdf", { pictures: true, copyConfirmed: false });
+  await vi.waitFor(() => expect(one.state.problems.size).toBe(1));
+  Object.assign(by("a.pdf"), { status: "left-out" });
+  one.leaveOut("a.pdf");
+  one.add([blob("b.pdf")], STATE);
+  await vi.waitFor(() => expect(by("b.pdf").status).toBe("read"));
+  expect(log).toEqual(["b.pdf"]);
+  // Asked for once more after that, it goes.
+  one.again("a.pdf", { pictures: true, copyConfirmed: false });
+  await vi.waitFor(() => expect(log).toEqual(["b.pdf", "a.pdf"]));
+});

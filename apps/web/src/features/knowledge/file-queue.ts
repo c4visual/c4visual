@@ -110,8 +110,10 @@ export class FileQueue {
     void this.run();
   }
 
-  /** What went wrong with a file says nothing any more once it is left out. */
+  /** A file that is left out is not sent again by a click from before, and what went wrong with it says nothing any more. */
   leaveOut(name: string): void {
+    const entry = this.entries.get(name);
+    if (entry !== undefined) entry.again = undefined;
     const problems = new Map(this.state.problems);
     if (problems.delete(name)) this.set({ problems });
   }
