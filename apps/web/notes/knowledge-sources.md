@@ -31,8 +31,9 @@
   (`beforeunload` asks). It holds the `File` objects, which nobody else has, so everything that sends a file again first asks whether this page still has it, and else lets the person choose it. It asks the server for the state of the files between two of them and
   never believes its own memory. The list of sources and that of the files are loaded apart; `useSameAge` loads the older one again, and „Neuen Stand verwenden“ waits until both speak of the same moment.
   Files in use (`inUse`) are ticked to stay (`stay` in the request); one that is chosen anew loses its tick by its name. When nothing is chosen and all stay, there is nothing to do and the dialog says so. The answers are those of the source, so new ones hold for the files that stay, too: when they differ from those these were confirmed with, the question before using the state names the old ones (`AnswersChange`). A new edition does not change the version of the source, and the question says so (`VersionStays`).
-- **When the list of files does not come,** the queue asks again after `LIST_PAUSES` and is then `stuck`: the page says so and a click goes on (`goOn`). What the server refuses is not asked for again. The queue knows the prepared state its files are for (`prepared`):
-  another one that has files of the same name never gets them.
+- **When the list of files does not come,** the queue asks again after `LIST_PAUSES` and is then `stuck`: the page says so and a click goes on (`goOn`). What the server refuses is not asked for again. Files are handed to the queue with the prepared state that was on the screen (`prepared`):
+  another one that has files of the same name never gets them, and the page says why it asks for them again (`isOther`).
+- **The request to keep the page open** stands only while something is sent, read or tried again. A file the server refused (`problems`) goes nowhere by itself: its line names what helps, another file of that name, sending it once more or leaving it out.
 - **A failed reload keeps the list** and the dialog somebody is writing in.
 - Tests: `test/knowledge-sources.test.tsx`, `test/knowledge-site.test.tsx`, `test/knowledge-dictionary.test.tsx`; the other tests get an empty list from `test/helpers.tsx`.
 
@@ -72,7 +73,8 @@
 - **A page that is gone meanwhile does not stay on the screen** from the cache: somebody may have taken it out for a name or a secret. The tree is loaded again then, too, and the note after taking one out names no title. What follows on taking one out hangs on the mutation itself (`onRemoved`), not beside `mutate`: TanStack drops that once the button is gone.
 - **The question before taking one out** differs by kind: a page of a file is told again by its text only (server note), so it does not promise that nothing comes back.
 - **An old address** says since when its page is gone (`knowledge_page_gone`), one that never was only that there is none. Neither says why.
-- **`?prepared=true`** shows the state nobody has decided on, to whom the server shows it; its links stay in it. Anybody else gets what a wrong address gets: neither a word that something is prepared nor a request for it.
+- **`?prepared=true`** shows the state nobody has decided on, to whom the server shows it; its links stay in it. Anybody else gets what a wrong address gets: neither a word that something is prepared nor a request for it. How far it is (`usePreparedProgress`, #804): „wird gerade noch vorbereitet“ only while a file is read or pages are fetched; files keep
+  the status `filling` until they are used, so it does not tell. A site that was stopped says „Unvollständig“; files nobody has sent are neither growing nor ready.
 - **On a phone** only the three sentences, the date and the original stand above the text; the other facts wait behind „Angaben zur Quelle“. The tree goes with the page chosen in it, and the focus with neither: it moves to the new page. Only a real browser shows this (`checkVisibility`; jsdom hides nothing).
 - Below `demo/*` it asks for nothing: no source belongs to the demo company.
 - Tests: `test/knowledge-page.test.tsx`. `e2e/writes/knowledge-site.spec.ts` and `knowledge-files.spec.ts` open one that the container has read.
