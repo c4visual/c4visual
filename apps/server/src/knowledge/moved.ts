@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgePages, knowledgeSitePages, knowledgeStatePages } from "../db/schema.ts";
 import {

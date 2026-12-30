@@ -14,7 +14,7 @@ import { countFiles } from "./addresses.ts";
 import { countWiki } from "./moved.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
-import { articlesOf, hostOf, isPath, titleIn, wikiOf } from "./wikis.ts";
+import { articlesOf, hostOf, isSameWiki, mayBeSamePage, wikiOf } from "./wikis.ts";
 
 // Pages an Expert took out for good below a system (ADR-0053 §7): how one is told again, and how such pages leave the states that have them.
 
@@ -37,10 +37,10 @@ export interface RemovedPages {
   /** Whether the page is one of them. One of a wiki by its address, its text, or its number in the same wiki, one of a file by its text only. `wiki`: `wikiOf`; `null` for files. */
   has(page: Page, wiki: string | null): boolean;
   /**
-   * Whether it may be one of them and nobody can tell: the wiki has moved to another path, or it is another version of it; or a version before 0.6.6 wrote the page down, and its
-   * address may be one of two wikis whose paths lie inside each other. Such a page comes in, and a person looks at it.
+   * Whether it may be one of them and nobody can tell (`mayBeSamePage`), or the source was read from `former` before, where the page was: the wiki has moved. Such a page comes in, and
+   * a person looks at it.
    */
-  mayHave(page: Page, wiki: string | null): boolean;
+  mayHave(page: Page, wiki: string | null, former: string | null): boolean;
   /** Whether a page of this name was taken out: enough for a reader who says that it stays. */
   names(reference: string): boolean;
   /** Whether one was taken out at this place without barring it: whatever else stands there now, a person has to look at it. */
@@ -77,8 +77,9 @@ export function removedPages(rows: readonly RemovedRow[]): RemovedPages {
   const has = (page: Page, wiki: string | null) => {
     if (rows.length === 0) return false;
     if (wiki !== null) {
-      if (addresses.has(`${hostOf(wiki)} ${page.reference}`)) return true;
-      if (sameNumber(page).some((row) => isSameWiki(row, wiki))) return true;
+      const { reference } = page;
+      if (addresses.has(`${hostOf(wiki)} ${reference}`)) return true;
+      if (sameNumber(page).some((row) => isSameWiki(row, { wiki, reference }))) return true;
     }
     const hash = page.textHash ?? (page.text === undefined ? null : textHashOf(page.text));
     return hash !== null && texts.has(hash);
@@ -88,30 +89,19 @@ export function removedPages(rows: readonly RemovedRow[]): RemovedPages {
     names: (reference) => named.has(reference),
     hadAt: (reference) => places.has(reference),
     has,
-    mayHave: (page, wiki) =>
-      wiki !== null &&
-      !has(page, wiki) &&
-      sameNumber(page).some((row) => mayBeSameWiki(row, wiki, page.reference)),
+    mayHave: (page, wiki, former) => {
+      if (wiki === null) return false;
+      const { reference } = page;
+      const isDoubtful = sameNumber(page).some(
+        (row) =>
+          mayBeSamePage(row, { wiki, reference }) ||
+          (former !== null &&
+            former !== wiki &&
+            isSameWiki(row, { wiki: former, reference: row.reference })),
+      );
+      return isDoubtful && !has(page, wiki);
+    },
   };
-}
-
-type OfWiki = RemovedRow & { readonly wiki: string };
-
-/** Of a page that a version before 0.6.6 wrote down its address tells the wiki: it stands right where the articles do. */
-const isSameWiki = (row: OfWiki, wiki: string) =>
-  isPath(row.wiki)
-    ? row.wiki === wiki
-    : row.wiki === hostOf(wiki) && titleIn(wiki, row.reference)?.includes("/") === false;
-
-function mayBeSameWiki(row: OfWiki, wiki: string, reference: string): boolean {
-  if (hostOf(row.wiki) !== hostOf(wiki)) return false;
-  // A subpage of this one, or an article of another one whose path lies in it.
-  if (!isPath(row.wiki) && titleIn(wiki, row.reference) !== undefined) return true;
-  const title = titleIn(wiki, reference);
-  if (title === undefined) return false;
-  return isPath(row.wiki)
-    ? titleIn(row.wiki, row.reference) === title
-    : /[/=]$/.test(row.reference.slice(0, -title.length)) && row.reference.endsWith(title);
 }
 
 /**
@@ -211,10 +201,6 @@ export async function takeOut(
     rows.flatMap(({ pageId }) => pageId ?? []),
     "bigint",
   );
-  const articles = await articlesOf(
-    tx,
-    states.map(({ id }) => id),
-  );
   const unshown = new Set<string>();
   /** Pages of a prepared state that may be one that is taken out, for a person to look at. */
   const doubtful = new Map<string, Report["samePlaces"]>();
@@ -254,7 +240,9 @@ export async function takeOut(
           ),
         ),
       );
+    const articles = await articlesOf(tx, [id, ...(state.base === null ? [] : [state.base])]);
     const wiki = ({ original }: Page) => (isWiki ? wikiOf(original, articles(id)) : null);
+    const former = state.base === null ? null : articles(state.base);
     const out = maybe.filter(
       (page) => (also?.state === id && page.key === also.key) || removed.has(page, wiki(page)),
     );
@@ -262,7 +250,7 @@ export async function takeOut(
       doubtful.set(
         id,
         maybe.flatMap((page) =>
-          !out.includes(page) && removed.mayHave(page, wiki(page))
+          !out.includes(page) && removed.mayHave(page, wiki(page), former)
             ? [{ key: page.key, original: page.original }]
             : [],
         ),

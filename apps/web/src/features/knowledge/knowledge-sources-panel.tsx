@@ -570,7 +570,7 @@ function PreparedState(props: {
         <NamedPages
           currentRef={currentRef}
           source={source.id}
-          // Of a file the place tells, of a wiki the number or the title of the article.
+          // Of a file only the place is the same; of a wiki it may be the very page, at another address.
           text={
             source.details?.kind === "wiki"
               ? "knowledge.state.samePlaceOfWiki"

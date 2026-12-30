@@ -317,7 +317,7 @@ export const KnowledgeReport = z.object({
   /** The first of them, for a person to look at. */
   unreadExamples: z.array(KnowledgeUnread.omit({ page: true })).max(KNOWLEDGE_REPORT_EXAMPLES),
   /**
-   * New or changed pages where an Expert once took one out for good that had another text: only the place is the same, so a person looks and decides. The first
+   * New or changed pages that may be one an Expert once took out for good: of a file only the place is the same, of a wiki nobody can tell for sure. So a person looks and decides. The first
    * of them by key and original, never with a title.
    */
   samePlace: count.default(0),

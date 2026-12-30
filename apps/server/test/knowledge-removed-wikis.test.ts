@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { knowledgeRemovedPages, knowledgeSites } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
-import { textHashOf } from "../src/knowledge/removed.ts";
+import { removedPages, rowsOf, textHashOf } from "../src/knowledge/removed.ts";
+import { wikiOf } from "../src/knowledge/wikis.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -138,7 +139,7 @@ test("a wiki for each version: the page of the same number and title comes in, a
   expect(await read(fresh, V11, next)).toMatchObject({ ...nothingNamed, same: 2 });
 });
 
-test("a wiki that has moved to another path: its page comes back with a word, never without one", async () => {
+test("a wiki that has moved to another path: its page comes back with a word, also under another title", async () => {
   const [before, after] = [`${HOST}/wiki/$1`, `${HOST}/w/$1`];
   const { w, two, prepare, read, remove } = await world();
   const [id] = await two();
@@ -152,7 +153,7 @@ test("a wiki that has moved to another path: its page comes back with a word, ne
   const { json } = await w.call(w.expert, "GET", `${id}/state`);
   expect(json).toMatchObject({ pages: 2, report: { removed: 0, samePlace: 1 } });
   await w.call(w.expert, "POST", `${id}/state/refuse`, { state: json.id });
-  const again = [article(after, "Preise", 42, "Noch eine"), article(after, "B", 1, "b")];
+  const again = [article(after, "Umbenannt", 42, "Noch eine"), article(after, "B", 1, "b")];
   expect(await read(id, after, again)).toMatchObject({ removed: 0, samePlace: 1 });
   // With its text it stays out there as well.
   const same = [article(after, "Preise", 42, "Preisliste"), article(after, "B", 1, "b")];
@@ -241,4 +242,91 @@ test("0.6.5 keeps out by address and text what this version has taken out, and n
   expect(isOut({ reference: at(DE, "Preise"), pageId: 77, text: "anders" })).toBe(true);
   expect(isOut({ reference: at(DE, "Kopie"), pageId: 78, text: "Preisliste" })).toBe(true);
   expect(isOut({ reference: at(EN, "Assembly"), pageId: 42, text: "Assembly" })).toBe(false);
+});
+
+/** What becomes of a page when `removed` was taken out: it stays out, somebody is asked to look, or it comes in without a word. `null`: the reading did not know where the articles stand. */
+function fate(
+  removed: { readonly at: string; readonly articles: string | null | "before 0.6.6" },
+  now: { readonly at: string; readonly articles: string | null; readonly former?: string },
+) {
+  const url = (address: string) => ({ kind: "web" as const, url: address });
+  const known = { reference: removed.at, pageId: 42, textHash: textHashOf("Preisliste") };
+  const rows =
+    removed.articles === "before 0.6.6"
+      ? [{ ...known, wiki: new URL(removed.at).host }]
+      : rowsOf(known, wikiOf(url(removed.at), removed.articles));
+  const asked = removedPages(rows);
+  const page = { reference: now.at, pageId: 42, original: url(now.at), text: "anders" };
+  const wiki = wikiOf(page.original, now.articles);
+  if (asked.has(page, wiki)) return "out";
+  return asked.mayHave(page, wiki, now.former ?? null) ? "named" : "in";
+}
+
+test("a host with a port is one like any other", () => {
+  const PORT = "https://wiki.example.com:8443/de/$1";
+  const page = at(PORT, "Preise");
+  for (const articles of [PORT, null, "before 0.6.6"] as const) {
+    expect(fate({ at: page, articles }, { at: page, articles: PORT })).toBe("out");
+    expect(fate({ at: page, articles }, { at: page, articles: null })).toBe("out");
+    // Another port is another wiki.
+    expect(fate({ at: page, articles }, { at: at(DE, "Rabatte"), articles: DE })).toBe("in");
+  }
+});
+
+test("when one of the two readings did not know where the articles stand, the number is enough to ask a person", () => {
+  const [part, moved] = [at(DE, "Handbuch/Teil"), at(DE, "Handbuch/Teil_neu")];
+  // A subpage: its folder is not where the articles stand.
+  expect(fate({ at: part, articles: null }, { at: moved, articles: DE })).toBe("named");
+  expect(fate({ at: part, articles: null }, { at: at(DE, "Teil_neu"), articles: null })).toBe(
+    "named",
+  );
+  expect(fate({ at: part, articles: DE }, { at: at(DE, "Archiv/Alt"), articles: null })).toBe(
+    "named",
+  );
+  const old = "before 0.6.6";
+  expect(fate({ at: at(DE, "Preise"), articles: old }, { at: moved, articles: null })).toBe(
+    "named",
+  );
+  // In one folder it is one wiki, as before.
+  expect(
+    fate({ at: at(DE, "Preise"), articles: null }, { at: at(DE, "Neu"), articles: null }),
+  ).toBe("out");
+  expect(fate({ at: at(DE, "Preise"), articles: null }, { at: at(DE, "Neu"), articles: DE })).toBe(
+    "out",
+  );
+  expect(fate({ at: at(DE, "Preise"), articles: DE }, { at: at(DE, "Neu"), articles: null })).toBe(
+    "out",
+  );
+});
+
+test("a source that is read from another path than before: also an article with another title is named", () => {
+  const [before, after] = [`${HOST}/wiki/$1`, `${HOST}/w/$1`];
+  const now = { at: at(after, "Umbenannt"), articles: after };
+  for (const articles of [before, "before 0.6.6"] as const) {
+    const removed = { at: at(before, "Preise"), articles };
+    expect(fate(removed, { ...now, former: before })).toBe("named");
+    // Another source, which was always read from there, is another wiki.
+    expect(fate(removed, { ...now, former: after })).toBe("in");
+  }
+});
+
+test("the address of an old row stands right where the articles do, also behind a question mark or before an ending", () => {
+  for (const articles of [`${HOST}/index.php?title=$1`, `${HOST}/wiki/$1.html`]) {
+    const removed = { at: at(articles, "Preise"), articles: "before 0.6.6" as const };
+    expect(fate(removed, { at: at(articles, "Umbenannt"), articles })).toBe("out");
+    expect(fate(removed, { at: at(DE, "Umbenannt"), articles: DE })).toBe("in");
+  }
+});
+
+test("titles are compared as a whole", () => {
+  const [V10, V11] = [`${HOST}/v10/$1`, `${HOST}/v11/$1`];
+  const QUERY = `${HOST}/index.php?title=$1`;
+  for (const articles of [V10, "before 0.6.6"] as const) {
+    const removed = { at: at(V10, "Preise"), articles };
+    expect(fate(removed, { at: at(V11, "Preise"), articles: V11 })).toBe("named");
+    expect(fate(removed, { at: at(V11, "eise"), articles: V11 })).toBe("in");
+    expect(fate(removed, { at: at(QUERY, "Preise"), articles: QUERY })).toBe("named");
+  }
+  const shown = { at: at(V10, "%C3%9Cbersicht"), articles: V10 };
+  expect(fate(shown, { at: at(V11, "%C3%9Cbersicht"), articles: V11 })).toBe("named");
 });

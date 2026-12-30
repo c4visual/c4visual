@@ -400,7 +400,7 @@ test("a prepared state says what it changes, and is used as it was looked at", a
   expect(region.textContent).toContain("3 Seiten wurden nicht gelesen.");
   expect(region.textContent).toContain("2 Seiten wurden früher endgültig entfernt");
   expect(region.textContent).toContain(
-    "3 Seiten sind vielleicht solche, die früher endgültig entfernt wurden",
+    "3 Seiten wurden vielleicht schon einmal endgültig entfernt",
   );
   for (const place of [
     "handbuch.pdf, Seite 12",

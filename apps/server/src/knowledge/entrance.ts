@@ -505,9 +505,8 @@ export class KnowledgeEntrance {
     const unread = [...batch.unread, ...slow];
     const isWiki = source?.kind === "wiki";
     const removed = await removedFrom(tx, root);
-    const articles = isWiki ? (await articlesOf(tx, [stateId]))(stateId) : null;
-    const wikiOfPage = ({ original }: Pick<KnowledgePageInput, "original">) =>
-      isWiki ? wikiOf(original, articles) : null;
+    const articles = await articlesOf(tx, [stateId, ...(state.base === null ? [] : [state.base])]);
+    const former = state.base === null ? null : articles(state.base);
     for (const { input, index } of pages)
       if (isWiki && !isSafeAddress(input.original))
         throw new Refused({ code: "original", page: index });
@@ -616,7 +615,7 @@ export class KnowledgeEntrance {
         report.unreadExamples = [...report.unreadExamples, { reference, code }];
     };
     for (const { input, pictures: shown, index } of pages) {
-      const wiki = wikiOfPage(input);
+      const wiki = isWiki ? wikiOf(input.original, articles(stateId)) : null;
       if (removed.has(input, wiki)) {
         report.removed++;
         continue;
@@ -648,7 +647,7 @@ export class KnowledgeEntrance {
       else report.changed++;
       const failed = oldTexts.get(input.reference);
       // What somebody took out there was another text than the one in use.
-      const isDoubtful = removed.hadAt(input.reference) || removed.mayHave(input, wiki);
+      const isDoubtful = removed.hadAt(input.reference) || removed.mayHave(input, wiki, former);
       if (failed === undefined && isDoubtful)
         Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
       if (failed) countUnread(input.reference, failed);
