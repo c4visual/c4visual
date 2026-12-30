@@ -1254,7 +1254,6 @@ function StepDetails(props: {
   readonly comments?: ReactNode;
 }) {
   const { step, journey, technical, t } = props;
-  const { locale } = useLocale();
   const { audience } = useAudience();
   const labels = diagnosticLabels(props.compiled.model, audience);
   const label = (key: string) => refLabel(journey.refs, key, technical);
