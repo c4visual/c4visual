@@ -40,6 +40,39 @@ test("a code is found by the search, explained, and leads to its element", async
   await expect(page).toHaveURL(/\/r\/main\/e\//);
 });
 
+// #814: whoever works by keyboard or with a screen reader had to look for the explanation.
+for (const [window, width] of [
+  ["a wide window", 1440],
+  ["a phone", 390],
+] as const) {
+  test(`by keyboard only, the explanation has the focus and Escape leads to the finding, on ${window}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    // From another page: the list and the explanation are still to load.
+    await page.goto("/r/main/process");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("MD-003");
+    const entry = page.getByRole("option", { name: new RegExp(name) });
+    await expect(entry).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+
+    const explanation = page.getByRole("region", { name });
+    const row = page.locator(`tr[data-code="${CODE}"]`);
+    await expect(row).toBeVisible();
+    await expect(explanation.getByRole("heading", { name })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      explanation.getByRole("button", { name: t("review.diagnostics.explanation.close") }),
+    ).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(explanation).toHaveCount(0);
+    await expect(row.getByRole("button", { name: new RegExp(name) })).toBeFocused();
+  });
+}
+
 test("on a phone the explanation stands below its row and fits the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/r/main/diagnostics?code=${CODE}`);
