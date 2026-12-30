@@ -283,8 +283,11 @@ export interface SearchWord {
   readonly forms: readonly string[];
   /** Beginnings its other forms share: `bestell` for „Bestellungen“. A text without any of them has no form either. */
   readonly stems: readonly string[];
-  /** Of „MES“ among words with small letters: where it stands for itself ({@link standingAlone}). Inside „Messe“ it has level 1 and is no hit. */
-  readonly alone?: readonly string[];
+  /**
+   * „MES“ among words with small letters. It is there where a text has it in capitals (`written`) or, however written, for itself (`alone`, folded). „Messe“ has
+   * it at level 1, which is no hit.
+   */
+  readonly abbreviation?: { readonly written: string; readonly alone: readonly string[] };
 }
 
 /** Words that say nothing about what is searched, folded. */
@@ -306,13 +309,11 @@ const ENDINGS = "ierungen ierung ieren iert ungen ung ien ern ier en er em es et
 const STEM_MIN = 4;
 /** Up to three capitals; with a digit or a sign it is a code. */
 const ABBREVIATION = /^\p{Lu}{2,3}$/u;
-/** Where an abbreviation stands for itself, folded: „MES“, „MES-Terminal“, `mes.example.com`, „LKWs“. */
-const standingAlone = (word: string): string[] => [
-  ...[" ", "-", "_", "."].flatMap((before) =>
+/** Where an abbreviation stands for itself, folded: `mes.example.com`. */
+const standingAlone = (word: string): string[] =>
+  [" ", "-", "_", "."].flatMap((before) =>
     [" ", "-", "_", "."].map((behind) => `${before}${word}${behind}`),
-  ),
-  ` ${word}s `,
-];
+  );
 /** First parts that take the `ge` and the `zu` behind them: anlegen, angelegt, anzulegen. */
 const PREFIXES =
   "zusammen zuruck weiter wieder durch frei fest nach ab an auf aus bei ein her hin los mit um vor weg zu".split(
@@ -352,10 +353,14 @@ export function searchWords(query: string): SearchWord[] {
       words.set(base, { forms: [` ${base} `], stems: [` ${base} `] });
       continue;
     }
+    // At the end of a sentence it has its point here.
+    const written = token.replace(/^[-_.]+|[-_.]+$/g, "");
     words.set(base, {
       forms: [...forms],
       stems: shortest([...forms].flatMap(stemsOf)),
-      ...(ABBREVIATION.test(token) ? { alone: [...forms].flatMap(standingAlone) } : {}),
+      ...(ABBREVIATION.test(written)
+        ? { abbreviation: { written, alone: [...forms].flatMap(standingAlone) } }
+        : {}),
     });
   }
   const all = [...words];
@@ -367,8 +372,8 @@ export function searchWords(query: string): SearchWord[] {
   const tells = kept.length > 1 && /\p{Ll}/u.test(query);
   return [...kept.filter(isCode), ...kept.filter((word) => !isCode(word))]
     .slice(0, SEARCH_WORDS_MAX)
-    .map(([, { forms, stems, alone }]) =>
-      tells && alone !== undefined ? { forms, stems, alone } : { forms, stems },
+    .map(([, { forms, stems, abbreviation }]) =>
+      tells && abbreviation !== undefined ? { forms, stems, abbreviation } : { forms, stems },
     );
 }
 
@@ -421,22 +426,34 @@ export const LEVEL_WEIGHTS = [0, 0.3, 0.5, 0.7, 0.9, 1] as const satisfies Recor
   number
 >;
 
-/** The {@link SearchLevel} of a word in folded text; `search.ts` asks PostgreSQL the same. */
-export function levelOf(folded: string, { forms, stems, alone }: SearchWord): SearchLevel {
+/** The {@link SearchLevel} of a word in folded text, which `written` has as it is written; `search.ts` asks PostgreSQL the same. */
+export function levelOf(
+  folded: string,
+  { forms, stems, abbreviation }: SearchWord,
+  written: string,
+): SearchLevel {
   if (!stems.some((stem) => folded.includes(stem))) return 0;
   if (forms.some((form) => folded.includes(` ${form} `))) return 5;
-  if (alone !== undefined) return alone.some((one) => folded.includes(one)) ? 4 : 1;
+  if (abbreviation !== undefined)
+    return written.includes(abbreviation.written) ||
+      abbreviation.alone.some((one) => folded.includes(one))
+      ? 4
+      : 1;
   if (forms.some((form) => folded.includes(` ${form}`))) return 4;
   if (forms.some((form) => folded.includes(form))) return 3;
   return stems.some((stem) => folded.includes(` ${stem}`)) ? 2 : 1;
 }
 
+/** Whether a word with this level is there: „MES“ is not in „Messe“. */
+export const isHit = (level: SearchLevel, { abbreviation }: SearchWord): boolean =>
+  level > (abbreviation === undefined ? 0 : 1);
+
 /**
  * How well a name has a word, as {@link levelOf}, but another form of the word counts nearly like the word itself, and
  * a word that only shares a beginning counts little: „Bestellungen“ is in „Bestellung anlegen“, „Stelle“ is not.
  */
-export function levelInName(folded: string, word: SearchWord): SearchLevel {
-  const level = levelOf(folded, word);
+export function levelInName(folded: string, word: SearchWord, name: string): SearchLevel {
+  const level = levelOf(folded, word, name);
   if (level === 0 || level >= 3) return level;
   const same = folded
     .split(" ")
@@ -483,18 +500,23 @@ function rangesIn(text: string, words: readonly SearchWord[]): Range[] {
   const found: Range[] = [];
   for (const [index, word] of words.entries()) {
     const typed = word.forms.filter((form) => folded.includes(form));
-    for (const needle of word.alone ?? (typed.length > 0 ? typed : word.stems)) {
+    const { abbreviation } = word;
+    const isThere = (from: number) =>
+      abbreviation === undefined ||
+      abbreviation.alone.some((one) => folded.startsWith(one, from - 1)) ||
+      text.startsWith(abbreviation.written, at[from]);
+    for (const needle of typed.length > 0 ? typed : word.stems) {
       let places = 0;
       for (let from = folded.indexOf(needle); from !== -1 && places < PLACES_MAX; places++) {
-        // A single digit and an abbreviation are searched with what stands around them.
-        const alone = /^[ \-_.]/.test(needle) ? 1 : 0;
+        // A single digit is searched with the spaces around it.
+        const alone = needle.startsWith(" ") ? 1 : 0;
         let start = at[from + alone] as number;
         const until = at[from + needle.length - 1 - alone] as number;
         let end = until + ((text.codePointAt(until) ?? 0) > 0xffff ? 2 : 1);
         const [first, last] = [start - MARKED_MAX, end + MARKED_MAX];
         while (start > Math.max(0, first) && goesOn(text, start - 1, -1)) start--;
         while (end < Math.min(text.length, last) && goesOn(text, end, 1)) end++;
-        found.push({ start, end, words: new Set([index]) });
+        if (isThere(from)) found.push({ start, end, words: new Set([index]) });
         from = folded.indexOf(needle, from + needle.length - alone);
       }
     }
@@ -543,19 +565,21 @@ export function passageOf(
   weights: readonly number[],
 ): SearchPiece[] | null {
   const lines = folded.split("\n");
+  const visible = plain.split("\n");
   let best = -1;
   let most = 0;
   for (const [index, line] of lines.entries()) {
     let worth = 0;
-    for (const [at, word] of words.entries())
-      worth += LEVEL_WEIGHTS[levelOf(line, word)] * (weights[at] ?? 1);
+    for (const [at, word] of words.entries()) {
+      const level = levelOf(line, word, visible[index] ?? "");
+      if (isHit(level, word)) worth += LEVEL_WEIGHTS[level] * (weights[at] ?? 1);
+    }
     if (worth > most) {
       best = index;
       most = worth;
     }
   }
   if (best === -1) return null;
-  const visible = plain.split("\n");
   let text = visible[best] ?? "";
   for (let next = best + 1; text.length < PASSAGE_SHORT && next < visible.length; next++)
     text += `${/[.:!?]$/.test(text) ? "" : " ·"} ${visible[next]}`;

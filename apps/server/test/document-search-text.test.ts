@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import {
   fold,
   foldSearched,
+  isHit,
   levelInName,
   levelOf,
   markWords,
@@ -187,12 +188,16 @@ describe("searchWords", () => {
 
 describe("how well a text has a word", () => {
   test.each(WORD_FORMS)("„%s“ in „%s“: %i", (query, text, level) => {
-    const { words: folded } = searchableText(text);
+    const { words: folded, plain } = searchableText(text);
     const words = searchWords(query);
-    const levels = words.map((word) => levelOf(folded, word));
+    const levels = words.map((word) => levelOf(folded, word, plain));
     expect(Math.min(...levels)).toBe(level);
-    expect(foundIn(passage(`${text}\n`, query)).length > 0).toBe(levels.some((one) => one > 0));
-    expect(words.map((word) => levelOf(" etwas anderes ", word))).toEqual(words.map(() => 0));
+    expect(foundIn(passage(`${text}\n`, query)).length > 0).toBe(
+      levels.some((one, at) => isHit(one, words[at] as SearchWord)),
+    );
+    expect(words.map((word) => levelOf(" etwas anderes ", word, "Etwas anderes"))).toEqual(
+      words.map(() => 0),
+    );
   });
 
   test.each([
@@ -203,7 +208,7 @@ describe("how well a text has a word", () => {
     ["Bestellung", "Bestellung anlegen", 5],
     ["Inventur", "Bestellung anlegen", 0],
   ])("„%s“ in the name „%s“: %i", (query, name, level) => {
-    expect(levelInName(foldSearched(name).text, wordOf(query))).toBe(level);
+    expect(levelInName(foldSearched(name).text, wordOf(query), name)).toBe(level);
   });
 });
 

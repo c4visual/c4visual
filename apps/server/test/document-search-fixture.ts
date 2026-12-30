@@ -215,6 +215,9 @@ export const WORD_FORMS: readonly (readonly [
   // An abbreviation only for itself; alone it is a word like others, which may be a beginning.
   ["MES starten", "Am MES anmelden und starten.", 5],
   ["MES starten", "Das MES-Terminal starten.", 4],
+  ["MES starten", "Unter mes.example.com starten.", 4],
+  ["EDI lesen", "EDIFACT lesen.", 4],
+  ["EDI lesen", "Den Editor lesen.", 1],
   ["ID suchen", "Die Spalte C_ORDER_ID suchen.", 4],
   ["LKW beladen", "Zwei LKWs beladen.", 4],
   ["MES starten", "Die Messe starten.", 1],

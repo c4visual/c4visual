@@ -302,11 +302,11 @@ describe("ordinary German words", () => {
     await db.insert(documentTexts).values(texts);
     const contents = texts.map(({ content }) => content);
     const queries = WORD_FORMS.map(([query]) => query);
-    for (const query of [...queries, "MES starten", "Fräsen am MES", "ÖL prüfen", "Wo ist ID"]) {
+    for (const query of [...queries, "MES starten", "Fräsen am MES.", "ÖL prüfen", "Wo ist ID"]) {
       const words = searchWords(query);
       const found = await app.documentSearch.match(contents, words, "");
       for (const { content, plain, words: folded } of texts) {
-        const levels = words.map((word) => levelOf(folded, word));
+        const levels = words.map((word) => levelOf(folded, word, plain));
         expect(
           found.get(content)?.words.map(({ level }) => level) ?? words.map(() => 0),
           `${query}: ${plain}`,
@@ -340,6 +340,8 @@ describe("an abbreviation among other words", () => {
     }
     expect(await titles("MES fehlt")).toEqual(["Am Terminal anmelden"]);
     expect((await titles("MES erfassen"))[0]).toBe("Am Terminal anmelden");
+    // With its sentence's point behind it, too.
+    expect(await titles("Störgrund fehlt im MES.")).not.toContain("Messekontakte erfassen");
   });
 
   test("may alone, or in a search all in capitals, be the beginning of a word", async () => {
@@ -355,12 +357,24 @@ describe("an abbreviation among other words", () => {
     expect(await titles("Öl nachfüllen")).toContain("Ölwechsel an der Presse");
   });
 
-  test("is marked where it stands for itself", async () => {
+  test("is found where the text has it in capitals, also as a part, or for itself in small letters", async () => {
     const { search } = await startOn({
-      Schicht: "Vor der Messe am MES-Terminal anmelden, dann die Messung.\n",
+      Eins: "EDIFACT-Nachrichten lesen. Der Editor bleibt zu.\n",
+      Zwei: "PC01 einschalten und anmelden. Die Kapsel ist leer.\n",
+      Drei: "Unter mes.example.com anmelden.\n",
+      Vier: "Zwei LKWs an die Rampe.\n",
+      Fünf: "Vor der Messe am MES-Terminal anmelden, dann die Messung.\n",
+      Sechs: "Im Editor eine Nachricht schreiben und anmelden.\n",
     });
-    const [hit] = await search("MES anmelden");
-    expect(foundIn(hit?.passage)).toEqual(["MES-Terminal", "anmelden"]);
+    const marked = async (query: string) =>
+      (await search(query)).map(({ title, passage }) => [title, ...foundIn(passage)]);
+    expect(await marked("EDI Nachricht")).toEqual([["Eins", "EDIFACT-Nachrichten"]]);
+    expect(await marked("PC anmelden")).toEqual([["Zwei", "PC01", "anmelden"]]);
+    expect(await marked("LKW Rampe")).toEqual([["Vier", "LKWs", "Rampe"]]);
+    expect(await marked("MES anmelden")).toEqual([
+      ["Fünf", "MES-Terminal", "anmelden"],
+      ["Drei", "mes.example.com", "anmelden"],
+    ]);
   });
 });
 

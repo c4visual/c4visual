@@ -15,6 +15,7 @@ import { type Schedule, schedule } from "../schedule.ts";
 import {
   fold,
   foldSearched,
+  isHit,
   LEVEL_WEIGHTS,
   levelInName,
   markWords,
@@ -170,18 +171,18 @@ export class DocumentSearch {
       return {
         document,
         texts: words.map((_, at) => text?.words[at] ?? NOWHERE),
-        names: words.map((word) => levelInName(name, word)),
+        names: words.map((word) => levelInName(name, word, document.name)),
         phrase: text?.phrase === true || (words.length > 1 && name.includes(phrase)),
       };
     });
     const occurs = ({ texts, names }: (typeof entries)[number], at: number) =>
       names[at] !== 0 || texts[at]?.level !== 0;
-    /** „MES“ inside „Messe“ is no hit. It says how much the word is worth all the same: else what has only the common words of the search would be one. */
-    const isHit = (level: SearchLevel, at: number) =>
-      level > (words[at]?.alone === undefined ? 0 : 1);
+    const isThere = (level: SearchLevel | undefined, at: number) =>
+      isHit(level ?? 0, words[at] as SearchWord);
     const has = ({ texts, names }: (typeof entries)[number], at: number) =>
-      isHit(names[at] ?? 0, at) || isHit(texts[at]?.level ?? 0, at);
-    // A word that few documents have says more; one that none has says nothing.
+      isThere(names[at], at) || isThere(texts[at]?.level, at);
+    // A word that few documents have says more; one that none has says nothing. „MES“ inside „Messe“ counts here, though it is no hit: else a document that has only
+    // the common words of the search would be one instead.
     const weights = words.map((_, at) => {
       const having = entries.filter((entry) => occurs(entry, at)).length;
       return having === 0 ? 0 : Math.log(1 + entries.length / having);
@@ -208,9 +209,9 @@ export class DocumentSearch {
           (entry.phrase ? all / words.length : 0) +
           weights.reduce((sum, weight, at) => {
             const text = entry.texts[at] ?? NOWHERE;
-            const { level, count, heading } = isHit(text.level, at) ? text : NOWHERE;
+            const { level, count, heading } = isThere(text.level, at) ? text : NOWHERE;
             const inName = entry.names[at] ?? 0;
-            const name = isHit(inName, at) ? inName : 0;
+            const name = isThere(inName, at) ? inName : 0;
             return (
               sum +
               weight *
@@ -266,27 +267,26 @@ export class DocumentSearch {
   ): Promise<ReadonlyMap<string, { readonly words: Found[]; readonly phrase: boolean }>> {
     const has = (text: string) => sql`strpos(t.words, ${text}) > 0`;
     const any = (texts: readonly string[]) => sql`(${sql.join(texts.map(has), sql` or `)})`;
-    const columns = words.map(({ forms, stems, alone }) => {
-      const searched = alone ?? stems;
+    const columns = words.map(({ forms, stems, abbreviation }) => {
       // The order and the numbers of `levelOf`.
       const level = sql`case when not ${any(stems)} then 0
         when ${any(forms.map((form) => ` ${form} `))} then 5
         ${
-          alone === undefined
+          abbreviation === undefined
             ? sql`when ${any(forms.map((form) => ` ${form}`))} then 4
               when ${any(forms)} then 3
               when ${any(stems.map((stem) => ` ${stem}`))} then 2`
-            : sql`when ${any(alone)} then 4`
+            : sql`when strpos(t.plain, ${abbreviation.written}) > 0 or ${any(abbreviation.alone)} then 4`
         } else 1 end`;
       const count = sql.join(
-        searched.map(
+        stems.map(
           (stem) =>
             sql`(octet_length(t.words) - octet_length(replace(t.words, ${stem}, ''))) / octet_length(${stem}::text)`,
         ),
         sql` + `,
       );
       const heading = sql.join(
-        searched.map((stem) => sql`strpos(t.headings, ${stem}) > 0`),
+        stems.map((stem) => sql`strpos(t.headings, ${stem}) > 0`),
         sql` or `,
       );
       return sql`json_build_array(${level}, ${count}, ${heading})`;
@@ -298,6 +298,7 @@ export class DocumentSearch {
         ${words.length > 1 ? has(phrase) : sql`false`} as phrase
       from (
         select ${documentTexts.content}, ${documentTexts.headings}, ${documentTexts.words} || '' as words
+          ${words.some(({ abbreviation }) => abbreviation !== undefined) ? sql`, ${documentTexts.plain} || '' as plain` : sql``}
         from ${documentTexts}
         where ${this.current(contents)}
         offset 0
