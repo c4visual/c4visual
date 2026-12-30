@@ -1,5 +1,5 @@
 /** What the dialogs' bodies are made of: a labelled section and a neutral note. */
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "../lib/utils";
 
 /**
@@ -10,6 +10,15 @@ import { cn } from "../lib/utils";
 export const LONG_DIALOG =
   "flex flex-col [@media(max-height:500px)]:top-4 [@media(max-height:500px)]:max-h-[calc(100dvh-32px)]";
 export const LONG_DIALOG_BODY = "relative min-h-0 flex-1 overflow-y-auto";
+
+/** For the body of a form. `tries`: how often somebody wanted to go on; each time the first field that stops them gets the focus and comes into sight. */
+export function useFirstMissing(tries: number) {
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tries > 0) body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [tries]);
+  return body;
+}
 
 /** A dialog section with its 12px uppercase label (SCHLÜSSEL, DATEIEN, VORSCHLAG, …). */
 export function DialogSection(props: {

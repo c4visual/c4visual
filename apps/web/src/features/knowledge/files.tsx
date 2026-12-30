@@ -18,6 +18,7 @@ import {
   DialogSection,
   LONG_DIALOG,
   LONG_DIALOG_BODY,
+  useFirstMissing,
 } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -28,7 +29,7 @@ import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
 import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const ACCEPT = ".pdf,.pptx,.docx,.zip";
 /** More files than these in use are folded into one line, or the questions stand below a hundred ticks. */
