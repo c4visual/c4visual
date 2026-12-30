@@ -7341,6 +7341,23 @@
     "page": {
       "choose": "Wählen Sie eine Seite im Inhaltsverzeichnis.",
       "date": "Datum",
+      "difference": {
+        "before": "Bisheriger Stand",
+        "changes": "Was sich geändert hat",
+        "date": "Datum der Seite jetzt: {{after}}. Bisher: {{before}}.",
+        "error": "Die bisherige Seite konnte nicht geladen werden.",
+        "links": "Der Text ist gleich. Nur Links führen woanders hin.",
+        "lost": "Beim Einlesen ging anderes verloren als bisher. Jetzt: {{after}}. Bisher: {{before}}.",
+        "new": "Neuer Stand",
+        "none": "keine Angabe",
+        "nothing": "nichts",
+        "sameText": "Text, Bilder und Links sind gleich.",
+        "title": "Neuer Titel: „<foreign>{{after}}</foreign>“. Bisher: „<foreign>{{before}}</foreign>“.",
+        "unread": "Eine der beiden Fassungen konnte nicht gelesen werden. Deshalb gibt es keinen Vergleich.",
+        "unseen": "Text, Titel, Bilder und Links sind gleich. Geändert hat sich nur etwas, das hier nicht zu sehen ist, zum Beispiel die Nummer der Fassung im Original.",
+        "version": "Version jetzt: {{after}}. Bisher: {{before}}.",
+        "view": "Was von der Seite gezeigt wird"
+      },
       "doubtful": "Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: {{place}}.",
       "ended": "Das Original gibt es nicht mehr.",
       "excerpt": "Auszug, vereinfacht.",
@@ -7660,6 +7677,11 @@
         "changedText": "Text, Titel oder Angaben zur Seite sind anders als im bisherigen Stand, oder ein Link führt woanders hin.",
         "gone": "Weggefallene Seiten",
         "goneText": "Im neuen Stand gibt es sie nicht mehr. Die Links führen zu den Seiten, die jetzt noch in Verwendung sind.",
+        "inside": {
+          "added": "darin {{added}} neu",
+          "both": "darin {{changed}} geändert, {{added}} neu",
+          "changed": "darin {{changed}} geändert"
+        },
         "mark": {
           "added": "Neu",
           "changed": "Geändert"

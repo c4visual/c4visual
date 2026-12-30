@@ -52,8 +52,10 @@ import {
 } from "./knowledge-data";
 import { KnowledgeTree, type PageOnTheWay } from "./knowledge-tree";
 import { useLifecycleWord } from "./lifecycle";
+import { lostText } from "./lost";
 import { OriginMark, originSentence } from "./origin";
 import { originalText } from "./original";
+import { PreparedText } from "./page-comparison";
 import { siteQuery } from "./site-data";
 
 /** Not there, or an address that was cut off and can never be: trying again helps neither. */
@@ -292,6 +294,17 @@ function Reader(props: {
   const progress = usePreparedProgress(source, reading.prepared);
   const kind = refDisplayKind(currentRef);
   const original = page?.original.kind === "web" ? safeHref(page.original.url) : undefined;
+  const pageText = (shown: KnowledgePage) => (
+    <PageText
+      key={shown.key}
+      currentRef={currentRef}
+      reading={reading}
+      page={shown}
+      at={props.at}
+      markId={markId}
+      lang={lang}
+    />
+  );
   return (
     <>
       <PageHeader
@@ -406,15 +419,17 @@ function Reader(props: {
             </div>
           ) : (
             <div className="px-6 py-5 max-sm:px-4">
-              <PageText
-                key={page.key}
-                currentRef={currentRef}
-                reading={reading}
-                page={page}
-                at={props.at}
-                markId={markId}
-                lang={lang}
-              />
+              {reading.prepared ? (
+                <PreparedText
+                  key={page.key}
+                  {...{ currentRef, page, lang }}
+                  source={reading.source}
+                >
+                  {pageText(page)}
+                </PreparedText>
+              ) : (
+                pageText(page)
+              )}
             </div>
           )}
         </article>
@@ -729,15 +744,9 @@ function Facts(props: {
 function Lost({ lost }: { readonly lost: readonly KnowledgeLost[] }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const number = new Intl.NumberFormat(locale);
-  // An uncertain order has a sentence of its own above the text.
-  const parts = lost
-    .filter(({ code }) => code !== "layout-doubtful")
-    .map(({ code, count }) =>
-      t(`knowledge.page.lost.${code}`, { count, number: number.format(count) }),
-    );
-  if (parts.length === 0) return null;
-  return <> {t("knowledge.page.lostList", { parts: parts.join(", ") })}</>;
+  const parts = lostText(t, locale, lost);
+  if (parts === "") return null;
+  return <> {t("knowledge.page.lostList", { parts })}</>;
 }
 
 function PageText(props: {

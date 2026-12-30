@@ -101,9 +101,13 @@ export function useMarkdownTree(text: string, pageLinks = false): TextTree {
 }
 
 /** Two texts shown together: whichever did not load, trying again on one side tries both. */
-export function useMarkdownTrees(before: string, after: string): readonly [TextTree, TextTree] {
-  const old = useMarkdownTree(before);
-  const now = useMarkdownTree(after);
+export function useMarkdownTrees(
+  before: string,
+  after: string,
+  pageLinks = false,
+): readonly [TextTree, TextTree] {
+  const old = useMarkdownTree(before, pageLinks);
+  const now = useMarkdownTree(after, pageLinks);
   return useMemo(() => {
     const failed = [old, now].filter(isNotLoaded);
     const both: NotLoaded = {

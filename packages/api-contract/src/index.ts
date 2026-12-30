@@ -566,6 +566,7 @@ export {
   KnowledgePage,
   KnowledgePageGoneDetails,
   KnowledgePageInput,
+  KnowledgePageInUse,
   KnowledgePageKey,
   KnowledgePageParams,
   KnowledgePictureParams,

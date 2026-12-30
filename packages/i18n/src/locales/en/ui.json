@@ -7341,6 +7341,23 @@
     "page": {
       "choose": "Choose a page in the table of contents.",
       "date": "Date",
+      "difference": {
+        "before": "State so far",
+        "changes": "What has changed",
+        "date": "Date of the page now: {{after}}. Before: {{before}}.",
+        "error": "The page as it was could not be loaded.",
+        "links": "The text is the same. Only links lead elsewhere.",
+        "lost": "Something else than before was lost in reading. Now: {{after}}. Before: {{before}}.",
+        "new": "New state",
+        "none": "none given",
+        "nothing": "nothing",
+        "sameText": "Text, pictures and links are the same.",
+        "title": "New title: “<foreign>{{after}}</foreign>”. Before: “<foreign>{{before}}</foreign>”.",
+        "unread": "One of the two versions could not be read, so there is no comparison.",
+        "unseen": "Text, title, pictures and links are the same. Only something that cannot be seen here has changed, for example the number of the version in the original.",
+        "version": "Version now: {{after}}. Before: {{before}}.",
+        "view": "What is shown of the page"
+      },
       "doubtful": "The order of the text on this page is uncertain. Please look at the original: {{place}}.",
       "ended": "The original no longer exists.",
       "excerpt": "Excerpt, simplified.",
@@ -7660,6 +7677,11 @@
         "changedText": "Text, title or details of the page differ from the state in use, or a link leads somewhere else.",
         "gone": "Pages that are gone",
         "goneText": "The new state no longer has them. The links lead to the pages that are still in use now.",
+        "inside": {
+          "added": "inside: {{added}} new",
+          "both": "inside: {{changed}} changed, {{added}} new",
+          "changed": "inside: {{changed}} changed"
+        },
         "mark": {
           "added": "New",
           "changed": "Changed"

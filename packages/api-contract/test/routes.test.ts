@@ -139,6 +139,7 @@ describe("route table", () => {
       knowledgePicture: "read",
       knowledgeState: "none",
       knowledgeChanges: "none",
+      knowledgePageInUse: "none",
       sendKnowledgeFile: "none",
       useKnowledgeState: "none",
       moveKnowledgeSource: "none",

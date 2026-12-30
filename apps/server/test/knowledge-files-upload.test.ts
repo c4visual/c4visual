@@ -1455,3 +1455,49 @@ describe("the answers that hold are the ones that were seen (#943)", () => {
     expect((await w.list()).confirmed?.answers).toEqual({ ...ANSWERS, ai: true });
   });
 });
+
+test("while a file is read anew nothing is marked and nothing compared; what comes back is as before (#936)", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1), page(2)]);
+  expect((await w.use(w.id)).status).toBe(200);
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1), page(2, { text: "Text 2, geändert" })]);
+  type Marked = { key: string; title: string; change?: string; inside?: object };
+  const marks = async () => {
+    const [top] = (await w.tree("?prepared=true")) as Marked[];
+    const below = (await w.tree(`?prepared=true&parent=${top?.key}`)) as Marked[];
+    return { top: top?.inside, below: below.map(({ title, change }) => [title, change]) };
+  };
+  const inUse = (key: string) => w.call(w.expert, "GET", `${w.id}/state/pages/${key}/in-use`);
+  const marked = {
+    top: { added: 0, changed: 1 },
+    below: [
+      ["Abschnitt 1", undefined],
+      ["Abschnitt 2", "changed"],
+    ],
+  };
+  expect(await marks()).toEqual(marked);
+  const [top] = await w.tree("?prepared=true");
+  const [, changed] = await w.tree(`?prepared=true&parent=${top?.key}`);
+  const compared = (await inUse(changed?.key ?? "")).json;
+  expect(compared.before).toMatch(/^[0-9a-f]{32}$/);
+
+  // Its successor comes: neither marks nor something to compare with, whatever of either is there.
+  const again = await w.send("a.pdf");
+  await again.batch(1, { pages: [page(1), page(2, { text: "Text 2, noch einmal anders" })] });
+  const during = await marks();
+  expect(during.top).toBeUndefined();
+  expect(during.below.map(([, change]) => change).filter(Boolean)).toEqual([]);
+  const asked = await inUse(changed?.key ?? "");
+  expect(asked.status === 404 || asked.json.before === null).toBe(true);
+
+  // It breaks off: the pages from before are back, with their marks and the page they are compared with.
+  await again.end({ outcome: "failed", reason: "file-needed-again" });
+  expect(await marks()).toEqual(marked);
+  expect((await inUse(changed?.key ?? "")).json).toEqual(compared);
+
+  // And one that says what is in use changes nothing any more.
+  await w.read("a.pdf", [page(1), page(2)]);
+  expect((await marks()).top).toBeUndefined();
+});

@@ -17,6 +17,7 @@ import {
   type KnowledgeMaintenance,
   type KnowledgePage,
   type KnowledgePageGoneDetails,
+  type KnowledgePageInUse,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   type KnowledgeSourcesQuery,
@@ -54,7 +55,13 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { compareEdition, compareWiki, type Differences } from "./addresses.ts";
+import {
+  compareEdition,
+  compareWiki,
+  countInside,
+  type Differences,
+  type Inside,
+} from "./addresses.ts";
 import { notAside } from "./aside.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
@@ -115,7 +122,12 @@ export class KnowledgeSourceService {
     {
       readonly until: number;
       readonly answer: Promise<
-        Differences & { readonly at: ReadonlyMap<string, "added" | "changed"> }
+        Differences & {
+          readonly at: ReadonlyMap<string, "added" | "changed">;
+          readonly inside: ReadonlyMap<string, Inside>;
+          /** By its place, the address a page of files gets back once the state is used. */
+          readonly addresses: ReadonlyMap<string, string>;
+        }
       >;
     }
   >();
@@ -526,15 +538,15 @@ export class KnowledgeSourceService {
     if (known !== undefined && now < known.until) return known.answer;
     const found =
       source.kind === "wiki"
-        ? compareWiki(this.db, { id, base })
+        ? compareWiki(this.db, { id, base }).then((one) => ({ ...one, addresses: new Map() }))
         : compareEdition(this.db, { id, base });
-    const answer = found.then(({ differences: of }) => ({
-      ...of,
-      at: new Map([
+    const answer = found.then(({ differences: of, below, addresses }) => {
+      const at = new Map([
         ...of.added.map((key) => [key, "added"] as const),
         ...of.changed.map((key) => [key, "changed"] as const),
-      ]),
-    }));
+      ]);
+      return { ...of, at, addresses, inside: countInside(below, at) };
+    });
     // Who looks at a state opens one level after the other. One that failed is asked again.
     this.comparisons.delete(name);
     this.comparisons.set(name, { until: now + COMPARISON_MS, answer });
@@ -590,7 +602,7 @@ export class KnowledgeSourceService {
     { parent, after, prepared }: KnowledgeTreeQuery,
   ): Promise<KnowledgeTreeResponse> {
     const { source, state } = await this.readable(reader, id, prepared !== undefined);
-    const changes = prepared && (await this.compared(source, state))?.at;
+    const compared = prepared === undefined ? undefined : await this.compared(source, state);
     const last = after === undefined ? undefined : cursorOf(after);
     const rows = await this.db
       .select({
@@ -619,9 +631,33 @@ export class KnowledgeSourceService {
     const end = pages.at(-1);
     return {
       pages: pages.map(({ key, address, title, children }) => ({
-        ...{ key: address, title, children, change: changes?.get(key) },
+        ...{ key: address, title, children, change: compared?.at.get(key) },
+        inside: compared?.inside.get(key),
       })),
       next: rows.length > pages.length && end !== undefined ? `${end.position}-${end.key}` : null,
+    };
+  }
+
+  /**
+   * Which page in use the changed page `key` of the prepared state is compared with (#936).
+   *
+   * @throws ApiProblem `not_found`, also for a state this person may not look into
+   */
+  async pageInUse(reader: KnowledgeReader, id: string, key: string): Promise<KnowledgePageInUse> {
+    const { source, state } = await this.readable(reader, id, true);
+    const [page] = await this.db
+      .select({ place: knowledgeStatePages.key, text: knowledgePages.text })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(and(eq(knowledgeStatePages.state, state.id), eq(knowledgeStatePages.address, key)));
+    if (page === undefined) throw notFound();
+    const compared = await this.compared(source, state);
+    if (compared?.at.get(page.place) !== "changed") return { before: null, links: [] };
+    const addressOf = (place: string, now: string) => compared.addresses.get(place) ?? now;
+    const links = await this.linked(state.id, page.text);
+    return {
+      before: addressOf(page.place, key),
+      links: links.map((link) => ({ page: link.page, key: addressOf(link.page, link.key) })),
     };
   }
 

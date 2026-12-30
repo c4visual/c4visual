@@ -271,6 +271,7 @@ describe("route token scopes (ADR-0024)", () => {
       "knowledgeContainer",
       "knowledgeFiles",
       "knowledgeIndex",
+      "knowledgePageInUse",
       "knowledgeSite",
       "knowledgeSiteLook",
       "knowledgeState",

@@ -144,6 +144,9 @@ hundreds of thousands of pages.
 asks for the same comparison as its lists, since a state that 0.6.4 prepared may have other numbers written down. Nothing is
 stored: `KnowledgeSourceService.compared` keeps the last four comparisons for a minute, each for the state as it was. No answer in the first state of a source, where all is new, and while a job reads a file or a wiki, when what is still to come would look gone. The same rule as for `counts` of the list of files, or the card would show numbers without pages.
 
+**What a page is compared with** (#936): `GET …/state/pages/:page/in-use` names the address of the page in use for one marked `changed`, and where its links lead by the addresses all pages have once the state is used; pages of files get theirs back only then. It is apart from the page, whose text waits
+for no comparison. `inside` of a page of the tree counts the new and changed pages below it (`countInside`, each page once, from the leaves up), in the comparison that is kept anyway: with 20,000 pages a few milliseconds and no query.
+
 **Finding a page again** (`editions.ts`, pure), in this order:
 
 1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828): `a.html` „Buchen“ is written anew, and `b.html` „Prüfen“ holds the old text of `a.html`; both keep their addresses. Four limits, because an export that numbers its files looks the same when a
