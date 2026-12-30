@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   CACHES,
+  differingTables,
   errorLines,
   FILLED_AT_START,
   lostRows,
@@ -71,6 +72,34 @@ test("a cache may go, and when something was used last may move", () => {
   const session = (at, user = 1) => ({ sessions: [{ user_id: user, last_seen_at: at }] });
   expect(lostRows(session("a"), session("b"))).toEqual([]);
   expect(lostRows(session("a"), session("b", 2))).toHaveLength(1);
+});
+
+test("a restored table is the same only with every value of every row, in any order", () => {
+  const rows = {
+    a: [
+      { id: 1, text: "x" },
+      { id: 2, text: null },
+    ],
+    b: [],
+    c: [{ content: "\\x00ff" }],
+  };
+  expect(differingTables(rows, { ...rows, a: [...rows.a].reverse() })).toEqual([]);
+  // A changed value, a row too few, a row too many, a table too few, a table too many.
+  expect(
+    differingTables(
+      { ...rows, d: [], e: [{ id: 1 }] },
+      {
+        a: [
+          { id: 1, text: "x" },
+          { id: 2, text: "" },
+        ],
+        b: [{ id: 1 }],
+        c: [],
+        e: [{ id: 1 }],
+        f: [],
+      },
+    ),
+  ).toEqual(["a", "b", "c", "d", "f"]);
 });
 
 test("the tables are read with two queries, whatever their names", async () => {
