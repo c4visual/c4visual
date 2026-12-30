@@ -167,6 +167,19 @@ describe("get_element: the steps that call a process", () => {
     expect(json).not.toHaveProperty("steps");
   });
 
+  test("a system still names an archived process, and says that it is archived (#784)", async () => {
+    const { json } = await session.call("get_element", { key: "wms" });
+    expect(json.usedBy).toEqual([
+      "org:logistik",
+      "process:alt",
+      "process:ruecksendung",
+      "process:wareneingang",
+    ]);
+    expect(json.archivedProcesses).toEqual(["process:alt"]);
+    const other = await session.call("get_element", { key: "qms" });
+    expect(other.json).not.toHaveProperty("archivedProcesses");
+  });
+
   test("a system's steps and usedBy do not change with the call", async () => {
     for (const key of ["element:wms", "element:qms"]) {
       const { json } = await session.call("get_element", { key });

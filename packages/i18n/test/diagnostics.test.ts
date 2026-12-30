@@ -75,10 +75,37 @@ describe("diagnostic codes", () => {
 });
 
 describe("diagnostic params", () => {
+  // For whoever reads the params (the command line's JSON, MCP): the text says it in other words.
+  const NOT_IN_THE_TEXT: Partial<Record<DiagnosticCode, readonly string[]>> = {
+    "C4V-VAL-009": ["months"],
+  };
+
   test.each(codes)("%s interpolates exactly its declared params", (code) => {
     const declared = [...diagnosticParams[code]].sort();
     for (const locale of locales) {
-      expect(interpolationParams(resources[locale].diagnostics[code]), locale).toEqual(declared);
+      const enums: Record<string, Record<string, string>> = resources[locale].enums;
+      // The label of an enum param may name others.
+      const labels = declared.flatMap((name) =>
+        Object.hasOwn(diagnosticEnumParams, name)
+          ? Object.values(
+              enums[diagnosticEnumParams[name as keyof typeof diagnosticEnumParams]] ?? {},
+            )
+          : [],
+      );
+      const message = interpolationParams(resources[locale].diagnostics[code]);
+      const said = new Set([
+        ...message,
+        ...labels.flatMap(interpolationParams),
+        ...(NOT_IN_THE_TEXT[code] ?? []),
+      ]);
+      expect(
+        message.filter((name) => !(declared as string[]).includes(name)),
+        locale,
+      ).toEqual([]);
+      expect(
+        declared.filter((name) => !said.has(name)),
+        locale,
+      ).toEqual([]);
     }
   });
 

@@ -80,7 +80,7 @@ export class PassageIndex {
   private again: () => void = () => {};
   /** The commit whose documents all have their passages. */
   private commit: string | null = null;
-  /** Of the pages in use these have theirs: those of these states, up to this number of a page. */
+  /** Of the pages in use these have theirs: those of these states, up to this number of a page. No page with a lower one comes any more. */
   private inUse = NONE;
   /** Counts how often the index was thrown away: what was looked up before says nothing afterwards. */
   private made = 0;
@@ -339,13 +339,21 @@ export class PassageIndex {
     const { states = "", last = -1 } = now[0] ?? {};
     const seen = states === this.inUse.states ? this.inUse.page : -1;
     if (states === "" || Number(last) <= seen) return [];
+    // A page has its number before its transaction ends, so one with a lower number may still come. Whoever stores a page locks the table before the number is
+    // given out, and until the page can be seen. So looked up in this order: the last number, whether anybody stores something, and then what is missing.
+    const { rows: writers } = (await this.db.execute(sql`
+      select exists (select from pg_locks where locktype = 'relation' and relation = 'knowledge_pages'::regclass and mode = 'RowExclusiveLock' and granted
+        and database = (select oid from pg_database where datname = current_database())) as writing`)) as unknown as {
+      rows: { writing: boolean }[];
+    };
     const { rows } = (await this.db.execute(sql`
       select id, length(text) as length from knowledge_pages k
       where id > ${seen}
         and id in (select sp.page from ${knowledgeStatePages} sp join ${knowledgeSources} s on s.live_state = sp.state where s.deleted_at is null)
         and not exists (select 1 from ${searchPassages} p where p.page = k.id and p.format = ${PASSAGE_FORMAT})
       order by id limit ${BATCH_TEXTS}`)) as unknown as { rows: { id: string; length: number }[] };
-    if (rows.length === 0 && made === this.made) this.inUse = { states, page: Number(last) };
+    if (rows.length === 0 && writers[0]?.writing === false && made === this.made)
+      this.inUse = { states, page: Number(last) };
     return rows.map(({ id, length }) => ({ id: Number(id), length }));
   }
 

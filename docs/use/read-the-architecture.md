@@ -51,7 +51,8 @@ answers what is ending and what it costs:
 
 - **Systems by lifecycle**: a phase opens the landscape with those systems.
 - **Cost per year** of all systems, with how many of them state one.
-- **Date hints**: support that has ended, and contracts whose notice period has begun.
+- **Date hints**: support that has ended, and contracts whose last day to give notice is at most
+  90 days away or has already passed.
 - **Reporting** counts the KPIs and reports ([KPIs and where the numbers come from](kpis.md)).
 
 Its tabs **Interfaces** and **Processes × systems** are tables, described
@@ -154,7 +155,8 @@ same colours.
    **Criticality**, **Hosting**, **Business owner**, **IT owner**, **Vendor support until**,
    **Contract end**, **Notice period (months)**, **Cost per year**, **Number of users** and
    **Strategy** (keep, invest, migrate or retire). When vendor support has ended for a system that
-   processes still use, or a contract's notice period has begun, **Findings** says so.
+   processes still use, or the last day to give notice for a contract comes near, **Findings** says
+   so.
 3. *Click a line* between two systems, also a line of a closed group, to see the interfaces behind
    it, each with its direction, data, kind and findings. An interface's name opens its page, and
    **Show this pair in the interface list** opens the interface table for the two systems.

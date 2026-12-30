@@ -102,7 +102,7 @@ Sign in as `management`.
    Anfrage to Faktura from left to right, one row per department. In the row Angebotswesen und
    Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
    marked, and the details below the map name them. The badge **Maturity 8.6 / 10** above the map
-   opens **What helps next?**, at most three steps with who does each, and below it how completely the value stream is described; in **Key user** and **Expert**
+   opens **What helps next?**, at most three problems with who can solve each, and below it how completely the value stream is described; in **Key user** and **Expert**
    mode also what costs it points. Switch **Value
    stream** in the map's corner to the Aftermarket-Auftrag, the business with spare parts and
    service. In **Key user** mode a card carries **1 hint**: a hand-off the data flows suggest but

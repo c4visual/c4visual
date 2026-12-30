@@ -1,28 +1,38 @@
 /**
- * „Was hilft als Nächstes?“ (#727) in the panel of the maturity badge: at most three steps by fixed rules (`valueStreamNextSteps`), and a table with six
- * checks per process. It has no grade and no share, and changes nothing of the score beside it. A step's button leads to where it is done, for those who
- * may; the others read who can. Management mode has neither buttons nor putting aside, and so has a version that is fixed.
+ * „Was hilft als Nächstes?“ (#727, #826) in the panel of the maturity badge: at most three real problems by fixed rules (`valueStreamNextSteps`), one line
+ * about entries that are missing, and a table with six checks per process. It has no grade and no share, and changes nothing of the score beside it. A
+ * step leads to the very place. Management mode has neither buttons to act nor putting aside, and so has a version that is fixed.
  */
 import { refKind, takesReports } from "@c4visual/api-contract";
 import {
   type CompanyModel,
-  type LandscapeKey,
+  type DataWay,
   NEXT_STEP_CHECKS,
   type NextStep,
   type NextStepCheck,
   type NextStepCheckState,
-  type NextStepGoal,
+  type NextStepPlace,
   type NextStepReason,
   type NextSteps,
-  type Process,
+  type NextStepsInput,
+  type ProcessKey,
   type ProcessStanding,
   type ValueStreamKey,
   valueStreamNextSteps,
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, HelpCircleIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowRightIcon, CheckIcon, HelpCircleIcon } from "lucide-react";
+import {
+  Fragment,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
@@ -32,38 +42,27 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { useDocumentAccess } from "../documents/document-access";
 import { documentStatesQuery } from "../documents/queries";
-import type { EditSubmitModes } from "../edit/submit";
-import { useProposalAuthor } from "../process-edit/proposal-author";
 import { openReportsQuery } from "../reader-reports/reports-data";
 import type { Compiled } from "../views/compiled";
-import { dslPath, nameOf } from "../views/text";
+import { dslPath, nameOf, qualifiedName, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
-import { journeyEditAccess } from "./journey-access";
+import { placeOf, readPutAside, reportsOf, standingOf, writePutAside } from "./next-steps-data";
 import {
-  isOneSentence,
-  placeOf,
-  readPutAside,
-  reportsOf,
-  standingOf,
-  subjectOf,
-  systemsOnStream,
-  writePutAside,
-} from "./next-steps-data";
-import { ProcessOwnerDialog } from "./process-owner";
+  isPlaceInTitle,
+  missingText,
+  placeNames,
+  type StepText,
+  stepTexts,
+} from "./next-steps-text";
 import { mayReviewStatus } from "./review-status";
-
-export type AskedGoal = "system" | "people" | undefined;
 
 export function NextStepsSection(props: {
   readonly compiled: Compiled;
   readonly currentRef: string;
   readonly valueStream: ValueStreamKey;
-  readonly goal: AskedGoal;
-  /** The id of the system, for `goal` `system`. */
-  readonly system: string | undefined;
-  readonly onGoal: (goal: AskedGoal, system: string | undefined) => void;
 }) {
   const { t } = useTranslation();
+  const pt = usePlainT();
   const { audience } = useAudience();
   const session = useSession().data;
   const titleId = useId();
@@ -74,7 +73,9 @@ export function NextStepsSection(props: {
   const canBeReported = takesReports(currentRef) && session?.publicDemo !== true;
   const reports = useQuery({ ...openReportsQuery(currentRef), enabled: canBeReported });
   const isLoading = states.isPending || (canBeReported && reports.isPending);
-  const hasFailed = states.isError || (canBeReported && reports.isError);
+  // Failed with an older answer at hand, too: then that one is shown, and that it is one.
+  const lost = { states: states.isError, reports: canBeReported && reports.isError };
+  const hasFailed = lost.states || lost.reports;
 
   const user = session?.user.id ?? "";
   // On a proposal one looks at a change; what is next is done on `main` or in a scenario.
@@ -88,18 +89,15 @@ export function NextStepsSection(props: {
   };
   /** The step somebody acts on goes away: the focus goes to the heading, and what has happened is said. */
   const heading = useRef<HTMLHeadingElement>(null);
+  const table = useRef<HTMLDetailsElement>(null);
   const [said, setSaid] = useState("");
   const settle = (text: string) => {
     setSaid(text);
     heading.current?.focus({ preventScroll: true });
   };
-  /** Whose owner is being stated. Here, because the step goes once that is saved, and the dialog stays to say so. */
-  const [naming, setNaming] = useState<{ process: Process; modes: EditSubmitModes }>();
 
-  const goal = goalOf(model, props.goal, props.system);
-  const next = useMemo(() => {
-    if (isLoading) return undefined;
-    return valueStreamNextSteps(model, valueStream, {
+  const input = useMemo(
+    (): NextStepsInput => ({
       stepSequences: compiled.stepSequences,
       ...(states.data === undefined ? {} : { documents: standingOf(states.data) }),
       ...(!canBeReported
@@ -107,24 +105,28 @@ export function NextStepsSection(props: {
         : reports.data === undefined
           ? {}
           : { reports: reportsOf(reports.data) }),
-      goal,
       ...(mayAct ? { putAside: new Set(putAside) } : {}),
+    }),
+    [compiled.stepSequences, states.data, canBeReported, reports.data, mayAct, putAside],
+  );
+  const next = useMemo(
+    () => (isLoading ? undefined : valueStreamNextSteps(model, valueStream, input)),
+    [isLoading, model, valueStream, input],
+  );
+  // What can be said for certain just now: without the older answer of a question that has failed since.
+  const { states: noStates, reports: noReports } = lost;
+  const certain = useMemo(() => {
+    if (next === undefined || !(noStates || noReports)) return next;
+    const { documents, reports: known, ...rest } = input;
+    return valueStreamNextSteps(model, valueStream, {
+      ...rest,
+      ...(noStates || documents === undefined ? {} : { documents }),
+      ...(noReports || known === undefined ? {} : { reports: known }),
     });
-  }, [
-    isLoading,
-    model,
-    valueStream,
-    compiled.stepSequences,
-    states.data,
-    canBeReported,
-    reports.data,
-    goal,
-    mayAct,
-    putAside,
-  ]);
+  }, [next, noStates, noReports, model, valueStream, input]);
 
   // What was put aside and is no step any more is settled: should it come up again one day, it is a new one.
-  const marks = mayAct && next?.unknown === false ? next.marks : undefined;
+  const marks = mayAct && certain?.unknown === false ? certain.marks : undefined;
   useEffect(() => {
     if (marks === undefined || putAside.every((mark) => marks.includes(mark))) return;
     const left = putAside.filter((mark) => marks.includes(mark));
@@ -134,59 +136,68 @@ export function NextStepsSection(props: {
 
   // Without a stage there is nothing to say; the panel names that itself.
   if (next !== undefined && next.processes.length + next.emptyStages.length === 0) return null;
+  const missing =
+    next === undefined ? undefined : missingText(pt, next.missing, next.steps.length > 0);
   return (
     <section
       aria-labelledby={titleId}
       className="flex flex-col gap-3 border-border border-b pb-4"
       data-next-steps=""
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div>
         <h4 id={titleId} ref={heading} tabIndex={-1} className="m-0 font-semibold text-[15px]">
           {t("explore.processMap.nextSteps.title")}
         </h4>
-        {next !== undefined && (
-          <GoalChoice
-            compiled={compiled}
-            next={next}
-            goal={props.goal}
-            system={props.system}
-            onGoal={props.onGoal}
-          />
-        )}
         <span role="status" className="sr-only">
           {said}
         </span>
       </div>
-      {next === undefined ? (
+      {next === undefined || certain === undefined ? (
         <p role="status" className="m-0 text-[13px] text-text-3">
           {t("explore.processMap.nextSteps.loading")}
         </p>
       ) : (
         <>
-          <Steps
-            compiled={compiled}
-            currentRef={currentRef}
-            next={next}
-            mayAct={mayAct}
-            onPutAside={(step) => {
-              keep([...putAside, step.mark]);
-              const name = nameOf(model, subjectOf(step));
-              settle(t("explore.processMap.nextSteps.nowAside", { name }));
-            }}
-            onName={(process, modes) => setNaming({ process, modes })}
-          />
-          {next.unknown && (
+          {next.steps.length > 0 ? (
+            <Steps
+              compiled={compiled}
+              currentRef={currentRef}
+              next={next}
+              mayAct={mayAct}
+              onPutAside={(step, name) => {
+                keep([...putAside, ...step.marks]);
+                settle(t("explore.processMap.nextSteps.nowAside", { name }));
+              }}
+            />
+          ) : certain.unknown ? null : next.putAside > 0 ? (
+            <p className="m-0 text-[14px]">{t("explore.processMap.nextSteps.allAside")}</p>
+          ) : (
+            <NoProblem currentRef={currentRef} next={certain} />
+          )}
+          {(hasFailed || next.unknown) && (
             <DialogNote role="status">
-              {t(
-                `explore.processMap.nextSteps.${states.isError ? "unknown" : hasFailed ? "unknownReports" : "someUnknown"}`,
-              )}{" "}
+              {(!hasFailed
+                ? (["someUnknown"] as const)
+                : [
+                    ...(!lost.states
+                      ? []
+                      : ([states.data === undefined ? "unknown" : "lastKnown"] as const)),
+                    ...(!lost.reports
+                      ? []
+                      : ([
+                          reports.data === undefined ? "unknownReports" : "lastKnownReports",
+                        ] as const)),
+                  ]
+              ).map((text) => (
+                <Fragment key={text}>{t(`explore.processMap.nextSteps.${text}`)} </Fragment>
+              ))}
               {hasFailed && (
                 <button
                   type="button"
                   onClick={() => {
                     settle("");
-                    if (states.isError) void states.refetch();
-                    if (reports.isError) void reports.refetch();
+                    if (lost.states) void states.refetch();
+                    if (lost.reports) void reports.refetch();
                   }}
                   className={LINK}
                 >
@@ -210,28 +221,32 @@ export function NextStepsSection(props: {
               </button>
             </p>
           )}
-          {goal.goal === "people" && next.rolesWithoutCount.length > 0 && (
-            <p className="m-0 max-w-[720px] text-[13px] text-text-3">
-              {t("explore.processMap.nextSteps.goal.withoutCount", {
-                roles: next.rolesWithoutCount.map((role) => nameOf(model, role)).join(", "),
-              })}
+          {missing !== undefined && (
+            <p className="m-0 max-w-[860px] text-[13px] text-text-3" data-next-steps-missing="">
+              {missing}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  if (table.current === null) return;
+                  table.current.open = true;
+                  table.current.querySelector("summary")?.focus();
+                }}
+                className={LINK}
+              >
+                {t("explore.processMap.nextSteps.toTable")}
+              </button>
             </p>
           )}
-          <StandingTable model={model} currentRef={currentRef} next={next} />
+          <StandingTable
+            ref={table}
+            model={model}
+            currentRef={currentRef}
+            next={next}
+            complete={
+              new Set(certain.processes.flatMap((one) => (one.complete ? [one.process] : [])))
+            }
+          />
         </>
-      )}
-      {naming !== undefined && (
-        <ProcessOwnerDialog
-          compiled={compiled}
-          currentRef={currentRef}
-          process={naming.process}
-          modes={naming.modes}
-          onClose={() => setNaming(undefined)}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            heading.current?.focus({ preventScroll: true });
-          }}
-        />
       )}
     </section>
   );
@@ -239,86 +254,42 @@ export function NextStepsSection(props: {
 
 const LINK = "min-h-6 cursor-pointer font-semibold text-accent underline-offset-2 hover:underline";
 
-/** Constants, so that the steps are not worked out anew with every drawing of the page. */
-const GENERAL: NextStepGoal = { goal: "general" };
-const PEOPLE: NextStepGoal = { goal: "people" };
-const SYSTEMS = new WeakMap<object, NextStepGoal>();
-
-/** What is asked for; a system the version does not have, or none yet, is as in general. */
-function goalOf(model: CompanyModel, goal: AskedGoal, id: string | undefined): NextStepGoal {
-  if (goal === "people") return PEOPLE;
-  const system = id === undefined ? undefined : model.elements[`element:${id}` as LandscapeKey];
-  if (goal !== "system" || system?.kind !== "system") return GENERAL;
-  const known = SYSTEMS.get(system) ?? { goal: "system", system: system.key };
-  SYSTEMS.set(system, known);
-  return known;
+/** No step and nothing put aside: either every point is met, or no problem is known; what is missing is said below. */
+function NoProblem({ currentRef, next }: { currentRef: string; next: NextSteps }) {
+  const { t } = useTranslation();
+  if (!next.processes.every(({ complete }) => complete))
+    return (
+      <p className="m-0 text-[14px]" data-next-steps-none="">
+        {t("explore.processMap.nextSteps.noProblem")}
+      </p>
+    );
+  return (
+    <p className="m-0 max-w-[720px] text-[14px]" data-next-steps-met="">
+      {t("explore.processMap.nextSteps.allMet")}{" "}
+      <Link to="/r/$ref/instructions" params={{ ref: currentRef }} search={{ list: "tests" }}>
+        {t("explore.processMap.nextSteps.testCases")}
+      </Link>
+    </p>
+  );
 }
 
-const SELECT =
-  "h-8 min-w-0 max-w-[280px] cursor-pointer truncate rounded-lg border border-border-input bg-surface px-2 text-[13px] text-text";
+/** Around a name in a sentence; no text of a company holds these two. */
+const [OPENS, CLOSES] = ["\uE000", "\uE001"];
+const markName = (name: string) => `${OPENS}${name}${CLOSES}`;
+const NAMED = /[„“”]?\uE000([^\uE001]*)\uE001[„“”]?/;
 
-function GoalChoice(props: {
-  readonly compiled: Compiled;
-  readonly next: NextSteps;
-  readonly goal: AskedGoal;
-  readonly system: string | undefined;
-  readonly onGoal: (goal: AskedGoal, system: string | undefined) => void;
-}) {
-  const { t } = useTranslation();
-  const { locale } = useLocale();
+/** A sentence whose names stand out by their weight, without the quotation marks around them. */
+function Named(props: { readonly text: string; readonly className?: string }) {
   const content = useContentLocale();
-  const { compiled, next, goal, onGoal } = props;
-  const { processes } = next;
-  const { phasedOut, others } = useMemo(
-    () => systemsOnStream(compiled.model, { processes }, compiled, locale),
-    [compiled, processes, locale],
-  );
-  const groups = [
-    { label: t("explore.processMap.nextSteps.goal.phaseOut"), systems: phasedOut },
-    { label: t("explore.processMap.nextSteps.goal.others"), systems: others },
-  ].filter(({ systems }) => systems.length > 0);
-  const known = [...phasedOut, ...others].some(({ key }) => dslPath(key) === props.system);
-  return (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <label className="flex flex-wrap items-center gap-x-2 text-[13px] text-text-3">
-        {t("explore.processMap.nextSteps.goal.label")}
-        <select
-          value={goal ?? "general"}
-          onChange={(event) => {
-            const { value } = event.currentTarget;
-            onGoal(value === "system" || value === "people" ? value : undefined, undefined);
-          }}
-          className={SELECT}
-        >
-          {(["general", "system", "people"] as const).map((one) => (
-            <option key={one} value={one}>
-              {t(`explore.processMap.nextSteps.goal.${one}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {goal === "system" && (
-        <label className="flex flex-wrap items-center gap-x-2 text-[13px] text-text-3">
-          {t("explore.processMap.nextSteps.goal.whichSystem")}
-          <select
-            value={known ? props.system : ""}
-            onChange={(event) => onGoal("system", event.currentTarget.value || undefined)}
-            className={SELECT}
-          >
-            <option value="">{t("explore.processMap.nextSteps.goal.chooseSystem")}</option>
-            {groups.map(({ label, systems }) => (
-              <optgroup key={label} label={label}>
-                {systems.map((system) => (
-                  <option key={system.key} value={dslPath(system.key)} lang={content}>
-                    {system.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-      )}
-    </span>
+  return props.text.split(NAMED).map((part, at) =>
+    at % 2 === 0 ? (
+      part
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed sentence.
+      <b key={at} lang={content} className={props.className ?? "font-semibold"}>
+        {part}
+      </b>
+    ),
   );
 }
 
@@ -326,240 +297,285 @@ interface StepProps {
   readonly compiled: Compiled;
   readonly currentRef: string;
   readonly mayAct: boolean;
-  readonly onPutAside: (step: NextStep) => void;
-  readonly onName: (process: Process, modes: EditSubmitModes) => void;
+  readonly onPutAside: (step: NextStep, name: string) => void;
 }
 
 function Steps(props: StepProps & { readonly next: NextSteps }) {
   const { t } = useTranslation();
-  const content = useContentLocale();
-  const { compiled, next } = props;
-  const { model } = compiled;
-  const { steps, processes, emptyStages } = next;
-  const text = useStepText(model);
-  const item =
-    "flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-3 text-[14px]";
-  if (steps.length === 0) {
-    if (next.putAside > 0)
-      return <p className="m-0 text-[14px]">{t("explore.processMap.nextSteps.allAside")}</p>;
-    const isMet = emptyStages.length === 0 && processes.every(({ complete }) => complete);
-    if (!isMet || processes.length === 0) return null;
-    return (
-      <p className="m-0 max-w-[720px] text-[14px]" data-next-steps-met="">
-        {t("explore.processMap.nextSteps.allMet")}{" "}
-        <Link
-          to="/r/$ref/instructions"
-          params={{ ref: props.currentRef }}
-          search={{ list: "tests" }}
-        >
-          {t("explore.processMap.nextSteps.testCases")}
-        </Link>
-      </p>
-    );
-  }
+  const pt = usePlainT();
+  const { locale } = useLocale();
+  const { model } = props.compiled;
+  const { steps, more } = props.next;
+  const all = [...steps, ...more];
+  // Once with the names marked for the eye, once as plain text for the names of the buttons.
+  const texts = stepTexts({ t: pt, locale, model, mark: markName }, all);
+  const plain = stepTexts({ t: pt, locale, model }, all);
   return (
-    <ol className="m-0 flex max-w-[860px] list-none flex-col gap-2 p-0">
-      {isOneSentence(steps) ? (
-        <li className={item} data-next-step={steps[0]?.rule}>
-          <span className="max-w-[720px]">{text(steps[0] as NextStep, true)}</span>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {steps.map((step) => (
-              <li
-                key={step.mark}
-                className="flex flex-col gap-1 border-border border-t pt-2"
-                data-next-step-of={step.process ?? step.stage}
-              >
-                <span className="font-semibold" lang={content}>
-                  {nameOf(model, subjectOf(step))}
-                </span>
-                <Because model={model} step={step} />
-                <StepActions {...props} step={step} />
+    <>
+      <ol className="m-0 flex max-w-[860px] list-none flex-col gap-2 p-0">
+        {steps.map((step, at) => (
+          <Step
+            {...props}
+            key={step.marks[0]}
+            step={step}
+            text={texts[at] as StepText}
+            name={(plain[at] as StepText).title.replace(/\.$/, "")}
+          />
+        ))}
+      </ol>
+      {more.length > 0 && (
+        <details className="text-[13px]" data-next-steps-more={more.length}>
+          <summary className="cursor-pointer text-text-2">
+            {t("explore.processMap.nextSteps.more", { count: more.length })}
+          </summary>
+          <ul className="m-0 mt-2 flex max-w-[860px] list-disc flex-col gap-1.5 pl-5">
+            {more.map((step, at) => (
+              <li key={step.marks[0]}>
+                <Named text={(texts[steps.length + at] as StepText).title} />
+                {!isPlaceInTitle(step) && (
+                  <span className="block text-text-3">
+                    <PlaceList model={model} step={step} />
+                  </span>
+                )}
               </li>
             ))}
           </ul>
-        </li>
-      ) : (
-        steps.map((step) => (
-          <li
-            key={step.mark}
-            className={item}
-            data-next-step={step.rule}
-            data-next-step-of={step.process ?? step.stage}
-          >
-            <span className="max-w-[720px]">{text(step, false)}</span>
-            <Because model={model} step={step} />
-            <StepActions {...props} step={step} />
-          </li>
-        ))
+        </details>
       )}
-    </ol>
+    </>
   );
 }
 
-/** What is done, by whom and what for: one fixed text per rule. */
-function useStepText(model: CompanyModel) {
-  const { t } = useTranslation();
-  return (step: NextStep, isForThree: boolean) => {
-    const name = (key: Parameters<typeof nameOf>[1] | undefined) =>
-      key === undefined ? "" : nameOf(model, key);
-    const values = {
-      who:
-        step.department === undefined
-          ? t("explore.processMap.nextSteps.it")
-          : name(step.department),
-      ...{ process: name(step.process), document: name(step.document), stage: name(step.stage) },
-    };
-    if (isForThree) return t(`explore.processMap.nextSteps.three.${step.rule}`, values);
-    if (step.rule === "approveInstruction" && step.proposed)
-      return t("explore.processMap.nextSteps.step.approveInstruction_proposed", values);
-    return t(`explore.processMap.nextSteps.step.${step.rule}`, values);
-  };
-}
-
-/** Why the goal lets it come first. */
-function Because({ model, step }: { readonly model: CompanyModel; readonly step: NextStep }) {
-  const { t } = useTranslation();
-  if (step.goal === undefined) return null;
-  const name = nameOf(model, step.goal);
+/** Where it is, in one line: for the list of those that wait. */
+function PlaceList({ model, step }: { readonly model: CompanyModel; readonly step: NextStep }) {
+  const { locale } = useLocale();
+  const content = useContentLocale();
+  const names = step.places.map(({ process, stage }) => nameOf(model, process ?? stage));
   return (
-    <span className="text-[13px] text-text-3">
-      {t(
-        step.goal.startsWith("role:")
-          ? "explore.processMap.nextSteps.goal.becausePeople"
-          : "explore.processMap.nextSteps.goal.becauseSystem",
-        { name },
-      )}
+    <span lang={content}>
+      {new Intl.ListFormat(locale, { type: "conjunction" }).format([...new Set(names)])}
     </span>
   );
 }
 
-function StepActions(props: StepProps & { readonly step: NextStep }) {
+function Step(
+  props: StepProps & {
+    readonly step: NextStep;
+    readonly text: StepText;
+    /** The title as plain text. */
+    readonly name: string;
+  },
+) {
   const { t } = useTranslation();
-  const { compiled, currentRef, step } = props;
+  const { compiled, currentRef, step, text, name, mayAct } = props;
   const { model } = compiled;
-  const { access } = useDocumentAccess(currentRef);
-  const isAllowed = useMay(compiled, currentRef)(step);
-  if (!props.mayAct) return null;
-  const process = step.process === undefined ? undefined : model.elements[step.process];
-  const modes = process === undefined ? undefined : access(process.department);
-  const label = t(`explore.processMap.nextSteps.action.${step.rule}`);
-  const subject = nameOf(model, subjectOf(step));
+  const may = useMay(compiled, currentRef);
+  const { rule, places } = step;
+  const [only, ...others] = places;
+  const isOne = others.length === 0;
+  const isAllowed = isOne && only !== undefined && mayAct && may(step, only);
+  const isLooking = rule === "handover" || rule === "localTool" || rule === "undelivered";
+  // Whoever may not do it here still gets to the place.
+  const label =
+    isAllowed || isLooking
+      ? t(`explore.processMap.nextSteps.action.${rule}`)
+      : t("explore.processMap.nextSteps.seeProcess");
+  const about = `${label}: ${name}`;
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
-      {!isAllowed ? (
-        <span className="text-text-3">
-          {step.department === undefined
-            ? t("explore.processMap.nextSteps.whoCanIt")
-            : t(
-                step.rule === "approveInstruction"
-                  ? "explore.processMap.nextSteps.whoCanApprove"
-                  : "explore.processMap.nextSteps.whoCan",
-                { department: nameOf(model, step.department) },
-              )}
-        </span>
-      ) : step.rule === "nameResponsible" ? (
-        <Button
-          aria-label={`${label}: ${subject}`}
-          onClick={() => {
-            if (process !== undefined && modes !== undefined) props.onName(process, modes);
-          }}
-        >
-          {label}
-        </Button>
-      ) : (
-        <Button asChild>
-          <StepLink currentRef={currentRef} step={step} label={`${label}: ${subject}`}>
+    <li
+      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-3 text-[14px]"
+      data-next-step={rule}
+      data-next-step-of={places.map(({ process, stage }) => process ?? stage).join(" ")}
+    >
+      <span className="max-w-[720px] text-[15px]">
+        <Named text={text.title} />
+      </span>
+      {!isPlaceInTitle(step) && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px] text-text-2">
+          {places.map((place) => (
+            <li key={JSON.stringify(place)}>
+              <PlaceName
+                model={model}
+                currentRef={currentRef}
+                step={step}
+                place={place}
+                // With one place the button or the link below leads there.
+                isLink={!isOne}
+                isAllowed={mayAct && may(step, place)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {step.ways.map((way) => (
+        <Way key={JSON.stringify(way)} model={model} way={way} isByHand={rule === "handover"} />
+      ))}
+      <span className="max-w-[720px] text-text-2">
+        {/* Quieter than in the title, which says the same names. */}
+        <Named text={[text.help, ...text.besides].join(" ")} className="font-medium text-text" />
+      </span>
+      <span className="text-[13px] text-text-3">
+        {t("explore.processMap.nextSteps.whoCan", { who: text.who })}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] empty:hidden">
+        {only !== undefined && isAllowed && (
+          <Button asChild>
+            <PlaceLink {...{ currentRef, step }} place={only} isAllowed aria-label={about}>
+              {label}
+            </PlaceLink>
+          </Button>
+        )}
+        {only?.process !== undefined && isOne && !isAllowed && (
+          <PlaceLink {...{ currentRef, step }} place={only} isAllowed={false} aria-label={about}>
             {label}
-          </StepLink>
-        </Button>
+          </PlaceLink>
+        )}
+        {mayAct && rule === "writeInstruction" && places.some((place) => may(step, place)) && (
+          <Link to="/r/$ref/instructions/import" params={{ ref: currentRef }}>
+            {t("explore.processMap.nextSteps.bringIn")}
+          </Link>
+        )}
+        {mayAct && (
+          <button
+            type="button"
+            aria-label={t("explore.processMap.nextSteps.putAsideNamed", { name })}
+            onClick={() => props.onPutAside(step, name)}
+            className={LINK}
+          >
+            {t("explore.processMap.nextSteps.putAside")}
+          </button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** The process with the step it is about; before it the instruction or the tool, where the title does not name it. */
+function PlaceName(props: {
+  readonly model: CompanyModel;
+  readonly currentRef: string;
+  readonly step: NextStep;
+  readonly place: NextStepPlace;
+  readonly isLink: boolean;
+  readonly isAllowed: boolean;
+}) {
+  const content = useContentLocale();
+  const text = (
+    <span lang={content}>{placeNames(props.model, props.step, props.place).join(" › ")}</span>
+  );
+  // A stage has no page of its own.
+  if (!props.isLink || (props.place.process === undefined && !props.isAllowed)) return text;
+  return (
+    <PlaceLink
+      currentRef={props.currentRef}
+      step={props.step}
+      place={props.place}
+      isAllowed={props.isAllowed}
+    >
+      {text}
+    </PlaceLink>
+  );
+}
+
+/** System, data, system. The arrows are drawn; read aloud it is a short sentence. */
+function Way(props: {
+  readonly model: CompanyModel;
+  readonly way: DataWay;
+  readonly isByHand: boolean;
+}) {
+  const { t } = useTranslation();
+  const content = useContentLocale();
+  const { model, way, isByHand } = props;
+  const end = "rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-semibold";
+  const arrow = <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 text-text-muted" />;
+  // On a narrow page a line begins with its arrow and never ends with one.
+  const part = "inline-flex min-w-0 items-center gap-x-2";
+  return (
+    <span
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"
+      data-way={`${way.from ?? ""} ${way.data} ${way.to}`}
+    >
+      {way.from !== undefined && (
+        <span lang={content} className={end}>
+          {nameOf(model, way.from)}
+        </span>
       )}
-      {isAllowed && step.rule === "writeInstruction" && (
-        <Link to="/r/$ref/instructions/import" params={{ ref: currentRef }}>
-          {t("explore.processMap.nextSteps.bringIn")}
-        </Link>
-      )}
-      <button
-        type="button"
-        aria-label={t("explore.processMap.nextSteps.putAsideNamed", { name: subject })}
-        onClick={() => props.onPutAside(step)}
-        className={LINK}
-      >
-        {t("explore.processMap.nextSteps.putAside")}
-      </button>
+      <span className={part}>
+        {way.from !== undefined && arrow}
+        <span>
+          <span lang={content}>{qualifiedName(model, way.data)}</span>
+          {isByHand && `, ${t("explore.processMap.nextSteps.byHand")}`}
+        </span>
+      </span>
+      <span className={part}>
+        {arrow}
+        <span className="sr-only">{t("explore.processMap.nextSteps.wayTo")}</span>
+        <span lang={content} className={end}>
+          {nameOf(model, way.to)}
+        </span>
+      </span>
     </span>
   );
 }
 
-/** Whether the person may do a step here; the server decides, this only leaves out what it would refuse. */
+/** Whether the person may do a step at a place; the server decides, this only leaves out what it would refuse. */
 function useMay(compiled: Compiled, currentRef: string) {
   const { audience } = useAudience();
   const session = useSession().data;
-  const proposal = useProposalAuthor(session, currentRef);
   const { access } = useDocumentAccess(currentRef);
   const { model } = compiled;
-  return (step: NextStep): boolean => {
-    const process: Process | undefined =
-      step.process === undefined ? undefined : model.elements[step.process];
+  return ({ rule }: NextStep, place: NextStepPlace): boolean => {
+    const process = place.process === undefined ? undefined : model.elements[place.process];
     if (process === undefined) return access("catalog") !== undefined;
-    switch (step.rule) {
-      case "describe":
-        return journeyEditAccess({ session, ref: currentRef, process, model, proposal }).writable;
-      case "agree":
+    switch (rule) {
+      // Looking at the place is for everybody.
+      case "handover":
+      case "localTool":
+      case "undelivered":
+        return true;
       case "rework":
         return mayReviewStatus({
           ...{ role: session?.role, scope: session?.departments ?? [], ref: currentRef },
           ...{ audience, model, process },
         });
-      case "approveInstruction":
-        // Only the word of the department makes it approved; with anybody else's it is taken over (ADR-0051).
-        return (
-          step.department !== undefined &&
-          session?.departments.includes(step.department) === true &&
-          access(step.department) !== undefined
-        );
       default:
-        return access(step.department ?? process.department) !== undefined;
+        return access(place.department ?? process.department) !== undefined;
     }
   };
 }
 
-/** Where the step is done. */
-function StepLink(props: {
+/** Where the step is done; for those who may not, the process it is about. */
+function PlaceLink(props: {
   readonly currentRef: string;
   readonly step: NextStep;
+  readonly place: NextStepPlace;
+  readonly isAllowed: boolean;
   /** The button's words with what it is about. */
-  readonly label: string;
+  readonly "aria-label"?: string;
   /** From the button around it. */
   readonly className?: string;
   readonly children: ReactNode;
 }) {
-  const { currentRef: ref, step, label, children, className, ...button } = props;
-  const about = { ...button, "aria-label": label, className: cn(className, "no-underline") };
-  if (step.document !== undefined)
+  const { currentRef: ref, step, place, isAllowed, children, className, ...rest } = props;
+  const about = { ...rest, className: cn(className, className !== undefined && "no-underline") };
+  if (isAllowed && place.document !== undefined)
     return (
-      <Link to="/r/$ref/e/documents/$key" params={{ ref, key: step.document }} {...about}>
+      <Link to="/r/$ref/e/documents/$key" params={{ ref, key: place.document }} {...about}>
         {children}
       </Link>
     );
-  if (step.process === undefined)
+  if (place.process === undefined)
     return (
       <Link to="/r/$ref/editor" params={{ ref }} {...about}>
         {children}
       </Link>
     );
-  const id = dslPath(step.process);
-  if (step.rule === "describe")
-    return (
-      <Link to="/r/$ref/process/$id/edit" params={{ ref, id }} {...about}>
-        {children}
-      </Link>
-    );
-  if (step.rule === "writeInstruction")
+  if (isAllowed && step.rule === "writeInstruction")
     return (
       <Link
         to="/r/$ref/instructions/new"
         params={{ ref }}
-        search={{ process: step.process }}
+        search={{ process: place.process }}
         {...about}
       >
         {children}
@@ -568,8 +584,11 @@ function StepLink(props: {
   return (
     <Link
       to="/r/$ref/process/$id"
-      params={{ ref, id }}
-      {...(step.rule === "reportOpen" ? { search: { rail: "instructions" as const } } : {})}
+      params={{ ref, id: dslPath(place.process) }}
+      search={{
+        ...(place.step === undefined ? {} : { step: place.step }),
+        ...(step.rule === "reportOpen" ? { rail: "instructions" as const } : {}),
+      }}
       {...about}
     >
       {children}
@@ -618,9 +637,12 @@ function cellsOf({ checks, reasons }: ProcessStanding) {
 
 /** One row per process in the order of the flow, and one for a stage without any. */
 function StandingTable(props: {
+  readonly ref: Ref<HTMLDetailsElement>;
   readonly model: CompanyModel;
   readonly currentRef: string;
   readonly next: NextSteps;
+  /** The processes of which it is certain that nothing is left open. */
+  readonly complete: ReadonlySet<ProcessKey>;
 }) {
   const { t } = useTranslation();
   const content = useContentLocale();
@@ -636,7 +658,7 @@ function StandingTable(props: {
   // A tick or a badge stands under its heading and in the middle of a row, however many lines the name has.
   const judged = cn(cell, "text-center");
   return (
-    <details className="text-[13px]">
+    <details ref={props.ref} className="text-[13px]">
       <summary className="cursor-pointer text-text-2">
         {t("explore.processMap.nextSteps.table.title")}
       </summary>
@@ -694,7 +716,7 @@ function StandingTable(props: {
                   </tr>,
                 ];
               return rows.map((row) => {
-                const { process, complete } = row;
+                const { process } = row;
                 // A process can stand on two stages.
                 const header = `${id}${stage}${process}`;
                 return (
@@ -709,7 +731,7 @@ function StandingTable(props: {
                       >
                         {nameOf(model, process)}
                       </Link>
-                      {complete && (
+                      {props.complete.has(process) && (
                         <span className="block text-ok-text">
                           {t("explore.processMap.nextSteps.table.complete")}
                         </span>

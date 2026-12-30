@@ -51,8 +51,8 @@ beantwortet auch, was ausläuft und was es kostet:
 
 - **Systeme nach Lebenszyklus**: Eine Phase öffnet die Landschaft mit diesen Systemen.
 - **Kosten pro Jahr** aller Systeme, mit der Zahl der Systeme, die welche angeben.
-- **Hinweise zu Terminen**: abgelaufener Herstellersupport und Verträge, deren Kündigungsfrist
-  begonnen hat.
+- **Hinweise zu Terminen**: abgelaufener Herstellersupport und Verträge, bei denen der letzte Tag
+  zum Kündigen in höchstens 90 Tagen kommt oder schon vorbei ist.
 - **Berichtswesen** zählt die Kennzahlen und Berichte ([Kennzahlen und woher die Zahlen
   kommen](kpis.md)).
 
@@ -158,8 +158,8 @@ Farben.
    **Kritikalität**, das **Hosting**, **Fachlich verantwortlich**, **IT-verantwortlich**,
    **Herstellersupport bis**, **Vertragsende**, **Kündigungsfrist (Monate)**, **Kosten pro Jahr**,
    **Nutzerzahl** und **Strategie** (behalten, investieren, migrieren oder ablösen). Ist der
-   Herstellersupport eines Systems abgelaufen, das Prozesse noch nutzen, oder hat die Kündigungsfrist
-   eines Vertrags begonnen, sagt **Befunde** es.
+   Herstellersupport eines Systems abgelaufen, das Prozesse noch nutzen, oder rückt der
+   letzte Tag zum Kündigen eines Vertrags näher, sagt **Befunde** es.
 3. *Klicken Sie auf eine Linie* zwischen zwei Systemen, auch auf eine Linie einer geschlossenen
    Gruppe, um die Schnittstellen dahinter zu sehen, jede mit Richtung, Daten, Art und Befunden. Der
    Name einer Schnittstelle öffnet ihre Seite, und **Dieses Paar in der Schnittstellenliste zeigen**

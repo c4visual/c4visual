@@ -321,14 +321,11 @@ export function ProcessMapSection(props: {
         report={search.report}
         nextSteps={
           <NextStepsSection
-            // What is put aside and what is asked for belong to one value stream at one ref.
+            // What is put aside belongs to one value stream at one ref.
             key={`${currentRef}\n${maturity.valueStream}`}
             compiled={compiled}
             currentRef={currentRef}
             valueStream={maturity.valueStream}
-            goal={search.goal}
-            system={search.goalSystem}
-            onGoal={(goal, goalSystem) => set({ goal, goalSystem }, true)}
           />
         }
         onClose={() => setMaturityOpen(false)}

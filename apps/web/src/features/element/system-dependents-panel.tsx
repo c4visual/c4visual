@@ -4,7 +4,8 @@
  * full-width table Art · Element · Abteilung · Status of the system's dependents (`dependentsOf`): the
  * reports on the system, the KPIs on its data or DWH tables, the process steps on it and their
  * roles, the interfaces bringing data into it, the DWH tables on it or loading from it, and the
- * local reports an interface feeds from it.
+ * local reports an interface feeds from it. Archived processes do not count; a line below the
+ * table names those that still name the system (#851).
  *
  * With a scenario compared (`compare` of `/r/$ref`, which the panel's „Vergleichen mit“ sets),
  * the list is the ref shown's, marked by `compareDependents`: what stays comes first,
@@ -205,6 +206,20 @@ export function SystemDependentsPanel(props: {
             </tbody>
           </table>
         </div>
+      )}
+      {dependents.archivedProcesses.length > 0 && (
+        <p
+          className="m-0 border-border border-t px-4 py-3 text-[13px] text-text-3"
+          data-archived-processes=""
+        >
+          {t("explore.element.dependents.archived")}{" "}
+          {dependents.archivedProcesses.map((process, index) => (
+            <Fragment key={process}>
+              {index > 0 && ", "}
+              <ElementLink model={model} currentRef={currentRef} element={process} />
+            </Fragment>
+          ))}
+        </p>
       )}
     </section>
   );

@@ -237,7 +237,7 @@ test("the BI platform: what depends on it, compared with Soll 2027; Überblick's
   page,
 }) => {
   // C4V-VAL-009 (the contract-end hint on Überblick) is date-relative: due for the BI platform from
-  // 2026-09-30 until its contract end 2027-09-30 (twelve months' notice). Pin the browser's day so
+  // 2026-07-02 until its contract end 2027-09-30 (twelve months' notice). Pin the browser's day so
   // the test stays deterministic; timers keep running.
   await page.clock.setFixedTime(new Date("2026-11-30T12:00:00Z"));
   await signInAsExpert(page);

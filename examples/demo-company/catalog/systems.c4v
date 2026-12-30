@@ -596,7 +596,7 @@ system projektplanung "Projektplanung" {
 
 // A hosted reporting service of an external provider: its sales data mart and the management
 // reports run there under a managed-service contract that ends in September 2027 with twelve
-// months' notice, so its contract-end hint (C4V-VAL-009) shows from 2026-09-30 on purpose. The
+// months' notice, so its contract-end hint (C4V-VAL-009) shows from 2026-07-02 on purpose. The
 // rest of the reporting lives in spreadsheets; the scenario soll-2027 builds the company's own DWH.
 system bi "Berichtsplattform (BI)" {
   description """

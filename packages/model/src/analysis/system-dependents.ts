@@ -35,7 +35,7 @@ import {
   type SchemaKey,
 } from "../keys";
 import { type CompanyModel, elementsOfKind } from "../model";
-import { portfolioFields } from "../portfolio";
+import { isArchivedProcess, portfolioFields } from "../portfolio";
 import type { Interface } from "../types/interface";
 import type { Measure } from "../types/measure";
 import type { PerformerKey, Process, ProcessStep } from "../types/process";
@@ -160,6 +160,11 @@ export interface SystemDependents {
   readonly interfaces: readonly InterfaceDependent[];
   readonly tables: readonly TableDependent[];
   readonly localReports: readonly LocalReportDependent[];
+  /**
+   * The archived processes (`isArchivedProcess`) with a step on the system, by key. Nobody does
+   * that work any more, so neither their steps nor the roles of these are dependents (#851).
+   */
+  readonly archivedProcesses: readonly ProcessKey[];
 }
 
 /** The kinds of dependents, in the order of `SystemDependents`. */
@@ -211,6 +216,8 @@ export interface DependentsComparison {
   readonly interfaces: readonly Compared<InterfaceDependent>[];
   readonly tables: readonly Compared<TableDependent>[];
   readonly localReports: readonly Compared<LocalReportDependent>[];
+  /** `main`'s, as in `SystemDependents`: they do not count. */
+  readonly archivedProcesses: readonly ProcessKey[];
   readonly counts: Readonly<Record<DependentKind, DependentCounts>>;
 }
 
@@ -353,7 +360,25 @@ function dependentsIn(ctx: Context, system: LandscapeKey): SystemDependents {
     });
   }
 
-  return { system, reports, measures, steps, roles, interfaces, tables, localReports };
+  const archivedProcesses = ctx.archived
+    .filter((process) =>
+      process.steps.some(
+        (step) => step.system !== undefined && systemOf(model, step.system) === system,
+      ),
+    )
+    .map(({ key }) => key);
+
+  return {
+    system,
+    reports,
+    measures,
+    steps,
+    roles,
+    interfaces,
+    tables,
+    localReports,
+    archivedProcesses,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -370,7 +395,7 @@ export interface CompareOptions {
  * scenario is a branch of the same workspace, so keys identify the same element). A dependent
  * `stays` while it still depends on the system in the scenario, is `moved` („im Szenario
  * umgezogen“) when it exists there and no longer does, and `removed` when the scenario no longer
- * has it. A DWH table or an interface gone from the scenario counts as moved when the scenario
+ * has it. A step of a process the scenario archives is `removed`. A DWH table or an interface gone from the scenario counts as moved when the scenario
  * replaces it (`ScenarioMove.replacedBy`), and stays when a replacement is still on the system.
  */
 export function compareDependents(
@@ -452,6 +477,7 @@ export function compareDependents(
     interfaces,
     tables,
     localReports,
+    archivedProcesses: dependents.archivedProcesses,
     counts: {
       reports: countsOf(reports),
       measures: countsOf(measures),
@@ -643,8 +669,10 @@ interface Context {
   readonly reports: readonly Report[];
   readonly measures: ReadonlyMap<MeasureKey, Measure>;
   readonly interfaces: readonly Interface[];
-  /** Every step with its system, by process, then the written order. */
+  /** Every step of a process in use with its system, by process, then the written order. */
   readonly steps: readonly PlacedStep[];
+  /** The archived processes, by key; none of their steps is in the lists around this one. */
+  readonly archived: readonly Process[];
   /** The first step of each id per process (`stepRefKey`). */
   readonly stepByRef: ReadonlyMap<string, PlacedStep>;
   /** The steps each role performs, by process, then the written order. */
@@ -670,7 +698,12 @@ function context(model: CompanyModel, options: DependentsOptions = {}): Context 
   const steps: PlacedStep[] = [];
   const stepByRef = new Map<string, PlacedStep>();
   const stepsByRole = new Map<RoleKey, PlacedStep[]>();
+  const archived: Process[] = [];
   for (const process of elementsOfKind(model, "process")) {
+    if (isArchivedProcess(model, process)) {
+      archived.push(process);
+      continue;
+    }
     const lanes = options.stepSequences?.[process.key]?.lanes;
     for (const step of process.steps) {
       const placed: PlacedStep = {
@@ -727,6 +760,7 @@ function context(model: CompanyModel, options: DependentsOptions = {}): Context 
     measures: new Map(elementsOfKind(model, "measure").map((m) => [m.key, m])),
     interfaces,
     steps,
+    archived,
     stepByRef,
     stepsByRole,
     tables,

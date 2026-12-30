@@ -2,7 +2,7 @@
  * "Betrieb und Portfolio" on the Architektur overview (spec §5): the table "Systeme nach
  * Lebenszyklus" (each phase opens the landscape filtered by it), the total of `cost_per_year`
  * with how many systems state one, and the date-relative hints for the viewer's current day
- * (vendor support ended, a contract end within its notice period; each opens its element).
+ * (vendor support ended, the last day to give notice near or past; each opens its element).
  * Nothing is rendered for a workspace whose systems set none of the keys. Under a contract-end
  * hint (C4V-VAL-009) of a system, the link „Was hängt an diesem System?“ with a count line opens
  * that system's section.
@@ -32,7 +32,7 @@ import { Label } from "../views/ui/panel";
 import { formatCost, portfolioLabel, portfolioOverview, portfolioWord } from "./portfolio";
 import { useToday } from "./today";
 
-/** The contract-end hint (spec §5): a contract end within its notice period. */
+/** The contract-end hint (spec §5): the last day to give notice is near or past. */
 const CONTRACT_END = "C4V-VAL-009";
 
 const ROW =

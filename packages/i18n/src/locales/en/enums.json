@@ -158,6 +158,10 @@
     "down": "Lower is better",
     "up": "Higher is better"
   },
+  "noticeDay": {
+    "missed": "The time to give notice ended on {{lastDay}}.",
+    "open": "You can give notice until {{lastDay}}."
+  },
   "overTimeAggregation": {
     "average": "Average over the period",
     "first": "First value of the period",

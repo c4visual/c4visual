@@ -311,7 +311,7 @@
       "term": "Module"
     },
     "nextSteps": {
-      "description": "At most three steps that help a value stream most, chosen by fixed rules; not part of the maturity score",
+      "description": "At most three real problems of a value stream, chosen by fixed rules, with what would help and who can solve them; not part of the maturity score",
       "term": "What helps next?"
     },
     "plc": {
