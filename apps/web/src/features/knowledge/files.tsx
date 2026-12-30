@@ -11,7 +11,7 @@ import type {
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DialogNote,
@@ -654,24 +654,37 @@ function ChooseOne(props: {
 
 function CorrectDialog(props: {
   readonly source: string;
-  readonly file: KnowledgeFile;
+  /** As it is stored now: after a refusal that is what somebody else has written. Another `id` than before: the file has gone, or a new edition stands there. */
+  readonly file: Pick<KnowledgeFile, "id" | "name" | "title" | "version" | "edition">;
+  /** Everybody reads it already, and others may correct it, too. */
+  readonly isInUse?: boolean;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { file, onClose } = props;
+  const { file, isInUse = false, onClose } = props;
   const { change } = useKnowledgeFileWrites(props.source);
+  /** The file and its words when the dialog was opened: another edition may take its place meanwhile. */
+  const [opened] = useState(file);
   const [title, setTitle] = useState(file.title);
   const [version, setVersion] = useState(file.version ?? "");
   const [edition, setEdition] = useState(file.edition ?? "");
   const busy = change.isPending;
   const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
+  const code = change.error instanceof ApiRequestError ? change.error.code : undefined;
+  const isReplaced = isInUse && (file.id !== opened.id || code === "not_found");
+  const isChanged = isInUse && !isReplaced && code === "conflict";
+  const wordsOf = (one: typeof file) => ({
+    ...{ title: one.title, version: one.version, edition: one.edition },
+  });
   const submit = () => {
-    if (missing !== undefined) return;
+    if (missing !== undefined || isReplaced) return;
     change.mutate(
       {
         ...{ file: file.id, title: title.trim(), version: version.trim() || null },
         ...{ edition: edition || null, leftOut: false },
+        // Once the words of somebody else stand in the dialog, saving again replaces those.
+        ...(isInUse ? { was: wordsOf(isChanged ? file : opened) } : {}),
       },
       { onSuccess: onClose },
     );
@@ -723,22 +736,37 @@ function CorrectDialog(props: {
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
-          {change.isError && (
+          {isInUse && <DialogNote>{t("knowledge.files.atOnce")}</DialogNote>}
+          {isReplaced ? (
+            <DialogNote role="alert">{t("knowledge.files.error.replaced")}</DialogNote>
+          ) : isChanged ? (
             <DialogNote role="alert">
-              {t(
-                change.error instanceof ApiRequestError &&
-                  change.error.code === "knowledge_texts_full"
-                  ? "knowledge.files.error.full"
-                  : "knowledge.files.error.change",
-              )}
+              <p className="m-0">{t("knowledge.files.error.changed")}</p>
+              <p className="m-0 my-1 break-words">
+                {t("knowledge.files.named", { title: file.title })}
+                <Named file={file} />
+              </p>
+              <p className="m-0">{t("knowledge.files.error.replaces")}</p>
             </DialogNote>
+          ) : (
+            change.isError && (
+              <DialogNote role="alert">
+                {t(
+                  code === "knowledge_texts_full"
+                    ? "knowledge.files.error.full"
+                    : isInUse
+                      ? "knowledge.files.error.other"
+                      : "knowledge.files.error.change",
+                )}
+              </DialogNote>
+            )
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>
+          <Button variant="primary" onClick={submit} disabled={busy || isReplaced}>
             {t("knowledge.save")}
           </Button>
         </div>
@@ -758,6 +786,24 @@ function Named({ file }: { readonly file: Pick<KnowledgeFile, "version" | "editi
         `, ${t("knowledge.files.edition", { day: formatDate(locale, file.edition) })}`}
     </>
   );
+}
+
+/** The same before the name of the file, on a line of its own. */
+function Words({ file }: { readonly file: Pick<KnowledgeFile, "version" | "edition"> }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const words = [
+    ...(file.version === null ? [] : [t("knowledge.files.version", { version: file.version })]),
+    ...(file.edition === null
+      ? []
+      : [t("knowledge.files.edition", { day: formatDate(locale, file.edition) })]),
+  ];
+  return words.map((word) => (
+    <Fragment key={word}>
+      <span className="inline-block first-letter:uppercase">{word}</span>
+      {" · "}
+    </Fragment>
+  ));
 }
 
 /** Which files in use are not among the new ones, each by its name. */
@@ -861,33 +907,80 @@ export function AnswersChange(props: {
   );
 }
 
-/** Who confirmed the files in use, for those who maintain sources. */
-export function ConfirmedFiles(props: { readonly source: string }) {
+type FileInUse = KnowledgeFilesResponse["inUse"][number];
+
+/** Who confirmed the files in use, for those who maintain sources, and what is said of each today: that can be corrected as long as the file is in use. */
+export function ConfirmedFiles(props: { readonly source: string; readonly edits: boolean }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { data } = useQuery(knowledgeFilesQuery(props.source));
+  /** Held here and not at the file: when that falls away meanwhile, the dialog stays and says so. */
+  const [editing, setEditing] = useState<FileInUse & { readonly id: string }>();
   const confirmed: KnowledgeConfirmation | null = data?.confirmed ?? null;
-  if (confirmed === null) return null;
+  if (data === undefined || confirmed === null) return null;
   const by = confirmed.by ?? t("knowledge.state.someone");
+  const inUse = new Map(data.inUse.map((file) => [file.name, file]));
+  const now = editing && inUse.get(editing.name);
   return (
-    <details className="mt-2 text-[13px]">
-      <summary className="min-h-6 cursor-pointer">
-        {t("knowledge.files.confirmed", {
-          count: confirmed.files.length,
-          number: new Intl.NumberFormat(locale).format(confirmed.files.length),
-          ...{ by, date: formatDate(locale, confirmed.at) },
-        })}
-      </summary>
-      <ul className="m-0 mt-1 list-disc pl-5">
-        {confirmed.files.map(({ copyConfirmed, ...file }) => (
-          <li key={file.name} className="break-words">
-            {file.name}
-            <Named file={file} />
-            {copyConfirmed &&
-              `. ${t("knowledge.files.restricted")} ${t("knowledge.files.copyConfirmedBy", { by })}`}
-          </li>
-        ))}
-      </ul>
-    </details>
+    <>
+      {/* A single file has nothing to fold away, and whoever looks for the way to correct it finds it. */}
+      <details
+        className="mt-2 text-[13px]"
+        open={props.edits && confirmed.files.length === 1}
+        data-knowledge-confirmed=""
+      >
+        <summary className="min-h-6 cursor-pointer">
+          {t("knowledge.files.confirmed", {
+            count: confirmed.files.length,
+            number: new Intl.NumberFormat(locale).format(confirmed.files.length),
+            ...{ by, date: formatDate(locale, confirmed.at) },
+          })}
+        </summary>
+        <ul className="m-0 mt-1 list-none divide-y divide-border p-0">
+          {confirmed.files.map(({ copyConfirmed, ...file }) => {
+            const { name } = file;
+            const today = inUse.get(name);
+            const id = today?.id;
+            return (
+              <li
+                key={name}
+                className="flex items-center justify-between gap-3 py-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-1.5"
+              >
+                <div className="min-w-0 break-words">
+                  <p className="m-0 font-medium">{today?.title ?? name}</p>
+                  <p className="m-0 text-text-2">
+                    <Words file={today ?? file} />
+                    {name}
+                  </p>
+                  {copyConfirmed && (
+                    <p className="m-0 text-text-2">
+                      {t("knowledge.files.restricted")}{" "}
+                      {t("knowledge.files.copyConfirmedBy", { by })}
+                    </p>
+                  )}
+                </div>
+                {props.edits && today !== undefined && id !== undefined && (
+                  <Button
+                    className="min-h-9 shrink-0"
+                    aria-label={t("knowledge.files.correctNamed", { name })}
+                    onClick={() => setEditing({ ...today, id })}
+                  >
+                    {t("knowledge.files.correct")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+      {editing !== undefined && (
+        <CorrectDialog
+          source={props.source}
+          file={{ ...(now ?? editing), id: now?.id ?? "" }}
+          isInUse
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </>
   );
 }

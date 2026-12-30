@@ -12,7 +12,7 @@ import { sql } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
-import { useInflight, useTestServer } from "./helpers.ts";
+import { sessionFor, useInflight, useTestServer } from "./helpers.ts";
 import { knowledgeWorld } from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
@@ -632,4 +632,212 @@ test("a correction keeps to the limit of all texts: over it nothing of it is kep
   // Without a change of what stands on its pages there is nothing to write.
   expect((await w.change("a.pdf", {})).status).toBe(200);
   expect((await w.use(w.id)).status).toBe(200);
+});
+
+/** Corrects a file in use as the page does: with what it showed before. */
+const corrector = (w: Awaited<ReturnType<typeof world>>) => {
+  const inUse = async (name: string) => {
+    const file = (await w.list()).inUse.find((one) => one.name === name);
+    if (file?.id === undefined) throw new Error(`${name} is not in use`);
+    const { id, title, version, edition } = file;
+    return { id, words: { title, version, edition } };
+  };
+  const correct = async (
+    name: string,
+    body: object,
+    who: Parameters<typeof w.call>[0] = w.expert,
+  ) => {
+    const { id, words } = await inUse(name);
+    return w.call(who, "PUT", `${w.id}/files/${id}`, {
+      ...{ ...words, leftOut: false, was: words },
+      ...body,
+    });
+  };
+  return { inUse, correct };
+};
+
+test("a file in use is corrected without being sent again: pages, hits and AI clients say it at once, and addresses stay", async () => {
+  const w = await world();
+  const { correct } = corrector(w);
+  await w.open([w.file("a.pdf", { title: "Zwischentitel" }), w.file("b.pdf", { version: "9" })]);
+  await w.read("a.pdf", [page(1, { text: "Die Wareneingangsmaske" }), page(2)]);
+  await w.read("b.pdf", [page(1)]);
+  await w.use(w.id);
+  const [top, other] = await w.tree();
+  const before = await w.tree(`?parent=${top?.key}`);
+  const search = async (text: string) =>
+    (
+      await w.call(w.viewer, "POST", "/api/v1/knowledge/search", {
+        ...{ queries: [text], layers: ["pages"], element: "element:erp" },
+      })
+    ).json;
+  // A hit without a version of its own has that of the source.
+  expect((await search("Wareneingangsmaske")).pages.hits).toMatchObject([{ version: "24" }]);
+  expect((await search("Zwischentitel")).pages.hits).toMatchObject([{ key: top?.key }]);
+  const passages = async () =>
+    (await w.server.db.execute(sql`select id from search_passages order by id`)).rows as {
+      id: string;
+    }[];
+  const had = await passages();
+  // Not the person who brought it in, but one who maintains sources all the same.
+  const words = { title: "Benutzerhandbuch", version: "7.2", edition: "2020-03-01" };
+  const colleague = await sessionFor(w.server, [{ role: "expert" }]);
+  const answer = await correct("a.pdf", words, colleague);
+  expect([answer.status, answer.json.inUse]).toMatchObject([200, [words, { version: "9" }]]);
+
+  expect(await w.tree()).toMatchObject([
+    { key: top?.key, title: "Benutzerhandbuch" },
+    { key: other?.key, title: "b" },
+  ]);
+  expect(await w.tree(`?parent=${top?.key}`)).toEqual(before);
+  const key = before[0]?.key;
+  const { json } = await w.call(w.viewer, "GET", `${w.id}/pages/${key}`);
+  expect(json).toMatchObject({ version: "7.2", date: "2020-03-01", outdated: true });
+  expect(json.above).toMatchObject([{ key: top?.key, title: "Benutzerhandbuch" }]);
+  // The next search finds the page by its new title already, and nothing else was made again.
+  expect((await search("Benutzerhandbuch")).pages.hits).toMatchObject([{ key: top?.key }]);
+  expect((await search("Zwischentitel")).pages.hits).toEqual([]);
+  expect((await search("Wareneingangsmaske")).pages.hits).toMatchObject([
+    { key, version: "7.2", date: "2020-03-01" },
+  ]);
+  const now = new Set((await passages()).map(({ id }) => id));
+  expect(had.filter(({ id }) => !now.has(id))).toHaveLength(1);
+  const read = await w.call(
+    await w.token(),
+    "POST",
+    "/mcp?lang=en",
+    {
+      ...{ jsonrpc: "2.0", id: 1, method: "tools/call" },
+      params: { name: "get_knowledge_page", arguments: { source: w.id, page: key } },
+    },
+    { accept: "application/json, text/event-stream" },
+  );
+  expect(read.raw.body).toContain("7.2");
+  // Recorded as every change of a source is: which one, never a file or a word of it.
+  const audit = await w.server.db.execute(
+    sql`select actor_id, details::text as details from audit_events where details::text like '%correct-file%'`,
+  );
+  expect(audit.rows).toMatchObject([{ actor_id: colleague.userId }]);
+  expect(JSON.stringify(audit.rows)).not.toMatch(/a\.pdf|Benutzerhandbuch|7\.2/);
+  // The same once more is no change.
+  await correct("a.pdf", {});
+  const { rows } = await w.server.db.execute(
+    sql`select count(*)::int as count from audit_events where details::text like '%correct-file%'`,
+  );
+  expect(rows).toEqual([{ count: 1 }]);
+});
+
+test("a file in use is corrected by those who maintain sources, in a session, and never over the words of another", async () => {
+  const w = await world();
+  const { inUse, correct } = corrector(w);
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  await w.use(w.id);
+  const keyuser = await sessionFor(w.server, [{ role: "keyuser", department: "einkauf" }]);
+  expect((await correct("a.pdf", { version: "1" }, w.viewer)).status).toBe(403);
+  expect((await correct("a.pdf", { version: "1" }, keyuser)).status).toBe(403);
+  expect((await correct("a.pdf", { version: "1" }, await w.token())).status).toBe(403);
+  const { id, words } = await inUse("a.pdf");
+  expect((await correct("a.pdf", { version: "1" })).status).toBe(200);
+  // Two had the dialog open: the second one is told, and nothing is written.
+  const late = await correct("a.pdf", { version: "2", was: words });
+  expect(late).toMatchObject({ status: 409, json: { code: "conflict" } });
+  const { was: _, ...without } = { ...words, was: words };
+  const blind = await w.call(w.expert, "PUT", `${w.id}/files/${id}`, {
+    ...{ ...without, version: "3", leftOut: false },
+  });
+  expect(blind.status).toBe(409);
+  expect((await correct("a.pdf", { leftOut: true })).status).toBe(409);
+  expect((await inUse("a.pdf")).words.version).toBe("1");
+  // Once another edition has taken its place, nobody corrects that one by mistake.
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  await w.use(w.id);
+  const gone = await w.call(w.expert, "PUT", `${w.id}/files/${id}`, {
+    ...{ ...words, title: "Alt", leftOut: false, was: words },
+  });
+  expect(gone.status).toBe(404);
+  expect((await w.tree())[0]?.title).toBe("a");
+});
+
+test("a correction goes along into a prepared state that keeps the file, but for what was changed there", async () => {
+  const w = await world();
+  const { correct } = corrector(w);
+  await w.open([w.file("a.pdf"), w.file("b.pdf"), w.file("c.pdf")]);
+  for (const name of ["a.pdf", "b.pdf", "c.pdf"]) await w.read(name, [page(1)]);
+  await w.use(w.id);
+  await w.open([w.file("c.pdf", { title: "Neue Ausgabe" })], w.expert, {
+    stay: ["a.pdf", "b.pdf"],
+  });
+  await w.read("c.pdf", [page(1)]);
+  await w.change("b.pdf", { title: "Eigener Titel" });
+  const seen = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  for (const name of ["a.pdf", "b.pdf", "c.pdf"])
+    expect((await correct(name, { title: `Buch ${name}`, version: "5" })).status).toBe(200);
+  const { open, inUse } = await w.list();
+  expect(inUse).toMatchObject([
+    { title: "Buch a.pdf", version: "5" },
+    { title: "Buch b.pdf", version: "5" },
+    { title: "Buch c.pdf", version: "5" },
+  ]);
+  expect(open?.files).toMatchObject([
+    { title: "Buch a.pdf", version: "5", status: "kept" },
+    { title: "Eigener Titel", version: "5", status: "kept" },
+    // Sent anew: another edition with words of its own.
+    { title: "Neue Ausgabe", version: null, status: "read" },
+  ]);
+  expect(open?.counts).toMatchObject({ added: 0, gone: 0 });
+  // Whoever looked at it before looks once more.
+  const { id: state, changedAt, live } = seen;
+  const late = await w.call(w.expert, "POST", `${w.id}/state/use`, { state, changedAt, live });
+  expect(late.json).toMatchObject({ code: "knowledge_state_changed" });
+  await w.use(w.id);
+  const tops = await w.tree();
+  expect(tops.map(({ title }) => title)).toEqual(["Buch a.pdf", "Eigener Titel", "Neue Ausgabe"]);
+  const versions = [];
+  for (const { key } of tops) {
+    const [below] = await w.tree(`?parent=${key}`);
+    versions.push((await w.call(w.viewer, "GET", `${w.id}/pages/${below?.key}`)).json.version);
+  }
+  // The third one is the new edition, though its page has the same text: it names no version, as before.
+  expect(versions).toEqual(["5", "5", null]);
+});
+
+test("while a new edition with the same text is prepared, a correction leaves that as it is, and the one in use stays in the search", async () => {
+  const w = await world();
+  const { inUse, correct } = corrector(w);
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1, { text: "Wareneingangsmaske" }), page(2)]);
+  await w.use(w.id);
+  const found = async () =>
+    (
+      await w.call(w.viewer, "POST", "/api/v1/knowledge/search", {
+        ...{ queries: ["Wareneingangsmaske"], layers: ["pages"], element: "element:erp" },
+      })
+    ).json.pages.hits;
+  expect(await found()).toHaveLength(1);
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1, { text: "Wareneingangsmaske" }), page(2)]);
+  // Made before the correction: what the search has of the pages in use hangs on their rows.
+  const rowsOf = async (status: string) =>
+    (
+      await w.server.db.execute(sql`
+        select k.id, k.version, k.title, k.text from knowledge_state_pages p
+        join knowledge_states s on s.id = p.state join knowledge_pages k on k.id = p.page
+        where s.status = ${status} order by p.key`)
+    ).rows as { id: string; version: string | null }[];
+  const [live, prepared] = [await rowsOf("live"), await rowsOf("filling")];
+  expect(prepared.map(({ id }) => id)).toEqual(live.map(({ id }) => id));
+  const { words } = await inUse("a.pdf");
+  expect((await correct("a.pdf", { version: "7.2" })).status).toBe(200);
+  expect(await rowsOf("live")).toEqual(live.map((row) => ({ ...row, version: "7.2" })));
+  const now = await rowsOf("filling");
+  expect(now.map(({ id: _, ...row }) => row)).toEqual(prepared.map(({ id: _, ...row }) => row));
+  expect(await found()).toMatchObject([{ version: "7.2" }]);
+  // The bytes of the copies are counted, once.
+  const { rows } = await w.server.db.execute(sql`
+    select (select text_bytes from knowledge_totals)::int as counted, sum(bytes)::int as there from knowledge_pages`);
+  expect(rows[0]?.counted).toBe(rows[0]?.there);
+  // The answer was lost and the person tries again with what they saw before: that is no change of somebody else.
+  expect((await correct("a.pdf", { version: "7.2", was: words })).status).toBe(200);
 });

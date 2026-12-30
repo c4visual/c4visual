@@ -113,6 +113,9 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
 Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der neuen unter „Angaben ändern“ ein, bevor Sie den neuen Stand verwenden. **Die Version der Quelle bleibt, bis jemand sie ändert,** und steht auf jeder Seite, deren Datei keine eigene nennt. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.
 
+**Etwas übersehen?** Titel, Version und Ausgabe berichtigen Sie auch noch, wenn die Datei schon in Verwendung ist, ohne sie noch einmal zu senden. Klappen Sie auf der Karte der Quelle die Zeile auf, in der steht, wer die Dateien bestätigt hat, und wählen Sie bei der Datei „Angaben ändern“.
+Das kann jeder Experte und Admin, und es gilt sofort für alle: auf den Seiten, in der Suche und für KI-Programme. Links auf die Seiten stimmen weiter.
+
 **Im PDF steht, dass Kopieren nicht erlaubt ist?** Dann wird es erst gelesen, wenn Sie für diese Datei bestätigen, dass eine Lizenz oder ein Vertrag es doch erlaubt.
 
 | Art | Was Sie wissen sollten |

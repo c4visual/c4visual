@@ -115,6 +115,9 @@ Remove such places in the file itself before, with a program that really deletes
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
 Title, version and edition of the old file do not come along: enter those of the new one under „Change details“ before you use the new state. **The version of the source stays until somebody changes it,** and stands on every page whose file names none of its own. If it is no longer right, change it afterwards under „Edit“ („Bearbeiten“).
 
+**Overlooked something?** Title, version and edition can still be corrected when the file is already in use, without sending it again. On the card of the source, unfold the line that says who confirmed the files, and choose „Change details“ („Angaben ändern“) at the file.
+Every Expert and admin can do that, and it holds at once for everybody: on the pages, in the search and for AI programs. Links to the pages stay right.
+
 **The PDF says that copying is not allowed?** Then it is read only after you confirm for this file that a licence or a contract allows it all the same.
 
 | Kind | What you should know |

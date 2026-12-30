@@ -169,7 +169,7 @@ export function registerKnowledgeRoutes(
     API.changeKnowledgeFile,
     async ({ params: { id, file }, body }, request) => {
       const principal = principalOf(request);
-      await uploaded.correct(principal, id, file, body);
+      await uploaded.correct(principal, transportOf(request), id, file, body);
       return uploaded.list(principal, id);
     },
   );
