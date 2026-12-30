@@ -93,7 +93,7 @@ function server(
     if (method === "GET" && url.endsWith("/updates"))
       return json(200, {
         ...{ canUpdate: false, byRevision: false, every: null, dueAt: null, waitsFor: null },
-        ...{ haltedSince: null, held: null },
+        ...{ haltedSince: null, held: null, picturesGone: null },
       });
     if (method === "GET") {
       const open = sources[0]?.details?.maintenance?.open;
@@ -113,6 +113,7 @@ function server(
           unread: { "too-slow": 2, forbidden: 1 },
           unreadExamples: [],
           samePlace: 3,
+          ...{ picturesGone: 0, picturesGoneFrom: [] },
           samePlaces: [
             { key: "a".repeat(32), original: { kind: "file", file: "handbuch.pdf", page: 12 } },
             { key: "b".repeat(32), original: { kind: "file", file: "schulung.pptx", slide: 4 } },

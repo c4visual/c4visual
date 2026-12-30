@@ -7609,6 +7609,8 @@
       "noMore": "This source cannot be read again from its site.",
       "now": "Update now",
       "nowNamed": "Update “{{name}}” now",
+      "picturesGone_one": "In the last update a picture was left out, because the wiki does not call it free any more or names no licence for it any more. It was here:",
+      "picturesGone_other": "In the last update {{number}} pictures were left out, because the wiki does not call them free any more or names no licence for them any more. They were here:",
       "waits": {
         "busy": "It begins once the other site that is being read has been read.",
         "container": "It begins once the knowledge container is connected.",

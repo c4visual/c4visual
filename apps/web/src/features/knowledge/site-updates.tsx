@@ -18,6 +18,7 @@ import { formatDate } from "../account/api-tokens";
 import { fieldClass, LABEL } from "../edit/fields";
 import { refreshWaiting } from "../waiting/queries";
 import { KNOWLEDGE_KEY, type KnowledgeAnswers } from "./knowledge-data";
+import { NamedPages } from "./named-pages";
 import { BasisQuestion, givenAnswers, type TypedAnswers } from "./questions";
 import { siteQuery } from "./site-data";
 import { problemOf } from "./site-dialog";
@@ -48,7 +49,11 @@ function useUpdateWrites(source: string) {
 }
 
 /** „Jetzt aktualisieren“ and the schedule, for a source whose pages in use were read from a site. */
-export function SiteUpdates({ source }: { readonly source: KnowledgeSource }) {
+export function SiteUpdates(props: {
+  readonly currentRef: string;
+  readonly source: KnowledgeSource;
+}) {
+  const { currentRef, source } = props;
   const { t } = useTranslation();
   const { locale } = useLocale();
   const id = useId();
@@ -56,7 +61,7 @@ export function SiteUpdates({ source }: { readonly source: KnowledgeSource }) {
   const site = useQuery(siteQuery(source.id));
   const { start, schedule } = useUpdateWrites(source.id);
   if (data === undefined || !data.canUpdate) return null;
-  const { every, dueAt, waitsFor, haltedSince } = data;
+  const { every, dueAt, waitsFor, haltedSince, picturesGone } = data;
   const isOpen = source.details?.maintenance?.open != null;
   const canStart = !isOpen && site.data?.container === true;
   const busy = start.isPending || schedule.isPending;
@@ -121,6 +126,15 @@ export function SiteUpdates({ source }: { readonly source: KnowledgeSource }) {
             : `${t("knowledge.updates.due", { date: formatDate(locale, dueAt) })} ${t(`knowledge.updates.waits.${waitsFor}`)}`)}{" "}
         {t("knowledge.updates.byItself")}
       </p>
+      {picturesGone !== null && (
+        <NamedPages
+          currentRef={currentRef}
+          source={source.id}
+          text="knowledge.updates.picturesGone"
+          count={picturesGone.picturesGone}
+          pages={picturesGone.picturesGoneFrom}
+        />
+      )}
       {error !== null && (
         <DialogNote role="alert" className="mt-2">
           {error instanceof ApiRequestError && error.code === "conflict"

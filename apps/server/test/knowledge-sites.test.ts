@@ -518,6 +518,7 @@ describe("a MediaWiki over its interface", () => {
     expect((await run.nextRaw()).json).toEqual({
       addresses: [at("Hauptseite"), at("Bestellung")],
       pageIds: [1, 2],
+      kept: [],
     });
     // Stopped in the middle of the list, it begins the list again.
     await w.site("POST", "/pause");
@@ -666,7 +667,8 @@ describe("a MediaWiki over its interface", () => {
       await first.end();
       expect((await w.use(w.id)).status).toBe(200);
       const update = await begin(w, true);
-      await update.batch({ ...NOTHING, articles, isListed: true });
+      await update.batch({ ...NOTHING, articles });
+      await update.batch({ ...NOTHING, isListed: true });
       return { w, update, page, red, blue };
     };
 

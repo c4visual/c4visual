@@ -1,5 +1,5 @@
 // One page from outside, read into the closed subset (#661, #662): what comes through, what is left out and counted, and pages that mean harm.
-import { cleanForeignText } from "@c4visual/markdown";
+import { cleanForeignText, creditsOf } from "@c4visual/markdown";
 import { checkMarkdown } from "@c4visual/markdown/parse";
 import { describe, expect, test } from "vitest";
 import { type HtmlOptions, type HtmlPage, HtmlRefused, readHtml } from "../src/html";
@@ -132,6 +132,17 @@ describe("addresses", () => {
       }).text;
     };
     const credit = "[CC \\[BY\\] 4.0](https://x.example/Datei:A_%281%29.png)";
+    // `creditsOf` finds it again in each of these places.
+    const found = [{ text: "CC [BY] 4.0", address: "https://x.example/Datei:A_%281%29.png" }];
+    for (const place of [
+      (one: string) => `<p>${one}</p>`,
+      (one: string) => `<p>Mit ${one} speichern</p>`,
+      (one: string) => `<p><a href="https://y.example/z">${one}</a></p>`,
+      (one: string) => `<blockquote><p>${one}<br>x</p></blockquote>`,
+      (one: string) => `<ol><li>x<ul><li>${one}</li></ul></li></ol>`,
+      (one: string) => `<table><tr><td>${one}</td><td>1</td></tr></table>`,
+    ])
+      expect(creditsOf(of(place('<img src="/a.png" alt="A">')))).toEqual(found);
     const picture = `![A](picture:${HASH})`;
     const img = '<img src="/a.png" alt="A">';
     expect(of(`<p>${img}</p>`)).toBe(`${picture}\\\n${credit}\n`);

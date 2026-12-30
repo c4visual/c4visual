@@ -399,7 +399,7 @@ const keptArticles = (db: Database, state: string) =>
   db
     .select({
       ...{ key: knowledgeSitePages.key, address: knowledgeSitePages.address },
-      text: knowledgePages.text,
+      ...{ place: knowledgeSitePages.place, text: knowledgePages.text },
     })
     .from(knowledgeSitePages)
     .innerJoin(knowledgeSites, eq(knowledgeSites.state, knowledgeSitePages.state))
@@ -431,7 +431,8 @@ async function keptAt(db: Database, state: string, addresses: readonly string[])
   return db
     .select({ address: kept.address, text: kept.text })
     .from(kept)
-    .where(inArray(kept.key, addresses.map(pageKey)));
+    .where(inArray(kept.key, addresses.map(pageKey)))
+    .orderBy(asc(kept.place));
 }
 
 /** The pictures that the state in use shows, and that the container has left out of the same pages because of their licence. */
