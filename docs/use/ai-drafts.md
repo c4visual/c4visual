@@ -54,7 +54,7 @@ A new system comes, and the instruction still describes the old one. The AI know
 The revision opens with its **Changes**: new words are underlined, removed ones struck through. To correct it, choose **Text** below. Above it, **Draft by the AI** points out sentences with a number, an amount or a limit that are missing now or worded differently. A test case
 is revised in the same way.
 
-![The revised instruction for creating a purchase order in the editor, with an open point above the steps. Above it, the panel Draft by the AI counts two open points and shows a contradiction between the old text and the model](../img/ai-revision-en.png "A revision for the new ERP: two points are open.")
+![The revised instruction for creating a purchase order in the editor. Above it, the panel Draft by the AI counts two open points, shows two sentences with numbers that have changed, each before and in the draft, and a contradiction between the old text and the model](../img/ai-revision-en.png "A revision for the new ERP: two points are open.")
 
 ## Have test cases proposed
 

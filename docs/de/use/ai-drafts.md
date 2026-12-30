@@ -56,7 +56,7 @@ Ein neues System kommt, und die Anweisung beschreibt noch das alte. Aus dem Mode
 Die Überarbeitung öffnet sich mit ihren **Änderungen**: Neues ist unterstrichen, Entferntes durchgestrichen. Zum Korrigieren wählen Sie darunter
 **Text**. Darüber weist **Entwurf der KI** auf Sätze mit einer Zahl, einem Betrag oder einer Grenze hin, die jetzt fehlen oder anders lauten. Einen Testfall lassen Sie genauso überarbeiten.
 
-![Die überarbeitete Anweisung zum Anlegen einer Bestellung im Editor, mit einem offenen Punkt über den Schritten. Darüber zählt der Bereich Entwurf der KI zwei offene Punkte und zeigt einen Widerspruch zwischen dem alten Text und dem Modell](../../img/ai-revision-de.png "Eine Überarbeitung für das neue ERP: Zwei Punkte sind offen.")
+![Die überarbeitete Anweisung zum Anlegen einer Bestellung im Editor. Darüber zählt der Bereich Entwurf der KI zwei offene Punkte, zeigt zwei Sätze mit Zahlen, die sich geändert haben, jeweils bisher und im Entwurf, und einen Widerspruch zwischen dem alten Text und dem Modell](../../img/ai-revision-de.png "Eine Überarbeitung für das neue ERP: Zwei Punkte sind offen.")
 
 ## Testfälle vorschlagen lassen
 
