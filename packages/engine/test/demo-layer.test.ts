@@ -1007,18 +1007,42 @@ describe("examples/demo-company-layer: manifest", () => {
     }
   });
 
-  test("the layer holds only the README, the manifest, its patches, pictures, knowledge sources and import samples", () => {
+  test("the layer holds only the README, the manifest, its patches, the approvals, pictures, knowledge sources and import samples", () => {
     const patches = manifest.steps.flatMap((step) =>
       step.kind === "commit" && step.patch !== undefined ? [step.patch] : [],
     );
     const unexpected = demoFiles().filter(
       (path) =>
-        !["README.md", "demo.json", ...patches].includes(path) &&
+        !["README.md", "demo.json", "approvals.json", ...patches].includes(path) &&
         !path.startsWith("import/") &&
         !path.startsWith("knowledge/") &&
         !path.startsWith("pictures/"),
     );
     expect(unexpected).toEqual([]);
+  });
+
+  test("its approvals name documents of the company once, with their text and their department (#853)", () => {
+    const approvals = JSON.parse(demoFile("approvals.json")) as readonly {
+      document: string;
+      file: string;
+      department: string;
+    }[];
+    const keys = approvals.map(({ document }) => document);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys).toEqual([...new Set(keys)]);
+
+    const documents = new Map(
+      elementsOf(main, "document").map((document) => [document.key as string, document]),
+    );
+    const names = new Map(
+      elementsOf(main, "department").map(({ key, name }) => [key as string, name]),
+    );
+    const inCompany = keys.map((key) => {
+      const document = documents.get(key);
+      const department = names.get(document?.department ?? "");
+      return { document: document?.key, file: document?.file, department };
+    });
+    expect(inCompany).toEqual(approvals);
   });
 
   test("main ends as the demo company's workspace files, unchanged", () => {

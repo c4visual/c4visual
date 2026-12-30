@@ -141,7 +141,7 @@ Four texts of departments come approved, so that the demo shows both: `kundenauf
 `erp_fehlermeldungen` is approved by the admin who loads the demo, as every guide to a system an Expert brings in.
 
 **`bestellung_anlegen` has to stay open:** the tour and `apps/web/e2e/demo-case/work-instructions.spec.ts` let the Key-User approve it.
-Whoever changes a text or the name of a department here is told by `apps/server/test/demo-approvals.test.ts`.
+Whoever moves a text or renames a department is told by `packages/engine/test/demo-layer.test.ts` and `apps/server/test/demo-approvals.test.ts`.
 
 ## Expected diagnostics
 
