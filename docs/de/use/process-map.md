@@ -158,7 +158,7 @@ Ein grüner Haken sagt, dass ein Punkt erfüllt ist, und **offen** fällt auf. W
 - **Eigene Statuswörter**: Das Unternehmen hat eigene Wörter für den Status, und niemand kann sagen, welches davon **Abgestimmt** entspricht.
 
 Ein Punkt ist **nicht bekannt**, wenn sich der Stand nicht laden ließ oder ein Text nicht lesbar ist. Er zählt nicht als offen, und die Punkte mit einem Grund auch nicht, außer der Freigabe, die noch aussteht.
-**Nichts mehr offen** unter dem Namen eines Prozesses sagt, dass jeder Punkt erfüllt ist oder einen solchen Grund hat.
+**Angaben vollständig** unter dem Namen eines Prozesses sagt, dass jeder Punkt erfüllt ist oder einen solchen Grund hat. Ein Problem kann der Prozess trotzdem haben.
 
 ## Den Reifegrad lesen
 

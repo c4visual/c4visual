@@ -152,7 +152,7 @@ A green tick says that a point is met, and **open** stands out. Where points can
 - **Own status words**: the company has its own words for the review status, and nobody can say which of them stands for **Approved**.
 
 A point is **not known** when the state could not be loaded or a text cannot be read. It does not count as open, and neither do the points with a reason, except the approval that is still to come.
-**Nothing left open** below the name of a process says that every point is met or has such a reason.
+**Entries complete** below the name of a process says that every point is met or has such a reason. The process can have a problem all the same.
 
 ## Read the maturity score
 

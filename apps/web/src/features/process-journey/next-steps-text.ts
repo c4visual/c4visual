@@ -124,15 +124,11 @@ function helpOf(context: TextContext, step: NextStep): string {
 /** One sentence per system. */
 function besidesOf(context: TextContext, step: NextStep): string[] {
   const { quoted, name } = valuesOf(context, step);
-  return [...new Set(step.besides.map(({ to }) => to))].map((to) =>
-    context.t(`${KEY}.besides`, {
-      to: name(to),
-      data: listOf(
-        step.besides.filter((one) => one.to === to).map(({ data }) => quoted(data)),
-        context.locale,
-      ),
-    }),
-  );
+  return [...new Set(step.besides.map(({ to }) => to))].map((to) => {
+    const data = step.besides.filter((one) => one.to === to).map((one) => quoted(one.data));
+    const values = { count: data.length, to: name(to), data: listOf(data, context.locale) };
+    return context.t(`${KEY}.besides`, values);
+  });
 }
 
 /** The department that has brought a local tool in. */

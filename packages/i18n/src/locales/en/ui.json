@@ -5346,7 +5346,8 @@
         "allMet": "Nothing is left open in any process of this value stream. For the time after there are test cases before a system changes, and your own AI client, which can read the texts and answer questions about them.",
         "aside_one": "{{count}} step put aside, only for you in this browser.",
         "aside_other": "{{count}} steps put aside, only for you in this browser.",
-        "besides": "No interface brings {{data}} to “{{to}}” either.",
+        "besides_one": "{{data}} does not reach “{{to}}” through any interface either.",
+        "besides_other": "{{data}} do not reach “{{to}}” through any interface either.",
         "bringIn": "Bring in files",
         "byHand": "by hand",
         "check": {
@@ -5359,8 +5360,8 @@
         },
         "help": {
           "handover": "An interface between the two systems would save this work by hand.",
-          "handoverAround": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. If the work is done in a shared system, nothing has to be carried over.",
-          "handoverTool": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. If the work is done in “{{other}}” right away, nothing has to be carried over.",
+          "handoverAround": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. Whoever works in a shared system right away has nothing to carry over.",
+          "handoverTool": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. Whoever works in “{{other}}” right away has nothing to carry over.",
           "instructionChanged": "Check and adapt it, so that nobody works by an old version.",
           "localTool": "Settle whether it stays or whether a shared system takes over the task.",
           "placeProcess": "Find out who works there, and place the process.",
@@ -5437,7 +5438,7 @@
           "writeInstruction_other": "There is no instruction for {{count}} processes."
         },
         "table": {
-          "complete": "Nothing left open",
+          "complete": "Entries complete",
           "empty": "No process yet",
           "process": "Process",
           "stage": "Stage",

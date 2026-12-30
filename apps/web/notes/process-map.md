@@ -73,7 +73,7 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   draws an archived process (`activeProcesses`).
 - **„Was hilft als Nächstes?“** (#727, #826, `next-steps.tsx`, `next-steps-data.ts`, `next-steps-text.ts`): `valueStreamNextSteps` of `packages/model` with `documentStatesQuery` and `openReportsQuery`. Nothing is worked
   out before both have answered, or the steps would jump. A failed one is passed as left out: its checks are „nicht bekannt“, and that is said. **When it fails after an older answer** (#829) the older one stays and is called so, and what is claimed
-  („Nichts mehr offen“, „kein Problem“, forgetting what was put aside) comes from a second result without it (`certain`). On a fixed version and in the public demo there are no
+  („Angaben vollständig“, „kein Problem“, forgetting what was put aside) comes from a second result without it (`certain`). On a fixed version and in the public demo there are no
   reports to ask for. Put aside: `c4v.nextSteps.putAside.<user id>`, by ref and value stream, marks of keys and digests, never names; one that is no step any more is dropped. `?goal=` of a link from 0.6.3 only opens the panel.
   **The sentences** come from `stepTexts`: a name never behind an article (nobody knows its gender), two titles never the same. The page passes the names marked and sets them apart by weight; `aria-label`s take the plain text with quotation marks. Who gets
   a button follows the rules of the place it leads to (`useMay`); with several places each is a link. Tests: `test/next-steps.test.tsx`, `e2e/demo-case/next-steps.spec.ts`.

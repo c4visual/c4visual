@@ -5346,7 +5346,8 @@
         "allMet": "Bei keinem Prozess dieses Wertstroms ist noch etwas offen. Für die Zeit danach gibt es Testfälle, bevor sich ein System ändert, und den eigenen KI-Client, der die Texte lesen und Fragen dazu beantworten kann.",
         "aside_one": "{{count}} Schritt zurückgestellt, nur für Sie in diesem Browser.",
         "aside_other": "{{count}} Schritte zurückgestellt, nur für Sie in diesem Browser.",
-        "besides": "Außerdem bringt keine Schnittstelle {{data}} in „{{to}}“.",
+        "besides_one": "Auch {{data}} kommt über keine Schnittstelle in „{{to}}“.",
+        "besides_other": "Auch {{data}} kommen über keine Schnittstelle in „{{to}}“.",
         "bringIn": "Dateien einbringen",
         "byHand": "von Hand",
         "check": {
@@ -5359,8 +5360,8 @@
         },
         "help": {
           "handover": "Eine Schnittstelle zwischen den beiden Systemen würde diese Handarbeit ersparen.",
-          "handoverAround": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Läuft die Arbeit in einem gemeinsamen System, entfällt das Übertragen.",
-          "handoverTool": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Wird gleich in „{{other}}“ gearbeitet, entfällt das Übertragen.",
+          "handoverAround": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Wer gleich in einem gemeinsamen System arbeitet, muss nichts übertragen.",
+          "handoverTool": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Wer gleich in „{{other}}“ arbeitet, muss nichts übertragen.",
           "instructionChanged": "Prüfen und anpassen, damit niemand nach einem alten Stand arbeitet.",
           "localTool": "Klären, ob es bleibt oder ob ein gemeinsames System die Aufgabe übernimmt.",
           "placeProcess": "Klären, wer dort arbeitet, und den Prozess zuordnen.",
@@ -5437,7 +5438,7 @@
           "writeInstruction_other": "Für {{count}} Prozesse gibt es keine Anleitung."
         },
         "table": {
-          "complete": "Nichts mehr offen",
+          "complete": "Angaben vollständig",
           "empty": "Noch kein Prozess",
           "process": "Prozess",
           "stage": "Abschnitt",

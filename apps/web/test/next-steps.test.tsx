@@ -135,7 +135,7 @@ test("the problems by their weight, each with the place, the way, what would hel
     "Buchen › Auftrag erfassen",
     "WebshopKundenauftrag, von HandnachERP",
     "Eine Schnittstelle zwischen den beiden Systemen würde diese Handarbeit ersparen.",
-    "Außerdem bringt keine Schnittstelle Kundenstamm in Webshop.",
+    "Auch Kundenstamm kommt über keine Schnittstelle in Webshop.",
     "Wer das lösen kann: Vertrieb, zusammen mit der IT",
   ])
     expect(byHand).toContain(text);
@@ -394,14 +394,14 @@ describe("a question that fails after an older answer", () => {
       const options: Parameters<typeof open>[0] = { states: { state: "approved" } };
       const app = await open(options);
       const element = await section(app);
-      expect(element.querySelector(settled)?.textContent).toContain("Nichts mehr offen");
+      expect(element.querySelector(settled)?.textContent).toContain("Angaben vollständig");
       expect(element.textContent).not.toContain(says);
 
       options[which] = "fails";
       await app.queryClient.invalidateQueries({ queryKey });
       await waitFor(() => expect(element.textContent).toContain(says));
       expect(element.textContent).toContain("Zu sehen ist der letzte Stand, der bekannt ist.");
-      expect(element.textContent).not.toContain("Nichts mehr offen");
+      expect(element.textContent).not.toContain("Angaben vollständig");
       expect(cellsOf(element, "process:anfragen")).toEqual(Array(6).fill("met"));
       expect(element.querySelector('[data-check="unknown"]')).toBeNull();
       expect(stepsIn(element)).toHaveLength(3);
@@ -410,7 +410,7 @@ describe("a question that fails after an older answer", () => {
       else options.reports = [];
       await app.user.click(within(element).getByRole("button", RETRY));
       await waitFor(() => expect(element.textContent).not.toContain(says));
-      expect(element.querySelector(settled)?.textContent).toContain("Nichts mehr offen");
+      expect(element.querySelector(settled)?.textContent).toContain("Angaben vollständig");
     },
   );
 
@@ -542,7 +542,7 @@ describe("with other companies", () => {
       ...["met", "met", "1 × Eigene Statuswörter", "met"],
       "2 × Anleitung liegt in einem anderen System",
     ]);
-    expect(element.textContent).toContain("Nichts mehr offen");
+    expect(element.textContent).toContain("Angaben vollständig");
   });
 
   test("every check met: one sentence with what comes after, and a way to the test cases", async () => {
@@ -553,7 +553,7 @@ describe("with other companies", () => {
     expect(within(met).getByRole("link", { name: "Testfälle ansehen" }).getAttribute("href")).toBe(
       "/r/main/instructions?list=tests",
     );
-    expect(element.textContent).toContain("Nichts mehr offen");
+    expect(element.textContent).toContain("Angaben vollständig");
   });
 
   test("no problem is known: that is said, with what is missing, and no step is made up", async () => {
@@ -641,7 +641,7 @@ describe("the sentences", () => {
       step({ ways: [way("x", "t"), way("t", "y")], tool: "element:t" }),
     ]);
     expect(text?.help).toBe(
-      "„T.xlsx“ ist ein eigenes Werkzeug der Abteilung „B“ und noch nicht geprüft. Wird gleich in „Y“ gearbeitet, entfällt das Übertragen.",
+      "„T.xlsx“ ist ein eigenes Werkzeug der Abteilung „B“ und noch nicht geprüft. Wer gleich in „Y“ arbeitet, muss nichts übertragen.",
     );
     expect(text?.who).toBe("A, B, zusammen mit der IT");
     expect(around?.title).toBe("Rund um „T.xlsx“ werden Daten von Hand übertragen.");
