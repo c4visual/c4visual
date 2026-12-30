@@ -29,5 +29,7 @@ access rights wait for the owner: say so in the first lines of the PR.
    (`gh pr checks <n> --watch`) and fix a red check with new commits. Stop at the open, green PR: do
    not run `gh pr merge` in a story session. A PR stacked on another story branch
    says so in its body; once its base is merged, rebase it onto `main` and retarget it.
+   A release PR stays a draft until its version is published, and only the owner merges it
+   ([release.md](../../docs/process/release.md)). A PR that waits for the owner's yes stays a draft until then, too.
 9. Clean up: `git worktree remove ../C4visual-story-<n>` (the branch stays on `origin` for the
    review), then report the PR URL and, if something in it waits for the owner, what.
