@@ -785,6 +785,43 @@ describe("a MediaWiki over its interface", () => {
     expect(row?.licence).toEqual({ name: null, address: "https://licence.example.com/x" });
   });
 
+  test("page by page a link over a redirect leads to the article, whichever of the two came first (#836)", async () => {
+    const w = await siteWorld();
+    const mediaWiki = {
+      way: "pages" as const,
+      articles: WIKI.articles,
+      language: "de",
+      home: MAIN,
+    };
+    const look = await w.look({ ...LOOKED, mediaWiki }, MAIN);
+    expect((await w.site("POST", "/start", { look })).status).toBe(200);
+    const run = await w.take("wiki");
+    const named = ["Order", "Auftrag", "Bestellung", "Fehlt"];
+    const text = named.map((title) => `[dort](page:${pageKey(at(title))})`).join(" ");
+    const main = article("Hauptseite", 1, 10);
+    await run.batch({
+      ...NOTHING,
+      pages: [{ ...main, page: { ...main.page, text } }],
+      found: named.slice(0, 3).map(at),
+    });
+    // The first brings the article under its own address, the others lead to one that is there.
+    const order = article("Bestellung", 2, 20);
+    for (const title of named.slice(0, 3))
+      expect(await run.batch({ ...NOTHING, pages: [{ ...order, listed: at(title) }] })).toBe(
+        "stored",
+      );
+    expect(await run.end()).toBe("ended");
+    expect((await w.use(w.id)).status).toBe(200);
+    const { json } = await w.call(w.expert, "GET", `${w.id}/pages/${pageKey(MAIN)}`);
+    const links = json.links.map((one: { page: string; key: string }) => [one.page, one.key]);
+    expect(new Map(links)).toEqual(
+      new Map(named.slice(0, 3).map((title) => [pageKey(at(title)), pageKey(at("Bestellung"))])),
+    );
+    // Only the redirects are left of the list.
+    const left = await w.server.db.select().from(knowledgeSitePages);
+    expect(left.map(({ address }) => address).sort()).toEqual([at("Auftrag"), at("Order")]);
+  });
+
   test("two articles with one title: the second keeps the address it was asked for under", async () => {
     const w = await siteWorld();
     const pages = { way: "pages", articles: WIKI.articles, language: "de", home: MAIN } as const;

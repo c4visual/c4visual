@@ -9,7 +9,8 @@ import {
   knowledgeStatePages,
   knowledgeStates,
 } from "../db/schema.ts";
-import { countFiles, countWiki } from "./addresses.ts";
+import { countFiles } from "./addresses.ts";
+import { countWiki } from "./moved.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
 
