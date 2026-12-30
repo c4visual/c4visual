@@ -125,12 +125,13 @@ test("an operation that changes no .c4v file keeps the linked workspace and the 
   });
   hints.length = 0;
   workspaces.length = 0;
-  // The second sets the description the first wrote: no change, so no relink before the third.
+  // The second sets the description the first wrote: no change, so nothing is parsed before the third.
   const result = await applyOperations(vertrieb, [describe, describe, describe], NO_BASE);
   expect(result.ok).toBe(true);
   expect(workspaces).toHaveLength(3);
-  expect(workspaces[1]).not.toBe(workspaces[0]);
-  expect(workspaces[2]).toBe(workspaces[1]);
+  // Compared without reading them: the files of a workspace that is over throw (`updateUnlinked`).
+  expect(workspaces[1] === workspaces[0]).toBe(false);
+  expect(workspaces[2] === workspaces[1]).toBe(true);
   expect(hints[2]).toBe(hints[1]);
   expect(hints[1]).toEqual({
     drawnTasks: { "process:o2c": expect.arrayContaining(O2C_TASKS) },
