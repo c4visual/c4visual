@@ -623,6 +623,7 @@ function whatValues(
     case "knowledgeRefuse":
     case "knowledgeMove":
     case "knowledgeRemovePage":
+    case "knowledgeCorrectFile":
     case "knowledgeReadSite":
     case "knowledgeUpdateSite":
     case "knowledgeSchedule":

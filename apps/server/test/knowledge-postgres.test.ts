@@ -9,10 +9,12 @@ import { migrateDatabase } from "../src/db/migrate.ts";
 import {
   knowledgePages,
   knowledgeSources,
+  knowledgeStateFiles,
   knowledgeStatePages,
   knowledgeStatePictures,
 } from "../src/db/schema.ts";
 import { KnowledgeEntrance, pageKey } from "../src/knowledge/entrance.ts";
+import { KnowledgeFiles } from "../src/knowledge/files.ts";
 import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { batch, page } from "./knowledge-world.ts";
@@ -295,6 +297,66 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     expect(await db.$count(knowledgeStatePictures)).toBe(1000);
     await sources.delete(expert, "rest", otherId);
     await db.execute(sql`delete from knowledge_state_pictures`);
+  });
+
+  test("a file in use is corrected beside the tidying up: neither waits for the other for ever", async () => {
+    const { db, entrance, tidy, sources } = its();
+    const files = new KnowledgeFiles({
+      ...{ db, entrance, recordAudit: async () => {}, held: async () => new Set<string>() },
+      ...{ pictures: { drop: async () => {} } },
+      limits: { files: 10, fileBytes: 1, textBytes: 2 ** 40 },
+    });
+    const [first] = await db.select().from(knowledgeSources);
+    const { id: _, liveState: __, ...facts } = first as NonNullable<typeof first>;
+    const [made] = await db
+      .insert(knowledgeSources)
+      .values({ ...facts, kind: "files" })
+      .returning();
+    const { id } = made as { id: string };
+    const live = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
+    await db.execute(sql`
+      with made as (
+        insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
+        select ${id}, case n when 0 then 'a.pdf' else 'a.pdf#' || n end, 'Seite ' || n, '', 0,
+          '{"kind":"file","file":"a.pdf"}', '[]', '{}', 'x' || n
+        from generate_series(0, 1999) n returning id, reference
+      )
+      insert into knowledge_state_pages (state, key, address, page, position, read_at)
+      select ${live}, place, place, id, 0, now()
+      from made, lateral (select left(encode(sha256(reference::bytea), 'hex'), 32) as place) placed`);
+    await db.execute(sql`update knowledge_states set status = 'live' where id = ${live}`);
+    await db.execute(sql`update knowledge_sources set live_state = ${live} where id = ${id}`);
+    const [file] = await db
+      .insert(knowledgeStateFiles)
+      .values({
+        ...{ state: live, position: 0, name: "a.pdf", bytes: 1, title: "a", pictures: true },
+        ...{ status: "read", pages: 1999 },
+      })
+      .returning();
+    let was = { title: "a", version: null as string | null, edition: null };
+    for (let round = 0; round < 6; round++) {
+      // The state before it goes and has the same pages, as after every use with a file that stays.
+      const gone = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
+      await db.execute(sql`insert into knowledge_state_pages (state, key, address, page, position, read_at)
+        select ${gone}, key, address, page, position, now() from knowledge_state_pages where state = ${live}`);
+      await db.execute(sql`update knowledge_states set status = 'gone' where id = ${gone}`);
+      const words = { ...was, title: `Titel ${round}`, version: String(round) };
+      await Promise.all([
+        files.correct(expert, "rest", id, (file as { id: string }).id, {
+          ...{ ...words, leftOut: false, was },
+        }),
+        // At another moment of the correction each time.
+        new Promise((resolve) => setTimeout(resolve, 15 * round)).then(() => tidy.run()),
+      ]);
+      was = words;
+    }
+    const versions = await db
+      .selectDistinct({ version: knowledgePages.version })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .where(eq(knowledgeStatePages.state, live));
+    expect(versions).toEqual([{ version: "5" }]);
+    await sources.delete(expert, "rest", id);
   });
 
   test("a deleted source is gone at once, and its rows after it", async () => {

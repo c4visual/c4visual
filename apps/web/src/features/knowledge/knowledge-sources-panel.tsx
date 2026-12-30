@@ -307,7 +307,7 @@ function SourceCard(props: {
         </Button>
       )}
       {details.kind === "files" && maintenance !== null && live !== null && (
-        <ConfirmedFiles source={source.id} />
+        <ConfirmedFiles source={source.id} edits={edits} />
       )}
       {maintenance?.failed != null && maintenance.open === null && (
         <DialogNote className="mt-2">

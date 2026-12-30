@@ -830,8 +830,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   app.decorate("knowledgeEntrance", entrance);
   const uploadedFiles = new KnowledgeFiles({
     db,
-    entrance,
-    pictures,
+    ...{ entrance, pictures, recordAudit },
     limits: config.knowledge,
     held: () => knowledgeJobs.heldSubjects(),
     log: app.log,

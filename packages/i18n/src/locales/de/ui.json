@@ -723,6 +723,7 @@
         "knowledgeAiYes": "hat erlaubt, dass Auszüge der Wissensquelle „{{name}}“ zu {{element}} an eine KI gehen",
         "knowledgeBasis": "hat für die Wissensquelle „{{name}}“ zu {{element}} beantwortet, auf welcher Grundlage die Kopie aufbewahrt wird",
         "knowledgeChange": "hat die Angaben der Wissensquelle „{{name}}“ zu {{element}} geändert",
+        "knowledgeCorrectFile": "hat Titel, Version oder Ausgabe einer Datei der Wissensquelle „{{name}}“ zu {{element}} berichtigt",
         "knowledgeCreate": "hat die Wissensquelle „{{name}}“ zu {{element}} angelegt",
         "knowledgeDelete": "hat die Wissensquelle „{{name}}“ zu {{element}} gelöscht",
         "knowledgeMove": "hat die Wissensquelle „{{name}}“ zu {{element}} verschoben",
@@ -7091,6 +7092,7 @@
       "answersBefore": "{{basis}} ({{text}}), Rechte bei {{holder}}, Auszüge an eine KI: {{ai}}",
       "answersChange": "Bestätigt waren die Dateien, die bleiben, mit anderen Antworten: {{before}}. Mit dem neuen Stand gelten die neuen Antworten auch für sie.",
       "answersHold": "Diese Angaben und Antworten gelten für genau diese Dateien, sobald der neue Stand verwendet wird. Ein Nein bei der KI gilt sofort.",
+      "atOnce": "Die Änderung gilt sofort für alle, die diese Seiten lesen.",
       "bringIn": "Dateien einbringen",
       "choose": "Dateien wählen",
       "chooseAgain_one": "{{number}} Datei wurde noch nicht gesendet. Wählen Sie sie noch einmal:",
@@ -7113,9 +7115,12 @@
       "emptyFile": "Eine der Dateien ist leer.",
       "error": {
         "change": "Die Änderung wurde nicht gespeichert. Vielleicht wird gerade eine Datei gelesen. Bitte versuchen Sie es noch einmal.",
+        "changed": "Nicht gespeichert: Jemand anders hat diese Angaben geändert, seit Sie das Fenster geöffnet haben. Jetzt steht da:",
         "full": "Die Änderung wurde nicht gespeichert: Mit ihr wären die Texte aller Wissensquellen zusammen über der Grenze. Bis zum neuen Stand gibt es die geänderten Seiten zweimal. Es hilft, eine Quelle zu löschen, die niemand braucht.",
         "open": "Für diese Quelle ist schon ein neuer Stand vorbereitet. Bitte entscheiden Sie erst über diesen.",
-        "other": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal."
+        "other": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
+        "replaced": "Nicht gespeichert: Diese Datei ist nicht mehr in Verwendung, inzwischen gilt ein neuer Stand. Bitte schließen Sie das Fenster, und sehen Sie noch einmal nach.",
+        "replaces": "„Speichern“ ersetzt das durch Ihre Angaben, „Abbrechen“ lässt es so."
       },
       "fallingAway_one": "{{number}} Datei, die jetzt in Verwendung ist, fällt weg:",
       "fallingAway_other": "{{number}} Dateien, die jetzt in Verwendung sind, fallen weg:",

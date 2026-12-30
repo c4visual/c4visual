@@ -94,7 +94,9 @@ async function measure(app: FastifyInstance, cookie: string): Promise<void> {
     const times: number[] = [];
     for (let round = 0; round < 3; round++) times.push((await search(query)).ms);
     const median = times.sort((a, b) => a - b)[1] as number;
-    if (process.env.C4V_SEARCH_TIMES) console.info(`${query}: ${Math.round(median)} ms`);
+    // Past Vitest, which shows nothing of a test that passes: in CI the log says how near the limit a slow machine comes.
+    if (process.env.C4V_SEARCH_TIMES || process.env.CI)
+      process.stderr.write(`document search, ${query}: ${Math.round(median)} ms\n`);
     expect(median, query).toBeLessThan(LIMIT_MS);
   }
 }

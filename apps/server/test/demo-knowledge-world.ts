@@ -29,6 +29,7 @@ export async function demoKnowledgeWorld(
     ...{ db, entrance: w.entrance, held: async () => new Set<string>() },
     ...{
       pictures: { drop: async () => {} },
+      recordAudit: async () => {},
       limits: { files: 200, fileBytes: 1024 * 1024, textBytes: 1024 * 1024 },
     },
   });
