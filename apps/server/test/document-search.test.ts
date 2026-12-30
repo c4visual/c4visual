@@ -301,7 +301,8 @@ describe("ordinary German words", () => {
     }));
     await db.insert(documentTexts).values(texts);
     const contents = texts.map(({ content }) => content);
-    for (const [query] of WORD_FORMS) {
+    const queries = WORD_FORMS.map(([query]) => query);
+    for (const query of [...queries, "MES starten", "Fräsen am MES", "ÖL prüfen", "Wo ist ID"]) {
       const words = searchWords(query);
       const found = await app.documentSearch.match(contents, words, "");
       for (const { content, plain, words: folded } of texts) {
@@ -315,36 +316,51 @@ describe("ordinary German words", () => {
   });
 });
 
-describe("a short word", () => {
+describe("an abbreviation among other words", () => {
   const TEXTS = {
     "Messekontakte erfassen": "Visitenkarten abtippen.\n",
     Endprüfung: "Der Strom wird gemessen. Fehlt ein Messwert, wird noch einmal gemessen.\n",
     "Am Terminal anmelden":
-      "Das MES-Terminal zeigt die Anmeldung. Fehlt sie, die Schicht fragen.\n",
-    Tagesbericht: "Er fehlt oft am Montag.\n",
+      "Das MES-Terminal zeigt die Anmeldung. Fehlt sie, den Grund erfassen.\n",
+    "Ölwechsel an der Presse": "Altöl in das Fass geben.\n",
+    "Presse reinigen": "Handschuhe wechseln, wenn Öl daran ist.\n",
+  };
+  const start = async () => {
+    const { search } = await startOn(TEXTS);
+    return async (query: string) => (await search(query)).map(({ title }) => title);
   };
 
-  test("inside a longer one does not make a hit where a word of the search is missing", async () => {
-    const { search } = await startOn(TEXTS);
-    const titles = async (query: string) => (await search(query)).map(({ title }) => title);
-    // No text has „Störgrund“: what has nothing but „mes“ in „Messe“ says nothing about the question.
-    for (const query of ["MES Störgrund fehlt", "mes störgrund fehlt", "Störgrund fehlt MES"]) {
+  test("is not found inside other words, in a name or a text", async () => {
+    const titles = await start();
+    // No text has „Störgrund“; „mes“ in „Messe“ says nothing about the question.
+    for (const query of ["MES Störgrund fehlt", "Störgrund fehlt im MES"]) {
       const found = await titles(query);
       expect(found[0], query).toBe("Am Terminal anmelden");
       expect(found, query).not.toContain("Messekontakte erfassen");
     }
-    expect(await titles("Störgrund MES")).toEqual(["Am Terminal anmelden"]);
-    // Both have both words, and the one that means the MES stands first.
-    expect(await titles("MES fehlt")).toEqual(["Am Terminal anmelden", "Endprüfung"]);
+    expect(await titles("MES fehlt")).toEqual(["Am Terminal anmelden"]);
+    expect((await titles("MES erfassen"))[0]).toBe("Am Terminal anmelden");
   });
 
-  test("is still found where somebody has typed only the beginning", async () => {
-    const { search } = await startOn(TEXTS);
-    const titles = async (query: string) => (await search(query)).map(({ title }) => title);
-    for (const query of ["Mes", "mes", "Messe"])
+  test("may alone, or in a search all in capitals, be the beginning of a word", async () => {
+    const titles = await start();
+    for (const query of ["MES", "Mes", "mes", "Messe", "VISITENKARTEN MES", "Visitenkarten Mes"])
       expect((await titles(query))[0], query).toBe("Messekontakte erfassen");
-    expect((await titles("Visitenkarten Mes"))[0]).toBe("Messekontakte erfassen");
-    expect((await titles("Terminal anm"))[0]).toBe("Am Terminal anmelden");
+  });
+
+  test("is no short German word: these begin many others", async () => {
+    const titles = await start();
+    for (const query of ["Öl wechseln", "öl presse"])
+      expect((await titles(query))[0], query).toBe("Ölwechsel an der Presse");
+    expect(await titles("Öl nachfüllen")).toContain("Ölwechsel an der Presse");
+  });
+
+  test("is marked where it stands for itself", async () => {
+    const { search } = await startOn({
+      Schicht: "Vor der Messe am MES-Terminal anmelden, dann die Messung.\n",
+    });
+    const [hit] = await search("MES anmelden");
+    expect(foundIn(hit?.passage)).toEqual(["MES-Terminal", "anmelden"]);
   });
 });
 

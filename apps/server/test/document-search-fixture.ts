@@ -212,15 +212,14 @@ export const WORD_FORMS: readonly (readonly [
   // A digit is searched with the spaces around it, so it never counts as a whole word.
   ["Halle 3", "In Halle 3.", 3],
   ["Müller", "Bei Mueller anrufen.", 5],
-  // A short word is itself beside a sign and with an ending, and stands in many words it has nothing to do with.
-  ["MES", "Am MES anmelden.", 5],
-  ["MES", "Das MES-Terminal starten.", 5],
-  ["mes", "Ein ERP-MES-Abgleich.", 5],
-  ["ID", "Die Spalte C_ORDER_ID.", 5],
-  ["LKW", "Zwei LKWs beladen.", 5],
-  ["Tor", "Die Tore schließen.", 5],
+  // An abbreviation only for itself; alone it is a word like others, which may be a beginning.
+  ["MES starten", "Am MES anmelden und starten.", 5],
+  ["MES starten", "Das MES-Terminal starten.", 4],
+  ["ID suchen", "Die Spalte C_ORDER_ID suchen.", 4],
+  ["LKW beladen", "Zwei LKWs beladen.", 4],
+  ["MES starten", "Die Messe starten.", 1],
   ["MES", "Auf der Messe.", 4],
-  ["MES", "Es wird gemessen.", 3],
+  ["Mes starten", "Die Messe starten.", 4],
   ["100%_", "Zu 100 Prozent.", 5],
   ["Inventur", "Die Bestellung freigeben.", 0],
 ];

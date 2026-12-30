@@ -174,18 +174,16 @@ export class DocumentSearch {
         phrase: text?.phrase === true || (words.length > 1 && name.includes(phrase)),
       };
     });
-    const has = ({ texts, names }: (typeof entries)[number], at: number) =>
+    const occurs = ({ texts, names }: (typeof entries)[number], at: number) =>
       names[at] !== 0 || texts[at]?.level !== 0;
-    /** Beside other words a short one inside a longer one is hardly a hit: „MES“ in „Messekontakte“. Alone it may be the beginning somebody has typed so far. */
-    const isInside = (level: SearchLevel, at: number) =>
-      words.length > 1 && words[at]?.isShort === true && level < 5;
-    const worthOf = (level: SearchLevel, at: number) =>
-      LEVEL_WEIGHTS[level !== 0 && isInside(level, at) ? 1 : level];
-    const hasItself = ({ texts, names }: (typeof entries)[number], at: number) =>
-      [names[at] ?? 0, texts[at]?.level ?? 0].some((level) => level !== 0 && !isInside(level, at));
+    /** „MES“ inside „Messe“ is no hit. It says how much the word is worth all the same: else what has only the common words of the search would be one. */
+    const isHit = (level: SearchLevel, at: number) =>
+      level > (words[at]?.alone === undefined ? 0 : 1);
+    const has = ({ texts, names }: (typeof entries)[number], at: number) =>
+      isHit(names[at] ?? 0, at) || isHit(texts[at]?.level ?? 0, at);
     // A word that few documents have says more; one that none has says nothing.
     const weights = words.map((_, at) => {
-      const having = entries.filter((entry) => has(entry, at)).length;
+      const having = entries.filter((entry) => occurs(entry, at)).length;
       return having === 0 ? 0 : Math.log(1 + entries.length / having);
     });
     const all = weights.reduce((sum, weight) => sum + weight, 0);
@@ -197,7 +195,7 @@ export class DocumentSearch {
         ? complete
         : entries.filter((entry) => {
             const share = weights.reduce(
-              (sum, weight, at) => sum + (hasItself(entry, at) ? weight : 0),
+              (sum, weight, at) => sum + (has(entry, at) ? weight : 0),
               0,
             );
             return share / all >= SHARE_MIN;
@@ -209,14 +207,16 @@ export class DocumentSearch {
         score:
           (entry.phrase ? all / words.length : 0) +
           weights.reduce((sum, weight, at) => {
-            const { level, count, heading } = entry.texts[at] ?? NOWHERE;
-            const name = entry.names[at] ?? 0;
+            const text = entry.texts[at] ?? NOWHERE;
+            const { level, count, heading } = isHit(text.level, at) ? text : NOWHERE;
+            const inName = entry.names[at] ?? 0;
+            const name = isHit(inName, at) ? inName : 0;
             return (
               sum +
               weight *
-                (worthOf(level, at) * (0.5 + count / (count + 3)) +
+                (LEVEL_WEIGHTS[level] * (0.5 + count / (count + 3)) +
                   (heading ? HEADING_WEIGHT : 0) +
-                  worthOf(name, at) * (name >= 3 ? NAME_WEIGHT : LIKE_NAME_WEIGHT))
+                  LEVEL_WEIGHTS[name] * (name >= 3 ? NAME_WEIGHT : LIKE_NAME_WEIGHT))
             );
           }, 0),
       }))
@@ -266,22 +266,27 @@ export class DocumentSearch {
   ): Promise<ReadonlyMap<string, { readonly words: Found[]; readonly phrase: boolean }>> {
     const has = (text: string) => sql`strpos(t.words, ${text}) > 0`;
     const any = (texts: readonly string[]) => sql`(${sql.join(texts.map(has), sql` or `)})`;
-    const columns = words.map(({ forms, stems, wholes }) => {
+    const columns = words.map(({ forms, stems, alone }) => {
+      const searched = alone ?? stems;
       // The order and the numbers of `levelOf`.
       const level = sql`case when not ${any(stems)} then 0
-        when ${any(wholes)} then 5
-        when ${any(forms.map((form) => ` ${form}`))} then 4
-        when ${any(forms)} then 3
-        when ${any(stems.map((stem) => ` ${stem}`))} then 2 else 1 end`;
+        when ${any(forms.map((form) => ` ${form} `))} then 5
+        ${
+          alone === undefined
+            ? sql`when ${any(forms.map((form) => ` ${form}`))} then 4
+              when ${any(forms)} then 3
+              when ${any(stems.map((stem) => ` ${stem}`))} then 2`
+            : sql`when ${any(alone)} then 4`
+        } else 1 end`;
       const count = sql.join(
-        stems.map(
+        searched.map(
           (stem) =>
             sql`(octet_length(t.words) - octet_length(replace(t.words, ${stem}, ''))) / octet_length(${stem}::text)`,
         ),
         sql` + `,
       );
       const heading = sql.join(
-        stems.map((stem) => sql`strpos(t.headings, ${stem}) > 0`),
+        searched.map((stem) => sql`strpos(t.headings, ${stem}) > 0`),
         sql` or `,
       );
       return sql`json_build_array(${level}, ${count}, ${heading})`;
